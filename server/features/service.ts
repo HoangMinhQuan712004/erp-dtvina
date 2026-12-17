@@ -31,7 +31,13 @@ export interface FeatureBlocker {
     | 'PERIOD_CLOSING_VOUCHERS'
     | 'BUDGETS'
     | 'MANDATORY_DIMENSIONS'
-    | 'NO_DEFAULT_ITEM_GROUP';
+    | 'NO_DEFAULT_ITEM_GROUP'
+    /** Accounts and company bank accounts kept in another currency. */
+    | 'FOREIGN_ACCOUNTS'
+    /** Vouchers that wrote the books in another currency (cancelled ones stay readable). */
+    | 'FOREIGN_ENTRIES'
+    /** Vouchers not cancelled, drafts included, in another currency. */
+    | 'FOREIGN_DOCUMENTS';
   readonly count?: number;
   /** The frozen date, `YYYY-MM-DD`. */
   readonly date?: string;
@@ -484,6 +490,8 @@ export class FeaturesService {
           found.push({ code: 'MANDATORY_DIMENSIONS', count: active.length });
       }
     }
+    if (keys.includes('foreignCurrency'))
+      found.push(...(await foreignCurrencyInUse(connection)));
     if (keys.includes('itemGroup')) {
       const rows = await connection.query
         .selectFrom('stockSettings')
@@ -608,6 +616,89 @@ export class FeaturesService {
     });
     return this.settings();
   }
+}
+
+/** Where another currency is still in use (ngoai-te-dac-ta.md 2.2): each kind with how many. */
+async function foreignCurrencyInUse(
+  connection: DatabaseConnection,
+): Promise<FeatureBlocker[]> {
+  const company = await connection.query
+    .selectFrom('companies')
+    .select(['defaultCurrency'])
+    .execute<{ defaultCurrency: string | null }>();
+  const base = company[0]?.defaultCurrency || 'VND';
+  /** How many rows of `table` hold another currency in one of `columns`, cancelled documents left out. */
+  const count = async (
+    table: string,
+    columns: readonly string[],
+    documents = false,
+    distinct = 'id',
+  ): Promise<number> => {
+    let query = connection.query
+      .selectFrom(table)
+      .select((eb) => [eb.fn.count(distinct).distinct().as('count')])
+      .where((eb) =>
+        eb.or(
+          columns.map((column) =>
+            eb.and([eb(column, '!=', base), eb(column, '!=', '')]),
+          ),
+        ),
+      );
+    if (documents) query = query.where('status', '!=', 'cancelled');
+    const rows = await query.execute<{ count: number | string }>();
+    return Number(rows[0]?.count ?? 0);
+  };
+  const journalLines = await connection.query
+    .selectFrom('journalEntryAccounts')
+    .select(['documentId'])
+    .where('accountCurrency', '!=', base)
+    .where('accountCurrency', '!=', '')
+    .execute<{ documentId: string }>();
+  const journals = [...new Set(journalLines.map((row) => row.documentId))];
+  let liveJournals = 0;
+  for (let at = 0; at < journals.length; at += 500) {
+    const rows = await connection.query
+      .selectFrom('journalEntries')
+      .select((eb) => [eb.fn.countAll().as('count')])
+      .where('id', 'in', journals.slice(at, at + 500))
+      .where('status', '!=', 'cancelled')
+      .execute<{ count: number | string }>();
+    liveJournals += Number(rows[0]?.count ?? 0);
+  }
+  const accounts =
+    (await count('accounts', ['accountCurrency'])) +
+    (await count('bankAccounts', ['currency']));
+  const entries = Math.max(
+    await count('glEntries', ['accountCurrency'], false, 'voucherNo'),
+    await count(
+      'paymentLedgerEntries',
+      ['accountCurrency'],
+      false,
+      'voucherNo',
+    ),
+  );
+  let documents = liveJournals;
+  for (const table of [
+    'purchaseInvoices',
+    'salesInvoices',
+    'purchaseOrders',
+    'purchaseReceipts',
+    'paymentRequests',
+    'dunnings',
+    'bankTransactions',
+  ])
+    documents += await count(table, ['currency'], true);
+  documents += await count(
+    'paymentEntries',
+    ['paidFromAccountCurrency', 'paidToAccountCurrency', 'partyCurrency'],
+    true,
+  );
+  documents += await count('subscriptionPlans', ['currency']);
+  const found: FeatureBlocker[] = [];
+  if (accounts) found.push({ code: 'FOREIGN_ACCOUNTS', count: accounts });
+  if (entries) found.push({ code: 'FOREIGN_ENTRIES', count: entries });
+  if (documents) found.push({ code: 'FOREIGN_DOCUMENTS', count: documents });
+  return found;
 }
 
 /** `execute()` answers one result per statement; its count is `numUpdatedRows` or `numAffectedRows`. */

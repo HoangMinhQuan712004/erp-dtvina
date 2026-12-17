@@ -180,12 +180,18 @@ async function mount(actions: readonly string[], route = '/settings/users') {
 describe('user invitations', () => {
   it('hides Invite and the list from a viewer without the invite action', async () => {
     const view = await mount(['read', 'create']);
-    // The header draws the primary action twice (labelled, and the phone's icon button).
+    // One "Add people" button holds both ways since 425daa20; the header draws it twice (labelled, and the phone's
+    // icon button). Without the invite action the dialog opens straight on creating an account.
+    const addButtons = await screen.findAllByRole('button', {
+      name: enUS.userAdmin.addPerson.title,
+    });
+    await userEvent.click(addButtons[0]!);
+    expect(await screen.findByRole('dialog')).toBeVisible();
     expect(
-      await screen.findAllByRole('button', { name: enUS.settings.newUser }),
-    ).not.toHaveLength(0);
+      screen.queryByText(enUS.userAdmin.addPerson.invite.title),
+    ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: words.invite.action }),
+      screen.queryByRole('textbox', { name: words.invite.emails }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Invitations/u }),
@@ -215,9 +221,13 @@ describe('user invitations', () => {
         /^\/settings\/users$/u,
       ),
     );
-    await user.click(screen.getByRole('button', { name: words.invite.action }));
+    await user.click(
+      screen.getAllByRole('button', {
+        name: enUS.userAdmin.addPerson.title,
+      })[0]!,
+    );
     const dialog = await screen.findByRole('dialog', {
-      name: new RegExp(words.invite.title, 'u'),
+      name: new RegExp(enUS.userAdmin.addPerson.title, 'u'),
     });
     const emails = within(dialog).getByRole('textbox', {
       name: words.invite.emails,

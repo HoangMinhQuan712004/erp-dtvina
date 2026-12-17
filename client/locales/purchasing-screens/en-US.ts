@@ -30,6 +30,94 @@ export const purchasingScreens = {
     waitingBill: 'To bill',
     billed: 'Billed',
   },
+  invoice: {
+    facts: {
+      receipt: 'Receipt',
+      order: 'Purchase order',
+    },
+    make: 'Create invoice',
+    commandFailed: 'That did not work.',
+    columns: {
+      receipt: 'Receipt',
+      orderRate: 'Price on order',
+      received: 'Received',
+      missing: 'Not arrived',
+      enough: 'Complete',
+    },
+    cash: {
+      title: 'Paying {{supplier}} 5 million or more in cash on {{date}}',
+      text: '{{vat}} of VAT cannot be deducted and {{cost}} is not a deductible expense. Pay through the bank to keep them.',
+    },
+    price: {
+      title: '{{name}} costs more than on the order, {{amount}} more.',
+      titleMore:
+        '{{name}} and {{others}} more rows cost more than on the order, {{amount}} more.',
+      text: 'Confirming makes the company pay the invoice price.',
+      useOrder: 'Use the order price',
+    },
+    short: {
+      legend: 'Missing goods',
+      question: '{{items}} did not reach the warehouse. What now?',
+      await: {
+        title: 'Wait for the rest',
+        text: 'Owe {{amount}}. What is missing is listed as on the way.',
+        plain:
+          'Owe the invoice in full. What is missing is listed as on the way.',
+      },
+      supplierAdjusts: {
+        title: 'Supplier will correct the invoice',
+        text: 'Record {{amount}} as owed. The adjusting invoice takes off the tax later.',
+        plain:
+          'Nothing is owed for the missing part. The adjusting invoice takes off the tax later.',
+      },
+      unknown: {
+        title: 'Cause unknown',
+        text: 'Owe {{amount}}. The missing part waits to be settled.',
+        plain: 'Owe the invoice in full. The missing part waits to be settled.',
+      },
+    },
+    adjust: {
+      title: 'Waiting for the adjusting invoice',
+      text: 'Enter the adjusting invoice when it arrives.',
+      await: 'Wait for the rest',
+      enter: 'Enter adjusting invoice',
+    },
+    way: {
+      draftTitle: 'Not in stock yet: goods on the way',
+      title: 'Goods on the way',
+      receive: 'Receive goods',
+    },
+    pay: {
+      title: 'Payment',
+      now: 'Pay now',
+      source: 'Paid from',
+      cash: 'Cash',
+      whole: 'Left empty, {{amount}} is paid in full',
+      action: 'Pay',
+    },
+    status: {
+      awaitingAdjustment: 'Waiting for adjusting invoice',
+      onWay: 'Goods on the way',
+    },
+    sources: {
+      take: 'Take from receipts',
+      add: 'Add to invoice',
+      eyebrow: 'Documents not invoiced',
+      hint: 'Choose one or more documents of this supplier.',
+      receipt: 'Purchase receipt',
+      order: 'Purchase order',
+    },
+    tabs: {
+      dueWeek: 'Due this week',
+      awaiting: 'Awaiting adjustment',
+    },
+    due: {
+      past: '{{count}} days overdue',
+      today: 'due today',
+      tomorrow: 'tomorrow',
+      left: '{{count}} days left',
+    },
+  },
   details: {
     goods: 'Goods',
     money: 'Price and tax',

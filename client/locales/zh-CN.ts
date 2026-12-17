@@ -11,9 +11,11 @@ import * as stockCore from './stock-core/zh-CN.js';
 import { features } from './features/zh-CN.js';
 import { purchasing } from './purchasing/zh-CN.js';
 import * as purchasingDocuments from './purchasing-documents/zh-CN.js';
+import * as purchasingInvoices from './purchasing-invoices/zh-CN.js';
 import { stockUi } from './stock-ui/zh-CN.js';
 import { stockVouchers } from './stock-vouchers/zh-CN.js';
 import { stockReports } from './stock-reports/zh-CN.js';
+import { purchasingPay } from './purchasing-pay/zh-CN.js';
 import { purchasingScreens } from './purchasing-screens/zh-CN.js';
 import { stockScreens } from './stock-screens/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
@@ -67,6 +69,7 @@ import * as listToolbar from './list-toolbar/zh-CN.js';
 import * as catalogList from './catalog-list/zh-CN.js';
 import { catalogWords } from './catalog-words/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
+import * as fxBooks from './fx-books/zh-CN.js';
 import * as printWords from './print/zh-CN.js';
 import { moduleMap } from './module-map/zh-CN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/zh-CN.js';
@@ -268,6 +271,7 @@ const zhCN: AppResource = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  purchasingPay,
   purchasingScreens,
   stockScreens,
   stockUi,
@@ -915,6 +919,7 @@ const zhCN: AppResource = {
   auditBooks: accountingB16P2.auditBooks,
   analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
+  fxBooks: fxBooks.messages,
   addE2: accountingAddE2.addE2,
   accountingDocument: {
     ledger: {
@@ -1059,7 +1064,7 @@ const zhCN: AppResource = {
       },
       purchasing: {
         title: '采购',
-        description: '供应商和供应商分组。',
+        description: '采购订单、收货、发票、付款和供应商欠款。',
       },
     },
     ...accountingDimension.catalogScreens,
@@ -1701,6 +1706,8 @@ const zhCN: AppResource = {
       dilutiveAdjustment: '稀释每股收益的利润调整',
       autoCreated: '自动创建',
       paymentTerms: '付款条款模板',
+      debtInCurrency: '{{currency}} 欠款',
+      debtTotal: '欠款折合越南盾',
       releaseDate: '暂停至',
       isFrozen: '冻结',
       relatedParty: '关联方',
@@ -2177,6 +2184,7 @@ const zhCN: AppResource = {
       ...stockCore.errors,
       ...purchasing.errors,
       ...purchasingDocuments.errors,
+      ...purchasingInvoices.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -2459,6 +2467,7 @@ const zhCN: AppResource = {
       ACTION_DENIED: '您无权对此单据执行此操作。',
       GROUP_NOT_EDITABLE: '编辑此字段需要其信息组为"查看和编辑"。',
       FIELD_NOT_ALLOWED: '不能使用此字段。',
+      FOREIGN_CURRENCY_OFF: '公司未使用外币，只能用本位币记录。',
       INVALID_VALUE: '值无效。',
       NOT_EDITABLE: '只有草稿或被退回的单据可以编辑或删除。',
       NOT_CANCELLABLE: '此状态的单据不能作废。',
@@ -3310,6 +3319,7 @@ const zhCN: AppResource = {
         isCashOrNonTradeDiscount: '现金或非贸易折扣',
         isDebitNote: '借项通知单',
         isOpening: '期初',
+        cashConfirmed: '已确认现金付款',
         isPaid: '立即付款',
         isReturn: '退货',
         isImport: '进口货物',
@@ -3356,6 +3366,7 @@ const zhCN: AppResource = {
         returnAgainst: '退货原发票',
         ...accountingB14.invoiceFields,
         ...catalogMasters.invoiceFields,
+        ...purchasingInvoices.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
         ...accountingB20Ui.invoiceFields,
@@ -3485,6 +3496,10 @@ const zhCN: AppResource = {
         chequeNo: '银行单据号',
         chequeDate: '银行单据日期',
         expectedDeliveryDate: '预计交付日期',
+        paymentSource: '付款来源',
+        purchaseDiscount: '现金折扣',
+        cashWarning: '已确认现金支付',
+        payeeName: '收款人',
         remarks: '备注',
         bank: '银行',
         bankAccountNo: '银行账号',

@@ -110,6 +110,8 @@ function world(
       name: `Máy bơm ${mark}`,
       uom,
       itemGroup,
+      // Goods that wait for their receipt are entered by it (`purchasing-invoice-goods.test.ts`); here the invoice enters them.
+      isStockItem: false,
     });
     const names = new Map(
       Object.entries(acc).map(([number, id]) => [id, number]),

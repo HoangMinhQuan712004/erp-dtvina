@@ -363,7 +363,8 @@ describe('the four groups of System settings', () => {
     for (const [group, id] of [
       ['system', 'erp.systemSettings'],
       ['selling', 'accounting.settings'],
-      ['buying', 'accounting.settings'],
+      // Mua hàng's own item since edc7119b.
+      ['buying', 'purchasing.settings'],
       ['stock', 'stock.settings'],
     ] as const) {
       const name = `general${group[0]!.toUpperCase()}${group.slice(1)}Settings`;

@@ -43,7 +43,8 @@ export const messages = {
   },
   export: '导出 Excel',
   sort: {
-    balanceHidden: '当前按“{{column}}”排序，累计余额已隐藏：只有按日期排列时余额才正确。',
+    balanceHidden:
+      '当前按“{{column}}”排序，累计余额已隐藏：只有按日期排列时余额才正确。',
     backToDate: '恢复按日期排序',
   },
   generalLedger: {
@@ -63,11 +64,13 @@ export const messages = {
   },
   agingReceivable: {
     title: '应收账龄',
-    description: '客户还欠我们多少、欠了多久，按逾期天数分段。用于判断先催哪笔款。',
+    description:
+      '客户还欠我们多少、欠了多久，按逾期天数分段。用于判断先催哪笔款。',
   },
   agingPayable: {
     title: '应付账龄',
-    description: '我们还欠供应商多少、欠了多久，按逾期天数分段。用于判断先付哪笔款。',
+    description:
+      '我们还欠供应商多少、欠了多久，按逾期天数分段。用于判断先付哪笔款。',
   },
   taxStatement: {
     title: '按税率开列的发票清单',
@@ -95,6 +98,7 @@ export const messages = {
     emptyTitle: '没有欠款',
     emptyText: '在当前筛选下，{{date}} 没有未结清的款项。',
     cols: {
+      original: '原币',
       type: '凭证类型',
       group: '分组',
       territory: '区域',
@@ -279,7 +283,8 @@ export const messages = {
     cancelled: '已作废的凭证',
   },
   rows: {
-    dimensionsNeedLines: '按凭证分组时不显示每行的项目和维度；取消分组后才会显示。',
+    dimensionsNeedLines:
+      '按凭证分组时不显示每行的项目和维度；取消分组后才会显示。',
     opening: '期初余额',
     total: '本期发生额',
     closing: '期末余额',

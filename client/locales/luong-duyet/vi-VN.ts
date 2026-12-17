@@ -120,7 +120,7 @@ const luongDuyet = {
     delete: 'Xoá',
     left: 'Sang trái',
     right: 'Sang phải',
-    moveInto: 'Chuyển vào nhánh…',
+    moveInto: 'Chuyển vào nhánh',
   },
   step: {
     untitled: 'Bước {{n}}',
@@ -169,7 +169,7 @@ const luongDuyet = {
     label: 'Từ chối thì chuyển về',
     submitter: 'Người lập',
     previous: 'Bước ngay trước',
-    step: 'Một bước ở trên…',
+    step: 'Một bước ở trên',
     which: 'Bước nào',
     choose: 'Để người từ chối chọn',
     end: 'Kết thúc, chứng từ huỷ',
@@ -481,7 +481,7 @@ const luongDuyet = {
     contextDraft: 'Luồng duyệt: {{title}}, bản đang sửa',
     tooBig: 'Sơ đồ quá lớn để gửi cho AI.',
     drawn: 'AI đã vẽ lên sơ đồ, chưa lưu',
-    menu: 'Tả bằng lời…',
+    menu: 'Tả bằng lời',
     at: {
       start: 'ngay sau khi người lập gửi duyệt',
       branch: 'đầu nhánh "{{branch}}" của "{{fork}}"',

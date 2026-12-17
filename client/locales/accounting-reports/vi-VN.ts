@@ -102,6 +102,7 @@ export const messages = {
     emptyText:
       'Ngày {{date}} không còn khoản nào chưa thanh toán với các bộ lọc này.',
     cols: {
+      original: 'Nguyên tệ',
       type: 'Loại chứng từ',
       group: 'Nhóm',
       territory: 'Khu vực',

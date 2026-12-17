@@ -171,7 +171,13 @@ export function world(app: Application, testApp: Parameters<typeof signIn>[0]): 
     const mark = randomUUID().slice(0, 6);
     const uom = await create(admin, 'uom', { name: `Cái ${mark}` });
     const itemGroup = await create(admin, 'itemGroup', { name: `Nhóm ${mark}` });
-    const item = await create(admin, 'item', { name: `Bút ${mark}`, uom, itemGroup });
+    const item = await create(admin, 'item', {
+      name: `Bút ${mark}`,
+      uom,
+      itemGroup,
+      // About the books, not stock: a stock item billed with no warehouse would be goods on their way.
+      isStockItem: false,
+    });
     const customer = await create(admin, 'customer', { name: 'Khách USD' });
     return { admin, stranger, acc: { ...acc, '1131': receivable, '1111': cash, '32': gain, '45': loss }, customer, item, receivable, cash };
   })();

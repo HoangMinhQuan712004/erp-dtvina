@@ -252,6 +252,7 @@ const enUS = {
       signStamp: '(Signature, full name, stamp)',
     },
     columns: {
+      original: 'Original currency',
       noteRef: 'Notes',
       referenceNo: 'Reference no.',
       code: 'Code',
@@ -468,6 +469,8 @@ const enUS = {
       assetRegister: 'Fixed asset register',
       assetDepreciationLedger: 'Asset depreciation ledger',
       assetBalances: 'Asset depreciations and balances',
+      foreignPartyBook: 'Settlements with buyers (sellers) in foreign currency',
+      foreignPaymentBook: 'Settlements in foreign currency',
       generalLedger: 'General ledger',
       partyLedger: 'Party ledger',
       trialBalance: 'Trial balance',

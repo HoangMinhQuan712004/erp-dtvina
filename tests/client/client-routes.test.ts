@@ -1024,6 +1024,39 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     name: 'accountingLedgerMergesRecord',
     authorizedAs: 'composite:doc.ledgerMerge',
   },
+  // The two books of settlements in a foreign currency and the documents they open in place.
+  {
+    name: 'accountingForeignPartyBook',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingForeignPartyBookJournalEntry',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingForeignPartyBookPurchaseInvoice',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingForeignPartyBookSalesInvoice',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingForeignPaymentBook',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingForeignPaymentBookJournalEntry',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingForeignPaymentBookPurchaseInvoice',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingForeignPaymentBookSalesInvoice',
+    authorizedAs: 'settings:accounting.reports',
+  },
   { name: 'purchasing', authorizedAs: null },
   { name: 'purchaseInvoices', authorizedAs: 'composite:doc.purchaseInvoice' },
   {
@@ -1033,6 +1066,31 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   {
     name: 'purchaseInvoicesRecord',
     authorizedAs: 'composite:doc.purchaseInvoice',
+  },
+  // Purchase orders and receipts (edc7119b).
+  {
+    name: 'purchaseOrders',
+    authorizedAs: 'composite:doc.purchaseOrder',
+  },
+  {
+    name: 'purchaseOrdersNew',
+    authorizedAs: 'composite:doc.purchaseOrder',
+  },
+  {
+    name: 'purchaseOrdersRecord',
+    authorizedAs: 'composite:doc.purchaseOrder',
+  },
+  {
+    name: 'purchaseReceipts',
+    authorizedAs: 'composite:doc.purchaseReceipt',
+  },
+  {
+    name: 'purchaseReceiptsNew',
+    authorizedAs: 'composite:doc.purchaseReceipt',
+  },
+  {
+    name: 'purchaseReceiptsRecord',
+    authorizedAs: 'composite:doc.purchaseReceipt',
   },
   { name: 'purchasingSuppliers', authorizedAs: 'composite:doc.supplier' },
   { name: 'purchasingSuppliersNew', authorizedAs: 'composite:doc.supplier' },
@@ -1123,7 +1181,8 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'fundsHome', authorizedAs: null },
   {
     name: 'generalBuyingSettings',
-    authorizedAs: 'settings:accounting.settings',
+    // Mua hàng's own item since edc7119b (migration 202612170200): it works with Kế toán off.
+    authorizedAs: 'settings:purchasing.settings',
   },
   {
     name: 'generalStockSettings',

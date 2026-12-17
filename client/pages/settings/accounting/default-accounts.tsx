@@ -10,9 +10,10 @@ import {
   type GroupIndexItem,
 } from '#components/settings-form';
 
+import { useFeatureOff } from '#lib/features';
 import { companyBody } from './company-body.js';
 import { useCompanyRows } from './company-rows.js';
-import { DEFAULT_ACCOUNT_GROUPS, LINK_KINDS } from './fields.js';
+import { DEFAULT_ACCOUNT_GROUPS, LINK_KINDS, openGroups } from './fields.js';
 import { FormFrame } from './form-frame.js';
 import { AccountingSettingsPage } from './frame.js';
 import { optionText } from './link-value.js';
@@ -58,7 +59,11 @@ export default function AccountingDefaultAccountsPage(): ReactElement {
       pickedRef.current[field] = option;
     },
   });
-  const indexItems: GroupIndexItem[] = DEFAULT_ACCOUNT_GROUPS.map((group) => {
+  const groups = openGroups(
+    DEFAULT_ACCOUNT_GROUPS,
+    useFeatureOff('foreignCurrency'),
+  );
+  const indexItems: GroupIndexItem[] = groups.map((group) => {
     const changed = group.rows.filter((row) => form.changed(row)).length;
     const errors = group.rows.filter(
       (row) => form.error(row) !== undefined,
@@ -82,12 +87,12 @@ export default function AccountingDefaultAccountsPage(): ReactElement {
               <GroupIndex
                 groups={indexItems}
                 footer={t('accounting.defaultAccounts.footerIndex', {
-                  count: FIELDS.length,
+                  count: groups.flatMap((group) => group.rows).length,
                 })}
               />
             }
           >
-            {DEFAULT_ACCOUNT_GROUPS.map((group) => (
+            {groups.map((group) => (
               <SettingsGroup
                 key={group.id}
                 id={`default-accounts-group-${group.id}`}

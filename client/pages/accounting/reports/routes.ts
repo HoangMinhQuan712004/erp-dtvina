@@ -17,7 +17,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { FINANCIAL_REPORT_GROUPS, GROSS_NET_ROUTE } from '../financial/routes.js';
+import {
+  FINANCIAL_REPORT_GROUPS,
+  GROSS_NET_ROUTE,
+} from '../financial/routes.js';
 import { ASSET_REPORT_GROUP } from '../asset-reports/routes.js';
 
 type Loader = () => Promise<{ default: () => React.ReactElement }>;
@@ -49,7 +52,12 @@ export const REPORT_ROUTE_NAMES = {
 
 export const vouchers = (
   name: string,
-): readonly { name: string; path: string; titleKey: string; load: Loader }[] => [
+): readonly {
+  name: string;
+  path: string;
+  titleKey: string;
+  load: Loader;
+}[] => [
   {
     name: `${name}SalesInvoice`,
     path: 'sales-invoices/:id',
@@ -219,7 +227,10 @@ export const VAT_RETURN_ROUTE = analysis(
   'reports/vat-return',
   'vatReturn.menu',
   FileCheck2,
-  () => import('../vat-return/vat-return-page.js').then((m) => ({ default: m.VatReturnPage })),
+  () =>
+    import('../vat-return/vat-return-page.js').then((m) => ({
+      default: m.VatReturnPage,
+    })),
   true,
 );
 export const DAY_BOOK_ROUTE = analysis(
@@ -227,7 +238,10 @@ export const DAY_BOOK_ROUTE = analysis(
   'reports/day-book',
   'auditBooks.dayBook.menu',
   ListOrdered,
-  () => import('../audit/day-book-page.js').then((m) => ({ default: m.DayBookPage })),
+  () =>
+    import('../audit/day-book-page.js').then((m) => ({
+      default: m.DayBookPage,
+    })),
   true,
 );
 export const AUDIT_ROUTE = analysis(
@@ -235,7 +249,8 @@ export const AUDIT_ROUTE = analysis(
   'reports/audit-books',
   'auditBooks.audit.menu',
   ShieldAlert,
-  () => import('../audit/audit-page.js').then((m) => ({ default: m.AuditPage })),
+  () =>
+    import('../audit/audit-page.js').then((m) => ({ default: m.AuditPage })),
   true,
 );
 export const DIMENSION_BALANCE_ROUTE = analysis(
@@ -243,7 +258,10 @@ export const DIMENSION_BALANCE_ROUTE = analysis(
   'reports/dimension-balance',
   'analysis.dimensionBalance.menu',
   Layers3,
-  () => import('../analysis/dimension-balance-page.js').then((m) => ({ default: m.DimensionBalancePage })),
+  () =>
+    import('../analysis/dimension-balance-page.js').then((m) => ({
+      default: m.DimensionBalancePage,
+    })),
   false,
 );
 export const PROFITABILITY_ROUTE = analysis(
@@ -251,7 +269,10 @@ export const PROFITABILITY_ROUTE = analysis(
   'reports/profitability',
   'analysis.profitability.menu',
   TrendingUp,
-  () => import('../analysis/profitability-page.js').then((m) => ({ default: m.ProfitabilityPage })),
+  () =>
+    import('../analysis/profitability-page.js').then((m) => ({
+      default: m.ProfitabilityPage,
+    })),
   false,
 );
 export const RATIOS_ROUTE = analysis(
@@ -259,7 +280,10 @@ export const RATIOS_ROUTE = analysis(
   'reports/ratios',
   'analysis.ratios.menu',
   Percent,
-  () => import('../analysis/ratios-page.js').then((m) => ({ default: m.RatiosPage })),
+  () =>
+    import('../analysis/ratios-page.js').then((m) => ({
+      default: m.RatiosPage,
+    })),
   false,
 );
 export const PARTY_SUMMARY_ROUTE = analysis(
@@ -267,8 +291,35 @@ export const PARTY_SUMMARY_ROUTE = analysis(
   'reports/party-summary',
   'analysis.partySummary.menu',
   UsersRound,
-  () => import('../analysis/party-summary-page.js').then((m) => ({ default: m.PartySummaryPage })),
+  () =>
+    import('../analysis/party-summary-page.js').then((m) => ({
+      default: m.PartySummaryPage,
+    })),
   false,
+);
+
+/** S32-DN and S13-DNN, S33-DN and S14-DNN: the books of settlements in a foreign currency. */
+export const FOREIGN_PARTY_BOOK_ROUTE = analysis(
+  'accountingForeignPartyBook',
+  'reports/foreign-party-book',
+  'fxBooks.party.menu',
+  BookOpenText,
+  () =>
+    import('../fx-books/page.js').then((m) => ({
+      default: m.ForeignPartyBookPage,
+    })),
+  true,
+);
+export const FOREIGN_PAYMENT_BOOK_ROUTE = analysis(
+  'accountingForeignPaymentBook',
+  'reports/foreign-payment-book',
+  'fxBooks.payment.menu',
+  BookOpenText,
+  () =>
+    import('../fx-books/page.js').then((m) => ({
+      default: m.ForeignPaymentBookPage,
+    })),
+  true,
 );
 
 /**
@@ -281,13 +332,25 @@ export const ACCOUNTING_REPORT_GROUPS: readonly AppClientRouteDefinition[] = [
   {
     name: 'accountingBookReports',
     navigation: { title: 'analysis.groups.books' },
-    children: [GENERAL_LEDGER_ROUTE, TRIAL_BALANCE_ROUTE, DAY_BOOK_ROUTE, AUDIT_ROUTE],
+    children: [
+      GENERAL_LEDGER_ROUTE,
+      TRIAL_BALANCE_ROUTE,
+      DAY_BOOK_ROUTE,
+      AUDIT_ROUTE,
+    ],
   },
   // "Receivables & Payables".
   {
     name: 'accountingPartyReports',
     navigation: { title: 'analysis.groups.party' },
-    children: [AGING_RECEIVABLE_ROUTE, AGING_PAYABLE_ROUTE, PARTY_LEDGER_ROUTE, PARTY_SUMMARY_ROUTE],
+    children: [
+      AGING_RECEIVABLE_ROUTE,
+      AGING_PAYABLE_ROUTE,
+      PARTY_LEDGER_ROUTE,
+      PARTY_SUMMARY_ROUTE,
+      FOREIGN_PARTY_BOOK_ROUTE,
+      FOREIGN_PAYMENT_BOOK_ROUTE,
+    ],
   },
   // "Tax & Compliance".
   {

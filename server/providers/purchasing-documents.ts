@@ -1,4 +1,7 @@
+import { loggingToken } from '@nocobase/app-server/logging';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import type { ScheduleExecutor } from '@nocobase/jobs';
 import type { Application } from '@nocobase/app-server/application';
 import { ServiceProvider } from '@nocobase/service-provider';
 
@@ -7,10 +10,20 @@ import { advancePaidOf, ADVANCE_TABLE } from '../accounting/ledger-sql.js';
 import { numberOf } from '../accounting/posting-math.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { text } from '../accounting/records.js';
-import { accountingServiceToken } from '../accounting/service.js';
+import { useInvoicePostingHooks } from '../accounting/invoice-build.js';
+import { useAllocationListener } from '../accounting/payments.js';
+import {
+  cashLossHooks,
+  cashLossReceipts,
+  syncPaymentSuppliers,
+} from '../purchasing/cash-hooks.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
-import { featuresServiceToken } from '../features/service.js';
+import { purchasingDeps } from '../purchasing/deps.js';
+import { goodsHooks } from '../purchasing/invoice-hooks.js';
+import { runTransit } from '../purchasing/transit.js';
+import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import { processEngineToken } from '../process/engine.js';
 import {
   PURCHASE_ORDER,
   PURCHASE_RECEIPT,
@@ -25,7 +38,6 @@ import {
   receiptRules,
   receiptVoucher,
 } from '../purchasing/receipt.js';
-import type { PurchasingDeps } from '../purchasing/shared.js';
 import { registerStockVoucherType, useStockGlComposer } from '../stock/gl.js';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
 
@@ -42,6 +54,37 @@ const APPROVED = ['approved', 'active', 'paused', 'completed', 'closed'];
 export default class PurchasingDocumentsProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/purchasing-documents';
   private readonly releases: (() => void)[] = [];
+  private transitJob?: ScheduleExecutor;
+
+  /**
+   * Its own job, not one of the accounting jobs: goods on their way are entered with Kế toán off too. A second run, or a
+   * second process, finds them entered.
+   */
+  override async start(): Promise<void> {
+    const container = this.app.container;
+    if (!container.has(jobExecutorServiceToken)) return;
+    const database = container.resolve(databaseManagerToken);
+    const posting = container.resolve(postingServiceToken);
+    this.transitJob = container
+      .resolve(jobExecutorServiceToken)
+      .getScheduleExecutor('erp2.purchasing');
+    await this.transitJob.addJob({
+      name: 'goodsInTransit',
+      options: { cron: '30 0 * * *', tz: NUMBERING_TIME_ZONE },
+      payload: {},
+      execute: async () => {
+        const result = await runTransit(database.connection(), posting);
+        if (!container.has(loggingToken)) return;
+        const logger = container.resolve(loggingToken).getLogger('purchasing');
+        for (const one of result.refused)
+          logger.warn(
+            { invoice: one.invoice, error: (one.error as Error).message },
+            'goods in transit not entered',
+          );
+      },
+    });
+    await this.transitJob.setup();
+  }
 
   override async boot(): Promise<void> {
     const container = this.app.container;
@@ -49,15 +92,10 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
     const documents = container.resolve(documentServiceToken);
     const posting = container.resolve(postingServiceToken);
     const stock = container.resolve(stockLedgerServiceToken);
-    const deps: PurchasingDeps = {
-      connection: () => container.resolve(databaseManagerToken).connection(),
-      closed: async (tx) =>
-        container.has(featuresServiceToken)
-          ? container.resolve(featuresServiceToken).closed(tx)
-          : new Set(),
-      holdsRole: (userId, role) =>
-        container.resolve(accountingServiceToken).holdsRole(userId, role),
-    };
+    const deps = purchasingDeps(container);
+    const cash = { posting: () => posting, stock: () => stock };
+    const losses = cashLossHooks(cash);
+    const receipts = cashLossReceipts(cash);
     for (const type of purchasingDocumentTypes(orderStep, {
       postingDate: 'postingDate',
       // A difference of half a unit is the round-off of the money, as the invoices say.
@@ -73,11 +111,32 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
       documents.useRules(PURCHASE_ORDER, orderRules(deps)),
       documents.useRules(PURCHASE_RECEIPT, receiptRules(deps)),
       useStockGlComposer(PURCHASE_RECEIPT, receiptComposer()),
+      useStockGlComposer('purchaseInvoice', { ownEntries: true }),
+      // Before the goods are taken back the rows of value standing on them go.
+      useInvoicePostingHooks(losses.before),
+      useInvoicePostingHooks(
+        goodsHooks(
+          { ...deps, stock: () => stock },
+          () =>
+            container.has(processEngineToken)
+              ? container.resolve(processEngineToken)
+              : null,
+          () => posting,
+        ),
+      ),
+      // After the goods are in: what cash takes from this invoice, and from others of its day.
+      useInvoicePostingHooks(losses.after),
       registerStockVoucherType(posting, stock, {
         type: PURCHASE_RECEIPT,
-        load: (tx, id) => receiptVoucher(tx, id),
-        beforeCancel: beforeReceiptCancel,
-        after: afterReceiptStep,
+        load: (tx, id) => receiptVoucher(tx, id, posting),
+        beforeCancel: async (tx, id) => {
+          await receipts.beforeCancel(tx, id);
+          await beforeReceiptCancel(tx, id);
+        },
+        after: async (tx, step) => {
+          await afterReceiptStep(tx, step, posting);
+          await receipts.after(tx, step.id);
+        },
       }),
     );
     if (container.has(journalReferencesToken))
@@ -90,10 +149,25 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
     this.releases.push(
       posting.usePostListener((tx, voucher) => writeAdvancePaid(tx, voucher)),
       posting.useCancelListener((tx, voucher) => writeAdvancePaid(tx, voucher)),
+      // Paying in cash, cancelling such a payment, or moving one onto an invoice by hand.
+      posting.usePostListener((tx, voucher) =>
+        voucher.type === 'paymentEntry'
+          ? syncPaymentSuppliers(tx, cash, [voucher.id], voucher.actorId)
+          : Promise.resolve(),
+      ),
+      posting.useCancelListener((tx, voucher) =>
+        voucher.type === 'paymentEntry'
+          ? syncPaymentSuppliers(tx, cash, [voucher.id], voucher.actorId)
+          : Promise.resolve(),
+      ),
+      useAllocationListener((tx, ids) =>
+        syncPaymentSuppliers(tx, cash, ids, null),
+      ),
     );
   }
 
   override async shutdown(): Promise<void> {
+    await this.transitJob?.shutdown();
     for (const release of this.releases.splice(0).reverse()) release();
   }
 }

@@ -127,22 +127,22 @@ const technical = {
       },
       actions: {
         unlock: 'Mở khoá',
-        unlockAndLink: 'Mở khoá, gửi link đặt mật khẩu',
-        link: 'Gửi link đặt mật khẩu',
+        unlockAndLink: 'Mở khoá, gửi liên kết đặt mật khẩu',
+        link: 'Gửi liên kết đặt mật khẩu',
         invite: 'Gửi lời mời mới',
       },
       noAction: 'Bạn không làm được việc này ở đây',
       toast: {
         unlocked: '{{name}} đã đăng nhập lại được',
         linkRequested:
-          'Đã chuyển yêu cầu gửi link đặt mật khẩu cho {{name}}. Thư có tới nơi hay không còn tuỳ dịch vụ gửi thư.',
+          'Đã chuyển yêu cầu gửi liên kết đặt mật khẩu cho {{name}}. Thư có tới nơi hay không còn tuỳ dịch vụ gửi thư.',
         unlockedAndRequested:
-          '{{name}} đã đăng nhập lại được và yêu cầu gửi link đặt mật khẩu đã được chuyển đi. Thư có tới nơi hay không còn tuỳ dịch vụ gửi thư.',
+          '{{name}} đã đăng nhập lại được và yêu cầu gửi liên kết đặt mật khẩu đã được chuyển đi. Thư có tới nơi hay không còn tuỳ dịch vụ gửi thư.',
         invited: 'Đã gửi lời mời mới cho {{name}}',
         inviteNotSent:
-          'Lời mời của {{name}} đã được làm mới nhưng thư chưa gửi được. Hãy chép link ở Lời mời.',
+          'Lời mời của {{name}} đã được làm mới nhưng thư chưa gửi được. Hãy chép liên kết ở Lời mời.',
         linkUnavailable:
-          'Chưa gửi được link đặt mật khẩu. Còn thiếu: {{missing}}',
+          'Chưa gửi được liên kết đặt mật khẩu. Còn thiếu: {{missing}}',
         failed: 'Việc chưa làm được. Hãy thử lại.',
       },
     },
@@ -166,7 +166,7 @@ const technical = {
       newAccounts: 'Tài khoản mới',
       invitedOnly: 'Chỉ quản trị mời',
       forgot: 'Quên mật khẩu',
-      forgotOn: 'Gửi link qua email',
+      forgotOn: 'Gửi liên kết qua email',
       forgotOff: 'Chưa chạy',
       session: 'Tự đăng xuất',
       sessionValue_one: 'Sau {{count}} ngày',

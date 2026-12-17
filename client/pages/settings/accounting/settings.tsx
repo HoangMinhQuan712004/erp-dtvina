@@ -35,9 +35,11 @@ import { useRoleNames, useTitle } from '../permissions/data.js';
 import { ageingRangeIsValid } from './ageing.js';
 import { companyBody } from './company-body.js';
 import { useCompanyRows } from './company-rows.js';
+import { useFeatureOff } from '#lib/features';
 import {
   COMPANY_ROWS_IN_SETTINGS,
   SETTINGS_GROUPS,
+  openGroups,
   type FieldGroup,
 } from './fields.js';
 import { RoleField } from './form.js';
@@ -320,6 +322,7 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
       },
     },
   );
+  const noForeign = useFeatureOff('foreignCurrency');
   const companyRowFor = useCompanyRows(form, {
     fields: COMPANY_ROWS_IN_SETTINGS,
   });
@@ -622,7 +625,8 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
         ? error(TAX_ITEM) !== undefined || error(TAX_CHARGES) !== undefined
         : error(row) !== undefined,
     ).length;
-  const indexItems: GroupIndexItem[] = SETTINGS_GROUPS.map((group) => {
+  const groups = openGroups(SETTINGS_GROUPS, noForeign);
+  const indexItems: GroupIndexItem[] = groups.map((group) => {
     const changed = changedRows(group);
     const errors = errorRows(group);
     return {
@@ -634,10 +638,7 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
       ...(errors ? { errors } : {}),
     };
   });
-  const rowsTotal = SETTINGS_GROUPS.reduce(
-    (sum, group) => sum + group.rows.length,
-    0,
-  );
+  const rowsTotal = groups.reduce((sum, group) => sum + group.rows.length, 0);
 
   return (
     <AccountingSettingsPage>
@@ -659,7 +660,7 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
               />
             }
           >
-            {SETTINGS_GROUPS.map((group) => (
+            {groups.map((group) => (
               <SettingsGroup
                 key={group.id}
                 id={`settings-group-${group.id}`}

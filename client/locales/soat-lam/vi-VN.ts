@@ -15,7 +15,7 @@ export const soatLam = {
     paperAddress: 'Địa chỉ',
     paperPhone: 'Điện thoại',
     paperEmail: 'Email',
-    paperWebsite: 'Website',
+    paperWebsite: 'Trang web',
     paperTitle: 'HOÁ ĐƠN BÁN HÀNG',
     paperTitleStock: 'PHIẾU NHẬP KHO',
     paperNumber: 'Số HDBH-{{year}}-00412, ngày {{date}}',

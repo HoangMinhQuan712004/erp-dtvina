@@ -156,6 +156,8 @@ export const COMPANY_ACCOUNT_FIELDS: readonly string[] = [
   'writeOffAccount',
   'bankChargesAccount',
   'defaultDiscountAccount',
+  // The settlement discount a supplier gives (515); `defaultDiscountAccount` is the one given to customers (635).
+  'purchaseDiscountAccount',
   'roundOffAccount',
   'roundOffForOpening',
   // company.json `default_expense_account`, the account an invoice's expense line takes when the item names none; stage 1 by
@@ -219,6 +221,7 @@ export const DEFAULT_ACCOUNT_BY_FILE: readonly string[] = [
   'defaultIncomeAccount',
   'writeOffAccount',
   'bankChargesAccount',
+  'purchaseDiscountAccount',
   'exchangeGainAccount',
   'exchangeLossAccount',
   'unrealizedExchangeGainLossAccount',

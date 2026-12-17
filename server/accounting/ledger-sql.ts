@@ -4,6 +4,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { numberOf } from './posting-math.js';
+import { text } from './records.js';
 import { clearResultCache } from './reports/result-cache.js';
 import type { DimensionValues } from './posting-types.js';
 
@@ -56,7 +57,79 @@ export const insertPle = async (
 ): Promise<void> => {
   clearResultCache();
   await insertAll(await tx.client<Knex>(), PLE_TABLE, rows);
+  await moveOpenItems(tx, rows, 1);
 };
+
+/**
+ * `payable_open_items` (migration 202612180520): what is left on each voucher a supplier is owed on or paid ahead with, so the
+ * payables screens read the open ones and not the whole ledger. Every write of the payment ledger moves it: `insertPle` adds,
+ * and whoever delinks or deletes live rows calls {@link releaseOpenItems} with them. It only says which vouchers to add up; the
+ * figures shown are still summed from the ledger.
+ */
+export const OPEN_ITEMS_TABLE = 'payable_open_items';
+
+/** Call before or after live rows of the payment ledger are delinked or deleted, with those rows. */
+export const releaseOpenItems = async (
+  tx: DatabaseConnection,
+  rows: readonly PleRow[],
+): Promise<void> => moveOpenItems(tx, rows, -1);
+
+async function moveOpenItems(
+  tx: DatabaseConnection,
+  rows: readonly PleRow[],
+  sign: 1 | -1,
+): Promise<void> {
+  const sums = new Map<string, Record<string, unknown>>();
+  for (const row of rows) {
+    if (row.party_type !== 'supplier' || row.account_type !== 'payable')
+      continue;
+    // Rows written already delinked (the reversal of a cancel) never counted; rows read to be released are live.
+    if (sign === 1 && row.delinked && row.delinked !== '0') continue;
+    const key = {
+      party: String(row.party),
+      account_currency: text(row.account_currency) ?? '',
+      against_voucher_type: String(row.against_voucher_type),
+      against_voucher_no: String(row.against_voucher_no),
+    };
+    const id = Object.values(key).join('|');
+    const sum = sums.get(id) ?? { ...key, doc: 0, base: 0, is_open: true };
+    sum.doc =
+      numberOf(sum.doc) + sign * numberOf(row.amount_in_account_currency);
+    sum.base = numberOf(sum.base) + sign * numberOf(row.amount);
+    sums.set(id, sum);
+  }
+  if (!sums.size) return;
+  const knex = await tx.client<Knex>();
+  // In key order, so two postings that share vouchers take their rows in the same order.
+  const moved = [...sums]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, sum]) => ({
+      ...sum,
+      is_open: stillOpen(numberOf(sum.doc), numberOf(sum.base)),
+    }));
+  const total = (column: 'doc' | 'base') =>
+    knex.raw('?? + excluded.??', [`${OPEN_ITEMS_TABLE}.${column}`, column]);
+  for (let at = 0; at < moved.length; at += IN_BATCH)
+    await knex(OPEN_ITEMS_TABLE)
+      .insert(moved.slice(at, at + IN_BATCH))
+      .onConflict([
+        'party',
+        'account_currency',
+        'against_voucher_type',
+        'against_voucher_no',
+      ])
+      .merge({
+        doc: total('doc'),
+        base: total('base'),
+        is_open: knex.raw('(ABS(??) > 0.004 OR ABS(??) > 0.004)', [
+          total('doc'),
+          total('base'),
+        ]),
+      });
+}
+
+const stillOpen = (doc: number, base: number): boolean =>
+  Math.abs(doc) > 0.004 || Math.abs(base) > 0.004;
 
 /** A row of `advance_payment_ledger_entries` (accounting.md 2.3). */
 export type AdvanceRow = Record<string, unknown>;
@@ -97,6 +170,7 @@ export function glRow(values: {
     readonly financeBook: string | null;
     readonly postingDate?: string | null;
     readonly bankAccount?: string | null;
+    readonly only?: 'gl' | 'subledger' | null;
   };
   readonly postingDate: string;
   readonly fiscalYear: string | null;
@@ -138,6 +212,7 @@ export function glRow(values: {
     finance_book: line.financeBook,
     due_date: line.dueDate,
     is_cancelled: values.isCancelled,
+    outside_subledger: line.only === 'gl' && Boolean(line.party),
     transaction_currency: line.transactionCurrency,
     transaction_exchange_rate: line.transactionExchangeRate,
     debit_in_transaction_currency: line.debitInTransactionCurrency,
@@ -208,6 +283,7 @@ export async function delinkPleOf(
   voucherNo: string,
 ): Promise<void> {
   clearResultCache();
+  await releaseOpenItems(tx, await livePleOf(tx, voucherType, voucherNo));
   const knex = await tx.client<Knex>();
   await knex(PLE_TABLE)
     .where({ voucher_type: voucherType, voucher_no: voucherNo })

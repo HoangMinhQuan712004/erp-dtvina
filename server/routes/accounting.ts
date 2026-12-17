@@ -102,6 +102,7 @@ const CompanyInput = z
     defaultIncomeAccount: account,
     defaultExpenseAccount: account,
     defaultDiscountAccount: account,
+    purchaseDiscountAccount: account,
     defaultAdvanceReceivedAccount: account,
     defaultAdvancePaidAccount: account,
     // B17 (gd3-ngoai-te.md 3, 6): the exchange gain and loss accounts, the revaluation and the default finance book.
@@ -133,6 +134,7 @@ const CompanyInput = z
     enableItemWiseInventoryAccount: z.boolean(),
     defaultInTransitWarehouse: account,
     defaultWarehouse: account,
+    vatMethod: z.enum(['deduction', 'direct']),
     autoExchangeRateRevaluation: z.boolean(),
     autoErrFrequency: z.enum(['daily', 'weekly', 'monthly']).nullable(),
     submitErrJv: z.boolean(),

@@ -12,6 +12,7 @@ import { expect } from 'vitest';
 
 import { autoReconcileServiceToken } from '../../server/accounting/auto-reconcile.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { checkForeignBooks } from './accounting-fx-books-check.js';
 import {
   YEAR,
   amount,
@@ -74,6 +75,7 @@ export function fxMatrix(regime: 'TT99' | 'TT133', books: boolean): void {
       await takenAtApproval(book, 'paymentEntry');
       await provisionedDebt(book);
       await wholeLedger(book);
+      if (book.books) await checkForeignBooks(book);
     },
   );
 }

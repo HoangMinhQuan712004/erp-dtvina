@@ -1,5 +1,6 @@
 import { useDimensions } from '../dimensions/use-dimensions.js';
 import { useCurrencies } from '#hooks/use-currencies';
+import { useFeatureOff } from '#lib/features';
 import { useFinanceBookFilters } from '../reports/finance-book-filters.js';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -218,6 +219,7 @@ export function FinancialToolbar({
     ),
   });
 
+  const noForeign = useFeatureOff('foreignCurrency');
   const secondary: ReportFilter[] = [];
   if (kind !== 'b01' && !interim) {
     secondary.push({
@@ -500,8 +502,8 @@ export function FinancialToolbar({
         label: item.label,
       })),
     ];
-    options.push(
-      {
+    if (!noForeign)
+      options.push({
         key: 'presentationCurrency',
         label: t('financial.filters.presentationCurrency'),
         control: (
@@ -526,36 +528,35 @@ export function FinancialToolbar({
             onRemove={() => update({ presentationCurrency: '' })}
           />
         ),
-      },
-      {
-        key: 'groupByDimension',
-        label: t('financial.filters.groupByDimension'),
-        control: (
-          <SelectField
-            label={t('financial.filters.groupByDimension')}
-            value={filters.groupByDimension}
-            options={groups}
-            onChange={(value) =>
-              update({
-                groupByDimension: value,
-              })
-            }
-            className='sm:w-48'
-          />
-        ),
-        on: Boolean(filters.groupByDimension),
-        chips: (
-          <FilterChip
-            label={t('financial.filters.groupByChip')}
-            text={
-              groups.find((item) => item.value === filters.groupByDimension)
-                ?.label ?? ''
-            }
-            onRemove={() => update({ groupByDimension: '' })}
-          />
-        ),
-      },
-    );
+      });
+    options.push({
+      key: 'groupByDimension',
+      label: t('financial.filters.groupByDimension'),
+      control: (
+        <SelectField
+          label={t('financial.filters.groupByDimension')}
+          value={filters.groupByDimension}
+          options={groups}
+          onChange={(value) =>
+            update({
+              groupByDimension: value,
+            })
+          }
+          className='sm:w-48'
+        />
+      ),
+      on: Boolean(filters.groupByDimension),
+      chips: (
+        <FilterChip
+          label={t('financial.filters.groupByChip')}
+          text={
+            groups.find((item) => item.value === filters.groupByDimension)
+              ?.label ?? ''
+          }
+          onRemove={() => update({ groupByDimension: '' })}
+        />
+      ),
+    });
   }
   const changed =
     dateMode ||

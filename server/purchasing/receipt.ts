@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 
 import { readCompany } from '../accounting/company.js';
 import { ADVANCE_TABLE, PLE_TABLE } from '../accounting/ledger-sql.js';
+import type { PostingService } from '../accounting/posting.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import type {
   PostingBuildContext,
@@ -18,6 +19,14 @@ import { readSettingsGroup } from '../settings/erp-settings.js';
 import { nameNewBatch } from '../stock/entry.js';
 import { buildStockGl, type StockGlComposer } from '../stock/gl.js';
 import type { StockVoucher } from '../stock/ledger.js';
+import {
+  afterArrival,
+  arrivalParts,
+  arrivalTaxLines,
+  fillArrival,
+  settleArrival,
+} from './arrival.js';
+import { accountByNumber } from './invoice-goods.js';
 import { computeMoney, lineMoney, templateTaxes } from './money.js';
 import { storedOrderLines } from './order.js';
 import {
@@ -125,7 +134,9 @@ async function buildReceipt(
   header: Row,
   rows: Row[],
 ): Promise<Row> {
-  const out: Row = {};
+  // Rows of an invoice whose goods had not arrived take its supplier, price and rate.
+  const fromInvoice = await fillArrival(tx, header, rows);
+  const out: Row = { ...fromInvoice };
   const refs = await readOrderLines(tx, rows);
   const first = [...refs.values()][0]?.order;
   const supplierId = text(header.supplier) ?? text(first?.supplier);
@@ -225,7 +236,11 @@ async function buildReceipt(
           { number },
         );
       row.purchaseOrder = String(ref.order.id);
-    } else if (settings.poRequired === true && !closed.has('purchaseOrdering'))
+    } else if (
+      settings.poRequired === true &&
+      !closed.has('purchaseOrdering') &&
+      !text(row.purchaseInvoiceItem)
+    )
       refuse(
         'PURCHASING_PR_PO_REQUIRED',
         `${item.name}: make a purchase order first.`,
@@ -362,6 +377,7 @@ async function buildReceipt(
         if (
           settings.maintainSameRate === true &&
           settings.maintainSameRateAction !== 'warn' &&
+          !text(row.purchaseInvoiceItem) &&
           !rights.overrideRate &&
           Math.abs(rate - orderRate) > 10 ** -precisionOf(money.currency) / 2
         )
@@ -631,6 +647,7 @@ export async function provisionalValue(
 export async function receiptVoucher(
   tx: DatabaseConnection,
   id: string,
+  posting: PostingService,
 ): Promise<StockVoucher> {
   const record = await readReceipt(tx, id);
   const rows = await storedReceiptItems(tx, id);
@@ -726,6 +743,7 @@ export async function receiptVoucher(
   }
 
   const value = await settleValue(tx, record, rows);
+  await settleArrival(tx, posting, rows, value, postingDate);
   const items = await readItems(
     tx,
     rows.map((row) => String(row.itemCode)),
@@ -941,8 +959,25 @@ export const pendingReturn = (row: Row): number =>
 export async function afterReceiptStep(
   tx: DatabaseConnection,
   step: { readonly id: string; readonly cancelling: boolean },
+  posting: PostingService,
 ): Promise<void> {
   const rows = await storedReceiptItems(tx, step.id);
+  const record = await readReceipt(tx, step.id);
+  // Tax of an invoice dated after the goods arrived is entered on the invoice's day.
+  if (!step.cancelling)
+    for (const one of await arrivalTaxLines(
+      tx,
+      rows,
+      await payableAccount(tx, String(record.supplier)),
+      dateText(record.postingDate) ?? '',
+      true,
+    ))
+      await posting.postDeferredEntries(tx, {
+        type: 'purchaseReceipt',
+        id: step.id,
+        bookingDate: one.date,
+        lines: one.lines,
+      });
   await writeReceived(tx, orderIdsOf(rows));
   await writeReturnPending(tx, step.id, !step.cancelling);
   const knex = await tx.client<Knex>();
@@ -954,6 +989,7 @@ export async function afterReceiptStep(
     .set({ progressInvoiced: 0 })
     .where('id', '=', step.id)
     .execute();
+  await afterArrival(tx, posting, record, rows, step.cancelling);
 }
 
 /** A receipt an invoice took stays. */
@@ -966,11 +1002,19 @@ export async function beforeReceiptCancel(
     tx,
     orderIdsOf(rows).map((order) => docKey('purchaseOrder', order)),
   );
-  const invoiced = rows.filter((row) => numberOf(row.invoicedQty) > 0);
-  if (!invoiced.length) return;
-  const invoices = [
-    ...new Set(invoiced.flatMap((row) => text(row.purchaseInvoice) ?? [])),
-  ];
+  const billed = await tx.query
+    .selectFrom('purchaseInvoiceItems')
+    .innerJoin(
+      'purchaseInvoices',
+      'purchaseInvoices.id',
+      'purchaseInvoiceItems.documentId',
+    )
+    .select(['purchaseInvoices.id as id'])
+    .where('purchaseInvoiceItems.purchaseReceipt', '=', id)
+    .where('purchaseInvoices.status', 'in', ['approved', 'active', 'completed'])
+    .execute<Row>();
+  if (!billed.length) return;
+  const invoices = [...new Set(billed.map((row) => String(row.id)))];
   const numbers = invoices.length
     ? (
         await tx.query
@@ -1049,6 +1093,11 @@ async function surplusAccount(tx: DatabaseConnection): Promise<string> {
 /** The other side of the stock entries of a receipt: the supplier's payable; a surplus of unknown cause, 3381. */
 export function receiptComposer(): StockGlComposer {
   return {
+    // A receipt from invoices enters 151 and tax besides the stock entries: a repost leaves them alone.
+    ownEntries: async (tx, voucher) =>
+      (await storedReceiptItems(tx, voucher.id)).some((row) =>
+        text(row.purchaseInvoiceItem),
+      ),
     counterAccount: async (tx, voucher) => {
       const record = await readReceipt(tx, voucher.id);
       return payableAccount(tx, String(record.supplier));
@@ -1059,6 +1108,16 @@ export function receiptComposer(): StockGlComposer {
         .selectAll()
         .where('id', '=', String(ledger.voucherDetailNo))
         .executeTakeFirst<Row>();
+      if (text(row?.purchaseInvoiceItem)) {
+        const head = await readReceipt(tx, voucher.id);
+        return arrivalParts(
+          tx,
+          row!,
+          amount,
+          await payableAccount(tx, String(head.supplier)),
+          await accountByNumber(tx, '151'),
+        );
+      }
       if (row?.surplusHandling !== 'unknown') return null;
       const record = await readReceipt(tx, voucher.id);
       const qty = ledgerQty(row);
@@ -1108,7 +1167,15 @@ export async function buildReceiptLines(
       },
     ]),
   );
-  return lines.map((line) => {
+  const invoiceOfRow = new Map(
+    rows.flatMap((row) =>
+      text(row.purchaseInvoiceItem)
+        ? [[String(row.id), String(row.purchaseInvoice)] as const]
+        : [],
+    ),
+  );
+  const booked = lines.map((line) => {
+    const invoice = invoiceOfRow.get(String(line.voucherDetailNo));
     const base = line.debit || line.credit;
     const of = foreign.get(String(line.voucherDetailNo));
     const inForeign =
@@ -1133,8 +1200,10 @@ export async function buildReceiptLines(
         ? {
             partyType: 'supplier' as const,
             party: supplier,
-            againstVoucherType: 'purchaseReceipt',
-            againstVoucher: id,
+            againstVoucherType: invoice ? 'purchaseInvoice' : 'purchaseReceipt',
+            againstVoucher: invoice ?? id,
+            // The invoice holds this debt in the payment ledger already.
+            ...(invoice ? { only: 'gl' as const } : {}),
             // The debt is in the order's currency, also on a payable account kept in dong.
             ...(inForeign === undefined
               ? {}
@@ -1147,4 +1216,12 @@ export async function buildReceiptLines(
         : {}),
     };
   });
+  const tax = await arrivalTaxLines(
+    tx,
+    rows,
+    payable,
+    dateText(record.postingDate) ?? '',
+    false,
+  );
+  return [...booked, ...tax.flatMap((one) => one.lines)];
 }

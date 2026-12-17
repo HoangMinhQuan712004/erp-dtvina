@@ -487,6 +487,8 @@ declare module '@tanstack/react-table' {
     readonly minWidth?: number;
     /** Long text wraps (the host clamps its lines) instead of being cut to one line when the column is squeezed. */
     readonly wrap?: boolean;
+    /** Takes none of the table's spare room: as wide as what it holds, such as a voucher's number. */
+    readonly tight?: boolean;
     /**
      * The column draws a short form in a compact place (`isCompactPlace`): the cell and the heading read
      * `useTablePlace()`. Its measured width is kept apart for the two forms.
@@ -849,6 +851,7 @@ export function DataTable<TData, TValue = unknown>({
         wrap?: boolean;
         compact?: boolean;
         end?: boolean;
+        tight?: boolean;
       }
     >();
     for (const column of withSelection.flatMap((item) =>
@@ -863,6 +866,7 @@ export function DataTable<TData, TValue = unknown>({
           wrap: column.meta.wrap,
           compact: column.meta.compact,
           end: column.meta.align === 'end',
+          tight: column.meta.tight,
         });
     }
     return info;
@@ -1341,7 +1345,15 @@ export function DataTable<TData, TValue = unknown>({
     );
     if (!container || typeof ResizeObserver === 'undefined') return;
     const mark = () => {
-      const wide = container.scrollWidth > container.clientWidth + 1;
+      // The cell under the gear is 40px wide while the table scrolls (styles.css, `col[data-filler]`), so it is left out
+      // of the question: counted, those 40px kept a table that fits scrolling for good once one layout had been wider,
+      // with the last amount behind the gear.
+      const filler = container.querySelector<HTMLElement>(
+        'thead [data-slot="data-table-filler"]',
+      );
+      const wide =
+        container.scrollWidth - (filler?.offsetWidth ?? 0) >
+        container.clientWidth + 1;
       if (wide) container.dataset.scrollX = 'true';
       else delete container.dataset.scrollX;
       container.classList.toggle('scroll-shown', wide);
@@ -1644,7 +1656,8 @@ export function DataTable<TData, TValue = unknown>({
       );
       // An empty column stays as narrow as its heading: it takes none of the spare room.
       const eligible = flexible.filter(
-        (id) => !fitInfo.get(id)?.end && !empty.has(id),
+        (id) =>
+          !fitInfo.get(id)?.end && !fitInfo.get(id)?.tight && !empty.has(id),
       );
       const wrapIds = eligible
         .filter((id) => fitInfo.get(id)?.wrap)

@@ -297,6 +297,74 @@ export async function openingPrint(
   };
 }
 
+/**
+ * What Mẫu số 03 - VT reads of a goods receipt: the paper the goods came with (the supplier's invoice when the receipt was made from
+ * one, their delivery note otherwise), and each line's quantity on that paper, accepted and not accepted.
+ */
+async function inspectionPrint(
+  connection: DatabaseConnection,
+  record: DocumentRecord,
+  refs: DocumentRefs,
+): Promise<Record<string, unknown>> {
+  const supplier =
+    text(record.supplierName) || label(refs, 'supplier', record.supplier).name;
+  const invoiceIds = unique(
+    lines(record).map((row) => text(row.purchaseInvoice)),
+  );
+  const invoices = invoiceIds.length
+    ? await connection.query
+        .selectFrom('purchaseInvoices')
+        .select(['billNo', 'billDate'])
+        .where('id', 'in', invoiceIds)
+        .execute<Row>()
+    : [];
+  const billed = invoices.filter((row) => text(row.billNo));
+  const note = text(record.supplierDeliveryNote);
+  // Several invoices name their numbers and leave the date to be written.
+  // A date comes back as text from SQLite and as a Date from PostgreSQL.
+  const raw = billed.length === 1 ? billed[0].billDate : '';
+  const date =
+    raw instanceof Date
+      ? `${raw.getFullYear()}-${String(raw.getMonth() + 1).padStart(2, '0')}-${String(raw.getDate()).padStart(2, '0')}`
+      : text(raw).slice(0, 10);
+  const [year = '', month = '', day = ''] = date.split('-');
+  const basis = billed.length ? 'hoá đơn' : note ? 'phiếu giao hàng' : '';
+  return {
+    basis,
+    basisNo: billed.length
+      ? billed.map((row) => text(row.billNo)).join(', ')
+      : note,
+    basisDay: day,
+    basisMonth: month,
+    basisYear: year,
+    basisOf: basis ? supplier : '',
+    inspectionRows: lines(record).map((row, index) => {
+      const accepted = num(row.qty);
+      const rejected = num(row.rejectedQty);
+      const onPaper = num(row.documentQty) || accepted + rejected;
+      const short = round(onPaper - accepted - rejected);
+      const surplus = num(row.surplusQty);
+      const item = label(refs, 'item', row.itemCode);
+      return {
+        no: index + 1,
+        code: item.code,
+        name: text(row.itemName) || item.name,
+        uom: label(refs, 'uom', row.uom || row.stockUom).name,
+        documentQtyText: qtyText(onPaper),
+        qtyText: qtyText(accepted),
+        rejectedQtyText: rejected ? qtyText(rejected) : '',
+        note: [
+          text(row.rejectedReason),
+          short > 0 ? `Thiếu ${qtyText(short)}` : '',
+          surplus > 0 ? `Thừa ${qtyText(surplus)}` : '',
+        ]
+          .filter(Boolean)
+          .join('; '),
+      };
+    }),
+  };
+}
+
 /** A goods receipt on Mẫu số 01 - VT: what went into stock, at the value the books took it. */
 export async function purchaseReceiptPrint(
   connection: DatabaseConnection,
@@ -363,12 +431,15 @@ export async function stockPrint(
   return {
     vt:
       typeKey === 'purchaseReceipt'
-        ? await purchaseReceiptPrint(connection, record, refs, language)
+        ? {
+            ...(await purchaseReceiptPrint(connection, record, refs, language)),
+            ...(await inspectionPrint(connection, record, refs)),
+          }
         : typeKey === 'stockEntry'
-        ? await entryPrint(connection, record, refs, language)
-        : text(record.purpose) === 'openingStock'
-          ? await openingPrint(record, refs)
-          : await countPrint(connection, record, refs, language),
+          ? await entryPrint(connection, record, refs, language)
+          : text(record.purpose) === 'openingStock'
+            ? await openingPrint(record, refs)
+            : await countPrint(connection, record, refs, language),
   };
 }
 
@@ -393,6 +464,35 @@ export function stockTags(typeKey: string) {
   ];
   if (typeKey === 'stockEntry' || typeKey === 'purchaseReceipt')
     return [
+      // 03 - VT, the record of inspection of a goods receipt.
+      ...(typeKey === 'purchaseReceipt'
+        ? [
+            tag('basis', 'hoá đơn'),
+            tag('basisNo', '0000123'),
+            tag('basisDay', '05'),
+            tag('basisMonth', '12'),
+            tag('basisYear', '2026'),
+            tag('basisOf', 'Công ty TNHH Thép Việt'),
+            ...(
+              [
+                ['no', '1'],
+                ['code', 'VT-001'],
+                ['name', 'Thép tấm 3 ly'],
+                ['uom', 'Kg'],
+                ['documentQtyText', '130'],
+                ['qtyText', '125'],
+                ['rejectedQtyText', '5'],
+                ['note', 'Cong vênh'],
+              ] as const
+            ).map(
+              ([name, example]) =>
+                ({
+                  ...tag(`inspectionRows[i].${name}`, example, 'rows'),
+                  line: 'vt.inspectionRows',
+                }) as const,
+            ),
+          ]
+        : []),
       tag('debit', '156'),
       tag('credit', '331'),
       ...place,

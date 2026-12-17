@@ -75,6 +75,13 @@ const CARD_NAME =
 const PHONE_PAIRS =
   '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:[&>[data-doc-field=supplier]]:col-span-2';
 
+/**
+ * Without the currency field the head has four fields: the warehouse fills its phone row, and in a band too narrow for four in
+ * one row the supplier takes the first, so no place stands empty.
+ */
+const NO_CURRENCY =
+  '@max-[30rem]/band:[&>[data-doc-field=setWarehouse]]:col-span-2 @min-[30rem]/band:@max-[52rem]/band:[&>[data-doc-field=supplier]]:max-w-none @min-[30rem]/band:@max-[52rem]/band:[&>[data-doc-field=supplier]]:basis-full';
+
 export interface OrderFieldsProps {
   readonly description: DocumentTypeDescription;
   readonly draft: CatalogDraft;
@@ -985,7 +992,13 @@ export function OrderFields({
 
   const top = live ? (
     <div data-slot='purchase-order-fields' className={BAND_FRAME}>
-      <div className={cn(BAND_ROW, PHONE_PAIRS)}>
+      <div
+        className={cn(
+          BAND_ROW,
+          PHONE_PAIRS,
+          manyCurrencies || foreign || noStock ? null : NO_CURRENCY,
+        )}
+      >
         {cell('supplier', { required: true, onPick: pickSupplier })}
         {dateCell('transactionDate', pickDate)}
         {dateCell('scheduleDate', pickScheduleDate)}

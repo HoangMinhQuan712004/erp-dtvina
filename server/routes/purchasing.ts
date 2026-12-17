@@ -460,6 +460,7 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
             },
             company: {
               defaultCurrency: company.defaultCurrency,
+              defaultWarehouse: company.defaultWarehouse,
               // With Kế toán on the form shows the payable account and needs it filled, as ERPNext fills `credit_to` for a
               // Purchase User; off, the form has no such field and the answer names no account.
               ...(off
@@ -1046,6 +1047,58 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
           ),
         );
         return context.json({ data: await answer(data) });
+      },
+    );
+
+    router.get(
+      '/purchasing/accounts/:id',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The name of an account a purchase invoice carries',
+        description:
+          'The number, name and tax rate of one account, for someone who reads purchase invoices and has no access to the chart of accounts. Needs view on the purchase invoice; not found while Kế toán is off.',
+        operationId: 'getPurchasingAccount',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              id: z.string(),
+              name: z.string(),
+              accountNumber: z.string().nullable(),
+              taxRate: z.number().nullable(),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        await mayType(context, 'purchaseInvoice', 'view');
+        const row = (await booksOff())
+          ? undefined
+          : await connection()
+              .query.selectFrom('accounts')
+              .select(['id', 'name', 'accountNumber', 'taxRate'])
+              .where('id', '=', context.req.param('id'))
+              .executeTakeFirst<Record<string, unknown>>();
+        if (!row)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'RECORD_NOT_FOUND',
+            domain: DOMAIN,
+            message: 'No such account.',
+          });
+        return context.json({
+          data: {
+            id: String(row.id),
+            name: String(row.name),
+            accountNumber: (row.accountNumber as string | null) ?? null,
+            taxRate:
+              row.taxRate === null || row.taxRate === undefined
+                ? null
+                : Number(row.taxRate),
+          },
+        });
       },
     );
 

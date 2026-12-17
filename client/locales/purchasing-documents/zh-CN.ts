@@ -103,6 +103,8 @@ const itemFields = {
   purchaseOrderItem: '订单行',
   purchaseInvoice: '采购发票',
   purchaseInvoiceItem: '发票行',
+  transitAmount: '在途货物价值',
+  taxShares: '按行税额',
 };
 
 export const errors = {
@@ -137,6 +139,12 @@ export const errors = {
   PURCHASING_PR_PO_REQUIRED: '{{item}}:请先创建采购订单。',
   PURCHASING_PR_HAS_INVOICE: '已有发票 {{list}}。',
   PURCHASING_PR_RETURN_QTY: '{{item}}:超过仍在暂存的数量。',
+  PURCHASING_PAY_CASH_CONFIRM:
+    '现金支付500万越南盾及以上：增值税不得抵扣，该支出不得在企业所得税前扣除。仍要记录吗？',
+  PURCHASING_PAY_DISCOUNT_ACCOUNT: '未设置供应商现金折扣的入账位置。',
+  PURCHASING_PAY_NOTHING: '没有可支付的款项。',
+  PURCHASING_PAY_SOURCE: '请选择现金或银行账户。',
+  PURCHASING_PAY_OVER: '支付金额超过 {{number}} 的未付金额。',
 };
 
 export const purchasingDocs = {

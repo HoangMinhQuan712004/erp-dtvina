@@ -957,6 +957,11 @@ export async function checkInvoice(
       {
         onlyAllocated: flag(header.onlyIncludeAllocatedPayments),
         currency: text(header.partyAccountCurrency),
+        orders: [
+          ...new Set(
+            sentItems.flatMap((item) => text(item.purchaseOrder) ?? []),
+          ),
+        ],
       },
     )) {
       if (left <= 0) break;
@@ -1018,9 +1023,24 @@ export async function checkInvoice(
           `Advance row ${index + 1}: the payment ${name} is in ${paid}, the invoice in ${owed}.`,
           cell('advances', index, 'referenceName'),
         );
-      const sum = (taken.get(name) ?? 0) + numberOf(row.allocatedAmount);
-      taken.set(name, sum);
-      const left = numberOf(payment.unallocatedAmount);
+      // A row taken from what was paid for an order holds as much as that row of the payment, not what is unallocated.
+      const orderRow = text(row.referenceRow);
+      const key = orderRow ? `${name}|${orderRow}` : name;
+      const sum = (taken.get(key) ?? 0) + numberOf(row.allocatedAmount);
+      taken.set(key, sum);
+      const left = orderRow
+        ? numberOf(
+            (
+              await tx.query
+                .selectFrom('paymentEntryReferences')
+                .select(['allocatedAmount'])
+                .where('id', '=', orderRow)
+                .where('documentId', '=', name)
+                .where('referenceDoctype', '=', 'purchaseOrder')
+                .executeTakeFirst<Row>()
+            )?.allocatedAmount,
+          )
+        : numberOf(payment.unallocatedAmount);
       row.advanceAmount = left;
       if (sum > left + 1e-9)
         refuse(
@@ -1088,6 +1108,17 @@ export async function checkInvoice(
       set('writeOffCostCenter', text(header.costCenter));
     if (isPaid) {
       let cash = text(header.cashBankAccount);
+      const source =
+        spec.kind === 'purchase' ? text(header.paymentSource) : null;
+      if (source === 'cash') cash = company.defaultCashAccount;
+      else if (source) {
+        const bank = await tx.query
+          .selectFrom('bankAccounts')
+          .select(['companyAccount'])
+          .where('id', '=', source)
+          .executeTakeFirst<{ companyAccount: string | null }>();
+        cash = text(bank?.companyAccount) ?? company.defaultBankAccount;
+      }
       if (!cash)
         cash = company.defaultCashAccount ?? company.defaultBankAccount ?? null;
       if (!cash)

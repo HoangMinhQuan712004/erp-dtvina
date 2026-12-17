@@ -116,7 +116,14 @@ export interface PostingLine {
   readonly postingDate?: string | null;
   /** One of the two lines that move an advance from its own account to the invoice: written when the reference is reconciled. */
   readonly transfer?: boolean;
+  /**
+   * The line is for one book only (dot-2-hoa-don-va-tra-tien.md 2): `gl` stays out of the payment ledger, `subledger` out of
+   * the general ledger and of its balance. A debt and its account differ while goods are on their way.
+   */
+  readonly only?: LedgerSide;
 }
+
+export type LedgerSide = 'gl' | 'subledger';
 
 /** What a builder reads. Reads go through `connection`, which is the step's transaction. */
 export interface PostingBuildContext {
@@ -251,6 +258,7 @@ export interface LedgerLine {
   skipMerge: boolean;
   postingDate: string | null;
   transfer: boolean;
+  only?: LedgerSide | null;
   /** The line the path itself added to round the voucher off. */
   roundOff?: boolean;
   /** The 1-based place of the line in what the builder returned, for the issues of a preview. */

@@ -54,6 +54,8 @@ export interface SubmitGate {
   readonly before?: (go: () => Promise<void>) => void;
   /** Gets the refusal first; true when it showed it, so no toast is made. */
   readonly onError?: (error: unknown) => boolean;
+  /** Other words for the submit button, drawn as a choice not recommended ("Vẫn trả tiền mặt"). */
+  readonly warningLabel?: string;
 }
 
 function reasonOf(error: unknown): string | undefined {
@@ -246,6 +248,7 @@ export function ApprovalSubmitActions({
       ) : null}
       {submit ? (
         <Button
+          variant={gate?.warningLabel ? 'outline' : 'default'}
           className='pointer-coarse:min-h-11'
           disabled={busy !== null}
           onClick={() =>
@@ -256,11 +259,12 @@ export function ApprovalSubmitActions({
           }
         >
           <Send aria-hidden />
-          {t(
-            view.submitLabel === 'confirm'
-              ? 'approval.submit.confirm'
-              : 'approval.submit.submit',
-          )}
+          {gate?.warningLabel ??
+            t(
+              view.submitLabel === 'confirm'
+                ? 'approval.submit.confirm'
+                : 'approval.submit.submit',
+            )}
         </Button>
       ) : null}
     </div>

@@ -14,7 +14,11 @@ import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
 import { releaseJournalReference } from './journal-advances.js';
 import { clearAgainst } from './ledger-sql.js';
-import { forgetAdvanceRows, releaseReference } from './payments.js';
+import {
+  forgetAdvanceRows,
+  noticeAllocations,
+  releaseReference,
+} from './payments.js';
 import { PAYMENT_TYPE } from './payment-types.js';
 import { numberOf, precisionOf } from './posting-math.js';
 import type { PostingService } from './posting.js';
@@ -247,7 +251,8 @@ export function unreconcileRules(deps: {
       // here, but a payment of a frozen period must not change what it pays).
       const frozenTill = (await readCompany(context.tx)).accountsFrozenTillDate;
       const date = dateText(voucher.posting_date);
-      const prepared = context.prepared as { bypassFrozen?: boolean } | undefined;
+      const prepared = context.prepared as
+        { bypassFrozen?: boolean } | undefined;
       if (frozenTill && date && date <= frozenTill && !prepared?.bypassFrozen)
         throw new AccountingError(
           'ACCOUNTING_FROZEN_UNRECONCILE',
@@ -416,6 +421,8 @@ export async function unreconcileApproved(
         links: [side.other, { type: UNRECONCILE_TYPE, id: documentId }],
       });
   }
+  if (voucherType === PAYMENT_TYPE && done)
+    await noticeAllocations(tx, [voucherId]);
   return done;
 }
 

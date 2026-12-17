@@ -53,6 +53,58 @@
           { "title": "Giám đốc", "hint": "(Ký, họ tên)" }
         ]
       },
+      "03-VT": {
+        "formLine": "Mẫu số 03 - VT",
+        "title": "BIÊN BẢN KIỂM NGHIỆM",
+        "subtitle": "Vật tư, công cụ, sản phẩm, hàng hoá",
+        "columns": {
+          "name": "Tên nhãn hiệu, quy cách vật tư, công cụ, sản phẩm, hàng hoá"
+        },
+        "numberLabel": "Số:",
+        "info": [
+          {
+            "segments": [
+              "- Căn cứ",
+              "số",
+              "ngày",
+              "tháng",
+              "năm",
+              "của"
+            ]
+          },
+          {
+            "plain": "Ban kiểm nghiệm gồm:"
+          }
+        ],
+        "members": [
+          {
+            "role": "Trưởng ban"
+          },
+          {
+            "role": "Uỷ viên"
+          },
+          {
+            "role": "Uỷ viên"
+          }
+        ],
+        "memberSegments": [
+          "+ Ông/Bà",
+          "Chức vụ",
+          "Đại diện"
+        ],
+        "afterMembers": "Đã kiểm nghiệm các loại:",
+        "opinion": "Ý kiến của Ban kiểm nghiệm:",
+        "signers": [
+          {
+            "title": "Đại diện bộ phận có nhu cầu kiểm nghiệm",
+            "hint": "(Ký, họ tên)"
+          },
+          {
+            "title": "Đại diện bộ phận cung cấp dịch vụ kiểm nghiệm",
+            "hint": "(Ký, họ tên)"
+          }
+        ]
+      },
       "05-VT": {
         "formLine": "Mẫu số 05 - VT",
         "title": "BIÊN BẢN TỔNG HỢP KIỂM KÊ VẬT TƯ, CÔNG CỤ, SẢN PHẨM, HÀNG HOÁ",
@@ -137,6 +189,62 @@
           { "title": "Giám đốc", "hint": "(Ký, họ tên)" }
         ]
       },
+      "03-VT": {
+        "formLine": "Mẫu số 03 - VT",
+        "title": "BIÊN BẢN KIỂM NGHIỆM",
+        "subtitle": "Vật tư, công cụ, sản phẩm, hàng hóa",
+        "columns": {
+          "name": "Tên nhãn hiệu, quy cách vật tư, công cụ, sản phẩm, hàng hóa"
+        },
+        "numberLabel": "Số:",
+        "info": [
+          {
+            "segments": [
+              "- Căn cứ",
+              "số",
+              "ngày",
+              "tháng",
+              "năm",
+              "của"
+            ]
+          },
+          {
+            "plain": "Ban kiểm nghiệm gồm:"
+          }
+        ],
+        "members": [
+          {
+            "role": "Trưởng ban"
+          },
+          {
+            "role": "Ủy viên"
+          },
+          {
+            "role": "Ủy viên"
+          }
+        ],
+        "memberSegments": [
+          "+ Ông/Bà",
+          "Chức vụ",
+          "Đại diện"
+        ],
+        "afterMembers": "Đã kiểm nghiệm các loại:",
+        "opinion": "Ý kiến của Ban kiểm nghiệm:",
+        "signers": [
+          {
+            "title": "Đại diện kỹ thuật",
+            "hint": "(Ký, họ tên)"
+          },
+          {
+            "title": "Thủ kho",
+            "hint": "(Ký, họ tên)"
+          },
+          {
+            "title": "Trưởng ban",
+            "hint": "(Ký, họ tên)"
+          }
+        ]
+      },
       "05-VT": {
         "formLine": "Mẫu số 05 - VT",
         "title": "BIÊN BẢN KIỂM KÊ VẬT TƯ, CÔNG CỤ, SẢN PHẨM, HÀNG HÓA",
@@ -205,6 +313,32 @@
       },
       "numbers": ["A", "B", "C", "D", "1", "2", "3", "4"],
       "crossed": ["C", "D", "1", "2", "3"]
+    },
+    "03-VT": {
+      "columns": {
+        "stt": "Số TT",
+        "name": "Tên nhãn hiệu, quy cách vật tư, công cụ, sản phẩm, hàng hóa",
+        "code": "Mã số",
+        "method": "Phương thức kiểm nghiệm",
+        "uom": "Đơn vị tính",
+        "byDocument": "Số lượng theo chứng từ",
+        "result": "Kết quả kiểm nghiệm",
+        "right": "Số lượng đúng quy cách, phẩm chất",
+        "wrong": "Số lượng không đúng quy cách, phẩm chất",
+        "note": "Ghi chú"
+      },
+      "numbers": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "1",
+        "2",
+        "3",
+        "F"
+      ],
+      "crossed": []
     },
     "05-VT": {
       "columns": {

@@ -28,6 +28,8 @@ import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
 import { NoteService } from '../accounting/notes/note-service.js';
 import { statutoryFor } from '../accounting/financial/statutory.js';
 import { stockReportWorkbook } from '../stock/reports-excel.js';
+import { payablesWorkbook } from '../purchasing/payables-export.js';
+import { payableAccess } from '../purchasing/visibility.js';
 import { AccountingReportExporter } from '../accounting/reports/export.js';
 import { CarboneRenderer } from '../print/renderer.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
@@ -131,6 +133,16 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             ? container.resolve(userAdministrationServiceToken)
             : undefined,
         organization: () => container.resolve(organizationServiceToken),
+        payables: async (request, caller) =>
+          payablesWorkbook(
+            container.resolve(databaseManagerToken).connection(),
+            request,
+            await payableAccess(
+              container.resolve(documentServiceToken),
+              container.resolve(documentRegistryToken),
+              caller,
+            ),
+          ),
         stockReport: async (request) =>
           stockReportWorkbook(
             container.resolve(databaseManagerToken).connection(),

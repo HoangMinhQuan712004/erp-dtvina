@@ -12,7 +12,10 @@ import {
   SALES_INVOICE_ROUTE,
 } from '../accounting/invoices/routes.js';
 import {
+  PURCHASE_OPENING_ROUTE,
   PURCHASE_ORDER_ROUTE,
+  PURCHASE_PAYABLES_ROUTE,
+  PURCHASE_PAYMENT_ROUTE,
   PURCHASE_RECEIPT_ROUTE,
 } from '../purchasing/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
@@ -336,6 +339,9 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 PURCHASE_ORDER_ROUTE,
                 PURCHASE_RECEIPT_ROUTE,
                 PURCHASE_INVOICE_ROUTE,
+                PURCHASE_PAYMENT_ROUTE,
+                PURCHASE_PAYABLES_ROUTE,
+                PURCHASE_OPENING_ROUTE,
               ],
             },
           ]

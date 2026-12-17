@@ -31,6 +31,7 @@ const codeOf = (record: Record<string, unknown>): string => {
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { INVOICE_KINDS, type InvoiceKind } from './kinds.js';
+import { AwaitingChip, DueNote } from '../../purchasing/invoice/list-marks.js';
 
 /**
  * The invoices of one kind (docs/design/accounting-ui.md 5, "Danh sách"): number, status with "Quá hạn", date, party, due
@@ -143,6 +144,7 @@ export function InvoiceListPage({
           ({ row }) => (
             <span className='flex flex-wrap items-center gap-1.5'>
               <InvoiceStatusBadge record={row.original} size='sm' />
+              <AwaitingChip record={row.original} />
               {row.original.onHold === true ? (
                 <span
                   data-slot='hold-mark'
@@ -198,9 +200,12 @@ export function InvoiceListPage({
           ({ row }) => (
             <span className='tabular-nums'>
               {date(textOf(row.original.dueDate))}
+              {kind.key === 'purchase' ? (
+                <DueNote record={row.original} />
+              ) : null}
             </span>
           ),
-          { fitWidth: 120, minWidth: 108, autoHide: 2 },
+          { fitWidth: 140, minWidth: 116, autoHide: 2 },
         ),
         money('grandTotal', t('accountingInvoice.columns.grandTotal')),
         money(
@@ -240,6 +245,7 @@ export function InvoiceListPage({
                 {textOf(record.number)}
               </RecordLink>
               <InvoiceStatusBadge record={record} size='sm' />
+              <AwaitingChip record={record} />
               <span className='relative z-10 ml-auto'>{card.actions}</span>
             </div>
             <span className='pr-2 break-words'>{name}</span>
@@ -321,6 +327,37 @@ export function InvoiceListPage({
             { field: 'paymentStatus', op: 'in', value: ['overdue'] },
           ],
         },
+        ...(kind.key === 'purchase'
+          ? [
+              {
+                value: 'dueWeek',
+                label: t('purchasingScreens.invoice.tabs.dueWeek'),
+                conditions: [
+                  {
+                    field: 'dueDate',
+                    op: 'period' as const,
+                    value: 'thisWeek',
+                  },
+                  {
+                    field: 'paymentStatus',
+                    op: 'in' as const,
+                    value: ['unpaid', 'partlyPaid'],
+                  },
+                ],
+              },
+              {
+                value: 'awaiting',
+                label: t('purchasingScreens.invoice.tabs.awaiting'),
+                conditions: [
+                  {
+                    field: 'awaitingAdjustment',
+                    op: 'eq' as const,
+                    value: true,
+                  },
+                ],
+              },
+            ]
+          : []),
         {
           value: 'paid',
           label: t('accountingInvoice.tabs.paid'),
@@ -440,7 +477,9 @@ export function InvoiceListPage({
     'postingDate',
     kind.party,
     kind.partyName,
-    ...(kind.key === 'purchase' ? ['billNo', 'onHold'] : []),
+    ...(kind.key === 'purchase'
+      ? ['billNo', 'onHold', 'awaitingAdjustment']
+      : []),
     'dueDate',
     'grandTotal',
     'outstandingAmount',

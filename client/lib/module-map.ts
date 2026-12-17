@@ -310,7 +310,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       },
     ],
     reportPages: acc(
-      'BalanceSheet ProfitAndLoss CashFlow Ratios ReportRuns Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b Tt133F01 AuditBooks AgingReceivable AgingPayable PartyLedger PartySummary GrossNet Profitability DimensionBalance',
+      'BalanceSheet ProfitAndLoss CashFlow Ratios ReportRuns Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b Tt133F01 AuditBooks AgingReceivable AgingPayable PartyLedger PartySummary ForeignPartyBook ForeignPaymentBook GrossNet Profitability DimensionBalance',
     ),
   },
   {
@@ -320,10 +320,12 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     tone: 'blue',
     home: 'purchasing',
     column: [
-      page('purchasingSuppliers'),
       page('purchaseOrders'),
       page('purchaseReceipts'),
       page('purchaseInvoices'),
+      page('purchasingPayments'),
+      page('purchasingPayables'),
+      page('purchasingSuppliers'),
       view(
         'purchaseReturns',
         'purchaseInvoices',

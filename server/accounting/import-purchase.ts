@@ -213,6 +213,8 @@ export async function importTaxPostingLines(input: {
   readonly goodsAccount: string;
   /** What every line of the row carries: cost centre, project, dimensions, remarks. */
   readonly shared: Omit<PostingLine, 'account'>;
+  /** The cost side is entered by whoever values the goods (purchasing): only what is owed to the State. */
+  readonly costEntered?: boolean;
 }): Promise<PostingLine[]> {
   const { tx, company, row, index, goodsAccount, shared } = input;
   const precision = precisionOf(company.defaultCurrency);
@@ -227,10 +229,9 @@ export async function importTaxPostingLines(input: {
   };
   const out: PostingLine[] = [];
   const pair = (debit: string, credit: string, amount: number): void => {
-    out.push(
-      { ...shared, account: debit, debit: amount },
-      { ...shared, account: credit, credit: amount },
-    );
+    if (!input.costEntered || debit !== goodsAccount)
+      out.push({ ...shared, account: debit, debit: amount });
+    out.push({ ...shared, account: credit, credit: amount });
   };
   for (const [amount, account, number] of [
     [money(row.importDutyAmount), company.importDutyAccount, '3333'],

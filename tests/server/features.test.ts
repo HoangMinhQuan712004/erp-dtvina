@@ -1057,6 +1057,62 @@ test('a second process sees the toggle, and the project ceiling closes from the 
   ).rejects.toThrow(/accountng/u);
 });
 
+test('foreign currencies off: currency fields and paths close, and foreign books block it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const off = () => save(w.admin, { disabled: ['foreignCurrency'] });
+  expect((await off()).status).toBe(200);
+  const shown = (await call(w.member, '/features')).body.data as unknown as {
+    hiddenFields: Record<string, { fields: string[] }>;
+  };
+  expect(shown.hiddenFields.purchaseOrder?.fields).toContain('currency');
+  expect(shown.hiddenFields.customer?.fields).toContain('defaultCurrency');
+  expect(
+    (await call(w.admin, '/accounting/reports/foreignBooks?kind=party')).status,
+  ).toBe(404);
+  expect(
+    (await call(w.admin, '/documents/currencyExchange/records')).status,
+  ).toBe(404);
+  // The currency list stays readable (every amount asks for the company's own) and is not written.
+  expect((await call(w.admin, '/documents/currency/records')).status).toBe(200);
+  expect(
+    (
+      await call(
+        w.admin,
+        '/documents/currency/records',
+        send({ values: { name: 'XTS', currencyName: 'Test' } }),
+      )
+    ).body.error?.reason,
+  ).toBe('FOREIGN_CURRENCY_OFF');
+
+  await allOn(w.admin);
+  const account = await connectionOf(app)
+    .query.selectFrom('accounts')
+    .select(['id'])
+    .where('accountNumber', 'like', '112%')
+    .where('isGroup', '=', false)
+    .executeTakeFirstOrThrow<Row>();
+  await connectionOf(app)
+    .query.updateTable('accounts')
+    .set({ accountCurrency: 'USD' })
+    .where('id', '=', String(account.id))
+    .execute();
+  const view = await state(w.admin);
+  expect(
+    view.items
+      .find((item) => item.key === 'foreignCurrency')!
+      .blockers.map((blocker) => blocker.code),
+  ).toEqual(['FOREIGN_ACCOUNTS']);
+  expect((await off()).status).not.toBe(200);
+  await connectionOf(app)
+    .query.updateTable('accounts')
+    .set({ accountCurrency: 'VND' })
+    .where('id', '=', String(account.id))
+    .execute();
+});
+
 test('the migration runs down and up', async ({ app, database }) => {
   const context = {
     builder: database.builder(),

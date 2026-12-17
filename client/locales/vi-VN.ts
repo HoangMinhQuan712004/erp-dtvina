@@ -11,9 +11,11 @@ import * as stockCore from './stock-core/vi-VN.js';
 import { features } from './features/vi-VN.js';
 import { purchasing } from './purchasing/vi-VN.js';
 import * as purchasingDocuments from './purchasing-documents/vi-VN.js';
+import * as purchasingInvoices from './purchasing-invoices/vi-VN.js';
 import { stockUi } from './stock-ui/vi-VN.js';
 import { stockVouchers } from './stock-vouchers/vi-VN.js';
 import { stockReports } from './stock-reports/vi-VN.js';
+import { purchasingPay } from './purchasing-pay/vi-VN.js';
 import { purchasingScreens } from './purchasing-screens/vi-VN.js';
 import { stockScreens } from './stock-screens/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
@@ -67,6 +69,7 @@ import * as listToolbar from './list-toolbar/vi-VN.js';
 import * as catalogList from './catalog-list/vi-VN.js';
 import { catalogWords } from './catalog-words/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
+import * as fxBooks from './fx-books/vi-VN.js';
 import * as printWords from './print/vi-VN.js';
 import { moduleMap } from './module-map/vi-VN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/vi-VN.js';
@@ -229,6 +232,7 @@ const viVN: AppResource = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  purchasingPay,
   purchasingScreens,
   stockScreens,
   stockUi,
@@ -881,6 +885,7 @@ const viVN: AppResource = {
   auditBooks: accountingB16P2.auditBooks,
   analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
+  fxBooks: fxBooks.messages,
   addE2: accountingAddE2.addE2,
   accountingDocument: {
     ledger: {
@@ -1029,7 +1034,7 @@ const viVN: AppResource = {
       },
       purchasing: {
         title: 'Mua hàng',
-        description: 'Nhà cung cấp và nhóm nhà cung cấp.',
+        description: 'Đơn mua, nhận hàng, hoá đơn, trả tiền và công nợ nhà cung cấp.',
       },
     },
     ...accountingDimension.catalogScreens,
@@ -1698,6 +1703,8 @@ const viVN: AppResource = {
       dilutiveAdjustment: 'Điều chỉnh lợi nhuận cho lãi suy giảm',
       autoCreated: 'Tự động tạo',
       paymentTerms: 'Mẫu điều khoản thanh toán',
+      debtInCurrency: 'Còn nợ {{currency}}',
+      debtTotal: 'Còn nợ quy ra đồng',
       releaseDate: 'Tạm giữ đến ngày',
       isFrozen: 'Đóng băng',
       relatedParty: 'Bên liên quan',
@@ -2258,6 +2265,7 @@ const viVN: AppResource = {
       ...stockCore.errors,
       ...purchasing.errors,
       ...purchasingDocuments.errors,
+      ...purchasingInvoices.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -2645,6 +2653,8 @@ const viVN: AppResource = {
       GROUP_NOT_EDITABLE:
         'Sửa trường này cần nhóm thông tin của nó ở mức Xem và sửa.',
       FIELD_NOT_ALLOWED: 'Không dùng được trường này.',
+      FOREIGN_CURRENCY_OFF:
+        'Công ty không mua bán bằng ngoại tệ, chỉ ghi bằng đồng tiền của công ty.',
       INVALID_VALUE: 'Giá trị không hợp lệ.',
       NOT_EDITABLE: 'Chỉ sửa hoặc xoá được chứng từ ở Nháp hoặc Bị trả lại.',
       NOT_CANCELLABLE: 'Không huỷ được chứng từ ở trạng thái này.',
@@ -3539,6 +3549,7 @@ const viVN: AppResource = {
         isCashOrNonTradeDiscount: 'Chiết khấu tiền mặt hoặc ngoài thương mại',
         isDebitNote: 'Điều chỉnh tăng giá',
         isOpening: 'Số dư đầu kỳ',
+        cashConfirmed: 'Đã xác nhận trả tiền mặt',
         isPaid: 'Trả ngay',
         isReturn: 'Trả hàng',
         isImport: 'Hàng nhập khẩu',
@@ -3585,6 +3596,7 @@ const viVN: AppResource = {
         returnAgainst: 'Trả hàng cho hoá đơn',
         ...accountingB14.invoiceFields,
         ...catalogMasters.invoiceFields,
+        ...purchasingInvoices.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
         ...accountingB20Ui.invoiceFields,
@@ -3714,6 +3726,10 @@ const viVN: AppResource = {
         chequeNo: 'Số chứng từ ngân hàng',
         chequeDate: 'Ngày chứng từ ngân hàng',
         expectedDeliveryDate: 'Ngày dự kiến giao nhận hàng',
+        paymentSource: 'Trả bằng',
+        purchaseDiscount: 'Chiết khấu được hưởng',
+        cashWarning: 'Đã xác nhận trả tiền mặt',
+        payeeName: 'Người nhận tiền',
         remarks: 'Ghi chú',
         bank: 'Ngân hàng',
         bankAccountNo: 'Số tài khoản ngân hàng',

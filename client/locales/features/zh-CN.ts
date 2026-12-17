@@ -29,8 +29,11 @@ export const features = {
   },
   items: {
     purchaseOrdering: '先订货后收货',
-    itemGroup: '物料组' },
+    foreignCurrency: '有外币买卖',
+    itemGroup: '物料组',
+  },
   parts: {
+    foreignCurrency: '币种与汇率字段、重估、外币账簿',
     accounting: '会计科目、会计凭证、银行、税、预算、财务报表',
     purchasing: '供应商、采购发票、采购退货、应付账款',
     sales: '客户、销售发票、收款、催款、应收账款',
@@ -38,6 +41,8 @@ export const features = {
     fixedAssets: '资产、调拨、折旧、维修、保养',
   },
   off: {
+    currencyHidden: '所有页面不再显示币种和汇率',
+    currencyHiddenText: '币种、汇率、重估和外币账簿也一并隐藏。',
     eyebrow: '关闭模块',
     confirm: '关闭{{name}}',
     confirmMany_one: '关闭 {{count}} 个模块',
@@ -70,6 +75,9 @@ export const features = {
     postedText: '科目由系统自动选择，请会计复核。',
   },
   blocked: {
+    whyCurrency: '公司仍在使用外币。隐藏后无人能看到并处理。',
+    titleCurrency_one: '仍有 {{count}} 处在使用外币',
+    titleCurrency_other: '仍有 {{count}} 处在使用外币',
     eyebrow: '暂时无法关闭',
     title_one: '解除 {{count}} 处阻止记账的设置',
     title_other: '解除 {{count}} 处阻止记账的设置',
@@ -79,6 +87,24 @@ export const features = {
     close: '关闭',
   },
   blockers: {
+    FOREIGN_ACCOUNTS: {
+      title_one: '{{count}} 个科目以外币记账',
+      title_other: '{{count}} 个科目以外币记账',
+      text: '请改为本位币或删除',
+      open: '打开科目表',
+    },
+    FOREIGN_ENTRIES: {
+      title_one: '{{count}} 张凭证已用外币记账',
+      title_other: '{{count}} 张凭证已用外币记账',
+      text: '账簿中有外币金额，需保持可查',
+      open: '打开总账',
+    },
+    FOREIGN_DOCUMENTS: {
+      title_one: '{{count}} 张未作废单据使用外币',
+      title_other: '{{count}} 张未作废单据使用外币',
+      text: '包括草稿',
+      open: '打开采购发票',
+    },
     FROZEN_DATE: {
       title: '账簿已锁定至 {{date}}',
       text: '阻止该日及之前的所有单据',

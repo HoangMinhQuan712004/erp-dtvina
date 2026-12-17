@@ -21,7 +21,10 @@ export const vatReturn = {
   deductibleFilter: 'Deductible tax',
   deductibleFilterOn: 'Deductible part only',
   kind: { month: 'Month', quarter: 'Quarter' },
-  period: { month: 'Month {{period}}/{{year}}', quarter: 'Quarter {{period}}/{{year}}' },
+  period: {
+    month: 'Month {{period}}/{{year}}',
+    quarter: 'Quarter {{period}}/{{year}}',
+  },
   filters: {
     kind: 'Filing period',
     period: 'Period',
@@ -81,7 +84,12 @@ export const vatReturn = {
     '42': 'VAT to be refunded',
     '43': 'VAT still deductible carried to the next period',
   },
-  source: { computed: 'Computed', manual: 'Typed', previous: 'Previous period', derived: 'From other indicators' },
+  source: {
+    computed: 'Computed',
+    manual: 'Typed',
+    previous: 'Previous period',
+    derived: 'From other indicators',
+  },
   noActivity: { yes: 'No activity', no: 'Has activity' },
   entry: {
     negative: 'The number must be 0 or more.',
@@ -91,7 +99,8 @@ export const vatReturn = {
   drill: { open: 'Open the invoice list of {{code}}' },
   warning: {
     importUnpaid: 'Import invoices with VAT not paid: {{count}}',
-    rate8: 'Some sales are at 8%: make the tax reduction appendix outside the system. The value goes to [32], the tax to [33] as actually charged.',
+    rate8:
+      'Some sales are at 8%: make the tax reduction appendix outside the system. The value goes to [32], the tax to [33] as actually charged.',
   },
 } as const;
 
@@ -112,7 +121,8 @@ export const auditBooks = {
     reversal: 'Show reversing lines',
     reversalChip: 'With reversing lines',
     reversalOff: 'Reversing lines hidden',
-    reversalHint: 'An immutable ledger adds reversing lines when a voucher is cancelled. Turn on to see them too.',
+    reversalHint:
+      'An immutable ledger adds reversing lines when a voucher is cancelled. Turn on to see them too.',
     detailed: 'Detailed',
     detailedChip: 'Every line of a voucher',
     showRemarks: 'Show remarks',
@@ -134,7 +144,12 @@ export const auditBooks = {
     reason: 'Reason',
   },
   reversal: 'Reversal',
-  total: { debit: 'Total debit', credit: 'Total credit', vouchers: 'Vouchers', lines: 'Lines' },
+  total: {
+    debit: 'Total debit',
+    credit: 'Total credit',
+    vouchers: 'Vouchers',
+    lines: 'Lines',
+  },
   dayBook: {
     menu: 'Day book',
     title: 'Day book',
@@ -145,14 +160,19 @@ export const auditBooks = {
     menu: 'Ledger check',
     title: 'Ledger check',
   },
-  tab: { label: 'Check', balance: 'Vouchers out of balance', invalid: 'Invalid ledger lines' },
+  tab: {
+    label: 'Check',
+    balance: 'Vouchers out of balance',
+    invalid: 'Invalid ledger lines',
+  },
   clean: {
     title: 'The books agree',
     balance: 'Every voucher in the period balances.',
     invalid: 'Every ledger line in the period has a valid voucher.',
   },
   reason: {
-    cancelled: 'The voucher is cancelled but its line is still in the {{ledger}}',
+    cancelled:
+      'The voucher is cancelled but its line is still in the {{ledger}}',
     missing: 'The voucher of the line in the {{ledger}} cannot be found',
   },
   ledger: { general: 'general ledger', payment: 'payment ledger' },
@@ -161,7 +181,12 @@ export const auditBooks = {
 export const analysis = {
   none: '—',
   total: 'Total',
-  groups: { party: 'Receivables and payables', tax: 'Tax reports', analysis: 'Profit and analysis', books: 'Books' },
+  groups: {
+    party: 'Receivables and payables',
+    tax: 'Tax reports',
+    analysis: 'Profit and analysis',
+    books: 'Books',
+  },
   dimension: { costCenter: 'Department', project: 'Project' },
   col: { account: 'Account', total: 'Total' },
   filters: {
@@ -187,7 +212,8 @@ export const analysis = {
     profit: 'Profit',
     noDimension: 'No dimension',
     emptyTitle: 'No figures',
-    emptyText: 'This fiscal year has no income or expense by the dimension chosen.',
+    emptyText:
+      'This fiscal year has no income or expense by the dimension chosen.',
   },
   ratios: {
     menu: 'Financial ratios',
@@ -197,7 +223,11 @@ export const analysis = {
     toYear: 'To year',
     emptyTitle: 'No ratios',
     emptyText: 'There are no figures in the years chosen.',
-    group: { liquidity: 'Liquidity', solvency: 'Debt and profitability', turnover: 'Turnover' },
+    group: {
+      liquidity: 'Liquidity',
+      solvency: 'Debt and profitability',
+      turnover: 'Turnover',
+    },
     key: {
       currentRatio: 'Current ratio',
       quickRatio: 'Quick ratio',
@@ -222,6 +252,7 @@ export const analysis = {
     hideZeroChip: 'Zero rows hidden',
     hideZeroHint: 'Leave out parties with no balance and no activity.',
     col: {
+      original: 'Original currency',
       opening: 'Opening',
       invoiced: 'Invoiced',
       paid: 'Paid',

@@ -12,6 +12,7 @@ vi.mock('@nocobase/app-plugin-agents/client', () => ({
   default: {
     toolRenderers: { add: () => () => undefined },
     slots: { emptyState: { add: () => () => undefined } },
+    components: { replace: () => () => undefined },
   },
 }));
 vi.mock('@nocobase/app-plugin-agents/client/chat', () => ({

@@ -37,6 +37,7 @@ import {
   newId,
   outstandingSums,
   PLE_TABLE,
+  releaseOpenItems,
   writeOutstanding,
   type GlRow,
   type OutstandingKey,
@@ -412,7 +413,7 @@ export class PostingService implements PostingGate {
       collect: false,
       fromRepost: options.fromRepost === true,
     });
-    if (!prepared.lines.length) {
+    if (!prepared.lines.length && !prepared.ple.length) {
       await this.setStatus(tx, type, request.id, 'posted');
       return { status: 'empty', entries: 0, paymentLedger: 0 };
     }
@@ -569,6 +570,7 @@ export class PostingService implements PostingGate {
     const createdAt = this.now();
     if (request.purge === true && !settings.enableImmutableLedger) {
       const knex = await tx.client<Knex>();
+      await releaseOpenItems(tx, oldPle);
       await knex(PLE_TABLE)
         .where({ voucher_type: type.key, voucher_no: request.id })
         .delete();
@@ -798,6 +800,7 @@ export class PostingService implements PostingGate {
           live.map((row) => String(row.id)),
         )
         .update({ is_cancelled: true });
+      await releaseOpenItems(tx, oldPle);
       await knex(PLE_TABLE)
         .whereIn(
           'id',
@@ -1056,6 +1059,7 @@ export class PostingService implements PostingGate {
         .where({ voucher_type: type.key, voucher_no: request.id })
         .where('is_cancelled', false)
         .delete();
+      await releaseOpenItems(tx, oldPle);
       await knex(PLE_TABLE)
         .where({ voucher_type: type.key, voucher_no: request.id })
         .where('delinked', false)
@@ -1109,6 +1113,7 @@ export class PostingService implements PostingGate {
       await knex(GL_TABLE)
         .where({ voucher_type: type.key, voucher_no: request.id })
         .delete();
+      await releaseOpenItems(tx, oldPle);
       await knex(PLE_TABLE)
         .where({ voucher_type: type.key, voucher_no: request.id })
         .delete();
@@ -1219,7 +1224,9 @@ export class PostingService implements PostingGate {
     const run = collector(issues, false);
     // 3. The period, the freezing date and the closing voucher, on the date of the entries (the day of the cancellation in an
     // immutable ledger, which writes the reversal on that day).
-    const originalDate = old[0] ? (dayOf(old[0].posting_date) ?? today) : today;
+    // A voucher may have entries in the payment ledger alone (goods on their way).
+    const first = old[0] ?? oldPle[0];
+    const originalDate = first ? (dayOf(first.posting_date) ?? today) : today;
     const when = immutable ? today : originalDate;
     const opening = old.some((row) => flag(row.is_opening));
     await run(() =>
@@ -1440,6 +1447,11 @@ export class PostingService implements PostingGate {
         currencies,
       ),
     );
+    // Lines of the payment ledger alone take no part in what follows: budget, allocation, balance, the general ledger.
+    const aside = lines
+      .filter((line) => line.only === 'subledger')
+      .map(toggleNegative);
+    lines = lines.filter((line) => line.only !== 'subledger');
     // 1. Budget (phase 3). 2. Offsetting entries of the dimensions (phase 2). 3. The closed period.
     await run(() => this.guards.validateBudget(context, lines));
     lines = await this.guards.addDimensionOffsetEntries(context, lines);
@@ -1447,7 +1459,7 @@ export class PostingService implements PostingGate {
     // 4. Disabled accounts (`validate_disabled_accounts`).
     const accounts = await this.readAccounts(
       connection,
-      lines.map((line) => line.account),
+      [...lines, ...aside].map((line) => line.account),
     );
     await run(() => {
       for (const line of lines) {
@@ -1468,7 +1480,7 @@ export class PostingService implements PostingGate {
       lines = mergeSimilar(lines, precision, exempt, round);
     lines = lines.map(toggleNegative);
     // The path refuses a voucher that makes exactly one line (`Incorrect number of General Ledger Entries`).
-    if (lines.length === 1)
+    if (lines.filter((line) => line.only !== 'subledger').length === 1)
       await run(() => {
         throw new AccountingError(
           'ACCOUNTING_GL_SINGLE_ENTRY',
@@ -1483,8 +1495,12 @@ export class PostingService implements PostingGate {
       postingDate,
       remarksLength: settings.receivablePayableRemarksLength,
     };
-    const ple = this.paymentLedgerRows(lines, accounts, ledger);
-    const advance = this.advanceLedgerRows(lines, accounts, ledger);
+    const ple = this.paymentLedgerRows([...lines, ...aside], accounts, ledger);
+    const advance = this.advanceLedgerRows(
+      [...lines, ...aside],
+      accounts,
+      ledger,
+    );
     // 7. Round off and check the balance.
     const hasOpening = lines.some((line) => line.isOpening);
     const roundOffAccounts = await this.roundOff(
@@ -1583,7 +1599,7 @@ export class PostingService implements PostingGate {
   ): AdvanceRow[] {
     const rows: AdvanceRow[] = [];
     for (const line of lines) {
-      if (!line.advanceVoucherNo) continue;
+      if (!line.advanceVoucherNo || line.only === 'gl') continue;
       const kind = accounts.get(line.account)?.accountType;
       if (kind !== RECEIVABLE && kind !== PAYABLE) continue;
       const sign = kind === RECEIVABLE ? 1 : -1;
@@ -1625,6 +1641,7 @@ export class PostingService implements PostingGate {
     for (const line of lines) {
       const kind = accounts.get(line.account)?.accountType;
       if (kind !== RECEIVABLE && kind !== PAYABLE) continue;
+      if (line.only === 'gl') continue;
       const sign = kind === RECEIVABLE ? 1 : -1;
       const remarks =
         voucher.remarksLength > 0 && line.remarks
@@ -1654,6 +1671,7 @@ export class PostingService implements PostingGate {
         finance_book: line.financeBook,
         remarks,
         voucher_detail_no: line.voucherDetailNo,
+        outside_gl: line.only === 'subledger',
       };
       for (const [column, value] of Object.entries(line.dimensions))
         row[column] = value ?? null;
@@ -2378,6 +2396,7 @@ function normalize(
     skipMerge: line.skipMerge ?? false,
     postingDate: line.postingDate ?? null,
     transfer: line.transfer ?? false,
+    only: line.only ?? null,
     ...(sourceLine ? { sourceLine } : {}),
   };
 }
@@ -2393,6 +2412,7 @@ function mergeSimilar(
   const keys = new Map<string, LedgerLine>();
   const keyOf = (line: LedgerLine) =>
     JSON.stringify([
+      line.only,
       line.account,
       line.accountCurrency,
       line.bankAccount,

@@ -172,14 +172,15 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
       }),
     });
     await this.revalueJob.setup();
-    // Vietcombank rates (docs/design/ngoai-te.md, decision 6). Not under a feature switch: purchasing in a foreign currency
-    // needs rates with Kế toán off. Every process may run it: a claim row and the unique rate name keep it single.
+    // Vietcombank rates (docs/design/ngoai-te.md, decision 6). Not under the Kế toán switch: purchasing in a foreign currency
+    // needs rates with it off; it stops with foreign currencies themselves. Every process may run it: a claim row and the
+    // unique rate name keep it single.
     this.rateJob = executor.getScheduleExecutor('erp2.accounting-fx-vcb');
     await this.rateJob.addJob({
       name: 'fetch',
       options: { cron: '30 8-23 * * *', tz: NUMBERING_TIME_ZONE },
       payload: {},
-      execute: async () => {
+      execute: unlessOff(this.app.container, 'fxRates', async () => {
         const logger = container.has(loggingToken)
           ? container.resolve(loggingToken).getLogger('accounting-fx')
           : undefined;
@@ -193,7 +194,7 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
             : {}),
           warn: (message) => logger?.warn({}, message),
         });
-      },
+      }),
     });
     await this.rateJob.setup();
   }

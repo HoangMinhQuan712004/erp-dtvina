@@ -1463,3 +1463,9 @@ Bộ nạp sơ đồ (`loadChart`) đọc nó cùng sơ đồ; sau khi ghi tài 
 - Khoá không có hàm xử lý bị bỏ qua và báo ở `unknownMasters` của kết quả nạp. Sơ đồ tự tải lên không có file này.
 - Đã có `modesOfPayment`: `{ "Tiền mặt": "111", "Thẻ tín dụng": "112", "Chuyển khoản": "112", "Hối phiếu ngân hàng": "112" }` (TT99);
   1111 và 1121 (TT133). Thêm loại danh mục mới (`assetCategories`, `costItems`, `cashFlowItems`): thêm khoá vào hai file JSON và một hàm vào `MASTER_HANDLERS`.
+
+## Sổ theo dõi thanh toán bằng ngoại tệ (S32-DN, S33-DN, S13-DNN, S14-DNN, 2026-12-17)
+
+- `reports/fx-books.ts` reads them from `gl_entries`, one book for each account, party and currency; revaluation and exchange difference lines carry the debt currency with no foreign amount.
+- `reports/fx-book-sheet.ts` draws the forms (three header rows, which the common frame does not draw); the comparison with the originals is in `docs/design/ngoai-te-dac-ta.md` 4.3. A source with `draw()` writes its own workbook; `excel/service.ts` uses it for Excel and PDF.
+- The ageing report shows `original` / `originals` (the outstanding in the voucher's own currency) beside the company's; its export does not have the column yet.

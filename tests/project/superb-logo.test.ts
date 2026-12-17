@@ -72,16 +72,19 @@ describe('the Superb logo', () => {
     expect(text('client/components/brand-loading-mark.tsx')).not.toContain(
       'BRAND_MARK_PATH',
     );
-    // The pages draw the vector mark in `--primary` (no 600 KB PNG, no purple tile beside a blue page).
+    // The pages draw the vector mark in `--primary` (no 600 KB PNG, no purple tile beside a blue page). Since the
+    // white-label brand (342f4212) they place it through `BrandLogo`, which shows it while the company has no logo.
     for (const file of [
       'client/pages/auth/shared.tsx',
       'client/pages/auth/login.tsx',
       'client/layouts/components/module-rail.tsx',
+      'client/components/brand-logo.tsx',
       'client/layouts/components/app-brand.tsx',
     ]) {
-      expect(text(file)).toContain('BrandMark');
+      expect(text(file)).toMatch(/BrandMark|BrandLogo/u);
       expect(text(file)).not.toContain('/assets/logo-mark');
     }
+    expect(text('client/components/brand-logo.tsx')).toContain('<BrandMark');
     expect(text('client/pages/auth/brand-mark.tsx')).toContain(
       'var(--primary)',
     );

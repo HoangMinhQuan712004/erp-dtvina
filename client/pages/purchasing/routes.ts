@@ -1,7 +1,13 @@
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
-import { PackageCheck, ShoppingBasket } from 'lucide-react';
+import {
+  Banknote,
+  HandCoins,
+  PackageCheck,
+  ShoppingBasket,
+} from 'lucide-react';
 
 import { ORDER_KEY, RECEIPT_KEY } from './config.js';
+import { PAYMENT_ENTRY } from './pay/model.js';
 
 /**
  * Đơn mua hàng và Phiếu nhận hàng under the Mua hàng module: the list, the add drawer and the record's drawer as the
@@ -87,3 +93,62 @@ export const PURCHASE_RECEIPT_ROUTE = purchaseRoute({
       default: page.ReceiptRecordPage,
     })),
 });
+
+export const PURCHASE_PAYMENT_ROUTE = purchaseRoute({
+  name: 'purchasingPayments',
+  path: 'payments',
+  key: PAYMENT_ENTRY,
+  title: 'purchasingPay.title',
+  newTitle: 'purchasingPay.newTitle',
+  icon: Banknote,
+  list: () =>
+    import('./pay/list-page.js').then((page) => ({
+      default: page.PaymentListPage,
+    })),
+  create: () => import('./pay/create.js'),
+  record: () =>
+    import('./pay/record-drawer.js').then((page) => ({
+      default: page.PaymentRecordPage,
+    })),
+});
+
+/** Công nợ phải trả, with the entry of the debts of before the system as its child. */
+export const PURCHASE_PAYABLES_ROUTE: AppClientRouteDefinition = {
+  name: 'purchasingPayables',
+  path: 'payables',
+  auth: 'required',
+  authz: {
+    resource: { type: 'settings', id: 'purchasing.reports' },
+    action: 'view',
+  },
+  navigation: { title: 'purchasingPay.payables.title', icon: HandCoins },
+  breadcrumb: { title: 'purchasingPay.payables.title' },
+  componentLoader: () => import('./payables/page.js'),
+};
+
+/** "Công nợ đầu kỳ" of the suppliers: the accounting tool's table, open with Kế toán off; reached from the payables. */
+export const PURCHASE_OPENING_ROUTE: AppClientRouteDefinition = {
+  name: 'purchasingOpeningDebts',
+  path: 'opening-debts',
+  auth: 'required',
+  authz: {
+    resource: { type: 'settings', id: 'purchasing.settings' },
+    action: 'update',
+  },
+  breadcrumb: { title: 'purchasingPay.payables.openingDebts' },
+  componentLoader: () => import('./opening-debts.js'),
+  children: [
+    {
+      name: 'purchasingOpeningDebtsInvoice',
+      path: 'purchase-invoices/:id',
+      presentation: {
+        kind: 'drawer',
+        title: 'accountingInvoice.purchase.title',
+      },
+      componentLoader: () =>
+        import('../accounting/invoices/record-drawer.js').then((page) => ({
+          default: page.PurchaseInvoiceRecordPage,
+        })),
+    },
+  ],
+};

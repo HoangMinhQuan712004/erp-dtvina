@@ -187,6 +187,8 @@ function world(
       name: `Bút ${mark}`,
       uom,
       itemGroup,
+      // About the books, not stock: a stock item billed with no warehouse would be goods on their way.
+      isStockItem: false,
     });
     const salesTax = await create(
       admin,

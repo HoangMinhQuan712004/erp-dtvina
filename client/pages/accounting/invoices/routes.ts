@@ -31,7 +31,10 @@ function invoiceRoute(
       {
         name: `${kind.routeName}New`,
         path: 'new',
-        presentation: { kind: 'drawer', title: `${kind.copy}.newTitle.regular` },
+        presentation: {
+          kind: 'drawer',
+          title: `${kind.copy}.newTitle.regular`,
+        },
         componentLoader: pages.create,
       },
       {

@@ -82,6 +82,9 @@ import { settingsFiguresRoutes } from './settings-figures.js';
 import { publicBrandRoutes } from './public-brand.js';
 import { purchasingRoutes } from './purchasing.js';
 import { purchasingOrderRoutes } from './purchasing-orders.js';
+import { purchasingDebtRoutes } from './purchasing-debts.js';
+import { purchasingInvoiceRoutes } from './purchasing-invoices.js';
+import { purchasingPayRoutes } from './purchasing-pay.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   publicBrandRoutes,
@@ -165,6 +168,9 @@ const routes: readonly AppRouteContribution<Application>[] = [
   openingInvoiceRoutes,
   purchasingRoutes,
   purchasingOrderRoutes,
+  purchasingDebtRoutes,
+  purchasingInvoiceRoutes,
+  purchasingPayRoutes,
 ];
 
 export default routes;

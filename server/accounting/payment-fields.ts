@@ -124,6 +124,12 @@ export const PAYMENT_HEADER_FIELDS: Readonly<
   title: str('title', 255),
   bankAccount: cat('bankAccount', 'bankAccount'),
   partyBankAccount: cat('partyBankAccount', 'bankAccount'),
+  // Mua hàng (dot-2 1.3): `cash` or a bank account's id, from which the accounts of the payment follow; the settlement
+  // discount taken; that a cash payment losing tax was confirmed; who received the cash.
+  paymentSource: str('paymentSource', 64),
+  purchaseDiscount: num('purchaseDiscount'),
+  cashWarning: flag('cashWarning'),
+  payeeName: str('payeeName', 140),
   customRemarks: flag('customRemarks'),
   purchaseTaxesAndChargesTemplate: cat(
     'purchaseTaxesAndChargesTemplate',

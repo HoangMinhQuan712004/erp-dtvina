@@ -35,6 +35,20 @@ export interface FieldGroup {
   readonly rows: readonly string[];
 }
 
+/**
+ * The groups that hold nothing but currencies and rates (the accounts of exchange differences, the rate settings): not
+ * drawn with foreign currencies switched off.
+ */
+export const openGroups = (
+  groups: readonly FieldGroup[],
+  noForeign: boolean,
+): readonly FieldGroup[] =>
+  noForeign
+    ? groups.filter(
+        (group) => group.id !== 'foreign' && group.id !== 'currency',
+      )
+    : groups;
+
 export const COMPANY_GROUPS: readonly FieldGroup[] = [
   {
     id: 'general',

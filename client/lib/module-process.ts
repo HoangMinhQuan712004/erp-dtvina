@@ -87,28 +87,22 @@ export const MODULE_PROCESSES: Partial<
     },
   ],
   purchasing: [
+    // One flow, so each page is drawn once (approved mock storage/ui-workflow/mua-hang/mau/trang-chu-*). The payment
+    // request stays in the menu; the flow of the mock ends at the payment and the payables.
     {
-      title: lane('orderToReceipt'),
+      title: lane('orderToPayment'),
       nodes: {
         order: at(0, 0, 'purchaseOrders'),
         receive: at(1, 0, 'purchaseReceipts'),
         invoice: at(2, 0, 'purchaseInvoices'),
+        pay: at(3, 0, 'purchasingPayments'),
+        payables: at(3, 1, 'purchasingPayables'),
       },
       edges: [
         ['order', 'receive'],
         ['receive', 'invoice'],
-      ],
-    },
-    {
-      title: lane('invoiceToPayment'),
-      nodes: {
-        invoice: at(0, 0, 'purchaseInvoices'),
-        request: at(1, 0, 'accountingPaymentRequests'),
-        pay: at(2, 0, 'accountingPaymentEntries', step('pay')),
-      },
-      edges: [
-        ['invoice', 'request'],
-        ['request', 'pay'],
+        ['invoice', 'pay'],
+        ['invoice', 'payables'],
       ],
     },
   ],

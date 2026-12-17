@@ -184,6 +184,8 @@ function world(
       name: `Bút ${mark}`,
       uom,
       itemGroup,
+      // Bought before they arrive, goods are owed in the payment ledger and reach the general ledger with their receipt.
+      isStockItem: false,
     });
 
     const invoice = async (

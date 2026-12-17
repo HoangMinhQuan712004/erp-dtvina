@@ -13,6 +13,7 @@ import {
 } from '../../server/print/seeds.js';
 import { tagPaths, COMMON_TAGS } from '../../server/print/tags.js';
 import { checkTemplate } from '../../server/print/template-check.js';
+import { purchasingDocumentTypes } from '../../server/purchasing/documents.js';
 import { stockVoucherTypes } from '../../server/stock/documents.js';
 
 /**
@@ -31,6 +32,8 @@ interface Words {
   readonly memberSegments?: readonly string[];
   readonly afterMembers?: string;
   readonly signers: readonly { title: string; extra?: string; hint: string }[];
+  readonly subtitle?: string;
+  readonly opinion?: string;
 }
 const fixture = JSON.parse(
   readFileSync(
@@ -47,11 +50,13 @@ const FILES = {
   tt99: {
     '01-VT': 'phieu-nhap-kho-01-vt.docx',
     '02-VT': 'phieu-xuat-kho-02-vt.docx',
+    '03-VT': 'bien-ban-kiem-nghiem-03-vt.docx',
     '05-VT': 'bien-ban-kiem-ke-05-vt.docx',
   },
   tt133: {
     '01-VT': 'phieu-nhap-kho-01-vt-133.docx',
     '02-VT': 'phieu-xuat-kho-02-vt-133.docx',
+    '03-VT': 'bien-ban-kiem-nghiem-03-vt-133.docx',
     '05-VT': 'bien-ban-kiem-ke-05-vt-133.docx',
   },
 } as const;
@@ -76,6 +81,9 @@ async function paragraphs(file: string): Promise<string[]> {
 const verdict = (label: string, ok: boolean): void => {
   expect({ label, ok }).toEqual({ label, ok: true });
 };
+
+/** The forms of a goods receipt only. */
+const INSPECTION = '03-VT';
 
 const stock = (key: string) =>
   stockVoucherTypes().find((type) => type.key === key)!;
@@ -174,9 +182,37 @@ describe('the stock forms are shipped, by regime', () => {
   });
 });
 
+describe('the record of inspection of a goods receipt', () => {
+  it('is a second template of the receipt in both regimes, naming only its tags', async () => {
+    const receipt = purchasingDocumentTypes(undefined, undefined).find(
+      (type) => type.key === 'purchaseReceipt',
+    )!;
+    for (const regime of ['tt99', 'tt133'] as const) {
+      const file = FILES[regime][INSPECTION];
+      const seed = SEED_TEMPLATES.find((item) => item.file === file)!;
+      expect(seed.targetKey).toBe('purchaseReceipt');
+      expect(seed.whenValue).toBeUndefined();
+      expect(REGIME_SEEDS[seed.seedKey]).toBe(regime);
+      const offered = tagPaths([...COMMON_TAGS, ...documentTags(receipt)]);
+      const checked = await checkTemplate(shippedTemplate(file), 'docx');
+      verdict(file, checked.tags.length > 5);
+      for (const tag of checked.tags) {
+        const normal = tag
+          .replace(/^\{d\./u, '')
+          .replace(/[:}].*$/u, '')
+          .replace(/\[i\+1\]/gu, '[i]');
+        verdict(
+          `${file}: ${tag}`,
+          offered.has(normal) || normal.startsWith('company.'),
+        );
+      }
+    }
+  });
+});
+
 describe("every printed word is the circular's", () => {
   for (const regime of ['tt99', 'tt133'] as const)
-    for (const form of ['01-VT', '02-VT', '05-VT'] as const)
+    for (const form of ['01-VT', '02-VT', '03-VT', '05-VT'] as const)
       it(`${regime} ${form}`, async () => {
         const circular = fixture[regime];
         const words = circular.forms[form]!;
@@ -203,9 +239,14 @@ describe("every printed word is the circular's", () => {
           if (signer.extra) verdict(signer.extra, has(signer.extra));
           verdict(signer.hint, has(signer.hint));
         }
-        verdict('signed date', has(fixture.common.signedDate));
-        verdict('Cộng', has(fixture.common.total));
-        if (form !== '05-VT')
+        if (words.subtitle) verdict(words.subtitle, has(words.subtitle));
+        if (words.opinion) verdict(words.opinion, has(words.opinion));
+        // 03 - VT has its date under the title and no total.
+        if (form !== INSPECTION) {
+          verdict('signed date', has(fixture.common.signedDate));
+          verdict('Cộng', has(fixture.common.total));
+        }
+        if (form === '01-VT' || form === '02-VT')
           for (const line of fixture.common.totalLines)
             verdict(line, has(line));
         for (const text of Object.values<string>({

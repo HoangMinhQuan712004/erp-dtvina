@@ -499,6 +499,14 @@ async function buying(
       ],
     },
   );
+  // The goods come in with the invoice; with no warehouse they would be on their way and enter nothing yet.
+  const received = (
+    await call(
+      admin,
+      '/documents/warehouse/records',
+      send({ values: { name: `Kho mua ${mark}` } }),
+    )
+  ).body.data!.id;
   const invoiceOf = async (postingDate: string) => {
     const id = await make(
       'purchaseInvoice',
@@ -511,7 +519,14 @@ async function buying(
       {
         items: [
           { values: { itemCode: service, qty: 1, rate: 1000 } },
-          { values: { itemCode: goods, qty: 2, rate: 500 } },
+          {
+            values: {
+              itemCode: goods,
+              qty: 2,
+              rate: 500,
+              warehouse: received,
+            },
+          },
         ],
       },
     );

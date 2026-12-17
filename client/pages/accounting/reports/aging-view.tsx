@@ -15,11 +15,13 @@ import {
   type ReportFormat,
 } from '#components/accounting-report/format';
 import { DataTable, type DataTableLine } from '#components/data-table';
+import { useFeatureOff } from '#lib/features';
 
 import {
   rangeLabels,
   type AgingKind,
   type AgingRow,
+  type OriginalAmount,
   type AgingSummaryRow,
   type AgingTotals,
 } from './aging-model.js';
@@ -153,7 +155,8 @@ function Remarks({
   return (
     <span className='flex flex-col text-xs text-muted-foreground'>
       {row.billNo ? (
-        <span>
+        // Adds nothing to the column's width: the voucher column is as wide as the number, and this wraps in it.
+        <span className='w-0 min-w-full break-words whitespace-normal'>
           {t('accountingReports.columns.billNo', { number: row.billNo })}
         </span>
       ) : null}
@@ -327,6 +330,48 @@ function totalCard(
 
 // ---- Chi tiết ----
 
+/** The amounts in their own currencies, one line each: they are not added up. */
+function Originals({
+  items,
+  format,
+}: {
+  readonly items: readonly OriginalAmount[];
+  readonly format: ReportFormat;
+}): ReactElement {
+  return (
+    <span data-slot='aging-original' className='flex flex-col items-end'>
+      {items.map((item) => (
+        <span key={item.currency} className='tabular-nums whitespace-nowrap'>
+          {format.money(item.amount)} {item.currency}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** "Nguyên tệ" beside the outstanding in the company's currency, only where a row has one. */
+function originalColumn<R>(
+  any: boolean,
+  label: string,
+  of: (row: R) => readonly OriginalAmount[],
+  format: ReportFormat,
+): ColumnDef<R>[] {
+  return any
+    ? [
+        {
+          id: 'original',
+          accessorFn: (row) => of(row)[0]?.amount ?? 0,
+          header: label,
+          enableSorting: false,
+          meta: { label, align: 'end', fitWidth: 140, minWidth: 110 },
+          cell: ({ row }) => (
+            <Originals items={of(row.original)} format={format} />
+          ),
+        },
+      ]
+    : [];
+}
+
 export function AgingDetail({
   rows,
   props,
@@ -336,6 +381,7 @@ export function AgingDetail({
 }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
+  const noForeign = useFeatureOff('foreignCurrency');
   const opener = useVoucherOpener();
   const labels = rangeLabels(props.ranges);
   const { totals } = props;
@@ -401,7 +447,12 @@ export function AgingDetail({
         id: 'voucher',
         accessorFn: (row) => row.voucherNumber ?? row.voucherNo,
         header: head('voucher'),
-        meta: { label: head('voucher'), fitWidth: 150, plain: true },
+        meta: {
+          label: head('voucher'),
+          fitWidth: 150,
+          plain: true,
+          tight: true,
+        },
         cell: ({ row }) => (
           <span className='flex flex-col'>
             <DocumentNumber row={row.original} opener={opener} />
@@ -437,6 +488,12 @@ export function AgingDetail({
           <Money value={row.original.outstanding} format={format} strong />
         ),
       },
+      ...originalColumn<AgingRow>(
+        !noForeign && rows.some((row) => row.original),
+        head('original'),
+        (row) => (row.original ? [row.original] : []),
+        format,
+      ),
       ...sliceColumns<AgingRow>(props, t, format, (key) => key),
       {
         id: 'age',
@@ -555,6 +612,8 @@ export function AgingDetail({
     props.showRemarks,
     props.showFuturePayments,
     props.currencyColumn,
+    rows,
+    noForeign,
   ]);
 
   const bottom = useMemo<DataTableLine[]>(
@@ -686,6 +745,9 @@ export function AgingDetail({
               {/* The table's "Tiền tệ" column has no place on a card: the code follows the amount. */}
               {props.currencyColumn && row.currency ? ` ${row.currency}` : ''}
             </span>
+            {row.original && !noForeign ? (
+              <Originals items={[row.original]} format={format} />
+            ) : null}
             <span className='text-xs text-muted-foreground'>
               {ageText(row, t)}
             </span>
@@ -704,6 +766,7 @@ export function AgingDetail({
       props.showRemarks,
       props.showFuturePayments,
       props.currencyColumn,
+      noForeign,
     ],
   );
 
@@ -773,6 +836,7 @@ export function AgingSummary({
 }): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
+  const noForeign = useFeatureOff('foreignCurrency');
   const labels = rangeLabels(props.ranges);
   const receivable = props.kind === 'receivable';
   const { totals } = props;
@@ -827,6 +891,12 @@ export function AgingSummary({
           <Money value={row.original.outstanding} format={format} strong />
         ),
       },
+      ...originalColumn<AgingSummaryRow>(
+        !noForeign && rows.some((row) => row.originals),
+        head('original'),
+        (row) => row.originals ?? [],
+        format,
+      ),
       ...sliceColumns<AgingSummaryRow>(props, t, format, (key) => key),
       ...(props.currencyColumn
         ? ([
@@ -978,6 +1048,8 @@ export function AgingSummary({
     props.showFuturePayments,
     props.currencyColumn,
     receivable,
+    rows,
+    noForeign,
   ]);
 
   const bottom = useMemo<DataTableLine[]>(
@@ -1016,8 +1088,13 @@ export function AgingSummary({
         >
           <span className='flex items-baseline justify-between gap-3'>
             <PartyButton row={row} onOpen={onOpen} stretched />
-            <span className='font-medium tabular-nums'>
-              {format.money(row.outstanding)}
+            <span className='flex flex-col items-end'>
+              <span className='font-medium tabular-nums'>
+                {format.money(row.outstanding)}
+              </span>
+              {row.originals && !noForeign ? (
+                <Originals items={row.originals} format={format} />
+              ) : null}
             </span>
           </span>
           {row.notDue !== 0 || shown.length ? (
@@ -1067,7 +1144,7 @@ export function AgingSummary({
         </div>
       );
     },
-    [labels, format, t, onOpen, props.showGlBalance],
+    [labels, format, t, onOpen, props.showGlBalance, noForeign],
   );
 
   return (

@@ -10,6 +10,7 @@ export const FEATURE_KEYS = [
   'stock',
   'fixedAssets',
   'itemGroup',
+  'foreignCurrency',
 ] as const;
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
@@ -30,8 +31,8 @@ export interface FeatureDefinition {
   /** Document types and catalogs only this one uses. A type several subsystems use is in {@link SHARED_TYPES}. */
   readonly types: readonly string[];
   /**
-   * Types of `types` that close as well when another subsystem is off, with it on: by type, the keys it needs (a purchase
-   * receipt moves stock). Declare a type here when it is registered.
+   * Types that close as well when another part is off, with its own on: by type, the keys it needs (a purchase receipt
+   * moves stock). Declare a type here when it is registered.
    */
   readonly typesNeeding?: Readonly<Record<string, readonly FeatureKey[]>>;
   /** API paths after `/api/`, with everything below; `*` is one segment. */
@@ -51,6 +52,13 @@ export interface FeatureDefinition {
   readonly printReports: readonly string[];
   /** Fields of types other parts keep that mean nothing without this one (kiem-ke.md, sections 2 and 4). */
   readonly hiddenFields?: Readonly<Record<string, Partial<HiddenFields>>>;
+  /** Client route names that close with it, where neither a type nor a settings item guards the page. */
+  readonly routes?: readonly string[];
+  /**
+   * Its `hiddenFields` are currencies and exchange rates: a write that names one with the value it would have anyway (the
+   * company's currency, a rate of 1, nothing) is taken, any other is refused `FOREIGN_CURRENCY_OFF` (features/currency.ts).
+   */
+  readonly baseCurrencyWrites?: boolean;
   /** The same for the fields of `/api/settings/:group`, which are not registry types. */
   readonly hiddenSettings?: Readonly<Record<string, readonly string[]>>;
 }
@@ -161,7 +169,9 @@ export const FEATURES: readonly FeatureDefinition[] = [
       },
       purchaseReceipt: {
         fields: ['costCenter', 'project'],
-        lines: { items: ['expenseAccount', 'costCenter', 'project'] },
+        lines: {
+          items: ['expenseAccount', 'costCenter', 'project', 'taxShares'],
+        },
       },
       // Mua hàng without the books (mua-hang-fields/dot-0-nen.md 2.5): the machine fills every account.
       purchaseInvoice: {
@@ -179,6 +189,9 @@ export const FEATURES: readonly FeatureDefinition[] = [
         ],
         lines: {
           items: [
+            // What the server keeps of the entries, account by account.
+            'taxShares',
+            'stockSpread',
             'expenseAccount',
             'costCenter',
             'project',
@@ -354,6 +367,19 @@ export const FEATURES: readonly FeatureDefinition[] = [
     jobs: [],
     aiTools: [],
     printReports: [],
+    hiddenFields: {
+      purchaseInvoice: {
+        fields: ['updateStock', 'setWarehouse', 'progressReceived'],
+        lines: {
+          items: [
+            'warehouse',
+            'batchNo',
+            'purchaseReceipt',
+            'purchaseReceiptItem',
+          ],
+        },
+      },
+    },
     // Both speak of the goods receipt, which needs Kho.
     hiddenSettings: {
       buying: ['prRequired', 'overReceiptAllowance', 'overReceiptRole'],
@@ -421,6 +447,100 @@ export const FEATURES: readonly FeatureDefinition[] = [
       stockReconciliation: { lines: { items: ['itemGroup'] } },
     },
     hiddenSettings: { stock: ['itemGroup'] },
+  },
+  // "Có mua bán bằng ngoại tệ" (docs/design/ngoai-te.md, job 1): used by every subsystem, so it has no parent. It is
+  // refused while a foreign account, balance or voucher exists (FeaturesService.blockers).
+  {
+    key: 'foreignCurrency',
+    kind: 'item',
+    needs: [],
+    types: [],
+    // Both are declared elsewhere. `currency` stays readable (every amount asks for the company's own), its page closes by
+    // name and the document service refuses its writes.
+    typesNeeding: {
+      currencyExchange: ['foreignCurrency'],
+      exchangeRateRevaluation: ['foreignCurrency'],
+    },
+    apiPaths: [
+      'accounting/exchangeRate',
+      'accounting/exchangeRateSource',
+      'accounting/exchangeRateRevaluation',
+      'accounting/reports/foreignBooks',
+      'purchasing/exchangeRate',
+    ],
+    permissions: [],
+    settingsGroups: [],
+    jobs: ['revaluation', 'fxRates'],
+    aiTools: [],
+    printReports: [],
+    routes: [
+      'accountingExchangeRates',
+      'accountingCurrencies',
+      'accountingCurrenciesNew',
+      'accountingCurrenciesRecord',
+      'accountingForeignPartyBook',
+      'accountingForeignPaymentBook',
+    ],
+    baseCurrencyWrites: true,
+    hiddenFields: {
+      purchaseInvoice: {
+        fields: [
+          'currency',
+          'conversionRate',
+          'partyAccountCurrency',
+          'priceListCurrency',
+          'plcConversionRate',
+          'customsExchangeRate',
+        ],
+        lines: { taxes: ['accountCurrency'] },
+      },
+      salesInvoice: {
+        fields: [
+          'currency',
+          'conversionRate',
+          'partyAccountCurrency',
+          'priceListCurrency',
+          'plcConversionRate',
+        ],
+        lines: { taxes: ['accountCurrency'] },
+      },
+      purchaseOrder: {
+        fields: [
+          'currency',
+          'conversionRate',
+          'partyAccountCurrency',
+          'priceListCurrency',
+          'plcConversionRate',
+        ],
+        lines: { taxes: ['accountCurrency'] },
+      },
+      purchaseReceipt: {
+        fields: ['currency', 'conversionRate', 'partyAccountCurrency'],
+      },
+      paymentEntry: {
+        fields: [
+          'partyCurrency',
+          'sourceExchangeRate',
+          'targetExchangeRate',
+          'paidFromAccountCurrency',
+          'paidToAccountCurrency',
+        ],
+        lines: { references: ['exchangeRate'] },
+      },
+      journalEntry: {
+        fields: ['multiCurrency'],
+        lines: { accounts: ['accountCurrency', 'exchangeRate'] },
+      },
+      journalEntryTemplate: { fields: ['multiCurrency'] },
+      paymentRequest: { fields: ['currency', 'partyAccountCurrency'] },
+      dunning: { fields: ['currency', 'conversionRate'] },
+      bankTransaction: { fields: ['currency'] },
+      subscriptionPlan: { fields: ['currency'] },
+      customer: { fields: ['defaultCurrency'] },
+      supplier: { fields: ['defaultCurrency'] },
+      account: { fields: ['accountCurrency'] },
+      bankAccount: { fields: ['currency'] },
+    },
   },
 ];
 

@@ -30,6 +30,93 @@ export const purchasingScreens = {
     waitingBill: 'Chờ hoá đơn',
     billed: 'Đã có hoá đơn',
   },
+  invoice: {
+    facts: {
+      receipt: 'Phiếu nhận',
+      order: 'Đơn mua',
+    },
+    make: 'Lập hoá đơn',
+    commandFailed: 'Chưa làm được.',
+    columns: {
+      receipt: 'Phiếu nhận',
+      orderRate: 'Giá trên đơn',
+      received: 'Đã nhận',
+      missing: 'Chưa về',
+      enough: 'Đủ',
+    },
+    cash: {
+      title: 'Trả {{supplier}} từ 5 triệu bằng tiền mặt trong ngày {{date}}',
+      text: 'Mất khấu trừ {{vat}} đ thuế, {{cost}} đ không được tính là chi phí. Trả qua ngân hàng để giữ được.',
+    },
+    price: {
+      title: '{{name}} đắt hơn giá trên đơn, thêm {{amount}} đ.',
+      titleMore:
+        '{{name}} và {{others}} dòng khác đắt hơn giá trên đơn, thêm {{amount}} đ.',
+      text: 'Xác nhận thì công ty trả theo giá hoá đơn.',
+      useOrder: 'Lấy giá trên đơn',
+    },
+    short: {
+      legend: 'Xử lý hàng thiếu',
+      question: '{{items}} chưa về kho. Xử lý thế nào?',
+      await: {
+        title: 'Chờ giao nốt',
+        text: 'Nợ {{amount}} đ. Phần chưa về nằm ở hàng đang đi đường.',
+        plain: 'Nợ đủ theo hoá đơn. Phần chưa về nằm ở hàng đang đi đường.',
+      },
+      supplierAdjusts: {
+        title: 'Người bán sẽ điều chỉnh hoá đơn',
+        text: 'Ghi nợ {{amount}} đ. Có hoá đơn điều chỉnh thì bớt tiếp phần thuế.',
+        plain:
+          'Không nợ tiền phần thiếu. Có hoá đơn điều chỉnh thì bớt tiếp phần thuế.',
+      },
+      unknown: {
+        title: 'Chưa rõ nguyên nhân',
+        text: 'Nợ {{amount}} đ. Phần thiếu chờ xử lý.',
+        plain: 'Nợ đủ theo hoá đơn. Phần thiếu chờ xử lý.',
+      },
+    },
+    adjust: {
+      title: 'Chờ người bán điều chỉnh hoá đơn',
+      text: 'Nhập hoá đơn điều chỉnh khi nhận được.',
+      await: 'Chờ giao nốt',
+      enter: 'Nhập hoá đơn điều chỉnh',
+    },
+    way: {
+      draftTitle: 'Chưa nhập kho: hàng đang đi đường',
+      title: 'Hàng đang đi đường',
+      receive: 'Nhận hàng',
+    },
+    pay: {
+      title: 'Thanh toán',
+      now: 'Trả tiền luôn',
+      source: 'Nguồn tiền',
+      cash: 'Tiền mặt',
+      whole: 'Để trống là trả đủ {{amount}}',
+      action: 'Trả tiền',
+    },
+    status: {
+      awaitingAdjustment: 'Chờ hoá đơn điều chỉnh',
+      onWay: 'Hàng đang đi đường',
+    },
+    sources: {
+      take: 'Lấy từ phiếu nhận',
+      add: 'Thêm vào hoá đơn',
+      eyebrow: 'Chứng từ chưa lập hoá đơn',
+      hint: 'Chọn một hoặc nhiều chứng từ của người bán này.',
+      receipt: 'Phiếu nhận hàng',
+      order: 'Đơn mua hàng',
+    },
+    tabs: {
+      dueWeek: 'Tới hạn tuần này',
+      awaiting: 'Chờ điều chỉnh',
+    },
+    due: {
+      past: 'quá hạn {{count}} ngày',
+      today: 'hạn hôm nay',
+      tomorrow: 'ngày mai',
+      left: 'còn {{count}} ngày',
+    },
+  },
   details: {
     goods: 'Hàng',
     money: 'Giá và thuế',

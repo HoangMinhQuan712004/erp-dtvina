@@ -274,8 +274,11 @@ describe('"All reports"', () => {
       '/reports?module=sales&category=parties',
     );
     const links = hrefs(region('moduleMap.reportCategories.parties')!);
-    expect(links).toHaveLength(3);
+    // Receivable aging, the customer ledger and summary, and the two foreign currency settlement books (edc7119b),
+    // which hold buyers and sellers alike.
+    expect(links).toHaveLength(5);
     expect(links.filter((href) => href?.includes('customer'))).toHaveLength(2);
+    expect(links.filter((href) => href?.includes('foreign-'))).toHaveLength(2);
     expect(links.some((href) => href?.includes('payable'))).toBe(false);
     expect(region('moduleMap.reportCategories.books')).toBeNull();
   });

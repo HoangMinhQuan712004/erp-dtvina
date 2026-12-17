@@ -139,6 +139,9 @@ export const PURCHASE_PLACES: Readonly<
   ],
   paid: [
     ['isPaid', 'f'],
+    ['paymentSource', 'f'],
+    ['updateStock', 'f'],
+    ['setWarehouse', 'f'],
     ['modeOfPayment', 'f'],
     ['cashBankAccount', 'f'],
     ['clearanceDate', 'f'],
@@ -296,6 +299,8 @@ export const ROW_PLACES: Readonly<{
     strip: [
       ['description', 'f'],
       ['conversionFactor', 'f'],
+      ['warehouse', 'f'],
+      ['batchNo', 'f'],
       ['discountAmount', 'f'],
       ['expenseAccount', 'f'],
       ['itemTaxTemplate', 'f'],
@@ -454,6 +459,33 @@ export const CARRIED: readonly string[] = [
   'subscription',
   'fromDate',
   'toDate',
+  // The chain of a purchase invoice (order, receipt, what arrived, what waits): set by the server and told by
+  // `purchasing/invoices/:id/goods`, which draws them as columns and questions; no cell of the form edits them.
+  'cashConfirmed',
+  'progressReceived',
+  'awaitingAdjustment',
+  'isSupplierAdjustment',
+  'goodsCaptured',
+  'vatDirect',
+  'purchaseOrder',
+  'purchaseOrderItem',
+  'purchaseReceipt',
+  'purchaseReceiptItem',
+  'documentQty',
+  'rejectedQty',
+  'rejectedReason',
+  'surplusQty',
+  'surplusHandling',
+  'missingHandling',
+  'orderRate',
+  'matchedQty',
+  'provisionalAmount',
+  'provisionalDocAmount',
+  'missingQty',
+  'waitingAmount',
+  'awaitingQty',
+  'taxShares',
+  'stockSpread',
 ];
 
 /** A `base…` copy of an amount (`baseTotal`, `baseRate`). */

@@ -244,6 +244,7 @@ const zhCN: AppServerResource = {
       signStamp: '（签字、姓名、盖章）',
     },
     columns: {
+      original: '原币',
       noteRef: '附注',
       referenceNo: '参考号',
       code: '代码',
@@ -459,6 +460,8 @@ const zhCN: AppServerResource = {
       assetRegister: '固定资产登记簿',
       assetDepreciationLedger: '资产折旧明细账',
       assetBalances: '资产折旧与余额',
+      foreignPartyBook: '外币购销往来结算明细账',
+      foreignPaymentBook: '外币结算登记簿',
       generalLedger: '明细分类账',
       partyLedger: '往来明细账',
       trialBalance: '试算平衡表',

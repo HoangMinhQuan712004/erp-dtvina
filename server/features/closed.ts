@@ -19,6 +19,10 @@ export interface Closed {
   readonly jobs: ReadonlySet<string>;
   /** By type, for types that stay open; see `FeatureDefinition.hiddenFields`. */
   readonly hiddenFields: Readonly<Record<string, HiddenFields>>;
+  /** The hidden fields that are currencies and rates: a write of their resting value is taken (features/currency.ts). */
+  readonly currencyFields: Readonly<Record<string, HiddenFields>>;
+  /** Client route names closed by name. */
+  readonly routes: ReadonlySet<string>;
   /** By settings group. */
   readonly hiddenSettings: Readonly<Record<string, readonly string[]>>;
 }
@@ -85,6 +89,11 @@ export function closedBy(disabled: Iterable<FeatureKey>): Closed {
     settingsGroups: union((feature) => feature.settingsGroups),
     jobs: union((feature) => feature.jobs),
     hiddenFields: hiddenBy(features, types),
+    currencyFields: hiddenBy(
+      features.filter((feature) => feature.baseCurrencyWrites),
+      types,
+    ),
+    routes: union((feature) => feature.routes ?? []),
     hiddenSettings: Object.fromEntries(
       [
         ...new Set(

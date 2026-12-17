@@ -42,6 +42,16 @@ import {
  */
 
 export interface StockGlComposer {
+  /**
+   * The voucher writes its entries itself (a purchase invoice that received the goods): a repost never rewrites them, it
+   * only adds what the ledger holds differently.
+   */
+  ownEntries?:
+    | boolean
+    | ((
+        tx: DatabaseConnection,
+        voucher: { readonly type: string; readonly id: string },
+      ) => Promise<boolean>);
   /** The account that faces the stock account on this row, or `null` for the company's `stockAdjustmentAccount`. */
   counterAccount?(
     tx: DatabaseConnection,
@@ -423,8 +433,11 @@ export async function rewriteStockGl(
     voucher.id,
   );
   // A voucher that changed the value of stock has entries of its own (a payable, a tax): only what the ledger cannot hold is added.
-  if (rows.some(isValueRow))
-    return settleValueGap(tx, context, rows, live, options);
+  const owns = composers.get(voucher.type)?.ownEntries;
+  const own =
+    typeof owns === 'function' ? await owns(tx, voucher) : owns === true;
+  if (own || rows.some(isValueRow))
+    return settleValueGap(tx, context, rows, live, options, own);
   const expected = await buildStockGl(tx, voucher, context);
   const places = context.precision.money;
   const have = netOf(
@@ -515,6 +528,8 @@ async function settleValueGap(
   rows: readonly SleRow[],
   live: readonly GlRow[],
   options: { readonly immutable?: boolean; readonly today?: string },
+  /** The entries of the goods received are the voucher's own too: entered at quantity times rate. */
+  received = false,
 ): Promise<boolean> {
   if (!context.company.perpetual) return false;
   const places = context.precision.money;
@@ -530,11 +545,12 @@ async function settleValueGap(
     .first('cost_center');
   const want: StockGlLine[] = [];
   for (const row of rows) {
-    if (!isValueRow(row)) continue;
-    const gap = roundTo(
-      (row.valueAdjustment as number) - row.stockValueDifference,
-      places,
-    );
+    const value = isValueRow(row);
+    if (!value && !received) continue;
+    const entered = value
+      ? (row.valueAdjustment as number)
+      : roundTo(row.actualQty * row.incomingRate, places);
+    const gap = roundTo(entered - row.stockValueDifference, places);
     if (!gap) continue;
     const stock = await accounts.of(row.itemCode, row.warehouse);
     if (!expense)
@@ -585,7 +601,7 @@ async function settleValueGap(
   const day =
     options.immutable && options.today
       ? options.today
-      : String(rows.find(isValueRow)?.postingDate);
+      : String((rows.find(isValueRow) ?? rows[0])?.postingDate);
   const createdAt = new Date();
   const fresh: GlRow[] = [];
   for (const entry of new Set([...have.keys(), ...wanted.keys()])) {

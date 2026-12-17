@@ -140,7 +140,6 @@ export const PURCHASE_PAID: CatalogConfig = {
     cashBankAccount: { field: 'isPaid', filled: true },
     paidAmount: { field: 'isPaid', filled: true },
   },
-  mandatory: { cashBankAccount: { field: 'paidAmount', filled: true } },
   readOnlyWhen: {},
 };
 
@@ -737,7 +736,18 @@ export function taxesSpec(kind: InvoiceKind): LinesSpec {
     emptyIcon: base.emptyIcon,
     newLine: base.newLine,
     afterChange: base.afterChange,
-    fetchOnPick: base.fetchOnPick,
+    // A buyer has no access to the chart of accounts: the purchase side reads the account through Mua hàng.
+    fetchOnPick:
+      kind.key === 'purchase' && base.fetchOnPick?.accountHead
+        ? {
+            ...base.fetchOnPick,
+            accountHead: {
+              ...base.fetchOnPick.accountHead,
+              path: (id: string) =>
+                `purchasing/accounts/${encodeURIComponent(id)}`,
+            },
+          }
+        : base.fetchOnPick,
     view: {
       from: 560,
       totalLabel: 'accountingInvoice.viewTotal',
@@ -992,6 +1002,9 @@ export const ITEM_WISE_SPEC: LinesSpec = {
  */
 export const HEAD_SURFACE = {
   form: [
+    'updateStock',
+    'setWarehouse',
+    'paymentSource',
     'customer',
     'supplier',
     'isReturn',
@@ -1083,6 +1096,12 @@ export const HEAD_SURFACE = {
     'language',
   ],
   kept: [
+    'cashConfirmed',
+    'progressReceived',
+    'awaitingAdjustment',
+    'isSupplierAdjustment',
+    'goodsCaptured',
+    'vatDirect',
     'currency',
     'conversionRate',
     'priceListCurrency',
@@ -1112,6 +1131,8 @@ export const HEAD_SURFACE = {
 export const ITEM_SURFACE = {
   /** In the table or in the row's details. */
   form: [
+    'warehouse',
+    'batchNo',
     'itemCode',
     'itemName',
     'description',
@@ -1166,6 +1187,25 @@ export const ITEM_SURFACE = {
     'distributedDiscountAmount',
   ],
   kept: [
+    'purchaseOrder',
+    'purchaseOrderItem',
+    'purchaseReceipt',
+    'purchaseReceiptItem',
+    'documentQty',
+    'rejectedQty',
+    'rejectedReason',
+    'surplusQty',
+    'surplusHandling',
+    'missingHandling',
+    'orderRate',
+    'matchedQty',
+    'provisionalAmount',
+    'provisionalDocAmount',
+    'missingQty',
+    'waitingAmount',
+    'awaitingQty',
+    'taxShares',
+    'stockSpread',
     'itemGroup',
     'financeBook',
     'itemTaxRate',

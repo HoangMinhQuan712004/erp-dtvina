@@ -24,12 +24,14 @@ function placeholderTag(): string {
 }
 
 describe('bootstrap loading in index.html', () => {
-  it('shows no text in any language before the client starts', () => {
+  // The loading screen carries the product name under the mark (2c0a777c), which reads the same in every language; the
+  // company's name is filled in from the browser's cache.
+  it('shows no words of any language before the client starts, only the product name', () => {
     const text = bootstrapRoot()
       .replace(/<[^>]*>/gu, '')
       .trim();
 
-    expect(text).toBe('');
+    expect(text).toBe('Superb ERP');
   });
 
   it('is perceivable as loading without words in a language', () => {

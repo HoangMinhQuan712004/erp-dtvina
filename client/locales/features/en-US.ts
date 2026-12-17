@@ -29,8 +29,12 @@ export const features = {
   },
   items: {
     purchaseOrdering: 'Order before receiving',
-    itemGroup: 'Item groups' },
+    foreignCurrency: 'Buys and sells in foreign currencies',
+    itemGroup: 'Item groups',
+  },
   parts: {
+    foreignCurrency:
+      'Currency and rate fields, revaluation, foreign currency books',
     accounting:
       'Chart of accounts, Journal entries, Banking, Taxes, Budgets, Financial statements',
     purchasing: 'Suppliers, Purchase invoices, Purchase returns, Payables',
@@ -40,6 +44,9 @@ export const features = {
     fixedAssets: 'Assets, Movements, Depreciation, Repairs, Maintenance',
   },
   off: {
+    currencyHidden: 'Currency and rate fields leave every screen',
+    currencyHiddenText:
+      'Currencies, exchange rates, revaluation and the foreign currency books are hidden too.',
     eyebrow: 'Switch off a module',
     confirm: 'Switch off {{name}}',
     confirmMany_one: 'Switch off {{count}} module',
@@ -77,6 +84,10 @@ export const features = {
       'The accounts were picked by the system; an accountant should review them.',
   },
   blocked: {
+    whyCurrency:
+      'The company still uses another currency. Hidden, nobody could see it to settle it.',
+    titleCurrency_one: 'Another currency is still in use in {{count}} places',
+    titleCurrency_other: 'Another currency is still in use in {{count}} places',
     eyebrow: 'Cannot switch off yet',
     title_one: 'Remove {{count}} thing that blocks posting',
     title_other: 'Remove {{count}} things that block posting',
@@ -86,6 +97,24 @@ export const features = {
     close: 'Close',
   },
   blockers: {
+    FOREIGN_ACCOUNTS: {
+      title_one: '{{count}} accounts kept in another currency',
+      title_other: '{{count}} accounts kept in another currency',
+      text: 'Change them to the company currency or remove them',
+      open: 'Open Chart of accounts',
+    },
+    FOREIGN_ENTRIES: {
+      title_one: '{{count}} vouchers have posted in another currency',
+      title_other: '{{count}} vouchers have posted in another currency',
+      text: 'The ledger holds foreign amounts, so they must stay readable',
+      open: 'Open General ledger',
+    },
+    FOREIGN_DOCUMENTS: {
+      title_one: '{{count}} vouchers not cancelled use another currency',
+      title_other: '{{count}} vouchers not cancelled use another currency',
+      text: 'Drafts included',
+      open: 'Open Purchase invoices',
+    },
     FROZEN_DATE: {
       title: 'The books are frozen up to {{date}}',
       text: 'Blocks every document dated that day or before',

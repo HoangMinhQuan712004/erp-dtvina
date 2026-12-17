@@ -371,3 +371,51 @@ Thắng mọi chỗ khác trong file này.
     đủ các cách và chọn sẵn: giá xuất kho (khi có Kho) và thuế GTGT.
 
 12. **Hai việc để lại từ đợt 0** (điều phối chốt 17/12): (a) mặt hàng có quản lý tồn kho mà mua thẳng bằng hoá đơn đang ghi ngầm vào chi phí mặc định, đợt này phải vào kho và tài khoản kho; (b) màn hoá đơn mua khi dựng lại phải hết lỗi của máy chấm giao diện (báo cáo `storage/ui-workflow/ui-audit/mh0b/report.md`: ô bị cắt chữ, ô nhập lệch chiều cao, dải trên tab cao 102px, nút 26px); khi Kế toán tắt vẫn phải có nút ghi nhận thanh toán, đề nghị thanh toán.
+
+## Bảng các trường hợp trả tiền mặt từ 5 triệu (lập trước khi viết mã, đợt MH2c)
+
+Nguồn trong `storage/legal-sources/mua-hang/`:
+
+- [A] `nd181-2025-1.txt` Điều 26: "phải có chứng từ thanh toán không dùng tiền mặt đối với hàng hóa, dịch vụ mua vào (bao gồm cả hàng hóa nhập khẩu) từ 05
+  triệu đồng trở lên đã bao gồm thuế giá trị gia tăng"; khoản 1: "trừ các chứng từ bên mua nộp tiền mặt vào tài khoản của bên bán".
+- [B] cùng điều, khoản 3: "mua hàng hóa, dịch vụ của một người nộp thuế có giá trị dưới 05 triệu đồng nhưng mua nhiều lần trong cùng một ngày có tổng giá trị
+  từ 05 triệu đồng trở lên thì chỉ được khấu trừ thuế đối với trường hợp có chứng từ thanh toán không dùng tiền mặt".
+- [C] cùng điều, khoản 2.đ: "phần giá trị còn lại được thanh toán bằng tiền có giá trị từ 05 triệu đồng trở lên thì chỉ được khấu trừ thuế đối với trường hợp có
+  chứng từ thanh toán không dùng tiền mặt"; khoản 2.h: "từng lần theo hóa đơn dưới 05 triệu đồng theo giá đã có thuế giá trị gia tăng ... thì không cần chứng từ".
+- [D] `nd144-2026.txt` Điều 4 (sửa khoản 2.g): "Đến thời điểm thanh toán theo hợp đồng ... không có chứng từ thanh toán không dùng tiền mặt thì cơ sở kinh doanh
+  phải kê khai, điều chỉnh giảm số thuế giá trị gia tăng đầu vào được khấu trừ đối với phần giá trị hàng hóa, dịch vụ không có chứng từ".
+- [E] `nd320-2025-1.txt` Điều 9 khoản 1.c, c1: khoản chi từng lần từ 05 triệu, và nhiều lần cùng ngày của một người bán cộng từ 05 triệu, "chỉ được tính vào chi
+  phí được trừ trong trường hợp có chứng từ thanh toán không dùng tiền mặt".
+- [F] cùng điều, c3: mua chưa trả thì được tính chi phí; "khi thanh toán doanh nghiệp không có chứng từ thanh toán không dùng tiền mặt thì doanh nghiệp phải kê
+  khai, điều chỉnh giảm chi phí đối với phần giá trị ... vào kỳ tính thuế phát sinh việc thanh toán bằng tiền mặt".
+- [G] `vbhn114` Điều 14 khoản 1.e và `nd181-2025-1.txt` Điều 23 khoản 16: thuế không được khấu trừ được tính vào chi phí, "trừ số thuế giá trị gia tăng của hàng
+  hóa, dịch vụ mua vào từng lần có giá trị từ 05 triệu đồng trở lên không có chứng từ thanh toán không dùng tiền mặt".
+
+"Tổng ngày" là tổng tiền sau thuế (quy đồng) của các hoá đơn đã duyệt, không phải trả hàng, cùng người bán, cùng ngày hoá đơn.
+
+| #   | Trường hợp                                                                     | Thuế GTGT bị giảm                                    | Chi phí không được trừ | Nguồn                               |
+| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------- | ---------------------- | ----------------------------------- |
+| 1   | Tổng ngày dưới 5.000.000, trả tiền mặt                                         | không                                                | không                  | C                                   |
+| 2   | Hoá đơn đúng 5.000.000 hoặc hơn, trả tiền mặt                                  | thuế × số trả mặt / tổng hoá đơn                     | số trả mặt             | A, E, G                             |
+| 3   | Nhiều hoá đơn cùng ngày, cùng người bán, mỗi cái dưới 5 triệu, tổng từ 5 triệu | như (2), cho từng hoá đơn trả mặt                    | số trả mặt             | B, E                                |
+| 4   | Hoá đơn thứ hai trong ngày làm tổng vượt 5 triệu, hoá đơn đầu đã trả mặt       | ghi phần thiếu của hoá đơn đầu khi duyệt hoá đơn sau | số đã trả mặt          | B, E                                |
+| 5   | Trả một phần mặt, một phần chuyển khoản                                        | chỉ phần trả mặt                                     | chỉ phần trả mặt       | C, D, F                             |
+| 6   | Trả nhiều lần bằng tiền mặt, mỗi lần dưới 5 triệu, hoá đơn từ 5 triệu          | mỗi lần một phần, cộng dồn đúng tỷ lệ                | số trả mặt             | A, D                                |
+| 7   | Chưa trả                                                                       | không                                                | không                  | C (trả chậm), F                     |
+| 8   | Trả chuyển khoản; nộp tiền mặt vào tài khoản người bán tính là tiền mặt        | không                                                | không                  | A                                   |
+| 9   | "Trả tiền luôn" bằng tiền mặt                                                  | như (2)                                              | như (2)                | A, E                                |
+| 10  | Trả trước tiền mặt rồi trừ vào hoá đơn                                         | ghi khi trừ vào hoá đơn                              | ghi khi trừ            | F                                   |
+| 11  | Phần được chiết khấu thanh toán                                                | không tính là tiền mặt                               | không                  | C (chỉ "được thanh toán bằng tiền") |
+| 12  | Công ty tính thuế trực tiếp trên doanh thu                                     | không có thuế để giảm                                | số trả mặt             | E                                   |
+| 13  | Số dư đầu kỳ                                                                   | không (không kê khai lại)                            | số trả mặt             | E, F                                |
+| 14  | Huỷ phiếu chi hoặc gỡ đối chiếu                                                | đảo                                                  | đảo                    |                                     |
+
+Cách ghi khi có giảm thuế: Có 133; Nợ kho (hàng còn) hoặc 632 (đã xuất) hoặc tài khoản chi phí của dòng; ngày ghi là ngày trả (hoặc ngày ghi sổ hoá đơn nếu
+sau). Số thuế đã mất **không** được cộng vào chi phí được trừ (G): số này lưu riêng cùng số chi bị loại để làm tờ khai thuế TNDN.
+
+Lưu ở bảng riêng `purchaseCashLosses` (một dòng cho mỗi hoá đơn và lần trả), không ghi thêm cột vào hoá đơn hay phiếu chi: một hoá đơn
+trả mặt nhiều lần, một phiếu chi trả nhiều hoá đơn, và số giảm được viết lại khi hoá đơn cùng ngày được duyệt sau hoặc hàng về thêm; dòng
+riêng cho phép đảo đúng phần đã ghi, cộng vào tờ khai theo kỳ và giữ số chi bị loại cho tờ khai thuế TNDN.
+
+Chưa làm trong đợt này, cần chốt: (a) NĐ 144 cho khấu trừ lại khi sau đó có chứng từ chuyển khoản, chỉ xảy ra khi đã giảm vì quá hạn hợp đồng [D]; (b) giảm
+thuế vì đến hạn hợp đồng mà chưa trả (không có tiền mặt nào) [D]; (c) trả tiền mặt bằng bút toán tay.

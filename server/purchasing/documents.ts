@@ -432,6 +432,9 @@ const purchaseReceipt = (): DocumentTypeDefinition => ({
         purchaseInvoice: ri.str('purchaseInvoice', 64),
         purchaseInvoiceItem: ri.str('purchaseInvoiceItem', 64),
         invoicedQty: ri.num('invoicedQty'),
+        // A receipt made from an invoice: what of its value was goods in transit, and each account's share of VAT.
+        transitAmount: ri.num('transitAmount'),
+        taxShares: ri.txt('taxShares'),
         expenseAccount: ri.cat('expenseAccount', 'account'),
         costCenter: ri.cat('costCenter', 'costCenter'),
         project: ri.cat('project', 'project'),

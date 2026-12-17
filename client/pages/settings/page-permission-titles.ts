@@ -99,6 +99,8 @@ export const pagePermissionTitles: PagePermissionTitles = {
       ['accountingTaxStatement', 'accountingReports.taxStatement.title'],
       ['accountingVatReturn', 'vatReturn.menu'],
       ['accountingDayBook', 'auditBooks.dayBook.menu'],
+      ['accountingForeignPartyBook', 'fxBooks.party.menu'],
+      ['accountingForeignPaymentBook', 'fxBooks.payment.menu'],
       ['accountingAuditBooks', 'auditBooks.audit.menu'],
     ].flatMap(([name, title]) =>
       ['SalesInvoice', 'PurchaseInvoice', 'JournalEntry'].map((voucher) => [

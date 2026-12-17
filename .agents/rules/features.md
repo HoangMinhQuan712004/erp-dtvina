@@ -114,3 +114,10 @@ tắt được (`isSwitchableRoute`) không được vẽ.
   under its subsystem (vong-3-day-dan.md, 17).
 - A field that names a role reads `erp/permissions/roleNames` (`useRoleNames`: key and title, everyone signed in). `useRoles` needs
   "Vai trò" read and is only for the screens about roles: it turned the role fields of Thiết lập kho into empty text boxes.
+
+## Ngoại tệ (công tắc `foreignCurrency`, 2026-12-17)
+
+- A small item with no parent, hidden everywhere: its `hiddenFields` are currencies and rates. A write of such a field with its resting value (nothing, the company's currency, a rate of 1) is taken, any other is refused `FOREIGN_CURRENCY_OFF` (`server/features/currency.ts`). A new currency or rate field of a type goes into that list.
+- A screen that shows a currency only when there is another one asks `useCurrencies`: its list holds the company's currency alone while off. A hand-written currency control that does not ask it reads `useFeatureOff('foreignCurrency')`.
+- The `currency` catalog stays readable (every amount asks for the company's own); its page closes by route name and its writes are refused. Reports asked in a foreign currency (`presentationCurrency`, `inPartyCurrency`, the foreign books) answer 404 (`features/http.ts`).
+- On an installation with users and no other currency in use, migration `202612180600` switches it off; a new installation starts with it on.

@@ -160,8 +160,8 @@ describe('the form of every catalog', () => {
     fiscalYear: 11,
     bank: 4,
     modeOfPayment: 3,
-    // B15 added the account type and subtype.
-    bankAccount: 14,
+    // B15 added the account type and subtype. edc7119b added the currency of the bank account: 14 -> 15.
+    bankAccount: 15,
     salesTaxesAndChargesTemplate: 4,
     purchaseTaxesAndChargesTemplate: 4,
     itemTaxTemplate: 3,

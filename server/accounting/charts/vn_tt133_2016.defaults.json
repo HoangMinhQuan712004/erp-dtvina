@@ -11,6 +11,7 @@
   "default_advance_received_account": "131",
   "default_advance_paid_account": "331",
   "exchange_gain_account": "515",
+  "purchase_discount_account": "515",
   "exchange_loss_account": "635",
   "unrealized_exchange_gain_loss_account": "413",
   "default_deferred_revenue_account": "3387",

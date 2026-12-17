@@ -69,6 +69,8 @@ const LANDSCAPE = new Set([
   'assetRegister',
   'assetDepreciationLedger',
   'assetBalances',
+  'foreignPartyBook',
+  'foreignPaymentBook',
 ]);
 const LOCALES = ['vi-VN', 'en-US', 'zh-CN'] as const;
 

@@ -1,7 +1,7 @@
 /** Trang Cài đặt hệ thống: những chỗ đang kẹt hoặc còn thiếu (cai-dat-5-man-v2, 00), và tab Công ty. */
 const settingsAttention = {
   unknown:
-    'Chưa lấy được tình trạng các module, nên chưa biết chỗ nào cần xem.',
+    'Chưa lấy được tình trạng các mô-đun, nên chưa biết chỗ nào cần xem.',
   retry: 'Thử lại',
   later: 'Để sau',
   more_one: 'và {{count}} việc khác ở dưới',

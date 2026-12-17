@@ -14,7 +14,7 @@ export const print = {
     taxId: 'Mã số thuế',
     phone: 'Điện thoại',
     email: 'Email',
-    website: 'Website',
+    website: 'Trang web',
     number: 'Số',
     status: 'Trạng thái',
     stt: 'STT',
@@ -129,8 +129,10 @@ export const print = {
     tt133s08dnn: 'Thẻ kho (Sổ kho) (S08-DNN)',
     tt99s10dn: 'Sổ chi tiết vật liệu, dụng cụ, sản phẩm, hàng hoá (S10-DN)',
     tt133s06dnn: 'Sổ chi tiết vật liệu, dụng cụ, sản phẩm, hàng hóa (S06-DNN)',
-    tt99s11dn: 'Bảng tổng hợp chi tiết vật liệu, dụng cụ, sản phẩm, hàng hoá (S11-DN)',
-    tt133s07dnn: 'Bảng tổng hợp chi tiết vật liệu, dụng cụ, sản phẩm, hàng hóa (S07-DNN)',
+    tt99s11dn:
+      'Bảng tổng hợp chi tiết vật liệu, dụng cụ, sản phẩm, hàng hoá (S11-DN)',
+    tt133s07dnn:
+      'Bảng tổng hợp chi tiết vật liệu, dụng cụ, sản phẩm, hàng hóa (S07-DNN)',
     tt99b09dn: 'Bản thuyết minh Báo cáo tài chính (B09-DN)',
     tt99b09dnklt: 'Bản thuyết minh Báo cáo tài chính (B09-DNKLT)',
     tt99b09a: 'Bản thuyết minh Báo cáo tài chính chọn lọc (B09a-DN)',

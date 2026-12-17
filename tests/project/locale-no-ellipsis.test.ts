@@ -14,9 +14,8 @@ const ROOT = join(
 );
 const LOCALE_FILE = /(vi-VN|en-US|zh-CN)\.ts$/u;
 const PROGRESS =
-  /^(saving|saved|loading|opening|searching|adding|creating|working|busy|reading|readingFile|readingTemplate|previewing|previewChecking|sending|checking|waiting|pending|running|importing|exporting|processing|uploading|applying|deleting|moving|connecting|generating|downloading|calculating|undoing|sync|counting|resolving|making|due|moveWorking)/iu;
-const LINE =
-  /^\s*(['"]?[\w-]+['"]?):\s*(['"`])(.*?)(?:…|\.\.\.)\2,?\s*$/u;
+  /^(saving|saved|loading|opening|searching|adding|creating|working|busy|reading|readingFile|readingTemplate|previewing|previewChecking|sending|checking|waiting|pending|running|importing|exporting|processing|uploading|applying|deleting|moving|connecting|generating|downloading|calculating|drawing|drafting|undoing|sync|counting|resolving|making|due|moveWorking)/iu;
+const LINE = /^\s*(['"]?[\w-]+['"]?):\s*(['"`])(.*?)(?:…|\.\.\.)\2,?\s*$/u;
 
 function localeFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name: string) => {
@@ -39,10 +38,16 @@ describe('locales', () => {
           const [, key = '', , value = ''] = match;
           const bare = key.replace(/['"]/gu, '');
           if (PROGRESS.test(bare)) return;
-          if (/^(Đang |正在|Loading|Saving|Opening|Searching|Adding|Creating|Reading|Sending|Working)/u.test(value))
+          if (
+            /^(Đang |正在|Loading|Saving|Opening|Searching|Adding|Creating|Reading|Sending|Working)/u.test(
+              value,
+            )
+          )
             return;
           if (/…|\.\.\./u.test(value)) return;
-          found.push(`${file.slice(ROOT.length + 1)}:${index + 1} ${line.trim()}`);
+          found.push(
+            `${file.slice(ROOT.length + 1)}:${index + 1} ${line.trim()}`,
+          );
         });
     }
     expect(found).toEqual([]);

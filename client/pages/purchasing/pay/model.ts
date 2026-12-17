@@ -1,0 +1,310 @@
+/**
+ * What the screens of "Trả tiền" read (`server/routes/purchasing-pay.ts`) and the form they keep. The screens work no
+ * debt out: what is owed, what stays owed and what cash would lose come from `POST /purchasing/pay/preview`.
+ */
+
+export const PAYMENT_ENTRY = 'paymentEntry';
+
+export interface PaySource {
+  readonly id: string;
+  readonly name: string | null;
+  readonly accountNo: string | null;
+  readonly currency: string;
+}
+
+export type Bucket = 'overdue' | 'thisWeek' | 'nextWeek' | 'later';
+
+export interface OpenInvoice {
+  readonly id: string;
+  readonly number: string | null;
+  readonly billNo: string | null;
+  readonly invoiceDate: string | null;
+  readonly dueDate: string | null;
+  readonly currency: string;
+  readonly outstanding: number;
+  readonly bucket: Bucket | null;
+  readonly overdueDays: number;
+  readonly daysLeft: number | null;
+}
+
+export interface OpenOrder {
+  readonly id: string;
+  readonly number: string | null;
+  readonly orderDate: string | null;
+  readonly scheduleDate: string | null;
+  readonly currency: string;
+  readonly total: number;
+  readonly advancePaid: number;
+  readonly left: number;
+  readonly advance: { readonly percent: number; readonly amount: number } | null;
+}
+
+export interface Advance {
+  readonly paymentId: string;
+  readonly currency: string;
+  readonly amount: number;
+  readonly date: string | null;
+  readonly order: { readonly id: string; readonly number: string | null } | null;
+}
+
+export interface Allocation {
+  readonly type: 'purchaseInvoice' | 'purchaseOrder';
+  readonly id: string;
+  readonly amount: number;
+}
+
+export interface CashWarning {
+  readonly lostVat: number;
+  readonly disallowed: number;
+  readonly invoices: readonly string[];
+}
+
+export interface PayOpen {
+  readonly asOf: string;
+  readonly weekEnd: string;
+  readonly currency: string;
+  readonly currencies: readonly string[];
+  readonly invoices: readonly OpenInvoice[];
+  readonly orders: readonly OpenOrder[];
+  readonly advances: readonly Advance[];
+  readonly sources: readonly PaySource[];
+  readonly suggestion: readonly Allocation[];
+  readonly cashWarning: CashWarning | null;
+}
+
+export interface PayPreview {
+  readonly currency: string;
+  readonly allocations: readonly Allocation[];
+  readonly ahead: number;
+  readonly total: number;
+  readonly owed: number;
+  readonly remaining: number;
+  readonly cashWarning: CashWarning | null;
+  readonly count: number;
+  readonly of: number;
+}
+
+export interface PaidInvoice {
+  readonly id: string;
+  readonly number: string | null;
+  readonly billNo: string | null;
+  readonly invoiceDate: string | null;
+  readonly dueDate: string | null;
+  readonly outstanding: number;
+  readonly amount: number;
+  readonly bucket: Bucket | null;
+  readonly overdueDays: number;
+  readonly daysLeft: number | null;
+}
+
+export interface PaidOrder {
+  readonly id: string;
+  readonly number: string | null;
+  readonly orderDate: string | null;
+  readonly scheduleDate: string | null;
+  readonly total: number;
+  readonly amount: number;
+}
+
+export interface LedgerRow {
+  readonly account: string;
+  readonly name: string;
+  readonly debit: number;
+  readonly credit: number;
+}
+
+export interface PaymentDetail {
+  readonly id: string;
+  readonly number: string | null;
+  readonly status: string;
+  readonly supplier: { readonly id: string; readonly name: string };
+  readonly source: {
+    readonly kind: 'cash' | 'bank';
+    readonly id: string | null;
+    readonly name: string | null;
+    readonly accountNo: string | null;
+  };
+  readonly date: string | null;
+  readonly amount: number;
+  readonly currency: string;
+  readonly debtCurrency: string;
+  readonly discount: number;
+  readonly exchangeRate: number | null;
+  readonly ahead: number;
+  readonly referenceNo: string | null;
+  readonly referenceDate: string | null;
+  readonly payeeName: string | null;
+  readonly remarks: string | null;
+  readonly invoices: readonly PaidInvoice[];
+  readonly orders: readonly PaidOrder[];
+  readonly owed: number;
+  readonly remaining: number;
+  readonly count: number;
+  readonly of: number;
+  readonly advances: readonly Advance[];
+  readonly cashWarning: CashWarning | null;
+  readonly confirmedCash: boolean;
+  readonly lost: {
+    readonly lostVat: number;
+    readonly disallowed: number;
+  } | null;
+  readonly ledger: readonly LedgerRow[] | null;
+}
+
+/** What the person fills. Amounts are the text of their inputs; a line not ticked has no entry. */
+export interface PayForm {
+  readonly supplier: string;
+  readonly source: string;
+  readonly date: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly exchangeRate: string;
+  readonly discount: string;
+  readonly invoices: Readonly<Record<string, string>>;
+  readonly orders: Readonly<Record<string, string>>;
+  readonly referenceNo: string;
+  readonly referenceDate: string;
+  readonly payeeName: string;
+  /** What the payment is for: invoices owed, or orders paid ahead. */
+  readonly mode: 'invoices' | 'orders';
+}
+
+export const toNumber = (value: string | undefined): number => {
+  const parsed = Number(value ?? '');
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+export const plainNumber = (value: number): string =>
+  String(Math.round(value * 100) / 100);
+
+const total = (rows: Readonly<Record<string, string>>): number =>
+  Object.values(rows).reduce((sum, value) => sum + toNumber(value), 0);
+
+/** What leaves the cash or the bank account for what is ticked. */
+export function amountOfRows(form: PayForm): string {
+  const sum = total(form.invoices) + total(form.orders);
+  const rate =
+    form.exchangeRate && toNumber(form.exchangeRate) > 0
+      ? toNumber(form.exchangeRate)
+      : 1;
+  const value = Math.max(0, sum - toNumber(form.discount)) * rate;
+  return value > 0 ? plainNumber(value) : '';
+}
+
+export function allocationsOf(form: PayForm): Allocation[] {
+  return [
+    ...Object.entries(form.invoices).map(([id, amount]) => ({
+      type: 'purchaseInvoice' as const,
+      id,
+      amount: toNumber(amount),
+    })),
+    ...Object.entries(form.orders).map(([id, amount]) => ({
+      type: 'purchaseOrder' as const,
+      id,
+      amount: toNumber(amount),
+    })),
+  ].filter((one) => one.amount > 0);
+}
+
+/** The body of `POST /purchasing/pay`. */
+export function bodyOf(
+  form: PayForm,
+  options: {
+    readonly draft?: boolean;
+    readonly id?: string;
+    readonly confirmCash?: boolean;
+    readonly amendedFrom?: string;
+    readonly companyCurrency: string;
+    readonly foreign: boolean;
+  },
+): Record<string, unknown> {
+  return {
+    supplier: form.supplier,
+    source: form.source,
+    date: form.date,
+    amount: toNumber(form.amount),
+    allocations: allocationsOf(form),
+    ...(toNumber(form.discount) > 0
+      ? { discount: toNumber(form.discount) }
+      : {}),
+    ...(form.currency && form.currency !== options.companyCurrency
+      ? { currency: form.currency }
+      : {}),
+    ...(options.foreign && toNumber(form.exchangeRate) > 0
+      ? { exchangeRate: toNumber(form.exchangeRate) }
+      : {}),
+    ...(form.referenceNo.trim()
+      ? { referenceNo: form.referenceNo.trim() }
+      : {}),
+    ...(form.referenceDate ? { referenceDate: form.referenceDate } : {}),
+    ...(form.payeeName.trim() ? { payeeName: form.payeeName.trim() } : {}),
+    ...(options.confirmCash ? { confirmCash: true } : {}),
+    ...(options.draft ? { draft: true } : {}),
+    ...(options.id ? { id: options.id } : {}),
+    ...(options.amendedFrom ? { amendedFrom: options.amendedFrom } : {}),
+  };
+}
+
+export function sourceLabel(
+  source: {
+    readonly id?: string | null;
+    readonly name: string | null;
+    readonly accountNo: string | null;
+  },
+  cash: string,
+): string {
+  return source.id === 'cash'
+    ? cash
+    : [source.name, source.accountNo].filter(Boolean).join(' ');
+}
+
+/** The form a saved payment fills: its draft being worked on, or the cancelled one being amended. */
+export function formOfDetail(
+  detail: PaymentDetail,
+  companyCurrency: string,
+): PayForm {
+  const rows = (
+    list: readonly { readonly id: string; readonly amount: number }[],
+  ): Record<string, string> =>
+    Object.fromEntries(
+      list.map((one) => [one.id, plainNumber(one.amount)]),
+    );
+  return {
+    supplier: detail.supplier.id,
+    source:
+      detail.source.kind === 'cash' ? 'cash' : (detail.source.id ?? ''),
+    date: detail.date ?? '',
+    amount: plainNumber(detail.amount),
+    currency:
+      detail.debtCurrency === companyCurrency ? '' : detail.debtCurrency,
+    exchangeRate:
+      detail.debtCurrency !== detail.currency && detail.exchangeRate
+        ? String(detail.exchangeRate)
+        : '',
+    discount: detail.discount ? plainNumber(detail.discount) : '',
+    invoices: rows(detail.invoices),
+    orders: rows(detail.orders),
+    referenceNo: detail.referenceNo ?? '',
+    referenceDate: detail.referenceDate ?? '',
+    payeeName: detail.payeeName ?? '',
+    mode: detail.invoices.length ? 'invoices' : 'orders',
+  };
+}
+
+/** The fields still to fill, by name; empty when the payment can be sent. */
+export function missingOf(
+  form: PayForm,
+  needRate: boolean,
+): readonly ('supplier' | 'source' | 'amount' | 'date' | 'exchangeRate')[] {
+  return (
+    [
+      ['supplier', !form.supplier],
+      ['source', !form.source],
+      ['amount', toNumber(form.amount) <= 0],
+      ['date', !form.date],
+      ['exchangeRate', needRate && toNumber(form.exchangeRate) <= 0],
+    ] as const
+  )
+    .filter(([, missing]) => missing)
+    .map(([name]) => name);
+}

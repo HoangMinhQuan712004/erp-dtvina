@@ -247,6 +247,7 @@ const viVN: AppServerResource = {
       signStamp: '(Ký, họ tên, đóng dấu)',
     },
     columns: {
+      original: 'Nguyên tệ',
       noteRef: 'Thuyết minh',
       referenceNo: 'Số tham chiếu',
       code: 'Mã chỉ tiêu',
@@ -462,6 +463,8 @@ const viVN: AppServerResource = {
       assetRegister: 'Sổ tài sản cố định',
       assetDepreciationLedger: 'Sổ khấu hao tài sản',
       assetBalances: 'Khấu hao và số dư tài sản',
+      foreignPartyBook: 'Sổ chi tiết thanh toán bằng ngoại tệ',
+      foreignPaymentBook: 'Sổ theo dõi thanh toán bằng ngoại tệ',
       generalLedger: 'Sổ cái chi tiết',
       partyLedger: 'Sổ chi tiết công nợ',
       trialBalance: 'Bảng cân đối số phát sinh',

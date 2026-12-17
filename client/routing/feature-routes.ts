@@ -67,6 +67,7 @@ function testOf(disabled: readonly FeatureKey[]): Test {
   }
   if (closed.has('accounting'))
     for (const name of ACCOUNTING_RETIRED) names.add(name);
+  for (const name of closed.routes) names.add(name);
   return { closed, names, homes };
 }
 

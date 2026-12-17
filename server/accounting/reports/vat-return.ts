@@ -212,8 +212,15 @@ export async function taxGroups(
     invoices += Number(row.invoices);
   }
   const totalTax = Object.values(groups).reduce((sum, g) => sum + g.tax, 0);
+  // Tax lost by paying in cash (docs/design/mua-hang.md 3.7) comes off the period it was paid in.
+  const lost = purchase
+    ? await run(
+        `SELECT COALESCE(SUM(c.lost_vat), 0) AS n FROM purchase_cash_losses c JOIN purchase_invoices h ON h.id = c.purchase_invoice WHERE c.status = ? AND h.status = ? AND c.posting_date >= ? AND c.posting_date <= ?${costSql}`,
+        ['posted', 'approved', filters.from, filters.to, ...(costIds ?? [])],
+      )
+    : [];
   const deductibleTax = purchase
-    ? totalTax - sumOf(notDeductedRows[0]?.n) - impBlocked
+    ? totalTax - sumOf(notDeductedRows[0]?.n) - impBlocked - sumOf(lost[0]?.n)
     : 0;
   return {
     groups,

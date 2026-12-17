@@ -20,6 +20,7 @@ import { recordAttachmentServiceToken } from '../documents/attachments.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { booksSwitch } from '../features/books.js';
+import { purchasingDeps } from '../purchasing/deps.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 
 /**
@@ -57,6 +58,7 @@ export default class InvoicesProvider extends ServiceProvider<Application> {
           .resolve(recordAttachmentServiceToken)
           .copyAll(tx, from, to, userId),
       ...booksSwitch(container),
+      goods: purchasingDeps(container),
     };
     this.releases.push(
       registry.add(types.salesInvoice),

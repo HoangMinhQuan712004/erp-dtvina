@@ -103,6 +103,8 @@ const itemFields = {
   purchaseOrderItem: 'Order line',
   purchaseInvoice: 'Purchase invoice',
   purchaseInvoiceItem: 'Invoice line',
+  transitAmount: 'Value that was in transit',
+  taxShares: 'Tax by line',
 };
 
 export const errors = {
@@ -147,6 +149,14 @@ export const errors = {
   PURCHASING_PR_PO_REQUIRED: '{{item}}: make a purchase order first.',
   PURCHASING_PR_HAS_INVOICE: 'There is already an invoice {{list}}.',
   PURCHASING_PR_RETURN_QTY: '{{item}}: more than what is still held.',
+  PURCHASING_PAY_CASH_CONFIRM:
+    'Paying 5 million dong or more in cash: the VAT cannot be deducted and the amount is not a deductible expense. Record it anyway?',
+  PURCHASING_PAY_DISCOUNT_ACCOUNT:
+    'Where a settlement discount is recorded is not set.',
+  PURCHASING_PAY_NOTHING: 'There is nothing to pay.',
+  PURCHASING_PAY_SOURCE: 'Choose cash or a bank account.',
+  PURCHASING_PAY_OVER:
+    'The payment is more than what is still owed on {{number}}.',
 };
 
 export const purchasingDocs = {

@@ -103,6 +103,8 @@ const itemFields = {
   purchaseOrderItem: 'Dòng đơn mua',
   purchaseInvoice: 'Hoá đơn mua',
   purchaseInvoiceItem: 'Dòng hoá đơn',
+  transitAmount: 'Giá trị hàng đi đường',
+  taxShares: 'Thuế theo dòng',
 };
 
 export const errors = {
@@ -143,6 +145,13 @@ export const errors = {
   PURCHASING_PR_PO_REQUIRED: '{{item}}: cần lập đơn mua trước.',
   PURCHASING_PR_HAS_INVOICE: 'Đã có hoá đơn {{list}}.',
   PURCHASING_PR_RETURN_QTY: '{{item}}: số trả vượt số còn giữ.',
+  PURCHASING_PAY_CASH_CONFIRM:
+    'Trả tiền mặt từ 5 triệu đồng: thuế GTGT không được khấu trừ và khoản chi không được tính khi tính thuế thu nhập doanh nghiệp. Vẫn ghi?',
+  PURCHASING_PAY_DISCOUNT_ACCOUNT:
+    'Chưa chọn nơi ghi khoản chiết khấu được hưởng.',
+  PURCHASING_PAY_NOTHING: 'Chưa có khoản nào để trả.',
+  PURCHASING_PAY_SOURCE: 'Chọn tiền mặt hoặc một tài khoản ngân hàng.',
+  PURCHASING_PAY_OVER: 'Số trả nhiều hơn số còn nợ của {{number}}.',
 };
 
 export const purchasingDocs = {

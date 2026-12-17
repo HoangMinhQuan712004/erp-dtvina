@@ -51,6 +51,7 @@ export interface CompanyView {
   defaultIncomeAccount: string | null;
   defaultExpenseAccount: string | null;
   defaultDiscountAccount: string | null;
+  purchaseDiscountAccount: string | null;
   defaultAdvanceReceivedAccount: string | null;
   defaultAdvancePaidAccount: string | null;
   /** B17: the account both a gain and a loss go to when the two below are not set (company.json `exchange_gain_loss_account`). */
@@ -91,6 +92,11 @@ export interface CompanyView {
   enableItemWiseInventoryAccount: boolean;
   defaultInTransitWarehouse: string | null;
   defaultWarehouse: string | null;
+  /**
+   * How the company pays VAT (decision 11 of dot-2-hoa-don-va-tra-tien.md): by deduction, or directly on added value, and
+   * then the VAT of what it buys is part of the cost.
+   */
+  vatMethod: 'deduction' | 'direct';
   /** B17: the revaluation makes itself every `autoErrFrequency` and its journals are approved at once when `submitErrJv`. */
   autoExchangeRateRevaluation: boolean;
   autoErrFrequency: string | null;
@@ -158,6 +164,7 @@ export const COMPANY_FIELDS = [
   'enableItemWiseInventoryAccount',
   'defaultInTransitWarehouse',
   'defaultWarehouse',
+  'vatMethod',
   'autoExchangeRateRevaluation',
   'autoErrFrequency',
   'submitErrJv',
@@ -219,6 +226,7 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     enableItemWiseInventoryAccount: flag(row.enableItemWiseInventoryAccount),
     defaultInTransitWarehouse: text(row.defaultInTransitWarehouse),
     defaultWarehouse: text(row.defaultWarehouse),
+    vatMethod: row.vatMethod === 'direct' ? 'direct' : 'deduction',
     autoExchangeRateRevaluation: flag(row.autoExchangeRateRevaluation),
     autoErrFrequency: text(row.autoErrFrequency),
     submitErrJv: flag(row.submitErrJv),
@@ -476,7 +484,10 @@ async function check(
       'autoErrFrequency',
     );
   // K2u-b: the two warehouses of the company are warehouses that exist and hold stock (never a group).
-  for (const field of ['defaultInTransitWarehouse', 'defaultWarehouse'] as const) {
+  for (const field of [
+    'defaultInTransitWarehouse',
+    'defaultWarehouse',
+  ] as const) {
     const id = next[field];
     if (!id || id === before[field]) continue;
     const row = await tx.query
@@ -531,6 +542,7 @@ export async function updateCompany(
       typeof value === 'string' ? trimmed(value) : (value ?? null);
   }
   if (!next.defaultCurrency) next.defaultCurrency = before.defaultCurrency;
+  next.vatMethod ||= before.vatMethod;
   // company.py:732 `set_reporting_currency`: with no parent company the reporting currency is the company's currency.
   next.reportingCurrency = next.defaultCurrency;
   next.country = (next.country ?? '').trim();

@@ -3,14 +3,29 @@ import { UsersRoundIcon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
-import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
-import { ChipList, ChipPicker, Segmented, SwitchFilter } from '#components/accounting-report/filters';
+import {
+  FilterChip,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
+import {
+  ChipList,
+  ChipPicker,
+  Segmented,
+  SwitchFilter,
+} from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
-import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import {
+  ReportTable,
+  type ReportColumn,
+} from '#components/accounting-report/report-table';
+import {
+  ReportPage,
+  ReportState,
+} from '#components/accounting-report/report-frame';
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
+import { useFeatureOff } from '#lib/features';
 import { DateRangeField } from '#components/date-range-panel';
 import { useFinancialRead } from '../financial/use-financial.js';
 import { useFinanceBookFilters } from '../reports/finance-book-filters.js';
@@ -30,11 +45,12 @@ interface Row {
   readonly invoiced: number;
   readonly paid: number;
   readonly returned: number;
+  readonly originals?: readonly { currency: string; amount: number }[];
 }
 
 interface Result {
   readonly rows: readonly Row[];
-  readonly total: Omit<Row, 'party' | 'name'>;
+  readonly total: Omit<Row, 'party' | 'name' | 'originals'>;
   readonly count: number;
   readonly page: number;
   readonly pageCount: number;
@@ -50,10 +66,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 export function PartySummaryPage(): ReactElement {
   const { t } = useTranslation();
   const format = useReportFormat();
+  const noForeign = useFeatureOff('foreignCurrency');
   const url = useUrlParams();
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const month = thisMonth();
-  const partyType = url.text('partyType') === 'supplier' ? 'supplier' : 'customer';
+  const partyType =
+    url.text('partyType') === 'supplier' ? 'supplier' : 'customer';
   const from = DAY.test(url.text('from')) ? url.text('from') : month.from;
   const to = DAY.test(url.text('to')) ? url.text('to') : month.to;
   const parties = url.list('parties');
@@ -78,9 +96,22 @@ export function PartySummaryPage(): ReactElement {
       ...(hideZero ? { hideZero: true } : {}),
       ...(financeBook ? { financeBook } : {}),
     }),
-    [partyType, from, to, page, pageSize, partiesKey, centersKey, hideZero, financeBook],
+    [
+      partyType,
+      from,
+      to,
+      page,
+      pageSize,
+      partiesKey,
+      centersKey,
+      hideZero,
+      financeBook,
+    ],
   );
-  const read = useFinancialRead<Result>('accounting/reports/partySummary', body);
+  const read = useFinancialRead<Result>(
+    'accounting/reports/partySummary',
+    body,
+  );
   const result = read.data;
   const source = PARTY_SOURCE[partyType];
   const partyNoun = t(`analysis.partySummary.party.${partyType}`);
@@ -103,24 +134,69 @@ export function PartySummaryPage(): ReactElement {
         </Link>
       ),
     },
-    ...(['opening', 'invoiced', 'paid', 'returned', 'debit', 'credit', 'closing'] as const).map(
-      (key): ReportColumn<Row> => ({
-        key,
-        header: t(`analysis.partySummary.col.${key}`),
-        align: 'end',
-        // The closing balance stays; the opening, the debit and the credit go last, the invoiced, paid and returned first.
-        ...(key === 'closing' ? {} : { hideRank: { opening: 1, debit: 2, credit: 3, invoiced: 4, paid: 5, returned: 6 }[key] }),
-        sort: (row) => row[key],
-        total: result ? format.money(result.total[key]) : '',
-        cell: (row) => (key === 'closing' ? <span className='font-semibold'>{format.money(row[key])}</span> : format.money(row[key])),
-      }),
-    ),
+    ...(
+      [
+        'opening',
+        'invoiced',
+        'paid',
+        'returned',
+        'debit',
+        'credit',
+        'closing',
+      ] as const
+    ).map((key): ReportColumn<Row> => ({
+      key,
+      header: t(`analysis.partySummary.col.${key}`),
+      align: 'end',
+      // The closing balance stays; the opening, the debit and the credit go last, the invoiced, paid and returned first.
+      ...(key === 'closing'
+        ? {}
+        : {
+            hideRank: {
+              opening: 1,
+              debit: 2,
+              credit: 3,
+              invoiced: 4,
+              paid: 5,
+              returned: 6,
+            }[key],
+          }),
+      sort: (row) => row[key],
+      total: result ? format.money(result.total[key]) : '',
+      cell: (row) =>
+        key === 'closing' ? (
+          <span className='font-semibold'>{format.money(row[key])}</span>
+        ) : (
+          format.money(row[key])
+        ),
+    })),
   ];
+  // "Nguyên tệ" beside the closing balance, only where a party of the page owes in another currency.
+  if (!noForeign && result?.rows.some((row) => row.originals))
+    columns.push({
+      key: 'original',
+      header: t('analysis.partySummary.col.original'),
+      align: 'end',
+      sort: (row) => row.originals?.[0]?.amount ?? 0,
+      cell: (row) => (
+        <span className='flex flex-col items-end'>
+          {row.originals?.map((item) => (
+            <span
+              key={item.currency}
+              className='tabular-nums whitespace-nowrap'
+            >
+              {format.money(item.amount)} {item.currency}
+            </span>
+          ))}
+        </span>
+      ),
+    });
 
   const bookFilters = useFinanceBookFilters(
     { financeBook, includeDefaultBookEntries: true },
     (patch) => {
-      if ('financeBook' in patch) url.set({ financeBook: patch.financeBook ?? '', page: '' });
+      if ('financeBook' in patch)
+        url.set({ financeBook: patch.financeBook ?? '', page: '' });
     },
     undefined,
     false,
@@ -138,7 +214,9 @@ export function PartySummaryPage(): ReactElement {
           onChange={(ids) => url.set({ parties: ids, page: '' })}
           icon={UsersRoundIcon}
           fill
-          addText={t('analysis.partySummary.addParty', { name: partyNoun.toLocaleLowerCase() })}
+          addText={t('analysis.partySummary.addParty', {
+            name: partyNoun.toLocaleLowerCase(),
+          })}
         />
       ),
       on: parties.length > 0,
@@ -165,7 +243,9 @@ export function PartySummaryPage(): ReactElement {
           onChange={(ids) => url.set({ costCenters: ids, page: '' })}
           icon={UsersRoundIcon}
           fill
-          addText={t('analysis.filters.addValue', { name: t('analysis.dimension.costCenter') })}
+          addText={t('analysis.filters.addValue', {
+            name: t('analysis.dimension.costCenter'),
+          })}
         />
       ),
       on: costCenters.length > 0,
@@ -183,7 +263,11 @@ export function PartySummaryPage(): ReactElement {
     {
       key: 'hideZero',
       kind: 'switch',
-      toggle: { label: t('analysis.partySummary.hideZeroChip'), set: (value) => url.set({ hideZero: value, page: '' }), value: hideZero },
+      toggle: {
+        label: t('analysis.partySummary.hideZeroChip'),
+        set: (value) => url.set({ hideZero: value, page: '' }),
+        value: hideZero,
+      },
       label: t('analysis.partySummary.hideZero'),
       hint: t('analysis.partySummary.hideZeroHint'),
       control: (
@@ -194,7 +278,13 @@ export function PartySummaryPage(): ReactElement {
         />
       ),
       on: hideZero,
-      chips: <FilterChip label='' text={t('analysis.partySummary.hideZeroChip')} onRemove={() => url.set({ hideZero: false, page: '' })} />,
+      chips: (
+        <FilterChip
+          label=''
+          text={t('analysis.partySummary.hideZeroChip')}
+          onRemove={() => url.set({ hideZero: false, page: '' })}
+        />
+      ),
     },
     ...bookFilters,
   ];
@@ -202,7 +292,9 @@ export function PartySummaryPage(): ReactElement {
   // The ⋯ menu ("In", "Xuất"): the filters of the screen without its page; the file holds every party.
   const exporter = useReportExport(
     'partySummary',
-    read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
+    read.status === 'ready'
+      ? { ...body, page: undefined, limit: undefined }
+      : null,
     t('analysis.partySummary.title'),
     { refresh: read.retry },
   );
@@ -220,10 +312,22 @@ export function PartySummaryPage(): ReactElement {
                 label={t('analysis.partySummary.partyType')}
                 value={partyType}
                 options={[
-                  { value: 'customer', label: t('analysis.partySummary.party.customer') },
-                  { value: 'supplier', label: t('analysis.partySummary.party.supplier') },
+                  {
+                    value: 'customer',
+                    label: t('analysis.partySummary.party.customer'),
+                  },
+                  {
+                    value: 'supplier',
+                    label: t('analysis.partySummary.party.supplier'),
+                  },
                 ]}
-                onChange={(value) => url.set({ partyType: value === 'customer' ? '' : value, parties: [], page: '' })}
+                onChange={(value) =>
+                  url.set({
+                    partyType: value === 'customer' ? '' : value,
+                    parties: [],
+                    page: '',
+                  })
+                }
               />
               <DateRangeField
                 className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
@@ -252,11 +356,11 @@ export function PartySummaryPage(): ReactElement {
       }
     >
       <ReportState
-  report={read}
-  showing={Boolean(result)}
-  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-  emptyTitle={t('analysis.partySummary.emptyTitle')}
->
+        report={read}
+        showing={Boolean(result)}
+        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+        emptyTitle={t('analysis.partySummary.emptyTitle')}
+      >
         {result ? (
           <div className='flex min-w-0 flex-col gap-3'>
             <ReportTable
@@ -265,7 +369,12 @@ export function PartySummaryPage(): ReactElement {
               rows={result.rows}
               rowKey={(row) => row.party}
               hasTotal
-              paging={{ page: result.page, pageSize, count: result.count, onChange: paging.setPaging }}
+              paging={{
+                page: result.page,
+                pageSize,
+                count: result.count,
+                onChange: paging.setPaging,
+              }}
             />
           </div>
         ) : null}

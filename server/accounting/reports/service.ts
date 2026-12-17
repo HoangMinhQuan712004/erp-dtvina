@@ -51,6 +51,16 @@ import {
 } from './trial-balance.js';
 import { companyToday } from '../company-today.js';
 import { appliedFilterLines } from './output/filter-lines.js';
+import { FX_FORMS } from './fx-book-sheet.js';
+import {
+  fxBookContext,
+  fxBookKeys,
+  readFxBook,
+  type FxBook,
+  type FxBookFilters,
+  type FxBookKey,
+  type FxBookKind,
+} from './fx-books.js';
 import type { OutFilter } from './output/model.js';
 
 export interface PartyLedgerFilters extends DimensionFilters {
@@ -170,6 +180,30 @@ export class AccountingReportService {
     t: (key: string, variables?: Record<string, string>) => string,
   ): Promise<OutFilter[]> {
     return appliedFilterLines(await this.context(), filters, t);
+  }
+
+  /** The books in a foreign currency of the period, and one of them (`page`, from 1). */
+  async foreignBooks(
+    kind: FxBookKind,
+    filters: FxBookFilters,
+    page = 1,
+  ): Promise<{
+    readonly form: { readonly code: string; readonly discount: boolean };
+    readonly companyCurrency: string;
+    readonly books: readonly FxBookKey[];
+    readonly book: FxBook | null;
+  }> {
+    const ctx = await this.context();
+    const { framework, companyCurrency } = await fxBookContext(ctx);
+    const books = await fxBookKeys(ctx, kind, filters);
+    const key = books[Math.min(page, books.length) - 1];
+    const { code, discount } = FX_FORMS[framework][kind];
+    return {
+      form: { code, discount },
+      companyCurrency,
+      books,
+      book: key ? await readFxBook(ctx, key, filters) : null,
+    };
   }
 
   async trialBalance(input: TrialBalanceInput): Promise<TrialBalanceResult> {

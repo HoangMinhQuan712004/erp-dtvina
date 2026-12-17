@@ -66,6 +66,7 @@ import { useRoutePaths } from '../home/use-route-paths.js';
 import { PasteDialog } from './paste-dialog.js';
 import { Results } from './results.js';
 import {
+  amountOf,
   bodyOf,
   cellOf,
   filledRows,
@@ -149,19 +150,47 @@ const fresh = (values: Readonly<Record<string, string>>): LineDraft => {
 /** A cell that lacks what the row needs (or that the server refused). */
 const INVALID = 'border-destructive ring-destructive/30 ring-2';
 
-export function OpeningInvoicesPage(): ReactElement {
+/** What one row of a supplier debt carries: nothing of the books. */
+const debtsBody = (rows: readonly LineDraft[]) => ({
+  invoices: rows.map(({ values: v }) => ({
+    party: v.party ?? '',
+    outstandingAmount: amountOf(v.outstandingAmount) ?? 0,
+    ...(v.postingDate ? { postingDate: v.postingDate } : {}),
+    ...(v.dueDate ? { dueDate: v.dueDate } : {}),
+    ...(v.invoiceNumber?.trim()
+      ? { invoiceNumber: v.invoiceNumber.trim() }
+      : {}),
+    ...(v.supplierInvoiceDate
+      ? { supplierInvoiceDate: v.supplierInvoiceDate }
+      : {}),
+  })),
+});
+
+/** Rows of one request of `POST /purchasing/openingDebts`; a longer table is sent in parts the person never sees. */
+const PURCHASING_ROWS = 49;
+
+export function OpeningInvoicesPage({
+  purchasing = false,
+}: {
+  /**
+   * The same table as Mua hàng's "Công nợ đầu kỳ", open with Kế toán off: supplier debts only, without accounts,
+   * cost centres, dimensions or the summary of the books.
+   */
+  readonly purchasing?: boolean;
+} = {}): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const submission = useSubmission();
   const controls = useAccountingControls();
   const today = useMemo(() => todayText(), []);
   const [head, setHead] = useState<Head>({
-    invoiceType: 'sales',
+    invoiceType: purchasing ? 'purchase' : 'sales',
     createMissingParty: false,
     costCenter: '',
     supplierGroup: '',
   });
-  const { active: dimensions } = useDimensions();
+  const { active: allDimensions } = useDimensions();
+  const dimensions = purchasing ? [] : allDimensions;
   const [rows, setRows] = useState<readonly LineDraft[]>(() => [
     fresh(startOf(todayText())),
   ]);
@@ -202,9 +231,13 @@ export function OpeningInvoicesPage(): ReactElement {
 
   const summary = useListData<{ data: Summary }>(
     'accounting/openingInvoices/summary',
+    { active: !purchasing },
   );
-  const paths = useRoutePaths(['accountingOpeningInvoices']);
-  const ownPath = paths.get('accountingOpeningInvoices');
+  const routeName = purchasing
+    ? 'purchasingOpeningDebts'
+    : 'accountingOpeningInvoices';
+  const paths = useRoutePaths([routeName]);
+  const ownPath = paths.get(routeName);
 
   const typed = filledRows(rows);
   const total = totalOf(typed);
@@ -421,6 +454,10 @@ export function OpeningInvoicesPage(): ReactElement {
     }
     const sent = typed;
     sentRef.current = sent;
+    if (purchasing) {
+      await createDebts(sent);
+      return;
+    }
     const body = bodyOf(headRef.current, sent);
     const path = 'accounting/openingInvoices';
     setBusy(true);
@@ -458,6 +495,47 @@ export function OpeningInvoicesPage(): ReactElement {
       );
       setBusy(false);
     }
+  }
+
+  /** Supplier debts, in parts of what one request takes; a part that fails leaves its rows on the table. */
+  async function createDebts(sent: readonly LineDraft[]) {
+    const path = 'purchasing/openingDebts';
+    const results: RowResult[] = [];
+    setBusy(true);
+    setRefusal(undefined);
+    setAttempted(false);
+    try {
+      for (let start = 0; start < sent.length; start += PURCHASING_ROWS) {
+        const body = debtsBody(sent.slice(start, start + PURCHASING_ROWS));
+        const answer = await submission.run({ path, body }, (key, signal) =>
+          api
+            .request<{ data: { results?: readonly RowResult[] } }>({
+              path,
+              method: 'POST',
+              json: body,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(({ data }) => data),
+        );
+        if (!answer) break;
+        results.push(
+          ...(answer.results ?? []).map((result) => ({
+            ...result,
+            row: result.row + start,
+          })),
+        );
+      }
+    } catch (error) {
+      settleSubmission(submission, error);
+      setRefusal(
+        t(`docs.errors.${reasonOf(error)}`, {
+          defaultValue: t('accountingOpening.createFailed'),
+        }),
+      );
+    }
+    apply(results);
+    setBusy(false);
   }
 
   const existing =
@@ -826,11 +904,15 @@ export function OpeningInvoicesPage(): ReactElement {
       ...(purchase && (layout === 'card' || !dateColumn)
         ? [wrap('supplierInvoiceDate', dateField('supplierInvoiceDate'))]
         : []),
-      wrap('temporaryOpeningAccount', accountField),
-      wrap('itemName', text('itemName', { max: 140 })),
-      wrap('qty', text('qty', { inputMode: 'decimal', max: 20 })),
-      wrap('costCenter', costCenterField),
-      ...extras,
+      ...(purchasing
+        ? []
+        : [
+            wrap('temporaryOpeningAccount', accountField),
+            wrap('itemName', text('itemName', { max: 140 })),
+            wrap('qty', text('qty', { inputMode: 'decimal', max: 20 })),
+            wrap('costCenter', costCenterField),
+            ...extras,
+          ]),
     ];
   };
 
@@ -877,7 +959,7 @@ export function OpeningInvoicesPage(): ReactElement {
       text: t('accountingOpening.head.purchaseText'),
     },
   ];
-  const top = (
+  const top = purchasing ? null : (
     <div
       data-slot='opening-head'
       className='grid min-w-0 items-end gap-x-6 gap-y-3 @min-[48rem]/doc:grid-cols-[auto_auto_minmax(14rem,22rem)]'
@@ -1202,7 +1284,7 @@ export function OpeningInvoicesPage(): ReactElement {
         title={t('accountingOpening.title')}
         icon={FilePlus2}
         tone='green'
-        help={help}
+        help={purchasing ? undefined : help}
         actions={
           <Button
             type='button'

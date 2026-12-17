@@ -37,6 +37,13 @@ import { useCatalogLinks } from '../../catalogs/links.js';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { amountOf } from './calc.js';
 import { useListData } from '#hooks/use-list-data';
+import {
+  goodsCell,
+  goodsColumns,
+  GoodsNotices,
+  useInvoiceGoods,
+} from '../../purchasing/invoice/goods.js';
+import { sourceName, usePaySources } from '../../purchasing/invoice/pay-now.js';
 import { today } from './draft.js';
 import { AssetLink } from '../assets/asset-link.js';
 import { readText } from './doc-fields.js';
@@ -120,6 +127,12 @@ export function InvoiceView({
     [language],
   );
   const money = (value: number): string => moneyFormat.format(value);
+  const goods = useInvoiceGoods(
+    kind.key === 'purchase' ? String(record.id) : undefined,
+  );
+  const sources = usePaySources(
+    kind.key === 'purchase' && values.isPaid === 'true',
+  );
   // B17: an amount of a foreign currency invoice carries its code; the company's amount stands under the total.
   const foreignCode =
     values.currency && values.currency !== COMPANY_CURRENCY
@@ -331,7 +344,16 @@ export function InvoiceView({
       ),
     },
     ...metaOf(places.head ?? [], taken),
-    ...metaOf(places.paid ?? [], taken),
+    ...metaOf(places.paid ?? [], taken).map((item) => {
+      if (item.key !== 'paymentSource') return item;
+      const source = sources.find((one) => one.id === values.paymentSource);
+      return source
+        ? {
+            ...item,
+            value: sourceName(source, t('purchasingScreens.invoice.pay.cash')),
+          }
+        : item;
+    }),
   ];
   // The facts line holds the party and the dates that name the document; every other head field is a row of a group.
   const FACT_KEYS = [
@@ -344,7 +366,40 @@ export function InvoiceView({
     'customs',
     'customsRate',
   ];
-  const facts = headMeta.filter((item) => FACT_KEYS.includes(item.key));
+  // The receipts and orders the rows name stand among the facts, each a link to its page.
+  const chain = (key: 'receipt' | 'order', path: string): DocMetaItem[] => {
+    const found = new Map(
+      (goods?.lines ?? []).flatMap((line) =>
+        line[key] ? [[line[key].id, line[key].number] as const] : [],
+      ),
+    );
+    return found.size
+      ? [
+          {
+            key,
+            label: t(`purchasingScreens.invoice.facts.${key}`),
+            value: (
+              <span className='inline-flex flex-wrap gap-x-2'>
+                {[...found].map(([id, number]) => (
+                  <Link
+                    key={id}
+                    to={`${path}/${encodeURIComponent(id)}`}
+                    className='text-primary underline-offset-4 hover:underline'
+                  >
+                    {number}
+                  </Link>
+                ))}
+              </span>
+            ),
+          },
+        ]
+      : [];
+  };
+  const facts = [
+    ...headMeta.filter((item) => FACT_KEYS.includes(item.key)),
+    ...chain('receipt', '/purchasing/purchase-receipts'),
+    ...chain('order', '/purchasing/purchase-orders'),
+  ];
   const restHead = headMeta.filter(
     (item) => !FACT_KEYS.includes(item.key) && item.key !== 'dueDate',
   );
@@ -380,6 +435,16 @@ export function InvoiceView({
       role: 'amount',
     },
   ];
+  // A purchase with no discount anywhere shows no column of zeros.
+  if (
+    kind.key === 'purchase' &&
+    !itemRows.some((row) => amountOf(row.values.discountPercentage))
+  )
+    columns.splice(
+      columns.findIndex((column) => column.key === 'percent'),
+      1,
+    );
+  columns.splice(1, 0, ...goodsColumns(goods, t));
   const cellText = (
     table: 'items' | 'taxes' | 'paymentSchedule' | 'advances',
     row: LineDraft,
@@ -476,6 +541,8 @@ export function InvoiceView({
           cellText('items', row, 'itemCode')
         }
         renderCell={(row, column) => {
+          const chain = goodsCell(goods, column.key, row.id, language, t);
+          if (chain !== undefined) return chain;
           if (column.key === 'item')
             return (
               <span className='min-w-0 break-words'>
@@ -994,7 +1061,16 @@ export function InvoiceView({
     ...moreItems.filter((item) => !CONTACT.has(item.key)),
     ...metaOf(places.hold ?? [], taken),
   ];
-  const termsItems = termsMeta.map((item) =>
+  // Which advances are taken is how the invoice was built, not something a buyer reads afterwards.
+  const ADVANCE_SWITCHES = new Set([
+    'allocateAdvancesAutomatically',
+    'onlyIncludeAllocatedPayments',
+  ]);
+  const termsItems = (
+    kind.key === 'purchase'
+      ? termsMeta.filter((item) => !ADVANCE_SWITCHES.has(item.key))
+      : termsMeta
+  ).map((item) =>
     item.key === 'paymentTermsTemplate'
       ? {
           ...item,
@@ -1081,7 +1157,28 @@ export function InvoiceView({
     <DocumentFrame
       totalsWide
       placement='page'
-      strip={strip}
+      strip={
+        <>
+          {strip}
+          {goods ? (
+            <div className='mb-4 empty:hidden'>
+              <GoodsNotices
+                goods={goods}
+                recordId={String(record.id)}
+                draft={draft}
+                nameOf={(id) =>
+                  itemRows.find((row) => row.key === id)?.values.itemName ?? ''
+                }
+                unitOf={(id) => {
+                  const uom = itemRows.find((row) => row.key === id)?.values
+                    .uom;
+                  return refs?.uom?.[uom ?? '']?.name ?? uom ?? '';
+                }}
+              />
+            </div>
+          ) : null}
+        </>
+      }
       top={
         <DocView
           facts

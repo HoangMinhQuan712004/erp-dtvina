@@ -125,7 +125,8 @@ describe('application authentication pages', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sign in/ }));
     await waitFor(() => {
       expect(authClient.signInUsername).toHaveBeenCalledWith(
-        { username: 'alice', password: 'password' },
+        // "Remember me" is on by default since the sign-in redesign (342f4212).
+        { username: 'alice', password: 'password', rememberMe: true },
         expect.objectContaining({ throw: true }),
       );
     });

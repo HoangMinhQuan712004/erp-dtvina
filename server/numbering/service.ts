@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import {
-  isUniqueConstraintViolation,
-  type DatabaseConnection,
-  type DatabaseManager,
-} from '@nocobase/db';
+import { type DatabaseConnection, type DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -286,27 +282,25 @@ export class NumberingService {
       .execute<Record<string, unknown>>();
     if (!rows.some((row) => asBoolean(row.isDefault))) {
       const now = new Date();
-      try {
-        await connection.query
-          .insertInto(NUMBERING_TABLES.series)
-          .values({
-            id: `${type.key}:default`,
-            type: type.key,
-            pattern: type.numbering.pattern,
-            conditions: null,
-            sortOrder: 1_000_000,
-            reset: type.numbering.reset,
-            active: true,
-            isDefault: true,
-            used: false,
-            createdAt: now,
-            updatedAt: now,
-          })
-          .execute();
-      } catch (error) {
-        // Another process created it at the same moment.
-        if (!isUniqueConstraintViolation(error)) throw error;
-      }
+      // Another process may make it at the same moment, and a command that writes several documents calls this inside its
+      // transaction, which a refused insert would end on PostgreSQL: the second one waits and writes nothing.
+      const knex = await connection.client<Knex>();
+      await knex(SERIES)
+        .insert({
+          id: `${type.key}:default`,
+          type: type.key,
+          pattern: type.numbering.pattern,
+          conditions: null,
+          sort_order: 1_000_000,
+          reset: type.numbering.reset,
+          active: true,
+          is_default: true,
+          used: false,
+          created_at: now,
+          updated_at: now,
+        })
+        .onConflict('id')
+        .ignore();
       rows = await connection.query
         .selectFrom(NUMBERING_TABLES.series)
         .selectAll()

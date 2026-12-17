@@ -30,7 +30,7 @@ const FIXTURE = path.join(
 );
 
 type Regime = 'tt99' | 'tt133';
-type FormId = '01-VT' | '02-VT' | '05-VT';
+type FormId = '01-VT' | '02-VT' | '03-VT' | '05-VT';
 
 interface Signer {
   readonly title: string;
@@ -49,6 +49,9 @@ interface FormWords {
   /** Column titles this circular spells differently from the other (TT99 follows the page image: "hoá"). */
   readonly columns?: Record<string, string>;
   readonly numberLabel: string | null;
+  /** 03 - VT: the line under the title, and the words that open the board's opinion. */
+  readonly subtitle?: string;
+  readonly opinion?: string;
   readonly debitLabel?: string;
   readonly creditLabel?: string;
   readonly info: readonly Info[];
@@ -153,6 +156,14 @@ const VALUES: Record<FormId, Record<string, string>> = {
     '- Lý do xuất kho:': '{d.vt.reason}',
     '- Xuất tại kho (ngăn lô):': '{d.vt.warehouse}',
     'Địa điểm': '{d.vt.warehouseAddress}',
+  },
+  '03-VT': {
+    '- Căn cứ': '{d.vt.basis}',
+    số: '{d.vt.basisNo}',
+    ngày: '{d.vt.basisDay}',
+    tháng: '{d.vt.basisMonth}',
+    năm: '{d.vt.basisYear}',
+    của: '{d.vt.basisOf}',
   },
   '05-VT': {
     '- Thời điểm kiểm kê': '{d.vt.hour}',
@@ -484,6 +495,119 @@ function entryForm(regime: Regime, form: '01-VT' | '02-VT'): Promise<Buffer> {
   return docx(body, A4, size);
 }
 
+// ------------------------------------------------------------------ 03 - VT
+
+/** The record of inspection of what a goods receipt brought: the board and its opinion are left to be written by hand. */
+function inspectionForm(regime: Regime): Promise<Buffer> {
+  const circular = fixture[regime];
+  const words = circular.forms['03-VT'];
+  const spec = columnsOf('03-VT');
+  const c = { ...spec.columns, ...words.columns };
+  const size = 24;
+  const small = 20;
+  const width = contentWidth(A4);
+  const w = [520, 0, 900, 1100, 700, 1000, 1150, 1150, 900];
+  w[1] = width - w.reduce((sum, item) => sum + item, 0);
+  const head = (text: string, extra: Partial<Cell> = {}): Cell => ({
+    content: text,
+    align: 'center',
+    b: true,
+    size: small,
+    ...extra,
+  });
+  const merged = (text: string): Cell => head(text, { vMerge: 'restart' });
+  const carried = (): Cell => ({ content: '', vMerge: 'continue' }) as Cell;
+  const value = (tag: string, align: Cell['align'] = 'left'): Cell => ({
+    content: tag,
+    align,
+    size: small,
+  });
+  const rows: Cell[][] = [
+    [
+      merged(c.stt!),
+      merged(c.name!),
+      merged(c.code!),
+      merged(c.method!),
+      merged(c.uom!),
+      merged(c.byDocument!),
+      head(c.result!, { span: 2 }),
+      merged(c.note!),
+    ],
+    [
+      carried(),
+      carried(),
+      carried(),
+      carried(),
+      carried(),
+      carried(),
+      head(c.right!),
+      head(c.wrong!),
+      carried(),
+    ],
+    spec.numbers.map((text) => value(text, 'center')),
+    [
+      value('{d.vt.inspectionRows[i].no}', 'center'),
+      value('{d.vt.inspectionRows[i].name}'),
+      value('{d.vt.inspectionRows[i].code}', 'center'),
+      // How the goods were checked (all of them or a sample): the application keeps none.
+      value(''),
+      value('{d.vt.inspectionRows[i].uom}', 'center'),
+      value('{d.vt.inspectionRows[i].documentQtyText}', 'right'),
+      value('{d.vt.inspectionRows[i].qtyText}', 'right'),
+      value('{d.vt.inspectionRows[i].rejectedQtyText}', 'right'),
+      value('{d.vt.inspectionRows[i].note}'),
+    ],
+    [
+      value('{d.vt.inspectionRows[i+1].no}'),
+      ...Array.from({ length: 8 }, () => value('')),
+    ],
+  ];
+  const memberStops = stopsOf([5, 4, 4], width - 1800);
+  const members = words.members!.map((member) =>
+    dotsLine(
+      words.memberSegments!.map((label) => ({ label, value: '' })),
+      memberStops,
+      size,
+      member.role,
+    ),
+  );
+  const body = [
+    corner(circular, words, width, size),
+    para(words.title, {
+      align: 'center',
+      before: 200,
+      run: { b: true, size: 30 },
+    }),
+    para(words.subtitle!, { align: 'center', run: { b: true, size: 26 } }),
+    dateLine(size),
+    para(
+      [
+        run(`${words.numberLabel!} `, { size }),
+        run('{d.number}', { b: true, size }),
+      ],
+      { align: 'right' },
+    ),
+    infoLine(words.info[0]!, '03-VT', width, size, 80),
+    infoLine(words.info[1]!, '03-VT', width, size),
+    ...members,
+    para(words.afterMembers!, { run: { size }, after: 80 }),
+    table({ widths: w, grid: true, header: 3, rows }),
+    dotsLine(
+      [{ label: words.opinion!, value: '' }],
+      [width],
+      size,
+      '',
+      false,
+      160,
+    ),
+    dotsLine([{ label: '', value: '' }], [width], size),
+    para('', { after: 160 }),
+    signatures(width, words.signers, size, 1300),
+    ...(circular.note ? [noteLine(circular.note, 22)] : []),
+  ];
+  return docx(body, A4, size);
+}
+
 // ------------------------------------------------------------------ 05 - VT
 
 function countForm(regime: Regime): Promise<Buffer> {
@@ -782,13 +906,15 @@ async function main(): Promise<void> {
     'phieu-nhap-kho-01-vt-133.docx': await entryForm('tt133', '01-VT'),
     'phieu-xuat-kho-02-vt-133.docx': await entryForm('tt133', '02-VT'),
     'bien-ban-kiem-ke-05-vt-133.docx': await countForm('tt133'),
+    'bien-ban-kiem-nghiem-03-vt.docx': await inspectionForm('tt99'),
+    'bien-ban-kiem-nghiem-03-vt-133.docx': await inspectionForm('tt133'),
     'openingStock-chuan.docx': await openingForm(),
   };
   for (const [name, content] of Object.entries(files)) {
     await writeFile(path.join(OUT, name), content);
     console.log(name, content.length);
   }
-  // Put the seven into `shipped-templates.ts` and leave every other line as it is.
+  // Put them into `shipped-templates.ts` and leave every other line as it is.
   const source = readFileSync(SHIPPED, 'utf8').split('\n');
   const mine = new Set(Object.keys(files));
   const kept = source.filter((line) => {

@@ -151,6 +151,7 @@ export const catalogFields = {
   defaultInventoryAccount: 'Stock account',
   warehouseType: 'Warehouse type',
   defaultInTransitWarehouse: 'Default in-transit warehouse',
+  vatMethod: 'VAT method',
 };
 
 /** The words of the unit conversion tables, spread into `catalogs`. */

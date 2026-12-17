@@ -92,6 +92,43 @@ export interface AgingPage {
   readonly unlimited?: boolean | undefined;
 }
 
+/** An amount in a currency that is not the company's. */
+export interface OriginalAmount {
+  readonly currency: string;
+  readonly amount: number;
+}
+
+/** Adds a voucher's own currency to what the party owes in it; currencies are never added to each other. */
+function addOriginal(
+  party: { originals?: readonly OriginalAmount[] },
+  { currency, amount }: OriginalAmount,
+): void {
+  const have = party.originals ?? [];
+  const at = have.findIndex((item) => item.currency === currency);
+  party.originals =
+    at < 0
+      ? [...have, { currency, amount }].sort((a, b) =>
+          a.currency.localeCompare(b.currency),
+        )
+      : have.map((item, index) =>
+          index === at
+            ? { currency, amount: money(item.amount + amount) }
+            : item,
+        );
+}
+
+/** `original` of a row: none in the company's currency, none when the report is read in the accounts' own. */
+function originalOf(
+  plan: Settled,
+  voucher: Voucher,
+): { original?: OriginalAmount } {
+  const currency = voucher.currency;
+  if (plan.inAccountCurrency || !currency || currency === plan.currency)
+    return {};
+  const amount = money(voucher.original);
+  return amount ? { original: { currency, amount } } : {};
+}
+
 export interface AgingRow {
   readonly partyType: string;
   readonly party: string;
@@ -108,6 +145,8 @@ export interface AgingRow {
   readonly remarks: string | null;
   /** The currency the amounts are in: the party account's with "In Party Currency", else the company's (`set_party_details`). */
   readonly currency: string;
+  /** What is outstanding in the voucher's own currency, when that is not the company's and the amounts are. */
+  readonly original?: OriginalAmount;
   readonly invoiced: number;
   readonly paid: number;
   readonly creditNote: number;
@@ -116,6 +155,8 @@ export interface AgingRow {
   readonly age: number;
   /** Not yet due or dated after the day the ageing is at. */
   readonly notDue: number;
+  /** Goods received and not billed yet: the part of `notDue` that has no invoice and so no due date. */
+  readonly unbilled: number;
   /** One amount for each range, then the last open one: `ranges.length + 1` of them. */
   readonly buckets: readonly number[];
   /** With "Show Future Payments": the references and days of the payments dated after the report day, and what they settle. */
@@ -130,6 +171,8 @@ export interface AgingTotals {
   readonly creditNote: number;
   readonly outstanding: number;
   readonly notDue: number;
+  /** Of `notDue`, goods received and not billed yet. */
+  readonly unbilled: number;
   readonly buckets: readonly number[];
 }
 
@@ -182,11 +225,15 @@ export interface AgingSummaryRow {
   readonly advance: number;
   /** The currency of the amounts (see `AgingRow.currency`). */
   readonly currency: string;
+  /** What the party owes in each foreign currency, beside the total in the company's; absent with none. */
+  readonly originals?: readonly OriginalAmount[];
   readonly invoiced: number;
   readonly paid: number;
   readonly creditNote: number;
   readonly outstanding: number;
   readonly notDue: number;
+  /** Of `notDue`, goods received and not billed yet. */
+  readonly unbilled: number;
   readonly buckets: readonly number[];
   /** What the general ledger says the party owes, and the difference. */
   readonly glBalance: number;
@@ -345,6 +392,8 @@ interface Entry {
   againstNo: string;
   positive: number;
   negative: number;
+  /** The sum in the account's own currency, for a report read in the company's. */
+  original: number;
   postingDate: string | null;
   dueDate: string | null;
   costCenter: string | null;
@@ -365,6 +414,7 @@ interface Voucher {
   invoiced: number;
   paid: number;
   creditNote: number;
+  original: number;
 }
 
 /**
@@ -437,6 +487,7 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
       knex.raw(
         `SUM(CASE WHEN amount > 0 THEN 0 ELSE ${amountColumn} END) as negative`,
       ),
+      knex.raw('SUM(amount_in_account_currency) as original'),
     )
     .groupBy(
       ...accountKeys,
@@ -462,6 +513,7 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
       againstNo: str(row.against_voucher_no),
       positive: sumOf(row.positive),
       negative: sumOf(row.negative),
+      original: sumOf(row.original),
       postingDate: text(row.posting_date),
       dueDate: text(row.due_date),
       costCenter: text(row.cost_center),
@@ -534,8 +586,10 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
         invoiced: 0,
         paid: 0,
         creditNote: 0,
+        original: 0,
       };
       for (const entry of part) {
+        voucher.original += entry.original;
         const invoice = INVOICE_TYPES.includes(entry.voucherType as never);
         const payment =
           (entry.voucherType === 'journalEntry' ||
@@ -795,6 +849,7 @@ function totalsOf(
     creditNote: number;
     outstanding: number;
     notDue: number;
+    unbilled?: number;
     buckets: readonly number[];
   }[],
 ): AgingTotals {
@@ -804,12 +859,14 @@ function totalsOf(
   let creditNote = 0;
   let outstanding = 0;
   let notDue = 0;
+  let unbilled = 0;
   for (const row of rows) {
     invoiced += row.invoiced;
     paid += row.paid;
     creditNote += row.creditNote;
     outstanding += row.outstanding;
     notDue += row.notDue;
+    unbilled += row.unbilled ?? 0;
     row.buckets.forEach((value, index) => (buckets[index] += value));
   }
   return {
@@ -818,6 +875,7 @@ function totalsOf(
     creditNote: money(creditNote),
     outstanding: money(outstanding),
     notDue: money(notDue),
+    unbilled: money(unbilled),
     buckets: buckets.map(money),
   };
 }
@@ -921,7 +979,15 @@ async function buildDetailRows(
         : plan.basis === 'supplierInvoiceDate'
           ? (bill?.billDate ?? posting)
           : posting;
-    const aged = age(plan, voucher.outstanding, entryDate ?? plan.ageAt);
+    // Goods received and not billed yet have no due date: owed, and in no age range.
+    const aged =
+      voucher.voucherType === 'purchaseReceipt'
+        ? {
+            age: diffDays(plan.ageAt, entryDate ?? plan.ageAt),
+            notDue: voucher.outstanding,
+            buckets: plan.ranges.map(() => 0).concat(0),
+          }
+        : age(plan, voucher.outstanding, entryDate ?? plan.ageAt);
     return {
       partyType: plan.partyType,
       party: voucher.party,
@@ -943,8 +1009,11 @@ async function buildDetailRows(
       paid: money(voucher.paid),
       creditNote: money(voucher.creditNote),
       outstanding: voucher.outstanding,
+      ...originalOf(plan, voucher),
       age: aged.age,
       notDue: money(aged.notDue),
+      unbilled:
+        voucher.voucherType === 'purchaseReceipt' ? voucher.outstanding : 0,
       buckets: aged.buckets.map(money),
     };
   });
@@ -1124,6 +1193,7 @@ export async function agingSummary(
         creditNote: 0,
         outstanding: 0,
         notDue: 0,
+        unbilled: 0,
         buckets: plan.ranges.map(() => 0).concat(0),
         glBalance: 0,
         difference: 0,
@@ -1139,10 +1209,12 @@ export async function agingSummary(
     target.creditNote = money(target.creditNote + row.creditNote);
     target.outstanding = money(target.outstanding + row.outstanding);
     target.notDue = money(target.notDue + row.notDue);
+    target.unbilled = money(target.unbilled + row.unbilled);
     if (filters.showFuturePayments)
       target.futureAmount = money(
         (target.futureAmount ?? 0) + (row.futureAmount ?? 0),
       );
+    if (row.original) addOriginal(party, row.original);
     row.buckets.forEach(
       (value, index) =>
         (party.buckets[index] = money(party.buckets[index] + value)),

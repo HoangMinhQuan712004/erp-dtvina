@@ -148,7 +148,7 @@ export function CompanyPreview({
                 value={phone}
                 hot={last === 'phoneNo'}
               />
-              {phone && email ? <span>&nbsp;&nbsp;</span> : null}
+              {phone && email ? <span className='inline-block w-2' /> : null}
               <Part
                 label={t('soatLam.company.paperEmail')}
                 value={email}

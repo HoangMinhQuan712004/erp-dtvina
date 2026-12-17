@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PackageCheck } from 'lucide-react';
+import { PackageCheck, ReceiptText } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -8,7 +8,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -22,6 +22,7 @@ import {
 } from '#components/record-page/model';
 import { AssignmentsBlock } from '#components/record-page/record-assignments';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import type { SubmitGate } from '#components/approval/submit-actions';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -301,6 +302,8 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const [returning, setReturning] = useState(false);
+  const canBill = useDocumentCan('purchaseInvoice', 'create').can;
+  const navigate = useNavigate();
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -499,6 +502,26 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
             content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
           },
         ]}
+        stateActions={(page) =>
+          canBill &&
+          ['approved', 'active'].includes(textOf(page.bundle.record.status)) &&
+          numberOf(page.bundle.record.progressInvoiced) < 100 ? (
+            <Button
+              type='button'
+              size='sm'
+              className='pointer-coarse:h-11'
+              onClick={() =>
+                void navigate({
+                  pathname: '/purchasing/purchase-invoices/new',
+                  search: `?receipt=${encodeURIComponent(id)}`,
+                })
+              }
+            >
+              <ReceiptText data-icon='inline-start' />
+              {t('purchasingScreens.invoice.make')}
+            </Button>
+          ) : null
+        }
         submitGate={gate}
         headerPrintLabel={
           status && status !== 'draft' && status !== 'cancelled'

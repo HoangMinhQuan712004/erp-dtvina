@@ -145,6 +145,7 @@ export const catalogFields = {
   defaultInventoryAccount: 'Tài khoản kho',
   warehouseType: 'Loại kho',
   defaultInTransitWarehouse: 'Kho đang đi đường mặc định',
+  vatMethod: 'Phương pháp tính thuế GTGT',
 };
 
 /** The words of the unit conversion tables, spread into `catalogs`. */

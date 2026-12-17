@@ -61,7 +61,7 @@ export const usersRedo = {
   },
   expired: {
     title: '{{count}} lời mời đã hết hạn, chưa ai nhận',
-    body: '{{emails}}. Gửi lại sẽ tạo link mới, hạn thêm 7 ngày; link cũ thôi dùng được.',
+    body: '{{emails}}. Gửi lại sẽ tạo liên kết mới, hạn thêm 7 ngày; liên kết cũ thôi dùng được.',
     action: 'Gửi lại cả {{count}}',
     namesOne: '{{a}}',
     namesTwo: '{{a}} và {{b}}',
@@ -73,7 +73,7 @@ export const usersRedo = {
   account: {
     loginTitle: 'Mật khẩu và đăng nhập',
     password: 'Mật khẩu',
-    passwordHint: 'Đặt mật khẩu mới hoặc gửi link để người này tự đặt.',
+    passwordHint: 'Đặt mật khẩu mới hoặc gửi liên kết để người này tự đặt.',
     passwordChangedToday: 'Đổi hôm nay',
     passwordChangedDays_one: 'Đổi {{count}} ngày trước',
     passwordChangedDays_other: 'Đổi {{count}} ngày trước',

@@ -26,7 +26,11 @@ import {
 import { JOURNAL_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
 import { readParty, readPartyAdvanceAccount } from './invoice-store.js';
 import { specOfType } from './invoice-types.js';
-import { allocateToReference, paymentAccountsOf } from './payments.js';
+import {
+  allocateToReference,
+  noticeAllocations,
+  paymentAccountsOf,
+} from './payments.js';
 import { PAYMENT_TYPE } from './payment-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import type { PostingService } from './posting.js';
@@ -1473,6 +1477,12 @@ export class ReconciliationService {
         amount,
       });
     }
+    await noticeAllocations(
+      tx,
+      input.allocations
+        .filter((row) => row.referenceType === PAYMENT_TYPE)
+        .map((row) => row.referenceName),
+    );
     const audit = this.deps.audit();
     for (const change of changes.values())
       await audit?.record(tx, {

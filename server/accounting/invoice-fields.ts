@@ -301,6 +301,8 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   fromDate: date('fromDate'),
   toDate: date('toDate'),
   isPaid: flag('isPaid', { filterable: true }),
+  // `cash` or a bank account: the account paid from follows from it (invoice-rules.ts).
+  paymentSource: str('paymentSource', 64),
   isReturn: flag('isReturn', { filterable: true }),
   // B16 part 2: imported goods, for [23a] and [24a] of the 01/GTGT.
   isImport: flag('isImport', { filterable: true }),
@@ -368,6 +370,8 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   disableRoundedTotal: flag('disableRoundedTotal'),
   modeOfPayment: cat('modeOfPayment', 'modeOfPayment'),
   cashBankAccount: cat('cashBankAccount', 'account'),
+  // Paying at once in cash from 5 million loses the tax: the person said yes.
+  cashConfirmed: flag('cashConfirmed', { default: false }),
   clearanceDate: date('clearanceDate'),
   paidAmount: num('paidAmount'),
   basePaidAmount: num('basePaidAmount'),
@@ -400,6 +404,19 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   groupSameItems: flag('groupSameItems'),
   selectPrintHeading: cat('selectPrintHeading', 'printHeading'),
   language: cat('language', 'language'),
+  // Invoices that join the goods (docs/design/mua-hang-fields/dot-2-hoa-don-va-tra-tien.md 4). The server fills all but the
+  // first two; what is captured at approval is never copied.
+  // No default: left unsaid on a new invoice, goods bought directly go into the warehouse (`invoice-chain.ts`).
+  updateStock: field('updateStock', { type: 'boolean' }),
+  setWarehouse: cat('setWarehouse', 'warehouse'),
+  progressReceived: { ...pct('progressReceived'), noCopy: true },
+  awaitingAdjustment: {
+    ...flag('awaitingAdjustment', { filterable: true }),
+    noCopy: true,
+  },
+  isSupplierAdjustment: { ...flag('isSupplierAdjustment'), noCopy: true },
+  goodsCaptured: { ...flag('goodsCaptured'), noCopy: true },
+  vatDirect: { ...flag('vatDirect'), noCopy: true },
 };
 
 export const PURCHASE_ITEM_FIELDS: Readonly<
@@ -460,6 +477,29 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   // Filterable: the warning of the 01/GTGT lists the invoices that still have import VAT to pay.
   importVatAmount: num('importVatAmount', { filterable: true }),
   importVatDeductible: flag('importVatDeductible', { default: true }),
+  // What the row is an invoice of, and what arrives with it.
+  purchaseOrder: str('purchaseOrder', 64),
+  purchaseOrderItem: str('purchaseOrderItem', 64),
+  purchaseReceipt: str('purchaseReceipt', 64),
+  purchaseReceiptItem: str('purchaseReceiptItem', 64),
+  warehouse: cat('warehouse', 'warehouse'),
+  batchNo: str('batchNo', 140),
+  documentQty: num('documentQty'),
+  rejectedQty: num('rejectedQty'),
+  rejectedReason: str('rejectedReason', 500),
+  surplusQty: num('surplusQty'),
+  surplusHandling: str('surplusHandling', 32),
+  missingHandling: str('missingHandling', 32),
+  // Captured by the server (`purchasing/capture.ts`).
+  orderRate: { ...num('orderRate'), noCopy: true },
+  matchedQty: { ...num('matchedQty'), noCopy: true },
+  provisionalAmount: { ...num('provisionalAmount'), noCopy: true },
+  provisionalDocAmount: { ...num('provisionalDocAmount'), noCopy: true },
+  missingQty: { ...num('missingQty'), noCopy: true },
+  waitingAmount: { ...num('waitingAmount'), noCopy: true },
+  awaitingQty: { ...num('awaitingQty'), noCopy: true },
+  taxShares: { ...txt('taxShares'), noCopy: true },
+  stockSpread: { ...txt('stockSpread'), noCopy: true },
 };
 
 export const PURCHASE_TAX_FIELDS: Readonly<

@@ -13,7 +13,10 @@ export interface Blocker {
     | 'PERIOD_CLOSING_VOUCHERS'
     | 'BUDGETS'
     | 'MANDATORY_DIMENSIONS'
-    | 'NO_DEFAULT_ITEM_GROUP';
+    | 'NO_DEFAULT_ITEM_GROUP'
+    | 'FOREIGN_ACCOUNTS'
+    | 'FOREIGN_ENTRIES'
+    | 'FOREIGN_DOCUMENTS';
   readonly count?: number;
   readonly date?: string;
 }
@@ -73,11 +76,14 @@ export const TONES_OF: Readonly<Record<FeatureKey, Tone>> = {
   fixedAssets: 'violet',
   itemGroup: 'teal',
   purchaseOrdering: 'blue',
+  foreignCurrency: 'amber',
 };
 
 /** The name of a part: a subsystem carries the menu's own, a small item one of the screen's. */
 export function titleKey(key: FeatureKey): string {
-  return key === 'itemGroup' || key === 'purchaseOrdering'
+  return key === 'itemGroup' ||
+    key === 'purchaseOrdering' ||
+    key === 'foreignCurrency'
     ? `features.items.${key}`
     : moduleByKey(key).title;
 }

@@ -16,6 +16,11 @@ import {
   writeCsv,
   writeXlsx,
 } from '../accounting/reports/output/writers.js';
+import { isDrawn } from '../accounting/reports/fx-book-sheet.js';
+import {
+  payablesTitle,
+  type PayablesExportRequest,
+} from '../purchasing/payables-export.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 
@@ -100,6 +105,8 @@ export const AUDIT_EXPORT = '@audit';
 export const REPORT_EXPORT = '@report';
 /** The `typeKey` of an export of a stock report (`server/stock/reports-excel.ts`, K3). */
 export const STOCK_REPORT_EXPORT = '@stock-report';
+/** The `typeKey` of the payables of Mua hàng (`server/purchasing/payables-export.ts`). */
+export const PAYABLES_EXPORT = '@payables';
 
 /** What a stock report's export carries: the screen's filters and the ids the caller's view scope reaches (read when it is queued). */
 export interface StockExportRequest {
@@ -355,6 +362,11 @@ export interface ExcelDependencies {
   /** Writes the accounting reports (B9); without it a report export fails. */
   readonly reports?: () => ReportExporter | undefined;
   /** Builds the workbook of a stock report (K3); without it a stock report export fails. */
+  /** Writes the payables of Mua hàng as `caller` sees them. */
+  readonly payables?: (
+    request: PayablesExportRequest,
+    caller: DocumentCaller,
+  ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
   readonly stockReport?: (request: StockExportRequest) => Promise<{
     readonly bytes: Uint8Array;
     readonly name: string;
@@ -466,12 +478,15 @@ export class ExcelService {
         'PDF_UNAVAILABLE',
         'The PDF converter is not available.',
       );
-    const built = await buildPrintWorkbook(
-      source,
-      { ...defaultOptions('pdf'), orientation },
-      { company: '', printedAt: printedAt(new Date()) },
-      PDF_ROWS_MAX,
-    );
+    const built =
+      isDrawn(source) && source.company
+        ? await source.draw(source.company, PDF_ROWS_MAX)
+        : await buildPrintWorkbook(
+            source,
+            { ...defaultOptions('pdf'), orientation },
+            { company: '', printedAt: printedAt(new Date()) },
+            PDF_ROWS_MAX,
+          );
     return this.deps.toPdf(built.bytes);
   }
 
@@ -1091,6 +1106,41 @@ export class ExcelService {
     );
   }
 
+  /** "Xuất Excel" of the payables, in the background like every export. */
+  async startPayablesExport(
+    actor: ExcelActor,
+    request: PayablesExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'purchasing.reports' },
+      action: 'view',
+    });
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${PAYABLES_EXPORT}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const title = payablesTitle(request.language);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        PAYABLES_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(title)}-${stamp(new Date())}.xlsx`,
+          options: { mode: 'all', forEdit: false, typeTitle: title, request },
+        },
+        connection,
+      ),
+    );
+  }
+
   /** "Xuất Excel" of a stock report: the filters of the screen, in the background like every export. */
   async startStockExport(
     actor: ExcelActor,
@@ -1253,6 +1303,15 @@ export class ExcelService {
         id,
         actor,
         request as unknown as StockExportRequest,
+      );
+      return;
+    }
+    if (row.typeKey === PAYABLES_EXPORT) {
+      await this.runPayables(
+        row,
+        id,
+        actor,
+        request as unknown as PayablesExportRequest,
       );
       return;
     }
@@ -1720,6 +1779,54 @@ export class ExcelService {
     await this.notifyFinished(id);
   }
 
+  private async runPayables(
+    row: Record<string, unknown>,
+    id: string,
+    actor: ExcelActor,
+    request: PayablesExportRequest,
+  ): Promise<void> {
+    await this.patch(id, {
+      status: 'running',
+      startedAt: new Date(),
+      processed: 0,
+    });
+    const build = this.deps.payables;
+    if (!build) throw new Error('The payables export is not available.');
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'purchasing.reports' },
+      action: 'view',
+    });
+    const key = `excel/exports/${id}.xlsx`;
+    let rows: number;
+    try {
+      const file = await build(request, this.caller(actor));
+      rows = file.rows;
+      await this.deps.disk().put(key, file.bytes);
+    } catch (error) {
+      await this.removeFiles([key]);
+      throw error;
+    }
+    await this.patch(id, {
+      status: 'completed',
+      fileKey: key,
+      processed: rows,
+      total: rows,
+      counts: { rows },
+      finishedAt: new Date(),
+    });
+    const audit = this.deps.audit();
+    if (audit)
+      await audit.recordStandalone({
+        category: 'export',
+        action: 'excel.export',
+        objectType: 'purchasing.reports',
+        objectId: id,
+        objectLabel: textOf(row.fileName),
+        changes: { details: { rows, filters: { ...request } } },
+      });
+    await this.notifyFinished(id);
+  }
+
   /**
    * An accounting report as a file: Excel, CSV or PDF (ERPNext's "Export" and the print view's PDF). The same filters as the
    * screen, every row, written as the rows are read; a PDF is built as a workbook and turned into a PDF by the converter.
@@ -1764,9 +1871,16 @@ export class ExcelService {
           appliedFilters: await exporter.filterLines(request, t),
         };
       const tick = this.progress(id, () => null, report);
+      // A book that draws its own form writes the whole workbook; its print goes through the same converter below.
+      const drawn =
+        isDrawn(source) && source.company && request.format !== 'csv'
+          ? { source, company: source.company }
+          : undefined;
       const withLogo =
         request.format === 'xlsx'
-          ? await buildLogoXlsx(source, choices, (n) => tick(n))
+          ? drawn
+            ? await drawn.source.draw(drawn.company)
+            : await buildLogoXlsx(source, choices, (n) => tick(n))
           : undefined;
       if (withLogo) {
         rows = withLogo.rows;
@@ -1820,11 +1934,15 @@ export class ExcelService {
             'PDF_UNAVAILABLE',
             'The PDF converter is not available.',
           );
-        const built = await buildPrintWorkbook(
-          source,
-          { ...choices, locale },
-          { company: '', printedAt: printedAt(new Date()) },
-          PDF_ROWS_MAX,
+        const built = await (
+          drawn
+            ? drawn.source.draw(drawn.company, PDF_ROWS_MAX)
+            : buildPrintWorkbook(
+                source,
+                { ...choices, locale },
+                { company: '', printedAt: printedAt(new Date()) },
+                PDF_ROWS_MAX,
+              )
         ).catch((error: unknown) => {
           if (error instanceof PrintTooLarge)
             throw new ExcelError(

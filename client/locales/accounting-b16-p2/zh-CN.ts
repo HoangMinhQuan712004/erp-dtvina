@@ -1,7 +1,8 @@
 /** B16 第二部分文案（界面）：01/GTGT 增值税申报表、日记账、账簿检查、按维度余额、盈利能力、财务比率、往来汇总。 */
 
 export const errors = {
-  ACCOUNTING_VAT_RETURN_BAD_ENTRY: '有手工输入的单元格不合法。数字须不小于 0，[40b] 不得超过 [40a]，[42] 不得超过 [41]。',
+  ACCOUNTING_VAT_RETURN_BAD_ENTRY:
+    '有手工输入的单元格不合法。数字须不小于 0，[40b] 不得超过 [40a]，[42] 不得超过 [41]。',
   ACCOUNTING_VAT_RETURN_PERIOD: '申报期间不合法。',
   ACCOUNTING_VAT_RETURN_RATE_8: '有税率为 8% 的发票。',
 } as const;
@@ -20,8 +21,15 @@ export const vatReturn = {
   deductibleFilter: '可抵扣税额',
   deductibleFilterOn: '仅可抵扣部分',
   kind: { month: '月', quarter: '季' },
-  period: { month: '{{year}} 年 {{period}} 月', quarter: '{{year}} 年第 {{period}} 季' },
-  filters: { kind: '申报期类型', period: '期间', costCentersHint: '仅用于查看。' },
+  period: {
+    month: '{{year}} 年 {{period}} 月',
+    quarter: '{{year}} 年第 {{period}} 季',
+  },
+  filters: {
+    kind: '申报期类型',
+    period: '期间',
+    costCentersHint: '仅用于查看。',
+  },
   strip: {
     '34': '销售总额',
     '35': '销项税',
@@ -30,7 +38,13 @@ export const vatReturn = {
     '40': '应缴税额',
     '41': '未抵扣完税额',
   },
-  col: { indicator: '指标', value: '金额', tax: '税额', amount: '数额', source: '来源' },
+  col: {
+    indicator: '指标',
+    value: '金额',
+    tax: '税额',
+    amount: '数额',
+    source: '来源',
+  },
   section: {
     A: 'A. 无购销业务',
     B: 'B. 上期结转的税额',
@@ -70,13 +84,23 @@ export const vatReturn = {
     '42': '申请退税的增值税',
     '43': '结转下期继续抵扣的增值税',
   },
-  source: { computed: '计算', manual: '手工输入', previous: '上期', derived: '由其他指标计算' },
+  source: {
+    computed: '计算',
+    manual: '手工输入',
+    previous: '上期',
+    derived: '由其他指标计算',
+  },
   noActivity: { yes: '无业务', no: '有业务' },
-  entry: { negative: '数字须不小于 0。', above40a: '不得超过 [40a]。', above41: '不得超过 [41]。' },
+  entry: {
+    negative: '数字须不小于 0。',
+    above40a: '不得超过 [40a]。',
+    above41: '不得超过 [41]。',
+  },
   drill: { open: '打开 {{code}} 的发票清单' },
   warning: {
     importUnpaid: '{{count}} 张进口发票尚未缴纳增值税',
-    rate8: '有税率 8% 的销售：请在系统外编制减税附录。金额记入 [32]，税额按实际计算记入 [33]。',
+    rate8:
+      '有税率 8% 的销售：请在系统外编制减税附录。金额记入 [32]，税额按实际计算记入 [33]。',
   },
 } as const;
 
@@ -119,7 +143,12 @@ export const auditBooks = {
     reason: '原因',
   },
   reversal: '冲销',
-  total: { debit: '借方合计', credit: '贷方合计', vouchers: '凭证数', lines: '行数' },
+  total: {
+    debit: '借方合计',
+    credit: '贷方合计',
+    vouchers: '凭证数',
+    lines: '行数',
+  },
   dayBook: {
     menu: '日记账',
     title: '日记账',
@@ -146,7 +175,12 @@ export const auditBooks = {
 export const analysis = {
   none: '—',
   total: '合计',
-  groups: { party: '往来', tax: '税务报表', analysis: '利润与分析', books: '账簿' },
+  groups: {
+    party: '往来',
+    tax: '税务报表',
+    analysis: '利润与分析',
+    books: '账簿',
+  },
   dimension: { costCenter: '部门', project: '项目' },
   col: { account: '科目', total: '合计' },
   filters: {
@@ -207,6 +241,7 @@ export const analysis = {
     hideZeroChip: '已隐藏零行',
     hideZeroHint: '不显示没有余额也没有发生额的往来单位。',
     col: {
+      original: '原币',
       opening: '期初',
       invoiced: '已开票',
       paid: '已付款',

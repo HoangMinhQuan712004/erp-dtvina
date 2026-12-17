@@ -112,8 +112,8 @@ const permissionMatrix = {
   },
   table: {
     label: 'Quyền của vai trò theo phân hệ',
-    toggle: 'Mở các module của phân hệ',
-    module: 'Module',
+    toggle: 'Mở các mô-đun của phân hệ',
+    module: 'Mô-đun',
     level: 'Mức',
     can: 'Được làm',
     scope: 'Phạm vi',

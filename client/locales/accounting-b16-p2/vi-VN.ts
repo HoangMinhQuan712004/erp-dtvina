@@ -251,6 +251,7 @@ export const analysis = {
     hideZeroChip: 'Ẩn dòng bằng 0',
     hideZeroHint: 'Bỏ đối tượng không có số dư và không phát sinh.',
     col: {
+      original: 'Nguyên tệ',
       opening: 'Đầu kỳ',
       invoiced: 'Đã lập hoá đơn',
       paid: 'Đã thanh toán',

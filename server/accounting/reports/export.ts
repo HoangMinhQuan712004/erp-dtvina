@@ -4,6 +4,13 @@ import type { DocumentRegistry } from '../../documents/registry.js';
 import type { BudgetReportFilters } from '../budget-report.js';
 import type { StatutoryReport } from '../financial/template.js';
 import type { AgingFilters } from './aging.js';
+import { FX_FORMS, fxBookSource } from './fx-book-sheet.js';
+import {
+  fxBookContext,
+  fxBookKeys,
+  readFxBook,
+  type FxBookFilters,
+} from './fx-books.js';
 import type { DayBookFilters, InvalidEntriesFilters } from './audit-books.js';
 import type {
   DimensionBalanceFilters,
@@ -38,6 +45,7 @@ import type {
   OutSource,
 } from './output/model.js';
 import {
+  voucherTypeName,
   agingSource,
   checkSource,
   ledgerSource,
@@ -54,6 +62,10 @@ import {
   type Labels,
 } from './output/sources-financial.js';
 import { readCompanyRow } from '../records.js';
+import {
+  agingWithOriginal,
+  partySummaryWithOriginal,
+} from './original-export.js';
 import { noteFrameworkOf, noteReportKey } from '../notes/note-types.js';
 import { ReportError, type ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
@@ -121,6 +133,8 @@ export const REPORT_KEYS = [
   'assetRegister',
   'assetDepreciationLedger',
   'assetBalances',
+  'foreignPartyBook',
+  'foreignPaymentBook',
 ] as const;
 export type ReportKey = (typeof REPORT_KEYS)[number];
 
@@ -283,10 +297,16 @@ export class AccountingReportExporter implements ReportExporter {
         return trialSource(book, filters);
       case 'agingDetail':
       case 'agingSummary':
-        return agingSource(
-          book,
-          request.report,
-          filters as unknown as AgingFilters,
+        return agingWithOriginal(
+          book.service,
+          (service) =>
+            agingSource(
+              { ...book, service },
+              request.report as 'agingDetail' | 'agingSummary',
+              filters as unknown as AgingFilters,
+            ),
+          t('accountingReports.columns.original'),
+          request.locale,
         );
       case 'taxStatement':
         return taxSource(book, filters as unknown as TaxStatementFilters);
@@ -343,11 +363,17 @@ export class AccountingReportExporter implements ReportExporter {
           this.deps.ledgerTypes(),
           filters as unknown as InvalidEntriesFilters,
         );
-      case 'partySummary':
-        return partySummarySource(
-          await this.analysis(request, t),
-          filters as unknown as PartySummaryFilters,
+      case 'partySummary': {
+        const analysis = await this.analysis(request, t);
+        const summary = filters as unknown as PartySummaryFilters;
+        return partySummaryWithOriginal(
+          analysis.ctx,
+          summary,
+          await partySummarySource(analysis, summary),
+          t('accountingReports.columns.original'),
+          request.locale,
         );
+      }
       case 'profitability':
         return profitabilitySource(
           await this.analysis(request, t),
@@ -427,6 +453,30 @@ export class AccountingReportExporter implements ReportExporter {
           t,
           filters,
         );
+      case 'foreignPartyBook':
+      case 'foreignPaymentBook': {
+        const ctx = await this.deps.service().context();
+        const kind =
+          request.report === 'foreignPartyBook' ? 'party' : 'payment';
+        const input = filters as unknown as FxBookFilters;
+        const { framework } = await fxBookContext(ctx);
+        const keys = await fxBookKeys(ctx, kind, input);
+        return fxBookSource(FX_FORMS[framework][kind], async function* () {
+          for (const key of keys) {
+            const own = await readFxBook(ctx, key, input);
+            yield {
+              ...own,
+              // A voucher with no words of its own is told by its kind and number, as on the screen.
+              lines: own.lines.map((line) => ({
+                ...line,
+                remarks:
+                  line.remarks ||
+                  `${voucherTypeName(book, line.voucherType)} ${line.voucherNumber}`,
+              })),
+            };
+          }
+        });
+      }
       case 'tt133b09dnn':
       case 'tt133b09dnnklt':
       case 'tt133b09dnsn':

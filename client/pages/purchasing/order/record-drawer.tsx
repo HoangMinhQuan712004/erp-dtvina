@@ -1,6 +1,12 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PackageCheck, PencilLine, ShoppingBasket, Info } from 'lucide-react';
+import { Banknote,
+  PackageCheck,
+  PencilLine,
+  ShoppingBasket,
+  Info,
+  ReceiptText,
+} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -31,6 +37,7 @@ import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
 
+import { PAYMENT_ENTRY } from '../pay/model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import {
   focusFirstInvalid,
@@ -45,7 +52,7 @@ import {
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
-import { ORDER_KEY, ORDER_PATH, RECEIPT_KEY, RECEIPT_PATH } from '../config.js';
+import { ORDER_KEY, ORDER_PATH, RECEIPT_KEY, RECEIPT_PATH, PAYMENT_PATH } from '../config.js';
 import { PurchaseLinksTab } from '../links-tab.js';
 import {
   editedCells,
@@ -281,6 +288,8 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const canReceive = useDocumentCan(RECEIPT_KEY, 'create').can;
+  const canBill = useDocumentCan('purchaseInvoice', 'create').can;
+  const canPay = useDocumentCan(PAYMENT_ENTRY, 'create').can;
   const canSubmit = useDocumentCan(ORDER_KEY, 'submit').can;
   const noStock = useFeatureOff('stock');
   const defaults = usePurchaseDefaults();
@@ -471,28 +480,81 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
         ]}
         stateActions={(page) => {
           const current = page.bundle.record;
-          if (
-            !canReceive ||
-            noStock ||
-            !RUNNING.has(textOf(current.status)) ||
-            numberOf(current.progressReceived) >= 100
-          )
-            return null;
-          return (
+          const status = textOf(current.status);
+          const receive =
+            canReceive &&
+            !noStock &&
+            RUNNING.has(status) &&
+            numberOf(current.progressReceived) < 100;
+          const bill =
+            canBill &&
+            (RUNNING.has(status) || status === 'completed') &&
+            numberOf(current.progressInvoiced) < 100;
+          const billButton = bill ? (
             <Button
               type='button'
               size='sm'
+              variant={receive ? 'outline' : 'default'}
               className='pointer-coarse:h-11'
               onClick={() =>
                 void navigate({
-                  pathname: `${RECEIPT_PATH}/new`,
+                  pathname: '/purchasing/purchase-invoices/new',
                   search: `?order=${encodeURIComponent(id)}`,
                 })
               }
             >
-              <PackageCheck data-icon='inline-start' />
-              {t('purchasingScreens.order.receive')}
+              <ReceiptText data-icon='inline-start' />
+              {t('purchasingScreens.invoice.make')}
             </Button>
+          ) : null;
+          // Money ahead of the invoices: the payment opens on this order.
+          const payButton =
+            canPay &&
+            RUNNING.has(status) &&
+            numberOf(current.progressInvoiced) < 100 &&
+            numberOf(current.advancePaid) < numberOf(current.grandTotal) ? (
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                className='pointer-coarse:h-11'
+                onClick={() =>
+                  void navigate({
+                    pathname: `${PAYMENT_PATH}/new`,
+                    search: `?order=${encodeURIComponent(id)}`,
+                  })
+                }
+              >
+                <Banknote data-icon='inline-start' />
+                {t('purchasingPay.pay')}
+              </Button>
+            ) : null;
+          if (!receive)
+            return (
+              <>
+                {payButton}
+                {billButton}
+              </>
+            );
+          return (
+            <>
+              {payButton}
+              {billButton}
+              <Button
+                type='button'
+                size='sm'
+                className='pointer-coarse:h-11'
+                onClick={() =>
+                  void navigate({
+                    pathname: `${RECEIPT_PATH}/new`,
+                    search: `?order=${encodeURIComponent(id)}`,
+                  })
+                }
+              >
+                <PackageCheck data-icon='inline-start' />
+                {t('purchasingScreens.order.receive')}
+              </Button>
+            </>
           );
         }}
         submitGate={gate}

@@ -52,7 +52,8 @@ describe('the invoice head places every field once', () => {
     // `language`, `group_same_items`, `tc_name`, `terms`).
     expect(sales).toHaveLength(66);
     // Imported goods (nhap-khau.md): the five cells of the customs declaration.
-    expect(purchase).toHaveLength(80);
+    // Buying: how it is paid at once, and receiving the goods with the invoice (two cells).
+    expect(purchase).toHaveLength(83);
     expect(unique(sales)).toBe(true);
     expect(unique(purchase)).toBe(true);
   });
@@ -94,7 +95,8 @@ describe('the line tables place every column once', () => {
     // U-B20-2 adds the sale row's `asset` and its two values and the flag (4), the purchase row's location, category and the flag (3); P5 adds the purchase row's `wipCompositeAsset` (1).
     expect(columns(ROW_PLACES.salesItems)).toHaveLength(37);
     // Imported goods add the nine cells of the import tax table.
-    expect(columns(ROW_PLACES.purchaseItems)).toHaveLength(45);
+    // The warehouse and the batch of goods the invoice receives itself.
+    expect(columns(ROW_PLACES.purchaseItems)).toHaveLength(47);
     expect(columns(ROW_PLACES.salesTaxes)).toHaveLength(13);
     expect(columns(ROW_PLACES.purchaseTaxes)).toHaveLength(16);
     expect(columns(ROW_PLACES.advances)).toHaveLength(6);

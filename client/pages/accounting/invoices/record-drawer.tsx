@@ -89,6 +89,13 @@ import { InvoiceForm as InvoiceFormView } from './form.js';
 import { InvoicePaymentsTab, paymentsOf } from './payments-tab.js';
 import { InvoiceView } from './view.js';
 import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
+import {
+  onTheWay,
+  touchesStock,
+  useInvoiceGoods,
+} from '../../purchasing/invoice/goods.js';
+import { InvoiceLinksTab } from '../../purchasing/invoice/links.js';
+import { StatusBadge } from '#components/status-badge';
 
 /** A form being edited, and the version of the record it started from. */
 interface Edits {
@@ -453,6 +460,7 @@ function InvoiceRecord({
     action: 'unreconcile',
   }).can;
   const [unreconciling, setUnreconciling] = useState(false);
+  const goods = useInvoiceGoods(kind.key === 'purchase' ? id : undefined);
   const [edits, setEdits] = useState<Edits>();
   // The box of the "Thanh toán" tab the form draws the payment schedule and the advances into (their state stays in the first tab).
   const [paymentsNode, setPaymentsNode] = useState<HTMLElement | null>(null);
@@ -711,6 +719,23 @@ function InvoiceRecord({
               record={current.record}
               payment
             >
+              {current.record.awaitingAdjustment === true ? (
+                <StatusBadge
+                  size='sm'
+                  className='border-tone-violet-border bg-tone-violet-surface text-tone-violet-foreground'
+                >
+                  {t('purchasingScreens.invoice.status.awaitingAdjustment')}
+                </StatusBadge>
+              ) : null}
+              {onTheWay(goods).length &&
+              current.record.status === 'approved' ? (
+                <StatusBadge
+                  size='sm'
+                  className='border-tone-cyan-border bg-tone-cyan-surface text-tone-cyan-foreground'
+                >
+                  {t('purchasingScreens.invoice.status.onWay')}
+                </StatusBadge>
+              ) : null}
               {current.record.onHold === true ? (
                 <span className='text-xs font-semibold whitespace-nowrap text-muted-foreground'>
                   {t('accountingInvoice.holdMark')}
@@ -781,6 +806,17 @@ function InvoiceRecord({
               />
             ),
           },
+          ...(kind.key === 'purchase'
+            ? [
+                {
+                  value: 'links',
+                  label: t('purchasingScreens.links.tab'),
+                  content: (page: RecordPageContextValue) => (
+                    <InvoiceLinksTab goods={goods} bundle={page.bundle} />
+                  ),
+                },
+              ]
+            : []),
           {
             value: 'ledger',
             label: t('accountingDocument.ledger.tab'),
@@ -804,7 +840,12 @@ function InvoiceRecord({
         menuItems={({ record, permissions }) => {
           if (record.status !== 'approved') return [];
           const items = [];
-          if (permissions.duplicate && record.isReturn !== true)
+          // Returning goods that went into stock is a later step (the server refuses it).
+          if (
+            permissions.duplicate &&
+            record.isReturn !== true &&
+            !(kind.key === 'purchase' && touchesStock(goods))
+          )
             items.push({
               key: 'return',
               label: t('accountingInvoice.menu.return'),
@@ -890,7 +931,29 @@ function InvoiceRecord({
             <>
               {/* Create > Payment (sales_invoice.js:96, purchase_invoice.js:121-127, hidden while the purchase invoice is on hold):
                   opens the full payment entry form prefilled from this invoice; the person looks, edits and saves it. */}
-              {!booksOff && canPay && owed !== 0 && record.onHold !== true ? (
+              {/* A supplier is paid on Mua hàng's own payment screen, with Kế toán on or off. */}
+              {kind.key === 'purchase' &&
+              canPay &&
+              owed > 0 &&
+              record.onHold !== true ? (
+                <Button
+                  data-action='pay'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() =>
+                    void navigate(
+                      `/purchasing/payments/new?invoice=${encodeURIComponent(id)}`,
+                    )
+                  }
+                >
+                  <Banknote aria-hidden />
+                  {t('purchasingScreens.invoice.pay.action')}
+                </Button>
+              ) : null}
+              {!booksOff &&
+              canPay &&
+              owed !== 0 &&
+              (kind.key !== 'purchase' || owed < 0) &&
+              record.onHold !== true ? (
                 <Button
                   data-action='record-payment'
                   className='pointer-coarse:min-h-11'
@@ -913,6 +976,9 @@ function InvoiceRecord({
         }}
         submitGate={gate}
         frame='document'
+        {...(kind.key === 'purchase'
+          ? { stateActionsLast: true, fillActionsOnPhone: true }
+          : {})}
         singleStatus={({ record }) => record.status === 'approved'}
         dirtyCount={
           description && edits ? editedCells(edits.base, edits.draft) : 0

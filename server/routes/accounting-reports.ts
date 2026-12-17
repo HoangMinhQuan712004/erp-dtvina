@@ -292,6 +292,20 @@ const LedgerBody = withDimensionFilters(
     })
     .strict(),
 );
+const FxBookBody = z
+  .object({
+    from: day,
+    to: day,
+    account: id.optional(),
+    partyType: z.enum(['customer', 'supplier']).optional(),
+    party: id.optional(),
+    currency: z.string().max(8).optional(),
+  })
+  .strict();
+const FxBookQuery = FxBookBody.extend({
+  kind: z.enum(['party', 'payment']),
+  page: pageNumber.optional(),
+});
 const AgingBody = withDimensionFilters(
   z
     .object({
@@ -452,6 +466,8 @@ const FILTER_SCHEMAS: Readonly<
   assetRegister: AssetRegisterBody,
   assetDepreciationLedger: AssetLedgerBody,
   assetBalances: AssetBalancesBody,
+  foreignPartyBook: FxBookBody,
+  foreignPaymentBook: FxBookBody,
 };
 
 const word = z.string().min(1).max(200);
@@ -509,7 +525,7 @@ export function reportFilterProblem(
 ): string | null {
   const parsed = FILTER_SCHEMAS[report].safeParse(filters);
   if (parsed.success) return null;
-  const issue = parsed.error.issues[0]!;
+  const issue = parsed.error.issues[0];
   return `${issue.path.join('.') || 'filters'}: ${issue.message}`;
 }
 const ColumnsBody = z
@@ -708,6 +724,26 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const data = await translate(() =>
           reports().trialBalance(clean(context.req.valid('query'))),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/reports/foreignBooks',
+      describeRoute({
+        tags,
+        summary: 'Books of settlements in a foreign currency',
+        description:
+          'S32-DN and S33-DN (Thông tư 99), S13-DNN and S14-DNN (Thông tư 133): `kind` `party` (131, 331) or `payment` (the other settlement accounts). `books` lists one book for each account, party and currency of the period; `book` is the one at `page` (from 1) with its opening balance, lines, totals and closing balance in both currencies. `from` and `to` are required; `account`, `partyType`, `party`, `currency` narrow the list. Needs `accounting.reports` view.',
+        operationId: 'getAccountingForeignBooks',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator('query', FxBookQuery),
+      async (context) => {
+        const { kind, page, ...filters } = context.req.valid('query');
+        const data = await translate(() =>
+          reports().foreignBooks(kind, filters, page),
         );
         return context.json({ data });
       },

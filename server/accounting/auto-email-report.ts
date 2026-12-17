@@ -118,6 +118,8 @@ export const REPORT_DATE_FIELDS: Readonly<
   partySummary: ['from', 'to'],
   profitability: ['from', 'to'],
   dimensionBalance: ['from', 'to'],
+  foreignPartyBook: ['from', 'to'],
+  foreignPaymentBook: ['from', 'to'],
   ratios: [],
   vatReturn: [],
   budgetVariance: [],

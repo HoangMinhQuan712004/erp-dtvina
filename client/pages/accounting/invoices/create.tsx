@@ -96,6 +96,8 @@ function CreateForm({
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('returnAgainst');
+    kept.delete('receipt');
+    kept.delete('order');
     kept.delete(AMEND_PARAM);
     kept.delete('form');
     kept.delete('fromAsset');
@@ -131,22 +133,36 @@ function CreateForm({
           settings.roundingMethod,
         )
       : undefined;
-  const fresh = description
-    ? withPseudo(
-        draftOf(description, undefined, {
-          postingDate: today(),
-          // B17: a new voucher is in the company's currency at rate 1 until another currency is chosen.
-          currency: COMPANY_CURRENCY,
-          conversionRate: '1',
-          // The receivable or payable account starts as the company's, as the party's own replaces it when one is picked;
-          // left empty it would be a second thing to fix when a customer is missing.
-          [kind.accountField]:
-            (kind.key === 'sales'
-              ? company.defaultReceivableAccount
-              : company.defaultPayableAccount) ?? '',
-        }),
-      )
-    : undefined;
+  // A purchase invoice that names no receipt brings the goods in itself, into the company's warehouse (mua-hang-ui.md 3).
+  const buying = useListData<{
+    data: { company: { defaultWarehouse?: string | null } };
+  }>('purchasing/formSettings', { active: kind.key === 'purchase' });
+  const direct =
+    kind.key === 'purchase' &&
+    !params.get('receipt') &&
+    !params.get('order') &&
+    Boolean(description?.fields.some((field) => field.name === 'updateStock'));
+  const warehouse = buying.data?.data.company.defaultWarehouse ?? '';
+  const fresh =
+    description && (!direct || buying.data)
+      ? withPseudo(
+          draftOf(description, undefined, {
+            postingDate: today(),
+            // B17: a new voucher is in the company's currency at rate 1 until another currency is chosen.
+            currency: COMPANY_CURRENCY,
+            conversionRate: '1',
+            ...(direct && warehouse
+              ? { updateStock: 'true', setWarehouse: warehouse }
+              : {}),
+            // The receivable or payable account starts as the company's, as the party's own replaces it when one is picked;
+            // left empty it would be a second thing to fix when a customer is missing.
+            [kind.accountField]:
+              (kind.key === 'sales'
+                ? company.defaultReceivableAccount
+                : company.defaultPayableAccount) ?? '',
+          }),
+        )
+      : undefined;
   // B20-2: "Bán" on a card opens a sales invoice with the card in its first row (`?fromAsset=<id>&sellQty=<n>`).
   const fromAsset = kind.key === 'sales' ? (params.get('fromAsset') ?? '') : '';
   const card = useListData<{ data: Record<string, unknown> }>(

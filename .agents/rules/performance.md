@@ -79,6 +79,14 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
 
     Stop the servers and remove the container afterwards.
 
+- **Open items of a ledger are kept, not re-added on every read (`payable_open_items`, 2026-12-17).** Payables summed the whole
+  supplier payment ledger: 1048 ms on PostgreSQL at 50,000 invoices (95,000 rows). `server/accounting/ledger-sql.ts` now moves one
+  row per voucher with every ledger write (`insertPle` adds; whoever delinks or deletes live rows calls `releaseOpenItems`), and
+  `payableEntries` sums only the vouchers marked `is_open` (a column, so the planner can estimate it). On PostgreSQL the sum is a
+  `CROSS JOIN LATERAL` per voucher: with a join on four columns the planner guesses one row and scans the ledger. Now 181 ms
+  (SQLite 554 ms). Guard: `tests/server/purchasing-debts-performance.test.ts` (300 ms on PostgreSQL). A new writer of
+  `payment_ledger_entries` must move the open items too, or the voucher is missing from the screens.
+
 ## Browser
 
 Rules and history: [components.md](components.md) "Smooth interaction budget" and "Rows, custom properties and `:has`
@@ -296,7 +304,7 @@ backup on a temporary PostgreSQL, own h2 Caddy; the box is shared, load 3 to 5, 
   and bind-mount it over `/app/dist/client` of the same image; the old client of that image is the "before".
 - Traps: Chrome keeps nothing in its HTTP cache for an origin whose certificate error was bypassed, so a "warm" load behind
   `--ignore-certificate-errors` or `ignoreHTTPSErrors` is a cold one; pass `--ignore-certificate-errors-spki-list=<sha256 of
-  the key>` instead (the script does). `vite build` needs `NODE_OPTIONS=--max-old-space-size=3584` here.
+the key>` instead (the script does). `vite build` needs `NODE_OPTIONS=--max-old-space-size=3584` here.
 - Done: (1) the route files no longer pull screens into the entry chunk (`invoices/kind-defs.ts`, `payments/kind-defs.ts`,
   `parseConditions` from `data-table/filter-model`, `RepostFields` and `LedgerMergeFields` behind `lazy`): entry 2459 to
   1974 KB raw, 740 to 589 KB gzip. (2) `index.html` starts the four requests that need no user id (permissions, accounting

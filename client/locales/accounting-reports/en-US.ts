@@ -24,7 +24,8 @@ export const messages = {
     includeIndentation: 'Include indentation',
     includeFilters: 'Include filters',
     download: 'Download',
-    backgroundStarted: 'The file is being made in the background. Open it from your Excel history when it is ready.',
+    backgroundStarted:
+      'The file is being made in the background. Open it from your Excel history when it is ready.',
     printTitle: 'Print: {{name}}',
     printDescription: 'The report as it will print.',
     orientation: 'Orientation',
@@ -33,7 +34,8 @@ export const messages = {
     pickColumns: 'Pick columns',
     pdf: 'PDF',
     preparing: 'Working on the print…',
-    printFailed: 'The print could not be made. Try again, or export the report to Excel.',
+    printFailed:
+      'The print could not be made. Try again, or export the report to Excel.',
     quoting: {
       0: 'Minimal',
       1: 'All',
@@ -84,7 +86,8 @@ export const messages = {
     modeSummary: 'Summary',
     barTitle: 'Debts by age',
     barTotal: 'Total still owed',
-    barHint: 'Press an age range to see only the lines in it; press it again to see all.',
+    barHint:
+      'Press an age range to see only the lines in it; press it again to see all.',
     allRanges: 'All',
     notDue: 'Not yet due',
     daysRange: '{{range}} days',
@@ -99,6 +102,7 @@ export const messages = {
     emptyTitle: 'Nothing is owed',
     emptyText: 'Nothing is outstanding on {{date}} with these filters.',
     cols: {
+      original: 'Original currency',
       type: 'Voucher type',
       group: 'Group',
       territory: 'Territory',
@@ -124,7 +128,8 @@ export const messages = {
       reportDate: 'Report date',
       basis: 'Count age from',
       ageAsOn: 'Count age up to',
-      ageAsOnHelp: 'Age is counted to the report day, or to today when you read the report of an earlier day.',
+      ageAsOnHelp:
+        'Age is counted to the report day, or to today when you read the report of an earlier day.',
       ageAsOnReport: 'The report day',
       ageAsOnToday: 'Today',
       byDueDate: 'Age by due date',
@@ -132,7 +137,8 @@ export const messages = {
       bySupplierInvoiceDate: "Age by supplier's invoice date",
       ranges: 'Age ranges (days)',
       rangesHint: '30, 60, 90, 120',
-      rangesHelp: 'The day marks that split the age groups, separated by commas.',
+      rangesHelp:
+        'The day marks that split the age groups, separated by commas.',
       rangesShort: 'Age ranges',
       rangesBad: 'Write whole numbers of days, such as 30, 60, 90, 120.',
       customerGroup: 'Customer group',
@@ -196,8 +202,10 @@ export const messages = {
     total: 'Grand total',
     return: 'Return.',
     emptyTitle: 'No invoices in this period',
-    emptyTextSales: 'There are no approved sales invoices from {{range}} with the filters on.',
-    emptyTextPurchase: 'There are no approved purchase invoices from {{range}} with the filters on.',
+    emptyTextSales:
+      'There are no approved sales invoices from {{range}} with the filters on.',
+    emptyTextPurchase:
+      'There are no approved purchase invoices from {{range}} with the filters on.',
     summary: {
       invoices: 'Invoices',
       taxable: 'Sales before tax (VND)',
@@ -235,11 +243,13 @@ export const messages = {
       },
       reconciliation: {
         title: 'Match payments to invoices',
-        description: 'Match a payment or an advance to the invoices it settles.',
+        description:
+          'Match a payment or an advance to the invoices it settles.',
       },
       opening: {
         title: 'Opening balances',
-        description: 'Enter what customers and suppliers owed when you started.',
+        description:
+          'Enter what customers and suppliers owed when you started.',
       },
     },
   },
@@ -283,7 +293,8 @@ export const messages = {
     cancelled: 'Cancelled voucher',
   },
   rows: {
-    dimensionsNeedLines: 'The project and dimension of each line show only for lines that are not grouped; they are hidden while the report is grouped by voucher.',
+    dimensionsNeedLines:
+      'The project and dimension of each line show only for lines that are not grouped; they are hidden while the report is grouped by voucher.',
     opening: 'Opening balance',
     total: 'Total for the period',
     closing: 'Closing balance',
@@ -319,7 +330,8 @@ export const messages = {
     voucher: 'Voucher number',
     voucherHint: 'Voucher number, Enter to filter',
     againstVoucher: 'Against voucher',
-    againstVoucherHelp: 'Only the lines booked against this document, for example the receipts of one invoice.',
+    againstVoucherHelp:
+      'Only the lines booked against this document, for example the receipts of one invoice.',
     againstVoucherHint: 'Against voucher number, Enter to filter',
     showGroupsTitle: 'Group accounts',
     showGroups: 'Show group accounts with the sums of the accounts below them',
@@ -331,7 +343,8 @@ export const messages = {
     includeDefaultBook: 'Include default book entries',
     defaultBookOff: 'Without default book entries',
     includeDimensionsTitle: 'Show the dimension and project columns',
-    includeDimensionsHelp: 'The columns are shown only for lines that are not grouped by voucher.',
+    includeDimensionsHelp:
+      'The columns are shown only for lines that are not grouped by voucher.',
     includeDimensionsOff: 'Dimension columns hidden',
     addValue: 'Add {{name}}',
     addCostCenter: 'Add a cost centre',
@@ -348,26 +361,31 @@ export const messages = {
     excludeClosing:
       'Leaves out the lines of period closing vouchers, so the ledger agrees with the Profit and Loss, which never has them.',
     showReversalsTitle: 'Reversal entries',
-    showReversals: 'Show the reversal lines of cancelled vouchers (with the immutable ledger on)',
+    showReversals:
+      'Show the reversal lines of cancelled vouchers (with the immutable ledger on)',
     showReversalsOff: 'Reversals hidden',
     chipClosingOpening: 'Closing in opening',
     closingOpeningTitle: 'Period closing in the opening',
-    closingOpening: 'The opening includes the entries of the period closing voucher',
+    closingOpening:
+      'The opening includes the entries of the period closing voucher',
     closingOpeningOff: 'Opening without closing entries',
     chipClosingPeriod: 'Closing in period',
     closingPeriodTitle: 'Period closing in the movement',
-    closingPeriod: 'The movement of the period includes the entries of the period closing voucher',
+    closingPeriod:
+      'The movement of the period includes the entries of the period closing voucher',
     closingPeriodOff: 'Movement without closing entries',
     showCancelledTitle: 'Cancelled vouchers',
     showCancelled: 'Show cancelled vouchers too',
     showOpeningTitle: 'Opening entries',
     showOpening: 'Show opening-balance entries too',
-    showOpeningTrial: 'Include opening-balance entries (the starting-balance vouchers)',
+    showOpeningTrial:
+      'Include opening-balance entries (the starting-balance vouchers)',
     showZeroTitle: 'Accounts with no figures',
     showZero: 'Show accounts with no figures too',
     showNetTitle: 'Net figures',
     showNetOff: 'Both debit and credit shown',
-    showNet: 'One side per column: debit minus credit, written on the larger side',
+    showNet:
+      'One side per column: debit minus credit, written on the larger side',
     showUnclosed: "Add last year's profit or loss to the opening balance",
     remove: 'Remove {{name}}',
   },
@@ -413,8 +431,9 @@ export const messages = {
       'No account has movement or a balance. Turn on "Show accounts with no figures too" or change the days.',
     unbalancedTitle: 'The books do not balance: debit differs from credit',
     unbalancedText:
-      "Usually last year's profit or loss has not been closed (revenue and expenses of last year moved into \"retained earnings\"), and the system has no closing voucher yet. Turn the switch below on to add that profit or loss to the opening balance; the table then balances.",
-    profitLossOnTitle: "Last year's profit or loss is added to the opening balance",
+      'Usually last year\'s profit or loss has not been closed (revenue and expenses of last year moved into "retained earnings"), and the system has no closing voucher yet. Turn the switch below on to add that profit or loss to the opening balance; the table then balances.',
+    profitLossOnTitle:
+      "Last year's profit or loss is added to the opening balance",
     profitLossOnText:
       'Revenue and expenses of earlier years are moved into the opening balance so the table balances. Turn it off to see the figures exactly as posted.',
   },

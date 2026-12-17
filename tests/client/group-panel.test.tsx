@@ -289,7 +289,7 @@ describe('which groups are rows with a panel', () => {
     expect(groups.every((item) => item.route.navigation?.icon)).toBe(true);
   });
 
-  it('every group of System settings, the company standing flat', () => {
+  it('every row of System settings, flat in blocks', () => {
     const module = (name: string) => ({
       route: route(name),
       target: route(name),
@@ -314,16 +314,11 @@ describe('which groups are rows with a panel', () => {
       [],
       '',
     );
-    expect(items.map((item) => Boolean(item.panel))).toEqual([
-      false,
-      false,
-      true,
-      true,
-      true,
-    ]);
-    expect(
-      items.every((item) => !item.panel || item.route.navigation?.icon),
-    ).toBe(true);
+    // Flat rows in blocks, no group row and no panel since 2026-12-12 (docs/design/cai-dat-gon.md, mục 1; ce41f35d).
+    expect(items.length).toBeGreaterThan(3);
+    expect(items.filter((item) => item.panel)).toEqual([]);
+    expect(items.every((item) => item.children.length === 0)).toBe(true);
+    expect(items.some((item) => item.startGroup)).toBe(true);
   });
 });
 

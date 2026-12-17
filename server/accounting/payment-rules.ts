@@ -824,6 +824,22 @@ export async function checkPayment(
       'postingDate',
     );
 
+  // Mua hàng says where the money comes from in one choice; the accounts follow from it.
+  const source = text(header.paymentSource);
+  if (source && type !== 'internalTransfer') {
+    const cash = source === 'cash';
+    set('bankAccount', cash ? null : source);
+    set(bankSide(type), cash ? company.defaultCashAccount : null);
+    const own = await tx.query
+      .selectFrom('modeOfPayments')
+      .select(['id'])
+      .where('modeType', '=', cash ? 'cash' : 'bank')
+      .where('active', '=', true)
+      .orderBy('id')
+      .executeTakeFirst<Row>();
+    set('modeOfPayment', text(own?.id));
+  }
+
   const mode = text(header.modeOfPayment);
   let modeRow: Row | undefined;
   if (mode) {
@@ -1138,8 +1154,10 @@ export async function checkPayment(
 
   // `validate_transaction_reference`: a bank entry carries the bank's own number and date.
   const bankAccountRow = type === 'receive' ? to : from;
+  // A draft of Mua hàng may be kept before the bank gave its transaction number.
   if (
     bankAccountRow.accountType === 'bank' &&
+    !(source && ctx.mode === 'save') &&
     (!text(header.chequeNo) || !dateText(header.chequeDate))
   )
     refuse(
@@ -1174,7 +1192,32 @@ export async function checkPayment(
 
   // ---- Deductions ---------------------------------------------------------------------------------------------------------
   const deductions: Row[] = [];
-  const sentDeductions = input.lines.deductions;
+  // The settlement discount of Mua hàng is a deduction on its own account: written anew from the header's figure.
+  const discount =
+    type === 'pay' &&
+    header.purchaseDiscount !== null &&
+    header.purchaseDiscount !== undefined
+      ? round(numberOf(header.purchaseDiscount))
+      : null;
+  if (discount && !company.purchaseDiscountAccount)
+    throw new DocumentError(
+      'PURCHASING_PAY_DISCOUNT_ACCOUNT',
+      'Where a settlement discount from a supplier is recorded is not set.',
+      'purchaseDiscount',
+    );
+  const sentDeductions = [...input.lines.deductions];
+  if (discount !== null) {
+    const rest = sentDeductions.filter(
+      (row) => row.account !== company.purchaseDiscountAccount,
+    );
+    sentDeductions.length = 0;
+    sentDeductions.push(...rest);
+    if (discount)
+      sentDeductions.push({
+        account: company.purchaseDiscountAccount,
+        amount: -discount,
+      });
+  }
   for (const [index, row] of sentDeductions.entries()) {
     if (flag(row.isExchangeGainLoss)) continue;
     const amount = numberOf(row.amount);

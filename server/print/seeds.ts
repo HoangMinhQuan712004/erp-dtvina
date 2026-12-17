@@ -35,6 +35,8 @@ export const REGIME_SEEDS: Readonly<Record<string, 'tt99' | 'tt133'>> = {
   // The stock forms 01 - VT, 02 - VT and 05 - VT, each in the words of its circular (scripts/print/build-stock-templates.ts).
   'purchaseReceipt.receipt': 'tt99',
   'purchaseReceipt.receipt.tt133': 'tt133',
+  'purchaseReceipt.inspection': 'tt99',
+  'purchaseReceipt.inspection.tt133': 'tt133',
   'stockEntry.receipt': 'tt99',
   'stockEntry.issue': 'tt99',
   'stockReconciliation.count': 'tt99',
@@ -159,6 +161,28 @@ const HAND_MADE: readonly SeedTemplate[] = [
     description:
       'Phiếu nhập kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu nhận hàng.',
     file: 'phieu-nhap-kho-01-vt-133.docx',
+    format: 'docx',
+  },
+  // After 01 - VT, so that stays the default of a goods receipt. No condition: the circular has goods of large quantity or complex
+  // make inspected before they enter, besides those that differ from the papers.
+  {
+    seedKey: 'purchaseReceipt.inspection',
+    targetKind: 'document',
+    targetKey: 'purchaseReceipt',
+    name: 'Biên bản kiểm nghiệm (Mẫu số 03 - VT)',
+    description:
+      'Biên bản kiểm nghiệm vật tư, công cụ, sản phẩm, hàng hóa theo Thông tư 99/2025/TT-BTC, dùng cho phiếu nhận hàng.',
+    file: 'bien-ban-kiem-nghiem-03-vt.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'purchaseReceipt.inspection.tt133',
+    targetKind: 'document',
+    targetKey: 'purchaseReceipt',
+    name: 'Biên bản kiểm nghiệm (Mẫu số 03 - VT, Thông tư 133)',
+    description:
+      'Biên bản kiểm nghiệm vật tư, công cụ, sản phẩm, hàng hóa theo Thông tư 133/2016/TT-BTC, dùng cho phiếu nhận hàng.',
+    file: 'bien-ban-kiem-nghiem-03-vt-133.docx',
     format: 'docx',
   },
   {

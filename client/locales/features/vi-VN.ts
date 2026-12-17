@@ -29,8 +29,11 @@ export const features = {
   },
   items: {
     purchaseOrdering: 'Đặt hàng trước khi nhận',
-    itemGroup: 'Nhóm hàng' },
+    foreignCurrency: 'Có mua bán bằng ngoại tệ',
+    itemGroup: 'Nhóm hàng',
+  },
   parts: {
+    foreignCurrency: 'Ô tiền tệ, tỷ giá, đánh giá lại, sổ ngoại tệ',
     accounting:
       'Hệ thống tài khoản, Phiếu kế toán, Ngân hàng, Thuế, Ngân sách, Báo cáo tài chính',
     purchasing: 'Nhà cung cấp, Hoá đơn mua, Trả hàng mua, Công nợ phải trả',
@@ -39,6 +42,9 @@ export const features = {
     fixedAssets: 'Tài sản, Điều chuyển, Khấu hao, Sửa chữa, Bảo trì',
   },
   off: {
+    currencyHidden: 'Ô tiền tệ và tỷ giá biến khỏi mọi màn',
+    currencyHiddenText:
+      'Danh mục tiền tệ, tỷ giá, đánh giá lại và sổ ngoại tệ cũng ẩn.',
     eyebrow: 'Tắt phân hệ',
     confirm: 'Tắt {{name}}',
     confirmMany_one: 'Tắt {{count}} phân hệ',
@@ -71,6 +77,10 @@ export const features = {
     postedText: 'Máy tự chọn tài khoản, kế toán nên rà lại.',
   },
   blocked: {
+    whyCurrency:
+      'Công ty đang còn dùng ngoại tệ. Ẩn đi thì không ai thấy để xử lý.',
+    titleCurrency_one: 'Còn {{count}} chỗ đang dùng ngoại tệ',
+    titleCurrency_other: 'Còn {{count}} chỗ đang dùng ngoại tệ',
     eyebrow: 'Chưa tắt được',
     title_one: 'Gỡ {{count}} chỗ đang chặn ghi sổ',
     title_other: 'Gỡ {{count}} chỗ đang chặn ghi sổ',
@@ -80,6 +90,24 @@ export const features = {
     close: 'Đóng',
   },
   blockers: {
+    FOREIGN_ACCOUNTS: {
+      title_one: '{{count}} tài khoản ghi bằng ngoại tệ',
+      title_other: '{{count}} tài khoản ghi bằng ngoại tệ',
+      text: 'Đổi về tiền công ty hoặc bỏ tài khoản',
+      open: 'Mở Hệ thống tài khoản',
+    },
+    FOREIGN_ENTRIES: {
+      title_one: '{{count}} chứng từ đã ghi sổ bằng ngoại tệ',
+      title_other: '{{count}} chứng từ đã ghi sổ bằng ngoại tệ',
+      text: 'Sổ còn số ngoại tệ nên vẫn phải xem được',
+      open: 'Mở Sổ cái',
+    },
+    FOREIGN_DOCUMENTS: {
+      title_one: '{{count}} chứng từ chưa huỷ dùng ngoại tệ',
+      title_other: '{{count}} chứng từ chưa huỷ dùng ngoại tệ',
+      text: 'Kể cả bản nháp',
+      open: 'Mở Hoá đơn mua',
+    },
     FROZEN_DATE: {
       title: 'Sổ đang khoá đến hết ngày {{date}}',
       text: 'Chặn mọi chứng từ từ ngày đó trở về trước',

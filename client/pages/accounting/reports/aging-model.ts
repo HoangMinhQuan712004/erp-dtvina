@@ -24,6 +24,12 @@ export type AgingKind = 'receivable' | 'payable';
 export type AgingMode = 'detail' | 'summary';
 export type AgeBasis = 'dueDate' | 'postingDate' | 'supplierInvoiceDate';
 
+/** An amount in a currency that is not the company's (server/accounting/reports/aging.ts). */
+export interface OriginalAmount {
+  readonly currency: string;
+  readonly amount: number;
+}
+
 export interface AgingRow {
   readonly partyType: string;
   readonly party: string;
@@ -40,6 +46,7 @@ export interface AgingRow {
   readonly remarks: string | null;
   /** The currency of the amounts of the row (the party account's with "In Party Currency"). */
   readonly currency: string;
+  readonly original?: OriginalAmount;
   readonly invoiced: number;
   readonly paid: number;
   readonly creditNote: number;
@@ -63,6 +70,7 @@ export interface AgingSummaryRow {
   readonly creditLimit: number | null;
   readonly advance: number;
   readonly currency: string;
+  readonly originals?: readonly OriginalAmount[];
   readonly invoiced: number;
   readonly paid: number;
   readonly creditNote: number;
@@ -274,8 +282,7 @@ export function readAgingFilters(
   return {
     kind,
     mode: params.get('mode') === 'summary' ? 'summary' : 'detail',
-    reportDate:
-      reportDate && DAY.test(reportDate) ? reportDate : todayKey(now),
+    reportDate: reportDate && DAY.test(reportDate) ? reportDate : todayKey(now),
     ageingBasedOn:
       basis &&
       BASES.includes(basis) &&
@@ -394,7 +401,13 @@ export function foldedCount(filters: AgingFilters): number {
 // ---- Rows the screen draws ----
 
 export type AgingItem<R> =
-  | { readonly kind: 'group'; readonly key: string; readonly label: string; readonly outstanding: number; readonly rows: number }
+  | {
+      readonly kind: 'group';
+      readonly key: string;
+      readonly label: string;
+      readonly outstanding: number;
+      readonly rows: number;
+    }
   | { readonly kind: 'row'; readonly key: string; readonly row: R };
 
 /** The detail rows in groups, one per party, when the person asked for "nhóm theo đối tượng" (`group_by_party`). */
@@ -416,7 +429,9 @@ export function groupedByParty(
         key: `g:${key}`,
         label: items[0]?.partyName ?? items[0]?.party ?? '',
         outstanding:
-          Math.round(items.reduce((sum, item) => sum + item.outstanding, 0) * 100) / 100,
+          Math.round(
+            items.reduce((sum, item) => sum + item.outstanding, 0) * 100,
+          ) / 100,
         rows: items.length,
       },
       ...items.map((row) => ({

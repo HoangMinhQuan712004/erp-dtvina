@@ -23,14 +23,15 @@ describe('application title', () => {
     expect(document.title).toBe(previousTitle);
   });
 
-  it('falls back to NocoBase for a blank configured title', async () => {
+  it('falls back to Superbase for a blank configured title', async () => {
     const previousTitle = 'Host title';
     document.title = previousTitle;
     const app = await createTestApp('   ');
 
     await app.start();
 
-    expect(document.title).toBe('NocoBase');
+    // Renamed from the template's name in 3e564ac0 (owner, 2026-12-09).
+    expect(document.title).toBe('Superbase');
 
     await app.shutdown();
     expect(document.title).toBe(previousTitle);

@@ -107,6 +107,8 @@ function world(
       name: `Máy bơm ${mark}`,
       uom,
       itemGroup,
+      // About the books, not stock: a stock item billed with no warehouse would be goods on their way.
+      isStockItem: false,
     });
     const supplier = await create(admin, 'supplier', {
       name: 'Shenzhen Pumps',

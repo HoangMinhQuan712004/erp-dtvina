@@ -118,6 +118,7 @@ export const catalogFields = {
   defaultInventoryAccount: '库存科目',
   warehouseType: '仓库类型',
   defaultInTransitWarehouse: '默认在途仓库',
+  vatMethod: '增值税计税方法',
 };
 
 /** The words of the unit conversion tables, spread into `catalogs`. */

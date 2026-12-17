@@ -16,8 +16,7 @@ export interface DeferredSide {
   readonly months: 'noOfMonths' | 'noOfMonthsExp';
   /** The company's default holding account. */
   readonly companyAccount:
-    | 'defaultDeferredRevenueAccount'
-    | 'defaultDeferredExpenseAccount';
+    'defaultDeferredRevenueAccount' | 'defaultDeferredExpenseAccount';
 }
 
 export const deferredSideOf = (kind: InvoiceKindKey): DeferredSide =>
@@ -86,7 +85,8 @@ export function deferredFromItem(input: {
   const months = itemMonths(side, item);
   const start = text(row.serviceStartDate) || input.postingDate;
   const end =
-    text(row.serviceEndDate) || (months && start ? addMonthsText(start, months) : '');
+    text(row.serviceEndDate) ||
+    (months && start ? addMonthsText(start, months) : '');
   return {
     [side.flag]: 'true',
     [side.account]:

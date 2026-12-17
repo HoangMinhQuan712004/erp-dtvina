@@ -6,7 +6,10 @@ const CATEGORIES: readonly (readonly [string, string])[] = [
   ],
   ['interim', 'Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b'],
   ['books', 'DayBook GeneralLedger TrialBalance AuditBooks'],
-  ['parties', 'AgingReceivable AgingPayable PartyLedger PartySummary'],
+  [
+    'parties',
+    'AgingReceivable AgingPayable PartyLedger PartySummary ForeignPartyBook ForeignPaymentBook',
+  ],
   ['assets', 'AssetRegister AssetDepreciationLedger AssetBalances'],
   [
     'taxBudgetBank',

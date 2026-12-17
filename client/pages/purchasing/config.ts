@@ -4,6 +4,9 @@ export const RECEIPT_KEY = 'purchaseReceipt';
 
 export const ORDER_PATH = '/purchasing/purchase-orders';
 export const RECEIPT_PATH = '/purchasing/purchase-receipts';
+export const PAYMENT_PATH = '/purchasing/payments';
+export const PAYABLES_PATH = '/purchasing/payables';
+export const OPENING_DEBTS_PATH = '/purchasing/opening-debts';
 
 /** Mở phiếu nhận từ một đơn: `?order=<id>`. */
 export const FROM_ORDER_PARAM = 'order';

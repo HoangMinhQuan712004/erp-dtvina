@@ -1,7 +1,14 @@
 import { useDimensionFilters } from './dimension-filters.js';
+import { useFeatureOff } from '#lib/features';
 import { useFinanceBookFilters } from './finance-book-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowLeftIcon, Landmark, MapPinIcon, UsersIcon, UsersRoundIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  Landmark,
+  MapPinIcon,
+  UsersIcon,
+  UsersRoundIcon,
+} from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
@@ -120,10 +127,18 @@ export function AgingFilterBar({
   const partyType = receivable ? 'customer' : 'supplier';
   const bases = [
     { value: 'dueDate', label: t('accountingReports.aging.filters.byDueDate') },
-    { value: 'postingDate', label: t('accountingReports.aging.filters.byPostingDate') },
+    {
+      value: 'postingDate',
+      label: t('accountingReports.aging.filters.byPostingDate'),
+    },
     ...(receivable
       ? []
-      : [{ value: 'supplierInvoiceDate', label: t('accountingReports.aging.filters.bySupplierInvoiceDate') }]),
+      : [
+          {
+            value: 'supplierInvoiceDate',
+            label: t('accountingReports.aging.filters.bySupplierInvoiceDate'),
+          },
+        ]),
   ];
   const groupLabel = t(
     receivable
@@ -243,9 +258,15 @@ export function AgingFilterBar({
     control,
     on: id !== '',
     chips: (
-      <PickChip label={label} source={source} id={id} onRemove={() => onChange(clear)} />
+      <PickChip
+        label={label}
+        source={source}
+        id={id}
+        onRemove={() => onChange(clear)}
+      />
     ),
   });
+  const noForeign = useFeatureOff('foreignCurrency');
   const secondary: ReportFilter[] = [
     {
       key: 'parties',
@@ -291,8 +312,14 @@ export function AgingFilterBar({
           label={t('accountingReports.aging.filters.ageAsOn')}
           value={filters.ageAsOn}
           options={[
-            { value: 'reportDate', label: t('accountingReports.aging.filters.ageAsOnReport') },
-            { value: 'today', label: t('accountingReports.aging.filters.ageAsOnToday') },
+            {
+              value: 'reportDate',
+              label: t('accountingReports.aging.filters.ageAsOnReport'),
+            },
+            {
+              value: 'today',
+              label: t('accountingReports.aging.filters.ageAsOnToday'),
+            },
           ]}
           onChange={(ageAsOn) =>
             onChange({ ageAsOn: ageAsOn as AgingFilters['ageAsOn'] })
@@ -421,13 +448,17 @@ export function AgingFilterBar({
       filters.forRevaluationJournals,
       (forRevaluationJournals) => onChange({ forRevaluationJournals }),
     ),
-    switchFilter(
-      'inPartyCurrency',
-      t('addE2.aging.partyCurrencyTitle'),
-      t('addE2.aging.partyCurrency'),
-      filters.inPartyCurrency,
-      (inPartyCurrency) => onChange({ inPartyCurrency }),
-    ),
+    ...(noForeign
+      ? []
+      : [
+          switchFilter(
+            'inPartyCurrency',
+            t('addE2.aging.partyCurrencyTitle'),
+            t('addE2.aging.partyCurrency'),
+            filters.inPartyCurrency,
+            (inPartyCurrency) => onChange({ inPartyCurrency }),
+          ),
+        ]),
   ];
   const options: ReportOption[] = [
     {
@@ -454,7 +485,10 @@ export function AgingFilterBar({
       chips: (
         <FilterChip
           label={t('accountingReports.aging.filters.basis')}
-          text={bases.find((base) => base.value === filters.ageingBasedOn)?.label ?? ''}
+          text={
+            bases.find((base) => base.value === filters.ageingBasedOn)?.label ??
+            ''
+          }
           onRemove={() => onChange({ ageingBasedOn: 'dueDate' })}
         />
       ),

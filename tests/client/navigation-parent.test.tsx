@@ -9,7 +9,7 @@ import {
 } from '@nocobase/i18n/testing';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Breadcrumbs } from '../../client/components/breadcrumbs.js';
 import {
   RouteTreeProvider,
@@ -118,6 +118,9 @@ describe('navigation destinations', () => {
   });
 });
 
+// The title is cut by CutText (342f4212), so its text sits inside the element marked as the current page.
+const currentPage = () => document.querySelector('[aria-current="page"]');
+
 describe('parent navigation', () => {
   it('uses the same source and state for the desktop breadcrumb and mobile parent link', () => {
     renderTrail();
@@ -128,9 +131,9 @@ describe('parent navigation', () => {
       'href',
       '/main/orders/completed?q=alpha&page=2&pageSize=20&sort=name&order=desc',
     );
-    expect(
-      screen.getByText('A very long record name / 长记录名称'),
-    ).toHaveAttribute('aria-current', 'page');
+    expect(currentPage()).toHaveTextContent(
+      'A very long record name / 长记录名称',
+    );
   });
   it('removes a denied parent name and falls back to the next declared accessible parent', () => {
     renderTrail({ ...allowed, denied: new Set([routeKey(source)]) });
@@ -145,9 +148,9 @@ describe('parent navigation', () => {
     expect(
       screen.queryByRole('link', { name: /^Back to/u }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText('A very long record name / 长记录名称'),
-    ).toHaveAttribute('aria-current', 'page');
+    expect(currentPage()).toHaveTextContent(
+      'A very long record name / 长记录名称',
+    );
   });
   it('removes parent links immediately on recheck or revocation and restores them after access returns', () => {
     const view = renderTrail();
@@ -165,9 +168,9 @@ describe('parent navigation', () => {
     expect(
       screen.queryByRole('link', { name: /^Back to/u }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText('A very long record name / 长记录名称'),
-    ).toHaveAttribute('aria-current', 'page');
+    expect(currentPage()).toHaveTextContent(
+      'A very long record name / 长记录名称',
+    );
     view.rerender(trailView(allowed));
     expect(
       screen.getByRole('link', { name: 'Back to Completed' }),
@@ -175,48 +178,18 @@ describe('parent navigation', () => {
   });
 });
 
-// Phone header (2026-11-22, .agents/rules/shell.md#phone-navigation): below 768px the current title wraps to two
-// lines, and the module caption over it gives way while it does, so the header stays 48px. jsdom has no layout, so
-// the title's line height and full text height are supplied.
+// Phone header (owner, 2026-12-12, acf91649, .agents/rules/shell.md#phone-navigation): the current title keeps one
+// line, and the module caption stays over it below 768px.
 describe('phone title', () => {
-  const realStyle = window.getComputedStyle.bind(window);
-  function lay(titleHeight: number) {
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(
-      (element, pseudo) => {
-        const style = realStyle(element, pseudo);
-        return (element as HTMLElement).dataset?.slot === 'breadcrumb-page'
-          ? new Proxy(style, {
-              get: (target, key) =>
-                key === 'lineHeight' ? '20px' : Reflect.get(target, key),
-            })
-          : style;
-      },
-    );
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
-      function (this: HTMLElement) {
-        return this.dataset.slot === 'breadcrumb-page' ? titleHeight : 0;
-      },
-    );
-  }
-  afterEach(() => vi.restoreAllMocks());
-  const caption = () =>
-    document.querySelector('[data-slot="breadcrumb-caption"]');
-
-  it('keeps the module caption over a title that fits one line', () => {
-    lay(20);
+  it('keeps the module caption over a title of one line', () => {
     render(trailView(allowed, 'Sales'));
-    expect(caption()).toHaveTextContent('Sales');
-    expect(caption()).not.toHaveClass('hidden');
-  });
-  it('hides the caption while the title takes two lines, the title clamped there rather than cut on one', () => {
-    lay(40);
-    render(trailView(allowed, 'Sales'));
-    expect(caption()).toHaveClass('hidden');
-    const title = screen.getByText('A very long record name / 长记录名称');
-    expect(title).toHaveClass('max-md:line-clamp-2', 'md:truncate');
-    expect(title).toHaveAttribute(
-      'title',
-      'A very long record name / 长记录名称',
+    const caption = document.querySelector('[data-slot="breadcrumb-caption"]');
+    expect(caption).toHaveTextContent('Sales');
+    expect(caption).toHaveClass('md:hidden');
+    expect(caption).not.toHaveClass('hidden');
+    // One line, cut with "…", the whole text on hover (record-layout.md rule 22).
+    expect(currentPage()?.querySelector('[data-slot="cut-text"]')).toHaveClass(
+      'truncate',
     );
   });
 });

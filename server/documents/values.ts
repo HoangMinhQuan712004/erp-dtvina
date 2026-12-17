@@ -33,6 +33,8 @@ export type DocumentErrorReason =
   | 'CHAIN_TOO_DEEP'
   | 'UNIT_NOT_ALLOWED'
   | 'OWNER_NOT_FOUND'
+  /** A voucher or a record in another currency while the company does not deal in one. */
+  | 'FOREIGN_CURRENCY_OFF'
   | 'NUMBER_TAKEN'
   | 'NAME_TAKEN'
   | 'CONFLICT'

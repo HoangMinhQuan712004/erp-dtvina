@@ -300,6 +300,8 @@ export interface RecordPageProps {
   readonly watch?: readonly string[];
   /** What the type does around the submit step: ask first, show a refusal at its cell (accounting documents). */
   readonly submitGate?: SubmitGate;
+  /** Where "Sửa đổi" opens the new form, for a type whose own screen is not its registered create page. */
+  readonly amendPath?: string;
 }
 
 /** The common columns' names (`documents.columns.*`); a type passes `fieldLabel` for its own fields. */
@@ -665,6 +667,7 @@ function LoadedRecordPage({
   deleteBlocked,
   watch,
   submitGate,
+  amendPath,
   saveInHeader = true,
   summaryFold = true,
   sideColumn,
@@ -1195,7 +1198,9 @@ function LoadedRecordPage({
   function amend(): void {
     // Types without a registered create entry (payments, closings…) keep their create page beside the list: `<list>/new`.
     const path =
-      createPath(type) ?? (list ? `${list.to.split('?')[0]}/new` : undefined);
+      amendPath ??
+      createPath(type) ??
+      (list ? `${list.to.split('?')[0]}/new` : undefined);
     if (!path) {
       toaster.show({ type: 'error', title: t('recordPage.amendFailed') });
       return;

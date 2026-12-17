@@ -20,6 +20,7 @@ import {
   type FiscalYear,
   type ReportContext,
 } from './shared.js';
+import { fxBookContext } from './fx-books.js';
 import {
   applyFinanceBook,
   financeBookCondition,
@@ -287,7 +288,11 @@ export async function profitability(
     .where('g.posting_date', '>=', range.from)
     .where('g.posting_date', '<=', range.to)
     .groupBy(`g.${column}`, 'a.root_type');
-  applyFinanceBook(query, await financeBookCondition(ctx, filters, 'statement'), 'g');
+  applyFinanceBook(
+    query,
+    await financeBookCondition(ctx, filters, 'statement'),
+    'g',
+  );
   if (closing.length)
     query.whereNotExists(function () {
       this.select(ctx.knex.raw('1'))
@@ -430,6 +435,8 @@ export interface PartySummaryRow {
   readonly invoiced: number;
   readonly paid: number;
   readonly returned: number;
+  /** The closing balance in the currencies of the debts that are not the company's ("Nguyên tệ"); left out with none. */
+  readonly originals?: readonly { currency: string; amount: number }[];
 }
 
 export interface PartySummary {
@@ -437,7 +444,7 @@ export interface PartySummary {
   readonly from: string;
   readonly to: string;
   readonly rows: readonly PartySummaryRow[];
-  readonly total: Omit<PartySummaryRow, 'party' | 'name'>;
+  readonly total: Omit<PartySummaryRow, 'party' | 'name' | 'originals'>;
   readonly count: number;
   readonly page: number;
   readonly pageCount: number;
@@ -504,7 +511,11 @@ export async function partySummary(
     ],
   });
   // B17, customer_ledger_summary.py:387: a book picked reads that book only; none picked reads every line.
-  const book = await financeBookCondition(ctx, { financeBook: filters.financeBook }, 'partyLedger');
+  const book = await financeBookCondition(
+    ctx,
+    { financeBook: filters.financeBook },
+    'partyLedger',
+  );
   const base = (query: Knex.QueryBuilder): void => {
     applyFinanceBook(query, book);
     query
@@ -558,6 +569,22 @@ export async function partySummary(
       returned: sumOf(row.returned),
     };
   };
+  const company = (await fxBookContext(ctx)).companyCurrency;
+  const foreign = knex(PLE)
+    .select('party', 'account_currency')
+    .sum({ amount: 'amount_in_account_currency' })
+    .whereNot('account_currency', company)
+    .groupBy('party', 'account_currency')
+    .orderBy('account_currency');
+  base(foreign);
+  const originals = new Map<string, { currency: string; amount: number }[]>();
+  for (const row of await rowsOf(foreign)) {
+    const amount = money(sumOf(row.amount));
+    if (!amount) continue;
+    const own = originals.get(str(row.party)) ?? [];
+    own.push({ currency: str(row.account_currency), amount });
+    originals.set(str(row.party), own);
+  }
   // The footer adds up every party, not only the ones of the page: computed from all, no second pass over the ledger.
   const total = all.reduce<PartySummary['total']>(
     (sum, row) => {
@@ -590,6 +617,9 @@ export async function partySummary(
       party: str(row.party),
       name: names.get(`${filters.partyType}:${str(row.party)}`) ?? null,
       ...figure(row),
+      ...(originals.has(str(row.party))
+        ? { originals: originals.get(str(row.party))! }
+        : {}),
     })),
     total,
     count: all.length,

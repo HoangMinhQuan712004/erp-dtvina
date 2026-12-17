@@ -10,6 +10,7 @@ import {
   CalendarRange,
   ChevronRight,
   CircleAlert,
+  Coins,
   Database,
   EyeOff,
   LockKeyhole,
@@ -70,6 +71,7 @@ const partOf = (view: FeatureView, key: FeatureKey): FeatureItem | undefined =>
 
 function iconOf(key: FeatureKey): ComponentType<{ className?: string }> {
   if (key === 'itemGroup') return Shapes;
+  if (key === 'foreignCurrency') return Coins;
   return key === 'purchaseOrdering' ? ClipboardList : moduleByKey(key).icon;
 }
 
@@ -167,6 +169,8 @@ export function TurnOffDialog({
   const name = t(titleKey(item.key));
   const stale = failure?.kind === 'stale';
   const accounting = item.key === 'accounting';
+  // Foreign currencies are not a part one opens: fields and reports go from the screens of every subsystem.
+  const currency = item.key === 'foreignCurrency';
   return (
     <FormDialog
       open
@@ -213,10 +217,18 @@ export function TurnOffDialog({
             <Fact
               icon={EyeOff}
               title={t(
-                also.length ? 'features.off.closedMany' : 'features.off.closed',
+                currency
+                  ? 'features.off.currencyHidden'
+                  : also.length
+                    ? 'features.off.closedMany'
+                    : 'features.off.closed',
                 { count: also.length + 1 },
               )}
-              text={t('features.off.closedText')}
+              text={t(
+                currency
+                  ? 'features.off.currencyHiddenText'
+                  : 'features.off.closedText',
+              )}
             />
             <Fact
               icon={Database}
@@ -250,6 +262,9 @@ const PLACE: Readonly<
   PERIOD_CLOSING_VOUCHERS: ['accountingPeriodClosings', BookOpenCheck],
   BUDGETS: ['accountingBudgets', BookOpenCheck],
   MANDATORY_DIMENSIONS: ['accountingAccountingDimensions', Shapes],
+  FOREIGN_ACCOUNTS: ['accountingAccounts', Coins],
+  FOREIGN_ENTRIES: ['accountingGeneralLedger', BookOpenCheck],
+  FOREIGN_DOCUMENTS: ['purchaseInvoices', Coins],
 };
 
 export function BlockedDialog({
@@ -300,9 +315,20 @@ export function BlockedDialog({
         />
       }
     >
-      <Heading>{t('features.blocked.title', { count: shown.length })}</Heading>
+      <Heading>
+        {t(
+          item.key === 'foreignCurrency'
+            ? 'features.blocked.titleCurrency'
+            : 'features.blocked.title',
+          { count: shown.length },
+        )}
+      </Heading>
       <p className='-mt-1 mb-3 text-13 text-muted-foreground'>
-        {t('features.blocked.why')}
+        {t(
+          item.key === 'foreignCurrency'
+            ? 'features.blocked.whyCurrency'
+            : 'features.blocked.why',
+        )}
       </p>
       <ul className='flex flex-col gap-2'>
         {shown.map((blocker) => {

@@ -147,7 +147,8 @@ async function render(route: string, { unrestricted = true } = {}) {
                 : [],
             meta: { nextCursor: null },
           };
-        if (path === 'authorization/permissionSets/options')
+        // The administration items come from the application's own route since 34a8fd4c (switched-off parts left out).
+        if (path === 'erp/permissions/adminItems')
           return { data: { sections: [] } };
         const profile = /^users\/(p\d+)$/u.exec(path);
         if (profile) return { data: person(profile[1]) };

@@ -120,7 +120,7 @@ const luongDuyet = {
     delete: 'Delete',
     left: 'Move left',
     right: 'Move right',
-    moveInto: 'Move into a branch…',
+    moveInto: 'Move into a branch',
   },
   step: {
     untitled: 'Step {{n}}',
@@ -169,7 +169,7 @@ const luongDuyet = {
     label: 'A rejection goes back to',
     submitter: 'The maker',
     previous: 'The step before',
-    step: 'A step above…',
+    step: 'A step above',
     which: 'Which step',
     choose: 'Let the rejecter pick',
     end: 'End, the document is cancelled',
@@ -486,7 +486,7 @@ const luongDuyet = {
     contextDraft: 'Approval flow: {{title}}, being edited',
     tooBig: 'The diagram is too large to send to the AI.',
     drawn: 'The AI drew it on the diagram, not saved',
-    menu: 'Describe in words…',
+    menu: 'Describe in words',
     at: {
       start: 'right after the submitter sends it for approval',
       branch: 'the start of the branch "{{branch}}" of "{{fork}}"',

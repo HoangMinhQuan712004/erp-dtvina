@@ -54,6 +54,61 @@ Spec `docs/design/mua-hang-fields/dot-1-don-va-nhan.md` (the coordinator's decis
 - A quantity input in a line is `w-0 min-w-full`: its intrinsic width would widen the column and squeeze the item's name.
 - Figures the screen needs beyond the record: `GET /purchasing/receipts/rules` (over-receipt allowance and role),
   `GET /purchasing/receipts/:id/ledger` (the "Sổ kho" tab). The primary step of a record is `takeStep` of `RecordPage`.
-- "Lập hoá đơn" is not offered until đợt 2; `prRequired` and `overBillingAllowance` are saved but enforced only then.
+- "Lập hoá đơn" on an order or receipt opens the new purchase invoice with `?order=` or `?receipt=id,id`.
+- The purchase invoice screen is the accounting invoice screen (`pages/accounting/invoices/`); what is Mua hàng's
+  own is in `pages/purchasing/invoice/`: `goods.tsx` (columns and questions from `invoices/:id/goods`), `sources.tsx`,
+  `pay-now.tsx` (`paymentSource`; "Trả tiền" opens `/purchasing/payments/new?invoice=`), `links.tsx` (the type has no source chain), `list-marks.tsx`.
+- Source rows are taken with the engine's `commit`, never `change`: a changed item code would replace the price.
 - A settings field kept in another table says `storedIn` (`server/settings/erp-settings.ts`): the duplicate supplier invoice
   check is the Accounts Settings column, shown on both pages.
+
+## Hoá đơn mua nối chuỗi and hàng đi đường
+
+Spec `docs/design/mua-hang-fields/dot-2-hoa-don-va-tra-tien.md` (the coordinator's decisions at its end win). Code:
+`server/purchasing/invoice-chain.ts` (save), `capture.ts` (approval), `invoice-goods.ts` (entries), `invoiced.ts`,
+`transit.ts`, `arrival.ts`; hooked in by `server/providers/purchasing-documents.ts`; routes
+`server/routes/purchasing-invoices.ts`.
+
+- The general ledger and the payment ledger may differ: a `PostingLine` with `only: 'gl'` or `'subledger'`. Never balance
+  a voucher or rebuild a ledger without honouring it (`glEntries.outsideSubledger`, `paymentLedgerEntries.outsideGl`).
+- An invoice row that names a receipt row enters only the price difference; the receipt's debt moves to the invoice in the
+  payment ledger. `updateStock` (default on for a stock item bought directly) receives with the invoice; the two never
+  combine on one row.
+- An invoice with no receipt and no `updateStock` posts nothing: the debt is in the payment ledger alone until the goods
+  come (a receipt with `purchaseInvoiceItem`, which posts the general ledger alone) or the month ends (151).
+- Every part of an amount (a receipt, a month end, what goes back) is worked out from what is **left** of the invoice row
+  (`nextPart`, `arrivedSoFar`), never rounded on its own: parts rounded one by one leave a đồng on 151, 133 and 331.
+  `tests/server/purchasing-invoice-parts.test.ts` holds it.
+- `captureGoods` locks the orders and receipts before it reads what is left to invoice; keep new checks after the lock.
+- Goods on their way are a machine record (`goodsInTransitEntries`, number `HDD-…`), not a document type: its entries sit
+  on the invoice's voucher with `voucherDetailNo` `hdd:<entry>`. The job `erp2.purchasing/goodsInTransit` runs daily;
+  approving an invoice or receipt of a past month enters or takes back at once. Lock the invoice (`lockEntries`) first.
+- `supplierAdjusts` enters the whole tax; the adjusting invoice (`isSupplierAdjustment`) takes it back and nothing else.
+- Returns of invoices that joined goods are refused (`PURCHASING_PI_RETURN_LATER`) until đợt 4.
+- Company `vatMethod` `direct`: input VAT is part of the goods or the cost, 133 has no entry.
+- Opening supplier debt with Kế toán off: `POST /api/purchasing/openingDebts` (`purchasing.settings` update).
+- Mẫu số 03 - VT is a second template of the goods receipt (`scripts/print/build-stock-templates.ts`).
+
+## Trả tiền, công nợ phải trả, nhà cung cấp, trang chủ (server)
+
+- `routes/purchasing-pay.ts` (`pay/open`, `pay/preview`, `pay`, `payments`) and `routes/purchasing-debts.ts` (`payables`,
+  `suppliers/:id/overview|items`, `home`). The screens compute nothing. A payment is a `paymentEntry` written and
+  approved in one transaction under the caller's own rights and `Idempotency-Key`.
+- `paymentSource` (`cash` or a bank account id) decides the accounts; `purchaseDiscount` is written as a deduction on
+  `companies.purchaseDiscountAccount` (515). Do not use `defaultDiscountAccount` (635, discounts given).
+- What was paid ahead against an order is offered to the invoice of that order (`advanceEntries` with `orders`,
+  `referenceRow` = the payment's reference row); allocating it moves that row and reads `advancePaid` again.
+- Payables come from the payment ledger (`purchasing/payables.ts`): `isProvisional` or a receipt is "chưa có hoá đơn",
+  a negative balance is "đã trả trước". Only the vouchers `payable_open_items` marks open are summed; every writer of the
+  payment ledger moves that table (`insertPle`, `releaseOpenItems` in `accounting/ledger-sql.ts`; see performance.md).
+  `payables/export` is the Excel task `@payables` (two sheets), under the scope of the person when it runs.
+- `payments/:id` is the screen `tra-tien.html` (`nhap` and `kt`); `ledger` is null with Kế toán off.
+- A buyer reads an account's name through `GET /api/purchasing/accounts/:id`, never `documents/account/records`.
+- **Cash from 5 million** (case table at the end of `docs/design/mua-hang-fields/dot-2-hoa-don-va-tra-tien.md`):
+  `purchasing/cash-rule.ts` works out what is lost, `cash-loss.ts` writes and takes back the entries, `cash-hooks.ts` runs
+  them after post and cancel of payments, invoices and receipts and after allocation (`useAllocationListener`). Paying asks
+  `confirmCash` (`cashConfirmed` on an invoice paid at once): `PURCHASING_PAY_CASH_CONFIRM`. The VAT return takes
+  `purchaseCashLosses.lostVat` off the deductible tax of the period. A receipt has no paying-at-once of its own: money paid
+  ahead on the order counts when the invoice takes it.
+- **Not built**: deducting again after later bank proof, the reduction at the contract's due date with nothing paid, cash
+  paid by a manual journal entry.

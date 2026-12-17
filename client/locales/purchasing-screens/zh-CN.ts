@@ -30,6 +30,91 @@ export const purchasingScreens = {
     waitingBill: '待开票',
     billed: '已开票',
   },
+  invoice: {
+    facts: {
+      receipt: '收货单',
+      order: '采购订单',
+    },
+    make: '开发票',
+    commandFailed: '操作未成功。',
+    columns: {
+      receipt: '收货单',
+      orderRate: '订单价',
+      received: '已收',
+      missing: '未到',
+      enough: '齐全',
+    },
+    cash: {
+      title: '{{date}} 向 {{supplier}} 现金支付达 500 万以上',
+      text: '{{vat}} 增值税不可抵扣，{{cost}} 不得计入费用。通过银行支付即可保留。',
+    },
+    price: {
+      title: '{{name}} 比订单价贵，多 {{amount}}。',
+      titleMore: '{{name}} 及另外 {{others}} 行比订单价贵，多 {{amount}}。',
+      text: '确认后按发票价付款。',
+      useOrder: '采用订单价',
+    },
+    short: {
+      legend: '处理缺货',
+      question: '{{items}} 未入库。如何处理？',
+      await: {
+        title: '等待补货',
+        text: '应付 {{amount}}。未到部分列为在途货物。',
+        plain: '按发票全额挂账。未到部分列为在途货物。',
+      },
+      supplierAdjusts: {
+        title: '供应商将更正发票',
+        text: '记应付 {{amount}}。收到更正发票后再冲减税额。',
+        plain: '缺少部分不挂账。收到更正发票后再冲减税额。',
+      },
+      unknown: {
+        title: '原因不明',
+        text: '应付 {{amount}}。缺少部分待处理。',
+        plain: '按发票全额挂账。缺少部分待处理。',
+      },
+    },
+    adjust: {
+      title: '等待供应商更正发票',
+      text: '收到后录入更正发票。',
+      await: '等待补货',
+      enter: '录入更正发票',
+    },
+    way: {
+      draftTitle: '尚未入库：在途货物',
+      title: '在途货物',
+      receive: '收货',
+    },
+    pay: {
+      title: '付款',
+      now: '立即付款',
+      source: '资金来源',
+      cash: '现金',
+      whole: '留空则全额支付 {{amount}}',
+      action: '付款',
+    },
+    status: {
+      awaitingAdjustment: '等待更正发票',
+      onWay: '在途货物',
+    },
+    sources: {
+      take: '从收货单选取',
+      add: '添加到发票',
+      eyebrow: '未开票单据',
+      hint: '选择该供应商的一张或多张单据。',
+      receipt: '采购收货单',
+      order: '采购订单',
+    },
+    tabs: {
+      dueWeek: '本周到期',
+      awaiting: '待更正',
+    },
+    due: {
+      past: '逾期 {{count}} 天',
+      today: '今天到期',
+      tomorrow: '明天',
+      left: '还剩 {{count}} 天',
+    },
+  },
   details: {
     goods: '物料',
     money: '价格和税',

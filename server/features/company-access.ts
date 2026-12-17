@@ -35,6 +35,7 @@ export const COMPANY_STOCK_WRITE: readonly string[] =
 export const COMPANY_BUYING_READ: readonly string[] = [
   'companyName',
   'defaultBuyingTerms',
+  'vatMethod',
 ];
 export const COMPANY_BUYING_WRITE: readonly string[] =
   COMPANY_BUYING_READ.slice(1);
@@ -56,6 +57,7 @@ export const COMPANY_OPEN_FIELDS: readonly string[] = [
   'defaultLetterHeadReport',
   'defaultWarehouse',
   'defaultInTransitWarehouse',
+  'vatMethod',
 ];
 
 /** Kế toán off: a change of the company without the fields that are the books' own. */

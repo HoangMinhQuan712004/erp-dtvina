@@ -2,6 +2,8 @@ import { currencyPrecision } from '@erp2/accounting-calc';
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
+import { useFeatureOff } from '#lib/features';
+
 import { readErpSettings } from './use-erp-settings';
 
 /** A currency of the books as `GET /api/documents/currency/records` lists it (the code is the record's `name`). */
@@ -55,30 +57,28 @@ function read(api: ReturnType<typeof useApiClient>): Promise<Currencies> {
   ])
     .then(([records, company, system]) => ({
       list: records.data.items
-        .map(
-          (row): CurrencyInfo => ({
-            code: text(row.name),
-            title: text(row.currencyName, text(row.name)),
-            symbol: text(row.symbol),
-            // `get_field_precision` of a Currency field: System Settings first, then the currency's own format.
-            precision: currencyPrecision(
-              {
-                currencyPrecision:
-                  typeof system.currencyPrecision === 'number'
-                    ? system.currencyPrecision
-                    : null,
-                numberFormat:
-                  typeof system.numberFormat === 'string'
-                    ? system.numberFormat
-                    : 'commaDot2',
-                useNumberFormatFromCurrency:
-                  system.useNumberFormatFromCurrency !== false,
-              },
-              typeof row.numberFormat === 'string' ? row.numberFormat : null,
-            ),
-            enabled: row.active !== false,
-          }),
-        )
+        .map((row): CurrencyInfo => ({
+          code: text(row.name),
+          title: text(row.currencyName, text(row.name)),
+          symbol: text(row.symbol),
+          // `get_field_precision` of a Currency field: System Settings first, then the currency's own format.
+          precision: currencyPrecision(
+            {
+              currencyPrecision:
+                typeof system.currencyPrecision === 'number'
+                  ? system.currencyPrecision
+                  : null,
+              numberFormat:
+                typeof system.numberFormat === 'string'
+                  ? system.numberFormat
+                  : 'commaDot2',
+              useNumberFormatFromCurrency:
+                system.useNumberFormatFromCurrency !== false,
+            },
+            typeof row.numberFormat === 'string' ? row.numberFormat : null,
+          ),
+          enabled: row.active !== false,
+        }))
         .sort((a, b) => a.code.localeCompare(b.code)),
       base: text(company?.data?.defaultCurrency, COMPANY_CURRENCY),
     }))
@@ -107,5 +107,15 @@ export function useCurrencies(): Currencies & { readonly ready: boolean } {
       live = false;
     };
   }, [api]);
-  return { ...(value ?? FALLBACK), ready: Boolean(value) };
+  // With foreign currencies switched off there is one currency to choose: every screen that shows a currency or a rate
+  // only when there is another one shows none.
+  const off = useFeatureOff('foreignCurrency');
+  const found = value ?? FALLBACK;
+  return {
+    ...found,
+    list: off
+      ? found.list.filter((currency) => currency.code === found.base)
+      : found.list,
+    ready: Boolean(value),
+  };
 }

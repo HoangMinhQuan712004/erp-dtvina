@@ -19,7 +19,7 @@ export const chungTu = {
       originalNone:
         'Loại này chưa có mẫu gốc để tải. Chọn một loại khác để lấy mẫu.',
       tags: 'Xem thẻ dữ liệu dùng được',
-      logo: 'Muốn có biểu trưng: đặt một ảnh giữ chỗ trong tệp Word, chữ thay thế (alt text) là {d.letterHeadImage}. Mọi bản in chứng từ đều có thẻ này: ảnh của Đầu thư đang dùng cho chứng từ, nếu không có thì biểu trưng trong Cài đặt hệ thống › Công ty; không có cả hai thì để trống. Thẻ company.name, taxId, address, phone, email, website cũng dùng được.',
+      logo: 'Muốn có biểu trưng: đặt một ảnh giữ chỗ trong tệp Word, chữ thay thế là {d.letterHeadImage}. Mọi bản in chứng từ đều có thẻ này: ảnh của Đầu thư đang dùng cho chứng từ, nếu không có thì biểu trưng trong Cài đặt hệ thống › Công ty; không có cả hai thì để trống. Thẻ company.name, taxId, address, phone, email, website cũng dùng được.',
       done: 'Đã lưu mẫu {{name}}.',
       tryNow: 'Thử in ngay',
       later: 'Để sau',

@@ -116,7 +116,7 @@ const luongDuyet = {
     delete: '删除',
     left: '左移',
     right: '右移',
-    moveInto: '移入分支…',
+    moveInto: '移入分支',
   },
   step: {
     untitled: '步骤 {{n}}',
@@ -165,7 +165,7 @@ const luongDuyet = {
     label: '拒绝后退回到',
     submitter: '制单人',
     previous: '上一步',
-    step: '上方的某一步…',
+    step: '上方的某一步',
     which: '哪一步',
     choose: '由拒绝者选择',
     end: '结束，单据作废',
@@ -473,7 +473,7 @@ const luongDuyet = {
     contextDraft: '审批流程:{{title}},正在编辑的版本',
     tooBig: '流程图太大,无法发给 AI。',
     drawn: 'AI 已画在流程图上,尚未保存',
-    menu: '用文字描述…',
+    menu: '用文字描述',
     at: {
       start: '提交人发起审批之后',
       branch: '“{{fork}}”的分支“{{branch}}”开头',

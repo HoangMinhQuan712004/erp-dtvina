@@ -443,8 +443,8 @@ const permissionAdmin = {
   },
   /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
   page: {
-    moduleListLabel: 'Danh sách module',
-    moduleSearch: 'Tìm module',
+    moduleListLabel: 'Danh sách mô-đun',
+    moduleSearch: 'Tìm mô-đun',
     byModule: 'Theo mô-đun',
     log: 'Nhật ký chung',
     viewLabel: 'Chế độ xem vai trò',

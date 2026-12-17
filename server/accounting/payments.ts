@@ -8,7 +8,7 @@ import {
   advanceRateBookingOf,
 } from './advance-rate.js';
 import { AccountingError } from './errors.js';
-import { newId } from './ledger-sql.js';
+import { advancePaidOf, newId } from './ledger-sql.js';
 import {
   readParty,
   readPartyAdvanceAccount,
@@ -129,6 +129,8 @@ export async function advanceEntries(
     readonly onlyAllocated?: boolean;
     /** The currency of the debt: an advance in another one does not pay it. */
     readonly currency?: string | null;
+    /** The purchase orders the invoice's rows come from: what was paid ahead against them is offered too. */
+    readonly orders?: readonly string[];
   } = {},
 ): Promise<AdvanceEntry[]> {
   const accounts = await paymentAccountsOf(tx, spec, party, partyAccount);
@@ -176,6 +178,59 @@ export async function advanceEntries(
     remarks: text(row.remarks),
     unallocatedAmount: numberOf(row.unallocatedAmount),
   }));
+  if (options.orders?.length && spec.kind === 'purchase') {
+    // `get_advance_payment_entries` with `order_list`: the rows of payments that name these orders, one entry a row.
+    const paid = await tx.query
+      .selectFrom(PAYMENT_LINE_TABLES.references)
+      .select(['id', 'documentId', 'allocatedAmount'])
+      .where('referenceDoctype', '=', 'purchaseOrder')
+      .where('referenceName', 'in', [...options.orders])
+      .execute<Row>();
+    const owners = paid.length
+      ? await tx.query
+          .selectFrom(PAYMENT_COLLECTION)
+          .select([
+            'id',
+            'number',
+            'postingDate',
+            'remarks',
+            'paidToAccountCurrency',
+          ])
+          .where('id', 'in', [
+            ...new Set(paid.map((row) => String(row.documentId))),
+          ])
+          .where('status', '=', 'approved')
+          .where('postingStatus', '=', 'posted')
+          .where('partyType', '=', spec.party)
+          .where('party', '=', party)
+          .where('paymentType', '=', 'pay')
+          .where('paidTo', 'in', accounts)
+          .orderBy('postingDate')
+          .execute<Row>()
+      : [];
+    // What was paid for the orders themselves is taken before money paid ahead with no order.
+    out.unshift(
+      ...owners
+        .filter(
+          (owner) =>
+            !options.currency ||
+            text(owner.paidToAccountCurrency) === options.currency,
+        )
+        .flatMap((owner) =>
+          paid
+            .filter((row) => row.documentId === owner.id)
+            .map((row) => ({
+              referenceType: 'paymentEntry' as const,
+              referenceRow: String(row.id),
+              id: String(owner.id),
+              number: text(owner.number),
+              postingDate: dateText(owner.postingDate),
+              remarks: text(owner.remarks),
+              unallocatedAmount: numberOf(row.allocatedAmount),
+            })),
+        ),
+    );
+  }
   for (const line of await openJournalLines(tx, {
     partyType: spec.party,
     party,
@@ -252,6 +307,31 @@ async function lockedPayment(
     .executeTakeFirst<Row>();
 }
 
+type AllocationListener = (
+  tx: DatabaseConnection,
+  paymentIds: readonly string[],
+) => Promise<void>;
+
+const allocationListeners = new Set<AllocationListener>();
+
+/** Told when a payment is put against an invoice, or taken off it, by hand (the cash rule of buying follows). */
+export function useAllocationListener(
+  listener: AllocationListener,
+): () => void {
+  allocationListeners.add(listener);
+  return () => {
+    allocationListeners.delete(listener);
+  };
+}
+
+export async function noticeAllocations(
+  tx: DatabaseConnection,
+  paymentIds: readonly string[],
+): Promise<void> {
+  if (!paymentIds.length) return;
+  for (const listener of allocationListeners) await listener(tx, paymentIds);
+}
+
 /**
  * Adds an allocation of `amount` to the invoice (or other voucher) to an approved payment, reads its totals again and makes its
  * payment ledger rows again (`reconcile_against_document`, utils.py:630). The amount is taken from what the payment left
@@ -266,6 +346,8 @@ export async function allocateToReference(
     readonly referenceName: string;
     readonly amount: number;
     readonly precision: number;
+    /** A reference row of the payment that names a purchase order: the amount is taken from it, not from what is unallocated. */
+    readonly orderRow?: string | null;
     readonly details: {
       readonly totalAmount: number;
       readonly outstandingAmount: number;
@@ -296,7 +378,17 @@ export async function allocateToReference(
       'advances',
     );
   const row = payment as Row;
-  const left = numberOf(row.unallocatedAmount);
+  const ordered = input.orderRow
+    ? await tx.query
+        .selectFrom(PAYMENT_LINE_TABLES.references)
+        .selectAll()
+        .where('id', '=', input.orderRow)
+        .where('documentId', '=', input.paymentEntryId)
+        .executeTakeFirst<Row>()
+    : undefined;
+  const left = input.orderRow
+    ? numberOf(ordered?.allocatedAmount)
+    : numberOf(row.unallocatedAmount);
   if (input.amount > left + 1e-9)
     refuse(
       'ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED',
@@ -395,19 +487,35 @@ export async function allocateToReference(
         paymentTermDiscount: 0,
       })
       .execute();
-  await tx.query
-    .updateTable(PAYMENT_COLLECTION)
-    .set({
-      totalAllocatedAmount: round(
-        numberOf(row.totalAllocatedAmount) + input.amount,
-      ),
-      baseTotalAllocatedAmount: base(
-        numberOf(row.baseTotalAllocatedAmount) + base(input.amount * partyRate),
-      ),
-      unallocatedAmount: round(left - input.amount),
-    })
-    .where('id', '=', input.paymentEntryId)
-    .execute();
+  if (ordered) {
+    // The totals stay: the money was already settled, against the order.
+    const rest = round(left - input.amount);
+    if (rest > 0)
+      await tx.query
+        .updateTable(PAYMENT_LINE_TABLES.references)
+        .set({ allocatedAmount: rest })
+        .where('id', '=', String(ordered.id))
+        .execute();
+    else
+      await tx.query
+        .deleteFrom(PAYMENT_LINE_TABLES.references)
+        .where('id', '=', String(ordered.id))
+        .execute();
+  } else
+    await tx.query
+      .updateTable(PAYMENT_COLLECTION)
+      .set({
+        totalAllocatedAmount: round(
+          numberOf(row.totalAllocatedAmount) + input.amount,
+        ),
+        baseTotalAllocatedAmount: base(
+          numberOf(row.baseTotalAllocatedAmount) +
+            base(input.amount * partyRate),
+        ),
+        unallocatedAmount: round(left - input.amount),
+      })
+      .where('id', '=', input.paymentEntryId)
+      .execute();
   // A payment booked in the advance account does not rebuild its ledgers: the allocated amount moves from the advance account to the
   // invoice's, on the day the reconciliation takes effect (`make_advance_gl_entries`, payment_entry.py:1525).
   if (flag(row.bookAdvancePaymentsInSeparatePartyAccount))
@@ -561,6 +669,7 @@ export async function takeAdvances(
     .sort((a, b) =>
       String(a.referenceName).localeCompare(String(b.referenceName)),
     );
+  const orders = new Set<string>();
   if (!wanted.length) return { payments: [], advances, moves };
   // The rate of the reference row: the advance's own where the invoice was booked at it, so no exchange difference comes of it
   // (`advance-rate.ts`); else the invoice's rate, in the currency of its account.
@@ -635,6 +744,7 @@ export async function takeAdvances(
         referenceName: String(invoice.id),
         amount: numberOf(row.allocatedAmount),
         precision,
+        orderRow: await orderOfRow(tx, text(row.referenceRow), orders),
         details: {
           totalAmount: total,
           outstandingAmount: total,
@@ -647,7 +757,11 @@ export async function takeAdvances(
             booking?.parts.find(
               (part) =>
                 part.key ===
-                advanceKey(row.referenceType, row.referenceName, null),
+                advanceKey(
+                  row.referenceType,
+                  row.referenceName,
+                  row.referenceRow,
+                ),
             )?.rate ?? invoiceRate,
         },
       },
@@ -668,7 +782,31 @@ export async function takeAdvances(
         partyAccount: String(invoice[spec.accountField]),
       });
   }
+  // The order no longer has that money paid ahead: its figure is read again from the advance ledger just rebuilt.
+  for (const id of orders)
+    await tx.query
+      .updateTable('purchaseOrders')
+      .set({ advancePaid: await advancePaidOf(tx, 'purchaseOrder', id) })
+      .where('id', '=', id)
+      .execute();
   return { payments: [...differing], advances, moves };
+}
+
+/** The order a reference row names, noted in `orders`; the row's id comes back when it does. */
+async function orderOfRow(
+  tx: DatabaseConnection,
+  rowId: string | null,
+  orders: Set<string>,
+): Promise<string | null> {
+  if (!rowId) return null;
+  const row = await tx.query
+    .selectFrom(PAYMENT_LINE_TABLES.references)
+    .select(['referenceDoctype', 'referenceName'])
+    .where('id', '=', rowId)
+    .executeTakeFirst<Row>();
+  if (row?.referenceDoctype !== 'purchaseOrder') return null;
+  orders.add(String(row.referenceName));
+  return rowId;
 }
 
 /**

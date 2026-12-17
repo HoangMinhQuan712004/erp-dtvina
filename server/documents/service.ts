@@ -42,6 +42,7 @@ import {
   namedHidden,
   withoutHidden,
 } from '../features/hidden.js';
+import { withoutRestingCurrency } from '../features/currency.js';
 import { isLent, type HiddenFields } from '../features/manifest.js';
 import {
   receiptCall,
@@ -564,7 +565,10 @@ export class DocumentService {
     private readonly features: (
       // Inside a transaction, pass it: SQLite holds one connection.
       connection?: DatabaseConnection,
-    ) => Promise<Pick<Closed, 'types' | 'hiddenFields'>> = async () => ({
+    ) => Promise<
+      Pick<Closed, 'types' | 'hiddenFields'> &
+        Partial<Pick<Closed, 'currencyFields'>>
+    > = async () => ({
       types: new Set(),
       hiddenFields: {},
     }),
@@ -962,6 +966,49 @@ export class DocumentService {
       await this.hiddenOf(type, connection),
       type.fieldGroups.filter((group) => levels.get(group.key) === 'hidden'),
     );
+  }
+
+  /** The currency catalog is read by every amount and written only while foreign currencies are on. */
+  private async assertCurrencyCatalogOpen(type: DocumentType): Promise<void> {
+    if (type.key !== 'currency') return;
+    const fields = (await this.features()).currencyFields;
+    if (fields && Object.keys(fields).length)
+      throw new DocumentError(
+        'FOREIGN_CURRENCY_OFF',
+        'The company does not deal in foreign currencies.',
+      );
+  }
+
+  /**
+   * With foreign currencies switched off (features/currency.ts): the currency and rate fields of a write are dropped when
+   * they hold what they would anyway, and a voucher in another currency is refused. `base` is null while the switch is on.
+   */
+  private async baseCurrencyWrite<L extends DocumentLinesInput | undefined>(
+    type: DocumentType,
+    values: Readonly<Record<string, unknown>>,
+    lines: L,
+  ): Promise<{
+    values: Record<string, unknown>;
+    lines: L;
+    base: string | null;
+  }> {
+    await this.assertCurrencyCatalogOpen(type);
+    const fields = (await this.features()).currencyFields?.[type.key];
+    if (!fields) return { values: { ...values }, lines, base: null };
+    const rows = await this.database
+      .connection()
+      .query.selectFrom('companies')
+      .select(['defaultCurrency'])
+      .execute<{ defaultCurrency: string | null }>();
+    const base = rows[0]?.defaultCurrency || 'VND';
+    const written = withoutRestingCurrency(fields, base, values, lines);
+    if (written.foreign)
+      throw new DocumentError(
+        'FOREIGN_CURRENCY_OFF',
+        `The company does not deal in foreign currencies (${written.foreign}).`,
+        written.foreign,
+      );
+    return { values: written.values, lines: written.lines, base };
   }
 
   /** A client may not name a hidden field or table: it answers as one that does not exist. */
@@ -3060,7 +3107,16 @@ export class DocumentService {
         'A catalog has no sources.',
       );
     const hidden = await this.hiddenOf(type);
-    this.assertNotHidden(hidden, input.values, input.lines);
+    const money = await this.baseCurrencyWrite(type, input.values, input.lines);
+    // Both are what the rest of this create reads.
+    input = {
+      ...input,
+      values: money.values,
+      ...(money.lines ? { lines: money.lines } : {}),
+    };
+    // A write the server makes itself may fill what is hidden from people (an opening debt with the books off).
+    if (!isSystemWrite(type.key))
+      this.assertNotHidden(hidden, input.values, input.lines);
     const levels = await this.groupLevels(caller, type);
     this.assertGroupsWritable(type, levels, Object.keys(input.values));
     // Fields the type copies from its sources (process.md, "Chuỗi chứng từ"), under what was typed, and only where the
@@ -3085,6 +3141,8 @@ export class DocumentService {
         ...(await this.hiddenDefaults(type, hidden)),
         ...copied,
         ...input.values,
+        // The party may have a billing currency of its own from before the switch: the voucher is in the company's.
+        ...(money.base && type.fields.currency ? { currency: money.base } : {}),
       },
       true,
     );
@@ -3581,6 +3639,9 @@ export class DocumentService {
     );
     if (prior) return prior.data;
     const hidden = await this.hiddenOf(type);
+    const money = await this.baseCurrencyWrite(type, input, lines);
+    input = money.values;
+    lines = money.lines;
     this.assertNotHidden(hidden, input, lines);
     const values = this.validate(type, input, false);
     if (!Object.keys(values).length && !lines)
@@ -3960,6 +4021,7 @@ export class DocumentService {
     receipt?: OperationReceipt,
   ): Promise<void> {
     const type = this.type(typeKey);
+    await this.assertCurrencyCatalogOpen(type);
     await this.lockGuard?.(type.key, id);
     const call = receiptCall(receipt, {
       operation: `documents.delete:${type.key}:${id}`,

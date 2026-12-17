@@ -35,6 +35,8 @@ export interface WantedLink {
 export function useLinkTitles(
   refs: CatalogRefs | undefined,
   wanted: readonly WantedLink[],
+  /** Another read for a catalog the person may have no access to (a buyer and the accounts). */
+  pathOf?: (catalog: string, id: string) => string | undefined,
 ): (field: DescribedField | undefined, value: string | undefined) => string {
   const api = useApiClient();
   const [found, setFound] = useState<Readonly<Record<string, Known>>>({});
@@ -55,9 +57,13 @@ export function useLinkTitles(
     let live = true;
     for (const key of missing.split(',')) {
       const at = key.indexOf('/');
+      const catalog = key.slice(0, at);
+      const id = key.slice(at + 1);
       void api
         .request<{ data: Record<string, unknown> }>({
-          path: `documents/${key.slice(0, at)}/records/${encodeURIComponent(key.slice(at + 1))}`,
+          path:
+            pathOf?.(catalog, id) ??
+            `documents/${catalog}/records/${encodeURIComponent(id)}`,
         })
         .then(({ data }) => {
           if (!live || typeof data.name !== 'string' || !data.name) return;
@@ -77,7 +83,7 @@ export function useLinkTitles(
     return () => {
       live = false;
     };
-  }, [missing, api]);
+  }, [missing, api, pathOf]);
   return useMemo(
     () => (field, value) => {
       const own = linkTitle(field, value, refs);

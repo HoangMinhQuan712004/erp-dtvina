@@ -31,6 +31,21 @@ import { assetSaleLines } from './asset-sale.js';
 import { readSettings } from './settings.js';
 import { readTerms } from './terms.js';
 import { bankCurrency } from './debt-currency.js';
+import {
+  fillGoods,
+  invoiceRights,
+  SERVER_HEADER,
+  type InvoiceRights,
+} from '../purchasing/invoice-chain.js';
+import type { PurchasingDeps } from '../purchasing/shared.js';
+import {
+  goodsLines,
+  goodsMoney,
+  reduceTaxLines,
+  rowGoods,
+  splitDebt,
+  type RowGoods,
+} from '../purchasing/invoice-goods.js';
 
 /** The active bank account of a ledger account that is kept in `currency`. */
 async function bankAccountIn(
@@ -128,8 +143,11 @@ export function invoiceRules(
     /** Whether Kế toán is off, and the fiscal year that then opens by itself (`InvoiceContext.booksOff`). */
     readonly booksOff?: () => Promise<boolean>;
     readonly openYear?: (tx: DatabaseConnection, day: string) => Promise<void>;
+    /** Purchase invoices: what joins them to orders and receipts. */
+    readonly goods?: PurchasingDeps;
   },
 ): DocumentRules {
+  const goods = spec.kind === 'purchase' ? deps.goods : undefined;
   /**
    * `copy_terms_and_conditions_attachments` (utilities/transaction_base.py:51, run from `on_change` of a real save): the record has
    * a name, `tc_name` is set and has changed, and the template says to copy its attachments.
@@ -185,16 +203,19 @@ export function invoiceRules(
             ? await deps.holdsRole(caller.userId, settings.creditController)
             : false,
         booksOff: (await deps.booksOff?.()) ?? false,
+        rights: goods ? await invoiceRights(goods, caller.userId) : null,
       };
     },
     // The columns only the server fills never come from the client.
     beforeCreate: (_context, values) => {
+      if (goods) for (const name of SERVER_HEADER) delete values[name];
       delete values.paymentStatus;
       delete values.outstandingAmount;
       delete values.postingStatus;
       return Promise.resolve();
     },
     beforeUpdate: (_context, { values }) => {
+      if (goods) for (const name of SERVER_HEADER) delete values[name];
       delete values.paymentStatus;
       delete values.outstandingAmount;
       delete values.postingStatus;
@@ -204,7 +225,7 @@ export function invoiceRules(
       const prepared = context.prepared as Pick<
         InvoiceContext,
         'company' | 'settings' | 'creditController' | 'booksOff'
-      >;
+      > & { readonly rights: InvoiceRights | null };
       const stored = change.id
         ? typedLines(
             context.type,
@@ -219,6 +240,17 @@ export function invoiceRules(
         ...typedRow(context.type.fields, change.before ?? {}),
         ...change.values,
       };
+      if (goods && prepared.rights) {
+        const filled = await fillGoods(
+          context.tx,
+          goods,
+          prepared.rights,
+          header,
+          lines,
+        );
+        for (const [name, value] of Object.entries(filled))
+          change.values[name] = value;
+      }
       const before: Row | undefined = change.before;
       const lifecycle = text(before?.status) ?? 'draft';
       const taxesTemplate = change.values.taxesAndCharges;
@@ -316,6 +348,16 @@ async function postingContext(
  */
 export interface InvoicePostingHooks {
   /**
+   * Purchase invoices, after the checks and before the entries: joins the lines to what was received and, at the moment of
+   * approval, keeps what the entries are built from (`purchasing/capture.ts`). Changes `header` and `lines` in place.
+   */
+  captureGoods?(
+    context: PostingBuildContext,
+    header: Row,
+    lines: InvoiceLines,
+    spec: InvoiceSpec,
+  ): Promise<void>;
+  /**
    * Before the lines are read: the hook may change the rows of the invoice in place, and what it stores on them (B20-3: the cost and the
    * value left of a card that is sold, after its schedule was planned again up to the day of the sale).
    */
@@ -388,6 +430,9 @@ export async function buildInvoiceLines(
   );
   for (const hook of hooks) await hook.beforePost?.(context, header, spec);
   const sales = spec.kind === 'sales';
+  if (!sales)
+    for (const hook of hooks)
+      await hook.captureGoods?.(context, header, lines, spec);
   const out: PostingLine[] = [];
   const voucherId = String(header.id);
   const partyId = text(header[spec.party]);
@@ -491,6 +536,13 @@ export async function buildInvoiceLines(
       out.push(partyLine(advanced.rest.base, advanced.rest.amount));
   } else if (total)
     out.push(partyLine(money(total + (advanced?.difference ?? 0)), docTotal));
+  const partyLines = [...out];
+  // Invoices that join the goods (docs/design/mua-hang-fields/dot-2): each row's debit comes from what was captured.
+  const captured = !sales && flag(header.goodsCaptured);
+  const goodsOf: RowGoods[] = [];
+  const goodsContext = captured
+    ? await goodsMoney(context.connection, company, header)
+    : null;
 
   // 2 (sales) / 4 (purchase). The tax rows.
   // With discount accounting the sales invoice books the discount to its own account, so income and tax keep the amounts before the
@@ -575,6 +627,26 @@ export async function buildInvoiceLines(
         : money(row.baseAmount)
       : money(row.baseNetAmount);
     const amount = money(atInvoiceRate + shareOf(row));
+    if (goodsContext) {
+      const goods = rowGoods(
+        goodsContext,
+        header,
+        row,
+        bookingAccount(row),
+        amount,
+      );
+      goodsOf.push(goods);
+      itemLines.push(
+        ...goodsLines(goods.goods, goodsContext, {
+          financeBook: text(row.financeBook),
+          costCenter: text(row.costCenter) ?? centre,
+          voucherDetailNo: text(row.id),
+          ...carry(row, 'rowOrHead'),
+          remarks,
+        }),
+      );
+      continue;
+    }
     if (!amount) continue;
     const docAmount = bookDiscount
       ? distributed
@@ -594,6 +666,14 @@ export async function buildInvoiceLines(
       remarks,
     });
   }
+  if (goodsContext)
+    reduceTaxLines(
+      taxLines,
+      goodsOf.flatMap((row) => row.taxAway),
+      precision,
+      goodsContext.rate,
+      docPrecision,
+    );
   // The order of the two composers: sales taxes then income, purchase expense then taxes.
   if (sales) out.push(...taxLines, ...itemLines);
   else out.push(...itemLines);
@@ -608,6 +688,7 @@ export async function buildInvoiceLines(
           row,
           index,
           goodsAccount: bookingAccount(row),
+          costEntered: captured,
           shared: {
             costCenter: text(row.costCenter) ?? centre,
             voucherDetailNo: text(row.id),
@@ -712,6 +793,9 @@ export async function buildInvoiceLines(
         });
     }
   }
+
+  if (captured)
+    splitDebt(out, partyLines, goodsOf, partyCurrency === currency, precision);
 
   // 7 (purchase). Paying at once: Nợ phải trả / Có tiền.
   if (

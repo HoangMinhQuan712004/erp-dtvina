@@ -11,9 +11,11 @@ import * as stockCore from './stock-core/en-US.js';
 import { features } from './features/en-US.js';
 import { purchasing } from './purchasing/en-US.js';
 import * as purchasingDocuments from './purchasing-documents/en-US.js';
+import * as purchasingInvoices from './purchasing-invoices/en-US.js';
 import { stockUi } from './stock-ui/en-US.js';
 import { stockVouchers } from './stock-vouchers/en-US.js';
 import { stockReports } from './stock-reports/en-US.js';
+import { purchasingPay } from './purchasing-pay/en-US.js';
 import { purchasingScreens } from './purchasing-screens/en-US.js';
 import { stockScreens } from './stock-screens/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
@@ -67,6 +69,7 @@ import * as listToolbar from './list-toolbar/en-US.js';
 import * as catalogList from './catalog-list/en-US.js';
 import { catalogWords } from './catalog-words/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
+import * as fxBooks from './fx-books/en-US.js';
 import * as printWords from './print/en-US.js';
 import { moduleMap } from './module-map/en-US.js';
 import { ownPages, pageTabs } from './cai-dat-gon/en-US.js';
@@ -283,6 +286,7 @@ const enUS = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  purchasingPay,
   purchasingScreens,
   stockScreens,
   stockUi,
@@ -934,6 +938,7 @@ const enUS = {
   auditBooks: accountingB16P2.auditBooks,
   analysis: accountingB16P2.analysis,
   accountingReports: accountingReports.messages,
+  fxBooks: fxBooks.messages,
   addE2: accountingAddE2.addE2,
   accountingDocument: {
     ledger: {
@@ -1084,7 +1089,7 @@ const enUS = {
       },
       purchasing: {
         title: 'Buying',
-        description: 'Suppliers and supplier groups.',
+        description: 'Orders, receipts, invoices, payments and supplier debts.',
       },
     },
     ...accountingDimension.catalogScreens,
@@ -1766,6 +1771,8 @@ const enUS = {
       dilutiveAdjustment: 'Adjustment to the profit for diluted earnings',
       autoCreated: 'Created automatically',
       paymentTerms: 'Payment terms template',
+      debtInCurrency: 'Outstanding {{currency}}',
+      debtTotal: 'Outstanding in VND',
       releaseDate: 'Held until',
       isFrozen: 'Frozen',
       relatedParty: 'Related party',
@@ -2326,6 +2333,7 @@ const enUS = {
       ...stockCore.errors,
       ...purchasing.errors,
       ...purchasingDocuments.errors,
+      ...purchasingInvoices.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -2721,6 +2729,8 @@ const enUS = {
       GROUP_NOT_EDITABLE:
         'Editing this field needs its information group at "View and edit".',
       FIELD_NOT_ALLOWED: 'This field cannot be used.',
+      FOREIGN_CURRENCY_OFF:
+        'The company does not deal in foreign currencies: use the company currency.',
       INVALID_VALUE: 'The value is not valid.',
       NOT_EDITABLE:
         'Only a draft or returned document can be edited or deleted.',
@@ -3614,6 +3624,7 @@ const enUS = {
         isCashOrNonTradeDiscount: 'Cash or non-trade discount',
         isDebitNote: 'Debit note',
         isOpening: 'Opening entry',
+        cashConfirmed: 'Cash payment confirmed',
         isPaid: 'Paid now',
         isReturn: 'Return',
         isImport: 'Imported goods',
@@ -3660,6 +3671,7 @@ const enUS = {
         returnAgainst: 'Return against',
         ...accountingB14.invoiceFields,
         ...catalogMasters.invoiceFields,
+        ...purchasingInvoices.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
         ...accountingB20Ui.invoiceFields,
@@ -3789,6 +3801,10 @@ const enUS = {
         chequeNo: 'Bank document number',
         chequeDate: 'Bank document date',
         expectedDeliveryDate: 'Expected delivery date',
+        paymentSource: 'Paid from',
+        purchaseDiscount: 'Settlement discount',
+        cashWarning: 'Cash payment confirmed',
+        payeeName: 'Received by',
         remarks: 'Remarks',
         bank: 'Bank',
         bankAccountNo: 'Bank account number',

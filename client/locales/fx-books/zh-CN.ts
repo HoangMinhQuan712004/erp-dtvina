@@ -1,0 +1,32 @@
+/** The books of settlements in a foreign currency (S32-DN, S33-DN, S13-DNN, S14-DNN). */
+export const messages = {
+  party: { menu: '客户、供应商外币账', title: '外币购销往来结算明细账' },
+  payment: { menu: '外币结算登记簿', title: '外币结算登记簿' },
+  filters: {
+    partyType: '往来类型',
+    anyPartyType: '全部类型',
+    anyParty: '全部往来单位',
+    currency: '币种',
+    anyCurrency: '全部币种',
+    book: '账簿',
+  },
+  partyTypes: { customer: '客户', supplier: '供应商' },
+  col: {
+    postingDate: '记账日期',
+    voucher: '凭证',
+    voucherNumber: '编号',
+    voucherDate: '日期',
+    remarks: '摘要',
+    counter: '对方科目',
+    rate: '汇率',
+    discountDate: '折扣期限',
+    moved: '发生额',
+    balance: '余额',
+    fx: '原币',
+    base: '折合越南盾',
+  },
+  opening: '期初余额',
+  total: '发生额合计',
+  closing: '期末余额',
+  empty: '本期没有外币往来',
+};

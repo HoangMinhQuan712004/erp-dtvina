@@ -9,7 +9,7 @@ import {
   useCan,
 } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleCheck, Info, Link2, Lock } from 'lucide-react';
+import { CircleCheck, Coins, Info, Link2, Lock } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 import { cn } from 'cn';
@@ -248,6 +248,45 @@ export default function FeaturesPage(): ReactElement {
                     busy={busy}
                     onSwitch={ask}
                   />
+                ))}
+              {/* A small item of no one subsystem (foreign currencies): a line of its own, whatever is off. */}
+              {view.items
+                .filter(
+                  (item) =>
+                    item.kind === 'item' &&
+                    !item.parent &&
+                    !item.lockedByCeiling,
+                )
+                .map((item) => (
+                  <section
+                    key={item.key}
+                    aria-label={t(titleKey(item.key))}
+                    data-slot={`feature-${item.key}`}
+                    className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 lg:grid-cols-[auto_minmax(0,1fr)_14rem_8rem]'
+                  >
+                    <IconTile
+                      icon={Coins}
+                      tone={TONES_OF[item.key]}
+                      size={32}
+                      className={item.enabled ? undefined : 'opacity-60'}
+                    />
+                    <div className='min-w-0'>
+                      <h2 className='text-sm font-semibold'>
+                        {t(titleKey(item.key))}
+                      </h2>
+                      <p className='text-13 text-muted-foreground'>
+                        {t(`features.parts.${item.key}`)}
+                      </p>
+                    </div>
+                    <span className='max-lg:hidden' />
+                    <Control
+                      item={item}
+                      name={t(titleKey(item.key))}
+                      mayChange={mayChange}
+                      busy={busy}
+                      onSwitch={ask}
+                    />
+                  </section>
                 ))}
             </div>
           </TabsContent>
