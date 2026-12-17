@@ -27,6 +27,67 @@ const CHARTS = [
     sub: 'homeSetup.form.tt133Sub',
   },
 ] as const;
+/** The methods of valuation a company may start with (server/accounting/setup.ts), the one chosen for you first. */
+const VALUATION = [
+  ['FIFO', 'fifo'],
+  ['Moving Average', 'moving'],
+  ['Weighted Average (Period)', 'period'],
+  ['Specific Identification', 'specific'],
+] as const;
+const VAT = [
+  ['deduction', 'deduction'],
+  ['direct', 'direct'],
+] as const;
+
+/** One question of the setup with every answer open and a line saying when it fits. */
+function Choices({
+  id,
+  label,
+  hint,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly hint?: string;
+  readonly value: string;
+  readonly options: readonly {
+    readonly value: string;
+    readonly title: string;
+    readonly sub: string;
+  }[];
+  readonly disabled: boolean;
+  readonly onChange: (value: string) => void;
+}): ReactElement {
+  return (
+    <FormField id={id} label={label} required hint={hint}>
+      <RadioGroup
+        id={id}
+        aria-label={label}
+        className='grid gap-2 sm:grid-cols-2'
+        value={value}
+        disabled={disabled}
+        onValueChange={(next) => onChange(String(next))}
+      >
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className='flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 text-13 transition-colors hover:bg-hover has-data-checked:border-primary has-data-checked:bg-primary/5'
+          >
+            <RadioGroupItem value={option.value} className='mt-0.5' />
+            <span className='grid min-w-0'>
+              <b className='font-semibold'>{option.title}</b>
+              <span className='text-muted-foreground'>{option.sub}</span>
+            </span>
+          </label>
+        ))}
+      </RadioGroup>
+    </FormField>
+  );
+}
+
 /** Circular 99/2025 applies to fiscal years starting on or after this day (the server checks the same). */
 const TT99_FIRST_DAY = '2026-01-01';
 
@@ -40,7 +101,7 @@ const FIELD_OF: Readonly<Record<string, Field>> = {
 };
 
 /**
- * The declaration a new installation starts with: four fields, one button, and the server does the rest. What is already
+ * The declaration a new installation starts with: a few fields and the two choices that are hard to change later, one button, and the server does the rest. What is already
  * there (a loaded chart, a fiscal year) is shown and cannot be changed here.
  */
 export function SetupForm({
@@ -66,6 +127,9 @@ export function SetupForm({
   const [pickedStart, setPickedStart] = useState(
     () => `${new Date().getFullYear()}-01-01`,
   );
+  const noStock = useFeatureOff('stock');
+  const [valuationMethod, setValuationMethod] = useState<string>('FIFO');
+  const [vatMethod, setVatMethod] = useState<string>('deduction');
   const [problems, setProblems] = useState<Partial<Record<Field, string>>>({});
   const [failure, setFailure] = useState<string>();
 
@@ -103,6 +167,8 @@ export function SetupForm({
       companyName: companyName.trim(),
       taxId: taxId.trim() || null,
       ...(noAccounting ? {} : { chart: chart || null, fiscalYearStart: start }),
+      ...(noStock ? {} : { valuationMethod }),
+      vatMethod,
     };
     try {
       const answer = await submission.run(body, (key, signal, input) =>
@@ -306,6 +372,33 @@ export function SetupForm({
             </FormField>
           </>
         )}
+        {noStock ? null : (
+          <Choices
+            id='setup-valuation'
+            label={t('homeSetup.form.valuation')}
+            hint={t('homeSetup.form.valuationHint')}
+            value={valuationMethod}
+            disabled={busy}
+            onChange={setValuationMethod}
+            options={VALUATION.map(([value, key]) => ({
+              value,
+              title: t(`homeSetup.form.valuationOptions.${key}`),
+              sub: t(`homeSetup.form.valuationOptions.${key}Sub`),
+            }))}
+          />
+        )}
+        <Choices
+          id='setup-vat'
+          label={t('homeSetup.form.vat')}
+          value={vatMethod}
+          disabled={busy}
+          onChange={setVatMethod}
+          options={VAT.map(([value, key]) => ({
+            value,
+            title: t(`homeSetup.form.vatOptions.${key}`),
+            sub: t(`homeSetup.form.vatOptions.${key}Sub`),
+          }))}
+        />
         {failure ? (
           <Alert variant='destructive'>
             <CircleAlert />

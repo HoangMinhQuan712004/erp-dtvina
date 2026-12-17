@@ -161,6 +161,7 @@ export const messages = {
     advance: '已核销预付款',
     writeOff: '尾数核销',
     paid: '当场已付',
+    waiting: '待调整',
     settled: '已收付款',
     outstanding: '未付金额',
   },

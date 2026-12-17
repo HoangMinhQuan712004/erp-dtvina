@@ -7,6 +7,7 @@ import {
 import type { ProcessRule } from '../process/declaration.js';
 import { namedByName } from '../documents/naming.js';
 import { toPostingLines, buildStockGl } from './gl.js';
+import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
 
 /**
  * The vouchers of stock (K2s; docs/design/kho-fields/k2-chung-tu.md): the stock entry (Phiếu kho: nhập, xuất, chuyển), the stock
@@ -34,20 +35,34 @@ export const STOCK_RECONCILIATION_ITEMS_COLLECTION = 'stockReconciliationItems';
 export const STOCK_SUBSYSTEM = 'stock';
 
 /** Nhập kho, Xuất kho, Chuyển kho: the three purposes of K2 (k2-chung-tu.md 1.1). */
-export const ENTRY_PURPOSES = ['materialReceipt', 'materialIssue', 'materialTransfer'] as const;
+export const ENTRY_PURPOSES = [
+  'materialReceipt',
+  'materialIssue',
+  'materialTransfer',
+] as const;
 export type EntryPurpose = (typeof ENTRY_PURPOSES)[number];
 /** Kiểm kê and Tồn đầu kỳ; `adjustmentEntry` is K3. */
-export const RECONCILIATION_PURPOSES = ['stockReconciliation', 'openingStock'] as const;
+export const RECONCILIATION_PURPOSES = [
+  'stockReconciliation',
+  'openingStock',
+] as const;
 export type ReconciliationPurpose = (typeof RECONCILIATION_PURPOSES)[number];
 /** What a transfer through the transit warehouse says of itself. */
-export const TRANSIT_STATUSES = ['inTransit', 'partlyReceived', 'received'] as const;
+export const TRANSIT_STATUSES = [
+  'inTransit',
+  'partlyReceived',
+  'received',
+] as const;
 export type TransitStatus = (typeof TRANSIT_STATUSES)[number];
 
 const decimal = [21, 9] as const;
 
 const named =
   (ns: string) =>
-  (name: string, definition: Omit<DocumentFieldDefinition, 'title'>): DocumentFieldDefinition => ({
+  (
+    name: string,
+    definition: Omit<DocumentFieldDefinition, 'title'>,
+  ): DocumentFieldDefinition => ({
     ...definition,
     title: `stockVouchers.${ns}.fields.${name}`,
   });
@@ -60,7 +75,10 @@ const choiceOf = (
 ): DocumentFieldDefinition =>
   named(ns)(name, {
     type: 'choice',
-    options: values.map((value) => ({ value, title: `stockVouchers.options.${name}.${value}` })),
+    options: values.map((value) => ({
+      value,
+      title: `stockVouchers.options.${name}.${value}`,
+    })),
     filterable: true,
     ...options,
   });
@@ -69,7 +87,11 @@ const entryField = named('stockEntry');
 const entryLink = (
   name: string,
   catalog: string,
-  options: { readonly required?: boolean; readonly filterable?: boolean; readonly pickWhere?: Readonly<Record<string, never>> } = {},
+  options: {
+    readonly required?: boolean;
+    readonly filterable?: boolean;
+    readonly pickWhere?: Readonly<Record<string, never>>;
+  } = {},
 ): DocumentFieldDefinition =>
   entryField(name, {
     type: 'catalog',
@@ -81,7 +103,11 @@ const entryMoney = (name: string): DocumentFieldDefinition =>
   entryField(name, { type: 'decimal', digits: decimal });
 
 const lineField = named('stockEntryItem');
-const lineLink = (name: string, catalog: string, filterable = true): DocumentFieldDefinition =>
+const lineLink = (
+  name: string,
+  catalog: string,
+  filterable = true,
+): DocumentFieldDefinition =>
   lineField(name, { type: 'catalog', catalog, filterable });
 const lineMoney = (name: string): DocumentFieldDefinition =>
   lineField(name, { type: 'decimal', digits: decimal });
@@ -97,7 +123,11 @@ const reconLineMoney = (name: string): DocumentFieldDefinition =>
 const needsRows =
   (line: string, message: string): ProcessRule =>
   async ({ lineCount }) =>
-    (await lineCount(line)) > 0 || { code: 'ACCOUNTING_STOCK_EMPTY', field: 'lines', message };
+    (await lineCount(line)) > 0 || {
+      code: 'ACCOUNTING_STOCK_EMPTY',
+      field: 'lines',
+      message,
+    };
 
 /** The posting path reads the entries the stock rows of the voucher make (gl.ts); nothing here works a number out. */
 const accountingOf = (
@@ -107,7 +137,12 @@ const accountingOf = (
   // A difference of half a unit is the round-off of the money, as the invoices say.
   balanceAllowance: 'half',
   build: async (context) =>
-    toPostingLines(await buildStockGl(context.connection, { type, id: String(context.record.id) })),
+    toPostingLines(
+      await buildStockGl(context.connection, {
+        type,
+        id: String(context.record.id),
+      }),
+    ),
 });
 
 /** stock_entry_type.json. A catalog named by its name; `isStandard` is made by the migration and never written by a client. */
@@ -123,13 +158,26 @@ const stockEntryType = (): DocumentTypeDefinition => {
     // stock_entry_type.json has no `disabled` box.
     canDisable: false,
     fields: {
-      name: f('name', { type: 'string', required: true, searchable: true, filterable: true }),
+      name: f('name', {
+        type: 'string',
+        required: true,
+        searchable: true,
+        filterable: true,
+      }),
       purpose: choiceOf('stockEntryType', 'purpose', ENTRY_PURPOSES, {
         default: 'materialIssue',
         required: true,
       }),
-      addToTransit: f('addToTransit', { type: 'boolean', default: false, filterable: true }),
-      isStandard: f('isStandard', { type: 'boolean', default: false, filterable: true }),
+      addToTransit: f('addToTransit', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+      isStandard: f('isStandard', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
       expenseAccount: f('expenseAccount', {
         type: 'catalog',
         catalog: 'account',
@@ -147,29 +195,59 @@ const stockEntry = (): DocumentTypeDefinition => ({
   kind: 'document',
   title: 'stockVouchers.stockEntry.title',
   subsystem: STOCK_SUBSYSTEM,
+  sources: [MATERIAL_REQUEST],
   // PNK, PXK and PCK by purpose (the patterns of the migration); this default is the one no condition meets. Counted again each year, dated
   // by the posting date.
-  numbering: { pattern: 'PK-{YYYY}-{#####}', reset: 'year', dateField: 'postingDate' },
+  numbering: {
+    pattern: 'PK-{YYYY}-{#####}',
+    reset: 'year',
+    dateField: 'postingDate',
+  },
   fields: {
-    stockEntryType: entryLink('stockEntryType', STOCK_ENTRY_TYPE, { required: true }),
-    purpose: choiceOf('stockEntry', 'purpose', ENTRY_PURPOSES, { default: 'materialIssue' }),
-    outgoingStockEntry: entryField('outgoingStockEntry', { type: 'string', maxLength: 64, filterable: true }),
-    postingDate: entryField('postingDate', { type: 'date', required: true, filterable: true }),
+    stockEntryType: entryLink('stockEntryType', STOCK_ENTRY_TYPE, {
+      required: true,
+    }),
+    purpose: choiceOf('stockEntry', 'purpose', ENTRY_PURPOSES, {
+      default: 'materialIssue',
+    }),
+    outgoingStockEntry: entryField('outgoingStockEntry', {
+      type: 'string',
+      maxLength: 64,
+      filterable: true,
+    }),
+    postingDate: entryField('postingDate', {
+      type: 'date',
+      required: true,
+      filterable: true,
+    }),
     postingTime: entryField('postingTime', { type: 'string', maxLength: 8 }),
-    setPostingTime: entryField('setPostingTime', { type: 'boolean', default: false }),
+    setPostingTime: entryField('setPostingTime', {
+      type: 'boolean',
+      default: false,
+    }),
     fromWarehouse: entryLink('fromWarehouse', 'warehouse'),
     toWarehouse: entryLink('toWarehouse', 'warehouse'),
     totalIncomingValue: entryMoney('totalIncomingValue'),
     totalOutgoingValue: entryMoney('totalOutgoingValue'),
     valueDifference: entryMoney('valueDifference'),
     totalAdditionalCosts: entryMoney('totalAdditionalCosts'),
-    isOpening: entryField('isOpening', { type: 'boolean', default: false, filterable: true }),
+    isOpening: entryField('isOpening', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
     project: entryLink('project', 'project'),
     remarks: entryField('remarks', { type: 'text', searchable: true }),
-    perTransferred: entryField('perTransferred', { type: 'decimal', digits: [7, 2] }),
+    perTransferred: entryField('perTransferred', {
+      type: 'decimal',
+      digits: [7, 2],
+    }),
     transitStatus: choiceOf('stockEntry', 'transitStatus', TRANSIT_STATUSES),
     totalAmount: entryMoney('totalAmount'),
-    addToTransit: entryField('addToTransit', { type: 'boolean', default: false }),
+    addToTransit: entryField('addToTransit', {
+      type: 'boolean',
+      default: false,
+    }),
     costCenter: entryLink('costCenter', 'costCenter'),
   },
   lines: [
@@ -195,15 +273,34 @@ const stockEntry = (): DocumentTypeDefinition => ({
         transferQty: lineMoney('transferQty'),
         expenseAccount: lineLink('expenseAccount', 'account'),
         costCenter: lineLink('costCenter', 'costCenter'),
-        allowZeroValuationRate: lineField('allowZeroValuationRate', { type: 'boolean', default: false }),
+        allowZeroValuationRate: lineField('allowZeroValuationRate', {
+          type: 'boolean',
+          default: false,
+        }),
         actualQty: lineMoney('actualQty'),
-        againstStockEntry: lineField('againstStockEntry', { type: 'string', maxLength: 64 }),
+        againstStockEntry: lineField('againstStockEntry', {
+          type: 'string',
+          maxLength: 64,
+        }),
         steDetail: lineField('steDetail', { type: 'string', maxLength: 64 }),
         transferredQty: lineMoney('transferredQty'),
         itemGroup: lineField('itemGroup', { type: 'string', maxLength: 255 }),
         // K1c: the batch of the line, a number the person writes (a receipt makes the batch) or picks from the batches with stock.
-        batchNo: lineField('batchNo', { type: 'string', maxLength: 140, filterable: true }),
+        batchNo: lineField('batchNo', {
+          type: 'string',
+          maxLength: 140,
+          filterable: true,
+        }),
         project: lineLink('project', 'project'),
+        // The request line this row was made from (dot-3 1.3).
+        materialRequest: lineField('materialRequest', {
+          type: 'string',
+          maxLength: 64,
+        }),
+        materialRequestItem: lineField('materialRequestItem', {
+          type: 'string',
+          maxLength: 64,
+        }),
       },
     },
     {
@@ -211,24 +308,42 @@ const stockEntry = (): DocumentTypeDefinition => ({
       collection: STOCK_ENTRY_COSTS_COLLECTION,
       title: 'stockVouchers.stockEntry.lines.additionalCosts',
       fields: {
-        description: named('stockEntryCost')('description', { type: 'text', required: true }),
-        amount: named('stockEntryCost')('amount', { type: 'decimal', digits: decimal, required: true }),
+        description: named('stockEntryCost')('description', {
+          type: 'text',
+          required: true,
+        }),
+        amount: named('stockEntryCost')('amount', {
+          type: 'decimal',
+          digits: decimal,
+          required: true,
+        }),
         expenseAccount: named('stockEntryCost')('expenseAccount', {
           type: 'catalog',
           catalog: 'account',
           filterable: true,
         }),
-        baseAmount: named('stockEntryCost')('baseAmount', { type: 'decimal', digits: decimal }),
+        baseAmount: named('stockEntryCost')('baseAmount', {
+          type: 'decimal',
+          digits: decimal,
+        }),
         costCenter: named('stockEntryCost')('costCenter', {
           type: 'catalog',
           catalog: 'costCenter',
           filterable: true,
         }),
-        project: named('stockEntryCost')('project', { type: 'catalog', catalog: 'project', filterable: true }),
+        project: named('stockEntryCost')('project', {
+          type: 'catalog',
+          catalog: 'project',
+          filterable: true,
+        }),
       },
     },
   ],
-  process: { rules: { submit: needsRows(STOCK_ENTRY_ITEMS, 'A stock entry has no rows.') } },
+  process: {
+    rules: {
+      submit: needsRows(STOCK_ENTRY_ITEMS, 'A stock entry has no rows.'),
+    },
+  },
   accounting: accountingOf(STOCK_ENTRY),
 });
 
@@ -239,20 +354,56 @@ const stockReconciliation = (): DocumentTypeDefinition => ({
   title: 'stockVouchers.stockReconciliation.title',
   subsystem: STOCK_SUBSYSTEM,
   // KK for the two purposes: an opening stock takes the number of the count (decision of the coordinator 2026-12-15).
-  numbering: { pattern: 'KK-{YYYY}-{#####}', reset: 'year', dateField: 'postingDate' },
+  numbering: {
+    pattern: 'KK-{YYYY}-{#####}',
+    reset: 'year',
+    dateField: 'postingDate',
+  },
   fields: {
-    purpose: choiceOf('stockReconciliation', 'purpose', RECONCILIATION_PURPOSES, {
-      default: 'stockReconciliation',
+    purpose: choiceOf(
+      'stockReconciliation',
+      'purpose',
+      RECONCILIATION_PURPOSES,
+      {
+        default: 'stockReconciliation',
+        required: true,
+      },
+    ),
+    postingDate: reconField('postingDate', {
+      type: 'date',
       required: true,
+      filterable: true,
     }),
-    postingDate: reconField('postingDate', { type: 'date', required: true, filterable: true }),
     postingTime: reconField('postingTime', { type: 'string', maxLength: 8 }),
-    setPostingTime: reconField('setPostingTime', { type: 'boolean', default: false }),
-    setWarehouse: reconField('setWarehouse', { type: 'catalog', catalog: 'warehouse', filterable: true }),
-    expenseAccount: reconField('expenseAccount', { type: 'catalog', catalog: 'account', filterable: true }),
-    shortageAccount: reconField('shortageAccount', { type: 'catalog', catalog: 'account', filterable: true }),
-    surplusAccount: reconField('surplusAccount', { type: 'catalog', catalog: 'account', filterable: true }),
-    costCenter: reconField('costCenter', { type: 'catalog', catalog: 'costCenter', filterable: true }),
+    setPostingTime: reconField('setPostingTime', {
+      type: 'boolean',
+      default: false,
+    }),
+    setWarehouse: reconField('setWarehouse', {
+      type: 'catalog',
+      catalog: 'warehouse',
+      filterable: true,
+    }),
+    expenseAccount: reconField('expenseAccount', {
+      type: 'catalog',
+      catalog: 'account',
+      filterable: true,
+    }),
+    shortageAccount: reconField('shortageAccount', {
+      type: 'catalog',
+      catalog: 'account',
+      filterable: true,
+    }),
+    surplusAccount: reconField('surplusAccount', {
+      type: 'catalog',
+      catalog: 'account',
+      filterable: true,
+    }),
+    costCenter: reconField('costCenter', {
+      type: 'catalog',
+      catalog: 'costCenter',
+      filterable: true,
+    }),
     differenceAmount: reconMoney('differenceAmount'),
     remarks: reconField('remarks', { type: 'text', searchable: true }),
   },
@@ -262,24 +413,53 @@ const stockReconciliation = (): DocumentTypeDefinition => ({
       collection: STOCK_RECONCILIATION_ITEMS_COLLECTION,
       title: 'stockVouchers.stockReconciliation.lines.items',
       fields: {
-        itemCode: reconLineField('itemCode', { type: 'catalog', catalog: 'item', filterable: true }),
-        itemName: reconLineField('itemName', { type: 'string', maxLength: 255 }),
-        warehouse: reconLineField('warehouse', { type: 'catalog', catalog: 'warehouse', filterable: true }),
+        itemCode: reconLineField('itemCode', {
+          type: 'catalog',
+          catalog: 'item',
+          filterable: true,
+        }),
+        itemName: reconLineField('itemName', {
+          type: 'string',
+          maxLength: 255,
+        }),
+        warehouse: reconLineField('warehouse', {
+          type: 'catalog',
+          catalog: 'warehouse',
+          filterable: true,
+        }),
         qty: reconLineMoney('qty'),
-        stockUom: reconLineField('stockUom', { type: 'catalog', catalog: 'uom', filterable: true }),
+        stockUom: reconLineField('stockUom', {
+          type: 'catalog',
+          catalog: 'uom',
+          filterable: true,
+        }),
         valuationRate: reconLineMoney('valuationRate'),
         amount: reconLineMoney('amount'),
         currentQty: reconLineMoney('currentQty'),
         currentValuationRate: reconLineMoney('currentValuationRate'),
         currentAmount: reconLineMoney('currentAmount'),
         amountDifference: reconLineMoney('amountDifference'),
-        allowZeroValuationRate: reconLineField('allowZeroValuationRate', { type: 'boolean', default: false }),
-        itemGroup: reconLineField('itemGroup', { type: 'string', maxLength: 255 }),
-        batchNo: reconLineField('batchNo', { type: 'string', maxLength: 140, filterable: true }),
+        allowZeroValuationRate: reconLineField('allowZeroValuationRate', {
+          type: 'boolean',
+          default: false,
+        }),
+        itemGroup: reconLineField('itemGroup', {
+          type: 'string',
+          maxLength: 255,
+        }),
+        batchNo: reconLineField('batchNo', {
+          type: 'string',
+          maxLength: 140,
+          filterable: true,
+        }),
       },
     },
   ],
-  process: { rules: { submit: needsRows(STOCK_RECONCILIATION_ITEMS, 'A count has no rows.') } },
+  process: {
+    rules: {
+      submit: needsRows(STOCK_RECONCILIATION_ITEMS, 'A count has no rows.'),
+    },
+  },
   accounting: accountingOf(STOCK_RECONCILIATION),
 });
 

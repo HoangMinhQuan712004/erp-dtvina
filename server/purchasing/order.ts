@@ -28,6 +28,7 @@ import {
   type PurchasingDeps,
   type Row,
 } from './shared.js';
+import { assertLinkedLines, dropUnlinkedOrder } from './request-links.js';
 
 /** The rules of the purchase order (docs/design/mua-hang-fields/dot-1-don-va-nhan.md, mục 1 và 2). */
 
@@ -399,6 +400,7 @@ export function orderRules(deps: PurchasingDeps): DocumentRules {
         values.taxesAndCharges !== before?.taxesAndCharges;
       const taxes = lines?.taxes ?? (retaken ? [] : (stored?.taxes ?? []));
       const built = await buildOrder(tx, deps, header, items, taxes);
+      await assertLinkedLines(tx, built.items, 'purchase');
       Object.assign(values, built.header);
       replaceLines('items', built.items.map(withoutKeys));
       replaceLines('taxes', built.taxes.map(withoutKeys));
@@ -411,6 +413,10 @@ export function orderRules(deps: PurchasingDeps): DocumentRules {
     beforeCreate: (_context, values) => {
       values.transactionDate ??= today();
       return Promise.resolve();
+    },
+    // "Nhân bản" keeps the line's columns and not the link to the request.
+    afterCreate: async ({ tx }, { id }) => {
+      await dropUnlinkedOrder(tx, id);
     },
   };
 }

@@ -103,6 +103,8 @@ const itemFields = {
   purchaseOrderItem: '订单行',
   purchaseInvoice: '采购发票',
   purchaseInvoiceItem: '发票行',
+  materialRequest: '物料申请',
+  materialRequestItem: '申请行',
   transitAmount: '在途货物价值',
   taxShares: '按行税额',
 };
@@ -145,9 +147,151 @@ export const errors = {
   PURCHASING_PAY_NOTHING: '没有可支付的款项。',
   PURCHASING_PAY_SOURCE: '请选择现金或银行账户。',
   PURCHASING_PAY_OVER: '支付金额超过 {{number}} 的未付金额。',
+  PURCHASING_MR_NO_ITEMS: '申请没有明细行。',
+  PURCHASING_MR_QTY: '{{item}}:数量必须大于 0。',
+  PURCHASING_MR_SCHEDULE_DATE: '{{item}}:需求日期不能早于申请日期。',
+  PURCHASING_MR_WAREHOUSE: '请选择 {{item}} 的仓库。',
+  PURCHASING_MR_SAME_WAREHOUSE: '{{item}}:调出与调入仓库必须不同。',
+  PURCHASING_MR_ITEM_PURPOSE: '{{item}} 未标记为采购物料。',
+  PURCHASING_MR_ITEM_STOCK: '{{item}} 不做库存管理。',
+  PURCHASING_MR_PURPOSE_STOCK: '库存已关闭,只能填写采购申请。',
+  PURCHASING_MR_LINK: '该行与申请 {{number}} 不符。',
+  PURCHASING_MR_HAS_DOCUMENTS: '无法作废:申请已有 {{list}}。请先作废这些单据。',
+  PURCHASING_MR_CLOSED: '申请 {{number}} 已关闭。',
+  PURCHASING_MR_NOT_APPROVED: '申请 {{number}} 未审批或已作废。',
+  PURCHASING_MR_OVER_ISSUE: '{{item}}:出库 {{qty}},申请只剩 {{remaining}}。',
+  PURCHASING_MR_NO_SUPPLIER: '{{item}}:请选择供应商。',
+  PURCHASING_MR_NOTHING_LEFT: '各行均已订足。',
+  PURCHASING_PO_OVER_REQUEST: '{{item}}:订购 {{qty}},申请只剩 {{remaining}}。',
+  PURCHASING_REORDER_WAREHOUSE: '请选择补货入库仓库。',
+  PURCHASING_REORDER_DUPLICATE: '仓库 {{warehouse}} 已有该类型的补货点。',
+  PURCHASING_REORDER_QTY_REQUIRED: '请填写每次订购量。',
+  PURCHASING_REORDER_GROUP: '仓库组必须包含补货入库仓库。',
+  PURCHASING_REORDER_FROM: '请选择与入库仓库不同的调出仓库。',
 };
 
 export const purchasingDocs = {
+  request: {
+    title: '物料申请',
+    fields: {
+      purpose: '用途',
+      transactionDate: '申请日期',
+      scheduleDate: '需求日期',
+      setWarehouse: '入库仓库',
+      setFromWarehouse: '调出仓库',
+      itemSummary: '所需物料',
+      autoReorder: '系统自动生成',
+      reorderKey: '补货键',
+      remarks: '备注',
+      progressOrdered: '已订购 (%)',
+      progressReceived: '已到货 (%)',
+    },
+    lines: {
+      items: '所需物料',
+    },
+    parts: {
+      ordered: '订购',
+      received: '到货',
+    },
+    stages: {
+      purchase: {
+        draft: '草稿',
+        review: '待审批',
+        returned: '已退回',
+        cancelled: '已取消',
+        closed: '已关闭',
+        paused: '已暂停',
+        waiting: '待下单',
+        partly: '部分下单',
+        awaiting: '已下单，待到货',
+        done: '已收齐',
+      },
+      transfer: {
+        draft: '草稿',
+        review: '待审批',
+        returned: '已退回',
+        cancelled: '已取消',
+        closed: '已关闭',
+        paused: '已暂停',
+        waiting: '待调拨',
+        partly: '部分调拨',
+        awaiting: '已发出，待接收',
+        done: '已收齐',
+      },
+      issue: {
+        draft: '草稿',
+        review: '待审批',
+        returned: '已退回',
+        cancelled: '已取消',
+        closed: '已关闭',
+        paused: '已暂停',
+        waiting: '待领用',
+        partly: '部分领用',
+        awaiting: '已发出，待接收',
+        done: '已发齐',
+      },
+    },
+    locks: {
+      notApproved: '申请尚未审批',
+      closed: '申请已关闭',
+      nothingLeft: '没有可处理的数量',
+      noSupplier: '有明细未选供应商',
+      noPermission: '您没有权限',
+    },
+  },
+  requestItem: {
+    fields: {
+      itemCode: '物料',
+      itemName: '物料名称',
+      description: '说明',
+      itemGroup: '物料组',
+      qty: '数量',
+      uom: '单位',
+      conversionFactor: '换算系数',
+      stockUom: '库存单位',
+      stockQty: '库存单位数量',
+      warehouse: '仓库',
+      fromWarehouse: '调出仓库',
+      scheduleDate: '需求日期',
+      supplier: '供应商',
+      onHandQty: '生成时库存',
+      reorderLevel: '补货点',
+      reorderQty: '每次订购量',
+      projectedQty: '生成时预计库存',
+      orderedQty: '已订购',
+      receivedQty: '已到货',
+      expenseAccount: '费用科目',
+      costCenter: '成本中心',
+      project: '项目',
+    },
+  },
+  reorderNotices: {
+    created: {
+      title: '系统已生成 {{count}} 份物料申请',
+      body: '{{list}}',
+    },
+    failed: {
+      title: '自动物料申请生成失败',
+      body: '{{list}}',
+    },
+  },
+  reorderTemplates: {
+    category: '采购',
+    created: {
+      name: '系统生成的补货申请',
+      trigger: '夜间补货生成了物料申请',
+      recipients: '库存设置中选定的角色,未选则为可审批物料申请的人',
+    },
+    failed: {
+      name: '补货失败',
+      trigger: '系统未能生成申请',
+      recipients: '库存设置的管理人',
+    },
+    variables: {
+      count: '数量',
+      list: '清单',
+    },
+  },
   order: {
     title: '采购订单',
     fields,
@@ -170,6 +314,11 @@ export const purchasingDocs = {
   },
   receiptItem: { fields: itemFields },
   options: {
+    purpose: {
+      purchase: '采购',
+      transfer: '调拨',
+      issue: '领用',
+    },
     surplusHandling: {
       buy: '追加采购',
       hold: '暂存待退',
@@ -181,4 +330,27 @@ export const purchasingDocs = {
     },
   },
   groups: { price: '价格' },
+};
+
+/** Fields the catalogs gained with requests and reordering (`catalogs.fields`, `catalogs.lines`). */
+export const catalogFields = {
+  contactPerson: '联系人',
+  idNumber: '身份证号',
+  leadTimeDays: '到货天数',
+  warehouseGroup: '按仓库组合计库存',
+  warehouse: '补货入库仓库',
+  reorderLevel: '补货点',
+  reorderQty: '每次订购量',
+  purpose: '申请类型',
+  fromWarehouse: '从仓库调出',
+};
+export const catalogLines = {
+  itemReorders: '缺货补货',
+};
+export const catalogOptions = {
+  purpose: {
+    purchase: '采购',
+    transfer: '调拨',
+    issue: '领用',
+  },
 };

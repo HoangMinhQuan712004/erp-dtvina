@@ -36,6 +36,10 @@ import {
   timeText,
   type Row,
 } from './voucher-common.js';
+import {
+  assertLinkedLines,
+  dropUnlinkedEntry,
+} from '../purchasing/request-links.js';
 
 /**
  * The stock entry (Phiếu kho, k2-chung-tu.md 1 to 4): what its rules fill in and check when it is saved, what it asks of the ledger when
@@ -45,7 +49,11 @@ import {
  * on a draft (the rate of an issue, the totals) are an estimate the approval writes over with the ledger's own.
  */
 
-const PURPOSES: readonly EntryPurpose[] = ['materialReceipt', 'materialIssue', 'materialTransfer'];
+const PURPOSES: readonly EntryPurpose[] = [
+  'materialReceipt',
+  'materialIssue',
+  'materialTransfer',
+];
 const asPurpose = (value: unknown): EntryPurpose | null =>
   PURPOSES.find((purpose) => purpose === value) ?? null;
 
@@ -55,9 +63,16 @@ interface EntryType {
   readonly expenseAccount: string | null;
 }
 
-async function readType(tx: DatabaseConnection, id: string | null): Promise<EntryType> {
+async function readType(
+  tx: DatabaseConnection,
+  id: string | null,
+): Promise<EntryType> {
   if (!id)
-    throw stockError('ACCOUNTING_STOCK_ENTRY_TYPE', 'The type of entry is required.', 'stockEntryType');
+    throw stockError(
+      'ACCOUNTING_STOCK_ENTRY_TYPE',
+      'The type of entry is required.',
+      'stockEntryType',
+    );
   const row = await tx.query
     .selectFrom('stockEntryTypes')
     .selectAll()
@@ -65,11 +80,23 @@ async function readType(tx: DatabaseConnection, id: string | null): Promise<Entr
     .executeTakeFirst<Row>();
   const purpose = asPurpose(row?.purpose);
   if (!row || !purpose)
-    throw stockError('ACCOUNTING_STOCK_ENTRY_TYPE', 'The type of entry does not exist.', 'stockEntryType');
-  return { purpose, addToTransit: flag(row.addToTransit), expenseAccount: text(row.expenseAccount) };
+    throw stockError(
+      'ACCOUNTING_STOCK_ENTRY_TYPE',
+      'The type of entry does not exist.',
+      'stockEntryType',
+    );
+  return {
+    purpose,
+    addToTransit: flag(row.addToTransit),
+    expenseAccount: text(row.expenseAccount),
+  };
 }
 
-const storedRows = (tx: DatabaseConnection, collection: string, id: string): Promise<Row[]> =>
+const storedRows = (
+  tx: DatabaseConnection,
+  collection: string,
+  id: string,
+): Promise<Row[]> =>
   tx.query
     .selectFrom(collection)
     .selectAll()
@@ -96,8 +123,14 @@ export function distributeCosts(
   const shares = basicAmounts.map((value) =>
     roundTo(sum ? (total * value) / sum : total / basicAmounts.length, places),
   );
-  const drift = roundTo(total - shares.reduce((all, value) => all + value, 0), places);
-  shares[shares.length - 1] = roundTo(shares[shares.length - 1] + drift, places);
+  const drift = roundTo(
+    total - shares.reduce((all, value) => all + value, 0),
+    places,
+  );
+  shares[shares.length - 1] = roundTo(
+    shares[shares.length - 1] + drift,
+    places,
+  );
   return shares;
 }
 
@@ -109,14 +142,15 @@ export async function estimatedRate(
   fallback: number,
 ): Promise<number> {
   const knex = await tx.client<Knex>();
-  const bin = (await knex('stock_bins')
+  const bin = await knex('stock_bins')
     .where({ item_code: itemCode, warehouse })
-    .first('valuation_rate', 'actual_qty'));
+    .first('valuation_rate', 'actual_qty');
   const rate = numberOf(bin?.valuation_rate);
   return rate > 0 ? rate : fallback;
 }
 
-const unitKey = (row: Row): string => `${text(row.itemCode) ?? ''}|${text(row.uom) ?? ''}`;
+const unitKey = (row: Row): string =>
+  `${text(row.itemCode) ?? ''}|${text(row.uom) ?? ''}`;
 
 /**
  * The unit and factor a row is written in. The factor is captured when the row is first saved: the same item in the same unit keeps it
@@ -126,15 +160,28 @@ async function lineUnits(
   tx: DatabaseConnection,
   rows: readonly Row[],
   kept: readonly Row[],
-): Promise<{ readonly kept: ReadonlyMap<string, number>; readonly sources: ReadonlyMap<string, Row> }> {
+): Promise<{
+  readonly kept: ReadonlyMap<string, number>;
+  readonly sources: ReadonlyMap<string, Row>;
+}> {
   const factors = new Map<string, number>();
   for (const row of kept)
-    if (numberOf(row.conversionFactor) > 0) factors.set(unitKey(row), numberOf(row.conversionFactor));
-  const ids = rows.map((row) => text(row.steDetail)).filter((id): id is string => !!id);
+    if (numberOf(row.conversionFactor) > 0)
+      factors.set(unitKey(row), numberOf(row.conversionFactor));
+  const ids = rows
+    .map((row) => text(row.steDetail))
+    .filter((id): id is string => !!id);
   const sources = ids.length
-    ? await tx.query.selectFrom(STOCK_ENTRY_ITEMS_COLLECTION).selectAll().where('id', 'in', ids).execute<Row>()
+    ? await tx.query
+        .selectFrom(STOCK_ENTRY_ITEMS_COLLECTION)
+        .selectAll()
+        .where('id', 'in', ids)
+        .execute<Row>()
     : [];
-  return { kept: factors, sources: new Map(sources.map((row) => [String(row.id), row])) };
+  return {
+    kept: factors,
+    sources: new Map(sources.map((row) => [String(row.id), row])),
+  };
 }
 
 /**
@@ -154,7 +201,8 @@ export async function deriveEntry(
   const purpose = type.purpose;
   const outgoing = text(header.outgoingStockEntry);
   header.purpose = purpose;
-  header.addToTransit = purpose === 'materialTransfer' && !outgoing && type.addToTransit;
+  header.addToTransit =
+    purpose === 'materialTransfer' && !outgoing && type.addToTransit;
   if (flag(header.setPostingTime)) {
     header.postingDate = text(header.postingDate) ?? companyToday();
     header.postingTime = timeText(header.postingTime);
@@ -165,14 +213,19 @@ export async function deriveEntry(
   if (!options.refreshLines) return;
 
   const places = context.precision.money;
-  const itemInfo = await readItems(tx, items.map((row) => String(text(row.itemCode) ?? '')).filter(Boolean));
+  const itemInfo = await readItems(
+    tx,
+    items.map((row) => String(text(row.itemCode) ?? '')).filter(Boolean),
+  );
   const fromWarehouse = text(header.fromWarehouse);
   const toWarehouse = text(header.toWarehouse);
   const warehouses = await readWarehouses(
     tx,
-    [fromWarehouse, toWarehouse, ...items.flatMap((row) => [text(row.sWarehouse), text(row.tWarehouse)])].filter(
-      (id): id is string => !!id,
-    ),
+    [
+      fromWarehouse,
+      toWarehouse,
+      ...items.flatMap((row) => [text(row.sWarehouse), text(row.tWarehouse)]),
+    ].filter((id): id is string => !!id),
   );
   const opening = flag(header.isOpening);
   const transitDefault = (source: string | null): string | null =>
@@ -193,7 +246,9 @@ export async function deriveEntry(
       // A transfer in two steps goes to the transit warehouse; `toWarehouse` of the head stays the one it is bound for.
       row.tWarehouse =
         text(row.tWarehouse) ??
-        (header.addToTransit === true ? transitDefault(text(row.sWarehouse)) : toWarehouse);
+        (header.addToTransit === true
+          ? transitDefault(text(row.sWarehouse))
+          : toWarehouse);
     }
     const item = code ? itemInfo.get(code) : undefined;
     const source = units.sources.get(String(text(row.steDetail) ?? ''));
@@ -208,10 +263,12 @@ export async function deriveEntry(
         factor =
           numberOf(source?.conversionFactor) ||
           units.kept.get(unitKey(row)) ||
-          (await factorOf(tx, code, uom, cell(STOCK_ENTRY_ITEMS, index, 'uom'))).factor;
+          (await factorOf(tx, code, uom, cell(STOCK_ENTRY_ITEMS, index, 'uom')))
+            .factor;
     }
     row.conversionFactor = factor;
-    const qty = row.qty === null || row.qty === undefined ? null : numberOf(row.qty);
+    const qty =
+      row.qty === null || row.qty === undefined ? null : numberOf(row.qty);
     if (qty !== null && qty <= 0)
       throw stockError(
         'ACCOUNTING_STOCK_ENTRY_QTY',
@@ -222,7 +279,13 @@ export async function deriveEntry(
     const stockUom = text(row.stockUom);
     row.transferQty =
       qty !== null && uom && stockUom
-        ? await toStock(tx, qty, factor, { uom, stockUom }, cell(STOCK_ENTRY_ITEMS, index, 'qty'))
+        ? await toStock(
+            tx,
+            qty,
+            factor,
+            { uom, stockUom },
+            cell(STOCK_ENTRY_ITEMS, index, 'qty'),
+          )
         : qty;
     row.transferredQty = row.transferredQty ?? 0;
     row.costCenter = text(row.costCenter) ?? text(header.costCenter);
@@ -254,12 +317,21 @@ export async function deriveEntry(
       // A batch is valued at its own cost (K1c); the rate is rounded like a typed one so the stored value always saves again.
       const lot = text(row.batchNo);
       const lotBin = lot
-        ? await (await tx.client<Knex>())('stock_batch_bins').where({ item_code: code, warehouse: source, batch_no: lot }).first('valuation_rate')
+        ? await (
+            await tx.client<Knex>()
+          )('stock_batch_bins')
+            .where({ item_code: code, warehouse: source, batch_no: lot })
+            .first('valuation_rate')
         : undefined;
       row.basicRate = roundTo(
         numberOf(lotBin?.valuation_rate) > 0
           ? numberOf(lotBin?.valuation_rate)
-          : await estimatedRate(tx, code, source, itemInfo.get(code)?.valuationRate ?? 0),
+          : await estimatedRate(
+              tx,
+              code,
+              source,
+              itemInfo.get(code)?.valuationRate ?? 0,
+            ),
         places + 3,
       );
     } else {
@@ -281,12 +353,18 @@ export async function deriveEntry(
   }
   for (const row of items) {
     const qty = numberOf(row.transferQty);
-    row.amount = roundTo(numberOf(row.basicAmount) + numberOf(row.additionalCost), places);
-    row.valuationRate = qty ? roundTo(numberOf(row.amount) / qty, places + 3) : 0;
+    row.amount = roundTo(
+      numberOf(row.basicAmount) + numberOf(row.additionalCost),
+      places,
+    );
+    row.valuationRate = qty
+      ? roundTo(numberOf(row.amount) / qty, places + 3)
+      : 0;
   }
 
   // The account facing the stock account of a row that only enters or only leaves stock (k2-chung-tu.md 3).
-  const fallbackAccount = type.expenseAccount ?? context.company.stockAdjustmentAccount;
+  const fallbackAccount =
+    type.expenseAccount ?? context.company.stockAdjustmentAccount;
   for (const [index, row] of items.entries()) {
     const single = enters(row) !== leaves(row);
     // A company that counts at the end of the period still enters the receipt of a purchase, so its account facing 611 is needed too (K1c).
@@ -337,16 +415,29 @@ export async function assertEntryPostable(
   const context = await readStockContext(tx);
   const purpose = asPurpose(header.purpose);
   if (!purpose)
-    throw stockError('ACCOUNTING_STOCK_ENTRY_TYPE', 'The type of entry is required.', 'stockEntryType');
-  if (!items.length) throw stockError('ACCOUNTING_STOCK_EMPTY', 'A stock entry has no rows.', 'lines');
+    throw stockError(
+      'ACCOUNTING_STOCK_ENTRY_TYPE',
+      'The type of entry is required.',
+      'stockEntryType',
+    );
+  if (!items.length)
+    throw stockError(
+      'ACCOUNTING_STOCK_EMPTY',
+      'A stock entry has no rows.',
+      'lines',
+    );
   const knex = await tx.client<Knex>();
-  const setting = (await knex('stock_settings')
+  const setting = await knex('stock_settings')
     .where('id', 'main')
-    .first('validate_material_transfer_warehouses'));
-  const validateTransfer = setting ? flag(setting.validate_material_transfer_warehouses) : true;
+    .first('validate_material_transfer_warehouses');
+  const validateTransfer = setting
+    ? flag(setting.validate_material_transfer_warehouses)
+    : true;
   const warehouses = await readWarehouses(
     tx,
-    items.flatMap((row) => [text(row.sWarehouse), text(row.tWarehouse)]).filter((id): id is string => !!id),
+    items
+      .flatMap((row) => [text(row.sWarehouse), text(row.tWarehouse)])
+      .filter((id): id is string => !!id),
   );
   const outgoing = text(header.outgoingStockEntry);
   const inTransit = flag(header.addToTransit);
@@ -355,9 +446,17 @@ export async function assertEntryPostable(
     const source = text(row.sWarehouse);
     const target = text(row.tWarehouse);
     if (!text(row.itemCode))
-      throw stockError('ACCOUNTING_STOCK_UNKNOWN_ITEM', 'The item is required.', at('itemCode'));
+      throw stockError(
+        'ACCOUNTING_STOCK_UNKNOWN_ITEM',
+        'The item is required.',
+        at('itemCode'),
+      );
     if (!(numberOf(row.qty) > 0))
-      throw stockError('ACCOUNTING_STOCK_ENTRY_QTY', 'The quantity must be more than zero.', at('qty'));
+      throw stockError(
+        'ACCOUNTING_STOCK_ENTRY_QTY',
+        'The quantity must be more than zero.',
+        at('qty'),
+      );
     const wrong =
       (purpose === 'materialReceipt' && (!target || source)) ||
       (purpose === 'materialIssue' && (!source || target)) ||
@@ -388,7 +487,11 @@ export async function assertEntryPostable(
           at('sWarehouse'),
         );
     }
-    if (purpose === 'materialReceipt' && !flag(row.allowZeroValuationRate) && !(numberOf(row.basicRate) > 0))
+    if (
+      purpose === 'materialReceipt' &&
+      !flag(row.allowZeroValuationRate) &&
+      !(numberOf(row.basicRate) > 0)
+    )
       throw stockError(
         'ACCOUNTING_STOCK_RATE_MISSING',
         'The rate of a receipt is required unless the row allows a zero valuation rate.',
@@ -415,8 +518,11 @@ async function assertReceiptOf(
   const fail = (message: string, field = 'outgoingStockEntry') =>
     stockError('ACCOUNTING_STOCK_ENTRY_RECEIPT', message, field);
   if (!source || source.status !== 'approved' || !flag(source.addToTransit))
-    throw fail('The entry to receive must be an approved transfer in two steps.');
-  if (flag(header.addToTransit)) throw fail('A receipt is not itself a transfer in two steps.');
+    throw fail(
+      'The entry to receive must be an approved transfer in two steps.',
+    );
+  if (flag(header.addToTransit))
+    throw fail('A receipt is not itself a transfer in two steps.');
   const lines = await storedRows(tx, STOCK_ENTRY_ITEMS_COLLECTION, outgoingId);
   const byId = new Map(lines.map((line) => [String(line.id), line]));
   const wanted = new Map<string, number>();
@@ -425,41 +531,66 @@ async function assertReceiptOf(
     const field = cell(STOCK_ENTRY_ITEMS, index, 'steDetail');
     if (!line || text(row.againstStockEntry) !== outgoingId)
       throw fail('The row does not belong to the entry being received.', field);
-    if (text(line.itemCode) !== text(row.itemCode) || text(line.tWarehouse) !== text(row.sWarehouse))
-      throw fail('The row does not match the row of the entry being received.', field);
+    if (
+      text(line.itemCode) !== text(row.itemCode) ||
+      text(line.tWarehouse) !== text(row.sWarehouse)
+    )
+      throw fail(
+        'The row does not match the row of the entry being received.',
+        field,
+      );
     // What is left is counted in the unit of the row being received.
     if (text(line.uom) !== text(row.uom))
-      throw fail('The row is not in the unit of the row being received.', field);
-    wanted.set(String(line.id), (wanted.get(String(line.id)) ?? 0) + numberOf(row.qty));
+      throw fail(
+        'The row is not in the unit of the row being received.',
+        field,
+      );
+    wanted.set(
+      String(line.id),
+      (wanted.get(String(line.id)) ?? 0) + numberOf(row.qty),
+    );
   }
   for (const [id, qty] of wanted) {
     const line = byId.get(id);
     if (!line) continue;
     const left = roundTo(numberOf(line.qty) - numberOf(line.transferredQty), 9);
     if (qty > left + 1e-9)
-      throw fail(`Only ${left} of ${String(line.itemName ?? line.itemCode)} is left to receive.`, 'items');
+      throw fail(
+        `Only ${left} of ${String(line.itemName ?? line.itemCode)} is left to receive.`,
+        'items',
+      );
   }
 }
 
 /** The rules of the entry, for `DocumentService.useRules`. */
-export function stockEntryRules(connection: () => DatabaseConnection): DocumentRules {
+export function stockEntryRules(
+  connection: () => DatabaseConnection,
+): DocumentRules {
   return {
     // The series of the number (PNK, PXK, PCK) follows the purpose of the type, which the number is planned before the rules derive.
     forNumbering: async (values) => ({
-      purpose: (await readType(connection(), text(values.stockEntryType))).purpose,
+      purpose: (await readType(connection(), text(values.stockEntryType)))
+        .purpose,
     }),
     beforeCreate: async (context, values) => {
       // The system's, never the client's.
       values.perTransferred = null;
       values.transitStatus = null;
       // The purpose picks the series of the number (PNK, PXK, PCK), which is given before the lines are read.
-      values.purpose = (await readType(context.tx, text(values.stockEntryType))).purpose;
+      values.purpose = (
+        await readType(context.tx, text(values.stockEntryType))
+      ).purpose;
     },
     beforeUpdate: async (context, { before, values }) => {
       delete values.perTransferred;
       delete values.transitStatus;
       if (values.stockEntryType !== undefined)
-        values.purpose = (await readType(context.tx, text(values.stockEntryType ?? before.stockEntryType))).purpose;
+        values.purpose = (
+          await readType(
+            context.tx,
+            text(values.stockEntryType ?? before.stockEntryType),
+          )
+        ).purpose;
     },
     lines: async (context, change) => {
       const merged: Row = { ...(change.before ?? {}), ...change.values };
@@ -467,12 +598,46 @@ export function stockEntryRules(connection: () => DatabaseConnection): DocumentR
       const costs = change.lines?.[STOCK_ENTRY_COSTS];
       const refresh = !!(items || costs) || !change.id;
       const itemRows =
-        items ?? (refresh && change.id ? await storedRows(context.tx, STOCK_ENTRY_ITEMS_COLLECTION, change.id) : []);
+        items ??
+        (refresh && change.id
+          ? await storedRows(
+              context.tx,
+              STOCK_ENTRY_ITEMS_COLLECTION,
+              change.id,
+            )
+          : []);
       const costRows =
-        costs ?? (refresh && change.id ? await storedRows(context.tx, STOCK_ENTRY_COSTS_COLLECTION, change.id) : []);
+        costs ??
+        (refresh && change.id
+          ? await storedRows(
+              context.tx,
+              STOCK_ENTRY_COSTS_COLLECTION,
+              change.id,
+            )
+          : []);
       const kept =
-        refresh && change.id ? await storedRows(context.tx, STOCK_ENTRY_ITEMS_COLLECTION, change.id) : [];
-      await deriveEntry(context.tx, merged, itemRows, costRows, { refreshLines: refresh, kept });
+        refresh && change.id
+          ? await storedRows(
+              context.tx,
+              STOCK_ENTRY_ITEMS_COLLECTION,
+              change.id,
+            )
+          : [];
+      await deriveEntry(context.tx, merged, itemRows, costRows, {
+        refreshLines: refresh,
+        kept,
+      });
+      // A receipt never serves a request, so a line naming one there is refused.
+      if (refresh)
+        await assertLinkedLines(
+          context.tx,
+          itemRows,
+          merged.purpose === 'materialTransfer'
+            ? 'transfer'
+            : merged.purpose === 'materialIssue'
+              ? 'issue'
+              : 'purchase',
+        );
       for (const name of [
         'purpose',
         'addToTransit',
@@ -487,6 +652,9 @@ export function stockEntryRules(connection: () => DatabaseConnection): DocumentR
         if (name in merged) change.values[name] = merged[name];
       void items;
     },
+    afterCreate: async ({ tx }, { id }) => {
+      await dropUnlinkedEntry(tx, id);
+    },
     beforeRemove: () => Promise.resolve(),
   };
 }
@@ -497,13 +665,27 @@ export function stockEntryRules(connection: () => DatabaseConnection): DocumentR
  * "Use Naming Series" is off): seven upper-case hexadecimal characters, drawn again while the item already has one of that name.
  * Null for an item not kept by batch.
  */
-export async function nameNewBatch(tx: DatabaseConnection, itemCode: string): Promise<string | null> {
+export async function nameNewBatch(
+  tx: DatabaseConnection,
+  itemCode: string,
+): Promise<string | null> {
   const knex = await tx.client<Knex>();
-  const item = await knex('items').where({ id: itemCode }).first('has_batch_no');
-  if (!(item && (item.has_batch_no === true || item.has_batch_no === 1 || item.has_batch_no === '1'))) return null;
+  const item = await knex('items')
+    .where({ id: itemCode })
+    .first('has_batch_no');
+  if (!(
+    item &&
+    (item.has_batch_no === true ||
+      item.has_batch_no === 1 ||
+      item.has_batch_no === '1')
+  ))
+    return null;
   for (;;) {
     const name = randomUUID().replaceAll('-', '').slice(0, 7).toUpperCase();
-    if (!(await knex('batches').where({ item_code: itemCode, name }).first('id'))) return name;
+    if (
+      !(await knex('batches').where({ item_code: itemCode, name }).first('id'))
+    )
+      return name;
   }
 }
 
@@ -517,7 +699,12 @@ export async function entryVoucher(
     .selectAll()
     .where('id', '=', id)
     .executeTakeFirst<Row>();
-  if (!header) throw stockError('ACCOUNTING_STOCK_EMPTY', 'The stock entry does not exist.', 'id');
+  if (!header)
+    throw stockError(
+      'ACCOUNTING_STOCK_EMPTY',
+      'The stock entry does not exist.',
+      'id',
+    );
   const items = await storedRows(tx, STOCK_ENTRY_ITEMS_COLLECTION, id);
   await assertEntryPostable(tx, header, items);
   let postingDate = String(header.postingDate).slice(0, 10);
@@ -543,7 +730,11 @@ export async function entryVoucher(
       // The line keeps the number the batch was given, so the page and the ledger say the same.
       if (batchNo) {
         row.batchNo = batchNo;
-        await tx.query.updateTable(STOCK_ENTRY_ITEMS_COLLECTION).set({ batchNo }).where('id', '=', detail).execute();
+        await tx.query
+          .updateTable(STOCK_ENTRY_ITEMS_COLLECTION)
+          .set({ batchNo })
+          .where('id', '=', detail)
+          .execute();
       }
     }
     if (purpose === 'materialReceipt')
@@ -605,7 +796,10 @@ interface EntryLines {
 }
 const cache = new WeakMap<object, Map<string, Promise<EntryLines>>>();
 
-async function entryLines(tx: DatabaseConnection, id: string): Promise<EntryLines> {
+async function entryLines(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<EntryLines> {
   let per = cache.get(tx);
   if (!per) {
     per = new Map();
@@ -621,7 +815,11 @@ async function entryLines(tx: DatabaseConnection, id: string): Promise<EntryLine
         .executeTakeFirst<Row>()) as Row;
       const items = await storedRows(tx, STOCK_ENTRY_ITEMS_COLLECTION, id);
       const costs = await storedRows(tx, STOCK_ENTRY_COSTS_COLLECTION, id);
-      return { header, items: new Map(items.map((row) => [String(row.id), row])), costs };
+      return {
+        header,
+        items: new Map(items.map((row) => [String(row.id), row])),
+        costs,
+      };
     })();
     per.set(id, found);
   }
@@ -657,30 +855,53 @@ export function stockEntryComposer(): StockGlComposer {
     /** A receipt with additional costs: the basic part faces the row's account, every cost its own (k2-chung-tu.md 2.2, 5). */
     async counterParts(tx, voucher, row, amount) {
       const lines = await entryLines(tx, voucher.id);
-      if (asPurpose(lines.header.purpose) !== 'materialReceipt' || row.actualQty <= 0) return null;
+      if (
+        asPurpose(lines.header.purpose) !== 'materialReceipt' ||
+        row.actualQty <= 0
+      )
+        return null;
       const line = lines.items.get(String(row.voucherDetailNo));
       const extra = numberOf(line?.additionalCost);
       if (!line || !extra || !lines.costs.length) return null;
       const context = await readStockContext(tx);
       const places = context.precision.money;
-      const total = lines.costs.reduce((all, cost) => all + numberOf(cost.amount), 0);
+      const total = lines.costs.reduce(
+        (all, cost) => all + numberOf(cost.amount),
+        0,
+      );
       const basic = roundTo(Math.max(0, amount - extra), places);
-      const parts: { account: string; amount: number; costCenter: string | null }[] = [];
-      const base = text(line.expenseAccount) ?? context.company.stockAdjustmentAccount;
+      const parts: {
+        account: string;
+        amount: number;
+        costCenter: string | null;
+      }[] = [];
+      const base =
+        text(line.expenseAccount) ?? context.company.stockAdjustmentAccount;
       if (basic > 0 && base)
-        parts.push({ account: base, amount: basic, costCenter: text(line.costCenter) ?? text(lines.header.costCenter) });
+        parts.push({
+          account: base,
+          amount: basic,
+          costCenter: text(line.costCenter) ?? text(lines.header.costCenter),
+        });
       let given = basic;
       lines.costs.forEach((cost, at) => {
         const account = text(cost.expenseAccount);
         if (!account || !total) return;
         const last = at === lines.costs.length - 1;
-        const share = last ? roundTo(amount - given, places) : roundTo((extra * numberOf(cost.amount)) / total, places);
+        const share = last
+          ? roundTo(amount - given, places)
+          : roundTo((extra * numberOf(cost.amount)) / total, places);
         if (share > 0) {
-          parts.push({ account, amount: share, costCenter: text(cost.costCenter) ?? text(lines.header.costCenter) });
+          parts.push({
+            account,
+            amount: share,
+            costCenter: text(cost.costCenter) ?? text(lines.header.costCenter),
+          });
           given = roundTo(given + share, places);
         }
       });
-      if (!parts.length || roundTo(given, places) !== roundTo(amount, places)) return null;
+      if (!parts.length || roundTo(given, places) !== roundTo(amount, places))
+        return null;
       return parts;
     },
   };
@@ -705,15 +926,19 @@ export async function afterEntryStep(
   if (!step.cancelling) {
     const context = await readStockContext(tx);
     const places = context.precision.money;
-    const rows = (await knex('stock_ledger_entries')
-      .where({ voucher_type: STOCK_ENTRY, voucher_no: step.id, is_cancelled: false })
+    const rows = await knex('stock_ledger_entries')
+      .where({
+        voucher_type: STOCK_ENTRY,
+        voucher_no: step.id,
+        is_cancelled: false,
+      })
       .select(
         'voucher_detail_no',
         'actual_qty',
         'stock_value_difference',
         'qty_after_transaction',
         'valuation_rate',
-      ));
+      );
     let incoming = 0;
     let outgoing = 0;
     let total = 0;
@@ -736,7 +961,11 @@ export async function afterEntryStep(
       if (left) outgoing += Math.abs(numberOf(left.stock_value_difference));
       total += amount;
       if (Object.keys(set).length)
-        await tx.query.updateTable(STOCK_ENTRY_ITEMS_COLLECTION).set(set).where('id', '=', item.id).execute();
+        await tx.query
+          .updateTable(STOCK_ENTRY_ITEMS_COLLECTION)
+          .set(set)
+          .where('id', '=', item.id)
+          .execute();
     }
     await tx.query
       .updateTable(STOCK_ENTRY_COLLECTION)
@@ -745,13 +974,16 @@ export async function afterEntryStep(
         totalOutgoingValue: roundTo(outgoing, places),
         valueDifference: roundTo(incoming - outgoing, places),
         totalAmount: roundTo(total, places),
-        ...(flag(header.addToTransit) ? { perTransferred: 0, transitStatus: 'inTransit' } : {}),
+        ...(flag(header.addToTransit)
+          ? { perTransferred: 0, transitStatus: 'inTransit' }
+          : {}),
       })
       .where('id', '=', step.id)
       .execute();
   }
   const outgoingId = text(header.outgoingStockEntry);
-  if (outgoingId) await refreshProgress(tx, outgoingId, items, step.cancelling ? -1 : 1);
+  if (outgoingId)
+    await refreshProgress(tx, outgoingId, items, step.cancelling ? -1 : 1);
 }
 
 /** `update_transferred_qty`: the received quantity of the lines of the entry in transit, its `perTransferred` and its status. */
@@ -767,7 +999,10 @@ async function refreshProgress(
   for (const row of receiptRows) {
     const line = byId.get(String(text(row.steDetail) ?? ''));
     if (!line) continue;
-    const next = Math.max(0, roundTo(numberOf(line.transferredQty) + sign * numberOf(row.qty), 9));
+    const next = Math.max(
+      0,
+      roundTo(numberOf(line.transferredQty) + sign * numberOf(row.qty), 9),
+    );
     line.transferredQty = next;
     await tx.query
       .updateTable(STOCK_ENTRY_ITEMS_COLLECTION)
@@ -776,9 +1011,17 @@ async function refreshProgress(
       .execute();
   }
   const wanted = lines.reduce((all, line) => all + numberOf(line.qty), 0);
-  const got = lines.reduce((all, line) => all + numberOf(line.transferredQty), 0);
+  const got = lines.reduce(
+    (all, line) => all + numberOf(line.transferredQty),
+    0,
+  );
   const percent = wanted ? Math.min(100, roundTo((got / wanted) * 100, 2)) : 0;
-  const status = got <= 0 ? 'inTransit' : got + 1e-9 >= wanted ? 'received' : 'partlyReceived';
+  const status =
+    got <= 0
+      ? 'inTransit'
+      : got + 1e-9 >= wanted
+        ? 'received'
+        : 'partlyReceived';
   await tx.query
     .updateTable(STOCK_ENTRY_COLLECTION)
     .set({ perTransferred: percent, transitStatus: status })
@@ -787,7 +1030,10 @@ async function refreshProgress(
 }
 
 /** Cancelling an entry in transit is refused while a receipt of it is in force (stock_entry.py `on_cancel`, k2-chung-tu.md 2.3). */
-export async function assertNoReceipts(tx: DatabaseConnection, id: string): Promise<void> {
+export async function assertNoReceipts(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<void> {
   const found = await tx.query
     .selectFrom(STOCK_ENTRY_COLLECTION)
     .select(['id', 'number'])

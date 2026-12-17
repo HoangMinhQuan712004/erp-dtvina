@@ -103,6 +103,8 @@ const itemFields = {
   purchaseOrderItem: 'Dòng đơn mua',
   purchaseInvoice: 'Hoá đơn mua',
   purchaseInvoiceItem: 'Dòng hoá đơn',
+  materialRequest: 'Yêu cầu vật tư',
+  materialRequestItem: 'Dòng yêu cầu',
   transitAmount: 'Giá trị hàng đi đường',
   taxShares: 'Thuế theo dòng',
 };
@@ -152,9 +154,156 @@ export const errors = {
   PURCHASING_PAY_NOTHING: 'Chưa có khoản nào để trả.',
   PURCHASING_PAY_SOURCE: 'Chọn tiền mặt hoặc một tài khoản ngân hàng.',
   PURCHASING_PAY_OVER: 'Số trả nhiều hơn số còn nợ của {{number}}.',
+  PURCHASING_MR_NO_ITEMS: 'Yêu cầu chưa có dòng hàng nào.',
+  PURCHASING_MR_QTY: '{{item}}: số lượng phải lớn hơn 0.',
+  PURCHASING_MR_SCHEDULE_DATE: '{{item}}: ngày cần không được trước ngày lập.',
+  PURCHASING_MR_WAREHOUSE: 'Chọn kho cho {{item}}.',
+  PURCHASING_MR_SAME_WAREHOUSE: '{{item}}: kho lấy và kho nhận phải khác nhau.',
+  PURCHASING_MR_ITEM_PURPOSE: '{{item}} không đánh dấu là hàng mua.',
+  PURCHASING_MR_ITEM_STOCK: '{{item}} không quản lý tồn kho.',
+  PURCHASING_MR_PURPOSE_STOCK: 'Kho đang tắt, chỉ lập được yêu cầu mua.',
+  PURCHASING_MR_LINK: 'Dòng không khớp với yêu cầu {{number}}.',
+  PURCHASING_MR_HAS_DOCUMENTS:
+    'Không huỷ được: yêu cầu đã có {{list}}. Huỷ các phiếu này trước.',
+  PURCHASING_MR_CLOSED: 'Yêu cầu {{number}} đã đóng.',
+  PURCHASING_MR_NOT_APPROVED: 'Yêu cầu {{number}} chưa duyệt hoặc đã huỷ.',
+  PURCHASING_MR_OVER_ISSUE:
+    '{{item}}: xuất {{qty}}, yêu cầu chỉ còn {{remaining}}.',
+  PURCHASING_MR_NO_SUPPLIER: '{{item}}: chọn nhà cung cấp.',
+  PURCHASING_MR_NOTHING_LEFT: 'Các dòng đã đặt đủ.',
+  PURCHASING_PO_OVER_REQUEST:
+    '{{item}}: đặt {{qty}}, yêu cầu chỉ còn {{remaining}}.',
+  PURCHASING_REORDER_WAREHOUSE: 'Chọn kho đặt về.',
+  PURCHASING_REORDER_DUPLICATE:
+    'Kho {{warehouse}} đã có mức đặt lại cho loại này.',
+  PURCHASING_REORDER_QTY_REQUIRED: 'Nhập lượng mỗi lần đặt.',
+  PURCHASING_REORDER_GROUP: 'Nhóm kho phải chứa kho đặt về.',
+  PURCHASING_REORDER_FROM: 'Chọn kho lấy hàng, khác kho đặt về.',
 };
 
 export const purchasingDocs = {
+  request: {
+    title: 'Yêu cầu vật tư',
+    fields: {
+      purpose: 'Mục đích',
+      transactionDate: 'Ngày lập',
+      scheduleDate: 'Ngày cần',
+      setWarehouse: 'Kho nhận',
+      setFromWarehouse: 'Kho lấy',
+      itemSummary: 'Hàng cần',
+      autoReorder: 'Máy tự lập',
+      reorderKey: 'Khoá đặt lại',
+      remarks: 'Ghi chú',
+      progressOrdered: 'Đã đặt (%)',
+      progressReceived: 'Đã nhận (%)',
+    },
+    lines: {
+      items: 'Hàng cần',
+    },
+    parts: {
+      ordered: 'Đã đặt',
+      received: 'Đã nhận',
+    },
+    stages: {
+      purchase: {
+        draft: 'Nháp',
+        review: 'Chờ duyệt',
+        returned: 'Trả lại',
+        cancelled: 'Đã huỷ',
+        closed: 'Đã đóng',
+        paused: 'Tạm dừng',
+        waiting: 'Chờ đặt hàng',
+        partly: 'Đặt một phần',
+        awaiting: 'Đã đặt, chờ hàng',
+        done: 'Đã nhận đủ',
+      },
+      transfer: {
+        draft: 'Nháp',
+        review: 'Chờ duyệt',
+        returned: 'Trả lại',
+        cancelled: 'Đã huỷ',
+        closed: 'Đã đóng',
+        paused: 'Tạm dừng',
+        waiting: 'Chờ chuyển',
+        partly: 'Chuyển một phần',
+        awaiting: 'Đã chuyển, chờ nhận',
+        done: 'Đã nhận đủ',
+      },
+      issue: {
+        draft: 'Nháp',
+        review: 'Chờ duyệt',
+        returned: 'Trả lại',
+        cancelled: 'Đã huỷ',
+        closed: 'Đã đóng',
+        paused: 'Tạm dừng',
+        waiting: 'Chờ xuất',
+        partly: 'Xuất một phần',
+        awaiting: 'Đã xuất, chờ nhận',
+        done: 'Đã xuất đủ',
+      },
+    },
+    locks: {
+      notApproved: 'Yêu cầu chưa duyệt',
+      closed: 'Yêu cầu đã đóng',
+      nothingLeft: 'Không còn gì để làm',
+      noSupplier: 'Còn dòng chưa chọn nhà cung cấp',
+      noPermission: 'Bạn không có quyền',
+    },
+  },
+  requestItem: {
+    fields: {
+      itemCode: 'Mặt hàng',
+      itemName: 'Tên hàng',
+      description: 'Mô tả',
+      itemGroup: 'Nhóm hàng',
+      qty: 'Số lượng',
+      uom: 'Đơn vị',
+      conversionFactor: 'Hệ số quy đổi',
+      stockUom: 'Đơn vị tồn',
+      stockQty: 'Số lượng theo đơn vị tồn',
+      warehouse: 'Kho',
+      fromWarehouse: 'Kho lấy',
+      scheduleDate: 'Ngày cần',
+      supplier: 'Nhà cung cấp',
+      onHandQty: 'Tồn khi lập',
+      reorderLevel: 'Mức đặt lại',
+      reorderQty: 'Lượng mỗi lần đặt',
+      projectedQty: 'Tồn dự kiến khi lập',
+      orderedQty: 'Đã đặt',
+      receivedQty: 'Đã nhận',
+      expenseAccount: 'Tài khoản chi phí',
+      costCenter: 'Trung tâm chi phí',
+      project: 'Dự án',
+    },
+  },
+  reorderNotices: {
+    created: {
+      title: 'Máy vừa lập {{count}} yêu cầu vật tư',
+      body: '{{list}}',
+    },
+    failed: {
+      title: 'Không lập được yêu cầu vật tư tự động',
+      body: '{{list}}',
+    },
+  },
+  reorderTemplates: {
+    category: 'Mua hàng',
+    created: {
+      name: 'Yêu cầu vật tư do máy lập',
+      trigger: 'Đêm đến giờ đặt lại, máy vừa lập yêu cầu',
+      recipients:
+        'Vai chọn trong thiết lập kho, để trống thì người duyệt yêu cầu vật tư',
+    },
+    failed: {
+      name: 'Không đặt lại được',
+      trigger: 'Máy không lập được yêu cầu',
+      recipients: 'Người giữ thiết lập kho',
+    },
+    variables: {
+      count: 'Số lượng',
+      list: 'Danh sách',
+    },
+  },
   order: {
     title: 'Đơn mua hàng',
     fields,
@@ -177,6 +326,11 @@ export const purchasingDocs = {
   },
   receiptItem: { fields: itemFields },
   options: {
+    purpose: {
+      purchase: 'Mua',
+      transfer: 'Chuyển kho',
+      issue: 'Xuất dùng',
+    },
     surplusHandling: {
       buy: 'Mua thêm',
       hold: 'Giữ hộ, chờ trả',
@@ -188,4 +342,27 @@ export const purchasingDocs = {
     },
   },
   groups: { price: 'Giá' },
+};
+
+/** Fields the catalogs gained with requests and reordering (`catalogs.fields`, `catalogs.lines`). */
+export const catalogFields = {
+  contactPerson: 'Người liên hệ',
+  idNumber: 'Số CCCD',
+  leadTimeDays: 'Số ngày chờ hàng',
+  warehouseGroup: 'Cộng tồn của nhóm kho',
+  warehouse: 'Kho đặt về',
+  reorderLevel: 'Mức đặt lại',
+  reorderQty: 'Lượng mỗi lần đặt',
+  purpose: 'Lập yêu cầu loại',
+  fromWarehouse: 'Lấy từ kho',
+};
+export const catalogLines = {
+  itemReorders: 'Đặt lại khi sắp hết',
+};
+export const catalogOptions = {
+  purpose: {
+    purchase: 'Mua',
+    transfer: 'Chuyển kho',
+    issue: 'Xuất dùng',
+  },
 };

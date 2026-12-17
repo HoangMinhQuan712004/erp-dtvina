@@ -12,7 +12,7 @@ import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { AMEND_PARAM } from '#hooks/use-amend-draft';
 import { announceDataChange } from '#hooks/use-data-changes';
-import { useListData } from '#hooks/use-list-data';
+import { prefetchRemembered, useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
   PENDING_SUBMISSION_MESSAGE,
@@ -46,7 +46,7 @@ interface Preset {
 }
 
 /** A first filling of the lines once the supplier's debts are known. */
-export function filled(
+function filled(
   form: PayForm,
   open: PayOpen,
   preset: { readonly invoice?: string; readonly order?: string },
@@ -152,11 +152,7 @@ export default function PaymentCreatePage(): ReactElement {
   return <CreateDrawer preset={preset} />;
 }
 
-function CreateDrawer({
-  preset,
-}: {
-  readonly preset: Preset;
-}): ReactElement {
+function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -197,7 +193,14 @@ function CreateDrawer({
   const [busy, setBusy] = useState(false);
   const savedRef = useRef(false);
 
-  const data = usePayData(form, setForm, { companyCurrency, active: true });
+  const data = usePayData(form, setForm, {
+    companyCurrency,
+    active: true,
+    onFill: (next) => {
+      setForm(next);
+      if (JSON.stringify(form) === JSON.stringify(base)) setBase(next);
+    },
+  });
 
   const originSupplier = origin.data?.data.supplier;
   if (originSupplier && !form.supplier && ready !== 'origin') {
@@ -296,6 +299,12 @@ function CreateDrawer({
     announceDataChange({ scopes: [`documents/${PAYMENT_ENTRY}`] });
     savedRef.current = true;
     leave.allow();
+    // The record is read before it is shown, so its drawer opens filled.
+    await prefetchRemembered(
+      api,
+      `purchasing/payments/${encodeURIComponent(made.id)}`,
+      new AbortController().signal,
+    );
     toaster.show({
       type: 'success',
       title: t('purchasingScreens.created', { number: made.number ?? '' }),
@@ -344,6 +353,7 @@ function CreateDrawer({
           className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
         >
           <PayFields
+            standalone
             form={form}
             data={data}
             onChange={(next) => {

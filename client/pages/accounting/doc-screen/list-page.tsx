@@ -28,7 +28,7 @@ export function ScreenListPage({
 }): ReactElement {
   const { t } = useTranslation();
   const search = usePageSearch();
-  const listPath = `/accounting${config.path}`;
+  const listPath = `${config.base ?? '/accounting'}${config.path}`;
   const create =
     useDocumentCan(config.key, 'create').can && !config.noCreateButton;
   const recordHref = useCallback(
@@ -51,7 +51,9 @@ export function ScreenListPage({
                   {
                     value: 'draft',
                     label: t('listToolbar.tabs.draft'),
-                    conditions: [{ field: 'status', op: 'in', value: ['draft'] }],
+                    conditions: [
+                      { field: 'status', op: 'in', value: ['draft'] },
+                    ],
                   },
                   {
                     value: 'approved',

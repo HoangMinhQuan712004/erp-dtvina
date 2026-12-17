@@ -26,7 +26,8 @@ export type NoticeSource =
   | 'comment'
   | 'todo'
   | 'systemStatus'
-  | 'pushReminder';
+  | 'pushReminder'
+  | 'reorder';
 
 /** Notices per row: a job of 200 people takes a few seconds and keeps one failure small. */
 export const OUTBOX_BATCH = 200;

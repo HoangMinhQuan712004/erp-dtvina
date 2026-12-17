@@ -29,6 +29,7 @@ export const features = {
   },
   items: {
     purchaseOrdering: '先订货后收货',
+    materialRequests: '物料申请与补货提醒',
     foreignCurrency: '有外币买卖',
     itemGroup: '物料组',
   },

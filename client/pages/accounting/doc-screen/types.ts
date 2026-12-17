@@ -52,6 +52,8 @@ export interface ScreenConfig {
   readonly icon: LucideIcon;
   readonly path: string;
   readonly routeName: string;
+  /** The module the screen's list is mounted under, when it is not Kế toán (`/purchasing`). */
+  readonly base?: string;
   /** The translation key of the type's title (the list's heading, the breadcrumb). */
   readonly titleKey: string;
   readonly text: {

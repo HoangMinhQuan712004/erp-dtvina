@@ -20,6 +20,7 @@ import { AccountingError } from './errors.js';
 import { fiscalYearName, fullYearEnd } from './fiscal-year.js';
 import { FRAMEWORK_CHART_KEY } from './framework.js';
 import { dateText } from './records.js';
+import { writeDefaultMethod } from '../stock/context.js';
 import type { AccountingService } from './service.js';
 
 /**
@@ -44,7 +45,19 @@ export interface SetupDeclaration {
   readonly chart?: string | null;
   /** The first day of the first fiscal year; not read when a fiscal year exists. */
   readonly fiscalYearStart?: string | null;
+  /** How stock that goes out is priced; only with the stock module on, and not once stock has moved. */
+  readonly valuationMethod?: SetupValuationMethod;
+  readonly vatMethod?: 'deduction' | 'direct';
 }
+
+/** The methods the first setup offers, the one chosen for you first. */
+export const SETUP_VALUATION_METHODS = [
+  'FIFO',
+  'Moving Average',
+  'Weighted Average (Period)',
+  'Specific Identification',
+] as const;
+export type SetupValuationMethod = (typeof SETUP_VALUATION_METHODS)[number];
 
 /** The steps after the declaration, in the order shown. The company itself is the first and always done. */
 export const SETUP_STEPS = [
@@ -92,6 +105,8 @@ export interface SetupServiceDeps {
    * `undefined` while Kế toán is on.
    */
   readonly unattended?: () => Promise<UnattendedBooks | undefined>;
+  /** Drops what the posting service holds of the company, after the method of valuation was written. */
+  readonly forget?: () => void;
 }
 
 export interface UnattendedBooks {
@@ -208,6 +223,7 @@ export class SetupService {
       await this.deps.accounting.updateCompany(caller.userId, {
         companyName,
         taxId: input.taxId?.trim() || null,
+        ...(input.vatMethod ? { vatMethod: input.vatMethod } : {}),
       });
       // The default masters ERPNext installs with a company (warehouses, price lists, modes of payment, departments) and the
       // common ones (units, groups, banks, payment terms, provinces); a row that exists by name is left alone. Before the chart
@@ -220,6 +236,12 @@ export class SetupService {
         await this.deps.accounting.loadTemplate(caller.userId, chart as string);
         // A company that already had its chart keeps the method it uses.
         await books?.stockDefaults();
+      }
+      // After the chart and the defaults of the books: what the person chose wins.
+      const method = input.valuationMethod;
+      if (method && !(await this.exists('stockLedgerEntries'))) {
+        await connection.transaction((tx) => writeDefaultMethod(tx, method));
+        this.deps.forget?.();
       }
       if (!before.fiscalYear) {
         if (books) await books.openYear(companyToday());

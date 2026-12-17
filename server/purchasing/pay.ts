@@ -42,7 +42,10 @@ export interface OpenOrder {
   readonly advancePaid: number;
   readonly left: number;
   /** What the order's terms ask before the goods: its share and what of it is still to pay; null without such terms. */
-  readonly advance: { readonly percent: number; readonly amount: number } | null;
+  readonly advance: {
+    readonly percent: number;
+    readonly amount: number;
+  } | null;
 }
 
 /** Approved invoices that still owe and may be paid: one on hold is left out. */
@@ -186,6 +189,8 @@ export interface PaySource {
   readonly id: string;
   readonly name: string | null;
   readonly accountNo: string | null;
+  /** The bank's name (with the last four digits when two accounts share it), for a list cell. */
+  readonly short: string | null;
   readonly currency: string;
 }
 
@@ -195,13 +200,41 @@ export async function paySources(
 ): Promise<PaySource[]> {
   const banks = await connection.query
     .selectFrom('bankAccounts')
-    .select(['id', 'name', 'bankAccountNo', 'currency', 'isDefaultAccount'])
+    .select([
+      'id',
+      'name',
+      'bank',
+      'bankAccountNo',
+      'currency',
+      'isDefaultAccount',
+    ])
     .where('isCompanyAccount', '=', true)
     .where('active', '=', true)
     .orderBy('name')
     .execute<Row>();
+  const bankNames = new Map(
+    (
+      await connection.query
+        .selectFrom('banks')
+        .select(['id', 'name'])
+        .execute<Row>()
+    ).map((row) => [String(row.id), text(row.name)]),
+  );
+  // The short name of a list cell: the bank; two accounts of one bank take the last four digits too.
+  const bankOf = (row: Row): string =>
+    bankNames.get(String(row.bank)) ?? String(row.name ?? '');
+  const shortOf = (row: Row): string =>
+    banks.filter((other) => bankOf(other) === bankOf(row)).length > 1
+      ? `${bankOf(row)} ${String(row.bankAccountNo ?? '').slice(-4)}`.trim()
+      : bankOf(row);
   return [
-    { id: 'cash', name: null, accountNo: null, currency: companyCurrency },
+    {
+      id: 'cash',
+      name: null,
+      accountNo: null,
+      short: null,
+      currency: companyCurrency,
+    },
     ...banks
       .sort(
         (a, b) =>
@@ -211,6 +244,7 @@ export async function paySources(
         id: String(row.id),
         name: text(row.name),
         accountNo: text(row.bankAccountNo),
+        short: shortOf(row),
         currency: text(row.currency) ?? companyCurrency,
       })),
   ];
@@ -271,6 +305,7 @@ export interface PaymentRow {
   readonly source: {
     readonly kind: 'cash' | 'bank';
     readonly name: string | null;
+    readonly short: string | null;
   };
   /** What it paid: invoices and orders by number; `ahead` is money with nothing named. */
   readonly invoices: readonly string[];
@@ -282,6 +317,73 @@ export interface PaymentRow {
 
 export type PaymentTab = 'all' | 'draft' | 'ahead' | 'cash' | 'bank';
 
+/** What "Lọc" of the list may name, and the column each is. */
+const PAYMENT_FILTERS = {
+  supplierName: 'p.party_name',
+  status: 'p.status',
+  date: 'p.posting_date',
+  amount: 'p.paid_amount',
+  referenceNo: 'p.cheque_no',
+} as const;
+
+export const PAYMENT_FILTER_FIELDS = [
+  'supplierName',
+  'status',
+  'date',
+  'amount',
+  'referenceNo',
+] as const satisfies readonly (keyof typeof PAYMENT_FILTERS)[];
+
+export interface PaymentCondition {
+  readonly field: keyof typeof PAYMENT_FILTERS;
+  readonly op:
+    | 'contains'
+    | 'eq'
+    | 'ne'
+    | 'gt'
+    | 'gte'
+    | 'lt'
+    | 'lte'
+    | 'in'
+    | 'notIn'
+    | 'empty'
+    | 'notEmpty';
+  readonly value?: string | number | readonly (string | number)[] | undefined;
+}
+
+function whereCondition(
+  knex: Knex,
+  query: Knex.QueryBuilder,
+  { field, op, value }: PaymentCondition,
+): void {
+  const column = PAYMENT_FILTERS[field];
+  const list = (
+    Array.isArray(value) ? [...(value as readonly unknown[])] : [value ?? '']
+  ) as string[];
+  const one = list[0] ?? '';
+  // `column` is one of the fixed names above, never anything the request sent.
+  const marks = list.map(() => '?').join(', ');
+  if (op === 'empty') void query.whereRaw(`${column} is null`);
+  else if (op === 'notEmpty') void query.whereRaw(`${column} is not null`);
+  else if (op === 'in' || op === 'notIn')
+    void query.whereRaw(
+      `${column} ${op === 'in' ? 'in' : 'not in'} (${marks})`,
+      [...list],
+    );
+  else if (op === 'contains')
+    void query.where(
+      knex.raw(`lower(${column}) like ? escape '\\'`, [
+        `%${String(one)
+          .toLocaleLowerCase('vi')
+          .replace(/[\\%_]/gu, '\\$&')}%`,
+      ]),
+    );
+  else {
+    const sign = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' };
+    void query.whereRaw(`${column} ${sign[op]} ?`, [one]);
+  }
+}
+
 /** The payments to suppliers, drafts first and then the newest, with the counts of the tabs. */
 export async function listPayments(
   connection: DatabaseConnection,
@@ -289,6 +391,9 @@ export async function listPayments(
     readonly visible: ReadonlySet<string> | true;
     readonly tab: PaymentTab;
     readonly search?: string | undefined;
+    readonly conditions?: readonly PaymentCondition[];
+    /** Cancelled payments are left out unless asked for. */
+    readonly includeCancelled?: boolean;
     readonly page: number;
     readonly pageSize: number;
   },
@@ -303,9 +408,11 @@ export async function listPayments(
   const base = () => {
     const query = knex('payment_entries as p')
       .where('p.payment_type', 'pay')
-      .where('p.party_type', 'supplier')
-      .whereNot('p.status', 'cancelled');
+      .where('p.party_type', 'supplier');
+    if (!input.includeCancelled) void query.whereNot('p.status', 'cancelled');
     if (visible !== true) void query.whereIn('p.id', [...visible]);
+    for (const condition of input.conditions ?? [])
+      whereCondition(knex, query, condition);
     return query;
   };
   const tabbed = (query: Knex.QueryBuilder, tab: PaymentTab) => {
@@ -397,7 +504,7 @@ export async function listPayments(
         )
     : [];
   const banks = new Map(
-    (await paySources(connection, '')).map((one) => [one.id, one.name]),
+    (await paySources(connection, '')).map((one) => [one.id, one]),
   );
   return {
     total,
@@ -415,11 +522,16 @@ export async function listPayments(
         date: dateText(row.date),
         source: {
           kind: cash ? ('cash' as const) : ('bank' as const),
-          name: cash ? null : (banks.get(String(row.bankAccount)) ?? null),
+          name: cash
+            ? null
+            : (banks.get(String(row.bankAccount))?.name ?? null),
+          short: cash
+            ? null
+            : (banks.get(String(row.bankAccount))?.short ?? null),
         },
         invoices: own.flatMap((ref) =>
           ref.type === 'purchaseInvoice'
-            ? (text(ref.billNo) ?? text(ref.invoice) ?? [])
+            ? (text(ref.invoice) ?? text(ref.billNo) ?? [])
             : [],
         ),
         orders: own.flatMap((ref) =>

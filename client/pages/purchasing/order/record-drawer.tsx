@@ -1,6 +1,7 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Banknote,
+import {
+  Banknote,
   PackageCheck,
   PencilLine,
   ShoppingBasket,
@@ -52,7 +53,13 @@ import {
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
-import { ORDER_KEY, ORDER_PATH, RECEIPT_KEY, RECEIPT_PATH, PAYMENT_PATH } from '../config.js';
+import {
+  ORDER_KEY,
+  ORDER_PATH,
+  RECEIPT_KEY,
+  RECEIPT_PATH,
+  PAYMENT_PATH,
+} from '../config.js';
 import { PurchaseLinksTab } from '../links-tab.js';
 import {
   editedCells,

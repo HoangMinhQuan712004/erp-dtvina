@@ -1,3 +1,4 @@
+import { useFeatureOff } from '#lib/features';
 import { companyToday } from '#lib/company-day';
 import { DimensionsFold } from '../dimensions/dimensions-fold.js';
 import { ExtraCell } from '../dimensions/extra-cell.js';
@@ -190,6 +191,7 @@ export function OpeningInvoicesPage({
     supplierGroup: '',
   });
   const { active: allDimensions } = useDimensions();
+  const noForeign = useFeatureOff('foreignCurrency');
   const dimensions = purchasing ? [] : allDimensions;
   const [rows, setRows] = useState<readonly LineDraft[]>(() => [
     fresh(startOf(todayText())),
@@ -567,7 +569,7 @@ export function OpeningInvoicesPage({
         key: 'party',
         header: partyLabel,
         role: 'name',
-        width: 'minmax(11rem,2fr)',
+        width: purchasing ? 'minmax(15rem,3fr)' : 'minmax(11rem,2fr)',
       },
       {
         key: 'invoiceNumber',
@@ -577,7 +579,12 @@ export function OpeningInvoicesPage({
       },
       {
         key: 'postingDate',
-        header: t('accountingOpening.fields.postingDate'),
+        // "Hạch toán" is the books' word: the buyer records the day of the debt.
+        header: t(
+          purchasing
+            ? 'purchasingPay.payables.debtDate'
+            : 'accountingOpening.fields.postingDate',
+        ),
         role: 'text',
         width: '9.75rem',
         cardHidden: true,
@@ -593,21 +600,30 @@ export function OpeningInvoicesPage({
         ? [
             {
               key: 'supplierInvoiceDate',
-              header: t('accountingOpening.fields.supplierInvoiceDate'),
+              header: t(
+                purchasing
+                  ? 'purchasingPay.columns.invoiceDate'
+                  : 'accountingOpening.fields.supplierInvoiceDate',
+              ),
               role: 'text' as const,
-              width: '9.75rem',
+              width: purchasing ? '10rem' : '12.5rem',
               cardHidden: true,
             },
           ]
         : []),
       {
         key: 'outstandingAmount',
-        header: t('accountingOpening.fields.outstandingAmountHeading'),
+        // With "Ngoại tệ" off there is one currency, and it is not named.
+        header: t(
+          noForeign
+            ? 'accountingOpening.fields.outstandingAmount'
+            : 'accountingOpening.fields.outstandingAmountHeading',
+        ),
         role: 'amount',
         width: 'minmax(9rem,max-content)',
       },
     ],
-    [partyLabel, purchase, dateColumn, t],
+    [partyLabel, purchase, purchasing, noForeign, dateColumn, t],
   );
 
   const cellId = (row: LineDraft, name: string): string =>
@@ -1281,7 +1297,11 @@ export function OpeningInvoicesPage({
       <PageHeader
         compact
         inlineActions
-        title={t('accountingOpening.title')}
+        title={t(
+          purchasing
+            ? 'purchasingPay.payables.openingDebts'
+            : 'accountingOpening.title',
+        )}
         icon={FilePlus2}
         tone='green'
         help={purchasing ? undefined : help}
@@ -1303,7 +1323,9 @@ export function OpeningInvoicesPage({
       Math.abs(summary.data.data.temporaryBalance.balance) >= 0.5 ? (
         <Alert data-slot='opening-temporary-balance'>
           <CircleAlert />
-          <AlertTitle>{t('accountingOpening.temporaryBalance.title')}</AlertTitle>
+          <AlertTitle>
+            {t('accountingOpening.temporaryBalance.title')}
+          </AlertTitle>
           <AlertDescription>
             {t(
               summary.data.data.temporaryBalance.balance > 0
@@ -1311,7 +1333,9 @@ export function OpeningInvoicesPage({
                 : 'accountingOpening.temporaryBalance.credit',
               {
                 account: accountText,
-                amount: money(Math.abs(summary.data.data.temporaryBalance.balance)),
+                amount: money(
+                  Math.abs(summary.data.data.temporaryBalance.balance),
+                ),
               },
             )}
           </AlertDescription>
@@ -1371,13 +1395,15 @@ export function OpeningInvoicesPage({
               {after}
             </div>
           </div>
-          {bar}
+          {/* The supplier's table already holds an empty row to type into: no second "add a row" under it. */}
+          {purchasing && !busy && typed.length === 0 ? null : bar}
         </div>
         <Outlet />
       </div>
 
       <PasteDialog
         open={pasting}
+        purchasing={purchasing}
         head={head}
         today={today}
         onClose={() => setPasting(false)}

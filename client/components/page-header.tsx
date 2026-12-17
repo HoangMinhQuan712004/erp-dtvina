@@ -21,6 +21,8 @@ export interface PageHeaderPrimaryAction {
   /** The element the action renders as, such as `<Link to='new' />` for a child route. */
   readonly render?: ReactElement;
   readonly disabled?: boolean;
+  /** A phone keeps the words beside the icon (the payment list's "Trả tiền"). */
+  readonly labelOnPhone?: boolean;
 }
 
 export interface PageHeaderProps {
@@ -206,8 +208,11 @@ export function CompactPrimaryAction({
   return (
     <Button
       data-slot='page-primary-action-compact'
-      size='icon'
-      className={cn('size-[2.75rem]', className)}
+      size={action.labelOnPhone ? 'default' : 'icon'}
+      className={cn(
+        action.labelOnPhone ? 'min-h-11' : 'size-[2.75rem]',
+        className,
+      )}
       aria-label={action.label}
       title={action.label}
       onClick={action.onClick}
@@ -216,6 +221,7 @@ export function CompactPrimaryAction({
       disabled={action.disabled}
     >
       <Icon className='size-5' />
+      {action.labelOnPhone ? action.label : null}
     </Button>
   );
 }

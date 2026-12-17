@@ -56,6 +56,8 @@ export const stockVouchers = {
 
   stockEntryItem: {
     fields: {
+      materialRequest: '物料申请',
+      materialRequestItem: '申请行',
       sWarehouse: '源仓库',
       tWarehouse: '目标仓库',
       itemCode: '物料',

@@ -136,7 +136,9 @@ function ScreenRecord({
   );
   const description = described.data?.data;
   const links = useCatalogLinks('accounting');
-  const listPath = links.listPath(config.key) ?? `/accounting${config.path}`;
+  const listPath = config.base
+    ? `${config.base}${config.path}`
+    : (links.listPath(config.key) ?? `/accounting${config.path}`);
   const listTo = `${listPath}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();

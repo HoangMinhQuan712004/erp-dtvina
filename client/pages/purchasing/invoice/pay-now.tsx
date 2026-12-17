@@ -4,34 +4,12 @@ import type { ReactElement } from 'react';
 import { DocField } from '#components/document-form';
 import { PropertyGroup } from '#components/record-frame/groups';
 import { Switch } from '#components/ui/switch';
-import { useListData } from '#hooks/use-list-data';
 
 import type { FieldKit } from '../../accounting/invoices/doc-fields.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import type { CatalogDraft } from '../../catalogs/form-model.js';
 import { formatAmount } from '../../catalogs/form-model.js';
-
-export interface PaySource {
-  readonly id: string;
-  readonly name: string | null;
-  readonly accountNo: string | null;
-  readonly currency: string;
-}
-
-/** Cash and the company's bank accounts, as the person who buys may see them. */
-export function usePaySources(active = true): readonly PaySource[] {
-  return (
-    useListData<{ data: readonly PaySource[] }>(
-      'purchasing/invoices/paymentSources',
-      { active, remember: true },
-    ).data?.data ?? []
-  );
-}
-
-export function sourceName(source: PaySource, cash: string): string {
-  if (source.id === 'cash') return cash;
-  return [source.name, source.accountNo].filter(Boolean).join(' ');
-}
+import { sourceName, usePaySources } from './pay-sources.js';
 
 /**
  * "Thanh toán" of a purchase invoice draft (mockups/mua-hang/hoa-don.html): pay at once and from where, the day it is due

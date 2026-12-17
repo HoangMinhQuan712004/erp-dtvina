@@ -287,6 +287,9 @@ describe('the first setup on the home page', () => {
         taxId: null,
         chart: 'vn_tt99_2025',
         fiscalYearStart: `${new Date().getFullYear()}-01-01`,
+        // The two choices that are hard to change later, the first answer of each chosen for you.
+        valuationMethod: 'FIFO',
+        vatMethod: 'deduction',
       }),
     );
     expect(

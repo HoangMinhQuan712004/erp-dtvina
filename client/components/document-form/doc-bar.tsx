@@ -80,6 +80,7 @@ export function DocBar({
   total,
   shortcuts = true,
   className,
+  discardOnPhone = false,
 }: {
   /** Untouched: the figure the person needs (the total, the unallocated amount, Nợ and Có). */
   readonly summary?: ReactNode;
@@ -102,7 +103,11 @@ export function DocBar({
     readonly onSelect: () => void;
     readonly shortcut?: string;
     readonly disabled?: boolean;
+    /** `outline`: the head already holds the screen's one bold button, this one is its second. */
+    readonly variant?: 'outline';
   };
+  /** A phone shows "Bỏ thay đổi" too; by default it is left to Esc and the leave question there. */
+  readonly discardOnPhone?: boolean;
   readonly menu?: readonly DocBarMenuItem[];
   readonly busy?: boolean;
   /**
@@ -199,7 +204,10 @@ export function DocBar({
             type='button'
             variant='ghost'
             size='sm'
-            className='hidden @min-[40rem]/doc:inline-flex pointer-coarse:h-11'
+            className={cn(
+              'pointer-coarse:h-11',
+              !discardOnPhone && 'hidden @min-[40rem]/doc:inline-flex',
+            )}
             onClick={onDiscard}
           >
             {discardLabel ?? t('doc.bar.discard')}
@@ -210,6 +218,7 @@ export function DocBar({
           <Button
             type='button'
             data-slot='doc-bar-primary'
+            variant={primary.variant ?? 'default'}
             disabled={primary.disabled || busy}
             className='pointer-coarse:h-11'
             // The theme sets every button's radius outside the utility layer, so the joined corners go inline.
@@ -225,7 +234,13 @@ export function DocBar({
             ) : null}
             {busy ? t('doc.bar.saving') : primary.label}
             {primary.shortcut && !busy ? (
-              <Kbd className='pointer-coarse:hidden hidden @min-[40rem]/doc:inline-flex bg-primary-foreground/20 text-primary-foreground'>
+              <Kbd
+                className={cn(
+                  'pointer-coarse:hidden hidden @min-[40rem]/doc:inline-flex',
+                  !primary.variant &&
+                    'bg-primary-foreground/20 text-primary-foreground',
+                )}
+              >
                 {primary.shortcut}
               </Kbd>
             ) : null}

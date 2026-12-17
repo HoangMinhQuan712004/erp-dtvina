@@ -1225,7 +1225,7 @@ const zhCN: AppResource = {
     },
     supplier: {
       title: '供应商',
-      description: '向我们供货的公司和个人，含付款条款和应付账款科目。',
+      description: '向我们供货的公司和个人，含付款条款。',
       new: '添加供应商',
       newTitle: '新供应商',
       emptyTitle: '还没有供应商',
@@ -1637,6 +1637,7 @@ const zhCN: AppResource = {
       itemTaxTemplate: '商品税模板',
     },
     fields: {
+      ...purchasingDocuments.catalogFields,
       ...accountingPeriod.catalogFields,
       ...stockCore.catalogFields,
       ...accountingDimension.catalogFields,
@@ -1787,6 +1788,7 @@ const zhCN: AppResource = {
     },
     lines: {
       uoms: '单位换算',
+      ...purchasingDocuments.catalogLines,
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
       ...accountingB15.catalogLines,
@@ -1805,6 +1807,7 @@ const zhCN: AppResource = {
       itemGroupTaxes: '商品组税',
     },
     options: {
+      ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
@@ -3276,6 +3279,7 @@ const zhCN: AppResource = {
         cashBankAccount: '现金或银行科目',
         category: '税类',
         chargeType: '计费类型',
+        paymentSource: '付款来源',
         clearanceDate: '清算日期',
         companyAddressDisplay: '公司地址',
         companyTaxId: '公司税号',
@@ -3825,6 +3829,7 @@ const zhCN: AppResource = {
         reconciliationDate: '核销日期',
       },
       fields: {
+        vatMethod: '增值税计税方法',
         companyName: '公司名称',
         createChartOfAccountsBasedOn: '科目表来源',
         chartOfAccounts: '科目表',

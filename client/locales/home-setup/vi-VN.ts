@@ -1,6 +1,28 @@
 /** Lời của khối thiết lập ban đầu trên Trang chủ (`client/pages/home/`); xem `.agents/rules/accounting.md`. */
 const homeSetup = {
   form: {
+    valuation: 'Phương pháp tính giá xuất kho',
+    valuationHint:
+      'Chọn kỹ, vì đã có phiếu nhập hay xuất kho thì không đổi ở đây được nữa',
+    vat: 'Phương pháp tính thuế GTGT',
+    valuationOptions: {
+      fifo: 'Nhập trước, xuất trước',
+      fifoSub: 'Bán ra lấy giá của lần nhập cũ nhất',
+      moving: 'Bình quân sau mỗi lần nhập',
+      movingSub: 'Mỗi lần nhập, giá vốn được chia đều lại',
+      period: 'Bình quân cuối kỳ',
+      periodSub: 'Hết kỳ mới tính một giá chung',
+      specific: 'Thực tế đích danh',
+      specificSub: 'Món nào lấy đúng giá nhập của món đó',
+    },
+    vatOptions: {
+      deduction: 'Khấu trừ',
+      deductionSub:
+        'Bắt buộc khi doanh thu từ 1 tỷ đồng một năm. Nộp thuế bán ra trừ thuế mua vào',
+      direct: 'Trực tiếp trên doanh thu',
+      directSub:
+        'Chỉ dành cho công ty dưới 1 tỷ đồng một năm. Nộp theo phần trăm doanh thu',
+    },
     title: 'Thiết lập công ty',
     intro: 'Nhập thông tin công ty để bắt đầu sử dụng.',
     companyName: 'Tên công ty',

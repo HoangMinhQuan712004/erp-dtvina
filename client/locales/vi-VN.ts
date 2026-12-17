@@ -1034,7 +1034,8 @@ const viVN: AppResource = {
       },
       purchasing: {
         title: 'Mua hàng',
-        description: 'Đơn mua, nhận hàng, hoá đơn, trả tiền và công nợ nhà cung cấp.',
+        description:
+          'Đơn mua, nhận hàng, hoá đơn, trả tiền và công nợ nhà cung cấp.',
       },
     },
     ...accountingDimension.catalogScreens,
@@ -1208,7 +1209,7 @@ const viVN: AppResource = {
     supplier: {
       title: 'Nhà cung cấp',
       description:
-        'Công ty và cá nhân bán hàng cho mình, kèm điều khoản thanh toán và tài khoản phải trả.',
+        'Công ty và cá nhân bán hàng cho mình, kèm điều khoản thanh toán.',
       new: 'Thêm nhà cung cấp',
       newTitle: 'Nhà cung cấp mới',
       emptyTitle: 'Chưa có nhà cung cấp nào',
@@ -1634,6 +1635,7 @@ const viVN: AppResource = {
       itemTaxTemplate: 'Mẫu thuế theo mặt hàng',
     },
     fields: {
+      ...purchasingDocuments.catalogFields,
       ...accountingPeriod.catalogFields,
       ...stockCore.catalogFields,
       ...accountingDimension.catalogFields,
@@ -1785,6 +1787,7 @@ const viVN: AppResource = {
     },
     lines: {
       uoms: 'Quy đổi đơn vị',
+      ...purchasingDocuments.catalogLines,
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
       ...accountingB15.catalogLines,
@@ -1803,6 +1806,7 @@ const viVN: AppResource = {
       itemGroupTaxes: 'Thuế theo nhóm hàng',
     },
     options: {
+      ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
@@ -3506,6 +3510,7 @@ const viVN: AppResource = {
         cashBankAccount: 'Tài khoản tiền mặt hoặc ngân hàng',
         category: 'Loại thuế',
         chargeType: 'Cách tính',
+        paymentSource: 'Nguồn tiền',
         clearanceDate: 'Ngày thanh khoản',
         companyAddressDisplay: 'Địa chỉ công ty',
         companyTaxId: 'Mã số thuế công ty',
@@ -4057,6 +4062,7 @@ const viVN: AppResource = {
         reconciliationDate: 'Ngày đối trừ',
       },
       fields: {
+        vatMethod: 'Phương pháp tính thuế GTGT',
         companyName: 'Tên công ty',
         createChartOfAccountsBasedOn: 'Lập hệ thống tài khoản theo',
         chartOfAccounts: 'Hệ thống tài khoản',

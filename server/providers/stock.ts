@@ -9,10 +9,26 @@ import { postingServiceToken } from '../accounting/posting.js';
 import { accountingServiceToken } from '../accounting/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
-import { afterCountStep, reconciliationVoucher, stockReconciliationComposer, stockReconciliationRules } from '../stock/count.js';
-import { stockVoucherTypes, STOCK_ENTRY, STOCK_ENTRY_TYPE, STOCK_RECONCILIATION } from '../stock/documents.js';
+import {
+  afterCountStep,
+  reconciliationVoucher,
+  stockReconciliationComposer,
+  stockReconciliationRules,
+} from '../stock/count.js';
+import {
+  stockVoucherTypes,
+  STOCK_ENTRY,
+  STOCK_ENTRY_TYPE,
+  STOCK_RECONCILIATION,
+} from '../stock/documents.js';
 import { stockEntryTypeRules } from '../stock/entry-types.js';
-import { afterEntryStep, assertNoReceipts, entryVoucher, stockEntryComposer, stockEntryRules } from '../stock/entry.js';
+import {
+  afterEntryStep,
+  assertNoReceipts,
+  entryVoucher,
+  stockEntryComposer,
+  stockEntryRules,
+} from '../stock/entry.js';
 import { registerStockVoucherType, useStockGlComposer } from '../stock/gl.js';
 import { StockClosingService } from '../stock/closing.js';
 import {
@@ -40,6 +56,9 @@ import {
 import { auditServiceToken } from '../audit/service.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { appText } from './audit.js';
+import { processEngineToken } from '../process/engine.js';
+import { entryRequestStep } from '../purchasing/request-links.js';
+import { purchasingDeps } from '../purchasing/deps.js';
 
 /**
  * The stock core (docs/design/kho-fields/k1-loi.md, .agents/rules/stock.md): the ledger service, the closing voucher, the job that values
@@ -50,13 +69,41 @@ export const STOCK_SETTINGS = [
   { id: 'stock.ledger', title: 'stockLedger', actions: ['read'] },
   { id: 'stock.comparison', title: 'stockComparison', actions: ['read'] },
   { id: 'stock.repost', title: 'stockRepost', actions: ['read', 'update'] },
-  { id: 'stock.closing', title: 'stockClosing', actions: ['read', 'create', 'update'] },
-  { id: 'stock.warehouseTypes', title: 'warehouseTypes', actions: ['read', 'create', 'update'] },
-  { id: 'stock.valuationPeriods', title: 'stockValuationPeriods', actions: ['read', 'update'] },
-  { id: 'stock.retailMargins', title: 'stockRetailMargins', actions: ['read', 'create', 'update', 'delete'] },
-  { id: 'stock.standardCosts', title: 'stockStandardCosts', actions: ['read', 'create', 'update', 'delete'] },
-  { id: 'stock.methodChange', title: 'stockMethodChange', actions: ['read', 'update'] },
-  { id: 'stock.periodClosing', title: 'stockPeriodClosing', actions: ['read', 'update'] },
+  {
+    id: 'stock.closing',
+    title: 'stockClosing',
+    actions: ['read', 'create', 'update'],
+  },
+  {
+    id: 'stock.warehouseTypes',
+    title: 'warehouseTypes',
+    actions: ['read', 'create', 'update'],
+  },
+  {
+    id: 'stock.valuationPeriods',
+    title: 'stockValuationPeriods',
+    actions: ['read', 'update'],
+  },
+  {
+    id: 'stock.retailMargins',
+    title: 'stockRetailMargins',
+    actions: ['read', 'create', 'update', 'delete'],
+  },
+  {
+    id: 'stock.standardCosts',
+    title: 'stockStandardCosts',
+    actions: ['read', 'create', 'update', 'delete'],
+  },
+  {
+    id: 'stock.methodChange',
+    title: 'stockMethodChange',
+    actions: ['read', 'update'],
+  },
+  {
+    id: 'stock.periodClosing',
+    title: 'stockPeriodClosing',
+    actions: ['read', 'update'],
+  },
   // Stock Settings; `accounting.settings` still works for it (server/routes/erp-settings.ts).
   { id: 'stock.settings', title: 'stockSettings', actions: ['read', 'update'] },
 ] as const;
@@ -82,9 +129,14 @@ export default class StockProvider extends ServiceProvider<Application> {
         }),
     );
     const audit = () =>
-      container.has(auditServiceToken) ? container.resolve(auditServiceToken) : undefined;
+      container.has(auditServiceToken)
+        ? container.resolve(auditServiceToken)
+        : undefined;
     const database = () => this.database();
-    container.singleton(stockRatesServiceToken, () => new StockRatesService({ database, audit }));
+    container.singleton(
+      stockRatesServiceToken,
+      () => new StockRatesService({ database, audit }),
+    );
     container.singleton(
       stockMethodChangeServiceToken,
       () =>
@@ -101,7 +153,10 @@ export default class StockProvider extends ServiceProvider<Application> {
           database,
           onQueued: (tx) => {
             tx.afterCommit(() => {
-              void container.resolve(stockPeriodClosingServiceToken).runPending().catch(() => undefined);
+              void container
+                .resolve(stockPeriodClosingServiceToken)
+                .runPending()
+                .catch(() => undefined);
             });
           },
         }),
@@ -113,12 +168,16 @@ export default class StockProvider extends ServiceProvider<Application> {
           database,
           audit,
           repost: () => {
-            if (!this.repost) throw new Error('The repost service is not started.');
+            if (!this.repost)
+              throw new Error('The repost service is not started.');
             return this.repost;
           },
           onQueued: (tx) => {
             tx.afterCommit(() => {
-              void container.resolve(stockPeriodServiceToken).runPending().catch(() => undefined);
+              void container
+                .resolve(stockPeriodServiceToken)
+                .runPending()
+                .catch(() => undefined);
             });
           },
         }),
@@ -152,7 +211,10 @@ export default class StockProvider extends ServiceProvider<Application> {
             title: appText(`accounting.permissions.actions.${name}`),
           })),
         });
-        authz.ui.place({ type: 'settings', id: item.id }, { section: 'erp2.stock' });
+        authz.ui.place(
+          { type: 'settings', id: item.id },
+          { section: 'erp2.stock' },
+        );
       }
     }
     return Promise.resolve();
@@ -165,11 +227,15 @@ export default class StockProvider extends ServiceProvider<Application> {
     const documents = container.resolve(documentServiceToken);
     const posting = container.resolve(postingServiceToken);
     const stock = container.resolve(stockLedgerServiceToken);
-    for (const type of stockVoucherTypes()) this.releases.push(registry.add(type));
+    for (const type of stockVoucherTypes())
+      this.releases.push(registry.add(type));
     this.releases.push(registry.add(stockPeriodClosingType()));
     this.releases.push(
       documents.useRules(STOCK_ENTRY_TYPE, stockEntryTypeRules()),
-      documents.useRules(STOCK_ENTRY, stockEntryRules(() => this.database())),
+      documents.useRules(
+        STOCK_ENTRY,
+        stockEntryRules(() => this.database()),
+      ),
       documents.useRules(STOCK_RECONCILIATION, stockReconciliationRules()),
       documents.useRules(STOCK_PERIOD_CLOSING, stockPeriodClosingRules()),
       registerClosingStep(posting),
@@ -179,7 +245,18 @@ export default class StockProvider extends ServiceProvider<Application> {
         type: STOCK_ENTRY,
         load: entryVoucher,
         beforeCancel: assertNoReceipts,
-        after: afterEntryStep,
+        after: async (tx, step) => {
+          await afterEntryStep(tx, step);
+          // What the entry issued or moved counts on the request it was made from.
+          await entryRequestStep(
+            tx,
+            container.resolve(processEngineToken),
+            step,
+            !(await purchasingDeps(container).closed(tx)).has(
+              'materialRequests',
+            ),
+          );
+        },
       }),
       registerStockVoucherType(posting, stock, {
         type: STOCK_RECONCILIATION,

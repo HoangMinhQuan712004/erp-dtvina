@@ -118,8 +118,8 @@ export interface CatalogPickerProps {
   /** Extra classes of the closed field. */
   readonly triggerClassName?: string;
   /**
-   * The chosen record on at most this many lines, cut with an ellipsis and the whole text in the tooltip: a cell of a compact
-   * table ("511 Doanh thu bán hàng…"). Everywhere else a name wraps and is never cut.
+   * The chosen record on at most this many lines, cut with an ellipsis and the whole text in the tooltip. A field of a form
+   * is one line by default, as tall as its neighbours; a `bare` table cell wraps the name unless this says otherwise.
    */
   readonly clamp?: 1 | 2 | 3;
   readonly className?: string;
@@ -167,7 +167,8 @@ export function CatalogPicker({
   creator,
   className,
   triggerClassName,
-  clamp,
+  // A field of a form is one line, as tall as the inputs beside it; a bare table cell shows a name whole.
+  clamp = bare ? undefined : 1,
   emptyText,
   filterNote,
   footerNote,

@@ -85,6 +85,7 @@ import { purchasingOrderRoutes } from './purchasing-orders.js';
 import { purchasingDebtRoutes } from './purchasing-debts.js';
 import { purchasingInvoiceRoutes } from './purchasing-invoices.js';
 import { purchasingPayRoutes } from './purchasing-pay.js';
+import { purchasingRequestRoutes } from './purchasing-requests.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   publicBrandRoutes,
@@ -171,6 +172,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   purchasingDebtRoutes,
   purchasingInvoiceRoutes,
   purchasingPayRoutes,
+  purchasingRequestRoutes,
 ];
 
 export default routes;

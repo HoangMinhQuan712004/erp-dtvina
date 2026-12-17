@@ -31,6 +31,7 @@ import {
 import { focusFirstInvalid, useFormProblems } from '../../catalogs/errors.js';
 import {
   createBody,
+  type LineDraft,
   draftOf,
   problemsOf,
   untouchedProblems,
@@ -151,9 +152,8 @@ function CreateForm({
             // B17: a new voucher is in the company's currency at rate 1 until another currency is chosen.
             currency: COMPANY_CURRENCY,
             conversionRate: '1',
-            ...(direct && warehouse
-              ? { updateStock: 'true', setWarehouse: warehouse }
-              : {}),
+            // A direct purchase always takes its goods into stock, with or without a default warehouse: they never go on the way by accident.
+            ...(direct ? { updateStock: 'true', setWarehouse: warehouse } : {}),
             // The receivable or payable account starts as the company's, as the party's own replaces it when one is picked;
             // left empty it would be a second thing to fix when a customer is missing.
             [kind.accountField]:
@@ -224,10 +224,15 @@ function CreateForm({
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
+    // A Tab off the last cell leaves a new row holding only what a row starts with: it is not a line.
+    const items = [...(draft.lines.items ?? [])];
+    while (items.length > 1 && untouchedItem(items[items.length - 1]))
+      items.pop();
+    const typedDraft = { ...draft, lines: { ...draft.lines, items } };
     const found = problemsText.local(
       problemsOf(
         description,
-        draft,
+        typedDraft,
         (field) => t(field.title),
         checkConfigOf(kind),
       ),
@@ -238,7 +243,7 @@ function CreateForm({
       return;
     }
     const path = `documents/${kind.type}/records`;
-    const made = createBody(description, draft);
+    const made = createBody(description, typedDraft);
     const body = amend.draft ? { ...made, amendedFrom: amend.draft.id } : made;
     setBusy(true);
     let created: Created | undefined;
@@ -380,6 +385,12 @@ function CreatePage({ kind }: { readonly kind: InvoiceKind }): ReactElement {
   );
   return <CreateForm kind={kind} description={described.data?.data} />;
 }
+
+const untouchedItem = (row: LineDraft): boolean =>
+  ['itemCode', 'itemName', 'qty', 'rate', 'amount'].every(
+    (name) =>
+      !Number(row.values[name]) && !/[^0.]/u.test(row.values[name] ?? ''),
+  );
 
 export function SalesInvoiceCreatePage(): ReactElement {
   return <CreatePage kind={INVOICE_KINDS.sales} />;

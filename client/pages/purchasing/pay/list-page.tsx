@@ -21,10 +21,18 @@ import {
 } from 'react';
 import { Link, Outlet } from 'react-router';
 
+import { CutText } from '#components/cut-text';
 import { DataTable, DataTableColumnHeader } from '#components/data-table';
+import {
+  toServerConditions,
+  type DataTableFilterField,
+} from '#components/data-table/filter-model';
+import { DOCUMENT_STATUSES } from '#components/document-status';
 import { EmptyState } from '#components/empty-state';
 import { useExcelTypes } from '#components/excel/model';
 import { useExcelExport } from '#components/excel/use-excel-export';
+import { useToolbarUrlState } from '#components/list-toolbar/use-toolbar-state';
+import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
@@ -35,6 +43,7 @@ import {
 } from '#components/ui/input-group';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { dayText } from '#lib/day-text';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
@@ -54,6 +63,7 @@ interface PaymentRow {
   readonly source: {
     readonly kind: 'cash' | 'bank';
     readonly name: string | null;
+    readonly short: string | null;
   };
   readonly invoices: readonly string[];
   readonly orders: readonly string[];
@@ -92,6 +102,56 @@ export function PaymentListPage(): ReactElement {
     pageIndex: 0,
     pageSize: PAGE_SIZE,
   });
+  // "Lọc", "Đã huỷ" and the saved filters are the order list's own parts, on the address.
+  const fields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: 'supplierName',
+        label: t('purchasingPay.list.supplier'),
+        kind: 'string',
+      },
+      {
+        name: 'status',
+        label: t('purchasingPay.list.status'),
+        kind: 'string',
+        options: DOCUMENT_STATUSES.map((status) => ({
+          value: status,
+          label: t(`docs.statuses.${status}`),
+        })),
+      },
+      { name: 'date', label: t('purchasingPay.list.date'), kind: 'date' },
+      {
+        name: 'amount',
+        label: t('purchasingPay.list.amount'),
+        kind: 'decimal',
+      },
+      {
+        name: 'referenceNo',
+        label: t('purchasingPay.list.referenceNo'),
+        kind: 'string',
+      },
+    ],
+    [t],
+  );
+  const filter = useTableFilterUrlState({ fields });
+  const toggles = useMemo(
+    () => [
+      {
+        key: 'cancelled',
+        param: 'cancelled',
+        label: t('listToolbar.toggles.cancelledLabel'),
+        title: t('listToolbar.toggles.cancelledTitle'),
+      },
+    ],
+    [t],
+  );
+  const bar = useToolbarUrlState({ toggles, fields });
+  const withCancelled = bar.toggles[0]?.on === true;
+  const conditions = useMemo(
+    () => toServerConditions(filter.conditions, fields),
+    [filter.conditions, fields],
+  );
+  const filterText = conditions.length ? JSON.stringify(conditions) : '';
   const query = useCallback(
     (pageIndex: number, pageSize: number): string =>
       `purchasing/payments?${new URLSearchParams({
@@ -99,8 +159,10 @@ export function PaymentListPage(): ReactElement {
         page: String(pageIndex + 1),
         pageSize: String(pageSize),
         ...(q ? { search: q } : {}),
+        ...(filterText ? { filter: filterText } : {}),
+        ...(withCancelled ? { includeCancelled: 'true' } : {}),
       }).toString()}`,
-    [tab, q],
+    [tab, q, filterText, withCancelled],
   );
   const path = query(page.pageIndex, page.pageSize);
   const read = useListData<{ data: Found }>(path, {
@@ -134,7 +196,7 @@ export function PaymentListPage(): ReactElement {
     (row: PaymentRow): string =>
       row.source.kind === 'cash'
         ? t('purchasingPay.cash')
-        : (row.source.name ?? ''),
+        : (row.source.short ?? t('purchasingPay.tabs.bank')),
     [t],
   );
 
@@ -179,9 +241,15 @@ export function PaymentListPage(): ReactElement {
       ),
       column(
         'supplier',
-        { fitWidth: 240, minWidth: 160, wrap: true },
+        { fitWidth: 300, minWidth: 180 },
         (row) => row.supplierName ?? '',
-        (row) => words(row.supplierName ?? ''),
+        (row) => (
+          <CutText
+            lines={1}
+            text={row.supplierName ?? ''}
+            className='block max-w-full'
+          />
+        ),
       ),
       column(
         'status',
@@ -199,12 +267,9 @@ export function PaymentListPage(): ReactElement {
           </span>
         ),
       ),
-      column(
-        'source',
-        { fitWidth: 160, minWidth: 120, wrap: true },
-        sourceText,
-        (row) => words(sourceText(row)),
-      ),
+      column('source', { fitWidth: 160, minWidth: 120 }, sourceText, (row) => (
+        <span title={row.source.name ?? undefined}>{sourceText(row)}</span>
+      )),
       column(
         'paidFor',
         { fitWidth: 200, minWidth: 130, wrap: true },
@@ -215,7 +280,9 @@ export function PaymentListPage(): ReactElement {
         'amount',
         { fitWidth: 150, minWidth: 120, align: 'end' },
         (row) => row.amount,
-        (row) => <span className='tabular-nums'>{money(row)}</span>,
+        (row) => (
+          <span className='font-semibold tabular-nums'>{money(row)}</span>
+        ),
       ),
     ];
   }, [t, search, sourceText, paidFor, money]);
@@ -228,33 +295,37 @@ export function PaymentListPage(): ReactElement {
           data-slot='payment-card'
           className='relative flex flex-col gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm'
         >
-          <div className='flex min-h-9 flex-wrap items-center gap-2'>
-            {card.select ? (
-              <span className='relative z-10 flex'>{card.select}</span>
-            ) : null}
-            <RecordLink
-              to={{
-                pathname: `${PAYMENT_PATH}/${encodeURIComponent(record.id)}`,
-                search,
-              }}
-              className='font-medium tabular-nums after:absolute after:inset-0 after:rounded-lg'
-            >
-              {record.number}
-            </RecordLink>
+          <div className='flex min-h-6 items-center justify-between gap-3'>
+            <span className='flex min-w-0 items-center gap-2'>
+              {card.select ? (
+                <span className='relative z-10 flex'>{card.select}</span>
+              ) : null}
+              <RecordLink
+                to={{
+                  pathname: `${PAYMENT_PATH}/${encodeURIComponent(record.id)}`,
+                  search,
+                }}
+                className='font-semibold tabular-nums after:absolute after:inset-0 after:rounded-lg'
+              >
+                {record.number}
+              </RecordLink>
+            </span>
             <PayChip status={record.status} />
           </div>
-          <div className='flex flex-wrap justify-between gap-x-3'>
-            <span className='min-w-0 break-words'>{record.supplierName}</span>
-            <span className='font-medium whitespace-nowrap tabular-nums'>
+          <div className='flex justify-between gap-x-3'>
+            <CutText
+              lines={1}
+              text={record.supplierName ?? ''}
+              className='min-w-0'
+            />
+            <span className='font-semibold whitespace-nowrap tabular-nums'>
               {money(record)}
             </span>
           </div>
-          <div className='flex flex-wrap justify-between gap-x-3 text-13 text-muted-foreground'>
-            <span className='min-w-0 break-words'>
-              {`${paidFor(record)}, ${sourceText(record)}`}
-            </span>
-            <span className='tabular-nums'>
-              {record.date ? dayText(record.date).slice(0, 5) : ''}
+          <div className='flex justify-between gap-x-3 text-13 text-muted-foreground'>
+            <span className='min-w-0 break-words'>{paidFor(record)}</span>
+            <span className='whitespace-nowrap tabular-nums'>
+              {`${sourceText(record)}${record.date ? `, ${dayText(record.date).slice(0, 5)}` : ''}`}
             </span>
           </div>
         </div>
@@ -322,7 +393,7 @@ export function PaymentListPage(): ReactElement {
   ) : null;
 
   return (
-    <div className='grid min-w-0 gap-3'>
+    <PageContainer className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 space-y-0 sm:space-y-0'>
       <PageHeader
         title={t('purchasingPay.title')}
         icon={Banknote}
@@ -332,6 +403,7 @@ export function PaymentListPage(): ReactElement {
             ? {
                 label: t('purchasingPay.pay'),
                 icon: Plus,
+                labelOnPhone: true,
                 render: (
                   <Link to={{ pathname: `${PAYMENT_PATH}/new`, search }} />
                 ),
@@ -390,10 +462,22 @@ export function PaymentListPage(): ReactElement {
               />
             </InputGroup>
           }
-          filtered={Boolean(q) || tab !== 'all'}
+          conditions={{
+            fields,
+            value: filter.conditions,
+            onChange: (next) => {
+              filter.setConditions(next);
+              first();
+            },
+            mainGroup: t('documents.list.documentFields'),
+          }}
+          toggles={bar.toggles}
+          savedViews={bar.savedViews}
+          filtered={Boolean(q) || tab !== 'all' || filter.conditions.length > 0}
           onClearFilters={() => {
             setTyped('');
             setTab('all');
+            bar.savedViews.reset();
             first();
           }}
           toolbar={() => exportButton}
@@ -405,7 +489,8 @@ export function PaymentListPage(): ReactElement {
                     key: 'excel',
                     label: t('excel.export.selected'),
                     icon: FileSpreadsheet,
-                    onSelect: (rows) => send(rows.map((row) => row.original.id)),
+                    onSelect: (rows) =>
+                      send(rows.map((row) => row.original.id)),
                   },
                 ]
               : undefined
@@ -424,6 +509,6 @@ export function PaymentListPage(): ReactElement {
       )}
       {excel.dialog}
       <Outlet />
-    </div>
+    </PageContainer>
   );
 }

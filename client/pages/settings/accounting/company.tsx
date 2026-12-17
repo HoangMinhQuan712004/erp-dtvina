@@ -316,6 +316,7 @@ export default function AccountingCompanyPage(): ReactElement {
                       <div className={SPAN_HALF}>{rowFor('taxId')}</div>
                       <div className={SPAN_HALF}>{rowFor('country')}</div>
                       <div className={SPAN_FULL}>{rowFor('address')}</div>
+                      <div className={SPAN_HALF}>{rowFor('vatMethod')}</div>
                       {noAccounting ? null : (
                         <div className={SPAN_HALF}>
                           {rowFor('defaultCurrency')}

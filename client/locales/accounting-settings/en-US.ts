@@ -102,6 +102,7 @@ export const company = {
     defaultBankAccount: 'Bank account',
   },
   hints: {
+    vatMethod: 'How VAT is worked out on buying and selling invoices.',
     companyName: 'Printed on every document.',
     taxId: 'Printed on invoices and tax reports.',
     address: 'Printed under the company name at the top of a print.',

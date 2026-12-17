@@ -1,6 +1,28 @@
 /** The words of the first setup on the home page (`client/pages/home/`); see `.agents/rules/accounting.md`. */
 const homeSetup = {
   form: {
+    valuation: 'Stock valuation method',
+    valuationHint:
+      'Choose with care: once goods have come in or gone out it cannot be changed here',
+    vat: 'VAT method',
+    valuationOptions: {
+      fifo: 'First in, first out',
+      fifoSub: 'Goods sold take the price of the oldest receipt',
+      moving: 'Average after each receipt',
+      movingSub: 'Every receipt averages the cost again',
+      period: 'Average at period end',
+      periodSub: 'One price worked out when the period ends',
+      specific: 'Specific identification',
+      specificSub: 'Each piece keeps the price it came in at',
+    },
+    vatOptions: {
+      deduction: 'Deduction',
+      deductionSub:
+        'Required from 1 billion VND of revenue a year. You pay output tax less input tax',
+      direct: 'Direct on revenue',
+      directSub:
+        'Only for companies under 1 billion VND a year. You pay a percentage of revenue',
+    },
     title: 'Set up your company',
     intro: 'Enter your company details to get started.',
     companyName: 'Company name',

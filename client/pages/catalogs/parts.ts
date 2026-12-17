@@ -36,6 +36,12 @@ import { createElement } from 'react';
 import { WarehouseChildrenTab } from '../stock/warehouse-children-tab.js';
 import { WarehouseStockTab } from '../stock/warehouse-stock-tab.js';
 import { useWarehouseHead } from '../stock/warehouse-head.js';
+import {
+  supplierTabs,
+  useSupplierHead,
+  useSupplierSummary,
+} from '../purchasing/supplier/parts.js';
+import { SupplierActions } from '../purchasing/supplier/actions.js';
 import { useWarehouseSummary } from '../stock/warehouse-summary.js';
 import { UomConversions } from './uom-conversions.js';
 import { ItemStockTab } from '../stock/item-stock-tab.js';
@@ -141,6 +147,8 @@ export interface CatalogParts {
    * stands up after the first change. Off for every other catalog, which keeps the read drawer and its "Sửa" (application change).
    */
   readonly liveEdit?: boolean;
+  /** The record's drawer is as wide as a voucher's. */
+  readonly wide?: boolean;
   /** The fields the side column has a box for: the form beside it leaves them out. A hook, called like `useSummary`. */
   readonly useSideFields?: (
     bundle: RecordPageBundle | undefined,
@@ -219,6 +227,13 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   },
   supplier: {
     Lines: linesFor('supplier', { accounts: PAYABLE_ACCOUNTS_SPEC }),
+    tabs: supplierTabs,
+    // No "Sửa" (owner rule 12-13), and as wide as the vouchers opened from it (mock).
+    liveEdit: true,
+    wide: true,
+    Actions: SupplierActions,
+    useSummary: useSupplierSummary,
+    useHead: useSupplierHead,
   },
   supplierGroup: {
     Lines: linesFor('supplierGroup', { accounts: PAYABLE_ACCOUNTS_SPEC }),

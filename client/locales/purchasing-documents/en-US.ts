@@ -103,6 +103,8 @@ const itemFields = {
   purchaseOrderItem: 'Order line',
   purchaseInvoice: 'Purchase invoice',
   purchaseInvoiceItem: 'Invoice line',
+  materialRequest: 'Material request',
+  materialRequestItem: 'Request line',
   transitAmount: 'Value that was in transit',
   taxShares: 'Tax by line',
 };
@@ -157,9 +159,161 @@ export const errors = {
   PURCHASING_PAY_SOURCE: 'Choose cash or a bank account.',
   PURCHASING_PAY_OVER:
     'The payment is more than what is still owed on {{number}}.',
+  PURCHASING_MR_NO_ITEMS: 'The request has no item line.',
+  PURCHASING_MR_QTY: '{{item}}: the quantity must be above 0.',
+  PURCHASING_MR_SCHEDULE_DATE:
+    '{{item}}: the needed date cannot be before the request date.',
+  PURCHASING_MR_WAREHOUSE: 'Choose the warehouse for {{item}}.',
+  PURCHASING_MR_SAME_WAREHOUSE: '{{item}}: the two warehouses must differ.',
+  PURCHASING_MR_ITEM_PURPOSE: '{{item}} is not marked as bought.',
+  PURCHASING_MR_ITEM_STOCK: '{{item}} is not kept in stock.',
+  PURCHASING_MR_PURPOSE_STOCK:
+    'Stock is switched off: only a request to buy can be written.',
+  PURCHASING_MR_LINK: 'The line does not match request {{number}}.',
+  PURCHASING_MR_HAS_DOCUMENTS:
+    'Cannot cancel: the request has {{list}}. Cancel these first.',
+  PURCHASING_MR_CLOSED: 'Request {{number}} is closed.',
+  PURCHASING_MR_NOT_APPROVED:
+    'Request {{number}} is not approved or was cancelled.',
+  PURCHASING_MR_OVER_ISSUE:
+    '{{item}}: {{qty}} issued, the request needs only {{remaining}}.',
+  PURCHASING_MR_NO_SUPPLIER: '{{item}}: choose a supplier.',
+  PURCHASING_MR_NOTHING_LEFT: 'Every line is fully ordered.',
+  PURCHASING_PO_OVER_REQUEST:
+    '{{item}}: {{qty}} ordered, the request needs only {{remaining}}.',
+  PURCHASING_REORDER_WAREHOUSE: 'Choose the warehouse to reorder into.',
+  PURCHASING_REORDER_DUPLICATE:
+    '{{warehouse}} already has a reorder level for this purpose.',
+  PURCHASING_REORDER_QTY_REQUIRED: 'Enter the quantity to order each time.',
+  PURCHASING_REORDER_GROUP:
+    'The warehouse group must hold the warehouse reordered into.',
+  PURCHASING_REORDER_FROM:
+    'Choose the warehouse to take from, other than the one reordered into.',
 };
 
 export const purchasingDocs = {
+  request: {
+    title: 'Material request',
+    fields: {
+      purpose: 'Purpose',
+      transactionDate: 'Request date',
+      scheduleDate: 'Needed by',
+      setWarehouse: 'Into warehouse',
+      setFromWarehouse: 'From warehouse',
+      itemSummary: 'Items',
+      autoReorder: 'Made automatically',
+      reorderKey: 'Reorder key',
+      remarks: 'Remarks',
+      progressOrdered: 'Ordered (%)',
+      progressReceived: 'Received (%)',
+    },
+    lines: {
+      items: 'Items',
+    },
+    parts: {
+      ordered: 'Ordered',
+      received: 'Received',
+    },
+    stages: {
+      purchase: {
+        draft: 'Draft',
+        review: 'Waiting for approval',
+        returned: 'Sent back',
+        cancelled: 'Cancelled',
+        closed: 'Closed',
+        paused: 'On hold',
+        waiting: 'To order',
+        partly: 'Partly ordered',
+        awaiting: 'Ordered, awaiting goods',
+        done: 'Received in full',
+      },
+      transfer: {
+        draft: 'Draft',
+        review: 'Waiting for approval',
+        returned: 'Sent back',
+        cancelled: 'Cancelled',
+        closed: 'Closed',
+        paused: 'On hold',
+        waiting: 'To transfer',
+        partly: 'Partly transferred',
+        awaiting: 'Sent, awaiting receipt',
+        done: 'Received in full',
+      },
+      issue: {
+        draft: 'Draft',
+        review: 'Waiting for approval',
+        returned: 'Sent back',
+        cancelled: 'Cancelled',
+        closed: 'Closed',
+        paused: 'On hold',
+        waiting: 'To issue',
+        partly: 'Partly issued',
+        awaiting: 'Issued, awaiting receipt',
+        done: 'Issued in full',
+      },
+    },
+    locks: {
+      notApproved: 'The request is not approved yet',
+      closed: 'The request is closed',
+      nothingLeft: 'Nothing is left to do',
+      noSupplier: 'Some lines have no supplier',
+      noPermission: 'You may not do this',
+    },
+  },
+  requestItem: {
+    fields: {
+      itemCode: 'Item',
+      itemName: 'Item name',
+      description: 'Description',
+      itemGroup: 'Item group',
+      qty: 'Quantity',
+      uom: 'Unit',
+      conversionFactor: 'Conversion factor',
+      stockUom: 'Stock unit',
+      stockQty: 'Quantity in stock unit',
+      warehouse: 'Warehouse',
+      fromWarehouse: 'From warehouse',
+      scheduleDate: 'Needed by',
+      supplier: 'Supplier',
+      onHandQty: 'On hand when made',
+      reorderLevel: 'Reorder level',
+      reorderQty: 'Reorder quantity',
+      projectedQty: 'Projected when made',
+      orderedQty: 'Ordered',
+      receivedQty: 'Received',
+      expenseAccount: 'Expense account',
+      costCenter: 'Cost centre',
+      project: 'Project',
+    },
+  },
+  reorderNotices: {
+    created: {
+      title: '{{count}} material requests made automatically',
+      body: '{{list}}',
+    },
+    failed: {
+      title: 'Automatic material request failed',
+      body: '{{list}}',
+    },
+  },
+  reorderTemplates: {
+    category: 'Purchasing',
+    created: {
+      name: 'Material requests made to restock',
+      trigger: 'The nightly reorder made material requests',
+      recipients:
+        'The role chosen in the stock settings, else whoever approves material requests',
+    },
+    failed: {
+      name: 'Restocking failed',
+      trigger: 'The nightly reorder could not make a request',
+      recipients: 'Whoever keeps the stock settings',
+    },
+    variables: {
+      count: 'How many',
+      list: 'Which ones',
+    },
+  },
   order: {
     title: 'Purchase order',
     fields,
@@ -182,6 +336,11 @@ export const purchasingDocs = {
   },
   receiptItem: { fields: itemFields },
   options: {
+    purpose: {
+      purchase: 'Purchase',
+      transfer: 'Stock transfer',
+      issue: 'Issue',
+    },
     surplusHandling: {
       buy: 'Buy it',
       hold: 'Hold for return',
@@ -193,4 +352,27 @@ export const purchasingDocs = {
     },
   },
   groups: { price: 'Prices' },
+};
+
+/** Fields the catalogs gained with requests and reordering (`catalogs.fields`, `catalogs.lines`). */
+export const catalogFields = {
+  contactPerson: 'Contact person',
+  idNumber: 'ID number',
+  leadTimeDays: 'Lead time (days)',
+  warehouseGroup: 'Add up stock of group',
+  warehouse: 'Reorder into',
+  reorderLevel: 'Reorder level',
+  reorderQty: 'Reorder quantity',
+  purpose: 'Request purpose',
+  fromWarehouse: 'Take from',
+};
+export const catalogLines = {
+  itemReorders: 'Reordering',
+};
+export const catalogOptions = {
+  purpose: {
+    purchase: 'Purchase',
+    transfer: 'Stock transfer',
+    issue: 'Issue',
+  },
 };

@@ -1,9 +1,14 @@
 import { changesOf, createBody } from '../../catalogs/form-model.js';
 import { ownStateBadge } from '../doc-screen/state-badge.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
-import { REQUEST_STATIC } from './config.js';
+import { PURCHASE_REQUEST_STATIC, REQUEST_STATIC } from './config.js';
 import { PaymentRequestFields } from './fields.js';
-import { REQUEST_LINES, REQUEST_TONES, REQUEST_WRITTEN } from './model.js';
+import {
+  REQUEST_LINES,
+  REQUEST_TONES,
+  REQUEST_WRITTEN,
+  referenceOf,
+} from './model.js';
 
 const pick = (
   values: Record<string, unknown> | undefined,
@@ -30,7 +35,7 @@ export function parseInvoice(
  * Yêu cầu thanh toán (Payment Request): made from an invoice (its "Create" menu), never typed from nothing (the reference is
  * read only in ERPNext), so the list has no "Thêm" button and a blank add form says where to start.
  */
-export const REQUEST_SCREEN: ScreenConfig = {
+const screenOf = (module: 'purchasing' | 'accounting'): ScreenConfig => ({
   stateBadge: ownStateBadge(
     'paymentRequestStatus',
     'accounting.paymentRequest.options.paymentRequestStatus',
@@ -57,7 +62,7 @@ export const REQUEST_SCREEN: ScreenConfig = {
           lines: Record<string, readonly Record<string, unknown>[]>;
         };
       }>({
-        path: `accounting/paymentRequests/fromInvoice?referenceDoctype=${invoice.type}&referenceName=${encodeURIComponent(invoice.id)}${schedules ? `&schedules=${encodeURIComponent(schedules)}` : ''}`,
+        path: `${module}/paymentRequests/fromInvoice?${new URLSearchParams(referenceOf(module, invoice.type))}&referenceName=${encodeURIComponent(invoice.id)}${schedules ? `&schedules=${encodeURIComponent(schedules)}` : ''}`,
       });
       return data;
     },
@@ -75,4 +80,11 @@ export const REQUEST_SCREEN: ScreenConfig = {
       ? { ...(Object.keys(values).length ? { values } : {}), ...lines }
       : undefined;
   },
+});
+
+export const REQUEST_SCREEN = screenOf('accounting');
+/** Mua hàng's: its own API and addresses. */
+export const PURCHASE_REQUEST_SCREEN: ScreenConfig = {
+  ...screenOf('purchasing'),
+  ...PURCHASE_REQUEST_STATIC,
 };

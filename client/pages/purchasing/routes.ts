@@ -112,24 +112,13 @@ export const PURCHASE_PAYMENT_ROUTE = purchaseRoute({
     })),
 });
 
-/** Công nợ phải trả, with the entry of the debts of before the system as its child. */
-export const PURCHASE_PAYABLES_ROUTE: AppClientRouteDefinition = {
-  name: 'purchasingPayables',
-  path: 'payables',
-  auth: 'required',
-  authz: {
-    resource: { type: 'settings', id: 'purchasing.reports' },
-    action: 'view',
-  },
-  navigation: { title: 'purchasingPay.payables.title', icon: HandCoins },
-  breadcrumb: { title: 'purchasingPay.payables.title' },
-  componentLoader: () => import('./payables/page.js'),
-};
+export { PURCHASE_REQUEST_ROUTE } from '../accounting/payment-request/routes.js';
 
-/** "Công nợ đầu kỳ" of the suppliers: the accounting tool's table, open with Kế toán off; reached from the payables. */
-export const PURCHASE_OPENING_ROUTE: AppClientRouteDefinition = {
+/** "Công nợ đầu kỳ" of the suppliers: the accounting tool's table, open with Kế toán off; a child page of the payables. */
+const PURCHASE_OPENING_ROUTE: AppClientRouteDefinition = {
   name: 'purchasingOpeningDebts',
   path: 'opening-debts',
+  presentation: { kind: 'child-page' },
   auth: 'required',
   authz: {
     resource: { type: 'settings', id: 'purchasing.settings' },
@@ -151,4 +140,19 @@ export const PURCHASE_OPENING_ROUTE: AppClientRouteDefinition = {
         })),
     },
   ],
+};
+
+/** Công nợ phải trả, with the entry of the debts of before the system as its child. */
+export const PURCHASE_PAYABLES_ROUTE: AppClientRouteDefinition = {
+  name: 'purchasingPayables',
+  path: 'payables',
+  auth: 'required',
+  authz: {
+    resource: { type: 'settings', id: 'purchasing.reports' },
+    action: 'view',
+  },
+  navigation: { title: 'purchasingPay.payables.title', icon: HandCoins },
+  breadcrumb: { title: 'purchasingPay.payables.title' },
+  componentLoader: () => import('./payables/page.js'),
+  children: [PURCHASE_OPENING_ROUTE],
 };

@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight, ShoppingBasket } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -7,8 +8,9 @@ import { cn } from 'cn';
 
 import type { DocumentRecord } from '#components/document-list';
 import { PageContainer } from '#components/page-container';
+import { CutText } from '#components/cut-text';
 import { PageHeader } from '#components/page-header';
-import { StatusBadge } from '#components/status-badge';
+import { InvoiceStatusBadge } from '#components/accounting-document/payment-status';
 import { Skeleton } from '#components/ui/skeleton';
 import { useDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -25,7 +27,7 @@ import {
   PAYMENT_PATH,
   RECEIPT_PATH,
 } from './config.js';
-import { INVOICE_PATH } from './invoice/goods.js';
+import { INVOICE_PATH } from './invoice/goods-model.js';
 import { orderShown, receiptShown } from './model.js';
 import { PayChip } from './pay/status.js';
 import { ShownChip } from './shared.js';
@@ -154,23 +156,22 @@ function useRecentDocuments() {
 }
 
 function Chip({ change }: { readonly change: Change }): ReactElement {
-  const status = textOf(change.record.status);
   if (change.type === 'purchaseOrder')
     return <ShownChip shown={orderShown(change.record)} />;
   if (change.type === 'purchaseReceipt')
     return <ShownChip shown={receiptShown(change.record)} />;
-  if (change.type === 'paymentEntry') return <PayChip status={status} />;
-  return (
-    <StatusBadge
-      size='sm'
-      status={status as 'draft' | 'completed' | 'cancelled'}
-    />
-  );
+  if (change.type === 'paymentEntry')
+    return <PayChip status={textOf(change.record.status)} />;
+  return <InvoiceStatusBadge record={change.record} size='sm' />;
 }
 
 export function PurchasingHome(): ReactElement {
   const { t, i18n } = useTranslation();
   const links = useCatalogLinks('purchasing');
+  const canOpening = useCan({
+    resource: { type: 'settings', id: 'purchasing.settings' },
+    action: 'update',
+  }).can;
   const home = useListData<{ data: HomeData }>('purchasing/home', {
     scopes: TYPES.map((type) => `documents/${type}`),
     remember: true,
@@ -203,9 +204,15 @@ export function PurchasingHome(): ReactElement {
       ? links.listPath('supplier')
       : undefined,
     items: links.listPath('item'),
-    openingDebts: OPENING_DEBTS_PATH,
+    // The opening debts are a child of the payables, which asks for the reports.
+    openingDebts:
+      canOpening && links.opens('purchasingPayables')
+        ? OPENING_DEBTS_PATH
+        : undefined,
   } as const;
-  const start = data?.start?.filter((step) => !step.done);
+  const start = data?.start?.filter(
+    (step) => !step.done && startPath[step.key],
+  );
 
   const attention = !data ? (
     home.error ? null : (
@@ -228,7 +235,7 @@ export function PurchasingHome(): ReactElement {
       <h2 className='px-2 text-sm font-semibold'>
         {t('purchasingPay.home.start')}
       </h2>
-      <ul className='flex flex-col'>
+      <ul className='flex flex-col divide-y'>
         {data.start?.map((step, index) => {
           const path = startPath[step.key];
           return step.done || !path ? null : (
@@ -269,7 +276,7 @@ export function PurchasingHome(): ReactElement {
           {t('catalogList.home.attentionNone')}
         </p>
       ) : (
-        <ul className='flex flex-col'>
+        <ul className='flex flex-col divide-y'>
           {data.attention.map((item) => {
             const base = LIST_PATHS[item.list.type];
             return (
@@ -291,9 +298,11 @@ export function PurchasingHome(): ReactElement {
                     <span className='block'>
                       {t(`purchasingPay.home.items.${item.key}`)}
                     </span>
-                    <span className='block text-xs text-muted-foreground'>
-                      {words(item)}
-                    </span>
+                    <CutText
+                      text={words(item)}
+                      lines={1}
+                      className='text-xs text-muted-foreground'
+                    />
                   </span>
                   {item.amount !== null ? (
                     <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>
@@ -317,7 +326,6 @@ export function PurchasingHome(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('catalogs.modules.purchasing.title')}
-        description={t('catalogs.modules.purchasing.description')}
         icon={ShoppingBasket}
         tone='blue'
       />
@@ -343,7 +351,7 @@ export function PurchasingHome(): ReactElement {
                 {t('purchasingPay.home.noDocuments')}
               </p>
             ) : (
-              <ul className='flex flex-col'>
+              <ul className='flex flex-col divide-y'>
                 {recent.map((change) => {
                   const at = textOf(change.record.updatedAt);
                   return (
@@ -356,11 +364,13 @@ export function PurchasingHome(): ReactElement {
                           <span className='font-semibold tabular-nums'>
                             {textOf(change.record.number)}
                           </span>
-                          <span className='truncate text-xs text-muted-foreground'>
-                            {t(`purchasingPay.home.kinds.${change.type}`, {
+                          <CutText
+                            text={t(`purchasingPay.home.kinds.${change.type}`, {
                               supplier: change.supplier,
                             })}
-                          </span>
+                            lines={1}
+                            className='text-xs text-muted-foreground'
+                          />
                           <time
                             dateTime={at}
                             title={new Date(at).toLocaleString(i18n.language)}

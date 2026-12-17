@@ -858,7 +858,10 @@ async function settleValue(
   return values;
 }
 
-/** What a line of the order has been received, in the order's unit, from the approved receipts. */
+/**
+ * What a line of the order has been received, in the order's unit: from the approved receipts, and from the approved
+ * invoices that brought their own goods in (`updateStock`, `purchase_invoice.py` `update_status_updater_args`).
+ */
 export async function writeReceived(
   tx: DatabaseConnection,
   orderIds: readonly string[],
@@ -886,9 +889,31 @@ export async function writeReceived(
         'completed',
       ])
       .execute<Row>();
+    const billed = await tx.query
+      .selectFrom('purchaseInvoiceItems')
+      .innerJoin(
+        'purchaseInvoices',
+        'purchaseInvoices.id',
+        'purchaseInvoiceItems.documentId',
+      )
+      .select([
+        'purchaseInvoiceItems.purchaseOrderItem as purchaseOrderItem',
+        'purchaseInvoiceItems.qty as qty',
+        'purchaseInvoiceItems.surplusQty as surplusQty',
+        'purchaseInvoiceItems.surplusHandling as surplusHandling',
+        'purchaseInvoiceItems.conversionFactor as conversionFactor',
+      ])
+      .where('purchaseInvoiceItems.purchaseOrder', '=', orderId)
+      .where('purchaseInvoices.updateStock', '=', true)
+      .where('purchaseInvoices.status', 'in', [
+        'approved',
+        'active',
+        'completed',
+      ])
+      .execute<Row>();
     for (const line of lines) {
       const orderFactor = numberOf(line.conversionFactor) || 1;
-      const received = rows
+      const received = [...rows, ...billed]
         .filter((row) => String(row.purchaseOrderItem) === String(line.id))
         .reduce(
           (sum, row) =>

@@ -146,6 +146,12 @@ export const CARRIED_HEAD = [
   'targetExchangeRate',
   // B14: the repeat schedule that made the entry; the server sets it, no screen types it.
   'autoRepeat',
+  // Trả tiền nhà cung cấp (Mua hàng): where the money comes from, the discount taken, the cash warning and who received
+  // it; the buying voucher sets them.
+  'paymentSource',
+  'purchaseDiscount',
+  'cashWarning',
+  'payeeName',
 ] as const;
 export const CARRIED_REFERENCE = [
   'exchangeRate',

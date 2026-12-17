@@ -24,6 +24,13 @@ import {
   SwitchSettingRow,
 } from '#components/settings-form';
 import { Button } from '#components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 
 import { useRoleNames, useTitle } from '../permissions/data.js';
 import { LINK_KINDS } from './fields.js';
@@ -683,6 +690,55 @@ export function useCompanyRows(
             ) : (
               <ReadOnlyValue empty={unset()}>
                 {savedText(name) || undefined}
+              </ReadOnlyValue>
+            )
+          }
+        />
+      );
+    }
+    if (name === 'vatMethod') {
+      const items = (['deduction', 'direct'] as const).map((value) => ({
+        value,
+        label: t(`homeSetup.form.vatOptions.${value}`),
+      }));
+      const textOf = (value: string) =>
+        items.find((item) => item.value === value)?.label;
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={`company-${name}`}
+          label={label(name)}
+          hint={hint(name)}
+          changed={form.changed(name)}
+          previous={textOf(savedText(name)) ?? unset()}
+          error={form.error(name)}
+          control={
+            canUpdate ? (
+              <Select
+                value={asText(form.value(name)) || 'deduction'}
+                items={items}
+                onValueChange={(next) => {
+                  if (next) form.set(name, String(next));
+                }}
+              >
+                <SelectTrigger
+                  id={`company-${name}`}
+                  className='w-full pointer-coarse:min-h-11'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  {items.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <ReadOnlyValue empty={unset()}>
+                {textOf(savedText(name))}
               </ReadOnlyValue>
             )
           }

@@ -103,6 +103,19 @@ test('dollars at another rate, the page of a payment, the export and the scope',
     draft: true,
     confirmCash: true,
   });
+  // The screen writes the same draft again: one voucher, the newer amount.
+  for (const amount of [27_000_000, body.amount]) {
+    const again = await ok(w, '/purchasing/pay', {
+      ...body,
+      amount,
+      id: draft.id,
+      draft: true,
+    });
+    expect(again.id).toBe(draft.id);
+    expect(
+      Number((await rowOf(app, 'paymentEntries', String(draft.id))).paidAmount),
+    ).toBe(amount);
+  }
   const open = await ok(w, `/purchasing/payments/${String(draft.id)}`);
   expect(open).toMatchObject({
     status: 'draft',

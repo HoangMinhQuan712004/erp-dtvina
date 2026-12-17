@@ -4,6 +4,16 @@ export const REQUEST_LINES = 'paymentReference';
 /** The subscription plans the server copies from the invoice's subscription (`subscription_plans`); read only here. */
 export const REQUEST_PLAN_LINES = 'subscriptionPlans';
 export const REQUEST_PATH = '/payment-requests';
+/** The same screens are mounted under Mua hàng, on its API, so a request can be made with Kế toán off. */
+export const referenceOf = (
+  module: 'purchasing' | 'accounting',
+  type: string,
+): Record<string, string> =>
+  // Mua hàng's API is for purchase invoices only and takes no type.
+  module === 'purchasing' ? {} : { referenceDoctype: type };
+
+export const requestModule = (pathname: string): 'purchasing' | 'accounting' =>
+  pathname.startsWith('/purchasing') ? 'purchasing' : 'accounting';
 
 /** The status chip tones of `paymentRequestStatus`. */
 export const REQUEST_TONES: Readonly<

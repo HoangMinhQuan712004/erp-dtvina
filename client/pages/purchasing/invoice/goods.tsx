@@ -3,12 +3,11 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { PackageCheck, TriangleAlert, Truck } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
-import type { DocLineColumn } from '#components/document-form';
 import { Button } from '#components/ui/button';
+import { Switch } from '#components/ui/switch';
 import { announceDataChange } from '#hooks/use-data-changes';
-import { useListData } from '#hooks/use-list-data';
 import { settleSubmission } from '#hooks/use-submissions';
 import { dayText } from '#lib/day-text';
 
@@ -16,158 +15,13 @@ import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, type CatalogDraft } from '../../catalogs/form-model.js';
 import { RECEIPT_KEY, RECEIPT_PATH } from '../config.js';
 import { numberOf } from '../model.js';
-
-export const INVOICE_KEY = 'purchaseInvoice';
-export const INVOICE_PATH = '/purchasing/purchase-invoices';
-
-interface Link {
-  readonly id: string;
-  readonly number: string;
-}
-
-export interface GoodsLine {
-  readonly id: string;
-  readonly mode: 'matched' | 'stocked' | 'awaiting' | 'plain';
-  readonly qty: number;
-  readonly receivedQty: number;
-  readonly missingQty: number;
-  readonly awaitingQty: number;
-  readonly missingHandling: string | null;
-  readonly receipt: Link | null;
-  readonly order: Link | null;
-  readonly rate?: number;
-  readonly orderRate?: number;
-  readonly rateDifference?: number;
-}
-
-export type Handling = 'await' | 'supplierAdjusts' | 'unknown';
-
-export interface InvoiceGoods {
-  readonly currency: string;
-  readonly awaitingAdjustment: boolean;
-  readonly lines: readonly GoodsLine[];
-  readonly choices: readonly {
-    readonly handling: Handling;
-    readonly payable?: number;
-  }[];
-  readonly cashLoss?: {
-    readonly lostVat: number;
-    readonly disallowed: number;
-    readonly paid: number;
-    readonly supplier: string;
-    readonly date: string;
-  };
-}
-
-/** What the server says about the rows of a saved purchase invoice; nothing while there is no record. */
-export function useInvoiceGoods(
-  id: string | undefined,
-): InvoiceGoods | undefined {
-  const read = useListData<{ data: InvoiceGoods }>(
-    `purchasing/invoices/${encodeURIComponent(id ?? '')}/goods`,
-    { active: Boolean(id), scopes: [`documents/${INVOICE_KEY}`] },
-  );
-  const data = read.data?.data;
-  return data?.lines ? data : undefined;
-}
-
-/** Goods of this invoice already entered the stock, or wait for it: returning them is not available yet. */
-export function touchesStock(goods: InvoiceGoods | undefined): boolean {
-  return Boolean(goods?.lines.some((line) => line.mode !== 'plain'));
-}
-
-/** Rows with a quantity still on its way. */
-export function onTheWay(goods: InvoiceGoods | undefined): GoodsLine[] {
-  return (goods?.lines ?? []).filter((line) => numberOf(line.awaitingQty) > 0);
-}
-
-/** The columns the rows' chain adds to the item table (mock: "Phiếu nhận", "Giá trên đơn", "Đã nhận", "Chưa về"). */
-export function goodsColumns(
-  goods: InvoiceGoods | undefined,
-  t: (key: string) => string,
-): DocLineColumn[] {
-  const lines = goods?.lines ?? [];
-  const label = (key: string) => t(`purchasingScreens.invoice.columns.${key}`);
-  // Only where a receipt and the invoice disagree: goods wholly on the way are said by the block over the table.
-  const short = lines.some(
-    (line) => line.mode === 'matched' && numberOf(line.missingQty) > 0,
-  );
-  const found: (DocLineColumn | false)[] = [
-    lines.some((line) => line.receipt) && {
-      key: 'receipt',
-      header: label('receipt'),
-      role: 'text',
-      width: '7rem',
-    },
-    lines.some((line) => line.orderRate !== undefined) && {
-      key: 'orderRate',
-      header: label('orderRate'),
-      role: 'amount',
-      width: '6rem',
-    },
-    short && {
-      key: 'received',
-      header: label('received'),
-      role: 'amount',
-      width: '5rem',
-    },
-    short && {
-      key: 'missing',
-      header: label('missing'),
-      role: 'amount',
-      width: '5rem',
-    },
-  ];
-  return found.filter((column): column is DocLineColumn => column !== false);
-}
-
-const GOODS_KEYS = new Set(['receipt', 'orderRate', 'received', 'missing']);
-
-/** The cell of one of those columns; `undefined` for any other column. */
-export function goodsCell(
-  goods: InvoiceGoods | undefined,
-  column: string,
-  lineId: string,
-  language: string,
-  t: (key: string) => string,
-): ReactNode | undefined {
-  if (!GOODS_KEYS.has(column)) return undefined;
-  const line = goods?.lines.find((item) => item.id === lineId);
-  if (!line) return null;
-  const figure = (value: number) => formatAmount(String(value), language);
-  if (column === 'receipt')
-    return line.receipt ? (
-      <Link
-        to={`${RECEIPT_PATH}/${encodeURIComponent(line.receipt.id)}`}
-        className='font-medium text-primary underline-offset-4 hover:underline'
-      >
-        {line.receipt.number}
-      </Link>
-    ) : null;
-  if (column === 'orderRate')
-    return line.orderRate === undefined ? null : (
-      <span className='tabular-nums'>{figure(line.orderRate)}</span>
-    );
-  const missing = Math.max(
-    numberOf(line.missingQty),
-    numberOf(line.awaitingQty),
-  );
-  if (column === 'received')
-    return (
-      <span className='tabular-nums'>
-        {figure(Math.max(0, numberOf(line.qty) - missing))}
-      </span>
-    );
-  return missing > 0 ? (
-    <span className='font-semibold tabular-nums text-destructive'>
-      {figure(missing)}
-    </span>
-  ) : (
-    <span className='text-tone-green-foreground'>
-      {t('purchasingScreens.invoice.columns.enough')}
-    </span>
-  );
-}
+import {
+  INVOICE_KEY,
+  INVOICE_PATH,
+  onTheWay,
+  type GoodsLine,
+  type InvoiceGoods,
+} from './goods-model.js';
 
 const TONES = {
   amber: 'border-tone-amber-border bg-tone-amber-surface',
@@ -309,7 +163,7 @@ export function GoodsNotices({
   const rateOf = (line: GoodsLine): number =>
     numberOf(rowValues(line.id).rate ?? line.rate);
   const dearer = goods.lines.filter(
-    (line) => line.orderRate !== undefined && rateOf(line) > line.orderRate,
+    (line) => line.orderRate != null && rateOf(line) > line.orderRate,
   );
   const extra = dearer.reduce(
     (sum, line) =>
@@ -324,11 +178,14 @@ export function GoodsNotices({
     (line) => line.mode === 'matched' && numberOf(line.missingQty) > 0,
   );
   const handlingOf = (line: GoodsLine): string =>
-    rowValues(line.id).missingHandling ?? line.missingHandling ?? '';
+    rowValues(line.id).missingHandling || line.missingHandling || '';
   const first = short[0] ? handlingOf(short[0]) : '';
   const chosen = short.every((line) => handlingOf(line) === first) ? first : '';
 
-  const way = onTheWay(goods);
+  // While the shortage question is open it already says where the missing goods stand.
+  const way = onTheWay(goods).filter(
+    (line) => !(onChange && short.length && line.mode === 'matched'),
+  );
   const loss = goods.cashLoss;
   const blocks: ReactElement[] = [];
 
@@ -343,10 +200,30 @@ export function GoodsNotices({
           supplier: loss.supplier,
           date: dayText(loss.date),
         })}
-        text={words('cash.text', {
+        text={words(loss.lostVat > 0 ? 'cash.text' : 'cash.textNoVat', {
           vat: money(loss.lostVat),
           cost: money(loss.disallowed),
         })}
+        action={
+          // Approval refuses the cash until the person says so here, before sending the draft.
+          onChange && draft.values.isPaid === 'true' ? (
+            <label className='flex min-h-11 items-center gap-2 text-sm font-medium'>
+              <Switch
+                checked={draft.values.cashConfirmed === 'true'}
+                onCheckedChange={(on) =>
+                  onChange({
+                    ...draft,
+                    values: {
+                      ...draft.values,
+                      cashConfirmed: on ? 'true' : 'false',
+                    },
+                  })
+                }
+              />
+              {words('cash.confirm')}
+            </label>
+          ) : undefined
+        }
       />,
     );
   if (dearer.length)
@@ -357,7 +234,7 @@ export function GoodsNotices({
         color='amber'
         icon={<TriangleAlert />}
         title={words(dearer.length > 1 ? 'price.titleMore' : 'price.title', {
-          name: nameOf(dearer[0]!.id),
+          name: nameOf(dearer[0].id),
           others: dearer.length - 1,
           amount: money(Math.round(extra)),
         })}

@@ -18,6 +18,12 @@ export const REQUEST_STATIC: ScreenStatic = {
   },
 };
 
+export const PURCHASE_REQUEST_STATIC: ScreenStatic = {
+  ...REQUEST_STATIC,
+  base: '/purchasing',
+  routeName: 'purchasingPaymentRequests',
+};
+
 export const REQUEST_COLUMNS = [
   'number',
   'status',
@@ -29,4 +35,8 @@ export const REQUEST_COLUMNS = [
   'transactionDate',
   'createdAt',
 ] as const;
-export const REQUEST_COMMON = ['transactionDate', 'paymentRequestType', 'ownerId'] as const;
+export const REQUEST_COMMON = [
+  'transactionDate',
+  'paymentRequestType',
+  'ownerId',
+] as const;

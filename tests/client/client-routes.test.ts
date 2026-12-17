@@ -1092,6 +1092,18 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     name: 'purchaseReceiptsRecord',
     authorizedAs: 'composite:doc.purchaseReceipt',
   },
+  {
+    name: 'purchasingPaymentRequests',
+    authorizedAs: 'composite:doc.paymentRequest',
+  },
+  {
+    name: 'purchasingPaymentRequestsNew',
+    authorizedAs: 'composite:doc.paymentRequest',
+  },
+  {
+    name: 'purchasingPaymentRequestsRecord',
+    authorizedAs: 'composite:doc.paymentRequest',
+  },
   { name: 'purchasingSuppliers', authorizedAs: 'composite:doc.supplier' },
   { name: 'purchasingSuppliersNew', authorizedAs: 'composite:doc.supplier' },
   { name: 'purchasingSuppliersRecord', authorizedAs: 'composite:doc.supplier' },

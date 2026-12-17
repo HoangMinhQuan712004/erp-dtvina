@@ -76,6 +76,7 @@ export const TONES_OF: Readonly<Record<FeatureKey, Tone>> = {
   fixedAssets: 'violet',
   itemGroup: 'teal',
   purchaseOrdering: 'blue',
+  materialRequests: 'blue',
   foreignCurrency: 'amber',
 };
 
@@ -83,6 +84,7 @@ export const TONES_OF: Readonly<Record<FeatureKey, Tone>> = {
 export function titleKey(key: FeatureKey): string {
   return key === 'itemGroup' ||
     key === 'purchaseOrdering' ||
+    key === 'materialRequests' ||
     key === 'foreignCurrency'
     ? `features.items.${key}`
     : moduleByKey(key).title;

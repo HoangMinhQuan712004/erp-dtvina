@@ -83,6 +83,7 @@ const INPUTS: Readonly<Record<SettingGroup, z.ZodType>> = {
       overReceiptAllowance: z.number().min(0).max(100),
       overBillingAllowance: z.number().min(0).max(100),
       overReceiptRole: z.string().max(64).nullable(),
+      overOrderAllowance: z.number().min(0).max(100),
       allowMultipleItems: z.boolean(),
       autoFillLastRate: z.boolean(),
       checkSupplierInvoiceUniqueness: z.boolean(),
@@ -106,6 +107,9 @@ const INPUTS: Readonly<Record<SettingGroup, z.ZodType>> = {
         .max(64)
         .nullable(),
       validateMaterialTransferWarehouses: z.boolean(),
+      autoReorder: z.boolean(),
+      reorderTime: z.string().max(5),
+      reorderNotifyRole: z.string().max(64).nullable(),
       stockCountShortageAccount: id,
       stockCountSurplusAccount: id,
     })

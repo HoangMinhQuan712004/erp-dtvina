@@ -1,12 +1,7 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Banknote } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type ReactElement,
-} from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
@@ -17,7 +12,6 @@ import {
   withoutRecordTab,
   type RecordPageBundle,
 } from '#components/record-page/model';
-import { AssignmentsBlock } from '#components/record-page/record-assignments';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -132,7 +126,11 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const stamp = textOf(bundle?.record.updatedAt);
   const read = useListData<{ data: PaymentDetail }>(
     `purchasing/payments/${encodeURIComponent(id)}`,
-    { keepPreviousData: true, scopes: [`documents/${PAYMENT_ENTRY}`] },
+    {
+      keepPreviousData: true,
+      remember: true,
+      scopes: [`documents/${PAYMENT_ENTRY}`],
+    },
   );
   const reload = read.reload;
   // The record changed (saved, approved, cancelled): its figures are read again.
@@ -172,16 +170,18 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
       });
       const path = 'purchasing/pay';
       try {
-        const saved = await submission.run({ path, body: json }, (key, signal) =>
-          api
-            .request({
-              path,
-              method: 'POST',
-              json,
-              headers: { 'Idempotency-Key': key },
-              signal,
-            })
-            .then(() => true),
+        const saved = await submission.run(
+          { path, body: json },
+          (key, signal) =>
+            api
+              .request({
+                path,
+                method: 'POST',
+                json,
+                headers: { 'Idempotency-Key': key },
+                signal,
+              })
+              .then(() => true),
         );
         if (!saved) return;
       } catch (error) {
@@ -211,8 +211,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
 
   // Before the submit step: the typed changes are saved, and cash that loses the deduction is accepted by pressing
   // "Vẫn trả tiền mặt", which is written on the payment.
-  const warned =
-    facts.cashLoses || Boolean(detail?.cashWarning && !form);
+  const warned = facts.cashLoses || Boolean(detail?.cashWarning && !form);
   const gate: SubmitGate = {
     ...(warned ? { warningLabel: t('purchasingPay.payCashAnyway') } : {}),
     before: (go) => {
@@ -244,7 +243,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   };
 
   const paid = detail
-    ? detail.invoices.length || detail.orders.length
+    ? detail.invoices.filter((one) => one.amount > 0).length ||
+      detail.orders.length
     : undefined;
   return (
     <DocumentRecordDrawer
@@ -260,6 +260,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         `${PAYMENT_PATH}/${encodeURIComponent(other)}${search}`
       }
       amendPath={`${PAYMENT_PATH}/new`}
+      typeLabel='purchasingPay.eyebrow'
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
@@ -288,7 +289,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           count: paid,
           content: (page) => {
             if (!detail) return <Skeleton className='h-40 w-full' />;
-            return page.editable && textOf(page.bundle.record.status) === 'draft' ? (
+            return page.editable &&
+              textOf(page.bundle.record.status) === 'draft' ? (
               <DraftTab
                 page={page}
                 detail={detail}
@@ -303,16 +305,13 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
                 saveRef={() => void page.save()}
               />
             ) : (
-              <>
-                <PayFields
-                  form={formOfDetail(detail, companyCurrency)}
-                  detail={detail}
-                  companyCurrency={companyCurrency}
-                  problems={{}}
-                  idPrefix='payment'
-                />
-                <AssignmentsBlock placement='row' />
-              </>
+              <PayFields
+                form={formOfDetail(detail, companyCurrency)}
+                detail={detail}
+                companyCurrency={companyCurrency}
+                problems={{}}
+                idPrefix='payment'
+              />
             );
           },
         },

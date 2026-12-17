@@ -119,6 +119,7 @@ export function PurchaseCreateDrawer({
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
     kept.delete('order');
+    kept.delete('supplier');
     kept.delete(AMEND_PARAM);
     return kept.size ? `?${kept}` : '';
   });

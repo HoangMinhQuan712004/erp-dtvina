@@ -324,6 +324,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       page('purchaseReceipts'),
       page('purchaseInvoices'),
       page('purchasingPayments'),
+      page('purchasingPaymentRequests'),
       page('purchasingPayables'),
       page('purchasingSuppliers'),
       view(

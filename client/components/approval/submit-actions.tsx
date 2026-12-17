@@ -162,7 +162,8 @@ export function ApprovalSubmitActions({
       });
       // A budget set to `Warn` lets the step through and tells the person who pressed it, once (ERPNext's msgprint); nothing is kept.
       for (const [index, notice] of sent.notices.entries()) {
-        const found = notice.kind === 'budget' ? excessOf(notice.data) : undefined;
+        const found =
+          notice.kind === 'budget' ? excessOf(notice.data) : undefined;
         if (found)
           toaster.show({
             id: `budget-notice-${recordId}-${index}`,

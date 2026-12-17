@@ -56,6 +56,8 @@ export const stockVouchers = {
 
   stockEntryItem: {
     fields: {
+      materialRequest: 'Material request',
+      materialRequestItem: 'Request line',
       sWarehouse: 'Source warehouse',
       tWarehouse: 'Target warehouse',
       itemCode: 'Item',

@@ -3,6 +3,8 @@ import type { LocaleResource } from '@nocobase/i18n';
 import systemStatus from '../../client/locales/system-status/en-US.js';
 // Personal notices (API key about to expire, "Báo quản trị"): one file the client shares.
 import meNotices from '../../client/locales/me-notices/en-US.js';
+// The reorder notices of Mua hàng: one file the client shares.
+import { purchasingDocs } from '../../client/locales/purchasing-documents/en-US.js';
 
 // The words of the accounting notices (letters, auto repeat) are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/en-US.js';
@@ -240,6 +242,10 @@ const enUS = {
   accounting: { notices: accountingNotices },
   systemStatus,
   meNotices,
+  purchasingDocs: {
+    reorderNotices: purchasingDocs.reorderNotices,
+    reorderTemplates: purchasingDocs.reorderTemplates,
+  },
   accountingReports: {
     frame: {
       taxId: 'Tax code',

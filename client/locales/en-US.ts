@@ -1267,7 +1267,7 @@ const enUS = {
     supplier: {
       title: 'Suppliers',
       description:
-        'Companies and people we buy from, with their payment terms and payable account.',
+        'Companies and people we buy from, with their payment terms.',
       new: 'Add supplier',
       newTitle: 'New supplier',
       emptyTitle: 'No suppliers yet',
@@ -1702,6 +1702,7 @@ const enUS = {
       itemTaxTemplate: 'Item tax template',
     },
     fields: {
+      ...purchasingDocuments.catalogFields,
       ...accountingPeriod.catalogFields,
       ...stockCore.catalogFields,
       ...accountingDimension.catalogFields,
@@ -1852,6 +1853,7 @@ const enUS = {
     },
     lines: {
       uoms: 'Unit conversions',
+      ...purchasingDocuments.catalogLines,
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
       ...accountingB15.catalogLines,
@@ -1870,6 +1872,7 @@ const enUS = {
       itemGroupTaxes: 'Item group taxes',
     },
     options: {
+      ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
@@ -3580,6 +3583,7 @@ const enUS = {
         cashBankAccount: 'Cash or bank account',
         category: 'Tax category',
         chargeType: 'Charge type',
+        paymentSource: 'Paid from',
         clearanceDate: 'Clearance date',
         companyAddressDisplay: 'Company address',
         companyTaxId: 'Company tax ID',
@@ -4132,6 +4136,7 @@ const enUS = {
         reconciliationDate: 'Matching date',
       },
       fields: {
+        vatMethod: 'VAT method',
         companyName: 'Company name',
         createChartOfAccountsBasedOn: 'Build the chart of accounts from',
         chartOfAccounts: 'Chart of accounts',

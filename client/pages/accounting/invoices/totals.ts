@@ -43,7 +43,12 @@ export function invoiceTotals(
   kind: InvoiceKind,
   values: Readonly<Record<string, string>>,
   taxes: readonly LineDraft[],
-  options: { readonly approved: boolean; readonly view: boolean },
+  options: {
+    readonly approved: boolean;
+    readonly view: boolean;
+    /** Billed but not arrived, waiting for the supplier's adjusting invoice: off the debt, though nothing was paid. */
+    readonly waiting?: number;
+  },
 ): InvoiceTotalsView {
   const n = (name: string): number => amountOf(values[name]);
   const printed = n('roundedTotal') || n('grandTotal');
@@ -89,9 +94,13 @@ export function invoiceTotals(
   const writeOff = n('writeOffAmount');
   const paidNow = flag(values.isPaid) ? n('paidAmount') : 0;
   const advance = n('totalAdvance');
+  const waiting =
+    options.approved && flag(values.awaitingAdjustment)
+      ? (options.waiting ?? 0)
+      : 0;
   const settled = Math.max(
     0,
-    printed - advance - writeOff - paidNow - n('outstandingAmount'),
+    printed - advance - writeOff - paidNow - waiting - n('outstandingAmount'),
   );
   if (advance !== 0)
     lines.push({ key: 'advance', label: 'advance', value: -advance });
@@ -111,6 +120,13 @@ export function invoiceTotals(
       key: 'settled',
       label: 'settled',
       value: -settled,
+      unsigned: true,
+    });
+  if (waiting > 0)
+    lines.push({
+      key: 'waiting',
+      label: 'waiting',
+      value: -waiting,
       unsigned: true,
     });
   // What is owed: always on an approved invoice (rule 17's "each figure once" is kept: it is the one figure of its group).

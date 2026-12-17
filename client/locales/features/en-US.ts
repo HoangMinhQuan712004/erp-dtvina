@@ -29,6 +29,7 @@ export const features = {
   },
   items: {
     purchaseOrdering: 'Order before receiving',
+    materialRequests: 'Material requests and reordering',
     foreignCurrency: 'Buys and sells in foreign currencies',
     itemGroup: 'Item groups',
   },

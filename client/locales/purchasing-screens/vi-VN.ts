@@ -38,6 +38,7 @@ export const purchasingScreens = {
     make: 'Lập hoá đơn',
     commandFailed: 'Chưa làm được.',
     columns: {
+      billed: 'Hoá đơn ghi',
       receipt: 'Phiếu nhận',
       orderRate: 'Giá trên đơn',
       received: 'Đã nhận',
@@ -45,8 +46,11 @@ export const purchasingScreens = {
       enough: 'Đủ',
     },
     cash: {
+      confirm: 'Vẫn trả tiền mặt',
       title: 'Trả {{supplier}} từ 5 triệu bằng tiền mặt trong ngày {{date}}',
       text: 'Mất khấu trừ {{vat}} đ thuế, {{cost}} đ không được tính là chi phí. Trả qua ngân hàng để giữ được.',
+      textNoVat:
+        '{{cost}} đ không được tính là chi phí. Trả qua ngân hàng để giữ được.',
     },
     price: {
       title: '{{name}} đắt hơn giá trên đơn, thêm {{amount}} đ.',

@@ -132,7 +132,7 @@ describe('the subsystem map', () => {
       subsystems.map((item) => [item.subsystem, item.children.length + 1]),
     ).toEqual([
       ['accounting', 12],
-      ['purchasing', 9],
+      ['purchasing', 12],
       ['sales', 10],
       ['stock', 8],
       ['fixedAssets', 8],

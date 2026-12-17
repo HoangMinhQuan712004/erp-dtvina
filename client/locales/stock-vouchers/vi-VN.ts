@@ -56,6 +56,8 @@ export const stockVouchers = {
 
   stockEntryItem: {
     fields: {
+      materialRequest: 'Yêu cầu vật tư',
+      materialRequestItem: 'Dòng yêu cầu',
       sWarehouse: 'Kho xuất',
       tWarehouse: 'Kho nhập',
       itemCode: 'Mặt hàng',
@@ -111,7 +113,10 @@ export const stockVouchers = {
   },
   stockPeriodClosing: {
     title: 'Kết chuyển cuối kỳ',
-    lines: { items: 'Mặt hàng theo kho', splits: 'Chia trị giá xuất theo nơi dùng' },
+    lines: {
+      items: 'Mặt hàng theo kho',
+      splits: 'Chia trị giá xuất theo nơi dùng',
+    },
     fields: {
       periodKind: 'Loại kỳ',
       startDate: 'Từ ngày',

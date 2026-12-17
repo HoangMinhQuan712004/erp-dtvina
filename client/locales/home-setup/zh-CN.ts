@@ -1,6 +1,25 @@
 /** 首页初始设置区块的文字（`client/pages/home/`）；见 `.agents/rules/accounting.md`。 */
 const homeSetup = {
   form: {
+    valuation: '存货计价方法',
+    valuationHint: '请慎重选择：一旦有出入库记录，这里就不能再修改',
+    vat: '增值税计税方法',
+    valuationOptions: {
+      fifo: '先进先出',
+      fifoSub: '出库按最早一批入库的价格计算',
+      moving: '移动加权平均',
+      movingSub: '每次入库后重新平均成本',
+      period: '期末加权平均',
+      periodSub: '期末统一计算一个价格',
+      specific: '个别计价',
+      specificSub: '每件货物按其实际入库价格计算',
+    },
+    vatOptions: {
+      deduction: '抵扣法',
+      deductionSub: '年收入达到 10 亿越南盾必须采用。按销项税减进项税缴纳',
+      direct: '按收入直接计税',
+      directSub: '仅限年收入低于 10 亿越南盾的公司。按收入百分比缴纳',
+    },
     title: '公司设置',
     intro: '填写公司信息即可开始使用。',
     companyName: '公司名称',

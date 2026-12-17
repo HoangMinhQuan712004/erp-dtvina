@@ -6,7 +6,7 @@ import { flag, text } from '../accounting/records.js';
 import type { InvoiceLines } from '../accounting/invoice-store.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { APPROVED, invoiceRowsOf } from './capture.js';
-import { payableAccount } from './receipt.js';
+import { countedQty, payableAccount } from './receipt.js';
 import {
   lineField,
   readItems,
@@ -22,6 +22,8 @@ import {
 
 export interface InvoiceRights {
   readonly overrideRate: boolean;
+  /** May receive more than the order into stock (Thiết lập mua hàng, `overReceiptRole`). */
+  readonly overReceipt: boolean;
 }
 
 /** Read before the write transaction: roles come from the organisation snapshot. */
@@ -30,9 +32,13 @@ export async function invoiceRights(
   userId: string,
 ): Promise<InvoiceRights> {
   const settings = await readSettingsGroup(deps.connection(), 'buying');
-  const role = text(settings.overrideRateRole);
+  const holds = async (value: unknown): Promise<boolean> => {
+    const role = text(value);
+    return role && userId ? deps.holdsRole(userId, role) : false;
+  };
   return {
-    overrideRate: role && userId ? await deps.holdsRole(userId, role) : false,
+    overrideRate: await holds(settings.overrideRateRole),
+    overReceipt: await holds(settings.overReceiptRole),
   };
 }
 
@@ -150,6 +156,10 @@ export async function fillGoods(
     'purchaseOrders',
     [...orderLines.values()].map((row) => String(row.documentId)),
   );
+  for (const row of rows) {
+    const line = orderLines.get(text(row.purchaseOrderItem) ?? '');
+    if (line) row.purchaseOrder = String(line.documentId);
+  }
   const firstReceipt = [...receipts.values()][0];
   const firstOrder = [...orders.values()][0];
   const source = firstReceipt ?? firstOrder;
@@ -264,6 +274,132 @@ export async function fillGoods(
 }
 
 /**
+ * On an invoice that brings its goods in, what passes the order and its allowance is marked as bought on purpose when the
+ * person saving holds the role for it, as on a goods receipt. The columns are the server's on such a line.
+ */
+export async function markSurplus(
+  tx: DatabaseConnection,
+  rights: InvoiceRights,
+  header: Row,
+  rows: readonly Row[],
+): Promise<void> {
+  if (!flag(header.updateStock)) return;
+  const orderLines = await read(
+    tx,
+    'purchaseOrderItems',
+    rows.flatMap((row) => text(row.purchaseOrderItem) ?? []),
+  );
+  const allowance = numberOf(
+    (await readSettingsGroup(tx, 'buying')).overReceiptAllowance,
+  );
+  const taken = new Map<string, number>();
+  for (const row of rows) {
+    const line = orderLines.get(text(row.purchaseOrderItem) ?? '');
+    row.surplusQty = null;
+    row.surplusHandling = null;
+    if (!line) continue;
+    const id = String(line.id);
+    const factor = numberOf(row.conversionFactor) || 1;
+    const orderFactor = numberOf(line.conversionFactor) || 1;
+    const ordered = numberOf(line.qty);
+    const before = numberOf(line.receivedQty) + (taken.get(id) ?? 0);
+    const here = (numberOf(row.qty) * factor) / orderFactor;
+    taken.set(id, (taken.get(id) ?? 0) + here);
+    if (
+      !rights.overReceipt ||
+      before + here <= ordered * (1 + allowance / 100) + 1e-6
+    )
+      continue;
+    row.surplusQty = roundTo(
+      numberOf(row.qty) -
+        (Math.max(ordered - before, 0) * orderFactor) / factor,
+      6,
+    );
+    row.surplusHandling = 'buy';
+  }
+}
+
+/** An invoice that brings its goods in may receive no more than its orders still wait for, as a goods receipt. */
+function assertOrderWaits(
+  rows: readonly Row[],
+  orderLines: ReadonlyMap<string, Row>,
+  stocked: (row: Row) => boolean,
+  allowance: number,
+): void {
+  const added = new Map<string, number>();
+  for (const [index, row] of rows.entries()) {
+    const id = text(row.purchaseOrderItem);
+    const line = id ? orderLines.get(id) : undefined;
+    if (!id || !line || !stocked(row)) continue;
+    const factor = numberOf(row.conversionFactor) || 1;
+    const orderFactor = numberOf(line.conversionFactor) || 1;
+    const ordered = numberOf(line.qty);
+    const before = numberOf(line.receivedQty) + (added.get(id) ?? 0);
+    const counted =
+      ((countedQty(row) -
+        (row.surplusHandling === 'buy' ? numberOf(row.surplusQty) : 0)) *
+        factor) /
+      orderFactor;
+    if (before + counted > ordered * (1 + allowance / 100) + 1e-6) {
+      const item = text(row.itemName) ?? '';
+      const remaining = roundTo(
+        (Math.max(ordered - before, 0) * orderFactor) / factor,
+        6,
+      );
+      refuse(
+        'PURCHASING_PR_OVER_ORDER',
+        `${item}: receiving ${countedQty(row)}, the order waits for ${remaining}.`,
+        lineField(index, 'qty'),
+        { item, qty: countedQty(row), remaining },
+      );
+    }
+    added.set(
+      id,
+      (added.get(id) ?? 0) + (countedQty(row) * factor) / orderFactor,
+    );
+  }
+}
+
+/**
+ * An order on hold or closed takes no invoice, the same as it takes no receipt. A row that comes from a receipt is let
+ * through: the goods are already here and are owed (ERPNext `check_for_on_hold_or_closed_status`, rows with a receipt
+ * left out).
+ */
+async function assertOrdersOpen(
+  tx: DatabaseConnection,
+  rows: readonly Row[],
+  orderLines: ReadonlyMap<string, Row>,
+): Promise<void> {
+  const direct = rows.flatMap((row, index) => {
+    const line = orderLines.get(text(row.purchaseOrderItem) ?? '');
+    return line && !text(row.purchaseReceiptItem)
+      ? [{ index, order: String(line.documentId) }]
+      : [];
+  });
+  if (!direct.length) return;
+  const orders = await read(
+    tx,
+    'purchaseOrders',
+    direct.map((one) => one.order),
+  );
+  for (const { index, order } of direct) {
+    const status = String(orders.get(order)?.status ?? '');
+    if (['approved', 'active', 'completed'].includes(status)) continue;
+    const number = text(orders.get(order)?.number) ?? '';
+    refuse(
+      status === 'paused'
+        ? 'PURCHASING_PO_ON_HOLD'
+        : status === 'closed'
+          ? 'PURCHASING_PO_CLOSED'
+          : 'PURCHASING_PO_NOT_APPROVED',
+      `Order ${number} takes no invoice: ${status}.`,
+      lineField(index, 'itemCode'),
+      { number },
+    );
+  }
+}
+
+/**
  * The rules an approval must pass: an order or a receipt first when the company asks for one, not more than the order
  * allows, and every part billed and not received said what happens to it.
  */
@@ -312,6 +448,14 @@ export async function checkChain(
   const lineIds = rows.flatMap((row) => text(row.purchaseOrderItem) ?? []);
   if (!lineIds.length) return;
   const orderLines = await read(tx, 'purchaseOrderItems', lineIds);
+  await assertOrdersOpen(tx, rows, orderLines);
+  if (flag(header.updateStock) && !closed.has('stock'))
+    assertOrderWaits(
+      rows,
+      orderLines,
+      (row) => Boolean(items.get(text(row.itemCode) ?? '')?.isStockItem),
+      numberOf(settings.overReceiptAllowance),
+    );
   const billed = await invoiceRowsOf(
     tx,
     'purchaseOrderItem',

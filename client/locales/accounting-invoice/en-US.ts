@@ -175,6 +175,7 @@ export const messages = {
     advance: 'Advances allocated',
     writeOff: 'Write-off',
     paid: 'Paid at once',
+    waiting: 'Awaiting adjustment',
     settled: 'Paid so far',
     outstanding: 'Outstanding',
   },

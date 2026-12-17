@@ -553,9 +553,11 @@ export function RecordSideColumn({
       aria-label={t('recordPage.side')}
       className={cn(
         'sticky top-(--record-sticky-height,0px) flex flex-col self-start border-l',
+        // The line beside the column runs the whole height of the pane, whatever the column holds.
+        'h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)]',
         children
-          ? 'h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:overflow-y-auto'
-          : 'max-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] overflow-y-auto',
+          ? '[@media(max-height:35rem)]:overflow-y-auto'
+          : 'overflow-y-auto',
         className,
       )}
     >

@@ -27,7 +27,8 @@ import { NUMBER_FORMAT_DECIMALS } from '@erp2/accounting-calc';
 export const SETTING_GROUPS = ['system', 'selling', 'buying', 'stock'] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
-type Kind = 'choice' | 'link' | 'int' | 'date' | 'text' | 'percent';
+/** `time` is `HH:mm` of the company day. */
+type Kind = 'choice' | 'link' | 'int' | 'date' | 'text' | 'percent' | 'time';
 
 interface FieldDefinition {
   readonly kind: Kind;
@@ -130,6 +131,8 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
       overReceiptAllowance: { kind: 'percent' },
       overBillingAllowance: { kind: 'percent' },
       overReceiptRole: { kind: 'text', nullable: true },
+      // How far an order may go past what a material request asks (dot-3 1.5).
+      overOrderAllowance: { kind: 'percent' },
       allowMultipleItems: { kind: 'choice', boolean: true },
       autoFillLastRate: { kind: 'choice', boolean: true },
       // Accounts Settings' own row: purchase invoices stay when Kế toán is off, so Thiết lập mua hàng shows it too.
@@ -169,6 +172,10 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
         kind: 'text',
         nullable: true,
       },
+      // The nightly reorder of items below their reorder level (dot-3 2.3, 2.4) and who is told.
+      autoReorder: { kind: 'choice', boolean: true },
+      reorderTime: { kind: 'time', default: '06:00' },
+      reorderNotifyRole: { kind: 'text', nullable: true },
       // K2s (k-thiet-lap.md): the source warehouse of a transfer may not be the target; the two accounts a stock count writes its
       // difference to (decision of 2026-12-15: 1381 for a shortage, 3381 for a surplus; TT99 TK152 3.13 b), the default of a count.
       validateMaterialTransferWarehouses: { kind: 'choice', boolean: true },
@@ -322,6 +329,14 @@ export async function updateSettingsGroup(
         throw invalid(
           'ACCOUNTING_STOCK_SETTING_INVALID',
           `${name} is a date.`,
+          name,
+        );
+      after[name] = String(raw);
+    } else if (field.kind === 'time') {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(raw)))
+        throw invalid(
+          'ACCOUNTING_ERP_SETTINGS_INVALID',
+          `${name} is a time of day, HH:mm.`,
           name,
         );
       after[name] = String(raw);

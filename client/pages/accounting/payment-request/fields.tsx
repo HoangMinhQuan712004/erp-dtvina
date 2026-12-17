@@ -2,7 +2,7 @@ import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Mail, ReceiptText } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import {
   DocLines,
@@ -28,6 +28,7 @@ import {
   REQUEST_KEY,
   REQUEST_LINES,
   REQUEST_PLAN_LINES,
+  requestModule,
 } from './model.js';
 
 /**
@@ -65,6 +66,13 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   const { enabled: dimensionsOn } = useDimensions();
   const rows = draft.lines[REQUEST_LINES] ?? [];
   const api = useApiClient();
+  const module = requestModule(useLocation().pathname);
+  // Mua hàng pays from its own payment screen, which names the request on the payment it writes.
+  const invoiceId = String(values.referenceName ?? '');
+  const payTo =
+    module === 'purchasing'
+      ? `/purchasing/payments/new?invoice=${encodeURIComponent(invoiceId)}`
+      : `/accounting/payment-entries/new?fromRequest=${encodeURIComponent(recordId ?? '')}`;
   const toaster = useToaster();
   // `sending_email` of payment_request.js: a second press while one is on its way does nothing.
   const [sending, setSending] = useState(false);
@@ -140,18 +148,16 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
             size='sm'
             className='pointer-coarse:min-h-11'
             data-action='request-payment'
-            render={
-              <Link
-                to={`/accounting/payment-entries/new?fromRequest=${encodeURIComponent(recordId ?? '')}`}
-              />
-            }
+            render={<Link to={payTo} />}
             nativeButton={false}
           >
             <ReceiptText aria-hidden data-icon='inline-start' />
             {t('accounting.paymentRequestScreen.createPaymentOut')}
           </Button>
         ) : null}
-        {canMailRequest(documentStatus, type, requestStatus) && canUpdate ? (
+        {module === 'accounting' &&
+        canMailRequest(documentStatus, type, requestStatus) &&
+        canUpdate ? (
           <Button
             size='sm'
             variant='outline'

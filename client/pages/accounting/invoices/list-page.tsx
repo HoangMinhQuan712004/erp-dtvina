@@ -155,7 +155,12 @@ export function InvoiceListPage({
               ) : null}
             </span>
           ),
-          { fitWidth: 190, minWidth: 150 },
+          {
+            fitWidth: kind.key === 'purchase' ? 270 : 190,
+            minWidth: kind.key === 'purchase' ? 200 : 150,
+            // A purchase invoice may carry two chips: `minWidth` holds only for a column that may wrap them.
+            wrap: kind.key === 'purchase',
+          },
         ),
         head(
           'postingDate',
@@ -233,14 +238,14 @@ export function InvoiceListPage({
             data-slot='invoice-card'
             className='relative flex flex-col gap-1.5 rounded-lg border border-border bg-card py-2 pr-1 pl-3 text-sm'
           >
-            <div className='flex min-h-11 items-center gap-2'>
+            <div className='flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1'>
               {/* In the title row, so the box centres on the number (it hung above it in the corner slot). */}
               {card.select ? (
                 <span className='relative z-10 flex'>{card.select}</span>
               ) : null}
               <RecordLink
                 to={{ pathname: recordHref(record), search: context.search }}
-                className='tabular-nums after:absolute after:inset-0 after:rounded-lg'
+                className='whitespace-nowrap tabular-nums after:absolute after:inset-0 after:rounded-lg'
               >
                 {textOf(record.number)}
               </RecordLink>

@@ -627,6 +627,11 @@ export const HEAD_SURFACE = {
     'paymentTermDiscountsCalculated',
     // B14: the repeat schedule that made the entry; the server sets it.
     'autoRepeat',
+    // Set by the buying voucher of Mua hàng.
+    'paymentSource',
+    'purchaseDiscount',
+    'cashWarning',
+    'payeeName',
   ],
 } as const;
 

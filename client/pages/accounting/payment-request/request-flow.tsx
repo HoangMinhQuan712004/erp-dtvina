@@ -1,13 +1,13 @@
 import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { DocDialog } from '#components/document-form';
 import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
 
-import { REQUEST_PATH } from './model.js';
+import { referenceOf, REQUEST_PATH, requestModule } from './model.js';
 
 /** A payment schedule row the invoice may still ask for (`GET accounting/paymentRequests/availableSchedules`). */
 export interface AvailableSchedule {
@@ -35,9 +35,12 @@ export const newRequestTo = (
   type: string,
   id: string,
   schedules: readonly string[],
+  module: 'purchasing' | 'accounting' = 'accounting',
 ): string =>
-  `/accounting${REQUEST_PATH}/new?fromInvoice=${type}:${encodeURIComponent(id)}${
-    schedules.length ? `&schedules=${encodeURIComponent(schedules.join(','))}` : ''
+  `/${module}${REQUEST_PATH}/new?fromInvoice=${type}:${encodeURIComponent(id)}${
+    schedules.length
+      ? `&schedules=${encodeURIComponent(schedules.join(','))}`
+      : ''
   }`;
 
 /**
@@ -52,10 +55,11 @@ export function usePaymentRequestFlow(
   type: string,
   id: string,
 ): { readonly start: () => void; readonly dialog: ReactElement | null } {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
   const navigate = useNavigate();
   const toaster = useToaster();
+  const module = requestModule(useLocation().pathname);
   const [choose, setChoose] = useState<Available | null>(null);
   const [off, setOff] = useState<ReadonlySet<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
@@ -74,30 +78,32 @@ export function usePaymentRequestFlow(
   const proceed = useCallback(
     async (saveAsDraft: boolean, schedules: readonly string[]) => {
       if (!saveAsDraft) {
-        await navigate(newRequestTo(type, id, schedules));
+        await navigate(newRequestTo(type, id, schedules, module));
         return;
       }
       const { data } = await api.request<{ data: { id: string } }>({
-        path: 'accounting/paymentRequests/fromInvoice',
+        path: `${module}/paymentRequests/fromInvoice`,
         method: 'POST',
         json: {
-          referenceDoctype: type,
+          ...referenceOf(module, type),
           referenceName: id,
           ...(schedules.length ? { schedules } : {}),
         },
         headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
       });
-      await navigate(`/accounting${REQUEST_PATH}/${encodeURIComponent(data.id)}`);
+      await navigate(
+        `/${module}${REQUEST_PATH}/${encodeURIComponent(data.id)}`,
+      );
     },
-    [api, id, navigate, type],
+    [api, id, module, navigate, type],
   );
 
   const start = useCallback(() => {
     void (async () => {
       try {
         const { data } = await api.request<{ data: Available }>({
-          path: 'accounting/paymentRequests/availableSchedules',
-          query: { referenceDoctype: type, referenceName: id },
+          path: `${module}/paymentRequests/availableSchedules`,
+          query: { ...referenceOf(module, type), referenceName: id },
         });
         if (data.items.length && data.askWhich) {
           setOff(new Set());
@@ -110,7 +116,7 @@ export function usePaymentRequestFlow(
         toaster.show({ type: 'error', title: failed(error) });
       }
     })();
-  }, [api, failed, id, proceed, toaster, type]);
+  }, [api, failed, id, module, proceed, toaster, type]);
 
   async function confirm(): Promise<void> {
     if (!choose) return;
@@ -178,7 +184,7 @@ export function usePaymentRequestFlow(
                   </span>
                 </span>
                 <span className='tabular-nums'>
-                  {amountText(item.paymentAmount)}
+                  {amountText(item.paymentAmount, i18n.language)}
                 </span>
               </Label>
             </li>
@@ -200,5 +206,5 @@ const dayText = (value: string): string => {
   const [year, month, day] = value.slice(0, 10).split('-');
   return year && month && day ? `${day}/${month}/${year}` : value;
 };
-const amountText = (value: number): string =>
-  new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+const amountText = (value: number, language: string): string =>
+  new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);

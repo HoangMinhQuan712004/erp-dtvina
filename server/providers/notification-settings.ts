@@ -31,6 +31,7 @@ import {
   notificationSettingsToken,
   type ScenarioSpec,
 } from '../notification-settings/service.js';
+import { reorderScenarios } from '../purchasing/reorder-notify.js';
 import { mentionScenario } from '../record-page/notify.js';
 import { systemStatusScenarios } from '../system-status/notify.js';
 import { todoScenarios } from '../todo/notify.js';
@@ -167,6 +168,7 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
     for (const spec of [
       ...approvalScenarios(),
       ...workScenarios(),
+      ...reorderScenarios(),
       mentionScenario(),
       ...todoScenarios(),
       ...excelScenarios(),

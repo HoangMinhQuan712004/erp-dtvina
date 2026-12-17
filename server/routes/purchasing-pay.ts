@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { readCompany } from '../accounting/company.js';
 import { todayOf } from '../accounting/invoice-build.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
+import { AccountingError } from '../accounting/errors.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import { documentRegistryToken } from '../documents/registry.js';
@@ -34,7 +35,9 @@ import {
   spread,
   type Allocation,
   type OpenInvoice,
+  PAYMENT_FILTER_FIELDS,
 } from '../purchasing/pay.js';
+import { withPaymentRequests } from '../purchasing/request-refs.js';
 import { refuse } from '../purchasing/shared.js';
 import {
   bucketOf,
@@ -118,10 +121,58 @@ const PayBody = z
     amendedFrom: id.optional(),
   })
   .strict();
+const Scalar = z.union([z.string().max(140), z.number()]);
+const Conditions = z
+  .array(
+    z
+      .object({
+        field: z.enum(PAYMENT_FILTER_FIELDS),
+        op: z.enum([
+          'contains',
+          'eq',
+          'ne',
+          'gt',
+          'gte',
+          'lt',
+          'lte',
+          'in',
+          'notIn',
+          'empty',
+          'notEmpty',
+        ]),
+        value: z.union([Scalar, z.array(Scalar).max(100)]).optional(),
+      })
+      .strict(),
+  )
+  .max(20);
+
+/** The conditions of the address; anything else is a bad request, not an ignored filter. */
+function conditionsOf(raw: string | undefined): z.infer<typeof Conditions> {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  const result = Conditions.safeParse(parsed);
+  if (!result.success)
+    throw new ApiError({
+      status: 'INVALID_ARGUMENT',
+      reason: 'INVALID_FILTER',
+      domain: DOMAIN,
+      message: 'The filter is not a list of known conditions.',
+    });
+  return result.data;
+}
+
 const ListQuery = z
   .object({
     tab: z.enum(['all', 'draft', 'ahead', 'cash', 'bank']).optional(),
     search: z.string().max(140).optional(),
+    /** The conditions of "Lọc", as JSON. */
+    filter: z.string().max(4000).optional(),
+    includeCancelled: z.enum(['true', 'false']).optional(),
     page: z.coerce.number().int().min(1).max(100_000).optional(),
     pageSize: z.coerce.number().int().min(1).max(200).optional(),
   })
@@ -221,7 +272,12 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
 
     /** Money paid ahead, with the order it was paid for when it names one. */
     async function advancesOf(
-      entries: readonly { voucherId: string; amount: number; currency: string; date: string | null }[],
+      entries: readonly {
+        voucherId: string;
+        amount: number;
+        currency: string;
+        date: string | null;
+      }[],
     ) {
       const ids = entries.map((entry) => entry.voucherId);
       const orders = new Map<string, { id: string; number: string | null }>();
@@ -234,7 +290,11 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           .whereIn('r.document_id', ids)
           .where('r.reference_doctype', 'purchaseOrder')
           .orderBy('r.sort')
-          .select('r.document_id as payment', 'o.id as id', 'o.number as number');
+          .select(
+            'r.document_id as payment',
+            'o.id as id',
+            'o.number as number',
+          );
         for (const row of rows)
           if (!orders.has(String(row.payment)))
             orders.set(String(row.payment), {
@@ -242,8 +302,20 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
               number: text(row.number),
             });
       }
+      const numbers = new Map(
+        ids.length
+          ? (
+              await connection()
+                .query.selectFrom('paymentEntries')
+                .select(['id', 'number'])
+                .where('id', 'in', ids)
+                .execute<Record<string, unknown>>()
+            ).map((row) => [String(row.id), text(row.number)])
+          : [],
+      );
       return entries.map((entry) => ({
         paymentId: entry.voucherId,
+        number: numbers.get(entry.voucherId) ?? null,
         currency: entry.currency,
         amount: entry.amount,
         date: entry.date,
@@ -515,14 +587,17 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
               ? { remarks: body.remarks, customRemarks: true }
               : {}),
           };
-          const lines = {
-            references: made.allocations.map((one) => ({
-              values: {
-                referenceDoctype: one.type,
-                referenceName: one.id,
-                allocatedAmount: one.amount,
-              },
+          // The payment requests of these invoices are named on the rows, so paying settles them.
+          const rows = await withPaymentRequests(
+            connection(),
+            made.allocations.map((one) => ({
+              referenceDoctype: one.type,
+              referenceName: one.id,
+              allocatedAmount: one.amount,
             })),
+          );
+          const lines = {
+            references: rows.map((row) => ({ values: { ...row } })),
           };
           const kind = {
             paymentType: 'pay',
@@ -593,7 +668,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Payments to suppliers',
         description:
-          'Drafts first, then newest, with what each paid and the counts of the tabs. Cancelled payments are left out. Needs view on the payment entry.',
+          'Drafts first, then newest, with what each paid and the counts of the tabs. `filter` holds the conditions (supplier name, status, date, amount, reference) and cancelled payments are left out unless `includeCancelled`. Needs view on the payment entry.',
         operationId: 'listPurchasingPayments',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -606,6 +681,8 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           visible: visible === false ? new Set() : visible,
           tab: query.tab ?? 'all',
           search: query.search,
+          conditions: conditionsOf(query.filter),
+          includeCancelled: query.includeCancelled === 'true',
           page: query.page ?? 1,
           pageSize: query.pageSize ?? 50,
         });
@@ -626,12 +703,17 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
       ).has('accounting');
       if (off) return null;
       if (draft) {
+        // A draft still short of something (the bank's reference) has no entries to show; confirming says what is missing.
         const preview = await app.container
           .resolve(postingServiceToken)
           .preview(connection(), {
             type: PAYMENT,
             id,
             actorId: callerOf(context).userId,
+          })
+          .catch((error: unknown) => {
+            if (error instanceof AccountingError) return { lines: [] };
+            throw error;
           });
         return preview.lines.map((line) => ({
           account: line.accountNumber ?? '',

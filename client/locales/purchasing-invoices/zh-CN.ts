@@ -42,6 +42,8 @@ export const errors = {
   PURCHASING_PI_OVER_ORDER: '{{item}}：超过订单剩余数量（{{remaining}}）。',
   PURCHASING_PI_MISSING_HANDLING: '{{item}}：请选择未到货部分的处理方式。',
   PURCHASING_PI_HANDLING: '该缺货处理方式不可用。',
+  PURCHASING_PI_DEFERRED_GOODS:
+    '{{item}} 已入库，不能按月分摊费用。请关闭该行的分摊，或不入库。',
   PURCHASING_PI_STOCK_AND_RECEIPT: '收货单的货物已入库。',
   PURCHASING_PI_RECEIVED_LATER: '货物已由 {{list}} 收货，请先取消该单。',
   PURCHASING_PI_RETURN_LATER: '暂不支持退还本发票的货物。',

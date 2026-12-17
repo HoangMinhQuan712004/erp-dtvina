@@ -130,6 +130,8 @@ test('payables, supplier page, home and the account a buyer reads', async ({
     net: 1_700_000,
   });
   expect((overview.counts as Row).debts).toBe(5);
+  // Without a bank account of the supplier there is nothing to pay to.
+  expect(overview.payee).toBeNull();
 
   const items = (await get(w, `/purchasing/suppliers/${w.supplier}/items`))
     .items as Row[];

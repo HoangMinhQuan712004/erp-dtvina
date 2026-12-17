@@ -52,6 +52,13 @@ const supplier = catalog(
     ),
     supplierGroup: link('supplierGroup'),
     taxId: field('taxId', { type: 'string', maxLength: 32, searchable: true }),
+    // Who to write to and ring: the request for quotation and its letter use these.
+    email: field('email', { type: 'string', maxLength: 255 }),
+    phone: field('phone', { type: 'string', maxLength: 64 }),
+    address: field('address', { type: 'text' }),
+    contactPerson: field('contactPerson', { type: 'string', maxLength: 255 }),
+    // Số CCCD của nhà cung cấp là cá nhân (bảng kê thu mua không có hoá đơn).
+    idNumber: field('idNumber', { type: 'string', maxLength: 32 }),
     // B12 (khai-bao.md, Supplier `tax_category`): the tax rules pick the taxes template by it.
     taxCategory: link('taxCategory'),
     defaultPriceList: link('priceList', {

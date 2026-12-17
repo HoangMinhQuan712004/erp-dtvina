@@ -13,6 +13,7 @@ import {
 import type { ProcessRule } from '../process/declaration.js';
 import { invoicedPercent, receivedPercent } from './progress.js';
 import { PURCHASING_SUBSYSTEM } from './types.js';
+import { MATERIAL_REQUEST } from './request-types.js';
 
 /**
  * Đơn mua hàng và Phiếu nhận hàng (docs/design/mua-hang-fields/dot-1-don-va-nhan.md). Their tables are
@@ -22,6 +23,7 @@ import { PURCHASING_SUBSYSTEM } from './types.js';
  */
 export const PURCHASE_ORDER = 'purchaseOrder';
 export const PURCHASE_RECEIPT = 'purchaseReceipt';
+
 export const PURCHASE_ORDER_COLLECTION = 'purchaseOrders';
 export const PURCHASE_ORDER_ITEMS_COLLECTION = 'purchaseOrderItems';
 export const PURCHASE_RECEIPT_COLLECTION = 'purchaseReceipts';
@@ -172,6 +174,7 @@ const purchaseOrder = (): DocumentTypeDefinition => ({
     reset: 'year',
     dateField: 'transactionDate',
   },
+  sources: [MATERIAL_REQUEST],
   fields: {
     supplier: o.cat('supplier', 'supplier'),
     supplierName: o.str('supplierName', 255, { searchable: true }),
@@ -265,6 +268,8 @@ const purchaseOrder = (): DocumentTypeDefinition => ({
         project: oi.cat('project', 'project'),
         receivedQty: oi.num('receivedQty'),
         invoicedQty: oi.num('invoicedQty'),
+        materialRequest: oi.str('materialRequest', 64),
+        materialRequestItem: oi.str('materialRequestItem', 64),
       },
     },
     {

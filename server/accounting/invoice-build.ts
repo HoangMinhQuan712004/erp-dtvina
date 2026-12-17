@@ -34,6 +34,7 @@ import { bankCurrency } from './debt-currency.js';
 import {
   fillGoods,
   invoiceRights,
+  markSurplus,
   SERVER_HEADER,
   type InvoiceRights,
 } from '../purchasing/invoice-chain.js';
@@ -280,6 +281,13 @@ export function invoiceRules(
             taxesTemplate !== change.before?.taxesAndCharges,
         },
       );
+      if (goods && prepared.rights)
+        await markSurplus(
+          context.tx,
+          prepared.rights,
+          header,
+          outcome.lines.items,
+        );
       for (const [name, value] of Object.entries(outcome.values))
         if (context.type.fields[name]) change.values[name] = value;
       for (const key of INVOICE_LINE_KEYS) {

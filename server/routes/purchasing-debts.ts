@@ -27,6 +27,7 @@ import { featuresServiceToken } from '../features/service.js';
 import { PURCHASING_REPORTS } from '../purchasing/access.js';
 import { boughtHistory, boughtItems } from '../purchasing/bought.js';
 import { homeAttention, startSteps } from '../purchasing/home.js';
+import { requestAttention } from '../purchasing/request-view.js';
 import {
   addDays,
   addTo,
@@ -209,6 +210,14 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
         );
         const totals = emptyFigures();
         for (const entry of entries) addTo(totals, entry, entry.base);
+        // What is owed in another currency, said once more in that currency under the total.
+        const abroad = new Map<string, Figures>();
+        for (const entry of entries) {
+          if (entry.currency === currency) continue;
+          const figures = abroad.get(entry.currency) ?? emptyFigures();
+          addTo(figures, entry, entry.amount);
+          abroad.set(entry.currency, figures);
+        }
         const notInBooks =
           !(await booksOff()) && totals.outsideLedger
             ? roundTo(totals.outsideLedger, places)
@@ -224,6 +233,12 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
           currency,
           dueByWeekEnd: roundTo(totals.thisWeek, places),
           totals: unpriced(roundFigures(totals, places), prices),
+          foreign: [...abroad]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([code, figures]) => ({
+              currency: code,
+              ...unpriced(roundFigures(figures, precisionOf(code)), prices),
+            })),
           notInBooks,
           page: pageAt,
           pageSize: size,
@@ -353,7 +368,7 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
         summary:
           'The debt, receipts without invoice and prepayments of one supplier',
         description:
-          'The tab "Công nợ" of the supplier page and the counts of its tabs. `debts` is null without view on `purchasing.reports`. Needs view on a purchase document.',
+          'The tab "Công nợ" of the supplier page, the bank account the supplier is paid to (`payee`) and the counts of its tabs. `debts` is null without view on `purchasing.reports`. Needs view on a purchase document.',
         operationId: 'getPurchasingSupplierOverview',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -380,10 +395,26 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
             ? rows.length
             : rows.filter((row) => own.has(String(row.id))).length;
         };
+        // The payments made to it, cancelled ones left out as the list of "Trả tiền" leaves them.
+        const paid = async (): Promise<number> => {
+          const own = await visibleOf(context, 'paymentEntry');
+          if (own === false) return 0;
+          const rows = await connection()
+            .query.selectFrom('paymentEntries')
+            .select(['id'])
+            .where('partyType', '=', 'supplier')
+            .where('party', '=', supplier.id)
+            .where('status', '!=', 'cancelled')
+            .execute<{ id: string }>();
+          return own === true
+            ? rows.length
+            : rows.filter((row) => own.has(String(row.id))).length;
+        };
         const documentCounts = {
           purchaseOrder: await count('purchaseOrder', 'purchaseOrders'),
           purchaseReceipt: await count('purchaseReceipt', 'purchaseReceipts'),
           purchaseInvoice: await count('purchaseInvoice', 'purchaseInvoices'),
+          paymentEntry: await paid(),
         };
         let debts = null;
         if (await may(context, PURCHASING_REPORTS.id, 'view')) {
@@ -438,9 +469,42 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
             },
           };
         }
+        // Where the supplier is paid: the account named on it, else its first.
+        const banks = await connection()
+          .query.selectFrom('bankAccounts')
+          .select(['id', 'name', 'bank', 'bankAccountNo'])
+          .where('partyType', '=', 'supplier')
+          .where('party', '=', supplier.id)
+          .orderBy('name')
+          .execute<{
+            id: string;
+            name: string | null;
+            bank: string | null;
+            bankAccountNo: string | null;
+          }>();
+        const named = await connection()
+          .query.selectFrom('suppliers')
+          .select(['defaultBankAccount'])
+          .where('id', '=', supplier.id)
+          .executeTakeFirst<{ defaultBankAccount: string | null }>();
+        const bank =
+          banks.find((one) => one.id === named?.defaultBankAccount) ?? banks[0];
+        const bankName = bank?.bank
+          ? await connection()
+              .query.selectFrom('banks')
+              .select(['name'])
+              .where('id', '=', bank.bank)
+              .executeTakeFirst<{ name: string }>()
+          : undefined;
         return context.json({
           data: {
             supplier,
+            payee: bank?.bankAccountNo
+              ? {
+                  bank: bankName?.name ?? bank.name,
+                  accountNo: bank.bankAccountNo,
+                }
+              : null,
             debts,
             counts: {
               debts: debts
@@ -570,10 +634,20 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
             receiptPrices: await seesPrice(context, 'purchaseReceipt'),
           },
         });
+        // Its own field: null while "Yêu cầu vật tư" is off (the type is then closed) or nothing waits.
+        const requestScope = (
+          await app.container.resolve(featuresServiceToken).closed()
+        ).has('materialRequests')
+          ? false
+          : await visibleOf(context, 'materialRequest');
         return context.json({
           data: {
             currency,
             attention,
+            requests:
+              requestScope === false
+                ? null
+                : await requestAttention(connection(), requestScope),
             start: await startSteps(connection()),
           },
         });

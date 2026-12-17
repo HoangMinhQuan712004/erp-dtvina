@@ -1218,6 +1218,13 @@ label[data-focus-visible],
   z-index: 1;
   background: var(--table-surface);
 }
+/* A group heading or a grand total has its own ground: the sticky corner cell takes it too, or the line stops short. */
+[data-slot='data-table']
+  [data-slot='table-body']
+  :is([data-line='group'], [data-line='grand'])
+  > [data-slot='data-table-filler'] {
+  background: color-mix(in srgb, var(--muted) 50%, var(--table-surface));
+}
 [data-slot='data-table']
   [data-slot='table-row']:hover
   > [data-slot='data-table-filler'] {

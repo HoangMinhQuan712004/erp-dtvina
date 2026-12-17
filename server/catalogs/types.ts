@@ -679,6 +679,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         type: 'boolean',
         default: false,
       }),
+      // Days from ordering to arrival: the needed day of a reorder (item.json `lead_time_days`).
+      leadTimeDays: field('leadTimeDays', { type: 'integer', min: 0 }),
     },
     [
       // MH0a (`UOM Conversion Detail`): 1 `uom` = `conversionFactor` × the stock unit. First table of the item.
@@ -698,6 +700,38 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       },
       ...itemDefaultLines('itemDefaults', 'itemDefaultRows'),
       ...itemTaxLines('itemTaxRows', 'catalogs.lines.itemTaxes'),
+      // Đặt lại (dot-3 2.1): at or below `reorderLevel` of the warehouse (or of the group's total), ask for `reorderQty`.
+      {
+        key: 'itemReorders',
+        collection: 'itemReorders',
+        title: 'catalogs.lines.itemReorders',
+        fields: {
+          warehouseGroup: link('warehouse', {
+            key: 'warehouseGroup',
+            treeNodes: 'any',
+            pickWhere: { isGroup: true },
+          }),
+          warehouse: link('warehouse', {
+            key: 'warehouse',
+            required: true,
+            pickWhere: { isGroup: false },
+          }),
+          reorderLevel: field('reorderLevel', {
+            type: 'decimal',
+            min: 0,
+            digits: [21, 9],
+          }),
+          reorderQty: field('reorderQty', {
+            type: 'decimal',
+            min: 0,
+            digits: [21, 9],
+          }),
+          purpose: choice('purpose', ['purchase', 'transfer', 'issue'], {
+            default: 'purchase',
+          }),
+          fromWarehouse: link('warehouse', { key: 'fromWarehouse' }),
+        },
+      },
     ],
     undefined,
     // Item Naming By: the item code typed by hand, or the series (stock_settings.json `item_naming_by`).
@@ -852,16 +886,16 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
   ),
   // K1c: the batch of an item (ERPNext `Batch`). The batches are made by the stock receipts that name them; the list and the page of one
   // batch show its item, its one cost and the receipt that brought it. `name` is the batch number the vouchers and the ledger carry.
-  catalog(
-    'batch',
-    'batches',
-    'stock',
-    'LO',
-    {
-      itemCode: link('item', { key: 'itemCode', required: true }),
-      unitCost: field('unitCost', { type: 'decimal', min: 0, digits: [21, 9] }),
-      receiptVoucherType: field('receiptVoucherType', { type: 'string', maxLength: 64 }),
-      receiptVoucherNo: field('receiptVoucherNo', { type: 'string', maxLength: 64 }),
-    },
-  ),
+  catalog('batch', 'batches', 'stock', 'LO', {
+    itemCode: link('item', { key: 'itemCode', required: true }),
+    unitCost: field('unitCost', { type: 'decimal', min: 0, digits: [21, 9] }),
+    receiptVoucherType: field('receiptVoucherType', {
+      type: 'string',
+      maxLength: 64,
+    }),
+    receiptVoucherNo: field('receiptVoucherNo', {
+      type: 'string',
+      maxLength: 64,
+    }),
+  }),
 ].map(defineDocumentType);

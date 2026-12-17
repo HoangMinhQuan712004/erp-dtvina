@@ -19,7 +19,11 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
 import { accountingServiceToken } from '../accounting/service.js';
-import { SETUP_STEPS, SetupService } from '../accounting/setup.js';
+import {
+  SETUP_STEPS,
+  SETUP_VALUATION_METHODS,
+  SetupService,
+} from '../accounting/setup.js';
 import { documentServiceToken } from '../documents/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { ensureFiscalYearFor } from '../accounting/fiscal-year.js';
@@ -49,6 +53,8 @@ const Declaration = z
     taxId: z.string().max(32).nullable().optional(),
     chart: z.string().max(100).nullable().optional(),
     fiscalYearStart: z.string().max(10).nullable().optional(),
+    valuationMethod: z.enum(SETUP_VALUATION_METHODS).optional(),
+    vatMethod: z.enum(['deduction', 'direct']).optional(),
   })
   .strict();
 
@@ -95,6 +101,7 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
           app.container.resolve(databaseManagerToken).connection(),
         accounting: app.container.resolve(accountingServiceToken),
         documents: app.container.resolve(documentServiceToken),
+        forget: () => app.container.resolve(postingServiceToken).forget(),
         unattended: async () => {
           if (!(await booksOff(app))) return undefined;
           const connection = () =>
@@ -175,7 +182,7 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
         summary:
           'Declare the company, the accounting regime and the first fiscal year',
         description:
-          'Saves the company name and tax code, loads the chart of accounts (`vn_tt99_2025` or `vn_tt133_2016`) and makes a twelve month fiscal year from `fiscalYearStart`. What already exists is left as it is, so a request that failed half way can be sent again. Circular 99 needs a start on or after 2026-01-01 (400 `ACCOUNTING_SETUP_TT99_START`). Needs `accounting.settings` update, and create on the fiscal years.' +
+          'Saves the company name, tax code and, when given, the VAT method (`vatMethod`) and the default method of valuation (`valuationMethod`, ignored once stock has moved), loads the chart of accounts (`vn_tt99_2025` or `vn_tt133_2016`) and makes a twelve month fiscal year from `fiscalYearStart`. What already exists is left as it is, so a request that failed half way can be sent again. Circular 99 needs a start on or after 2026-01-01 (400 `ACCOUNTING_SETUP_TT99_START`). Needs `accounting.settings` update, and create on the fiscal years.' +
           RECEIPT_NOTE,
         operationId: 'declareErpSetup',
         responses: { '200': dataResponse(Status), ...errors },

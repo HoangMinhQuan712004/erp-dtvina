@@ -96,6 +96,7 @@ export const company = {
     defaultBankAccount: '银行存款科目',
   },
   hints: {
+    vatMethod: '采购和销售发票按此计税。',
     companyName: '打印在所有单据上。',
     taxId: '打印在发票和税务报表上。',
     address: '打印在抬头的公司名称下方。',

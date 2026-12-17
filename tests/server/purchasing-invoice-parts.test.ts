@@ -299,3 +299,44 @@ test('a part entered late inside the month, then the rest, cancelled and entered
   expect(await since(app, before)).toMatchObject(WHOLE);
   expect(await owed(app, bill)).toEqual([1101]);
 });
+
+test('goods received into stock are not spread over months', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const item = await newItem(w);
+  const knex = await connectionOf(app).client<Knex>();
+  const holding = await knex('accounts')
+    .where({ account_number: '242' })
+    .first('id');
+  const spread = {
+    itemCode: item,
+    qty: 1,
+    rate: 1200,
+    enableDeferredExpense: true,
+    deferredExpenseAccount: String(holding.id),
+    serviceStartDate: today,
+    serviceEndDate: today,
+  };
+  const before = await balances(app);
+  const held = await accountBalance(app, '242');
+  await invoice(app, w, [spread], { updateStock: false });
+  expect((await accountBalance(app, '242')) - held).toBe(1200);
+  expect(await since(app, before)).toMatchObject({ payable: 1320, goods: 0 });
+
+  const stocked = await sendInvoice(
+    app,
+    w,
+    [{ ...spread, warehouse: w.warehouse }],
+    { updateStock: true },
+  );
+  expect(stocked.status).toBe(201);
+  const refused = await step(
+    w.admin,
+    'purchaseInvoice',
+    stocked.body.data!.id,
+    'submit',
+  );
+  expect(refused.body.error?.reason).toBe('PURCHASING_PI_DEFERRED_GOODS');
+});

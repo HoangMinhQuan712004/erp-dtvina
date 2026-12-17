@@ -131,7 +131,9 @@ function CreateForm({
   const amend = useAmendDraft(config.key);
   const seeding = (Boolean(fromId) && seed?.id !== fromId) || amend.pending;
   const links = useCatalogLinks('accounting');
-  const listPath = links.listPath(config.key) ?? `/accounting${config.path}`;
+  const listPath = config.base
+    ? `${config.base}${config.path}`
+    : (links.listPath(config.key) ?? `/accounting${config.path}`);
   const problemsText = useFormProblems(description);
   const submission = useSubmission();
   const rootRef = useRef<HTMLFieldSetElement>(null);

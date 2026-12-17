@@ -184,6 +184,8 @@ export function rowMode(
   if (!item?.isStockItem || !stockOn || flag(row.isFixedAsset)) return 'plain';
   if (flag(header.updateStock)) return 'stocked';
   if (flag(header.isReturn) || flag(header.isOpening)) return 'plain';
+  // Spread over months (242): the row is an expense, no goods are waited for.
+  if (flag(row.enableDeferredExpense)) return 'plain';
   return 'awaiting';
 }
 
@@ -492,6 +494,16 @@ export async function captureGoods(
     row.waitingAmount =
       handling === 'await' ? round(round(value * m) + round(directVat * m)) : 0;
 
+    if (
+      (mode === 'stocked' || mode === 'matched') &&
+      flag(row.enableDeferredExpense)
+    )
+      refuse(
+        'PURCHASING_PI_DEFERRED_GOODS',
+        `${item?.name ?? ''}: goods in the warehouse cannot be spread over months.`,
+        lineField(index, 'enableDeferredExpense'),
+        { item: item?.name ?? '' },
+      );
     if (mode === 'stocked') {
       const warehouse =
         text(row.warehouse) ??

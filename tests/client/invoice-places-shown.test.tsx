@@ -192,14 +192,18 @@ describe.each([
       );
       // Terms, accounting, print (the one that closes), other: the order of hdb-draft after "Tiền" (the money group is the totals slot,
       // which the page puts first; the frame test draws it alone).
-      const order = ['Terms', 'Accounting', 'Print', 'Other'];
+      // A purchase has no "Terms" group: its deadline is in the band and its terms under "Thanh toán".
+      const order =
+        kind === 'purchase'
+          ? ['Accounting', 'Print', 'Other']
+          : ['Terms', 'Accounting', 'Print', 'Other'];
       const at = order.map((word) =>
         titles.findIndex((title) =>
           title.toLowerCase().includes(word.toLowerCase()),
         ),
       );
       const found = at.filter((index) => index >= 0);
-      expect(found).toHaveLength(4);
+      expect(found).toHaveLength(order.length);
       expect([...found].sort((a, b) => a - b)).toEqual(found);
     });
   },

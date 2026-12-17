@@ -26,6 +26,7 @@ import AccountingFinancialProvider from './accounting-financial.js';
 import PurchasingProvider from './purchasing.js';
 import StockProvider from './stock.js';
 import PurchasingDocumentsProvider from './purchasing-documents.js';
+import PurchasingRequestsProvider from './purchasing-requests.js';
 import RecordAttachmentsProvider from './record-attachments.js';
 import RecordPageProvider from './record-page.js';
 import TableSettingsProvider from './table-settings.js';
@@ -63,6 +64,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   ForeignCurrencyProvider,
   BudgetProvider,
   AccountingDeferredProvider,
+  // Yêu cầu vật tư: before the stock entry and the order that are made from it.
+  PurchasingRequestsProvider,
   // The stock core (K1a): the ledger, valuation, closing and the repost job; after the posting path it writes to.
   StockProvider,
   // The order and the receipt: a receipt writes the stock ledger.

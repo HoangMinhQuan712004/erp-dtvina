@@ -6,6 +6,7 @@ export const FEATURE_KEYS = [
   'accounting',
   'purchasing',
   'purchaseOrdering',
+  'materialRequests',
   'sales',
   'stock',
   'fixedAssets',
@@ -159,6 +160,9 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'costCenter',
         ],
       },
+      materialRequest: {
+        lines: { items: ['expenseAccount', 'costCenter', 'project'] },
+      },
       // The order and the receipt name no cost centre or project without the books.
       purchaseOrder: {
         fields: ['costCenter', 'project'],
@@ -259,9 +263,11 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'purchaseOrder',
       'purchaseReceipt',
       'purchaseInvoice',
+      'materialRequest',
     ],
     // A receipt moves stock: with Kho off, goods come in by the invoice alone.
     typesNeeding: {
+      materialRequest: ['materialRequests'],
       purchaseOrder: ['purchaseOrdering'],
       purchaseReceipt: ['stock'],
     },
@@ -306,6 +312,34 @@ export const FEATURES: readonly FeatureDefinition[] = [
         'overReceiptAllowance',
         'overReceiptRole',
       ],
+    },
+  },
+  // "Yêu cầu vật tư" with the reorder levels and the nightly reminder. With Kho off it is left for buying only
+  // (request.ts) and nothing is reordered (stock feature below).
+  {
+    key: 'materialRequests',
+    kind: 'item',
+    parent: 'purchasing',
+    needs: ['purchasing'],
+    types: [],
+    apiPaths: ['purchasing/requests'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: ['reorder'],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      item: { fields: ['leadTimeDays'], lines: { itemReorders: '*' } },
+      purchaseOrder: {
+        lines: { items: ['materialRequest', 'materialRequestItem'] },
+      },
+      stockEntry: {
+        lines: { items: ['materialRequest', 'materialRequestItem'] },
+      },
+    },
+    hiddenSettings: {
+      stock: ['autoReorder', 'reorderTime', 'reorderNotifyRole'],
+      buying: ['overOrderAllowance'],
     },
   },
   {
@@ -367,7 +401,9 @@ export const FEATURES: readonly FeatureDefinition[] = [
     jobs: [],
     aiTools: [],
     printReports: [],
+    // Nothing is reordered without stock.
     hiddenFields: {
+      item: { fields: ['leadTimeDays'], lines: { itemReorders: '*' } },
       purchaseInvoice: {
         fields: ['updateStock', 'setWarehouse', 'progressReceived'],
         lines: {
@@ -383,6 +419,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     // Both speak of the goods receipt, which needs Kho.
     hiddenSettings: {
       buying: ['prRequired', 'overReceiptAllowance', 'overReceiptRole'],
+      stock: ['autoReorder', 'reorderTime', 'reorderNotifyRole'],
     },
   },
   {

@@ -4,7 +4,7 @@ import type { RecordPageBundle } from '#components/record-page/model';
 
 import { ORDER_KEY, RECEIPT_KEY } from '../config.js';
 import { PurchaseLinksTab } from '../links-tab.js';
-import type { InvoiceGoods } from './goods.js';
+import type { InvoiceGoods } from './goods-model.js';
 
 /**
  * "Chứng từ" of a purchase invoice: the orders and receipts its rows name (the invoice type keeps no source chain) and the

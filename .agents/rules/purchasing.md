@@ -56,9 +56,17 @@ Spec `docs/design/mua-hang-fields/dot-1-don-va-nhan.md` (the coordinator's decis
   `GET /purchasing/receipts/:id/ledger` (the "Sổ kho" tab). The primary step of a record is `takeStep` of `RecordPage`.
 - "Lập hoá đơn" on an order or receipt opens the new purchase invoice with `?order=` or `?receipt=id,id`.
 - The purchase invoice screen is the accounting invoice screen (`pages/accounting/invoices/`); what is Mua hàng's
-  own is in `pages/purchasing/invoice/`: `goods.tsx` (columns and questions from `invoices/:id/goods`), `sources.tsx`,
-  `pay-now.tsx` (`paymentSource`; "Trả tiền" opens `/purchasing/payments/new?invoice=`), `links.tsx` (the type has no source chain), `list-marks.tsx`.
+  own is in `pages/purchasing/invoice/`: `goods-model.ts` (the `invoices/:id/goods` read and the line columns),
+  `goods.tsx` (the questions above the lines), `sources.tsx` with `source-lines.ts`, `pay-now.tsx` with
+  `pay-sources.ts` (`paymentSource`; "Trả tiền" opens `/purchasing/payments/new?invoice=`), `links.tsx` (the type has no source chain), `list-marks.tsx`.
 - Source rows are taken with the engine's `commit`, never `change`: a changed item code would replace the price.
+- A new purchase with no source starts with `updateStock` on (with or without a default warehouse), so stock never
+  goes on the way by accident. Rows holding only what a new row starts with are dropped on create.
+- Cash from 5 million on an invoice paid at once is confirmed on the draft (`cashConfirmed`, switch in the warning):
+  approval refuses it otherwise, and an approver cannot set it.
+- A payment request of a purchase invoice uses the accounting screens mounted again under `/purchasing/payment-requests`
+  (API `purchasing/paymentRequests/*`, no `referenceDoctype`). `POST purchasing/pay` names the approved requests on the
+  payment's rows (`purchasing/request-refs.ts`), which is what marks them paid.
 - A settings field kept in another table says `storedIn` (`server/settings/erp-settings.ts`): the duplicate supplier invoice
   check is the Accounts Settings column, shown on both pages.
 
@@ -112,3 +120,47 @@ Spec `docs/design/mua-hang-fields/dot-2-hoa-don-va-tra-tien.md` (the coordinator
   ahead on the order counts when the invoice takes it.
 - **Not built**: deducting again after later bank proof, the reduction at the contract's due date with nothing paid, cash
   paid by a manual journal entry.
+
+### Screens of paying, debts, supplier and home (`client/pages/purchasing/`)
+
+- `pay/` is the voucher (add drawer, draft, read), `payables/page.tsx`, `opening-debts.tsx` (the accounting tool's table with
+  `purchasing`, parts of 49), `home.tsx` (the module home), `supplier/` (tabs, head and side of the supplier's catalog page,
+  registered in `catalogs/parts.ts`). Any "Trả tiền" is a link: `/purchasing/payments/new?supplier=`, `?invoice=`, `?order=`
+  (`?amend=` for Sửa đổi). "Lập đơn mua" of a supplier is `/purchasing/purchase-orders/new?supplier=`.
+- A draft is written again by `POST purchasing/pay` with `id` and `draft: true`; over the cash limit, submitting saves with
+  `confirmCash` first (`SubmitGate.warningLabel`).
+- A new header field of `paymentEntry` also needs a place in `accounting/payments/placement.ts` and `HEAD_SURFACE`.
+
+## Yêu cầu vật tư và đặt lại khi sắp hết (dot-3, mục 1, 2, 9)
+
+- Type `materialRequest` (`server/purchasing/request-types.ts`, rules `request.ts`), registered by
+  `providers/purchasing-requests.ts`, before the stock provider: `purchaseOrder` and `stockEntry` list it in `sources`.
+  Order and entry lines name it in `materialRequest`, `materialRequestItem`; a line with no `docLinks` row from that
+  request is unlinked after save ("Nhân bản"). `purchaseOrderItems.supplierQuotation*` are columns for MH3b.
+- Figures are never added or subtracted: `request-links.ts refreshRequests` locks the requests (`lockEntries`), reads
+  again what confirmed documents took and settles. Anything that changes what an order line ordered or received calls
+  `refreshRequestsOfOrders` (order steps, "Sửa đơn", receipt, invoice with `updateStock`); đợt 4 returns that write
+  received quantities must call it too. A stock entry step calls `entryRequestStep`.
+- A purchase order's `receivedQty` holds the approved receipts and the approved invoices with `updateStock`
+  (`receipt.ts writeReceived`, called by the receipt steps and by `invoiced.ts writeInvoiced`, both under the order's
+  lock). Nothing else adds invoice goods on top. Such an invoice may receive no more than the order still waits for,
+  with `overReceiptAllowance`; a person holding `overReceiptRole` saving it marks the excess `surplusHandling: buy`
+  (`invoice-chain.ts markSurplus`), as on a receipt.
+- Screens compute nothing: `request-view.ts` (`GET /api/purchasing/requests`, `/:id`) gives stage, percents, per line
+  quantities in the line unit, and each button's shown/enabled/reason/count. "Đã đặt" is the average of the lines'
+  ratios. Submit, close, reopen and cancel use the document routes.
+- Reorder (`reorder.ts`, `projected.ts`, job `reorder` every minute): `items.itemReorders`, `items.leadTimeDays`,
+  `stockSettings.autoReorder/reorderTime/reorderNotifyRole`. `materialRequests.reorderKey` unique
+  `{day}|{purpose}|{warehouse}|{first item}` is what stops doubles; `stockSettings.reorderRunDay` only saves work. Projected stock is
+  one union statement; keep it so (5 000 items). Machine requests are made by actor `system` and sent for approval at
+  once; a refused send leaves a draft, which still counts. Messages: `reorder-notify.ts` through the notice outbox
+  (source `reorder`), `reorderNotifiedAt` marks what was told.
+- Switch: item `materialRequests` (under Mua hàng). Off: routes, type, job and the link and reorder fields go; orders,
+  receipts and entries work, and an approval is no longer checked against a request. Kho off: purpose purchase only,
+  nothing is reordered.
+- The reorder messages are written by the server: their words (`purchasingDocs.reorderNotices`, `reorderTemplates`)
+  are read into `server/locales` from the client's `purchasing-documents` files, or they arrive as keys.
+- The key ends with the first item of the request. A request takes only items no machine request of that day, purpose
+  and warehouse asks yet (read under a lock on the stock settings), so a run that died is finished the same day.
+- Tests: `tests/server/purchasing-requests*.test.ts`, `purchasing-reorder.test.ts` (waits for the real job, ~90 s),
+  `purchasing-reorder-postgres.test.ts` (two processes, 5 000 items; does nothing on SQLite).

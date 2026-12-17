@@ -103,6 +103,7 @@ export const company = {
     defaultBankAccount: 'Tài khoản tiền gửi ngân hàng',
   },
   hints: {
+    vatMethod: 'Cách tính thuế trên hoá đơn mua và bán.',
     companyName: 'In trên mọi chứng từ.',
     taxId: 'In trên hoá đơn và báo cáo thuế.',
     address: 'In dưới tên công ty ở đầu bản in.',

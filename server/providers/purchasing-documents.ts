@@ -31,6 +31,10 @@ import {
 } from '../purchasing/documents.js';
 import { orderRules, orderStep } from '../purchasing/order.js';
 import {
+  orderRequestStep,
+  refreshRequestsOfReceipt,
+} from '../purchasing/request-links.js';
+import {
   afterReceiptStep,
   beforeReceiptCancel,
   buildReceiptLines,
@@ -96,7 +100,18 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
     const cash = { posting: () => posting, stock: () => stock };
     const losses = cashLossHooks(cash);
     const receipts = cashLossReceipts(cash);
-    for (const type of purchasingDocumentTypes(orderStep, {
+    // The request figures follow every step of an order, after the order's own checks.
+    const orderSteps: typeof orderStep = async (tx, step) => {
+      await orderStep(tx, step);
+      if (container.has(processEngineToken))
+        await orderRequestStep(
+          tx,
+          container.resolve(processEngineToken),
+          step,
+          !(await deps.closed(tx)).has('materialRequests'),
+        );
+    };
+    for (const type of purchasingDocumentTypes(orderSteps, {
       postingDate: 'postingDate',
       // A difference of half a unit is the round-off of the money, as the invoices say.
       balanceAllowance: 'half',
@@ -136,6 +151,12 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
         after: async (tx, step) => {
           await afterReceiptStep(tx, step, posting);
           await receipts.after(tx, step.id);
+          if (container.has(processEngineToken))
+            await refreshRequestsOfReceipt(
+              tx,
+              container.resolve(processEngineToken),
+              step.id,
+            );
         },
       }),
     );

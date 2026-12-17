@@ -32,12 +32,14 @@ import {
  */
 export function PasteDialog({
   open,
+  purchasing = false,
   head,
   today,
   onClose,
   onAdd,
 }: {
   readonly open: boolean;
+  readonly purchasing?: boolean;
   readonly head: Head;
   readonly today: string;
   readonly onClose: () => void;
@@ -132,7 +134,11 @@ export function PasteDialog({
       header={
         <OverlayHeader
           lead={<TileLead icon={ClipboardPaste} tone='green' />}
-          eyebrow={t('accountingOpening.title')}
+          eyebrow={t(
+            purchasing
+              ? 'purchasingPay.payables.openingDebts'
+              : 'accountingOpening.title',
+          )}
           title={t('accountingOpening.paste.title')}
         />
       }

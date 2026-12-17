@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { checkItemUoms } from '../catalogs/uom.js';
+import { checkReorderLevels } from '../purchasing/reorder-levels.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { AccountingError } from './errors.js';
 import { checkStockItem } from '../stock/item-rules.js';
@@ -128,7 +129,11 @@ async function sellingListOf(
 }
 
 async function addItemPrice(tx: DatabaseConnection, id: string): Promise<void> {
-  const item = await rowOf(tx, 'items', id, ['standardPrice', 'itemGroup', 'uom']);
+  const item = await rowOf(tx, 'items', id, [
+    'standardPrice',
+    'itemGroup',
+    'uom',
+  ]);
   const rate = Number(item?.standardPrice ?? 0);
   if (!item || !(rate > 0)) {
     if (item?.standardPrice !== null && item?.standardPrice !== undefined)
@@ -152,7 +157,9 @@ async function addItemPrice(tx: DatabaseConnection, id: string): Promise<void> {
       .where('id', '=', 'main')
       .executeTakeFirst<Record<string, unknown>>();
     const setting = text(named?.sellingPriceList) ?? '';
-    const found = setting ? await rowOf(tx, 'priceLists', setting, ['selling']) : undefined;
+    const found = setting
+      ? await rowOf(tx, 'priceLists', setting, ['selling'])
+      : undefined;
     if (found && flag(found.selling)) list = setting;
   }
   if (!list) {
@@ -223,6 +230,8 @@ export function itemRules(): DocumentRules {
       if (lines?.itemDefaults)
         checkDefaultRows(lines.itemDefaults, 'itemDefaults');
       if (lines?.taxes) checkNetRateRange(lines.taxes);
+      if (lines?.itemReorders)
+        await checkReorderLevels(context.tx, lines.itemReorders);
     },
   };
 }

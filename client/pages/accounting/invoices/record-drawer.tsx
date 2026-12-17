@@ -93,7 +93,7 @@ import {
   onTheWay,
   touchesStock,
   useInvoiceGoods,
-} from '../../purchasing/invoice/goods.js';
+} from '../../purchasing/invoice/goods-model.js';
 import { InvoiceLinksTab } from '../../purchasing/invoice/links.js';
 import { StatusBadge } from '#components/status-badge';
 
@@ -894,8 +894,13 @@ function InvoiceRecord({
               onSelect: () => setUnreconciling(true),
             });
           const owedNow = Number(record.outstandingAmount ?? 0) > 0;
-          // The request and the payment screens are not in Mua hàng yet: offered only while Kế toán is on.
-          if (!booksOff && canAsk && owedNow && record.isReturn !== true)
+          // A purchase invoice asks from Mua hàng's own request screens; a sales one only while Kế toán is on.
+          if (
+            (!booksOff || kind.key === 'purchase') &&
+            canAsk &&
+            owedNow &&
+            record.isReturn !== true
+          )
             items.push({
               key: 'paymentRequest',
               label: t('accounting.b13Invoice.paymentRequest'),

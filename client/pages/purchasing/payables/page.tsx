@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   HandCoins,
   History,
+  MoreHorizontal,
   Search as SearchIcon,
 } from 'lucide-react';
 import {
@@ -31,11 +32,19 @@ import {
   DataTableColumnHeader,
   type DataTableLine,
 } from '#components/data-table';
+import { CutText } from '#components/cut-text';
 import { EmptyState } from '#components/empty-state';
 import { useExcelExport } from '#components/excel/use-excel-export';
+import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import {
   InputGroup,
   InputGroupAddon,
@@ -45,10 +54,11 @@ import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 
+import { useFeatureOff } from '#lib/features';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { OPENING_DEBTS_PATH, PAYMENT_PATH } from '../config.js';
-import { INVOICE_PATH } from '../invoice/goods.js';
+import { INVOICE_PATH } from '../invoice/goods-model.js';
 import { PAYMENT_ENTRY, plainNumber } from '../pay/model.js';
 import { useSettled } from '../shared-hooks.js';
 
@@ -99,6 +109,7 @@ interface Head {
   readonly currency: string;
   readonly dueByWeekEnd: number;
   readonly totals: Figures;
+  readonly foreign?: readonly (Figures & { readonly currency: string })[];
   readonly notInBooks: number | null;
   readonly total: number;
 }
@@ -110,6 +121,9 @@ type Line =
 
 const PAGE_SIZE = 100;
 
+/** `dd/mm`, the week's days as the head and the column name say them. */
+const dayMonth = (day: string): string => dayText(day).slice(0, 5);
+
 const keyOf = (row: { supplier: string; currency: string }): string =>
   `${row.supplier}|${row.currency}`;
 
@@ -117,6 +131,8 @@ export default function PayablesPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
+  // With Kế toán off nothing on the screen speaks of the books.
+  const noAccounting = useFeatureOff('accounting');
   const search = usePageSearch();
   const canPay = useDocumentCan(PAYMENT_ENTRY, 'create').can;
   const canOpening = useCan({
@@ -255,7 +271,7 @@ export default function PayablesPage(): ReactElement {
   );
 
   const laterLabel = data
-    ? t('purchasingPay.payables.after', { date: dayText(data.nextWeekEnd) })
+    ? t('purchasingPay.payables.after', { date: dayMonth(data.nextWeekEnd) })
     : t('purchasingPay.payables.later');
 
   const column = <T,>(
@@ -272,7 +288,7 @@ export default function PayablesPage(): ReactElement {
     meta: { label, ...meta },
     cell: ({ row }) => cell(row.original),
   });
-  const end = { fitWidth: 140, minWidth: 110, align: 'end' };
+  const end = { fitWidth: 120, minWidth: 104, align: 'end' };
   const number = (value: ReactNode): ReactElement => (
     <span className='tabular-nums'>{value}</span>
   );
@@ -281,10 +297,10 @@ export default function PayablesPage(): ReactElement {
     column<Line>(
       'name',
       t('purchasingPay.supplier'),
-      { fitWidth: 280, minWidth: 190, wrap: true },
+      { fitWidth: 220, minWidth: 190, wrap: true },
       (row) =>
         row.kind === 'supplier' ? (
-          <span className='flex min-w-0 items-start gap-1'>
+          <span className='flex min-w-0 items-center gap-1'>
             <button
               type='button'
               aria-expanded={row.open}
@@ -302,13 +318,13 @@ export default function PayablesPage(): ReactElement {
             </button>
             <Link
               to={`/purchasing/suppliers/${encodeURIComponent(row.supplier)}`}
-              className='pt-0.5 font-semibold break-words whitespace-normal hover:underline'
+              className='min-w-0 flex-1 font-semibold hover:underline pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center'
             >
-              {row.name}
+              <CutText text={row.name} lines={1} />
             </Link>
           </span>
         ) : (
-          <span className='block pl-7 whitespace-normal'>
+          <span className='block pl-7 whitespace-normal pointer-coarse:py-2.5'>
             {invoiceLink(row)}{' '}
             <span className='text-muted-foreground'>
               {row.dueDate
@@ -320,47 +336,59 @@ export default function PayablesPage(): ReactElement {
           </span>
         ),
     ),
-    column<Line>('thisWeek', t('purchasingPay.payables.thisWeek'), end, (row) =>
-      row.kind === 'supplier' ? (
-        row.thisWeek ? (
-          <span className='grid'>
-            <span className='font-semibold tabular-nums'>
-              {figure(row.thisWeek, row.currency)}
+    column<Line>(
+      'thisWeek',
+      t('purchasingPay.payables.thisWeek'),
+      end,
+      (row) =>
+        row.kind === 'supplier' ? (
+          row.thisWeek ? (
+            <span className='grid'>
+              <span className='font-semibold tabular-nums'>
+                {figure(row.thisWeek, row.currency)}
+              </span>
+              <span
+                className={cn(
+                  // Wraps inside its column: a long note must not widen it past a tablet.
+                  'ml-auto max-w-40 text-12 text-balance whitespace-normal',
+                  row.note?.kind === 'overdue'
+                    ? 'text-destructive'
+                    : 'text-tone-amber-foreground',
+                )}
+              >
+                {noteText(row)}
+              </span>
             </span>
-            <span
-              className={cn(
-                'text-12 whitespace-normal',
-                row.note?.kind === 'overdue'
-                  ? 'text-destructive'
-                  : 'text-tone-amber-foreground',
-              )}
-            >
-              {noteText(row)}
-            </span>
-          </span>
-        ) : null
-      ) : (
+          ) : null
+        ) : (
+          number(
+            row.bucket === 'overdue' || row.bucket === 'thisWeek' ? (
+              <span
+                className={cn(row.bucket === 'overdue' && 'text-destructive')}
+              >
+                {figure(row.outstanding, row.currency)}
+              </span>
+            ) : null,
+          )
+        ),
+    ),
+    column<Line>(
+      'nextWeek',
+      t('purchasingPay.payables.nextWeek'),
+      {
+        ...end,
+        autoHide: 4,
+      },
+      (row) =>
         number(
-          row.bucket === 'overdue' || row.bucket === 'thisWeek' ? (
-            <span
-              className={cn(row.bucket === 'overdue' && 'text-destructive')}
-            >
-              {figure(row.outstanding, row.currency)}
-            </span>
-          ) : null,
-        )
-      ),
+          row.kind === 'supplier'
+            ? figure(row.nextWeek, row.currency)
+            : row.bucket === 'nextWeek'
+              ? figure(row.outstanding, row.currency)
+              : '',
+        ),
     ),
-    column<Line>('nextWeek', t('purchasingPay.payables.nextWeek'), end, (row) =>
-      number(
-        row.kind === 'supplier'
-          ? figure(row.nextWeek, row.currency)
-          : row.bucket === 'nextWeek'
-            ? figure(row.outstanding, row.currency)
-            : '',
-      ),
-    ),
-    column<Line>('later', laterLabel, end, (row) =>
+    column<Line>('later', laterLabel, { ...end, autoHide: 3 }, (row) =>
       number(
         row.kind === 'supplier'
           ? figure(row.later, row.currency)
@@ -378,20 +406,36 @@ export default function PayablesPage(): ReactElement {
         ),
       ),
     ),
-    column<Line>('unbilled', t('purchasingPay.payables.unbilled'), end, (row) =>
-      number(
-        row.kind === 'supplier' ? figure(row.unbilled, row.currency) : '',
-      ),
+    column<Line>(
+      'unbilled',
+      t('purchasingPay.payables.unbilled'),
+      {
+        ...end,
+        autoHide: 2,
+      },
+      (row) =>
+        number(
+          row.kind === 'supplier' ? figure(row.unbilled, row.currency) : '',
+        ),
     ),
-    column<Line>('prepaid', t('purchasingPay.payables.prepaid'), end, (row) =>
-      number(row.kind === 'supplier' ? figure(row.prepaid, row.currency) : ''),
+    column<Line>(
+      'prepaid',
+      t('purchasingPay.payables.prepaid'),
+      {
+        ...end,
+        autoHide: 1,
+      },
+      (row) =>
+        number(
+          row.kind === 'supplier' ? figure(row.prepaid, row.currency) : '',
+        ),
     ),
     ...(canPay
       ? [
           column<Line>(
             'pay',
             t('purchasingPay.payables.action'),
-            { fitWidth: 110, minWidth: 100 },
+            { fitWidth: 90, minWidth: 88 },
             (row) =>
               row.kind === 'supplier' && row.thisWeek
                 ? payLink(`supplier=${encodeURIComponent(row.supplier)}`)
@@ -405,17 +449,13 @@ export default function PayablesPage(): ReactElement {
     column<InvoiceRow>(
       'name',
       t('purchasingPay.supplier'),
-      { fitWidth: 240, minWidth: 160, wrap: true },
-      (row) => (
-        <span className='font-medium break-words whitespace-normal'>
-          {row.name}
-        </span>
-      ),
+      { fitWidth: 220, minWidth: 180, wrap: true },
+      (row) => <CutText text={row.name} lines={1} className='font-medium' />,
     ),
     column<InvoiceRow>(
       'billNo',
       t('purchasingPay.columns.billNo'),
-      { fitWidth: 120, minWidth: 100 },
+      { fitWidth: 120, minWidth: 100, autoHide: 2 },
       (row) => number(row.billNo),
     ),
     column<InvoiceRow>(
@@ -427,7 +467,7 @@ export default function PayablesPage(): ReactElement {
     column<InvoiceRow>(
       'invoiceDate',
       t('purchasingPay.columns.invoiceDate'),
-      { fitWidth: 110, minWidth: 100 },
+      { fitWidth: 110, minWidth: 100, autoHide: 1 },
       (row) => number(row.invoiceDate ? dayText(row.invoiceDate) : ''),
     ),
     column<InvoiceRow>(
@@ -459,18 +499,19 @@ export default function PayablesPage(): ReactElement {
 
   const lines = useMemo<readonly Line[]>(() => {
     if (view !== 'supplier') return [];
-    const rows = (data?.rows ?? []) as readonly SupplierRow[];
+    // While the other view is still loading, its rows are not suppliers.
+    const rows = (data?.rows ?? []).filter(
+      (row) => !('voucherId' in row),
+    ) as readonly SupplierRow[];
     return rows.flatMap((row): Line[] => {
       const children = opened[keyOf(row)];
       return [
         { ...row, kind: 'supplier', open: Boolean(children) },
-        ...(children ?? []).map(
-          (child): Line => ({
-            ...child,
-            kind: 'invoice',
-            group: row.hasDue,
-          }),
-        ),
+        ...(children ?? []).map((child): Line => ({
+          ...child,
+          kind: 'invoice',
+          group: row.hasDue,
+        })),
       ];
     });
   }, [view, data, opened]);
@@ -494,6 +535,27 @@ export default function PayablesPage(): ReactElement {
                 }
               : { outstanding: number(figure(totals.debt)) },
         },
+        ...(data?.foreign ?? []).map((part): DataTableLine => {
+          const own = (value: number) => number(figure(value, part.currency));
+          return {
+            key: `abroad-${part.currency}`,
+            tone: 'total',
+            label: t('purchasingPay.payables.ofWhich', {
+              currency: part.currency,
+            }),
+            cells:
+              view === 'supplier'
+                ? {
+                    thisWeek: own(part.thisWeek),
+                    nextWeek: own(part.nextWeek),
+                    later: own(part.later),
+                    debt: own(part.debt),
+                    unbilled: own(part.unbilled ?? 0),
+                    prepaid: own(part.prepaid),
+                  }
+                : { outstanding: own(part.debt) },
+          };
+        }),
       ]
     : [];
 
@@ -521,12 +583,12 @@ export default function PayablesPage(): ReactElement {
       return (
         <div
           data-slot='payable-card'
-          className='grid gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm'
+          className='relative grid gap-1.5 rounded-lg border bg-card px-3 py-2 text-sm'
         >
           <div className='flex items-start justify-between gap-3'>
             <Link
               to={`/purchasing/suppliers/${encodeURIComponent(line.supplier)}`}
-              className='min-w-0 font-semibold break-words'
+              className='min-w-0 font-semibold break-words after:absolute after:inset-0 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center'
             >
               {line.name}
             </Link>
@@ -566,23 +628,10 @@ export default function PayablesPage(): ReactElement {
               </div>
             </>
           ) : null}
-          <button
-            type='button'
-            aria-expanded={line.open}
-            className='flex min-h-11 items-center gap-1 text-13 font-medium text-primary'
-            onClick={() => void toggle(line)}
-          >
-            {line.open ? (
-              <ChevronDown aria-hidden className='size-4' />
-            ) : (
-              <ChevronRight aria-hidden className='size-4' />
-            )}
-            {t('purchasingPay.payables.byInvoiceHere')}
-          </button>
         </div>
       );
     },
-    [t, figure, noteText, canPay, payLink, toggle],
+    [t, figure, noteText, canPay, payLink],
   );
   const invoiceCard = (row: Row<InvoiceRow>): ReactElement => {
     const line = row.original;
@@ -622,7 +671,7 @@ export default function PayablesPage(): ReactElement {
   const exportButton = (
     <Button
       type='button'
-      variant='outline'
+      variant='secondary'
       className='pointer-coarse:min-h-11'
       disabled={!data?.total}
       onClick={() =>
@@ -645,8 +694,6 @@ export default function PayablesPage(): ReactElement {
     paginationState: page,
     onPaginationChange: onPage,
     bottomLines: data?.total ? totalLines : undefined,
-    toolbar: () => exportButton,
-    moreMenu: () => exportButton,
     filtered: Boolean(q),
     onClearFilters: () => {
       setTyped('');
@@ -680,25 +727,42 @@ export default function PayablesPage(): ReactElement {
   };
 
   return (
-    <div className='grid min-w-0 gap-3'>
+    <PageContainer className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 space-y-0 sm:space-y-0'>
       <PageHeader
         title={t('purchasingPay.payables.title')}
         icon={HandCoins}
         tone='green'
         actions={
-          canOpening ? (
-            <Button
-              variant='outline'
-              className='pointer-coarse:min-h-11'
-              nativeButton={false}
-              render={
-                <Link to={{ pathname: OPENING_DEBTS_PATH, search }} />
-              }
-            >
-              <History aria-hidden className='size-4' />
-              {t('purchasingPay.payables.openingDebts')}
-            </Button>
-          ) : undefined
+          <div className='flex items-center gap-2'>
+            {exportButton}
+            {canOpening ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='icon'
+                      className='pointer-coarse:size-11'
+                      aria-label={t('purchasingPay.payables.more')}
+                    />
+                  }
+                >
+                  <MoreHorizontal aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end' className='w-auto'>
+                  <DropdownMenuItem
+                    render={
+                      <Link to={{ pathname: OPENING_DEBTS_PATH, search }} />
+                    }
+                  >
+                    <History aria-hidden />
+                    {t('purchasingPay.payables.openingDebts')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
         }
       />
       {read.error && !data ? (
@@ -715,17 +779,17 @@ export default function PayablesPage(): ReactElement {
                 <>
                   <p className='text-13 text-muted-foreground'>
                     {t('purchasingPay.payables.dueBy', {
-                      date: dayText(data.weekEnd),
+                      date: dayMonth(data.weekEnd),
                     })}
                   </p>
-                  <p className='text-2xl font-semibold whitespace-nowrap tabular-nums'>
+                  <p className='text-[28px] leading-9 font-semibold whitespace-nowrap tabular-nums'>
                     {formatAmount(
                       plainNumber(data.dueByWeekEnd),
                       i18n.language,
                     )}{' '}
                     {t('purchasingScreens.currency')}
                   </p>
-                  {data.notInBooks ? (
+                  {data.notInBooks && !noAccounting ? (
                     <p className='text-12 text-muted-foreground'>
                       {t('purchasingPay.payables.notInBooks', {
                         amount: figure(data.notInBooks),
@@ -785,7 +849,7 @@ export default function PayablesPage(): ReactElement {
               tableId='purchasing.payables.invoices'
               tableLabel={t('purchasingPay.payables.title')}
               columns={invoiceColumns}
-              data={(data?.rows ?? []) as readonly InvoiceRow[]}
+              data={(data?.rows ?? []).filter((row) => 'voucherId' in row)}
               getRowId={(row) => row.voucherId}
               renderCard={invoiceCard}
             />
@@ -794,6 +858,6 @@ export default function PayablesPage(): ReactElement {
       )}
       {excel.dialog}
       <Outlet />
-    </div>
+    </PageContainer>
   );
 }

@@ -38,6 +38,7 @@ export const purchasingScreens = {
     make: 'Create invoice',
     commandFailed: 'That did not work.',
     columns: {
+      billed: 'Billed',
       receipt: 'Receipt',
       orderRate: 'Price on order',
       received: 'Received',
@@ -45,8 +46,11 @@ export const purchasingScreens = {
       enough: 'Complete',
     },
     cash: {
+      confirm: 'Pay in cash anyway',
       title: 'Paying {{supplier}} 5 million or more in cash on {{date}}',
       text: '{{vat}} of VAT cannot be deducted and {{cost}} is not a deductible expense. Pay through the bank to keep them.',
+      textNoVat:
+        '{{cost}} is not a deductible expense. Pay through the bank to keep it.',
     },
     price: {
       title: '{{name}} costs more than on the order, {{amount}} more.',

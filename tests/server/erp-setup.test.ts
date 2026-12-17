@@ -171,6 +171,8 @@ test('the first setup, from a blank installation to its last step', async ({
     taxId: '0101234567',
     chart: 'vn_tt99_2025',
     fiscalYearStart: '2026-01-01',
+    valuationMethod: 'Specific Identification',
+    vatMethod: 'direct',
   };
   const key = `${Date.now()}.${randomUUID()}`;
   expect((await admin.fetch('/erp/setup', send(declaration, key))).status).toBe(
@@ -192,6 +194,11 @@ test('the first setup, from a blank installation to its last step', async ({
   expect(done.data?.declared).toBe(true);
   expect(done.data?.fiscalYear).toEqual({ start: '2026-01-01' });
   expect(await accountIds(app)).toEqual(loaded);
+  // The two choices of the form are the company's.
+  expect((await rows(app, 'companies'))[0]).toMatchObject({
+    valuationMethod: 'Specific Identification',
+    vatMethod: 'direct',
+  });
   expect((await rows(app, 'fiscalYears')).map((year) => year.name)).toEqual([
     '2026',
   ]);

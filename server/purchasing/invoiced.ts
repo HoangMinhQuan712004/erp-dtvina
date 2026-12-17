@@ -5,9 +5,11 @@ import { text } from '../accounting/records.js';
 import { docKey } from '../documents/registry.js';
 import type { ProcessEngine } from '../process/engine.js';
 import { invoiceRowsOf } from './capture.js';
-import { countedQty } from './receipt.js';
+import { lockEntries } from '../process/progress.js';
+import { countedQty, writeReceived } from './receipt.js';
 import { weightedPercent } from './progress.js';
 import type { Row } from './shared.js';
+import { refreshRequestsOfOrders } from './request-links.js';
 
 /**
  * "Đã lập hoá đơn" on the lines of orders and receipts, and "Đã về" on the invoice. Always read again from the approved
@@ -157,7 +159,14 @@ export async function writeInvoiced(
     .execute<Row>();
   const orderIds = idsOf(rows, 'purchaseOrder');
   const receiptIds = idsOf(rows, 'purchaseReceipt');
+  // A receipt of the same order being approved or cancelled waits: what was received is read again under this lock.
+  await lockEntries(
+    tx,
+    orderIds.map((id) => docKey('purchaseOrder', id)),
+  );
   await writeOrders(tx, orderIds);
+  // An invoice that brings its goods in counts as received on the order, and on the requests behind it.
+  await writeReceived(tx, orderIds);
   await writeReceipts(tx, receiptIds);
   await writeInvoiceReceived(tx, invoiceId);
   if (engine && orderIds.length)
@@ -165,4 +174,5 @@ export async function writeInvoiced(
       tx,
       orderIds.map((id) => docKey('purchaseOrder', id)),
     );
+  if (engine) await refreshRequestsOfOrders(tx, engine, orderIds);
 }

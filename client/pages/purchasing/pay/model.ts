@@ -1,3 +1,5 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { formatAmount } from '../../catalogs/form-model.js';
 /**
  * What the screens of "Trả tiền" read (`server/routes/purchasing-pay.ts`) and the form they keep. The screens work no
  * debt out: what is owed, what stays owed and what cash would lose come from `POST /purchasing/pay/preview`.
@@ -36,15 +38,22 @@ export interface OpenOrder {
   readonly total: number;
   readonly advancePaid: number;
   readonly left: number;
-  readonly advance: { readonly percent: number; readonly amount: number } | null;
+  readonly advance: {
+    readonly percent: number;
+    readonly amount: number;
+  } | null;
 }
 
 export interface Advance {
   readonly paymentId: string;
+  readonly number?: string | null;
   readonly currency: string;
   readonly amount: number;
   readonly date: string | null;
-  readonly order: { readonly id: string; readonly number: string | null } | null;
+  readonly order: {
+    readonly id: string;
+    readonly number: string | null;
+  } | null;
 }
 
 export interface Allocation {
@@ -263,16 +272,18 @@ export function formOfDetail(
   detail: PaymentDetail,
   companyCurrency: string,
 ): PayForm {
+  // A draft also lists the other open invoices with nothing on them: those are not ticked.
   const rows = (
     list: readonly { readonly id: string; readonly amount: number }[],
   ): Record<string, string> =>
     Object.fromEntries(
-      list.map((one) => [one.id, plainNumber(one.amount)]),
+      list
+        .filter((one) => one.amount > 0)
+        .map((one) => [one.id, plainNumber(one.amount)]),
     );
   return {
     supplier: detail.supplier.id,
-    source:
-      detail.source.kind === 'cash' ? 'cash' : (detail.source.id ?? ''),
+    source: detail.source.kind === 'cash' ? 'cash' : (detail.source.id ?? ''),
     date: detail.date ?? '',
     amount: plainNumber(detail.amount),
     currency:
@@ -287,7 +298,7 @@ export function formOfDetail(
     referenceNo: detail.referenceNo ?? '',
     referenceDate: detail.referenceDate ?? '',
     payeeName: detail.payeeName ?? '',
-    mode: detail.invoices.length ? 'invoices' : 'orders',
+    mode: detail.invoices.some((one) => one.amount > 0) ? 'invoices' : 'orders',
   };
 }
 
@@ -307,4 +318,9 @@ export function missingOf(
   )
     .filter(([, missing]) => missing)
     .map(([name]) => name);
+}
+
+export function useAmountText(): (value: number) => string {
+  const { i18n } = useTranslation();
+  return (value: number) => formatAmount(plainNumber(value), i18n.language);
 }

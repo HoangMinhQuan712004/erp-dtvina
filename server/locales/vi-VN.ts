@@ -3,6 +3,8 @@ import type { AppServerResource } from './en-US.js';
 import systemStatus from '../../client/locales/system-status/vi-VN.js';
 // Personal notices (API key about to expire, "Báo quản trị"): one file the client shares.
 import meNotices from '../../client/locales/me-notices/vi-VN.js';
+// The reorder notices of Mua hàng: one file the client shares.
+import { purchasingDocs } from '../../client/locales/purchasing-documents/vi-VN.js';
 import agentsViOverrides from '../../client/locales/agents-vi.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
@@ -235,6 +237,10 @@ const viVN: AppServerResource = {
   accounting: { notices: accountingNotices },
   systemStatus,
   meNotices,
+  purchasingDocs: {
+    reorderNotices: purchasingDocs.reorderNotices,
+    reorderTemplates: purchasingDocs.reorderTemplates,
+  },
   accountingReports: {
     frame: {
       taxId: 'Mã số thuế',

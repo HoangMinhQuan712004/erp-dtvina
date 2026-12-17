@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShoppingBasket } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useListData } from '#hooks/use-list-data';
@@ -21,6 +22,8 @@ export function OrderCreatePage(): ReactElement {
   const description = useVisibleDescription(ORDER_KEY, described.data?.data);
   const defaults = usePurchaseDefaults();
   const [day] = useState(today);
+  // "Lập đơn mua" on a supplier's page names the supplier.
+  const supplier = useSearchParams()[0].get('supplier');
   return (
     <PurchaseCreateDrawer
       typeKey={ORDER_KEY}
@@ -33,6 +36,7 @@ export function OrderCreatePage(): ReactElement {
         transactionDate: day,
         currency: defaults.companyCurrency,
         conversionRate: '1',
+        ...(supplier ? { supplier } : {}),
       }}
     >
       {(form) => (

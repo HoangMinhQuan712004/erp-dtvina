@@ -176,6 +176,7 @@ export const messages = {
     advance: 'Đã cấn trả trước',
     writeOff: 'Xoá số lẻ',
     paid: 'Đã trả ngay',
+    waiting: 'Chờ điều chỉnh',
     settled: 'Đã thanh toán',
     outstanding: 'Còn nợ',
   },

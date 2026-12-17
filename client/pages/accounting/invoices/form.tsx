@@ -69,12 +69,13 @@ import {
 import { invoiceTotals, shownValue } from './totals.js';
 import { useLinkTitles } from '../line-title.js';
 import { goodsCost, isImportTaxed } from './import-form.js';
+import { GoodsNotices } from '../../purchasing/invoice/goods.js';
 import {
   goodsCell,
   goodsColumns,
-  GoodsNotices,
+  nameBilledColumn,
   useInvoiceGoods,
-} from '../../purchasing/invoice/goods.js';
+} from '../../purchasing/invoice/goods-model.js';
 import { PayNowGroup } from '../../purchasing/invoice/pay-now.js';
 import {
   SourcesFromAddress,
@@ -86,6 +87,13 @@ import {
   ImportTaxSection,
   StateTaxGroup,
 } from './import-sections.js';
+
+/**
+ * On a phone a purchase invoice's head stands two to a row, the supplier on a row of its own (mock, 390). A long label
+ * wraps, and the boxes of one row stay level.
+ */
+const PHONE_PAIRS =
+  '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:items-end @max-[30rem]/band:[&>[data-band-wide]]:col-span-2 @max-[30rem]/band:[&_label]:whitespace-normal @max-[30rem]/band:[&_label_*]:whitespace-normal';
 
 /** The accounts of a purchase invoice are read through Mua hàng: a buyer has no access to the chart. */
 const purchasingAccountPath = (catalog: string, id: string) =>
@@ -563,13 +571,15 @@ export function InvoiceForm({
       : itemColumns.filter((column) => column.key !== 'percent');
     if (!extra.length) return own;
     const [first, ...rest] = own;
-    return [
-      first!,
+    const columns = [
+      first,
       ...extra,
       ...rest.map((column) =>
         column.key === 'qty' ? { ...column, width: '10rem' } : column,
       ),
     ];
+    nameBilledColumn(columns, extra, t);
+    return columns;
   }, [goods, itemColumns, discounted, t]);
   const itemHolds = (row: LineDraft, name: string): boolean => {
     const rule = rules.items?.depends?.[name];
@@ -821,7 +831,7 @@ export function InvoiceForm({
     // 30rem one field to a line (rule 34). The kind is a select of the row, as ERPNext's `is_return` / `is_debit_note`, never a
     // strip of its own. The fields stand in the order they are written, so Tab runs in that order.
     <div ref={attachColumn} data-slot='required-row' className={BAND_FRAME}>
-      <div className={BAND_ROW}>
+      <div className={cn(BAND_ROW, purchase && PHONE_PAIRS)}>
         {purchase ? null : kindField}
         {/* The party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a party that
           has them does not make the row taller than the others (rule 37). */}
@@ -1400,6 +1410,13 @@ export function InvoiceForm({
   const advanceRows = draft.lines.advances ?? [];
   // The payment schedule and the advances: the "Thanh toán" tab (or, on a create page that has no tabs, under the tax lines).
   // The template, the deadline and the switches are the "Điều khoản" group of the property column.
+  // A new purchase with nothing to show here yet (no template, at most one term, no advances) keeps the form short.
+  const emptyTerms =
+    purchase &&
+    !recordId &&
+    !values.paymentTermsTemplate &&
+    scheduleRows.length <= 1 &&
+    !advanceRows.length;
   const termsFold = (
     <div key='terms' data-slot='invoice-payments' className='grid gap-4'>
       <div className='grid gap-4'>
@@ -1819,7 +1836,7 @@ export function InvoiceForm({
               </>
             ) : null}
             {taxFold}
-            {paymentsNode ? null : termsFold}
+            {paymentsNode || emptyTerms ? null : termsFold}
             {paymentsNode ? createPortal(termsFold, paymentsNode) : null}
           </>
         }
@@ -1841,7 +1858,7 @@ export function InvoiceForm({
         }
         after={
           <>
-            {termsGroup}
+            {purchase ? null : termsGroup}
             {accountingGroup}
             {printGroup}
             {otherGroup}

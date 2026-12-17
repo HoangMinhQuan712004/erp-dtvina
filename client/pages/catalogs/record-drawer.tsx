@@ -486,9 +486,11 @@ function CatalogRecord({
         type={type}
         recordId={id}
         width={
-          config.drawer === 'simple'
-            ? DRAWER_WIDTH.catalogSimple
-            : DRAWER_WIDTH.record
+          CATALOG_PARTS[type]?.wide
+            ? DRAWER_WIDTH.invoice
+            : config.drawer === 'simple'
+              ? DRAWER_WIDTH.catalogSimple
+              : DRAWER_WIDTH.record
         }
         icon={config.icon}
         list={{ label: t(`catalogs.${type}.title`), to: listTo }}

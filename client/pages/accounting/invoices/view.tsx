@@ -37,13 +37,17 @@ import { useCatalogLinks } from '../../catalogs/links.js';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { amountOf } from './calc.js';
 import { useListData } from '#hooks/use-list-data';
+import { GoodsNotices } from '../../purchasing/invoice/goods.js';
 import {
   goodsCell,
   goodsColumns,
-  GoodsNotices,
+  nameBilledColumn,
   useInvoiceGoods,
-} from '../../purchasing/invoice/goods.js';
-import { sourceName, usePaySources } from '../../purchasing/invoice/pay-now.js';
+} from '../../purchasing/invoice/goods-model.js';
+import {
+  sourceName,
+  usePaySources,
+} from '../../purchasing/invoice/pay-sources.js';
 import { today } from './draft.js';
 import { AssetLink } from '../assets/asset-link.js';
 import { readText } from './doc-fields.js';
@@ -242,6 +246,8 @@ export function InvoiceView({
     'status',
     'billNo',
     'billDate',
+    // Paid at once: the totals card already says how much ("Đã trả ngay").
+    ...(values.isPaid === 'true' ? ['paidAmount'] : []),
     // The rate is told once, as "1 USD = 25.000 VND", by the cell above.
     'conversionRate',
   ]);
@@ -384,7 +390,7 @@ export function InvoiceView({
                   <Link
                     key={id}
                     to={`${path}/${encodeURIComponent(id)}`}
-                    className='text-primary underline-offset-4 hover:underline'
+                    className='relative text-primary underline-offset-4 hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-4'
                   >
                     {number}
                   </Link>
@@ -444,7 +450,9 @@ export function InvoiceView({
       columns.findIndex((column) => column.key === 'percent'),
       1,
     );
-  columns.splice(1, 0, ...goodsColumns(goods, t));
+  const chainColumns = goodsColumns(goods, t);
+  columns.splice(1, 0, ...chainColumns);
+  nameBilledColumn(columns, chainColumns, t);
   const cellText = (
     table: 'items' | 'taxes' | 'paymentSchedule' | 'advances',
     row: LineDraft,
@@ -605,7 +613,11 @@ export function InvoiceView({
     </div>
   );
 
-  const view = invoiceTotals(kind, values, taxRows, { approved, view: true });
+  const view = invoiceTotals(kind, values, taxRows, {
+    approved,
+    view: true,
+    waiting: goods?.notOwed,
+  });
   const printed = view.total;
   const baseTotal =
     amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal);

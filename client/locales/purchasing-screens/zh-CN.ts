@@ -38,6 +38,7 @@ export const purchasingScreens = {
     make: '开发票',
     commandFailed: '操作未成功。',
     columns: {
+      billed: '发票数量',
       receipt: '收货单',
       orderRate: '订单价',
       received: '已收',
@@ -45,8 +46,10 @@ export const purchasingScreens = {
       enough: '齐全',
     },
     cash: {
+      confirm: '仍用现金付款',
       title: '{{date}} 向 {{supplier}} 现金支付达 500 万以上',
       text: '{{vat}} 增值税不可抵扣，{{cost}} 不得计入费用。通过银行支付即可保留。',
+      textNoVat: '{{cost}} 不得计入费用。通过银行支付即可保留。',
     },
     price: {
       title: '{{name}} 比订单价贵，多 {{amount}}。',

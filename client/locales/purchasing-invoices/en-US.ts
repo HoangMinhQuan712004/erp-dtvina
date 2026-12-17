@@ -48,6 +48,8 @@ export const errors = {
   PURCHASING_PI_MISSING_HANDLING:
     '{{item}}: choose what happens to the part not received.',
   PURCHASING_PI_HANDLING: 'This handling of missing goods is not available.',
+  PURCHASING_PI_DEFERRED_GOODS:
+    '{{item}} goes into the warehouse, so its cost cannot be spread over months. Turn the spreading off on this row, or do not receive it into stock.',
   PURCHASING_PI_STOCK_AND_RECEIPT:
     'Goods of a receipt are already in the warehouse.',
   PURCHASING_PI_RECEIVED_LATER:

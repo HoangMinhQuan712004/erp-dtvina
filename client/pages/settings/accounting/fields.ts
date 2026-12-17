@@ -61,6 +61,8 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
       'taxId',
       'address',
       'country',
+      // Asked at the set-up of the company and changed here afterwards (loai-cong-ty.md), with Kế toán on or off.
+      'vatMethod',
       'defaultCurrency',
       'companyLogo',
     ],

@@ -195,6 +195,8 @@ export interface RecordPageProps {
    */
   readonly ledgerType?: string;
   readonly draftHasPreview?: boolean;
+  /** What the line above the code calls the record when this door names it otherwise than its type (a translation key). */
+  readonly typeLabel?: string;
   /** One muted line under the code that says what the record is for (rule 2): its title or remark. */
   readonly purpose?: (bundle: RecordPageBundle) => ReactNode;
   /** With `frame='document'`: how many cells are edited and unsaved, for the leave question ("Còn 9 ô chưa lưu"). */
@@ -656,6 +658,7 @@ function LoadedRecordPage({
   frame = 'record',
   propertyColumn = false,
   ledgerType,
+  typeLabel,
   draftHasPreview = true,
   purpose: purposeOf,
   dirtyCount,
@@ -1530,10 +1533,12 @@ function LoadedRecordPage({
               // Under a finger the link itself is 44px tall (padding paid back by a negative margin, so the header does not grow).
               className='hover:text-foreground hover:underline underline-offset-4 pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:min-w-11 pointer-coarse:py-3.5'
             >
-              {t(data.type.title, { defaultValue: list.label })}
+              {t(typeLabel ?? data.type.title, {
+                defaultValue: list.label,
+              })}
             </Link>
           ) : (
-            t(data.type.title)
+            t(typeLabel ?? data.type.title)
           )}
           {codeOf?.(data) ? (
             <span data-slot='record-code' className='ml-1.5 tabular-nums'>

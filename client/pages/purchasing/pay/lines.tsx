@@ -3,10 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
-import {
-  DENSE_TABLE_CLASS,
-  DenseTableFrame,
-} from '#components/dense-table';
+import { DENSE_TABLE_CLASS, DenseTableFrame } from '#components/dense-table';
 import { Checkbox } from '#components/ui/checkbox';
 import {
   Table,
@@ -19,12 +16,11 @@ import {
 import { dayText } from '#lib/day-text';
 
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
-import { formatAmount } from '../../catalogs/form-model.js';
 import { ORDER_PATH } from '../config.js';
-import { plainNumber } from './model.js';
+import { plainNumber, useAmountText } from './model.js';
 
 const LINK =
-  'font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3 pointer-coarse:inline-block pointer-coarse:py-3';
+  'font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5';
 
 /** A line of either table: an invoice owed, or an order paid ahead. */
 export interface PayLine {
@@ -50,11 +46,8 @@ export interface PayLinesProps {
   readonly paid: Readonly<Record<string, string>>;
   /** Left out, the lines are only read. */
   readonly onTick?: (id: string, amount: string | undefined) => void;
-}
-
-export function useAmountText(): (value: number) => string {
-  const { i18n } = useTranslation();
-  return (value: number) => formatAmount(plainNumber(value), i18n.language);
+  /** The currency of the debts when it is not the company's: the money columns say it. */
+  readonly currency?: string;
 }
 
 function Due({ row }: { readonly row: PayLine }): ReactElement {
@@ -81,12 +74,43 @@ function Due({ row }: { readonly row: PayLine }): ReactElement {
   );
 }
 
+/** On a phone the day to pay by and how late it is, in one sentence. */
+function DueLine({ row }: { readonly row: PayLine }): ReactElement | null {
+  const { t } = useTranslation();
+  if (!row.dueDate) return null;
+  const late = row.overdueDays ?? 0;
+  const soon = row.daysLeft;
+  const tail =
+    late > 0
+      ? t('purchasingPay.overdueDays', { count: late })
+      : soon !== undefined && soon !== null && soon <= 7
+        ? soon === 0
+          ? t('purchasingPay.dueToday')
+          : t('purchasingPay.daysLeft', { count: soon })
+        : '';
+  return (
+    <div
+      className={cn(
+        late > 0
+          ? 'text-destructive'
+          : tail
+            ? 'text-tone-amber-foreground'
+            : 'text-muted-foreground',
+      )}
+    >
+      {t('purchasingPay.dueOn', { date: dayText(row.dueDate) })}
+      {tail ? `, ${tail}` : ''}
+    </div>
+  );
+}
+
 /** The ticked table of a payment; in a narrow column each line is a card. */
 export function PayLines({
   kind,
   rows,
   paid,
   onTick,
+  currency,
 }: PayLinesProps): ReactElement {
   const { t } = useTranslation();
   const amount = useAmountText();
@@ -123,7 +147,8 @@ export function PayLines({
         unit='money'
         label={t('purchasingPay.payNowOf', { number: name(row) })}
         placeholder='0'
-        onChange={(next) => onTick(row.id, next === '' ? undefined : next)}
+        onChange={(next) => onTick(row.id, Number(next) > 0 ? next : undefined)}
+        className='bg-background'
       />
     ) : (
       <span className='font-medium whitespace-nowrap tabular-nums'>
@@ -153,16 +178,19 @@ export function PayLines({
         <Table className={DENSE_TABLE_CLASS}>
           <TableHeader>
             <TableRow>
-              {onTick ? <TableHead className='w-10' /> : null}
+              {onTick ? (
+                <TableHead className='w-11 px-3! text-xs! leading-4!' />
+              ) : null}
               {headers.map(([key, right]) => (
                 <TableHead
                   key={String(key)}
                   className={cn(
-                    'bg-muted/50 text-muted-foreground',
+                    'bg-muted/50 text-xs! leading-4! text-muted-foreground',
                     right && 'text-right',
                   )}
                 >
                   {t(`purchasingPay.columns.${String(key)}`)}
+                  {currency && right ? ` (${currency})` : ''}
                 </TableHead>
               ))}
             </TableRow>
@@ -174,8 +202,11 @@ export function PayLines({
                 data-state={
                   onTick && paid[row.id] !== undefined ? 'selected' : undefined
                 }
+                className='data-[state=selected]:bg-tone-blue-surface/50!'
               >
-                {onTick ? <TableCell>{tickBox(row)}</TableCell> : null}
+                {onTick ? (
+                  <TableCell className='px-3!'>{tickBox(row)}</TableCell>
+                ) : null}
                 {orders ? (
                   <>
                     <TableCell>{document(row)}</TableCell>
@@ -225,16 +256,25 @@ export function PayLines({
             data-slot='pay-card'
             className={cn(
               'bg-card grid gap-1.5 rounded-lg border p-3 text-13',
-              onTick && paid[row.id] !== undefined && 'bg-muted',
+              onTick &&
+                paid[row.id] !== undefined &&
+                'border-primary bg-tone-blue-surface/50',
             )}
           >
             <div className='flex items-center gap-3'>
               {tickBox(row)}
               <span className='min-w-0 flex-1 font-semibold'>
-                {orders ? document(row) : row.billNo || document(row)}
+                {orders || !row.billNo ? (
+                  document(row)
+                ) : (
+                  <Link to={path(row.id)} className={LINK}>
+                    {t('purchasingPay.invoiceNamed', { number: row.billNo })}
+                  </Link>
+                )}
               </span>
               <span className='font-semibold whitespace-nowrap tabular-nums'>
                 {amount(row.figure)}
+                {currency ? ` ${currency}` : ''}
               </span>
             </div>
             {orders ? (
@@ -244,12 +284,7 @@ export function PayLines({
                 </div>
               ) : null
             ) : (
-              <div className='flex items-start justify-between gap-3'>
-                {row.billNo ? document(row) : <span />}
-                <span className='text-right'>
-                  <Due row={row} />
-                </span>
-              </div>
+              <DueLine row={row} />
             )}
             <div className='flex items-center justify-between gap-3'>
               <span className='text-muted-foreground'>

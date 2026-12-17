@@ -167,6 +167,10 @@ export async function invoiceGoods(
     currency,
     vatMethod: company.vatMethod,
     awaitingAdjustment: flag(header.awaitingAdjustment),
+    // Off the debt until the supplier's adjusting invoice comes, though nothing was paid.
+    ...(prices && flag(header.awaitingAdjustment)
+      ? { notOwed: missingTotal }
+      : {}),
     progressReceived:
       header.progressReceived === null || header.progressReceived === undefined
         ? null
@@ -199,7 +203,10 @@ export async function invoiceSources(tx: DatabaseConnection, supplier: string) {
     .where('status', 'in', APPROVED)
     // A document nothing was invoiced of yet holds no percentage at all.
     .where((eb) =>
-      eb.or([eb('progressInvoiced', 'is', null), eb('progressInvoiced', '<', 100)]),
+      eb.or([
+        eb('progressInvoiced', 'is', null),
+        eb('progressInvoiced', '<', 100),
+      ]),
     )
     .orderBy('postingDate')
     .limit(100)
@@ -325,7 +332,10 @@ export async function orderSources(tx: DatabaseConnection, supplier: string) {
     .where('status', 'in', [...APPROVED, 'paused'])
     // A document nothing was invoiced of yet holds no percentage at all.
     .where((eb) =>
-      eb.or([eb('progressInvoiced', 'is', null), eb('progressInvoiced', '<', 100)]),
+      eb.or([
+        eb('progressInvoiced', 'is', null),
+        eb('progressInvoiced', '<', 100),
+      ]),
     )
     .orderBy('transactionDate')
     .limit(100)

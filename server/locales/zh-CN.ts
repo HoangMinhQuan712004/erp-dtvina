@@ -3,6 +3,8 @@ import type { AppServerResource } from './en-US.js';
 import systemStatus from '../../client/locales/system-status/zh-CN.js';
 // Personal notices (API key about to expire, "Báo quản trị"): one file the client shares.
 import meNotices from '../../client/locales/me-notices/zh-CN.js';
+// The reorder notices of Mua hàng: one file the client shares.
+import { purchasingDocs } from '../../client/locales/purchasing-documents/zh-CN.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/zh-CN.js';
@@ -232,6 +234,10 @@ const zhCN: AppServerResource = {
   accounting: { notices: accountingNotices },
   systemStatus,
   meNotices,
+  purchasingDocs: {
+    reorderNotices: purchasingDocs.reorderNotices,
+    reorderTemplates: purchasingDocs.reorderTemplates,
+  },
   accountingReports: {
     frame: {
       taxId: '税号',

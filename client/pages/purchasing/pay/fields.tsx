@@ -25,31 +25,39 @@ import { SegmentedButtons } from '#components/segmented-buttons';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
 
-import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
+import { BAND_FRAME } from '../../accounting/band-grid.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
-import { ORDER_PATH } from '../config.js';
+import { ORDER_PATH, PAYMENT_PATH } from '../config.js';
 import { OptionalRow } from '../optional-row.js';
 import { useMoney } from '../shared-hooks.js';
 import { SupplierLink } from '../order/fields.js';
-import { PayLines, useAmountText, type PayLine } from './lines.js';
+import { PayLines, type PayLine } from './lines.js';
+import { useAmountText } from './model.js';
 import {
   sourceLabel,
   toNumber,
   type CashWarning,
-  type OpenInvoice,
   type PayForm,
   type PaymentDetail,
 } from './model.js';
 import type { PayData } from './use-pay.js';
 
-/** On a phone the source has a row of its own, the amount and the day share one (mock, 390). */
-const PHONE_PAIRS =
-  '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:[&>[data-doc-field=supplier]]:col-span-2 @max-[30rem]/band:[&>[data-doc-field=source]]:col-span-2';
+/**
+ * The head: one row of four (five with a rate) wherever the pane gives 44rem, two below; on a phone the supplier and the
+ * source have a row each and the amount and the day share one (mocks, 1440 and 390).
+ */
+const HEAD_ROW =
+  'grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 [&>*]:min-w-0 [&_label]:whitespace-nowrap @max-[30rem]/band:[&>[data-doc-field=supplier]]:col-span-2 @max-[30rem]/band:[&>[data-doc-field=source]]:col-span-2 @min-[44rem]/band:grid-cols-4';
 
 /** The limit from which cash loses the deduction, as the server's rule has it (only to choose the sentence). */
 const CASH_LIMIT = 5_000_000;
+
+/** The line between the lines and the column beside them, down the whole pane (layout line, mock 1440). */
+const BESIDE =
+  '@min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:max-h-none @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:self-stretch @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:border-l @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:pl-7';
 
 export interface PayFieldsProps {
   readonly form: PayForm;
@@ -61,6 +69,11 @@ export interface PayFieldsProps {
   readonly problems: Readonly<Record<string, string>>;
   readonly errors?: readonly DocError[];
   readonly idPrefix: string;
+  /**
+   * The screen of a new payment, which has no record page around it: the head spans the pane and everything that is not
+   * the lines stands in the column beside them, as on a saved voucher.
+   */
+  readonly standalone?: boolean;
   readonly bar?: {
     readonly edited: number;
     readonly busy?: boolean;
@@ -80,6 +93,7 @@ export function PayFields({
   errors = [],
   idPrefix,
   bar,
+  standalone = false,
 }: PayFieldsProps): ReactElement {
   const { t } = useTranslation();
   const live = Boolean(data && onChange);
@@ -102,11 +116,18 @@ export function PayFields({
   const cash = live ? form.source === 'cash' : detail?.source.kind === 'cash';
   const needRate = Boolean(live && data && data.sourceCurrency !== currency);
   const cashText = t('purchasingPay.cash');
+  const noAccounting = useFeatureOff('accounting');
+  const foreign = currency !== companyCurrency;
+  // A debt in another currency is never a bare number.
+  const debt = (value: number): string =>
+    foreign ? `${amount(value)} ${currency}` : amount(value);
 
   // ---- The head -----------------------------------------------------------------------------------------------------
   const top = live ? (
     <div data-slot='pay-head' className={BAND_FRAME}>
-      <div className={cn(BAND_ROW, PHONE_PAIRS)}>
+      <div
+        className={cn(HEAD_ROW, needRate && '@min-[60rem]/band:grid-cols-5')}
+      >
         <DocField
           name='supplier'
           label={t('purchasingPay.supplier')}
@@ -294,11 +315,10 @@ export function PayFields({
   const invoiceRows: PayLine[] = (
     live ? (open?.invoices ?? []) : (detail?.invoices ?? [])
   )
-    .filter(
-      (one) =>
-        !live ||
-        !('currency' in one) ||
-        (one as OpenInvoice).currency === currency,
+    .filter((one) =>
+      live
+        ? !('currency' in one) || one.currency === currency
+        : !('amount' in one) || one.amount > 0,
     )
     .map((one) => ({
       id: one.id,
@@ -365,8 +385,7 @@ export function PayFields({
       ? 'full'
       : ticked.every(
             (one) =>
-              one.advance &&
-              Number(form.orders[one.id]) === one.advance.amount,
+              one.advance && Number(form.orders[one.id]) === one.advance.amount,
           )
         ? 'terms'
         : '';
@@ -410,12 +429,13 @@ export function PayFields({
                   { value: 'week', label: t('purchasingPay.thisWeek') },
                   { value: 'all', label: t('purchasingPay.all') },
                 ]}
-                onChange={(next) => data?.choose(next as 'week')}
+                onChange={(next) => data?.choose(next)}
               />
             </div>
           ) : null}
           <PayLines
             kind='invoices'
+            {...(foreign ? { currency } : {})}
             rows={invoiceRows}
             paid={paidInvoices}
             onTick={
@@ -441,17 +461,17 @@ export function PayFields({
                     value: 'terms',
                     label: t('purchasingPay.byTerms', {
                       percent: Math.round(
-                        (
-                          withAdvance ??
-                          openOrders.find((one) => one.advance)
-                        )?.advance?.percent ?? 0,
+                        (withAdvance ?? openOrders.find((one) => one.advance))
+                          ?.advance?.percent ?? 0,
                       ),
                     }),
                   },
                   { value: 'full', label: t('purchasingPay.fullOrder') },
                 ]}
                 onChange={(next) => {
-                  const chosen = ticked.length ? ticked : openOrders.slice(0, 1);
+                  const chosen = ticked.length
+                    ? ticked
+                    : openOrders.slice(0, 1);
                   for (const one of chosen)
                     data?.tick(
                       'orders',
@@ -468,12 +488,11 @@ export function PayFields({
           ) : null}
           <PayLines
             kind='orders'
+            {...(foreign ? { currency } : {})}
             rows={orderRows}
             paid={paidOrders}
             onTick={
-              live
-                ? (id, value) => data?.tick('orders', id, value)
-                : undefined
+              live ? (id, value) => data?.tick('orders', id, value) : undefined
             }
           />
         </>
@@ -487,8 +506,11 @@ export function PayFields({
   );
 
   // ---- The column beside --------------------------------------------------------------------------------------------
-  const owed = live ? data?.preview?.owed : detail?.owed;
-  const remaining = live ? data?.preview?.remaining : detail?.remaining;
+  // Until the preview answers, a saved draft shows what it was read with.
+  const owed = live ? (data?.preview?.owed ?? detail?.owed) : detail?.owed;
+  const remaining = live
+    ? (data?.preview?.remaining ?? detail?.remaining)
+    : detail?.remaining;
   const discount = live ? form.discount : String(detail?.discount || '');
   const ordersOnly = showOrders && !showInvoices;
   const due = (open?.invoices ?? [])
@@ -504,7 +526,7 @@ export function PayFields({
       <FigureRow
         name='owed'
         label={t('purchasingPay.owedByInvoice')}
-        value={amount(owed)}
+        value={debt(owed)}
       />
       <FigureRow
         big
@@ -521,9 +543,7 @@ export function PayFields({
           name='discount'
           label={t('purchasingPay.discount')}
           hint={t('purchasingPay.typeAmount')}
-          value={
-            toNumber(discount) > 0 ? amount(toNumber(discount)) : ''
-          }
+          value={toNumber(discount) > 0 ? amount(toNumber(discount)) : ''}
           error={problems.discount}
           control={
             <NumberCell
@@ -618,7 +638,7 @@ export function PayFields({
   const after = (
     <>
       {paymentBox}
-      {detail?.status === 'draft' && detail.ledger?.length ? (
+      {!noAccounting && detail?.status === 'draft' && detail.ledger?.length ? (
         <PropertyGroup title={t('purchasingPay.ledgerOnConfirm')}>
           {detail.ledger.map((row, index) => (
             <FigureRow
@@ -645,18 +665,23 @@ export function PayFields({
                   >
                     {one.order.number}
                   </Link>
-                ) : one.date ? (
-                  dayText(one.date)
                 ) : (
-                  t('purchasingPay.paidAhead')
+                  <Link
+                    to={`${PAYMENT_PATH}/${encodeURIComponent(one.paymentId)}`}
+                    className='font-medium text-primary hover:underline'
+                  >
+                    {one.number ?? t('purchasingPay.paidAhead')}
+                  </Link>
                 )
               }
-              value={amount(one.amount)}
+              value={debt(one.amount)}
             />
           ))}
-          <p className='text-12 text-muted-foreground'>
-            {t('purchasingPay.paidAheadNote')}
-          </p>
+          {advances.some((one) => one.order) ? (
+            <p className='text-12 text-muted-foreground'>
+              {t('purchasingPay.paidAheadNote')}
+            </p>
+          ) : null}
         </PropertyGroup>
       ) : null}
       {live && ordersOnly && due.length ? (
@@ -667,7 +692,7 @@ export function PayFields({
               label={t('purchasingPay.dueOn', {
                 date: one.dueDate ? dayText(one.dueDate) : '',
               })}
-              value={amount(one.outstanding)}
+              value={debt(one.outstanding)}
               tone={one.overdueDays > 0 ? 'danger' : undefined}
             />
           ))}
@@ -704,7 +729,7 @@ export function PayFields({
         })
       : t('purchasingPay.invoiceCount', { count: invoiceCount });
 
-  return (
+  const frame = (
     <DocumentFrame
       summary={[
         String(detail?.supplier.name ?? ''),
@@ -712,15 +737,24 @@ export function PayFields({
         toNumber(form.amount) ? sourceMoney(toNumber(form.amount)) : '',
       ].filter(Boolean)}
       strip={live ? <DocErrorStrip errors={errors} /> : null}
-      top={top}
+      {...(standalone
+        ? {
+            totals: (
+              <div className='grid content-start gap-3'>
+                {totals}
+                {after}
+              </div>
+            ),
+            className: BESIDE,
+          }
+        : { top, totals, after })}
       lines={lines}
-      totals={totals}
       totalsWide
       placement='page'
-      after={after}
       bar={
         bar ? (
           <DocBar
+            discardOnPhone
             shortcuts={!bar.pageSaves}
             edited={bar.edited}
             errors={errors.length}
@@ -734,12 +768,20 @@ export function PayFields({
             primary={{
               label: t('purchasingScreens.saveDraft'),
               shortcut: 'Ctrl S',
+              variant: 'outline',
               onSelect: bar.onSave,
             }}
           />
         ) : undefined
       }
     />
+  );
+  if (!standalone) return frame;
+  return (
+    <>
+      <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>{top}</div>
+      {frame}
+    </>
   );
 }
 
@@ -762,7 +804,9 @@ function CashNote({
   // Several invoices of one day, none of them at the limit alone: the sentence says why they count together.
   const together =
     named.length > 1 &&
-    named.every((row) => row.figure < CASH_LIMIT && row.date === named[0]?.date);
+    named.every(
+      (row) => row.figure < CASH_LIMIT && row.date === named[0]?.date,
+    );
   const values = {
     vat: money(warning.lostVat),
     disallowed: money(warning.disallowed),

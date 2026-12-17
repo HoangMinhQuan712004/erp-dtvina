@@ -30,6 +30,7 @@ export const features = {
   items: {
     purchaseOrdering: 'Đặt hàng trước khi nhận',
     foreignCurrency: 'Có mua bán bằng ngoại tệ',
+    materialRequests: 'Yêu cầu vật tư và nhắc đặt lại',
     itemGroup: 'Nhóm hàng',
   },
   parts: {

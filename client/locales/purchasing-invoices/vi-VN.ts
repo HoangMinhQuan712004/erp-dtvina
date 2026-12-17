@@ -47,6 +47,8 @@ export const errors = {
   PURCHASING_PI_MISSING_HANDLING:
     '{{item}}: chọn cách xử lý phần chưa nhận được.',
   PURCHASING_PI_HANDLING: 'Cách xử lý hàng thiếu này không dùng được.',
+  PURCHASING_PI_DEFERRED_GOODS:
+    '{{item}} đã nhập kho thì không phân bổ chi phí nhiều tháng được. Tắt phân bổ ở dòng này, hoặc bỏ nhập kho.',
   PURCHASING_PI_STOCK_AND_RECEIPT:
     'Hàng của phiếu nhận đã vào kho, không nhập kho thêm.',
   PURCHASING_PI_RECEIVED_LATER:
