@@ -4,7 +4,10 @@ export const REVALUATION_LINES = 'accounts';
 export const REVALUATION_PATH = '/exchange-rate-revaluations';
 
 /** The cells the server takes: the rest of the head (the three totals) it works out itself on save. */
-export const REVALUATION_WRITTEN = ['postingDate', 'roundingLossAllowance'] as const;
+export const REVALUATION_WRITTEN = [
+  'postingDate',
+  'roundingLossAllowance',
+] as const;
 
 /** The voucher types of the journals the two buttons make (`make_jv_entries`). */
 export const REVALUATION_JOURNAL_TYPES = [
@@ -14,7 +17,7 @@ export const REVALUATION_JOURNAL_TYPES = [
 
 /** The remark of those journals names the revaluation by its number (`revaluation.ts`, `journal()`). */
 export const journalRemarkOf = (number: string): string =>
-  `Exchange rate revaluation ${number}`;
+  `Đánh giá lại tỷ giá ${number}`;
 
 /** A row of "Lấy dòng" (`GET .../exchangeRateRevaluation/entries`) as a line the form holds. */
 export interface EntryRow {
@@ -22,6 +25,8 @@ export interface EntryRow {
   readonly partyType: string | null;
   readonly party: string | null;
   readonly accountCurrency: string;
+  readonly bankAccount?: string | null;
+  readonly isAdvance?: boolean;
   readonly balanceInAccountCurrency: number;
   readonly currentExchangeRate: number;
   readonly balanceInBaseCurrency: number;
@@ -35,7 +40,10 @@ export interface EntryRow {
 const text = (value: number | string | boolean | null | undefined): string =>
   value === null || value === undefined ? '' : String(value);
 
-export function lineOf(row: EntryRow, key: string): {
+export function lineOf(
+  row: EntryRow,
+  key: string,
+): {
   readonly key: string;
   readonly values: Record<string, string>;
 } {
@@ -46,6 +54,9 @@ export function lineOf(row: EntryRow, key: string): {
       partyType: text(row.partyType),
       party: text(row.party),
       accountCurrency: row.accountCurrency,
+      bankAccount: text(row.bankAccount),
+      isAdvance: row.isAdvance ? 'true' : '',
+      provisionedAmount: '',
       balanceInAccountCurrency: text(row.balanceInAccountCurrency),
       currentExchangeRate: text(row.currentExchangeRate),
       balanceInBaseCurrency: text(row.balanceInBaseCurrency),
@@ -73,10 +84,17 @@ export function withNewRate(
 ): Record<string, string> {
   const factor = 10 ** precision;
   const rate = num(values.newExchangeRate);
-  const balance = values.zeroBalance === 'true' ? 0 : num(values.balanceInAccountCurrency);
-  const newBase = Math.round(balance * rate * factor) / factor;
-  const gain =
-    Math.round((newBase - num(values.balanceInBaseCurrency)) * factor) / factor;
+  const balance =
+    values.zeroBalance === 'true' ? 0 : num(values.balanceInAccountCurrency);
+  // The part with a provision stays at its book value (TT99 1.5.1).
+  const whole = Math.abs(balance);
+  const share = whole
+    ? (whole - Math.min(Math.max(num(values.provisionedAmount), 0), whole)) /
+      whole
+    : 1;
+  const book = num(values.balanceInBaseCurrency);
+  const gain = Math.round((balance * rate - book) * share * factor) / factor;
+  const newBase = balance ? Math.round((book + gain) * factor) / factor : 0;
   return {
     ...values,
     newBalanceInBaseCurrency: String(newBase),
@@ -85,7 +103,9 @@ export function withNewRate(
 }
 
 /** The three totals of the head, as `gain_loss_unbooked` / `gain_loss_booked` / `total_gain_loss` of the form. */
-export function totalsOf(rows: readonly { readonly values: Readonly<Record<string, string>> }[]): {
+export function totalsOf(
+  rows: readonly { readonly values: Readonly<Record<string, string>> }[],
+): {
   readonly unbooked: number;
   readonly booked: number;
   readonly total: number;

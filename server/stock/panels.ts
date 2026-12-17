@@ -424,8 +424,12 @@ export async function itemLayers(
       'actual_qty',
       'incoming_rate',
       'stock_value_difference',
+      'id',
+      'value_adjustment',
+      'source_sle_id',
     );
   const queue: {
+    id: string;
     date: string;
     type: string;
     no: string;
@@ -435,11 +439,22 @@ export async function itemLayers(
   }[] = [];
   for (const row of rows) {
     const qty = numberOf(row.actual_qty);
+    if (!qty && row.value_adjustment !== null) {
+      // A change of value: on the layer of its receipt, or over every layer when the receipt came here by a transfer.
+      const own = queue.filter((layer) => layer.id === row.source_sle_id);
+      const layers = own.length ? own : queue;
+      const held = layers.reduce((sum, layer) => sum + layer.qty, 0);
+      if (held > 0)
+        for (const layer of layers)
+          layer.rate += numberOf(row.stock_value_difference) / held;
+      continue;
+    }
     if (qty > 0) {
       const rate =
         numberOf(row.incoming_rate) ||
         numberOf(row.stock_value_difference) / qty;
       queue.push({
+        id: String(row.id),
         date: dateText(row.posting_date) ?? '',
         type: String(row.voucher_type),
         no: String(row.voucher_no),

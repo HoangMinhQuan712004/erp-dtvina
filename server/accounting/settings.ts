@@ -55,8 +55,6 @@ export const SETTINGS_CHECKS = [
   ['subscriptionProrate', true],
   // B17 (gd3-ngoai-te.md 4): `get_exchange_rate` takes a rate of any age when on; off, only one within `staleDays` of the day.
   ['allowStale', true],
-  // B17: accounts_settings.json `allow_multi_currency_invoices_against_single_party_account` (party_validation.py:176).
-  ['allowMultiCurrencyInvoicesAgainstSinglePartyAccount', false],
   // B19 (gd3-ngan-sach-phan-bo.md 3.4, accounts_settings.json): the deferred entries are made by the hourly job on their own; they are
   // booked through a journal entry (off: straight to the ledger, under the invoice); that journal is approved at once.
   ['automaticallyProcessDeferredAccountingEntry', true],

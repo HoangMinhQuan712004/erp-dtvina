@@ -10,6 +10,8 @@ import {
   delinkRow,
   knexOf,
   ledgerAccountOf,
+  moneyKey,
+  paidAtOnceMoney,
   refKey,
   refreshAmounts,
   setClearance,
@@ -22,6 +24,7 @@ import {
   BANK_VOUCHER_TYPES,
   type BankRowDocument,
 } from './bank-types.js';
+import { bankCurrency } from './debt-currency.js';
 import { readCompany } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { numberOf, precisionOf } from './posting-math.js';
@@ -46,8 +49,9 @@ const refuse = (
   throw new AccountingError(reason, message, field, metadata);
 };
 
-export const precisionOfCompany = async (tx: DatabaseConnection): Promise<number> =>
-  precisionOf((await readCompany(tx)).defaultCurrency);
+export const precisionOfCompany = async (
+  tx: DatabaseConnection,
+): Promise<number> => precisionOf((await readCompany(tx)).defaultCurrency);
 
 /** `validate_date_range`: from is not after to (the dates of the reference filter when it is on). */
 export function validateDateRange(input: {
@@ -154,13 +158,13 @@ export async function olderUnreconciled(
   fromDate: string,
 ): Promise<{ count: number; oldestDate: string | null }> {
   const knex = await knexOf(tx);
-  const counted = (await knex(BT)
+  const counted = await knex(BT)
     .where({ bank_account: bankAccount, status: 'approved' })
     .where('date', '<', fromDate)
     .where('unallocated_amount', '>', 0)
     .count({ count: '*' })
     .min({ oldest: 'date' })
-    .first()) as Row | undefined;
+    .first();
   const count = numberOf(counted?.count);
   return { count, oldestDate: count ? dateText(counted?.oldest) : null };
 }
@@ -179,9 +183,14 @@ export async function updateTransaction(
   },
 ): Promise<Row> {
   const knex = await knexOf(tx);
-  const row = (await knex(BT).where('id', id).forUpdate().first()) as Row | undefined;
+  const row = (await knex(BT).where('id', id).forUpdate().first()) as
+    Row | undefined;
   if (!row || row.status === 'cancelled')
-    refuse('ACCOUNTING_BANK_NOT_APPROVED', 'The bank transaction is cancelled.', 'id');
+    refuse(
+      'ACCOUNTING_BANK_NOT_APPROVED',
+      'The bank transaction is cancelled.',
+      'id',
+    );
   if (Boolean(input.partyType) !== Boolean(input.party))
     refuse(
       'ACCOUNTING_BANK_PARTY_REQUIRED',
@@ -190,12 +199,18 @@ export async function updateTransaction(
     );
   if (input.partyType && input.party) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- knex answers `any`
-    const found = await knex(input.partyType === 'supplier' ? 'suppliers' : 'customers')
+    const found = await knex(
+      input.partyType === 'supplier' ? 'suppliers' : 'customers',
+    )
       .select('id')
       .where('id', input.party)
       .first();
     if (!found)
-      refuse('ACCOUNTING_BANK_PARTY_REQUIRED', 'The party does not exist.', 'party');
+      refuse(
+        'ACCOUNTING_BANK_PARTY_REQUIRED',
+        'The party does not exist.',
+        'party',
+      );
   }
   await knex(BT).where('id', id).update({
     reference_number: input.referenceNumber,
@@ -251,7 +266,10 @@ const suggestionOf = (document: string, row: Row): Suggestion => ({
 });
 
 /** The names of the customers and suppliers the vouchers name (one query for each kind). */
-async function partyNames(knex: Knex, items: readonly Suggestion[]): Promise<Map<string, string>> {
+async function partyNames(
+  knex: Knex,
+  items: readonly Suggestion[],
+): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   for (const [type, table] of [
     ['customer', 'customers'],
@@ -259,11 +277,15 @@ async function partyNames(knex: Knex, items: readonly Suggestion[]): Promise<Map
   ] as const) {
     const ids = [
       ...new Set(
-        items.filter((item) => item.partyType === type && item.party).map((item) => item.party!),
+        items
+          .filter((item) => item.partyType === type && item.party)
+          .map((item) => item.party!),
       ),
     ];
     if (!ids.length) continue;
-    for (const row of (await knex(table).select('id', 'name').whereIn('id', ids)) as Row[])
+    for (const row of (await knex(table)
+      .select('id', 'name')
+      .whereIn('id', ids)) as Row[])
       names.set(`${type}:${String(row.id)}`, String(row.name));
   }
   return names;
@@ -273,7 +295,9 @@ async function partyNames(knex: Knex, items: readonly Suggestion[]): Promise<Map
 const equalRank = (knex: Knex, column: string, value: unknown): Knex.Raw =>
   value === null || value === undefined || value === ''
     ? knex.raw('0')
-    : knex.raw(`case when ${column} = ? then 1 else 0 end`, [value as string | number]);
+    : knex.raw(`case when ${column} = ? then 1 else 0 end`, [
+        value as string | number,
+      ]);
 
 const dateFilter = (
   builder: Knex.QueryBuilder,
@@ -299,13 +323,23 @@ export async function linkedPayments(
   const knex = await knexOf(tx);
   const txn = (await knex(BT).where('id', id).first()) as Row | undefined;
   if (!txn || txn.status === 'cancelled')
-    return refuse('ACCOUNTING_BANK_NOT_APPROVED', 'The bank transaction is not approved.', 'id');
+    return refuse(
+      'ACCOUNTING_BANK_NOT_APPROVED',
+      'The bank transaction is not approved.',
+      'id',
+    );
   const ledger = await ledgerAccountOf(knex, text(txn.bank_account));
-  const account = (await knex('accounts')
-    .select('account_currency')
-    .where('id', ledger)
-    .first()) as Row | undefined;
-  const accountCurrency = text(account?.account_currency);
+  const companyCurrency = (await readCompany(tx)).defaultCurrency;
+  // Vouchers of another currency are another bank account's, also when both stand on one ledger account.
+  const accountCurrency =
+    (await bankCurrency(tx, String(txn.bank_account), companyCurrency))
+      ?.currency ?? companyCurrency;
+  const inCurrency =
+    (column: string) =>
+    (builder: Knex.QueryBuilder): void => {
+      void builder.where(column, accountCurrency);
+      if (accountCurrency === companyCurrency) void builder.orWhereNull(column);
+    };
   const types = options.documentTypes;
   const exact = types.includes('exactMatch');
   const deposit = numberOf(txn.deposit) > 0;
@@ -320,8 +354,12 @@ export async function linkedPayments(
   if (types.includes('paymentEntry')) {
     const kind = deposit ? 'receive' : 'pay';
     const side = deposit ? 'paid_to' : 'paid_from';
-    const amount = deposit ? 'received_amount_after_tax' : 'paid_amount_after_tax';
-    const currency = deposit ? 'paid_to_account_currency' : 'paid_from_account_currency';
+    const amount = deposit
+      ? 'received_amount_after_tax'
+      : 'paid_amount_after_tax';
+    const currency = deposit
+      ? 'paid_to_account_currency'
+      : 'paid_from_account_currency';
     const builder = knex('payment_entries as pe')
       .select(
         'pe.id',
@@ -333,26 +371,26 @@ export async function linkedPayments(
         'pe.party_type',
         'pe.posting_date',
         knex.raw(`${currency} as currency`),
-        knex.raw(
-          '(? + ? + ? + 1) as rank',
-          [
-            equalRank(knex, 'pe.cheque_no', reference),
-            exact
-              ? knex.raw('1')
-              : knex.raw(`case when ${amount} = ? then 1 else 0 end`, [unallocated]),
-            partyType && party
-              ? knex.raw('case when pe.party_type = ? and pe.party = ? then 1 else 0 end', [
-                  partyType,
-                  party,
-                ])
-              : knex.raw('0'),
-          ] as never,
-        ),
+        knex.raw('(? + ? + ? + 1) as rank', [
+          equalRank(knex, 'pe.cheque_no', reference),
+          exact
+            ? knex.raw('1')
+            : knex.raw(`case when ${amount} = ? then 1 else 0 end`, [
+                unallocated,
+              ]),
+          partyType && party
+            ? knex.raw(
+                'case when pe.party_type = ? and pe.party = ? then 1 else 0 end',
+                [partyType, party],
+              )
+            : knex.raw('0'),
+        ] as never),
       )
       .where('pe.status', 'approved')
       .whereIn('pe.payment_type', [kind, 'internalTransfer'])
       .whereNull('pe.clearance_date')
-      .where(`pe.${side}`, ledger);
+      .where(`pe.${side}`, ledger)
+      .where(inCurrency(`pe.${currency}`));
     if (exact) builder.where(knex.raw(`${amount} = ?`, [unallocated]));
     else builder.where(knex.raw(`${amount} > 0`));
     dateFilter(
@@ -361,14 +399,20 @@ export async function linkedPayments(
       byReference ? options.fromReferenceDate : options.fromDate,
       byReference ? options.toReferenceDate : options.toDate,
     );
-    if (options.autoReconcile && reference) builder.where('pe.cheque_no', reference);
+    if (options.autoReconcile && reference)
+      builder.where('pe.cheque_no', reference);
     else if (options.autoReconcile) builder.whereRaw('1 = 0');
-    builder.orderBy(byReference ? 'pe.cheque_date' : 'pe.posting_date').orderBy('pe.id');
-    for (const row of (await builder) as Row[]) out.push(suggestionOf('paymentEntry', row));
+    builder
+      .orderBy(byReference ? 'pe.cheque_date' : 'pe.posting_date')
+      .orderBy('pe.id');
+    for (const row of (await builder) as Row[])
+      out.push(suggestionOf('paymentEntry', row));
   }
 
   if (types.includes('journalEntry')) {
-    const side = withdrawal ? 'credit_in_account_currency' : 'debit_in_account_currency';
+    const side = withdrawal
+      ? 'credit_in_account_currency'
+      : 'debit_in_account_currency';
     const inner = knex('journal_entry_accounts as jea')
       .join('journal_entries as je', 'je.id', 'jea.document_id')
       .select(
@@ -386,6 +430,7 @@ export async function linkedPayments(
       .whereNot('je.voucher_type', 'openingEntry')
       .whereNull('je.clearance_date')
       .where('jea.account', ledger)
+      .where(inCurrency('jea.account_currency'))
       .groupBy('je.id');
     dateFilter(
       inner,
@@ -393,55 +438,63 @@ export async function linkedPayments(
       byReference ? options.fromReferenceDate : options.fromDate,
       byReference ? options.toReferenceDate : options.toDate,
     );
-    if (options.autoReconcile && reference) inner.where('je.cheque_no', reference);
+    if (options.autoReconcile && reference)
+      inner.where('je.cheque_no', reference);
     else if (options.autoReconcile) inner.whereRaw('1 = 0');
-    const builder = knex.select(
-      'u.*',
-      knex.raw(
-        '(? + ? + 1) as rank',
-        [
+    const builder = knex
+      .select(
+        'u.*',
+        knex.raw('(? + ? + 1) as rank', [
           reference
-            ? knex.raw('case when u.reference_no = ? then 1 else 0 end', [reference])
+            ? knex.raw('case when u.reference_no = ? then 1 else 0 end', [
+                reference,
+              ])
             : knex.raw('0'),
-          knex.raw('case when u.paid_amount = ? then 1 else 0 end', [unallocated]),
-        ] as never,
-      ),
-    ).from(inner.as('u'));
+          knex.raw('case when u.paid_amount = ? then 1 else 0 end', [
+            unallocated,
+          ]),
+        ] as never),
+      )
+      .from(inner.as('u'));
     if (exact) builder.where('u.paid_amount', unallocated);
     else builder.where('u.paid_amount', '>', 0);
-    builder.orderBy(byReference ? 'u.reference_date' : 'u.posting_date').orderBy('u.id');
-    for (const row of (await builder) as Row[]) out.push(suggestionOf('journalEntry', row));
+    builder
+      .orderBy(byReference ? 'u.reference_date' : 'u.posting_date')
+      .orderBy('u.id');
+    for (const row of (await builder) as Row[])
+      out.push(suggestionOf('journalEntry', row));
   }
 
   if (withdrawal && types.includes('purchaseInvoice')) {
+    const money = paidAtOnceMoney(knex);
     const builder = knex('purchase_invoices as pi')
       .select(
         'pi.id',
         'pi.number',
-        'pi.paid_amount as paid_amount',
+        knex.raw('? as paid_amount', [money.amount]),
         knex.raw("'' as reference_no"),
         knex.raw("'' as reference_date"),
         'pi.supplier as party',
         knex.raw("'supplier' as party_type"),
         'pi.posting_date',
-        'pi.currency',
-        knex.raw(
-          '(? + ? + 1) as rank',
-          [
-            party
-              ? knex.raw('case when pi.supplier = ? then 1 else 0 end', [party])
-              : knex.raw('0'),
-            knex.raw('case when pi.paid_amount = ? then 1 else 0 end', [unallocated]),
-          ] as never,
-        ),
+        knex.raw('? as currency', [money.currency]),
+        knex.raw('(? + ? + 1) as rank', [
+          party
+            ? knex.raw('case when pi.supplier = ? then 1 else 0 end', [party])
+            : knex.raw('0'),
+          knex.raw('case when ? = ? then 1 else 0 end', [
+            money.amount,
+            unallocated,
+          ]),
+        ] as never),
       )
       .where('pi.status', 'approved')
       .where('pi.is_paid', true)
       .whereNull('pi.clearance_date')
       .where('pi.cash_bank_account', ledger);
-    if (exact) builder.where('pi.paid_amount', unallocated);
-    else builder.where('pi.paid_amount', '>', 0);
-    if (accountCurrency) builder.where('pi.currency', accountCurrency);
+    if (exact) builder.whereRaw('? = ?', [money.amount, unallocated]);
+    else builder.whereRaw('? > 0', [money.amount]);
+    builder.where(inCurrency(money.currency as unknown as string));
     if (options.autoReconcile) builder.whereRaw('1 = 0');
     for (const row of (await builder) as Row[])
       out.push(suggestionOf('purchaseInvoice', row));
@@ -460,20 +513,21 @@ export async function linkedPayments(
         'bt.party_type',
         'bt.date as posting_date',
         'bt.currency',
-        knex.raw(
-          '(? + ? + ? + ? + 1) as rank',
-          [
-            equalRank(knex, 'bt.reference_number', reference),
-            knex.raw(`case when bt.${field} = ? then 1 else 0 end`, [unallocated]),
-            partyType && party
-              ? knex.raw('case when bt.party_type = ? and bt.party = ? then 1 else 0 end', [
-                  partyType,
-                  party,
-                ])
-              : knex.raw('0'),
-            knex.raw('case when bt.unallocated_amount = ? then 1 else 0 end', [unallocated]),
-          ] as never,
-        ),
+        knex.raw('(? + ? + ? + ? + 1) as rank', [
+          equalRank(knex, 'bt.reference_number', reference),
+          knex.raw(`case when bt.${field} = ? then 1 else 0 end`, [
+            unallocated,
+          ]),
+          partyType && party
+            ? knex.raw(
+                'case when bt.party_type = ? and bt.party = ? then 1 else 0 end',
+                [partyType, party],
+              )
+            : knex.raw('0'),
+          knex.raw('case when bt.unallocated_amount = ? then 1 else 0 end', [
+            unallocated,
+          ]),
+        ] as never),
       )
       .whereNot('bt.bank_transaction_status', 'reconciled')
       .whereNot('bt.id', id)
@@ -494,16 +548,21 @@ export async function linkedPayments(
   // `subtract_allocations`: what other transactions already took from the voucher.
   const taken = await totalAllocated(
     knex,
+    companyCurrency,
     ordered
       .filter((item) => item.paymentDocument !== BANK_TRANSACTION)
       .map((item) => ({ type: item.paymentDocument, id: item.id })),
   );
   const names = await partyNames(knex, ordered);
   return ordered.map((item) => {
-    const amount = taken.get(refKey(item.paymentDocument, item.id))?.get(ledger)?.total;
+    const amount = taken
+      .get(refKey(item.paymentDocument, item.id))
+      ?.get(moneyKey(ledger, accountCurrency))?.total;
     const named = {
       ...item,
-      partyName: item.partyType ? (names.get(`${item.partyType}:${item.party}`) ?? null) : item.party,
+      partyName: item.partyType
+        ? (names.get(`${item.partyType}:${item.party}`) ?? null)
+        : item.party,
     };
     return amount ? { ...named, paidAmount: item.paidAmount - amount } : named;
   });
@@ -533,10 +592,15 @@ export interface ReconcileOutcome {
   readonly changed: { readonly type: string; readonly id: string }[];
 }
 
-export async function outcomeOf(tx: DatabaseConnection, id: string): Promise<ReconcileOutcome> {
+export async function outcomeOf(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<ReconcileOutcome> {
   const knex = await knexOf(tx);
   const txn = (await knex(BT).where('id', id).first()) as Row;
-  const rows = (await knex(BTP).where('document_id', id).orderBy('sort')) as Row[];
+  const rows = (await knex(BTP)
+    .where('document_id', id)
+    .orderBy('sort')) as Row[];
   return {
     id,
     status: String(txn.bank_transaction_status),
@@ -570,11 +634,20 @@ export async function reconcileVouchers(
 ): Promise<ReconcileOutcome> {
   const knex = await knexOf(tx);
   const precision = await precisionOfCompany(tx);
-  const txn = (await knex(BT).where('id', id).forUpdate().first()) as Row | undefined;
+  const txn = (await knex(BT).where('id', id).forUpdate().first()) as
+    Row | undefined;
   if (!txn)
-    return refuse('ACCOUNTING_BANK_VOUCHER_NOT_FOUND', 'The bank transaction does not exist.', 'id');
+    return refuse(
+      'ACCOUNTING_BANK_VOUCHER_NOT_FOUND',
+      'The bank transaction does not exist.',
+      'id',
+    );
   if (txn.status !== 'approved')
-    refuse('ACCOUNTING_BANK_NOT_APPROVED', 'The bank transaction is not approved.', 'id');
+    refuse(
+      'ACCOUNTING_BANK_NOT_APPROVED',
+      'The bank transaction is not approved.',
+      'id',
+    );
   const before = await refreshAmounts(knex, id, precision);
   if (before.unallocated <= 0)
     refuse(
@@ -584,12 +657,22 @@ export async function reconcileVouchers(
     );
   // The same voucher once, and not one that is already a row.
   const existing = (await knex(BTP).where('document_id', id)) as Row[];
-  const seen = new Set(existing.map((row) => refKey(String(row.payment_document), String(row.payment_entry))));
+  const seen = new Set(
+    existing.map((row) =>
+      refKey(String(row.payment_document), String(row.payment_entry)),
+    ),
+  );
   const sorted = [...vouchers].sort((a, b) =>
-    `${a.paymentDocument}|${a.paymentName}`.localeCompare(`${b.paymentDocument}|${b.paymentName}`),
+    `${a.paymentDocument}|${a.paymentName}`.localeCompare(
+      `${b.paymentDocument}|${b.paymentName}`,
+    ),
   );
   for (const voucher of sorted) {
-    if (!(BANK_ROW_DOCUMENTS as readonly string[]).includes(voucher.paymentDocument))
+    if (
+      !(BANK_ROW_DOCUMENTS as readonly string[]).includes(
+        voucher.paymentDocument,
+      )
+    )
       refuse(
         'ACCOUNTING_BANK_VOUCHER_TYPE',
         `${voucher.paymentDocument} cannot be reconciled against a bank transaction`,
@@ -604,7 +687,9 @@ export async function reconcileVouchers(
       );
     seen.add(key);
     const table =
-      voucher.paymentDocument === BANK_TRANSACTION ? BT : VOUCHER_TABLES[voucher.paymentDocument];
+      voucher.paymentDocument === BANK_TRANSACTION
+        ? BT
+        : VOUCHER_TABLES[voucher.paymentDocument];
     const found = (await knex(table)
       .select('id', 'status')
       .where('id', voucher.paymentName)
@@ -623,7 +708,10 @@ export async function reconcileVouchers(
         'vouchers',
       );
   }
-  let sort = existing.reduce((max, row) => Math.max(max, numberOf(row.sort)), 0);
+  let sort = existing.reduce(
+    (max, row) => Math.max(max, numberOf(row.sort)),
+    0,
+  );
   for (const voucher of vouchers) {
     sort += 1;
     await knex(BTP).insert({
@@ -636,7 +724,7 @@ export async function reconcileVouchers(
       reconciliation_type: isNewVoucher ? 'voucherCreated' : 'matched',
     });
   }
-  await allocateRows(knex, id, precision, newId);
+  await allocateRows(tx, id, precision, newId);
   return outcomeOf(tx, id);
 }
 
@@ -651,16 +739,29 @@ export async function removeAllRows(
   tx: DatabaseConnection,
   id: string,
   newId: () => string = randomUUID,
-): Promise<{ made: { type: string; id: string }[]; outcome: ReconcileOutcome }> {
+): Promise<{
+  made: { type: string; id: string }[];
+  outcome: ReconcileOutcome;
+}> {
   const knex = await knexOf(tx);
   const precision = await precisionOfCompany(tx);
-  const txn = (await knex(BT).where('id', id).forUpdate().first()) as Row | undefined;
+  const txn = (await knex(BT).where('id', id).forUpdate().first()) as
+    Row | undefined;
   if (!txn || txn.status !== 'approved')
-    return refuse('ACCOUNTING_BANK_NOT_APPROVED', 'The bank transaction is not approved.', 'id');
-  const rows = (await knex(BTP).where('document_id', id).orderBy('sort')) as Row[];
+    return refuse(
+      'ACCOUNTING_BANK_NOT_APPROVED',
+      'The bank transaction is not approved.',
+      'id',
+    );
+  const rows = (await knex(BTP)
+    .where('document_id', id)
+    .orderBy('sort')) as Row[];
   const made = rows
     .filter((row) => row.reconciliation_type === 'voucherCreated')
-    .map((row) => ({ type: String(row.payment_document), id: String(row.payment_entry) }));
+    .map((row) => ({
+      type: String(row.payment_document),
+      id: String(row.payment_entry),
+    }));
   for (const row of rows) {
     await delinkRow(knex, id, row, precision, newId);
     await knex(BTP).where('id', String(row.id)).delete();
@@ -682,11 +783,20 @@ export async function removeOneRow(
 ): Promise<{ cancel: boolean; outcome: ReconcileOutcome }> {
   const knex = await knexOf(tx);
   const precision = await precisionOfCompany(tx);
-  const txn = (await knex(BT).where('id', id).forUpdate().first()) as Row | undefined;
+  const txn = (await knex(BT).where('id', id).forUpdate().first()) as
+    Row | undefined;
   if (!txn || txn.status !== 'approved')
-    return refuse('ACCOUNTING_BANK_NOT_APPROVED', 'The bank transaction is not approved.', 'id');
+    return refuse(
+      'ACCOUNTING_BANK_NOT_APPROVED',
+      'The bank transaction is not approved.',
+      'id',
+    );
   const row = (await knex(BTP)
-    .where({ document_id: id, payment_document: type, payment_entry: voucherId })
+    .where({
+      document_id: id,
+      payment_document: type,
+      payment_entry: voucherId,
+    })
     .first()) as Row | undefined;
   if (!row)
     return refuse(
@@ -721,7 +831,8 @@ export async function removeFromBankTransactions(
     .whereNot('b.status', 'cancelled')) as Row[];
   if (!rows.length) return;
   const precision = await precisionOfCompany(tx);
-  for (const row of rows) await knex(BTP).where('id', String(row.row_id)).delete();
+  for (const row of rows)
+    await knex(BTP).where('id', String(row.row_id)).delete();
   await setClearance(knex, type, voucherId, null);
   for (const txn of new Set(rows.map((row) => String(row.txn))))
     await refreshAmounts(knex, txn, precision);
@@ -761,7 +872,10 @@ export async function transferCandidate(
     .select('company_account')
     .where('id', String(mirror.bank_account))
     .first()) as Row | undefined;
-  return { ...transactionView(mirror), account: text(account?.company_account) };
+  return {
+    ...transactionView(mirror),
+    account: text(account?.company_account),
+  };
 }
 
 export { flag };

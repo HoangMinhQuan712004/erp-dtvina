@@ -167,8 +167,15 @@ function cardData(book: Book): Record<string, unknown> {
     rows.push({
       no: String(at),
       dateText: lineDay(line),
-      inNo: line.inQty > 0 ? (line.number ?? line.voucherNo ?? '') : '',
-      outNo: line.outQty > 0 ? (line.number ?? line.voucherNo ?? '') : '',
+      // A row of value alone has no quantity: its number goes on the side its value is on.
+      inNo:
+        line.inQty > 0 || (!line.outQty && line.inValue)
+          ? (line.number ?? line.voucherNo ?? '')
+          : '',
+      outNo:
+        line.outQty > 0 || (!line.inQty && line.outValue)
+          ? (line.number ?? line.voucherNo ?? '')
+          : '',
       description: line.description ?? '',
       movedText: lineDay(line),
       inQtyText: nonZero(quantity(line.inQty)),

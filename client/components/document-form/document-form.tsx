@@ -60,6 +60,8 @@ export interface DocumentFrameProps {
   readonly bar?: ReactNode;
   readonly className?: string;
   readonly totalsWide?: boolean;
+  /** Nothing ever stands beside the lines (a goods receipt being written shows no money): the lines take the whole width. */
+  readonly noSide?: boolean;
   /**
    * `inline` (default): the frame draws its own two columns, as every document has until it moves to the shared frame.
    * `page`: inside a `RecordPage` with `propertyColumn`, `top` goes above the tabs, `totals` into the summary groups, `after`
@@ -113,6 +115,7 @@ function InlineDocumentFrame({
   bar,
   className,
   totalsWide = false,
+  noSide = false,
 }: DocumentFrameProps): ReactElement {
   const { t } = useTranslation();
   const people = useRecordPeople();
@@ -153,7 +156,8 @@ function InlineDocumentFrame({
           className={cn(
             'grid gap-x-8 gap-y-[22px]',
             // The right column exists only from 64rem of pane.
-            '@min-[64rem]/doc:min-h-0 @min-[64rem]/doc:flex-1 @min-[64rem]/doc:grid-cols-[minmax(0,1fr)_20rem] @min-[64rem]/doc:grid-rows-[minmax(0,1fr)]',
+            '@min-[64rem]/doc:min-h-0 @min-[64rem]/doc:flex-1 @min-[64rem]/doc:grid-rows-[minmax(0,1fr)]',
+            !noSide && '@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_20rem]',
           )}
         >
           {/* Narrow, this box is not drawn (`contents`): its blocks are the grid's own, and `order` puts the totals
@@ -174,6 +178,7 @@ function InlineDocumentFrame({
             ) : null}
           </div>
           <div
+            hidden={noSide}
             data-slot='document-totals-slot'
             role='group'
             aria-label={t('doc.scrollSide')}

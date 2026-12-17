@@ -9,9 +9,12 @@ import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as stockCore from './stock-core/vi-VN.js';
 import { features } from './features/vi-VN.js';
+import { purchasing } from './purchasing/vi-VN.js';
+import * as purchasingDocuments from './purchasing-documents/vi-VN.js';
 import { stockUi } from './stock-ui/vi-VN.js';
 import { stockVouchers } from './stock-vouchers/vi-VN.js';
 import { stockReports } from './stock-reports/vi-VN.js';
+import { purchasingScreens } from './purchasing-screens/vi-VN.js';
 import { stockScreens } from './stock-screens/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingNotes from './accounting-notes/vi-VN.js';
@@ -96,6 +99,8 @@ import * as pluginsVi from './plugins-vi.js';
 
 const viVN: AppResource = {
   features,
+  purchasing,
+  purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy; see `./en-US.ts`.
   ...systemViVN,
   ...fileUi,
@@ -224,6 +229,7 @@ const viVN: AppResource = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  purchasingScreens,
   stockScreens,
   stockUi,
   documents: {
@@ -1001,6 +1007,7 @@ const viVN: AppResource = {
   numberingV2,
   printRedo,
   catalogs: {
+    ...stockCore.unitCatalogs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1720,6 +1727,7 @@ const viVN: AppResource = {
       defaultAccount: 'Tài khoản mặc định',
       bank: 'Ngân hàng',
       companyAccount: 'Tài khoản sổ cái của công ty',
+      currency: 'Loại tiền',
       isDefaultAccount: 'Là tài khoản mặc định',
       isCompanyAccount: 'Là tài khoản của công ty',
       partyType: 'Loại đối tượng',
@@ -1769,6 +1777,7 @@ const viVN: AppResource = {
       minimumNetRate: 'Đơn giá thuần tối thiểu',
     },
     lines: {
+      uoms: 'Quy đổi đơn vị',
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
       ...accountingB15.catalogLines,
@@ -2247,6 +2256,8 @@ const viVN: AppResource = {
         'Bạn không có quyền bỏ đối chiếu.',
       ...accountingControls.errors,
       ...stockCore.errors,
+      ...purchasing.errors,
+      ...purchasingDocuments.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -2565,7 +2576,9 @@ const viVN: AppResource = {
       ACCOUNTING_BANK_ACCOUNT_LEDGER_INVALID:
         'Tài khoản sổ cái phải là tài khoản chi tiết loại Ngân hàng.',
       ACCOUNTING_BANK_ACCOUNT_LEDGER_USED:
-        'Tài khoản sổ cái này đã gắn với một tài khoản ngân hàng khác.',
+        'Tài khoản sổ cái này đã gắn với một tài khoản ngân hàng khác cùng loại tiền.',
+      ACCOUNTING_BANK_ACCOUNT_CURRENCY:
+        'Không đặt được loại tiền này: tiền chưa dùng, hoặc tài khoản sổ cái theo tiền khác.',
       ACCOUNTING_BANK_ACCOUNT_PARTY:
         'Chọn loại đối tượng và một đối tượng có thật.',
       ACCOUNTING_BANK_ACCOUNT_IBAN: 'Số IBAN không hợp lệ.',
@@ -3683,6 +3696,7 @@ const viVN: AppResource = {
         partyName: 'Tên đối tượng',
         paidFrom: 'Tài khoản chi ra',
         paidFromAccountCurrency: 'Tiền tệ tài khoản chi ra',
+        partyCurrency: 'Loại tiền',
         paidFromBankAccount: 'Tài khoản ngân hàng chi ra',
         paidTo: 'Tài khoản nhận vào',
         paidToAccountCurrency: 'Tiền tệ tài khoản nhận vào',
@@ -6505,6 +6519,10 @@ const viVN: AppResource = {
     deleted: 'Đã xoá',
     deleteFailed: 'Không xoá được bản ghi.',
     cancelTitle: 'Huỷ {{title}}?',
+    cancelDescription:
+      'Chứng từ chuyển sang Đã huỷ, không còn hiệu lực và không khôi phục được.',
+    cancelKeep: 'Không huỷ',
+    cancelConfirm: 'Huỷ chứng từ',
     deleteTitle: 'Xoá {{title}}?',
     deleteDescription: 'Bản ghi bị xoá với mọi người và không lấy lại được.',
     status: {

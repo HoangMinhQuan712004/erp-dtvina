@@ -1,3 +1,4 @@
+import type { DatabaseConnection } from '@nocobase/db';
 import type { ServiceToken } from '@nocobase/service-provider';
 
 /**
@@ -91,6 +92,14 @@ export interface ProcessPartDefinition {
    * dispatcher split the item by the source's lines (the part's type must track a line quantity from this type).
    */
   readonly work?: { readonly on?: string; readonly splitLines?: boolean };
+  /**
+   * The type works the percent out itself instead of by quantity or count (a purchase order weighs its lines by their
+   * money): the percent of each document asked, read through `tx`, after the documents below have written what they did.
+   */
+  readonly progress?: (
+    tx: DatabaseConnection,
+    ids: readonly string[],
+  ) => Promise<ReadonlyMap<string, number>>;
 }
 
 /**
@@ -110,6 +119,14 @@ export interface ProcessSourceDefinition {
     readonly fields?: Readonly<Record<string, string>>;
     /** The tracked quantity: the source line's field and this type's line field. */
     readonly quantity: { readonly from: string; readonly to: string };
+    /**
+     * The source line field that holds what has been done of it, which the type keeps itself (a goods receipt writes
+     * `receivedQty` in the order's unit): "còn lại" is read from it instead of the links, a draft takes nothing, and a
+     * write is never refused for taking too much; the type judges that when the document is approved.
+     */
+    readonly takenFrom?: string;
+    /** This type's line fields the server writes the source document and line into, from the line's source. */
+    readonly into?: { readonly document: string; readonly line: string };
   };
 }
 
@@ -204,6 +221,13 @@ export interface DocumentProcessDefinition extends ProcessVersionDefinition {
   readonly parameters?: Readonly<Record<string, ProcessParameterDefinition>>;
   /** How this type is created from each of its `sources`. */
   readonly from?: Readonly<Record<string, ProcessSourceDefinition>>;
+  /**
+   * A draft or returned document below does not count: it neither starts this document nor keeps it from being
+   * cancelled, and the type's own `cancel` rule says what does.
+   */
+  readonly draftsBelowDoNotCount?: boolean;
+  /** Pause and close also from Đã duyệt, with nothing below; a closed document can be resumed. */
+  readonly closeWithoutBelow?: boolean;
   /** Earlier versions that documents still run; keep them until no document of them is left. */
   readonly previous?: readonly ProcessVersionDefinition[];
 }
@@ -220,6 +244,8 @@ export interface NormalizedProcess {
   /** Every progress column of every version, `progress<Key>`. */
   readonly progressColumns: readonly string[];
   readonly hasExecution: boolean;
+  readonly draftsBelowDoNotCount: boolean;
+  readonly closeWithoutBelow: boolean;
 }
 
 const KEY = /^[A-Za-z][A-Za-z0-9_]{0,31}$/u;
@@ -334,6 +360,8 @@ export function normalizeProcess(
     from: declared?.from ?? {},
     progressColumns,
     hasExecution: versions.some((version) => version.execution),
+    draftsBelowDoNotCount: declared?.draftsBelowDoNotCount === true,
+    closeWithoutBelow: declared?.closeWithoutBelow === true,
   };
 }
 

@@ -189,7 +189,8 @@ async function create(
   extra: Record<string, unknown> = {},
 ): Promise<string> {
   const reply = await post(session, type, values, extra);
-  expect(reply, JSON.stringify(reply.body)).toMatchObject({ status: 201 });
+  // The refusal shows in the failure.
+  expect([reply.status, reply.body.error]).toEqual([201, undefined]);
   return reply.body.data!.id;
 }
 const patch = (
@@ -335,6 +336,11 @@ test('the eight catalogs are registered under Stock and Sales, described for a f
     // After the price list: its default price list names it.
     ['customerGroup', 'sales', 'orange'],
     ['customer', 'sales', 'orange'],
+    ['batch', 'stock', 'teal'],
+    ['stockEntryType', 'stock', 'teal'],
+    ['stockEntry', 'stock', 'teal'],
+    ['stockReconciliation', 'stock', 'teal'],
+    ['stockPeriodClosing', 'stock', 'teal'],
   ]);
   const item = (await call(admin, '/documents/item')).body.data as unknown as {
     fields: Record<string, unknown>[];
@@ -357,9 +363,10 @@ test('the eight catalogs are registered under Stock and Sales, described for a f
     lines: [
       {
         key: 'items',
-        unique: ['item'],
+        // MH0a: one price for an item and unit, checked by the price list's rules.
         fields: [
           { name: 'item', type: 'catalog', catalog: 'item', required: true },
+          { name: 'uom', type: 'catalog', catalog: 'uom' },
           { name: 'price', type: 'decimal', min: 0, required: true },
         ],
       },
@@ -977,9 +984,13 @@ test('a record something names is not deleted, and says where', async ({
   expect(used.body.error).toMatchObject({
     reason: 'RECORD_IN_USE',
     metadata: {
-      count: 1,
+      // MH0a: a price line names the unit its price is for.
+      count: 2,
       capped: false,
-      usages: [{ type: 'item', field: 'uom', line: null, count: 1 }],
+      usages: [
+        { type: 'item', field: 'uom', line: null, count: 1 },
+        { type: 'priceList', field: 'uom', line: 'items', count: 1 },
+      ],
     },
   });
   const named = await remove(admin, 'item', item);

@@ -490,8 +490,8 @@ describe('the rows and the search catalogue', () => {
     await render('settings');
     await loaded();
     const declared = SETTINGS_GROUPS.flatMap((group) => group.rows);
-    // The 49 rows of Accounts Settings and the seven rows of the company.
-    expect(declared).toHaveLength(56);
+    // The 48 rows of Accounts Settings and the seven rows of the company.
+    expect(declared).toHaveLength(55);
     expect(declared).toEqual(
       expect.arrayContaining([...COMPANY_ROWS_IN_SETTINGS]),
     );

@@ -103,6 +103,7 @@ export function InvoiceView({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const noGroups = useFeatureOff('itemGroup');
+  const booksOff = useFeatureOff('accounting');
   const language = i18n.language;
   const values = draft.values;
   const places = kind.key === 'sales' ? SALES_PLACES : PURCHASE_PLACES;
@@ -695,7 +696,10 @@ export function InvoiceView({
   const taxColumns: DocLineColumn[] = [
     {
       key: 'description',
-      header: t('accountingInvoice.doc.columns.account'),
+      // With Kế toán off the server leaves the account out, and the column is what the row says it is.
+      header: lineField('taxes', 'accountHead')
+        ? t('accountingInvoice.doc.columns.account')
+        : t(lineField('taxes', 'description')?.title ?? ''),
       role: 'name',
     },
     {
@@ -943,7 +947,7 @@ export function InvoiceView({
     cashBankAccount: 'accounting',
     writeOffAccount: 'accounting',
   };
-  const allowRows = (group: 'accounting' | 'other'): ReactNode =>
+  const allowRows = (group: 'accounting' | 'other'): ReactElement[] =>
     (allow?.spec.head ?? [])
       .filter(
         (item) =>
@@ -1021,6 +1025,7 @@ export function InvoiceView({
     ...metaOf(places.writeOff ?? [], taken),
   ];
   const printItems = metaOf(places.print ?? [], taken);
+  const accountingAllow = allowRows('accounting');
   const groups = (
     <>
       <PropertyGroup
@@ -1033,7 +1038,7 @@ export function InvoiceView({
         title={t('accountingInvoice.accountingTitle')}
         empty={
           !accountingItems.length &&
-          !allow &&
+          !accountingAllow.length &&
           !draft.values.project &&
           !imported
         }
@@ -1046,7 +1051,7 @@ export function InvoiceView({
           />
         ) : null}
         {rowsOf(accountingItems)}
-        {allowRows('accounting')}
+        {accountingAllow}
         {dimensionsReading}
       </PropertyGroup>
       <PropertyGroup
@@ -1081,7 +1086,13 @@ export function InvoiceView({
         <DocView
           facts
           cancelled={
-            cancelled ? t('accountingInvoice.doc.cancelled') : undefined
+            cancelled
+              ? t(
+                  booksOff
+                    ? 'accountingInvoice.doc.cancelledNoBooks'
+                    : 'accountingInvoice.doc.cancelled',
+                )
+              : undefined
           }
           meta={facts}
         />

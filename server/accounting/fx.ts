@@ -15,10 +15,15 @@ import { readSettings } from './settings.js';
  *
  * Differences from ERPNext, each kept on purpose: the pegged rates (`allow_pegged_currencies_exchange_rates`) are not made; the
  * provider `use_http` is not made (https only); the external answer is cached in this process for six hours (ERPNext uses the site's
- * cache) and is never written to the table, as ERPNext never does either.
+ * cache) and is never written to the table, as ERPNext never does either. Vietcombank is the exception: its rates are
+ * written to the table by a job and only read from there (fx-vcb.ts).
  */
 
+/** Fetched ahead by a job (fx-vcb.ts): asking for a rate never calls the bank. */
+export const VIETCOMBANK = 'Vietcombank';
+
 export const SOURCE_PROVIDERS = [
+  VIETCOMBANK,
   'frankfurter.dev',
   'exchangerate.host',
   'frankfurter.dev - v2',
@@ -110,7 +115,10 @@ export interface RateOptions {
   /** The network: the default is the real one. */
   readonly fetcher?: RateFetcher;
   /** Read the settings of Accounts Settings once, for a caller that asks for many rates. */
-  readonly staleness?: { readonly allowStale: boolean; readonly staleDays: number };
+  readonly staleness?: {
+    readonly allowStale: boolean;
+    readonly staleDays: number;
+  };
 }
 
 const CACHE_SECONDS = 6 * 3600;
@@ -158,7 +166,9 @@ export async function loadCurrencyPrecisions(
       (row) =>
         [
           String(row.name),
-          text(row.numberFormat) ? numberFormatDecimals(text(row.numberFormat)) : null,
+          text(row.numberFormat)
+            ? numberFormatDecimals(text(row.numberFormat))
+            : null,
         ] as const,
     ),
   );
@@ -196,23 +206,50 @@ export async function storedExchangeRate(
   side: RateSide | undefined,
   checkpoint: string | null,
 ): Promise<number | null> {
+  const found = await storedRate(connection, from, to, day, side, checkpoint);
+  return found ? found.rate : null;
+}
+
+/** The same record with its day. */
+async function storedRate(
+  connection: DatabaseConnection,
+  from: string,
+  to: string,
+  day: string,
+  side: RateSide | undefined,
+  checkpoint: string | null,
+): Promise<DatedRate | null> {
   let query = connection.query
     .selectFrom('currencyExchanges')
-    .select(['exchangeRate'])
+    .select(['exchangeRate', 'date'])
     .where('date', '<=', day)
     .where('fromCurrency', '=', from)
     .where('toCurrency', '=', to);
   if (side === 'forBuying')
-    query = query.where('forBuying', '=', true).orderBy('date', 'desc').orderBy('forSelling', 'asc');
+    query = query
+      .where('forBuying', '=', true)
+      .orderBy('date', 'desc')
+      .orderBy('forSelling', 'asc');
   else if (side === 'forSelling')
-    query = query.where('forSelling', '=', true).orderBy('date', 'desc').orderBy('forBuying', 'asc');
+    query = query
+      .where('forSelling', '=', true)
+      .orderBy('date', 'desc')
+      .orderBy('forBuying', 'asc');
   else query = query.orderBy('date', 'desc');
   if (checkpoint) query = query.where('date', '>', checkpoint);
   const row = await query
     .orderBy('name', 'desc')
     .limit(1)
     .executeTakeFirst<Record<string, unknown>>();
-  return row ? numberOf(row.exchangeRate) : null;
+  return row
+    ? { rate: numberOf(row.exchangeRate), rateDate: dateText(row.date) }
+    : null;
+}
+
+/** A rate and the day it is of; `rate` 0 (and no day) means there is none. */
+export interface DatedRate {
+  readonly rate: number;
+  readonly rateDate: string | null;
 }
 
 /** `Currency Exchange Settings` with its two tables. */
@@ -255,7 +292,10 @@ export function formatTemplate(
   template: string,
   values: Readonly<Record<string, string>>,
 ): string {
-  return template.replace(/\{(transaction_date|from_currency|to_currency)\}/gu, (_, key: string) => values[key] ?? '');
+  return template.replace(
+    /\{(transaction_date|from_currency|to_currency)\}/gu,
+    (_, key: string) => values[key] ?? '',
+  );
 }
 
 /**
@@ -273,7 +313,10 @@ export async function fetchExternalRate(
   if (!settings.apiEndpoint) throw new Error('no endpoint');
   const words = { transaction_date: day, from_currency: from, to_currency: to };
   const quoted = Object.fromEntries(
-    Object.entries(words).map(([key, value]) => [key, encodeURIComponent(value)]),
+    Object.entries(words).map(([key, value]) => [
+      key,
+      encodeURIComponent(value),
+    ]),
   );
   const base = formatTemplate(settings.apiEndpoint, quoted);
   const url = new URL(base);
@@ -290,7 +333,10 @@ export async function fetchExternalRate(
       throw new Error('invalid result key');
     value = (value as Record<string, unknown>)[name];
   }
-  if (typeof value === 'boolean' || typeof value === 'string' && value.trim() === '')
+  if (
+    typeof value === 'boolean' ||
+    (typeof value === 'string' && value.trim() === '')
+  )
     throw new Error('Invalid exchange rate');
   const rate = Number(value);
   if (!Number.isFinite(rate) || rate <= 0)
@@ -312,10 +358,33 @@ export async function getExchangeRate(
   side?: RateSide,
   options: RateOptions = {},
 ): Promise<number> {
-  if (!from || !to) return 0;
+  return (
+    await getDatedExchangeRate(
+      connection,
+      from,
+      to,
+      transactionDate,
+      side,
+      options,
+    )
+  ).rate;
+}
+
+/** `getExchangeRate` with the day of the rate, for the forms that say it. */
+export async function getDatedExchangeRate(
+  connection: DatabaseConnection,
+  from: string | null | undefined,
+  to: string | null | undefined,
+  transactionDate: string | null | undefined,
+  side?: RateSide,
+  options: RateOptions = {},
+): Promise<DatedRate> {
+  const none: DatedRate = { rate: 0, rateDate: null };
+  if (!from || !to) return none;
   await assertCurrency(connection, from);
   await assertCurrency(connection, to);
-  if (from === to) return 1;
+  if (from === to)
+    return { rate: 1, rateDate: dateText(transactionDate ?? null) };
   const day = dateText(transactionDate ?? null);
   if (!day)
     throw new AccountingError(
@@ -324,19 +393,33 @@ export async function getExchangeRate(
       'postingDate',
     );
   const staleness = options.staleness ?? (await readSettings(connection));
-  const checkpoint = staleness.allowStale ? null : addDays(day, -staleness.staleDays);
-  const direct = await storedExchangeRate(connection, from, to, day, side, checkpoint);
+  const checkpoint = staleness.allowStale
+    ? null
+    : addDays(day, -staleness.staleDays);
+  const direct = await storedRate(connection, from, to, day, side, checkpoint);
   if (direct !== null) return direct;
   // No direct record: the inverse of a record for the opposite direction, the buying side of one being the selling side of the other.
   const opposite: RateSide | undefined =
-    side === 'forBuying' ? 'forSelling' : side === 'forSelling' ? 'forBuying' : undefined;
-  const inverse = await storedExchangeRate(connection, to, from, day, opposite, checkpoint);
-  if (inverse) return 1 / inverse;
+    side === 'forBuying'
+      ? 'forSelling'
+      : side === 'forSelling'
+        ? 'forBuying'
+        : undefined;
+  const inverse = await storedRate(
+    connection,
+    to,
+    from,
+    day,
+    opposite,
+    checkpoint,
+  );
+  if (inverse?.rate)
+    return { rate: 1 / inverse.rate, rateDate: inverse.rateDate };
   const source = await readSourceSettings(connection);
-  if (source.disabled) return 0;
+  if (source.disabled || source.serviceProvider === VIETCOMBANK) return none;
   const key = `${day}:${from}:${to}`;
   const hit = cache.get(key);
-  if (hit && hit.until > Date.now()) return hit.value;
+  if (hit && hit.until > Date.now()) return { rate: hit.value, rateDate: day };
   try {
     const value = await fetchExternalRate(
       source,
@@ -346,10 +429,10 @@ export async function getExchangeRate(
       options.fetcher ?? NETWORK_FETCHER,
     );
     cache.set(key, { value, until: Date.now() + CACHE_SECONDS * 1000 });
-    return value;
+    return { rate: value, rateDate: day };
   } catch {
     // ERPNext logs the error and answers 0: "Unable to find exchange rate ... Please create a Currency Exchange record manually".
-    return 0;
+    return none;
   }
 }
 

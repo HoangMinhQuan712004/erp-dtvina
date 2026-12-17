@@ -28,8 +28,6 @@ export const errors = {
   ACCOUNTING_FX_FREQUENCY_INVALID: 'Chọn hằng ngày, hằng tuần hoặc hằng tháng.',
   ACCOUNTING_FX_STALE_DAYS: 'Số ngày cũ phải bắt đầu từ 1.',
   ACCOUNTING_FX_POSTING_DATE: 'Ngày đánh giá lại không phải là ngày.',
-  ACCOUNTING_PE_REFERENCE_CURRENCY:
-    'Hoá đơn hoặc bút toán phải cùng tiền tệ với tài khoản đối tác của phiếu thanh toán này.',
   ACCOUNTING_ERR_ALLOWANCE: 'Mức chấp nhận lỗ làm tròn phải từ 0 đến dưới 1.',
   ACCOUNTING_ERR_ACCOUNT: 'Tài khoản này không đánh giá lại được.',
   ACCOUNTING_ERR_NO_GAIN_LOSS:
@@ -50,6 +48,22 @@ export const errors = {
     'Nhập ngân hàng hoặc tổ chức tín dụng trước khi duyệt.',
   ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT:
     "Muốn dùng sổ tài chính khác, hãy bỏ chọn 'Gồm cả bút toán của sổ mặc định'.",
+  ACCOUNTING_PE_REFERENCE_CURRENCY:
+    'Chứng từ được trả phải cùng loại tiền với phiếu.',
+  ACCOUNTING_PE_BANK_CURRENCY:
+    'Tài khoản ngân hàng không cùng loại tiền với tài khoản sổ.',
+  ACCOUNTING_RECON_CURRENCY_MISMATCH:
+    'Chỉ cấn trừ được hai chứng từ cùng loại tiền.',
+  ACCOUNTING_SI_ADVANCE_CURRENCY:
+    'Tiền trả trước phải cùng loại tiền với hoá đơn.',
+  ACCOUNTING_PI_ADVANCE_CURRENCY:
+    'Tiền trả trước phải cùng loại tiền với hoá đơn.',
+  ACCOUNTING_JE_REFERENCE_CURRENCY:
+    'Dòng này khác loại tiền với chứng từ được chọn.',
+  ACCOUNTING_ERR_REVERSE_SETTLED:
+    'Đã có khoản trả sau lần đánh giá lại. Huỷ phiếu trả đó trước.',
+  ACCOUNTING_ERR_VOUCHER_REVALUED:
+    'Chứng từ đã được đánh giá lại cuối kỳ. Đảo phiếu đánh giá lại trước.',
 };
 
 /** Tên loại danh mục (`catalogs.types`). */
@@ -116,6 +130,9 @@ export const exchangeRateRevaluation = {
     gainLoss: 'Lãi lỗ',
     zeroBalance: 'Về số dư 0',
     newBalanceInAccountCurrency: 'Số dư mới theo tiền tài khoản',
+    bankAccount: 'Tài khoản ngân hàng',
+    isAdvance: 'Tiền trả trước',
+    provisionedAmount: 'Đã trích dự phòng',
   },
   lines: {
     accounts: 'Tài khoản',

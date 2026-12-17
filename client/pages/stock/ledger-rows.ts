@@ -26,7 +26,7 @@ export interface Refusal {
 
 /** The rows of a voucher's stock ledger (or its draft's preview): one read, shared by the tab and its count. */
 export function useStockLedgerRows(
-  kind: 'entries' | 'reconciliations',
+  kind: 'entries' | 'reconciliations' | 'receipts',
   recordId: string,
   status: string,
   version: number,
@@ -40,12 +40,23 @@ export function useStockLedgerRows(
   /** The whole refusal: its reason, the line field it points at and the facts it carries (the item, the warehouse, the day). */
   readonly refusal: Refusal | undefined;
 } {
-  const path = `stock/${kind}/${encodeURIComponent(recordId)}/${status === 'draft' ? 'preview' : 'ledger'}?v=${version}`;
-  const read = useListData<{ data: { rows: readonly LedgerRow[]; refused?: Refusal } }>(path, {
-    scopes: [`documents/${kind === 'entries' ? 'stockEntry' : 'stockReconciliation'}`],
+  // A goods receipt has no preview of a draft: its tab reads the ledger only once it is confirmed.
+  const base = kind === 'receipts' ? 'purchasing/receipts' : `stock/${kind}`;
+  const path = `${base}/${encodeURIComponent(recordId)}/${status === 'draft' ? 'preview' : 'ledger'}?v=${version}`;
+  const read = useListData<{
+    data: { rows: readonly LedgerRow[]; refused?: Refusal };
+  }>(path, {
+    scopes: [
+      `documents/${kind === 'entries' ? 'stockEntry' : kind === 'receipts' ? 'purchaseReceipt' : 'stockReconciliation'}`,
+    ],
     active,
   });
   const rows = useMemo(() => read.data?.data.rows ?? [], [read.data]);
-  return { rows, ready: read.data !== undefined, error: Boolean(read.error), refused: read.data?.data.refused?.reason, refusal: read.data?.data.refused };
+  return {
+    rows,
+    ready: read.data !== undefined,
+    error: Boolean(read.error),
+    refused: read.data?.data.refused?.reason,
+    refusal: read.data?.data.refused,
+  };
 }
-

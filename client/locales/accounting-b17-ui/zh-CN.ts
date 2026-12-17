@@ -31,29 +31,66 @@ export const catalogWords = {
 /** Tab Tỷ giá của Cài đặt hệ thống › Kế toán (`accounting.fx`). */
 export const fx = {
   tab: '汇率',
-  footerIndex: '外部来源默认关闭：请在“汇率”目录中手工录入。',
+  footerIndex: '在“汇率”列表中手工录入的汇率始终保留。',
   on: '开',
   off: '关',
   keySet: '已设置',
-  source: { short: '汇率来源', title: '汇率来源', description: '当天没有已保存汇率时从哪里取。手工录入的汇率始终保留。' },
-  labels: {enabled: '使用外部汇率来源', serviceProvider: '提供方', apiEndpoint: '地址', accessKey: '访问密钥', reqParams: '发送的参数', resultKey: '结果路径'},
+  source: {
+    short: '汇率来源',
+    title: '汇率来源',
+    description: '当天没有已保存汇率时从哪里取。手工录入的汇率始终保留。',
+  },
+  labels: {
+    enabled: '使用外部汇率来源',
+    serviceProvider: '提供方',
+    apiEndpoint: '地址',
+    accessKey: '访问密钥',
+    reqParams: '发送的参数',
+    resultKey: '结果路径',
+  },
   hints: {
     enabled: '关闭时缺少汇率会报错，由开单人手工输入。',
     serviceProvider: '选择内置提供方或自定义。',
     apiEndpoint: '由提供方决定。',
-    apiEndpointCustom: '返回汇率的 https 地址。用 {transaction_date}、{from_currency}、{to_currency} 表示日期和货币对。',
+    apiEndpointCustom:
+      '返回汇率的 https 地址。用 {transaction_date}、{from_currency}、{to_currency} 表示日期和货币对。',
     accessKey: '该提供方需要访问密钥。',
     accessKeySet: '已有密钥；输入新密钥可更换。',
     reqParams: '由提供方决定。',
-    reqParamsCustom: '每行一个参数，格式 键 = 值。可用 {from_currency}、{to_currency}、{transaction_date}。',
+    reqParamsCustom:
+      '每行一个参数，格式 键 = 值。可用 {from_currency}、{to_currency}、{transaction_date}。',
     resultKey: '由提供方决定。',
     resultKeyCustom: '每行一个键，由外到内，指向返回结果中的汇率。',
   },
-  providers: {'frankfurter.dev': 'frankfurter.dev', 'exchangerate.host': 'exchangerate.host', 'frankfurter.dev - v2': 'frankfurter.dev v2', 'Custom': '自定义'},
+  vcb: {
+    hint: '从 08:30 起每小时自动获取。汇率为电汇买入价与卖出价的平均值。',
+    lastFetch: '最近一次获取',
+    never: '尚未获取。从 08:30 起每小时获取一次。',
+    rates: '单据当前使用的汇率',
+    rateLine: '{{currency}} {{rate}}（{{date}}）',
+    noRate: '{{currency}} 暂无汇率',
+    noCurrency: '尚未启用任何外币',
+    using: '单据正在使用 {{date}} 的汇率。',
+    usingNone: '尚无汇率，请在单据上手工输入。',
+    errors: {
+      timeout: 'Vietcombank 响应超时。',
+      network: '无法连接 Vietcombank。',
+      http: 'Vietcombank 网站返回错误。',
+      format: '无法读取 Vietcombank 返回的汇率。',
+    },
+  },
+  providers: {
+    'frankfurter.dev': 'frankfurter.dev',
+    'exchangerate.host': 'exchangerate.host',
+    'frankfurter.dev - v2': 'frankfurter.dev v2',
+    Custom: '自定义',
+    Vietcombank: 'Vietcombank',
+  },
 };
 
 /** Ô tiền tệ và tỷ giá của chứng từ. */
 export const invoiceFx = {
+  rateOfDay: '{{date}} 的汇率',
   rateSub: '1 {{from}} 折合 {{to}}',
   baseTotal: '折合本位币',
 };
@@ -81,7 +118,10 @@ export const revaluation = {
   journals: '凭证',
   failed: '操作未完成，请稍后再试。',
   save: '保存草稿',
+  advance: '预付款',
+  includeAdvances: '包括需退回的预付款项',
   col: {
+    provisioned: '已计提坏账',
     balance: '余额',
     currentRate: '原汇率',
     newRate: '新汇率',

@@ -1,8 +1,10 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { readCompany } from './company.js';
+import { bankCurrency } from './debt-currency.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
-import { numberOf, roundTo } from './posting-math.js';
+import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { dateText, text } from './records.js';
 import {
   BANK_ROW_DOCUMENTS,
@@ -35,7 +37,8 @@ type Row = Record<string, unknown>;
 export type VoucherRef = { readonly type: string; readonly id: string };
 export const refKey = (type: string, id: string): string => `${type}|${id}`;
 
-export const knexOf = (tx: DatabaseConnection): Promise<Knex> => tx.client<Knex>();
+export const knexOf = (tx: DatabaseConnection): Promise<Knex> =>
+  tx.client<Knex>();
 
 const refuse = (
   reason: AccountingErrorReason,
@@ -56,15 +59,73 @@ export function statusOf(
   return unallocated > 0 ? 'unreconciled' : 'reconciled';
 }
 
+/**
+ * The money of one ledger account in one currency: what a bank account is, also when a dong account and a dollar account stand
+ * on the same ledger account.
+ */
+export const moneyKey = (account: string, currency: string): string =>
+  `${account}|${currency}`;
+
+/** The `moneyKey` of a bank account. */
+export async function bankMoneyKey(
+  tx: DatabaseConnection,
+  bankAccount: string | null,
+): Promise<string> {
+  const knex = await knexOf(tx);
+  const ledger = await ledgerAccountOf(knex, bankAccount);
+  const company = (await readCompany(tx)).defaultCurrency;
+  const own = await bankCurrency(tx, String(bankAccount), company);
+  return moneyKey(ledger, own?.currency ?? company);
+}
+
+/** The decimals of a bank account's money: its own currency's, else `fallback` (the company's). */
+export async function bankPrecision(
+  knex: Knex,
+  bankAccount: string | null,
+  fallback: number,
+): Promise<number> {
+  const row = bankAccount
+    ? ((await knex('bank_accounts as a')
+        .leftJoin('accounts as l', 'l.id', 'a.company_account')
+        .select(
+          'a.currency as currency',
+          'l.account_currency as ledger_currency',
+        )
+        .where('a.id', bankAccount)
+        .first()) as Row | undefined)
+    : undefined;
+  const currency = text(row?.currency) ?? text(row?.ledger_currency);
+  return currency ? precisionOf(currency) : fallback;
+}
+
+/**
+ * What a bill paid at once took out of its cash or bank account, in the money of that ledger line (`pi` is the invoice):
+ * the currency, and the amount. A dollar bill can be paid from the dong account or from the dollar one.
+ */
+export function paidAtOnceMoney(knex: Knex): {
+  currency: Knex.Raw;
+  amount: Knex.Raw;
+} {
+  const line = `from gl_entries g where g.voucher_type = 'purchaseInvoice' and g.voucher_no = pi.id and g.account = pi.cash_bank_account and g.is_cancelled = ?`;
+  return {
+    currency: knex.raw(`(select max(g.account_currency) ${line})`, [false]),
+    amount: knex.raw(
+      `(select coalesce(sum(g.credit_in_account_currency - g.debit_in_account_currency), 0) ${line})`,
+      [false],
+    ),
+  };
+}
+
 /** The ledger account of a bank account (`Bank Account.account`). */
 export async function ledgerAccountOf(
   knex: Knex,
   bankAccount: string | null,
 ): Promise<string> {
   const row = bankAccount
-    ? ((await knex('bank_accounts').select('company_account').where('id', bankAccount).first()) as
-        | Row
-        | undefined)
+    ? ((await knex('bank_accounts')
+        .select('company_account')
+        .where('id', bankAccount)
+        .first()) as Row | undefined)
     : undefined;
   const account = text(row?.company_account);
   if (!account)
@@ -82,11 +143,12 @@ export interface Allocation {
 }
 
 /**
- * `get_total_allocated_amount`: for each voucher, on each bank ledger account, what approved transactions have taken from it and
+ * `get_total_allocated_amount`: for each voucher, on each bank ledger account and currency (`moneyKey`), what approved transactions have taken from it and
  * the latest date of those transactions. Rows with a zero allocation are counted too (ERPNext notes it).
  */
 export async function totalAllocated(
   knex: Knex,
+  companyCurrency: string,
   docs: readonly VoucherRef[],
 ): Promise<Map<string, Map<string, Allocation>>> {
   const out = new Map<string, Map<string, Allocation>>();
@@ -98,12 +160,21 @@ export async function totalAllocated(
       const rows = (await knex(`${BTP} as p`)
         .join(`${BT} as b`, 'b.id', 'p.document_id')
         .join('bank_accounts as a', 'a.id', 'b.bank_account')
+        .join('accounts as l', 'l.id', 'a.company_account')
         .where('b.status', 'approved')
         .where('p.payment_document', type)
         .whereIn('p.payment_entry', ids.slice(at, at + 500))
-        .groupBy('a.company_account', 'p.payment_document', 'p.payment_entry')
+        .groupBy(
+          'a.company_account',
+          'a.currency',
+          'l.account_currency',
+          'p.payment_document',
+          'p.payment_entry',
+        )
         .select(
           'a.company_account as gl_account',
+          'a.currency as currency',
+          'l.account_currency as ledger_currency',
           'p.payment_document as doc',
           'p.payment_entry as name',
           knex.raw('sum(p.allocated_amount) as total'),
@@ -112,9 +183,18 @@ export async function totalAllocated(
       for (const row of rows) {
         const key = refKey(String(row.doc), String(row.name));
         const inner = out.get(key) ?? new Map<string, Allocation>();
-        inner.set(String(row.gl_account), {
-          total: numberOf(row.total),
-          latestDate: dateText(row.latest),
+        const money = moneyKey(
+          String(row.gl_account),
+          text(row.currency) ?? text(row.ledger_currency) ?? companyCurrency,
+        );
+        const before = inner.get(money);
+        const latest = dateText(row.latest);
+        inner.set(money, {
+          total: (before?.total ?? 0) + numberOf(row.total),
+          latestDate:
+            before?.latestDate && (!latest || before.latestDate > latest)
+              ? before.latestDate
+              : latest,
         });
         out.set(key, inner);
       }
@@ -123,9 +203,10 @@ export async function totalAllocated(
   return out;
 }
 
-/** `get_related_bank_gl_entries`: what each voucher put on each bank account (`account_type` bank), cancelled lines left out. */
+/** `get_related_bank_gl_entries`: what each voucher put on each bank account and currency, cancelled lines left out. */
 export async function bankLedgerOf(
   knex: Knex,
+  companyCurrency: string,
   docs: readonly VoucherRef[],
 ): Promise<Map<string, Map<string, number>>> {
   const out = new Map<string, Map<string, number>>();
@@ -139,17 +220,31 @@ export async function bankLedgerOf(
         .where('g.is_cancelled', false)
         .where('g.voucher_type', type)
         .whereIn('g.voucher_no', ids.slice(at, at + 500))
-        .groupBy('g.voucher_type', 'g.voucher_no', 'g.account')
+        .groupBy(
+          'g.voucher_type',
+          'g.voucher_no',
+          'g.account',
+          'g.account_currency',
+        )
         .select(
           'g.voucher_type as doc',
           'g.voucher_no as name',
           'g.account as gl_account',
+          'g.account_currency as currency',
         )
-        .select(knex.raw('sum(abs(g.credit_in_account_currency - g.debit_in_account_currency)) as amount'))) as Row[];
+        .select(
+          knex.raw(
+            'sum(abs(g.credit_in_account_currency - g.debit_in_account_currency)) as amount',
+          ),
+        )) as Row[];
       for (const row of rows) {
         const key = refKey(String(row.doc), String(row.name));
         const inner = out.get(key) ?? new Map<string, number>();
-        inner.set(String(row.gl_account), numberOf(row.amount));
+        const money = moneyKey(
+          String(row.gl_account),
+          text(row.currency) ?? companyCurrency,
+        );
+        inner.set(money, (inner.get(money) ?? 0) + numberOf(row.amount));
         out.set(key, inner);
       }
     }
@@ -166,15 +261,17 @@ export function clearanceDetails(
   row: { readonly type: string; readonly id: string },
   allocations: Map<string, Allocation>,
   ledger: Map<string, number>,
-  bankLedgerAccount: string,
+  /** The `moneyKey` of the transaction's bank account. */
+  bankMoney: string,
   precision: number,
-  other?: { unallocated: number; ledgerAccount: string | null },
+  other?: { unallocated: number; money: string | null },
 ): { allocable: number; shouldClear: boolean; clearanceDate: string | null } {
+  const bankLedgerAccount = bankMoney.split('|')[0];
   if (row.type === BANK_TRANSACTION) {
-    if (!other || other.ledgerAccount !== bankLedgerAccount)
+    if (!other || other.money !== bankMoney)
       return refuse(
         'ACCOUNTING_BANK_ACCOUNT_MISMATCH',
-        `Bank Account ${other?.ledgerAccount ?? ''} in Bank Transaction ${row.id} is not matching with Bank Account ${bankLedgerAccount}`,
+        `Bank Account ${other?.money?.split('|')[0] ?? ''} in Bank Transaction ${row.id} is not matching with Bank Account ${bankLedgerAccount}`,
         'paymentEntry',
       );
     return {
@@ -185,15 +282,15 @@ export function clearanceDetails(
   }
   const gl = new Map(ledger);
   const taken = new Map(allocations);
-  if (!gl.has(bankLedgerAccount))
+  if (!gl.has(bankMoney))
     return refuse(
       'ACCOUNTING_BANK_NOT_AFFECTING',
       `${row.type} ${row.id} is not affecting bank account ${bankLedgerAccount}`,
       'paymentEntry',
       { voucher: row.id },
     );
-  const amount = gl.get(bankLedgerAccount) ?? 0;
-  gl.delete(bankLedgerAccount);
+  const amount = gl.get(bankMoney) ?? 0;
+  gl.delete(bankMoney);
   if (amount <= 0)
     return refuse(
       'ACCOUNTING_BANK_INVALID_AMOUNT',
@@ -201,8 +298,8 @@ export function clearanceDetails(
       'paymentEntry',
       { voucher: row.id },
     );
-  const match = taken.get(bankLedgerAccount);
-  taken.delete(bankLedgerAccount);
+  const match = taken.get(bankMoney);
+  taken.delete(bankMoney);
   const allocable = roundTo(amount - (match?.total ?? 0), precision);
   let shouldClear = true;
   for (const [account, value] of gl)
@@ -237,17 +334,24 @@ export async function refreshAmounts(
   knex: Knex,
   id: string,
   precision: number,
-): Promise<{ allocated: number; unallocated: number; status: BankTransactionStatus }> {
+): Promise<{
+  allocated: number;
+  unallocated: number;
+  status: BankTransactionStatus;
+}> {
   const txn = (await knex(BT).where('id', id).first()) as Row | undefined;
   if (!txn) return { allocated: 0, unallocated: 0, status: 'pending' };
-  const rows = (await knex(BTP).select('allocated_amount').where('document_id', id)) as Row[];
+  const decimals = await bankPrecision(knex, text(txn.bank_account), precision);
+  const rows = (await knex(BTP)
+    .select('allocated_amount')
+    .where('document_id', id)) as Row[];
   const allocated = roundTo(
     rows.reduce((sum, row) => sum + numberOf(row.allocated_amount), 0),
-    precision,
+    decimals,
   );
   const unallocated = roundTo(
     Math.abs(numberOf(txn.withdrawal) - numberOf(txn.deposit)) - allocated,
-    precision,
+    decimals,
   );
   const status = statusOf(String(txn.status), unallocated);
   await knex(BT).where('id', id).update({
@@ -268,9 +372,10 @@ export async function linkBankTransaction(
   newId: () => string,
 ): Promise<void> {
   if (amount) {
-    const last = (await knex(BTP).where('document_id', otherId).max('sort as last').first()) as
-      | Row
-      | undefined;
+    const last = (await knex(BTP)
+      .where('document_id', otherId)
+      .max('sort as last')
+      .first()) as Row | undefined;
     await knex(BTP).insert({
       id: newId(),
       document_id: otherId,
@@ -282,7 +387,11 @@ export async function linkBankTransaction(
     });
   } else {
     await knex(BTP)
-      .where({ document_id: otherId, payment_document: BANK_TRANSACTION, payment_entry: selfId })
+      .where({
+        document_id: otherId,
+        payment_document: BANK_TRANSACTION,
+        payment_entry: selfId,
+      })
       .delete();
   }
   await refreshAmounts(knex, otherId, precision);
@@ -310,50 +419,54 @@ export async function delinkRow(
  * (the voucher is already fully matched) is cleared if it should be and removed; a voucher over-allocated is refused.
  */
 export async function allocateRows(
-  knex: Knex,
+  tx: DatabaseConnection,
   id: string,
   precision: number,
   newId: () => string,
 ): Promise<void> {
+  const knex = await knexOf(tx);
   const txn = (await knex(BT).where('id', id).first()) as Row | undefined;
   if (!txn) return;
-  const rows = (await knex(BTP).where('document_id', id).orderBy('sort')) as Row[];
+  const rows = (await knex(BTP)
+    .where('document_id', id)
+    .orderBy('sort')) as Row[];
   if (!rows.length) return;
   const { unallocated } = await refreshAmounts(knex, id, precision);
+  const decimals = await bankPrecision(knex, text(txn.bank_account), precision);
   let remaining = unallocated;
   const docs = rows.map((row) => ({
     type: String(row.payment_document),
     id: String(row.payment_entry),
   }));
   const vouchers = docs.filter((doc) => doc.type !== BANK_TRANSACTION);
-  const allocations = await totalAllocated(knex, vouchers);
-  const ledger = await bankLedgerOf(knex, vouchers);
-  const bankLedgerAccount = await ledgerAccountOf(knex, text(txn.bank_account));
+  const company = (await readCompany(tx)).defaultCurrency;
+  const allocations = await totalAllocated(knex, company, vouchers);
+  const ledger = await bankLedgerOf(knex, company, vouchers);
+  const bankMoney = await bankMoneyKey(tx, text(txn.bank_account));
   const date = dateText(txn.date);
   for (const row of rows) {
     if (numberOf(row.allocated_amount) !== 0) continue;
-    const ref = { type: String(row.payment_document), id: String(row.payment_entry) };
-    let other: { unallocated: number; ledgerAccount: string | null } | undefined;
+    const ref = {
+      type: String(row.payment_document),
+      id: String(row.payment_entry),
+    };
+    let other: { unallocated: number; money: string | null } | undefined;
     if (ref.type === BANK_TRANSACTION) {
-      const found = (await knex(BT).where('id', ref.id).first()) as Row | undefined;
+      const found = (await knex(BT).where('id', ref.id).first()) as
+        Row | undefined;
       other = {
         unallocated: numberOf(found?.unallocated_amount),
-        ledgerAccount: found
-          ? ((await knex('bank_accounts')
-              .select('company_account')
-              .where('id', String(found.bank_account))
-              .first()
-              .then((value: Row | undefined) => text(value?.company_account))) ?? null)
-          : null,
+        money: found ? await bankMoneyKey(tx, text(found.bank_account)) : null,
       };
     }
     const details = clearanceDetails(
       date,
       ref,
-      allocations.get(refKey(ref.type, ref.id)) ?? new Map<string, Allocation>(),
+      allocations.get(refKey(ref.type, ref.id)) ??
+        new Map<string, Allocation>(),
       ledger.get(refKey(ref.type, ref.id)) ?? new Map<string, number>(),
-      bankLedgerAccount,
-      precision,
+      bankMoney,
+      decimals,
       other,
     );
     if (details.allocable < 0)
@@ -375,14 +488,17 @@ export async function allocateRows(
     }
     const shouldClear = details.shouldClear && details.allocable <= remaining;
     const given = Math.min(details.allocable, remaining);
-    remaining = roundTo(remaining - given, precision);
-    await knex(BTP).where('id', String(row.id)).update({
-      allocated_amount: given,
-      clearance_date: shouldClear ? details.clearanceDate : null,
-    });
+    remaining = roundTo(remaining - given, decimals);
+    await knex(BTP)
+      .where('id', String(row.id))
+      .update({
+        allocated_amount: given,
+        clearance_date: shouldClear ? details.clearanceDate : null,
+      });
     if (ref.type === BANK_TRANSACTION)
       await linkBankTransaction(knex, ref.id, id, given, precision, newId);
-    else if (shouldClear) await setClearance(knex, ref.type, ref.id, details.clearanceDate);
+    else if (shouldClear)
+      await setClearance(knex, ref.type, ref.id, details.clearanceDate);
   }
   await refreshAmounts(knex, id, precision);
 }

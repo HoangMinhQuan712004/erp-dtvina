@@ -1,6 +1,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRules } from '../documents/rules.js';
+import { DocumentError } from '../documents/values.js';
+import type { BooksSwitch } from '../features/books.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
   flag,
@@ -22,6 +24,9 @@ import { ITEM_TAX_ACCOUNT_TYPES } from './types.js';
  */
 
 type TaxKind = 'sales' | 'purchase';
+
+/** What a row made with Kế toán off is called: the account behind it is not named to anyone then. */
+const HIDDEN_ACCOUNT_DESCRIPTION = 'Thuế GTGT';
 
 const TABLES: Readonly<Record<TaxKind, string>> = {
   sales: 'salesTaxesAndChargesTemplates',
@@ -214,7 +219,10 @@ async function takeDefault(
  * default template is the only one (57 to 66) and is not disabled (80 to 82), and the rows are checked. A template with a tax
  * category is the only one of its category (`validate_for_tax_category`, B12, tax-rules.ts).
  */
-export function taxTemplateRules(kind: TaxKind): DocumentRules {
+export function taxTemplateRules(
+  kind: TaxKind,
+  books?: BooksSwitch,
+): DocumentRules {
   const reason = 'ACCOUNTING_TAX_TEMPLATE_NAME_TAKEN';
   return {
     beforeCreate: async ({ tx }, values) => {
@@ -236,7 +244,20 @@ export function taxTemplateRules(kind: TaxKind): DocumentRules {
         await takeDefault(tx, kind, id);
     },
     lines: async ({ tx }, { lines }) => {
-      if (lines?.taxes) await checkRows(tx, kind, lines.taxes);
+      if (!lines?.taxes) return;
+      // With Kế toán off nobody chooses an account: a purchase row takes the company's deductible VAT account.
+      if (kind === 'purchase' && (await books?.booksOff(tx))) {
+        const account = text(
+          (await readCompanyRow(tx)).importVatDeductibleAccount,
+        );
+        for (const row of lines.taxes) {
+          if (text(row.accountHead)) continue;
+          row.accountHead = account;
+          if (!text(row.description))
+            row.description = HIDDEN_ACCOUNT_DESCRIPTION;
+        }
+      }
+      await checkRows(tx, kind, lines.taxes);
     },
     // A disabled template must not be the default (validate_disabled, 80 to 82).
     beforeActive: async ({ tx }, { id, before, active }) => {
@@ -266,7 +287,7 @@ const ITEM_TAX_TYPES: readonly string[] = ITEM_TAX_ACCOUNT_TYPES;
  * account of an allowed type (Tax, Chargeable, Income Account, Expense Account, Expenses Included In Valuation) that no other row
  * of the template names (44 to 83). The table is required (the doctype's `reqd`). `vatKind` is the one field of erp2's own.
  */
-export function itemTaxTemplateRules(): DocumentRules {
+export function itemTaxTemplateRules(books?: BooksSwitch): DocumentRules {
   const reason = 'ACCOUNTING_ITEM_TAX_NAME_TAKEN';
   return {
     beforeCreate: async ({ tx }, values) => {
@@ -297,10 +318,16 @@ export function itemTaxTemplateRules(): DocumentRules {
           'lines.taxes',
         );
       if (!rows) return;
+      // With Kế toán off a new row is on the company's deductible VAT account, so a template holds one rate.
+      const booksOff = (await books?.booksOff(tx)) ?? false;
+      const fallback = booksOff
+        ? text((await readCompanyRow(tx)).importVatDeductibleAccount)
+        : null;
       const seen = new Set<string>();
       for (const [index, row] of rows.entries()) {
         if (flag(row.notApplicable)) row.taxRate = 0;
         const path = `lines.taxes.${index}.taxType`;
+        if (booksOff && !text(row.taxType)) row.taxType = fallback;
         const id = text(row.taxType);
         const account = id ? await readAccount(tx, id) : undefined;
         if (!account) continue;
@@ -315,6 +342,12 @@ export function itemTaxTemplateRules(): DocumentRules {
             'ACCOUNTING_ITEM_TAX_ACCOUNT_TYPE',
             `Item Tax Row ${index + 1} must have an account of type Tax, Chargeable, Income Account, Expense Account or Expenses Included In Valuation.`,
             path,
+          );
+        if (seen.has(account.id) && booksOff)
+          throw new DocumentError(
+            'PURCHASING_ITEM_TAX_ONE_RATE',
+            'A tax template takes one tax rate here.',
+            'lines.taxes',
           );
         if (seen.has(account.id))
           throw new AccountingError(

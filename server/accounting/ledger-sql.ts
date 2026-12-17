@@ -96,6 +96,7 @@ export function glRow(values: {
     readonly dueDate: string | null;
     readonly financeBook: string | null;
     readonly postingDate?: string | null;
+    readonly bankAccount?: string | null;
   };
   readonly postingDate: string;
   readonly fiscalYear: string | null;
@@ -119,6 +120,7 @@ export function glRow(values: {
     debit: line.debit,
     credit: line.credit,
     account_currency: line.accountCurrency,
+    bank_account: line.bankAccount ?? null,
     debit_in_account_currency: line.debitInAccountCurrency,
     credit_in_account_currency: line.creditInAccountCurrency,
     against: line.against,

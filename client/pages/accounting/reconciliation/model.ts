@@ -14,6 +14,7 @@ export interface PaymentRow {
   readonly postingDate: string | null;
   readonly isAdvance: boolean;
   readonly amount: number;
+  readonly currency?: string | null;
   readonly costCenter: string | null;
   readonly remarks: string | null;
 }
@@ -26,6 +27,7 @@ export interface InvoiceRow {
   readonly dueDate: string | null;
   readonly amount: number;
   readonly outstandingAmount: number;
+  readonly currency?: string | null;
   readonly costCenter: string | null;
 }
 

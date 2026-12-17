@@ -3,10 +3,12 @@ import type { Knex } from 'knex';
 
 import { docKey } from '../documents/registry.js';
 import { lockEntries } from '../process/progress.js';
+import { readCompany } from './company.js';
+import { advanceRevaluation } from './debt-currency.js';
 import { AccountingError } from './errors.js';
 import { newId } from './ledger-sql.js';
 import { JOURNAL_TYPE } from './journal-types.js';
-import { numberOf, roundTo } from './posting-math.js';
+import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import type { PostingService } from './posting.js';
 import { dateText, text } from './records.js';
 
@@ -42,6 +44,8 @@ export interface OpenJournalLine {
   readonly amount: number;
   readonly isAdvance: boolean;
   readonly costCenter: string | null;
+  /** The line's own currency (null on a line of before currencies were kept): the company's. */
+  readonly currency: string | null;
 }
 
 /** The open lines of one party on one account, oldest entry first. */
@@ -52,6 +56,8 @@ export async function openJournalLines(
     readonly party: string;
     readonly account: string;
     readonly advanceOnly?: boolean;
+    /** Only the lines in this currency: an advance pays a debt of its own currency. */
+    readonly currency?: string | null;
     readonly from?: string | null;
     readonly to?: string | null;
     readonly costCenter?: string | null;
@@ -78,6 +84,7 @@ export async function openJournalLines(
       'l.reference_type',
       'l.is_advance',
       'l.cost_center',
+      'l.account_currency',
     )
     .where('e.status', 'approved')
     .where('e.posting_status', 'posted')
@@ -106,6 +113,11 @@ export async function openJournalLines(
   const out: OpenJournalLine[] = [];
   for (const row of rows) {
     if (!isOpenReference(text(row.reference_type))) continue;
+    if (
+      input.currency &&
+      (text(row.account_currency) ?? input.currency) !== input.currency
+    )
+      continue;
     const amount =
       input.partyType === 'customer'
         ? numberOf(row.credit) - numberOf(row.debit)
@@ -120,6 +132,7 @@ export async function openJournalLines(
       amount,
       isAdvance: text(row.is_advance) === 'yes',
       costCenter: text(row.cost_center),
+      currency: text(row.account_currency),
     });
     if (input.limit && out.length >= input.limit) break;
   }
@@ -127,13 +140,27 @@ export async function openJournalLines(
 }
 
 const fail = (
-  reason: 'ACCOUNTING_RECON_ENTRY_MODIFIED' | 'ACCOUNTING_RECON_SOURCE_NOT_FOUND',
+  reason:
+    'ACCOUNTING_RECON_ENTRY_MODIFIED' | 'ACCOUNTING_RECON_SOURCE_NOT_FOUND',
   message: string,
   field?: string,
   metadata?: Readonly<Record<string, unknown>>,
 ): never => {
   throw new AccountingError(reason, message, field, metadata);
 };
+
+/** What giving a part of a journal advance to a voucher leaves to book as an exchange gain or loss. */
+export interface AdvanceDifference {
+  /** The line of the entry that now names the voucher. */
+  readonly lineId: string;
+  /** Company currency: the debt's value of the part less the advance's own. */
+  readonly difference: number;
+  /** Company currency: what revaluations added to the part, to move onto the voucher. */
+  readonly revalued: number;
+  readonly currency: string;
+  readonly costCenter: string | null;
+  readonly project: string | null;
+}
 
 /**
  * Gives `amount` of one line of an approved journal entry to a voucher. The entry is locked first; the line must still be open and
@@ -151,11 +178,16 @@ export async function splitJournalLine(
     readonly precision: number;
     /** What the person saw as left on the line; the check is skipped without it. */
     readonly seen?: number | null;
-    readonly party: { readonly type: 'customer' | 'supplier'; readonly id: string };
+    readonly party: {
+      readonly type: 'customer' | 'supplier';
+      readonly id: string;
+    };
     readonly account: string;
     readonly field: string;
+    /** The rate the named voucher carries this part of its debt at (another currency than the company's). */
+    readonly bookedRate: number;
   },
-): Promise<void> {
+): Promise<AdvanceDifference> {
   await lockEntries(tx, [docKey(JOURNAL_TYPE, input.entryId)]);
   const knex = await tx.client<Knex>();
   const entry = (await knex('journal_entries')
@@ -180,8 +212,12 @@ export async function splitJournalLine(
       input.field,
     );
   const customer = input.party.type === 'customer';
-  const own = customer ? 'credit_in_account_currency' : 'debit_in_account_currency';
-  const other = customer ? 'debit_in_account_currency' : 'credit_in_account_currency';
+  const own = customer
+    ? 'credit_in_account_currency'
+    : 'debit_in_account_currency';
+  const other = customer
+    ? 'debit_in_account_currency'
+    : 'credit_in_account_currency';
   const left = numberOf(line[own]) - numberOf(line[other]);
   if (
     text(line.party_type) !== input.party.type ||
@@ -203,6 +239,43 @@ export async function splitJournalLine(
   const rest = round(left - input.amount);
   const side = customer ? 'credit' : 'debit';
   const sideAccount = `${side}_in_account_currency`;
+  // `make_exchange_gain_loss_journal` of a journal advance: what the debt is carried at less what the advance was booked at.
+  const company = (await readCompany(tx)).defaultCurrency;
+  const currency = text(line.account_currency) ?? company;
+  const digits = precisionOf(company);
+  const revalued =
+    currency === company
+      ? 0
+      : await advanceRevaluation(
+          tx,
+          {
+            type: JOURNAL_TYPE,
+            id: input.entryId,
+            account: input.account,
+            party: input.party.id,
+            currency,
+          },
+          input.amount,
+          company,
+        );
+  const difference =
+    currency === company
+      ? 0
+      : roundTo(
+          roundTo(input.amount * input.bookedRate, digits) -
+            roundTo(input.amount * rate, digits) -
+            revalued,
+          digits,
+        );
+  const taken = rest > 0 ? newId() : input.lineId;
+  const made = {
+    lineId: taken,
+    difference,
+    revalued,
+    currency,
+    costCenter: text(line.cost_center),
+    project: text(line.project),
+  };
   const wasOrder = ORDERS.has(text(line.reference_type) ?? '');
   const naming = {
     reference_type: input.referenceType,
@@ -219,10 +292,13 @@ export async function splitJournalLine(
     await knex(JOURNAL_LINES_TABLE)
       .where('id', input.lineId)
       .update({ [sideAccount]: rest, [side]: round(rest * rate) });
-    const last = lines.reduce((max, item) => Math.max(max, numberOf(item.sort)), 0);
+    const last = lines.reduce(
+      (max, item) => Math.max(max, numberOf(item.sort)),
+      0,
+    );
     await knex(JOURNAL_LINES_TABLE).insert({
       ...line,
-      id: newId(),
+      id: taken,
       sort: last + 1,
       [sideAccount]: input.amount,
       [side]: round(input.amount * rate),
@@ -241,6 +317,7 @@ export async function splitJournalLine(
     type: JOURNAL_TYPE,
     id: input.entryId,
   });
+  return made;
 }
 
 /**

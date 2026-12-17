@@ -197,10 +197,27 @@ export function usePaymentEngine({
       const values: Record<string, string> = {};
       let currencyChanged = false;
       for (const field of fields) {
-        const id = draftRef.current.values[field];
+        const held = draftRef.current.values;
+        const id = held[field];
         const found = id ? await record('account', id) : undefined;
         values[`${field}AccountType`] = text(found?.accountType);
-        const code = id ? text(found?.accountCurrency) || COMPANY_CURRENCY : '';
+        // An account kept in the company's currency takes the debt's on the party side, the bank account's on the money side.
+        const declared = text(found?.accountCurrency);
+        let code = id ? declared || COMPANY_CURRENCY : '';
+        if (id && code === COMPANY_CURRENCY) {
+          if (field === sidesOf(held.paymentType).party)
+            code = held.partyCurrency || COMPANY_CURRENCY;
+          else {
+            const bankId =
+              held.paymentType === 'internalTransfer'
+                ? held[`${field}BankAccount`]
+                : held.bankAccount;
+            const bank = bankId
+              ? await record('bankAccount', bankId)
+              : undefined;
+            code = text(bank?.currency) || COMPANY_CURRENCY;
+          }
+        }
         if (code !== (draftRef.current.values[`${field}AccountCurrency`] ?? ''))
           currencyChanged = true;
         values[`${field}AccountCurrency`] = code;
@@ -259,6 +276,7 @@ export function usePaymentEngine({
         ],
       );
       const values: Record<string, string> = {
+        partyCurrency: '',
         partyName: text(found.name),
         partyBankAccount: '',
       };
@@ -354,6 +372,7 @@ export function usePaymentEngine({
             partyType: '',
             party: '',
             partyName: '',
+            partyCurrency: '',
             partyBankAccount: '',
             paidFrom: '',
             paidTo: '',
@@ -455,8 +474,18 @@ export function usePaymentEngine({
       if (changed('party')) void fillParty(values.party);
       if (changed('modeOfPayment')) void fillMode(values.modeOfPayment);
       if (changed('bankAccount')) void fillBank(values.bankAccount);
-      const moved = (['paidFrom', 'paidTo'] as const).filter(changed);
-      if (moved.length) void fillAccountTypes(moved);
+      const moved = new Set((['paidFrom', 'paidTo'] as const).filter(changed));
+      if (changed('partyCurrency')) {
+        const side = sidesOf(values.paymentType).party;
+        if (side) moved.add(side);
+      }
+      for (const side of ['paidFrom', 'paidTo'] as const)
+        if (changed(`${side}BankAccount`)) moved.add(side);
+      if (changed('bankAccount')) {
+        const side = sidesOf(values.paymentType).money[0];
+        if (side) moved.add(side);
+      }
+      if (moved.size) void fillAccountTypes([...moved]);
       if (changed('salesTaxesAndChargesTemplate'))
         void fillTaxes(
           'salesTaxesAndChargesTemplate',

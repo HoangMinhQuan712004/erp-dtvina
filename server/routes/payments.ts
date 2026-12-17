@@ -87,152 +87,173 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
 
-    router.get(
-      '/accounting/invoices/:type/:id/advances',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'The advances an invoice can take',
-        description:
-          'The approved payments of the invoice\'s party with an unallocated amount (and the lines of approved journal entries marked as an advance and naming no voucher, `referenceType: journalEntry`), of the kind that pays this invoice (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice\'s receivable or payable account, oldest first. Each is `{ referenceType, referenceRow, id, number, postingDate, remarks, unallocatedAmount }`. Needs view on the invoice type and a right to read the invoice.',
-        operationId: 'listInvoiceAdvances',
-        responses: { '200': dataResponse(AdvancesSchema), ...errors },
-      }),
-      apiValidator('param', Params),
-      async (context) => {
-        const { type, id } = context.req.valid('param');
-        const caller = callerOf(context);
-        const registered = app.container
-          .resolve(documentRegistryToken)
-          .get(type);
-        if (!registered)
-          throw new ApiError({
-            status: 'NOT_FOUND',
-            reason: 'TYPE_NOT_FOUND',
-            domain: 'accounting',
-            message: `The document type ${type} is not registered.`,
-          });
-        const decision = await authzOf(context).authorize({
-          resource: { type: 'composite', id: registered.compositeId },
-          action: 'view',
-        });
-        if (decision.effect === 'deny')
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            reason: 'ACTION_DENIED',
-            domain: 'accounting',
-            message: `You may not view ${type}.`,
-          });
-        // Reading the invoice is the check of the person's record scope.
-        await translate(() =>
-          app.container.resolve(documentServiceToken).get(caller, type, id),
-        );
-        const spec = specOfType(type);
-        const connection = app.container
-          .resolve(databaseManagerToken)
-          .connection();
-        const invoice = spec
-          ? await storedInvoice(connection, spec, id)
-          : undefined;
-        if (!spec || !invoice)
-          throw new ApiError({
-            status: 'NOT_FOUND',
-            reason: 'RECORD_NOT_FOUND',
-            domain: 'accounting',
-            message: `The invoice ${id} does not exist.`,
-          });
-        const party = text(invoice[spec.party]);
-        const account = text(invoice[spec.accountField]);
-        const data =
-          party && account
-            ? await advanceEntries(connection, spec, party, account, {
-                onlyAllocated: flag(invoice.onlyIncludeAllocatedPayments),
-              })
-            : [];
-        return context.json({ data });
-      },
-    );
-
-    router.post(
-      '/accounting/invoices/purchaseInvoice/:id/hold',
-      auth.required(),
-      authz.middleware(),
-      describeRoute({
-        tags,
-        summary: 'Hold a purchase invoice from payment, or release it',
-        description:
-          'Puts an approved purchase invoice that is not a return and still has something owed on hold (`block_invoice`), until `releaseDate` (after today; none holds it until someone releases it) with a `holdComment`, or releases it (`onHold: false`, `unblock_invoice`). `changeRelease: true` on an invoice already held moves only the date (`change_release_date`, 400 `ACCOUNTING_PI_HOLD_NOT_HELD` when it is not held). An approved invoice is not edited, so the hold is its own write. 400 `ACCOUNTING_PI_HOLD_*` (`HOLD_RELEASE_DATE` names `releaseDate`, the others `onHold`). Needs update on the purchase invoice type and a right to read this invoice.' +
-          RECEIPT_NOTE,
-        operationId: 'holdPurchaseInvoice',
-        responses: {
-          '200': dataResponse(z.object({ id: z.string() })),
-          '409': apiErrorResponse(409),
-          ...errors,
-        },
-      }),
-      apiValidator('param', HoldParams),
-      apiValidator('json', HoldBody),
-      async (context) => {
-        const { id } = context.req.valid('param');
-        const body = context.req.valid('json');
-        const caller = callerOf(context);
-        const registered = app.container
-          .resolve(documentRegistryToken)
-          .get('purchaseInvoice');
-        if (!registered)
-          throw new ApiError({
-            status: 'NOT_FOUND',
-            reason: 'TYPE_NOT_FOUND',
-            domain: 'accounting',
-            message: 'The document type purchaseInvoice is not registered.',
-          });
-        const may = async () => {
+    for (const purchasing of [false, true]) {
+      const base = purchasing
+        ? 'purchasing/invoices'
+        : 'accounting/invoices/:type';
+      const holdPath = purchasing
+        ? '/purchasing/invoices/:id/hold'
+        : '/accounting/invoices/purchaseInvoice/:id/hold';
+      router.get(
+        `/${base}/:id/advances`,
+        auth.required(),
+        authz.middleware(),
+        describeRoute({
+          tags,
+          summary: 'The advances an invoice can take',
+          description:
+            "The approved payments of the invoice's party with an unallocated amount (and the lines of approved journal entries marked as an advance and naming no voucher, `referenceType: journalEntry`), of the kind that pays this invoice (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice's receivable or payable account, oldest first. Each is `{ referenceType, referenceRow, id, number, postingDate, remarks, unallocatedAmount }`. Needs view on the invoice type and a right to read the invoice.",
+          operationId: purchasing
+            ? 'listPurchasingInvoiceAdvances'
+            : 'listInvoiceAdvances',
+          responses: { '200': dataResponse(AdvancesSchema), ...errors },
+        }),
+        apiValidator('param', purchasing ? HoldParams : Params),
+        async (context) => {
+          const params = context.req.valid('param') as {
+            type?: string;
+            id: string;
+          };
+          const id = params.id;
+          // The Purchasing path serves the purchase invoice alone.
+          const type = purchasing ? 'purchaseInvoice' : (params.type ?? '');
+          const caller = callerOf(context);
+          const registered = app.container
+            .resolve(documentRegistryToken)
+            .get(type);
+          if (!registered)
+            throw new ApiError({
+              status: 'NOT_FOUND',
+              reason: 'TYPE_NOT_FOUND',
+              domain: 'accounting',
+              message: `The document type ${type} is not registered.`,
+            });
           const decision = await authzOf(context).authorize({
             resource: { type: 'composite', id: registered.compositeId },
-            action: 'update',
+            action: 'view',
           });
           if (decision.effect === 'deny')
             throw new ApiError({
               status: 'PERMISSION_DENIED',
               reason: 'ACTION_DENIED',
               domain: 'accounting',
-              message: 'You may not update purchaseInvoice.',
+              message: `You may not view ${type}.`,
             });
-        };
-        await may();
-        // Reading the invoice is the check of the person's record scope.
-        await translate(() =>
-          app.container.resolve(documentServiceToken).get(caller, 'purchaseInvoice', id),
-        );
-        const receipt = operationReceipt(context, app.appName, caller.userId);
-        const connection = app.container
-          .resolve(databaseManagerToken)
-          .connection();
-        await translate(() =>
-          transactionUnder(
-            connection,
-            receiptCall(receipt, {
-              operation: `accounting.purchaseInvoice.hold:${id}`,
-              input: body,
-              authorize: may,
-            }),
-            (tx) =>
-              setPurchaseHold(
-                tx,
-                id,
-                body,
-                undefined,
-                app.container.has(auditServiceToken)
-                  ? app.container.resolve(auditServiceToken)
-                  : undefined,
-              ),
-          ),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data: { id } });
-      },
-    );
+          // Reading the invoice is the check of the person's record scope.
+          await translate(() =>
+            app.container.resolve(documentServiceToken).get(caller, type, id),
+          );
+          const spec = specOfType(type);
+          const connection = app.container
+            .resolve(databaseManagerToken)
+            .connection();
+          const invoice = spec
+            ? await storedInvoice(connection, spec, id)
+            : undefined;
+          if (!spec || !invoice)
+            throw new ApiError({
+              status: 'NOT_FOUND',
+              reason: 'RECORD_NOT_FOUND',
+              domain: 'accounting',
+              message: `The invoice ${id} does not exist.`,
+            });
+          const party = text(invoice[spec.party]);
+          const account = text(invoice[spec.accountField]);
+          const data =
+            party && account
+              ? await advanceEntries(connection, spec, party, account, {
+                  onlyAllocated: flag(invoice.onlyIncludeAllocatedPayments),
+                  currency: text(invoice.partyAccountCurrency),
+                })
+              : [];
+          return context.json({ data });
+        },
+      );
+
+      router.post(
+        holdPath,
+        auth.required(),
+        authz.middleware(),
+        describeRoute({
+          tags,
+          summary: 'Hold a purchase invoice from payment, or release it',
+          description:
+            'Puts an approved purchase invoice that is not a return and still has something owed on hold (`block_invoice`), until `releaseDate` (after today; none holds it until someone releases it) with a `holdComment`, or releases it (`onHold: false`, `unblock_invoice`). `changeRelease: true` on an invoice already held moves only the date (`change_release_date`, 400 `ACCOUNTING_PI_HOLD_NOT_HELD` when it is not held). An approved invoice is not edited, so the hold is its own write. 400 `ACCOUNTING_PI_HOLD_*` (`HOLD_RELEASE_DATE` names `releaseDate`, the others `onHold`). Needs update on the purchase invoice type and a right to read this invoice.' +
+            RECEIPT_NOTE,
+          operationId: purchasing
+            ? 'holdPurchasingInvoice'
+            : 'holdPurchaseInvoice',
+          responses: {
+            '200': dataResponse(z.object({ id: z.string() })),
+            '409': apiErrorResponse(409),
+            ...errors,
+          },
+        }),
+        apiValidator('param', HoldParams),
+        apiValidator('json', HoldBody),
+        async (context) => {
+          const { id } = context.req.valid('param');
+          const body = context.req.valid('json');
+          const caller = callerOf(context);
+          const registered = app.container
+            .resolve(documentRegistryToken)
+            .get('purchaseInvoice');
+          if (!registered)
+            throw new ApiError({
+              status: 'NOT_FOUND',
+              reason: 'TYPE_NOT_FOUND',
+              domain: 'accounting',
+              message: 'The document type purchaseInvoice is not registered.',
+            });
+          const may = async () => {
+            const decision = await authzOf(context).authorize({
+              resource: { type: 'composite', id: registered.compositeId },
+              action: 'update',
+            });
+            if (decision.effect === 'deny')
+              throw new ApiError({
+                status: 'PERMISSION_DENIED',
+                reason: 'ACTION_DENIED',
+                domain: 'accounting',
+                message: 'You may not update purchaseInvoice.',
+              });
+          };
+          await may();
+          // Reading the invoice is the check of the person's record scope.
+          await translate(() =>
+            app.container
+              .resolve(documentServiceToken)
+              .get(caller, 'purchaseInvoice', id),
+          );
+          const receipt = operationReceipt(context, app.appName, caller.userId);
+          const connection = app.container
+            .resolve(databaseManagerToken)
+            .connection();
+          await translate(() =>
+            transactionUnder(
+              connection,
+              receiptCall(receipt, {
+                operation: `accounting.purchaseInvoice.hold:${id}`,
+                input: body,
+                authorize: may,
+              }),
+              (tx) =>
+                setPurchaseHold(
+                  tx,
+                  id,
+                  body,
+                  undefined,
+                  app.container.has(auditServiceToken)
+                    ? app.container.resolve(auditServiceToken)
+                    : undefined,
+                ),
+            ),
+          );
+          markReplayed(context, receipt);
+          return context.json({ data: { id } });
+        },
+      );
+    }
 
     return router;
   });

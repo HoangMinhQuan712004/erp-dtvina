@@ -63,7 +63,7 @@ function CreateHead({
       <HeadTile icon={ALLOCATION_ICON} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
         <p className='text-xs text-muted-foreground'>{eyebrow}</p>
-        <h2 className='font-heading text-lg font-semibold break-words'>
+        <h2 className='font-heading text-xl font-semibold break-words'>
           {title}
         </h2>
       </div>

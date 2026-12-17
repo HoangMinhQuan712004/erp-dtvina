@@ -99,7 +99,12 @@ const field = (
   definition: Omit<DocumentFieldDefinition, 'title'>,
 ): DocumentFieldDefinition => ({ ...definition, title: `${P}.fields.${name}` });
 const link = (name: string, catalogKey: string, extra = {}) =>
-  field(name, { type: 'catalog', catalog: catalogKey, filterable: true, ...extra });
+  field(name, {
+    type: 'catalog',
+    catalog: catalogKey,
+    filterable: true,
+    ...extra,
+  });
 
 /** process_payment_reconciliation.json. `company` is not a column (one company); `amended_from` is Frappe's own. */
 export function createProcessPaymentReconciliationType(
@@ -192,7 +197,11 @@ export function processReconciliationRules(): DocumentRules {
           .where('id', '=', party)
           .executeTakeFirst<Row>();
         if (!found)
-          refuse('ACCOUNTING_AUTORECON_PARTY', 'The party does not exist.', 'party');
+          refuse(
+            'ACCOUNTING_AUTORECON_PARTY',
+            'The party does not exist.',
+            'party',
+          );
       }
       if (!text(header.receivablePayableAccount) && partyType) {
         const company = await readCompany(context.tx);
@@ -212,7 +221,8 @@ export function processReconciliationRules(): DocumentRules {
           !account ||
           account.isGroup ||
           !account.active ||
-          account.accountType !== (partyType === 'supplier' ? 'payable' : 'receivable')
+          account.accountType !==
+            (partyType === 'supplier' ? 'payable' : 'receivable')
         )
           refuse(
             'ACCOUNTING_AUTORECON_ACCOUNT',
@@ -301,25 +311,26 @@ export class AutoReconcileService {
    */
   async onStep(
     tx: DatabaseConnection,
-    step: { readonly id: string; readonly transition: string; readonly to: string },
+    step: {
+      readonly id: string;
+      readonly transition: string;
+      readonly to: string;
+    },
   ): Promise<void> {
     const knex = await tx.client<Knex>();
     if (step.transition === 'cancel') {
       const current = (await knex(TABLE).where('id', step.id).first()) as
-        | Row
-        | undefined;
+        Row | undefined;
       if (text(current?.reconciliation_status) === 'running')
         refuse(
           'ACCOUNTING_AUTORECON_RUNNING',
           'The reconciliation is running: pause it before cancelling.',
         );
-      await knex(TABLE)
-        .where('id', step.id)
-        .update({
-          reconciliation_status: 'cancelled',
-          run_token: null,
-          run_claimed_at: null,
-        });
+      await knex(TABLE).where('id', step.id).update({
+        reconciliation_status: 'cancelled',
+        run_token: null,
+        run_claimed_at: null,
+      });
       await knex(LOGS)
         .where('process_pr', step.id)
         .update({ status: 'cancelled', updated_at: this.now() });
@@ -352,7 +363,10 @@ export class AutoReconcileService {
       );
     const knex = await this.connection.client<Knex>();
     const doc = (await knex(TABLE).where('id', id).first()) as Row | undefined;
-    if (!doc) throw new Error(`The process payment reconciliation ${id} does not exist.`);
+    if (!doc)
+      throw new Error(
+        `The process payment reconciliation ${id} does not exist.`,
+      );
     if (text(doc.status) !== 'approved')
       refuse(
         'ACCOUNTING_AUTORECON_NOT_APPROVED',
@@ -360,9 +374,11 @@ export class AutoReconcileService {
       );
     const state = text(doc.reconciliation_status);
     if (state === 'paused') {
-      await knex(TABLE)
-        .where({ id, reconciliation_status: 'paused' })
-        .update({ reconciliation_status: 'running', run_token: null, run_claimed_at: null });
+      await knex(TABLE).where({ id, reconciliation_status: 'paused' }).update({
+        reconciliation_status: 'running',
+        run_token: null,
+        run_claimed_at: null,
+      });
       await knex(LOGS)
         .where({ process_pr: id, status: 'paused' })
         .update({ status: 'running', updated_at: this.now() });
@@ -378,9 +394,15 @@ export class AutoReconcileService {
   async pause(id: string): Promise<string> {
     const knex = await this.connection.client<Knex>();
     const doc = (await knex(TABLE).where('id', id).first()) as Row | undefined;
-    if (!doc) throw new Error(`The process payment reconciliation ${id} does not exist.`);
+    if (!doc)
+      throw new Error(
+        `The process payment reconciliation ${id} does not exist.`,
+      );
     const state = text(doc.reconciliation_status);
-    if (text(doc.status) !== 'approved' || (state !== 'queued' && state !== 'running'))
+    if (
+      text(doc.status) !== 'approved' ||
+      (state !== 'queued' && state !== 'running')
+    )
       refuse(
         'ACCOUNTING_AUTORECON_NOT_PAUSABLE',
         'Only a queued or running process can be paused.',
@@ -400,8 +422,12 @@ export class AutoReconcileService {
   async progress(id: string): Promise<ProgressView> {
     const knex = await this.connection.client<Knex>();
     const doc = (await knex(TABLE).where('id', id).first()) as Row | undefined;
-    if (!doc) throw new Error(`The process payment reconciliation ${id} does not exist.`);
-    const log = (await knex(LOGS).where('process_pr', id).first()) as Row | undefined;
+    if (!doc)
+      throw new Error(
+        `The process payment reconciliation ${id} does not exist.`,
+      );
+    const log = (await knex(LOGS).where('process_pr', id).first()) as
+      Row | undefined;
     return {
       status: text(doc.reconciliation_status) ?? 'draft',
       logStatus: text(log?.status),
@@ -494,7 +520,9 @@ export class AutoReconcileService {
       .whereIn('reconciliation_status', ['running', 'paused'])
       .select('party_type', 'party', 'receivable_payable_account');
     const key = (row: Row) =>
-      [row.party_type, row.party, row.receivable_payable_account].join('\u0000');
+      [row.party_type, row.party, row.receivable_payable_account].join(
+        '\u0000',
+      );
     const taken = new Set(busy.map(key));
     const unique = new Set<string>();
     const chosen: string[] = [];
@@ -540,7 +568,9 @@ export class AutoReconcileService {
 
   private async statusOf(id: string): Promise<string> {
     const knex = await this.connection.client<Knex>();
-    const row = await knex<Row>(TABLE).where('id', id).first('reconciliation_status');
+    const row = await knex<Row>(TABLE)
+      .where('id', id)
+      .first('reconciliation_status');
     return text(row?.reconciliation_status) ?? '';
   }
 
@@ -622,7 +652,10 @@ export class AutoReconcileService {
         log = (await knex(LOGS).where('id', String(log.id)).first()) as Row;
       }
     } catch (error) {
-      return this.fail(id, error instanceof Error ? (error.stack ?? error.message) : String(error));
+      return this.fail(
+        id,
+        error instanceof Error ? (error.stack ?? error.message) : String(error),
+      );
     }
     for (;;) {
       const state = await this.statusOf(id);
@@ -637,7 +670,8 @@ export class AutoReconcileService {
 
   private async ensureLog(id: string): Promise<Row> {
     const knex = await this.connection.client<Knex>();
-    const found = (await knex(LOGS).where('process_pr', id).first()) as Row | undefined;
+    const found = (await knex(LOGS).where('process_pr', id).first()) as
+      Row | undefined;
     if (found) return found;
     const now = this.now();
     try {
@@ -659,7 +693,11 @@ export class AutoReconcileService {
   }
 
   /** `fetch_and_allocate`: the party's entries, FIFO, written as the log's allocations in one transaction. */
-  private async allocate(caller: DocumentCaller, doc: Row, log: Row): Promise<void> {
+  private async allocate(
+    caller: DocumentCaller,
+    doc: Row,
+    log: Row,
+  ): Promise<void> {
     void caller;
     const company = await readCompany(this.connection);
     const { payments, invoices } = await this.deps
@@ -667,7 +705,11 @@ export class AutoReconcileService {
       .unreconciled(this.queryOf(doc));
     const pairs: AllocationInput[] =
       payments.length && invoices.length
-        ? allocateEntries(payments, invoices, precisionOf(company.defaultCurrency))
+        ? allocateEntries(
+            payments,
+            invoices,
+            precisionOf(company.defaultCurrency),
+          )
         : [];
     const byPayment = new Map(
       payments.map((payment) => [
@@ -677,7 +719,9 @@ export class AutoReconcileService {
     );
     await this.connection.transaction(async (tx) => {
       const knex = await tx.client<Knex>();
-      const fresh = (await knex(LOGS).where('id', String(log.id)).first()) as Row;
+      const fresh = (await knex(LOGS)
+        .where('id', String(log.id))
+        .first()) as Row;
       if (flag(fresh.allocated)) return;
       for (const [index, pair] of pairs.entries()) {
         const source = byPayment.get(
@@ -698,20 +742,18 @@ export class AutoReconcileService {
           is_advance: source?.isAdvance ?? false,
           difference_amount: 0,
           exchange_rate: 1,
-          currency: company.defaultCurrency,
+          currency: source?.currency ?? company.defaultCurrency,
           reconciled: false,
           cost_center: pair.costCenter ?? null,
           attempts: 0,
         });
       }
-      await knex(LOGS)
-        .where('id', String(log.id))
-        .update({
-          allocated: true,
-          total_allocations: pairs.length,
-          reconciled_entries: 0,
-          updated_at: this.now(),
-        });
+      await knex(LOGS).where('id', String(log.id)).update({
+        allocated: true,
+        total_allocations: pairs.length,
+        reconciled_entries: 0,
+        updated_at: this.now(),
+      });
     });
   }
 
@@ -750,14 +792,19 @@ export class AutoReconcileService {
         receivablePayableAccount: String(doc.receivable_payable_account),
         defaultAdvanceAccount: text(doc.default_advance_account),
         allocations: batch.map((row) => ({
-          referenceType: String(row.reference_type) as AllocationInput['referenceType'],
+          referenceType: String(
+            row.reference_type,
+          ) as AllocationInput['referenceType'],
           referenceName: String(row.reference_name),
           referenceRow: text(row.reference_row),
-          invoiceType: String(row.invoice_type) as AllocationInput['invoiceType'],
+          invoiceType: String(
+            row.invoice_type,
+          ) as AllocationInput['invoiceType'],
           invoiceNumber: String(row.invoice_number),
           allocatedAmount: Number(row.allocated_amount),
           unreconciledAmount:
-            row.unreconciled_amount === null || row.unreconciled_amount === undefined
+            row.unreconciled_amount === null ||
+            row.unreconciled_amount === undefined
               ? null
               : Number(row.unreconciled_amount),
           costCenter: text(row.cost_center),
@@ -768,7 +815,10 @@ export class AutoReconcileService {
         error instanceof Error ? (error.stack ?? error.message) : String(error);
       await knex(ALLOCATIONS)
         .whereIn('id', ids)
-        .update({ attempts: knex.raw('attempts + 1'), last_error: message.slice(0, 4000) });
+        .update({
+          attempts: knex.raw('attempts + 1'),
+          last_error: message.slice(0, 4000),
+        });
       await this.writeError(
         String(doc.id),
         String(log.id),
@@ -776,7 +826,9 @@ export class AutoReconcileService {
       );
       return;
     }
-    await knex(ALLOCATIONS).whereIn('id', ids).update({ reconciled: true, last_error: null });
+    await knex(ALLOCATIONS)
+      .whereIn('id', ids)
+      .update({ reconciled: true, last_error: null });
     const done = (await knex(ALLOCATIONS)
       .where({ document_id: String(log.id), reconciled: true })
       .count({ n: '*' })
@@ -786,7 +838,11 @@ export class AutoReconcileService {
       .update({ reconciled_entries: Number(done.n), updated_at: this.now() });
   }
 
-  private async writeError(id: string, logId: string, message: string): Promise<void> {
+  private async writeError(
+    id: string,
+    logId: string,
+    message: string,
+  ): Promise<void> {
     const knex = await this.connection.client<Knex>();
     for (const [table, key, column] of [
       [TABLE, id, 'error_log'],
@@ -804,10 +860,17 @@ export class AutoReconcileService {
     const knex = await this.connection.client<Knex>();
     await knex(TABLE)
       .where('id', id)
-      .update({ reconciliation_status: 'failed', error_log: message.slice(0, 8000) });
+      .update({
+        reconciliation_status: 'failed',
+        error_log: message.slice(0, 8000),
+      });
     await knex(LOGS)
       .where('process_pr', id)
-      .update({ status: 'failed', error_log: message.slice(0, 8000), updated_at: this.now() });
+      .update({
+        status: 'failed',
+        error_log: message.slice(0, 8000),
+        updated_at: this.now(),
+      });
     return 'failed';
   }
 
@@ -821,9 +884,11 @@ export class AutoReconcileService {
     const total = Number(log.total_allocations ?? 0);
     const done = Number(log.reconciled_entries ?? 0);
     if (done === total) {
-      await knex(LOGS)
-        .where('id', logId)
-        .update({ status: 'reconciled', reconciled: true, updated_at: this.now() });
+      await knex(LOGS).where('id', logId).update({
+        status: 'reconciled',
+        reconciled: true,
+        updated_at: this.now(),
+      });
       await knex(TABLE)
         .where('id', id)
         .whereNot('reconciliation_status', 'cancelled')
@@ -840,7 +905,9 @@ export class AutoReconcileService {
     await knex(TABLE)
       .where('id', id)
       .whereNot('reconciliation_status', 'cancelled')
-      .update({ reconciliation_status: partly ? 'partiallyReconciled' : 'failed' });
+      .update({
+        reconciliation_status: partly ? 'partiallyReconciled' : 'failed',
+      });
     return partly ? 'partiallyReconciled' : 'failed';
   }
 }

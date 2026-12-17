@@ -354,8 +354,6 @@ export const settings = {
     allowStale: 'Cho dùng tỷ giá cũ',
     staleDays: 'Số ngày tỷ giá được coi là cũ',
     exchangeGainLossPostingDate: 'Ngày ghi lãi lỗ tỷ giá',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
-      'Cho hoá đơn nhiều tiền tệ trên một tài khoản đối tác',
     subscriptionGracePeriod: 'Số ngày gia hạn sau hạn thanh toán',
     subscriptionCancelAfterGrace: 'Huỷ thuê bao khi quá thời gian gia hạn',
     automaticallyProcessDeferredAccountingEntry:
@@ -380,8 +378,6 @@ export const settings = {
     staleDays:
       'Tỷ giá cũ hơn số ngày này bị bỏ qua. Nguồn tỷ giá ngoài, nếu bật, được hỏi lại.',
     exchangeGainLossPostingDate: 'Chỉ áp cho thanh toán thường.',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
-      'Cho lập hoá đơn ngoại tệ vào tài khoản phải thu, phải trả bằng tiền công ty của đối tác.',
     subscriptionGracePeriod:
       'Thuê bao thành chưa trả khi hoá đơn quá hạn quá số ngày này, từ 0 đến 365.',
     subscriptionCancelAfterGrace:
@@ -493,8 +489,6 @@ export const search = {
     allowStale: 'tỷ giá, cũ, ngoại tệ',
     staleDays: 'tỷ giá, cũ, số ngày',
     exchangeGainLossPostingDate: 'tỷ giá, lãi lỗ, ngày ghi',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
-      'ngoại tệ, tài khoản đối tác, phải thu',
     subscriptionGracePeriod: 'thuê bao, gia hạn, chưa trả, quá hạn, số ngày',
     subscriptionCancelAfterGrace: 'thuê bao, huỷ tự động, gia hạn, chưa trả',
     automaticallyProcessDeferredAccountingEntry:

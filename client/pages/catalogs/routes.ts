@@ -11,6 +11,10 @@ import {
   PURCHASE_INVOICE_ROUTE,
   SALES_INVOICE_ROUTE,
 } from '../accounting/invoices/routes.js';
+import {
+  PURCHASE_ORDER_ROUTE,
+  PURCHASE_RECEIPT_ROUTE,
+} from '../purchasing/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
 import { STOCK_REPORT_ROUTES } from '../stock/reports/routes.js';
 import {
@@ -328,7 +332,11 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
             {
               name: 'purchasingDocuments',
               navigation: { title: 'catalogs.groups.purchasingDocuments' },
-              children: [PURCHASE_INVOICE_ROUTE],
+              children: [
+                PURCHASE_ORDER_ROUTE,
+                PURCHASE_RECEIPT_ROUTE,
+                PURCHASE_INVOICE_ROUTE,
+              ],
             },
           ]
         : []),

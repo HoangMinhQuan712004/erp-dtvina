@@ -11,8 +11,11 @@ import type { ValuationMethod } from './methods.js';
  * an issue leaves at. `Specific Identification` (K1c) is the name that still waits; the interface is the place it plugs into.
  */
 
-/** A layer of the FIFO queue: `[quantity, rate]`. */
-export type QueueLayer = [number, number];
+/** A layer of the FIFO queue: `[quantity, rate]`, and the id of the receipt row it came in on when known. */
+export type QueueLayer = [number, number, string?];
+
+/** A quantity of one receipt row: what an issue took from the queue, what the receiving leg of a transfer brings. */
+export type LayerPiece = [string, number];
 
 /** What the previous live row of the pair left (`wh_data` of ERPNext): the figures after it, and the queue of a FIFO item. */
 export interface PairState {
@@ -22,7 +25,12 @@ export interface PairState {
   queue: QueueLayer[];
 }
 
-export const EMPTY_STATE = (): PairState => ({ qty: 0, value: 0, rate: 0, queue: [] });
+export const EMPTY_STATE = (): PairState => ({
+  qty: 0,
+  value: 0,
+  rate: 0,
+  queue: [],
+});
 
 /** What an entry asks of the ledger. `incomingRate` and `outgoingRate` are the rates the voucher forces (a receipt's cost, a transfer's leg). */
 export interface EntryInput {
@@ -39,6 +47,10 @@ export interface EntryInput {
   readonly finalRate?: number;
   /** `Specific Identification`: the rate of the batch the issue names (its stock value over its quantity), read by `valueRows`. */
   readonly batchRate?: number;
+  /** `FIFO`: the receipt row a receipt opens its layer for. */
+  readonly source?: string;
+  /** `FIFO`: the receipt rows the receiving leg of a transfer brings with it, one layer each at the rate of the leg. */
+  readonly pieces?: readonly LayerPiece[];
 }
 
 /** The precision the rounding uses: `flt_precision` of the quantity and the precision of the currency (k1-loi.md 8.4). */
@@ -63,6 +75,8 @@ export interface Applied {
   readonly stockValueDifference: number;
   /** The queue as the row stores it (`stockQueue`), `null` when the method keeps none. */
   readonly queue: QueueLayer[] | null;
+  /** `FIFO`: what an issue took, by receipt row. */
+  readonly consumed?: LayerPiece[];
   /** What a method that prices from a table or closes by the period adds to the row; absent for Moving Average and FIFO. */
   readonly extras?: Extras;
 }
@@ -150,9 +164,16 @@ export const movingAverage: ValuationStrategy = {
     const qty = prev.qty + actual;
     let value = qty * rate;
     if (flt(qty, context.precision.qty) !== 0)
-      rate = flt(value, context.precision.money) / flt(qty, context.precision.qty);
+      rate =
+        flt(value, context.precision.money) / flt(qty, context.precision.qty);
     value = flt(value, context.precision.money);
-    return finish({ qty, value, rate, queue: [] }, entry, prev.value, context, null);
+    return finish(
+      { qty, value, rate, queue: [] },
+      entry,
+      prev.value,
+      context,
+      null,
+    );
   },
 };
 
@@ -162,7 +183,11 @@ function removeStock(
   qty: number,
   outgoingRate: number,
   fallbackRate: () => number,
-): void {
+): LayerPiece[] {
+  const consumed: LayerPiece[] = [];
+  const took = (layer: QueueLayer, taken: number): void => {
+    if (layer[2] && taken > 0) consumed.push([layer[2], nearZero(taken)]);
+  };
   const matching = flt(outgoingRate, 9);
   let left = qty;
   while (left) {
@@ -173,6 +198,7 @@ function removeStock(
       if (found >= 0) index = found;
     }
     const layer = queue[index];
+    took(layer, Math.min(left, layer[0]));
     if (left >= layer[0]) {
       left = nearZero(left - layer[0]);
       queue.splice(index, 1);
@@ -186,24 +212,51 @@ function removeStock(
       left = 0;
     }
   }
+  return consumed;
 }
 
 /** `FIFOValuation.add_stock`: a receipt joins the last layer at the same rate, else starts one; a negative layer is paid off first. */
-function addStock(queue: QueueLayer[], qty: number, rate: number): void {
+function addStock(
+  queue: QueueLayer[],
+  qty: number,
+  rate: number,
+  source?: string,
+): void {
+  const layer = (quantity: number): QueueLayer =>
+    source ? [quantity, rate, source] : [quantity, rate];
   if (!queue.length) queue.push([0, 0]);
   const last = queue[queue.length - 1];
-  if (last[1] === rate) {
+  if (last[1] === rate && last[2] === source) {
     last[0] += qty;
   } else if (last[0] > 0) {
-    queue.push([qty, rate]);
+    queue.push(layer(qty));
   } else {
     const balance = last[0] + qty;
-    if (balance > 0) queue[queue.length - 1] = [balance, rate];
+    if (balance > 0) queue[queue.length - 1] = layer(balance);
     else last[0] = balance;
   }
 }
 
-const totals = (queue: readonly QueueLayer[]): { qty: number; value: number } => {
+/** A receipt split over the receipt rows it brings; what none of them accounts for is a layer of its own. */
+function addPieces(
+  queue: QueueLayer[],
+  qty: number,
+  rate: number,
+  pieces: readonly LayerPiece[],
+): void {
+  let left = qty;
+  for (const [source, quantity] of pieces) {
+    const take = Math.min(quantity, left);
+    if (!(take > 0)) continue;
+    addStock(queue, take, rate, source);
+    left = nearZero(left - take);
+  }
+  if (left > 0) addStock(queue, left, rate);
+}
+
+const totals = (
+  queue: readonly QueueLayer[],
+): { qty: number; value: number } => {
   let qty = 0;
   let value = 0;
   for (const [layerQty, rate] of queue) {
@@ -217,27 +270,46 @@ const totals = (queue: readonly QueueLayer[]): { qty: number; value: number } =>
 export const fifo: ValuationStrategy = {
   name: 'FIFO',
   apply(prev, entry, context) {
-    const queue: QueueLayer[] = prev.queue.map(([qty, rate]) => [qty, rate]);
+    const queue: QueueLayer[] = prev.queue.map(
+      (layer) => [...layer] as QueueLayer,
+    );
     // An item that took FIFO from the first day of a fiscal year (4.9) starts from stock a queue never saw: one layer at its average.
     if (!queue.length && prev.qty > 0) queue.push([prev.qty, prev.rate]);
     const qty = nearZero(prev.qty + entry.actualQty);
     const before = totals(queue).value;
-    if (entry.actualQty > 0) addStock(queue, entry.actualQty, entry.incomingRate);
-    else
-      removeStock(queue, Math.abs(entry.actualQty), entry.outgoingRate, context.fallbackRate);
+    let consumed: LayerPiece[] | undefined;
+    if (entry.actualQty > 0) {
+      if (entry.pieces?.length)
+        addPieces(queue, entry.actualQty, entry.incomingRate, entry.pieces);
+      else addStock(queue, entry.actualQty, entry.incomingRate, entry.source);
+    } else
+      consumed = removeStock(
+        queue,
+        Math.abs(entry.actualQty),
+        entry.outgoingRate,
+        context.fallbackRate,
+      );
     const after = totals(queue).value;
     const value = nearZero(prev.value + (after - before));
     if (!queue.length)
       queue.push([0, entry.incomingRate || entry.outgoingRate || prev.rate]);
     let rate = prev.rate;
     if (flt(qty, context.precision.qty)) rate = value / qty;
-    return finish({ qty, value, rate, queue }, entry, prev.value, context, queue);
+    const applied = finish(
+      { qty, value, rate, queue },
+      entry,
+      prev.value,
+      context,
+      queue,
+    );
+    return { ...applied, consumed };
   },
 };
 
 const isIssue = (entry: EntryInput): boolean => entry.actualQty < 0;
 /** An issue the voucher gave a rate (a return of purchase, the leg of a transfer after its source): no method changes it. */
-const isForced = (entry: EntryInput): boolean => isIssue(entry) && entry.outgoingRate > 0;
+const isForced = (entry: EntryInput): boolean =>
+  isIssue(entry) && entry.outgoingRate > 0;
 
 /** Moving Average with the issue at `outgoingRate` (what every method of K1b does; they differ in where the rate comes from). */
 function movingAt(
@@ -259,8 +331,13 @@ export const weightedAveragePeriod: ValuationStrategy = {
   apply(prev, entry, context) {
     const forced = isForced(entry);
     const final = isIssue(entry) && !forced && entry.finalRate !== undefined;
-    const applied = final ? movingAt(prev, entry, entry.finalRate, context) : movingAverage.apply(prev, entry, context);
-    return { ...applied, extras: { isProvisionalRate: isIssue(entry) && !forced && !final } };
+    const applied = final
+      ? movingAt(prev, entry, entry.finalRate, context)
+      : movingAverage.apply(prev, entry, context);
+    return {
+      ...applied,
+      extras: { isProvisionalRate: isIssue(entry) && !forced && !final },
+    };
   },
 };
 
@@ -276,13 +353,17 @@ export const retail: ValuationStrategy = {
     // An issue with a price on it is one `valueRows` priced (or priced before and kept the price on the row); an issue with a rate and no
     // price is one the voucher forced (a return of purchase).
     const priced = issue && entry.retailPrice !== undefined;
-    const rate = priced ? (entry.pricedRate ?? entry.outgoingRate) : entry.outgoingRate;
-    const applied = issue ? movingAt(prev, entry, rate, context) : movingAverage.apply(prev, entry, context);
+    const rate = priced
+      ? (entry.pricedRate ?? entry.outgoingRate)
+      : entry.outgoingRate;
+    const applied = issue
+      ? movingAt(prev, entry, rate, context)
+      : movingAverage.apply(prev, entry, context);
     return {
       ...applied,
       extras: {
         isProvisionalRate: false,
-        retailPrice: priced ? (entry.retailPrice) : null,
+        retailPrice: priced ? entry.retailPrice : null,
         outgoingRate: priced ? rate : undefined,
       },
     };
@@ -293,7 +374,10 @@ export const retail: ValuationStrategy = {
  * `Standard Cost` (S1) and `Book Rate`: the table's rate in force on the day is the provisional price of an issue, and the row keeps the
  * rate and the quantity times it (`bookValueDifference`), receipts too, for the factor of the close (3.6, 3.7).
  */
-function tabled(name: 'Standard Cost' | 'Book Rate', pricing: 'standard' | 'book'): ValuationStrategy {
+function tabled(
+  name: 'Standard Cost' | 'Book Rate',
+  pricing: 'standard' | 'book',
+): ValuationStrategy {
   return {
     name,
     pricing,
@@ -301,14 +385,25 @@ function tabled(name: 'Standard Cost' | 'Book Rate', pricing: 'standard' | 'book
       const book = entry.bookRate ?? 0;
       const forced = isForced(entry);
       const final = isIssue(entry) && !forced && entry.finalRate !== undefined;
-      const rate = forced ? entry.outgoingRate : final ? (entry.finalRate) : isIssue(entry) ? book : 0;
-      const applied = isIssue(entry) ? movingAt(prev, entry, rate, context) : movingAverage.apply(prev, entry, context);
+      const rate = forced
+        ? entry.outgoingRate
+        : final
+          ? entry.finalRate
+          : isIssue(entry)
+            ? book
+            : 0;
+      const applied = isIssue(entry)
+        ? movingAt(prev, entry, rate, context)
+        : movingAverage.apply(prev, entry, context);
       return {
         ...applied,
         extras: {
           isProvisionalRate: isIssue(entry) && !forced && !final,
           bookRate: book,
-          bookValueDifference: flt(entry.actualQty * book, context.precision.money),
+          bookValueDifference: flt(
+            entry.actualQty * book,
+            context.precision.money,
+          ),
         },
       };
     },
@@ -333,6 +428,58 @@ export const specificIdentification: ValuationStrategy = {
     };
   },
 };
+
+/**
+ * A row with no quantity that changes the value of what a pair holds (an invoice at another price, a late cost). It holds nothing when
+ * the pair has no stock, never takes the value below zero, and under FIFO goes to the layers of the receipt it is about. What it cannot
+ * hold is the difference between the amount asked and `stockValueDifference`; `settleValueGap` (`gl.ts`) enters that in the books.
+ * `batch` is the batch a Specific Identification row is of: its own quantity and value are the bounds.
+ */
+export function applyAdjustment(
+  method: string,
+  prev: PairState,
+  amount: number,
+  source: string | null,
+  context: Pick<StrategyContext, 'precision'>,
+  batch?: { readonly qty: number; readonly value: number },
+): Applied {
+  const { money, qty: places } = context.precision;
+  const queue: QueueLayer[] = prev.queue.map(
+    (layer) => [...layer] as QueueLayer,
+  );
+  const fifoRow = method === 'FIFO';
+  if (fifoRow && !queue.length && prev.qty > 0)
+    queue.push([prev.qty, prev.rate]);
+  const held = batch ?? prev;
+  let change = 0;
+  if (flt(prev.qty, places) > 0 && flt(held.qty, places) > 0) {
+    if (fifoRow) {
+      const mine = queue.filter((layer) => layer[2] === source && layer[0] > 0);
+      const quantity = mine.reduce((sum, layer) => sum + layer[0], 0);
+      const worth = mine.reduce((sum, layer) => sum + layer[0] * layer[1], 0);
+      if (quantity > 0) {
+        change = Math.max(amount, -worth);
+        for (const layer of mine)
+          layer[1] =
+            change >= 0
+              ? layer[1] + change / quantity
+              : (layer[1] * (worth + change)) / (worth || 1);
+      }
+    } else change = Math.max(amount, -Math.max(held.value, 0));
+  }
+  const value = flt(prev.value + change, money);
+  const rate =
+    change && flt(prev.qty, places) ? value / flt(prev.qty, places) : prev.rate;
+  return {
+    state: { qty: prev.qty, value, rate, queue: fifoRow ? queue : [] },
+    incomingRate: 0,
+    qtyAfter: flt(prev.qty, places),
+    valuationRate: rate,
+    stockValue: value,
+    stockValueDifference: value - prev.value,
+    queue: fifoRow ? queue : null,
+  };
+}
 
 const STRATEGIES: readonly ValuationStrategy[] = [
   specificIdentification,

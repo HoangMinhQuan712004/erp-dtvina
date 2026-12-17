@@ -34,6 +34,12 @@ export function GeneralSettingsPage({
     resource: { type: 'settings', id: companyItem },
     action: 'read',
   }).can;
+  // The default buying terms are Thiết lập mua hàng's own column of the company (server/features/company-access.ts).
+  const readsBuying = useCan({
+    resource: { type: 'settings', id: 'purchasing.settings' },
+    action: 'read',
+  }).can;
+  const readsCompany = key === 'buying' ? readsBuying : readsAccounting;
   const terms = group.companyRow;
   const form = useAccountingForm(`settings/${key}`, (draft) => draft, {
     tab: t(`generalSettings.${key}.tab`),
@@ -43,7 +49,7 @@ export function GeneralSettingsPage({
             path: 'accounting/company',
             fields: [terms],
             body: companyBody,
-            active: readsAccounting,
+            active: readsCompany,
           },
         }
       : {}),
@@ -54,6 +60,16 @@ export function GeneralSettingsPage({
   const rowFor = useGeneralRows(form, key);
   const hidden = useHiddenSettings(key);
   const { current } = form;
+  const sections = (
+    group.sections ?? [
+      {
+        key: 'all',
+        icon: group.icon,
+        tone: group.tone,
+        rows: group.rows.map((row) => row.name),
+      },
+    ]
+  ).filter((section) => section.rows.some((name) => !hidden.has(name)));
   // What other screens read of these settings (the digits of an amount, the group a new customer starts in) is read again after
   // the tab is left, so a saved change is there on the next form.
   useEffect(
@@ -68,18 +84,30 @@ export function GeneralSettingsPage({
       <FormFrame form={form}>
         {current ? (
           <SettingsLayout>
-            <SettingsGroup
-              id={`general-${key}`}
-              tone={group.tone}
-              icon={group.icon}
-              title={t(`generalSettings.${key}.tab`)}
-              description={t(`generalSettings.${key}.description`)}
-            >
-              {group.rows
-                .filter((row) => !hidden.has(row.name))
-                .map((row) => rowFor(row))}
-              {terms && readsAccounting ? companyRowFor(terms) : null}
-            </SettingsGroup>
+            {sections.map((section, index) => (
+              <SettingsGroup
+                key={section.key}
+                id={`general-${key}-${section.key}`}
+                tone={section.tone}
+                icon={section.icon}
+                title={t(
+                  group.sections
+                    ? `generalSettings.${key}.sections.${section.key}`
+                    : `generalSettings.${key}.tab`,
+                )}
+                {...(group.sections
+                  ? {}
+                  : { description: t(`generalSettings.${key}.description`) })}
+              >
+                {section.rows.map((name) => {
+                  const row = group.rows.find((item) => item.name === name);
+                  return row && !hidden.has(name) ? rowFor(row) : null;
+                })}
+                {index === sections.length - 1 && terms && readsCompany
+                  ? companyRowFor(terms)
+                  : null}
+              </SettingsGroup>
+            ))}
           </SettingsLayout>
         ) : null}
       </FormFrame>

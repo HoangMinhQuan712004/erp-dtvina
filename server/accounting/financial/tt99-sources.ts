@@ -1639,10 +1639,14 @@ export const fxRevaluation: CustomSource<z.infer<typeof fxSchema>> = {
         .knex('companies')
         .first<Record<string, unknown> | undefined>(
           'unrealized_exchange_gain_loss_account',
+          'exchange_gain_account',
+          'exchange_loss_account',
+          'exchange_gain_loss_account',
         );
-      const unrealized =
-        (company?.unrealized_exchange_gain_loss_account as string | null) ??
-        null;
+      // Every account the two journals book their result to: 515, 635, the company's own, and 413 of earlier periods.
+      const results = Object.values(company ?? {}).filter(
+        (value): value is string => typeof value === 'string' && value !== '',
+      );
       const cashJournals = env.ctx
         .knex('journal_entry_accounts as jea')
         .join('accounts as ca', 'ca.id', 'jea.account')
@@ -1669,7 +1673,7 @@ export const fxRevaluation: CustomSource<z.infer<typeof fxSchema>> = {
                 'like',
                 '635%',
               );
-              if (unrealized) this.orWhere('id', unrealized);
+              if (results.length) this.orWhereIn('id', results);
             }),
         )
         .select(

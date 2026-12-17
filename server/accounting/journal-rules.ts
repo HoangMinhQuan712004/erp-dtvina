@@ -1,8 +1,14 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import {
+  bankCurrency,
+  bookShare,
+  debtFigures,
+  orderMoney,
+} from './debt-currency.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { getExchangeRate } from './fx.js';
-import { JOURNAL_LINES } from './journal-types.js';
+import { JOURNAL_LINES, JOURNAL_LINES_COLLECTION } from './journal-types.js';
 import type {
   JournalReferences,
   ReferencedInvoice,
@@ -45,6 +51,7 @@ export interface JournalHeader {
   readonly billNo: string | null;
   readonly billDate: string | null;
   readonly payToRecdFrom: string | null;
+  readonly reversalOf?: string | null;
 }
 
 export type JournalMode = 'save' | 'post';
@@ -78,6 +85,7 @@ export function journalHeaderOf(record: Row): JournalHeader {
     billNo: text(record.billNo),
     billDate: dateText(record.billDate),
     payToRecdFrom: text(record.payToRecdFrom),
+    reversalOf: text(record.reversalOf),
   };
 }
 
@@ -120,6 +128,11 @@ const fail = (
 
 const isExchangeGainLoss = (header: JournalHeader): boolean =>
   header.voucherType === 'exchangeGainOrLoss' && header.multiCurrency;
+
+const isRevaluationOnly = (header: JournalHeader, row: Row): boolean =>
+  header.voucherType === 'exchangeRateRevaluation' &&
+  !numberOf(row.debitInAccountCurrency) &&
+  !numberOf(row.creditInAccountCurrency);
 
 interface AccountFacts {
   readonly id: string;
@@ -201,6 +214,141 @@ async function readParties(
 /** The label of an account in a sentence: "112 Tiền gửi". */
 const labelOf = (account: AccountFacts | undefined, id: string): string =>
   account ? [account.number, account.name].filter(Boolean).join(' ') : id;
+
+/** The currency of the debt a row names: the invoice's party currency, or the other entry's line. */
+async function referencedCurrency(
+  context: JournalContext,
+  row: Row,
+): Promise<string | null> {
+  const { tx, currency } = context;
+  const type = text(row.referenceType);
+  const name = text(row.referenceName);
+  if (!type || !name) return null;
+  if (type === 'salesInvoice' || type === 'purchaseInvoice') {
+    const found = await tx.query
+      .selectFrom(
+        type === 'salesInvoice' ? 'salesInvoices' : 'purchaseInvoices',
+      )
+      .select(['partyAccountCurrency', 'currency'])
+      .where('id', '=', name)
+      .executeTakeFirst<Row>();
+    return found
+      ? (text(found.partyAccountCurrency) ?? text(found.currency) ?? currency)
+      : null;
+  }
+  if (type === 'journalEntry') {
+    const line = await tx.query
+      .selectFrom(JOURNAL_LINES_COLLECTION)
+      .select(['accountCurrency'])
+      .where('documentId', '=', name)
+      .where('account', '=', text(row.account) ?? '')
+      .where('party', '=', text(row.party) ?? '')
+      .executeTakeFirst<Row>();
+    return line ? (text(line.accountCurrency) ?? currency) : null;
+  }
+  const order = await orderMoney(tx, type, name, currency);
+  return order?.currency ?? null;
+}
+
+/**
+ * The currency of a row (docs/design/ngoai-te.md, decisions 1 and 5): the account's when it is kept in a foreign one.
+ * On an account kept in the company's currency, a party row takes the currency of the debt it names, else the one chosen;
+ * a bank row that names a bank account takes the deposit's. A debt in another currency is refused.
+ */
+async function rowCurrency(
+  context: JournalContext,
+  row: Row,
+  account: AccountFacts | undefined,
+  index: number,
+): Promise<string> {
+  const { tx, currency } = context;
+  const declared = account?.accountCurrency || currency;
+  const party =
+    text(row.party) !== null &&
+    (account?.accountType === RECEIVABLE || account?.accountType === PAYABLE);
+  const owed = party ? await referencedCurrency(context, row) : null;
+  const chosen = text(row.accountCurrency);
+  const refused = (other: string): never =>
+    fail(
+      'ACCOUNTING_JE_REFERENCE_CURRENCY',
+      `The voucher named is in ${other}, the row is in another currency.`,
+      index,
+      'referenceName',
+      { currency: other },
+    );
+  if (declared !== currency) {
+    if (owed && owed !== declared) refused(owed);
+    return declared;
+  }
+  if (party) {
+    if (owed) {
+      if (chosen && chosen !== currency && chosen !== owed) refused(owed);
+      return owed;
+    }
+    return chosen ?? currency;
+  }
+  if (account?.accountType === 'bank' && text(row.bankAccount)) {
+    const bank = await bankCurrency(tx, String(row.bankAccount), currency);
+    if (bank) return bank.currency;
+  }
+  return currency;
+}
+
+/**
+ * TT99 1.2.2.a, TT133 1.3: what takes a debt off leaves the books at the value it is carried at, revaluations included;
+ * the last part takes all that is left, so both currencies come to nil.
+ */
+async function atBookValue(
+  context: JournalContext,
+  row: Row,
+  taken: Map<string, number>,
+): Promise<void> {
+  const type = text(row.referenceType);
+  const name = text(row.referenceName);
+  if (
+    !type ||
+    !name ||
+    (type !== 'salesInvoice' &&
+      type !== 'purchaseInvoice' &&
+      type !== 'journalEntry')
+  )
+    return;
+  // The side that takes off what is owed; the other one for a return, which is carried the other way round.
+  const settling =
+    row.accountType === RECEIVABLE
+      ? 'credit'
+      : row.accountType === PAYABLE
+        ? 'debit'
+        : null;
+  if (!settling) return;
+  const key = {
+    type,
+    id: name,
+    account: text(row.account),
+    party: text(row.party),
+    currency: String(row.accountCurrency),
+  };
+  const figures = await debtFigures(context.tx, key);
+  const sign = figures.amount < 0 ? -1 : 1;
+  const side = sign > 0 ? settling : settling === 'credit' ? 'debit' : 'credit';
+  const amount = numberOf(row[`${side}InAccountCurrency`]);
+  if (!(amount > 0)) return;
+  const at = Object.values(key).join('|');
+  const before = taken.get(at) ?? 0;
+  const upTo = bookShare(figures, sign * (before + amount), context.currency);
+  if (upTo === null) return;
+  taken.set(at, before + amount);
+  const share = roundTo(
+    sign *
+      (upTo -
+        (before
+          ? (bookShare(figures, sign * before, context.currency) ?? 0)
+          : 0)),
+    precisionOf(context.currency),
+  );
+  row[side] = share;
+  row.exchangeRate = roundTo(share / amount, 9);
+}
 
 /**
  * `validate` of the journal entry. Rewrites the derived columns of `rows` in place (the lines are the ones being saved, or the
@@ -378,11 +526,21 @@ export async function checkJournal(
   // `validate_multi_currency` (:714), `set_exchange_rate` (:749), `set_amounts_in_company_currency` (:736): a line on an account in
   // another currency takes its rate from the invoice it refers to, else the rate of the day (`get_exchange_rate`), unless one was typed.
   let foreign = false;
+  // How much of each debt the rows above already took, for the book value of the next (two rows may pay one invoice).
+  const taken = new Map<string, number>();
   for (const [index, row] of rows.entries()) {
     const account = accounts.get(text(row.account) ?? '');
     row.accountType = account?.accountType ?? null;
-    const accountCurrency = account?.accountCurrency || currency;
+    const accountCurrency = await rowCurrency(context, row, account, index);
     row.accountCurrency = accountCurrency;
+    // A revaluation row on a debt or a deposit carries the company's currency only: its own amount does not change.
+    if (accountCurrency !== currency && isRevaluationOnly(header, row)) {
+      foreign = true;
+      row.exchangeRate = 0;
+      row.debit = roundTo(numberOf(row.debit), precision);
+      row.credit = roundTo(numberOf(row.credit), precision);
+      continue;
+    }
     if (accountCurrency === currency) row.exchangeRate = 1;
     else if (exempt) foreign = true;
     else {
@@ -408,7 +566,9 @@ export async function checkJournal(
         if (invoiced) {
           const found = await tx.query
             .selectFrom(
-              reference === 'salesInvoice' ? 'salesInvoices' : 'purchaseInvoices',
+              reference === 'salesInvoice'
+                ? 'salesInvoices'
+                : 'purchaseInvoices',
             )
             .select(['conversionRate'])
             .where('id', '=', String(row.referenceName))
@@ -434,7 +594,10 @@ export async function checkJournal(
     }
     if (!exempt) {
       const rowPrecision = precisionOf(accountCurrency);
-      const debitIn = roundTo(numberOf(row.debitInAccountCurrency), rowPrecision);
+      const debitIn = roundTo(
+        numberOf(row.debitInAccountCurrency),
+        rowPrecision,
+      );
       const creditIn = roundTo(
         numberOf(row.creditInAccountCurrency),
         rowPrecision,
@@ -443,6 +606,8 @@ export async function checkJournal(
       row.creditInAccountCurrency = creditIn;
       row.debit = roundTo(debitIn * numberOf(row.exchangeRate), precision);
       row.credit = roundTo(creditIn * numberOf(row.exchangeRate), precision);
+      if (accountCurrency !== currency && !header.reversalOf)
+        await atBookValue(context, row, taken);
     }
   }
 
@@ -503,7 +668,9 @@ export async function checkJournal(
       const name = text(row.referenceName);
       if (!type || !name || !INVOICES.has(type)) continue;
       const found = await tx.query
-        .selectFrom(type === 'salesInvoice' ? 'salesInvoices' : 'purchaseInvoices')
+        .selectFrom(
+          type === 'salesInvoice' ? 'salesInvoices' : 'purchaseInvoices',
+        )
         .select([type === 'salesInvoice' ? 'customerName' : 'supplierName'])
         .where('id', '=', name)
         .executeTakeFirst<Row>();
@@ -644,8 +811,12 @@ async function deferredBookingAccount(
     .executeTakeFirst<Row>();
   if (!row) return null;
   if (sales)
-    return text(side === 'debit' ? row.deferredRevenueAccount : row.incomeAccount);
-  return text(side === 'debit' ? row.expenseAccount : row.deferredExpenseAccount);
+    return text(
+      side === 'debit' ? row.deferredRevenueAccount : row.incomeAccount,
+    );
+  return text(
+    side === 'debit' ? row.expenseAccount : row.deferredExpenseAccount,
+  );
 }
 
 /** `JournalEntryReferenceValidator.validate` and `validate_against_jv` (:590 to 660). */
@@ -670,6 +841,8 @@ async function checkReferences(
     // B17: the revaluation names itself on its journals, and an exchange gain or loss journal names the payment that made it: neither
     // is an invoice or an order, so there is nothing to match them against (ERPNext's validator only reads its five types).
     if (
+      // A revaluation changes what a debt is worth, not what is owed: it pays nothing.
+      isRevaluationOnly(header, row) ||
       type === 'exchangeRateRevaluation' ||
       (exempt && type !== 'salesInvoice' && type !== 'purchaseInvoice')
     )

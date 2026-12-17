@@ -1,5 +1,7 @@
 import {
   booksOff,
+  COMPANY_BUYING_READ,
+  COMPANY_BUYING_WRITE,
   COMPANY_OPEN_FIELDS,
   COMPANY_STOCK_READ,
   COMPANY_STOCK_WRITE,
@@ -45,12 +47,19 @@ import {
   operationReceipt,
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
+import { PURCHASING_SETTINGS } from '../purchasing/access.js';
 import { translate } from './documents.js';
 
 const SETTINGS = { type: 'settings', id: ACCOUNTING_SETTINGS.id } as const;
 const STOCK_SETTINGS = 'stock.settings';
-/** Set on a request let in by `stock.settings` alone. */
-const STOCK_ONLY = 'companyStockOnly';
+/** What the person holds on the company, set on the request that was let in. */
+const COMPANY_RIGHTS = 'companyRights';
+interface CompanyRights {
+  /** The company's own item: every column (with Kế toán off, every column that is not the books'). */
+  readonly whole: boolean;
+  readonly stock: boolean;
+  readonly buying: boolean;
+}
 const BASE = '/accounting';
 const tags = ['Accounting'];
 /** A chart file is a few hundred rows; two megabytes is far above any real one. */
@@ -191,9 +200,8 @@ const SettingsInput = z
     subscriptionGracePeriod: z.number().int(),
     subscriptionCancelAfterGrace: z.boolean(),
     subscriptionProrate: z.boolean(),
-    // B17: exchange rates and multi-currency invoices (gd3-ngoai-te.md 4).
+    // B17: exchange rates (gd3-ngoai-te.md 4).
     allowStale: z.boolean(),
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: z.boolean(),
     staleDays: z.number().int(),
     exchangeGainLossPostingDate: z.enum(EXCHANGE_GAIN_LOSS_POSTING_DATES),
     autoReconciliationJobTrigger: z.number().int().min(1).max(59),
@@ -339,30 +347,58 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         const item = await companySettingsItem(app);
         const may = (id: string) =>
           authzOf(context).can({ resource: { type: 'settings', id }, action });
-        const whole = await may(item);
-        if (!whole && !(await may(STOCK_SETTINGS)))
+        const rights: CompanyRights = {
+          whole: await may(item),
+          stock: await may(STOCK_SETTINGS),
+          buying: await may(PURCHASING_SETTINGS.id),
+        };
+        if (!rights.whole && !rights.stock && !rights.buying)
           throw new ApiError({
             status: 'PERMISSION_DENIED',
             reason: 'ACCOUNTING_SETTINGS_FORBIDDEN',
             domain: 'accounting',
             message: `Needs ${item} ${action}.`,
           });
-        context.set(STOCK_ONLY as never, !whole as never);
+        context.set(COMPANY_RIGHTS as never, rights as never);
         await next();
       });
-    const stockOnly = (context: Context) =>
-      context.get(STOCK_ONLY as never) === true;
+    /** The columns this person reads or saves; `undefined` is every one. */
+    const companyColumns = async (
+      context: Context,
+      use: 'read' | 'write',
+    ): Promise<ReadonlySet<string> | undefined> => {
+      const rights = context.get(COMPANY_RIGHTS as never) as CompanyRights;
+      const off = await booksOff(app);
+      if (rights.whole && !off) return undefined;
+      const buying = rights.buying
+        ? use === 'read'
+          ? COMPANY_BUYING_READ
+          : COMPANY_BUYING_WRITE
+        : [];
+      const stock =
+        rights.stock && !rights.whole
+          ? use === 'read'
+            ? COMPANY_STOCK_READ
+            : COMPANY_STOCK_WRITE
+          : [];
+      const narrow = [...stock, ...buying];
+      if (rights.whole) return new Set([...COMPANY_OPEN_FIELDS, ...buying]);
+      return new Set(
+        off
+          ? narrow.filter(
+              (name) =>
+                COMPANY_OPEN_FIELDS.includes(name) || buying.includes(name),
+            )
+          : narrow,
+      );
+    };
     /** The currency stays readable: amounts are printed with it. */
     const shownCompany = async (context: Context, company: object) => {
-      const off = await booksOff(app);
-      const narrow = stockOnly(context);
-      return off || narrow
+      const columns = await companyColumns(context, 'read');
+      return columns
         ? Object.fromEntries(
             Object.entries(company).filter(
-              ([name]) =>
-                name === 'defaultCurrency' ||
-                ((!off || COMPANY_OPEN_FIELDS.includes(name)) &&
-                  (!narrow || COMPANY_STOCK_READ.includes(name))),
+              ([name]) => name === 'defaultCurrency' || columns.has(name),
             ),
           )
         : company;
@@ -406,7 +442,7 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The company',
         description:
-          'The one company: its name, currency, default accounts and the accounting options of its form. Dates are `YYYY-MM-DD`. Needs `accounting.settings` read; with only `stock.settings` read it answers the stock columns Thiết lập kho shows.',
+          'The one company: its name, currency, default accounts and the accounting options of its form. Dates are `YYYY-MM-DD`. Needs `accounting.settings` read; with only `stock.settings` or `purchasing.settings` read it answers the columns Thiết lập kho or Thiết lập mua hàng shows.',
         operationId: 'getAccountingCompany',
         responses: { '200': dataResponse(CompanySchema), ...errors },
       }),
@@ -455,20 +491,16 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Save the company',
         description:
-          'The fields sent change, the rest stay. A default account must be an active ledger account in the company currency (400 `ACCOUNTING_COMPANY_ACCOUNT_INVALID`); the currency cannot change once there are entries (409 `ACCOUNTING_COMPANY_CURRENCY_LOCKED`). The root cost centre follows the name. Written to the audit trail. Needs `accounting.settings` update; `stock.settings` update saves the stock columns only.',
+          'The fields sent change, the rest stay. A default account must be an active ledger account in the company currency (400 `ACCOUNTING_COMPANY_ACCOUNT_INVALID`); the currency cannot change once there are entries (409 `ACCOUNTING_COMPANY_CURRENCY_LOCKED`). The root cost centre follows the name. Written to the audit trail. Needs `accounting.settings` update; `stock.settings` update saves the stock columns only, `purchasing.settings` update the default buying terms.',
         operationId: 'updateAccountingCompany',
         responses: { '200': dataResponse(CompanySchema), ...errors },
       }),
       apiValidator('json', CompanyInput),
       async (context) => {
         const input = context.req.valid('json');
-        const off = await booksOff(app);
-        const narrow = stockOnly(context);
-        const hidden = Object.keys(input).find(
-          (name) =>
-            (off && !COMPANY_OPEN_FIELDS.includes(name)) ||
-            (narrow && !COMPANY_STOCK_WRITE.includes(name)),
-        );
+        const columns = await companyColumns(context, 'write');
+        const hidden =
+          columns && Object.keys(input).find((name) => !columns.has(name));
         if (hidden)
           throw new ApiError({
             status: 'INVALID_ARGUMENT',

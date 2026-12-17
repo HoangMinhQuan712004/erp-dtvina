@@ -9,7 +9,10 @@ import { dateText } from '../accounting/records.js';
 import { writeDefaultMethod } from '../stock/context.js';
 import { stockError } from '../stock/errors.js';
 import { SUPPORTED_METHODS, VALUATION_METHODS } from '../stock/methods.js';
-import { AccountingError, type AccountingErrorReason } from '../accounting/errors.js';
+import {
+  AccountingError,
+  type AccountingErrorReason,
+} from '../accounting/errors.js';
 import type { AuditService } from '../audit/service.js';
 import { diffFields } from '../audit/service.js';
 import { NUMBER_FORMAT_DECIMALS } from '@erp2/accounting-calc';
@@ -24,7 +27,7 @@ import { NUMBER_FORMAT_DECIMALS } from '@erp2/accounting-calc';
 export const SETTING_GROUPS = ['system', 'selling', 'buying', 'stock'] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
-type Kind = 'choice' | 'link' | 'int' | 'date' | 'text';
+type Kind = 'choice' | 'link' | 'int' | 'date' | 'text' | 'percent';
 
 interface FieldDefinition {
   readonly kind: Kind;
@@ -41,6 +44,8 @@ interface FieldDefinition {
   readonly supported?: readonly string[];
   readonly boolean?: boolean;
   readonly default?: unknown;
+  /** The column lives in another single-row table than the group's: one setting, two places to change it. */
+  readonly storedIn?: string;
 }
 
 interface GroupDefinition {
@@ -116,6 +121,23 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
         where: { buying: true },
         nullable: true,
       },
+      // The purchase order and the goods receipt (docs/design/mua-hang-fields/dot-1-don-va-nhan.md).
+      poRequired: { kind: 'choice', boolean: true },
+      prRequired: { kind: 'choice', boolean: true },
+      maintainSameRate: { kind: 'choice', boolean: true },
+      maintainSameRateAction: { kind: 'choice', options: ['block', 'warn'] },
+      overrideRateRole: { kind: 'text', nullable: true },
+      overReceiptAllowance: { kind: 'percent' },
+      overBillingAllowance: { kind: 'percent' },
+      overReceiptRole: { kind: 'text', nullable: true },
+      allowMultipleItems: { kind: 'choice', boolean: true },
+      autoFillLastRate: { kind: 'choice', boolean: true },
+      // Accounts Settings' own row: purchase invoices stay when Kế toán is off, so Thiết lập mua hàng shows it too.
+      checkSupplierInvoiceUniqueness: {
+        kind: 'choice',
+        boolean: true,
+        storedIn: 'accountSettings',
+      },
     },
   },
   // stock/doctype/stock_settings/stock_settings.json.
@@ -143,12 +165,25 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
       stockFrozenUpto: { kind: 'date', nullable: true },
       stockFrozenUptoDays: { kind: 'int', min: 0, max: 3650, nullable: true },
       stockAuthRole: { kind: 'text', nullable: true },
-      roleAllowedToCreateEditBackDatedTransactions: { kind: 'text', nullable: true },
+      roleAllowedToCreateEditBackDatedTransactions: {
+        kind: 'text',
+        nullable: true,
+      },
       // K2s (k-thiet-lap.md): the source warehouse of a transfer may not be the target; the two accounts a stock count writes its
       // difference to (decision of 2026-12-15: 1381 for a shortage, 3381 for a surplus; TT99 TK152 3.13 b), the default of a count.
       validateMaterialTransferWarehouses: { kind: 'choice', boolean: true },
-      stockCountShortageAccount: { kind: 'link', table: 'accounts', where: { isGroup: false }, nullable: true },
-      stockCountSurplusAccount: { kind: 'link', table: 'accounts', where: { isGroup: false }, nullable: true },
+      stockCountShortageAccount: {
+        kind: 'link',
+        table: 'accounts',
+        where: { isGroup: false },
+        nullable: true,
+      },
+      stockCountSurplusAccount: {
+        kind: 'link',
+        table: 'accounts',
+        where: { isGroup: false },
+        nullable: true,
+      },
     },
   },
 };
@@ -161,15 +196,22 @@ export const isSettingGroup = (value: string): value is SettingGroup =>
 export const settingFields = (group: SettingGroup): string[] =>
   Object.keys(DEFINITIONS[group].fields);
 
-function viewOf(group: SettingGroup, row: Record<string, unknown>): SettingsValues {
+function viewOf(
+  group: SettingGroup,
+  row: Record<string, unknown>,
+): SettingsValues {
   const view: SettingsValues = {};
   for (const [name, field] of Object.entries(DEFINITIONS[group].fields)) {
     const value = row[name];
-    if (field.boolean) view[name] = value === true || value === 1 || value === 't';
+    if (field.boolean)
+      view[name] = value === true || value === 1 || value === 't';
+    else if (field.kind === 'percent') view[name] = Number(value ?? 0);
     else if (field.kind === 'int')
       view[name] = value === null || value === undefined ? null : Number(value);
     else if (field.kind === 'date') view[name] = dateText(value);
-    else view[name] = value === undefined || value === '' ? null : (value as string);
+    else
+      view[name] =
+        value === undefined || value === '' ? null : (value as string);
   }
   return view;
 }
@@ -178,12 +220,19 @@ export async function readSettingsGroup(
   connection: DatabaseConnection,
   group: SettingGroup,
 ): Promise<SettingsValues> {
-  const row = await connection.query
-    .selectFrom(DEFINITIONS[group].table)
-    .selectAll()
-    .where('id', '=', 'main')
-    .executeTakeFirst<Record<string, unknown>>();
-  if (!row) throw new Error(`The ${DEFINITIONS[group].title} row is missing.`);
+  const { table, title, fields } = DEFINITIONS[group];
+  const readRow = async (from: string): Promise<Record<string, unknown>> => {
+    const row = await connection.query
+      .selectFrom(from)
+      .selectAll()
+      .where('id', '=', 'main')
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row) throw new Error(`The ${title} row is missing.`);
+    return row;
+  };
+  const row = { ...(await readRow(table)) };
+  for (const [name, field] of Object.entries(fields))
+    if (field.storedIn) row[name] = (await readRow(field.storedIn))[name];
   return viewOf(group, row);
 }
 
@@ -215,8 +264,11 @@ export interface SettingsWriteContext {
   readonly audit: AuditService | undefined;
 }
 
-const invalid = (code: AccountingErrorReason, message: string, field: string): AccountingError =>
-  new AccountingError(code, message, field);
+const invalid = (
+  code: AccountingErrorReason,
+  message: string,
+  field: string,
+): AccountingError => new AccountingError(code, message, field);
 
 /** Saves the fields sent; the rest stay. Every value is checked as ERPNext's Select or Link would: a choice from its options, a link to a record. */
 export async function updateSettingsGroup(
@@ -234,11 +286,19 @@ export async function updateSettingsGroup(
     const empty = raw === null || raw === undefined || raw === '';
     if (field.boolean) {
       if (typeof raw !== 'boolean')
-        throw invalid('ACCOUNTING_ERP_SETTINGS_INVALID', `${name} is on or off.`, name);
+        throw invalid(
+          'ACCOUNTING_ERP_SETTINGS_INVALID',
+          `${name} is on or off.`,
+          name,
+        );
       after[name] = raw;
     } else if (empty) {
       if (!field.nullable)
-        throw invalid('ACCOUNTING_ERP_SETTINGS_REQUIRED', `${name} is required.`, name);
+        throw invalid(
+          'ACCOUNTING_ERP_SETTINGS_REQUIRED',
+          `${name} is required.`,
+          name,
+        );
       after[name] = null;
     } else if (field.kind === 'choice') {
       if (!field.options?.includes(String(raw)))
@@ -255,14 +315,34 @@ export async function updateSettingsGroup(
         );
       after[name] = String(raw);
     } else if (field.kind === 'date') {
-      if (!/^\d{4}-\d{2}-\d{2}$/u.test(String(raw)) || Number.isNaN(Date.parse(`${String(raw)}T00:00:00Z`)))
-        throw invalid('ACCOUNTING_STOCK_SETTING_INVALID', `${name} is a date.`, name);
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/u.test(String(raw)) ||
+        Number.isNaN(Date.parse(`${String(raw)}T00:00:00Z`))
+      )
+        throw invalid(
+          'ACCOUNTING_STOCK_SETTING_INVALID',
+          `${name} is a date.`,
+          name,
+        );
       after[name] = String(raw);
     } else if (field.kind === 'text') {
       // A role key; whether anybody holds it is read when a voucher is written (`holdsRole`), so a key that names no role closes the gate to all.
       if (String(raw).length > 64)
-        throw invalid('ACCOUNTING_STOCK_SETTING_INVALID', `${name} is a role key of at most 64 characters.`, name);
+        throw invalid(
+          'ACCOUNTING_STOCK_SETTING_INVALID',
+          `${name} is a role key of at most 64 characters.`,
+          name,
+        );
       after[name] = String(raw);
+    } else if (field.kind === 'percent') {
+      const number = Number(raw);
+      if (!Number.isFinite(number) || number < 0 || number > 100)
+        throw invalid(
+          'ACCOUNTING_ERP_SETTINGS_INVALID',
+          `${name} is a percentage from 0 to 100.`,
+          name,
+        );
+      after[name] = number;
     } else if (field.kind === 'int') {
       const number = Number(raw);
       if (
@@ -306,11 +386,7 @@ export async function updateSettingsGroup(
       after[name] = id;
     }
   }
-  const changed = diffFields(
-    before,
-    after,
-    Object.keys(definition.fields),
-  );
+  const changed = diffFields(before, after, Object.keys(definition.fields));
   const names = Object.keys(changed);
   if (!names.length) return { before, after: before };
   if (group === 'stock' && names.includes('valuationMethod')) {
@@ -331,16 +407,22 @@ export async function updateSettingsGroup(
       );
     await writeDefaultMethod(tx, after.valuationMethod as string | null);
   }
-  const values: Record<string, unknown> = {
-    updatedById: context.userId,
-    updatedAt: new Date(),
-  };
-  for (const name of names) values[name] = after[name];
-  await tx.query
-    .updateTable(definition.table)
-    .set(values)
-    .where('id', '=', 'main')
-    .execute();
+  const writes = new Map<string, Record<string, unknown>>();
+  for (const name of names) {
+    const table = definition.fields[name]?.storedIn ?? definition.table;
+    const values = writes.get(table) ?? {
+      updatedById: context.userId,
+      updatedAt: new Date(),
+    };
+    values[name] = after[name];
+    writes.set(table, values);
+  }
+  for (const [table, values] of writes)
+    await tx.query
+      .updateTable(table)
+      .set(values)
+      .where('id', '=', 'main')
+      .execute();
   await context.audit?.record(tx, {
     category: 'admin',
     action: `settings.${group}Update`,

@@ -358,6 +358,7 @@ export async function computeClosing(
           'voucher_detail_no',
           'actual_qty',
           'stock_value_difference',
+          'value_adjustment',
         ),
     );
     const purposeOf = async (
@@ -408,6 +409,11 @@ export async function computeClosing(
       const qty = numberOf(row.actual_qty);
       const value = numberOf(row.stock_value_difference);
       const type = String(row.voucher_type);
+      // A change of value alone: value bought in the period, all of it entered, whether or not a row could hold it.
+      if (!qty && row.value_adjustment !== null) {
+        found.receiptValue += numberOf(row.value_adjustment);
+        continue;
+      }
       if (type === 'stockReconciliation') {
         if (countPurpose.get(String(row.voucher_no)) === 'openingStock') {
           found.openingQty += qty;
@@ -1383,14 +1389,12 @@ export function stockPeriodClosingRules(): DocumentRules {
         const id = String(change.id);
         await knex(CLOSING_ITEMS_TABLE).where({ document_id: id }).delete();
         await knex(CLOSING_SPLITS_TABLE).where({ document_id: id }).delete();
-        await knex(CLOSING_TABLE)
-          .where({ id })
-          .update({
-            run_status: 'Draft',
-            items_done: 0,
-            items_total: 0,
-            error_log: null,
-          });
+        await knex(CLOSING_TABLE).where({ id }).update({
+          run_status: 'Draft',
+          items_done: 0,
+          items_total: 0,
+          error_log: null,
+        });
       }
       change.values.postingDate = end;
     },

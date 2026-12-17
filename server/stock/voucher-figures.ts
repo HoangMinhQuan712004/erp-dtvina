@@ -86,7 +86,8 @@ export async function entryContext(
         'i.item_code as item',
         'i.s_warehouse as s',
         'i.t_warehouse as t',
-        'i.qty as qty',
+        // Stock figures are in the stock unit, whatever unit the draft line is written in.
+        knex.raw('coalesce(i.transfer_qty, i.qty) as qty'),
       ));
     for (const row of entryRows) {
       for (const warehouse of [text(row.s), text(row.t)])
@@ -175,7 +176,7 @@ export async function entryListFigures(
       'h.status as status',
       'i.s_warehouse as s',
       'i.t_warehouse as t',
-      'i.qty as qty',
+      knex.raw('coalesce(i.transfer_qty, i.qty) as qty'),
       'b.actual_qty as onHand',
     ));
   const from = new Map<string, Set<string>>();
@@ -464,6 +465,10 @@ export async function receiveDraft(connection: DatabaseConnection, outgoingId: s
         sWarehouse: text(line.tWarehouse),
         tWarehouse: text(header.toWarehouse),
         qty: roundTo(numberOf(line.qty) - numberOf(line.transferredQty), 9),
+        // The receipt is written in the unit the goods left in, at the same factor.
+        uom: text(line.uom),
+        conversionFactor: numberOf(line.conversionFactor) || 1,
+        stockUom: text(line.stockUom),
         againstStockEntry: outgoingId,
         steDetail: String(line.id),
       }))

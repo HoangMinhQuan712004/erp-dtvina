@@ -12,6 +12,17 @@ import {
 import { useItemPanel } from './item-panel.js';
 import { useFeatureOff } from '#lib/features';
 
+const SIDE_FIELDS: readonly string[] = ['defaultWarehouse'];
+const NO_FIELDS: readonly string[] = [];
+
+/** The fields of an item the side column holds a box for, so the form does not draw a second one. */
+export function useItemSideFields(
+  bundle: RecordPageBundle | undefined,
+): readonly string[] {
+  const panel = useItemPanel(bundle ? String(bundle.record.id) : '').data?.data;
+  return panel?.isStockItem ? SIDE_FIELDS : NO_FIELDS;
+}
+
 /**
  * The side column of an item: "Có trong bảng giá" as before, then the stock fields as two groups of their own once the item is a stock
  * item the viewer may read (the panel answers 403 otherwise and the groups stay out). docs/design/kho-ui.md, mục 8.

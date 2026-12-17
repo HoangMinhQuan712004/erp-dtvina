@@ -260,6 +260,8 @@ export interface Outstanding {
   readonly billNo: string;
   readonly account: string;
   readonly postingDate: string | null;
+  /** What the debt is owed in (the company's currency when left out). */
+  readonly currency?: string;
   /** A credit note (a return): its amount owed is negative and it is named as a return, not as a plain invoice. */
   readonly isReturn?: boolean;
 }

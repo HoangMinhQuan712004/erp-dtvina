@@ -27,7 +27,9 @@ export const features = {
       items: '{{count}} 个模块全部使用中。已关闭{{items}}。',
     },
   },
-  items: { itemGroup: '物料组' },
+  items: {
+    purchaseOrdering: '先订货后收货',
+    itemGroup: '物料组' },
   parts: {
     accounting: '会计科目、会计凭证、银行、税、预算、财务报表',
     purchasing: '供应商、采购发票、采购退货、应付账款',

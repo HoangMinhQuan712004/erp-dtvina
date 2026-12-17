@@ -1,9 +1,14 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
-import { BT, BTP, knexOf, VOUCHER_TABLES } from './bank-allocation.js';
+import {
+  BT,
+  BTP,
+  knexOf,
+  paidAtOnceMoney,
+  VOUCHER_TABLES,
+} from './bank-allocation.js';
 import { BANK_VOUCHER_TYPES } from './bank-types.js';
-import { readCompany } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { numberOf } from './posting-math.js';
 import { dateText, text } from './records.js';
@@ -73,12 +78,19 @@ const entryOf = (document: string, row: Row): ClearanceEntry => {
 export async function clearanceEntries(
   knex: Knex,
   query: ClearanceQuery,
-  company: { defaultCurrency: string },
 ): Promise<ClearanceEntry[]> {
   if (!query.fromDate || !query.toDate)
-    refuse('ACCOUNTING_BANK_DATE_RANGE', 'From Date and To Date are Mandatory', 'fromDate');
+    refuse(
+      'ACCOUNTING_BANK_DATE_RANGE',
+      'From Date and To Date are Mandatory',
+      'fromDate',
+    );
   if (query.fromDate > query.toDate)
-    refuse('ACCOUNTING_BANK_DATE_RANGE', 'From Date cannot be greater than To Date', 'fromDate');
+    refuse(
+      'ACCOUNTING_BANK_DATE_RANGE',
+      'From Date cannot be greater than To Date',
+      'fromDate',
+    );
   const only = (type: string): string[] | undefined =>
     query.only?.filter((item) => item.type === type).map((item) => item.id);
   const out: ClearanceEntry[] = [];
@@ -103,12 +115,13 @@ export async function clearanceEntries(
       .where('je.posting_date', '>=', query.fromDate)
       .where('je.posting_date', '<=', query.toDate)
       .where((inner) => {
-      inner.where('je.is_opening', false).orWhereNull('je.is_opening');
-    })
+        inner.where('je.is_opening', false).orWhereNull('je.is_opening');
+      })
       .groupBy('jea.account', 'je.id');
     if (query.only) builder.whereIn('je.id', only('journalEntry') ?? []);
     if (!query.includeReconciledEntries) builder.whereNull('je.clearance_date');
-    for (const row of (await builder) as Row[]) out.push(entryOf('journalEntry', row));
+    for (const row of (await builder) as Row[])
+      out.push(entryOf('journalEntry', row));
   }
 
   if (!query.only || only('paymentEntry')?.length) {
@@ -118,50 +131,52 @@ export async function clearanceEntries(
         'pe.number',
         'pe.cheque_no as cheque_number',
         'pe.cheque_date',
-        knex.raw('case when pe.paid_from = ? then pe.paid_amount_after_tax else 0 end as credit', [
-          query.account,
-        ]),
-        knex.raw('case when pe.paid_from = ? then 0 else pe.received_amount_after_tax end as debit', [
-          query.account,
-        ]),
+        knex.raw(
+          'case when pe.paid_from = ? then pe.paid_amount_after_tax else 0 end as credit',
+          [query.account],
+        ),
+        knex.raw(
+          'case when pe.paid_from = ? then 0 else pe.received_amount_after_tax end as debit',
+          [query.account],
+        ),
         'pe.posting_date',
         knex.raw(
           'coalesce(pe.party, case when pe.paid_from = ? then pe.paid_to else pe.paid_from end) as against_account',
           [query.account],
         ),
         'pe.clearance_date',
+        // The currency of the amount shown: between two accounts of one ledger account it is the side paid from.
         knex.raw(
-          'case when pe.paid_to = ? then pe.paid_to_account_currency else pe.paid_from_account_currency end as account_currency',
+          'case when pe.paid_from = ? then pe.paid_from_account_currency else pe.paid_to_account_currency end as account_currency',
           [query.account],
         ),
       )
       .where('pe.status', 'approved')
       .where((inner) => {
-      inner.where('pe.paid_from', query.account).orWhere('pe.paid_to', query.account);
-    })
+        inner
+          .where('pe.paid_from', query.account)
+          .orWhere('pe.paid_to', query.account);
+      })
       .where('pe.posting_date', '>=', query.fromDate)
       .where('pe.posting_date', '<=', query.toDate);
     if (query.only) builder.whereIn('pe.id', only('paymentEntry') ?? []);
     if (!query.includeReconciledEntries) builder.whereNull('pe.clearance_date');
-    for (const row of (await builder) as Row[]) out.push(entryOf('paymentEntry', row));
+    for (const row of (await builder) as Row[])
+      out.push(entryOf('paymentEntry', row));
   }
 
   if (!query.only || only('purchaseInvoice')?.length) {
-    const account = (await knex('accounts')
-      .select('account_currency')
-      .where('id', query.account)
-      .first()) as Row | undefined;
-    const inCompany = text(account?.account_currency) === company.defaultCurrency;
+    const money = paidAtOnceMoney(knex);
     const builder = knex('purchase_invoices as pi')
       .select(
         'pi.id',
         'pi.number',
-        knex.raw(`${inCompany ? 'pi.base_paid_amount' : 'pi.paid_amount'} as credit`),
+        knex.raw('? as credit', [money.amount]),
         'pi.posting_date',
         'pi.supplier as against_account',
         'pi.bill_no as cheque_number',
         'pi.clearance_date',
-        knex.raw('? as account_currency', [text(account?.account_currency)]),
+        knex.raw('? as account_currency', [money.currency]),
         knex.raw('0 as debit'),
       )
       .where('pi.status', 'approved')
@@ -171,7 +186,8 @@ export async function clearanceEntries(
       .where('pi.posting_date', '<=', query.toDate);
     if (query.only) builder.whereIn('pi.id', only('purchaseInvoice') ?? []);
     if (!query.includeReconciledEntries) builder.whereNull('pi.clearance_date');
-    for (const row of (await builder) as Row[]) out.push(entryOf('purchaseInvoice', row));
+    for (const row of (await builder) as Row[])
+      out.push(entryOf('purchaseInvoice', row));
   }
 
   return out.sort(
@@ -187,8 +203,7 @@ export async function listClearance(
   query: ClearanceQuery & { readonly limit: number; readonly offset: number },
 ): Promise<{ rows: ClearanceEntry[]; hasMore: boolean }> {
   const knex = await knexOf(tx);
-  const company = await readCompany(tx);
-  const all = await clearanceEntries(knex, query, { defaultCurrency: company.defaultCurrency });
+  const all = await clearanceEntries(knex, query);
   return {
     rows: all.slice(query.offset, query.offset + query.limit),
     hasMore: all.length > query.offset + query.limit,
@@ -205,7 +220,11 @@ interface VoucherFacts {
   readonly clearanceDate: string | null;
 }
 
-async function voucherFacts(knex: Knex, type: string, id: string): Promise<VoucherFacts> {
+async function voucherFacts(
+  knex: Knex,
+  type: string,
+  id: string,
+): Promise<VoucherFacts> {
   const table = VOUCHER_TABLES[type];
   if (!table || !(BANK_VOUCHER_TYPES as readonly string[]).includes(type))
     return refuse(
@@ -269,7 +288,10 @@ export async function validateClearanceDate(
     .join(`${BT} as b`, 'b.id', 'p.document_id')
     .select('b.id')
     .where('b.status', 'approved')
-    .where({ 'p.payment_document': voucher.type, 'p.payment_entry': voucher.id })
+    .where({
+      'p.payment_document': voucher.type,
+      'p.payment_entry': voucher.id,
+    })
     .whereNot('p.allocated_amount', 0)
     .first();
   if (held)
@@ -305,18 +327,18 @@ export async function updateClearanceDates(
   rows: readonly ClearanceChange[],
 ): Promise<ClearanceDone[]> {
   const knex = await knexOf(tx);
-  const company = await readCompany(tx);
-  const wanted = rows.filter((row) => row.clearanceDate || query.includeReconciledEntries);
+  const wanted = rows.filter(
+    (row) => row.clearanceDate || query.includeReconciledEntries,
+  );
   const available = new Map(
     (
-      await clearanceEntries(
-        knex,
-        {
-          ...query,
-          only: wanted.map((row) => ({ type: row.paymentDocument, id: row.paymentEntry })),
-        },
-        { defaultCurrency: company.defaultCurrency },
-      )
+      await clearanceEntries(knex, {
+        ...query,
+        only: wanted.map((row) => ({
+          type: row.paymentDocument,
+          id: row.paymentEntry,
+        })),
+      })
     ).map((entry) => [`${entry.paymentDocument}|${entry.paymentEntry}`, entry]),
   );
   const changes: { facts: VoucherFacts; to: string | null }[] = [];
@@ -329,16 +351,34 @@ export async function updateClearanceDates(
         'rows',
         { row: index + 1 },
       );
-    const facts = await voucherFacts(knex, row.paymentDocument, row.paymentEntry);
+    const facts = await voucherFacts(
+      knex,
+      row.paymentDocument,
+      row.paymentEntry,
+    );
     const to = row.clearanceDate || null;
     if ((facts.clearanceDate ?? null) === to) continue;
-    await validateClearanceDate(knex, facts, to, `Row ${index + 1}`, entry?.chequeDate ?? null);
+    await validateClearanceDate(
+      knex,
+      facts,
+      to,
+      `Row ${index + 1}`,
+      entry?.chequeDate ?? null,
+    );
     changes.push({ facts, to });
   }
   const done: ClearanceDone[] = [];
   for (const { facts, to } of changes) {
-    await knex(VOUCHER_TABLES[facts.type]).where('id', facts.id).update({ clearance_date: to });
-    done.push({ type: facts.type, id: facts.id, number: facts.number, from: facts.clearanceDate, to });
+    await knex(VOUCHER_TABLES[facts.type])
+      .where('id', facts.id)
+      .update({ clearance_date: to });
+    done.push({
+      type: facts.type,
+      id: facts.id,
+      number: facts.number,
+      from: facts.clearanceDate,
+      to,
+    });
   }
   return done;
 }
@@ -352,8 +392,21 @@ export async function setVoucherClearance(
 ): Promise<ClearanceDone | null> {
   const knex = await knexOf(tx);
   const facts = await voucherFacts(knex, type, id);
-  await validateClearanceDate(knex, facts, clearanceDate, `${type} ${facts.number ?? id}`);
+  await validateClearanceDate(
+    knex,
+    facts,
+    clearanceDate,
+    `${type} ${facts.number ?? id}`,
+  );
   if ((facts.clearanceDate ?? null) === (clearanceDate ?? null)) return null;
-  await knex(VOUCHER_TABLES[type]).where('id', id).update({ clearance_date: clearanceDate });
-  return { type, id, number: facts.number, from: facts.clearanceDate, to: clearanceDate };
+  await knex(VOUCHER_TABLES[type])
+    .where('id', id)
+    .update({ clearance_date: clearanceDate });
+  return {
+    type,
+    id,
+    number: facts.number,
+    from: facts.clearanceDate,
+    to: clearanceDate,
+  };
 }

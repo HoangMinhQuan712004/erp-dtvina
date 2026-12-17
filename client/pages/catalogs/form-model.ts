@@ -5,6 +5,7 @@ import type {
   DocumentTypeDescription,
 } from '#components/document-list';
 
+import { LINE_KEYS } from './config.js';
 import { holds } from './conditions.js';
 import type { CatalogConfig } from './config.js';
 import { lineChecks } from './line-checks.js';
@@ -217,9 +218,14 @@ export function problemsOf(
         const path = `lines.${line.key}.${index}.${field.name}`;
         if (problem) problems[path] = problem;
         const value = (row.values[field.name] ?? '').trim();
-        if (!value || !line.unique?.includes(field.name)) continue;
-        const seen = first.get(`${field.name}:${value}`);
-        if (seen === undefined) first.set(`${field.name}:${value}`, index);
+        const together = config && LINE_KEYS[config.key]?.[line.key];
+        const keyed = together?.[0] === field.name;
+        if (!value || !(keyed || line.unique?.includes(field.name))) continue;
+        const key = keyed
+          ? `${field.name}:${together.map((name) => row.values[name] ?? '').join('|')}`
+          : `${field.name}:${value}`;
+        const seen = first.get(key);
+        if (seen === undefined) first.set(key, index);
         else
           problems[path] = {
             key: 'catalogs.errors.duplicateLineAt',

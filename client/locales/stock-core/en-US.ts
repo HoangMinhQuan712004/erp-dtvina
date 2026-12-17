@@ -1,6 +1,19 @@
 /** The refusals of the stock core (server/stock/error-reasons.ts) and the permission titles of its tables. */
 
 export const errors = {
+  ITEM_UOM_NOT_FOUND:
+    'Item {{item}} has no conversion factor for the unit {{uom}}.',
+  ITEM_UOM_STOCK:
+    '{{uom}} is the stock unit of the item and needs no conversion.',
+  ITEM_UOM_DUPLICATE: 'The unit {{uom}} is already in the conversion table.',
+  ITEM_UOM_FACTOR: 'The conversion factor must be more than 0.',
+  ITEM_UOM_FRACTION: 'The unit {{uom}} takes whole numbers only.',
+  ITEM_PURCHASE_UOM:
+    'The purchase unit must be the stock unit or a unit of the conversion table.',
+  UOM_CONVERSION_SAME: 'Choose another unit.',
+  UOM_CONVERSION_DUPLICATE:
+    'There is already a conversion between {{from}} and {{to}}.',
+  UOM_CONVERSION_NOT_FOUND: 'This conversion no longer exists.',
   ACCOUNTING_STOCK_NEGATIVE: 'Stock would go below zero.',
   ACCOUNTING_STOCK_FROZEN: 'Stock transactions on this date are frozen.',
   ACCOUNTING_STOCK_BACKDATED:
@@ -9,6 +22,8 @@ export const errors = {
     'Stock transactions on this date are closed by a stock closing voucher.',
   ACCOUNTING_STOCK_EMPTY: 'A stock voucher has no rows.',
   ACCOUNTING_STOCK_QTY_ZERO: 'The quantity of a stock row is not zero.',
+  ACCOUNTING_STOCK_VALUE_SOURCE:
+    'The goods whose value changes are not in the stock ledger (the receipt is not confirmed, or was cancelled).',
   ACCOUNTING_STOCK_NOT_STOCK_ITEM: 'The item is not kept in stock.',
   ACCOUNTING_STOCK_ITEM_EXPIRED: 'The item is past its end of life.',
   ACCOUNTING_STOCK_WAREHOUSE_GROUP:
@@ -60,8 +75,6 @@ export const errors = {
     'The source and the target warehouse of a transfer are the same.',
   ACCOUNTING_STOCK_ENTRY_TRANSIT:
     'A transfer in two steps goes to a warehouse of type transit, and its receipt comes out of one.',
-  ACCOUNTING_STOCK_ENTRY_UOM:
-    'The unit of the row is not the unit of the item; other units wait for the conversion table.',
   ACCOUNTING_STOCK_ENTRY_QTY: 'The quantity of the row must be more than zero.',
   ACCOUNTING_STOCK_ENTRY_ACCOUNT:
     'The account facing the stock account may not be a stock account, and an opening entry takes a balance sheet account.',
@@ -91,7 +104,7 @@ export const errors = {
   ACCOUNTING_STOCK_BATCH_RATE:
     'A batch has one price. A receipt into an existing batch must be at its price, or start a new batch.',
   ACCOUNTING_STOCK_BATCH_NOT_TRACKED:
-    'Specific identification prices by batch: turn on \"Managed by batch\" for the item first.',
+    'Specific identification prices by batch: turn on "Managed by batch" for the item first.',
   ACCOUNTING_STOCK_CLOSING_COUNT_MISSING:
     'Some items have no posted count for the end of the period.',
   ACCOUNTING_STOCK_CLOSING_PERIOD: 'The period to close is not valid.',
@@ -123,6 +136,8 @@ export const permissions = {
 };
 
 export const catalogFields = {
+  purchaseUom: 'Default purchase unit',
+  conversionFactor: 'Conversion factor',
   itemCode: 'Item',
   unitCost: 'Batch cost',
   receiptVoucherType: 'Receipt type',
@@ -136,4 +151,21 @@ export const catalogFields = {
   defaultInventoryAccount: 'Stock account',
   warehouseType: 'Warehouse type',
   defaultInTransitWarehouse: 'Default in-transit warehouse',
+};
+
+/** The words of the unit conversion tables, spread into `catalogs`. */
+export const unitCatalogs = {
+  itemUoms: {
+    factor: 'How many {{unit}}',
+  },
+  uomConversions: {
+    title: 'Unit conversions',
+    empty: 'No conversions yet.',
+    factorOf: 'How many {{to}} in 1 {{from}}',
+    newFactor: 'Quantity equal to 1 of this unit',
+    otherUnit: 'Unit',
+    add: 'Add',
+    remove: 'Delete the conversion {{from}} to {{to}}',
+    failed: 'Could not save, try again.',
+  },
 };

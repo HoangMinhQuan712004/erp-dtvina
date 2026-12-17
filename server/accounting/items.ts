@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { checkItemUoms } from '../catalogs/uom.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { AccountingError } from './errors.js';
 import { checkStockItem } from '../stock/item-rules.js';
@@ -127,7 +128,7 @@ async function sellingListOf(
 }
 
 async function addItemPrice(tx: DatabaseConnection, id: string): Promise<void> {
-  const item = await rowOf(tx, 'items', id, ['standardPrice', 'itemGroup']);
+  const item = await rowOf(tx, 'items', id, ['standardPrice', 'itemGroup', 'uom']);
   const rate = Number(item?.standardPrice ?? 0);
   if (!item || !(rate > 0)) {
     if (item?.standardPrice !== null && item?.standardPrice !== undefined)
@@ -176,6 +177,7 @@ async function addItemPrice(tx: DatabaseConnection, id: string): Promise<void> {
         documentId: list,
         sort: Number(last?.sort ?? -1) + 1,
         item: id,
+        uom: text(item.uom),
         price: rate,
       })
       .execute();
@@ -186,6 +188,14 @@ async function addItemPrice(tx: DatabaseConnection, id: string): Promise<void> {
     .where('id', '=', id)
     .execute();
 }
+
+const storedUoms = (tx: DatabaseConnection, id: string) =>
+  tx.query
+    .selectFrom('itemUoms')
+    .select(['uom', 'conversionFactor'])
+    .where('documentId', '=', id)
+    .orderBy('sort')
+    .execute<Record<string, unknown>>();
 
 export function itemRules(): DocumentRules {
   return {
@@ -201,7 +211,15 @@ export function itemRules(): DocumentRules {
       await checkFixedAsset(context.tx, change.id, merged);
       await checkStockItem(context.tx, change.id, merged, change.before);
     },
-    lines: async (_context, { lines }) => {
+    lines: async (context, { id, before, values, lines }) => {
+      const merged = { ...(before ?? {}), ...values };
+      // The units are checked when the table, the stock unit or the purchase unit are written.
+      if (lines?.uoms || 'purchaseUom' in values || 'uom' in values)
+        await checkItemUoms(
+          context.tx,
+          { uom: merged.uom, purchaseUom: merged.purchaseUom },
+          lines?.uoms ?? (id ? await storedUoms(context.tx, id) : []),
+        );
       if (lines?.itemDefaults)
         checkDefaultRows(lines.itemDefaults, 'itemDefaults');
       if (lines?.taxes) checkNetRateRange(lines.taxes);

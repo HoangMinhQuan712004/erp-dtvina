@@ -19,6 +19,7 @@ import { accountingServiceToken } from '../accounting/service.js';
 import { recordAttachmentServiceToken } from '../documents/attachments.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { booksSwitch } from '../features/books.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 
 /**
@@ -45,12 +46,17 @@ export default class InvoicesProvider extends ServiceProvider<Application> {
       copyFiles: (
         tx: DatabaseConnection,
         from: { readonly type: string; readonly id: string },
-        to: { readonly type: string; readonly id: string; readonly label?: string },
+        to: {
+          readonly type: string;
+          readonly id: string;
+          readonly label?: string;
+        },
         userId: string,
       ) =>
         container
           .resolve(recordAttachmentServiceToken)
           .copyAll(tx, from, to, userId),
+      ...booksSwitch(container),
     };
     this.releases.push(
       registry.add(types.salesInvoice),

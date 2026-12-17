@@ -4,11 +4,14 @@ import {
   Mail,
   PackageOpen,
   Percent,
+  Scale,
   Tags,
   Users,
   Wallet,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
+
+import { ItemUnitName, ItemUnitSelect } from '#components/item-unit-select';
 
 import type { CatalogKey } from './config.js';
 import type { Values, LinesSpec } from './lines-editor.js';
@@ -350,6 +353,48 @@ export const SUBSCRIPTION_PLANS_SPEC: LinesSpec = {
   ],
 };
 
+/** The units an item is also counted in: what one of each is worth in the stock unit (item.json "uoms"). */
+export const ITEM_UOMS_SPEC: LinesSpec = {
+  tableFrom: 480,
+  quickRemove: true,
+  enterField: 'conversionFactor',
+  emptyIcon: Scale,
+  headingNames: { field: 'uom', catalog: 'uom', param: 'unit' },
+  cells: [
+    { fields: ['uom'], width: 'minmax(0,1fr)', main: true },
+    {
+      fields: ['conversionFactor'],
+      width: '14rem',
+      heading: 'catalogs.itemUoms.factor',
+      main: true,
+    },
+  ],
+  // The common table's factor is offered when the unit is chosen; the person may type another.
+  fetchOnPick: {
+    uom: {
+      path: (id) => `documents/uom/conversions?uom=${encodeURIComponent(id)}`,
+      apply: (answer, values, parent) => {
+        const rows = answer as unknown as readonly {
+          readonly fromUom: string;
+          readonly toUom: string;
+          readonly factor: number;
+        }[];
+        const direct = rows.find(
+          (row) => row.fromUom === values.uom && row.toUom === parent?.uom,
+        );
+        const inverse = rows.find(
+          (row) => row.toUom === values.uom && row.fromUom === parent?.uom,
+        );
+        const factor = direct?.factor ?? (inverse ? 1 / inverse.factor : 0);
+        return {
+          ...values,
+          conversionFactor: factor ? String(Number(factor.toFixed(9))) : '',
+        };
+      },
+    },
+  },
+};
+
 export const MODE_ACCOUNT_SPEC: LinesSpec = {
   tableFrom: 0,
   single: true,
@@ -384,8 +429,30 @@ export const PRICE_SPEC: LinesSpec = {
   quickRemove: true,
   search: { from: 10, field: 'item' },
   addMany: { field: 'item', Dialog: PriceItemsDialog },
+  // A unit belongs to its item: another item starts again from its stock unit.
+  afterChange: (field, values) =>
+    field === 'item' ? { ...values, uom: '' } : values,
+  custom: {
+    uom: {
+      control: ({ values, value, onChange, ...cell }) => (
+        <ItemUnitSelect
+          {...cell}
+          itemId={values.item || undefined}
+          value={value}
+          onChange={(next) => onChange(next)}
+          fill
+        />
+      ),
+      text: (value, values) => (
+        <ItemUnitName itemId={values.item || undefined} value={value} />
+      ),
+    },
+  },
+  compactRight: 'price',
+  compactUnder: 'uom',
   cells: [
     { fields: ['item'], width: 'minmax(0,1fr)' },
+    { fields: ['uom'], width: '8rem' },
     {
       fields: ['price'],
       width: '10rem',

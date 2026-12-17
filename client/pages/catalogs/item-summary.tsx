@@ -58,7 +58,7 @@ export function useItemSummary(
               pathname: list,
               search: `?${new URLSearchParams({ filter })}`,
             }}
-            className='underline underline-offset-4'
+            className="relative underline underline-offset-4 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3.5 pointer-coarse:after:content-['']"
           >
             {text}
           </Link>

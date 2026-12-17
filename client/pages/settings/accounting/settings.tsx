@@ -82,7 +82,6 @@ const SWITCHES = new Set([
   'subscriptionCancelAfterGrace',
   'subscriptionProrate',
   'allowStale',
-  'allowMultiCurrencyInvoicesAgainstSinglePartyAccount',
   'automaticallyProcessDeferredAccountingEntry',
   'bookDeferredEntriesViaJournalEntry',
   'submitJournalEntries',

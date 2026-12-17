@@ -187,6 +187,8 @@ export function buildProcessLifecycle(
           'returned',
           'approved',
           ...(version.execution ? ['paused'] : []),
+          // In progress too, for a type that judges its own cancel: its rule answers with the documents in the way.
+          ...(type.processModel.draftsBelowDoNotCount ? ['active'] : []),
         ],
         to: 'cancelled',
         // Frappe's "Cancel?" asks for nothing; a reason that arrives (an automatic cancel names its own) is kept.
@@ -198,7 +200,8 @@ export function buildProcessLifecycle(
             type,
             String(context.record.id),
           );
-          if (below > 0)
+          // A type that does not count drafts says itself what keeps it from being cancelled, naming the documents.
+          if (below > 0 && !type.processModel.draftsBelowDoNotCount)
             return {
               code: 'HAS_EFFECTIVE_DESCENDANTS',
               message: 'Cancel the documents below it first.',
@@ -225,6 +228,7 @@ export function buildProcessLifecycle(
   ];
   if (version.execution) {
     states.push('active', 'paused', 'completed', 'closed');
+    const early = type.processModel.closeWithoutBelow ? ['approved'] : [];
     Object.assign(transitions, {
       // The automatic steps (process.md, "Phần thực hiện"): the system fires them when what is below changes.
       start: step(
@@ -266,7 +270,7 @@ export function buildProcessLifecycle(
       pause: step(
         {
           title: 'process.transitions.pause',
-          from: 'active',
+          from: ['active', ...early],
           to: 'paused',
           validate: reasonOptional,
           guard: ruled('pause'),
@@ -279,7 +283,7 @@ export function buildProcessLifecycle(
       resume: step(
         {
           title: 'process.transitions.resume',
-          from: 'paused',
+          from: ['paused', ...(early.length ? ['closed'] : [])],
           to: 'active',
           guard: ruled('resume'),
         },
@@ -288,7 +292,7 @@ export function buildProcessLifecycle(
       close: step(
         {
           title: 'process.transitions.close',
-          from: ['active', 'paused'],
+          from: ['active', 'paused', ...early],
           to: 'closed',
           validate: reasonRequired,
           guard: async (context) => {
@@ -297,7 +301,7 @@ export function buildProcessLifecycle(
               type,
               String(context.record.id),
             );
-            if (below === 0)
+            if (below === 0 && !early.length)
               return {
                 code: 'NOTHING_BELOW',
                 message:
@@ -341,7 +345,9 @@ export function buildProcessLifecycle(
     states: states.map((name) => ({
       name,
       title: `docs.statuses.${name}`,
-      final: name === 'cancelled' || name === 'closed',
+      final:
+        name === 'cancelled' ||
+        (name === 'closed' && !type.processModel.closeWithoutBelow),
     })),
     transitions,
     onEnter,

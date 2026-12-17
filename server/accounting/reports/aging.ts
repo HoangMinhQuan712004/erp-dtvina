@@ -1101,8 +1101,12 @@ export async function agingSummary(
   const detail = await detailRows(plan, false, page.unlimited === true);
   const parties = new Map<string, AgingSummaryRow & { buckets: number[] }>();
   const advance = new Map<string, number>();
+  // In the party's currency a party with debts in two currencies has two rows: the amounts do not add up.
+  const keyOf = (party: string, currency: string): string =>
+    plan.inAccountCurrency ? `${party}\u0001${currency}` : party;
   for (const row of detail) {
-    let party = parties.get(row.party);
+    const key = keyOf(row.party, row.currency);
+    let party = parties.get(key);
     if (!party) {
       party = {
         partyType: row.partyType,
@@ -1127,7 +1131,7 @@ export async function agingSummary(
           ? { futureAmount: 0, remainingBalance: 0 }
           : {}),
       };
-      parties.set(row.party, party);
+      parties.set(key, party);
     }
     const target = party as unknown as Record<string, number>;
     target.invoiced = money(target.invoiced + row.invoiced);
@@ -1146,10 +1150,8 @@ export async function agingSummary(
     // An advance is what a payment or journal entry holds that settled nothing (`get_unallocated_credit`).
     if (!INVOICE_TYPES.includes(row.voucherType as never))
       advance.set(
-        row.party,
-        money(
-          (advance.get(row.party) ?? 0) + Math.max(row.paid - row.invoiced, 0),
-        ),
+        key,
+        money((advance.get(key) ?? 0) + Math.max(row.paid - row.invoiced, 0)),
       );
   }
   const live = [...parties.values()].filter(
@@ -1220,7 +1222,7 @@ export async function agingSummary(
   for (let at = 0; at < ids.length; at += 500) {
     const found = await rowsOf(
       knex(GL)
-        .select('party')
+        .select('party', 'account_currency')
         .sum(
           plan.inAccountCurrency
             ? {
@@ -1234,21 +1236,26 @@ export async function agingSummary(
         .whereIn('account', [...plan.accounts])
         .where('posting_date', '<=', filters.reportDate)
         .whereIn('party', ids.slice(at, at + 500))
-        .groupBy('party'),
+        .groupBy('party', 'account_currency'),
     );
-    for (const row of found)
+    for (const row of found) {
+      const key = keyOf(str(row.party), str(row.account_currency));
       glBalances.set(
-        str(row.party),
-        money(sign * (numberOf(row.debit) - numberOf(row.credit))),
+        key,
+        money(
+          (glBalances.get(key) ?? 0) +
+            sign * (numberOf(row.debit) - numberOf(row.credit)),
+        ),
       );
+    }
   }
   const rows = live
     .map((party): AgingSummaryRow => {
       const details = detailsOf.get(party.party);
       const groupId = text(details?.[groupColumn]);
       const territoryId = text(details?.territory);
-      const given = advance.get(party.party) ?? 0;
-      const glBalance = glBalances.get(party.party) ?? 0;
+      const given = advance.get(keyOf(party.party, party.currency)) ?? 0;
+      const glBalance = glBalances.get(keyOf(party.party, party.currency)) ?? 0;
       return {
         ...party,
         group: groupId,

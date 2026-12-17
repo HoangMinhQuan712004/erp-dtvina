@@ -24,6 +24,7 @@ export interface NoticeRef {
 type About =
   | { readonly of: 'type'; readonly type: string }
   | { readonly of: 'books' }
+  | { readonly of: 'purchasing' }
   | {
       readonly of: 'approvalTask' | 'workItem' | 'excelTask';
       readonly id: string;
@@ -46,6 +47,7 @@ function pathOf(target: unknown): string | undefined {
 
 export function aboutOf(notice: NoticeRef): About | undefined {
   if (notice.kind?.startsWith('erp2.accounting.')) return { of: 'books' };
+  if (notice.kind?.startsWith('erp2.purchasing.')) return { of: 'purchasing' };
   const path = pathOf(notice.target);
   if (!path) return undefined;
   const url = new URL(path, 'http://app.invalid');
@@ -55,6 +57,7 @@ export function aboutOf(notice: NoticeRef): About | undefined {
     .map(decodeURIComponent);
   if (first === 'records' && second) return { of: 'type', type: second };
   if (first === 'accounting') return { of: 'books' };
+  if (first === 'purchasing') return { of: 'purchasing' };
   if (first === 'excel' && second === 'tasks' && third)
     return { of: 'excelTask', id: third };
   if (
@@ -119,6 +122,7 @@ export async function openNotices<T extends NoticeRef>(
     const about = abouts[index];
     if (!about) return true;
     if (about.of === 'books') return !closed.has('accounting');
+    if (about.of === 'purchasing') return !closed.has('purchasing');
     if (about.of === 'type') return !types.has(about.type);
     return !gone.has(`${about.of}:${about.id}`);
   });

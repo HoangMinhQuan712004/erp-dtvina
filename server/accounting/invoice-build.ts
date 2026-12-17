@@ -30,6 +30,27 @@ import { deferredSideOf, rowBooksDeferred } from './deferred-invoice-rules.js';
 import { assetSaleLines } from './asset-sale.js';
 import { readSettings } from './settings.js';
 import { readTerms } from './terms.js';
+import { bankCurrency } from './debt-currency.js';
+
+/** The active bank account of a ledger account that is kept in `currency`. */
+async function bankAccountIn(
+  tx: DatabaseConnection,
+  ledger: string,
+  currency: string,
+  companyCurrency: string,
+): Promise<string | null> {
+  const rows = await tx.query
+    .selectFrom('bankAccounts')
+    .select(['id'])
+    .where('companyAccount', '=', ledger)
+    .where('active', '=', true)
+    .execute<{ id: unknown }>();
+  for (const row of rows) {
+    const own = await bankCurrency(tx, String(row.id), companyCurrency);
+    if (own?.currency === currency) return String(row.id);
+  }
+  return null;
+}
 
 /** `YYYY-MM-DD` of today in the company's calendar. */
 export const todayOf = (now: Date = new Date()): string =>
@@ -97,9 +118,16 @@ export function invoiceRules(
     readonly copyFiles?: (
       tx: DatabaseConnection,
       from: { readonly type: string; readonly id: string },
-      to: { readonly type: string; readonly id: string; readonly label?: string },
+      to: {
+        readonly type: string;
+        readonly id: string;
+        readonly label?: string;
+      },
       userId: string,
     ) => Promise<number>;
+    /** Whether Kế toán is off, and the fiscal year that then opens by itself (`InvoiceContext.booksOff`). */
+    readonly booksOff?: () => Promise<boolean>;
+    readonly openYear?: (tx: DatabaseConnection, day: string) => Promise<void>;
   },
 ): DocumentRules {
   /**
@@ -156,6 +184,7 @@ export function invoiceRules(
           settings.creditController && caller.userId
             ? await deps.holdsRole(caller.userId, settings.creditController)
             : false,
+        booksOff: (await deps.booksOff?.()) ?? false,
       };
     },
     // The columns only the server fills never come from the client.
@@ -174,7 +203,7 @@ export function invoiceRules(
     lines: async (context, change) => {
       const prepared = context.prepared as Pick<
         InvoiceContext,
-        'company' | 'settings' | 'creditController'
+        'company' | 'settings' | 'creditController' | 'booksOff'
       >;
       const stored = change.id
         ? typedLines(
@@ -200,6 +229,8 @@ export function invoiceRules(
           company: prepared.company,
           settings: prepared.settings,
           creditController: prepared.creditController,
+          booksOff: prepared.booksOff,
+          openYear: deps.openYear,
           today: todayOf(),
           id: change.id ?? null,
           lifecycle,
@@ -378,13 +409,12 @@ export async function buildInvoiceLines(
   const docMoney = (value: unknown): number =>
     roundTo(numberOf(value), docPrecision);
   const partyCurrency = text(header.partyAccountCurrency) ?? currency;
-  const inTransaction = (debitSide: boolean, amount: number): PostingLine =>
-    ({
-      account: '',
-      ...(debitSide
-        ? { debitInTransactionCurrency: amount }
-        : { creditInTransactionCurrency: amount }),
-    });
+  const inTransaction = (debitSide: boolean, amount: number): PostingLine => ({
+    account: '',
+    ...(debitSide
+      ? { debitInTransactionCurrency: amount }
+      : { creditInTransactionCurrency: amount }),
+  });
   const inParty = (debitSide: boolean, amount: number): Partial<PostingLine> =>
     partyCurrency === currency
       ? debitSide
@@ -692,6 +722,17 @@ export async function buildInvoiceLines(
   ) {
     const paid = money(header.basePaidAmount);
     const docPaid = docMoney(header.paidAmount);
+    // Paid out of a bank account kept in the invoice's currency: the money's line is in it and names that account
+    // (one ledger account takes one bank account of each currency).
+    const own =
+      currency === company.defaultCurrency
+        ? null
+        : await bankAccountIn(
+            context.connection,
+            String(header.cashBankAccount),
+            currency,
+            company.defaultCurrency,
+          );
     out.push(
       {
         account: partyAccount,
@@ -710,6 +751,13 @@ export async function buildInvoiceLines(
         account: String(header.cashBankAccount),
         credit: paid,
         ...doc(false, docPaid),
+        ...(own
+          ? {
+              accountCurrency: currency,
+              creditInAccountCurrency: docPaid,
+              bankAccount: own,
+            }
+          : {}),
         costCenter: centre,
         ...carry(),
         remarks,
@@ -762,7 +810,10 @@ export async function buildInvoiceLines(
   }
   return out.map((line) =>
     withTransaction(
-      line,
+      // Every line of the debt carries its currency, on an account kept in the company's too (docs/design/ngoai-te.md, 1).
+      line.account === partyAccount && line.party
+        ? { ...line, accountCurrency: partyCurrency }
+        : line,
       currency,
       advanceRates.get(line) ?? conversion,
       docPrecision,

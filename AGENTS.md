@@ -12,7 +12,7 @@ This application has grown past the template's clean starting point (generated f
 
 This file stays at most 32 KB and must not grow without bound, because every agent loads it on every start. It holds only the rules that apply everywhere and an index of where the detail lives.
 
-- Application-specific guidance — including what a change to this application's structure, shell or conventions needs the next agent to know — goes in `.agents/rules/<topic>.md`. Update the relevant file, or add one, and add or update its entry in the [index](#index) below rather than writing the detail here.
+- Application-specific guidance, shell and structure changes included, goes in `.agents/rules/<topic>.md`. Update the relevant file, or add one, and add or update its entry in the [index](#index) below rather than writing the detail here.
 - Framework-wide guidance lives in the synchronized Skills under `.agents/skills/`. Link to it, never copy it here; when it is wrong for every application, correct it upstream in `@nocobase/app-skills`.
 - `tests/project/agents-md.test.ts` enforces the size limit and checks that the links here and in `.agents/rules/` resolve.
 
@@ -109,7 +109,7 @@ Put a package your **server** code (`server/`, `database/`, `cli/`) imports in `
 
 A preinstalled plugin provides Skills before it is registered. Check its Client, Server and CLI registrations before relying on runtime features. See the [plugin lifecycle](.agents/skills/nocobase-app-development/references/plugins.md).
 
-**Read a plugin's Skill before building what it already does.** Building a permission system, a notification sender, or a job scheduler by hand when a registered plugin already provides one is the most expensive mistake available here. Register and update plugins with `pnpm nocobase plugin register` and `pnpm nocobase plugin update`; customize a plugin's page through its options or an explicitly registered route component override, never by redeclaring its route. `.agents/skills/` is generated output; never edit a file there. See [plugins](.agents/skills/nocobase-app-development/references/plugins.md).
+**Read a plugin's Skill before building what it already does.** Hand-building what a registered plugin provides (permissions, notifications, scheduling) is the most expensive mistake here. Register and update plugins with `pnpm nocobase plugin register` and `pnpm nocobase plugin update`; customize a plugin's page through its options or an explicitly registered route component override, never by redeclaring its route. `.agents/skills/` is generated output; never edit a file there. See [plugins](.agents/skills/nocobase-app-development/references/plugins.md).
 
 ### Running the application
 
@@ -156,7 +156,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/process.md](.agents/rules/process.md)                     | Declaring a type's process, execution parts, parameters, follow-up actions, steps or progress, and the approval seam   |
 | [.agents/rules/approval.md](.agents/rules/approval.md)                   | Approval flows, runs, tasks, delegation, approval APIs, notices, the sweep, approval screens and their components      |
 | [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md) | Deleting, disabling, searching or inviting accounts, account guards, role keys, bulk role changes, the trail           |
-| [.agents/rules/personal-settings.md](.agents/rules/personal-settings.md) | Any /me page: Hồ sơ, Giao diện, Thông báo, Agent, Kiểm tra bảo mật, Thiết bị, API key; the /me home redirect               |
+| [.agents/rules/personal-settings.md](.agents/rules/personal-settings.md) | Any /me page: Hồ sơ, Giao diện, Thông báo, Agent, Kiểm tra bảo mật, Thiết bị, API key; the /me home redirect           |
 | [.agents/rules/permission-matrix.md](.agents/rules/permission-matrix.md) | A role's Quyền tab, Lưới/Tổng quan, "Theo module", the moduleAccess API, matrix editing, history and performance       |
 | [.agents/rules/record-page.md](.agents/rules/record-page.md)             | Building a record's page, its tabs, side blocks, comments, activity, attachments, or the page bundle endpoint          |
 | [.agents/rules/import-export.md](.agents/rules/import-export.md)         | Excel export of a list or the audit trail, the import template, imports, previews, undo, Excel history, settings       |
@@ -169,7 +169,8 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/print.md](.agents/rules/print.md)                         | Printing on Word/Excel templates: template store, tags, PDF conversion, the Print button, permissions, admin module    |
 | [.agents/rules/accounting.md](.agents/rules/accounting.md)               | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader and its build |
 | [.agents/rules/features.md](.agents/rules/features.md)                   | Adding a type, `/accounting` path or job; switching subsystems or items off                                            |
-| [.agents/rules/stock.md](.agents/rules/stock.md)                         | The stock core: ledger, bins, valuation methods, repost job, stock closing, stock entries, the method gate              |
+| [.agents/rules/stock.md](.agents/rules/stock.md)                         | The stock core: ledger, bins, valuation methods, repost job, stock closing, stock entries, the method gate             |
+| [.agents/rules/purchasing.md](.agents/rules/purchasing.md)               | Mua hàng without Kế toán: its API, permissions, hidden fields, books                                                   |
 | [.agents/rules/i18n-vi.md](.agents/rules/i18n-vi.md)                     | Vietnamese text: the words that may stay English, the Vietnamese name of each business term, the scans                 |
 | [.agents/rules/record-layout.md](.agents/rules/record-layout.md)         | Any screen or table of one record or its lines (read FIRST, wins over older rules): head, tabs, no folds, keep-list    |
 | [.agents/rules/line-details.md](.agents/rules/line-details.md)           | A table line with more than its columns: the sub-line, the side detail panel, the phone sheet; never a strip under it  |

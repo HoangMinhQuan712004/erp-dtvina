@@ -150,6 +150,11 @@ export interface PostingDeps {
     connection: DatabaseConnection,
     day: string,
   ) => Promise<void>;
+  /**
+   * Kế toán is off: an account that must stay on one side is not checked, because what would fill the cash and the bank
+   * (capital, receipts) is never entered then, and the refusal would name an account to someone who may see none.
+   */
+  readonly booksOff?: (connection: DatabaseConnection) => Promise<boolean>;
 }
 
 /** Splits `'2026-11-28'`-like date text; a `Date` goes through the company's calendar day. */
@@ -211,7 +216,8 @@ export class PostingService implements PostingGate {
   useStepHandler(type: string, handler: PostingStepHandler): () => void {
     this.stepHandlers.set(type, handler);
     return () => {
-      if (this.stepHandlers.get(type) === handler) this.stepHandlers.delete(type);
+      if (this.stepHandlers.get(type) === handler)
+        this.stepHandlers.delete(type);
     };
   }
 
@@ -300,7 +306,8 @@ export class PostingService implements PostingGate {
     readonly userId: string;
   }): Promise<Record<string, unknown> | undefined> {
     const type = this.deps.registry.get(input.type);
-    if (!type?.accounting && !this.stepHandlers.has(input.type)) return undefined;
+    if (!type?.accounting && !this.stepHandlers.has(input.type))
+      return undefined;
     const { company, settings } = await this.declarations(this.connection);
     const holds = async (role: string | null): Promise<boolean> =>
       role ? this.deps.holdsRole(input.userId, role) : false;
@@ -503,8 +510,7 @@ export class PostingService implements PostingGate {
     const def = type.accounting;
     await lockEntries(tx, [docKey(type.key, request.id)]);
     const record = await this.readRecord(tx, type, request.id);
-    if (text(record.postingStatus) !== 'posted')
-      return { paymentLedger: 0 };
+    if (text(record.postingStatus) !== 'posted') return { paymentLedger: 0 };
     const postingDate = dayOf(record[def.postingDate]);
     if (!postingDate) return { paymentLedger: 0 };
     const { company, settings } = await this.declarations(tx);
@@ -648,7 +654,9 @@ export class PostingService implements PostingGate {
     );
     const fresh = lines.filter(
       (line) =>
-        line.transfer && line.voucherDetailNo && !written.has(line.voucherDetailNo),
+        line.transfer &&
+        line.voucherDetailNo &&
+        !written.has(line.voucherDetailNo),
     );
     if (!fresh.length) return { entries: 0 };
     const context: GuardContext = {
@@ -664,7 +672,9 @@ export class PostingService implements PostingGate {
       settings,
     };
     const years = new Map<string, string>();
-    for (const day of new Set(fresh.map((line) => line.postingDate ?? voucherDate))) {
+    for (const day of new Set(
+      fresh.map((line) => line.postingDate ?? voucherDate),
+    )) {
       await this.guards.validateFrozenDate(context, day);
       const year = await this.fiscalYearOf(tx, day);
       if (!year)
@@ -695,7 +705,8 @@ export class PostingService implements PostingGate {
       tx,
       ple.map((row) => ({ ...row, created_at: createdAt })),
     );
-    const base = live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
+    const base =
+      live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
     await insertGl(
       tx,
       fresh.map((line, index) => {
@@ -744,12 +755,12 @@ export class PostingService implements PostingGate {
     await lockEntries(tx, [docKey(type.key, request.id)]);
     const record = await this.readRecord(tx, type, request.id);
     const { company, settings } = request.plan ?? (await this.declarations(tx));
-    const live = (await liveGlOf(tx, type.key, request.id, true)).filter((row) =>
-      request.detailNos.includes(String(row.voucher_detail_no)),
+    const live = (await liveGlOf(tx, type.key, request.id, true)).filter(
+      (row) => request.detailNos.includes(String(row.voucher_detail_no)),
     );
     const knex = await tx.client<Knex>();
-    const oldPle = (await livePleOf(tx, type.key, request.id)).filter(
-      (row) => request.detailNos.includes(String(row.voucher_detail_no)),
+    const oldPle = (await livePleOf(tx, type.key, request.id)).filter((row) =>
+      request.detailNos.includes(String(row.voucher_detail_no)),
     );
     if (!live.length && !oldPle.length) return { entries: 0 };
     const immutable = settings.enableImmutableLedger;
@@ -769,7 +780,9 @@ export class PostingService implements PostingGate {
     const precision = precisionOf(company.defaultCurrency);
     const round = roundWith(settings.roundingMethod);
     const dates = new Set(
-      live.map((row) => (immutable ? today : (dayOf(row.posting_date) ?? today))),
+      live.map((row) =>
+        immutable ? today : (dayOf(row.posting_date) ?? today),
+      ),
     );
     for (const day of dates) await this.guards.validateFrozenDate(context, day);
     const createdAt = this.now();
@@ -793,7 +806,8 @@ export class PostingService implements PostingGate {
         .update({ delinked: true });
     }
     const number = text(record.number) ?? request.id;
-    const base = live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
+    const base =
+      live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
     const fiscalYear = immutable ? await this.fiscalYearOf(tx, today) : null;
     await insertPle(
       tx,
@@ -868,7 +882,8 @@ export class PostingService implements PostingGate {
     });
     if (!prepared.lines.length) return { entries: 0 };
     const live = await liveGlOf(tx, type.key, request.id, true);
-    const base = live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
+    const base =
+      live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
     const createdAt = this.now();
     await insertGl(
       tx,
@@ -951,7 +966,9 @@ export class PostingService implements PostingGate {
         settings,
       };
       for (const day of new Set(
-        live.map((row) => (immutable ? today : (dayOf(row.posting_date) ?? today))),
+        live.map((row) =>
+          immutable ? today : (dayOf(row.posting_date) ?? today),
+        ),
       ))
         await this.guards.validateFrozenDate(context, day);
       if (!immutable)
@@ -965,12 +982,10 @@ export class PostingService implements PostingGate {
         Math.max(
           -1,
           ...(
-            (await knex(GL_TABLE)
-              .max('sort as top')
-              .where({
-                voucher_type: voucher.voucher_type,
-                voucher_no: voucher.voucher_no,
-              })) as { top: unknown }[]
+            (await knex(GL_TABLE).max('sort as top').where({
+              voucher_type: voucher.voucher_type,
+              voucher_no: voucher.voucher_no,
+            })) as { top: unknown }[]
           ).map((row) => numberOf(row.top)),
         ) + 1;
       const fiscalYear = immutable ? await this.fiscalYearOf(tx, today) : null;
@@ -1888,7 +1903,11 @@ export class PostingService implements PostingGate {
       if (line.partyType && line.party) {
         // validate_account_party_type (party.py:950): an account with no type, or an equity one, takes a party too; the advance
         // account of "book advance payments in a separate party account" is such an account.
-        if (account.accountType && !partyAccount && account.accountType !== 'equity')
+        if (
+          account.accountType &&
+          !partyAccount &&
+          account.accountType !== 'equity'
+        )
           await refuse(
             'ACCOUNTING_GL_PARTY_ACCOUNT_TYPE',
             `A party can only be set on a receivable or payable account; ${who} is neither.`,
@@ -1912,7 +1931,13 @@ export class PostingService implements PostingGate {
       }
       // validate_currency: the line is in the account's currency (the company's when the account names none).
       const expected = account.accountCurrency ?? company.defaultCurrency;
-      if (line.accountCurrency !== expected)
+      if (
+        line.accountCurrency !== expected &&
+        !(
+          expected === company.defaultCurrency &&
+          (await this.carriesOwnCurrency(connection, line, account.accountType))
+        )
+      )
         await refuse(
           'ACCOUNTING_GL_CURRENCY',
           `An accounting entry for ${who} can only be made in ${expected}.`,
@@ -1946,7 +1971,7 @@ export class PostingService implements PostingGate {
     const watched = [...delta.keys()].filter(
       (id) => accounts.get(id)?.balanceMustBe,
     );
-    if (!watched.length) return;
+    if (!watched.length || (await this.deps.booksOff?.(connection))) return;
     const balances = await balancesOf(connection, watched);
     for (const id of watched.sort()) {
       const account = accounts.get(id)!;
@@ -2013,6 +2038,27 @@ export class PostingService implements PostingGate {
       .set({ postingStatus: status })
       .where('id', '=', id)
       .execute();
+  }
+
+  /**
+   * Money in another currency on an account kept in the company's (docs/design/ngoai-te.md, decisions 1 and 5): the line of a
+   * party on a receivable or payable account carries the debt's currency, a bank line the currency of the company's bank
+   * account it names. The accounts and their balances in the company's currency are what they were.
+   */
+  private async carriesOwnCurrency(
+    connection: DatabaseConnection,
+    line: LedgerLine,
+    accountType: string | null,
+  ): Promise<boolean> {
+    if (accountType === RECEIVABLE || accountType === PAYABLE)
+      return Boolean(line.partyType && line.party);
+    if (accountType !== 'bank' || !line.bankAccount) return false;
+    const bank = await connection.query
+      .selectFrom('bankAccounts')
+      .select(['currency'])
+      .where('id', '=', line.bankAccount)
+      .executeTakeFirst<{ currency: string | null }>();
+    return bank?.currency === line.accountCurrency;
   }
 
   /** The currency of each account a builder names (`account_currency`), for `normalize` to fill the in-account amounts. */
@@ -2147,7 +2193,11 @@ export class PostingService implements PostingGate {
             ? (accounts.get(account) ?? 0)
             : [...accounts.values()].reduce((sum, value) => sum + value, 0)
           : 0;
-        amounts.set(id, round(total, precision));
+        // What is owed is in the debt's currency, so it keeps that currency's decimals.
+        const owedIn =
+          text(records?.get(id)?.partyAccountCurrency) ??
+          text(records?.get(id)?.currency);
+        amounts.set(id, round(total, owedIn ? precisionOf(owedIn) : precision));
       }
       await writeOutstanding(
         tx,
@@ -2270,8 +2320,13 @@ function normalize(
   // `set_balance_in_account_currency` (general_ledger.py): the line is in its account's currency (the company's when the account names
   // none). In the company's currency the in-account amounts are the base ones; in another, the builder's own, else the base amount
   // over the rate of the voucher (`transaction_exchange_rate`), which needs the voucher in that same currency.
+  // An account declared in another currency wins; on one kept in the company's currency a party or bank line may carry its
+  // own (`validate_currency` below refuses it anywhere else).
+  const declared = currencies?.get(line.account);
   const accountCurrency =
-    currencies?.get(line.account) ?? line.accountCurrency ?? company.defaultCurrency;
+    declared && declared !== company.defaultCurrency
+      ? declared
+      : (line.accountCurrency ?? declared ?? company.defaultCurrency);
   const transactionCurrency =
     line.transactionCurrency ?? company.defaultCurrency;
   const rate = line.transactionExchangeRate ?? 1;
@@ -2289,6 +2344,7 @@ function normalize(
     debit,
     credit,
     accountCurrency,
+    bankAccount: line.bankAccount ?? null,
     debitInAccountCurrency: inAccount(line.debitInAccountCurrency, debit),
     creditInAccountCurrency: inAccount(line.creditInAccountCurrency, credit),
     transactionCurrency,
@@ -2338,6 +2394,8 @@ function mergeSimilar(
   const keyOf = (line: LedgerLine) =>
     JSON.stringify([
       line.account,
+      line.accountCurrency,
+      line.bankAccount,
       line.costCenter,
       line.party,
       line.partyType,

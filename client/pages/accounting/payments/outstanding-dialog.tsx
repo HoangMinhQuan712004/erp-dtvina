@@ -19,6 +19,7 @@ import {
   useOutstandingLoader,
   type OutstandingFilter,
 } from './outstanding.js';
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { DocControl } from './doc-control.js';
 import type { DescribedField } from '#components/document-list';
 
@@ -111,7 +112,16 @@ export function OutstandingDialog({
             if (turn !== askedRef.current) return;
             setFound(documents);
             setFailed(false);
-            setChosen(preselected(documents, amount, spreadRef.current));
+            // One payment pays one currency.
+            setChosen(
+              preselected(
+                documents.filter(
+                  (item) => item.currency === documents[0]?.currency,
+                ),
+                amount,
+                spreadRef.current,
+              ),
+            );
           },
           () => {
             if (turn !== askedRef.current) return;
@@ -128,7 +138,10 @@ export function OutstandingDialog({
 
   const picked = (found ?? []).filter((item) => chosen.has(item.id));
   const owed = picked.reduce((sum, item) => sum + item.outstanding, 0);
-  const all = Boolean(found?.length) && picked.length === found?.length;
+  // The first one ticked decides the currency; the others of the list in another currency wait.
+  const currency = picked[0]?.currency ?? found?.[0]?.currency;
+  const offered = (found ?? []).filter((item) => item.currency === currency);
+  const all = Boolean(offered.length) && picked.length === offered.length;
   const toggle = (id: string) =>
     setChosen((held) => {
       const next = new Set(held);
@@ -137,7 +150,10 @@ export function OutstandingDialog({
     });
   const set = (name: keyof OutstandingFilter) => (value: string) =>
     setFilter((held) => ({ ...held, [name]: value }));
-  const money = (value: number) => formatAmount(plain(value), i18n.language);
+  const money = (value: number, code?: string) =>
+    code && code !== COMPANY_CURRENCY
+      ? `${formatAmount(plain(value), i18n.language)} ${code}`
+      : formatAmount(plain(value), i18n.language);
   const take = (): void => {
     if (picked.length)
       onTake({ documents: picked, spread, costCenter: filter.costCenter });
@@ -154,7 +170,7 @@ export function OutstandingDialog({
         picked.length
           ? t('accountingPayment.outstanding.picked', {
               count: picked.length,
-              amount: money(owed),
+              amount: money(owed, picked[0]?.currency),
             })
           : t('accountingPayment.outstanding.pickedNone')
       }
@@ -259,7 +275,9 @@ export function OutstandingDialog({
                   checked={all}
                   onCheckedChange={(next) =>
                     setChosen(
-                      next ? new Set(found.map((item) => item.id)) : new Set(),
+                      next
+                        ? new Set(offered.map((item) => item.id))
+                        : new Set(),
                     )
                   }
                   aria-label={t('accountingPayment.outstanding.all')}
@@ -290,6 +308,7 @@ export function OutstandingDialog({
                     <Checkbox
                       checked={chosen.has(item.id)}
                       onCheckedChange={() => toggle(item.id)}
+                      disabled={picked.length > 0 && item.currency !== currency}
                       aria-label={item.number}
                     />
                     <span className='grid min-w-0 flex-1'>
@@ -311,7 +330,7 @@ export function OutstandingDialog({
                       {dateOf(item.dueDate, i18n.language)}
                     </span>
                     <span className='hidden w-28 text-right tabular-nums @min-[34rem]:block'>
-                      {money(item.total)}
+                      {money(item.total, item.currency)}
                     </span>
                     <span
                       className={cn(
@@ -319,7 +338,7 @@ export function OutstandingDialog({
                         item.outstanding < 0 && 'text-destructive',
                       )}
                     >
-                      {money(item.outstanding)}
+                      {money(item.outstanding, item.currency)}
                     </span>
                   </label>
                 ))}

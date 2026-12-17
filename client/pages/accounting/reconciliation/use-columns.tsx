@@ -3,6 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 
 import { formatAmount } from '../../catalogs/form-model.js';
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { CostCenterName } from './cost-center-name.js';
 import { dateOf, type InvoiceRow, type PaymentRow } from './model.js';
 
@@ -14,6 +15,11 @@ import { dateOf, type InvoiceRow, type PaymentRow } from './model.js';
  * payment's remarks) are columns a person turns on in "Column settings". Under 768px each row is a card with its tick.
  * Not a line editor: nothing in it is typed. What is ticked is counted in the dock, not here.
  */
+
+/** A row in another currency says so: its amount is in it, and it pays or is paid by the same currency only. */
+function foreignCurrency(code: string | null | undefined): ReactElement | null {
+  return code && code !== COMPANY_CURRENCY ? <span>{code}</span> : null;
+}
 
 /** The two lists' columns and their phone cards, made once per language. */
 export function useReconColumns(language: string): {
@@ -75,6 +81,7 @@ export function useReconColumns(language: string): {
                 {dateOf(row.original.invoiceDate, language)}
               </span>
               <span>{invoiceKind(row.original)}</span>
+              {foreignCurrency(row.original.currency)}
             </span>
           </span>
         ),
@@ -159,6 +166,7 @@ export function useReconColumns(language: string): {
                 {dateOf(row.original.postingDate, language)}
               </span>
               <span>{sourceText(row.original)}</span>
+              {foreignCurrency(row.original.currency)}
               {row.original.isAdvance ? (
                 <span className='rounded-md border px-1.5 text-[11px]'>
                   {t('accountingReconciliation.advance')}
@@ -232,6 +240,7 @@ export function useReconColumns(language: string): {
               {dateOf(row.invoiceDate, language)}
             </span>
             <span>{invoiceKind(row)}</span>
+            {foreignCurrency(row.currency)}
           </span>
         </span>
         <span className='tabular-nums'>{money(row.outstandingAmount)}</span>
@@ -253,6 +262,7 @@ export function useReconColumns(language: string): {
               {dateOf(row.postingDate, language)}
             </span>
             <span>{sourceText(row)}</span>
+            {foreignCurrency(row.currency)}
             {row.isAdvance ? (
               <span className='rounded-md border px-1.5 text-[11px]'>
                 {t('accountingReconciliation.advance')}

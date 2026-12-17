@@ -21,6 +21,7 @@ import {
   REPOST_TABLE,
   enqueueRepost,
   instantOf,
+  isValueRow,
   lockPairs,
   previousLive,
   sleRowOf,
@@ -239,6 +240,14 @@ export async function planItem(
     );
   const toRate: SleRow[] = [];
   for (const row of rows) {
+    // A change of value (an invoice at another price, a late cost) is value received in the period and no quantity. A company that
+    // counts at the end of the period entered all of it, whether or not a row of stock could hold it.
+    if (isValueRow(row)) {
+      receiptValue += context.company.perpetual
+        ? row.stockValueDifference
+        : (row.valueAdjustment as number);
+      continue;
+    }
     if (isLeg(row)) {
       if (row.actualQty < 0 && row.outgoingRate <= 0) toRate.push(row);
       continue;

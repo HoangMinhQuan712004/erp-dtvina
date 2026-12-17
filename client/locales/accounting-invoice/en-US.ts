@@ -42,6 +42,8 @@ export const messages = {
     emptyTitle: 'No purchase invoices yet',
     emptyText:
       'Enter the first purchase invoice: pick a supplier, add item rows, save the draft, then approve it to post.',
+    emptyTextNoBooks:
+      'Enter the first purchase invoice: pick a supplier, add item rows, save the draft, then approve it.',
     save: 'Save invoice',
     created: 'Invoice {{number}} created',
     createFailed: 'The invoice could not be saved. Try again.',

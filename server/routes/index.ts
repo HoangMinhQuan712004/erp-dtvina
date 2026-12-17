@@ -36,6 +36,7 @@ import { stockPanelRoutes } from './stock-panels.js';
 import { stockReportRoutes } from './stock-reports.js';
 import { stockValuationRoutes } from './stock-valuation.js';
 import { stockVoucherRoutes } from './stock-vouchers.js';
+import { uomRoutes } from './uoms.js';
 import { accountingLetterRoutes } from './accounting-letters.js';
 import { accountingNoteRoutes } from './accounting-notes.js';
 import { accountingAutoEmailRoutes } from './accounting-auto-email.js';
@@ -79,6 +80,8 @@ import { schedulerRecentRunsRoutes } from './scheduler-recent-runs.js';
 import { technicalFiguresRoutes } from './technical-figures.js';
 import { settingsFiguresRoutes } from './settings-figures.js';
 import { publicBrandRoutes } from './public-brand.js';
+import { purchasingRoutes } from './purchasing.js';
+import { purchasingOrderRoutes } from './purchasing-orders.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   publicBrandRoutes,
@@ -146,6 +149,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   stockReportRoutes,
   stockValuationRoutes,
   stockVoucherRoutes,
+  uomRoutes,
   accountingRequestRoutes,
   accountingLetterRoutes,
   accountingNoteRoutes,
@@ -159,6 +163,8 @@ const routes: readonly AppRouteContribution<Application>[] = [
   paymentRoutes,
   reconciliationRoutes,
   openingInvoiceRoutes,
+  purchasingRoutes,
+  purchasingOrderRoutes,
 ];
 
 export default routes;

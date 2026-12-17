@@ -21,10 +21,7 @@ import { roundTo, type RoundMethod } from './posting-math.js';
  */
 
 export type ScheduleMethod =
-  | 'straightLine'
-  | 'doubleDecliningBalance'
-  | 'writtenDownValue'
-  | 'manual';
+  'straightLine' | 'doubleDecliningBalance' | 'writtenDownValue' | 'manual';
 
 /** A row of `asset_finance_book` as the schedule reads it (`self.fb_row`). */
 export interface ScheduleBook {
@@ -124,7 +121,9 @@ export function fiscalYearAround(
   current: FiscalYearSpan,
 ): FiscalYearSpan {
   const months = monthDiff(date, current.start);
-  const years = mod(months, 12) ? floorDiv(months, 12) : floorDiv(months, 12) - 1;
+  const years = mod(months, 12)
+    ? floorDiv(months, 12)
+    : floorDiv(months, 12) - 1;
   const start = addMonths(current.start, 0, null, years);
   return { start, end: addDays(addMonths(start, 0, null, 1), -1) };
 }
@@ -225,7 +224,10 @@ export class ScheduleBuilder {
       }
 
       if (rowIdx === 0) this.setDepreciationAmountForFirstRow();
-      else if (this.hasProRata && rowIdx === this.finalNumberOfDepreciations - 1)
+      else if (
+        this.hasProRata &&
+        rowIdx === this.finalNumberOfDepreciations - 1
+      )
         // for the last row
         this.setDepreciationAmountForLastRow(rowIdx);
 
@@ -238,7 +240,8 @@ export class ScheduleBuilder {
 
       this.adjustDeprAmountForSalvageValue(rowIdx);
 
-      if (this.flt(this.depreciationAmount) > 0) this.addDeprScheduleRow(rowIdx);
+      if (this.flt(this.depreciationAmount) > 0)
+        this.addDeprScheduleRow(rowIdx);
     }
     this.addRemainingBookedRows();
   }
@@ -258,7 +261,13 @@ export class ScheduleBuilder {
     if (!this.bookedRowsAfterGap.length) return;
     const all = [...this.rows, ...this.bookedRowsAfterGap];
     this.bookedRowsAfterGap = [];
-    this.rows = all.sort((a, b) => (a.scheduleDate < b.scheduleDate ? -1 : a.scheduleDate > b.scheduleDate ? 1 : 0));
+    this.rows = all.sort((a, b) =>
+      a.scheduleDate < b.scheduleDate
+        ? -1
+        : a.scheduleDate > b.scheduleDate
+          ? 1
+          : 0,
+    );
   }
 
   /** `initialize_variables` (:130). */
@@ -278,7 +287,8 @@ export class ScheduleBuilder {
   /** `get_final_number_of_depreciations` (:143). */
   private getFinalNumberOfDepreciations(): void {
     this.finalNumberOfDepreciations =
-      Math.trunc(this.fb.totalNumberOfDepreciations) - Math.trunc(this.openingNumber);
+      Math.trunc(this.fb.totalNumberOfDepreciations) -
+      Math.trunc(this.openingNumber);
     this.checkIsProRata();
     if (this.hasProRata) this.finalNumberOfDepreciations += 1;
     this.setFinalNumberOfDepreciationsConsideringIncreaseInAssetLife();
@@ -392,7 +402,11 @@ export class ScheduleBuilder {
     if (!this.bookedRowsAfterGap.length) return 0;
     const rows = this.before;
     let sum = 0;
-    for (let idx = this.firstNonDepreciatedRowIdx + 1; idx < rows.length; idx += 1)
+    for (
+      let idx = this.firstNonDepreciatedRowIdx + 1;
+      idx < rows.length;
+      idx += 1
+    )
       if (rows[idx].journalEntry)
         sum += this.getMonthsCovered(
           rows[idx - 1].scheduleDate,
@@ -425,8 +439,9 @@ export class ScheduleBuilder {
       last = this.rows[this.firstNonDepreciatedRowIdx - 1].scheduleDate;
     else if (this.asset.openingNumberOfBookedDepreciations > 0) {
       last = addMonths(this.fb.depreciationStartDate, -this.frequency);
-      if (this.hasCompleteOpeningPeriods() && this.shouldGetLastDay)
-        last = lastDayOfMonth(last);
+      // Where this differs from ERPNext, which does this for complete opening periods only: a month end start counts the
+      // opening periods up to a month end (31/08, not 30/08), or three of them count as less than three months.
+      if (this.shouldGetLastDay) last = lastDayOfMonth(last);
     }
     return last;
   }
@@ -434,13 +449,20 @@ export class ScheduleBuilder {
   /** `get_booked_depr_for_months_count` (:302). */
   private getBookedDeprForMonthsCount(last: string | null): number {
     if (last && this.hasCompleteOpeningPeriods()) {
-      const firstPeriodEnd = this.getNextScheduleDate(-Math.trunc(this.openingNumber));
+      const firstPeriodEnd = this.getNextScheduleDate(
+        -Math.trunc(this.openingNumber),
+      );
       return monthDiff(last, firstPeriodEnd) - 1 + this.frequency;
     }
     let booked = 0;
     if (last) {
-      const usedFor = this.frequency * (1 + this.asset.openingNumberOfBookedDepreciations);
-      let computed = addDays(addMonths(this.fb.depreciationStartDate, -usedFor), 1);
+      const usedFor =
+        this.frequency * (1 + this.asset.openingNumberOfBookedDepreciations);
+      let periodBefore = addMonths(this.fb.depreciationStartDate, -usedFor);
+      // Where this differs from ERPNext: a month end start steps back to a month end (30/09 to 31/08, not 30/08), so the
+      // booked months are whole ones and a schedule planned again keeps its monthly amount.
+      if (this.shouldGetLastDay) periodBefore = lastDayOfMonth(periodBefore);
+      let computed = addDays(periodBefore, 1);
       if (computed < this.asset.availableForUseDate)
         computed = this.asset.availableForUseDate;
       booked = elapsedMonths(computed, last, this.frequency);
@@ -487,7 +509,12 @@ export class ScheduleBuilder {
       return true;
     }
     if (scheduleDate > this.currentFiscalYearEnd) {
-      this.currentFiscalYearEnd = addMonths(this.currentFiscalYearEnd, 0, null, 1);
+      this.currentFiscalYearEnd = addMonths(
+        this.currentFiscalYearEnd,
+        0,
+        null,
+        1,
+      );
       return true;
     }
     return false;
@@ -504,7 +531,10 @@ export class ScheduleBuilder {
 
   /** `get_next_schedule_date` (:368). */
   private getNextScheduleDate(rowIdx: number): string {
-    let date = addMonths(this.fb.depreciationStartDate, rowIdx * this.frequency);
+    let date = addMonths(
+      this.fb.depreciationStartDate,
+      rowIdx * this.frequency,
+    );
     if (this.shouldGetLastDay) date = lastDayOfMonth(date);
     return date;
   }
@@ -512,10 +542,12 @@ export class ScheduleBuilder {
   /** `set_depreciation_amount_for_disposal` (:376). */
   private setDepreciationAmountForDisposal(rowIdx: number): void {
     let from: string;
-    if (this.rows.length) from = addDays(this.rows[this.rows.length - 1].scheduleDate, 1);
+    if (this.rows.length)
+      from = addDays(this.rows[this.rows.length - 1].scheduleDate, 1);
     else {
       from = this.modifiedAvailableForUseDateForExistingAssets();
-      if (isLastDay(this.asset.availableForUseDate)) from = lastDayOfMonth(from);
+      if (isLastDay(this.asset.availableForUseDate))
+        from = lastDayOfMonth(from);
     }
     this.depreciationAmount = this.proRataAmount(
       from,
@@ -668,7 +700,8 @@ export class ScheduleBuilder {
     this.depreciableValue =
       this.fb.valueAfterDepreciation - this.fb.expectedValueAfterUsefulLife;
     if (this.fb.shiftBased) return this.getShiftDeprAmount(rowIdx);
-    if (this.fb.dailyProrataBased) return this.getDailyProrataBasedDeprAmount(rowIdx);
+    if (this.fb.dailyProrataBased)
+      return this.getDailyProrataBasedDeprAmount(rowIdx);
     return this.getFixedDeprAmount();
   }
 
@@ -694,11 +727,13 @@ export class ScheduleBuilder {
   private getShiftDeprAmount(rowIdx: number): number {
     if (!this.before.length) return this.getFixedDeprAmount();
     const factors = this.env.shiftFactors;
-    const shift = this.before.length > rowIdx ? this.before[rowIdx].shift : null;
+    const shift =
+      this.before.length > rowIdx ? this.before[rowIdx].shift : null;
     const factor = (shift ? factors.get(shift) : undefined) ?? 0;
     let sum = 0;
     for (const row of this.before)
-      if (!row.journalEntry) sum += (row.shift ? factors.get(row.shift) : undefined) ?? 0;
+      if (!row.journalEntry)
+        sum += (row.shift ? factors.get(row.shift) : undefined) ?? 0;
     return (this.depreciableValue / sum) * factor;
   }
 

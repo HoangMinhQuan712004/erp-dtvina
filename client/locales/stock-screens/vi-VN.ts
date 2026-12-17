@@ -83,7 +83,7 @@ export const stockScreens = {
       notCalculated: 'Chưa tính',
       pickItem: 'Chọn mặt hàng',
       rate: 'Đơn giá vốn',
-      receiptRate: 'Đơn giá nhập',
+      receiptRate: 'Đơn giá (theo đơn vị tồn)',
       cost: 'Chi phí phân bổ',
       amount: 'Thành tiền',
       receivedAt: 'Đã nhận ở {{warehouse}}',

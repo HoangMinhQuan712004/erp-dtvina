@@ -4,6 +4,7 @@ import { CircleAlert } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { DocDialog } from '#components/document-form';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Checkbox } from '#components/ui/checkbox';
@@ -21,6 +22,8 @@ export interface OverdueInvoice {
   readonly customerName: string;
   readonly dueDate: string;
   readonly outstanding: number;
+  /** What the debt is in; a notice holds one currency. */
+  readonly currency: string;
 }
 
 /**
@@ -76,6 +79,7 @@ function OverdueDialogBody({
               customerName: textOf(row.customerName),
               dueDate: textOf(row.dueDate).slice(0, 10),
               outstanding: Number(textOf(row.outstandingAmount) || '0'),
+              currency: textOf(row.partyAccountCurrency),
             })),
         );
       })
@@ -131,7 +135,9 @@ function OverdueDialogBody({
       <div className='grid gap-3' data-slot='overdue-dialog'>
         {customer ? (
           <p className='text-sm text-muted-foreground'>
-            {t('accounting.dunningScreen.overdue.of', { customer: customerName })}
+            {t('accounting.dunningScreen.overdue.of', {
+              customer: customerName,
+            })}
           </p>
         ) : null}
         {found === undefined ? <Skeleton className='h-32 w-full' /> : null}
@@ -194,6 +200,11 @@ function OverdueDialogBody({
                     />
                     <span className='min-w-0 flex-1 font-medium break-words max-sm:basis-[calc(100%-2rem)]'>
                       {item.number}
+                      {item.currency && item.currency !== COMPANY_CURRENCY ? (
+                        <span className='ml-2 text-xs font-normal text-muted-foreground'>
+                          {item.currency}
+                        </span>
+                      ) : null}
                       {!customer && item.customerName ? (
                         <span className='block text-xs font-normal text-muted-foreground'>
                           {item.customerName}

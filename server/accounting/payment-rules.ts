@@ -1,8 +1,16 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { docKey } from '../documents/registry.js';
+import { DocumentError } from '../documents/values.js';
 import { lockEntries } from '../process/progress.js';
 import { bookedRateOfReturn } from './advance-rate.js';
+import {
+  bankCurrency,
+  bookShare,
+  debtFigures,
+  orderMoney,
+  type DebtFigures,
+} from './debt-currency.js';
 import type { CompanyView } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
@@ -41,8 +49,14 @@ import {
   type Row,
 } from './payment-types.js';
 import { getExchangeRate, missingRate } from './fx.js';
-import { numberOf, precisionOf, roundWith } from './posting-math.js';
-import { dateText, flag, readAccount, text, type AccountRow } from './records.js';
+import { numberOf, precisionOf, roundTo, roundWith } from './posting-math.js';
+import {
+  dateText,
+  flag,
+  readAccount,
+  text,
+  type AccountRow,
+} from './records.js';
 import type { SettingsView } from './settings.js';
 
 /**
@@ -64,6 +78,9 @@ export interface PaymentContext {
   /** `save`: the person's write; `post`: the check again at approval, which locks what it reads. */
   readonly mode: 'save' | 'post';
   readonly references: () => JournalReferences;
+  /** Kế toán is off: only money to or from a supplier, and the day's fiscal year opens by itself. */
+  readonly booksOff?: boolean;
+  readonly openYear?: (tx: DatabaseConnection, day: string) => Promise<void>;
 }
 
 export interface PaymentLines {
@@ -139,8 +156,10 @@ async function checkReferences(
   partyAccount: string,
   rows: readonly Row[],
   deductionRows: readonly Row[],
+  /** Filled for each row of a debt in a foreign currency: the value in the books that the row takes. */
+  booked: Map<Row, number>,
   money: {
-    /** The party account's currency and the rate the payment takes it at (`source_exchange_rate` of a receipt, `target_exchange_rate` of a payment). */
+    /** The currency of the debt paid and the rate the payment takes it at (`source_exchange_rate` of a receipt, `target_exchange_rate` of a payment). */
     readonly currency: string;
     readonly rate: number;
     readonly base: (value: number) => number;
@@ -168,6 +187,7 @@ async function checkReferences(
   const out: Row[] = [];
   const remainingDiscount = new Map<string, number>();
   const remainingDeductions = new Map<number, number>();
+  const figuresBy = new Map<string, DebtFigures>();
   deductionRows.forEach((row, index) => {
     if (flag(row.isExchangeGainLoss)) return;
     remainingDeductions.set(
@@ -205,7 +225,17 @@ async function checkReferences(
     seen.add(unique);
     let fact = facts.get(key);
     if (!fact) {
-      fact = await readReference(ctx, t, n, partyType, party, partyAccount, kind, at);
+      fact = await readReference(
+        ctx,
+        t,
+        n,
+        partyType,
+        party,
+        partyAccount,
+        kind,
+        at,
+        money.currency,
+      );
       facts.set(key, fact);
     }
     const allocated = numberOf(row.allocatedAmount);
@@ -233,10 +263,37 @@ async function checkReferences(
     if (fact.currency && fact.currency !== money.currency)
       refuse(
         'REFERENCE_CURRENCY',
-        `${n} is in ${fact.currency}; the account of the party is in ${money.currency}.`,
+        `${n} is in ${fact.currency}; this payment pays a debt in ${money.currency}.`,
         at('referenceName'),
         { currency: fact.currency },
       );
+    // TT99 1.2.2.a, TT133 1.3: a debt leaves the books at the value it is carried at, revaluations included; the last
+    // part takes all that is left, so both currencies come to nil.
+    if (!isOrderType(t) && money.currency !== ctx.company.defaultCurrency) {
+      let figures = figuresBy.get(key);
+      if (!figures) {
+        figures = await debtFigures(tx, {
+          type: t,
+          id: n,
+          account: partyAccount,
+          party,
+          currency: money.currency,
+        });
+        figuresBy.set(key, figures);
+      }
+      const base_ = ctx.company.defaultCurrency;
+      const upTo = bookShare(figures, sum, base_);
+      if (upTo !== null && allocated) {
+        const before =
+          sum === allocated
+            ? 0
+            : (bookShare(figures, sum - allocated, base_) ?? 0);
+        const share = roundTo(upTo - before, precisionOf(base_));
+        booked.set(base, share);
+        base.exchangeRate = roundTo(share / allocated, 9);
+        base.exchangeGainLoss = money.base(allocated * money.rate) - share;
+      }
+    }
     if (isOrderType(t)) {
       // An order takes a prepayment: nothing is owed on it yet. `advance_voucher_*` makes the line a row of the advance ledger.
       base.totalAmount = fact.total;
@@ -271,10 +328,10 @@ async function checkReferences(
           `${n} has no payment term ${term}.`,
           at('paymentTerm'),
         );
-      const termOutstanding = numberOf((found).outstanding);
-      base.totalAmount = numberOf((found).paymentAmount);
+      const termOutstanding = numberOf(found.outstanding);
+      base.totalAmount = numberOf(found.paymentAmount);
       base.paymentTermOutstanding = termOutstanding;
-      base.dueDate = dateText((found).dueDate) ?? fact.dueDate;
+      base.dueDate = dateText(found.dueDate) ?? fact.dueDate;
       outstanding = fact.outstanding;
       const termKey = `${unique}`;
       const termSum = (allocatedByTerm.get(termKey) ?? 0) + allocated;
@@ -288,19 +345,19 @@ async function checkReferences(
         );
       // The early payment discount of the term (`set_payment_term_discounts`).
       const reference = text(header.chequeDate) ?? text(header.postingDate);
-      const termDate = dateText((found).discountDate);
+      const termDate = dateText(found.discountDate);
       const discountKey = `${key}:${term}`;
       if (!remainingDiscount.has(discountKey)) {
-        const discount = numberOf((found).discount);
+        const discount = numberOf(found.discount);
         remainingDiscount.set(
           discountKey,
           discount &&
-            !numberOf((found).discountedAmount) &&
+            !numberOf(found.discountedAmount) &&
             termDate &&
             reference &&
             dateText(reference) &&
             (dateText(reference) as string) <= termDate
-            ? text((found).discountType) === 'amount'
+            ? text(found.discountType) === 'amount'
               ? discount
               : (fact.invoiceTotal * discount) / 100
             : 0,
@@ -353,6 +410,7 @@ async function readReference(
   partyAccount: string,
   kind: PaymentKind,
   at: (name: string) => string,
+  currency: string,
 ): Promise<ReferenceFacts> {
   const { tx } = ctx;
   const empty = {
@@ -367,7 +425,11 @@ async function readReference(
   if (spec) {
     const invoice = await storedInvoice(tx, spec, id);
     if (!invoice)
-      refuse('REFERENCE_NOT_FOUND', `${id} does not exist.`, at('referenceName'));
+      refuse(
+        'REFERENCE_NOT_FOUND',
+        `${id} does not exist.`,
+        at('referenceName'),
+      );
     const record = invoice;
     if (text(record[spec.party]) !== party)
       refuse(
@@ -384,11 +446,7 @@ async function readReference(
     if (spec.kind === 'purchase' && flag(record.onHold)) {
       const release = dateText(record.releaseDate);
       if (!release || ctx.today < release)
-        refuse(
-          'REFERENCE_ON_HOLD',
-          `${id} is on hold.`,
-          at('referenceName'),
-        );
+        refuse('REFERENCE_ON_HOLD', `${id} is on hold.`, at('referenceName'));
     }
     if (record.status !== 'approved')
       refuse(
@@ -415,14 +473,23 @@ async function readReference(
       .select(['accountHead'])
       .where('documentId', '=', id)
       .execute<Row>();
-    const total = numberOf(record.roundedTotal) || numberOf(record.grandTotal);
+    const owedIn =
+      text(record.partyAccountCurrency) ??
+      text(record.currency) ??
+      ctx.company.defaultCurrency;
+    const inCompany = owedIn === ctx.company.defaultCurrency;
+    const total =
+      inCompany && text(record.currency) !== owedIn
+        ? numberOf(record.baseRoundedTotal) || numberOf(record.baseGrandTotal)
+        : numberOf(record.roundedTotal) || numberOf(record.grandTotal);
     return {
-      exchangeRate:
-        (flag(record.isReturn)
-          ? await bookedRateOfReturn(tx, spec, record)
-          : null) ??
-        (numberOf(record.conversionRate) || 1),
-      currency: text(record.currency),
+      exchangeRate: inCompany
+        ? 1
+        : ((flag(record.isReturn)
+            ? await bookedRateOfReturn(tx, spec, record)
+            : null) ??
+          (numberOf(record.conversionRate) || 1)),
+      currency: owedIn,
       total,
       outstanding: numberOf(record.outstandingAmount),
       dueDate: dateText(record.dueDate),
@@ -444,8 +511,12 @@ async function readReference(
       .where('id', '=', id)
       .executeTakeFirst<Row>();
     if (!entry)
-      refuse('REFERENCE_NOT_FOUND', `${id} does not exist.`, at('referenceName'));
-    if ((entry).status !== 'approved')
+      refuse(
+        'REFERENCE_NOT_FOUND',
+        `${id} does not exist.`,
+        at('referenceName'),
+      );
+    if (entry.status !== 'approved')
       refuse(
         'REFERENCE_NOT_APPROVED',
         `${id} must be approved.`,
@@ -454,7 +525,13 @@ async function readReference(
     // `validate_journal_entry`: the entry must have a line on the party's account for this party that no voucher took yet.
     const lines = await tx.query
       .selectFrom(JOURNAL_LINES_COLLECTION)
-      .select(['debit', 'credit', 'referenceType', 'exchangeRate', 'accountCurrency'])
+      .select([
+        'debit',
+        'credit',
+        'referenceType',
+        'exchangeRate',
+        'accountCurrency',
+      ])
       .where('documentId', '=', id)
       .where('account', '=', partyAccount)
       .where('party', '=', party)
@@ -471,6 +548,13 @@ async function readReference(
         `${id} has no line on account ${partyAccount} for this party, or it is already matched to another voucher.`,
         at('referenceName'),
       );
+    // The lines in the currency paid; with none, the first says which currency the entry is in and the check refuses.
+    const same = usable.filter(
+      (line) =>
+        (text(line.accountCurrency) ?? ctx.company.defaultCurrency) ===
+        currency,
+    );
+    const matched = same.length ? same : usable;
     const side = kind === 'receive' ? 'debit' : 'credit';
     if (!usable.some((line) => numberOf(line[side]) > 0))
       refuse(
@@ -483,11 +567,11 @@ async function readReference(
     return {
       ...empty,
       // The line's own rate; the journal entry has no currency of its own, the account's is the line's.
-      exchangeRate: numberOf(usable[0]?.exchangeRate) || 1,
-      currency: text(usable[0]?.accountCurrency),
-      total: usable.reduce((sum, line) => sum + numberOf(line[side]), 0),
+      exchangeRate: numberOf(matched[0]?.exchangeRate) || 1,
+      currency: text(matched[0]?.accountCurrency),
+      total: matched.reduce((sum, line) => sum + numberOf(line[side]), 0),
       outstanding,
-      dueDate: dateText((entry).dueDate),
+      dueDate: dateText(entry.dueDate),
       billNo: null,
       account: partyAccount,
     };
@@ -500,7 +584,7 @@ async function readReference(
       `Payments against ${type} are not available yet.`,
       at('referenceDoctype'),
     );
-  const order = await (resolver).read(tx, id);
+  const order = await resolver.read(tx, id);
   if (!order || order.kind !== 'order')
     refuse('REFERENCE_NOT_FOUND', `${id} does not exist.`, at('referenceName'));
   const found = order;
@@ -522,10 +606,13 @@ async function readReference(
       `${id} is closed or fully billed.`,
       at('referenceName'),
     );
+  const ordered = await orderMoney(tx, type, id, ctx.company.defaultCurrency);
+  const total = ordered?.total ?? found.total;
   return {
     ...empty,
-    total: found.total,
-    outstanding: found.total - found.advancePaid,
+    currency: ordered?.currency ?? null,
+    total,
+    outstanding: total - found.advancePaid,
     dueDate: null,
     billNo: null,
     account: partyAccount,
@@ -537,8 +624,10 @@ async function ledgerAccount(
   ctx: PaymentContext,
   id: string | null,
   field: string,
-  reason: 'ACCOUNT_REQUIRED' | 'DEDUCTION_ACCOUNT_REQUIRED' | 'TAX_ACCOUNT_REQUIRED',
-  invalid: 'ACCOUNT_INVALID' | 'DEDUCTION_ACCOUNT_INVALID' | 'TAX_ACCOUNT_INVALID',
+  reason:
+    'ACCOUNT_REQUIRED' | 'DEDUCTION_ACCOUNT_REQUIRED' | 'TAX_ACCOUNT_REQUIRED',
+  invalid:
+    'ACCOUNT_INVALID' | 'DEDUCTION_ACCOUNT_INVALID' | 'TAX_ACCOUNT_INVALID',
 ): Promise<AccountRow> {
   if (!id) refuse(reason, 'The account is required.', field);
   const account = await readAccount(ctx.tx, id);
@@ -553,7 +642,9 @@ async function ledgerAccount(
 }
 
 const typedNumber = (value: unknown): number | null =>
-  value === null || value === undefined || value === '' ? null : numberOf(value);
+  value === null || value === undefined || value === ''
+    ? null
+    : numberOf(value);
 
 /**
  * `set_liability_account` (payment_entry.py:300): when the company books advances in a separate party account, a payment whose
@@ -584,10 +675,17 @@ async function liabilityAccount(
   )
     return null;
   const allowed = new Set(['salesOrder', 'purchaseOrder']);
-  if (input.references.some((row) => !allowed.has(String(row.referenceDoctype))))
+  if (
+    input.references.some((row) => !allowed.has(String(row.referenceDoctype)))
+  )
     return null;
   const found =
-    (await readPartyAdvanceAccount(tx, input.spec, input.partyId, input.groupId)) ??
+    (await readPartyAdvanceAccount(
+      tx,
+      input.spec,
+      input.partyId,
+      input.groupId,
+    )) ??
     (input.partyType === 'customer'
       ? company.defaultAdvanceReceivedAccount
       : company.defaultAdvancePaidAccount);
@@ -600,6 +698,68 @@ async function liabilityAccount(
       input.partyType === 'customer' ? 'paidFrom' : 'paidTo',
     );
   return found;
+}
+
+/** The currency the named voucher is owed in; the first that says so decides when the payment does not. */
+async function referenceCurrency(
+  ctx: PaymentContext,
+  rows: readonly Row[],
+  party: string,
+  partyAccount: string,
+): Promise<string | null> {
+  const { tx, company } = ctx;
+  for (const row of rows) {
+    const type = text(row.referenceDoctype);
+    const id = text(row.referenceName);
+    if (!type || !id || !numberOf(row.allocatedAmount)) continue;
+    const spec = specOfType(type);
+    if (spec) {
+      const invoice = await storedInvoice(tx, spec, id);
+      const found =
+        text(invoice?.partyAccountCurrency) ?? text(invoice?.currency);
+      if (found) return found;
+    } else if (type === 'journalEntry') {
+      const line = await tx.query
+        .selectFrom(JOURNAL_LINES_COLLECTION)
+        .select(['accountCurrency'])
+        .where('documentId', '=', id)
+        .where('account', '=', partyAccount)
+        .where('party', '=', party)
+        .executeTakeFirst<Row>();
+      if (line) return text(line.accountCurrency) ?? company.defaultCurrency;
+    } else {
+      const order = await orderMoney(tx, type, id, company.defaultCurrency);
+      if (order) return order.currency;
+    }
+  }
+  return null;
+}
+
+/** The ledger account a foreign currency deposit goes to when its bank account names none (TT133: 1122). */
+async function foreignDepositAccount(
+  ctx: PaymentContext,
+): Promise<string | null> {
+  if (ctx.company.framework === 'tt133') {
+    const found = await ctx.tx.query
+      .selectFrom('accounts')
+      .select(['id', 'isGroup'])
+      .where('accountNumber', '=', '1122')
+      .executeTakeFirst<Row>();
+    if (found && !flag(found.isGroup)) return text(found.id);
+  }
+  return ctx.company.defaultBankAccount;
+}
+
+async function isConversion(
+  ctx: PaymentContext,
+  from: string | null,
+  to: string | null,
+): Promise<boolean> {
+  if (!from || !to) return false;
+  const base = ctx.company.defaultCurrency;
+  const a = await bankCurrency(ctx.tx, from, base);
+  const b = await bankCurrency(ctx.tx, to, base);
+  return !!a && !!b && a.currency !== b.currency;
 }
 
 export async function checkPayment(
@@ -617,8 +777,10 @@ export async function checkPayment(
   const precision = precisionOf(currency);
   const roundBy = roundWith(settings.roundingMethod);
   const round = (value: number): number => roundBy(value, precision);
-  const roundIn = (code: string) => (value: number): number =>
-    roundBy(value, precisionOf(code));
+  const roundIn =
+    (code: string) =>
+    (value: number): number =>
+      roundBy(value, precisionOf(code));
 
   // ---- The kind and the date -----------------------------------------------------------------------------------------------
   const kind = text(header.paymentType) as PaymentKind | null;
@@ -632,6 +794,23 @@ export async function checkPayment(
   const transfer = type === 'internalTransfer';
   const postingDate = dateText(header.postingDate) ?? ctx.today;
   if (!dateText(header.postingDate)) set('postingDate', postingDate);
+  if (ctx.booksOff) {
+    // Money between two of our bank accounts in different currencies is buying or selling foreign currency, kept too.
+    const conversion =
+      transfer &&
+      (await isConversion(
+        ctx,
+        text(header.paidFromBankAccount),
+        text(header.paidToBankAccount),
+      ));
+    if (transfer ? !conversion : text(header.partyType) !== 'supplier')
+      throw new DocumentError(
+        'PURCHASING_PAYMENT_KIND',
+        'Only money paid to or received from a supplier is recorded here.',
+        transfer ? 'paymentType' : 'partyType',
+      );
+    await ctx.openYear?.(tx, postingDate);
+  }
   const fiscalYear = await tx.query
     .selectFrom('fiscalYears')
     .select(['id'])
@@ -665,7 +844,9 @@ export async function checkPayment(
   let partyType: PaymentPartyType | null = null;
   let party: string | null = null;
   let partyAccountId: string | null = null;
-  let bookedInAdvanceAccount = flag(header.bookAdvancePaymentsInSeparatePartyAccount);
+  let bookedInAdvanceAccount = flag(
+    header.bookAdvancePaymentsInSeparatePartyAccount,
+  );
   if (transfer) {
     for (const name of ['partyType', 'party', 'partyName', 'partyBankAccount'])
       set(name, null);
@@ -686,8 +867,7 @@ export async function checkPayment(
     if (!party) refuse('PARTY_REQUIRED', 'The party is required.', 'party');
     const spec = SPEC_OF_PARTY[partyType];
     const found = await readParty(tx, spec, party);
-    if (!found)
-      refuse('PARTY_INVALID', `${party} does not exist.`, 'party');
+    if (!found) refuse('PARTY_INVALID', `${party} does not exist.`, 'party');
     const row = found;
     if (!row.active)
       refuse('PARTY_DISABLED', `${row.name} is not in use.`, 'party');
@@ -738,6 +918,34 @@ export async function checkPayment(
   }
 
   // ---- The accounts -------------------------------------------------------------------------------------------------------
+  // The bank account of each money side (docs/design/ngoai-te.md, decision 5): it gives the side its ledger account when the
+  // payment names none, and its currency.
+  const bankSides = transfer
+    ? ([
+        ['paidFrom', text(header.paidFromBankAccount)],
+        ['paidTo', text(header.paidToBankAccount)],
+      ] as const)
+    : ([[bankSide(type), text(header.bankAccount)]] as const);
+  const banks = new Map<
+    'paidFrom' | 'paidTo',
+    { id: string; currency: string; ledger: string | null }
+  >();
+  for (const [side, id] of bankSides) {
+    const found = id ? await bankCurrency(tx, id, currency) : null;
+    if (!id || !found) continue;
+    banks.set(side, { id, ...found });
+    if (!text(header[side])) {
+      const ledger =
+        found.ledger ??
+        (found.currency !== currency
+          ? await foreignDepositAccount(ctx)
+          : // Kế toán off leaves a bank account without a ledger account: a transfer between two of ours takes the company's.
+            transfer
+            ? company.defaultBankAccount
+            : null);
+      if (ledger) set(side, ledger);
+    }
+  }
   if (!transfer) {
     const side = bankSide(type);
     if (!text(header[side])) {
@@ -772,15 +980,69 @@ export async function checkPayment(
     'ACCOUNT_REQUIRED',
     'ACCOUNT_INVALID',
   );
-  // B17: each side is in its account's currency (the company's when the account names none), at the rate of the day unless one was
-  // typed (`set_source_exchange_rate`, `set_target_exchange_rate`: a company-currency side is always 1).
-  const fromCurrency = from.accountCurrency ?? currency;
-  const toCurrency = to.accountCurrency ?? currency;
+  // B17 and decisions 1, 5: a side is in its account's currency; on an account kept in the company's currency the party side
+  // is in the debt's and the bank side in its bank account's.
+  const declared = (account: AccountRow): string | null =>
+    account.accountCurrency && account.accountCurrency !== currency
+      ? account.accountCurrency
+      : null;
+  const moneyCurrency = (
+    account: AccountRow,
+    side: 'paidFrom' | 'paidTo',
+  ): string => {
+    const bank = banks.get(side);
+    const own = declared(account);
+    if (!bank) return own ?? currency;
+    if (
+      (own && bank.currency !== own) ||
+      (bank.currency !== currency &&
+        (account.accountType !== 'bank' ||
+          (bank.ledger && bank.ledger !== account.id)))
+    )
+      refuse(
+        'BANK_CURRENCY',
+        `The bank account is in ${bank.currency}; account ${account.name} does not take it.`,
+        transfer ? `${side}BankAccount` : 'bankAccount',
+        { currency: bank.currency },
+      );
+    return own ?? bank.currency;
+  };
+  let fromCurrency: string;
+  let toCurrency: string;
+  if (transfer) {
+    fromCurrency = moneyCurrency(from, 'paidFrom');
+    toCurrency = moneyCurrency(to, 'paidTo');
+    set('partyCurrency', null);
+  } else {
+    const onParty = partySide(type) === 'paidFrom' ? from : to;
+    const onBank = onParty === from ? to : from;
+    const banked = moneyCurrency(onBank, bankSide(type));
+    const owed =
+      declared(onParty) ??
+      text(header.partyCurrency) ??
+      (await referenceCurrency(
+        ctx,
+        input.lines.references,
+        party as string,
+        onParty.id,
+      )) ??
+      banked;
+    set('partyCurrency', owed);
+    fromCurrency = onParty === from ? owed : banked;
+    toCurrency = onParty === to ? owed : banked;
+  }
   set('paidFromAccountCurrency', fromCurrency);
   set('paidToAccountCurrency', toCurrency);
   set('paidFromAccountType', from.accountType);
   set('paidToAccountType', to.accountType);
-  if (transfer && from.id === to.id)
+  // One ledger account may hold two bank accounts (dong and dollars): money between them is a transfer too.
+  if (
+    transfer &&
+    from.id === to.id &&
+    (!banks.get('paidFrom') ||
+      !banks.get('paidTo') ||
+      banks.get('paidFrom')?.id === banks.get('paidTo')?.id)
+  )
     refuse(
       'ACCOUNT_SAME',
       'Paid from and paid to must be different accounts for an internal transfer.',
@@ -806,9 +1068,7 @@ export async function checkPayment(
         [from, 'paidFrom'],
         [to, 'paidTo'],
       ] as const)
-    : ([
-        [type === 'receive' ? to : from, bankSide(type)],
-      ] as const))
+    : ([[type === 'receive' ? to : from, bankSide(type)]] as const))
     if (account.accountType !== 'cash' && account.accountType !== 'bank')
       refuse(
         'ACCOUNT_MONEY_TYPE',
@@ -818,13 +1078,26 @@ export async function checkPayment(
   // `set_internal_transfer_bank_accounts` and the bank's own details.
   if (transfer) {
     for (const side of ['paidFrom', 'paidTo'] as const) {
-      const bank = await tx.query
+      const account = side === 'paidFrom' ? from : to;
+      const chosen = banks.get(side);
+      if (chosen && (!chosen.ledger || chosen.ledger === account.id)) continue;
+      const rows = await tx.query
         .selectFrom('bankAccounts')
         .select(['id'])
-        .where('companyAccount', '=', side === 'paidFrom' ? from.id : to.id)
+        .where('companyAccount', '=', account.id)
         .where('active', '=', true)
-        .executeTakeFirst<Row>();
-      set(`${side}BankAccount`, text(bank?.id));
+        .execute<Row>();
+      let found: string | null = null;
+      for (const row of rows) {
+        const own = await bankCurrency(tx, String(row.id), currency);
+        if (
+          own?.currency === (side === 'paidFrom' ? fromCurrency : toCurrency)
+        ) {
+          found = String(row.id);
+          break;
+        }
+      }
+      set(`${side}BankAccount`, found);
     }
   } else {
     set('paidFromBankAccount', null);
@@ -855,8 +1128,11 @@ export async function checkPayment(
   const targetRate = await rateOf(toCurrency, 'targetExchangeRate');
   set('sourceExchangeRate', sourceRate);
   set('targetExchangeRate', targetRate);
-  const partyRate = type === 'receive' ? sourceRate : type === 'pay' ? targetRate : 1;
-  const partyCurrency = type === 'receive' ? fromCurrency : type === 'pay' ? toCurrency : currency;
+  const partyRate =
+    type === 'receive' ? sourceRate : type === 'pay' ? targetRate : 1;
+  const partyCurrency =
+    type === 'receive' ? fromCurrency : type === 'pay' ? toCurrency : currency;
+  const booked = new Map<Row, number>();
   const roundPaid = roundIn(fromCurrency);
   const roundReceived = roundIn(toCurrency);
 
@@ -887,8 +1163,7 @@ export async function checkPayment(
   ] as const) {
     if (value < 0)
       refuse('AMOUNT_NEGATIVE', 'The amount must be greater than zero.', name);
-    if (!value)
-      refuse('AMOUNT_REQUIRED', 'The amount is required.', name);
+    if (!value) refuse('AMOUNT_REQUIRED', 'The amount is required.', name);
   }
   if (fromCurrency === toCurrency && askedReceived > paid)
     refuse(
@@ -932,6 +1207,7 @@ export async function checkPayment(
       partyAccountId as string,
       input.lines.references,
       deductions,
+      booked,
       { currency: partyCurrency, rate: partyRate, base: round },
     );
     // `validate_payment_type_with_outstanding`.
@@ -957,7 +1233,11 @@ export async function checkPayment(
         : null;
   const template = templateField ? text(header[templateField]) : null;
   if (!taxRows.length && template && partyType) {
-    const copied = await readTaxTemplate(tx, SPEC_OF_PARTY[partyType], template);
+    const copied = await readTaxTemplate(
+      tx,
+      SPEC_OF_PARTY[partyType],
+      template,
+    );
     taxRows = (copied?.rows ?? []).map((row) => ({
       chargeType:
         text(row.chargeType) === 'onNetTotal' ||
@@ -1043,7 +1323,8 @@ export async function checkPayment(
   let calc = run();
   // `set_exchange_gain_loss`: an internal transfer that receives less than it pays carries the rest as a deduction.
   if (calc.exchangeGainLoss) {
-    const account = company.bankChargesAccount ?? company.exchangeGainLossAccount;
+    const account =
+      company.bankChargesAccount ?? company.exchangeGainLossAccount;
     if (!account || !company.costCenter)
       refuse(
         'EXCHANGE_ACCOUNT_REQUIRED',
@@ -1079,11 +1360,19 @@ export async function checkPayment(
   set('paymentTermDiscountsCalculated', true);
   set('title', transfer ? `${from.name} - ${to.name}` : header.partyName);
   const shown = type === 'receive' ? paid : calc.receivedAmount;
-  set('inWords', moneyInWords(Math.abs(shown), type === 'receive' ? fromCurrency : toCurrency));
+  set(
+    'inWords',
+    moneyInWords(
+      Math.abs(shown),
+      type === 'receive' ? fromCurrency : toCurrency,
+    ),
+  );
   set(
     'baseInWords',
     moneyInWords(
-      Math.abs(type === 'receive' ? calc.basePaidAmount : calc.baseReceivedAmount),
+      Math.abs(
+        type === 'receive' ? calc.basePaidAmount : calc.baseReceivedAmount,
+      ),
       currency,
     ),
   );
@@ -1092,7 +1381,8 @@ export async function checkPayment(
     if (isOrderType(String(row.referenceDoctype))) return;
     row.exchangeGainLoss = round(
       calc.baseAllocated[index] -
-        round(numberOf(row.allocatedAmount) * numberOf(row.exchangeRate)),
+        (booked.get(row) ??
+          round(numberOf(row.allocatedAmount) * numberOf(row.exchangeRate))),
     );
   });
   if (!flag(header.customRemarks)) {
@@ -1103,17 +1393,38 @@ export async function checkPayment(
       const id = String(row.referenceName);
       const found =
         doctype === 'salesInvoice'
-          ? await tx.query.selectFrom('salesInvoices').select('number').where('id', '=', id).executeTakeFirst<Row>()
+          ? await tx.query
+              .selectFrom('salesInvoices')
+              .select('number')
+              .where('id', '=', id)
+              .executeTakeFirst<Row>()
           : doctype === 'purchaseInvoice'
-            ? await tx.query.selectFrom('purchaseInvoices').select('number').where('id', '=', id).executeTakeFirst<Row>()
+            ? await tx.query
+                .selectFrom('purchaseInvoices')
+                .select('number')
+                .where('id', '=', id)
+                .executeTakeFirst<Row>()
             : doctype === 'journalEntry'
-              ? await tx.query.selectFrom('journalEntries').select('number').where('id', '=', id).executeTakeFirst<Row>()
+              ? await tx.query
+                  .selectFrom('journalEntries')
+                  .select('number')
+                  .where('id', '=', id)
+                  .executeTakeFirst<Row>()
               : undefined;
       numbers[id] = text(found?.number) ?? id;
     }
     set(
       'remarks',
-      remarksOf(type, header, references, deductions, type === 'internalTransfer' ? fromCurrency : partyCurrency, from, to, numbers),
+      remarksOf(
+        type,
+        header,
+        references,
+        deductions,
+        type === 'internalTransfer' ? fromCurrency : partyCurrency,
+        from,
+        to,
+        numbers,
+      ),
     );
   }
   taxes.forEach((row, index) => {
@@ -1160,7 +1471,9 @@ function remarksOf(
 ): string {
   // The sentences are written in Vietnamese where they are made (the amounts with thousands dots), like the other voucher remarks.
   const amount = (value: unknown): string =>
-    new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(numberOf(value));
+    new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(
+      numberOf(value),
+    );
   const day = (value: unknown): string => {
     const found = /^(\d{4})-(\d{2})-(\d{2})/u.exec(dateText(value) ?? '');
     return found ? `${found[3]}/${found[2]}/${found[1]}` : '';

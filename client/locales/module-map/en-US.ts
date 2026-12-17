@@ -24,6 +24,7 @@ export const moduleMap = {
       periodEnd: 'Period end',
       bank: 'Banking',
       subscriptionToCash: 'From subscription to cash',
+      orderToReceipt: 'From order to invoice',
       invoiceToPayment: 'From invoice to payment',
       itemToDocuments: 'Where items are used',
       stockFlow: 'Receipts, issues and stock',

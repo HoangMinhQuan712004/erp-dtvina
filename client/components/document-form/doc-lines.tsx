@@ -227,6 +227,12 @@ export interface DocLinesProps<Row extends DocLineRow> {
    * none (the document's totals say the same there).
    */
   readonly footer?: (column: DocLineColumn) => ReactNode;
+  /**
+   * A card written by the screen (a phone's mock): the head keeps the number and the name column's cell, the ▸ moves to
+   * the right corner, and this stands under them in place of the labelled cells and the amount bar. `null` for a row
+   * keeps the ordinary card.
+   */
+  readonly cardBody?: (row: Row, index: number) => ReactNode;
 }
 
 const NO_COLUMNS: readonly DocLineColumn[] = [];
@@ -289,6 +295,7 @@ export function DocLines<Row extends DocLineRow>({
   rowTitle,
   className,
   cellDeps,
+  cardBody,
   rowDep,
   footer,
 }: DocLinesProps<Row>): ReactElement {
@@ -987,8 +994,9 @@ export function DocLines<Row extends DocLineRow>({
     );
     const plan = planOf(row, index);
     const selected = open === row.id && plan.panel;
+    const body = cardBody?.(row, index) ?? null;
     const hasAmount = Boolean(
-      amount && amountContent !== null && amountContent !== false,
+      !body && amount && amountContent !== null && amountContent !== false,
     );
     return (
       <div
@@ -1011,7 +1019,7 @@ export function DocLines<Row extends DocLineRow>({
             <span className='flex h-8 w-5 shrink-0 items-center justify-center text-xs text-muted-foreground tabular-nums pointer-coarse:h-11'>
               {index + 1}
             </span>
-            {plan.panel ? (
+            {plan.panel && !body ? (
               <span className='flex h-8 shrink-0 items-center justify-center pointer-coarse:h-11'>
                 {expander(row, index, plan)}
               </span>
@@ -1033,8 +1041,14 @@ export function DocLines<Row extends DocLineRow>({
                 no amount has no bottom bar at all (owner 2026-12-05 sweep: a bar holding only the bin is a tall empty strip), so
                 its bin stands here too. */}
             {!hasAmount ? remover(row, index) : null}
+            {plan.panel && body ? (
+              <span className='flex h-8 shrink-0 items-center justify-center pointer-coarse:h-11'>
+                {expander(row, index, plan)}
+              </span>
+            ) : null}
           </div>
-          {others.length ? (
+          {body}
+          {others.length && !body ? (
             <div
               className={cn(
                 // A card that is read keeps its short pairs (quantity, price, percent) on one row while the row has room: a grid

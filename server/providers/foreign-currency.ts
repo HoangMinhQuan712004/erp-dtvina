@@ -1,6 +1,4 @@
-import {
-  authorizationToken,
-} from '@nocobase/app-plugin-authorization/server';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -12,7 +10,10 @@ import {
 } from '../accounting/exchange-gain-loss.js';
 import { loadSystemPrecision } from '../settings/erp-settings.js';
 import { loadCurrencyPrecisions } from '../accounting/fx.js';
-import { currencyExchangeRules, currencyRules } from '../accounting/fx-rules.js';
+import {
+  currencyExchangeRules,
+  currencyRules,
+} from '../accounting/fx-rules.js';
 import { CURRENCY, CURRENCY_EXCHANGE } from '../accounting/fx-types.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { PAYMENT_TYPE } from '../accounting/payment-types.js';
@@ -24,7 +25,10 @@ import {
   revaluationOnStep,
   revaluationServiceToken,
 } from '../accounting/revaluation.js';
-import { bankGuaranteeOnStep, bankGuaranteeRules } from '../accounting/bank-guarantee.js';
+import {
+  bankGuaranteeOnStep,
+  bankGuaranteeRules,
+} from '../accounting/bank-guarantee.js';
 import {
   BANK_GUARANTEE,
   EXCHANGE_RATE_REVALUATION,
@@ -34,7 +38,11 @@ import {
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { runAutoRevaluation } from '../accounting/revaluation-auto.js';
-import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import { runVietcombankFetch } from '../accounting/fx-vcb.js';
+import {
+  NUMBERING_TIME_ZONE,
+  numberingServiceToken,
+} from '../numbering/service.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 
 /**
@@ -46,6 +54,7 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
   readonly name = 'erp2/foreign-currency';
   private readonly releases: (() => void)[] = [];
   private revalueJob: ScheduleExecutor | undefined;
+  private rateJob: ScheduleExecutor | undefined;
 
   override register(): void {
     const container = this.app.container;
@@ -67,7 +76,11 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
         documents: () => container.resolve(documentServiceToken),
         callerFor,
         ...(logger
-          ? { logger: { warn: (bindings, message) => logger.warn(bindings, message) } }
+          ? {
+              logger: {
+                warn: (bindings, message) => logger.warn(bindings, message),
+              },
+            }
           : {}),
       });
     });
@@ -94,7 +107,10 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
     this.releases.push(
       registry.add(createExchangeRateRevaluationType(revaluationOnStep)),
       registry.add(createBankGuaranteeType(bankGuaranteeOnStep)),
-      documents.useRules(EXCHANGE_RATE_REVALUATION, exchangeRateRevaluationRules()),
+      documents.useRules(
+        EXCHANGE_RATE_REVALUATION,
+        exchangeRateRevaluationRules(),
+      ),
       documents.useRules(BANK_GUARANTEE, bankGuaranteeRules()),
       documents.useRules(CURRENCY, currencyRules()),
       documents.useRules(CURRENCY_EXCHANGE, currencyExchangeRules()),
@@ -109,7 +125,14 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
       // `cancel_exchange_gain_loss_journal` (payment_entry.py:1519, in `make_gl_entries(cancel=1)`): the journals of a cancelled voucher
       // are cancelled in the cancellation's transaction.
       posting.useCancelListener(async (tx, voucher) => {
-        if (!['paymentEntry', 'salesInvoice', 'purchaseInvoice', 'journalEntry'].includes(voucher.type))
+        if (
+          ![
+            'paymentEntry',
+            'salesInvoice',
+            'purchaseInvoice',
+            'journalEntry',
+          ].includes(voucher.type)
+        )
           return;
         await documents.join(tx, () =>
           gainLoss().cancelFor(voucher, voucher.actorId ?? ''),
@@ -117,13 +140,13 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
       }),
     );
     // The digits of every currency of the catalog (`precisionOf` reads them); a table that is not there yet leaves the built-in ones.
-    await loadCurrencyPrecisions(container.resolve(databaseManagerToken).connection()).catch(
-      () => undefined,
-    );
+    await loadCurrencyPrecisions(
+      container.resolve(databaseManagerToken).connection(),
+    ).catch(() => undefined);
     // The digits and the rounding the books read are System Settings' (server/settings/erp-settings.ts).
-    await loadSystemPrecision(container.resolve(databaseManagerToken).connection()).catch(
-      () => undefined,
-    );
+    await loadSystemPrecision(
+      container.resolve(databaseManagerToken).connection(),
+    ).catch(() => undefined);
   }
 
   override async start(): Promise<void> {
@@ -132,7 +155,9 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
     const executor = container.resolve(jobExecutorServiceToken);
     // B17 3: `auto_create_exchange_rate_revaluation_daily/weekly/monthly` (hooks.py:566, 577, 582). The tick is hourly so that a run
     // that failed or was missed is taken again the same day; the claim row makes each day's run happen once across processes.
-    this.revalueJob = executor.getScheduleExecutor('erp2.accounting-fx-revalue');
+    this.revalueJob = executor.getScheduleExecutor(
+      'erp2.accounting-fx-revalue',
+    );
     await this.revalueJob.addJob({
       name: 'revalue',
       options: { cron: '20 * * * *', tz: NUMBERING_TIME_ZONE },
@@ -147,9 +172,34 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
       }),
     });
     await this.revalueJob.setup();
+    // Vietcombank rates (docs/design/ngoai-te.md, decision 6). Not under a feature switch: purchasing in a foreign currency
+    // needs rates with Kế toán off. Every process may run it: a claim row and the unique rate name keep it single.
+    this.rateJob = executor.getScheduleExecutor('erp2.accounting-fx-vcb');
+    await this.rateJob.addJob({
+      name: 'fetch',
+      options: { cron: '30 8-23 * * *', tz: NUMBERING_TIME_ZONE },
+      payload: {},
+      execute: async () => {
+        const logger = container.has(loggingToken)
+          ? container.resolve(loggingToken).getLogger('accounting-fx')
+          : undefined;
+        await runVietcombankFetch({
+          database: () => container.resolve(databaseManagerToken).connection(),
+          type: container
+            .resolve(documentRegistryToken)
+            .get(CURRENCY_EXCHANGE)!,
+          ...(container.has(numberingServiceToken)
+            ? { numbering: container.resolve(numberingServiceToken) }
+            : {}),
+          warn: (message) => logger?.warn({}, message),
+        });
+      },
+    });
+    await this.rateJob.setup();
   }
 
   override async shutdown(): Promise<void> {
+    await this.rateJob?.shutdown();
     await this.revalueJob?.shutdown();
     for (const release of this.releases.splice(0).reverse()) release();
   }

@@ -263,7 +263,6 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'allowStale',
       'staleDays',
       'exchangeGainLossPostingDate',
-      'allowMultiCurrencyInvoicesAgainstSinglePartyAccount',
       'autoExchangeRateRevaluation',
       'autoErrFrequency',
       'submitErrJv',

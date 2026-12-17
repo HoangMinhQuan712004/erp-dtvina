@@ -1,6 +1,17 @@
 /** The refusals of the stock core (server/stock/error-reasons.ts) and the permission titles of its tables. */
 
 export const errors = {
+  ITEM_UOM_NOT_FOUND:
+    'Mặt hàng {{item}} chưa khai hệ số quy đổi cho đơn vị {{uom}}.',
+  ITEM_UOM_STOCK: '{{uom}} là đơn vị tồn của mặt hàng, không cần khai quy đổi.',
+  ITEM_UOM_DUPLICATE: 'Đơn vị {{uom}} đã có trong bảng quy đổi.',
+  ITEM_UOM_FACTOR: 'Hệ số quy đổi phải lớn hơn 0.',
+  ITEM_UOM_FRACTION: 'Đơn vị {{uom}} chỉ nhận số nguyên.',
+  ITEM_PURCHASE_UOM:
+    'Đơn vị mua phải là đơn vị tồn hoặc một đơn vị trong bảng quy đổi.',
+  UOM_CONVERSION_SAME: 'Chọn một đơn vị khác.',
+  UOM_CONVERSION_DUPLICATE: 'Đã có quy đổi giữa {{from}} và {{to}}.',
+  UOM_CONVERSION_NOT_FOUND: 'Quy đổi này không còn nữa.',
   ACCOUNTING_STOCK_NEGATIVE: 'Tồn kho sẽ xuống dưới 0.',
   ACCOUNTING_STOCK_FROZEN: 'Giao dịch kho ở ngày này đã bị đóng băng.',
   ACCOUNTING_STOCK_BACKDATED:
@@ -9,6 +20,8 @@ export const errors = {
     'Giao dịch kho ở ngày này đã bị khoá bởi phiếu khoá sổ kho.',
   ACCOUNTING_STOCK_EMPTY: 'Phiếu kho chưa có dòng nào.',
   ACCOUNTING_STOCK_QTY_ZERO: 'Số lượng của dòng kho phải khác 0.',
+  ACCOUNTING_STOCK_VALUE_SOURCE:
+    'Hàng cần đổi giá trị chưa có trong sổ kho (phiếu nhận chưa xác nhận hoặc đã huỷ).',
   ACCOUNTING_STOCK_NOT_STOCK_ITEM: 'Mặt hàng này không quản lý tồn kho.',
   ACCOUNTING_STOCK_ITEM_EXPIRED: 'Mặt hàng đã quá ngày ngừng sử dụng.',
   ACCOUNTING_STOCK_WAREHOUSE_GROUP:
@@ -57,8 +70,6 @@ export const errors = {
     'Kho xuất và kho nhập của phiếu chuyển trùng nhau.',
   ACCOUNTING_STOCK_ENTRY_TRANSIT:
     'Phiếu chuyển hai bước phải vào kho loại đang đi đường, và phiếu nhận phải lấy từ kho đó.',
-  ACCOUNTING_STOCK_ENTRY_UOM:
-    'Đơn vị tính của dòng khác đơn vị gốc của mặt hàng; đơn vị khác chờ bảng quy đổi.',
   ACCOUNTING_STOCK_ENTRY_QTY: 'Số lượng của dòng phải lớn hơn 0.',
   ACCOUNTING_STOCK_ENTRY_ACCOUNT:
     'Tài khoản đối ứng không được là tài khoản kho; phiếu đầu kỳ phải dùng tài khoản bảng cân đối.',
@@ -87,7 +98,7 @@ export const errors = {
   ACCOUNTING_STOCK_BATCH_RATE:
     'Mỗi lô một giá. Nhập thêm vào lô đã có phải đúng giá của lô, hoặc tạo lô mới.',
   ACCOUNTING_STOCK_BATCH_NOT_TRACKED:
-    'Giá đích danh tính theo lô: hãy bật \"Quản lý theo lô\" cho mặt hàng trước.',
+    'Giá đích danh tính theo lô: hãy bật "Quản lý theo lô" cho mặt hàng trước.',
   ACCOUNTING_STOCK_CLOSING_COUNT_MISSING:
     'Còn mặt hàng chưa có phiếu kiểm kê cuối kỳ đã ghi sổ.',
   ACCOUNTING_STOCK_CLOSING_PERIOD: 'Kỳ kết chuyển không hợp lệ.',
@@ -119,6 +130,8 @@ export const permissions = {
 };
 
 export const catalogFields = {
+  purchaseUom: 'Đơn vị mua mặc định',
+  conversionFactor: 'Hệ số quy đổi',
   itemCode: 'Mặt hàng',
   unitCost: 'Giá của lô',
   receiptVoucherType: 'Loại phiếu nhập',
@@ -132,4 +145,21 @@ export const catalogFields = {
   defaultInventoryAccount: 'Tài khoản kho',
   warehouseType: 'Loại kho',
   defaultInTransitWarehouse: 'Kho đang đi đường mặc định',
+};
+
+/** The words of the unit conversion tables, spread into `catalogs`. */
+export const unitCatalogs = {
+  itemUoms: {
+    factor: 'Bằng bao nhiêu {{unit}}',
+  },
+  uomConversions: {
+    title: 'Quy đổi đơn vị',
+    empty: 'Chưa có quy đổi nào.',
+    factorOf: '1 {{from}} bằng bao nhiêu {{to}}',
+    newFactor: 'Số lượng bằng 1 đơn vị này',
+    otherUnit: 'Đơn vị',
+    add: 'Thêm',
+    remove: 'Xoá quy đổi {{from}} sang {{to}}',
+    failed: 'Không lưu được, hãy thử lại.',
+  },
 };

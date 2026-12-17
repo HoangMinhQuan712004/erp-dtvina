@@ -92,7 +92,10 @@ const supplier = catalog(
       late: true,
     }),
     website: field('website', { type: 'string', maxLength: 255 }),
-    supplierDetails: field('supplierDetails', { type: 'text', maxLength: 5000 }),
+    supplierDetails: field('supplierDetails', {
+      type: 'text',
+      maxLength: 5000,
+    }),
   },
   partyAccountLines('supplierAccounts', 'payable'),
   undefined,

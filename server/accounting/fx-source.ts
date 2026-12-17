@@ -10,14 +10,16 @@ import {
   PROVIDER_ENDPOINTS,
   PROVIDER_PRESETS,
   SOURCE_PROVIDERS,
+  VIETCOMBANK,
   clearRateCache,
   fetchExternalRate,
   readSourceSettings,
   type RateFetcher,
   type SourceSettings,
 } from './fx.js';
+import { companyToday } from './company-today.js';
 import { numberOf } from './posting-math.js';
-import { flag, text } from './records.js';
+import { dateText, flag, text } from './records.js';
 
 /**
  * Currency Exchange Settings (currency_exchange_settings.py) (gd3-ngoai-te.md 2.4).
@@ -35,6 +37,15 @@ export interface SourceView {
   readonly hasAccessKey: boolean;
   readonly reqParams: readonly { key: string; value: string }[];
   readonly resultKey: readonly { key: string }[];
+  /** The Vietcombank job's last run, and why it failed (fx-vcb.ts). */
+  readonly lastFetchAt: string | null;
+  readonly lastFetchError: string | null;
+  /** The newest rate of each foreign currency in use: what a voucher of today takes. */
+  readonly latestRates: readonly {
+    currency: string;
+    date: string | null;
+    rate: number | null;
+  }[];
 }
 
 export interface SourceInput {
@@ -47,7 +58,10 @@ export interface SourceInput {
 }
 
 const refuse = (
-  reason: 'ACCOUNTING_FX_SOURCE_INVALID' | 'ACCOUNTING_FX_ACCESS_KEY' | 'ACCOUNTING_FX_SOURCE_FAILED',
+  reason:
+    | 'ACCOUNTING_FX_SOURCE_INVALID'
+    | 'ACCOUNTING_FX_ACCESS_KEY'
+    | 'ACCOUNTING_FX_SOURCE_FAILED',
   message: string,
   field?: string,
 ): never => {
@@ -60,10 +74,16 @@ export async function readSourceView(
   const settings = await readSourceSettings(connection);
   const row = await connection.query
     .selectFrom('currencyExchangeSettings')
-    .select(['url'])
+    .select(['url', 'lastFetchAt', 'lastFetchError'])
     .where('id', '=', 'main')
     .executeTakeFirst<Record<string, unknown>>();
   return {
+    lastFetchAt: text(row?.lastFetchAt),
+    lastFetchError: text(row?.lastFetchError),
+    latestRates:
+      settings.serviceProvider === VIETCOMBANK
+        ? await latestRates(connection)
+        : [],
     serviceProvider: settings.serviceProvider,
     apiEndpoint: settings.apiEndpoint,
     url: text(row?.url),
@@ -72,6 +92,38 @@ export async function readSourceView(
     reqParams: settings.params,
     resultKey: settings.resultKeys.map((key) => ({ key })),
   };
+}
+
+async function latestRates(
+  connection: DatabaseConnection,
+): Promise<SourceView['latestRates']> {
+  const currencies = await connection.query
+    .selectFrom('currencies')
+    .select(['name'])
+    .where('active', '=', true)
+    .where('name', '!=', 'VND')
+    .orderBy('name')
+    .execute<{ name: string }>();
+  const today = companyToday();
+  const rows: SourceView['latestRates'][number][] = [];
+  for (const { name } of currencies) {
+    const found = await connection.query
+      .selectFrom('currencyExchanges')
+      .select(['date', 'exchangeRate'])
+      .where('fromCurrency', '=', name)
+      .where('toCurrency', '=', 'VND')
+      .where('date', '<=', today)
+      .orderBy('date', 'desc')
+      .orderBy('name', 'desc')
+      .limit(1)
+      .executeTakeFirst<Record<string, unknown>>();
+    rows.push({
+      currency: name,
+      date: found ? dateText(found.date) : null,
+      rate: found ? numberOf(found.exchangeRate) : null,
+    });
+  }
+  return rows;
 }
 
 /** `remove_access_key`: the example address never holds the key. */
@@ -113,14 +165,17 @@ export async function updateSource(
     input.accessKey === undefined
       ? current.accessKey
       : (text(input.accessKey?.trim()) ?? null);
-  let endpoint = input.apiEndpoint === undefined ? current.apiEndpoint : text(input.apiEndpoint);
+  let endpoint =
+    input.apiEndpoint === undefined
+      ? current.apiEndpoint
+      : text(input.apiEndpoint);
   let params = (input.reqParams ?? current.params).map((item) => ({
     key: item.key.trim(),
     value: item.value.trim(),
   }));
-  let results = (input.resultKey?.map((item) => item.key) ?? current.resultKeys).map(
-    (key) => key.trim(),
-  );
+  let results = (
+    input.resultKey?.map((item) => item.key) ?? current.resultKeys
+  ).map((key) => key.trim());
   const disabled = input.disabled ?? before.disabled;
   if (provider === 'exchangerate.host' && !accessKey)
     refuse(
@@ -129,7 +184,12 @@ export async function updateSource(
       'accessKey',
     );
   const preset = PROVIDER_PRESETS[provider];
-  if (preset) {
+  if (provider === VIETCOMBANK) {
+    // The address is fixed in the code and the job does the calling (fx-vcb.ts).
+    endpoint = null;
+    params = [];
+    results = [];
+  } else if (preset) {
     endpoint = PROVIDER_ENDPOINTS[provider] ?? endpoint;
     params = preset.params.map(([key, value]) => ({ key, value }));
     results = [...preset.result];
@@ -163,7 +223,7 @@ export async function updateSource(
   };
   // A source that is on is tried once; one that is off is never called.
   let example: string | null = null;
-  if (!disabled) {
+  if (!disabled && provider !== VIETCOMBANK) {
     try {
       const sample = new URL(
         (next.apiEndpoint ?? '')
@@ -180,7 +240,13 @@ export async function updateSource(
             .replace('{to_currency}', 'INR'),
         );
       example = withoutKey(sample.toString());
-      await fetchExternalRate(next, 'USD', 'INR', context.today, context.fetcher ?? NETWORK_FETCHER);
+      await fetchExternalRate(
+        next,
+        'USD',
+        'INR',
+        context.today,
+        context.fetcher ?? NETWORK_FETCHER,
+      );
     } catch (error) {
       refuse(
         'ACCOUNTING_FX_SOURCE_FAILED',
@@ -211,7 +277,13 @@ export async function updateSource(
   for (const [index, item] of params.entries())
     await tx.query
       .insertInto('currencyExchangeSettingsDetails')
-      .values({ id: randomUUID(), documentId: 'main', sort: index + 1, key: item.key, value: item.value })
+      .values({
+        id: randomUUID(),
+        documentId: 'main',
+        sort: index + 1,
+        key: item.key,
+        value: item.value,
+      })
       .execute();
   for (const [index, key] of results.entries())
     await tx.query

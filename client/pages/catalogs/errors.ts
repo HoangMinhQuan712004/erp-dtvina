@@ -49,6 +49,12 @@ export function useFormProblems(
   const server = useCallback(
     (error: unknown, draft: CatalogDraft): Record<string, string> => {
       const reason = (error as { reason?: string } | null)?.reason;
+      // What a refusal names (the item, the unit), for its sentence.
+      const metadata = (
+        error as {
+          payload?: { error?: { metadata?: Record<string, unknown> } };
+        } | null
+      )?.payload?.error?.metadata;
       return Object.fromEntries(
         Object.entries(fieldErrorsOf(error)).map(([sent, words]) => {
           const path = onScreenPath(sent, draft);
@@ -64,7 +70,9 @@ export function useFormProblems(
                   ? 'catalogs.errors.duplicateLine'
                   : reason === 'NAME_TAKEN' ||
                       reason?.startsWith('TREE_') ||
-                      reason?.startsWith('ACCOUNTING_')
+                      reason?.startsWith('ACCOUNTING_') ||
+                      reason?.startsWith('PURCHASING_') ||
+                      reason?.startsWith('ITEM_')
                     ? `docs.errors.${reason}`
                     : /required/u.test(words)
                       ? field?.catalog
@@ -74,6 +82,7 @@ export function useFormProblems(
           return [
             path,
             t(key, {
+              ...metadata,
               noun: target,
               Noun: capitalized(target),
               field: label.toLocaleLowerCase(),

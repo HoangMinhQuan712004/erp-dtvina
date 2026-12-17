@@ -5,14 +5,15 @@ import type {
   DocumentType,
   DocumentTypeDefinition,
 } from '../documents/registry.js';
+import { getExchangeRate } from './fx.js';
 import { defineDocumentType } from '../documents/registry.js';
 import { referenceDocumentName } from './payment-rules.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { todayOf } from './invoice-build.js';
-import { numberOf, precisionOf, roundWith } from './posting-math.js';
+import { numberOf, precisionOf, roundWith, roundTo } from './posting-math.js';
 import { readCompany } from './company.js';
-import { dateText, flag, text } from './records.js';
+import { dateText, flag, text, readAccount } from './records.js';
 import { readSettings } from './settings.js';
 import { ACCOUNTING_SUBSYSTEM } from './types.js';
 
@@ -55,7 +56,16 @@ const PARTY_OF_REFERENCE: Readonly<Record<string, 'customer' | 'supplier'>> = {
   purchaseInvoice: 'supplier',
 };
 const INVOICE_TABLES: Readonly<
-  Record<string, { table: string; schedule: string; party: string; account: string; partyTable: string }>
+  Record<
+    string,
+    {
+      table: string;
+      schedule: string;
+      party: string;
+      account: string;
+      partyTable: string;
+    }
+  >
 > = {
   salesInvoice: {
     table: 'salesInvoices',
@@ -95,7 +105,12 @@ const field = (
 const money = (name: string, extra: Partial<DocumentFieldDefinition> = {}) =>
   field(name, { type: 'decimal', digits: [21, 9], ...extra });
 const link = (name: string, catalogKey: string, extra = {}) =>
-  field(name, { type: 'catalog', catalog: catalogKey, filterable: true, ...extra });
+  field(name, {
+    type: 'catalog',
+    catalog: catalogKey,
+    filterable: true,
+    ...extra,
+  });
 const choice = (name: string, values: readonly string[], extra = {}) =>
   field(name, {
     type: 'choice',
@@ -135,10 +150,18 @@ export function createPaymentRequestType(
       }),
       modeOfPayment: link('modeOfPayment', 'modeOfPayment'),
       partyType: choice('partyType', ['customer', 'supplier']),
-      party: field('party', { type: 'string', maxLength: 64, filterable: true }),
-      referenceDoctype: choice('referenceDoctype', PAYMENT_REQUEST_REFERENCE_TYPES, {
-        required: true,
+      party: field('party', {
+        type: 'string',
+        maxLength: 64,
+        filterable: true,
       }),
+      referenceDoctype: choice(
+        'referenceDoctype',
+        PAYMENT_REQUEST_REFERENCE_TYPES,
+        {
+          required: true,
+        },
+      ),
       referenceName: field('referenceName', {
         type: 'string',
         maxLength: 64,
@@ -146,7 +169,10 @@ export function createPaymentRequestType(
         filterable: true,
       }),
       grandTotal: money('grandTotal', { required: true }),
-      isSubscription: field('isSubscription', { type: 'boolean', default: false }),
+      isSubscription: field('isSubscription', {
+        type: 'boolean',
+        default: false,
+      }),
       currency: field('currency', { type: 'string', maxLength: 8 }),
       bankAccount: link('bankAccount', 'bankAccount'),
       bank: field('bank', { type: 'string', maxLength: 64 }),
@@ -232,6 +258,8 @@ interface ReferenceFacts {
   readonly partyName: string | null;
   readonly partyAccount: string | null;
   readonly currency: string | null;
+  /** What the invoice is owed in. */
+  readonly partyAccountCurrency: string | null;
   readonly outstandingAmount: number;
   readonly costCenter: string | null;
   readonly project: string | null;
@@ -275,13 +303,17 @@ async function readReference(
     partyName: text(partyRow?.name),
     partyAccount: text(row[spec.account]),
     currency: text(row.currency),
+    partyAccountCurrency: text(row.partyAccountCurrency),
     outstandingAmount: numberOf(row.outstandingAmount),
     costCenter: text(row.costCenter),
     project: text(row.project),
     contactEmail: text(row.contactEmail),
     schedule: schedule.map((item, index) => ({
       id: String(item.id),
-      sort: item.sort === null || item.sort === undefined ? index : Number(item.sort),
+      sort:
+        item.sort === null || item.sort === undefined
+          ? index
+          : Number(item.sort),
       paymentTerm: text(item.paymentTerm),
       description: text(item.description),
       dueDate: dateText(item.dueDate),
@@ -298,7 +330,10 @@ export async function requestableAmount(
 ): Promise<number> {
   const company = await readCompany(tx);
   const round = roundWith((await readSettings(tx)).roundingMethod);
-  const amount = round(reference.outstandingAmount, precisionOf(company.defaultCurrency));
+  const amount = round(
+    reference.outstandingAmount,
+    precisionOf(company.defaultCurrency),
+  );
   return amount > 0 ? amount : 0;
 }
 
@@ -529,7 +564,8 @@ export async function validatePaymentRequest(
       { existing, requested: grandTotal, outstanding: reachable },
     );
   values.currency = bill.currency ?? company.defaultCurrency;
-  values.partyAccountCurrency = company.defaultCurrency;
+  values.partyAccountCurrency =
+    bill.partyAccountCurrency ?? company.defaultCurrency;
   values.partyName = bill.partyName;
   if (!partyType) values.partyType = PARTY_OF_REFERENCE[bill.type];
   if (!party) values.party = bill.party;
@@ -557,7 +593,8 @@ export function paymentRequestRules(): DocumentRules {
     lines: async (context, change) => {
       const sent = change.lines?.[PAYMENT_REFERENCE_LINES];
       const rows =
-        sent ?? (change.id ? await storedReferences(context.tx, change.id) : []);
+        sent ??
+        (change.id ? await storedReferences(context.tx, change.id) : []);
       if (!change.before && !change.values.transactionDate)
         change.values.transactionDate = todayOf();
       const header: Row = { ...(change.before ?? {}), ...change.values };
@@ -592,7 +629,11 @@ export function paymentRequestRules(): DocumentRules {
  */
 export async function paymentRequestOnStep(
   tx: DatabaseConnection,
-  step: { readonly id: string; readonly transition: string; readonly to: string },
+  step: {
+    readonly id: string;
+    readonly transition: string;
+    readonly to: string;
+  },
 ): Promise<void> {
   const row = await tx.query
     .selectFrom(PAYMENT_REQUEST_COLLECTION)
@@ -603,7 +644,10 @@ export async function paymentRequestOnStep(
   if (step.transition === 'cancel') {
     // check_if_payment_entry_exists
     if (String(row.paymentRequestStatus) === 'paid') {
-      const entry = await paymentEntryOfReference(tx, String(row.referenceName));
+      const entry = await paymentEntryOfReference(
+        tx,
+        String(row.referenceName),
+      );
       if (entry)
         refuse(
           'ACCOUNTING_PAYREQ_ENTRY_EXISTS',
@@ -635,7 +679,9 @@ export async function paymentRequestOnStep(
     .set({
       outstandingAmount: numberOf(row.grandTotal),
       paymentRequestStatus:
-        String(row.paymentRequestType) === 'outward' ? 'initiated' : 'requested',
+        String(row.paymentRequestType) === 'outward'
+          ? 'initiated'
+          : 'requested',
     })
     .where('id', '=', step.id)
     .execute();
@@ -665,7 +711,9 @@ export async function checkAllocationsAgainstRequests(
 ): Promise<void> {
   const names = [
     ...new Set(
-      references.map((row) => text(row.paymentRequest)).filter(Boolean) as string[],
+      references
+        .map((row) => text(row.paymentRequest))
+        .filter(Boolean) as string[],
     ),
   ];
   if (!names.length) return;
@@ -739,7 +787,9 @@ export async function updatePaymentRequestsOfPayment(
     if (!current) continue;
     const allocated = numberOf(row.allocatedAmount);
     current.outstanding = round(
-      cancel ? current.outstanding + allocated : current.outstanding - allocated,
+      cancel
+        ? current.outstanding + allocated
+        : current.outstanding - allocated,
       precision,
     );
     if (!cancel && current.outstanding < 0)
@@ -801,7 +851,10 @@ export async function makePaymentRequest(
   today: string = todayOf(),
 ): Promise<{
   values: Row;
-  lines: { [PAYMENT_REFERENCE_LINES]: Row[]; [PAYMENT_SUBSCRIPTION_LINES]: Row[] };
+  lines: {
+    [PAYMENT_REFERENCE_LINES]: Row[];
+    [PAYMENT_SUBSCRIPTION_LINES]: Row[];
+  };
   draft: string | null;
 }> {
   const reference = await readReference(
@@ -925,7 +978,7 @@ export async function makePaymentRequest(
     referenceName: bill.id,
     grandTotal,
     currency: bill.currency ?? company.defaultCurrency,
-    partyAccountCurrency: company.defaultCurrency,
+    partyAccountCurrency: bill.partyAccountCurrency ?? company.defaultCurrency,
     emailTo: input.recipient ?? bill.contactEmail ?? null,
     ...defaultWords(bill, grandTotal, input.words),
     costCenter: bill.costCenter,
@@ -936,7 +989,10 @@ export async function makePaymentRequest(
   };
   return {
     values,
-    lines: { [PAYMENT_REFERENCE_LINES]: rows, [PAYMENT_SUBSCRIPTION_LINES]: plans },
+    lines: {
+      [PAYMENT_REFERENCE_LINES]: rows,
+      [PAYMENT_SUBSCRIPTION_LINES]: plans,
+    },
     draft: drafts.length ? String(drafts[0].id) : null,
   };
 }
@@ -980,7 +1036,10 @@ export async function paymentEntryOfRequest(
     .where('id', '=', id)
     .executeTakeFirst<Row>();
   if (!request || request.status !== 'approved')
-    refuse('ACCOUNTING_PAYREQ_NOT_APPROVED', 'Approve the payment request first.');
+    refuse(
+      'ACCOUNTING_PAYREQ_NOT_APPROVED',
+      'Approve the payment request first.',
+    );
   const row = request as Row;
   const reference = await readReference(
     tx,
@@ -999,7 +1058,10 @@ export async function paymentEntryOfRequest(
   const company = await readCompany(tx);
   const bank = await bankAccountFor(tx, text(row.modeOfPayment), company);
   const partyAccount = reference.partyAccount;
-  const amount = Math.min(outstanding, Math.max(reference.outstandingAmount, 0));
+  const amount = Math.min(
+    outstanding,
+    Math.max(reference.outstandingAmount, 0),
+  );
   const references: Row[] = [];
   let left = amount;
   const open = reference.schedule.filter((item) => item.outstanding > 0);
@@ -1028,7 +1090,23 @@ export async function paymentEntryOfRequest(
         allocated: amount,
       }),
     );
+  // A debt in a foreign currency paid with the company's money: the money side is the debt at the rate of the day.
+  const owedIn = reference.partyAccountCurrency ?? company.defaultCurrency;
+  const bankLedger = bank ? await readAccount(tx, bank) : undefined;
+  const bankIn = bankLedger?.accountCurrency ?? company.defaultCurrency;
+  let money = amount;
+  if (owedIn !== bankIn) {
+    const rate = await getExchangeRate(
+      tx,
+      owedIn,
+      company.defaultCurrency,
+      today,
+    );
+    if (rate > 0)
+      money = roundTo(amount * rate, precisionOf(company.defaultCurrency));
+  }
   const values: Row = {
+    partyCurrency: owedIn,
     paymentType: receive ? 'receive' : 'pay',
     postingDate: today,
     partyType: row.partyType ?? PARTY_OF_REFERENCE[reference.type],
@@ -1036,11 +1114,11 @@ export async function paymentEntryOfRequest(
     modeOfPayment: text(row.modeOfPayment),
     paidFrom: receive ? partyAccount : bank,
     paidTo: receive ? bank : partyAccount,
-    paidAmount: amount,
-    receivedAmount: amount,
-    chequeNo: (text(row.number) ?? id),
+    paidAmount: receive ? amount : money,
+    receivedAmount: receive ? money : amount,
+    chequeNo: text(row.number) ?? id,
     chequeDate: today,
-    remarks: `Thanh toán theo ${referenceDocumentName(reference.type)}${reference.number ?? reference.id} qua yêu cầu thanh toán ${(text(row.number) ?? id)}`,
+    remarks: `Thanh toán theo ${referenceDocumentName(reference.type)}${reference.number ?? reference.id} qua yêu cầu thanh toán ${text(row.number) ?? id}`,
     costCenter: text(row.costCenter),
     project: text(row.project),
   };
@@ -1115,7 +1193,13 @@ export async function availablePaymentSchedules(
   const taken = await requestedSchedules(tx, bill.id);
   const open = bill.schedule.filter((item) => !taken.has(item.id));
   // The row keeps the id of the term; the dialog shows its name.
-  const termIds = [...new Set(open.map((item) => item.paymentTerm).filter((v): v is string => Boolean(v)))];
+  const termIds = [
+    ...new Set(
+      open
+        .map((item) => item.paymentTerm)
+        .filter((v): v is string => Boolean(v)),
+    ),
+  ];
   const names = new Map<string, string>();
   if (termIds.length) {
     const found = await tx.query
@@ -1126,10 +1210,12 @@ export async function availablePaymentSchedules(
     for (const row of found) names.set(String(row.id), String(row.name));
   }
   return open.map((item) => ({
-      id: item.id,
-      paymentTerm: item.paymentTerm ? (names.get(item.paymentTerm) ?? item.paymentTerm) : null,
-      dueDate: item.dueDate,
-      paymentAmount: item.paymentAmount,
-      currency: bill.currency,
-    }));
+    id: item.id,
+    paymentTerm: item.paymentTerm
+      ? (names.get(item.paymentTerm) ?? item.paymentTerm)
+      : null,
+    dueDate: item.dueDate,
+    paymentAmount: item.paymentAmount,
+    currency: bill.currency,
+  }));
 }

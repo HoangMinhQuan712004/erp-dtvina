@@ -110,7 +110,51 @@ export const generalSettings = {
   buying: {
     tab: '采购',
     title: '采购设置',
-    description: '供应商的命名方式和新供应商的默认值。',
+    description: '必须先有的单据、采购价格、超订单和新供应商。',
+    sections: {
+      required: '必须先有的单据',
+      price: '采购价格',
+      over: '超订单收货与开票',
+      supplier: '新供应商',
+    },
+    poRequired: {
+      label: '必须有采购订单',
+      hint: '不是从采购订单生成的收货单和发票（含服务发票）将被拒绝。',
+    },
+    prRequired: {
+      label: '必须有收货单',
+      hint: '不是从收货单生成的发票将被拒绝。发票直接入库的不受限制。',
+    },
+    checkSupplierInvoiceUniqueness: {
+      label: '检查同一供应商的发票号是否重复',
+    },
+    maintainSameRate: {
+      label: '发票价格与订单价格不同',
+      options: {
+        off: { label: '不检查' },
+        warn: { label: '提醒' },
+        block: { label: '拦截' },
+      },
+    },
+    overrideRateRole: {
+      label: '被拦截时可确认的角色',
+    },
+    autoFillLastRate: {
+      label: '自动填入最近采购价',
+    },
+    overReceiptAllowance: {
+      label: '允许超收',
+      hint: '按采购订单每行数量计算。0 表示不允许超收。',
+    },
+    overReceiptRole: {
+      label: '可超量收货的角色',
+    },
+    overBillingAllowance: {
+      label: '允许超额开票',
+    },
+    allowMultipleItems: {
+      label: '允许同一物料占多行',
+    },
     suppMasterName: {
       label: '供应商命名方式',
       hint: '按名称：供应商以名称命名，重名将被拒绝。按编号：自动编号。',

@@ -323,12 +323,20 @@ test('the fixtures: the visible rows of B01-DNNKLT, B01-DNSN and B02-DNSN are th
   };
   for (const [file, key] of Object.entries(names)) {
     const fixture = JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as {
-      rows: { code: string | null; name: string }[];
+      rows: {
+        code: string | null;
+        name: string;
+        formula?: string | null;
+        formulaPrinted?: string | null;
+      }[];
     };
     const template = TT133_ALL_TEMPLATES.find((t) => t.key === key)!;
     const visible = template.rows.filter((r) => !r.hiddenCalculation);
     expect(visible.map((r) => r.displayName)).toEqual(
-      fixture.rows.map((r) => r.name),
+      // a total row prints its formula in the name; the fixture keeps it apart (as in accounting-tt133-statements)
+      fixture.rows.map((r) =>
+        r.formula ? `${r.name} (${r.formulaPrinted ?? r.formula})` : r.name,
+      ),
     );
     expect(visible.map((r) => r.referenceCode.replace(/^ms_/u, ''))).toEqual(
       fixture.rows.map((r, i) => r.code ?? visible[i].referenceCode),

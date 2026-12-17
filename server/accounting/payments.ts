@@ -27,6 +27,8 @@ import {
   releaseJournalReference,
   splitJournalLine,
 } from './journal-advances.js';
+import { advanceRevaluation } from './debt-currency.js';
+import type { AdvanceGainLoss, RevaluationMove } from './exchange-gain-loss.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import type { PostingService } from './posting.js';
 import { readCompany } from './company.js';
@@ -49,7 +51,9 @@ export function reconciliationEffectDate(
   today: string,
 ): string {
   if (takesEffectOn === 'oldestOfInvoiceOrAdvance')
-    return invoiceDate && invoiceDate >= paymentDate ? invoiceDate : paymentDate;
+    return invoiceDate && invoiceDate >= paymentDate
+      ? invoiceDate
+      : paymentDate;
   if (takesEffectOn === 'reconciliationDate') return today;
   return paymentDate;
 }
@@ -121,32 +125,48 @@ export async function advanceEntries(
   spec: InvoiceSpec,
   party: string,
   partyAccount: string,
-  options: { readonly onlyAllocated?: boolean } = {},
+  options: {
+    readonly onlyAllocated?: boolean;
+    /** The currency of the debt: an advance in another one does not pay it. */
+    readonly currency?: string | null;
+  } = {},
 ): Promise<AdvanceEntry[]> {
   const accounts = await paymentAccountsOf(tx, spec, party, partyAccount);
-  const rows = options.onlyAllocated
+  const found = options.onlyAllocated
     ? []
     : await tx.query
-    .selectFrom(PAYMENT_COLLECTION)
-    .select([
-      'id',
-      'number',
-      'postingDate',
-      'remarks',
-      'unallocatedAmount',
-      'createdAt',
-    ])
-    .where('status', '=', 'approved')
-    .where('postingStatus', '=', 'posted')
-    .where('partyType', '=', spec.party)
-    .where('party', '=', party)
-    .where('paymentType', '=', spec.kind === 'sales' ? 'receive' : 'pay')
-    .where(spec.kind === 'sales' ? 'paidFrom' : 'paidTo', 'in', accounts)
-    .where('unallocatedAmount', '>', 0)
-    .orderBy('postingDate')
-    .orderBy('createdAt')
-    .orderBy('id')
-    .execute<Row>();
+        .selectFrom(PAYMENT_COLLECTION)
+        .select([
+          'id',
+          'number',
+          'postingDate',
+          'remarks',
+          'unallocatedAmount',
+          'createdAt',
+          'paidFromAccountCurrency',
+          'paidToAccountCurrency',
+        ])
+        .where('status', '=', 'approved')
+        .where('postingStatus', '=', 'posted')
+        .where('partyType', '=', spec.party)
+        .where('party', '=', party)
+        .where('paymentType', '=', spec.kind === 'sales' ? 'receive' : 'pay')
+        .where(spec.kind === 'sales' ? 'paidFrom' : 'paidTo', 'in', accounts)
+        .where('unallocatedAmount', '>', 0)
+        .orderBy('postingDate')
+        .orderBy('createdAt')
+        .orderBy('id')
+        .execute<Row>();
+  const rows = options.currency
+    ? found.filter(
+        (row) =>
+          text(
+            spec.kind === 'sales'
+              ? row.paidFromAccountCurrency
+              : row.paidToAccountCurrency,
+          ) === options.currency,
+      )
+    : found;
   const out: AdvanceEntry[] = rows.map((row) => ({
     referenceType: 'paymentEntry' as const,
     referenceRow: null,
@@ -161,6 +181,7 @@ export async function advanceEntries(
     party,
     account: partyAccount,
     advanceOnly: true,
+    currency: options.currency,
   }))
     out.push({
       referenceType: 'journalEntry',
@@ -172,7 +193,9 @@ export async function advanceEntries(
       unallocatedAmount: line.amount,
     });
   return out.sort((a, b) =>
-    (a.postingDate ?? '9999-12-31').localeCompare(b.postingDate ?? '9999-12-31'),
+    (a.postingDate ?? '9999-12-31').localeCompare(
+      b.postingDate ?? '9999-12-31',
+    ),
   );
 }
 
@@ -193,6 +216,8 @@ export async function unallocatedOf(
       'party',
       'paymentType',
       'unallocatedAmount',
+      'paidFromAccountCurrency',
+      'paidToAccountCurrency',
     ])
     .where('id', 'in', [...ids])
     .execute<Row>();
@@ -253,7 +278,12 @@ export async function allocateToReference(
       readonly exchangeRate?: number;
     };
   },
-): Promise<{ readonly exchangeGainLoss: number }> {
+): Promise<{
+  readonly exchangeGainLoss: number;
+  /** What revaluations added to the part taken, to move onto the invoice; with what the journal for it needs. */
+  readonly revalued: number;
+  readonly currency: string | null;
+}> {
   const payment = await lockedPayment(tx, input.paymentEntryId);
   if (
     !payment ||
@@ -277,14 +307,39 @@ export async function allocateToReference(
   // B17: the amounts of the payment are in the party account's currency, its base amounts at the rate of the payment's own side.
   const receiving = text(row.paymentType) === 'receive';
   const partyCurrency =
-    text(receiving ? row.paidFromAccountCurrency : row.paidToAccountCurrency) ?? null;
+    text(receiving ? row.paidFromAccountCurrency : row.paidToAccountCurrency) ??
+    null;
   const partyRate =
     numberOf(receiving ? row.sourceExchangeRate : row.targetExchangeRate) || 1;
   const round = (value: number) =>
-    roundTo(value, partyCurrency ? precisionOf(partyCurrency) : input.precision);
+    roundTo(
+      value,
+      partyCurrency ? precisionOf(partyCurrency) : input.precision,
+    );
   const base = (value: number) => roundTo(value, input.precision);
   const referenceRate = input.details.exchangeRate ?? 1;
-  const gainLoss = base(input.amount * partyRate) - base(input.amount * referenceRate);
+  // The advance is worth what was paid plus what revaluations added; only the rest against the debt is a new difference.
+  const company = (await readCompany(tx)).defaultCurrency;
+  const revalued =
+    partyCurrency && partyCurrency !== company
+      ? await advanceRevaluation(
+          tx,
+          {
+            type: 'paymentEntry',
+            id: input.paymentEntryId,
+            account: input.details.account,
+            party: text(row.party),
+            currency: partyCurrency,
+          },
+          input.amount,
+          company,
+        )
+      : 0;
+  const gainLoss = base(
+    base(input.amount * partyRate) +
+      revalued -
+      base(input.amount * referenceRate),
+  );
   const existing = await tx.query
     .selectFrom(PAYMENT_LINE_TABLES.references)
     .selectAll()
@@ -312,7 +367,11 @@ export async function allocateToReference(
       .values({
         id: newId(),
         documentId: input.paymentEntryId,
-        sort: existing.reduce((max, item) => Math.max(max, numberOf(item.sort)), 0) + 1,
+        sort:
+          existing.reduce(
+            (max, item) => Math.max(max, numberOf(item.sort)),
+            0,
+          ) + 1,
         referenceDoctype: input.referenceType,
         referenceName: input.referenceName,
         dueDate: input.details.dueDate,
@@ -339,7 +398,9 @@ export async function allocateToReference(
   await tx.query
     .updateTable(PAYMENT_COLLECTION)
     .set({
-      totalAllocatedAmount: round(numberOf(row.totalAllocatedAmount) + input.amount),
+      totalAllocatedAmount: round(
+        numberOf(row.totalAllocatedAmount) + input.amount,
+      ),
       baseTotalAllocatedAmount: base(
         numberOf(row.baseTotalAllocatedAmount) + base(input.amount * partyRate),
       ),
@@ -359,7 +420,7 @@ export async function allocateToReference(
       type: PAYMENT_TYPE,
       id: input.paymentEntryId,
     });
-  return { exchangeGainLoss: gainLoss };
+  return { exchangeGainLoss: gainLoss, revalued, currency: partyCurrency };
 }
 
 /**
@@ -383,9 +444,8 @@ export async function releaseReference(
     .selectAll()
     .where('referenceDoctype', '=', input.referenceType)
     .where('referenceName', '=', input.referenceName);
-  const rows = await (input.paymentId
-    ? found.where('documentId', '=', input.paymentId)
-    : found
+  const rows = await (
+    input.paymentId ? found.where('documentId', '=', input.paymentId) : found
   ).execute<Row>();
   const owners = [...new Set(rows.map((row) => String(row.documentId)))].sort();
   const round = (value: number) => roundTo(value, input.precision);
@@ -399,19 +459,32 @@ export async function releaseReference(
     )
       continue;
     const own = rows.filter((row) => String(row.documentId) === id);
-    const released = own.reduce((sum, row) => sum + numberOf(row.allocatedAmount), 0);
+    const released = own.reduce(
+      (sum, row) => sum + numberOf(row.allocatedAmount),
+      0,
+    );
     await tx.query
       .deleteFrom(PAYMENT_LINE_TABLES.references)
-      .where('id', 'in', own.map((row) => String(row.id)))
+      .where(
+        'id',
+        'in',
+        own.map((row) => String(row.id)),
+      )
       .execute();
     await tx.query
       .updateTable(PAYMENT_COLLECTION)
       .set({
         totalAllocatedAmount: round(
-          Math.max(0, numberOf(payment.totalAllocatedAmount) - Math.abs(released)),
+          Math.max(
+            0,
+            numberOf(payment.totalAllocatedAmount) - Math.abs(released),
+          ),
         ),
         baseTotalAllocatedAmount: round(
-          Math.max(0, numberOf(payment.baseTotalAllocatedAmount) - Math.abs(released)),
+          Math.max(
+            0,
+            numberOf(payment.baseTotalAllocatedAmount) - Math.abs(released),
+          ),
         ),
         unallocatedAmount: round(
           numberOf(payment.unallocatedAmount) + Math.abs(released),
@@ -454,7 +527,8 @@ export async function releaseReference(
 /**
  * An invoice was approved: the advance rows it carries (the payments it takes) are applied to those payments, oldest id first so
  * two invoices that take from one payment meet in the same order (`reconcile_against_document` on submit, `set_advances`).
- * Returns the payments whose allocation made an exchange difference (money dated after the invoice), for their journals.
+ * Returns the payments whose allocation made an exchange difference (money dated after the invoice), and the journal entry
+ * advances that left one, for their journals.
  */
 export async function takeAdvances(
   tx: DatabaseConnection,
@@ -462,8 +536,14 @@ export async function takeAdvances(
   spec: InvoiceSpec,
   invoice: Row,
   precision: number,
-): Promise<string[]> {
+): Promise<{
+  payments: string[];
+  advances: AdvanceGainLoss[];
+  moves: RevaluationMove[];
+}> {
   const differing = new Set<string>();
+  const advances: AdvanceGainLoss[] = [];
+  const moves: RevaluationMove[] = [];
   const rows = await tx.query
     .selectFrom(spec.lineTables.advances)
     .selectAll()
@@ -478,8 +558,10 @@ export async function takeAdvances(
         numberOf(row.allocatedAmount) > 0 &&
         text(row.referenceName),
     )
-    .sort((a, b) => String(a.referenceName).localeCompare(String(b.referenceName)));
-  if (!wanted.length) return [];
+    .sort((a, b) =>
+      String(a.referenceName).localeCompare(String(b.referenceName)),
+    );
+  if (!wanted.length) return { payments: [], advances, moves };
   // The rate of the reference row: the advance's own where the invoice was booked at it, so no exchange difference comes of it
   // (`advance-rate.ts`); else the invoice's rate, in the currency of its account.
   const company = await readCompany(tx);
@@ -496,9 +578,20 @@ export async function takeAdvances(
       ? 1
       : numberOf(invoice.conversionRate) || 1;
   for (const row of wanted) {
-    const total = numberOf(invoice.roundedTotal) || numberOf(invoice.grandTotal);
+    const total =
+      numberOf(invoice.roundedTotal) || numberOf(invoice.grandTotal);
     if (row.referenceType === 'journalEntry') {
-      await splitJournalLine(tx, posting, {
+      const left = await splitJournalLine(tx, posting, {
+        bookedRate:
+          booking?.parts.find(
+            (part) =>
+              part.key ===
+              advanceKey(
+                row.referenceType,
+                row.referenceName,
+                row.referenceRow,
+              ),
+          )?.rate ?? invoiceRate,
         entryId: String(row.referenceName),
         lineId: String(row.referenceRow),
         referenceType: spec.type,
@@ -509,33 +602,73 @@ export async function takeAdvances(
         account: String(invoice[spec.accountField]),
         field: 'lines.advances.referenceName',
       });
+      if (left.revalued)
+        moves.push({
+          ...left,
+          amount: left.revalued,
+          sourceType: 'journalEntry',
+          sourceName: String(row.referenceName),
+          referenceType: spec.type,
+          referenceName: String(invoice.id),
+          partyType: spec.party,
+          party: String(invoice[spec.party]),
+          partyAccount: String(invoice[spec.accountField]),
+        });
+      if (left.difference)
+        advances.push({
+          ...left,
+          entryId: String(row.referenceName),
+          referenceType: spec.type,
+          referenceName: String(invoice.id),
+          partyType: spec.party,
+          party: String(invoice[spec.party]),
+          partyAccount: String(invoice[spec.accountField]),
+        });
       continue;
     }
-    const { exchangeGainLoss } = await allocateToReference(tx, posting, {
-      paymentEntryId: String(row.referenceName),
-      referenceType: spec.type,
-      referenceName: String(invoice.id),
-      amount: numberOf(row.allocatedAmount),
-      precision,
-      details: {
-        totalAmount: total,
-        outstandingAmount: total,
-        dueDate: dateText(invoice.dueDate),
-        billNo: text(invoice.billNo),
-        account: text(invoice[spec.accountField]),
-        accountType: spec.accountType,
-        postingDate: dateText(invoice.postingDate),
-        exchangeRate:
-          booking?.parts.find(
-            (part) =>
-              part.key ===
-              advanceKey(row.referenceType, row.referenceName, null),
-          )?.rate ?? invoiceRate,
+    const { exchangeGainLoss, revalued, currency } = await allocateToReference(
+      tx,
+      posting,
+      {
+        paymentEntryId: String(row.referenceName),
+        referenceType: spec.type,
+        referenceName: String(invoice.id),
+        amount: numberOf(row.allocatedAmount),
+        precision,
+        details: {
+          totalAmount: total,
+          outstandingAmount: total,
+          dueDate: dateText(invoice.dueDate),
+          billNo: text(invoice.billNo),
+          account: text(invoice[spec.accountField]),
+          accountType: spec.accountType,
+          postingDate: dateText(invoice.postingDate),
+          exchangeRate:
+            booking?.parts.find(
+              (part) =>
+                part.key ===
+                advanceKey(row.referenceType, row.referenceName, null),
+            )?.rate ?? invoiceRate,
+        },
       },
-    });
+    );
     if (exchangeGainLoss) differing.add(String(row.referenceName));
+    if (revalued && currency)
+      moves.push({
+        amount: revalued,
+        currency,
+        costCenter: null,
+        project: null,
+        sourceType: 'paymentEntry',
+        sourceName: String(row.referenceName),
+        referenceType: spec.type,
+        referenceName: String(invoice.id),
+        partyType: spec.party,
+        party: String(invoice[spec.party]),
+        partyAccount: String(invoice[spec.accountField]),
+      });
   }
-  return [...differing];
+  return { payments: [...differing], advances, moves };
 }
 
 /**
@@ -566,7 +699,11 @@ export async function releasePayments(
       const owners = await tx.query
         .selectFrom(PAYMENT_COLLECTION)
         .select(['id'])
-        .where('id', 'in', named.map((row) => String(row.documentId)))
+        .where(
+          'id',
+          'in',
+          named.map((row) => String(row.documentId)),
+        )
         .where('status', '=', 'approved')
         .execute<Row>();
       if (owners.length)
@@ -618,9 +755,8 @@ export async function forgetAdvanceRows(
       .selectAll()
       .where('referenceType', '=', input.referenceType)
       .where('referenceName', '=', input.referenceName);
-    const rows = await (input.invoiceId
-      ? found.where('documentId', '=', input.invoiceId)
-      : found
+    const rows = await (
+      input.invoiceId ? found.where('documentId', '=', input.invoiceId) : found
     ).execute<Row>();
     if (!rows.length) continue;
     // Cancelling a payment or unreconciling it would leave the invoice's ledger at the rate of money it no longer holds.
@@ -629,7 +765,9 @@ export async function forgetAdvanceRows(
         advanceKey(row.referenceType, row.referenceName, row.referenceRow),
       ),
     );
-    for (const documentId of new Set(rows.map((row) => String(row.documentId)))) {
+    for (const documentId of new Set(
+      rows.map((row) => String(row.documentId)),
+    )) {
       const invoice = await storedInvoice(tx, spec, documentId);
       if (invoice?.status !== 'approved') continue;
       const booked = await advanceRateBookingOf(tx, spec, documentId);
@@ -643,9 +781,15 @@ export async function forgetAdvanceRows(
     }
     await tx.query
       .deleteFrom(spec.lineTables.advances)
-      .where('id', 'in', rows.map((row) => String(row.id)))
+      .where(
+        'id',
+        'in',
+        rows.map((row) => String(row.id)),
+      )
       .execute();
-    for (const documentId of new Set(rows.map((row) => String(row.documentId)))) {
+    for (const documentId of new Set(
+      rows.map((row) => String(row.documentId)),
+    )) {
       const left = await tx.query
         .selectFrom(spec.lineTables.advances)
         .select(['allocatedAmount'])

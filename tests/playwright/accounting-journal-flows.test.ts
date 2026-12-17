@@ -328,7 +328,7 @@ for (const profile of profiles) {
       await expect(dialog.getByRole('textbox')).toHaveCount(0);
       await shot(page, 'flowH-cancel');
       await press(
-        dialog.getByRole('button', { name: 'Huỷ', exact: true }).last(),
+        dialog.getByRole('button', { name: /^Huỷ chứng từ/u }).last(),
       );
       await expect(page.getByText('Đã huỷ').first()).toBeVisible({
         timeout: 30_000,

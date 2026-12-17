@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
+
 import type { QueryAdapter } from '@nocobase/db';
 
-import { BANKS, PROVINCES, UNITS, UOM_CATEGORY_NAMES } from './data.js';
+import { BANKS, PROVINCES, UNIT_CONVERSIONS, UNITS, UOM_CATEGORY_NAMES } from './data.js';
 
 /**
  * The default masters (docs/design/du-lieu-mac-dinh.md): what ERPNext installs with a company and the app dropped, and the
@@ -270,6 +272,25 @@ export async function installCommonMasters(
       .execute();
     units.set(name, defaultId('uom', name));
     count.uoms += 1;
+  }
+
+  // The common conversions between those units; a pair already there, whichever way round, keeps the value a person gave it.
+  const pairs = new Set(
+    (await query.selectFrom('uomConversions').select(['fromUom', 'toUom']).execute<{ fromUom: string; toUom: string }>())
+      .flatMap((row) => [`${row.fromUom}|${row.toUom}`, `${row.toUom}|${row.fromUom}`]),
+  );
+  count.uomConversions = 0;
+  for (const [, from, to, factor] of UNIT_CONVERSIONS) {
+    // Only between the units the app installed: a unit a person made under the same name is theirs.
+    const fromUom = units.get(from);
+    const toUom = units.get(to);
+    if (!fromUom?.startsWith('default-uom-') || !toUom?.startsWith('default-uom-')) continue;
+    if (pairs.has(`${fromUom}|${toUom}`)) continue;
+    await query
+      .insertInto('uomConversions')
+      .values({ id: randomUUID(), fromUom, toUom, factor, createdAt: now, updatedAt: now })
+      .execute();
+    count.uomConversions += 1;
   }
 
   count.itemGroups = await addLeaves(

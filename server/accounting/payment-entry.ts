@@ -1,3 +1,4 @@
+import { assertNotRevalued } from './debt-currency.js';
 import { withTransaction } from './fx-lines.js';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
@@ -8,6 +9,7 @@ import type {
 } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
+import type { BooksSwitch } from '../features/books.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import type { ProcessRule } from '../process/declaration.js';
 import { readCompany } from './company.js';
@@ -167,6 +169,8 @@ function keepDeclared(
 export function paymentEntryRules(deps: {
   readonly database: DatabaseManager;
   readonly references: () => JournalReferences;
+  readonly booksOff?: BooksSwitch['booksOff'];
+  readonly openYear?: BooksSwitch['openYear'];
 }): DocumentRules {
   return {
     prepare: async () => {
@@ -224,6 +228,8 @@ export function paymentEntryRules(deps: {
           id: change.id ?? null,
           mode: 'save',
           references: deps.references,
+          booksOff: await deps.booksOff?.(context.tx),
+          openYear: deps.openYear,
         },
         { header, lines },
       );
@@ -250,6 +256,7 @@ const side = (credit: boolean, amount: number) =>
 async function buildPaymentLines(
   references: () => JournalReferences,
   context: PostingBuildContext,
+  booksOff?: BooksSwitch['booksOff'],
 ): Promise<PostingLine[]> {
   const company = await readCompany(context.connection);
   const settings = await readSettings(context.connection);
@@ -276,12 +283,30 @@ async function buildPaymentLines(
             id,
             mode: 'post',
             references,
+            booksOff: await booksOff?.(context.connection),
           },
           { header: { ...header }, lines },
         );
-  // The early payment discount is read again against what other payments took since the save.
+  // The early payment discount is read again against what other payments took since the save, and the book rate and the
+  // exchange difference against the ledger as it is now (a revaluation or another payment may have come since).
   for (const row of checked?.lines.references ?? []) {
     const stored = lines.references.find((item) => item.id === row.id);
+    if (
+      stored &&
+      (numberOf(stored.exchangeRate) !== numberOf(row.exchangeRate) ||
+        numberOf(stored.exchangeGainLoss) !== numberOf(row.exchangeGainLoss))
+    ) {
+      const figures = {
+        exchangeRate: numberOf(row.exchangeRate),
+        exchangeGainLoss: numberOf(row.exchangeGainLoss),
+      };
+      await context.connection.query
+        .updateTable(PAYMENT_LINE_TABLES.references)
+        .set(figures)
+        .where('id', '=', String(row.id))
+        .execute();
+      Object.assign(stored, figures);
+    }
     if (
       stored &&
       numberOf(stored.paymentTermDiscount) !== numberOf(row.paymentTermDiscount)
@@ -342,10 +367,10 @@ async function buildPaymentLines(
   const partyAccount = transfer
     ? null
     : text(receive ? header.paidFrom : header.paidTo);
-  const against = receive ? text(header.paidTo) : text(header.paidFrom);
   if (partyAccount && partyType && party) {
     const own = {
       account: partyAccount,
+      accountCurrency: receive ? fromCurrency : toCurrency,
       partyType,
       party,
       remarks,
@@ -409,6 +434,7 @@ async function buildPaymentLines(
         const movedOn =
           dateText(row.reconcileEffectOn) ?? dateText(header.postingDate);
         const moved = {
+          accountCurrency: receive ? fromCurrency : toCurrency,
           partyType,
           party,
           costCenter: cost,
@@ -423,6 +449,7 @@ async function buildPaymentLines(
             ...moved,
             account: text(row.account) ?? partyAccount,
             ...side(invoiceSide, allocated),
+            ...inAccount(!invoiceSide, allocatedDoc),
             againstVoucherType: type,
             againstVoucher: String(row.referenceName),
           },
@@ -430,6 +457,7 @@ async function buildPaymentLines(
             ...moved,
             account: partyAccount,
             ...side(!invoiceSide, allocated),
+            ...inAccount(invoiceSide, allocatedDoc),
             againstVoucherType: 'paymentEntry',
             againstVoucher: id,
           },
@@ -451,10 +479,15 @@ async function buildPaymentLines(
       });
   }
 
-  // 2. The bank or the cash.
+  // 2. The bank or the cash, each in its currency and naming its bank account (decision 5).
+  const bankOf = (value: unknown): string | null => text(value);
   if (kind === 'pay' || transfer)
     out.push({
       account: String(header.paidFrom),
+      accountCurrency: fromCurrency,
+      bankAccount: bankOf(
+        transfer ? header.paidFromBankAccount : header.bankAccount,
+      ),
       credit: money(header.basePaidAmount),
       creditInAccountCurrency: roundTo(
         numberOf(header.paidAmount),
@@ -468,6 +501,10 @@ async function buildPaymentLines(
   if (receive || transfer)
     out.push({
       account: String(header.paidTo),
+      accountCurrency: toCurrency,
+      bankAccount: bankOf(
+        transfer ? header.paidToBankAccount : header.bankAccount,
+      ),
       debit: money(header.baseReceivedAmount),
       debitInAccountCurrency: roundTo(
         numberOf(header.receivedAmount),
@@ -504,17 +541,30 @@ async function buildPaymentLines(
       remarks,
       ...carry(row),
     });
+    const bankMoney = receive ? toCurrency : fromCurrency;
+    const bankRate = receive ? targetRate : sourceRate;
     if (!flag(row.includedInPaidAmount))
       out.push({
         account: String(receive ? header.paidTo : header.paidFrom),
+        accountCurrency: bankMoney,
+        bankAccount: bankOf(
+          transfer
+            ? receive
+              ? header.paidToBankAccount
+              : header.paidFromBankAccount
+            : header.bankAccount,
+        ),
         ...side(!credit, amount),
+        ...inAccount(
+          credit,
+          roundTo(amount / bankRate, precisionOf(bankMoney)),
+        ),
         costCenter: centre,
         postNetValue: true,
         remarks,
         ...carry(row),
       });
   }
-  void against;
   return out.map((line) =>
     withTransaction(
       line,
@@ -528,6 +578,7 @@ async function buildPaymentLines(
 /** The type. A factory because its checks read the order references B6 registers (`JournalReferences`), kept in the container. */
 export function createPaymentEntryType(
   references: () => JournalReferences,
+  booksOff?: BooksSwitch['booksOff'],
 ): DocumentType {
   const definition: DocumentTypeDefinition = {
     key: PAYMENT_TYPE,
@@ -574,11 +625,13 @@ export function createPaymentEntryType(
       // five of the smallest unit is the round-off's.
       mergeWhenEnabled: true,
       balanceAllowance: 'fiveUnits',
-      build: (context) => buildPaymentLines(references, context),
+      build: (context) => buildPaymentLines(references, context, booksOff),
       // The invoices that took this payment as an advance forget it when it is cancelled.
       afterStep: async (tx, step) => {
-        if (step.cancelling) await forgetCancelledPayment(tx, step.id);
-        else await checkDunningDeductionsOfApproved(tx, step.id);
+        if (step.cancelling) {
+          await assertNotRevalued(tx, PAYMENT_TYPE, step.id);
+          await forgetCancelledPayment(tx, step.id);
+        } else await checkDunningDeductionsOfApproved(tx, step.id);
         // B13: the dunnings this payment settles are read again (payment_entry.py:275 and :388).
         await updateDunningsLinkedToPayment(tx, step.id);
         // B13 (payment_entry.py:271 and :384): the payment requests its rows name are paid, or given back.

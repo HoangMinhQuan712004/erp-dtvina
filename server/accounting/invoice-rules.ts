@@ -18,12 +18,7 @@ import {
 
 import type { CompanyView } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
-import {
-  assertCurrency,
-  getExchangeRate,
-  missingRate,
-  sideOf,
-} from './fx.js';
+import { assertCurrency, getExchangeRate, missingRate, sideOf } from './fx.js';
 import { applyImport, assertNoImportVatRow } from './import-purchase.js';
 import { calcReason } from './invoice-errors.js';
 import { dueDateFinding } from './invoice-due-date.js';
@@ -49,7 +44,10 @@ import {
   readStoredDeferredRows,
 } from './deferred-invoice-rules.js';
 import { applySalesAssetRow } from './asset-sale.js';
-import { applyPurchaseAssetRow, checkPurchaseReturn } from './asset-purchase.js';
+import {
+  applyPurchaseAssetRow,
+  checkPurchaseReturn,
+} from './asset-purchase.js';
 import { moneyInWords } from './money-words.js';
 import { openJournalLines } from './journal-advances.js';
 import { advanceEntries, unallocatedOf } from './payments.js';
@@ -96,6 +94,12 @@ export interface InvoiceContext {
   readonly creditController?: boolean;
   /** `save`: the person's write; `post`: the check again at the moment of approval, which must not refuse what was saved. */
   readonly mode: 'save' | 'post';
+  /**
+   * Kế toán is off (dot-0-nen.md 2.6): nobody sees an account, so a tax row takes its template's account, else the company's
+   * deductible input VAT, and a missing fiscal year is opened on the way (`openYear`).
+   */
+  readonly booksOff?: boolean;
+  readonly openYear?: (tx: DatabaseConnection, day: string) => Promise<void>;
 }
 
 export interface InvoiceCheckInput {
@@ -349,7 +353,9 @@ async function applyTerms(
   if (ctx.id !== null || text(header.terms)) return;
   if (!text(header.tcName)) {
     const standard =
-      spec.kind === 'sales' ? company.defaultSellingTerms : company.defaultBuyingTerms;
+      spec.kind === 'sales'
+        ? company.defaultSellingTerms
+        : company.defaultBuyingTerms;
     if (!standard) return;
     set('tcName', standard);
   }
@@ -452,6 +458,7 @@ export async function checkInvoice(
     );
 
   // ---- 2.1 step 4: the fiscal year ---------------------------------------------------------------------------------------
+  if (ctx.booksOff) await ctx.openYear?.(tx, postingDate);
   const fiscalYear = await memo.fiscalYear(postingDate);
   if (!fiscalYear)
     refuse(
@@ -496,16 +503,18 @@ export async function checkInvoice(
     );
   // The invoice's currency (ERPNext `set_missing_values`: the currency typed, else the party account's, else the company's) and its
   // rate (`get_exchange_rate` of the day: selling for a sales invoice, buying for a purchase invoice; a rate typed stays).
-  const partyAccountCurrency = partyAccount.accountCurrency ?? companyCurrency;
+  const ledgerCurrency = partyAccount.accountCurrency ?? companyCurrency;
   let returned: Row | undefined;
   if (isReturn && !text(header.currency) && text(header.returnAgainst))
-    returned = (await storedInvoice(tx, spec, String(header.returnAgainst))) ?? undefined;
+    returned =
+      (await storedInvoice(tx, spec, String(header.returnAgainst))) ??
+      undefined;
   // `get_party_details`: the party's billing currency (party.py 147) comes before the party account's.
   currency =
     text(header.currency) ??
     text(returned?.currency) ??
     party.defaultCurrency ??
-    (partyAccountCurrency !== companyCurrency ? partyAccountCurrency : companyCurrency);
+    (ledgerCurrency !== companyCurrency ? ledgerCurrency : companyCurrency);
   await assertCurrency(tx, currency, 'currency');
   precision = precisionOf(currency);
   basePrecision = precisionOf(companyCurrency);
@@ -516,7 +525,13 @@ export async function checkInvoice(
     conversionRate =
       typed > 0
         ? typed
-        : await getExchangeRate(tx, currency, companyCurrency, postingDate, side);
+        : await getExchangeRate(
+            tx,
+            currency,
+            companyCurrency,
+            postingDate,
+            side,
+          );
     if (!(conversionRate > 0))
       throw missingRate(currency, companyCurrency, 'conversionRate');
   }
@@ -524,22 +539,21 @@ export async function checkInvoice(
   set('conversionRate', conversionRate);
   set('priceListCurrency', currency);
   set('plcConversionRate', 1);
-  // `validate_party_account_currency`: the receivable or payable account is in the invoice's currency; one in the company's currency
-  // serves a foreign invoice only when Accounts Settings allows many currencies against one party account.
+  // An account declared in another currency takes invoices of that currency only. On one kept in the company's currency the
+  // debt is in the invoice's (docs/design/ngoai-te.md, decision 1); `partyAccountCurrency` is the currency of the debt.
   if (
     !isOpening &&
-    partyAccountCurrency !== currency &&
-    !(
-      partyAccountCurrency === companyCurrency &&
-      settings.allowMultiCurrencyInvoicesAgainstSinglePartyAccount
-    )
+    ledgerCurrency !== currency &&
+    ledgerCurrency !== companyCurrency
   )
     refuse(
       ctx,
       'ACCOUNT_INVALID',
-      `The account is in ${partyAccountCurrency}; the invoice is in ${currency}.`,
+      `The account is in ${ledgerCurrency}; the invoice is in ${currency}.`,
       spec.accountField,
     );
+  const partyAccountCurrency =
+    ledgerCurrency !== companyCurrency ? ledgerCurrency : currency;
   set('partyAccountCurrency', partyAccountCurrency);
 
   // ---- 2.1 step 3: the cost centre ---------------------------------------------------------------------------------------
@@ -566,11 +580,7 @@ export async function checkInvoice(
   const deferredSide = deferredSideOf(spec.kind);
   // A stop date is fixed once the invoice is approved; a draft may still be edited freely. The stored rows also tell a row that
   // was deferred and no longer is (`clear_stale_deferred_fields`).
-  const storedDeferred = await readStoredDeferredRows(
-    tx,
-    deferredSide,
-    ctx.id,
-  );
+  const storedDeferred = await readStoredDeferredRows(tx, deferredSide, ctx.id);
   const itemAccounts = new Set<string>();
   const accountNames = new Set<string>();
   for (const [index, sent] of sentItems.entries()) {
@@ -767,10 +777,25 @@ export async function checkInvoice(
             category: row.category ?? 'total',
             addDeductTax: row.addDeductTax ?? 'add',
             // [25] of the 01/GTGT: the template's flag follows its row (ERPNext copies every column of the template row).
-            vatDeductible: row.vatDeductible === undefined ? true : flag(row.vatDeductible),
+            vatDeductible:
+              row.vatDeductible === undefined ? true : flag(row.vatDeductible),
           }
         : {}),
     }));
+  }
+  if (ctx.booksOff && taxes.some((row) => !text(row.accountHead))) {
+    const template = templateId
+      ? await readTaxTemplate(tx, spec, templateId)
+      : undefined;
+    for (const [index, row] of taxes.entries()) {
+      if (text(row.accountHead)) continue;
+      const from =
+        template?.rows.find((one) => one.description === row.description) ??
+        template?.rows[index];
+      row.accountHead = from?.accountHead ?? company.importVatDeductibleAccount;
+      // Not the account's name, which the fallback below would copy: nobody here reads an account.
+      if (!text(row.description)) row.description = 'Thuế GTGT';
+    }
   }
   for (const [index, row] of taxes.entries()) {
     const head = text(row.accountHead);
@@ -922,10 +947,18 @@ export async function checkInvoice(
     advances.length = 0;
     advanceInputs.length = 0;
     const base = calculate({ writeOffAmount: writeOff, paidAmount: 0 });
-    let left = roundTo(base.roundedTotal || base.grandTotal, precision) - writeOff;
-    for (const entry of await advanceEntries(tx, spec, party.id, partyAccountId, {
-      onlyAllocated: flag(header.onlyIncludeAllocatedPayments),
-    })) {
+    let left =
+      roundTo(base.roundedTotal || base.grandTotal, precision) - writeOff;
+    for (const entry of await advanceEntries(
+      tx,
+      spec,
+      party.id,
+      partyAccountId,
+      {
+        onlyAllocated: flag(header.onlyIncludeAllocatedPayments),
+        currency: text(header.partyAccountCurrency),
+      },
+    )) {
       if (left <= 0) break;
       const allocated = Math.min(entry.unallocatedAmount, left);
       left = roundTo(left - allocated, precision);
@@ -942,7 +975,9 @@ export async function checkInvoice(
   }
   // The advances named are approved payments of this party, and no payment gives more than it has left.
   if (ctx.mode === 'save') {
-    const named = advances.filter((row) => row.referenceType === 'paymentEntry');
+    const named = advances.filter(
+      (row) => row.referenceType === 'paymentEntry',
+    );
     const found = await unallocatedOf(
       tx,
       named.map((row) => String(row.referenceName)),
@@ -970,6 +1005,19 @@ export async function checkInvoice(
           `Advance row ${index + 1}: the payment ${name} is another party's.`,
           cell('advances', index, 'referenceName'),
         );
+      const paid = text(
+        spec.kind === 'sales'
+          ? payment.paidFromAccountCurrency
+          : payment.paidToAccountCurrency,
+      );
+      const owed = text(header.partyAccountCurrency);
+      if (paid && owed && paid !== owed)
+        refuse(
+          ctx,
+          'ADVANCE_CURRENCY',
+          `Advance row ${index + 1}: the payment ${name} is in ${paid}, the invoice in ${owed}.`,
+          cell('advances', index, 'referenceName'),
+        );
       const sum = (taken.get(name) ?? 0) + numberOf(row.allocatedAmount);
       taken.set(name, sum);
       const left = numberOf(payment.unallocatedAmount);
@@ -985,12 +1033,16 @@ export async function checkInvoice(
     }
   }
   // The lines of journal entries marked as an advance: still open on this party's account, no more taken than they hold.
-  if (ctx.mode === 'save' && advances.some((row) => row.referenceType === 'journalEntry')) {
+  if (
+    ctx.mode === 'save' &&
+    advances.some((row) => row.referenceType === 'journalEntry')
+  ) {
     const open = await openJournalLines(tx, {
       partyType: spec.party,
       party: party.id,
       account: partyAccountId,
       advanceOnly: true,
+      currency: text(header.partyAccountCurrency),
     });
     const taken = new Map<string, number>();
     for (const [index, row] of advances.entries()) {
@@ -1080,10 +1132,26 @@ export async function checkInvoice(
       set('cashBankAccount', null);
       set('modeOfPayment', header.modeOfPayment ?? null);
     }
+    // The dong of what is paid at once and written off, at the invoice's rate. When the two close the invoice they take
+    // its whole dong total, so rounding leaves nothing behind.
+    const inDong = (value: number) =>
+      roundTo(value * conversionRate, basePrecision);
+    const baseWriteOff = inDong(writeOff);
+    const closes =
+      paid > 0 &&
+      Math.abs(paid + writeOff - (calc.roundedTotal || calc.grandTotal)) < 1e-9;
     set('paidAmount', paid);
-    set('basePaidAmount', paid);
+    set(
+      'basePaidAmount',
+      closes
+        ? roundTo(
+            (calc.baseRoundedTotal || calc.baseGrandTotal) - baseWriteOff,
+            basePrecision,
+          )
+        : inDong(paid),
+    );
     set('writeOffAmount', writeOff);
-    set('baseWriteOffAmount', writeOff);
+    set('baseWriteOffAmount', baseWriteOff);
     writeOff = numberOf(header.writeOffAmount);
   }
   if (!isReturn && calc.baseGrandTotal < 0)
@@ -1161,7 +1229,11 @@ export async function checkInvoice(
   // date of the rows the invoice already has (`set_due_date`), else the one typed. A template then builds rows that never break it, so
   // only a typed date or edited rows can. It is skipped with the schedule's amount check by `ignore_default_payment_terms_template`.
   let typedDueDate: string | null = null;
-  if (ctx.mode === 'save' && !noSchedule && !flag(header.ignoreDefaultPaymentTermsTemplate)) {
+  if (
+    ctx.mode === 'save' &&
+    !noSchedule &&
+    !flag(header.ignoreDefaultPaymentTermsTemplate)
+  ) {
     const rowDates = typedRows
       .map((row) => dateText(row.dueDate))
       .filter((date): date is string => Boolean(date));
@@ -1172,7 +1244,9 @@ export async function checkInvoice(
         : null;
     if (asked) {
       if (!rowDates.length) typedDueDate = asked;
-      const template = termsId ? await readTermsTemplate(tx, termsId) : undefined;
+      const template = termsId
+        ? await readTermsTemplate(tx, termsId)
+        : undefined;
       const finding = dueDateFinding({
         dueDate: asked,
         basis: dateBasis,

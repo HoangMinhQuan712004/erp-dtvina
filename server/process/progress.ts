@@ -70,6 +70,8 @@ export interface BelowRow {
   readonly effective: number;
   /** Of those, the ones at Đã duyệt or later. */
   readonly counted: number;
+  /** Of the effective ones, those past draft: waiting for approval or later. */
+  readonly submitted: number;
   /** Sum of the line quantities not cancelled: what is no longer "còn lại". */
   readonly allocated: number;
   /** Sum of the line quantities at Đã duyệt or later: what progress counts. */
@@ -109,6 +111,9 @@ export async function belowOf(
           `SUM(CASE WHEN r.status IN (${counted}) THEN 1 ELSE 0 END) as counted`,
           COUNTED_STATUSES,
         ),
+        knex.raw(
+          "SUM(CASE WHEN r.status IN ('draft', 'returned') THEN 0 ELSE 1 END) as submitted",
+        ),
         knex.raw('SUM(l.quantity) as allocated'),
         knex.raw(
           `SUM(CASE WHEN r.status IN (${counted}) THEN l.quantity ELSE 0 END) as done`,
@@ -127,6 +132,7 @@ export async function belowOf(
         sourceLineId: text(row.source_line_id),
         effective: decimal(row.effective),
         counted: decimal(row.counted),
+        submitted: decimal(row.submitted),
         allocated: decimal(row.allocated),
         done: decimal(row.done),
       });

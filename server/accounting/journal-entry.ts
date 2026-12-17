@@ -1,7 +1,5 @@
-import {
-  type DatabaseConnection,
-  type DatabaseManager,
-} from '@nocobase/db';
+import { assertNotRevalued } from './debt-currency.js';
+import { type DatabaseConnection, type DatabaseManager } from '@nocobase/db';
 
 import type {
   DocumentFieldDefinition,
@@ -88,8 +86,7 @@ const submitRule: ProcessRule = async ({ record, queued, lineCount }) => {
   if (!queued && (await lineCount(JOURNAL_LINES)) > JOURNAL_INLINE_LINE_LIMIT)
     return true;
   const type = text(record.voucherType);
-  const exempt =
-    type === 'exchangeGainOrLoss' && flag(record.multiCurrency);
+  const exempt = type === 'exchangeGainOrLoss' && flag(record.multiCurrency);
   if (!exempt && numberOf(record.difference) !== 0)
     return {
       code: 'ACCOUNTING_JE_UNBALANCED',
@@ -282,13 +279,19 @@ export function createJournalEntryType(
       // The invoices that took one of its lines as an advance forget it when it is cancelled; a credit or debit note the
       // reconciliation tool made may not pay an invoice more than it owed (two reconciliations of one invoice at once).
       afterStep: async (tx, step) => {
-        if (step.cancelling) await forgetAdvanceRows(tx, {
-          referenceType: JOURNAL_TYPE,
-          referenceName: step.id,
-        });
+        if (step.cancelling) await assertNotRevalued(tx, JOURNAL_TYPE, step.id);
+        if (step.cancelling)
+          await forgetAdvanceRows(tx, {
+            referenceType: JOURNAL_TYPE,
+            referenceName: step.id,
+          });
         else {
           await assertNoteWithinOutstanding(tx, step.id);
-          await checkJournalCreditLimit(tx, step.id, step.plan?.bypassCredit === true);
+          await checkJournalCreditLimit(
+            tx,
+            step.id,
+            step.plan?.bypassCredit === true,
+          );
         }
         // B20-2: a Depreciation Entry links its schedule row and takes the value off the card (and gives both back when cancelled).
         await depreciationAfterStep(tx, step);

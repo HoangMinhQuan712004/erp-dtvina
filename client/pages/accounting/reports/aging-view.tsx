@@ -74,8 +74,10 @@ function pagingProps(paging: AgingViewProps['paging']) {
     rowCount: paging.total,
     paginationState,
     onPaginationChange: ((updater) => {
-      const next = typeof updater === 'function' ? updater(paginationState) : updater;
-      if (next.pageSize !== paging.pageSize) paging.onChange({ pageSize: next.pageSize });
+      const next =
+        typeof updater === 'function' ? updater(paginationState) : updater;
+      if (next.pageSize !== paging.pageSize)
+        paging.onChange({ pageSize: next.pageSize });
       else paging.onChange({ page: next.pageIndex + 1 });
     }) as OnChangeFn<PaginationState>,
     pageSizeOptions: REPORT_PAGE_SIZES,
@@ -94,7 +96,8 @@ function DocumentNumber({
 }): ReactElement {
   const label = row.voucherNumber ?? row.voucherNo;
   const href = opener.hrefOf(row);
-  const stretch = stretched && 'after:absolute after:inset-0 after:content-[""]';
+  const stretch =
+    stretched && 'after:absolute after:inset-0 after:content-[""]';
   if (href)
     return (
       <Link
@@ -150,10 +153,14 @@ function Remarks({
   return (
     <span className='flex flex-col text-xs text-muted-foreground'>
       {row.billNo ? (
-        <span>{t('accountingReports.columns.billNo', { number: row.billNo })}</span>
+        <span>
+          {t('accountingReports.columns.billNo', { number: row.billNo })}
+        </span>
       ) : null}
       {show && row.remarks ? (
-        <span className='min-w-0 break-words whitespace-normal'>{row.remarks}</span>
+        <span className='min-w-0 break-words whitespace-normal'>
+          {row.remarks}
+        </span>
       ) : null}
     </span>
   );
@@ -222,7 +229,9 @@ function sliceColumns<R extends AmountFields>(
     header: () => (
       <span
         data-slice-head={slice}
-        className={cn(props.slice === slice && 'rounded-sm bg-accent ring-4 ring-accent')}
+        className={cn(
+          props.slice === slice && 'rounded-sm bg-accent ring-4 ring-accent',
+        )}
       >
         {text}
       </span>
@@ -237,7 +246,11 @@ function sliceColumns<R extends AmountFields>(
       minWidth: Math.max(90, 44 + text.length * 8),
     },
     cell: ({ row }) => (
-      <Money value={read(row.original)} format={format} lit={props.slice === slice} />
+      <Money
+        value={read(row.original)}
+        format={format}
+        lit={props.slice === slice}
+      />
     ),
   });
   return [
@@ -272,7 +285,9 @@ function totalLine(
   card: ReactNode,
 ): DataTableLine {
   const money = (value: number) => (
-    <span className='font-medium tabular-nums'>{format.moneyOrDash(value)}</span>
+    <span className='font-medium tabular-nums'>
+      {format.moneyOrDash(value)}
+    </span>
   );
   const cells: Record<string, ReactNode> = {
     [ids.outstanding]: money(totals.outstanding),
@@ -294,9 +309,16 @@ function totalLine(
   };
 }
 
-function totalCard(totals: AgingTotals, format: ReportFormat, label: string): ReactNode {
+function totalCard(
+  totals: AgingTotals,
+  format: ReportFormat,
+  label: string,
+): ReactNode {
   return (
-    <div data-slot='aging-total' className='flex items-baseline justify-between gap-3'>
+    <div
+      data-slot='aging-total'
+      className='flex items-baseline justify-between gap-3'
+    >
       <span>{label}</span>
       <span className='tabular-nums'>{format.money(totals.outstanding)}</span>
     </div>
@@ -326,7 +348,13 @@ export function AgingDetail({
       id,
       accessorFn: (row) => row[id],
       header: head(id),
-      meta: { label: head(id), align: 'end', autoHide: 6, fitWidth: 120, minWidth: 100 },
+      meta: {
+        label: head(id),
+        align: 'end',
+        autoHide: 6,
+        fitWidth: 120,
+        minWidth: 100,
+      },
       cell: ({ row }) => <Money value={row.original[id]} format={format} />,
     });
     return [
@@ -337,7 +365,9 @@ export function AgingDetail({
         meta: { label: head('date'), autoHide: 3, fitWidth: 104, plain: true },
         cell: ({ row }) => (
           <span className='tabular-nums'>
-            {row.original.postingDate ? format.date(row.original.postingDate) : ''}
+            {row.original.postingDate
+              ? format.date(row.original.postingDate)
+              : ''}
           </span>
         ),
       },
@@ -345,9 +375,17 @@ export function AgingDetail({
         id: 'party',
         accessorFn: (row) => row.partyName ?? row.party,
         header: head('party'),
-        meta: { label: head('party'), wrap: true, fitWidth: 180, minWidth: 130, plain: true },
+        meta: {
+          label: head('party'),
+          wrap: true,
+          fitWidth: 180,
+          minWidth: 130,
+          plain: true,
+        },
         cell: ({ row }) => (
-          <span className='min-w-0 break-words whitespace-normal'>{row.original.partyName ?? row.original.party}</span>
+          <span className='min-w-0 break-words whitespace-normal'>
+            {row.original.partyName ?? row.original.party}
+          </span>
         ),
       },
       {
@@ -355,7 +393,9 @@ export function AgingDetail({
         accessorFn: (row) => opener.typeName(row.voucherType),
         header: head('type'),
         meta: { label: head('type'), autoHide: 5, fitWidth: 130, plain: true },
-        cell: ({ row }) => <span>{opener.typeName(row.original.voucherType)}</span>,
+        cell: ({ row }) => (
+          <span>{opener.typeName(row.original.voucherType)}</span>
+        ),
       },
       {
         id: 'voucher',
@@ -387,15 +427,28 @@ export function AgingDetail({
         id: 'outstanding',
         accessorFn: (row) => row.outstanding,
         header: head('outstanding'),
-        meta: { label: head('outstanding'), align: 'end', fitWidth: 130, minWidth: 100 },
-        cell: ({ row }) => <Money value={row.original.outstanding} format={format} strong />,
+        meta: {
+          label: head('outstanding'),
+          align: 'end',
+          fitWidth: 130,
+          minWidth: 100,
+        },
+        cell: ({ row }) => (
+          <Money value={row.original.outstanding} format={format} strong />
+        ),
       },
       ...sliceColumns<AgingRow>(props, t, format, (key) => key),
       {
         id: 'age',
         accessorFn: (row) => row.age,
         header: head('age'),
-        meta: { label: head('age'), align: 'end', autoHide: 4, fitWidth: 150, minWidth: 110 },
+        meta: {
+          label: head('age'),
+          align: 'end',
+          autoHide: 4,
+          fitWidth: 150,
+          minWidth: 110,
+        },
         cell: ({ row }) => (
           <span
             className={cn(
@@ -413,22 +466,52 @@ export function AgingDetail({
               id: 'futureRef',
               accessorFn: (row) => row.futureRef ?? '',
               header: t('addE2.aging.futureRef'),
-              meta: { label: t('addE2.aging.futureRef'), wrap: true, autoHide: 8, fitWidth: 160, minWidth: 110, plain: true },
-              cell: ({ row }) => <span className='break-words whitespace-normal'>{row.original.futureRef ?? ''}</span>,
+              meta: {
+                label: t('addE2.aging.futureRef'),
+                wrap: true,
+                autoHide: 8,
+                fitWidth: 160,
+                minWidth: 110,
+                plain: true,
+              },
+              cell: ({ row }) => (
+                <span className='break-words whitespace-normal'>
+                  {row.original.futureRef ?? ''}
+                </span>
+              ),
             },
             {
               id: 'futureAmount',
               accessorFn: (row) => row.futureAmount ?? 0,
               header: t('addE2.aging.futureAmount'),
-              meta: { label: t('addE2.aging.futureAmount'), align: 'end', autoHide: 8, fitWidth: 130, minWidth: 100 },
-              cell: ({ row }) => <Money value={row.original.futureAmount ?? 0} format={format} />,
+              meta: {
+                label: t('addE2.aging.futureAmount'),
+                align: 'end',
+                autoHide: 8,
+                fitWidth: 130,
+                minWidth: 100,
+              },
+              cell: ({ row }) => (
+                <Money value={row.original.futureAmount ?? 0} format={format} />
+              ),
             },
             {
               id: 'remainingBalance',
               accessorFn: (row) => row.remainingBalance ?? 0,
               header: t('addE2.aging.remainingBalance'),
-              meta: { label: t('addE2.aging.remainingBalance'), align: 'end', autoHide: 8, fitWidth: 130, minWidth: 100 },
-              cell: ({ row }) => <Money value={row.original.remainingBalance ?? 0} format={format} />,
+              meta: {
+                label: t('addE2.aging.remainingBalance'),
+                align: 'end',
+                autoHide: 8,
+                fitWidth: 130,
+                minWidth: 100,
+              },
+              cell: ({ row }) => (
+                <Money
+                  value={row.original.remainingBalance ?? 0}
+                  format={format}
+                />
+              ),
             },
           ] satisfies ColumnDef<AgingRow>[])
         : []),
@@ -438,7 +521,11 @@ export function AgingDetail({
               id: 'currency',
               accessorFn: (row) => row.currency,
               header: t('addE2.aging.currency'),
-              meta: { label: t('addE2.aging.currency'), fitWidth: 90, minWidth: 70 },
+              meta: {
+                label: t('addE2.aging.currency'),
+                fitWidth: 90,
+                minWidth: 70,
+              },
               cell: ({ row }) => <span>{row.original.currency}</span>,
             },
           ] satisfies ColumnDef<AgingRow>[])
@@ -447,12 +534,28 @@ export function AgingDetail({
         id: 'costCenter',
         accessorFn: (row) => row.costCenter ?? '',
         header: head('costCenter'),
-        meta: { label: head('costCenter'), wrap: true, autoHide: 7, fitWidth: 140, minWidth: 100, plain: true },
+        meta: {
+          label: head('costCenter'),
+          wrap: true,
+          autoHide: 7,
+          fitWidth: 140,
+          minWidth: 100,
+          plain: true,
+        },
         cell: ({ row }) => <span>{row.original.costCenter ?? ''}</span>,
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
-  }, [t, format, opener, props.ranges, props.slice, props.showRemarks, props.showFuturePayments, props.currencyColumn]);
+  }, [
+    t,
+    format,
+    opener,
+    props.ranges,
+    props.slice,
+    props.showRemarks,
+    props.showFuturePayments,
+    props.currencyColumn,
+  ]);
 
   const bottom = useMemo<DataTableLine[]>(
     () =>
@@ -487,12 +590,17 @@ export function AgingDetail({
               const whole = props.groups.find((group) => group.key === key);
               const sum =
                 whole?.outstanding ??
-                Math.round(own.reduce((total, row) => total + row.outstanding, 0) * 100) /
-                  100;
+                Math.round(
+                  own.reduce((total, row) => total + row.outstanding, 0) * 100,
+                ) / 100;
               const name = first?.partyName ?? first?.party ?? '';
               const count =
-                t('accountingReports.aging.groupInvoices', { count: whole?.rows ?? own.length }) +
-                (whole?.continued ? ` ${t('accountingReports.group.continued')}` : '');
+                t('accountingReports.aging.groupInvoices', {
+                  count: whole?.rows ?? own.length,
+                }) +
+                (whole?.continued
+                  ? ` ${t('accountingReports.group.continued')}`
+                  : '');
               return [
                 {
                   key: `group:${key}`,
@@ -507,7 +615,9 @@ export function AgingDetail({
                   ),
                   cells: {
                     outstanding: (
-                      <span className='font-medium tabular-nums'>{format.money(sum)}</span>
+                      <span className='font-medium tabular-nums'>
+                        {format.money(sum)}
+                      </span>
                     ),
                   },
                   card: (
@@ -540,16 +650,22 @@ export function AgingDetail({
           <span className='flex min-w-0 flex-col gap-0.5'>
             <span className='flex flex-wrap items-baseline gap-x-2'>
               <DocumentNumber row={row} opener={opener} stretched />
-              <span className='text-xs text-muted-foreground'>{opener.typeName(row.voucherType)}</span>
+              <span className='text-xs text-muted-foreground'>
+                {opener.typeName(row.voucherType)}
+              </span>
             </span>
             <span className='break-words'>{row.partyName ?? row.party}</span>
             <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
               {row.postingDate ? (
-                <span className='tabular-nums'>{format.date(row.postingDate)}</span>
+                <span className='tabular-nums'>
+                  {format.date(row.postingDate)}
+                </span>
               ) : null}
               {row.dueDate ? (
                 <span className='tabular-nums'>
-                  {t('accountingReports.columns.dueOn', { date: format.date(row.dueDate) })}
+                  {t('accountingReports.columns.dueOn', {
+                    date: format.date(row.dueDate),
+                  })}
                 </span>
               ) : null}
             </span>
@@ -570,7 +686,9 @@ export function AgingDetail({
               {/* The table's "Tiền tệ" column has no place on a card: the code follows the amount. */}
               {props.currencyColumn && row.currency ? ` ${row.currency}` : ''}
             </span>
-            <span className='text-xs text-muted-foreground'>{ageText(row, t)}</span>
+            <span className='text-xs text-muted-foreground'>
+              {ageText(row, t)}
+            </span>
             <span className='rounded-md bg-accent px-1.5 text-xs leading-5'>
               {sliceNote(row, labels, t)}
             </span>
@@ -578,7 +696,15 @@ export function AgingDetail({
         </div>
       );
     },
-    [opener, format, t, labels, props.showRemarks, props.showFuturePayments, props.currencyColumn],
+    [
+      opener,
+      format,
+      t,
+      labels,
+      props.showRemarks,
+      props.showFuturePayments,
+      props.currencyColumn,
+    ],
   );
 
   return (
@@ -591,9 +717,7 @@ export function AgingDetail({
         getRowId={(row, index) =>
           `${row.voucherType}:${row.voucherNo}:${row.account}:${row.party}:${index}`
         }
-        getColumnLabel={(column) =>
-          (column.columnDef.meta?.label) ?? column.id
-        }
+        getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
         bottomLines={bottom}
         groups={groups}
         renderCard={renderCard}
@@ -662,7 +786,13 @@ export function AgingSummary({
       id,
       accessorFn: (row) => row[id],
       header: head(id),
-      meta: { label: head(id), align: 'end', autoHide, fitWidth: 120, minWidth: 100 },
+      meta: {
+        label: head(id),
+        align: 'end',
+        autoHide,
+        fitWidth: 120,
+        minWidth: 100,
+      },
       cell: ({ row }) => <Money value={row.original[id]} format={format} />,
     });
     const list: ColumnDef<AgingSummaryRow>[] = [
@@ -670,7 +800,13 @@ export function AgingSummary({
         id: 'party',
         accessorFn: (row) => row.partyName ?? row.party,
         header: head('party'),
-        meta: { label: head('party'), wrap: true, fitWidth: 200, minWidth: 140, plain: true },
+        meta: {
+          label: head('party'),
+          wrap: true,
+          fitWidth: 200,
+          minWidth: 140,
+          plain: true,
+        },
         cell: ({ row }) => <PartyButton row={row.original} onOpen={onOpen} />,
       },
       amount('advance', 5),
@@ -681,8 +817,15 @@ export function AgingSummary({
         id: 'outstanding',
         accessorFn: (row) => row.outstanding,
         header: head('outstanding'),
-        meta: { label: head('outstanding'), align: 'end', fitWidth: 130, minWidth: 100 },
-        cell: ({ row }) => <Money value={row.original.outstanding} format={format} strong />,
+        meta: {
+          label: head('outstanding'),
+          align: 'end',
+          fitWidth: 130,
+          minWidth: 100,
+        },
+        cell: ({ row }) => (
+          <Money value={row.original.outstanding} format={format} strong />
+        ),
       },
       ...sliceColumns<AgingSummaryRow>(props, t, format, (key) => key),
       ...(props.currencyColumn
@@ -691,7 +834,11 @@ export function AgingSummary({
               id: 'currency',
               accessorFn: (row) => row.currency,
               header: t('addE2.aging.currency'),
-              meta: { label: t('addE2.aging.currency'), fitWidth: 90, minWidth: 70 },
+              meta: {
+                label: t('addE2.aging.currency'),
+                fitWidth: 90,
+                minWidth: 70,
+              },
               cell: ({ row }) => <span>{row.original.currency}</span>,
             },
           ] satisfies ColumnDef<AgingSummaryRow>[])
@@ -702,15 +849,34 @@ export function AgingSummary({
               id: 'futureAmount',
               accessorFn: (row) => row.futureAmount ?? 0,
               header: t('addE2.aging.futureAmount'),
-              meta: { label: t('addE2.aging.futureAmount'), align: 'end', autoHide: 6, fitWidth: 130, minWidth: 100 },
-              cell: ({ row }) => <Money value={row.original.futureAmount ?? 0} format={format} />,
+              meta: {
+                label: t('addE2.aging.futureAmount'),
+                align: 'end',
+                autoHide: 6,
+                fitWidth: 130,
+                minWidth: 100,
+              },
+              cell: ({ row }) => (
+                <Money value={row.original.futureAmount ?? 0} format={format} />
+              ),
             },
             {
               id: 'remainingBalance',
               accessorFn: (row) => row.remainingBalance ?? 0,
               header: t('addE2.aging.remainingBalance'),
-              meta: { label: t('addE2.aging.remainingBalance'), align: 'end', autoHide: 6, fitWidth: 130, minWidth: 100 },
-              cell: ({ row }) => <Money value={row.original.remainingBalance ?? 0} format={format} />,
+              meta: {
+                label: t('addE2.aging.remainingBalance'),
+                align: 'end',
+                autoHide: 6,
+                fitWidth: 130,
+                minWidth: 100,
+              },
+              cell: ({ row }) => (
+                <Money
+                  value={row.original.remainingBalance ?? 0}
+                  format={format}
+                />
+              ),
             },
           ] satisfies ColumnDef<AgingSummaryRow>[])
         : []),
@@ -720,7 +886,13 @@ export function AgingSummary({
         id: 'creditLimit',
         accessorFn: (row) => row.creditLimit ?? -1,
         header: head('creditLimit'),
-        meta: { label: head('creditLimit'), align: 'end', autoHide: 4, fitWidth: 130, minWidth: 100 },
+        meta: {
+          label: head('creditLimit'),
+          align: 'end',
+          autoHide: 4,
+          fitWidth: 130,
+          minWidth: 100,
+        },
         cell: ({ row }) =>
           row.original.creditLimit === null ? null : (
             <Money value={row.original.creditLimit} format={format} />
@@ -730,7 +902,14 @@ export function AgingSummary({
       id: 'group',
       accessorFn: (row) => row.groupName ?? '',
       header: head('group'),
-      meta: { label: head('group'), wrap: true, autoHide: 7, fitWidth: 140, minWidth: 100, plain: true },
+      meta: {
+        label: head('group'),
+        wrap: true,
+        autoHide: 7,
+        fitWidth: 140,
+        minWidth: 100,
+        plain: true,
+      },
       cell: ({ row }) => <span>{row.original.groupName ?? ''}</span>,
     });
     if (receivable)
@@ -738,7 +917,14 @@ export function AgingSummary({
         id: 'territory',
         accessorFn: (row) => row.territoryName ?? '',
         header: head('territory'),
-        meta: { label: head('territory'), wrap: true, autoHide: 8, fitWidth: 140, minWidth: 100, plain: true },
+        meta: {
+          label: head('territory'),
+          wrap: true,
+          autoHide: 8,
+          fitWidth: 140,
+          minWidth: 100,
+          plain: true,
+        },
         cell: ({ row }) => <span>{row.original.territoryName ?? ''}</span>,
       });
     if (props.showGlBalance)
@@ -747,19 +933,32 @@ export function AgingSummary({
           id: 'glBalance',
           accessorFn: (row) => row.glBalance,
           header: head('glBalance'),
-          meta: { label: head('glBalance'), align: 'end', fitWidth: 130, minWidth: 100 },
-          cell: ({ row }) => <Money value={row.original.glBalance} format={format} />,
+          meta: {
+            label: head('glBalance'),
+            align: 'end',
+            fitWidth: 130,
+            minWidth: 100,
+          },
+          cell: ({ row }) => (
+            <Money value={row.original.glBalance} format={format} />
+          ),
         },
         {
           id: 'difference',
           accessorFn: (row) => row.difference,
           header: head('difference'),
-          meta: { label: head('difference'), align: 'end', fitWidth: 130, minWidth: 100 },
+          meta: {
+            label: head('difference'),
+            align: 'end',
+            fitWidth: 130,
+            minWidth: 100,
+          },
           cell: ({ row }) => (
             <span
               className={cn(
                 'tabular-nums',
-                Math.abs(row.original.difference) >= 0.5 && 'font-medium text-destructive',
+                Math.abs(row.original.difference) >= 0.5 &&
+                  'font-medium text-destructive',
               )}
             >
               {format.moneyOrDash(row.original.difference)}
@@ -769,7 +968,17 @@ export function AgingSummary({
       );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `head` only reads `t`
-  }, [t, format, onOpen, props.ranges, props.slice, props.showGlBalance, props.showFuturePayments, props.currencyColumn, receivable]);
+  }, [
+    t,
+    format,
+    onOpen,
+    props.ranges,
+    props.slice,
+    props.showGlBalance,
+    props.showFuturePayments,
+    props.currencyColumn,
+    receivable,
+  ]);
 
   const bottom = useMemo<DataTableLine[]>(
     () =>
@@ -807,27 +1016,45 @@ export function AgingSummary({
         >
           <span className='flex items-baseline justify-between gap-3'>
             <PartyButton row={row} onOpen={onOpen} stretched />
-            <span className='font-medium tabular-nums'>{format.money(row.outstanding)}</span>
+            <span className='font-medium tabular-nums'>
+              {format.money(row.outstanding)}
+            </span>
           </span>
           {row.notDue !== 0 || shown.length ? (
             <span className='flex flex-wrap gap-1.5'>
               {row.notDue !== 0 ? (
                 <span className='rounded-md bg-accent px-1.5 text-xs leading-5 tabular-nums'>
-                  {t('accountingReports.aging.notDue')} {format.money(row.notDue)}
+                  {t('accountingReports.aging.notDue')}{' '}
+                  {format.money(row.notDue)}
                 </span>
               ) : null}
               {shown.map((slice) => (
-                <span key={slice.label} className='rounded-md bg-accent px-1.5 text-xs leading-5 tabular-nums'>
-                  {t('accountingReports.aging.daysRange', { range: slice.label })} {format.money(slice.value)}
+                <span
+                  key={slice.label}
+                  className='rounded-md bg-accent px-1.5 text-xs leading-5 tabular-nums'
+                >
+                  {t('accountingReports.aging.daysRange', {
+                    range: slice.label,
+                  })}{' '}
+                  {format.money(slice.value)}
                 </span>
               ))}
             </span>
           ) : null}
           {props.showGlBalance ? (
             <span className='flex flex-wrap gap-x-4 text-xs text-muted-foreground'>
-              <span>{t('accountingReports.aging.cols.glBalance')} {format.money(row.glBalance)}</span>
-              <span className={cn(Math.abs(row.difference) >= 0.5 && 'font-medium text-destructive')}>
-                {t('accountingReports.aging.cols.difference')} {format.money(row.difference)}
+              <span>
+                {t('accountingReports.aging.cols.glBalance')}{' '}
+                {format.money(row.glBalance)}
+              </span>
+              <span
+                className={cn(
+                  Math.abs(row.difference) >= 0.5 &&
+                    'font-medium text-destructive',
+                )}
+              >
+                {t('accountingReports.aging.cols.difference')}{' '}
+                {format.money(row.difference)}
               </span>
             </span>
           ) : null}
@@ -850,10 +1077,8 @@ export function AgingSummary({
         columns={columns}
         data={rows}
         {...pagingProps(props.paging)}
-        getRowId={(row) => `${row.partyType}:${row.party}`}
-        getColumnLabel={(column) =>
-          (column.columnDef.meta?.label) ?? column.id
-        }
+        getRowId={(row) => `${row.partyType}:${row.party}:${row.currency}`}
+        getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
         bottomLines={bottom}
         renderCard={renderCard}
         actionsColumnId={null}

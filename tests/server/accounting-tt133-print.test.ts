@@ -63,6 +63,10 @@ test('every Circular 133 report template is shipped and uses only tags its repor
     'tt133.b09dnnklt',
     'tt133.b09dnsn',
     'tt133.f01',
+    // the stock books: detail book, summary and stock card
+    'tt133.s06dnn',
+    'tt133.s07dnn',
+    'tt133.s08dnn',
   ]);
   for (const seed of seeds) {
     expect(REPORT_TARGETS.some((target) => target.key === seed.targetKey)).toBe(

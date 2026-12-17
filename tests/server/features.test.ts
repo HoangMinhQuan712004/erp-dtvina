@@ -349,7 +349,7 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
   // Made while it is on, asked for by id once it is off.
   const exported = await call(
     w.admin,
-    '/excel/types/modeOfPayment/exports',
+    '/excel/types/costCenter/exports',
     send({ mode: 'all' }),
   );
   expect([exported.status < 300, exported.body.error]).toEqual([
@@ -383,16 +383,20 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
     expect([url, (await call(w.admin, url)).status]).toEqual([url, 404]);
   expect(await disabled(w.admin)).toEqual([
     'accounting',
-    'purchasing',
     'sales',
     'fixedAssets',
   ]);
+  // The money catalogs are Mua hàng's too: they stay open with it.
+  for (const url of [
+    `/documents/modeOfPayment/records/${w.journal}`,
+    '/documents/paymentEntry/records',
+  ])
+    expect([url, (await call(w.admin, url)).status]).toEqual([url, 200]);
 
   for (const url of [
     '/accounting/settings',
     '/accounting/charts/status',
     '/accounting/reports/aging',
-    `/documents/modeOfPayment/records/${w.journal}`,
     `/documents/account/records/${counter}`,
     '/documents/journalEntry/records',
     '/documents/journalEntry/records/x/page',
@@ -430,9 +434,9 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
   // An open form's account field offers nothing.
   const options = await call(
     w.admin,
-    '/documents/item/options/taxes.itemTaxTemplate',
+    '/documents/paymentEntry/options/paidFrom',
   );
-  expect([options.status, options.body.data]).toEqual([200, []]);
+  expect([options.status, options.body.data]).toEqual([400, undefined]);
   // The service refuses without the HTTP layer too (jobs, AI tools).
   const off = await app.container.resolve(featuresServiceToken).closed();
   expect(off.types.has('account')).toBe(true);
@@ -444,7 +448,7 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
   expect(keys).not.toContain('account');
   expect(keys).not.toContain('salesInvoice');
   const search = await call(w.admin, `/search?q=${mark}`);
-  expect(JSON.stringify(search.body)).not.toContain('modeOfPayment');
+  expect(JSON.stringify(search.body)).not.toContain('costCenter');
   const excel = await call(w.admin, '/excel/types');
   expect(
     (excel.body.data as unknown as { key: string }[]).map((t) => t.key),
@@ -458,7 +462,7 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
   // The toggle is in the log under Cài đặt hệ thống; a closed type is not offered as a filter though its rows stay.
   const modules = JSON.stringify((await call(w.admin, '/audit/modules')).body);
   expect(modules).toContain('"module":"features"');
-  expect(modules).not.toContain('doc.modeOfPayment');
+  expect(modules).not.toContain('doc.costCenter');
   // Quy trình duyệt and Thông báo name nothing of the books.
   const processes = await call(w.admin, '/process/types');
   expect(processes.body.data.map((one: Row) => one.type)).toContain(
@@ -516,15 +520,15 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
   ).toBe(1);
   expect(
     after.items.find((i) => i.key === 'accounting')!.turnsBackOnWith,
-  ).toEqual(['purchasing', 'sales', 'fixedAssets']);
+  ).toEqual(['sales', 'fixedAssets']);
 
-  // Back on, keeping two of the three off.
+  // Back on, keeping one of the two off.
   const back = await save(w.admin, {
     disabled: [],
-    alsoEnable: ['purchasing'],
+    alsoEnable: ['sales'],
   });
   expect(back.status).toBe(200);
-  expect(await disabled(w.admin)).toEqual(['sales', 'fixedAssets']);
+  expect(await disabled(w.admin)).toEqual(['fixedAssets']);
   expect(
     (await call(w.admin, `/documents/account/records/${counter}`)).status,
   ).toBe(200);
@@ -833,7 +837,7 @@ test('notices about a part switched off leave the list, the unread number and th
   const run = (type: string) =>
     `/inbox?kind=approval&approvalItem=${encodeURIComponent(`run:${type}:r:1`)}`;
   const gone = [
-    '/records/purchaseInvoice/x?comment=1',
+    '/records/salesInvoice/x?comment=1',
     '/accounting/journal-entries/x',
     `/excel/tasks/${await task('customer')}`,
     `/excel/tasks/${await task('@report')}`,
@@ -842,6 +846,9 @@ test('notices about a part switched off leave the list, the unread number and th
   ];
   const kept = [
     '/records/stockEntry/x',
+    // Mua hàng works without Kế toán: its notices stay.
+    '/records/purchaseInvoice/x',
+    '/purchasing/invoices/x',
     `/excel/tasks/${await task('item')}`,
     '/me/api-keys',
     run('stockEntry'),
@@ -899,7 +906,16 @@ test('notices about a part switched off leave the list, the unread number and th
     w.admin,
     `/notificationInApp/messages?pageSize=3&pageToken=${encodeURIComponent(token!)}`,
   );
-  expect(next.body.data).toMatchObject([{ body: kept[0] }]);
+  expect(next.body.data).toMatchObject(
+    [...kept]
+      .reverse()
+      .slice(3)
+      .map((body) => ({ body })),
+  );
+  // Mua hàng off takes its own notices away as well.
+  expect((await save(w.admin, { disabled: ['purchasing'] })).status).toBe(200);
+  expect(await list(100)).not.toContain('/purchasing/invoices/x');
+  expect((await save(w.admin, { disabled: ['accounting'] })).status).toBe(200);
   expect([await unread(), await search()]).toEqual([kept.length, kept.length]);
   const all = await call(
     w.admin,

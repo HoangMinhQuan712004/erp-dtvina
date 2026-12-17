@@ -16,6 +16,7 @@ import {
   type DocDetail,
 } from '#components/document-form';
 import { CatalogText } from './catalog-text.js';
+import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
 import { Textarea } from '#components/ui/textarea';
 
@@ -244,7 +245,7 @@ export interface FieldKit {
  */
 export function useFieldKit(options: FieldKitOptions): FieldKit {
   // B17: while Accounts Settings does not allow stale rates, the rate cell is locked (`erpnext.stale_rate_allowed`).
-  const rateLocked = useRateLocked();
+  const rateLocked = useRateLocked(options.kind.key === 'purchase');
   const {
     kind,
     description,
@@ -654,6 +655,21 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       const problem = problems[`lines.${table}.${index}.${name}`];
       const unit = cellUnit(table, name, row.values);
       const readOnly = !onChange || extra.readOnly === true;
+      // A yes/no column is a tick box, not a box that says "true".
+      if (field.type === 'boolean')
+        return (
+          <span className='flex min-h-8 items-center pl-0.5'>
+            <Checkbox
+              id={id}
+              aria-label={label}
+              checked={row.values[name] === 'true'}
+              disabled={readOnly}
+              onCheckedChange={(next) =>
+                setCell(table, row.key, name, next === true ? 'true' : 'false')
+              }
+            />
+          </span>
+        );
       return control(field, {
         id,
         value: row.values[name] ?? '',

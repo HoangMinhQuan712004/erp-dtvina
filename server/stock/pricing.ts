@@ -104,9 +104,13 @@ export class PricingReader {
     let price = 0;
     let source: RetailPrice['priceSource'] = 'standardPrice';
     if (margin.priceList) {
-      const line = await this.knex('price_list_lines')
-        .where({ document_id: margin.priceList, item: item.id })
-        .first('price');
+      // The retail price is the price of the stock unit.
+      const line = await this.knex('price_list_lines as l')
+        .join('items as i', function join() {
+          this.on('i.id', 'l.item').andOn('i.uom', 'l.uom');
+        })
+        .where({ 'l.document_id': margin.priceList, 'l.item': item.id })
+        .first('l.price as price');
       if (line && numberOf(line.price) > 0) {
         price = numberOf(line.price);
         source = 'priceList';

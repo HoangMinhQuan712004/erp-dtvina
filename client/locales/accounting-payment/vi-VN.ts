@@ -64,7 +64,7 @@ export const messages = {
     description: 'Diễn giải',
     chargeType: 'Cách tính',
     accountHead: 'Tài khoản thuế',
-    addDeduct: 'Cộng hay trừ',
+    addDeduct: 'Cộng/trừ',
     rate: 'Thuế suất',
     taxAmount: 'Tiền thuế',
   },

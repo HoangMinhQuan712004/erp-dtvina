@@ -16,6 +16,7 @@ import { useInvoiceEngine } from '../../client/pages/accounting/invoices/engine.
 import { INVOICE_KINDS } from '../../client/pages/accounting/invoices/kinds.js';
 import type { CatalogDraft } from '../../client/pages/catalogs/form-model.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
+import { authorizationServices } from './authorization-services.js';
 
 const template = (id: string, name: string, rate: string) => ({
   data: {
@@ -55,7 +56,11 @@ const start: CatalogDraft = {
   lines: { items: [], taxes: [] },
 };
 
-function Harness({ initial }: { readonly initial: CatalogDraft }): ReactElement {
+function Harness({
+  initial,
+}: {
+  readonly initial: CatalogDraft;
+}): ReactElement {
   const [draft, setDraft] = useState(initial);
   const engine = useInvoiceEngine({
     kind: INVOICE_KINDS.sales,
@@ -69,12 +74,17 @@ function Harness({ initial }: { readonly initial: CatalogDraft }): ReactElement 
     <div>
       <p data-testid='template'>{draft.values.taxesAndCharges ?? ''}</p>
       <p data-testid='rows'>
-        {taxes.map((row) => `${row.values.description}:${row.values.rate}`).join('|')}
+        {taxes
+          .map((row) => `${row.values.description}:${row.values.rate}`)
+          .join('|')}
       </p>
       <button
         type='button'
         onClick={() =>
-          engine.change({ ...draft, values: { ...draft.values, customer: 'c2' } })
+          engine.change({
+            ...draft,
+            values: { ...draft.values, customer: 'c2' },
+          })
         }
       >
         change customer
@@ -112,6 +122,8 @@ const show = (initial: CatalogDraft) =>
     namespace: packageMetadata.name,
     namespaces: { [packageMetadata.name]: enUS },
     fetch: answerApi(api),
+    // The engine asks whether the person may read the accounting settings.
+    services: authorizationServices,
   });
 
 describe('the tax template a tax rule picks', () => {

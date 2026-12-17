@@ -15,11 +15,17 @@ import {
 //   D  an advance the customer paid ahead is taken by a new invoice ("Lấy tiền trả trước"); the allocation is seen.
 // Everything the flows make is undone at the end (approved → cancelled, draft → deleted, the advance's payment entry
 // cancelled); the sample invoices of the dev data are never opened for writing. Run with
-// APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…] pnpm exec playwright test
+// APP_URL=http://127.0.0.1:13100/main E2E_EMAIL=… E2E_PASSWORD=… [E2E_SUBMITTER=… E2E_SUBMITTER_PASSWORD=…] [SHOTS_DIR=…] pnpm exec playwright test
 // tests/playwright/accounting-invoices-flows.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const username = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
+// A second account for flow B, whose type has an approval flow: a member of a unit the first account heads. The flow's "Trưởng
+// đơn vị" step counts from the unit of the document, which is its maker's, and nobody approves their own document. Without it
+// the first account makes and sends the invoice itself. Flow D, when receipts have a flow too, needs the other way round as
+// well: the first account a member of a unit the second one heads.
+const submitter = process.env.E2E_SUBMITTER;
+const submitterPassword = process.env.E2E_SUBMITTER_PASSWORD;
 const shots = process.env.SHOTS_DIR;
 test.skip(
   !applicationUrl || !username || !password,
@@ -32,10 +38,10 @@ const expect = baseExpect.configure({ timeout: 15_000 });
 test.use({ viewport: { width: 1440, height: 1100 } });
 
 const origin = () => new URL(applicationUrl!).origin;
-async function signIn(page: Page) {
+async function signIn(page: Page, as = { username, password }) {
   const response = await page.request.post(
     `${applicationUrl}/api/auth/sign-in/username`,
-    { data: { username, password }, headers: { origin: origin() } },
+    { data: as, headers: { origin: origin() } },
   );
   expect(response.status()).toBe(200);
 }
@@ -95,27 +101,16 @@ const figure = async (page: Page, label: string): Promise<number> => {
   if (!match) throw new Error(`No "${label}" in: ${text}`);
   return Number(match[1]!.replaceAll('.', ''));
 };
-/** The big figure on the head of the totals card ("Phải trả", "Tổng cộng", "Đã trả lại"). */
+/** The invoice's total in the "Tiền" group: `total` on the form, `grandTotal` on the record. */
 const headFigure = async (page: Page): Promise<number> => {
   const text = await drawer(page)
-    .locator('[data-slot=doc-totals-head]')
+    .locator('[data-total=total], [data-total=grandTotal]')
     .first()
     .innerText();
-  const match = /(-?[\d.]+)\s*$/u.exec(text.replace(/\s+/gu, ' ').trim());
+  const match = /(-?[\d.]+)(\s*[A-Z]{3})?$/u.exec(text.trim());
   if (!match) throw new Error(`No figure in: ${text}`);
   return Number(match[1]!.replaceAll('.', ''));
 };
-/** A fold of the form, opened when it is not (the terms fold is closed on a new invoice). */
-async function openFold(page: Page, name: string): Promise<void> {
-  // The trigger carries "Mở/Đóng <title>" as its name and `data-panel-open` while the fold is open.
-  const fold = drawer(page)
-    .locator('[data-slot=doc-fold]')
-    .filter({ has: page.getByText(name, { exact: true }) })
-    .first()
-    .getByRole('button')
-    .first();
-  if ((await fold.getAttribute('data-panel-open')) === null) await fold.click();
-}
 const fillCell = async (cell: Locator, value: string, page: Page) => {
   await cell.fill(value);
   await cell.blur();
@@ -129,7 +124,6 @@ const fillCell = async (cell: Locator, value: string, page: Page) => {
 const E2E_MARK = '[e2e]';
 async function mark(page: Page, flow: string): Promise<void> {
   const dlg = drawer(page);
-  await openFold(page, 'Kế toán');
   await dlg
     .locator('[data-doc-field=remarks] textarea')
     .fill(`${E2E_MARK} ${flow}`);
@@ -142,27 +136,26 @@ async function pickCustomer(page: Page): Promise<void> {
   await page.getByRole('option', { name: CUSTOMER }).first().click();
   await page.waitForTimeout(1800);
 }
+/** The newest item line: the item lines are the first table of the form, the payment schedule of the customer's terms comes after. */
+const itemRow = (page: Page): Locator =>
+  drawer(page)
+    .locator('[data-slot=doc-lines]')
+    .first()
+    .locator('[data-doc-row]')
+    .last();
 async function addItem(page: Page, name: RegExp): Promise<void> {
   await drawer(page)
     .getByRole('button', { name: 'Thêm dòng hàng' })
     .first()
     .click();
-  await drawer(page)
-    .locator('[data-doc-row]')
-    .last()
-    .getByRole('combobox')
-    .first()
-    .click();
+  await itemRow(page).getByRole('combobox').first().click();
   // The list is paged: the item is found by its name, as a person types it.
   await page.getByPlaceholder('Gõ mã hoặc tên').fill(name.source);
   await page.waitForTimeout(1000);
   await page.getByRole('option', { name }).first().click();
   await page.waitForTimeout(1800);
   // The item keeps no price (the price list does, data-3): a row of an item the price list has no line for starts at 0, so the rate is typed.
-  const rate = drawer(page)
-    .locator('[data-doc-row]')
-    .last()
-    .getByRole('textbox', { name: 'Đơn giá' });
+  const rate = itemRow(page).getByRole('textbox', { name: 'Đơn giá' });
   if (
     (await rate.inputValue()) === '' ||
     Number((await rate.inputValue()).replaceAll('.', '')) === 0
@@ -189,14 +182,54 @@ async function save(page: Page): Promise<void> {
     { timeout: 10_000 },
   );
 }
-/** The U5 confirm dialog: "Xác nhận" in the drawer, then "Duyệt" in the "Duyệt vĩnh viễn?" question. */
+/** Approves, as the account `page` is signed in with, the task the flow of record `id` gave it. */
+async function approveTask(page: Page, id: string): Promise<void> {
+  let taskId = '';
+  await expect(async () => {
+    const response = await page.request.get(
+      `${applicationUrl}/api/approvals/tasks?view=pending&limit=100`,
+    );
+    expect(response.status()).toBe(200);
+    const { data } = (await response.json()) as {
+      data: { items: { id: string; taskId?: string }[] };
+    };
+    const task = data.items.find((item) => JSON.stringify(item).includes(id));
+    expect(task, 'the flow gave this account the task').toBeTruthy();
+    taskId = task!.taskId ?? task!.id;
+  }).toPass({ timeout: 20_000 });
+  const approved = await page.request.post(
+    `${applicationUrl}/api/approvals/tasks/${taskId}/approve`,
+    { headers: writeHeaders(), data: {} },
+  );
+  expect(approved.status(), await approved.text()).toBeLessThan(300);
+}
+/**
+ * "Xác nhận", then "Duyệt" in the "Duyệt vĩnh viễn?" question. A type with an active approval flow says "Gửi duyệt" instead
+ * (purchase invoices on dev): the account then approves the task the flow gave it.
+ */
 async function approve(page: Page): Promise<void> {
-  await drawer(page).getByRole('button', { name: 'Xác nhận' }).click();
+  const id = idOfUrl(page);
+  const submit = drawer(page).getByRole('button', {
+    name: /^(Xác nhận|Gửi duyệt)/u,
+  });
+  const throughFlow = (await submit.innerText()).startsWith('Gửi duyệt');
+  await submit.click();
   await page
     .getByRole('dialog')
     .last()
-    .getByRole('button', { name: 'Duyệt', exact: true })
+    .getByRole('button', { name: /^(Duyệt|Gửi duyệt|Gửi)/u })
     .click();
+  if (throughFlow) {
+    await expect(
+      drawer(page)
+        .getByText(/Chờ duyệt/u)
+        .first(),
+    ).toBeVisible();
+    // The draft was made and sent by the second account: the first one, its unit head, approves.
+    if (submitter) await signIn(page);
+    await approveTask(page, id);
+    await page.reload();
+  }
   // The approved invoice shows one status label only ("Chưa trả"), not the path of steps.
   await expect(
     drawer(page)
@@ -265,7 +298,7 @@ test('flow A: a sales draft of two lines, saved, previewed, approved, cancelled'
     timeout: 10_000,
   });
   await shot(page, 'flow-a-ledger-preview');
-  await page.getByRole('tab', { name: 'Chi tiết' }).click();
+  await page.getByRole('tab', { name: 'Dòng hàng' }).click();
 
   await approve(page);
   await expect(drawer(page).getByText('Chưa trả').first()).toBeVisible();
@@ -314,7 +347,10 @@ test('flow A (end): the cancel dialog is the plain "Huỷ <số>?" question, the
   await expect(dialog).toContainText(/Huỷ HDB-/u);
   await expect(dialog.getByRole('textbox')).toHaveCount(0);
   await shot(page, 'flow-a-cancel-dialog');
-  await dialog.getByRole('button', { name: 'Huỷ', exact: true }).last().click();
+  await dialog
+    .getByRole('button', { name: /^Huỷ chứng từ/u })
+    .last()
+    .click();
   await expect(
     page.getByRole('button', { name: /Trạng thái Đã huỷ/u }),
   ).toBeVisible({
@@ -325,6 +361,8 @@ test('flow A (end): the cancel dialog is the plain "Huỷ <số>?" question, the
 test('flow B: a purchase invoice with a two-term schedule is approved, held and released', async ({
   page,
 }) => {
+  if (submitter)
+    await signIn(page, { username: submitter, password: submitterPassword });
   await page.goto(`${applicationUrl}/purchasing/purchase-invoices/new`);
   const dlg = drawer(page);
   await dlg.getByText('Chọn nhà cung cấp').first().click();
@@ -334,12 +372,7 @@ test('flow B: a purchase invoice with a two-term schedule is approved, held and 
     .click();
   await page.waitForTimeout(1800);
   await dlg.getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
-  await dlg
-    .locator('[data-doc-row]')
-    .last()
-    .getByRole('combobox')
-    .first()
-    .click();
+  await itemRow(page).getByRole('combobox').first().click();
   await page.getByRole('option').first().click();
   await page.waitForTimeout(1800);
   // By the cell's name: the same row is a table from 840px (the wide drawer) and a card below, with the inputs in another order.
@@ -350,7 +383,6 @@ test('flow B: a purchase invoice with a two-term schedule is approved, held and 
     '1000000',
     page,
   );
-  await openFold(page, 'Điều khoản và tiền trả trước');
   // One item row and the two terms of the schedule: three rows in all.
   await expect(dlg.locator('[data-doc-row]')).toHaveCount(3);
   await shot(page, 'flow-b-form');
@@ -379,7 +411,7 @@ test('flow D: an advance the customer paid ahead is taken by a new invoice', asy
 }) => {
   // The advance: a receipt with nothing to pay, approved, so the customer has money ahead.
   const list = await page.request.get(
-    `${applicationUrl}/api/documents/customer/records?limit=100`,
+    `${applicationUrl}/api/documents/customer/records?limit=100&q=${encodeURIComponent(CUSTOMER)}`,
   );
   const customers = (
     (await list.json()) as { data: { items: { id: string; name: string }[] } }
@@ -420,7 +452,20 @@ test('flow D: an advance the customer paid ahead is taken by a new invoice', asy
     `${applicationUrl}/api/documents/paymentEntry/records/${receiptId}/transitions/submit`,
     { headers: writeHeaders(), data: {} },
   );
-  expect(submitted.status()).toBe(200);
+  expect(submitted.status(), await submitted.text()).toBe(200);
+  // With an approval flow on receipts the advance waits for the first account's unit head: the second account.
+  const { data: sent } = (await (
+    await page.request.get(
+      `${applicationUrl}/api/documents/paymentEntry/records/${receiptId}`,
+    )
+  ).json()) as { data: { status: string } };
+  if (sent.status !== 'approved') {
+    const context = await page.context().browser()!.newContext();
+    const other = await context.newPage();
+    await signIn(other, { username: submitter, password: submitterPassword });
+    await approveTask(other, receiptId);
+    await context.close();
+  }
 
   await page.goto(`${applicationUrl}/sales/sales-invoices/new`);
   await pickCustomer(page);
@@ -429,7 +474,7 @@ test('flow D: an advance the customer paid ahead is taken by a new invoice', asy
   await save(page);
   made.push({ type: 'salesInvoice', id: idOfUrl(page) });
 
-  await openFold(page, 'Điều khoản và tiền trả trước');
+  await drawer(page).getByRole('tab', { name: 'Thanh toán' }).click();
   await drawer(page)
     .getByRole('button', { name: 'Lấy tiền trả trước' })
     .click();

@@ -27,7 +27,9 @@ export const features = {
       items: 'Đang dùng cả {{count}} phân hệ. Đã tắt mục {{items}}.',
     },
   },
-  items: { itemGroup: 'Nhóm hàng' },
+  items: {
+    purchaseOrdering: 'Đặt hàng trước khi nhận',
+    itemGroup: 'Nhóm hàng' },
   parts: {
     accounting:
       'Hệ thống tài khoản, Phiếu kế toán, Ngân hàng, Thuế, Ngân sách, Báo cáo tài chính',

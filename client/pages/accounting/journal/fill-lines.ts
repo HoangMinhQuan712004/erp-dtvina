@@ -13,6 +13,9 @@ export interface OutstandingInvoice {
   readonly partyName: string | null;
   readonly account: string;
   readonly outstanding: number;
+  readonly currency: string;
+  readonly bookValue: number;
+  readonly exchangeRate: number;
 }
 
 export type WriteOffBasis = 'receivable' | 'payable';
@@ -28,7 +31,8 @@ const round = (value: number): number => Math.round(value * 1e6) / 1e6;
 /**
  * A line for each invoice, taking its whole outstanding amount on the side that settles it (credit for a sales invoice,
  * debit for a purchase invoice), then one line with no account carrying the total on the other side: the person chooses
- * where the write-off goes (ERPNext leaves the account of that line empty too).
+ * where the write-off goes (ERPNext leaves the account of that line empty too). A debt in another currency keeps its currency
+ * and booked rate on its line; the last line is the total of the booked values, in the company's currency.
  */
 export function writeOffLines(
   invoices: readonly OutstandingInvoice[],
@@ -47,10 +51,16 @@ export function writeOffLines(
       referenceName: invoice.id,
       debitInAccountCurrency: sales ? '' : String(invoice.outstanding),
       creditInAccountCurrency: sales ? String(invoice.outstanding) : '',
+      ...(invoice.exchangeRate === 1
+        ? {}
+        : {
+            accountCurrency: invoice.currency,
+            exchangeRate: String(invoice.exchangeRate),
+          }),
     },
   }));
   const total = round(
-    invoices.reduce((sum, invoice) => sum + invoice.outstanding, 0),
+    invoices.reduce((sum, invoice) => sum + invoice.bookValue, 0),
   );
   rows.push({
     key: 'fill-invoice-balance',

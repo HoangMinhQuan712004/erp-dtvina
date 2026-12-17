@@ -147,18 +147,18 @@ async function vouchersOf(
   ];
   const entries = ids('stockEntry');
   if (entries.length)
-    for (const row of (await knex<Row>('stock_entries')
+    for (const row of await knex<Row>('stock_entries')
       .whereIn('id', entries)
-      .select('id', 'purpose', 'remarks')))
+      .select('id', 'purpose', 'remarks'))
       out.set(`stockEntry|${String(row.id)}`, {
         kind: ENTRY_KIND[String(row.purpose)] ?? String(row.purpose),
         remark: text(row.remarks),
       });
   const counts = ids('stockReconciliation');
   if (counts.length)
-    for (const row of (await knex<Row>('stock_reconciliations')
+    for (const row of await knex<Row>('stock_reconciliations')
       .whereIn('id', counts)
-      .select('id', 'purpose', 'remarks')))
+      .select('id', 'purpose', 'remarks'))
       out.set(`stockReconciliation|${String(row.id)}`, {
         kind: String(row.purpose) === 'openingStock' ? 'opening' : 'count',
         remark: text(row.remarks),
@@ -290,10 +290,11 @@ export async function ledgerReport(
         'coalesce(sum(case when actual_qty < 0 then -actual_qty else 0 end), 0) as out_qty',
       ),
       knex.raw(
-        'coalesce(sum(case when actual_qty > 0 then stock_value_difference else 0 end), 0) as in_value',
+        // A row of value alone is received value when it adds, issued value when it takes off (`isReceipt`).
+        'coalesce(sum(case when actual_qty > 0 or (actual_qty = 0 and stock_value_difference > 0) then stock_value_difference else 0 end), 0) as in_value',
       ),
       knex.raw(
-        'coalesce(sum(case when actual_qty < 0 then -stock_value_difference else 0 end), 0) as out_value',
+        'coalesce(sum(case when actual_qty < 0 or (actual_qty = 0 and stock_value_difference < 0) then -stock_value_difference else 0 end), 0) as out_value',
       ),
       knex.raw('coalesce(sum(stock_value_difference), 0) as change'),
       knex.raw('coalesce(sum(actual_qty), 0) as change_qty'),

@@ -1,12 +1,23 @@
 /** The refusals of the stock core (server/stock/error-reasons.ts) and the permission titles of its tables. */
 
 export const errors = {
+  ITEM_UOM_NOT_FOUND: '物料 {{item}} 未设置单位 {{uom}} 的换算系数。',
+  ITEM_UOM_STOCK: '{{uom}} 是该物料的库存单位，无需换算。',
+  ITEM_UOM_DUPLICATE: '换算表中已有单位 {{uom}}。',
+  ITEM_UOM_FACTOR: '换算系数必须大于 0。',
+  ITEM_UOM_FRACTION: '单位 {{uom}} 只能填整数。',
+  ITEM_PURCHASE_UOM: '采购单位必须是库存单位或换算表中的单位。',
+  UOM_CONVERSION_SAME: '请选择另一个单位。',
+  UOM_CONVERSION_DUPLICATE: '{{from}} 与 {{to}} 之间已有换算。',
+  UOM_CONVERSION_NOT_FOUND: '该换算已不存在。',
   ACCOUNTING_STOCK_NEGATIVE: '库存将低于零。',
   ACCOUNTING_STOCK_FROZEN: '该日期的库存交易已冻结。',
   ACCOUNTING_STOCK_BACKDATED: '您无权创建或修改过去日期的库存交易。',
   ACCOUNTING_STOCK_CLOSED: '该日期的库存交易已被库存结账单关闭。',
   ACCOUNTING_STOCK_EMPTY: '库存单据没有行。',
   ACCOUNTING_STOCK_QTY_ZERO: '库存行的数量不能为零。',
+  ACCOUNTING_STOCK_VALUE_SOURCE:
+    '库存账中没有要调整价值的货物（收货单未确认或已取消）。',
   ACCOUNTING_STOCK_NOT_STOCK_ITEM: '该物料不管理库存。',
   ACCOUNTING_STOCK_ITEM_EXPIRED: '该物料已超过停用日期。',
   ACCOUNTING_STOCK_WAREHOUSE_GROUP: '仓库组不能存放库存，请选择非组仓库。',
@@ -44,7 +55,6 @@ export const errors = {
   ACCOUNTING_STOCK_ENTRY_SAME_WAREHOUSE: '调拨的来源仓与目标仓相同。',
   ACCOUNTING_STOCK_ENTRY_TRANSIT:
     '两步调拨必须进入在途仓，收货单必须从在途仓出。',
-  ACCOUNTING_STOCK_ENTRY_UOM: '行的单位不是物料的基本单位；其他单位需换算表。',
   ACCOUNTING_STOCK_ENTRY_QTY: '行数量必须大于0。',
   ACCOUNTING_STOCK_ENTRY_ACCOUNT:
     '对方科目不能是库存科目；期初单据须用资产负债表科目。',
@@ -93,6 +103,8 @@ export const permissions = {
 };
 
 export const catalogFields = {
+  purchaseUom: '默认采购单位',
+  conversionFactor: '换算系数',
   itemCode: '物料',
   unitCost: '批次成本',
   receiptVoucherType: '入库类型',
@@ -106,4 +118,21 @@ export const catalogFields = {
   defaultInventoryAccount: '库存科目',
   warehouseType: '仓库类型',
   defaultInTransitWarehouse: '默认在途仓库',
+};
+
+/** The words of the unit conversion tables, spread into `catalogs`. */
+export const unitCatalogs = {
+  itemUoms: {
+    factor: '等于多少{{unit}}',
+  },
+  uomConversions: {
+    title: '单位换算',
+    empty: '暂无换算。',
+    factorOf: '1 {{from}} 等于多少 {{to}}',
+    newFactor: '等于 1 个本单位的数量',
+    otherUnit: '单位',
+    add: '添加',
+    remove: '删除 {{from}} 到 {{to}} 的换算',
+    failed: '无法保存，请重试。',
+  },
 };

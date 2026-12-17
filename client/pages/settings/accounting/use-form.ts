@@ -75,6 +75,7 @@ const TOAST_ID = 'accounting-settings-saved';
 const OWN_ITEM: Readonly<Record<string, string>> = {
   'settings/stock': 'stock.settings',
   'settings/system': 'erp.systemSettings',
+  'settings/buying': 'purchasing.settings',
 };
 const LOG_PATH = '/settings/audit/events?module=accounting';
 

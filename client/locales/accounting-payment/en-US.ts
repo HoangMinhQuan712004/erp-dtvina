@@ -67,7 +67,7 @@ export const messages = {
     description: 'Description',
     chargeType: 'How',
     accountHead: 'Tax account',
-    addDeduct: 'Add or deduct',
+    addDeduct: 'Add/deduct',
     rate: 'Rate',
     taxAmount: 'Tax',
   },

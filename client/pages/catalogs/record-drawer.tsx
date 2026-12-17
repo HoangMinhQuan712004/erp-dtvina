@@ -63,7 +63,7 @@ import { STATE_TONES, stateOf } from './list-model.js';
 import type { CatalogPlace } from './modules.js';
 import { CATALOG_PARTS, type CatalogHead } from './parts.js';
 import { useVisibleDescription } from '#lib/visible-type';
-import { useCatalogConfig } from './visible-config.js';
+import { useCatalogConfig, visibleCatalogConfig } from './visible-config.js';
 
 /** A form being edited, and the version of the record it started from. */
 interface Edits {
@@ -74,6 +74,7 @@ interface Edits {
 
 const noSummary = () => [];
 const noHead = (): CatalogHead => ({});
+const noSideFields = (): readonly string[] => [];
 
 /** How many boxes and line tables an edit has changed since the record was read. */
 function changedCount(
@@ -184,6 +185,7 @@ function InfoTab({
   const leave = () => (changed ? setAsking(true) : onLeaveEdit(true));
   const Lead = CATALOG_PARTS[config.key]?.Lead;
   const Preview = CATALOG_PARTS[config.key]?.Preview;
+  const Extra = CATALOG_PARTS[config.key]?.Extra;
   const canEdit = page.editable;
   return (
     <div
@@ -236,6 +238,7 @@ function InfoTab({
         autoFocus={editing && !live ? firstBox(config) : undefined}
       />
       {Preview ? <Preview draft={draft} /> : null}
+      {Extra ? <Extra recordId={String(record.id)} editable={canEdit} /> : null}
       {/* A page with no side column ends in "Người" (rule 27), above the bar. */}
       {/* With a side column, "Người" stands in it from 48rem and closes the body under that. */}
       <div
@@ -413,6 +416,19 @@ function CatalogRecord({
 
   const useSummary = CATALOG_PARTS[type]?.useSummary ?? noSummary;
   const [bundle, setBundle] = useState<RecordPageBundle>();
+  const useSideFields = CATALOG_PARTS[type]?.useSideFields ?? noSideFields;
+  const sideFields = useSideFields(bundle);
+  const formConfig = sideFields.length
+    ? visibleCatalogConfig(
+        config,
+        {
+          field: (name) => sideFields.includes(name),
+          table: () => false,
+          line: () => false,
+        },
+        false,
+      )
+    : config;
   const summary = useSummary(bundle, place);
   const head = (CATALOG_PARTS[type]?.useHead ?? noHead)(bundle);
   // The record's own answer to "may this person change it", read from the bundle the page holds.
@@ -553,7 +569,7 @@ function CatalogRecord({
               <InfoTab
                 page={page}
                 place={place}
-                config={config}
+                config={formConfig}
                 description={description}
                 edits={edits}
                 onEdit={setEdits}

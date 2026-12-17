@@ -73,6 +73,8 @@ export const doc = {
   save: 'Lưu hoá đơn',
   yes: 'Có',
   cancelled: 'Hoá đơn đã huỷ: không còn ghi sổ. Nhân bản để lập lại.',
+  cancelledNoBooks:
+    'Hoá đơn đã huỷ: không còn tính vào công nợ. Nhân bản để lập lại.',
   afterApproval: {
     costCenter: 'Trung tâm chi phí',
   },

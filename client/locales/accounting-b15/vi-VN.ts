@@ -1,6 +1,8 @@
 /** B15 words (server part): the bank transaction, the closing balance, the rules, the clearance tool; see `vi-VN.ts`. */
 
 export const errors = {
+  ACCOUNTING_BANK_VOUCHER_CURRENCY:
+    'Tài khoản này dùng một loại tiền thứ ba, hãy lập chứng từ ở màn hình riêng.',
   ACCOUNTING_BANK_CURRENCY:
     'Tiền tệ của giao dịch phải trùng tiền tệ của tài khoản ngân hàng.',
   ACCOUNTING_BANK_DUPLICATE_VOUCHER: 'Chứng từ này đã được khớp với giao dịch.',

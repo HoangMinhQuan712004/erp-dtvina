@@ -280,6 +280,16 @@ export interface CatalogConfig {
   readonly mainLines?: { readonly line: string; readonly tab: string };
 }
 
+/**
+ * Lines no two of which may share the same values, taken together: a price list has one price per item and unit. The first name
+ * is the cell that says so.
+ */
+export const LINE_KEYS: Partial<
+  Record<string, Readonly<Record<string, readonly string[]>>>
+> = {
+  priceList: { items: ['item', 'uom'] },
+};
+
 const simple = (
   key: CatalogKey,
   icon: LucideIcon,
@@ -410,6 +420,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'defaultWarehouse',
           'isSalesItem',
           'isPurchaseItem',
+          'purchaseUom',
           'description',
         ],
       },
@@ -446,6 +457,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     },
     depends: {
       standardPrice: { field: 'isSalesItem', filled: true },
+      purchaseUom: { field: 'isPurchaseItem', filled: true },
       assetCategory: { field: 'isFixedAsset', filled: true },
       autoCreateAssets: { field: 'isFixedAsset', filled: true },
       assetNamingSeries: { field: 'isFixedAsset', filled: true },
@@ -1246,7 +1258,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
       {
         title: 'catalogs.formGroups.ledger',
-        rows: ['isCompanyAccount', 'companyAccount'],
+        rows: ['isCompanyAccount', 'companyAccount', 'currency'],
       },
       { rows: ['accountType', 'accountSubtype'] },
       { rows: ['isDefaultAccount', 'isCreditCard'] },
@@ -1261,7 +1273,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         rows: ['iban', 'branchCode'],
       },
     ],
-    showWhen: { companyAccount: 'isCompanyAccount' },
+    // Decision 5: the currency of the deposit.
+    currencyFields: ['currency'],
+    showWhen: {
+      companyAccount: 'isCompanyAccount',
+      currency: 'isCompanyAccount',
+    },
     // bank_account.json: the party is chosen once its type is (a dynamic link).
     depends: { party: { field: 'partyType', filled: true } },
     createAs: 'drawer',

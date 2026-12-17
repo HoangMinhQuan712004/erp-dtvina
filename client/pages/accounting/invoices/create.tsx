@@ -72,7 +72,7 @@ function CreateHead({
       <HeadTile icon={kind.icon} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
         <p className='text-xs text-muted-foreground'>{eyebrow}</p>
-        <h2 className='font-heading text-lg font-semibold break-words'>
+        <h2 className='font-heading text-xl font-semibold break-words'>
           {title}
         </h2>
       </div>
@@ -106,7 +106,7 @@ function CreateForm({
   const listPath = links.listPath(kind.type) ?? kind.path;
   const problemsText = useFormProblems(description);
   const submission = useSubmission();
-  const { settings, company, ready } = useInvoiceSettings();
+  const { settings, company, ready } = useInvoiceSettings(kind);
   const rootRef = useRef<HTMLFieldSetElement>(null);
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});

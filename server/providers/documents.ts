@@ -1,3 +1,4 @@
+import { loggingToken } from '@nocobase/app-server/logging';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
@@ -73,10 +74,20 @@ export default class DocumentsProvider extends ServiceProvider<Application> {
             container.has(userDirectoryToken)
               ? container.resolve(userDirectoryToken)
               : undefined,
-          async () =>
+          async (connection) =>
             container.has(featuresServiceToken)
-              ? container.resolve(featuresServiceToken).closed()
+              ? container.resolve(featuresServiceToken).closed(connection)
               : { types: new Set<string>(), hiddenFields: {} },
+          (type, error) => {
+            if (container.has(loggingToken))
+              container
+                .resolve(loggingToken)
+                .getLogger('purchasing')
+                .warn(
+                  { reason: (error as { reason?: string }).reason },
+                  `A ${type} write was refused in the books: ${error.message}`,
+                );
+          },
         ),
     );
     container.singleton(

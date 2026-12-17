@@ -57,7 +57,11 @@ export function useEntryContext(options: {
           key: row.key,
           itemCode: row.values.itemCode ?? '',
           warehouse: row.values.sWarehouse || warehouse || null,
-          qty: row.values.qty ? numberOf(row.values.qty) : null,
+          // The server's figures are in the stock unit.
+          qty: row.values.qty
+            ? numberOf(row.values.qty) *
+              (numberOf(row.values.conversionFactor) || 1)
+            : null,
         })),
     [rows, warehouse],
   );

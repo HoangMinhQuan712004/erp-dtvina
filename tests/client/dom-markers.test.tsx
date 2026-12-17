@@ -5,12 +5,17 @@ import { render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { installDomMarkers, useSaveBarMarker } from '../../client/lib/dom-markers.js';
+import {
+  installDomMarkers,
+  useSaveBarMarker,
+} from '../../client/lib/dom-markers.js';
 
 function Bar() {
   useSaveBarMarker();
   return <div data-slot='save-bar' />;
 }
+
+const wait = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('dom markers', () => {
   it('flags the body while any SaveBar is mounted', () => {
@@ -25,13 +30,13 @@ describe('dom markers', () => {
 
   it('flags the body while a dialog, alert dialog or bottom sheet is open', async () => {
     installDomMarkers();
-    const wait = () => new Promise((resolve) => setTimeout(resolve, 0));
     // Base UI's portal container arrives first and what the dialog draws a moment later.
     const portal = document.createElement('div');
     document.body.appendChild(portal);
     await wait();
     expect(document.body.hasAttribute('data-bottom-overlay')).toBe(false);
-    portal.innerHTML = "<div data-slot='sheet-content' data-side='right'></div>";
+    portal.innerHTML =
+      "<div data-slot='sheet-content' data-side='right'></div>";
     await wait();
     expect(document.body.hasAttribute('data-bottom-overlay')).toBe(false);
     portal.innerHTML = "<div data-slot='alert-dialog-content'></div>";
@@ -40,6 +45,23 @@ describe('dom markers', () => {
     portal.remove();
     await wait();
     expect(document.body.hasAttribute('data-bottom-overlay')).toBe(false);
+  });
+
+  it('flags an open list, and a list that is a bottom sheet, so a toast never stands on it', async () => {
+    const portal = document.createElement('div');
+    document.body.appendChild(portal);
+    portal.innerHTML = "<div data-slot='combobox-content'></div>";
+    await wait();
+    expect(document.body.hasAttribute('data-open-list')).toBe(true);
+    expect(document.body.hasAttribute('data-list-sheet')).toBe(false);
+    portal.innerHTML =
+      "<div data-slot='sheet-content' data-side='bottom'><div role='listbox'></div></div>";
+    await wait();
+    expect(document.body.hasAttribute('data-open-list')).toBe(false);
+    expect(document.body.hasAttribute('data-list-sheet')).toBe(true);
+    portal.remove();
+    await wait();
+    expect(document.body.hasAttribute('data-list-sheet')).toBe(false);
   });
 
   it('leaves no :has() selector in styles.css', () => {

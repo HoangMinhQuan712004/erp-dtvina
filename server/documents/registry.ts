@@ -261,6 +261,11 @@ export interface DocumentFieldGroup {
   readonly key: string;
   readonly title: string;
   readonly fields: readonly string[];
+  /**
+   * Line fields of the group, by line key (the prices of a goods receipt's lines). Hidden from who does not see the
+   * group; who may not edit it has what they send left out and the stored value kept (`server/features/hidden.ts`).
+   */
+  readonly lines?: Readonly<Record<string, readonly string[]>>;
   /** Marked ⚠ on the role page (data-scope.md, "Nhóm thông tin nhạy cảm"). */
   readonly highRisk?: boolean;
 }
@@ -636,6 +641,13 @@ export function defineDocumentType(
   }
   if (new Set(groups.map((group) => group.key)).size !== groups.length)
     fail('group keys repeat');
+  for (const group of groups)
+    for (const [key, names] of Object.entries(group.lines ?? {})) {
+      const line = definition.lines?.find((item) => item.key === key);
+      for (const name of names)
+        if (!line || !(name in line.fields))
+          fail(`group ${group.key} lists unknown line field ${key}.${name}`);
+    }
   const tree = definition.tree;
   if (tree) {
     if (definition.kind !== 'catalog') fail('only a catalog is a tree');
@@ -1041,7 +1053,7 @@ export class DocumentRegistry {
       }
       const widen = (
         fields: Readonly<Record<string, DocumentFieldDefinition>>,
-        extra: (typeof head) | undefined,
+        extra: typeof head | undefined,
       ): Record<string, DocumentFieldDefinition> => {
         const next: Record<string, DocumentFieldDefinition> = { ...fields };
         for (const [name, options] of Object.entries(extra?.options ?? {})) {
@@ -1067,10 +1079,36 @@ export class DocumentRegistry {
     }
   }
 
+  /** What {@link applyExtras} added to a type (the cells of the dimensions): head names, and names by line key. */
+  extraNames(key: string): {
+    readonly fields: readonly string[];
+    readonly lines: Readonly<Record<string, readonly string[]>>;
+  } {
+    const type = this.types.get(key);
+    const declared = this.declared.get(key);
+    if (!type || !declared || type === declared)
+      return { fields: [], lines: {} };
+    const added = (now: object, before: object): string[] =>
+      Object.keys(now).filter((name) => !(name in before));
+    return {
+      fields: added(type.fields, declared.fields),
+      lines: Object.fromEntries(
+        type.lines.map((line) => [
+          line.key,
+          added(
+            line.fields,
+            declared.lines.find((item) => item.key === line.key)?.fields ?? {},
+          ),
+        ]),
+      ),
+    };
+  }
+
   private swap(key: string, type: DocumentType): void {
     this.types.set(key, type);
     this.byCollection.set(type.collection, type);
-    for (const line of type.lines) this.lineCollections.set(line.collection, type);
+    for (const line of type.lines)
+      this.lineCollections.set(line.collection, type);
   }
 
   /** The `late` links whose catalog is still not registered, `<type>.<field> → <catalog>`; empty once everything is. */

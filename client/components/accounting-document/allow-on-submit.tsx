@@ -23,6 +23,7 @@ import { recordPath } from '#components/record-page/model';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
+import { useHiddenFields } from '#lib/features';
 
 import { ExtraCell } from '../../pages/accounting/dimensions/extra-cell.js';
 import { useDimensions } from '../../pages/accounting/dimensions/use-dimensions.js';
@@ -76,6 +77,8 @@ export function AllowOnSubmitProvider({
   const toaster = useToaster();
   const submission = useSubmission();
   const fixed = ALLOW_ON_SUBMIT_FIELDS[type];
+  // What a switched-off part hides (accounts, cost centre, project with Kế toán off) has no cell here either.
+  const hidden = useHiddenFields(type);
   // The project always shows (ERPNext's `project` is an ordinary field); a dimension only while it is enabled and active.
   const { active, enabled: extrasOn } = useDimensions();
   const spec = useMemo(() => {
@@ -98,15 +101,23 @@ export function AllowOnSubmitProvider({
           : [field],
       );
     return {
-      head: withDimensions(fixed.head),
+      head: withDimensions(fixed.head).filter(
+        (field) =>
+          !hidden.field(field.key) &&
+          !(field.kind === 'extra' && hidden.field('project')),
+      ),
       lines: Object.fromEntries(
         Object.entries(fixed.lines).map(([table, columns]) => [
           table,
-          withDimensions(columns),
+          withDimensions(columns).filter(
+            (field) =>
+              !hidden.line(table, field.key) &&
+              !(field.kind === 'extra' && hidden.line(table, 'project')),
+          ),
         ]),
       ),
     };
-  }, [fixed, active, extrasOn]);
+  }, [fixed, active, extrasOn, hidden]);
   const id = text(record.id);
   const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const [cells, setCells] = useState<Record<string, string>>({});

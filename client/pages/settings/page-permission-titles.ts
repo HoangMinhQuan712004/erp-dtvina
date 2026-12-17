@@ -83,6 +83,10 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingOpeningInvoicesPurchaseInvoice: 'accountingOpening.title',
   salesInvoicesNew: 'accountingInvoice.sales.title',
   salesInvoicesRecord: 'accountingInvoice.sales.title',
+  purchaseOrdersNew: 'purchasingScreens.order.title',
+  purchaseOrdersRecord: 'purchasingScreens.order.title',
+  purchaseReceiptsNew: 'purchasingScreens.receipt.title',
+  purchaseReceiptsRecord: 'purchasingScreens.receipt.title',
   purchaseInvoicesNew: 'accountingInvoice.purchase.title',
   purchaseInvoicesRecord: 'accountingInvoice.purchase.title',
   // A report's voucher drawers share the report's grant (`accounting.reports`).

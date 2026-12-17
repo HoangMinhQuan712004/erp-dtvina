@@ -71,6 +71,20 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     record: 'salesInvoicesRecord',
   },
   {
+    type: 'purchaseOrder',
+    title: 'purchasingScreens.order.new',
+    list: 'purchaseOrders',
+    create: 'purchaseOrdersNew',
+    record: 'purchaseOrdersRecord',
+  },
+  {
+    type: 'purchaseReceipt',
+    title: 'purchasingScreens.receipt.new',
+    list: 'purchaseReceipts',
+    create: 'purchaseReceiptsNew',
+    record: 'purchaseReceiptsRecord',
+  },
+  {
     type: 'purchaseInvoice',
     title: 'accountingInvoice.purchase.new',
     list: 'purchaseInvoices',

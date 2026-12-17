@@ -33,6 +33,8 @@ export const REGIME_SEEDS: Readonly<Record<string, 'tt99' | 'tt133'>> = {
   'paymentEntry.receipt.tt133': 'tt133',
   'paymentEntry.payment.tt133': 'tt133',
   // The stock forms 01 - VT, 02 - VT and 05 - VT, each in the words of its circular (scripts/print/build-stock-templates.ts).
+  'purchaseReceipt.receipt': 'tt99',
+  'purchaseReceipt.receipt.tt133': 'tt133',
   'stockEntry.receipt': 'tt99',
   'stockEntry.issue': 'tt99',
   'stockReconciliation.count': 'tt99',
@@ -138,6 +140,26 @@ const HAND_MADE: readonly SeedTemplate[] = [
     format: 'docx',
     whenField: 'purpose',
     whenValue: 'materialReceipt',
+  },
+  {
+    seedKey: 'purchaseReceipt.receipt',
+    targetKind: 'document',
+    targetKey: 'purchaseReceipt',
+    name: 'Phiếu nhập kho (Mẫu số 01 - VT)',
+    description:
+      'Phiếu nhập kho theo Thông tư 99/2025/TT-BTC, dùng cho phiếu nhận hàng.',
+    file: 'phieu-nhap-kho-01-vt.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'purchaseReceipt.receipt.tt133',
+    targetKind: 'document',
+    targetKey: 'purchaseReceipt',
+    name: 'Phiếu nhập kho (Mẫu số 01 - VT, Thông tư 133)',
+    description:
+      'Phiếu nhập kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu nhận hàng.',
+    file: 'phieu-nhap-kho-01-vt-133.docx',
+    format: 'docx',
   },
   {
     seedKey: 'stockEntry.issue.tt133',

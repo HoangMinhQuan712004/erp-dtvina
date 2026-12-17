@@ -1,0 +1,1300 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { cn } from 'cn';
+
+import { DatePicker } from '#components/date-picker';
+import type {
+  CatalogRefs,
+  DescribedField,
+  DocumentTypeDescription,
+} from '#components/document-list';
+import {
+  DocBar,
+  DocErrorStrip,
+  DocField,
+  DocLines,
+  DocumentFrame,
+  DocView,
+  DOC_INVALID_CLASS,
+  focusDocField,
+  useOpenRowControl,
+  type DocDetail,
+  type DocError,
+  type DocLineColumn,
+  type DocMetaItem,
+} from '#components/document-form';
+import { ItemUnitSelect } from '#components/item-unit-select';
+import {
+  FigureRow,
+  PropertyGroup,
+  ReadRow,
+} from '#components/record-frame/groups';
+import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
+
+import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
+import { compute, NO_CONTEXT } from '../../accounting/invoices/calc.js';
+import { today } from '../../accounting/invoices/draft.js';
+import { NumberCell } from '../../accounting/invoices/number-cell.js';
+import { CurrencyField } from '../../catalogs/currency-field.js';
+import { DocControl } from '../../accounting/payments/doc-control.js';
+import {
+  formatAmount,
+  type CatalogDraft,
+  type LineDraft,
+  textOf,
+} from '../../catalogs/form-model.js';
+import { fieldId } from '../../catalogs/noun.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { ORDER_KEY } from '../config.js';
+import {
+  daysPast,
+  numberOf,
+  priceInLineUnit,
+  remainingQty,
+  shownPercent,
+} from '../model.js';
+import { Progress } from '../shared.js';
+import {
+  useItemFacts,
+  useManyCurrencies,
+  useMoney,
+  usePurchaseDefaults,
+} from '../shared-hooks.js';
+import { useBuyingReads } from '#hooks/use-buying-reads';
+import { useRateDateNote } from '#hooks/use-exchange-rate';
+import { OptionalRow } from '../optional-row.js';
+import { useItemTaxRows, useOrderDraft } from './use-order-draft.js';
+
+/** A line's name on a phone card: bold, and without the picker's own arrow beside the card's. */
+const CARD_NAME =
+  'min-w-0 font-semibold [&_[data-slot=catalog-picker]]:px-0 [&_[data-slot=catalog-picker]]:font-semibold';
+
+/** On a phone the head's fields stand two to a row, the supplier on a row of its own (mock, 390). */
+const PHONE_PAIRS =
+  '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:[&>[data-doc-field=supplier]]:col-span-2';
+
+export interface OrderFieldsProps {
+  readonly description: DocumentTypeDescription;
+  readonly draft: CatalogDraft;
+  /** Left out, the order is read only. */
+  readonly onChange?: (draft: CatalogDraft) => void;
+  readonly problems: Readonly<Record<string, string>>;
+  readonly refs?: CatalogRefs;
+  readonly idPrefix: string;
+  readonly status: string;
+  /** The stored record, for the progress and the figures of an order that is not a draft. */
+  readonly record?: Readonly<Record<string, unknown>>;
+  readonly facts?: readonly DocMetaItem[];
+  /** The notice over the lines (a receipt someone is writing, a cancelled order). */
+  readonly note?: ReactNode;
+  readonly bar?: {
+    readonly onSave: () => void;
+    readonly busy?: boolean;
+    readonly edited: number;
+    readonly onDiscard?: () => void;
+    readonly pageSaves?: boolean;
+  };
+}
+
+/** The fields the supplier and the buyer still settle after the order is approved (server `afterApproval`). */
+const AFTER_APPROVAL = [
+  'scheduleDate',
+  'contactPerson',
+  'shippingAddress',
+  'orderConfirmationNo',
+  'orderConfirmationDate',
+  'remarks',
+];
+
+const RUNNING = new Set([
+  'approved',
+  'active',
+  'paused',
+  'completed',
+  'closed',
+]);
+
+/**
+ * Đơn mua hàng as one frame, for the add form, the draft and the read view alike (docs/design/mua-hang-ui.md, mục 1;
+ * mockups/mua-hang/don-mua.html). The totals on screen come from the same package the server saves with.
+ */
+export function OrderFields({
+  description,
+  draft,
+  onChange,
+  problems,
+  refs,
+  idPrefix,
+  status,
+  record,
+  facts,
+  note,
+  bar,
+}: OrderFieldsProps): ReactElement {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const noAccounting = useFeatureOff('accounting');
+  const noStock = useFeatureOff('stock');
+  const defaults = usePurchaseDefaults();
+  const manyCurrencies = useManyCurrencies(defaults.companyCurrency);
+  const warehouses = useCatalogRows('warehouse');
+  const uoms = useCatalogRows('uom');
+  const openRow = useOpenRowControl();
+  const live = Boolean(onChange) && status === 'draft';
+  const after = Boolean(onChange) && status !== 'draft';
+  const {
+    rateMissing,
+    setValues,
+    patchRow,
+    pickSupplier,
+    pickCurrency,
+    pickDate,
+    pickItem,
+    pickTemplate,
+    addRow,
+    removeRow,
+  } = useOrderDraft(draft, onChange, defaults.companyCurrency);
+  const reads = useBuyingReads();
+  // "Tỷ giá ngày …" when the day had no rate and an earlier one was taken, as on the purchase invoice.
+  const rateDate = useRateDateNote({
+    from:
+      live && reads !== 'pending'
+        ? draft.values.currency || undefined
+        : undefined,
+    buying: reads !== 'accounting',
+    to: defaults.companyCurrency,
+    date: draft.values.transactionDate,
+    value: draft.values.conversionRate,
+    forType: ORDER_KEY,
+    side: 'forBuying',
+  });
+  const values = draft.values;
+  const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
+  const currency = values.currency || defaults.companyCurrency;
+  const foreign = currency !== defaults.companyCurrency;
+  const money = useMoney(currency, defaults.companyCurrency);
+  const figure = (value: number | string): string =>
+    formatAmount(String(Math.round(numberOf(value) * 1e6) / 1e6), language);
+
+  const byName = useMemo(
+    () => new Map(description.fields.map((field) => [field.name, field])),
+    [description],
+  );
+  const lineFields = useMemo(
+    () => description.lines.find((line) => line.key === 'items')?.fields ?? [],
+    [description],
+  );
+  const lineField = (name: string): DescribedField | undefined =>
+    lineFields.find((field) => field.name === name);
+  const label = (name: string): string => {
+    const field = byName.get(name);
+    return field ? t(field.title) : name;
+  };
+  // The "Giá" information group: without it the server leaves the price columns out of the description.
+  const prices = Boolean(lineField('rate'));
+
+  const facts_ = useItemFacts(
+    items.map((row) => row.values.itemCode ?? ''),
+    values.setWarehouse ?? '',
+    live,
+  );
+  const itemTaxes = useItemTaxRows(
+    live ? items.map((row) => row.values.itemTaxTemplate ?? '') : [],
+  );
+
+  const figures = useMemo(() => {
+    if (!live || !prices) return undefined;
+    // The server takes the price list's price when no price was typed: the estimate on screen does the same.
+    const priced = {
+      ...draft,
+      lines: {
+        ...draft.lines,
+        items: items.map((row) =>
+          row.values.rate || !row.values.priceListRate
+            ? row
+            : {
+                ...row,
+                values: { ...row.values, rate: row.values.priceListRate },
+              },
+        ),
+      },
+    };
+    const result = compute(priced, {
+      ...NO_CONTEXT,
+      kind: 'purchase',
+      roundingMethod: defaults.roundingMethod as 'bankers',
+      itemTaxTemplates: itemTaxes,
+    });
+    return result.ok ? result.computed.calculation : undefined;
+  }, [live, prices, draft, items, itemTaxes, defaults.roundingMethod]);
+
+  const lastPrice = (row: LineDraft): number | undefined => {
+    const stored = numberOf(row.values.lastPurchaseRate);
+    if (!live) return stored > 0 ? stored : undefined;
+    return (
+      priceInLineUnit(
+        facts_.get(row.values.itemCode ?? '')?.lastBaseRate,
+        numberOf(row.values.conversionFactor) || 1,
+        foreign ? numberOf(values.conversionRate) : 1,
+      ) ?? (stored > 0 ? stored : undefined)
+    );
+  };
+
+  const running = RUNNING.has(status);
+  const late = (row: LineDraft): number =>
+    remainingQty(row.values.qty, row.values.receivedQty) > 0 &&
+    status !== 'closed' &&
+    status !== 'completed'
+      ? daysPast(row.values.scheduleDate || values.scheduleDate || '', today())
+      : 0;
+
+  const errorOf = (index: number, name: string): string | undefined =>
+    problems[`lines.items.${index}.${name}`];
+  const unitName = (row: LineDraft): string =>
+    uoms.name(row.values.uom || row.values.stockUom);
+  const stockUnit = (row: LineDraft): string =>
+    uoms.name(row.values.stockUom || row.values.uom);
+  const converted = (row: LineDraft): boolean =>
+    Boolean(row.values.uom && row.values.stockUom) &&
+    row.values.uom !== row.values.stockUom;
+  const stockQty = (row: LineDraft): number =>
+    numberOf(row.values.qty) * (numberOf(row.values.conversionFactor) || 1);
+
+  const itemName = (row: LineDraft): string =>
+    String(
+      refs?.item?.[row.values.itemCode ?? '']?.name ??
+        row.values.itemName ??
+        '',
+    );
+
+  const itemCell = (row: LineDraft, index: number, id: string): ReactNode => {
+    const chip =
+      converted(row) && numberOf(row.values.qty) ? (
+        <span className='mt-1 inline-flex w-fit rounded-md bg-muted px-1.5 py-0.5 text-12 text-muted-foreground tabular-nums'>
+          = {figure(stockQty(row))} {stockUnit(row)}
+        </span>
+      ) : null;
+    const field = lineField('itemCode');
+    if (!live || !field)
+      return (
+        <span className='flex min-w-0 flex-col'>
+          <span className='break-words'>{itemName(row)}</span>
+          {chip}
+        </span>
+      );
+    return (
+      <span className='flex min-w-0 flex-col'>
+        <DocControl
+          docType={ORDER_KEY}
+          field={field}
+          line='items'
+          id={id}
+          label={t(field.title)}
+          value={row.values.itemCode ?? ''}
+          onChange={(next) => pickItem(row.key, next)}
+          head={row.values}
+          refs={refs}
+          invalid={Boolean(errorOf(index, 'itemCode'))}
+          clearable={false}
+          bare
+          placeholder={t('purchasingScreens.pickItem')}
+        />
+        {chip}
+      </span>
+    );
+  };
+
+  const stockCell = (row: LineDraft): ReactNode => {
+    const fact = facts_.get(row.values.itemCode ?? '');
+    if (!fact) return null;
+    const unit = uoms.name(row.values.stockUom || fact.stockUom);
+    return (
+      <span className='flex flex-col items-end leading-tight tabular-nums'>
+        <span>
+          {figure(fact.stockQty)}{' '}
+          <span className='text-muted-foreground'>{unit}</span>
+        </span>
+        {fact.incomingQty > 0 ? (
+          <span className='text-12 whitespace-nowrap text-muted-foreground'>
+            {t('purchasingScreens.order.incoming', {
+              qty: `${figure(fact.incomingQty)} ${unit}`,
+            })}
+          </span>
+        ) : null}
+      </span>
+    );
+  };
+
+  const lastCell = (row: LineDraft): ReactNode => {
+    const last = lastPrice(row);
+    if (last === undefined) return null;
+    const rate = numberOf(row.values.rate || row.values.priceListRate);
+    const change = rate > 0 ? Math.round((rate - last) * 100) / 100 : 0;
+    return (
+      <span className='flex flex-col items-end leading-tight tabular-nums'>
+        <span className='text-muted-foreground'>{figure(last)}</span>
+        {change > 0 ? (
+          <span className='text-12 text-tone-amber-foreground'>
+            {t('purchasingScreens.order.priceUp', { amount: figure(change) })}
+          </span>
+        ) : change < 0 ? (
+          <span className='text-12 text-tone-green-foreground'>
+            {t('purchasingScreens.order.priceDown', {
+              amount: figure(-change),
+            })}
+          </span>
+        ) : null}
+      </span>
+    );
+  };
+
+  const qtyCell = (row: LineDraft, index: number, id: string): ReactNode =>
+    live ? (
+      <span className='flex items-center justify-end gap-1.5'>
+        <NumberCell
+          id={id}
+          value={row.values.qty ?? ''}
+          onChange={(next) =>
+            patchRow(row.key, (held) => ({ ...held, qty: next }))
+          }
+          unit='number'
+          label={t('purchasingScreens.order.qty')}
+          invalid={Boolean(errorOf(index, 'qty'))}
+          className='w-14 min-w-0 pointer-coarse:h-11'
+        />
+        <ItemUnitSelect
+          id={`${id}-unit`}
+          itemId={row.values.itemCode || undefined}
+          value={row.values.uom ?? ''}
+          label={t('catalogs.fields.uom')}
+          onChange={(next, factor) =>
+            patchRow(row.key, (held) => ({
+              ...held,
+              uom: next,
+              conversionFactor: String(factor ?? 1),
+              // A price per tonne means nothing per bag: the server and the estimate work it out again.
+              rate: '',
+              priceListRate: '',
+            }))
+          }
+          className='w-16 shrink-0 gap-1 px-2 text-left pointer-coarse:h-11'
+        />
+      </span>
+    ) : (
+      <span className='tabular-nums'>
+        {figure(row.values.qty ?? 0)}{' '}
+        <span className='text-muted-foreground'>{unitName(row)}</span>
+      </span>
+    );
+
+  const rateCell = (row: LineDraft, index: number, id: string): ReactNode => {
+    if (!live)
+      return (
+        <span className='tabular-nums'>{figure(row.values.rate ?? 0)}</span>
+      );
+    const estimate = lastPrice(row);
+    return (
+      <NumberCell
+        id={id}
+        value={row.values.rate || row.values.priceListRate || ''}
+        onChange={(next) =>
+          patchRow(row.key, (held) => ({ ...held, rate: next }))
+        }
+        unit='money'
+        label={t('purchasingScreens.order.rate')}
+        invalid={Boolean(errorOf(index, 'rate'))}
+        placeholder={estimate === undefined ? undefined : figure(estimate)}
+        className='pointer-coarse:h-11'
+      />
+    );
+  };
+
+  const amountOfRow = (row: LineDraft): number => {
+    if (!live) return numberOf(row.values.amount);
+    const found = figures?.items.find((item) => item.key === row.key);
+    return found?.amount ?? 0;
+  };
+
+  const receivedCell = (row: LineDraft): ReactNode => {
+    const got = numberOf(row.values.receivedQty);
+    return got > 0 ? (
+      <span className='tabular-nums'>
+        {figure(got)}{' '}
+        <span className='text-muted-foreground'>{unitName(row)}</span>
+      </span>
+    ) : (
+      <span className='text-muted-foreground'>
+        {t('purchasingScreens.order.none')}
+      </span>
+    );
+  };
+
+  const leftCell = (row: LineDraft): ReactNode => {
+    const left = remainingQty(row.values.qty, row.values.receivedQty);
+    if (!left)
+      return (
+        <span className='font-medium text-tone-green-foreground'>
+          {t('purchasingScreens.order.full')}
+        </span>
+      );
+    if (status === 'closed')
+      return (
+        <span className='text-muted-foreground'>
+          {t('purchasingScreens.order.notAwaited')}
+        </span>
+      );
+    const days = late(row);
+    return (
+      <span className='flex flex-col items-end leading-tight'>
+        <span
+          className={cn(
+            'tabular-nums',
+            days > 0 && 'font-semibold text-destructive',
+          )}
+        >
+          {figure(left)} {unitName(row)}
+        </span>
+        <span
+          className={cn(
+            'text-12',
+            days > 0 ? 'text-destructive' : 'text-muted-foreground',
+          )}
+        >
+          {days > 0
+            ? t('purchasingScreens.order.late', { count: days })
+            : t('purchasingScreens.order.notDue')}
+        </span>
+      </span>
+    );
+  };
+
+  const hasStock =
+    live &&
+    !noStock &&
+    items.some((row) => facts_.has(row.values.itemCode ?? ''));
+  const hasLast = live && prices && items.some((row) => lastPrice(row));
+
+  const columns: DocLineColumn[] = [
+    {
+      key: 'item',
+      header: t('purchasingScreens.item'),
+      role: 'name',
+      width: 'minmax(10rem,1fr)',
+      keepFloor: true,
+    },
+    ...(hasStock
+      ? [
+          {
+            key: 'stock',
+            header: t('purchasingScreens.order.stock'),
+            role: 'quantity' as const,
+            width: '6rem',
+            card: 'pair' as const,
+          },
+        ]
+      : []),
+    {
+      key: 'qty',
+      header: running
+        ? t('purchasingScreens.order.ordered')
+        : t('purchasingScreens.order.qty'),
+      role: 'quantity',
+      width: live ? '8.75rem' : '5.5rem',
+      required: true,
+      card: 'pair',
+    },
+    ...(running
+      ? [
+          {
+            key: 'received',
+            header: t('purchasingScreens.order.received'),
+            role: 'quantity' as const,
+            width: '4.5rem',
+            card: 'pair' as const,
+          },
+          {
+            key: 'left',
+            header: t('purchasingScreens.order.left'),
+            role: 'quantity' as const,
+            width: '5.5rem',
+            card: 'pair' as const,
+          },
+          {
+            key: 'needed',
+            header: t('purchasingScreens.order.needed'),
+            role: 'text' as const,
+            width: '6rem',
+            card: 'pair' as const,
+          },
+        ]
+      : []),
+    ...(hasLast
+      ? [
+          {
+            key: 'last',
+            header: t('purchasingScreens.order.lastPrice'),
+            // Text, not a price box: the frame's 7rem floor of a money input is not for it.
+            role: 'quantity' as const,
+            width: live ? '5rem' : '5.5rem',
+            wrapHeader: true,
+            card: 'pair' as const,
+          },
+        ]
+      : []),
+    ...(prices
+      ? [
+          {
+            key: 'rate',
+            header: t('purchasingScreens.order.rate'),
+            role: live ? ('rate' as const) : ('amount' as const),
+            width: live ? '5.5rem' : '5rem',
+            card: 'pair' as const,
+          },
+          {
+            key: 'amount',
+            header: t('purchasingScreens.order.amount'),
+            role: 'amount' as const,
+            width: '5.5rem',
+            card: 'pair' as const,
+          },
+        ]
+      : []),
+  ];
+
+  const renderCell = (
+    row: LineDraft,
+    column: DocLineColumn,
+    index: number,
+  ): ReactNode => {
+    const id = fieldId(idPrefix, `items-${index}-${column.key}`);
+    switch (column.key) {
+      case 'item':
+        return itemCell(row, index, id);
+      case 'stock':
+        return stockCell(row);
+      case 'qty':
+        return qtyCell(row, index, id);
+      case 'received':
+        return receivedCell(row);
+      case 'left':
+        return leftCell(row);
+      case 'needed':
+        return (
+          <span className='tabular-nums'>
+            {dayText(row.values.scheduleDate || values.scheduleDate || '')}
+          </span>
+        );
+      case 'last':
+        return lastCell(row);
+      case 'rate':
+        return rateCell(row, index, id);
+      case 'amount':
+        return row.values.itemCode ? (
+          <span className='font-semibold tabular-nums'>
+            {figure(amountOfRow(row))}
+          </span>
+        ) : null;
+      default:
+        return null;
+    }
+  };
+
+  /** A read line on a phone: what was ordered and received, what is missing and by when, under the name (mock, 390). */
+  const cardLines = (row: LineDraft): ReactNode => {
+    const left = remainingQty(row.values.qty, row.values.receivedQty);
+    const got = numberOf(row.values.receivedQty);
+    const days = late(row);
+    const needed = row.values.scheduleDate || values.scheduleDate || '';
+    const unit = unitName(row);
+    return (
+      <span className='mt-1 flex flex-col gap-0.5 text-muted-foreground tabular-nums'>
+        <span className='flex flex-wrap items-baseline justify-between gap-x-3'>
+          <span>
+            {[
+              t('purchasingScreens.order.card.ordered', {
+                qty: `${figure(row.values.qty ?? 0)} ${unit}`,
+              }),
+              running && got > 0
+                ? t('purchasingScreens.order.card.received', {
+                    qty: figure(got),
+                  })
+                : '',
+            ]
+              .filter(Boolean)
+              .join(', ')}
+          </span>
+          {!running ? null : !left ? (
+            <span className='font-semibold text-tone-green-foreground'>
+              {t('purchasingScreens.order.full')}
+            </span>
+          ) : status === 'closed' ? (
+            <span>{t('purchasingScreens.order.notAwaited')}</span>
+          ) : (
+            <span
+              className={cn(
+                'font-semibold text-foreground',
+                days > 0 && 'text-destructive',
+              )}
+            >
+              {t('purchasingScreens.order.card.short', {
+                qty: `${figure(left)} ${unit}`,
+              })}
+            </span>
+          )}
+        </span>
+        <span className='flex flex-wrap items-baseline justify-between gap-x-3'>
+          <span className={cn(days > 0 && 'text-destructive')}>
+            {!left || !needed || status === 'closed'
+              ? null
+              : days > 0
+                ? t('purchasingScreens.order.card.neededLate', {
+                    date: dayText(needed),
+                    count: days,
+                  })
+                : t('purchasingScreens.order.card.needed', {
+                    date: dayText(needed),
+                  })}
+          </span>
+          {prices ? (
+            <span className='ml-auto font-semibold text-foreground'>
+              {figure(amountOfRow(row))}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    );
+  };
+
+  const idOf = (index: number, key: string): string =>
+    fieldId(idPrefix, `items-${index}-${key}`);
+
+  /** A draft line on a phone (mock "Đơn mua nháp", 390): stock, then quantity beside price, the last price and the amount. */
+  const editCard = (row: LineDraft, index: number): ReactNode => {
+    const fact = facts_.get(row.values.itemCode ?? '');
+    const unit = uoms.name(row.values.stockUom || fact?.stockUom);
+    const last = lastPrice(row);
+    const rate = numberOf(row.values.rate || row.values.priceListRate);
+    const changed = last !== undefined && rate > 0 && rate !== last;
+    return (
+      <div className='grid gap-2 text-13'>
+        {hasStock && fact ? (
+          <div className='flex flex-wrap justify-between gap-x-3'>
+            <span className='text-muted-foreground'>
+              {t('purchasingScreens.order.stock')}
+            </span>
+            <span className='tabular-nums'>
+              {[
+                `${figure(fact.stockQty)} ${unit}`,
+                fact.incomingQty > 0
+                  ? t('purchasingScreens.order.incoming', {
+                      qty: `${figure(fact.incomingQty)} ${unit}`,
+                    })
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            </span>
+          </div>
+        ) : null}
+        <div className={cn('grid gap-2', prices ? 'grid-cols-2' : null)}>
+          <div className='min-w-0'>
+            <div className='mb-1 text-12 text-muted-foreground'>
+              {t('purchasingScreens.order.qty')}
+            </div>
+            {qtyCell(row, index, idOf(index, 'qty'))}
+          </div>
+          {prices ? (
+            <div className='min-w-0'>
+              <div className='mb-1 text-12 text-muted-foreground'>
+                {t('purchasingScreens.order.rate')}
+              </div>
+              {rateCell(row, index, idOf(index, 'rate'))}
+            </div>
+          ) : null}
+        </div>
+        {prices && row.values.itemCode ? (
+          <div className='flex flex-wrap justify-between gap-x-3 tabular-nums'>
+            <span
+              className={cn(
+                'text-muted-foreground',
+                changed &&
+                  (rate > (last ?? 0)
+                    ? 'text-tone-amber-foreground'
+                    : 'text-tone-green-foreground'),
+              )}
+            >
+              {last === undefined
+                ? null
+                : t('purchasingScreens.order.card.last', {
+                    price: figure(last),
+                  })}
+            </span>
+            <span className='ml-auto font-semibold'>
+              {figure(amountOfRow(row))}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  const cellBox = (key: string, node: ReactNode): ReactNode =>
+    key === 'item' ? (
+      <div className={cn('min-w-0', !live && 'pt-1.5 pointer-coarse:pt-3')}>
+        {node}
+      </div>
+    ) : (
+      <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>
+        {node}
+      </div>
+    );
+
+  const details = (row: LineDraft, index: number): DocDetail[] => {
+    const found: DocDetail[] = [];
+    const control = (name: string, group: string): void => {
+      const field = lineField(name);
+      if (!field) return;
+      const id = fieldId(idPrefix, `items-${index}-${name}`);
+      const error = errorOf(index, name);
+      found.push({
+        key: name,
+        label: t(field.title),
+        kind: 'edit',
+        group,
+        node: (
+          <DocField label={t(field.title)} error={error} htmlFor={id}>
+            <DocControl
+              docType={ORDER_KEY}
+              field={field}
+              line='items'
+              id={id}
+              label={t(field.title)}
+              value={row.values[name] ?? ''}
+              onChange={(next) =>
+                patchRow(row.key, (held) => ({ ...held, [name]: next }))
+              }
+              head={row.values}
+              refs={refs}
+              invalid={Boolean(error)}
+              clearable
+            />
+          </DocField>
+        ),
+      });
+    };
+    const info = (key: string, name: string, value: ReactNode): void => {
+      found.push({ key, label: name, kind: 'info', value });
+    };
+    if (live) {
+      const general = t('purchasingScreens.details.goods');
+      control('scheduleDate', general);
+      if (!noStock) control('warehouse', general);
+      control('description', general);
+      if (prices) {
+        const money_ = t('purchasingScreens.details.money');
+        control('itemTaxTemplate', money_);
+        control('discountPercentage', money_);
+      }
+      control('project', t('purchasingScreens.details.other'));
+      if (!noAccounting) {
+        control('costCenter', t('purchasingScreens.details.other'));
+        control('expenseAccount', t('purchasingScreens.details.other'));
+      }
+    } else {
+      if (row.values.description && row.values.description !== itemName(row))
+        info(
+          'description',
+          t('purchasingScreens.details.description'),
+          row.values.description,
+        );
+      if (
+        !noStock &&
+        row.values.warehouse &&
+        row.values.warehouse !== values.setWarehouse
+      )
+        info(
+          'warehouse',
+          label('setWarehouse'),
+          warehouses.name(row.values.warehouse),
+        );
+    }
+    if (converted(row) && numberOf(row.values.qty))
+      info(
+        'stockQty',
+        t('purchasingScreens.details.stockQty'),
+        `${figure(stockQty(row))} ${stockUnit(row)}`,
+      );
+    return found;
+  };
+
+  const errors: DocError[] = Object.entries(problems).map(([path, message]) => {
+    const line = /^lines\.items\.(\d+)\.(.+)$/u.exec(path);
+    if (line) {
+      const row = items[Number(line[1])];
+      const field = lineField(line[2]);
+      return {
+        field: row?.key ?? path,
+        label: t('purchasingScreens.rowError', {
+          row: Number(line[1]) + 1,
+          field: field ? t(field.title) : line[2],
+          message,
+        }),
+        reveal: () => {
+          if (row) openRow.set(row.key);
+        },
+      };
+    }
+    return {
+      field: path,
+      label: `${byName.has(path) ? label(path) : path}: ${message}`,
+    };
+  });
+
+  const control = (
+    name: string,
+    options: {
+      readonly required?: boolean;
+      readonly onPick?: (next: string) => void;
+    } = {},
+  ): ReactElement | null => {
+    const field = byName.get(name);
+    if (!field) return null;
+    const id = fieldId(idPrefix, name);
+    const error = problems[name];
+    return name === 'currency' ? (
+      <CurrencyField
+        id={id}
+        label={label(name)}
+        value={values.currency ?? ''}
+        invalid={Boolean(error)}
+        describedBy={error ? `${id}-error` : undefined}
+        clearable={false}
+        onChange={options.onPick ?? ((next) => setValues({ [name]: next }))}
+      />
+    ) : (
+      <DocControl
+        docType={ORDER_KEY}
+        field={field}
+        id={id}
+        label={label(name)}
+        value={values[name] ?? ''}
+        onChange={options.onPick ?? ((next) => setValues({ [name]: next }))}
+        head={values}
+        refs={refs}
+        invalid={Boolean(error)}
+        describedBy={error ? `${id}-error` : undefined}
+        clearable={!options.required}
+        oneLine={name === 'remarks' || name === 'shippingAddress'}
+        clamp={1}
+        className='w-full min-w-0'
+      />
+    );
+  };
+
+  const optional = (
+    name: string,
+    onPick?: (next: string) => void,
+  ): ReactElement | null => {
+    if (!byName.has(name)) return null;
+    const value = values[name] ?? '';
+    const named =
+      name === 'project'
+        ? refs?.project?.[value]?.name
+        : name === 'costCenter'
+          ? refs?.costCenter?.[value]?.name
+          : name === 'taxesAndCharges'
+            ? refs?.taxesAndCharges?.[value]?.name
+            : undefined;
+    return (
+      <OptionalRow
+        key={name}
+        name={name}
+        label={label(name)}
+        hint={t(`purchasingScreens.order.hints.${name}`)}
+        value={
+          !value
+            ? ''
+            : name === 'orderConfirmationDate'
+              ? dayText(value)
+              : textOf(named ?? value)
+        }
+        error={problems[name]}
+        control={control(name, { onPick })}
+      />
+    );
+  };
+
+  const cell = (
+    name: string,
+    options: {
+      readonly required?: boolean;
+      readonly onPick?: (next: string) => void;
+    } = {},
+  ): ReactElement | null => {
+    const field = byName.get(name);
+    if (!field) return null;
+    const id = fieldId(idPrefix, name);
+    const error = problems[name];
+    return (
+      <DocField
+        key={name}
+        name={name}
+        label={label(name)}
+        required={options.required}
+        error={error}
+        htmlFor={id}
+      >
+        <div className='min-w-0 [&>*]:max-w-full'>{control(name, options)}</div>
+      </DocField>
+    );
+  };
+
+  const dateCell = (
+    name: 'transactionDate' | 'scheduleDate',
+    onPick: (next: string) => void,
+  ): ReactElement | null =>
+    byName.has(name) ? (
+      <DocField
+        key={name}
+        name={name}
+        label={label(name)}
+        required
+        error={problems[name]}
+        htmlFor={fieldId(idPrefix, name)}
+      >
+        <DatePicker
+          id={fieldId(idPrefix, name)}
+          label={label(name)}
+          value={values[name] ?? ''}
+          onChange={onPick}
+          clearable={false}
+          className={cn('w-full min-w-0', problems[name] && DOC_INVALID_CLASS)}
+        />
+      </DocField>
+    ) : null;
+
+  const pickScheduleDate = (next: string): void => {
+    setValues({ scheduleDate: next });
+    // Lines whose own day is the header's follow it.
+    for (const row of items)
+      if ((row.values.scheduleDate ?? '') === (values.scheduleDate ?? ''))
+        patchRow(row.key, (held) => ({ ...held, scheduleDate: '' }));
+  };
+
+  const top = live ? (
+    <div data-slot='purchase-order-fields' className={BAND_FRAME}>
+      <div className={cn(BAND_ROW, PHONE_PAIRS)}>
+        {cell('supplier', { required: true, onPick: pickSupplier })}
+        {dateCell('transactionDate', pickDate)}
+        {dateCell('scheduleDate', pickScheduleDate)}
+        {noStock ? null : cell('setWarehouse', { required: true })}
+        {manyCurrencies || foreign
+          ? cell('currency', { onPick: pickCurrency })
+          : null}
+        {foreign ? (
+          <DocField
+            name='conversionRate'
+            label={label('conversionRate')}
+            hint={rateDate}
+            required
+            error={
+              problems.conversionRate ??
+              (rateMissing
+                ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+                : undefined)
+            }
+            htmlFor={fieldId(idPrefix, 'conversionRate')}
+          >
+            <NumberCell
+              id={fieldId(idPrefix, 'conversionRate')}
+              value={values.conversionRate ?? ''}
+              onChange={(next) => setValues({ conversionRate: next })}
+              unit='number'
+              label={label('conversionRate')}
+              invalid={rateMissing}
+            />
+          </DocField>
+        ) : null}
+      </div>
+    </div>
+  ) : (
+    <div data-slot='purchase-order-fields' className='min-w-0'>
+      <DocView facts meta={facts ?? []} />
+    </div>
+  );
+
+  // ---- Right column ------------------------------------------------------------------------------------------------
+  const net = figures ? figures.netTotal : numberOf(values.netTotal);
+  const grand = figures ? figures.grandTotal : numberOf(values.grandTotal);
+  const taxRows = (draft.lines.taxes ?? []).map((row, index) => ({
+    key: row.key,
+    name: row.values.description || t('purchasingScreens.tax'),
+    rate: row.values.rate,
+    amount: figures
+      ? (figures.taxes[index]?.taxAmountAfterDiscountAmount ?? 0)
+      : numberOf(row.values.taxAmountAfterDiscountAmount),
+  }));
+
+  const progress = (
+    key: 'received' | 'invoiced',
+    value: number,
+  ): ReactElement => (
+    <div className='grid gap-1' data-slot={`progress-${key}`}>
+      <FigureRow
+        name={key}
+        label={t(`purchasingScreens.order.progress.${key}`)}
+        value={
+          value > 0
+            ? `${shownPercent(value)}%`
+            : t('purchasingScreens.order.none')
+        }
+      />
+      <Progress
+        value={value}
+        late={
+          key === 'received' &&
+          value < 100 &&
+          items.some((row) => late(row) > 0)
+        }
+        label={t(`purchasingScreens.order.progress.${key}`)}
+      />
+    </div>
+  );
+
+  const afterField = (name: string): ReactNode =>
+    after && AFTER_APPROVAL.includes(name) ? (
+      optional(name)
+    ) : values[name] && byName.has(name) ? (
+      <ReadRow label={label(name)} long={name === 'remarks'}>
+        {name === 'orderConfirmationDate'
+          ? dayText(values[name])
+          : values[name]}
+      </ReadRow>
+    ) : null;
+
+  const totals = (
+    <>
+      {running ? (
+        <PropertyGroup title={t('purchasingScreens.order.groups.progress')}>
+          {noStock
+            ? null
+            : progress('received', numberOf(record?.progressReceived))}
+          {progress('invoiced', numberOf(record?.progressInvoiced))}
+        </PropertyGroup>
+      ) : null}
+      {prices ? (
+        <PropertyGroup title={t('purchasingScreens.order.groups.money')}>
+          <FigureRow
+            name='net'
+            label={t('purchasingScreens.order.net')}
+            value={money(net)}
+          />
+          {taxRows.map((tax) => (
+            <FigureRow
+              key={tax.key}
+              name={`tax-${tax.key}`}
+              label={
+                tax.rate && !tax.name.includes('%')
+                  ? `${tax.name} ${figure(tax.rate)}%`
+                  : tax.name
+              }
+              value={money(tax.amount)}
+            />
+          ))}
+          <FigureRow
+            big
+            name='total'
+            label={t('purchasingScreens.order.total')}
+            value={money(grand)}
+          />
+        </PropertyGroup>
+      ) : null}
+    </>
+  );
+
+  const terms = values.paymentTermsTemplate;
+  const paid = numberOf(values.advancePaid);
+  const payment =
+    live || terms || paid > 0 ? (
+      <PropertyGroup title={t('purchasingScreens.order.groups.payment')}>
+        {!live && paid > 0 ? (
+          <FigureRow
+            name='advance'
+            label={label('advancePaid')}
+            value={money(paid)}
+          />
+        ) : null}
+        {live ? (
+          cell('paymentTermsTemplate')
+        ) : terms ? (
+          <ReadRow label={label('paymentTermsTemplate')}>
+            {String(refs?.paymentTermsTemplate?.[terms]?.name ?? '')}
+          </ReadRow>
+        ) : null}
+      </PropertyGroup>
+    ) : null;
+
+  // A read order with none of these filled leaves the whole group out, heading included.
+  const othersEmpty =
+    !live &&
+    !values.project &&
+    ![
+      'contactPerson',
+      'shippingAddress',
+      'orderConfirmationNo',
+      'remarks',
+    ].some((name) => byName.has(name) && (after || values[name]));
+  const other = (
+    <PropertyGroup
+      title={t('purchasingScreens.order.groups.other')}
+      empty={othersEmpty}
+    >
+      {live ? (
+        <>
+          {prices && !noAccounting
+            ? optional('taxesAndCharges', pickTemplate)
+            : null}
+          {optional('project')}
+          {noAccounting ? null : optional('costCenter')}
+          {optional('contactPerson')}
+          {optional('shippingAddress')}
+          {optional('orderConfirmationNo')}
+          {optional('remarks')}
+        </>
+      ) : (
+        <>
+          {values.project ? (
+            <ReadRow label={label('project')}>
+              {String(refs?.project?.[values.project]?.name ?? '')}
+            </ReadRow>
+          ) : null}
+          {afterField('contactPerson')}
+          {afterField('shippingAddress')}
+          {afterField('orderConfirmationNo')}
+          {afterField('remarks')}
+        </>
+      )}
+    </PropertyGroup>
+  );
+
+  const lines = (
+    <>
+      {note}
+      <div data-slot='purchase-order-lines' className='min-w-0'>
+        <DocLines<LineDraft & { readonly id: string }>
+          mode={live ? 'edit' : 'view'}
+          rows={items.map((row) => ({ ...row, id: row.key }))}
+          columns={columns}
+          renderCell={(row, column, index, layout) =>
+            layout === 'card' && column.key === 'item' ? (
+              <div
+                className={cn(
+                  CARD_NAME,
+                  row.values.itemCode && '[&_svg]:hidden',
+                )}
+              >
+                {itemCell(row, index, idOf(index, 'item'))}
+              </div>
+            ) : (
+              cellBox(column.key, renderCell(row, column, index))
+            )
+          }
+          cardBody={(row, index) =>
+            live ? editCard(row, index) : cardLines(row)
+          }
+          renderDetails={(row, index) => details(row, index)}
+          cellDeps={[
+            t,
+            language,
+            refs,
+            live,
+            status,
+            facts_,
+            figures,
+            problems,
+            warehouses.rows,
+            uoms.rows,
+            values.currency,
+            values.conversionRate,
+            values.scheduleDate,
+          ]}
+          addLabel={live ? t('purchasingScreens.addLine') : undefined}
+          onAdd={live ? addRow : undefined}
+          onRemove={live ? (row) => removeRow(row.id) : undefined}
+          openControl={openRow}
+          rowLabel={(_row, index) =>
+            t('purchasingScreens.rowLabel', { number: index + 1 })
+          }
+          rowTitle={(row) => itemName(row)}
+        />
+      </div>
+    </>
+  );
+
+  const barNode = bar ? (
+    <DocBar
+      shortcuts={!bar.pageSaves}
+      edited={bar.edited}
+      errors={errors.length}
+      onNextError={() => {
+        const first = errors[0];
+        if (first) focusDocField(first.field, first.reveal);
+      }}
+      onDiscard={bar.onDiscard}
+      busy={bar.busy}
+      summary={
+        items.length > 0
+          ? t('purchasingScreens.lineCount', { count: items.length })
+          : undefined
+      }
+      primary={{
+        label: t('purchasingScreens.saveDraft'),
+        shortcut: 'Ctrl S',
+        onSelect: bar.onSave,
+      }}
+    />
+  ) : undefined;
+
+  return (
+    <DocumentFrame
+      summary={[
+        String(refs?.supplier?.[values.supplier ?? '']?.name ?? ''),
+        values.transactionDate ? dayText(values.transactionDate) : '',
+        prices && grand ? money(grand) : '',
+      ].filter(Boolean)}
+      strip={live ? <DocErrorStrip errors={errors} /> : null}
+      top={top}
+      lines={lines}
+      totals={totals}
+      totalsWide
+      placement='page'
+      after={
+        <>
+          {payment}
+          {other}
+        </>
+      }
+      bar={barNode}
+    />
+  );
+}
+
+export function SupplierLink({
+  id,
+  name,
+}: {
+  readonly id: string;
+  readonly name: string;
+}): ReactElement {
+  return (
+    <Link
+      to={`/purchasing/suppliers/${encodeURIComponent(id)}`}
+      // Under a finger the link is 44px tall; the negative margin keeps the line where it was.
+      className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
+    >
+      {name}
+    </Link>
+  );
+}

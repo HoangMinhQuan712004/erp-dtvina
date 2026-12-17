@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { AccountingError } from './errors.js';
 import { GL_TABLE } from './ledger-sql.js';
 import { numberOf, roundTo } from './posting-math.js';
+import { readCompany } from './company.js';
 import { dateText, flag, text } from './records.js';
 
 /**
@@ -92,7 +93,9 @@ export async function overdueThresholdOf(
   if (own?.overdueBillingThreshold) return own.overdueBillingThreshold;
   const group = await groupOf(tx, customerId);
   if (!group) return 0;
-  return (await limitRow(tx, GROUP_LIMITS, group))?.overdueBillingThreshold ?? 0;
+  return (
+    (await limitRow(tx, GROUP_LIMITS, group))?.overdueBillingThreshold ?? 0
+  );
 }
 
 /** `get_customer_outstanding` without the sales orders and delivery notes erp2 does not have yet. */
@@ -101,10 +104,10 @@ export async function customerOutstanding(
   customerId: string,
 ): Promise<number> {
   const knex = await tx.client<Knex>();
-  const row = (await knex(GL_TABLE)
+  const row = await knex(GL_TABLE)
     .where({ party_type: 'customer', party: customerId, is_cancelled: false })
     .sum({ debit: 'debit', credit: 'credit' })
-    .first()) as Record<string, unknown> | undefined;
+    .first();
   return numberOf(row?.debit) - numberOf(row?.credit);
 }
 
@@ -121,14 +124,28 @@ export async function customerOverdueAmount(
 ): Promise<number> {
   const invoices = await tx.query
     .selectFrom('salesInvoices')
-    .select(['id', 'dueDate', 'baseGrandTotal', 'outstandingAmount'])
+    .select([
+      'id',
+      'dueDate',
+      'baseGrandTotal',
+      'outstandingAmount',
+      'conversionRate',
+      'partyAccountCurrency',
+    ])
     .where('customer', '=', customerId)
     .where('status', '=', 'approved')
     .where('outstandingAmount', '>', 0)
     .execute<Record<string, unknown>>();
+  const companyCurrency = (await readCompany(tx)).defaultCurrency;
   let overdue = 0;
   for (const invoice of invoices) {
-    const outstanding = numberOf(invoice.outstandingAmount);
+    // What is owed in a foreign currency, at the rate the invoice was booked at.
+    const owedIn = text(invoice.partyAccountCurrency);
+    const outstanding =
+      numberOf(invoice.outstandingAmount) *
+      (owedIn && owedIn !== companyCurrency
+        ? numberOf(invoice.conversionRate) || 1
+        : 1);
     const rows = await tx.query
       .selectFrom('salesInvoicePaymentSchedule')
       .select(['dueDate', 'basePaymentAmount'])

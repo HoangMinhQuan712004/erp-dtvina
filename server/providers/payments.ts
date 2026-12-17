@@ -34,6 +34,8 @@ import { exchangeGainLossServiceToken } from '../accounting/exchange-gain-loss.j
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { booksSwitch } from '../features/books.js';
+import { isSystemWrite } from '../documents/system-write.js';
 import { appText } from './audit.js';
 
 /**
@@ -63,6 +65,16 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
               .resolve(exchangeGainLossServiceToken)
               .bookForPayment(paymentId, actorId);
           },
+          moveRevaluation: async (move) => {
+            await container
+              .resolve(exchangeGainLossServiceToken)
+              .moveRevaluation(move);
+          },
+          advanceGainLoss: async (advance) => {
+            await container
+              .resolve(exchangeGainLossServiceToken)
+              .bookForAdvance(advance);
+          },
         }),
     );
   }
@@ -78,15 +90,20 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
       container.has(auditServiceToken)
         ? container.resolve(auditServiceToken)
         : undefined;
-    const may = (action: 'reconcile' | 'unreconcile') => (caller: {
-      readonly authz: AuthorizationContext;
-    }) =>
-      caller.authz.can({
-        resource: { type: 'settings', id: RECONCILIATION_ACCESS.id },
-        action,
-      });
+    const may =
+      (action: 'reconcile' | 'unreconcile') =>
+      (caller: { readonly authz: AuthorizationContext }) =>
+        // The Purchasing routes check their own item and then write for the person (documents/system-write.ts).
+        isSystemWrite(UNRECONCILE_TYPE)
+          ? Promise.resolve(true)
+          : caller.authz.can({
+              resource: { type: 'settings', id: RECONCILIATION_ACCESS.id },
+              action,
+            });
     this.releases.push(
-      registry.add(createPaymentEntryType(references)),
+      registry.add(
+        createPaymentEntryType(references, booksSwitch(container).booksOff),
+      ),
       // Unreconcile Payment: a document that lets a payment or a journal entry go of the invoices it paid, when it is approved.
       registry.add(
         createUnreconcilePaymentType((tx, step) =>
@@ -127,7 +144,11 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
       ),
       documents.useRules(
         PAYMENT_TYPE,
-        paymentEntryRules({ database, references }),
+        paymentEntryRules({
+          database,
+          references,
+          ...booksSwitch(container),
+        }),
       ),
       useInvoicePostingHooks({
         afterPost: async (tx, invoice, spec, step) => {
@@ -141,7 +162,19 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
           );
           // Money dated after the invoice is booked at the invoice's rate, so what its own rate differs by is an exchange gain
           // or loss, made in the approval's transaction as a reconciliation makes it.
-          for (const paymentId of differing)
+          for (const move of differing.moves)
+            await documents.join(tx, () =>
+              container
+                .resolve(exchangeGainLossServiceToken)
+                .moveRevaluation({ ...move, actorId: step?.actorId }),
+            );
+          for (const advance of differing.advances)
+            await documents.join(tx, () =>
+              container
+                .resolve(exchangeGainLossServiceToken)
+                .bookForAdvance({ ...advance, actorId: step?.actorId }),
+            );
+          for (const paymentId of differing.payments)
             await documents.join(tx, () =>
               container
                 .resolve(exchangeGainLossServiceToken)

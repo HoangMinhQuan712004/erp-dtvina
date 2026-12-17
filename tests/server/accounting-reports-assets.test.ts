@@ -55,7 +55,11 @@ let made: Promise<Data> | undefined;
 
 const post = (w: World, url: string, body: unknown, session = w.admin) =>
   call(session, `${BASE}/${url}`, send(body));
-const read = async (w: World, url: string, body: unknown = {}): Promise<Row> => {
+const read = async (
+  w: World,
+  url: string,
+  body: unknown = {},
+): Promise<Row> => {
   const reply = await post(w, url, body);
   ok(reply);
   return reply.body.data as Row;
@@ -77,17 +81,40 @@ async function setup(
         .where('isGroup', '=', true)
         .executeTakeFirstOrThrow<Row>()
         .then((found) => String(found.id));
-    const account = (name: string, number: string, parent: string, accountType?: string) =>
+    const account = (
+      name: string,
+      number: string,
+      parent: string,
+      accountType?: string,
+    ) =>
       create(w.admin, 'account', {
         name: `${name} ${mark}`,
         accountNumber: `${number}${mark.slice(0, 2)}`,
         parentAccount: parent,
         ...(accountType ? { accountType } : {}),
       });
-    const accumulated = await account('Hao mòn lũy kế', '122', w.acc['12']!, 'accumulatedDepreciation');
-    const fixed = await account('TSCĐ hữu hình', '211', w.acc['12']!, 'fixedAsset');
-    const gain = await account('Thu nhập thanh lý', '711', await accountRoot('income'));
-    const loss = await account('Chi phí thanh lý', '811', await accountRoot('expense'));
+    const accumulated = await account(
+      'Hao mòn lũy kế',
+      '122',
+      w.acc['12']!,
+      'accumulatedDepreciation',
+    );
+    const fixed = await account(
+      'TSCĐ hữu hình',
+      '211',
+      w.acc['12']!,
+      'fixedAsset',
+    );
+    const gain = await account(
+      'Thu nhập thanh lý',
+      '711',
+      await accountRoot('income'),
+    );
+    const loss = await account(
+      'Chi phí thanh lý',
+      '811',
+      await accountRoot('expense'),
+    );
     const book = {
       depreciationMethod: 'straightLine',
       totalNumberOfDepreciations: 60,
@@ -134,8 +161,14 @@ async function setup(
       .select(['id'])
       .where('parentLocation', 'is', null)
       .executeTakeFirstOrThrow<Row>();
-    const hall1 = await create(w.admin, 'location', { name: `[e2e] Xưởng ${mark}`, parentLocation: root.id });
-    const hall2 = await create(w.admin, 'location', { name: `[e2e] Văn phòng ${mark}`, parentLocation: root.id });
+    const hall1 = await create(w.admin, 'location', {
+      name: `[e2e] Xưởng ${mark}`,
+      parentLocation: root.id,
+    });
+    const hall2 = await create(w.admin, 'location', {
+      name: `[e2e] Văn phòng ${mark}`,
+      parentLocation: root.id,
+    });
     const costRoot = await db.query
       .selectFrom('costCenters')
       .select(['id'])
@@ -155,7 +188,11 @@ async function setup(
           w.admin,
           '/accounting/company',
           send(
-            { disposalGainAccount: gain, disposalLossAccount: loss, depreciationCostCenter: cost1 },
+            {
+              disposalGainAccount: gain,
+              disposalLossAccount: loss,
+              depreciationCostCenter: cost1,
+            },
             'PUT',
           ),
         )
@@ -167,7 +204,12 @@ async function setup(
         w.admin,
         '/documents/asset/records',
         send({
-          values: { location: hall1, costCenter: cost1, calculateDepreciation: true, ...values },
+          values: {
+            location: hall1,
+            costCenter: cost1,
+            calculateDepreciation: true,
+            ...values,
+          },
           ...(books
             ? {
                 lines: {
@@ -176,7 +218,8 @@ async function setup(
                       values: {
                         ...book,
                         depreciationStartDate: `${LAST}-03-31`,
-                        expectedValueAfterUsefulLife: (num(values.netPurchaseAmount) * 10) / 100,
+                        expectedValueAfterUsefulLife:
+                          (num(values.netPurchaseAmount) * 10) / 100,
                       },
                     },
                   ],
@@ -220,40 +263,81 @@ async function setup(
       false,
     );
 
-    const { readSchedules } = await import('../../server/accounting/asset-schedule.js');
+    const { readSchedules } =
+      await import('../../server/accounting/asset-schedule.js');
     const bookRows = async (asset: string, count: number): Promise<void> => {
       const [live] = await readSchedules(db, asset, ['active']);
       for (const rowOf of live!.rows.slice(0, count))
-        ok(await call(w.admin, `/accounting/assets/${asset}/bookDepreciation`, send({ rowId: rowOf.id })));
+        ok(
+          await call(
+            w.admin,
+            `/accounting/assets/${asset}/bookDepreciation`,
+            send({ rowId: rowOf.id }),
+          ),
+        );
     };
     await bookRows(a, 3);
     await bookRows(b, 2);
     const adjusted = await call(
       w.admin,
       '/documents/assetValueAdjustment/records',
-      send({ values: { asset: a, date: `${LAST}-06-30`, newAssetValue: 90_500_000, differenceAccount: loss } }),
+      send({
+        values: {
+          asset: a,
+          date: `${LAST}-06-30`,
+          newAssetValue: 90_500_000,
+          differenceAccount: loss,
+        },
+      }),
     );
     ok(adjusted);
-    ok(await step(w, 'assetValueAdjustment', adjusted.body.data!.id as string, 'submit'));
-    ok(await call(w.admin, `/accounting/assets/${b}/scrap`, send({ date: `${LAST}-08-15` })));
+    ok(
+      await step(
+        w,
+        'assetValueAdjustment',
+        adjusted.body.data!.id as string,
+        'submit',
+      ),
+    );
+    ok(
+      await call(
+        w.admin,
+        `/accounting/assets/${b}/scrap`,
+        send({ date: `${LAST}-08-15` }),
+      ),
+    );
 
     const numbers: Record<string, string> = {};
     for (const [key, id] of Object.entries({ a, b, c }))
       numbers[key] = String(
-        (await db.query.selectFrom('assets').select(['number']).where('id', '=', id).executeTakeFirstOrThrow<Row>()).number,
+        (
+          await db.query
+            .selectFrom('assets')
+            .select(['number'])
+            .where('id', '=', id)
+            .executeTakeFirstOrThrow<Row>()
+        ).number,
       );
 
     const authz = app.container.resolve(authorizationToken);
     await authz.permissionSets.create({
       key: 'assetReportViewer',
       grants: [
-        { resource: { type: 'settings', id: 'accounting.reports' }, actions: [{ action: 'view' }] },
+        {
+          resource: { type: 'settings', id: 'accounting.reports' },
+          actions: [{ action: 'view' }],
+        },
       ] as never,
     });
     const username = `viewer${randomUUID().replaceAll('-', '').slice(0, 6)}`;
     const response = await w.admin.fetch(
       '/users',
-      send({ name: 'viewer', username, email: `${username}@example.test`, password: PASSWORD }),
+      send({
+        name: 'viewer',
+        username,
+        email: `${username}@example.test`,
+        password: PASSWORD,
+      }),
     );
     expect(response.status).toBe(201);
     const { data } = (await response.json()) as { data: { id: string } };
@@ -267,10 +351,16 @@ async function setup(
   return made;
 }
 
-test('the register lists the cards of the three, with the depreciation of the ledger and the revaluation', async ({ app, testApp }) => {
+test('the register lists the cards of the three, with the depreciation of the ledger and the revaluation', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
-  const result = await read(w, 'register', { status: '', costCenters: [d.cost1, d.cost2] });
+  const result = await read(w, 'register', {
+    status: '',
+    costCenters: [d.cost1, d.cost2],
+  });
   const rows = result.rows as Row[];
   const by = (id: string) => rows.find((row) => row.asset === id)!;
   expect(rows).toHaveLength(3);
@@ -296,7 +386,11 @@ test('the register lists the cards of the three, with the depreciation of the le
   });
   expect(result).toMatchObject({ count: 3, page: 1, pageCount: 1 });
   // The chart: the months from the first to the last purchase; the cards of one month add up.
-  const chart = result.chart as { labels: string[]; assetValue: number[]; depreciatedAmount: number[] };
+  const chart = result.chart as {
+    labels: string[];
+    assetValue: number[];
+    depreciatedAmount: number[];
+  };
   expect(chart.labels[0]).toBe(`${LAST}-01`);
   expect(chart.labels.at(-1)).toBe(`${LAST}-03`);
   expect(chart.assetValue[0]).toBe(10_000_000);
@@ -304,12 +398,17 @@ test('the register lists the cards of the three, with the depreciation of the le
   expect(chart.depreciatedAmount.at(-1)).toBe(6_967_742);
 });
 
-test('the register filters: status, category, cost centre, the existing assets, the period and the dates they are read by', async ({ app, testApp }) => {
+test('the register filters: status, category, cost centre, the existing assets, the period and the dates they are read by', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
   const both = [d.cost1, d.cost2];
   const ids = async (body: Row): Promise<string[]> =>
-    ((await read(w, 'register', { costCenters: both, ...body })).rows as Row[]).map((row) => String(row.asset)).sort();
+    ((await read(w, 'register', { costCenters: both, ...body })).rows as Row[])
+      .map((row) => String(row.asset))
+      .sort();
   expect(await ids({ status: 'inLocation' })).toEqual([d.a, d.c].sort());
   expect(await ids({ status: 'disposed' })).toEqual([d.b]);
   expect(await ids({ status: '', assetCategory: d.cat2 })).toEqual([d.c]);
@@ -329,7 +428,9 @@ test('the register filters: status, category, cost centre, the existing assets, 
   expect(num(marchA.depreciatedAmount)).toBe(1_500_000);
   expect(num(marchA.assetValue)).toBe(98_500_000);
   // B is scrapped after the end of the range: still worth its cost less March's depreciation.
-  expect(num(inMarch.find((row) => row.asset === d.b)!.assetValue)).toBe(30_000_000 - 450_000);
+  expect(num(inMarch.find((row) => row.asset === d.b)!.assetValue)).toBe(
+    30_000_000 - 450_000,
+  );
   // The same cards by the day they became available.
   const available = await read(w, 'register', {
     status: '',
@@ -341,33 +442,54 @@ test('the register filters: status, category, cost centre, the existing assets, 
   });
   expect((available.rows as Row[]).map((row) => row.asset)).toEqual([d.c]);
   // A fiscal year.
-  const year = (
-    await call(w.admin, '/accounting/reports/defaults')
-  ).body.data.fiscalYear as Row | null;
+  const year = (await call(w.admin, '/accounting/reports/defaults')).body.data
+    .fiscalYear as Row | null;
   if (year) {
-    const read1 = await read(w, 'register', { status: '', costCenters: both, filterBasedOn: 'fiscalYear' });
+    const read1 = await read(w, 'register', {
+      status: '',
+      costCenters: both,
+      filterBasedOn: 'fiscalYear',
+    });
     expect(read1.from).toBe(year.start);
     expect(read1.to).toBe(year.end);
   }
 });
 
-test('the register grouped by category and by location adds the cards of a group', async ({ app, testApp }) => {
+test('the register grouped by category and by location adds the cards of a group', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
-  const byCategory = await read(w, 'register', { status: '', costCenters: [d.cost1, d.cost2], groupBy: 'assetCategory' });
+  const byCategory = await read(w, 'register', {
+    status: '',
+    costCenters: [d.cost1, d.cost2],
+    groupBy: 'assetCategory',
+  });
   const groups = byCategory.rows as Row[];
   const one = groups.find((row) => row.assetCategory.id === d.cat1)!;
   expect(one).toMatchObject({ asset: null, assets: 2 });
   expect(num(one.netPurchaseAmount)).toBe(130_000_000);
   expect(num(one.depreciatedAmount)).toBe(6_967_742);
   expect(num(one.assetValue)).toBe(90_500_000);
-  expect(num(groups.find((row) => row.assetCategory.id === d.cat2)!.assetValue)).toBe(10_000_000);
+  expect(
+    num(groups.find((row) => row.assetCategory.id === d.cat2)!.assetValue),
+  ).toBe(10_000_000);
   expect(byCategory.chart).toBeNull();
-  const byLocation = await read(w, 'register', { status: '', costCenters: [d.cost1, d.cost2], groupBy: 'location' });
-  expect((byLocation.rows as Row[]).find((row) => row.location.id === d.hall2)).toMatchObject({ assets: 1 });
+  const byLocation = await read(w, 'register', {
+    status: '',
+    costCenters: [d.cost1, d.cost2],
+    groupBy: 'location',
+  });
+  expect(
+    (byLocation.rows as Row[]).find((row) => row.location.id === d.hall2),
+  ).toMatchObject({ assets: 1 });
 });
 
-test('the register is cut into pages and the total is of every page', async ({ app, testApp }) => {
+test('the register is cut into pages and the total is of every page', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
   const body = { status: '', costCenters: [d.cost1, d.cost2], limit: 2 };
@@ -382,7 +504,10 @@ test('the register is cut into pages and the total is of every page', async ({ a
   expect((await read(w, 'register', { ...body, page: 9 })).page).toBe(2);
 });
 
-test('the depreciation ledger runs the accumulated depreciation and the value after it, card by card', async ({ app, testApp }) => {
+test('the depreciation ledger runs the accumulated depreciation and the value after it, card by card', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
   const result = await read(w, 'depreciationLedger', {
@@ -392,38 +517,105 @@ test('the depreciation ledger runs the accumulated depreciation and the value af
   });
   const rows = result.rows as Row[];
   const of = (id: string) => rows.filter((row) => row.asset === id);
-  expect(of(d.a).map((row) => row.depreciationDate)).toEqual([`${LAST}-03-31`, `${LAST}-04-30`, `${LAST}-05-31`]);
-  expect(of(d.a).map((row) => num(row.accumulatedDepreciationAmount))).toEqual([1_500_000, 3_000_000, 4_500_000]);
-  expect(of(d.a).map((row) => num(row.openingAccumulatedDepreciation))).toEqual([0, 1_500_000, 3_000_000]);
+  expect(of(d.a).map((row) => row.depreciationDate)).toEqual([
+    `${LAST}-03-31`,
+    `${LAST}-04-30`,
+    `${LAST}-05-31`,
+  ]);
+  expect(of(d.a).map((row) => num(row.accumulatedDepreciationAmount))).toEqual([
+    1_500_000, 3_000_000, 4_500_000,
+  ]);
+  expect(of(d.a).map((row) => num(row.openingAccumulatedDepreciation))).toEqual(
+    [0, 1_500_000, 3_000_000],
+  );
   // The revaluation of 30 June is after the last of the three: the value is the cost less what was depreciated.
-  expect(of(d.a).map((row) => num(row.valueAfterDepreciation))).toEqual([98_500_000, 97_000_000, 95_500_000]);
-  expect(of(d.b).map((row) => num(row.accumulatedDepreciationAmount))).toEqual([450_000, 900_000, 1_350_000, 1_800_000, 2_250_000, 2_467_742]);
+  expect(of(d.a).map((row) => num(row.valueAfterDepreciation))).toEqual([
+    98_500_000, 97_000_000, 95_500_000,
+  ]);
+  expect(of(d.b).map((row) => num(row.accumulatedDepreciationAmount))).toEqual([
+    450_000, 900_000, 1_350_000, 1_800_000, 2_250_000, 2_467_742,
+  ]);
   // The scrap entry of the card is not a cost adjustment.
-  expect(num(of(d.b).at(-1)!.valueAfterDepreciation)).toBe(30_000_000 - 2_467_742);
-  expect(of(d.a)[0]).toMatchObject({ number: d.numbers.a, status: 'partiallyDepreciated', depreciationEntry: expect.objectContaining({ id: expect.any(String) }) });
+  expect(num(of(d.b).at(-1)!.valueAfterDepreciation)).toBe(
+    30_000_000 - 2_467_742,
+  );
+  expect(of(d.a)[0]).toMatchObject({
+    number: d.numbers.a,
+    status: 'partiallyDepreciated',
+    depreciationEntry: expect.objectContaining({ id: expect.any(String) }),
+  });
   expect(of(d.a)[0]!.assetCategory).toMatchObject({ id: d.cat1 });
   expect(result.total).toEqual({ depreciationAmount: 4_500_000 + 2_467_742 });
   expect(result.count).toBe(9);
   // A period that opens in April starts from what was depreciated before it.
-  const april = (await read(w, 'depreciationLedger', { from: `${LAST}-04-01`, to: `${LAST}-12-31`, asset: d.a })).rows as Row[];
-  expect(april.map((row) => num(row.openingAccumulatedDepreciation))).toEqual([1_500_000, 3_000_000]);
-  expect(april.map((row) => num(row.accumulatedDepreciationAmount))).toEqual([3_000_000, 4_500_000]);
+  const april = (
+    await read(w, 'depreciationLedger', {
+      from: `${LAST}-04-01`,
+      to: `${LAST}-12-31`,
+      asset: d.a,
+    })
+  ).rows as Row[];
+  expect(april.map((row) => num(row.openingAccumulatedDepreciation))).toEqual([
+    1_500_000, 3_000_000,
+  ]);
+  expect(april.map((row) => num(row.accumulatedDepreciationAmount))).toEqual([
+    3_000_000, 4_500_000,
+  ]);
   // After the revaluation the value of a later row counts it.
-  const later = await read(w, 'depreciationLedger', { from: `${LAST}-01-01`, to: `${LAST}-12-31`, asset: d.a });
+  const later = await read(w, 'depreciationLedger', {
+    from: `${LAST}-01-01`,
+    to: `${LAST}-12-31`,
+    asset: d.a,
+  });
   expect((later.rows as Row[]).length).toBe(3);
   // Filters: the category, the cost centre (as given, no branch), nothing in the range.
-  expect(((await read(w, 'depreciationLedger', { from: `${LAST}-01-01`, to: `${LAST}-12-31`, assetCategory: d.cat2 })).rows as Row[])).toEqual([]);
-  expect((await read(w, 'depreciationLedger', { from: `${LAST}-01-01`, to: `${LAST}-12-31`, costCenters: [d.cost2] })).count).toBe(0);
-  expect((await read(w, 'depreciationLedger', { from: `${YEAR + 5}-01-01`, to: `${YEAR + 5}-12-31` })).count).toBe(0);
-  const paged = await read(w, 'depreciationLedger', { from: `${LAST}-01-01`, to: `${LAST}-12-31`, costCenters: [d.cost1], limit: 5, page: 2 });
+  expect(
+    (
+      await read(w, 'depreciationLedger', {
+        from: `${LAST}-01-01`,
+        to: `${LAST}-12-31`,
+        assetCategory: d.cat2,
+      })
+    ).rows as Row[],
+  ).toEqual([]);
+  expect(
+    (
+      await read(w, 'depreciationLedger', {
+        from: `${LAST}-01-01`,
+        to: `${LAST}-12-31`,
+        costCenters: [d.cost2],
+      })
+    ).count,
+  ).toBe(0);
+  expect(
+    (
+      await read(w, 'depreciationLedger', {
+        from: `${YEAR + 5}-01-01`,
+        to: `${YEAR + 5}-12-31`,
+      })
+    ).count,
+  ).toBe(0);
+  const paged = await read(w, 'depreciationLedger', {
+    from: `${LAST}-01-01`,
+    to: `${LAST}-12-31`,
+    costCenters: [d.cost1],
+    limit: 5,
+    page: 2,
+  });
   expect(paged).toMatchObject({ page: 2, pageCount: 2, count: 9 });
   expect((paged.rows as Row[]).length).toBe(4);
 });
 
-test('depreciations and balances by category: the value and the accumulated depreciation at both ends of the year', async ({ app, testApp }) => {
+test('depreciations and balances by category: the value and the accumulated depreciation at both ends of the year', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
-  const result = await read(w, 'balances', { from: `${LAST}-01-01`, to: `${LAST}-12-31` });
+  const result = await read(w, 'balances', {
+    from: `${LAST}-01-01`,
+    to: `${LAST}-12-31`,
+  });
   expect(result.dayBeforeFrom).toBe(`${LAST - 1}-12-31`);
   const rows = result.rows as Row[];
   const one = rows.find((row) => (row.assetCategory as Row).id === d.cat1)!;
@@ -455,15 +647,31 @@ test('depreciations and balances by category: the value and the accumulated depr
     netAssetValueAsOnToDate: 10_000_000,
   });
   // The net value at the end is what the register says of the three cards.
-  expect(result.total).toMatchObject({ valueAsOnToDate: 107_000_000 - 0, netAssetValueAsOnToDate: 100_500_000 });
+  expect(result.total).toMatchObject({
+    valueAsOnToDate: 107_000_000 - 0,
+    netAssetValueAsOnToDate: 100_500_000,
+  });
   const total = result.total as Row;
-  expect(num(total.valueAsOnFromDate) + num(total.valueOfNewPurchase) - num(total.valueOfScrappedAsset) + num(total.adjustmentDuringPeriod)).toBe(num(total.valueAsOnToDate));
+  expect(
+    num(total.valueAsOnFromDate) +
+      num(total.valueOfNewPurchase) -
+      num(total.valueOfScrappedAsset) +
+      num(total.adjustmentDuringPeriod),
+  ).toBe(num(total.valueAsOnToDate));
 });
 
-test('depreciations and balances by card, and a year after the disposal', async ({ app, testApp }) => {
+test('depreciations and balances by card, and a year after the disposal', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
-  const result = await read(w, 'balances', { from: `${LAST}-01-01`, to: `${LAST}-12-31`, groupBy: 'asset', assetCategory: d.cat2 });
+  const result = await read(w, 'balances', {
+    from: `${LAST}-01-01`,
+    to: `${LAST}-12-31`,
+    groupBy: 'asset',
+    assetCategory: d.cat2,
+  });
   // `assetCategory` is the filter of the category grouping, so every card is still listed by card.
   const cards = result.rows as Row[];
   const of = (id: string) => cards.find((row) => row.asset === id)!;
@@ -486,9 +694,22 @@ test('depreciations and balances by card, and a year after the disposal', async 
     accumulatedDepreciationAsOnToDate: 0,
     netAssetValueAsOnToDate: 0,
   });
-  expect((await read(w, 'balances', { from: `${LAST}-01-01`, to: `${LAST}-12-31`, groupBy: 'asset', asset: d.c })).rows).toHaveLength(1);
+  expect(
+    (
+      await read(w, 'balances', {
+        from: `${LAST}-01-01`,
+        to: `${LAST}-12-31`,
+        groupBy: 'asset',
+        asset: d.c,
+      })
+    ).rows,
+  ).toHaveLength(1);
   // The year after: A opens with the cost less the revaluation, B has left.
-  const next = await read(w, 'balances', { from: `${YEAR}-01-01`, to: `${YEAR}-12-31`, groupBy: 'asset' });
+  const next = await read(w, 'balances', {
+    from: `${YEAR}-01-01`,
+    to: `${YEAR}-12-31`,
+    groupBy: 'asset',
+  });
   const nextA = (next.rows as Row[]).find((row) => row.asset === d.a)!;
   expect(nextA).toMatchObject({
     valueAsOnFromDate: 95_000_000,
@@ -499,16 +720,28 @@ test('depreciations and balances by card, and a year after the disposal', async 
     accumulatedDepreciationAsOnToDate: 4_500_000,
   });
   const nextB = (next.rows as Row[]).find((row) => row.asset === d.b)!;
-  expect(nextB).toMatchObject({ valueAsOnFromDate: 0, valueAsOnToDate: 0, accumulatedDepreciationAsOnFromDate: 0 });
+  expect(nextB).toMatchObject({
+    valueAsOnFromDate: 0,
+    valueAsOnToDate: 0,
+    accumulatedDepreciationAsOnFromDate: 0,
+  });
   // No dates: the fiscal year that holds today.
   const today = await read(w, 'balances', { groupBy: 'asset' });
   expect(today.from).toBe(`${YEAR}-01-01`);
-  const paged = await read(w, 'balances', { from: `${LAST}-01-01`, to: `${LAST}-12-31`, groupBy: 'asset', limit: 1 });
+  const paged = await read(w, 'balances', {
+    from: `${LAST}-01-01`,
+    to: `${LAST}-12-31`,
+    groupBy: 'asset',
+    limit: 1,
+  });
   expect((paged.rows as Row[]).length).toBe(1);
   expect(paged.count).toBeGreaterThanOrEqual(3);
 });
 
-test('the routes: 401 without a session, 403 without the reports view, 200 with it, and a bad body is 400', async ({ app, testApp }) => {
+test('the routes: 401 without a session, 403 without the reports view, 200 with it, and a bad body is 400', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
   const bodies: Record<string, unknown> = {
@@ -518,28 +751,45 @@ test('the routes: 401 without a session, 403 without the reports view, 200 with 
   };
   for (const [url, body] of Object.entries(bodies)) {
     const none = await testApp.fetch(
-      new Request(`http://localhost${testApp.publicBasePath}/api${BASE}/${url}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin: 'http://localhost' },
-        body: JSON.stringify(body),
-      }),
+      new Request(
+        `http://localhost${testApp.publicBasePath}/api${BASE}/${url}`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'http://localhost',
+          },
+          body: JSON.stringify(body),
+        },
+      ),
     );
     expect({ url, status: none.status }).toEqual({ url, status: 401 });
     const denied = await post(w, url, body, w.stranger);
-    expect({ url, status: denied.status, reason: denied.body.error?.reason }).toEqual({
+    expect({
+      url,
+      status: denied.status,
+      reason: denied.body.error?.reason,
+    }).toEqual({
       url,
       status: 403,
       reason: 'ACCOUNTING_REPORTS_FORBIDDEN',
     });
-    expect({ url, status: (await post(w, url, body, d.viewer)).status }).toEqual({ url, status: 200 });
+    expect({
+      url,
+      status: (await post(w, url, body, d.viewer)).status,
+    }).toEqual({ url, status: 200 });
   }
-  expect((await post(w, 'depreciationLedger', { from: 'x', to: 'y' })).status).toBe(400);
+  expect(
+    (await post(w, 'depreciationLedger', { from: 'x', to: 'y' })).status,
+  ).toBe(400);
   expect((await post(w, 'register', { nothing: true })).status).toBe(400);
   void anonymous;
 });
 
 // On PostgreSQL the migration `202611302100_accounting_asset_reports_indexes` makes the partial index the three reports read the ledger by.
-test('on PostgreSQL the ledger lines of a card are read through the partial index of the migration', async ({ app }) => {
+test('on PostgreSQL the ledger lines of a card are read through the partial index of the migration', async ({
+  app,
+}) => {
   const connection = connectionOf(app);
   if (connection.dialect !== 'postgres') return;
   const knex = await connection.client<import('knex').Knex>();
@@ -547,7 +797,9 @@ test('on PostgreSQL the ledger lines of a card are read through the partial inde
     "SELECT indexdef FROM pg_indexes WHERE tablename = 'gl_entries' AND indexname = 'gle_asset_card'",
   );
   expect(found.rows).toHaveLength(1);
-  expect(found.rows[0]!.indexdef).toContain("against_voucher_type)::text = 'asset'");
+  expect(found.rows[0]!.indexdef).toContain(
+    "against_voucher_type)::text = 'asset'",
+  );
 });
 
 /** The Excel file of a report, started through the export route and read back: its lines as text and numbers. */
@@ -563,7 +815,10 @@ async function fileOf(w: World, body: Row): Promise<ExcelJS.Worksheet> {
   for (;;) {
     const task = (await call(w.admin, `/excel/tasks/${id}`)).body.data as Row;
     if (!['queued', 'running'].includes(String(task.status))) {
-      expect({ status: task.status, error: task.error ?? task.errorMessage }).toEqual({
+      expect({
+        status: task.status,
+        error: task.error ?? task.errorMessage,
+      }).toEqual({
         status: 'completed',
         error: undefined,
       });
@@ -574,49 +829,108 @@ async function fileOf(w: World, body: Row): Promise<ExcelJS.Worksheet> {
   }
   const file = await w.admin.fetch(`/excel/tasks/${id}/file`);
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(Buffer.from(await file.arrayBuffer()) as unknown as ExcelJS.Buffer);
+  await workbook.xlsx.load(
+    Buffer.from(await file.arrayBuffer()) as unknown as ExcelJS.Buffer,
+  );
   return workbook.worksheets[0]!;
 }
-const cell = (sheet: ExcelJS.Worksheet, row: number, column: string): unknown => {
-  const titles = (sheet.getRow(1).values as unknown[]).slice(1).map(String);
+/** The row of the column titles: the company's head, the title and the period stand above it. */
+const headerOf = (sheet: ExcelJS.Worksheet, column: string): number => {
+  for (let row = 1; row <= sheet.rowCount; row += 1)
+    if (
+      (sheet.getRow(row).values as unknown[]).some((value) => value === column)
+    )
+      return row;
+  throw new Error(`No column "${column}" in the file.`);
+};
+const cell = (
+  sheet: ExcelJS.Worksheet,
+  row: number,
+  column: string,
+): unknown => {
+  const titles = (sheet.getRow(headerOf(sheet, column)).values as unknown[])
+    .slice(1)
+    .map(String);
   return sheet.getRow(row).getCell(titles.indexOf(column) + 1).value;
 };
+/** The rows of the table of `column`: from the one under the titles to the total, the signatures left out. */
+const bodyOf = (
+  sheet: ExcelJS.Worksheet,
+  column: string,
+): { rows: number[]; total: number } => {
+  const rows: number[] = [];
+  for (let row = headerOf(sheet, column) + 1; row <= sheet.rowCount; row += 1) {
+    if (
+      (sheet.getRow(row).values as unknown[]).some((value) => value === 'Total')
+    )
+      return { rows, total: row };
+    rows.push(row);
+  }
+  throw new Error('The table has no total row.');
+};
 
-test('the files of the three asset reports hold the figures of their screens: numbers, dates as dates, a total row', async ({ app, testApp }) => {
+test('the files of the three asset reports hold the figures of their screens: numbers, dates as dates, a total row', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const d = await setup(w, app, testApp);
   // The register: a row for each card with the figures as numbers, then the total of the three.
-  const register = await fileOf(w, { report: 'assetRegister', filters: { status: '', costCenters: [d.cost1, d.cost2] } });
-  expect(register.rowCount).toBe(1 + 3 + 1);
+  const register = await fileOf(w, {
+    report: 'assetRegister',
+    filters: { status: '', costCenters: [d.cost1, d.cost2] },
+  });
+  const cards = bodyOf(register, 'Asset no.');
+  expect(cards.rows).toHaveLength(3);
   const byNumber = (number: string): number =>
-    [2, 3, 4].find((row) => cell(register, row, 'Asset no.') === number)!;
+    cards.rows.find((row) => cell(register, row, 'Asset no.') === number)!;
   const rowA = byNumber(d.numbers.a!);
   expect(cell(register, rowA, 'Net purchase amount')).toBe(100_000_000);
   expect(cell(register, rowA, 'Asset value')).toBe(90_500_000);
   expect(cell(register, rowA, 'Purchase date')).toBeInstanceOf(Date);
-  expect(typeof cell(register, rowA, 'Depreciated in the period')).toBe('number');
-  expect(cell(register, 5, 'Asset name')).toBe('Total');
-  expect(cell(register, 5, 'Net purchase amount')).toBe(142_000_000);
-  expect(cell(register, 5, 'Depreciated in the period')).toBe(6_967_742);
+  expect(typeof cell(register, rowA, 'Depreciated in the period')).toBe(
+    'number',
+  );
+  expect(cell(register, cards.total, 'Asset name')).toBe('Total');
+  expect(cell(register, cards.total, 'Net purchase amount')).toBe(142_000_000);
+  expect(cell(register, cards.total, 'Depreciated in the period')).toBe(
+    6_967_742,
+  );
   // No id and no ISO day anywhere in the file.
   const text = JSON.stringify(register.getSheetValues());
-  expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu);
+  expect(text).not.toMatch(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu,
+  );
 
   // The depreciation ledger: nine entries and the total depreciation.
   const ledger = await fileOf(w, {
     report: 'assetDepreciationLedger',
-    filters: { from: `${LAST}-01-01`, to: `${LAST}-12-31`, costCenters: [d.cost1] },
+    filters: {
+      from: `${LAST}-01-01`,
+      to: `${LAST}-12-31`,
+      costCenters: [d.cost1],
+    },
   });
-  expect(ledger.rowCount).toBe(1 + 9 + 1);
-  expect(cell(ledger, 2, 'Depreciation date')).toBeInstanceOf(Date);
-  expect(cell(ledger, ledger.rowCount, 'Depreciation')).toBe(4_500_000 + 2_467_742);
+  const entries = bodyOf(ledger, 'Depreciation date');
+  expect(entries.rows).toHaveLength(9);
+  expect(cell(ledger, entries.rows[0]!, 'Depreciation date')).toBeInstanceOf(
+    Date,
+  );
+  expect(cell(ledger, entries.total, 'Depreciation')).toBe(
+    4_500_000 + 2_467_742,
+  );
 
   // The balances by category: the two categories and the total of the year.
   const balances = await fileOf(w, {
     report: 'assetBalances',
     filters: { from: `${LAST}-01-01`, to: `${LAST}-12-31` },
   });
-  expect(cell(balances, balances.rowCount, 'Asset category')).toBe('Total');
-  expect(cell(balances, balances.rowCount, 'Value at end')).toBe(95_000_000 + 12_000_000);
-  expect(cell(balances, balances.rowCount, 'Depreciation in the period')).toBe(6_967_742);
+  const categories = bodyOf(balances, 'Asset category');
+  expect(cell(balances, categories.total, 'Asset category')).toBe('Total');
+  expect(cell(balances, categories.total, 'Value at end')).toBe(
+    95_000_000 + 12_000_000,
+  );
+  expect(cell(balances, categories.total, 'Depreciation in the period')).toBe(
+    6_967_742,
+  );
 });

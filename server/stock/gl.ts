@@ -4,14 +4,30 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
-import { GL_TABLE, glRow, insertGl, liveGlOf, markGlCancelled, newId, type GlRow } from '../accounting/ledger-sql.js';
+import { dateText } from '../accounting/records.js';
+import {
+  GL_TABLE,
+  glRow,
+  insertGl,
+  liveGlOf,
+  markGlCancelled,
+  newId,
+  type GlRow,
+} from '../accounting/ledger-sql.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import type { PostingLine } from '../accounting/posting-types.js';
 import type { PostingRequest, PostingService } from '../accounting/posting.js';
 import { stockKindOf, type StockKind } from './methods.js';
 import { readStockContext, type StockContext } from './context.js';
 import { stockError } from './errors.js';
-import { sleRowOf, LEDGER_TABLE, type SleRow, type StockLedgerService, type StockVoucher } from './ledger.js';
+import {
+  isValueRow,
+  sleRowOf,
+  LEDGER_TABLE,
+  type SleRow,
+  type StockLedgerService,
+  type StockVoucher,
+} from './ledger.js';
 
 /**
  * The accounting of stock (docs/design/kho-fields/k1-loi.md 5 and 6; ERPNext `BaseStockGLComposer.compose`,
@@ -47,13 +63,19 @@ export interface StockGlComposer {
     voucher: { readonly type: string; readonly id: string },
     row: SleRow,
     amount: number,
-  ): Promise<readonly { account: string; amount: number; costCenter: string | null }[] | null>;
+  ): Promise<
+    | readonly { account: string; amount: number; costCenter: string | null }[]
+    | null
+  >;
 }
 
 const composers = new Map<string, StockGlComposer>();
 
 /** Registers how a voucher type chooses the other side of its stock entries. Returns the way back. */
-export function useStockGlComposer(type: string, composer: StockGlComposer): () => void {
+export function useStockGlComposer(
+  type: string,
+  composer: StockGlComposer,
+): () => void {
   composers.set(type, composer);
   return () => {
     if (composers.get(type) === composer) composers.delete(type);
@@ -90,43 +112,49 @@ export class InventoryAccounts {
     return found;
   }
 
-  private async find(itemCode: string, warehouse: string): Promise<string | null> {
+  private async find(
+    itemCode: string,
+    warehouse: string,
+  ): Promise<string | null> {
     if (this.context.company.itemWiseAccounts) {
-      const own = (await this.knex('item_default_rows')
+      const own = await this.knex('item_default_rows')
         .where('document_id', itemCode)
         .whereNotNull('default_inventory_account')
         .orderBy('sort')
-        .first('default_inventory_account'));
+        .first('default_inventory_account');
       if (own) return own.default_inventory_account;
-      const item = (await this.knex('items').where('id', itemCode).first('item_group'));
+      const item = await this.knex('items')
+        .where('id', itemCode)
+        .first('item_group');
       if (item?.item_group) {
-        const group = (await this.knex('item_group_default_rows')
+        const group = await this.knex('item_group_default_rows')
           .where('document_id', item.item_group)
           .whereNotNull('default_inventory_account')
           .orderBy('sort')
-          .first('default_inventory_account'));
+          .first('default_inventory_account');
         if (group) return group.default_inventory_account;
       }
     }
-    const house = (await this.knex('warehouses')
+    const house = await this.knex('warehouses')
       .where('id', warehouse)
-      .first('account', 'lft', 'rgt'));
+      .first('account', 'lft', 'rgt');
     if (house?.account) return house.account;
     if (house) {
-      const ancestor = (await this.knex('warehouses')
+      const ancestor = await this.knex('warehouses')
         .where('lft', '<', numberOf(house.lft))
         .andWhere('rgt', '>', numberOf(house.rgt))
         .whereNotNull('account')
         .orderBy('lft', 'desc')
-        .first('account'));
+        .first('account');
       if (ancestor) return ancestor.account;
     }
-    if (this.context.company.defaultInventoryAccount) return this.context.company.defaultInventoryAccount;
+    if (this.context.company.defaultInventoryAccount)
+      return this.context.company.defaultInventoryAccount;
     if (this.single === undefined) {
-      const rows = (await this.knex('accounts')
+      const rows = await this.knex('accounts')
         .where({ account_type: 'stock', is_group: false, active: true })
         .limit(2)
-        .select('id'));
+        .select('id');
       this.single = rows.length === 1 ? String(rows[0].id) : null;
     }
     return this.single ?? null;
@@ -149,7 +177,9 @@ export async function stockKindOfItem(
   } catch {
     return 'goods';
   }
-  const row = (await knex('accounts').where('id', account).first('account_number'));
+  const row = await knex('accounts')
+    .where('id', account)
+    .first('account_number');
   return stockKindOf(row?.account_number);
 }
 
@@ -160,7 +190,11 @@ export async function liveRowsOf(
   voucherId: string,
 ): Promise<SleRow[]> {
   const rows = (await knex(LEDGER_TABLE)
-    .where({ voucher_type: voucherType, voucher_no: voucherId, is_cancelled: false })
+    .where({
+      voucher_type: voucherType,
+      voucher_no: voucherId,
+      is_cancelled: false,
+    })
     .orderBy('posting_datetime')
     .orderBy('seq')) as Record<string, unknown>[];
   return rows.map(sleRowOf);
@@ -185,18 +219,28 @@ export async function buildStockGl(
   const rows = await liveRowsOf(knex, voucher.type, voucher.id);
   const composer = composers.get(voucher.type);
   const accounts = new InventoryAccounts(knex, ctx);
-  const purchases = periodic && ctx.company.framework === 'tt133' ? await purchasesAccounts(knex) : null;
-  const company = (await knex('companies').where('id', 'main').first('cost_center'));
+  const purchases =
+    periodic && ctx.company.framework === 'tt133'
+      ? await purchasesAccounts(knex)
+      : null;
+  const company = await knex('companies')
+    .where('id', 'main')
+    .first('cost_center');
   const lines: StockGlLine[] = [];
   for (const row of rows) {
+    // A row of value alone is entered by the voucher that changes the value (its own `build`, from `spreadValueChange`).
+    if (isValueRow(row)) continue;
     const diff = roundTo(row.stockValueDifference, ctx.precision.money);
     if (!diff) continue;
     if (periodic && diff < 0) continue;
     const realStock = await accounts.of(row.itemCode, row.warehouse);
     // TT133 Điều 60: the cost of what is bought goes to 611 "Mua hàng" (finished goods, which the circular enters at 632, Điều 62).
-    const stock = purchases ? purchases.of(await accountNumberOf(knex, realStock), realStock) : realStock;
+    const stock = purchases
+      ? purchases.of(await accountNumberOf(knex, realStock), realStock)
+      : realStock;
     const counter =
-      (await composer?.counterAccount?.(tx, voucher, row)) ?? ctx.company.stockAdjustmentAccount;
+      (await composer?.counterAccount?.(tx, voucher, row)) ??
+      ctx.company.stockAdjustmentAccount;
     if (!counter)
       throw stockError(
         'ACCOUNTING_STOCK_ACCOUNT_MISSING',
@@ -204,7 +248,10 @@ export async function buildStockGl(
         'stockAdjustmentAccount',
       );
     if (counter === stock) continue;
-    const costCenter = (await composer?.costCenter?.(tx, voucher, row)) ?? company?.cost_center ?? null;
+    const costCenter =
+      (await composer?.costCenter?.(tx, voucher, row)) ??
+      company?.cost_center ??
+      null;
     const amount = Math.abs(diff);
     const increases = diff > 0;
     lines.push({
@@ -216,9 +263,12 @@ export async function buildStockGl(
       // 611 and 632 are accounts of profit and loss: they take the cost center a balance sheet account does not.
       costCenter: purchases ? costCenter : null,
     });
-    const parts = (await composer?.counterParts?.(tx, voucher, row, amount)) ?? [
-      { account: counter, amount, costCenter },
-    ];
+    const parts = (await composer?.counterParts?.(
+      tx,
+      voucher,
+      row,
+      amount,
+    )) ?? [{ account: counter, amount, costCenter }];
     for (const part of parts)
       lines.push({
         account: part.account,
@@ -235,21 +285,32 @@ export async function buildStockGl(
 const STOCK_ENTRY_TYPE_KEY = 'stockEntry';
 
 /** Whether a voucher is the receipt of a stock entry (the only entry a company that counts at the end of the period writes in the period). */
-async function isPurchaseReceipt(knex: Knex, voucher: { readonly type: string; readonly id: string }): Promise<boolean> {
+async function isPurchaseReceipt(
+  knex: Knex,
+  voucher: { readonly type: string; readonly id: string },
+): Promise<boolean> {
+  // A goods receipt of Mua hàng is a purchase by its type.
+  if (voucher.type === 'purchaseReceipt') return true;
   if (voucher.type !== STOCK_ENTRY_TYPE_KEY) return false;
-  const header = (await knex('stock_entries').where({ id: voucher.id }).first('purpose'));
+  const header = await knex('stock_entries')
+    .where({ id: voucher.id })
+    .first('purpose');
   return header?.purpose === 'materialReceipt';
 }
 
-async function accountNumberOf(knex: Knex, id: string): Promise<string> {
-  const row = (await knex('accounts').where({ id }).first('account_number'));
+export async function accountNumberOf(knex: Knex, id: string): Promise<string> {
+  const row = await knex('accounts').where({ id }).first('account_number');
   return row?.account_number ?? '';
 }
 
 /** The accounts TT133 enters a purchase at: 611 for what the circular keeps in 152, 153, 156 (and the rest), 632 for finished goods (155). */
-async function purchasesAccounts(knex: Knex): Promise<{ of: (number: string, stock: string) => string }> {
+export async function purchasesAccounts(
+  knex: Knex,
+): Promise<{ of: (number: string, stock: string) => string }> {
   const find = async (number: string): Promise<string | null> => {
-    const row = (await knex('accounts').where({ account_number: number, is_group: false }).first('id'));
+    const row = await knex('accounts')
+      .where({ account_number: number, is_group: false })
+      .first('id');
     return row?.id ?? null;
   };
   const buying = await find('611');
@@ -306,20 +367,37 @@ export const toPostingLines = (lines: readonly StockGlLine[]): PostingLine[] =>
     costCenter: line.costCenter,
   }));
 
-const sum = (rows: readonly { debit: unknown; credit: unknown }[], places: number): [number, number] => [
-  roundTo(rows.reduce((total, row) => total + numberOf(row.debit), 0), places),
-  roundTo(rows.reduce((total, row) => total + numberOf(row.credit), 0), places),
+const sum = (
+  rows: readonly { debit: unknown; credit: unknown }[],
+  places: number,
+): [number, number] => [
+  roundTo(
+    rows.reduce((total, row) => total + numberOf(row.debit), 0),
+    places,
+  ),
+  roundTo(
+    rows.reduce((total, row) => total + numberOf(row.credit), 0),
+    places,
+  ),
 ];
 
 /** `[account, voucherDetailNo]` → net debit minus credit, to the precision of the money. */
 function netOf(
-  rows: readonly { account: string; voucherDetailNo: string | null; debit: unknown; credit: unknown }[],
+  rows: readonly {
+    account: string;
+    voucherDetailNo: string | null;
+    debit: unknown;
+    credit: unknown;
+  }[],
   places: number,
 ): Map<string, number> {
   const net = new Map<string, number>();
   for (const row of rows) {
     const key = `${row.account}\u0000${row.voucherDetailNo ?? ''}`;
-    net.set(key, (net.get(key) ?? 0) + numberOf(row.debit) - numberOf(row.credit));
+    net.set(
+      key,
+      (net.get(key) ?? 0) + numberOf(row.debit) - numberOf(row.credit),
+    );
   }
   for (const [key, value] of net) net.set(key, roundTo(value, places));
   return net;
@@ -339,6 +417,14 @@ export async function rewriteStockGl(
   const context = await readStockContext(tx);
   const live = await liveGlOf(tx, voucher.type, voucher.id, true);
   if (!live.length) return false;
+  const rows = await liveRowsOf(
+    await tx.client<Knex>(),
+    voucher.type,
+    voucher.id,
+  );
+  // A voucher that changed the value of stock has entries of its own (a payable, a tax): only what the ledger cannot hold is added.
+  if (rows.some(isValueRow))
+    return settleValueGap(tx, context, rows, live, options);
   const expected = await buildStockGl(tx, voucher, context);
   const places = context.precision.money;
   const have = netOf(
@@ -353,11 +439,16 @@ export async function rewriteStockGl(
   const want = netOf(expected, places);
   const same =
     have.size === want.size &&
-    [...want].every(([key, value]) => Math.abs((have.get(key) ?? NaN) - value) < 1e-9);
+    [...want].every(
+      ([key, value]) => Math.abs((have.get(key) ?? NaN) - value) < 1e-9,
+    );
   if (same) return false;
   const first = live[0];
   const immutable = options.immutable === true;
-  const day = immutable && options.today ? options.today : String(first.posting_date).slice(0, 10);
+  const day =
+    immutable && options.today
+      ? options.today
+      : (dateText(first.posting_date) ?? '');
   const createdAt = new Date();
   if (!immutable) await markGlCancelled(tx, voucher.type, voucher.id);
   const reversal = live.map((row, index) => ({
@@ -369,29 +460,173 @@ export async function rewriteStockGl(
     sort: index,
     created_at: createdAt,
   }));
-  const template = first;
-  const fresh = expected.map((line, index) => ({
-    ...(template),
-    id: newId(),
-    account: line.account,
-    debit: line.debit,
-    credit: line.credit,
-    debit_in_account_currency: line.debit,
-    credit_in_account_currency: line.credit,
-    debit_in_transaction_currency: line.debit,
-    credit_in_transaction_currency: line.credit,
-    against: line.against,
-    voucher_detail_no: line.voucherDetailNo,
-    cost_center: line.costCenter,
-    party_type: null,
-    party: null,
-    posting_date: day,
-    is_cancelled: false,
-    remarks: null,
-    sort: reversal.length + index,
-    created_at: createdAt,
-  }));
+  // A line keeps what the line it replaces said besides its amounts: the party of a payable line (a goods receipt's
+  // 331), what it pays, and the currency of the debt with its rate.
+  const before = new Map(
+    live.map((row) => [
+      `${String(row.account)}\u0000${String(row.voucher_detail_no ?? '')}`,
+      row,
+    ]),
+  );
+  const fresh = expected.map((line, index) => {
+    const old = before.get(
+      `${line.account}\u0000${line.voucherDetailNo ?? ''}`,
+    );
+    const rate = Number(old?.transaction_exchange_rate) || 1;
+    return {
+      ...(old ?? first),
+      id: newId(),
+      account: line.account,
+      debit: line.debit,
+      credit: line.credit,
+      debit_in_account_currency: line.debit,
+      credit_in_account_currency: line.credit,
+      debit_in_transaction_currency:
+        rate === 1 ? line.debit : roundTo(line.debit / rate, places),
+      credit_in_transaction_currency:
+        rate === 1 ? line.credit : roundTo(line.credit / rate, places),
+      against: line.against,
+      voucher_detail_no: line.voucherDetailNo,
+      cost_center: line.costCenter,
+      party_type: old?.party_type ?? null,
+      party: old?.party ?? null,
+      posting_date: day,
+      is_cancelled: false,
+      remarks: null,
+      sort: reversal.length + index,
+      created_at: createdAt,
+    };
+  });
   await insertGl(tx, [...reversal, ...fresh]);
+  return true;
+}
+
+const GAP = 'gap:';
+
+/**
+ * A value row asked to add an amount; after a voucher dated before it, the stock may no longer hold all of it (`stockValueDifference`
+ * is less). The books were entered with the amount asked, so the part the ledger does not hold moves to account 632 (and back when a
+ * later run of the ledger holds it again). Entries are only added, each under `gap:<row>`, until their net is what the ledger says;
+ * cancelling the voucher reverses them with the rest.
+ */
+async function settleValueGap(
+  tx: DatabaseConnection,
+  context: StockContext,
+  rows: readonly SleRow[],
+  live: readonly GlRow[],
+  options: { readonly immutable?: boolean; readonly today?: string },
+): Promise<boolean> {
+  if (!context.company.perpetual) return false;
+  const places = context.precision.money;
+  const knex = await tx.client<Knex>();
+  const accounts = new InventoryAccounts(knex, context);
+  const cost = await knex('accounts')
+    .where({ account_number: '632', is_group: false })
+    .first('id');
+  const expense: string | null =
+    cost?.id ?? context.company.stockAdjustmentAccount;
+  const company = await knex('companies')
+    .where('id', 'main')
+    .first('cost_center');
+  const want: StockGlLine[] = [];
+  for (const row of rows) {
+    if (!isValueRow(row)) continue;
+    const gap = roundTo(
+      (row.valueAdjustment as number) - row.stockValueDifference,
+      places,
+    );
+    if (!gap) continue;
+    const stock = await accounts.of(row.itemCode, row.warehouse);
+    if (!expense)
+      throw stockError(
+        'ACCOUNTING_STOCK_ACCOUNT_MISSING',
+        'The company has no account for the cost of goods sold.',
+        'stockAdjustmentAccount',
+      );
+    const detail = `${GAP}${row.id}`;
+    const costCenter: string | null = company?.cost_center ?? null;
+    want.push(
+      {
+        account: expense,
+        debit: Math.max(gap, 0),
+        credit: Math.max(-gap, 0),
+        against: stock,
+        voucherDetailNo: detail,
+        costCenter,
+      },
+      {
+        account: stock,
+        debit: Math.max(-gap, 0),
+        credit: Math.max(gap, 0),
+        against: expense,
+        voucherDetailNo: detail,
+        costCenter: null,
+      },
+    );
+  }
+  const key = (account: string, detail: string | null): string =>
+    `${account}\u0000${detail ?? ''}`;
+  const have = netOf(
+    live
+      .map((row) => ({
+        account: String(row.account),
+        voucherDetailNo: (row.voucher_detail_no as string | null) ?? null,
+        debit: row.debit,
+        credit: row.credit,
+      }))
+      .filter((row) => row.voucherDetailNo?.startsWith(GAP)),
+    places,
+  );
+  const wanted = netOf(want, places);
+  const lines = new Map(
+    want.map((line) => [key(line.account, line.voucherDetailNo), line]),
+  );
+  const first = live[0];
+  const day =
+    options.immutable && options.today
+      ? options.today
+      : String(rows.find(isValueRow)?.postingDate);
+  const createdAt = new Date();
+  const fresh: GlRow[] = [];
+  for (const entry of new Set([...have.keys(), ...wanted.keys()])) {
+    const delta = roundTo(
+      (wanted.get(entry) ?? 0) - (have.get(entry) ?? 0),
+      places,
+    );
+    if (!delta) continue;
+    const [account, detail] = entry.split('\u0000');
+    const line = lines.get(entry);
+    const debit = Math.max(delta, 0);
+    const credit = Math.max(-delta, 0);
+    fresh.push({
+      ...first,
+      id: newId(),
+      account,
+      debit,
+      credit,
+      debit_in_account_currency: debit,
+      credit_in_account_currency: credit,
+      debit_in_transaction_currency: debit,
+      credit_in_transaction_currency: credit,
+      transaction_currency: context.company.currency,
+      transaction_exchange_rate: 1,
+      account_currency: context.company.currency,
+      against: line?.against ?? null,
+      voucher_detail_no: detail,
+      cost_center: line?.costCenter ?? null,
+      party_type: null,
+      party: null,
+      against_voucher_type: null,
+      against_voucher: null,
+      posting_date: day,
+      is_cancelled: false,
+      remarks: null,
+      sort: live.length + fresh.length,
+      created_at: createdAt,
+    });
+  }
+  if (!fresh.length) return false;
+  await insertGl(tx, fresh);
   return true;
 }
 
@@ -411,7 +646,10 @@ function reversedGl(row: GlRow): GlRow {
 export { glRow, GL_TABLE, sum };
 
 /** A company that counts at the end of the period still enters the receipt of a purchase (see `buildStockGl`). */
-async function postsInPeriod(tx: DatabaseConnection, step: { readonly type: string; readonly id: string }): Promise<boolean> {
+async function postsInPeriod(
+  tx: DatabaseConnection,
+  step: { readonly type: string; readonly id: string },
+): Promise<boolean> {
   const knex = await tx.client<Knex>();
   return isPurchaseReceipt(knex, { type: step.type, id: step.id });
 }
@@ -428,9 +666,15 @@ export function registerStockVoucherType(
   definition: {
     readonly type: string;
     /** The rows the voucher asks of the ledger, read from the saved document. */
-    readonly load: (tx: DatabaseConnection, id: string) => Promise<StockVoucher>;
+    readonly load: (
+      tx: DatabaseConnection,
+      id: string,
+    ) => Promise<StockVoucher>;
     /** Before the voucher is cancelled (a refusal rolls the step back). */
-    readonly beforeCancel?: (tx: DatabaseConnection, id: string) => Promise<void>;
+    readonly beforeCancel?: (
+      tx: DatabaseConnection,
+      id: string,
+    ) => Promise<void>;
     /** After the ledger rows and the entries are written or reversed, in the same transaction. */
     readonly after?: (
       tx: DatabaseConnection,
@@ -445,17 +689,26 @@ export function registerStockVoucherType(
       actorId: step.system ? null : step.actorId,
       plan,
     };
-    if (step.to === 'approved' && (step.transition === 'submit' || step.transition === 'approve')) {
+    if (
+      step.to === 'approved' &&
+      (step.transition === 'submit' || step.transition === 'approve')
+    ) {
       const voucher = await definition.load(tx, step.id);
       await stock.post(tx, { ...voucher, actorId: request.actorId });
       const context = await readStockContext(tx);
-      if (context.company.perpetual || (await postsInPeriod(tx, step))) await posting.post(tx, request);
+      if (context.company.perpetual || (await postsInPeriod(tx, step)))
+        await posting.post(tx, request);
       await definition.after?.(tx, { id: step.id, cancelling: false });
     } else if (step.to === 'cancelled' && step.transition === 'cancel') {
       await definition.beforeCancel?.(tx, step.id);
       const context = await readStockContext(tx);
-      if (context.company.perpetual || (await postsInPeriod(tx, step))) await posting.reverse(tx, request);
-      await stock.cancel(tx, { voucherType: step.type, voucherId: step.id, actorId: request.actorId });
+      if (context.company.perpetual || (await postsInPeriod(tx, step)))
+        await posting.reverse(tx, request);
+      await stock.cancel(tx, {
+        voucherType: step.type,
+        voucherId: step.id,
+        actorId: request.actorId,
+      });
       await definition.after?.(tx, { id: step.id, cancelling: true });
     }
   });

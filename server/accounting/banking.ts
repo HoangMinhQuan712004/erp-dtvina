@@ -1,6 +1,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRules } from '../documents/rules.js';
+import type { BooksSwitch } from '../features/books.js';
+import { readCompany } from './company.js';
 import { camelKey } from './constants.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
@@ -200,6 +202,7 @@ async function checkBankAccount(
   id: string | undefined,
   before: Record<string, unknown> | undefined,
   values: Record<string, unknown>,
+  booksOff = false,
 ): Promise<void> {
   const all = merged(before, values);
   // bank_account.py 42 `autoname`: the record is "<account name> - <bank>", so the pair is its key.
@@ -241,7 +244,9 @@ async function checkBankAccount(
       );
   }
   // bank_account.py 66 to 93, `validate_is_company_account` and `validate_account`.
-  if (flag(all.isCompanyAccount)) {
+  // With Kế toán off no ledger account is asked for: the bank account stays without one.
+  const unlinked = booksOff && !text(all.companyAccount);
+  if (flag(all.isCompanyAccount) && !unlinked) {
     const ledger = text(all.companyAccount);
     if (!ledger)
       throw new AccountingError(
@@ -257,7 +262,7 @@ async function checkBankAccount(
           `Account ${account.name} must be a non-group account of type Bank.`,
           'companyAccount',
         );
-      if (await otherRowHas(tx, 'bankAccounts', { companyAccount: ledger }, id))
+      if (await ledgerTaken(tx, ledger, account, text(all.currency), id))
         throw new AccountingError(
           'ACCOUNTING_BANK_ACCOUNT_LEDGER_USED',
           `The account ${account.name} is already used by another bank account.`,
@@ -265,7 +270,61 @@ async function checkBankAccount(
         );
     }
   }
+  const currency = text(all.currency);
+  if (currency) await checkOwnCurrency(tx, currency, text(all.companyAccount));
   if (flag(all.isDefaultAccount)) await clearOtherDefaults(tx, id, all);
+}
+
+/** The currency is one that is in use; a ledger account kept in another currency takes that currency only. */
+async function checkOwnCurrency(
+  tx: DatabaseConnection,
+  currency: string,
+  ledger: string | null,
+): Promise<void> {
+  const found = await tx.query
+    .selectFrom('currencies')
+    .select(['id'])
+    .where('code', '=', currency)
+    .where('active', '=', true)
+    .executeTakeFirst();
+  const company = (await readCompany(tx)).defaultCurrency;
+  const declared = ledger
+    ? (await readAccount(tx, ledger))?.accountCurrency
+    : null;
+  if (
+    (currency !== company && !found) ||
+    (declared && declared !== company && declared !== currency)
+  )
+    throw new AccountingError(
+      'ACCOUNTING_BANK_ACCOUNT_CURRENCY',
+      `The bank account cannot be in ${currency}.`,
+      'currency',
+    );
+}
+
+/**
+ * One ledger account takes one bank account of each currency: a dollar account stands on 112 beside the dong one, without a
+ * sub-account.
+ */
+async function ledgerTaken(
+  tx: DatabaseConnection,
+  ledger: string,
+  account: { readonly accountCurrency?: string | null },
+  chosen: string | null,
+  self: string | undefined,
+): Promise<boolean> {
+  const rows = await tx.query
+    .selectFrom('bankAccounts')
+    .select(['id', 'currency'])
+    .where('companyAccount', '=', ledger)
+    .execute<{ id: unknown; currency: unknown }>();
+  const fallback =
+    account.accountCurrency || (await readCompany(tx)).defaultCurrency;
+  const own = chosen ?? fallback;
+  return rows.some(
+    (row) =>
+      String(row.id) !== self && (text(row.currency) ?? fallback) === own,
+  );
 }
 
 /**
@@ -273,13 +332,19 @@ async function checkBankAccount(
  * account (66 to 93); a default account is the only default of its party and side (95 to 111); disabling one takes its default
  * flag away (96 to 97).
  */
-export function bankAccountRules(): DocumentRules {
+export function bankAccountRules(books?: BooksSwitch): DocumentRules {
   return {
     beforeCreate: async ({ tx }, values) => {
-      await checkBankAccount(tx, undefined, undefined, values);
+      await checkBankAccount(
+        tx,
+        undefined,
+        undefined,
+        values,
+        await books?.booksOff(tx),
+      );
     },
     beforeUpdate: async ({ tx }, { id, before, values }) => {
-      await checkBankAccount(tx, id, before, values);
+      await checkBankAccount(tx, id, before, values, await books?.booksOff(tx));
     },
     beforeActive: async ({ tx }, { id, active }) => {
       if (!active)

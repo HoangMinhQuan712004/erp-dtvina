@@ -83,6 +83,52 @@ const RequestQuery = z
   })
   .strict();
 
+export interface PaymentRequestAsked {
+  readonly referenceDoctype: 'salesInvoice' | 'purchaseInvoice';
+  readonly referenceName: string;
+  readonly schedules: readonly string[];
+  readonly modeOfPayment?: string | undefined;
+  readonly recipient?: string | undefined;
+  readonly muteEmail?: boolean;
+  readonly phoneNumber?: string | undefined;
+}
+
+/** `make_payment_request` for one invoice: the values and rows, the default subject and message in the application's language. */
+export async function draftPaymentRequest(
+  app: Application,
+  query: PaymentRequestAsked,
+) {
+  // The default subject and message are the notice template's words in the application's language, not English.
+  const mailer = app.container.resolve(accountingMailerToken);
+  const say = await mailer.translator();
+  const money = new Intl.NumberFormat(mailer.locale);
+  return makePaymentRequest(
+    app.container.resolve(databaseManagerToken).connection(),
+    {
+      words: (facts) => {
+        const vars = { ...facts, amount: money.format(facts.amount) };
+        return {
+          subject: say(
+            'accounting.notices.paymentRequest.defaultSubject',
+            vars,
+          ),
+          message: say(
+            'accounting.notices.paymentRequest.defaultMessage',
+            vars,
+          ),
+        };
+      },
+      referenceDoctype: query.referenceDoctype,
+      referenceName: query.referenceName,
+      schedules: query.schedules,
+      modeOfPayment: query.modeOfPayment ?? null,
+      recipient: query.recipient ?? null,
+      muteEmail: query.muteEmail === true,
+      phoneNumber: query.phoneNumber ?? null,
+    },
+  );
+}
+
 /**
  * The buttons of the dunning and of the payment request (B13): "Create dunning" on an overdue sales invoice (`create_dunning`),
  * "Resolve", "Create payment entry" on a dunning or a payment request (`get_payment_entry`, `make_payment_entry`), and "Request
@@ -95,39 +141,11 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
     const router = new Hono();
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
-    const connection = () => app.container.resolve(databaseManagerToken).connection();
+    const connection = () =>
+      app.container.resolve(databaseManagerToken).connection();
 
-    /** `make_payment_request` for one invoice: the values and rows, the default subject and message in the application's language. */
-    const makeRequest = async (query: {
-      readonly referenceDoctype: 'salesInvoice' | 'purchaseInvoice';
-      readonly referenceName: string;
-      readonly schedules: readonly string[];
-      readonly modeOfPayment?: string | undefined;
-      readonly recipient?: string | undefined;
-      readonly muteEmail?: boolean;
-      readonly phoneNumber?: string | undefined;
-    }) => {
-      // The default subject and message are the notice template's words in the application's language, not English.
-      const mailer = app.container.resolve(accountingMailerToken);
-      const say = await mailer.translator();
-      const money = new Intl.NumberFormat(mailer.locale);
-      return makePaymentRequest(connection(), {
-        words: (facts) => {
-          const vars = { ...facts, amount: money.format(facts.amount) };
-          return {
-            subject: say('accounting.notices.paymentRequest.defaultSubject', vars),
-            message: say('accounting.notices.paymentRequest.defaultMessage', vars),
-          };
-        },
-        referenceDoctype: query.referenceDoctype,
-        referenceName: query.referenceName,
-        schedules: query.schedules,
-        modeOfPayment: query.modeOfPayment ?? null,
-        recipient: query.recipient ?? null,
-        muteEmail: query.muteEmail === true,
-        phoneNumber: query.phoneNumber ?? null,
-      });
-    };
+    const makeRequest = (query: PaymentRequestAsked) =>
+      draftPaymentRequest(app, query);
 
     const may = async (
       context: Parameters<typeof callerOf>[0],
@@ -155,9 +173,10 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
       authz.middleware(),
       describeRoute({
         tags,
-        summary: 'The values and rows of a dunning for an overdue sales invoice',
+        summary:
+          'The values and rows of a dunning for an overdue sales invoice',
         description:
-          'What `create_dunning` makes: the rows are the invoice\'s schedule rows that are still owed and due before today (with one row the invoice\'s outstanding is the row\'s, with several the oldest are paid first), the type is the default dunning type. Save the answer through `POST /api/documents/dunning`. 400 `ACCOUNTING_DUNNING_INVOICE` for an invoice that is not approved, is a return or does not exist; 400 `ACCOUNTING_DUNNING_NO_OVERDUE` when nothing is overdue. Needs create on the dunning: 403 `ACTION_DENIED` otherwise.',
+          "What `create_dunning` makes: the rows are the invoice's schedule rows that are still owed and due before today (with one row the invoice's outstanding is the row's, with several the oldest are paid first), the type is the default dunning type. Save the answer through `POST /api/documents/dunning`. 400 `ACCOUNTING_DUNNING_INVOICE` for an invoice that is not approved, is a return or does not exist; 400 `ACCOUNTING_DUNNING_NO_OVERDUE` when nothing is overdue. Needs create on the dunning: 403 `ACTION_DENIED` otherwise.",
         operationId: 'getDunningFromInvoice',
         responses: { '200': dataResponse(Draft), ...errors },
       }),
@@ -180,13 +199,16 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The values and rows of a receipt that pays a dunning',
         description:
-          'What `get_payment_entry` makes of an approved dunning: one reference for each overdue instalment still owed, and one deduction of minus the unpaid interest and fee against the dunning\'s income account. Save it through `POST /api/documents/paymentEntry`. 400 `ACCOUNTING_DUNNING_DEDUCTION_NOT_APPROVED` for a dunning that is not approved. Needs create on the payment entry: 403 `ACTION_DENIED` otherwise.',
+          "What `get_payment_entry` makes of an approved dunning: one reference for each overdue instalment still owed, and one deduction of minus the unpaid interest and fee against the dunning's income account. Save it through `POST /api/documents/paymentEntry`. 400 `ACCOUNTING_DUNNING_DEDUCTION_NOT_APPROVED` for a dunning that is not approved. Needs create on the payment entry: 403 `ACTION_DENIED` otherwise.",
         operationId: 'getDunningPaymentEntry',
         responses: {
           '200': dataResponse(
             z.object({
               values: z.record(z.string(), z.unknown()),
-              lines: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
+              lines: z.record(
+                z.string(),
+                z.array(z.record(z.string(), z.unknown())),
+              ),
             }),
           ),
           ...errors,
@@ -233,13 +255,16 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The values and rows of a payment request for an invoice',
         description:
-          'What `make_payment_request` makes: for the invoice\'s outstanding less what live requests already ask, or, with `schedules` (payment schedule row ids, comma separated), the sum of those rows. Refused when a payment entry exists and schedules are named (400 `ACCOUNTING_PAYREQ_SCHEDULE_AFTER_ENTRY`), when a schedule row is already asked (400 `ACCOUNTING_PAYREQ_SCHEDULE_REQUESTED`), when the invoice owes nothing (400 `ACCOUNTING_PAYREQ_ENTRY_CREATED`) or is already fully requested (400 `ACCOUNTING_PAYREQ_ALREADY_REQUESTED`). `draft` names a draft request of the invoice, to be edited instead of making a second one. Save the answer through `POST /api/documents/paymentRequest`. Needs create on the payment request: 403 `ACTION_DENIED` otherwise.',
+          "What `make_payment_request` makes: for the invoice's outstanding less what live requests already ask, or, with `schedules` (payment schedule row ids, comma separated), the sum of those rows. Refused when a payment entry exists and schedules are named (400 `ACCOUNTING_PAYREQ_SCHEDULE_AFTER_ENTRY`), when a schedule row is already asked (400 `ACCOUNTING_PAYREQ_SCHEDULE_REQUESTED`), when the invoice owes nothing (400 `ACCOUNTING_PAYREQ_ENTRY_CREATED`) or is already fully requested (400 `ACCOUNTING_PAYREQ_ALREADY_REQUESTED`). `draft` names a draft request of the invoice, to be edited instead of making a second one. Save the answer through `POST /api/documents/paymentRequest`. Needs create on the payment request: 403 `ACTION_DENIED` otherwise.",
         operationId: 'getPaymentRequestFromInvoice',
         responses: {
           '200': dataResponse(
             z.object({
               values: z.record(z.string(), z.unknown()),
-              lines: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
+              lines: z.record(
+                z.string(),
+                z.array(z.record(z.string(), z.unknown())),
+              ),
               draft: z.string().nullable(),
             }),
           ),
@@ -294,7 +319,10 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
           makeRequest({ ...body, schedules: body.schedules ?? [] }),
         );
         if (made.draft)
-          return context.json({ data: { id: made.draft, existing: true } }, 201);
+          return context.json(
+            { data: { id: made.draft, existing: true } },
+            201,
+          );
         const caller = callerOf(context);
         const receipt = operationReceipt(context, app.appName, caller.userId);
         const created = await translate(() =>
@@ -331,7 +359,8 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
       authz.middleware(),
       describeRoute({
         tags,
-        summary: 'The payment schedule rows of an invoice that no request asks for yet',
+        summary:
+          'The payment schedule rows of an invoice that no request asks for yet',
         description:
           'What `get_available_payment_schedules` answers for the invoice\'s "Payment request": its payment schedule rows that no live payment request asks for; none when the invoice has no schedule or a payment entry already exists. `fetchPaymentScheduleInPaymentRequest` of the accounts settings says whether the screen asks the person to choose among them first. Needs create on the payment request: 403 `ACTION_DENIED` otherwise.',
         operationId: 'listPaymentRequestAvailableSchedules',
@@ -386,13 +415,16 @@ export const accountingRequestRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The values and rows of a payment entry for a payment request',
         description:
-          'What `make_payment_entry` makes of an approved request: a receipt (we are paid) or a payment (we pay) whose reference names the request and allocates at most what the request still has to be paid, with the request\'s cost centre and project and the remarks ERPNext writes. Save it through `POST /api/documents/paymentEntry`. 400 `ACCOUNTING_PAYREQ_NOT_APPROVED` when the request is not approved, 400 `ACCOUNTING_PAYREQ_NOTHING_TO_PAY` when nothing is left. Needs create on the payment entry: 403 `ACTION_DENIED` otherwise.',
+          "What `make_payment_entry` makes of an approved request: a receipt (we are paid) or a payment (we pay) whose reference names the request and allocates at most what the request still has to be paid, with the request's cost centre and project and the remarks ERPNext writes. Save it through `POST /api/documents/paymentEntry`. 400 `ACCOUNTING_PAYREQ_NOT_APPROVED` when the request is not approved, 400 `ACCOUNTING_PAYREQ_NOTHING_TO_PAY` when nothing is left. Needs create on the payment entry: 403 `ACTION_DENIED` otherwise.",
         operationId: 'getPaymentRequestPaymentEntry',
         responses: {
           '200': dataResponse(
             z.object({
               values: z.record(z.string(), z.unknown()),
-              lines: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
+              lines: z.record(
+                z.string(),
+                z.array(z.record(z.string(), z.unknown())),
+              ),
             }),
           ),
           ...errors,

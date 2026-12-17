@@ -31,6 +31,14 @@ export const COMPANY_STOCK_READ: readonly string[] = [
 export const COMPANY_STOCK_WRITE: readonly string[] =
   COMPANY_STOCK_READ.slice(3);
 
+/** The company's columns Thiết lập mua hàng reads and saves, for whoever holds `purchasing.settings`, books on or off. */
+export const COMPANY_BUYING_READ: readonly string[] = [
+  'companyName',
+  'defaultBuyingTerms',
+];
+export const COMPANY_BUYING_WRITE: readonly string[] =
+  COMPANY_BUYING_READ.slice(1);
+
 /** What the Company screen still shows and saves with Kế toán off; the rest of the row is the books'. */
 export const COMPANY_OPEN_FIELDS: readonly string[] = [
   'companyName',

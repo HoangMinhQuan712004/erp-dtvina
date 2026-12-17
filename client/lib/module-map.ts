@@ -321,6 +321,8 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     home: 'purchasing',
     column: [
       page('purchasingSuppliers'),
+      page('purchaseOrders'),
+      page('purchaseReceipts'),
       page('purchaseInvoices'),
       view(
         'purchaseReturns',

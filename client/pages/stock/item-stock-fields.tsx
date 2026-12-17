@@ -390,26 +390,29 @@ export function ItemStockFields({
               ) : null}
             </div>
 
-            <div className='flex flex-col gap-1'>
-              <span
-                className='text-sm text-muted-foreground'
-                id='item-warehouse-label'
-              >
-                {t('stockUi.item.defaultWarehouse')}
-              </span>
-              <CatalogPicker
-                id='item-default-warehouse'
-                label={t('stockUi.item.defaultWarehouse')}
-                noun={t('stockUi.settings.warehouseNoun')}
-                source='documents/item/options/defaultWarehouse'
-                value={draft.defaultWarehouse || null}
-                icon={Warehouse}
-                tone='teal'
-                clearable
-                disabled={!canEdit}
-                onChange={(next) => set('defaultWarehouse', next ?? '')}
-              />
-            </div>
+            {/* Where this shows, the form beside it leaves the box out (`useItemSideFields`): one box per field. */}
+            {panel.isStockItem ? (
+              <div className='flex flex-col gap-1'>
+                <span
+                  className='text-sm text-muted-foreground'
+                  id='item-warehouse-label'
+                >
+                  {t('stockUi.item.defaultWarehouse')}
+                </span>
+                <CatalogPicker
+                  id='item-default-warehouse'
+                  label={t('stockUi.item.defaultWarehouse')}
+                  noun={t('stockUi.settings.warehouseNoun')}
+                  source='documents/item/options/defaultWarehouse'
+                  value={draft.defaultWarehouse || null}
+                  icon={Warehouse}
+                  tone='teal'
+                  clearable
+                  disabled={!canEdit}
+                  onChange={(next) => set('defaultWarehouse', next ?? '')}
+                />
+              </div>
+            ) : null}
 
             <div className='flex flex-col gap-1'>
               <div className='flex items-center justify-between gap-3'>

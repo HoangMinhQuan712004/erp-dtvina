@@ -124,7 +124,7 @@ export function DatePicker({
           type='button'
           variant='ghost'
           size='icon-xs'
-          className='absolute top-1/2 right-1 size-6.5 -translate-y-1/2 text-muted-foreground pointer-coarse:size-11'
+          className='absolute top-1/2 right-1 size-6 -translate-y-1/2 text-muted-foreground pointer-coarse:size-11'
           aria-label={unlockLabel ?? label}
           disabled={disabled}
           onClick={() => onLockedChange?.(false)}
@@ -188,7 +188,7 @@ export function DatePicker({
           type='button'
           variant='ghost'
           size='icon-xs'
-          className='absolute top-1/2 right-1 size-6.5 -translate-y-1/2 text-muted-foreground pointer-coarse:size-11'
+          className='absolute top-1/2 right-1 size-6 -translate-y-1/2 text-muted-foreground pointer-coarse:size-11'
           aria-label={relockLabel ?? label}
           disabled={disabled}
           onClick={() => onLockedChange?.(true)}

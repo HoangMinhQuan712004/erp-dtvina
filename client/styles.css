@@ -318,6 +318,17 @@ body[data-save-bar] [data-slot='toast-viewport'] {
   }
 }
 
+/* Application change (2026-12-17, 390px journal entry): a toast covered the account picker's rows, so an account could
+   not be pressed. While a list floats over the page its positioner goes above the toasts (100), which keep their place
+   and stay pressable where the list is not; where the list is a bottom sheet the toasts go to the top of the screen,
+   which the sheet (85dvh) leaves free. Flags from client/lib/dom-markers.ts; after the rules above, so these win. */
+body[data-open-list] [data-base-ui-portal] > .isolate[data-side] {
+  z-index: 101;
+}
+body[data-list-sheet][data-list-sheet] [data-slot='toast-viewport'] {
+  bottom: calc(100dvh - 6rem);
+}
+
 /* Application-wide interaction and badge treatment, outside generated primitives. */
 @layer base {
   /* A text box grows with what is typed (the primitive's field-sizing) and never shows the corner grip, which the

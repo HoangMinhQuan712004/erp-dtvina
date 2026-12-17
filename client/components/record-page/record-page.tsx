@@ -224,6 +224,8 @@ export interface RecordPageProps {
   readonly secondaryActions?: (page: RecordPageContextValue) => ReactNode;
   /** The type's entries of the "…" menu, before Xoá. */
   readonly menuItems?: (bundle: RecordPageBundle) => readonly RecordMenuItem[];
+  /** A step the type asks about in a dialog of its own ("Đóng đơn" lists what stops being awaited): true takes it over. */
+  readonly takeStep?: (name: string, bundle: RecordPageBundle) => boolean;
   /**
    * "Tạo ▾": the types made next from this one that the viewer may create. By default the execution parts the
    * process offers whose type has a create page, linked with `?source=<type>:<id>`.
@@ -284,6 +286,12 @@ export interface RecordPageProps {
     page: RecordPageContextValue,
     head: { readonly narrowHead: boolean },
   ) => ReactNode;
+  /** `stateActions` is the screen's main step: it stands after "…", outermost. Off: before "…". */
+  readonly stateActionsLast?: boolean;
+  /** "In" as a button of the head with this label (and no longer an entry of "…"), for who may print. */
+  readonly headerPrintLabel?: string;
+  /** On a phone the last button of the actions row takes the room left in it. */
+  readonly fillActionsOnPhone?: boolean;
   /** Xoá as the type asks it, in place of the page's own confirmation. */
   readonly onDelete?: (bundle: RecordPageBundle) => void;
   /** Why Xoá cannot be used now: the entry stays in the menu, disabled, with this reason under it. */
@@ -624,6 +632,7 @@ function LoadedRecordPage({
   quickActions: quickActionsOf,
   secondaryActions,
   menuItems,
+  takeStep,
   createItems,
   fieldLabel: givenFieldLabel,
   recordHref,
@@ -649,6 +658,9 @@ function LoadedRecordPage({
   purpose: purposeOf,
   dirtyCount,
   stateActions,
+  stateActionsLast = false,
+  headerPrintLabel,
+  fillActionsOnPhone = false,
   onDelete,
   deleteBlocked,
   watch,
@@ -1281,6 +1293,13 @@ function LoadedRecordPage({
     );
 
   const typeItems = menuItems?.(data) ?? [];
+  const startPrint = (): void => {
+    const number = documentNumber(data.record.number, recordId);
+    print.start(
+      { kind: 'document', type, ids: [recordId], fileName: number },
+      number,
+    );
+  };
   const menu = (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -1324,22 +1343,8 @@ function LoadedRecordPage({
             {t('doc.frame.next')}
           </DropdownMenuItem>
         ) : null}
-        {isDocument && print.can ? (
-          <DropdownMenuItem
-            data-slot='record-print'
-            onClick={() => {
-              const number = documentNumber(data.record.number, recordId);
-              print.start(
-                {
-                  kind: 'document',
-                  type,
-                  ids: [recordId],
-                  fileName: number,
-                },
-                number,
-              );
-            }}
-          >
+        {isDocument && print.can && !headerPrintLabel ? (
+          <DropdownMenuItem data-slot='record-print' onClick={startPrint}>
             <Printer />
             {t('print.button')}
           </DropdownMenuItem>
@@ -1357,15 +1362,16 @@ function LoadedRecordPage({
         {menuSteps.map((item) => (
           <DropdownMenuItem
             key={item.name}
-            onClick={() =>
+            onClick={() => {
+              if (takeStep?.(item.name, data)) return;
               setStep({
                 name: item.name,
                 label: t(`docs.actions.${item.name}`, {
                   defaultValue: item.title ?? item.name,
                 }),
                 required: MENU_STEPS[item.name].required,
-              })
-            }
+              });
+            }}
           >
             {t(`docs.actions.${item.name}`, {
               defaultValue: item.title ?? item.name,
@@ -1438,12 +1444,27 @@ function LoadedRecordPage({
     </DropdownMenu>
   );
 
+  const headerPrint =
+    headerPrintLabel && isDocument && print.can ? (
+      <Button
+        type='button'
+        variant='outline'
+        className='pointer-coarse:h-11'
+        data-slot='record-print-button'
+        onClick={startPrint}
+      >
+        <Printer aria-hidden />
+        {headerPrintLabel}
+      </Button>
+    ) : null;
+
   // A phone's head keeps its controls on the title's row (rule 36): when the actions are only "…", it sits beside the close
   // button instead of alone on a row of its own; with anything else (edit, the main action) the row below stays as before.
   const stateNode = stateActions?.(context, { narrowHead });
   const rowHasMore =
     Boolean(primary) ||
     Boolean(stateNode) ||
+    Boolean(headerPrint) ||
     (creates.length > 0 && !phone) ||
     (!narrowHead && Boolean(neighbours.previous || neighbours.next));
   const menuBesideClose = !rowHasMore && (drawerStart || closeOnly);
@@ -1451,7 +1472,8 @@ function LoadedRecordPage({
     <header
       data-slot='record-header'
       className={cn(
-        'grid gap-x-3 gap-y-2 px-4 pt-3 pb-2 @xl/record:px-6',
+        // Under 42rem the gaps narrow: at a tablet's drawer a long status chip otherwise drops under the number (rule 36).
+        'grid gap-x-3 gap-y-2 px-4 pt-3 pb-2 @max-[42rem]/record:gap-x-2 @xl/record:px-6',
         drawerStart
           ? // In a drawer at a phone's width the first row holds the expand button, the title and the close button, and the
             // actions (edit, the main action, "…") take the row below (owner's review 2026-11-29: the old layout let the main
@@ -1608,6 +1630,9 @@ function LoadedRecordPage({
             (menuBesideClose
               ? '@max-xl/record:col-start-2 @max-xl/record:row-start-1'
               : '@max-xl/record:col-span-full @max-xl/record:row-start-2'),
+          fillActionsOnPhone &&
+            !menuBesideClose &&
+            '@max-xl/record:justify-start @max-xl/record:[&>:last-child]:flex-1 @max-xl/record:[&>:last-child]:justify-center @max-xl/record:[&>:last-child_button]:w-full',
         )}
       >
         <span className='contents @max-xl/record:hidden'>
@@ -1662,9 +1687,11 @@ function LoadedRecordPage({
             </Button>
           </span>
         ) : null}
-        {stateNode}
+        {stateActionsLast ? null : stateNode}
         {menu}
         {print.dialog}
+        {headerPrint}
+        {stateActionsLast ? stateNode : null}
         {primary}
       </div>
       {purposeOf?.(data) ? (
@@ -1980,14 +2007,17 @@ function LoadedRecordPage({
               </Tabs>
             </div>
             {leave.dialog}
-            {/* Frappe's "Permanently Cancel <number>?" (form.js:1340): the question and nothing else, no reason, no notes. */}
+            {/* Frappe's "Permanently Cancel <number>?" (form.js:1340): no reason, no notes; one sentence says what happens, and the
+                two buttons are told apart. */}
             <ConfirmDialog
               open={step?.name === 'cancel'}
               onClose={() => !stepBusy && setStep(null)}
               title={t('recordPage.cancelTitle', {
                 title: defaultTitle(record),
               })}
-              confirmLabel={t('docs.actions.cancel')}
+              description={t('recordPage.cancelDescription')}
+              cancelLabel={t('recordPage.cancelKeep')}
+              confirmLabel={t('recordPage.cancelConfirm')}
               busy={stepBusy}
               onConfirm={() => void runStep('cancel', '')}
             />

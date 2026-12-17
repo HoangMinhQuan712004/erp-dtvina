@@ -17,7 +17,7 @@ import { z } from 'zod';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 
 import { auditServiceToken } from '../audit/service.js';
-import { getExchangeRate } from '../accounting/fx.js';
+import { getDatedExchangeRate } from '../accounting/fx.js';
 import { readSourceView, updateSource } from '../accounting/fx-source.js';
 import { todayOf } from '../accounting/invoice-build.js';
 import { revaluationServiceToken } from '../accounting/revaluation.js';
@@ -59,10 +59,17 @@ const Source = z
     disabled: z.boolean().optional(),
     accessKey: z.string().max(500).nullable().optional(),
     reqParams: z
-      .array(z.object({ key: z.string().max(140), value: z.string().max(500) }).strict())
+      .array(
+        z
+          .object({ key: z.string().max(140), value: z.string().max(500) })
+          .strict(),
+      )
       .max(50)
       .optional(),
-    resultKey: z.array(z.object({ key: z.string().max(140) }).strict()).max(20).optional(),
+    resultKey: z
+      .array(z.object({ key: z.string().max(140) }).strict())
+      .max(20)
+      .optional(),
   })
   .strict();
 const SourceView = z.object({
@@ -73,11 +80,25 @@ const SourceView = z.object({
   hasAccessKey: z.boolean(),
   reqParams: z.array(z.object({ key: z.string(), value: z.string() })),
   resultKey: z.array(z.object({ key: z.string() })),
+  lastFetchAt: z.string().nullable(),
+  lastFetchError: z.string().nullable(),
+  latestRates: z.array(
+    z.object({
+      currency: z.string(),
+      date: z.string().nullable(),
+      rate: z.number().nullable(),
+    }),
+  ),
 });
 const Entries = z
   .object({
     postingDate: day,
     roundingLossAllowance: z.coerce.number().min(0).max(1).default(0),
+    // Prepayments are not monetary items (TT99 1.5.1): revalued only when asked.
+    includeAdvances: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((value) => value === 'true'),
   })
   .strict();
 const Id = z.object({ id }).strict();
@@ -88,12 +109,13 @@ const Reverse = z.object({ postingDate: day.optional() }).strict();
  * journal that could not be made after a payment (B17, gd3-ngoai-te.md). Mounting authenticates nothing: each route installs
  * `auth.required()` and asks for its own permission.
  */
-export const accountingFxRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
-  (app) => {
+export const accountingFxRoutes: AppApiRouteContribution<Application> =
+  defineApiRoutes((app) => {
     const router = new Hono();
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
-    const connection = () => app.container.resolve(databaseManagerToken).connection();
+    const connection = () =>
+      app.container.resolve(databaseManagerToken).connection();
     const documents = () => app.container.resolve(documentServiceToken);
     const forbidden = (message: string): never => {
       throw new ApiError({
@@ -103,7 +125,10 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         message,
       });
     };
-    const needSettings = async (context: Context, action: 'read' | 'update') => {
+    const needSettings = async (
+      context: Context,
+      action: 'read' | 'update',
+    ) => {
       if (!(await authzOf(context).can({ resource: SETTINGS, action })))
         forbidden(`Needs ${ACCOUNTING_SETTINGS.id} ${action}.`);
     };
@@ -114,7 +139,10 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
     ): Promise<void> => {
       const caller = callerOf(context);
       const found = app.container.resolve(documentRegistryToken).get(type);
-      if (!found || (await documents().roleScope(caller, found, action)) === false)
+      if (
+        !found ||
+        (await documents().roleScope(caller, found, action)) === false
+      )
         throw new ApiError({
           status: 'PERMISSION_DENIED',
           reason: 'ACTION_DENIED',
@@ -131,18 +159,31 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         tags,
         summary: 'The exchange rate of a day',
         description:
-          'ERPNext `get_exchange_rate`: the stored rate of the pair on `date` (today when left out), then the inverse of the opposite pair, then the source of rates when it is on. `rate` is 0 when none is found (the form asks the person to enter one). `side` picks a buying or selling rate. Needs view on `forType`, the voucher type whose form asks.',
+          'ERPNext `get_exchange_rate`: the stored rate of the pair on `date` (today when left out), then the inverse of the opposite pair, then the source of rates when it is on (Vietcombank is never called here: its job writes the stored rates). `rateDate` is the day of the rate used (null with no rate). `rate` is 0 when none is found (the form asks the person to enter one). `side` picks a buying or selling rate. Needs view on `forType`, the voucher type whose form asks.',
         operationId: 'getExchangeRate',
-        responses: { '200': dataResponse(z.object({ rate: z.number() })), ...errors },
+        responses: {
+          '200': dataResponse(
+            z.object({ rate: z.number(), rateDate: z.string().nullable() }),
+          ),
+          ...errors,
+        },
       }),
       apiValidator('query', Rate),
       async (context) => {
         const query = context.req.valid('query');
-        await translate(() => documents().assertCanView(callerOf(context), query.forType));
-        const rate = await translate(() =>
-          getExchangeRate(connection(), query.from, query.to, query.date ?? todayOf(), query.side),
+        await translate(() =>
+          documents().assertCanView(callerOf(context), query.forType),
         );
-        return context.json({ data: { rate } });
+        const found = await translate(() =>
+          getDatedExchangeRate(
+            connection(),
+            query.from,
+            query.to,
+            query.date ?? todayOf(),
+            query.side,
+          ),
+        );
+        return context.json({ data: found });
       },
     );
 
@@ -172,7 +213,7 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         tags,
         summary: 'Save the source of exchange rates',
         description:
-          'The fields sent change, the rest stay; a provider of the list fills its own parameters. A source that is on is tried once with USD to INR (400 `ACCOUNTING_FX_SOURCE_FAILED`); exchangerate.host needs an access key (400 `ACCOUNTING_FX_ACCESS_KEY`). Written to the audit trail. Needs `accounting.settings` update.',
+          'The fields sent change, the rest stay; a provider of the list fills its own parameters. A source that is on (Vietcombank aside) is tried once with USD to INR (400 `ACCOUNTING_FX_SOURCE_FAILED`); exchangerate.host needs an access key (400 `ACCOUNTING_FX_ACCESS_KEY`). Written to the audit trail. Needs `accounting.settings` update.',
         operationId: 'updateExchangeRateSource',
         responses: { '200': dataResponse(SourceView), ...errors },
       }),
@@ -186,7 +227,11 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
           : undefined;
         const view = await translate(() =>
           connection().transaction((tx) =>
-            updateSource(tx, body, { userId: caller.userId, audit, today: todayOf() }),
+            updateSource(tx, body, {
+              userId: caller.userId,
+              audit,
+              today: todayOf(),
+            }),
           ),
         );
         return context.json({ data: view });
@@ -203,20 +248,32 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         description:
           'ERPNext `fetch_and_calculate_accounts_data`: every balance sheet account in a foreign currency and every party account with a foreign balance on `postingDate`, with the balance at the old and the new rate and its gain or loss; the rows with no gain or loss are left out. 400 `ACCOUNTING_ERR_NO_ACCOUNTS` when nothing is in a foreign currency. Needs view on the Exchange Rate Revaluation type.',
         operationId: 'listRevaluationEntries',
-        responses: { '200': dataResponse(z.array(z.record(z.string(), z.unknown()))), ...errors },
+        responses: {
+          '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
+          ...errors,
+        },
       }),
       apiValidator('query', Entries),
       async (context) => {
         const query = context.req.valid('query');
         await translate(() =>
-          documents().assertCanView(callerOf(context), EXCHANGE_RATE_REVALUATION),
+          documents().assertCanView(
+            callerOf(context),
+            EXCHANGE_RATE_REVALUATION,
+          ),
         );
         const rows = await translate(() =>
           app.container
             .resolve(revaluationServiceToken)
-            .entries(query.postingDate, query.roundingLossAllowance),
+            .entries(
+              query.postingDate,
+              query.roundingLossAllowance,
+              query.includeAdvances,
+            ),
         );
-        return context.json({ data: rows as unknown as Record<string, unknown>[] });
+        return context.json({
+          data: rows as unknown as Record<string, unknown>[],
+        });
       },
     );
 
@@ -232,7 +289,10 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         operationId: 'makeRevaluationJournals',
         responses: {
           '200': dataResponse(
-            z.object({ revaluation: z.string().nullable(), zeroBalance: z.string().nullable() }),
+            z.object({
+              revaluation: z.string().nullable(),
+              zeroBalance: z.string().nullable(),
+            }),
           ),
           ...errors,
         },
@@ -243,9 +303,13 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         const caller = callerOf(context);
         await need(context, EXCHANGE_RATE_REVALUATION, 'update');
         await need(context, 'journalEntry', 'create');
-        await translate(() => documents().get(caller, EXCHANGE_RATE_REVALUATION, documentId));
+        await translate(() =>
+          documents().get(caller, EXCHANGE_RATE_REVALUATION, documentId),
+        );
         const made = await translate(() =>
-          app.container.resolve(revaluationServiceToken).makeJournals(caller, documentId),
+          app.container
+            .resolve(revaluationServiceToken)
+            .makeJournals(caller, documentId),
         );
         return context.json({ data: made });
       },
@@ -261,7 +325,10 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         description:
           'The "Đảo" button (ERPNext `make_reverse_journal`): one reversing journal, a draft, for each approved journal made from the revaluation, dated `postingDate` (the revaluation\'s own date when left out). 400 `ACCOUNTING_ERR_NOTHING_TO_REVERSE` when none is approved. Needs update of the revaluation type and create of journal entries.',
         operationId: 'reverseRevaluationJournals',
-        responses: { '200': dataResponse(z.object({ journals: z.array(z.string()) })), ...errors },
+        responses: {
+          '200': dataResponse(z.object({ journals: z.array(z.string()) })),
+          ...errors,
+        },
       }),
       apiValidator('param', Id),
       apiValidator('json', Reverse),
@@ -275,7 +342,8 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
         );
         const body = context.req.valid('json');
         const postingDate =
-          body.postingDate ?? String((head as Record<string, unknown>).postingDate).slice(0, 10);
+          body.postingDate ??
+          String((head as Record<string, unknown>).postingDate).slice(0, 10);
         const journals = await translate(() =>
           app.container
             .resolve(revaluationServiceToken)
@@ -286,5 +354,4 @@ export const accountingFxRoutes: AppApiRouteContribution<Application> = defineAp
     );
 
     return router;
-  },
-);
+  });

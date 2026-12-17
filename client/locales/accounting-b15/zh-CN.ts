@@ -1,11 +1,13 @@
 /** B15 words (server part): the bank transaction, the closing balance, the rules, the clearance tool; see `vi-VN.ts`. */
 
 export const errors = {
+  ACCOUNTING_BANK_VOUCHER_CURRENCY: '该科目使用第三种货币，请在凭证页面编制。',
   ACCOUNTING_BANK_CURRENCY: '交易币种必须与银行账户的币种一致。',
   ACCOUNTING_BANK_DUPLICATE_VOUCHER: '该凭证已与此交易匹配。',
   ACCOUNTING_BANK_FEE_BIGGER: '含税费用不能大于支出金额。',
   ACCOUNTING_BANK_EXCLUDED_FEE_DEPOSIT: '存款不能录入外加费用。',
-  ACCOUNTING_BANK_EXCLUDED_FEE_BOTH: '外加费用只能对应存款或支出之一，不能同时存在。',
+  ACCOUNTING_BANK_EXCLUDED_FEE_BOTH:
+    '外加费用只能对应存款或支出之一，不能同时存在。',
   ACCOUNTING_BANK_NO_LEDGER_ACCOUNT: '该银行账户没有会计科目。',
   ACCOUNTING_BANK_NOT_APPROVED: '银行交易必须已审批。',
   ACCOUNTING_BANK_FULLY_RECONCILED: '银行交易已全部对账。',
@@ -17,12 +19,14 @@ export const errors = {
   ACCOUNTING_BANK_VOUCHER_NOT_FOUND: '凭证不存在。',
   ACCOUNTING_BANK_VOUCHER_NOT_APPROVED: '只有已审批的凭证才能匹配。',
   ACCOUNTING_BANK_DATE_RANGE: '起始日期晚于结束日期。',
-  ACCOUNTING_BANK_PARTY_REQUIRED: '往来方类型与往来方必须同时填写，且往来方必须存在。',
+  ACCOUNTING_BANK_PARTY_REQUIRED:
+    '往来方类型与往来方必须同时填写，且往来方必须存在。',
   ACCOUNTING_BANK_ENTRY_NOT_FOUND: '该交易不包含此凭证。',
   ACCOUNTING_BANK_NOTHING_TO_ALLOCATE: '该凭证没有可分配的金额。',
   ACCOUNTING_BANK_TRANSFER_ACCOUNT: '请选择转账对方账户。',
   ACCOUNTING_BANK_CLEARANCE_BEFORE_POSTING: '清算日期不能早于记账日期。',
-  ACCOUNTING_BANK_CLEARANCE_TYPE: '清算日期只能设置在付款凭证、日记账分录或采购发票上。',
+  ACCOUNTING_BANK_CLEARANCE_TYPE:
+    '清算日期只能设置在付款凭证、日记账分录或采购发票上。',
   ACCOUNTING_BANK_CLEARANCE_NOT_BANK: '该凭证不在当前清算的银行账户列表中。',
   ACCOUNTING_BANK_CLEARANCE_DATES: '清算日期不能早于支票或参考日期。',
   ACCOUNTING_BANK_CLEARANCE_RECONCILED: '有银行交易持有此凭证：请先取消对账。',

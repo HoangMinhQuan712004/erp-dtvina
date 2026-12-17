@@ -140,7 +140,7 @@ describe('the form of every catalog', () => {
     warehouse: 14,
     customerGroup: 6,
     territory: 4,
-    item: 21,
+    item: 22,
     priceList: 2,
     // B12 added the tax category to the customer and supplier forms.
     // The catalog masters (2026-12-01) added the industry, the language and the market segment.

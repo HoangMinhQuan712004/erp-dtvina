@@ -95,6 +95,8 @@ export const PAYMENT_HEADER_FIELDS: Readonly<
   partyName: txt('partyName'),
   paidFrom: cat('paidFrom', 'account'),
   paidFromAccountCurrency: str('paidFromAccountCurrency', 8),
+  // "Loại tiền" of the debt or the advance, when no voucher of the references says it (docs/design/ngoai-te.md, decision 1).
+  partyCurrency: str('partyCurrency', 8),
   paidFromBankAccount: cat('paidFromBankAccount', 'bankAccount'),
   paidTo: cat('paidTo', 'account'),
   paidToAccountCurrency: str('paidToAccountCurrency', 8),

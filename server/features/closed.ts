@@ -74,6 +74,9 @@ export function closedBy(disabled: Iterable<FeatureKey>): Closed {
   const types = union((feature) => feature.types);
   for (const [type, users] of Object.entries(SHARED_TYPES))
     if (users.every((key) => off.has(key))) types.add(type);
+  for (const feature of FEATURES)
+    for (const [type, needed] of Object.entries(feature.typesNeeding ?? {}))
+      if (needed.some((key) => off.has(key))) types.add(type);
   return {
     keys,
     has: (key) => off.has(key),

@@ -23,7 +23,8 @@ export const BANK_GUARANTEE = 'bankGuarantee';
 
 export const REVALUATION_COLLECTION = 'exchangeRateRevaluations';
 export const REVALUATION_ACCOUNTS = 'accounts';
-export const REVALUATION_ACCOUNTS_COLLECTION = 'exchangeRateRevaluationAccounts';
+export const REVALUATION_ACCOUNTS_COLLECTION =
+  'exchangeRateRevaluationAccounts';
 
 /** `auto_err_frequency` of the company: how often the revaluation makes itself. */
 export const REVALUATION_FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;
@@ -111,7 +112,11 @@ const currency = catalog(CURRENCY, 'currencies', ACCOUNTING_SUBSYSTEM, null, {
     searchable: true,
     filterable: true,
   }),
-  currencyName: make(C, 'currencyName', { type: 'string', maxLength: 140, searchable: true }),
+  currencyName: make(C, 'currencyName', {
+    type: 'string',
+    maxLength: 140,
+    searchable: true,
+  }),
   symbol: make(C, 'symbol', { type: 'string', maxLength: 16 }),
   symbolOnRight: make(C, 'symbolOnRight', { type: 'boolean', default: false }),
   // currency.json `number_format`: the ten formats of Frappe (the option's title is the format itself).
@@ -124,7 +129,9 @@ const currency = catalog(CURRENCY, 'currencies', ACCOUNTING_SUBSYSTEM, null, {
   }),
   fraction: make(C, 'fraction', { type: 'string', maxLength: 32 }),
   fractionUnits: make(C, 'fractionUnits', { type: 'integer', min: 1 }),
-  smallestFractionValue: money(C, 'smallestFractionValue', { filterable: false }),
+  smallestFractionValue: money(C, 'smallestFractionValue', {
+    filterable: false,
+  }),
 });
 
 /**
@@ -157,14 +164,31 @@ const currencyExchange = catalog(
       required: true,
       filterable: true,
     }),
-    exchangeRate: money(X, 'exchangeRate', { required: true, filterable: true }),
-    forBuying: make(X, 'forBuying', { type: 'boolean', default: true, filterable: true }),
-    forSelling: make(X, 'forSelling', { type: 'boolean', default: true, filterable: true }),
+    exchangeRate: money(X, 'exchangeRate', {
+      required: true,
+      filterable: true,
+    }),
+    forBuying: make(X, 'forBuying', {
+      type: 'boolean',
+      default: true,
+      filterable: true,
+    }),
+    forSelling: make(X, 'forSelling', {
+      type: 'boolean',
+      default: true,
+      filterable: true,
+    }),
   },
 );
 
 /** finance_book.json: one field, the name (`finance_book_name`). */
-const financeBook = catalog(FINANCE_BOOK, 'financeBooks', ACCOUNTING_SUBSYSTEM, null, {});
+const financeBook = catalog(
+  FINANCE_BOOK,
+  'financeBooks',
+  ACCOUNTING_SUBSYSTEM,
+  null,
+  {},
+);
 
 export const FX_CATALOGS: readonly DocumentType[] = [
   currency,
@@ -172,8 +196,10 @@ export const FX_CATALOGS: readonly DocumentType[] = [
   financeBook,
 ].map((definition) => defineDocumentType(definition));
 
-const lineDecimal = (name: string, extra: Partial<DocumentFieldDefinition> = {}) =>
-  money(R, name, extra);
+const lineDecimal = (
+  name: string,
+  extra: Partial<DocumentFieldDefinition> = {},
+) => money(R, name, extra);
 
 /** exchange_rate_revaluation.json and exchange_rate_revaluation_account.json: the document that is approved and cancelled. */
 export function createExchangeRateRevaluationType(
@@ -186,9 +212,17 @@ export function createExchangeRateRevaluationType(
     title: `${R}.title`,
     subsystem: ACCOUNTING_SUBSYSTEM,
     // ACC-ERR-.YYYY.-.#####
-    numbering: { pattern: 'DGL-{YYYY}-{#####}', reset: 'year', dateField: 'postingDate' },
+    numbering: {
+      pattern: 'DGL-{YYYY}-{#####}',
+      reset: 'year',
+      dateField: 'postingDate',
+    },
     fields: {
-      postingDate: make(R, 'postingDate', { type: 'date', required: true, filterable: true }),
+      postingDate: make(R, 'postingDate', {
+        type: 'date',
+        required: true,
+        filterable: true,
+      }),
       gainLossUnbooked: money(R, 'gainLossUnbooked'),
       gainLossBooked: money(R, 'gainLossBooked'),
       totalGainLoss: money(R, 'totalGainLoss', { filterable: true }),
@@ -208,17 +242,33 @@ export function createExchangeRateRevaluationType(
           party: make(R, 'party', {
             type: 'string',
             maxLength: 64,
-            dynamicLink: { typeField: 'partyType', targets: ['customer', 'supplier'] },
+            dynamicLink: {
+              typeField: 'partyType',
+              targets: ['customer', 'supplier'],
+            },
           }),
-          accountCurrency: make(R, 'accountCurrency', { type: 'string', maxLength: 8 }),
+          accountCurrency: make(R, 'accountCurrency', {
+            type: 'string',
+            maxLength: 8,
+          }),
           balanceInAccountCurrency: lineDecimal('balanceInAccountCurrency'),
           currentExchangeRate: lineDecimal('currentExchangeRate'),
           balanceInBaseCurrency: lineDecimal('balanceInBaseCurrency'),
           newExchangeRate: lineDecimal('newExchangeRate', { required: true }),
           newBalanceInBaseCurrency: lineDecimal('newBalanceInBaseCurrency'),
           gainLoss: lineDecimal('gainLoss'),
-          zeroBalance: make(R, 'zeroBalance', { type: 'boolean', default: false }),
-          newBalanceInAccountCurrency: lineDecimal('newBalanceInAccountCurrency'),
+          zeroBalance: make(R, 'zeroBalance', {
+            type: 'boolean',
+            default: false,
+          }),
+          newBalanceInAccountCurrency: lineDecimal(
+            'newBalanceInAccountCurrency',
+          ),
+          // The deposit of a row (TT99 1.5.1: by the bank that holds it), the mark of prepaid money (not a monetary item
+          // unless it will surely come back) and the part of a receivable already provided for, in its currency (not revalued).
+          bankAccount: link(R, 'bankAccount', 'bankAccount'),
+          isAdvance: make(R, 'isAdvance', { type: 'boolean', default: false }),
+          provisionedAmount: lineDecimal('provisionedAmount'),
         },
       },
     ],
@@ -241,20 +291,31 @@ export function createBankGuaranteeType(
     title: `${G}.title`,
     subsystem: ACCOUNTING_SUBSYSTEM,
     // ACC-BG-.YYYY.-.#####
-    numbering: { pattern: 'BL-{YYYY}-{#####}', reset: 'year', dateField: 'startDate' },
+    numbering: {
+      pattern: 'BL-{YYYY}-{#####}',
+      reset: 'year',
+      dateField: 'startDate',
+    },
     fields: {
       bgType: choice(G, 'bgType', BG_TYPES, { required: true }),
       customer: link(G, 'customer', 'customer'),
       supplier: link(G, 'supplier', 'supplier'),
       project: link(G, 'project', 'project'),
       amount: money(G, 'amount', { required: true, filterable: true }),
-      startDate: make(G, 'startDate', { type: 'date', required: true, filterable: true }),
+      startDate: make(G, 'startDate', {
+        type: 'date',
+        required: true,
+        filterable: true,
+      }),
       validity: make(G, 'validity', { type: 'integer', min: 0 }),
       endDate: make(G, 'endDate', { type: 'date', filterable: true }),
       bank: link(G, 'bank', 'bank'),
       bankAccount: link(G, 'bankAccount', 'bankAccount'),
       account: link(G, 'account', 'account'),
-      bankAccountNo: make(G, 'bankAccountNo', { type: 'string', maxLength: 64 }),
+      bankAccountNo: make(G, 'bankAccountNo', {
+        type: 'string',
+        maxLength: 64,
+      }),
       iban: make(G, 'iban', { type: 'string', maxLength: 64 }),
       branchCode: make(G, 'branchCode', { type: 'string', maxLength: 64 }),
       swiftNumber: make(G, 'swiftNumber', { type: 'string', maxLength: 64 }),
@@ -265,10 +326,17 @@ export function createBankGuaranteeType(
         searchable: true,
         filterable: true,
       }),
-      nameOfBeneficiary: make(G, 'nameOfBeneficiary', { type: 'string', maxLength: 140, searchable: true }),
+      nameOfBeneficiary: make(G, 'nameOfBeneficiary', {
+        type: 'string',
+        maxLength: 140,
+        searchable: true,
+      }),
       marginMoney: money(G, 'marginMoney'),
       charges: money(G, 'charges'),
-      fixedDepositNumber: make(G, 'fixedDepositNumber', { type: 'string', maxLength: 140 }),
+      fixedDepositNumber: make(G, 'fixedDepositNumber', {
+        type: 'string',
+        maxLength: 140,
+      }),
     },
     ...(onStep ? { onStep } : {}),
   });

@@ -18,7 +18,6 @@ import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { usePagedReport } from '../reports/use-report.js';
 import { todayText } from './model.js';
-import { useLedgerAccount } from './use-ledger-account.js';
 
 interface Row {
   readonly postingDate: string;
@@ -40,6 +39,8 @@ interface Page {
   readonly totalCredit: number;
   readonly amountsNotReflectedInSystem: number;
   readonly calculatedBankBalance: number;
+  readonly accountCurrency: string | null;
+  readonly foreign: boolean;
 }
 
 /** Where a voucher of the report opens: the drawer of its own list (the page that list shows is what the viewer may do). */
@@ -61,10 +62,9 @@ export function BankReconciliationReportPage(): ReactElement {
   const today = useMemo(() => todayText(), []);
   const account = params.get('account') ?? '';
   const date = params.get('date') ?? today;
-  const { ledger } = useLedgerAccount(account);
   const query = useMemo(
-    () => (ledger ? { account: ledger, reportDate: date, limit: '200' } : null),
-    [ledger, date],
+    () => (account ? { account, reportDate: date, limit: '200' } : null),
+    [account, date],
   );
   const read = usePagedReport<Page>(
     'accounting/bank/reports/bankReconciliationStatement',
@@ -178,32 +178,38 @@ export function BankReconciliationReportPage(): ReactElement {
     ];
   }, [t, format]);
 
+  // A figure of a bank account in another currency says which one.
+  const unit = page?.foreign ? ` ${page.accountCurrency}` : '';
+  const figure = (value: number): string => `${format.money(value)}${unit}`;
   const figures = page
     ? [
-        { key: 'system', text: format.money(page.balanceAsPerSystem) },
-        { key: 'debit', text: format.money(page.totalDebit) },
-        { key: 'credit', text: format.money(page.totalCredit) },
-        {
-          key: 'unreflected',
-          text: format.money(page.amountsNotReflectedInSystem),
-        },
-        { key: 'calculated', text: format.money(page.calculatedBankBalance) },
+        { key: 'system', text: figure(page.balanceAsPerSystem) },
+        { key: 'debit', text: figure(page.totalDebit) },
+        { key: 'credit', text: figure(page.totalCredit) },
+        { key: 'unreflected', text: figure(page.amountsNotReflectedInSystem) },
+        { key: 'calculated', text: figure(page.calculatedBankBalance) },
       ]
     : [];
 
   // The ⋯ menu ("In", "Xuất"): the bank account and the date on screen, every voucher not cleared (the screen reads 200).
   const exporter = useReportExport(
     'bankReconciliation',
-    ledger && read.status === 'ready' ? { account: ledger, reportDate: date } : null,
+    account && read.status === 'ready' ? { account, reportDate: date } : null,
     t('accountingBank.report.title'),
     {
       refresh: read.retry,
       labels: {
         ...Object.fromEntries(
-          Object.keys(PATHS).map((type) => [`paymentDocument:${type}`, t(`accountingBank.report.types.${type}`)]),
+          Object.keys(PATHS).map((type) => [
+            `paymentDocument:${type}`,
+            t(`accountingBank.report.types.${type}`),
+          ]),
         ),
         ...Object.fromEntries(
-          ['system', 'unreflected', 'calculated'].map((key) => [`bankFigure:${key}`, t(`accountingBank.report.figures.${key}`)]),
+          ['system', 'unreflected', 'calculated'].map((key) => [
+            `bankFigure:${key}`,
+            t(`accountingBank.report.figures.${key}`),
+          ]),
         ),
       },
     },
@@ -267,11 +273,11 @@ export function BankReconciliationReportPage(): ReactElement {
       }
     >
       <ReportState
-  report={read}
-  empty={read.status === 'ready' && (page?.rows.length ?? 0) === 0}
-  emptyTitle={t('accountingBank.report.empty')}
-  waiting={account ? undefined : t('accountingBank.report.pick')}
->
+        report={read}
+        empty={read.status === 'ready' && (page?.rows.length ?? 0) === 0}
+        emptyTitle={t('accountingBank.report.empty')}
+        waiting={account ? undefined : t('accountingBank.report.pick')}
+      >
         <DataTable
           tableId='accounting.reports.bankReconciliationStatement'
           columns={columns}

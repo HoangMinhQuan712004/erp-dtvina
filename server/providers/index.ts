@@ -25,6 +25,7 @@ import AccountingReportsProvider from './accounting-reports.js';
 import AccountingFinancialProvider from './accounting-financial.js';
 import PurchasingProvider from './purchasing.js';
 import StockProvider from './stock.js';
+import PurchasingDocumentsProvider from './purchasing-documents.js';
 import RecordAttachmentsProvider from './record-attachments.js';
 import RecordPageProvider from './record-page.js';
 import TableSettingsProvider from './table-settings.js';
@@ -64,6 +65,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   AccountingDeferredProvider,
   // The stock core (K1a): the ledger, valuation, closing and the repost job; after the posting path it writes to.
   StockProvider,
+  // The order and the receipt: a receipt writes the stock ledger.
+  PurchasingDocumentsProvider,
   // The fixed assets: the card and the movement name items, locations and categories declared above (B20-1).
   AssetsProvider,
   // The bank transactions match the vouchers above and the bank accounts of the accounting catalogs (B15).

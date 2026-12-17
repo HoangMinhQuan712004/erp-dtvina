@@ -87,7 +87,7 @@ export const stockScreens = {
       notCalculated: 'Not calculated',
       pickItem: 'Choose an item',
       rate: 'Valuation rate',
-      receiptRate: 'Basic rate',
+      receiptRate: 'Rate (per stock unit)',
       cost: 'Allocated cost',
       amount: 'Amount',
       receivedAt: 'Received at {{warehouse}}',

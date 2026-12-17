@@ -6,6 +6,7 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import type { Knex } from 'knex';
 import { expect } from 'vitest';
@@ -361,7 +362,318 @@ async function scenario(
       .status,
   ).toBe(404);
 
-  return { item, store, receipt, results };
+  const bought = await buying(app, testApp, admin, item, uom);
+
+  return { item, store, receipt, results, bought };
+}
+
+/** A person who holds Mua hàng's rights and nothing else. */
+async function buyer(
+  app: Application,
+  testApp: Parameters<typeof signIn>[0],
+  admin: Session,
+): Promise<Session> {
+  const tag = randomUUID().replaceAll('-', '').slice(0, 8);
+  const password = 'Member-test-123!';
+  const made = await call(
+    admin,
+    '/users',
+    send({
+      name: `b${tag}`,
+      username: `b${tag}`,
+      email: `b${tag}@example.test`,
+      password,
+    }),
+  );
+  expect(made.status).toBe(201);
+  const full = ['view', 'create', 'update', 'delete', 'submit', 'cancel'];
+  const { permissionSets } = app.container.resolve(authorizationToken);
+  await permissionSets.create({
+    key: `b${tag}`,
+    grants: [
+      ...[
+        'supplier',
+        'purchaseInvoice',
+        'paymentEntry',
+        'paymentRequest',
+        'purchaseTaxesAndChargesTemplate',
+        'item',
+        'uom',
+      ].map((type) => ({
+        resource: { type: 'composite', id: `doc.${type}` },
+        // A catalog has no approval.
+        actions: ([
+          'purchaseInvoice',
+          'paymentEntry',
+          'paymentRequest',
+        ].includes(type)
+          ? full
+          : full.slice(0, 4)
+        ).map((action) => ({ action })),
+      })),
+      {
+        resource: { type: 'settings', id: 'purchasing.reports' },
+        actions: [{ action: 'view' }],
+      },
+      {
+        resource: { type: 'settings', id: 'purchasing.reconciliation' },
+        actions: [{ action: 'reconcile' }, { action: 'unreconcile' }],
+      },
+    ],
+  } as never);
+  await permissionSets.assign({
+    permissionSet: `b${tag}`,
+    subject: { type: 'user', id: made.body.data!.id },
+  });
+  return signIn(testApp, { username: `b${tag}`, password });
+}
+
+/** What an answer of Mua hàng may never carry while Kế toán is off. */
+const BOOK_FIELDS =
+  /"(creditTo|accountHead|expenseAccount|costCenter|paidFrom|paidTo|companyAccount|writeOffAccount|againstExpenseAccount|account|accountName|accountNumber)":/u;
+
+/**
+ * Mua hàng without Kế toán: a purchase invoice of a service and of goods kept off stock, its payment, its reports and the
+ * reconciliation, all by a person who holds nothing of the books.
+ */
+async function buying(
+  app: Application,
+  testApp: Parameters<typeof signIn>[0],
+  admin: Session,
+  goods: string,
+  uom: string,
+) {
+  const who = await buyer(app, testApp, admin);
+  const seen: string[] = [];
+  const ask = async (url: string, init?: Parameters<typeof call>[2]) => {
+    const answer = await call(who, url, init);
+    seen.push(JSON.stringify(answer.body));
+    return answer;
+  };
+  const ok = async (url: string, init?: Parameters<typeof call>[2]) => {
+    const answer = await ask(url, init);
+    expect([url, answer.status < 300, answer.body.error]).toEqual([
+      url,
+      true,
+      undefined,
+    ]);
+    return answer.body.data as unknown as Row;
+  };
+  const make = async (type: string, values: Row, lines?: Row) =>
+    String(
+      (
+        await ok(
+          `/documents/${type}/records`,
+          send({ values, ...(lines ? { lines } : {}) }),
+        )
+      ).id,
+    );
+  const approve = async (type: string, id: string) => {
+    const done = await step(who, type, id, 'submit');
+    expect([type, done.status, done.body.error]).toEqual([
+      type,
+      200,
+      undefined,
+    ]);
+  };
+
+  const service = await create(admin, 'item', {
+    name: `Dịch vụ ${mark}`,
+    uom,
+    isStockItem: false,
+  });
+  const supplier = await make('supplier', { name: `Nhà cung cấp ${mark}` });
+  const template = await make(
+    'purchaseTaxesAndChargesTemplate',
+    { name: `VAT 10 ${mark}` },
+    {
+      taxes: [
+        {
+          values: {
+            chargeType: 'onNetTotal',
+            rate: 10,
+            category: 'total',
+            addDeductTax: 'add',
+          },
+        },
+      ],
+    },
+  );
+  const invoiceOf = async (postingDate: string) => {
+    const id = await make(
+      'purchaseInvoice',
+      {
+        supplier,
+        postingDate,
+        setPostingTime: true,
+        taxesAndCharges: template,
+      },
+      {
+        items: [
+          { values: { itemCode: service, qty: 1, rate: 1000 } },
+          { values: { itemCode: goods, qty: 2, rate: 500 } },
+        ],
+      },
+    );
+    await approve('purchaseInvoice', id);
+    return id;
+  };
+  const invoice = await invoiceOf(today);
+  expect(await entries(app, invoice)).toEqual(
+    expect.arrayContaining(['1331 D 200', '331 C 2200']),
+  );
+  const record = await ok(`/documents/purchaseInvoice/records/${invoice}`);
+  expect(Number(record.outstandingAmount)).toBe(2200);
+  const forms = await ok('/purchasing/formSettings');
+  expect(typeof (forms.settings as Row).allowStale).toBe('boolean');
+  await ok(`/purchasing/taxTemplate?party=${supplier}`);
+  // The form says "Tỷ giá ngày …" from the day the answer names.
+  expect(await ok('/purchasing/exchangeRate?from=USD&to=VND')).toHaveProperty(
+    'rateDate',
+  );
+  await ok(`/purchasing/invoices/${invoice}/advances`);
+  await ok(`/purchasing/invoices/${invoice}/hold`, send({ onHold: true }));
+  await ok(`/purchasing/invoices/${invoice}/hold`, send({ onHold: false }));
+  // A year nobody opened: the invoice makes it.
+  await invoiceOf(`${lastYear}-12-20`);
+
+  // Money to or from a supplier only.
+  for (const values of [
+    { paymentType: 'internalTransfer', paidAmount: 10 },
+    { paymentType: 'pay', partyType: 'customer', paidAmount: 10 },
+  ]) {
+    const refused = await ask(
+      '/documents/paymentEntry/records',
+      send({ values: { postingDate: today, ...values } }),
+    );
+    expect([refused.status, refused.body.error?.reason]).toEqual([
+      400,
+      'PURCHASING_PAYMENT_KIND',
+    ]);
+  }
+  // A cash payment: the account follows the kind of the mode of payment.
+  const cash = await create(admin, 'modeOfPayment', {
+    name: `Tiền mặt ${mark}`,
+    modeType: 'cash',
+  });
+  const payment = await make('paymentEntry', {
+    modeOfPayment: cash,
+    paymentType: 'pay',
+    partyType: 'supplier',
+    party: supplier,
+    postingDate: today,
+    paidAmount: 500,
+    receivedAmount: 500,
+  });
+  await approve('paymentEntry', payment);
+
+  // Đối trừ: the payment on account pays the invoice, and lets it go again.
+  const open = (await ok(
+    `/purchasing/reconciliation/entries?party=${supplier}`,
+  )) as unknown as { payments: Row[]; invoices: Row[] };
+  expect([open.payments.length, open.invoices.length]).toEqual([1, 2]);
+  const pairs = (await ok(
+    '/purchasing/reconciliation/allocate',
+    send({
+      payments: open.payments,
+      invoices: open.invoices.filter((row) => row.invoiceNumber === invoice),
+    }),
+  )) as unknown as Row[];
+  await ok(
+    '/purchasing/reconciliation/reconcile',
+    send({
+      party: supplier,
+      allocations: pairs.map((row) => ({
+        referenceType: row.referenceType,
+        referenceName: row.referenceName,
+        referenceRow: row.referenceRow,
+        invoiceType: row.invoiceType,
+        invoiceNumber: row.invoiceNumber,
+        allocatedAmount: row.allocatedAmount,
+        unreconciledAmount: row.unreconciledAmount,
+      })),
+    }),
+  );
+  const paid = await ok(`/documents/purchaseInvoice/records/${invoice}`);
+  expect(Number(paid.outstandingAmount)).toBe(1700);
+  const linked = (await ok(
+    `/purchasing/unreconcile/linked?voucherNo=${payment}`,
+  )) as unknown as Row[];
+  expect(linked).toHaveLength(1);
+  await ok(
+    '/purchasing/unreconcile',
+    send({
+      voucherNo: payment,
+      allocations: [
+        { referenceDoctype: 'purchaseInvoice', referenceName: invoice },
+      ],
+    }),
+  );
+  expect(
+    Number(
+      (await ok(`/documents/purchaseInvoice/records/${invoice}`))
+        .outstandingAmount,
+    ),
+  ).toBe(2200);
+
+  await ok(`/purchasing/reports/aging?reportDate=${today}`);
+  await ok(`/purchasing/reports/aging?reportDate=${today}&mode=summary`);
+  await ok(`/purchasing/reports/supplierLedger?from=${today}&to=${today}`);
+
+  // Phiếu đề nghị thanh toán of an invoice, and the payment it asks for.
+  const asked = await ok(
+    '/purchasing/paymentRequests/fromInvoice',
+    send({ referenceName: invoice }),
+  );
+  await approve('paymentRequest', String(asked.id));
+  await ok(`/purchasing/paymentRequests/${String(asked.id)}/paymentEntry`);
+
+  // The new paths: nobody signed out, nobody without the item.
+  const base = `http://localhost${testApp.publicBasePath.replace(/\/$/u, '')}/api`;
+  const reports = `/purchasing/reports/aging?reportDate=${today}`;
+  expect((await testApp.fetch(new Request(`${base}${reports}`))).status).toBe(
+    401,
+  );
+  expect(
+    (await testApp.fetch(new Request(`${base}/purchasing/formSettings`)))
+      .status,
+  ).toBe(401);
+  const none = await person(testApp, admin);
+  for (const url of [
+    reports,
+    `/purchasing/reconciliation/entries?party=${supplier}`,
+    `/purchasing/unreconcile/linked?voucherNo=${payment}`,
+    `/purchasing/taxTemplate?party=${supplier}`,
+    `/purchasing/invoices/${invoice}/advances`,
+    `/purchasing/paymentRequests/availableSchedules?referenceName=${invoice}`,
+  ])
+    expect([url, (await call(none, url)).status]).toEqual([url, 403]);
+
+  // Nothing of the books in anything answered.
+  for (const body of seen) expect(body).not.toMatch(BOOK_FIELDS);
+  for (const body of seen)
+    expect(body).not.toMatch(/tài khoản|cost cent|fiscal year/iu);
+
+  return { invoice };
+}
+
+async function person(
+  testApp: Parameters<typeof signIn>[0],
+  admin: Session,
+): Promise<Session> {
+  const tag = randomUUID().replaceAll('-', '').slice(0, 8);
+  const password = 'Member-test-123!';
+  await call(
+    admin,
+    '/users',
+    send({
+      name: `n${tag}`,
+      username: `n${tag}`,
+      email: `n${tag}@example.test`,
+      password,
+    }),
+  );
+  return signIn(testApp, { username: `n${tag}`, password });
 }
 
 for (const regime of ['TT133', 'TT99'] as const) {
@@ -371,6 +683,11 @@ for (const regime of ['TT133', 'TT99'] as const) {
     { timeout: 240_000 },
     async ({ app, testApp }) => {
       const world = await scenario(app, testApp, regime);
+      // The invoices are in the hidden books: the payable, the input VAT and the expense.
+      const booked = await entries(app, world.bought.invoice);
+      expect(booked.join()).toContain('331 C 2200');
+      expect(booked.join()).toContain('1331 D 200');
+      expect(booked.join()).toContain('632 D');
 
       // Switching Kế toán on again is a change of the configuration: the same database, a server without that ceiling.
       const base = `http://localhost${testApp.publicBasePath.replace(/\/$/u, '')}/api`;
@@ -401,6 +718,15 @@ for (const regime of ['TT133', 'TT99'] as const) {
           .getSetCookie()
           .map((value) => value.split(';')[0])
           .join('; ');
+        // With Kế toán on the purchase form gets the default payable account it has to fill; off, the leak check above covers it.
+        const forms = await peer.fetch(
+          new Request(`${base}/purchasing/formSettings`, {
+            headers: { cookie },
+          }),
+        );
+        expect(
+          ((await forms.json()) as { data: { company: Row } }).data.company,
+        ).toHaveProperty('defaultPayableAccount');
         const response = await peer.fetch(
           new Request(
             `${base}/accounting/ledger/entries/stockEntry/${world.receipt}`,

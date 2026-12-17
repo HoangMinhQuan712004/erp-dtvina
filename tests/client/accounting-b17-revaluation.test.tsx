@@ -85,14 +85,14 @@ const api = vi.fn(({ path, method }: ApiCall) => {
         number: 'PKT-2026-00001',
         status: 'approved',
         voucherType: 'exchangeRateRevaluation',
-        remark: 'Exchange rate revaluation DGL-2026-00001',
+        remark: 'Đánh giá lại tỷ giá DGL-2026-00001',
       },
       {
         id: 'j2',
         number: 'PKT-2026-00002',
         status: 'approved',
         voucherType: 'exchangeGainOrLoss',
-        remark: 'Exchange rate revaluation DGL-2026-00001',
+        remark: 'Đánh giá lại tỷ giá DGL-2026-00001',
       },
     ];
     return { data: { ok: true } };
@@ -126,7 +126,9 @@ function Screen({
       refs={REFS as never}
       recordId={saved ? 'rev-1' : undefined}
       record={
-        saved ? { status: status ?? 'approved', number: 'DGL-2026-00001' } : undefined
+        saved
+          ? { status: status ?? 'approved', number: 'DGL-2026-00001' }
+          : undefined
       }
       onReload={() => undefined}
     />
@@ -157,13 +159,16 @@ describe('the exchange rate revaluation screen', () => {
     const user = userEvent.setup();
     await show(
       <Screen
-        initial={draftOf({ postingDate: '2026-11-30', roundingLossAllowance: '0' })}
+        initial={draftOf({
+          postingDate: '2026-11-30',
+          roundingLossAllowance: '0',
+        })}
       />,
     );
-    await user.click(await screen.findByRole('button', { name: /Get entries/u }));
-    await waitFor(() =>
-      expect(document.body.textContent).toContain('100 USD'),
+    await user.click(
+      await screen.findByRole('button', { name: /Get entries/u }),
     );
+    await waitFor(() => expect(document.body.textContent).toContain('100 USD'));
     expect(api).toHaveBeenCalledWith(
       expect.objectContaining({
         path: 'accounting/exchangeRateRevaluation/entries',
@@ -179,10 +184,15 @@ describe('the exchange rate revaluation screen', () => {
     await show(
       <Screen
         saved
-        initial={draftOf({ postingDate: '2026-11-30', roundingLossAllowance: '0' })}
+        initial={draftOf({
+          postingDate: '2026-11-30',
+          roundingLossAllowance: '0',
+        })}
       />,
     );
-    const make = await screen.findByRole('button', { name: /Make journal entries/u });
+    const make = await screen.findByRole('button', {
+      name: /Make journal entries/u,
+    });
     // Nothing to reverse before the journals are made.
     expect(screen.getByRole('button', { name: /^Reverse/u })).toBeDisabled();
     await user.click(make);

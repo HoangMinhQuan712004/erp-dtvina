@@ -80,6 +80,7 @@ import { Textarea } from '#components/ui/textarea';
 import { usePageSearch } from '#hooks/use-page-search';
 import { matchesSearch } from '#lib/search-text';
 
+import { LINE_KEYS } from './config.js';
 import { holds, type LineRules } from './conditions.js';
 import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from './config.js';
 import { formatAmount, isBlankLine, type LineDraft } from './form-model.js';
@@ -240,6 +241,12 @@ export interface LinesSpec {
    */
   readonly compact?: boolean;
   /**
+   * The dense list's box when it is not the second cell, and a cell read under the line's name (a price line: the price is typed,
+   * its unit reads under the item).
+   */
+  readonly compactRight?: string;
+  readonly compactUnder?: string;
+  /**
    * A card of a line that is already saved shows its summary and its main cells only; "Mở đủ ô" opens the rest. A line
    * added now, or with a problem, is open.
    */
@@ -265,15 +272,26 @@ export interface LinesSpec {
     values: Values,
     at: { readonly index: number },
   ) => Values;
-  /** What a line takes from the record it just chose (a term's days) once the record is read. */
+  /** A heading that names a record of the form's own values (`{{unit}}`: the item's stock unit). */
+  readonly headingNames?: {
+    readonly field: string;
+    readonly catalog: CatalogKey;
+    readonly param: string;
+  };
+  /**
+   * What a line takes from the record it just chose (a term's days) once the record is read; `path` names another read, whose
+   * answer depends on the form's own values.
+   */
   readonly fetchOnPick?: Readonly<
     Record<
       string,
       {
-        readonly catalog: CatalogKey;
+        readonly catalog?: CatalogKey;
+        readonly path?: (id: string) => string;
         readonly apply: (
           record: Record<string, unknown>,
           values: Values,
+          parent?: Values,
         ) => Values;
       }
     >
@@ -511,6 +529,31 @@ export function LinesEditor({
       : taken[`${catalogKey}:${id}`];
   };
 
+  const named = spec.headingNames;
+  const namedId = named ? parent?.[named.field] : undefined;
+  const namedLabel =
+    named && namedId ? labelOf(named.catalog, namedId)?.name : undefined;
+  const headingParams = named ? { [named.param]: namedLabel ?? '' } : undefined;
+  useEffect(() => {
+    if (!named || !namedId || namedLabel) return;
+    api
+      .request<{ data: Record<string, unknown> }>({
+        path: `documents/${named.catalog}/records/${encodeURIComponent(namedId)}`,
+      })
+      .then(({ data }) => {
+        const name = typeof data.name === 'string' ? data.name : '';
+        setTaken((held) => ({
+          ...held,
+          [`${named.catalog}:${namedId}`]: {
+            code: name,
+            name,
+            active: true,
+            number: null,
+          },
+        }));
+      })
+      .catch(() => undefined);
+  }, [api, named, namedId, namedLabel]);
   const isNumberCell = (cell: LineCell): boolean => {
     if (cell.number) return true;
     const field = fields.get(cell.fields[0] ?? '');
@@ -526,7 +569,9 @@ export function LinesEditor({
   const lineColumns: readonly DocLineColumn[] = declaredCells.map(
     (cell, at): DocLineColumn => ({
       key: cellKey(cell),
-      header: cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0]),
+      header: cell.heading
+        ? t(cell.heading, headingParams)
+        : fieldLabel(cell.fields[0]),
       role: at === 0 ? 'name' : 'rate',
       required: at === 0,
     }),
@@ -603,12 +648,20 @@ export function LinesEditor({
   const filled = rows.filter((row) => !isBlankLine(row)).length;
 
   // Each value of a field no two lines may share, and the first line that has it.
+  const together = LINE_KEYS[catalog]?.[line.key];
+  const uniqueNames = [
+    ...(line.unique ?? []),
+    ...(together?.slice(0, 1) ?? []),
+  ];
+  const uniqueKey = (name: string, values: Values): string =>
+    together?.[0] === name
+      ? `${name}:${together.map((part) => values[part] ?? '').join('|')}`
+      : `${name}:${values[name] ?? ''}`;
   const firstLine = new Map<string, number>();
   rows.forEach((row, index) => {
-    for (const name of line.unique ?? []) {
-      const value = row.values[name];
-      if (value && !firstLine.has(`${name}:${value}`))
-        firstLine.set(`${name}:${value}`, index);
+    for (const name of uniqueNames) {
+      const key = uniqueKey(name, row.values);
+      if (row.values[name] && !firstLine.has(key)) firstLine.set(key, index);
     }
   });
 
@@ -658,7 +711,12 @@ export function LinesEditor({
   // are on screen (docs/design/line-details.md). It fires when the set of such refusals changes, not on every render.
   const hiddenFields = new Set(
     (compactList
-      ? spec.cells.filter((_, at) => at !== 1)
+      ? spec.cells.filter(
+          (cell) =>
+            !cell.fields.includes(
+              spec.compactRight ?? spec.cells[1]?.fields[0] ?? '',
+            ),
+        )
       : detailCells
     ).flatMap((cell) => cell.fields),
   );
@@ -732,13 +790,15 @@ export function LinesEditor({
     if (!id || !fetcher) return;
     api
       .request<{ data: Record<string, unknown> }>({
-        path: `documents/${fetcher.catalog}/records/${encodeURIComponent(id)}`,
+        path:
+          fetcher.path?.(id) ??
+          `documents/${fetcher.catalog}/records/${encodeURIComponent(id)}`,
       })
       .then((answer) => {
         // Only while the line still holds the record that was asked for.
         const current = rowsRef.current.find((row) => row.key === key);
         if (current?.values[field] === id)
-          update(key, (values) => fetcher.apply(answer.data, values));
+          update(key, (values) => fetcher.apply(answer.data, values, parent));
       })
       .catch(() => undefined);
   };
@@ -983,7 +1043,7 @@ export function LinesEditor({
     const id = `lines-${line.key}-${row.key}-${name}`;
     const label = spec.single
       ? cell.heading
-        ? t(cell.heading)
+        ? t(cell.heading, headingParams)
         : fieldLabel(name)
       : w('cellOf', { field: fieldLabel(name), line: number });
     const problem = problemAt(index, name);
@@ -1029,8 +1089,9 @@ export function LinesEditor({
       );
     if (field.type === 'catalog' && field.catalog) {
       const target = field.catalog as CatalogKey;
-      const first = firstLine.get(`${name}:${value}`);
-      const again = first !== undefined && first < index;
+      const first = firstLine.get(uniqueKey(name, values));
+      const again =
+        uniqueNames.includes(name) && first !== undefined && first < index;
       return (
         <LinkPicker
           target={target}
@@ -1198,12 +1259,12 @@ export function LinesEditor({
     if (!editable) return textOf(field, row.values);
     const problem = problemAt(index, name);
     const id = `lines-${line.key}-${row.key}-${name}`;
-    const first = firstLine.get(`${name}:${row.values[name]}`);
+    const first = firstLine.get(uniqueKey(name, row.values));
     const again =
       field.type === 'catalog' &&
       first !== undefined &&
       first < index &&
-      line.unique?.includes(name);
+      uniqueNames.includes(name);
     return (
       <>
         {control(row, index, name, inTable, cell)}
@@ -1242,7 +1303,9 @@ export function LinesEditor({
     if (!name) return null;
     const field = fields.get(name);
     if (!field) return null;
-    const heading = cell.heading ? t(cell.heading) : fieldLabel(name);
+    const heading = cell.heading
+      ? t(cell.heading, headingParams)
+      : fieldLabel(name);
     // Reading shows what the line has: a cell with nothing in it is not drawn (docs/design/accounting-ui.md, "Làm lại 4").
     if ((!editable || asText) && !row.values[name]) return null;
     if (!editable || asText)
@@ -1441,9 +1504,12 @@ export function LinesEditor({
   const footer = spec.footer?.(rows, t);
 
   const compactLeft = spec.cells[0];
-  const compactRight = spec.cells[1];
+  const cellNamed = (name: string | undefined): LineCell | undefined =>
+    name ? spec.cells.find((cell) => cell.fields.includes(name)) : undefined;
+  const compactRight = cellNamed(spec.compactRight) ?? spec.cells[1];
+  const compactUnder = cellNamed(spec.compactUnder);
   const headingOf = (cell: LineCell) =>
-    cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0]);
+    cell.heading ? t(cell.heading, headingParams) : fieldLabel(cell.fields[0]);
   // ------------------------------------------------------------------ a line's details: sub-line, panel, sheet
 
   const hasProblemAt = (index: number): boolean =>
@@ -1465,8 +1531,11 @@ export function LinesEditor({
   const panelCells = (row: LineDraft, index: number): readonly LineCell[] => {
     const cells = compactList
       ? editable
-        ? spec.cells.filter((_, at) => at !== 1)
-        : spec.cells.slice(2)
+        ? spec.cells.filter((cell) => cell !== compactRight)
+        : spec.cells.filter(
+            (cell, at) =>
+              at > 0 && cell !== compactRight && cell !== compactUnder,
+          )
       : isFolded(row, index)
         ? spec.cells
         : detailCells;
@@ -1479,7 +1548,9 @@ export function LinesEditor({
       const field = name ? fields.get(name) : undefined;
       if (!name || !field) return [];
       const key = cell.fields.join();
-      const label = cell.heading ? t(cell.heading) : fieldLabel(name);
+      const label = cell.heading
+        ? t(cell.heading, headingParams)
+        : fieldLabel(name);
       if (editable) {
         const node = labelled(row, index, cell);
         return node ? [{ key, label, kind: 'edit', node }] : [];
@@ -1532,6 +1603,17 @@ export function LinesEditor({
     const hasProblem = hasProblemAt(index);
     const hasPanel = panelCells(row, index).length > 0;
     const selected = panelKey === row.key;
+    const underName = compactUnder
+      ? cellField(compactUnder, row.values)
+      : undefined;
+    const under = underName ? (
+      <span className='block text-12 text-muted-foreground'>
+        {spec.custom?.[underName]?.text(
+          row.values[underName] ?? '',
+          row.values,
+        )}
+      </span>
+    ) : null;
     const label =
       name ||
       (leftName && spec.emptyText?.[leftName]
@@ -1572,6 +1654,7 @@ export function LinesEditor({
               )}
             >
               {label}
+              {under}
             </button>
           ) : (
             <span
@@ -1582,6 +1665,7 @@ export function LinesEditor({
               )}
             >
               {label}
+              {under}
             </span>
           )}
           <div data-part={rightName} className='min-w-0'>
@@ -1735,7 +1819,9 @@ export function LinesEditor({
       {...(spec.compact ? { pageSize: READING_PAGE } : {})}
       cells={viewSpec.cells}
       headingOf={(cell) =>
-        cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])
+        cell.heading
+          ? t(cell.heading, headingParams)
+          : fieldLabel(cell.fields[0])
       }
       isNumber={isNumberCell}
       render={(entry, cell) =>
@@ -1849,10 +1935,15 @@ export function LinesEditor({
                     isNumberCell(cell) && 'text-right',
                   )}
                 >
-                  {cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}
+                  {/* Its own box, so a one-line heading is one line tall while the cell stretches to the row (the grip's height). */}
+                  <span className='block'>
+                    {cell.heading
+                      ? t(cell.heading, headingParams)
+                      : fieldLabel(cell.fields[0])}
+                  </span>
                   {editable ? (
                     <ColumnResizer
-                      label={`${t('doc.lines.columns.resize')} ${cell.heading ? t(cell.heading) : fieldLabel(cell.fields[0])}`}
+                      label={`${t('doc.lines.columns.resize')} ${cell.heading ? t(cell.heading, headingParams) : fieldLabel(cell.fields[0])}`}
                       measure={(node) => node.offsetWidth}
                       clamp={(px) =>
                         clampLineWidth(

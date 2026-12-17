@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { readCompany } from './company.js';
 import { INVOICE_SPECS } from './invoice-types.js';
 import {
   JOURNAL_COLLECTION,
@@ -65,6 +66,7 @@ export async function referenceChoices(
         'number',
         'postingDate',
         'outstandingAmount',
+        'partyAccountCurrency',
         spec.party,
       ])
       .where('status', '=', 'approved');
@@ -78,7 +80,8 @@ export async function referenceChoices(
             eb('costCenter', '=', input.costCenter!),
           ]),
         );
-      if (input.account) query = query.where(spec.accountField, '=', input.account);
+      if (input.account)
+        query = query.where(spec.accountField, '=', input.account);
       if (input.party) query = query.where(spec.party, '=', input.party);
       if (search)
         query = query.where('number', 'like', `%${escapeLike(search)}%`);
@@ -93,11 +96,20 @@ export async function referenceChoices(
       spec.partyTable,
       rows.map((row) => text(row[spec.party])),
     );
+    const company = await readCompany(tx);
+    // A debt in another currency says so in the list: the line that picks it takes that currency.
+    const named = (row: Record<string, unknown>): string => {
+      const name = names.get(text(row[spec.party]) ?? '') ?? '';
+      const currency = text(row.partyAccountCurrency);
+      return currency && currency !== company.defaultCurrency
+        ? `${name} (${currency})`
+        : name;
+    };
     return rows.map((row) => ({
       id: String(row.id),
       code: text(row.number) ?? String(row.id),
       number: text(row.number) ?? String(row.id),
-      name: names.get(text(row[spec.party]) ?? '') ?? '',
+      name: named(row),
       active: true,
       postingDate: dateText(row.postingDate),
       outstanding: numberOf(row.outstandingAmount),

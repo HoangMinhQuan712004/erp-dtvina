@@ -37,14 +37,19 @@ import { WarehouseChildrenTab } from '../stock/warehouse-children-tab.js';
 import { WarehouseStockTab } from '../stock/warehouse-stock-tab.js';
 import { useWarehouseHead } from '../stock/warehouse-head.js';
 import { useWarehouseSummary } from '../stock/warehouse-summary.js';
+import { UomConversions } from './uom-conversions.js';
 import { ItemStockTab } from '../stock/item-stock-tab.js';
 import { useItemHead } from '../stock/item-head.js';
-import { useItemStockSummary } from '../stock/item-summary.js';
+import {
+  useItemSideFields,
+  useItemStockSummary,
+} from '../stock/item-summary.js';
 import type { CatalogPlace } from './modules.js';
 import {
   ITEM_DEFAULTS_SPEC,
   ITEM_TAX_SPEC,
   ITEM_TAXES_SPEC,
+  ITEM_UOMS_SPEC,
   CREDIT_LIMIT_SPEC,
   PAYABLE_ACCOUNTS_SPEC,
   RECEIVABLE_ACCOUNTS_SPEC,
@@ -118,6 +123,12 @@ export interface CatalogParts {
    * record is read. They act on the saved record, so they show only to someone who may change it.
    */
   readonly Actions?: ComponentType<{ readonly page: RecordPageContextValue }>;
+  /** Under the fields of a saved record: rows of its own that are saved one by one (a unit's conversions). */
+  readonly Extra?: ComponentType<{
+    readonly recordId: string;
+    /** May the reader change the record. */
+    readonly editable: boolean;
+  }>;
   /** Under the fields, live while the form is typed in: the page as it will read (a letter head, the terms). */
   readonly Preview?: ComponentType<{ readonly draft: CatalogDraft }>;
   /**
@@ -130,6 +141,10 @@ export interface CatalogParts {
    * stands up after the first change. Off for every other catalog, which keeps the read drawer and its "Sửa" (application change).
    */
   readonly liveEdit?: boolean;
+  /** The fields the side column has a box for: the form beside it leaves them out. A hook, called like `useSummary`. */
+  readonly useSideFields?: (
+    bundle: RecordPageBundle | undefined,
+  ) => readonly string[];
   /** The figures of the record drawer's "Tóm tắt"; a hook, so it may read more. */
   readonly useSummary?: (
     bundle: RecordPageBundle | undefined,
@@ -153,6 +168,7 @@ export interface CatalogHead {
 
 /** Only the lazy pages import this, so a catalog's components stay out of the startup bundle. */
 export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
+  uom: { Extra: UomConversions },
   warehouse: {
     liveEdit: true,
     useSummary: (bundle) => useWarehouseSummary(bundle),
@@ -174,6 +190,7 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     liveEdit: true,
     Lead: ItemImage,
     useSummary: useItemStockSummary,
+    useSideFields: useItemSideFields,
     useHead: useItemHead,
     tabs: (t) => [
       {
@@ -183,6 +200,7 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
       },
     ],
     Lines: linesFor('item', {
+      uoms: ITEM_UOMS_SPEC,
       itemDefaults: ITEM_DEFAULTS_SPEC,
       taxes: ITEM_TAXES_SPEC,
     }),

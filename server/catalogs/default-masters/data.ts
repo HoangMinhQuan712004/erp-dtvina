@@ -156,36 +156,65 @@ export const UNIT_SOURCES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Factors between the remaining measures as category, from, to, factor ("1 from = factor to"), exact by definition (the law's
- * values, or the decimal prefix). Month and year have none: their length is not fixed. The app has no table for them yet.
+ * The common table of conversions (`uomConversions`) as category, from, to, factor ("1 from = factor to"), exact by definition: the
+ * legal values of NĐ 86/2012/NĐ-CP, or the decimal prefix (storage/ui-workflow/mua-hang/quy-doi-don-vi.md lists each pair's source).
+ * Every pair of a category is named, because a factor is looked up one step only. Month and year have none (their length is not
+ * fixed). Yến (10 kg) and lạng (100 g) are folk units outside the decree, loaded by decision of 2026-12-17.
  */
-export const UNIT_CONVERSIONS: readonly (readonly [
-  string | null,
-  string,
-  string,
-  number,
-])[] = [
+export const UNIT_CONVERSIONS: readonly (readonly [string, string, string, number])[] = [
+  ['Khối lượng', 'tấn', 'tạ', 10],
   ['Khối lượng', 'tấn', 'kg', 1000],
+  ['Khối lượng', 'tấn', 'g', 1000000],
+  ['Khối lượng', 'tấn', 'mg', 1000000000],
   ['Khối lượng', 'tạ', 'kg', 100],
+  ['Khối lượng', 'tạ', 'g', 100000],
+  ['Khối lượng', 'tạ', 'mg', 100000000],
+  ['Khối lượng', 'tấn', 'yến', 100],
+  ['Khối lượng', 'tấn', 'lạng', 10000],
+  ['Khối lượng', 'tạ', 'yến', 10],
+  ['Khối lượng', 'tạ', 'lạng', 1000],
   ['Khối lượng', 'yến', 'kg', 10],
-  ['Khối lượng', 'kg', 'g', 1000],
-  ['Khối lượng', 'g', 'mg', 1000],
+  ['Khối lượng', 'yến', 'lạng', 100],
+  ['Khối lượng', 'yến', 'g', 10000],
+  ['Khối lượng', 'yến', 'mg', 10000000],
+  ['Khối lượng', 'kg', 'lạng', 10],
   ['Khối lượng', 'lạng', 'g', 100],
+  ['Khối lượng', 'lạng', 'mg', 100000],
+  ['Khối lượng', 'kg', 'g', 1000],
+  ['Khối lượng', 'kg', 'mg', 1000000],
+  ['Khối lượng', 'g', 'mg', 1000],
+  ['Khối lượng', 'lượng', 'chỉ', 10],
+  ['Khối lượng', 'lượng', 'kg', 0.0375],
   ['Khối lượng', 'lượng', 'g', 37.5],
+  ['Khối lượng', 'lượng', 'mg', 37500],
+  ['Khối lượng', 'chỉ', 'kg', 0.00375],
   ['Khối lượng', 'chỉ', 'g', 3.75],
+  ['Khối lượng', 'chỉ', 'mg', 3750],
   ['Chiều dài', 'km', 'm', 1000],
+  ['Chiều dài', 'km', 'cm', 100000],
+  ['Chiều dài', 'km', 'mm', 1000000],
   ['Chiều dài', 'm', 'cm', 100],
   ['Chiều dài', 'm', 'mm', 1000],
   ['Chiều dài', 'cm', 'mm', 10],
+  ['Diện tích', 'km²', 'ha', 100],
   ['Diện tích', 'km²', 'm²', 1000000],
-  ['Diện tích', 'm²', 'cm²', 10000],
+  ['Diện tích', 'km²', 'cm²', 10000000000],
   ['Diện tích', 'ha', 'm²', 10000],
-  ['Thể tích', 'L', 'mL', 1000],
+  ['Diện tích', 'ha', 'cm²', 100000000],
+  ['Diện tích', 'm²', 'cm²', 10000],
   ['Thể tích', 'm³', 'L', 1000],
-  ['Thời gian', 'ngày', 'giờ', 24],
-  ['Thời gian', 'giờ', 'phút', 60],
-  ['Thời gian', 'phút', 'giây', 60],
+  ['Thể tích', 'm³', 'mL', 1000000],
+  ['Thể tích', 'L', 'mL', 1000],
   ['Thời gian', 'tuần', 'ngày', 7],
+  ['Thời gian', 'tuần', 'giờ', 168],
+  ['Thời gian', 'tuần', 'phút', 10080],
+  ['Thời gian', 'tuần', 'giây', 604800],
+  ['Thời gian', 'ngày', 'giờ', 24],
+  ['Thời gian', 'ngày', 'phút', 1440],
+  ['Thời gian', 'ngày', 'giây', 86400],
+  ['Thời gian', 'giờ', 'phút', 60],
+  ['Thời gian', 'giờ', 'giây', 3600],
+  ['Thời gian', 'phút', 'giây', 60],
 ];
 
 /** short name (the record's name), full name, SWIFT, Napas BIN. */

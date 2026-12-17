@@ -12,6 +12,7 @@ import { FigureRow } from '#components/record-frame/groups';
 import { RecordRefLink } from '#components/record-ref-link';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useJournalsByRemark } from '#hooks/use-journals-by-remark';
 
@@ -82,6 +83,8 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
   const number = textOf(record?.number);
   const [busy, setBusy] = useState<'entries' | 'journals' | 'reverse'>();
   const [failure, setFailure] = useState<string>();
+  // Prepayments are left out unless the person is sure they will be given back.
+  const [includeAdvances, setIncludeAdvances] = useState(false);
   const { journals, reload } = useJournalsByRemark(
     REVALUATION_JOURNAL_TYPES,
     journalRemarkOf(number),
@@ -105,6 +108,7 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
         query: {
           postingDate: values.postingDate ?? '',
           roundingLossAllowance: values.roundingLossAllowance || '0',
+          includeAdvances: String(includeAdvances),
         },
       });
       onChange({
@@ -206,6 +210,20 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
       role: 'rate',
       width: '8.5rem',
     },
+    // A provision is made on what customers owe: the column is there when such a row is.
+    ...(rows.some(
+      (row) =>
+        row.values.partyType === 'customer' && row.values.isAdvance !== 'true',
+    )
+      ? [
+          {
+            key: 'provisionedAmount',
+            header: t('accounting.revaluation.col.provisioned'),
+            role: 'amount' as const,
+            width: '9.5rem',
+          },
+        ]
+      : []),
     {
       key: 'gainLoss',
       header: t('accounting.revaluation.col.gainLoss'),
@@ -265,6 +283,11 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
                     {partyName(row)}
                   </span>
                 ) : null}
+                {v.isAdvance === 'true' ? (
+                  <span className='text-[13px] text-muted-foreground'>
+                    {t('accounting.revaluation.advance')}
+                  </span>
+                ) : null}
               </span>
             );
           case 'balanceInAccountCurrency':
@@ -272,6 +295,22 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
               <span className='whitespace-nowrap tabular-nums'>
                 {`${money(v.balanceInAccountCurrency)} ${code}`}
               </span>
+            );
+          case 'provisionedAmount':
+            if (v.partyType !== 'customer' || v.isAdvance === 'true')
+              return null;
+            return editing ? (
+              <NumberCell
+                value={v.provisionedAmount ?? ''}
+                onChange={(next) =>
+                  setRow(row.key, { provisionedAmount: next })
+                }
+                unit='number'
+                label={`${t('accounting.revaluation.col.provisioned')} ${accountName(v.account ?? '')}`}
+                className='pointer-coarse:h-11'
+              />
+            ) : (
+              <span className='tabular-nums'>{money(v.provisionedAmount)}</span>
             );
           case 'currentExchangeRate':
             return (
@@ -396,7 +435,7 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
       ]}
       head={
         editing && !saved ? (
-          <div>
+          <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
             <Button
               type='button'
               variant='outline'
@@ -408,6 +447,13 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
               <ListRestart aria-hidden data-icon='inline-start' />
               {t('accounting.revaluation.getEntries')}
             </Button>
+            <label className='flex items-center gap-2 text-sm pointer-coarse:min-h-11'>
+              <Checkbox
+                checked={includeAdvances}
+                onCheckedChange={(next) => setIncludeAdvances(next === true)}
+              />
+              {t('accounting.revaluation.includeAdvances')}
+            </label>
           </div>
         ) : undefined
       }

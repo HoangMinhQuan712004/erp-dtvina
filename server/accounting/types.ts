@@ -461,6 +461,8 @@ const bankAccount = catalog(
       key: 'companyAccount',
       pickWhere: { accountType: camelKey('Bank') },
     }),
+    // The currency of the deposit (docs/design/ngoai-te.md, decision 5); empty is the company's or the ledger account's.
+    currency: field('currency', { type: 'string', maxLength: 8 }),
     isDefaultAccount: field('isDefaultAccount', {
       type: 'boolean',
       default: false,

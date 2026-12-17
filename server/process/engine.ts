@@ -299,7 +299,14 @@ export class ProcessEngine {
     const rows = await belowOf(connection, [docKey(type.key, id)]);
     return rows
       .filter((row) => row.sourceLineId === null)
-      .reduce((sum, row) => sum + row.effective, 0);
+      .reduce(
+        (sum, row) =>
+          sum +
+          (type.processModel.draftsBelowDoNotCount
+            ? row.submitted
+            : row.effective),
+        0,
+      );
   }
 
   /** Locks the registry rows of the sources of a new or edited document; see `lockEntries`. */
@@ -376,7 +383,9 @@ export class ProcessEngine {
       for (const row of rows) {
         const sourceKey = docKey(typeKey, String(row.documentId));
         const quantity = Number(row[lines.quantity.from] ?? 0);
-        const taken = allocated.get(`${sourceKey}|${String(row.id)}`) ?? 0;
+        const taken = lines.takenFrom
+          ? Number(row[lines.takenFrom] ?? 0)
+          : (allocated.get(`${sourceKey}|${String(row.id)}`) ?? 0);
         const percent = overrun.get(String(row.documentId)) ?? 0;
         result.push({
           sourceKey,
@@ -384,7 +393,10 @@ export class ProcessEngine {
           quantity,
           allocated: round(taken),
           remaining: round(Math.max(quantity - taken, 0)),
-          limit: round(Math.max(quantity * (1 + percent / 100) - taken, 0)),
+          limit:
+            lines.takenFrom !== undefined
+              ? Number.POSITIVE_INFINITY
+              : round(Math.max(quantity * (1 + percent / 100) - taken, 0)),
           values: row,
         });
       }
@@ -506,7 +518,9 @@ export class ProcessEngine {
     const progress: Record<string, number> = {};
     for (const part of parts) {
       const rows = below.filter((row) => row.type === part.type);
-      if (this.tracksLines(type, part.type)) {
+      if (part.progress) {
+        progress[part.key] = (await part.progress(tx, [id])).get(id) ?? 0;
+      } else if (this.tracksLines(type, part.type)) {
         // By quantity: what the counted documents below took of each line, at most the line's quantity. A document
         // with nothing to measure (no line, or all zero) is done as a part by count is: once a document below counts
         // (process.md, "Hoàn tất: mọi phần việc đã đủ"; the stored progress is 0 or 100).
@@ -543,7 +557,14 @@ export class ProcessEngine {
     if (!version.execution) return;
     const effective = below
       .filter((row) => row.sourceLineId === null)
-      .reduce((sum, row) => sum + row.effective, 0);
+      .reduce(
+        (sum, row) =>
+          sum +
+          (type.processModel.draftsBelowDoNotCount
+            ? row.submitted
+            : row.effective),
+        0,
+      );
     const done =
       parts.length > 0 && parts.every((part) => progress[part.key] >= 100);
     const steps: string[] = [];

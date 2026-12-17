@@ -5,6 +5,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { companyToday } from '../accounting/company-today.js';
+import { factorOf, toStock } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { lockEntries } from '../process/progress.js';
@@ -115,6 +116,27 @@ export async function estimatedRate(
   return rate > 0 ? rate : fallback;
 }
 
+const unitKey = (row: Row): string => `${text(row.itemCode) ?? ''}|${text(row.uom) ?? ''}`;
+
+/**
+ * The unit and factor a row is written in. The factor is captured when the row is first saved: the same item in the same unit keeps it
+ * (`kept`, the rows as stored), and a receipt of a transfer in transit takes both from the row it receives.
+ */
+async function lineUnits(
+  tx: DatabaseConnection,
+  rows: readonly Row[],
+  kept: readonly Row[],
+): Promise<{ readonly kept: ReadonlyMap<string, number>; readonly sources: ReadonlyMap<string, Row> }> {
+  const factors = new Map<string, number>();
+  for (const row of kept)
+    if (numberOf(row.conversionFactor) > 0) factors.set(unitKey(row), numberOf(row.conversionFactor));
+  const ids = rows.map((row) => text(row.steDetail)).filter((id): id is string => !!id);
+  const sources = ids.length
+    ? await tx.query.selectFrom(STOCK_ENTRY_ITEMS_COLLECTION).selectAll().where('id', 'in', ids).execute<Row>()
+    : [];
+  return { kept: factors, sources: new Map(sources.map((row) => [String(row.id), row])) };
+}
+
 /**
  * What a save fills in (stock_entry.py `validate`, 343 to 406, in the order of k2-chung-tu.md 2.1): the purpose of the type, the warehouses of
  * the rows, the item's name, unit and group, the rates, the shares of the additional costs, the totals and the account facing the stock.
@@ -125,7 +147,7 @@ export async function deriveEntry(
   header: Row,
   items: Row[],
   costs: Row[],
-  options: { readonly refreshLines: boolean },
+  options: { readonly refreshLines: boolean; readonly kept?: readonly Row[] },
 ): Promise<void> {
   const context = await readStockContext(tx);
   const type = await readType(tx, text(header.stockEntryType));
@@ -157,7 +179,8 @@ export async function deriveEntry(
     (source ? warehouses.get(source)?.defaultInTransitWarehouse : null) ??
     context.company.defaultInTransitWarehouse;
 
-  items.forEach((row, index) => {
+  const units = await lineUnits(tx, items, options.kept ?? []);
+  for (const [index, row] of items.entries()) {
     const code = text(row.itemCode);
     if (purpose === 'materialReceipt') {
       row.tWarehouse = text(row.tWarehouse) ?? toWarehouse;
@@ -173,19 +196,21 @@ export async function deriveEntry(
         (header.addToTransit === true ? transitDefault(text(row.sWarehouse)) : toWarehouse);
     }
     const item = code ? itemInfo.get(code) : undefined;
-    if (item) {
+    const source = units.sources.get(String(text(row.steDetail) ?? ''));
+    let factor = 1;
+    if (code && item) {
       row.itemName = item.name;
       row.stockUom = item.uom;
       row.itemGroup = item.itemGroupName ?? item.itemGroup;
-      row.uom = text(row.uom) ?? item.uom;
-      if (row.uom !== item.uom)
-        throw stockError(
-          'ACCOUNTING_STOCK_ENTRY_UOM',
-          `The unit of ${item.name} is ${item.uom ?? 'none'}: other units wait for the conversion table.`,
-          cell(STOCK_ENTRY_ITEMS, index, 'uom'),
-        );
+      row.uom = text(source?.uom) ?? text(row.uom) ?? item.uom;
+      const uom = text(row.uom);
+      if (uom && uom !== item.uom)
+        factor =
+          numberOf(source?.conversionFactor) ||
+          units.kept.get(unitKey(row)) ||
+          (await factorOf(tx, code, uom, cell(STOCK_ENTRY_ITEMS, index, 'uom'))).factor;
     }
-    row.conversionFactor = 1;
+    row.conversionFactor = factor;
     const qty = row.qty === null || row.qty === undefined ? null : numberOf(row.qty);
     if (qty !== null && qty <= 0)
       throw stockError(
@@ -193,10 +218,15 @@ export async function deriveEntry(
         'The quantity must be more than zero.',
         cell(STOCK_ENTRY_ITEMS, index, 'qty'),
       );
-    row.transferQty = qty;
+    const uom = text(row.uom);
+    const stockUom = text(row.stockUom);
+    row.transferQty =
+      qty !== null && uom && stockUom
+        ? await toStock(tx, qty, factor, { uom, stockUom }, cell(STOCK_ENTRY_ITEMS, index, 'qty'))
+        : qty;
     row.transferredQty = row.transferredQty ?? 0;
     row.costCenter = text(row.costCenter) ?? text(header.costCenter);
-  });
+  }
 
   // Additional costs go on a receipt only (k2-chung-tu.md 2.2 gives them to the receiving rows).
   const costTotal = roundTo(
@@ -214,8 +244,9 @@ export async function deriveEntry(
   });
 
   // The rates and the amounts of the rows.
-  for (const [index, row] of items.entries()) {
-    const qty = numberOf(row.qty);
+  // Rates are per stock unit, so money is always the stock quantity times the rate.
+  for (const row of items) {
+    const qty = numberOf(row.transferQty);
     const code = text(row.itemCode);
     const source = text(row.sWarehouse);
     if (source && code) {
@@ -236,7 +267,6 @@ export async function deriveEntry(
     }
     row.basicAmount = roundTo(qty * numberOf(row.basicRate), places);
     row.additionalCost = 0;
-    void index;
   }
   if (purpose === 'materialReceipt' && costTotal) {
     const receiving = items.filter((row) => enters(row) && !leaves(row));
@@ -250,7 +280,7 @@ export async function deriveEntry(
     });
   }
   for (const row of items) {
-    const qty = numberOf(row.qty);
+    const qty = numberOf(row.transferQty);
     row.amount = roundTo(numberOf(row.basicAmount) + numberOf(row.additionalCost), places);
     row.valuationRate = qty ? roundTo(numberOf(row.amount) / qty, places + 3) : 0;
   }
@@ -397,6 +427,9 @@ async function assertReceiptOf(
       throw fail('The row does not belong to the entry being received.', field);
     if (text(line.itemCode) !== text(row.itemCode) || text(line.tWarehouse) !== text(row.sWarehouse))
       throw fail('The row does not match the row of the entry being received.', field);
+    // What is left is counted in the unit of the row being received.
+    if (text(line.uom) !== text(row.uom))
+      throw fail('The row is not in the unit of the row being received.', field);
     wanted.set(String(line.id), (wanted.get(String(line.id)) ?? 0) + numberOf(row.qty));
   }
   for (const [id, qty] of wanted) {
@@ -437,7 +470,9 @@ export function stockEntryRules(connection: () => DatabaseConnection): DocumentR
         items ?? (refresh && change.id ? await storedRows(context.tx, STOCK_ENTRY_ITEMS_COLLECTION, change.id) : []);
       const costRows =
         costs ?? (refresh && change.id ? await storedRows(context.tx, STOCK_ENTRY_COSTS_COLLECTION, change.id) : []);
-      await deriveEntry(context.tx, merged, itemRows, costRows, { refreshLines: refresh });
+      const kept =
+        refresh && change.id ? await storedRows(context.tx, STOCK_ENTRY_ITEMS_COLLECTION, change.id) : [];
+      await deriveEntry(context.tx, merged, itemRows, costRows, { refreshLines: refresh, kept });
       for (const name of [
         'purpose',
         'addToTransit',
@@ -462,7 +497,7 @@ export function stockEntryRules(connection: () => DatabaseConnection): DocumentR
  * "Use Naming Series" is off): seven upper-case hexadecimal characters, drawn again while the item already has one of that name.
  * Null for an item not kept by batch.
  */
-async function nameNewBatch(tx: DatabaseConnection, itemCode: string): Promise<string | null> {
+export async function nameNewBatch(tx: DatabaseConnection, itemCode: string): Promise<string | null> {
   const knex = await tx.client<Knex>();
   const item = await knex('items').where({ id: itemCode }).first('has_batch_no');
   if (!(item && (item.has_batch_no === true || item.has_batch_no === 1 || item.has_batch_no === '1'))) return null;
@@ -516,7 +551,8 @@ export async function entryVoucher(
         itemCode: String(row.itemCode),
         warehouse: String(row.tWarehouse),
         actualQty: qty,
-        incomingRate: numberOf(row.valuationRate),
+        // Unrounded, so the stock value of the row is its amount to the last digit.
+        incomingRate: numberOf(row.amount) / qty || numberOf(row.valuationRate),
         voucherDetailNo: detail,
         project,
         batchNo,

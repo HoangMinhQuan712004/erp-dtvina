@@ -73,6 +73,7 @@ export const doc = {
   save: '保存发票',
   yes: '是',
   cancelled: '此发票已作废，不再过账。可复制后重新开具。',
+  cancelledNoBooks: '此发票已作废，不再计入应付款。可复制后重新开具。',
   afterApproval: {
     costCenter: '成本中心',
   },

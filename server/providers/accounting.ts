@@ -1,6 +1,7 @@
 import { ensureFiscalYearFor } from '../accounting/fiscal-year.js';
 import { featuresServiceToken } from '../features/service.js';
 import { unlessOff } from '../features/jobs.js';
+import { booksSwitch } from '../features/books.js';
 import { FX_CATALOGS } from '../accounting/fx-types.js';
 import { ASSET_CATALOGS } from '../accounting/asset-types.js';
 import { MAINTENANCE_CATALOGS } from '../accounting/maintenance-types.js';
@@ -194,6 +195,7 @@ import {
 } from '../accounting/banking.js';
 import { itemGroupRules, itemRules } from '../accounting/items.js';
 import { itemTaxTemplateRules, taxTemplateRules } from '../accounting/taxes.js';
+import { uomRules } from '../catalogs/uom-conversions.js';
 import {
   paymentTermRules,
   paymentTermsTemplateRules,
@@ -275,6 +277,7 @@ export default class AccountingProvider extends ServiceProvider<Application> {
               .get('fiscalYear');
             if (type) await ensureFiscalYearFor(connection, type, day);
           },
+          booksOff: booksSwitch(container).booksOff,
         }),
     );
     // The period closing voucher's own path (B10): the days of the period, the entries and the closing balances.
@@ -673,16 +676,22 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       ),
       documents.useRules('bank', bankRules()),
       documents.useRules('modeOfPayment', modeOfPaymentRules()),
-      documents.useRules('bankAccount', bankAccountRules()),
+      documents.useRules(
+        'bankAccount',
+        bankAccountRules(booksSwitch(container)),
+      ),
       documents.useRules(
         'salesTaxesAndChargesTemplate',
         taxTemplateRules('sales'),
       ),
       documents.useRules(
         'purchaseTaxesAndChargesTemplate',
-        taxTemplateRules('purchase'),
+        taxTemplateRules('purchase', booksSwitch(container)),
       ),
-      documents.useRules('itemTaxTemplate', itemTaxTemplateRules()),
+      documents.useRules(
+        'itemTaxTemplate',
+        itemTaxTemplateRules(booksSwitch(container)),
+      ),
       documents.useRules('paymentTerm', paymentTermRules()),
       documents.useRules('paymentTermsTemplate', paymentTermsTemplateRules()),
       // The Sales catalogs' own accounting rules (customers, groups, price lists); the types are the catalogs provider's.
@@ -692,6 +701,7 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       // The Stock catalogs' accounting rules (items and item groups).
       documents.useRules('item', itemRules()),
       documents.useRules('itemGroup', itemGroupRules()),
+      documents.useRules('uom', uomRules()),
     );
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);
@@ -801,34 +811,46 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     // The automatic reconciliation (B13): carries on a document whose process died, and at the minutes `0/N * * * *` names starts the
     // queued ones. Any process may run it: a document is held by a lease taken with an atomic update.
     await this.repostJob.addJob(
-      this.gated('autoReconcile', autoReconcileScheduleJob(() =>
-        this.app.container.resolve(autoReconcileServiceToken),
-      )),
+      this.gated(
+        'autoReconcile',
+        autoReconcileScheduleJob(() =>
+          this.app.container.resolve(autoReconcileServiceToken),
+        ),
+      ),
     );
     // B14: the auto repeat's and the subscription's daily work. The auto repeat runs every hour (safe to repeat: a date is made once);
     // the subscription's sweep runs once a day as ERPNext's `create_subscription_process` does (hooks.py:570, `daily_long`), and its first
     // invoice is made on the save (`after_insert`, the rule's `afterCreate`).
     await this.repostJob.addJob(
-      this.gated('autoRepeat', autoRepeatScheduleJob(() =>
-        this.app.container.resolve(autoRepeatServiceToken),
-      )),
+      this.gated(
+        'autoRepeat',
+        autoRepeatScheduleJob(() =>
+          this.app.container.resolve(autoRepeatServiceToken),
+        ),
+      ),
     );
     await this.repostJob.addJob(
-      this.gated('subscription', subscriptionScheduleJob(() =>
-        this.app.container.resolve(subscriptionServiceToken),
-      )),
+      this.gated(
+        'subscription',
+        subscriptionScheduleJob(() =>
+          this.app.container.resolve(subscriptionServiceToken),
+        ),
+      ),
     );
     await this.repostJob.addJob(
-      this.gated('autoEmailReport', autoEmailReportScheduleJob(
-        () => this.app.container.resolve(autoEmailReportServiceToken),
-        (message, error) => {
-          const c = this.app.container;
-          if (c.has(loggingToken))
-            c.resolve(loggingToken)
-              .getLogger('accounting-auto-email')
-              .warn({ error: String(error) }, message);
-        },
-      )),
+      this.gated(
+        'autoEmailReport',
+        autoEmailReportScheduleJob(
+          () => this.app.container.resolve(autoEmailReportServiceToken),
+          (message, error) => {
+            const c = this.app.container;
+            if (c.has(loggingToken))
+              c.resolve(loggingToken)
+                .getLogger('accounting-auto-email')
+                .warn({ error: String(error) }, message);
+          },
+        ),
+      ),
     );
     await this.repostJob.setup();
   }
@@ -838,7 +860,10 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     name: string,
     job: J,
   ): J {
-    return { ...job, execute: unlessOff(this.app.container, name, job.execute) };
+    return {
+      ...job,
+      execute: unlessOff(this.app.container, name, job.execute),
+    };
   }
 
   override async shutdown(): Promise<void> {

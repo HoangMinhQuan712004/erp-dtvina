@@ -11,7 +11,6 @@ import { Skeleton } from '#components/ui/skeleton';
 import { useStockLedgerRows, type LedgerRow } from './ledger-rows.js';
 import { formatAmount } from '../catalogs/form-model.js';
 
-
 /**
  * The "Sổ kho" tab of a stock voucher (docs/design/kho-ui.md, mục 1, bước 8): what a draft would write to the ledger, worked out by the real
  * posting and rolled back (a yellow note says nothing has been written), or the rows an approved voucher wrote (a cancelled one with its
@@ -24,7 +23,7 @@ export function StockLedgerTab({
   version,
   dirty = false,
 }: {
-  readonly kind: 'entries' | 'reconciliations';
+  readonly kind: 'entries' | 'reconciliations' | 'receipts';
   readonly recordId: string;
   readonly status: string;
   readonly version: number;
@@ -33,7 +32,12 @@ export function StockLedgerTab({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const draft = status === 'draft';
-  const { rows, ready, error, refused } = useStockLedgerRows(kind, recordId, status, version);
+  const { rows, ready, error, refused } = useStockLedgerRows(
+    kind,
+    recordId,
+    status,
+    version,
+  );
   const columns = useMemo<ColumnDef<LedgerRow>[]>(() => {
     const money = (value: number): string =>
       formatAmount(String(Math.round(value * 100) / 100), i18n.language);
@@ -115,14 +119,25 @@ export function StockLedgerTab({
               header: head('batchNo'),
               meta: { label: head('batchNo'), fitWidth: 120, minWidth: 90 },
               cell: ({ row }: { row: { original: LedgerRow } }) => (
-                <span className={cn('block break-words whitespace-normal', dim(row.original))}>{row.original.batchNo ?? ''}</span>
+                <span
+                  className={cn(
+                    'block break-words whitespace-normal',
+                    dim(row.original),
+                  )}
+                >
+                  {row.original.batchNo ?? ''}
+                </span>
               ),
             } as ColumnDef<LedgerRow>,
           ]
         : []),
       figure('actualQty', (row) => row.actualQty, { sign: true }),
       // A row of a batch shows the price of its batch (value over quantity); the pair's average that the ledger keeps is not what the batch costs.
-      figure('valuationRate', (row) => (row.batchNo && row.actualQty ? Math.abs(row.stockValueDifference / row.actualQty) : row.valuationRate)),
+      figure('valuationRate', (row) =>
+        row.batchNo && row.actualQty
+          ? Math.abs(row.stockValueDifference / row.actualQty)
+          : row.valuationRate,
+      ),
       figure('stockValueDifference', (row) => row.stockValueDifference, {
         sign: true,
         fit: 140,
@@ -151,7 +166,9 @@ export function StockLedgerTab({
           <CircleAlert />
           <AlertTitle>{t('stockScreens.ledger.refusedTitle')}</AlertTitle>
           <AlertDescription>
-            {t(`docs.errors.${refused}`, { defaultValue: t('stockScreens.ledger.failed') })}
+            {t(`docs.errors.${refused}`, {
+              defaultValue: t('stockScreens.ledger.failed'),
+            })}
           </AlertDescription>
         </Alert>
       ) : error ? (

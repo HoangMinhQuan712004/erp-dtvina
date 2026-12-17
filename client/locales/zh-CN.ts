@@ -9,9 +9,12 @@ import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as stockCore from './stock-core/zh-CN.js';
 import { features } from './features/zh-CN.js';
+import { purchasing } from './purchasing/zh-CN.js';
+import * as purchasingDocuments from './purchasing-documents/zh-CN.js';
 import { stockUi } from './stock-ui/zh-CN.js';
 import { stockVouchers } from './stock-vouchers/zh-CN.js';
 import { stockReports } from './stock-reports/zh-CN.js';
+import { purchasingScreens } from './purchasing-screens/zh-CN.js';
 import { stockScreens } from './stock-screens/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingNotes from './accounting-notes/zh-CN.js';
@@ -92,6 +95,8 @@ import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
   features,
+  purchasing,
+  purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy; see `./en-US.ts`.
   ...systemZhCN,
   ...fileUi,
@@ -263,6 +268,7 @@ const zhCN: AppResource = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  purchasingScreens,
   stockScreens,
   stockUi,
   documents: {
@@ -1031,6 +1037,7 @@ const zhCN: AppResource = {
   numberingV2,
   printRedo,
   catalogs: {
+    ...stockCore.unitCatalogs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1722,6 +1729,7 @@ const zhCN: AppResource = {
       defaultAccount: '默认科目',
       bank: '银行',
       companyAccount: '公司总账科目',
+      currency: '币种',
       isDefaultAccount: '默认账户',
       isCompanyAccount: '公司账户',
       partyType: '往来类型',
@@ -1771,6 +1779,7 @@ const zhCN: AppResource = {
       minimumNetRate: '最低净单价',
     },
     lines: {
+      uoms: '单位换算',
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
       ...accountingB15.catalogLines,
@@ -2166,6 +2175,8 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: '您无权取消核销。',
       ...accountingControls.errors,
       ...stockCore.errors,
+      ...purchasing.errors,
+      ...purchasingDocuments.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -2392,7 +2403,10 @@ const zhCN: AppResource = {
       ACCOUNTING_BANK_ACCOUNT_LEDGER_REQUIRED: '公司账户必须选择总账科目。',
       ACCOUNTING_BANK_ACCOUNT_LEDGER_INVALID:
         '总账科目必须是银行类的明细科目。',
-      ACCOUNTING_BANK_ACCOUNT_LEDGER_USED: '该总账科目已被其他银行账户使用。',
+      ACCOUNTING_BANK_ACCOUNT_LEDGER_USED:
+        '该总账科目已被另一个相同币种的银行账户使用。',
+      ACCOUNTING_BANK_ACCOUNT_CURRENCY:
+        '无法使用该币种：该币种未启用，或总账科目使用其他币种。',
       ACCOUNTING_BANK_ACCOUNT_PARTY: '请选择往来类型和已有的往来方。',
       ACCOUNTING_BANK_ACCOUNT_IBAN: 'IBAN 无效。',
       ACCOUNTING_PARTY_HAS_BANK_ACCOUNT: '该往来方有银行账户，请先删除。',
@@ -3453,6 +3467,7 @@ const zhCN: AppResource = {
         partyName: '往来方名称',
         paidFrom: '付款账户',
         paidFromAccountCurrency: '付款账户币种',
+        partyCurrency: '币种',
         paidFromBankAccount: '付款银行账户',
         paidTo: '收款账户',
         paidToAccountCurrency: '收款账户币种',
@@ -6109,6 +6124,9 @@ const zhCN: AppResource = {
     deleted: '已删除',
     deleteFailed: '无法删除记录。',
     cancelTitle: '取消 {{title}}？',
+    cancelDescription: '单据将变为“已取消”，不再生效且无法恢复。',
+    cancelKeep: '暂不取消',
+    cancelConfirm: '取消单据',
     deleteTitle: '删除 {{title}}？',
     deleteDescription: '记录将对所有人删除，且无法恢复。',
     status: {

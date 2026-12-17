@@ -72,6 +72,8 @@ export const doc = {
   progressPaid: 'Paid {{percent}}%',
   save: 'Save invoice',
   yes: 'Yes',
+  cancelledNoBooks:
+    'This invoice is cancelled: it no longer counts as money owed. Duplicate it to start again.',
   cancelled:
     'This invoice is cancelled and no longer posted. Duplicate it to make it again.',
   afterApproval: {

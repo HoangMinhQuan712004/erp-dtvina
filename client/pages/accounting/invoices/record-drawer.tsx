@@ -51,6 +51,7 @@ import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -422,6 +423,7 @@ function InvoiceRecord({
   readonly kind: InvoiceKind;
   readonly id: string;
 }): ReactElement {
+  const booksOff = useFeatureOff('accounting');
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -626,7 +628,7 @@ function InvoiceRecord({
     holdComment: string | null;
     changeRelease?: boolean;
   }): Promise<string | undefined> {
-    const path = `accounting/invoices/purchaseInvoice/${encodeURIComponent(id)}/hold`;
+    const path = `${booksOff ? 'purchasing/invoices' : 'accounting/invoices/purchaseInvoice'}/${encodeURIComponent(id)}/hold`;
     try {
       const done = await submission.run({ path, body }, (key, signal) =>
         api
@@ -682,7 +684,7 @@ function InvoiceRecord({
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34): one column under
         // 64rem of the drawer's width, two from there, so no `sideFromPx`.
         propertyColumn
-        ledgerType={kind.type}
+        ledgerType={booksOff ? undefined : kind.type}
         saveInHeader={false}
         // Rule 38: the title a person typed, on one line cut with CutText.
         purpose={({ record }) => {
@@ -775,13 +777,15 @@ function InvoiceRecord({
               <InvoicePaymentsTab
                 setSlot={setPaymentsNode}
                 payments={paymentsOf(page.bundle.related.descendants)}
-                linkTo={page.linkTo}
+                linkTo={booksOff ? undefined : page.linkTo}
               />
             ),
           },
           {
             value: 'ledger',
             label: t('accountingDocument.ledger.tab'),
+            // The entries are Kế toán's: with it off the tab is not there.
+            hidden: booksOff,
             content: (page) => {
               pageRef.current = page;
               return (
@@ -849,7 +853,8 @@ function InvoiceRecord({
               onSelect: () => setUnreconciling(true),
             });
           const owedNow = Number(record.outstandingAmount ?? 0) > 0;
-          if (canAsk && owedNow && record.isReturn !== true)
+          // The request and the payment screens are not in Mua hàng yet: offered only while Kế toán is on.
+          if (!booksOff && canAsk && owedNow && record.isReturn !== true)
             items.push({
               key: 'paymentRequest',
               label: t('accounting.b13Invoice.paymentRequest'),
@@ -885,7 +890,7 @@ function InvoiceRecord({
             <>
               {/* Create > Payment (sales_invoice.js:96, purchase_invoice.js:121-127, hidden while the purchase invoice is on hold):
                   opens the full payment entry form prefilled from this invoice; the person looks, edits and saves it. */}
-              {canPay && owed !== 0 && record.onHold !== true ? (
+              {!booksOff && canPay && owed !== 0 && record.onHold !== true ? (
                 <Button
                   data-action='record-payment'
                   className='pointer-coarse:min-h-11'

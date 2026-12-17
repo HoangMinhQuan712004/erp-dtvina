@@ -5,6 +5,7 @@
 export const FEATURE_KEYS = [
   'accounting',
   'purchasing',
+  'purchaseOrdering',
   'sales',
   'stock',
   'fixedAssets',
@@ -28,6 +29,11 @@ export interface FeatureDefinition {
   readonly needs: readonly FeatureKey[];
   /** Document types and catalogs only this one uses. A type several subsystems use is in {@link SHARED_TYPES}. */
   readonly types: readonly string[];
+  /**
+   * Types of `types` that close as well when another subsystem is off, with it on: by type, the keys it needs (a purchase
+   * receipt moves stock). Declare a type here when it is registered.
+   */
+  readonly typesNeeding?: Readonly<Record<string, readonly FeatureKey[]>>;
   /** API paths after `/api/`, with everything below; `*` is one segment. */
   readonly apiPaths: readonly string[];
   /**
@@ -62,26 +68,12 @@ const ACCOUNTING_TYPES = [
   'journalEntryTemplate',
   'periodClosingVoucher',
   'autoRepeat',
-  'paymentEntry',
-  'paymentRequest',
-  'paymentTerm',
-  'paymentTermsTemplate',
-  'modeOfPayment',
-  'bank',
-  'bankAccount',
-  'bankAccountType',
-  'bankAccountSubtype',
   'bankAccountBalance',
   'bankTransaction',
   'bankTransactionRule',
   'bankGuarantee',
   'salesTaxesAndChargesTemplate',
-  'purchaseTaxesAndChargesTemplate',
-  'itemTaxTemplate',
-  'taxCategory',
   'taxRule',
-  'currency',
-  'currencyExchange',
   'exchangeRateRevaluation',
   'budget',
   'costCenterAllocation',
@@ -159,6 +151,85 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'costCenter',
         ],
       },
+      // The order and the receipt name no cost centre or project without the books.
+      purchaseOrder: {
+        fields: ['costCenter', 'project'],
+        lines: {
+          items: ['expenseAccount', 'costCenter', 'project'],
+          taxes: ['accountHead', 'costCenter', 'accountCurrency'],
+        },
+      },
+      purchaseReceipt: {
+        fields: ['costCenter', 'project'],
+        lines: { items: ['expenseAccount', 'costCenter', 'project'] },
+      },
+      // Mua hàng without the books (mua-hang-fields/dot-0-nen.md 2.5): the machine fills every account.
+      purchaseInvoice: {
+        fields: [
+          'creditTo',
+          'partyAccountCurrency',
+          'cashBankAccount',
+          'writeOffAccount',
+          'writeOffCostCenter',
+          'costCenter',
+          'project',
+          'isOpening',
+          'againstExpenseAccount',
+          'useCompanyRoundoffCostCenter',
+        ],
+        lines: {
+          items: [
+            'expenseAccount',
+            'costCenter',
+            'project',
+            'financeBook',
+            'enableDeferredExpense',
+            'deferredExpenseAccount',
+            'serviceStartDate',
+            'serviceEndDate',
+            'serviceStopDate',
+            'isFixedAsset',
+            'assetLocation',
+            'assetCategory',
+            'wipCompositeAsset',
+          ],
+          taxes: ['accountHead', 'costCenter', 'project', 'accountCurrency'],
+        },
+      },
+      paymentEntry: {
+        fields: [
+          'paidFrom',
+          'paidTo',
+          'paidFromAccountCurrency',
+          'paidToAccountCurrency',
+          'paidFromAccountType',
+          'paidToAccountType',
+          'costCenter',
+          'project',
+          'isOpening',
+          'bookAdvancePaymentsInSeparatePartyAccount',
+          'reconcileOnAdvancePaymentDate',
+          'salesTaxesAndChargesTemplate',
+        ],
+        lines: {
+          references: ['account', 'accountType'],
+          deductions: '*',
+          taxes: '*',
+        },
+      },
+      paymentRequest: {
+        fields: ['costCenter', 'project', 'partyAccountCurrency', 'account'],
+      },
+      purchaseTaxesAndChargesTemplate: {
+        lines: {
+          taxes: ['accountHead', 'costCenter', 'project'],
+        },
+      },
+      itemTaxTemplate: { lines: { taxes: ['taxType'] } },
+      supplier: { lines: { accounts: '*' } },
+      supplierGroup: { lines: { accounts: '*' } },
+      bankAccount: { fields: ['companyAccount'] },
+      modeOfPayment: { lines: { accounts: '*' } },
     },
     hiddenSettings: {
       stock: ['stockCountShortageAccount', 'stockCountSurplusAccount'],
@@ -167,15 +238,62 @@ export const FEATURES: readonly FeatureDefinition[] = [
   {
     key: 'purchasing',
     kind: 'subsystem',
-    needs: ['accounting'],
-    types: ['supplier', 'supplierGroup', 'purchaseInvoice'],
-    apiPaths: [],
-    permissions: [],
+    // The books post underneath when Kế toán is off (dot-0-nen.md 2.1).
+    needs: [],
+    types: [
+      'supplier',
+      'supplierGroup',
+      'purchaseOrder',
+      'purchaseReceipt',
+      'purchaseInvoice',
+    ],
+    // A receipt moves stock: with Kho off, goods come in by the invoice alone.
+    typesNeeding: {
+      purchaseOrder: ['purchaseOrdering'],
+      purchaseReceipt: ['stock'],
+    },
+    apiPaths: ['purchasing'],
+    permissions: [
+      'purchasing.reports',
+      'purchasing.reconciliation',
+      'purchasing.settings',
+    ],
     settingsGroups: ['buying'],
     jobs: [],
     aiTools: [],
     printReports: [],
-    hiddenFields: { item: { fields: ['isPurchaseItem'] } },
+    hiddenFields: { item: { fields: ['isPurchaseItem', 'purchaseUom'] } },
+  },
+  // "Đặt hàng trước khi nhận": off, goods are received without an order.
+  {
+    key: 'purchaseOrdering',
+    kind: 'item',
+    parent: 'purchasing',
+    needs: [],
+    types: [],
+    apiPaths: ['purchasing/orders', 'purchasing/itemFacts'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      purchaseReceipt: {
+        fields: ['orderNumbers'],
+        lines: { items: ['purchaseOrder', 'purchaseOrderItem'] },
+      },
+    },
+    // Settings that only compare with an order (docs/design/mua-hang.md).
+    hiddenSettings: {
+      buying: [
+        'poRequired',
+        'maintainSameRate',
+        'maintainSameRateAction',
+        'overrideRateRole',
+        'overReceiptAllowance',
+        'overReceiptRole',
+      ],
+    },
   },
   {
     key: 'sales',
@@ -236,6 +354,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
     jobs: [],
     aiTools: [],
     printReports: [],
+    // Both speak of the goods receipt, which needs Kho.
+    hiddenSettings: {
+      buying: ['prRequired', 'overReceiptAllowance', 'overReceiptRole'],
+    },
   },
   {
     key: 'fixedAssets',
@@ -318,9 +440,31 @@ export const LENT_TO_ACCOUNTING: readonly string[] = [
 export function isLent(asking: string, target: string): boolean {
   return (
     LENT_TO_ACCOUNTING.includes(target) &&
-    (ACCOUNTING_TYPES as readonly string[]).includes(asking)
+    ((ACCOUNTING_TYPES as readonly string[]).includes(asking) ||
+      MONEY_TYPES.includes(asking))
   );
 }
+
+/**
+ * Payments, terms, banks, purchase tax templates and currencies: Kế toán and Mua hàng both use them, so they close only
+ * when both are off.
+ */
+const MONEY_TYPES: readonly string[] = [
+  'paymentEntry',
+  'paymentRequest',
+  'paymentTerm',
+  'paymentTermsTemplate',
+  'modeOfPayment',
+  'bank',
+  'bankAccount',
+  'bankAccountType',
+  'bankAccountSubtype',
+  'purchaseTaxesAndChargesTemplate',
+  'itemTaxTemplate',
+  'taxCategory',
+  'currency',
+  'currencyExchange',
+];
 
 /** Closed only when every subsystem that uses them is off. */
 export const SHARED_TYPES: Readonly<Record<string, readonly FeatureKey[]>> = {
@@ -328,6 +472,12 @@ export const SHARED_TYPES: Readonly<Record<string, readonly FeatureKey[]>> = {
   uom: ['stock', 'purchasing', 'sales'],
   uomCategory: ['stock', 'purchasing', 'sales'],
   priceList: ['purchasing', 'sales'],
+  ...Object.fromEntries(
+    MONEY_TYPES.map((key): [string, readonly FeatureKey[]] => [
+      key,
+      ['accounting', 'purchasing'],
+    ]),
+  ),
 };
 
 /** Never switched off: printing and the address data every subsystem borrows. */

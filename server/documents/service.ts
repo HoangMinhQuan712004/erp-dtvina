@@ -30,10 +30,12 @@ import type { UserDirectory } from '../users/directory.js';
 import { DocumentProcess, type PreparedLines } from '../process/documents.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import { readColumnsOf } from './access.js';
+import { isBookRefusal } from '../features/book-refusals.js';
 import { defaultItemGroup } from '../features/item-group.js';
 import type { Closed } from '../features/closed.js';
 import {
   carryHidden,
+  withGroups,
   hiddenColumn,
   hiddenHeader,
   hiddenTable,
@@ -116,6 +118,7 @@ import {
   type DocumentLineInput,
   type DocumentLinesInput,
 } from './values.js';
+import { isSystemWrite } from './system-write.js';
 
 // Moved to `values.ts` to break the import cycle with `server/process/documents.ts`; re-exported so every importer of
 // this module keeps working, with one `DocumentError` class.
@@ -558,9 +561,18 @@ export class DocumentService {
     private readonly directory: () => UserDirectory | undefined = () =>
       undefined,
     /** What is switched off: types nobody opens, and fields of open types nobody reads or writes. */
-    private readonly features: () => Promise<
-      Pick<Closed, 'types' | 'hiddenFields'>
-    > = async () => ({ types: new Set(), hiddenFields: {} }),
+    private readonly features: (
+      // Inside a transaction, pass it: SQLite holds one connection.
+      connection?: DatabaseConnection,
+    ) => Promise<Pick<Closed, 'types' | 'hiddenFields'>> = async () => ({
+      types: new Set(),
+      hiddenFields: {},
+    }),
+    /** Hears what a refusal really said when the answer must not say it (`features/book-refusals.ts`). */
+    private readonly refusedInBooks: (
+      type: string,
+      error: Error,
+    ) => void = () => undefined,
   ) {
     installJoinedTransaction(database);
     this.process = new DocumentProcess(database, registry, chain, engine);
@@ -763,6 +775,8 @@ export class DocumentService {
     type: DocumentType,
     action: string,
   ): Promise<Scope | false> {
+    // A write the server makes itself after its route's own check (documents/system-write.ts); never memoised.
+    if (isSystemWrite(type.key)) return true;
     return memoizePerRequest(
       `doc.scope:${caller.userId}:${type.key}:${action}`,
       async () => {
@@ -900,8 +914,29 @@ export class DocumentService {
 
   private async hiddenOf(
     type: DocumentType,
+    connection?: DatabaseConnection,
   ): Promise<HiddenFields | undefined> {
-    return (await this.features()).hiddenFields[type.key];
+    const hidden = (await this.features(connection)).hiddenFields[type.key];
+    // Where the project is hidden with the books, so is every dimension the company made itself.
+    if (!hidden?.fields.includes('project')) return hidden;
+    const extra = this.registry.extraNames(type.key);
+    return {
+      fields: [...hidden.fields, ...extra.fields],
+      lines: Object.fromEntries(
+        [
+          ...new Set([
+            ...Object.keys(hidden.lines),
+            ...Object.keys(extra.lines),
+          ]),
+        ].map((key) => {
+          const own = hidden.lines[key] ?? [];
+          return [
+            key,
+            own === '*' ? own : [...own, ...(extra.lines[key] ?? [])],
+          ];
+        }),
+      ),
+    };
   }
 
   /**
@@ -917,12 +952,16 @@ export class DocumentService {
     return group ? { itemGroup: group } : {};
   }
 
-  /** A record as it leaves the service. */
-  private async shown(
+  /** `hiddenOf`, and for this person the header and line fields of the information groups they do not see. */
+  private async hiddenFor(
     type: DocumentType,
-    record: DocumentRecord,
-  ): Promise<DocumentRecord> {
-    return withoutHidden(await this.hiddenOf(type), record);
+    levels: ReadonlyMap<string, GroupLevel>,
+    connection?: DatabaseConnection,
+  ): Promise<HiddenFields | undefined> {
+    return withGroups(
+      await this.hiddenOf(type, connection),
+      type.fieldGroups.filter((group) => levels.get(group.key) === 'hidden'),
+    );
   }
 
   /** A client may not name a hidden field or table: it answers as one that does not exist. */
@@ -1253,6 +1292,28 @@ export class DocumentService {
    * ended. Writing it from inside the transaction would roll it back with the refused change, and a second connection
    * would wait on the transaction's lock (one writer on SQLite).
    */
+  /** With Kế toán off a refusal about the books says only that Mua hàng is not set up. */
+  private async withoutBookWords<T>(
+    typeKey: string,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      const closed = await this.features();
+      if (
+        !closed.types.has('account') ||
+        !isBookRefusal(typeKey, error, closed.hiddenFields[typeKey])
+      )
+        throw error;
+      this.refusedInBooks(typeKey, error);
+      throw new DocumentError(
+        'PURCHASING_SETUP_INCOMPLETE',
+        'Buying is not set up yet. Ask an administrator to check the Company settings.',
+      );
+    }
+  }
+
   private async guarded<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();
@@ -2155,7 +2216,7 @@ export class DocumentService {
     if ((await this.viewScope(caller, type)) === false)
       throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
     const levels = await this.groupLevels(caller, type);
-    const hidden = await this.hiddenOf(type);
+    const hidden = await this.hiddenFor(type, levels);
     const visible = new Set(this.visibleFields(type, levels, hidden));
     const filterable = new Set([
       ...(type.kind === 'document' ? DOCUMENT_FILTERABLE : CATALOG_FILTERABLE),
@@ -2258,7 +2319,7 @@ export class DocumentService {
   }> {
     const type = this.type(typeKey);
     const levels = await this.groupLevels(caller, type);
-    const hidden = await this.hiddenOf(type);
+    const hidden = await this.hiddenFor(type, levels);
     return {
       visible: this.visibleFields(type, levels, hidden),
       writable: Object.keys(type.fields).filter((name) => {
@@ -2364,7 +2425,7 @@ export class DocumentService {
       result.set(key, {
         hidden: false,
         ids: found,
-        record: await this.shown(type, record),
+        record: withoutHidden(await this.hiddenFor(type, levels), record),
         updatable: updatable.has(found[0]),
       });
     }
@@ -2416,7 +2477,11 @@ export class DocumentService {
     if (type.lines.length)
       record.lines =
         (await this.process.readLines(connection, type, [id])).get(id) ?? {};
-    return this.shown(type, this.stripInternal(record));
+    const approving = fromTokens(found!.approverUsers).includes(caller.userId);
+    return withoutHidden(
+      await (approving ? this.hiddenOf(type) : this.hiddenFor(type, levels)),
+      this.stripInternal(record),
+    );
   }
 
   /** Throws 404; when the record exists, first leaves the denied row of "Gọi thẳng API ngoài phạm vi". */
@@ -2944,7 +3009,13 @@ export class DocumentService {
     }
   }
 
-  async create(
+  create(
+    ...args: Parameters<DocumentService['createChecked']>
+  ): Promise<DocumentRecord> {
+    return this.withoutBookWords(args[1], () => this.createChecked(...args));
+  }
+
+  private async createChecked(
     caller: DocumentCaller,
     typeKey: string,
     input: CreateDocumentInput,
@@ -3360,7 +3431,10 @@ export class DocumentService {
               : {}),
           },
         });
-        const saved = await this.shown(type, this.stripInternal(record));
+        const saved = withoutHidden(
+          await this.hiddenFor(type, levels, tx),
+          this.stripInternal(record),
+        );
         await hooks?.inTransaction?.(tx, saved);
         return saved;
       });
@@ -3478,7 +3552,13 @@ export class DocumentService {
       );
   }
 
-  async update(
+  update(
+    ...args: Parameters<DocumentService['updateChecked']>
+  ): Promise<DocumentRecord> {
+    return this.withoutBookWords(args[1], () => this.updateChecked(...args));
+  }
+
+  private async updateChecked(
     caller: DocumentCaller,
     typeKey: string,
     id: string,
@@ -3521,6 +3601,7 @@ export class DocumentService {
           if (type.afterApproval && before.status === 'approved')
             return this.updateApproved(
               tx,
+              levels,
               caller,
               type,
               id,
@@ -3564,14 +3645,19 @@ export class DocumentService {
             exclude: key,
           });
         }
-        if (prepared && hidden && Object.keys(hidden.lines).length) {
+        const kept = withGroups(
+          hidden,
+          type.fieldGroups.filter((group) => levels.get(group.key) !== 'edit'),
+        );
+        if (prepared && kept && Object.keys(kept.lines).length) {
           const stored = (await this.process.readLines(tx, type, [id])).get(id);
+          prepared = this.process.withoutLineFields(prepared, kept);
           prepared = {
             ...prepared,
             lines: Object.fromEntries(
               Object.entries(prepared.lines).map(([key, rows]) => [
                 key,
-                carryHidden(hidden, key, stored?.[key] ?? [], rows),
+                carryHidden(kept, key, stored?.[key] ?? [], rows),
               ]),
             ),
           };
@@ -3682,8 +3768,8 @@ export class DocumentService {
             ...(written ? { details: { lines: Object.keys(written) } } : {}),
           },
         });
-        const saved = await this.shown(
-          type,
+        const saved = withoutHidden(
+          await this.hiddenFor(type, levels, tx),
           this.stripInternal({
             ...before,
             ...values,
@@ -3706,6 +3792,7 @@ export class DocumentService {
    */
   private async updateApproved(
     tx: DatabaseConnection,
+    levels: ReadonlyMap<string, GroupLevel>,
     caller: DocumentCaller,
     type: DocumentType,
     id: string,
@@ -3802,7 +3889,10 @@ export class DocumentService {
       }
     }
     if (!changed.length)
-      return this.shown(type, this.stripInternal({ ...before }));
+      return withoutHidden(
+        await this.hiddenFor(type, levels, tx),
+        this.stripInternal({ ...before }),
+      );
     for (const patch of patches)
       await tx.query
         .updateTable(patch.collection)
@@ -3848,8 +3938,8 @@ export class DocumentService {
         details: { afterApproval: [...new Set(changed)] },
       },
     });
-    return this.shown(
-      type,
+    return withoutHidden(
+      await this.hiddenFor(type, levels, tx),
       this.stripInternal({
         ...before,
         ...values,
@@ -4055,7 +4145,11 @@ export class DocumentService {
     );
   }
 
-  async cancel(
+  cancel(...args: Parameters<DocumentService['cancelChecked']>): Promise<void> {
+    return this.withoutBookWords(args[1], () => this.cancelChecked(...args));
+  }
+
+  private async cancelChecked(
     caller: DocumentCaller,
     typeKey: string,
     id: string,
@@ -4091,12 +4185,20 @@ export class DocumentService {
           tx,
           below.map((row) => row.descendantKey),
         );
-        if ([...entries.values()].some((item) => item.status !== 'cancelled'))
+        // A type that does not count drafts refuses through its own `cancel` rule, naming the documents.
+        const own = type.processModel.draftsBelowDoNotCount;
+        if (
+          !own &&
+          [...entries.values()].some((item) => item.status !== 'cancelled')
+        )
           throw new DocumentError(
             'HAS_EFFECTIVE_DESCENDANTS',
             'Cancel the documents below it first.',
           );
-        if (!isStatus(before.status, CANCELLABLE_STATUSES))
+        if (
+          !isStatus(before.status, CANCELLABLE_STATUSES) &&
+          !(own && before.status === 'active')
+        )
           throw new DocumentError(
             'NOT_CANCELLABLE',
             'This document cannot be cancelled in its status.',
@@ -4264,7 +4366,15 @@ export class DocumentService {
    * `cancel`, Tạm dừng, Tiếp tục and Đóng the type's actions of the same names. The system's steps (the approval
    * engine's, and the automatic ones of the execution part) are refused: nobody fires them by hand.
    */
-  async transition(
+  transition(
+    ...args: Parameters<DocumentService['transitionChecked']>
+  ): Promise<DocumentStep> {
+    return this.withoutBookWords(args[1], () =>
+      this.transitionChecked(...args),
+    );
+  }
+
+  private async transitionChecked(
     caller: DocumentCaller,
     typeKey: string,
     id: string,
@@ -4720,7 +4830,10 @@ export class DocumentService {
       this.forAction(connection, scopes, type, id, 'duplicate'),
     );
     const values: Record<string, unknown> = {};
-    const hidden = await this.hiddenOf(type);
+    const hidden = withGroups(
+      await this.hiddenOf(type),
+      type.fieldGroups.filter((group) => levels.get(group.key) !== 'edit'),
+    );
     for (const [name, field] of Object.entries(type.fields)) {
       if (hiddenHeader(hidden, name)) continue;
       const group = type.groupOf.get(name);
@@ -4987,7 +5100,7 @@ export class DocumentService {
             ?.workGate()
             ?.itemLines(caller.userId, workItemId, sources[0])
         : undefined;
-    const hidden = await this.hiddenOf(type);
+    const hidden = await this.hiddenFor(type, levels);
     const lines: Record<string, DocumentLineInput[]> = {};
     for (const [key, rows] of Object.entries(prepared.lines).filter(
       ([name]) => !hiddenTable(hidden, name),

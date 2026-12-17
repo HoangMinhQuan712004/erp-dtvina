@@ -29,6 +29,7 @@ import {
   bankReconciliationSource,
   budgetSource,
 } from './output/sources-other.js';
+import { bankReconciliationStatement } from './bank-reconciliation.js';
 import type { LedgerFilters } from './general-ledger.js';
 import type {
   FrameWords,
@@ -388,13 +389,26 @@ export class AccountingReportExporter implements ReportExporter {
           request.labels ?? {},
           filters as unknown as Omit<BudgetReportFilters, 'limit' | 'offset'>,
         );
-      case 'bankReconciliation':
-        return bankReconciliationSource(
+      case 'bankReconciliation': {
+        const input = filters as unknown as {
+          account: string;
+          reportDate: string;
+        };
+        const source = await bankReconciliationSource(
           this.deps.connection(),
           t,
           request.labels ?? {},
-          filters as unknown as { account: string; reportDate: string },
+          input,
         );
+        const { foreign, accountCurrency } = await bankReconciliationStatement(
+          this.deps.connection(),
+          { ...input, limit: 1, offset: 0 },
+        );
+        // A file of an account in another currency says which one.
+        return foreign
+          ? { ...source, title: `${source.title} (${accountCurrency})` }
+          : source;
+      }
       case 'assetRegister':
         return assetRegisterSource(
           await this.deps.service().context(),

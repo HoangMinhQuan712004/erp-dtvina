@@ -113,7 +113,52 @@ export const generalSettings = {
   buying: {
     tab: 'Buying',
     title: 'Buying settings',
-    description: 'How a supplier is named and what a new supplier starts with.',
+    description:
+      'Required documents, buying price, going over the order and new suppliers.',
+    sections: {
+      required: 'Documents needed first',
+      price: 'Buying price',
+      over: 'Receiving and billing more than ordered',
+      supplier: 'New suppliers',
+    },
+    poRequired: {
+      label: 'Require a purchase order',
+      hint: 'Refuses receipts and invoices not made from a purchase order, service invoices included.',
+    },
+    prRequired: {
+      label: 'Require a goods receipt',
+      hint: 'Refuses invoices not made from a receipt. An invoice that receives the goods itself is allowed.',
+    },
+    checkSupplierInvoiceUniqueness: {
+      label: 'Check for a repeated invoice number of the same supplier',
+    },
+    maintainSameRate: {
+      label: 'Invoice price differs from the order price',
+      options: {
+        off: { label: 'No check' },
+        warn: { label: 'Warn' },
+        block: { label: 'Refuse' },
+      },
+    },
+    overrideRateRole: {
+      label: 'Role that may confirm when refused',
+    },
+    autoFillLastRate: {
+      label: 'Fill in the last buying price',
+    },
+    overReceiptAllowance: {
+      label: 'Allow receiving over',
+      hint: 'Against the quantity of each order line. 0 allows none.',
+    },
+    overReceiptRole: {
+      label: 'Role that may receive more',
+    },
+    overBillingAllowance: {
+      label: 'Allow billing over',
+    },
+    allowMultipleItems: {
+      label: 'Allow one item on several lines',
+    },
     suppMasterName: {
       label: 'Supplier naming by',
       hint: 'By name, the supplier is called by its name and a second one with the same name is refused. By series, a number is issued.',

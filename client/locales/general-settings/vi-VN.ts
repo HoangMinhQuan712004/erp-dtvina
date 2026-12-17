@@ -114,7 +114,51 @@ export const generalSettings = {
     tab: 'Mua hàng',
     title: 'Thiết lập mua hàng',
     description:
-      'Cách đặt tên nhà cung cấp và giá trị mặc định cho nhà cung cấp mới.',
+      'Chứng từ phải có trước, giá mua, vượt số đặt và nhà cung cấp mới.',
+    sections: {
+      required: 'Chứng từ phải có trước',
+      price: 'Giá mua',
+      over: 'Nhận và lập hoá đơn vượt số đặt',
+      supplier: 'Nhà cung cấp mới',
+    },
+    poRequired: {
+      label: 'Bắt buộc có đơn mua hàng',
+      hint: 'Chặn phiếu nhận và hoá đơn không lập từ đơn mua, kể cả hoá đơn dịch vụ.',
+    },
+    prRequired: {
+      label: 'Bắt buộc có phiếu nhận hàng',
+      hint: 'Chặn hoá đơn không lập từ phiếu nhận. Hoá đơn nhập kho luôn thì không bị chặn.',
+    },
+    checkSupplierInvoiceUniqueness: {
+      label: 'Kiểm trùng số hoá đơn của cùng nhà cung cấp',
+    },
+    maintainSameRate: {
+      label: 'Giá trên hoá đơn khác giá trên đơn',
+      options: {
+        off: { label: 'Không kiểm' },
+        warn: { label: 'Cảnh báo' },
+        block: { label: 'Chặn' },
+      },
+    },
+    overrideRateRole: {
+      label: 'Vai trò được xác nhận khi bị chặn',
+    },
+    autoFillLastRate: {
+      label: 'Điền sẵn giá mua gần nhất',
+    },
+    overReceiptAllowance: {
+      label: 'Cho nhận vượt',
+      hint: 'So với số lượng của từng dòng đơn mua. 0 là không cho vượt.',
+    },
+    overReceiptRole: {
+      label: 'Vai trò được nhận quá số',
+    },
+    overBillingAllowance: {
+      label: 'Cho lập hoá đơn vượt',
+    },
+    allowMultipleItems: {
+      label: 'Cho một mặt hàng nằm ở nhiều dòng',
+    },
     suppMasterName: {
       label: 'Đặt tên nhà cung cấp theo',
       hint: 'Theo tên: nhà cung cấp mang chính tên của nó, trùng tên thì bị chặn. Theo mẫu số: cấp số tự động.',

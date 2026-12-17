@@ -9,9 +9,12 @@ import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as stockCore from './stock-core/en-US.js';
 import { features } from './features/en-US.js';
+import { purchasing } from './purchasing/en-US.js';
+import * as purchasingDocuments from './purchasing-documents/en-US.js';
 import { stockUi } from './stock-ui/en-US.js';
 import { stockVouchers } from './stock-vouchers/en-US.js';
 import { stockReports } from './stock-reports/en-US.js';
+import { purchasingScreens } from './purchasing-screens/en-US.js';
 import { stockScreens } from './stock-screens/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingNotes from './accounting-notes/en-US.js';
@@ -93,6 +96,8 @@ import systemEnUS from './system/en-US.js';
 
 const enUS = {
   features,
+  purchasing,
+  purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
@@ -278,6 +283,7 @@ const enUS = {
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
   stockReports,
+  purchasingScreens,
   stockScreens,
   stockUi,
   documents: {
@@ -1055,6 +1061,7 @@ const enUS = {
   numberingV2,
   printRedo,
   catalogs: {
+    ...stockCore.unitCatalogs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1787,6 +1794,7 @@ const enUS = {
       defaultAccount: 'Default account',
       bank: 'Bank',
       companyAccount: 'Company ledger account',
+      currency: 'Currency',
       isDefaultAccount: 'Is default account',
       isCompanyAccount: 'Is company account',
       partyType: 'Party type',
@@ -1836,6 +1844,7 @@ const enUS = {
       minimumNetRate: 'Minimum net rate',
     },
     lines: {
+      uoms: 'Unit conversions',
       ...accountingPeriod.catalogLines,
       ...accountingDimension.catalogLines,
       ...accountingB15.catalogLines,
@@ -2315,6 +2324,8 @@ const enUS = {
         'You are not allowed to unreconcile.',
       ...accountingControls.errors,
       ...stockCore.errors,
+      ...purchasing.errors,
+      ...purchasingDocuments.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -2634,7 +2645,9 @@ const enUS = {
       ACCOUNTING_BANK_ACCOUNT_LEDGER_INVALID:
         'The ledger account must be a non-group account of type Bank.',
       ACCOUNTING_BANK_ACCOUNT_LEDGER_USED:
-        'This ledger account is already used by another bank account.',
+        'This ledger account is already used by another bank account of the same currency.',
+      ACCOUNTING_BANK_ACCOUNT_CURRENCY:
+        'This currency cannot be used: it is not in use, or the ledger account is kept in another one.',
       ACCOUNTING_BANK_ACCOUNT_PARTY:
         'Choose a party type and an existing party.',
       ACCOUNTING_BANK_ACCOUNT_IBAN: 'The IBAN is not valid.',
@@ -3758,6 +3771,7 @@ const enUS = {
         partyName: 'Party name',
         paidFrom: 'Paid from',
         paidFromAccountCurrency: 'Paid from currency',
+        partyCurrency: 'Currency',
         paidFromBankAccount: 'Paid from bank account',
         paidTo: 'Paid to',
         paidToAccountCurrency: 'Paid to currency',
@@ -6555,6 +6569,10 @@ const enUS = {
     deleted: 'Deleted',
     deleteFailed: 'The record could not be deleted.',
     cancelTitle: 'Cancel {{title}}?',
+    cancelDescription:
+      'The document becomes Cancelled, no longer counts and cannot be restored.',
+    cancelKeep: 'Keep it',
+    cancelConfirm: 'Cancel document',
     deleteTitle: 'Delete {{title}}?',
     deleteDescription:
       'The record is removed for everyone. This cannot be undone.',

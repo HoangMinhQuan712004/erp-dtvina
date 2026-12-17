@@ -15,6 +15,7 @@ import {
 } from 'react';
 
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
+import { useBuyingReads } from '#hooks/use-buying-reads';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
@@ -67,14 +68,35 @@ interface CompanyData {
   readonly [name: string]: string | null | undefined;
 }
 
-/** The accounting settings and the company, the two things every invoice screen asks. */
-export function useInvoiceSettings(): {
+/**
+ * The accounting settings and the company, the two things every invoice screen asks. A purchase invoice reads Mua hàng's own
+ * answer, which carries just what the form reads, while Kế toán is off and for a person who may not read the accounting
+ * settings (`useBuyingReads`).
+ */
+export function useInvoiceSettings(kind: InvoiceKind): {
   readonly settings: SettingsData;
   readonly company: CompanyData;
   readonly ready: boolean;
 } {
-  const settings = useListData<{ data: SettingsData }>('accounting/settings');
-  const company = useListData<{ data: CompanyData }>('accounting/company');
+  const reads = useBuyingReads();
+  const purchase = kind.key === 'purchase';
+  const viaBuying = purchase && reads === 'purchasing';
+  const viaBooks = !purchase || reads === 'accounting';
+  const settings = useListData<{ data: SettingsData }>('accounting/settings', {
+    active: viaBooks,
+  });
+  const company = useListData<{ data: CompanyData }>('accounting/company', {
+    active: viaBooks,
+  });
+  const buying = useListData<{
+    data: { settings: SettingsData; company: CompanyData };
+  }>('purchasing/formSettings', { active: viaBuying });
+  if (!viaBooks)
+    return {
+      settings: buying.data?.data.settings ?? {},
+      company: buying.data?.data.company ?? {},
+      ready: Boolean(buying.data),
+    };
   return {
     settings: settings.data?.data ?? {},
     company: company.data?.data ?? {},
@@ -162,6 +184,9 @@ export function useInvoiceEngine({
   company,
 }: InvoiceEngineOptions): InvoiceEngine {
   const api = useApiClient();
+  // A purchase invoice asks Mua hàng's routes when the accounting ones are closed to it (Kế toán off, or no right to them).
+  const reads = useBuyingReads();
+  const viaBuying = kind.key === 'purchase' && reads !== 'accounting';
   const draftRef = useRef(draft);
   useLayoutEffect(() => {
     draftRef.current = draft;
@@ -439,7 +464,11 @@ export function useInvoiceEngine({
         const rows = Object.values(
           (prices?.lines ?? {}) as Record<string, Record_[]>,
         ).flat();
-        listed = decimal(rows.find((row) => text(row.item) === id)?.price);
+        listed = decimal(
+          rows.find(
+            (row) => text(row.item) === id && text(row.uom) === text(found.uom),
+          )?.price,
+        );
       }
       const itemTaxTemplate = text(taxRow?.itemTaxTemplate);
       const imported =
@@ -628,7 +657,10 @@ export function useInvoiceEngine({
       // The supplier of imported goods charges no Vietnamese tax: no template is brought in (nhap-khau.md 3.4).
       if (kind.key === 'purchase' && values.isImport === 'true') return;
       const query: Record<string, string> = {
-        partyType: kind.key === 'sales' ? 'customer' : 'supplier',
+        // The Mua hàng path takes a supplier only and names no party type.
+        ...(viaBuying
+          ? {}
+          : { partyType: kind.key === 'sales' ? 'customer' : 'supplier' }),
         party,
         postingDate: values.postingDate,
       };
@@ -644,7 +676,12 @@ export function useInvoiceEngine({
               taxesAndCharges: string | null;
               taxCategory: string | null;
             };
-          }>({ path: 'accounting/taxTemplate', query })
+          }>({
+            path: viaBuying
+              ? 'purchasing/taxTemplate'
+              : 'accounting/taxTemplate',
+            query,
+          })
         ).data;
       } catch {
         return;
@@ -669,7 +706,7 @@ export function useInvoiceEngine({
       );
       void fillTaxes(answer.taxesAndCharges);
     },
-    [api, kind, finish, fillTaxes],
+    [api, viaBuying, kind, finish, fillTaxes],
   );
 
   /**
@@ -694,13 +731,14 @@ export function useInvoiceEngine({
       const side = kind.key === 'sales' ? 'forSelling' : 'forBuying';
       const answer = await api
         .request<{ data: { rate: number | string } }>({
-          path: 'accounting/exchangeRate',
+          path: viaBuying
+            ? 'purchasing/exchangeRate'
+            : 'accounting/exchangeRate',
           query: {
             from: currency,
             to: COMPANY_CURRENCY,
             date,
-            side,
-            forType: kind.type,
+            ...(viaBuying ? {} : { side, forType: kind.type }),
           },
         })
         .then((got) => Number(got.data.rate) || 0)
@@ -720,7 +758,7 @@ export function useInvoiceEngine({
         true,
       );
     },
-    [api, kind, finish],
+    [api, viaBuying, kind, finish],
   );
 
   const change = useCallback(

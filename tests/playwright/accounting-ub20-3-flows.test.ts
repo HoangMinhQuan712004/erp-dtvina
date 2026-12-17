@@ -97,7 +97,9 @@ async function findCard(page: Page): Promise<Row> {
     `accounting/assets/${card.id}/bookDepreciation`,
     {},
   );
-  expect(booked.status, JSON.stringify(booked.body).slice(0, 300)).toBeLessThan(300);
+  expect(booked.status, JSON.stringify(booked.body).slice(0, 300)).toBeLessThan(
+    300,
+  );
   return card;
 }
 
@@ -247,7 +249,7 @@ async function cancelInUi(page: Page) {
   await page
     .getByRole('alertdialog')
     .last()
-    .getByRole('button', { name: 'Huỷ', exact: true })
+    .getByRole('button', { name: /^Huỷ chứng từ/u })
     .last()
     .click();
 }
@@ -453,7 +455,7 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
       await page.getByRole('option').first().click();
     }
     await expect(
-      page.getByLabel('Chi phí sửa chữa của dòng').first(),
+      page.getByRole('textbox', { name: 'Chi phí sửa chữa của dòng' }).first(),
     ).not.toHaveValue('');
     await page.screenshot({ path: `${SHOTS}/flow-4-form.png` });
     await page
@@ -557,7 +559,14 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
       .getByRole('option', { name: /Chi phí vật liệu quản lý/ })
       .first()
       .click();
-    await page.getByLabel('Đơn giá').fill('2000000');
+    // The consumed card's row has a price of its own: the service row is the one with the service's item cell.
+    await page
+      .locator('[data-doc-row]')
+      .filter({
+        has: page.getByRole('combobox', { name: 'Mặt hàng dịch vụ' }),
+      })
+      .getByLabel('Đơn giá')
+      .fill('2000000');
     await page.screenshot({ path: `${SHOTS}/flow-6-capitalization-form.png` });
     await saveAndApprove(page);
     await page.waitForURL(/asset-capitalizations\/[0-9a-f-]{36}/, {

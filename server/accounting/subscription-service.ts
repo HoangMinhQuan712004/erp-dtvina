@@ -476,6 +476,7 @@ export class SubscriptionService {
           .select(['price'])
           .where('documentId', '=', String(plan.priceList))
           .where('item', '=', String(plan.item))
+          .where('uom', '=', await this.stockUnitOf(String(plan.item)))
           .executeTakeFirst<Row>();
         return price ? Number(price.price) * factor : 0;
       }
@@ -487,6 +488,16 @@ export class SubscriptionService {
           prorate,
         );
     }
+  }
+
+  /** The stock unit of an item: the price a plan reads is the price of it. */
+  private async stockUnitOf(item: string): Promise<string> {
+    const row = await this.connection.query
+      .selectFrom('items')
+      .select('uom')
+      .where('id', '=', item)
+      .executeTakeFirst<Row>();
+    return typeof row?.uom === 'string' ? row.uom : '';
   }
 
   // -------------------------------------------------------------------------------------------------------------------

@@ -51,6 +51,10 @@ import {
 } from '../../server/accounting/repost.js';
 import { createUnreconcilePaymentType } from '../../server/accounting/unreconcile.js';
 import {
+  PURCHASE_ORDER,
+  purchasingDocumentTypes,
+} from '../../server/purchasing/documents.js';
+import {
   A4,
   docx,
   para,
@@ -70,6 +74,7 @@ const OUT = path.join(ROOT, 'templates');
 const ERP = '/root/jobs/erpnext/erpnext';
 
 const noop = (() => undefined) as never;
+const noopStep = () => Promise.resolve();
 
 interface Spec {
   readonly create: () => DocumentType;
@@ -78,6 +83,13 @@ interface Spec {
 }
 
 const SPECS: readonly Spec[] = [
+  {
+    create: () =>
+      purchasingDocumentTypes(noopStep, undefined).find(
+        (type) => type.key === PURCHASE_ORDER,
+      )!,
+    erp: 'buying/doctype/purchase_order',
+  },
   { create: () => createDunningType(noop), erp: 'accounts/doctype/dunning' },
   { create: () => createPaymentRequestType(noop), erp: 'accounts/doctype/payment_request' },
   { create: () => createBankGuaranteeType(noop), erp: 'accounts/doctype/bank_guarantee' },
@@ -145,7 +157,13 @@ function erpFields(folder: string): ErpField[] {
 /** The folder of a child doctype by its title ("Overdue Payment" → `overdue_payment`), searched under `accounts` and `assets`. */
 function childFolder(title: string): string | undefined {
   const scrub = title.toLowerCase().replace(/[ -]/g, '_');
-  for (const app of ['accounts/doctype', 'assets/doctype', 'stock/doctype', 'setup/doctype']) {
+  for (const app of [
+    'accounts/doctype',
+    'assets/doctype',
+    'stock/doctype',
+    'setup/doctype',
+    'buying/doctype',
+  ]) {
     const folder = path.join(ERP, app, scrub);
     if (existsSync(path.join(folder, `${scrub}.json`))) return folder;
   }

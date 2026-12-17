@@ -33,7 +33,9 @@ export function InvoicePaymentsTab({
 }: {
   readonly setSlot: (node: HTMLDivElement | null) => void;
   readonly payments: readonly RelatedItem[];
-  readonly linkTo: (type: string, id: string, number?: string | null) => string;
+  /** Left out, the payments are named without a link: their screen is Kế toán's, which is off. */
+  readonly linkTo:
+    ((type: string, id: string, number?: string | null) => string) | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -55,12 +57,16 @@ export function InvoicePaymentsTab({
                 key={item.id}
                 className='flex items-center justify-between gap-3 px-3 py-2 text-[13px] pointer-coarse:min-h-11'
               >
-                <Link
-                  to={linkTo(item.type, item.id ?? '', item.number)}
-                  className='font-medium text-primary underline-offset-4 hover:underline'
-                >
-                  {item.number ?? item.id}
-                </Link>
+                {linkTo ? (
+                  <Link
+                    to={linkTo(item.type, item.id ?? '', item.number)}
+                    className='font-medium text-primary underline-offset-4 hover:underline'
+                  >
+                    {item.number ?? item.id}
+                  </Link>
+                ) : (
+                  <span className='font-medium'>{item.number ?? item.id}</span>
+                )}
                 {item.status &&
                 (DOCUMENT_STATUSES as readonly string[]).includes(
                   item.status,

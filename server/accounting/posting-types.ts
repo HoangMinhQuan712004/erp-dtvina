@@ -83,8 +83,13 @@ export interface PostingLine {
   /** The currency of the voucher the line belongs to (the company's when absent) and the rate of that currency to the company's. */
   readonly transactionCurrency?: string;
   readonly transactionExchangeRate?: number;
-  /** Only for a line whose account is not read (the account's own currency wins otherwise). */
+  /**
+   * The currency of a line on an account kept in the company's currency that stands for money in another: a receivable or
+   * payable line with a party carries the debt's, a bank line with `bankAccount` the deposit's. An account declared in
+   * another currency wins over it.
+   */
   readonly accountCurrency?: string;
+  readonly bankAccount?: string | null;
   readonly partyType?: PartyType | null;
   readonly party?: string | null;
   readonly costCenter?: string | null;
@@ -219,6 +224,7 @@ export interface LedgerLine {
   debit: number;
   credit: number;
   accountCurrency: string;
+  bankAccount: string | null;
   debitInAccountCurrency: number;
   creditInAccountCurrency: number;
   transactionCurrency: string;

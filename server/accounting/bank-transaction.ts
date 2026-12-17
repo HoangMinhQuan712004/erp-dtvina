@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { bankCurrency } from './debt-currency.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type {
@@ -15,6 +16,7 @@ import {
   BTP,
   delinkRow,
   knexOf,
+  bankPrecision,
   refreshAmounts,
 } from './bank-allocation.js';
 import { matchParty } from './bank-party-match.js';
@@ -61,7 +63,10 @@ const choice = (
 ) =>
   field(name, {
     type: 'choice',
-    options: values.map((value) => ({ value, title: `${P}.options.${name}.${value}` })),
+    options: values.map((value) => ({
+      value,
+      title: `${P}.options.${name}.${value}`,
+    })),
     filterable: true,
     ...extra,
   });
@@ -79,12 +84,20 @@ export function createBankTransactionType(
     title: `${P}.title`,
     subsystem: ACCOUNTING_SUBSYSTEM,
     // ACC-BTN-.YYYY.-
-    numbering: { pattern: 'GDNH-{YYYY}-{#####}', reset: 'year', dateField: 'date' },
+    numbering: {
+      pattern: 'GDNH-{YYYY}-{#####}',
+      reset: 'year',
+      dateField: 'date',
+    },
     fields: {
       date: field('date', { type: 'date', filterable: true }),
-      bankTransactionStatus: choice('bankTransactionStatus', BANK_TRANSACTION_STATUSES, {
-        default: 'pending',
-      }),
+      bankTransactionStatus: choice(
+        'bankTransactionStatus',
+        BANK_TRANSACTION_STATUSES,
+        {
+          default: 'pending',
+        },
+      ),
       bankAccount: field('bankAccount', {
         type: 'catalog',
         catalog: 'bankAccount',
@@ -94,7 +107,10 @@ export function createBankTransactionType(
       }),
       currency: field('currency', { type: 'string', maxLength: 8 }),
       description: field('description', { type: 'text', searchable: true }),
-      referenceNumber: field('referenceNumber', { type: 'text', searchable: true }),
+      referenceNumber: field('referenceNumber', {
+        type: 'text',
+        searchable: true,
+      }),
       transactionId: field('transactionId', {
         type: 'string',
         maxLength: 140,
@@ -111,7 +127,10 @@ export function createBankTransactionType(
       }),
       deposit: money('deposit', { filterable: true }),
       withdrawal: money('withdrawal', { filterable: true }),
-      transactionType: field('transactionType', { type: 'string', maxLength: 140 }),
+      transactionType: field('transactionType', {
+        type: 'string',
+        maxLength: 140,
+      }),
       bankPartyName: field('bankPartyName', { type: 'string', maxLength: 255 }),
       bankPartyIban: field('bankPartyIban', { type: 'string', maxLength: 64 }),
       bankPartyAccountNumber: field('bankPartyAccountNumber', {
@@ -138,12 +157,19 @@ export function createBankTransactionType(
         title: `${P}.lines.paymentEntries`,
         fields: {
           paymentDocument: choice('paymentDocument', BANK_ROW_DOCUMENTS),
-          paymentEntry: field('paymentEntry', { type: 'string', maxLength: 64 }),
+          paymentEntry: field('paymentEntry', {
+            type: 'string',
+            maxLength: 64,
+          }),
           allocatedAmount: money('allocatedAmount'),
           clearanceDate: field('clearanceDate', { type: 'date' }),
-          reconciliationType: choice('reconciliationType', RECONCILIATION_TYPES, {
-            default: 'matched',
-          }),
+          reconciliationType: choice(
+            'reconciliationType',
+            RECONCILIATION_TYPES,
+            {
+              default: 'matched',
+            },
+          ),
         },
       },
     ],
@@ -217,20 +243,18 @@ export function checkDuplicateRows(rows: readonly Row[]): void {
   }
 }
 
-/** `validate_currency`: the currency of the transaction is the currency of the bank account's ledger account. */
-async function checkCurrency(tx: DatabaseConnection, header: Row): Promise<void> {
+/** `validate_currency`: the currency of the transaction is the currency of the bank account. */
+async function checkCurrency(
+  tx: DatabaseConnection,
+  header: Row,
+): Promise<void> {
   const currency = text(header.currency);
   const bankAccount = text(header.bankAccount);
   if (!currency || !bankAccount) return;
-  const knex = await knexOf(tx);
-  const found = (await knex('bank_accounts as b')
-    .leftJoin('accounts as a', 'a.id', 'b.company_account')
-    .select('a.account_currency as currency')
-    .where('b.id', bankAccount)
-    .first()) as Row | undefined;
-  // `get_account_currency`: the account's own currency, else the company's.
+  const company = text((await readCompanyRow(tx)).defaultCurrency) ?? 'VND';
+  // The bank account's own currency, else its ledger account's, else the company's.
   const accountCurrency =
-    text(found?.currency) ?? text((await readCompanyRow(tx)).defaultCurrency) ?? 'VND';
+    (await bankCurrency(tx, bankAccount, company))?.currency ?? company;
   if (accountCurrency !== currency)
     refuse(
       'ACCOUNTING_BANK_CURRENCY',
@@ -271,11 +295,13 @@ export function bankTransactionRules(): DocumentRules {
       if (sent) rows = sent;
       else if (change.id) {
         const knex = await knexOf(context.tx);
-        rows = ((await knex(BTP).where('document_id', change.id)) as Row[]).map((row) => ({
-          paymentDocument: row.payment_document,
-          paymentEntry: row.payment_entry,
-          allocatedAmount: row.allocated_amount,
-        }));
+        rows = ((await knex(BTP).where('document_id', change.id)) as Row[]).map(
+          (row) => ({
+            paymentDocument: row.payment_document,
+            paymentEntry: row.payment_entry,
+            allocatedAmount: row.allocated_amount,
+          }),
+        );
       } else rows = [];
       Object.assign(change.values, handleExcludedFee(header));
       const merged: Row = { ...header, ...change.values };
@@ -283,11 +309,19 @@ export function bankTransactionRules(): DocumentRules {
       checkDuplicateRows(rows);
       await checkCurrency(context.tx, merged);
       const company = await readCompany(context.tx);
-      const precision = precisionOf(company.defaultCurrency);
-      const allocated = rows.reduce((sum, row) => sum + numberOf(row.allocatedAmount), 0);
+      const precision = await bankPrecision(
+        await knexOf(context.tx),
+        text(merged.bankAccount),
+        precisionOf(company.defaultCurrency),
+      );
+      const allocated = rows.reduce(
+        (sum, row) => sum + numberOf(row.allocatedAmount),
+        0,
+      );
       change.values.allocatedAmount = roundTo(allocated, precision);
       change.values.unallocatedAmount = roundTo(
-        Math.abs(numberOf(merged.withdrawal) - numberOf(merged.deposit)) - allocated,
+        Math.abs(numberOf(merged.withdrawal) - numberOf(merged.deposit)) -
+          allocated,
         precision,
       );
       change.values.bankTransactionStatus = 'pending';
@@ -301,16 +335,21 @@ export function bankTransactionRules(): DocumentRules {
  */
 export async function bankTransactionOnStep(
   tx: DatabaseConnection,
-  step: { readonly id: string; readonly transition: string; readonly to: string },
+  step: {
+    readonly id: string;
+    readonly transition: string;
+    readonly to: string;
+  },
 ): Promise<void> {
   const knex = await knexOf(tx);
   const company = await readCompany(tx);
   const precision = precisionOf(company.defaultCurrency);
   if (step.to === 'approved') {
-    await allocateRows(knex, step.id, precision, randomUUID);
+    await allocateRows(tx, step.id, precision, randomUUID);
     const settings = await readSettings(tx);
     if (flag(settings.enablePartyMatching)) {
-      const row = (await knex(BT).where('id', step.id).first()) as Row | undefined;
+      const row = (await knex(BT).where('id', step.id).first()) as
+        Row | undefined;
       if (row && !(text(row.party_type) && text(row.party))) {
         const found = await matchParty(
           knex,
@@ -334,7 +373,8 @@ export async function bankTransactionOnStep(
   }
   if (step.to === 'cancelled') {
     const rows = (await knex(BTP).where('document_id', step.id)) as Row[];
-    for (const row of rows) await delinkRow(knex, step.id, row, precision, randomUUID);
+    for (const row of rows)
+      await delinkRow(knex, step.id, row, precision, randomUUID);
     await refreshAmounts(knex, step.id, precision);
   }
 }

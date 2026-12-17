@@ -37,6 +37,8 @@ export const messages = {
     searchPlaceholder: '按发票号或供应商搜索',
     emptyTitle: '还没有采购发票',
     emptyText: '录入第一张采购发票：选供应商，加商品行，保存草稿后审核记账。',
+    emptyTextNoBooks:
+      '录入第一张采购发票：选供应商，加商品行，保存草稿后审核。',
     save: '保存发票',
     created: '已创建发票 {{number}}',
     createFailed: '发票未能保存，请重试。',

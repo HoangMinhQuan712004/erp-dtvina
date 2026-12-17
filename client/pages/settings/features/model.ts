@@ -72,12 +72,13 @@ export const TONES_OF: Readonly<Record<FeatureKey, Tone>> = {
   stock: 'teal',
   fixedAssets: 'violet',
   itemGroup: 'teal',
+  purchaseOrdering: 'blue',
 };
 
 /** The name of a part: a subsystem carries the menu's own, a small item one of the screen's. */
 export function titleKey(key: FeatureKey): string {
-  return key === 'itemGroup'
-    ? 'features.items.itemGroup'
+  return key === 'itemGroup' || key === 'purchaseOrdering'
+    ? `features.items.${key}`
     : moduleByKey(key).title;
 }
 

@@ -5,6 +5,7 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  ClipboardList,
   BookOpenCheck,
   CalendarRange,
   ChevronRight,
@@ -68,7 +69,8 @@ const partOf = (view: FeatureView, key: FeatureKey): FeatureItem | undefined =>
   view.items.find((item) => item.key === key);
 
 function iconOf(key: FeatureKey): ComponentType<{ className?: string }> {
-  return key === 'itemGroup' ? Shapes : moduleByKey(key).icon;
+  if (key === 'itemGroup') return Shapes;
+  return key === 'purchaseOrdering' ? ClipboardList : moduleByKey(key).icon;
 }
 
 function header(

@@ -24,6 +24,7 @@ export const moduleMap = {
       periodEnd: '期末',
       bank: '银行',
       subscriptionToCash: '从订阅到收款',
+      orderToReceipt: '从订单到发票',
       invoiceToPayment: '从发票到付款',
       itemToDocuments: '物料的去向',
       stockFlow: '入库、出库与库存',

@@ -587,6 +587,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       itemGroup: link('itemGroup', { required: true }),
       uom: link('uom', { required: true }),
       itemType: choice('itemType', ['goods', 'service'], { default: 'goods' }),
+      // MH0a (item.json `purchase_uom`): the unit a purchase is written in; empty is the stock unit.
+      purchaseUom: link('uom', { key: 'purchaseUom' }),
       standardPrice: field('standardPrice', {
         type: 'decimal',
         min: 0,
@@ -679,6 +681,21 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       }),
     },
     [
+      // MH0a (`UOM Conversion Detail`): 1 `uom` = `conversionFactor` × the stock unit. First table of the item.
+      {
+        key: 'uoms',
+        collection: 'itemUoms',
+        title: 'catalogs.lines.uoms',
+        fields: {
+          uom: link('uom', { required: true }),
+          conversionFactor: field('conversionFactor', {
+            type: 'decimal',
+            required: true,
+            min: 0,
+            digits: [21, 9],
+          }),
+        },
+      },
       ...itemDefaultLines('itemDefaults', 'itemDefaultRows'),
       ...itemTaxLines('itemTaxRows', 'catalogs.lines.itemTaxes'),
     ],
@@ -712,6 +729,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         title: 'catalogs.lines.items',
         fields: {
           item: link('item', { required: true }),
+          // MH0a: the unit the price is for; empty takes the item's stock unit (`priceListRules`).
+          uom: link('uom'),
           price: field('price', {
             type: 'decimal',
             required: true,
@@ -719,7 +738,6 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
             digits: [18, 2],
           }),
         },
-        unique: ['item'],
       },
     ],
   ),

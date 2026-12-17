@@ -27,7 +27,9 @@ export const features = {
       items: 'All {{count}} modules in use. Switched off {{items}}.',
     },
   },
-  items: { itemGroup: 'Item groups' },
+  items: {
+    purchaseOrdering: 'Order before receiving',
+    itemGroup: 'Item groups' },
   parts: {
     accounting:
       'Chart of accounts, Journal entries, Banking, Taxes, Budgets, Financial statements',

@@ -13,12 +13,19 @@ export const round = (value: number): number =>
   Math.round(value * 1e6) / 1e6;
 
 /** The value of an issue or transfer row at the cost the server estimated; a receipt row at the rate typed. */
+/** The row's quantity in the stock unit of its item: what stock, lots and issue rates are counted in. */
+export function stockQtyOf(row: LineDraft): number {
+  const factor = numberOf(row.values.conversionFactor) || 1;
+  return Math.round(numberOf(row.values.qty) * factor * 1e9) / 1e9;
+}
+
 export function rowAmount(
   row: LineDraft,
   purpose: EntryPurpose,
   context: RowContext | undefined,
 ): number {
-  const qty = numberOf(row.values.qty);
+  // Rates are per stock unit.
+  const qty = stockQtyOf(row);
   if (purpose === 'materialReceipt') return round(qty * numberOf(row.values.basicRate));
   return round(qty * (context?.estimatedRate ?? numberOf(row.values.valuationRate)));
 }

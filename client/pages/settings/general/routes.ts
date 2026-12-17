@@ -8,12 +8,12 @@ import {
 import type { Tone } from '#components/tone';
 import { withTone } from '#lib/module-tone';
 
-// Kho's and the number settings have a permission item of their own (server/routes/erp-settings.ts); Bán hàng's and Mua
-// hàng's are the books' (those two need Kế toán).
+// Kho's, Mua hàng's and the number settings have a permission item of their own (server/routes/erp-settings.ts); Bán
+// hàng's is the books' (it needs Kế toán).
 const ITEMS = {
   system: 'erp.systemSettings',
   selling: 'accounting.settings',
-  buying: 'accounting.settings',
+  buying: 'purchasing.settings',
   stock: 'stock.settings',
 } as const;
 

@@ -1,13 +1,21 @@
 import type { DatabaseConnection } from '@nocobase/db';
-import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
+import type { AdvanceGainLoss, RevaluationMove } from './exchange-gain-loss.js';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
 import type { Knex } from 'knex';
 
 import type { AuditService } from '../audit/service.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { lockEntries } from '../process/progress.js';
-import { transactionUnder, type ReceiptCall } from '../shared/operation-receipt.js';
+import {
+  transactionUnder,
+  type ReceiptCall,
+} from '../shared/operation-receipt.js';
 import { readCompany } from './company.js';
+import { bookShare, debtFigures } from './debt-currency.js';
 import { AccountingError } from './errors.js';
 import { today } from './journal-build.js';
 import {
@@ -92,6 +100,8 @@ export interface UnreconciledPayment {
   readonly referenceRow: string | null;
   readonly postingDate: string | null;
   readonly isAdvance: boolean;
+  /** What the money is in: it pays a debt of the same currency only. */
+  readonly currency?: string | null;
   /** What is left to give. */
   readonly amount: number;
   readonly costCenter: string | null;
@@ -106,6 +116,8 @@ export interface OutstandingInvoice {
   readonly invoiceLabel: string | null;
   readonly invoiceDate: string | null;
   readonly dueDate: string | null;
+  /** What is owed in. */
+  readonly currency?: string | null;
   readonly amount: number;
   readonly outstandingAmount: number;
   readonly costCenter: string | null;
@@ -137,7 +149,10 @@ export interface ReconcileInput {
 export interface ReconcileResult {
   readonly allocations: number;
   /** The credit or debit notes made for return invoices. */
-  readonly notes: readonly { readonly id: string; readonly number: string | null }[];
+  readonly notes: readonly {
+    readonly id: string;
+    readonly number: string | null;
+  }[];
   readonly vouchers: readonly {
     readonly type: string;
     readonly id: string;
@@ -248,11 +263,14 @@ export async function paymentAccountFilter(
   partyAccount: string,
   advanceAccount: string | null | undefined,
 ): Promise<{ accounts: string[]; advance: string | null }> {
-  if (advanceAccount) return { accounts: [partyAccount], advance: advanceAccount };
+  if (advanceAccount)
+    return { accounts: [partyAccount], advance: advanceAccount };
   return {
     accounts: await paymentAccountsOf(
       tx,
-      specOfType(partyType === 'customer' ? 'salesInvoice' : 'purchaseInvoice')!,
+      specOfType(
+        partyType === 'customer' ? 'salesInvoice' : 'purchaseInvoice',
+      )!,
       party,
       partyAccount,
     ),
@@ -265,7 +283,11 @@ function assertParty(input: {
   readonly receivablePayableAccount?: string;
 }): void {
   if (!input.party)
-    fail('ACCOUNTING_RECON_PARTY_REQUIRED', 'Choose a customer or supplier.', 'party');
+    fail(
+      'ACCOUNTING_RECON_PARTY_REQUIRED',
+      'Choose a customer or supplier.',
+      'party',
+    );
   if (!input.receivablePayableAccount)
     fail(
       'ACCOUNTING_RECON_ACCOUNT_REQUIRED',
@@ -290,7 +312,11 @@ export async function unreconciled(
   assertParty(query);
   await assertAccount(tx, query.partyType, query.receivablePayableAccount);
   if (query.defaultAdvanceAccount)
-    await assertAdvanceAccount(tx, query.partyType, query.defaultAdvanceAccount);
+    await assertAdvanceAccount(
+      tx,
+      query.partyType,
+      query.defaultAdvanceAccount,
+    );
   const payments = await unreconciledPaymentsPage(tx, query);
   const invoices = await outstandingInvoicesPage(tx, query);
   const { rows: paymentRows, ...paymentsPage } = payments;
@@ -339,6 +365,7 @@ async function unreconciledPaymentsPage(
     query.receivablePayableAccount,
     query.defaultAdvanceAccount,
   );
+  const companyCurrency = (await readCompany(tx)).defaultCurrency;
   const entries = knex('payment_entries')
     .select(
       'id',
@@ -348,6 +375,8 @@ async function unreconciledPaymentsPage(
       'unallocated_amount',
       'cost_center',
       'book_advance_payments_in_separate_party_account',
+      'paid_from_account_currency',
+      'paid_to_account_currency',
     )
     .where('status', 'approved')
     .where('posting_status', 'posted')
@@ -390,6 +419,9 @@ async function unreconciledPaymentsPage(
     postingDate: dateText(row.posting_date),
     isAdvance: flag(row.book_advance_payments_in_separate_party_account),
     amount: numberOf(row.unallocated_amount),
+    currency: text(
+      customer ? row.paid_from_account_currency : row.paid_to_account_currency,
+    ),
     costCenter: text(row.cost_center),
     remarks: text(row.remarks),
   }));
@@ -415,13 +447,23 @@ async function unreconciledPaymentsPage(
       postingDate: line.postingDate,
       isAdvance: line.isAdvance,
       amount: line.amount,
+      currency: line.currency ?? companyCurrency,
       costCenter: line.costCenter,
       remarks: line.remarks,
     });
   // Return invoices that still hold a credit (`get_dr_or_cr_notes`, :323): the party's own, with an outstanding amount below zero.
   const spec = specOfType(customer ? 'salesInvoice' : 'purchaseInvoice');
   const returns = knex(tableOf(spec!.type))
-    .select('id', 'number', 'posting_date', 'outstanding_amount', 'cost_center', 'remarks')
+    .select(
+      'id',
+      'number',
+      'posting_date',
+      'outstanding_amount',
+      'cost_center',
+      'remarks',
+      'currency',
+      'party_account_currency',
+    )
     .where('status', 'approved')
     .where('posting_status', 'posted')
     .where('is_return', true)
@@ -451,6 +493,7 @@ async function unreconciledPaymentsPage(
       postingDate: dateText(row.posting_date),
       isAdvance: false,
       amount: -numberOf(row.outstanding_amount),
+      currency: text(row.party_account_currency) ?? text(row.currency),
       costCenter: text(row.cost_center),
       remarks: text(row.remarks),
     });
@@ -485,6 +528,8 @@ async function outstandingInvoicesPage(
       'rounded_total',
       'outstanding_amount',
       'cost_center',
+      'currency',
+      'party_account_currency',
     )
     .where('status', 'approved')
     .where('posting_status', 'posted')
@@ -508,25 +553,28 @@ async function outstandingInvoicesPage(
   if (query.invoiceName)
     void invoices.where('number', 'like', `%${query.invoiceName}%`);
   const out: OutstandingInvoice[] = ((await invoices) as Row[]).map((row) => ({
-    invoiceType: customer ? ('salesInvoice' as const) : ('purchaseInvoice' as const),
+    invoiceType: customer
+      ? ('salesInvoice' as const)
+      : ('purchaseInvoice' as const),
     invoiceNumber: String(row.id),
     invoiceLabel: text(row.number),
     invoiceDate: dateText(row.posting_date),
     dueDate: dateText(row.due_date),
+    currency: text(row.party_account_currency) ?? text(row.currency),
     amount: numberOf(row.rounded_total) || numberOf(row.grand_total),
     outstandingAmount: numberOf(row.outstanding_amount),
     costCenter: text(row.cost_center),
   }));
   // Journal entries that owe (an opening balance): the payment ledger rows that name the entry itself, summed.
   const sums = knex('payment_ledger_entries')
-    .select('against_voucher_no')
+    .select('against_voucher_no', 'account_currency')
     .sum({ outstanding: 'amount_in_account_currency' })
     .where('against_voucher_type', JOURNAL_TYPE)
     .where('delinked', false)
     .where('party_type', query.partyType)
     .where('party', query.party)
     .whereIn('account', invoiceAccounts(query))
-    .groupBy('against_voucher_no')
+    .groupBy('against_voucher_no', 'account_currency')
     .havingRaw('SUM(amount_in_account_currency) > 0');
   if (query.costCenter) void sums.where('cost_center', query.costCenter);
   const owed = (await sums) as Row[];
@@ -547,9 +595,15 @@ async function outstandingInvoicesPage(
         continue;
       if (query.toInvoiceDate && (!date || date > query.toInvoiceDate))
         continue;
-      if (query.minimumInvoiceAmount && outstanding < query.minimumInvoiceAmount)
+      if (
+        query.minimumInvoiceAmount &&
+        outstanding < query.minimumInvoiceAmount
+      )
         continue;
-      if (query.maximumInvoiceAmount && outstanding > query.maximumInvoiceAmount)
+      if (
+        query.maximumInvoiceAmount &&
+        outstanding > query.maximumInvoiceAmount
+      )
         continue;
       if (
         query.invoiceName &&
@@ -562,6 +616,7 @@ async function outstandingInvoicesPage(
         invoiceLabel: text(entry.number),
         invoiceDate: date,
         dueDate: dateText(entry.due_date),
+        currency: text(row.account_currency),
         amount: numberOf(entry.total_debit),
         outstandingAmount: outstanding,
         costCenter: null,
@@ -570,7 +625,9 @@ async function outstandingInvoicesPage(
   }
   return pageOf(
     out.sort((a, b) =>
-      (a.invoiceDate ?? '9999-12-31').localeCompare(b.invoiceDate ?? '9999-12-31'),
+      (a.invoiceDate ?? '9999-12-31').localeCompare(
+        b.invoiceDate ?? '9999-12-31',
+      ),
     ),
     limit,
   );
@@ -596,9 +653,18 @@ export function allocateEntries(
     for (const [index, invoice] of invoices.entries()) {
       if (remaining <= 0) break;
       if (left[index] <= 0) continue;
+      if (
+        payment.currency &&
+        invoice.currency &&
+        payment.currency !== invoice.currency
+      )
+        continue;
+      const digits = invoice.currency
+        ? precisionOf(invoice.currency)
+        : precision;
       const amount = Math.min(remaining, left[index]);
-      remaining = roundTo(remaining - amount, precision);
-      left[index] = roundTo(left[index] - amount, precision);
+      remaining = roundTo(remaining - amount, digits);
+      left[index] = roundTo(left[index] - amount, digits);
       if (amount > 0)
         out.push({
           referenceType: payment.referenceType,
@@ -628,21 +694,9 @@ interface InvoiceFacts {
   readonly billNo: string | null;
   readonly postingDate: string | null;
   readonly costCenter: string | null;
-  /** B17: the invoice's own currency (null for the company's) and its rate to the company's (`conversion_rate`). */
-  readonly currency?: string | null;
+  /** What is owed in, and the rate the voucher was booked at. */
+  readonly currency: string;
   readonly exchangeRate?: number;
-}
-
-/** The digits of the currency the party account (and so the amounts of the tool) is in; the company's when the account names none. */
-async function amountPrecision(tx: DatabaseConnection, account: string): Promise<number> {
-  const found = await tx.query
-    .selectFrom('accounts')
-    .select(['accountCurrency'])
-    .where('id', '=', account)
-    .executeTakeFirst<Row>();
-  const currency = text(found?.accountCurrency);
-  if (currency) return precisionOf(currency);
-  return precisionOf((await readCompany(tx)).defaultCurrency);
 }
 
 /**
@@ -696,7 +750,9 @@ async function readInvoice(
         field,
       );
     const party = text(row[spec.party]);
-    const account = text(row[spec.accountField === 'debitTo' ? 'debit_to' : 'credit_to']);
+    const account = text(
+      row[spec.accountField === 'debitTo' ? 'debit_to' : 'credit_to'],
+    );
     if (
       spec.party !== input.partyType ||
       party !== input.party ||
@@ -717,12 +773,24 @@ async function readInvoice(
       billNo: text(row.bill_no),
       postingDate: dateText(row.posting_date),
       costCenter: text(row.cost_center),
-      currency: text(row.currency),
+      currency:
+        text(row.party_account_currency) ??
+        text(row.currency) ??
+        (await readCompany(tx)).defaultCurrency,
       exchangeRate: numberOf(row.conversion_rate) || 1,
     };
   }
   const entry = (await knex('journal_entries')
-    .select('id', 'number', 'status', 'posting_status', 'posting_date', 'due_date', 'total_debit', 'bill_no')
+    .select(
+      'id',
+      'number',
+      'status',
+      'posting_status',
+      'posting_date',
+      'due_date',
+      'total_debit',
+      'bill_no',
+    )
     .where('id', allocation.invoiceNumber)
     .first()) as Row | undefined;
   if (!entry)
@@ -737,19 +805,23 @@ async function readInvoice(
       `The journal entry ${text(entry.number) ?? allocation.invoiceNumber} is not approved.`,
       field,
     );
-  const sum = (await knex('payment_ledger_entries')
+  const sum: Row | undefined = await knex('payment_ledger_entries')
+    .select('account_currency')
     .sum({ outstanding: 'amount_in_account_currency' })
+    .groupBy('account_currency')
     .where('against_voucher_type', JOURNAL_TYPE)
     .where('against_voucher_no', String(entry.id))
     .where('delinked', false)
     .where('party_type', input.partyType)
     .where('party', input.party)
     .where('account', input.receivablePayableAccount)
-    .first()) as Row | undefined;
+    .first();
   return {
     type: 'journalEntry',
     id: String(entry.id),
     number: text(entry.number),
+    currency:
+      text(sum?.account_currency) ?? (await readCompany(tx)).defaultCurrency,
     total: numberOf(entry.total_debit),
     outstanding: numberOf(sum?.outstanding),
     dueDate: dateText(entry.due_date),
@@ -757,6 +829,31 @@ async function readInvoice(
     postingDate: dateText(entry.posting_date),
     costCenter: null,
   };
+}
+
+/** The rate `amount` of a debt leaves the books at (TT99 1.2.2.a): what it is carried at; 1 in the company's currency. */
+async function bookRate(
+  tx: DatabaseConnection,
+  input: ReconcileInput,
+  invoice: InvoiceFacts,
+  amount: number,
+  companyCurrency: string,
+): Promise<number> {
+  if (invoice.currency === companyCurrency) return 1;
+  const share = bookShare(
+    await debtFigures(tx, {
+      type: invoice.type,
+      id: invoice.id,
+      account: input.receivablePayableAccount,
+      party: input.party,
+      currency: invoice.currency,
+    }),
+    amount,
+    companyCurrency,
+  );
+  return share === null || !amount
+    ? (invoice.exchangeRate ?? 1)
+    : share / amount;
 }
 
 /** The checks that need no read (`validate_allocation`, :768). */
@@ -769,7 +866,9 @@ function checkShape(input: ReconcileInput): void {
       'lines.allocations',
     );
   for (const [index, row] of input.allocations.entries()) {
-    if (!(PAYMENT_SOURCE_TYPES as readonly string[]).includes(row.referenceType))
+    if (
+      !(PAYMENT_SOURCE_TYPES as readonly string[]).includes(row.referenceType)
+    )
       fail(
         'ACCOUNTING_RECON_PAYMENT_TYPE_INVALID',
         `${row.referenceType} cannot be reconciled.`,
@@ -842,7 +941,9 @@ async function lockKeys(
       .select('reference_doctype', 'reference_name')
       .whereIn('document_id', payments)) as Row[])
       if (text(row.reference_doctype) && text(row.reference_name))
-        keys.add(docKey(String(row.reference_doctype), String(row.reference_name)));
+        keys.add(
+          docKey(String(row.reference_doctype), String(row.reference_name)),
+        );
   const entries = [
     ...new Set(
       input.allocations
@@ -855,7 +956,9 @@ async function lockKeys(
       .select('reference_type', 'reference_name')
       .whereIn('document_id', entries)) as Row[])
       if (text(row.reference_type) && text(row.reference_name))
-        keys.add(docKey(String(row.reference_type), String(row.reference_name)));
+        keys.add(
+          docKey(String(row.reference_type), String(row.reference_name)),
+        );
   return [...keys];
 }
 
@@ -865,7 +968,50 @@ export interface ReconciliationDeps {
   readonly documents: () => DocumentService;
   readonly audit: () => AuditService | undefined;
   /** B17: books the exchange gain or loss of a payment whose allocations changed (`make_exchange_gain_loss_journal`), in the reconciliation's transaction. */
-  readonly exchangeGainLoss?: (paymentId: string, actorId: string) => Promise<void>;
+  readonly exchangeGainLoss?: (
+    paymentId: string,
+    actorId: string,
+  ) => Promise<void>;
+  /** The same for a part of a journal entry advance. */
+  readonly advanceGainLoss?: (advance: AdvanceGainLoss) => Promise<void>;
+  /** Moves what revaluations added to an advance onto the invoice it now pays. */
+  readonly moveRevaluation?: (move: RevaluationMove) => Promise<void>;
+}
+
+/**
+ * What a credit or debit note leaves over: the value the debt leaves the books at, less the value the return leaves them at.
+ * Nil in the company's currency.
+ */
+async function noteDifference(
+  tx: DatabaseConnection,
+  input: ReconcileInput,
+  invoice: InvoiceFacts,
+  row: AllocationInput,
+  amount: number,
+  companyCurrency: string,
+): Promise<number> {
+  if (invoice.currency === companyCurrency) return 0;
+  const key = {
+    account: input.receivablePayableAccount,
+    party: input.party,
+    currency: invoice.currency,
+  };
+  const paid = bookShare(
+    await debtFigures(tx, { ...key, type: invoice.type, id: invoice.id }),
+    amount,
+    companyCurrency,
+  );
+  const given = bookShare(
+    await debtFigures(tx, {
+      ...key,
+      type: row.referenceType,
+      id: row.referenceName,
+    }),
+    -amount,
+    companyCurrency,
+  );
+  if (paid === null || given === null) return 0;
+  return roundTo(paid + given, precisionOf(companyCurrency));
 }
 
 export class ReconciliationService {
@@ -894,9 +1040,17 @@ export class ReconciliationService {
   ): Promise<ReconcileResult> {
     checkShape(input);
     const connection = this.deps.database();
-    await assertAccount(connection, input.partyType, input.receivablePayableAccount);
+    await assertAccount(
+      connection,
+      input.partyType,
+      input.receivablePayableAccount,
+    );
     if (input.defaultAdvanceAccount)
-      await assertAdvanceAccount(connection, input.partyType, input.defaultAdvanceAccount);
+      await assertAdvanceAccount(
+        connection,
+        input.partyType,
+        input.defaultAdvanceAccount,
+      );
     const sources = input.allocations.filter(
       (row) => !specOfType(row.referenceType),
     );
@@ -905,22 +1059,32 @@ export class ReconciliationService {
     );
     // Look first: nothing is written until every pair is known to be right.
     await this.check(connection, input, input.allocations);
-    const vouchers = new Map<string, { type: string; id: string; number: string | null }>();
+    const vouchers = new Map<
+      string,
+      { type: string; id: string; number: string | null }
+    >();
     const notes: { id: string; number: string | null }[] = [];
     // `reconcile_allocations` of ERPNext runs in the request's one transaction: the payments, the entries, the exchange gain or loss
     // journals and the notes the return invoices become commit or roll back together. The notes are made joined to it.
     await transactionUnder(connection, call, async (tx) => {
       if (sources.length) {
         const sub: ReconcileInput = { ...input, allocations: sources };
-        const applied = await this.applySources(tx, sub, input.allocations, caller.userId);
-        for (const item of applied) vouchers.set(`${item.type}:${item.id}`, item);
+        const applied = await this.applySources(
+          tx,
+          sub,
+          input.allocations,
+          caller.userId,
+        );
+        for (const item of applied)
+          vouchers.set(`${item.type}:${item.id}`, item);
       }
       for (const row of returns) {
         const made = await this.deps
           .documents()
           .join(tx, () => this.makeNote(caller, input, row));
         notes.push(made.note);
-        for (const item of made.vouchers) vouchers.set(`${item.type}:${item.id}`, item);
+        for (const item of made.vouchers)
+          vouchers.set(`${item.type}:${item.id}`, item);
       }
     });
     return {
@@ -941,7 +1105,7 @@ export class ReconciliationService {
     rows: readonly AllocationInput[],
   ): Promise<Map<string, InvoiceFacts>> {
     const knex = await tx.client<Knex>();
-    const precision = await amountPrecision(tx, input.receivablePayableAccount);
+    const companyCurrency = (await readCompany(tx)).defaultCurrency;
     const customer = input.partyType === 'customer';
     const invoices = new Map<string, InvoiceFacts>();
     const taken = new Map<string, number>();
@@ -949,7 +1113,6 @@ export class ReconciliationService {
     let journalLines: OpenJournalLine[] | undefined;
     for (const row of rows) {
       const index = input.allocations.indexOf(row);
-      const amount = roundTo(numberOf(row.allocatedAmount), precision);
       // The invoice.
       const invoiceKey = `${row.invoiceType}:${row.invoiceNumber}`;
       let invoice = invoices.get(invoiceKey);
@@ -957,6 +1120,18 @@ export class ReconciliationService {
         invoice = await readInvoice(tx, input, row, index);
         invoices.set(invoiceKey, invoice);
       }
+      const precision = precisionOf(invoice.currency);
+      const amount = roundTo(numberOf(row.allocatedAmount), precision);
+      const sameCurrency = (other: string | null): void => {
+        const found = other ?? companyCurrency;
+        if (found !== invoice.currency)
+          fail(
+            'ACCOUNTING_RECON_CURRENCY_MISMATCH',
+            `${found} money cannot pay a debt in ${invoice.currency}.`,
+            cell(index, 'referenceName'),
+            { currency: invoice.currency },
+          );
+      };
       const total = (taken.get(invoiceKey) ?? 0) + amount;
       taken.set(invoiceKey, total);
       if (total - invoice.outstanding > TOLERANCE)
@@ -982,7 +1157,10 @@ export class ReconciliationService {
             `The payment ${row.referenceName} does not exist.`,
             cell(index, 'referenceName'),
           );
-        if (payment.status !== 'approved' || payment.posting_status !== 'posted')
+        if (
+          payment.status !== 'approved' ||
+          payment.posting_status !== 'posted'
+        )
           return fail(
             'ACCOUNTING_RECON_SOURCE_NOT_APPROVED',
             `The payment ${text(payment.number) ?? row.referenceName} is not approved.`,
@@ -997,7 +1175,9 @@ export class ReconciliationService {
             `The payment ${text(payment.number) ?? row.referenceName} is another party's.`,
             cell(index, 'referenceName'),
           );
-        const paidAccount = String(customer ? payment.paid_from : payment.paid_to);
+        const paidAccount = String(
+          customer ? payment.paid_from : payment.paid_to,
+        );
         const allowed = await paymentAccountFilter(
           tx,
           input.partyType,
@@ -1018,10 +1198,18 @@ export class ReconciliationService {
             `The payment ${text(payment.number) ?? row.referenceName} is not on this account or not of the kind that pays this party's invoices.`,
             cell(index, 'referenceName'),
           );
+        sameCurrency(
+          text(
+            customer
+              ? payment.paid_from_account_currency
+              : payment.paid_to_account_currency,
+          ),
+        );
         left = numberOf(payment.unallocated_amount);
         if (
           row.unreconciledAmount != null &&
-          roundTo(row.unreconciledAmount, precision) !== roundTo(left, precision)
+          roundTo(row.unreconciledAmount, precision) !==
+            roundTo(left, precision)
         )
           fail(
             'ACCOUNTING_RECON_ENTRY_MODIFIED',
@@ -1037,7 +1225,8 @@ export class ReconciliationService {
         });
         const line = journalLines.find(
           (item) =>
-            item.entryId === row.referenceName && item.lineId === row.referenceRow,
+            item.entryId === row.referenceName &&
+            item.lineId === row.referenceRow,
         );
         if (!line)
           return fail(
@@ -1045,10 +1234,12 @@ export class ReconciliationService {
             'The journal entry line was changed after you pulled it, or is not open on this account: read the list again.',
             cell(index, 'referenceRow'),
           );
+        sameCurrency(line.currency);
         left = line.amount;
         if (
           row.unreconciledAmount != null &&
-          roundTo(row.unreconciledAmount, precision) !== roundTo(left, precision)
+          roundTo(row.unreconciledAmount, precision) !==
+            roundTo(left, precision)
         )
           fail(
             'ACCOUNTING_RECON_ENTRY_MODIFIED',
@@ -1084,18 +1275,21 @@ export class ReconciliationService {
         if (
           spec.party !== input.partyType ||
           text(note[spec.party]) !== input.party ||
-          text(note[spec.accountField === 'debitTo' ? 'debit_to' : 'credit_to']) !==
-            input.receivablePayableAccount
+          text(
+            note[spec.accountField === 'debitTo' ? 'debit_to' : 'credit_to'],
+          ) !== input.receivablePayableAccount
         )
           return fail(
             'ACCOUNTING_RECON_SOURCE_PARTY_MISMATCH',
             `The return invoice ${text(note.number) ?? row.referenceName} is another party's or on another account.`,
             cell(index, 'referenceName'),
           );
+        sameCurrency(text(note.party_account_currency) ?? text(note.currency));
         left = -numberOf(note.outstanding_amount);
         if (
           row.unreconciledAmount != null &&
-          roundTo(row.unreconciledAmount, precision) !== roundTo(left, precision)
+          roundTo(row.unreconciledAmount, precision) !==
+            roundTo(left, precision)
         )
           fail(
             'ACCOUNTING_RECON_ENTRY_MODIFIED',
@@ -1124,7 +1318,6 @@ export class ReconciliationService {
   ): Promise<{ type: string; id: string; number: string | null }[]> {
     const company = await readCompany(tx);
     const precision = precisionOf(company.defaultCurrency);
-    const amountDigits = await amountPrecision(tx, input.receivablePayableAccount);
     const keys = await lockKeys(tx, input);
     const locked = await lockEntries(tx, keys);
     const whole: ReconcileInput = { ...input, allocations: all };
@@ -1151,10 +1344,11 @@ export class ReconciliationService {
     };
     for (const row of input.allocations) {
       const index = all.indexOf(row);
-      const amount = roundTo(numberOf(row.allocatedAmount), amountDigits);
       const invoice = invoices.get(`${row.invoiceType}:${row.invoiceNumber}`)!;
+      const amountDigits = precisionOf(invoice.currency);
+      const amount = roundTo(numberOf(row.allocatedAmount), amountDigits);
       if (row.referenceType === PAYMENT_TYPE) {
-        await allocateToReference(tx, posting, {
+        const taken = await allocateToReference(tx, posting, {
           paymentEntryId: row.referenceName,
           referenceType: invoice.type,
           referenceName: invoice.id,
@@ -1168,10 +1362,37 @@ export class ReconciliationService {
             account: input.receivablePayableAccount,
             accountType: customer ? 'receivable' : 'payable',
             postingDate: invoice.postingDate,
-            exchangeRate: invoice.exchangeRate ?? 1,
+            // The value the debt is carried at now, revaluations included.
+            exchangeRate: await bookRate(
+              tx,
+              input,
+              invoice,
+              amount,
+              company.defaultCurrency,
+            ),
           },
         });
         const paymentId = row.referenceName;
+        const move = this.deps.moveRevaluation;
+        if (move && taken.revalued && taken.currency) {
+          const { currency, revalued } = taken;
+          await this.deps.documents().join(tx, () =>
+            move({
+              amount: revalued,
+              currency,
+              costCenter: null,
+              project: null,
+              sourceType: 'paymentEntry',
+              sourceName: paymentId,
+              referenceType: invoice.type,
+              referenceName: invoice.id,
+              partyType: input.partyType,
+              party: input.party,
+              partyAccount: input.receivablePayableAccount,
+              actorId,
+            }),
+          );
+        }
         const book = this.deps.exchangeGainLoss;
         if (book && !booked.has(paymentId)) {
           booked.add(paymentId);
@@ -1181,7 +1402,15 @@ export class ReconciliationService {
       } else {
         const key = `${row.referenceName}:${row.referenceRow}`;
         const before = consumed.get(key) ?? 0;
-        await splitJournalLine(tx, posting, {
+        const left = await splitJournalLine(tx, posting, {
+          // The value the debt is carried at now, revaluations included.
+          bookedRate: await bookRate(
+            tx,
+            input,
+            invoice,
+            amount,
+            company.defaultCurrency,
+          ),
           entryId: row.referenceName,
           lineId: String(row.referenceRow),
           referenceType: invoice.type,
@@ -1197,6 +1426,38 @@ export class ReconciliationService {
           field: cell(index, 'referenceRow'),
         });
         consumed.set(key, before + amount);
+        const move = this.deps.moveRevaluation;
+        if (move && left.revalued)
+          await this.deps.documents().join(tx, () =>
+            move({
+              amount: left.revalued,
+              currency: left.currency,
+              costCenter: left.costCenter,
+              project: left.project,
+              sourceType: 'journalEntry',
+              sourceName: row.referenceName,
+              referenceType: invoice.type,
+              referenceName: invoice.id,
+              partyType: input.partyType,
+              party: input.party,
+              partyAccount: input.receivablePayableAccount,
+              actorId,
+            }),
+          );
+        const book = this.deps.advanceGainLoss;
+        if (book && left.difference)
+          await this.deps.documents().join(tx, () =>
+            book({
+              ...left,
+              entryId: row.referenceName,
+              referenceType: invoice.type,
+              referenceName: invoice.id,
+              partyType: input.partyType,
+              party: input.party,
+              partyAccount: input.receivablePayableAccount,
+              actorId,
+            }),
+          );
       }
       const pay = locked.get(docKey(row.referenceType, row.referenceName));
       note(row.referenceType, row.referenceName, {
@@ -1226,7 +1487,11 @@ export class ReconciliationService {
           id: String(item.id),
         })),
       });
-    return [...changes.values()].map(({ type, id, number }) => ({ type, id, number }));
+    return [...changes.values()].map(({ type, id, number }) => ({
+      type,
+      id,
+      number,
+    }));
   }
 
   /**
@@ -1246,31 +1511,54 @@ export class ReconciliationService {
   }> {
     const connection = this.deps.database();
     const company = await readCompany(connection);
-    const precision = await amountPrecision(connection, input.receivablePayableAccount);
     const customer = input.partyType === 'customer';
-    const amount = roundTo(numberOf(row.allocatedAmount), precision);
     // Read again, now that the payments before it have been applied.
     const one: ReconcileInput = { ...input, allocations: input.allocations };
     const invoices = await this.check(connection, one, [row]);
     const invoice = invoices.get(`${row.invoiceType}:${row.invoiceNumber}`)!;
+    const amount = roundTo(
+      numberOf(row.allocatedAmount),
+      precisionOf(invoice.currency),
+    );
     const returnSpec = specOfType(row.referenceType)!;
     const knex = await connection.client<Knex>();
     const returned = (await knex(tableOf(returnSpec.type))
       .select('number')
       .where('id', row.referenceName)
       .first()) as Row | undefined;
-    const side = customer ? 'creditInAccountCurrency' : 'debitInAccountCurrency';
-    const other = customer ? 'debitInAccountCurrency' : 'creditInAccountCurrency';
+    const side = customer
+      ? 'creditInAccountCurrency'
+      : 'debitInAccountCurrency';
+    const other = customer
+      ? 'debitInAccountCurrency'
+      : 'creditInAccountCurrency';
     const common = {
       account: input.receivablePayableAccount,
       partyType: input.partyType,
       party: input.party,
       costCenter: row.costCenter ?? invoice.costCenter ?? company.costCenter,
-      // B17: a note on a foreign account is at the rate of the invoice it pays.
-      ...(invoice.exchangeRate && invoice.exchangeRate !== 1
-        ? { exchangeRate: invoice.exchangeRate }
-        : {}),
+      // Both sides are in the currency of the debt; each leaves the books at the value it is carried at.
+      accountCurrency: invoice.currency,
     };
+    // The invoice and the return were booked at their own rates: what is between them is an exchange difference.
+    const difference = await noteDifference(
+      connection,
+      input,
+      invoice,
+      row,
+      amount,
+      company.defaultCurrency,
+    );
+    const gained = customer ? difference < 0 : difference > 0;
+    const resultAccount =
+      (gained ? company.exchangeGainAccount : company.exchangeLossAccount) ??
+      company.exchangeGainLossAccount;
+    if (difference && !resultAccount)
+      throw new AccountingError(
+        'ACCOUNTING_FX_GAIN_LOSS_ACCOUNT',
+        'Set the exchange gain and loss accounts in the company.',
+        cell(input.allocations.indexOf(row), 'allocatedAmount'),
+      );
     const documents = this.deps.documents();
     const made = await documents.create(caller, JOURNAL_TYPE, {
       values: {
@@ -1299,6 +1587,19 @@ export class ReconciliationService {
               userRemark: `${amount} from ${text(returned?.number) ?? row.referenceName}`,
             },
           },
+          ...(difference
+            ? [
+                {
+                  values: {
+                    account: resultAccount,
+                    costCenter: common.costCenter,
+                    [gained
+                      ? 'creditInAccountCurrency'
+                      : 'debitInAccountCurrency']: Math.abs(difference),
+                  },
+                },
+              ]
+            : []),
         ],
       },
     });
@@ -1353,13 +1654,16 @@ export class ReconciliationService {
       note: { id, number },
       vouchers: [
         { type: invoice.type, id: invoice.id, number: invoice.number },
-        { type: row.referenceType, id: row.referenceName, number: text(returned?.number) },
+        {
+          type: row.referenceType,
+          id: row.referenceName,
+          number: text(returned?.number),
+        },
         { type: JOURNAL_TYPE, id, number },
       ],
     };
   }
 }
-
 
 export const reconciliationServiceToken: ServiceToken<ReconciliationService> =
   createServiceToken<ReconciliationService>('erp2.reconciliation');

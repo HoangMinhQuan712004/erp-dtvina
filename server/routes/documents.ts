@@ -18,6 +18,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { PURCHASING_ERRORS } from '../purchasing/errors.js';
 import { ChainError } from '../documents/chain.js';
 import { collectStepNotices } from '../documents/step-notices.js';
 import {
@@ -55,6 +56,9 @@ const STATUS: Record<
   ACTION_DENIED: 'PERMISSION_DENIED',
   GROUP_NOT_EDITABLE: 'PERMISSION_DENIED',
   FIELD_NOT_ALLOWED: 'INVALID_ARGUMENT',
+  PURCHASING_SETUP_INCOMPLETE: 'FAILED_PRECONDITION',
+  PURCHASING_PAYMENT_KIND: 'INVALID_ARGUMENT',
+  PURCHASING_ITEM_TAX_ONE_RATE: 'INVALID_ARGUMENT',
   FIELD_NOT_FILTERABLE: 'INVALID_ARGUMENT',
   INVALID_VALUE: 'INVALID_ARGUMENT',
   SOURCE_NOT_ALLOWED: 'INVALID_ARGUMENT',
@@ -87,6 +91,16 @@ const STATUS: Record<
   REF_NOT_FOUND: 'INVALID_ARGUMENT',
   REF_INACTIVE: 'INVALID_ARGUMENT',
   DUPLICATE_LINE: 'INVALID_ARGUMENT',
+  UOM_CONVERSION_SAME: 'INVALID_ARGUMENT',
+  UOM_CONVERSION_DUPLICATE: 'ALREADY_EXISTS',
+  UOM_CONVERSION_NOT_FOUND: 'NOT_FOUND',
+  ITEM_UOM_NOT_FOUND: 'INVALID_ARGUMENT',
+  ITEM_UOM_STOCK: 'INVALID_ARGUMENT',
+  ITEM_UOM_DUPLICATE: 'INVALID_ARGUMENT',
+  ITEM_UOM_FACTOR: 'INVALID_ARGUMENT',
+  ITEM_UOM_FRACTION: 'INVALID_ARGUMENT',
+  ITEM_PURCHASE_UOM: 'INVALID_ARGUMENT',
+  ...PURCHASING_ERRORS,
   // Answered with 409 (`HTTP_STATUS`).
   RECORD_IN_USE: 'FAILED_PRECONDITION',
   TREE_LOOP: 'INVALID_ARGUMENT',
@@ -155,7 +169,9 @@ export async function translate<T>(work: () => Promise<T>): Promise<T> {
           ? {
               metadata: {
                 ...error.metadata,
-                ...(error.field ? { location: fieldLocation(error.field) } : {}),
+                ...(error.field
+                  ? { location: fieldLocation(error.field) }
+                  : {}),
               },
             }
           : {}),
@@ -848,15 +864,22 @@ export const documentRoutes: AppApiRouteContribution<Application> =
           : undefined;
         const fired = await translate(() =>
           queue
-            ? queue.fire(caller, type, id, 'cancel', { reason: reason ?? '' }, () =>
-                documents().cancel(caller, type, id, reason ?? '', receipt),
+            ? queue.fire(
+                caller,
+                type,
+                id,
+                'cancel',
+                { reason: reason ?? '' },
+                () =>
+                  documents().cancel(caller, type, id, reason ?? '', receipt),
               )
             : documents()
                 .cancel(caller, type, id, reason ?? '', receipt)
                 .then((done) => ({ done })),
         );
         markReplayed(context, receipt);
-        if ('queued' in fired) return context.json({ data: { queued: fired.queued } }, 202);
+        if ('queued' in fired)
+          return context.json({ data: { queued: fired.queued } }, 202);
         return context.body(null, 204);
       },
     );
@@ -1115,7 +1138,14 @@ export const documentRoutes: AppApiRouteContribution<Application> =
           collectStepNotices(() =>
             queue
               ? queue.fire(caller, type, id, transition, input, () =>
-                  documents().transition(caller, type, id, transition, input, receipt),
+                  documents().transition(
+                    caller,
+                    type,
+                    id,
+                    transition,
+                    input,
+                    receipt,
+                  ),
                 )
               : documents()
                   .transition(caller, type, id, transition, input, receipt)
@@ -1123,7 +1153,8 @@ export const documentRoutes: AppApiRouteContribution<Application> =
           ),
         );
         markReplayed(context, receipt);
-        if ('queued' in fired) return context.json({ data: { queued: fired.queued } }, 202);
+        if ('queued' in fired)
+          return context.json({ data: { queued: fired.queued } }, 202);
         return context.json({ data: { ...fired.done, notices } });
       },
     );

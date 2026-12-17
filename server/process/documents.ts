@@ -18,6 +18,8 @@ import {
   type DocumentLineInput,
   type DocumentLinesInput,
 } from '../documents/values.js';
+import { hiddenColumn } from '../features/hidden.js';
+import type { HiddenFields } from '../features/manifest.js';
 import type { ProcessCause, ProcessEngine } from './engine.js';
 import { collectRuleLocations } from './rule-location.js';
 import { directSources, round, type LockedEntry } from './progress.js';
@@ -168,6 +170,12 @@ export class DocumentProcess {
             values[name] = field.default;
         const id = randomUUID();
         const source = row.source;
+        for (const from of Object.values(type.processModel.from)) {
+          const into = from.lines?.line === key ? from.lines.into : undefined;
+          if (!into) continue;
+          values[into.document] = source?.id ?? null;
+          values[into.line] = source?.lineId ?? null;
+        }
         if (source) {
           if (
             tracked.get(source.type) !== key ||
@@ -226,6 +234,32 @@ export class DocumentProcess {
       });
     }
     return { lines: prepared, links };
+  }
+
+  /**
+   * The lines of a write without the columns the writer may not edit: the caller puts the stored values back
+   * (`carryHidden`).
+   */
+  withoutLineFields(
+    prepared: PreparedLines,
+    hidden: HiddenFields,
+  ): PreparedLines {
+    return {
+      ...prepared,
+      lines: Object.fromEntries(
+        Object.entries(prepared.lines).map(([key, rows]) => [
+          key,
+          rows.map((row) => ({
+            ...row,
+            values: Object.fromEntries(
+              Object.entries(row.values).filter(
+                ([name]) => !hiddenColumn(hidden, key, name),
+              ),
+            ),
+          })),
+        ]),
+      ),
+    };
   }
 
   /**
@@ -473,7 +507,11 @@ export function processError(
         return new DocumentError(code, blocker.message);
       // A rule's own reason (the accounting rules') goes through with the field it named, so a form shows the refusal at
       // the cell; a rule that gave none is `RULE_REJECTED`, as before.
-      if (blocker && blocker.code.startsWith('ACCOUNTING_'))
+      if (
+        blocker &&
+        (blocker.code.startsWith('ACCOUNTING_') ||
+          blocker.code.startsWith('PURCHASING_'))
+      )
         return new DocumentError(
           blocker.code as DocumentErrorReason,
           blocker.message,

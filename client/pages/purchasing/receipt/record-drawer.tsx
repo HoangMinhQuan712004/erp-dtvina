@@ -1,0 +1,536 @@
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { PackageCheck } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+import { useParams } from 'react-router';
+
+import { LedgerTab } from '#components/accounting-document/ledger-tab';
+import type { DocumentTypeDescription } from '#components/document-list';
+import type { DocMetaItem } from '#components/document-form';
+import { DRAWER_WIDTH } from '#components/drawer-widths';
+import type { RecordPageContextValue } from '#components/record-page/context';
+import {
+  recordPath,
+  withoutRecordTab,
+  type RecordPageBundle,
+} from '#components/record-page/model';
+import { AssignmentsBlock } from '#components/record-page/record-assignments';
+import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { Skeleton } from '#components/ui/skeleton';
+import type { SubmitGate } from '#components/approval/submit-actions';
+import { announceDataChange } from '#hooks/use-data-changes';
+import { useListData } from '#hooks/use-list-data';
+import { usePageSearch } from '#hooks/use-page-search';
+import { settleSubmission } from '#hooks/use-submissions';
+import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
+import { useVisibleDescription } from '#lib/visible-type';
+
+import {
+  focusFirstInvalid,
+  invalidForm,
+  useFormProblems,
+} from '../../catalogs/errors.js';
+import {
+  changesOf,
+  draftOf,
+  formFields,
+  textOf,
+  type CatalogDraft,
+} from '../../catalogs/form-model.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { useStockLedgerRows } from '../../stock/ledger-rows.js';
+import { StockLedgerTab } from '../../stock/ledger-tab.js';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { ORDER_KEY, RECEIPT_KEY, RECEIPT_PATH } from '../config.js';
+import { PurchaseLinksTab } from '../links-tab.js';
+import {
+  editedCells,
+  numberOf,
+  receiptShown,
+  round,
+  relatedDocuments,
+} from '../model.js';
+import { ShownChip } from '../shared.js';
+import { OrderLink, ReceiptFields } from './fields.js';
+import { ReturnDialog, type HeldLine } from './return-dialog.js';
+
+interface Edits {
+  readonly stamp: string;
+  readonly base: CatalogDraft;
+  readonly draft: CatalogDraft;
+}
+
+interface Returned {
+  readonly id: string;
+  readonly lineId: string;
+  readonly qty: number;
+  readonly returnDate: string;
+  readonly slipNumber: string | null;
+}
+
+/** "Đã trả": each time goods were handed back, under what is still held. */
+function ReturnHistory({
+  found,
+  what,
+}: {
+  readonly found: readonly Returned[];
+  /** "5 kg Thép cuộn" for a quantity of one line. */
+  readonly what: (lineId: string, qty: number) => string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <ul
+      className='grid gap-1 text-12 text-muted-foreground'
+      data-slot='return-history'
+    >
+      {found.map((entry) => (
+        <li key={entry.id}>
+          {t('purchasingScreens.receipt.return.history', {
+            qty: what(entry.lineId, entry.qty),
+            date: dayText(entry.returnDate.slice(0, 10)),
+          })}
+          {entry.slipNumber ? ` (${entry.slipNumber})` : ''}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function InfoTab({
+  page,
+  description,
+  edits,
+  onEdit,
+  recordId,
+  onReturn,
+}: {
+  readonly page: RecordPageContextValue;
+  readonly description: DocumentTypeDescription | undefined;
+  readonly edits: Edits | undefined;
+  readonly onEdit: (edits: Edits | undefined) => void;
+  readonly recordId: string;
+  readonly onReturn?: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const warehouses = useCatalogRows('warehouse');
+  const uoms = useCatalogRows('uom');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const errors = page.errors;
+  const seenRef = useRef(errors);
+  useEffect(() => {
+    const before = seenRef.current;
+    seenRef.current = errors;
+    const fields = Object.keys(errors);
+    if (fields.length && fields.length >= Object.keys(before).length)
+      focusFirstInvalid(rootRef.current);
+  }, [errors]);
+  const record = page.bundle.record;
+  // Read here so that a receipt with nothing held and nothing returned shows no empty heading.
+  const returns = useListData<{ data: readonly Returned[] }>(
+    `purchasing/receipts/${encodeURIComponent(recordId)}/returns`,
+    { scopes: [`documents/${RECEIPT_KEY}`] },
+  ).data?.data;
+  if (!description) return <Skeleton className='h-40 w-full' />;
+  const stamp = textOf(record.updatedAt);
+  const stored = draftOf(description, record);
+  const kept =
+    edits &&
+    (edits.stamp === stamp ||
+      changesOf(description, edits.base, edits.draft) !== undefined)
+      ? edits
+      : undefined;
+  const draft = kept?.draft ?? stored;
+  const edit = (next: CatalogDraft): void => {
+    onEdit({
+      stamp: kept?.stamp ?? stamp,
+      base: kept?.base ?? stored,
+      draft: next,
+    });
+    if (Object.keys(page.errors).length) page.replaceErrors({});
+  };
+  const status = textOf(record.status);
+  const supplier = textOf(
+    page.bundle.refs?.catalogs?.supplier?.[textOf(record.supplier)]?.name ??
+      record.supplierName ??
+      '',
+  );
+  const orders = page.bundle.related.ancestors.filter(
+    (item) => item.type === ORDER_KEY && item.id,
+  );
+  const facts: DocMetaItem[] = [
+    {
+      key: 'supplier',
+      label: t('purchasingScreens.supplier'),
+      value: supplier,
+      strong: true,
+    },
+    ...(orders.length
+      ? [
+          {
+            key: 'order',
+            label: t('purchasingScreens.receipt.order'),
+            value: (
+              <span className='inline-flex flex-wrap gap-x-2'>
+                {orders.map((order) => (
+                  <OrderLink
+                    key={order.id}
+                    id={order.id!}
+                    number={order.number ?? ''}
+                  />
+                ))}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(record.setWarehouse
+      ? [
+          {
+            key: 'warehouse',
+            label: t('purchasingScreens.warehouse'),
+            value: warehouses.name(record.setWarehouse),
+          },
+        ]
+      : []),
+    ...(status === 'draft'
+      ? []
+      : [
+          {
+            key: 'at',
+            label: t('purchasingScreens.receipt.receivedAt'),
+            value: `${dayText(textOf(record.postingDate))} ${textOf(record.postingTime).slice(0, 5)}`,
+          },
+        ]),
+  ];
+  const creator = page.bundle.refs?.users?.[textOf(record.createdById)];
+  const returnedWhat = (lineId: string, qty: number): string => {
+    const lines = (
+      record.lines as Record<string, Record<string, unknown>[]> | undefined
+    )?.items;
+    const line = lines?.find((item) => textOf(item.id) === lineId);
+    const name = textOf(
+      page.bundle.refs?.catalogs?.item?.[textOf(line?.itemCode)]?.name ??
+        line?.itemName ??
+        '',
+    );
+    return `${qty} ${uoms.name(line?.uom)} ${name}`;
+  };
+  return (
+    <div ref={rootRef} data-slot='purchase-receipt-info-tab'>
+      <ReceiptFields
+        description={description}
+        draft={draft}
+        onChange={page.editable ? edit : undefined}
+        problems={page.errors}
+        refs={page.bundle.refs?.catalogs}
+        idPrefix='purchase-receipt'
+        status={status}
+        facts={facts}
+        onReturn={onReturn}
+        below={
+          <>
+            {creator ? (
+              <div className='flex min-h-8 items-center justify-between gap-3 text-13'>
+                <span className='text-muted-foreground'>
+                  {t('purchasingScreens.receipt.receiver')}
+                </span>
+                <span>{creator}</span>
+              </div>
+            ) : null}
+            <AssignmentsBlock placement='row' />
+          </>
+        }
+        returned={
+          status !== 'draft' && returns?.length ? (
+            <ReturnHistory found={returns} what={returnedWhat} />
+          ) : undefined
+        }
+        bar={
+          page.editable
+            ? {
+                onSave: () => void page.save(),
+                busy: page.saving,
+                edited: editedCells(kept?.base ?? stored, draft),
+                pageSaves: true,
+                onDiscard: () => {
+                  onEdit(undefined);
+                  page.replaceErrors({});
+                },
+              }
+            : undefined
+        }
+      />
+    </div>
+  );
+}
+
+function BundleReport({
+  bundle,
+  onBundle,
+}: {
+  readonly bundle: RecordPageBundle;
+  readonly onBundle: (bundle: RecordPageBundle) => void;
+}): null {
+  useEffect(() => onBundle(bundle), [bundle, onBundle]);
+  return null;
+}
+
+function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
+  // The right the server asks of a correction after approval.
+  const maySubmit = useDocumentCan(RECEIPT_KEY, 'submit').can;
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const search = usePageSearch();
+  const described = useListData<{ data: DocumentTypeDescription }>(
+    `documents/${RECEIPT_KEY}`,
+  );
+  const description = useVisibleDescription(RECEIPT_KEY, described.data?.data);
+  const noAccounting = useFeatureOff('accounting');
+  const listTo = `${RECEIPT_PATH}${withoutRecordTab(search)}`;
+  const problems = useFormProblems(description);
+  const submission = useSubmission();
+  const uoms = useCatalogRows('uom');
+  const [edits, setEdits] = useState<Edits>();
+  const [bundle, setBundle] = useState<RecordPageBundle>();
+  const [returning, setReturning] = useState(false);
+  const pageRef = useRef<RecordPageContextValue>(undefined);
+  const dirty =
+    description !== undefined &&
+    edits !== undefined &&
+    changesOf(description, edits.base, edits.draft) !== undefined;
+  const status = textOf(bundle?.record.status);
+  const ledger = useStockLedgerRows(
+    'receipts',
+    id,
+    status,
+    0,
+    Boolean(bundle) && status !== 'draft',
+  );
+
+  const save = useCallback(async () => {
+    if (!description || !edits) return;
+    const body = changesOf(description, edits.base, edits.draft);
+    if (!body) return;
+    const path = recordPath(RECEIPT_KEY, id);
+    try {
+      const saved = await submission.run({ path, body }, (key, signal) =>
+        api
+          .request({
+            path,
+            method: 'PATCH',
+            json: body,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!saved) return;
+    } catch (error) {
+      settleSubmission(submission, error);
+      const failed = problems.server(error, edits.draft);
+      throw Object.keys(failed).length ? invalidForm(failed, error) : error;
+    }
+    setEdits({ ...edits, base: edits.draft });
+    announceDataChange({ scopes: [`documents/${RECEIPT_KEY}`] });
+  }, [api, description, edits, id, problems, submission]);
+
+  const gate: SubmitGate = {
+    before: (go) => {
+      void (async () => {
+        if (dirty) {
+          try {
+            await save();
+          } catch {
+            toaster.show({
+              type: 'error',
+              title: t('purchasingScreens.saveFirstFailed'),
+            });
+            return;
+          }
+        }
+        void go();
+      })();
+    },
+    onError: (error) => {
+      const page = pageRef.current;
+      if (!page || !description || !bundle) return false;
+      const draft = edits?.draft ?? draftOf(description, bundle.record);
+      const shown = problems.server(error, draft);
+      if (!Object.keys(shown).length) return false;
+      page.replaceErrors(shown);
+      return true;
+    },
+  };
+
+  const lines =
+    (
+      bundle?.record.lines as
+        Record<string, Record<string, unknown>[]> | undefined
+    )?.items ?? [];
+  const held: HeldLine[] = lines
+    .map((line) => ({
+      lineId: textOf(line.id),
+      name: textOf(
+        bundle?.refs?.catalogs?.item?.[textOf(line.itemCode)]?.name ??
+          line.itemName ??
+          '',
+      ),
+      unit: uoms.name(line.uom),
+      qty: round(
+        numberOf(line.rejectedQty) +
+          (line.surplusHandling === 'hold' ? numberOf(line.surplusQty) : 0) -
+          numberOf(line.returnedToSupplierQty),
+      ),
+    }))
+    .filter((line) => line.qty > 0);
+  const canReturn =
+    maySubmit && ['approved', 'active', 'completed'].includes(status);
+
+  return (
+    <>
+      <DocumentRecordDrawer
+        type={RECEIPT_KEY}
+        recordId={id}
+        width={DRAWER_WIDTH.invoice}
+        propertyColumn
+        saveInHeader={false}
+        icon={PackageCheck}
+        tone='teal'
+        list={{ label: t('purchasingScreens.receipt.title'), to: listTo }}
+        recordHref={(other) =>
+          `${RECEIPT_PATH}/${encodeURIComponent(other)}${search}`
+        }
+        title={(current) => textOf(current.record.number)}
+        badges={(current) => (
+          <>
+            <BundleReport bundle={current} onBundle={setBundle} />
+            <ShownChip shown={receiptShown(current.record)} />
+          </>
+        )}
+        singleStatus={() => true}
+        blocks={[
+          'quickActions',
+          'approval',
+          'assignments',
+          'owner',
+          'attachments',
+        ]}
+        comments
+        createItems={() => []}
+        fieldLabel={(name) => {
+          const field = description
+            ? formFields(description).find((item) => item.name === name)
+            : undefined;
+          return field && !field.common
+            ? t(field.title)
+            : t(`documents.columns.${name}`, { defaultValue: name });
+        }}
+        tabs={[
+          {
+            value: 'info',
+            label: t('purchasingScreens.lines'),
+            count:
+              edits?.draft.lines.items?.length ??
+              (bundle ? lines.length : undefined),
+            fields: [
+              ...(description
+                ? formFields(description).map((field) => field.name)
+                : []),
+              'lines',
+            ],
+            content: (page) => {
+              pageRef.current = page;
+              return (
+                <InfoTab
+                  page={page}
+                  description={description}
+                  edits={edits}
+                  onEdit={setEdits}
+                  recordId={id}
+                  onReturn={canReturn ? () => setReturning(true) : undefined}
+                />
+              );
+            },
+          },
+          {
+            value: 'stockLedger',
+            label: t('stockScreens.ledger.tab'),
+            count: ledger.ready ? ledger.rows.length : undefined,
+            content: (page) =>
+              textOf(page.bundle.record.status) === 'draft' ? (
+                <p className='py-6 text-center text-13 text-muted-foreground'>
+                  {t('purchasingScreens.receipt.ledgerAfter')}
+                </p>
+              ) : (
+                <StockLedgerTab
+                  kind='receipts'
+                  recordId={id}
+                  status={textOf(page.bundle.record.status)}
+                  version={0}
+                />
+              ),
+          },
+          {
+            value: 'ledger',
+            label: t('accountingDocument.ledger.tab'),
+            hidden: noAccounting,
+            content: (page) => (
+              <LedgerTab
+                type={RECEIPT_KEY}
+                recordId={id}
+                status={textOf(page.bundle.record.status)}
+                version={page.refreshKey}
+                dirty={dirty}
+              />
+            ),
+          },
+          {
+            value: 'links',
+            label: t('purchasingScreens.links.tab'),
+            count: bundle ? relatedDocuments(bundle).length : undefined,
+            content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
+          },
+        ]}
+        submitGate={gate}
+        headerPrintLabel={
+          status && status !== 'draft' && status !== 'cancelled'
+            ? t('purchasingScreens.receipt.print')
+            : undefined
+        }
+        fillActionsOnPhone
+        frame='document'
+        {...(noAccounting ? {} : { ledgerType: RECEIPT_KEY })}
+        dirtyCount={
+          description && edits ? editedCells(edits.base, edits.draft) : 0
+        }
+        dirty={dirty}
+        onSave={save}
+        onDiscard={() => setEdits(undefined)}
+        watch={[`documents/${RECEIPT_KEY}`]}
+      />
+      {returning && bundle ? (
+        <ReturnDialog
+          recordId={id}
+          number={textOf(bundle.record.number)}
+          supplier={textOf(bundle.record.supplierName)}
+          lines={held}
+          onClose={() => setReturning(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** A goods receipt's drawer over its list. */
+export function ReceiptRecordPage(): ReactElement {
+  const { id = '' } = useParams();
+  return <ReceiptRecord key={id} id={id} />;
+}

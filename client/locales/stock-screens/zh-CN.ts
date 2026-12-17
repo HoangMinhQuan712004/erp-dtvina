@@ -83,7 +83,7 @@ export const stockScreens = {
       notCalculated: '未计算',
       pickItem: '选择物料',
       rate: '成本单价',
-      receiptRate: '入库单价',
+      receiptRate: '单价（按库存单位）',
       cost: '分摊费用',
       amount: '金额',
       receivedAt: '已在 {{warehouse}} 收货',

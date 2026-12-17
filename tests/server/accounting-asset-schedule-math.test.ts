@@ -121,7 +121,9 @@ describe('straight line', () => {
     expect(rows[0]!.depreciationAmount).toBeGreaterThan(0);
     expect(rows[rows.length - 1]!.depreciationAmount).toBeLessThan(2_000_000);
     expect(sum(rows)).toBe(120_000_000);
-    expect(rows[rows.length - 1]!.accumulatedDepreciationAmount).toBe(120_000_000);
+    expect(rows[rows.length - 1]!.accumulatedDepreciationAmount).toBe(
+      120_000_000,
+    );
   });
 
   it('daily pro rata: the first row is the days left in the month over the days of the year', () => {
@@ -135,7 +137,9 @@ describe('straight line', () => {
       env(),
     );
     expect(sum(rows)).toBe(36_500_000);
-    expect(rows[0]!.depreciationAmount).toBeLessThan(rows[1]!.depreciationAmount);
+    expect(rows[0]!.depreciationAmount).toBeLessThan(
+      rows[1]!.depreciationAmount,
+    );
   });
 
   it('opening accumulated depreciation: the rows already depreciated are not made again', () => {
@@ -171,6 +175,71 @@ describe('straight line', () => {
     expect(again[1]!.journalEntry).toBe('PKT-2');
     expect(again[2]!.journalEntry).toBeNull();
     expect(sum(again)).toBe(120_000_000);
+  });
+});
+
+// A value adjustment lowers the card by 1,000,000 and its cancellation gives it back: cost and life are as before, so every row
+// has to be what it was before (owner 2026-12-17: a 30/09 start planned 983,890 instead of 983,333 after the cancel).
+describe('adjusted and cancelled, the schedule is what it was', () => {
+  const booked = (rows: readonly ScheduleRow[], count: number) =>
+    rows.map((row, index) =>
+      index < count ? { ...row, journalEntry: `JE${index + 1}` } : row,
+    );
+  const roundTrip = (
+    card: Partial<ScheduleAsset>,
+    start: string,
+  ): { before: ScheduleRow[]; after: ScheduleRow[] } => {
+    const of = asset(card);
+    const at = (value: number) =>
+      book({
+        depreciationStartDate: start,
+        expectedValueAfterUsefulLife: 1_000_000,
+        valueAfterDepreciation: value,
+      });
+    const opening = of.openingAccumulatedDepreciation;
+    const before = booked(
+      buildSchedule(of, at(60_000_000 - opening), env()),
+      3,
+    );
+    const left = 60_000_000 - opening - sum(before.slice(0, 3));
+    const down = buildSchedule(of, at(left - 1_000_000), env(), before);
+    return { before, after: buildSchedule(of, at(left), env(), down) };
+  };
+
+  it.each([
+    ['30/09', '2026-09-30', '2026-08-31'],
+    ['28/02', '2027-02-28', '2027-01-31'],
+    ['31/01', '2027-01-31', '2026-12-31'],
+    ['30/11', '2026-11-30', '2026-10-31'],
+  ])('start on %s, the last day of a month', (_name, start, available) => {
+    const { before, after } = roundTrip(
+      { availableForUseDate: available },
+      start,
+    );
+    expect(after).toEqual(before);
+  });
+
+  it('a card with opening depreciation', () => {
+    const { before, after } = roundTrip(
+      {
+        availableForUseDate: '2026-05-31',
+        openingAccumulatedDepreciation: 2_949_999,
+        openingNumberOfBookedDepreciations: 3,
+      },
+      '2026-09-30',
+    );
+    expect(after).toEqual(before);
+  });
+
+  it.each([
+    ['a month end start, available mid month', '2026-09-30', '2026-09-15'],
+    ['a start that is not a month end', '2026-09-15', '2026-08-15'],
+  ])('%s', (_name, start, available) => {
+    const { before, after } = roundTrip(
+      { availableForUseDate: available },
+      start,
+    );
+    expect(after).toEqual(before);
   });
 });
 
@@ -220,7 +289,11 @@ describe('declining methods', () => {
 
 describe('manual', () => {
   it('starts as the straight line rows (the controller treats Straight Line and Manual alike); a person then edits them', () => {
-    const manual = buildSchedule(asset(), book({ depreciationMethod: 'manual' }), env());
+    const manual = buildSchedule(
+      asset(),
+      book({ depreciationMethod: 'manual' }),
+      env(),
+    );
     const line = buildSchedule(asset(), book(), env());
     expect(manual).toEqual(line);
   });
@@ -270,7 +343,9 @@ describe('shift based', () => {
       env(),
     );
     expect(rows.map((row) => row.shift)).toEqual(Array(4).fill('Ca ngày'));
-    expect(rows.every((row) => row.depreciationAmount === 25_000_000)).toBe(true);
+    expect(rows.every((row) => row.depreciationAmount === 25_000_000)).toBe(
+      true,
+    );
   });
 
   it('refuses a shift based book when no shift factor is the default', () => {

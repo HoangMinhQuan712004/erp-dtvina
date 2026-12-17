@@ -84,6 +84,7 @@ const PaymentSchema = z.object({
   postingDate: z.string().nullable(),
   isAdvance: z.boolean(),
   amount: z.number(),
+  currency: z.string().nullable().optional(),
   costCenter: z.string().nullable(),
   remarks: z.string().nullable(),
 });
@@ -95,6 +96,7 @@ const InvoiceSchema = z.object({
   dueDate: z.string().nullable(),
   amount: z.number(),
   outstandingAmount: z.number(),
+  currency: z.string().nullable().optional(),
   costCenter: z.string().nullable(),
 });
 /** How many matched a side of the tool (counted up to 1 000), how many it was cut to. */
@@ -151,7 +153,11 @@ const ReconcileSchema = z.object({
   allocations: z.number(),
   notes: z.array(z.object({ id: z.string(), number: z.string().nullable() })),
   vouchers: z.array(
-    z.object({ type: z.string(), id: z.string(), number: z.string().nullable() }),
+    z.object({
+      type: z.string(),
+      id: z.string(),
+      number: z.string().nullable(),
+    }),
   ),
 });
 const LinkedQuery = z
@@ -203,7 +209,10 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const service = () => app.container.resolve(reconciliationServiceToken);
-    const may = async (context: Context, action: 'reconcile' | 'unreconcile') => {
+    const may = async (
+      context: Context,
+      action: 'reconcile' | 'unreconcile',
+    ) => {
       if (
         !(await authzOf(context).can({
           resource: { type: 'settings', id: RECONCILIATION_ACCESS.id },
@@ -306,7 +315,7 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Reconcile payments with invoices',
         description:
-          'Applies pairs: a payment entry gets a reference row, a journal entry line is split and names the invoice, a return invoice becomes an approved credit note (customer) or debit note (supplier) journal entry; the payment ledger rows of every voucher changed are made again, the invoices\' outstanding amounts, statuses and payment schedules read again, and each voucher changed gets a row in the audit trail. Every voucher is locked in key order before the amounts are read again. 400/412 `ACCOUNTING_RECON_*` names the pair (`lines.allocations.<n>.<field>`); `ACCOUNTING_RECON_ENTRY_MODIFIED` when a payment is no longer what the list showed (`unreconciledAmount`). A return invoice needs create and submit on the journal entry type too. Needs `accounting.reconciliation` reconcile.' +
+          "Applies pairs: a payment entry gets a reference row, a journal entry line is split and names the invoice, a return invoice becomes an approved credit note (customer) or debit note (supplier) journal entry; the payment ledger rows of every voucher changed are made again, the invoices' outstanding amounts, statuses and payment schedules read again, and each voucher changed gets a row in the audit trail. Every voucher is locked in key order before the amounts are read again. 400/412 `ACCOUNTING_RECON_*` names the pair (`lines.allocations.<n>.<field>`); `ACCOUNTING_RECON_ENTRY_MODIFIED` when a payment is no longer what the list showed (`unreconciledAmount`). A return invoice needs create and submit on the journal entry type too. Needs `accounting.reconciliation` reconcile." +
           RECEIPT_NOTE,
         operationId: 'reconcileEntries',
         responses: {
@@ -361,7 +370,11 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
           .resolve(databaseManagerToken)
           .connection();
         return context.json({
-          data: await linkedVouchers(connection, query.voucherType, query.voucherNo),
+          data: await linkedVouchers(
+            connection,
+            query.voucherType,
+            query.voucherNo,
+          ),
         });
       },
     );
@@ -397,7 +410,10 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
             caller,
             UNRECONCILE_TYPE,
             {
-              values: { voucherType: body.voucherType, voucherNo: body.voucherNo },
+              values: {
+                voucherType: body.voucherType,
+                voucherNo: body.voucherNo,
+              },
               lines: {
                 allocations: body.allocations.map((row) => ({ values: row })),
               },
@@ -415,7 +431,12 @@ export const reconciliationRoutes: AppApiRouteContribution<Application> =
         let done;
         try {
           done = await translate(() =>
-            documents.transition(caller, UNRECONCILE_TYPE, String(made.id), 'submit'),
+            documents.transition(
+              caller,
+              UNRECONCILE_TYPE,
+              String(made.id),
+              'submit',
+            ),
           );
         } catch (error) {
           // A draft nobody can approve is noise in the list.

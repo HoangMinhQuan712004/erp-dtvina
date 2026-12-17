@@ -1,3 +1,4 @@
+import { assertNotRevalued } from './debt-currency.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { diffFields, type AuditService } from '../audit/service.js';
@@ -63,7 +64,12 @@ async function termPayments(
 ): Promise<Map<string, { allocated: number; discounted: number }>> {
   const refs = await tx.query
     .selectFrom('paymentEntryReferences')
-    .select(['documentId', 'paymentTerm', 'allocatedAmount', 'paymentTermDiscount'])
+    .select([
+      'documentId',
+      'paymentTerm',
+      'allocatedAmount',
+      'paymentTermDiscount',
+    ])
     .where('referenceDoctype', '=', spec.type)
     .where('referenceName', '=', id)
     .execute<Row>();
@@ -75,7 +81,9 @@ async function termPayments(
       await tx.query
         .selectFrom('paymentEntries')
         .select(['id'])
-        .where('id', 'in', [...new Set(named.map((row) => String(row.documentId)))])
+        .where('id', 'in', [
+          ...new Set(named.map((row) => String(row.documentId))),
+        ])
         .where('status', '=', 'approved')
         .execute<Row>()
     ).map((row) => String(row.id)),
@@ -126,7 +134,9 @@ export async function refreshInvoices(
         })),
         numberOf(record.outstandingAmount),
         round,
-        schedule.map((row) => terms.get(text(row.paymentTerm) ?? '')?.allocated ?? 0),
+        schedule.map(
+          (row) => terms.get(text(row.paymentTerm) ?? '')?.allocated ?? 0,
+        ),
       );
       for (const [index, row] of schedule.entries()) {
         const next = settled[index];
@@ -209,6 +219,7 @@ export const afterStepOf =
   ): Promise<void> => {
     const record = await storedInvoice(tx, spec, step.id);
     if (!record) return;
+    if (step.cancelling) await assertNotRevalued(tx, spec.type, step.id);
     // The payments the invoice takes or lets go of (B7a): before its status is read, so the status sees them.
     for (const hook of invoicePostingHooks())
       if (step.cancelling)

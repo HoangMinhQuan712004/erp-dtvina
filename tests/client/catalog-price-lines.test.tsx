@@ -36,8 +36,11 @@ const field = (name: string) => ({
 const line = {
   key: 'items',
   title: 'catalogs.lines.items',
-  fields: [field('item'), field('price')],
-  unique: ['item'],
+  fields: [
+    field('item'),
+    { ...field('uom'), type: 'catalog' as const, catalog: 'uom', required: false },
+    field('price'),
+  ],
 };
 const options = [1, 2, 3].map((n) => ({
   id: `i${n}`,

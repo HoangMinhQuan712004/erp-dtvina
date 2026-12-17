@@ -2,6 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { liveGlOf } from '../accounting/ledger-sql.js';
+import { ledgerQty } from '../purchasing/receipt.js';
 import type { DocumentRecord, DocumentRefs } from '../documents/service.js';
 import { numberText, wordsText } from './format.js';
 import type { PrintLanguage } from './language.js';
@@ -17,6 +18,8 @@ import type { PrintLanguage } from './language.js';
 export const STOCK_PRINT_TYPES: ReadonlySet<string> = new Set([
   'stockEntry',
   'stockReconciliation',
+  // A goods receipt of Mua hàng is printed on Mẫu số 01 - VT too.
+  'purchaseReceipt',
 ]);
 
 type Row = Record<string, unknown>;
@@ -155,7 +158,10 @@ export async function entryPrint(
     const qty = num(row.qty);
     const amount = num(row.amount);
     total += amount;
-    const price = num(row.valuationRate) || (qty ? amount / qty : 0);
+    // The price is that of the unit printed, so quantity times price is the amount.
+    const converted = (num(row.conversionFactor) || 1) !== 1;
+    const price =
+      (converted ? 0 : num(row.valuationRate)) || (qty ? amount / qty : 0);
     const item = label(refs, 'item', row.itemCode);
     const unit = label(refs, 'uom', row.uom || row.stockUom);
     return {
@@ -291,6 +297,61 @@ export async function openingPrint(
   };
 }
 
+/** A goods receipt on Mẫu số 01 - VT: what went into stock, at the value the books took it. */
+export async function purchaseReceiptPrint(
+  connection: DatabaseConnection,
+  record: DocumentRecord,
+  refs: DocumentRefs,
+  language: PrintLanguage,
+): Promise<Record<string, unknown>> {
+  // Rejected goods and a surplus held for the supplier never came in.
+  const rows = lines(record)
+    .map((row) => ({ row, qty: ledgerQty(row) }))
+    .filter((line) => line.qty > 0);
+  const ids = unique(rows.map((line) => text(line.row.warehouse)));
+  const places = await addresses(connection, ids);
+  const accounts = await voucherAccounts(
+    connection,
+    'purchaseReceipt',
+    text(record.id),
+  );
+  let total = 0;
+  const printed = rows.map(({ row, qty }, index) => {
+    const amount = num(row.baseNetAmount);
+    total += amount;
+    const item = label(refs, 'item', row.itemCode);
+    return {
+      no: index + 1,
+      code: item.code,
+      name: text(row.itemName) || item.name,
+      uom: label(refs, 'uom', row.uom || row.stockUom).name,
+      documentQtyText: num(row.documentQty)
+        ? qtyText(num(row.documentQty))
+        : '',
+      qtyText: qtyText(qty),
+      rateText: rateText(amount / qty),
+      amountText: moneyText(amount),
+    };
+  });
+  total = round(total);
+  return {
+    debit: accounts.debit.join(', '),
+    credit: accounts.credit.join(', '),
+    warehouse: unique(
+      rows.map((line) => label(refs, 'warehouse', line.row.warehouse).name),
+    ).join(', '),
+    warehouseAddress: ids
+      .map((id) => places.get(id) ?? '')
+      .filter(Boolean)
+      .join('; '),
+    reason: text(record.remarks),
+    rows: printed,
+    total,
+    totalText: rows.length ? moneyText(total) : '',
+    totalWords: rows.length ? wordsText(total, 'VND', language) : '',
+  };
+}
+
 /** The `d.vt` block of a stock voucher's print. */
 export async function stockPrint(
   connection: DatabaseConnection,
@@ -301,7 +362,9 @@ export async function stockPrint(
 ): Promise<Record<string, unknown>> {
   return {
     vt:
-      typeKey === 'stockEntry'
+      typeKey === 'purchaseReceipt'
+        ? await purchaseReceiptPrint(connection, record, refs, language)
+        : typeKey === 'stockEntry'
         ? await entryPrint(connection, record, refs, language)
         : text(record.purpose) === 'openingStock'
           ? await openingPrint(record, refs)
@@ -328,7 +391,7 @@ export function stockTags(typeKey: string) {
     tag('warehouse', 'Kho thành phẩm'),
     tag('warehouseAddress', '12 Nguyễn Huệ, Quận 1'),
   ];
-  if (typeKey === 'stockEntry')
+  if (typeKey === 'stockEntry' || typeKey === 'purchaseReceipt')
     return [
       tag('debit', '156'),
       tag('credit', '331'),

@@ -20,7 +20,10 @@ import { z } from 'zod';
 import { depreciationEntryDraft } from '../accounting/asset-depreciation-draft.js';
 import { ASSET } from '../accounting/asset-types.js';
 import { readCompany } from '../accounting/company.js';
-import { assertReversible, reversalInput } from '../accounting/journal-build.js';
+import {
+  assertReversible,
+  reversalInput,
+} from '../accounting/journal-build.js';
 import { outstandingForWriteOff } from '../accounting/journal-fill.js';
 import {
   referenceChoices,
@@ -75,6 +78,9 @@ const OutstandingSchema = z.object({
       partyName: z.string().nullable(),
       account: z.string(),
       outstanding: z.number(),
+      currency: z.string(),
+      bookValue: z.number(),
+      exchangeRate: z.number(),
     }),
   ),
   /** More invoices matched than the 500 returned. */
@@ -322,7 +328,7 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The invoices a write-off entry settles',
         description:
-          'The approved invoices that still owe something (`get_outstanding_invoices`): sales invoices when `basedOn` is `receivable`, purchase invoices when `payable`, each with at most `writeOffAmount` outstanding when that is above 0, the oldest first, up to 500 (`truncated` says there were more). Needs create on the journal entry type.',
+          'The approved invoices that still owe something (`get_outstanding_invoices`): sales invoices when `basedOn` is `receivable`, purchase invoices when `payable`, each with at most `writeOffAmount` outstanding when that is above 0, the oldest first, up to 500 (`truncated` says there were more). A debt in another currency comes with `currency`, `outstanding` in it, and `bookValue`/`exchangeRate`, the company-currency value the books hold. Needs create on the journal entry type.',
         operationId: 'listJournalOutstandingInvoices',
         responses: { '200': dataResponse(OutstandingSchema), ...errors },
       }),
@@ -382,7 +388,7 @@ export const journalEntryRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'What choosing a referenced voucher fills into the line',
         description:
-          'ERPNext\'s `get_outstanding`: for an invoice the amount it still owes, the side it goes on (a sales invoice that owes: Có; a purchase invoice: Nợ; a negative balance swaps them), the party and the due date; for a journal entry the unreferenced Nợ minus Có of `account` (and `party`), on the opposite side. Null for any other type. Needs create on the journal entry type.',
+          "ERPNext's `get_outstanding`: for an invoice the amount it still owes, the side it goes on (a sales invoice that owes: Có; a purchase invoice: Nợ; a negative balance swaps them), the party and the due date; for a journal entry the unreferenced Nợ minus Có of `account` (and `party`), on the opposite side. Null for any other type. Needs create on the journal entry type.",
         operationId: 'getJournalReferenceOutstanding',
         responses: {
           '200': dataResponse(ReferenceOutstandingSchema),

@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
-import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
 
 import type { AuditService } from '../audit/service.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
@@ -47,7 +50,11 @@ import {
   type DocumentSpec,
   type EntryRow,
 } from './bank-vouchers.js';
-import { buildEntriesFromRule, readRules, runRuleEvaluation } from './bank-rules.js';
+import {
+  buildEntriesFromRule,
+  readRules,
+  runRuleEvaluation,
+} from './bank-rules.js';
 import { BANK_TRANSACTION } from './bank-types.js';
 import { AccountingError } from './errors.js';
 import { numberOf } from './posting-math.js';
@@ -96,7 +103,10 @@ export class BankService {
     return work(this.connection);
   }
 
-  private async claimed<T>(call: ReceiptCall | undefined, run: () => Promise<T>): Promise<T> {
+  private async claimed<T>(
+    call: ReceiptCall | undefined,
+    run: () => Promise<T>,
+  ): Promise<T> {
     if (!call) return run();
     const claim = await claimReceipt<T>(this.connection, call);
     if (!claim.owned) return claim.value;
@@ -116,9 +126,10 @@ export class BankService {
     links: readonly { type: string; id: string }[] = [],
   ): Promise<void> {
     const knex = await knexOf(tx);
-    const row = (await knex('bank_transactions').select('number').where('id', id).first()) as
-      | Row
-      | undefined;
+    const row = (await knex('bank_transactions')
+      .select('number')
+      .where('id', id)
+      .first()) as Row | undefined;
     await this.deps.audit()?.record(tx, {
       category: 'data',
       action,
@@ -137,7 +148,10 @@ export class BankService {
     return listTransactions(this.connection, query);
   }
 
-  suggestions(id: string, options: Parameters<typeof linkedPayments>[2]): Promise<Suggestion[]> {
+  suggestions(
+    id: string,
+    options: Parameters<typeof linkedPayments>[2],
+  ): Promise<Suggestion[]> {
     return linkedPayments(this.connection, id, options);
   }
 
@@ -161,8 +175,15 @@ export class BankService {
         tx,
         'accounting.bankReconcile',
         id,
-        { vouchers: vouchers.map((item) => `${item.paymentDocument}:${item.paymentName}`) },
-        vouchers.map((item) => ({ type: item.paymentDocument, id: item.paymentName })),
+        {
+          vouchers: vouchers.map(
+            (item) => `${item.paymentDocument}:${item.paymentName}`,
+          ),
+        },
+        vouchers.map((item) => ({
+          type: item.paymentDocument,
+          id: item.paymentName,
+        })),
       );
       return outcome;
     });
@@ -189,7 +210,9 @@ export class BankService {
       for (const voucher of done.made)
         await this.deps
           .documents()
-          .transition(caller, voucher.type, voucher.id, 'cancel', { reason: CANCEL_REASON });
+          .transition(caller, voucher.type, voucher.id, 'cancel', {
+            reason: CANCEL_REASON,
+          });
       return done.outcome;
     });
   }
@@ -217,8 +240,10 @@ export class BankService {
       });
       if (!result.cancel) return result.outcome;
       await this.deps
-          .documents()
-          .transition(caller, type, voucherId, 'cancel', { reason: CANCEL_REASON });
+        .documents()
+        .transition(caller, type, voucherId, 'cancel', {
+          reason: CANCEL_REASON,
+        });
       return this.read((tx) => outcomeOf(tx, id));
     });
   }
@@ -226,12 +251,18 @@ export class BankService {
   // -------------------------------------------------------------------------------------------------------------------
   // Vouchers made from a transaction
 
-  private async makeApproved(caller: DocumentCaller, spec: DocumentSpec): Promise<string> {
+  private async makeApproved(
+    caller: DocumentCaller,
+    spec: DocumentSpec,
+  ): Promise<string> {
     const documents = this.deps.documents();
     const made = await documents.create(caller, spec.type, {
       values: spec.values,
       lines: Object.fromEntries(
-        Object.entries(spec.lines).map(([key, rows]) => [key, rows.map((values) => ({ values }))]),
+        Object.entries(spec.lines).map(([key, rows]) => [
+          key,
+          rows.map((values) => ({ values })),
+        ]),
       ),
     });
     const id = String(made.id);
@@ -269,7 +300,9 @@ export class BankService {
     } catch (error) {
       await this.deps
         .documents()
-        .transition(caller, spec.type, voucherId, 'cancel', { reason: CANCEL_REASON })
+        .transition(caller, spec.type, voucherId, 'cancel', {
+          reason: CANCEL_REASON,
+        })
         .catch(() => undefined);
       throw error;
     }
@@ -278,7 +311,10 @@ export class BankService {
   private async make(
     caller: DocumentCaller,
     id: string,
-    build: (tx: DatabaseConnection, facts: Awaited<ReturnType<typeof readFacts>>) => Promise<DocumentSpec> | DocumentSpec,
+    build: (
+      tx: DatabaseConnection,
+      facts: Awaited<ReturnType<typeof readFacts>>,
+    ) => Promise<DocumentSpec> | DocumentSpec,
     allowEdit: boolean | undefined,
     call: ReceiptCall | undefined,
     mirror?: string | null,
@@ -294,7 +330,9 @@ export class BankService {
   createJournal(
     caller: DocumentCaller,
     id: string,
-    input: Parameters<typeof journalFromTransaction>[2] & { readonly allowEdit?: boolean | undefined },
+    input: Parameters<typeof journalFromTransaction>[2] & {
+      readonly allowEdit?: boolean | undefined;
+    },
     call?: ReceiptCall,
   ) {
     return this.make(
@@ -309,7 +347,9 @@ export class BankService {
   createPayment(
     caller: DocumentCaller,
     id: string,
-    input: Parameters<typeof paymentFromTransaction>[2] & { readonly allowEdit?: boolean | undefined },
+    input: Parameters<typeof paymentFromTransaction>[2] & {
+      readonly allowEdit?: boolean | undefined;
+    },
     call?: ReceiptCall,
   ) {
     return this.make(
@@ -339,7 +379,7 @@ export class BankService {
     return this.make(
       caller,
       id,
-      (tx) => journalFromEntries(tx, input),
+      (tx, facts) => journalFromEntries(tx, input, facts),
       false,
       call,
     );
@@ -349,7 +389,10 @@ export class BankService {
   createPaymentEntry(
     caller: DocumentCaller,
     id: string,
-    input: { readonly values: Row; readonly references?: readonly Row[] | undefined },
+    input: {
+      readonly values: Row;
+      readonly references?: readonly Row[] | undefined;
+    },
     call?: ReceiptCall,
   ) {
     return this.make(
@@ -384,15 +427,17 @@ export class BankService {
     return this.make(
       caller,
       id,
-      (_tx, facts) => {
-        const counterpart = facts.withdrawal > 0 ? input.paidTo : input.paidFrom;
+      (tx, facts) => {
+        const counterpart =
+          facts.withdrawal > 0 ? input.paidTo : input.paidFrom;
         if (!counterpart)
           throw new AccountingError(
             'ACCOUNTING_BANK_TRANSFER_ACCOUNT',
             'Choose the account on the other side of the transfer.',
             facts.withdrawal > 0 ? 'paidTo' : 'paidFrom',
           );
-        return transferFromTransaction(facts, {
+        return transferFromTransaction(tx, facts, {
+          mirrorTransactionId: input.mirrorTransactionId,
           postingDate: input.postingDate,
           referenceDate: input.referenceDate,
           referenceNo: input.referenceNo,
@@ -412,7 +457,10 @@ export class BankService {
     caller: DocumentCaller,
     id: string,
     ruleId: string | null,
-    input: { readonly counterpartAccount?: string | null | undefined; readonly allowEdit?: boolean | undefined },
+    input: {
+      readonly counterpartAccount?: string | null | undefined;
+      readonly allowEdit?: boolean | undefined;
+    },
     call?: ReceiptCall,
   ) {
     return this.make(
@@ -423,7 +471,9 @@ export class BankService {
           ruleId ??
           text(
             (
-              (await (await knexOf(tx))('bank_transactions')
+              (await (
+                await knexOf(tx)
+              )('bank_transactions')
                 .select('matched_transaction_rule')
                 .where('id', id)
                 .first()) as Row | undefined
@@ -447,14 +497,18 @@ export class BankService {
    * `run_rule_evaluation`: marks the approved, unreconciled transactions with the first rule that matches (the ones no rule has
    * seen unless `force`), a batch at a time, each batch in a transaction of its own. Idempotent.
    */
-  async runRules(force: boolean, batch = 500): Promise<{ evaluated: number; matched: number }> {
+  async runRules(
+    force: boolean,
+    batch = 500,
+  ): Promise<{ evaluated: number; matched: number }> {
     let after: string | null = null;
     let evaluated = 0;
     let matched = 0;
     for (;;) {
-      const step: Awaited<ReturnType<typeof runRuleEvaluation>> = await this.connection.transaction(
-        (tx) => runRuleEvaluation(tx, { force, limit: batch, after }),
-      );
+      const step: Awaited<ReturnType<typeof runRuleEvaluation>> =
+        await this.connection.transaction((tx) =>
+          runRuleEvaluation(tx, { force, limit: batch, after }),
+        );
       evaluated += step.evaluated;
       matched += step.matched;
       if (!step.hasMore || !step.last) break;
@@ -478,7 +532,11 @@ export class BankService {
             error.reason as ConstructorParameters<typeof AccountingError>[0],
             error.message,
             error.field,
-            { ...error.metadata, processed: done.length, failedTransaction: id },
+            {
+              ...error.metadata,
+              processed: done.length,
+              failedTransaction: id,
+            },
           );
         throw error;
       }
@@ -525,7 +583,7 @@ export class BankService {
     return this.claimed(call, () =>
       this.each(ids, async (id) => {
         const facts = await readFacts(this.connection, id);
-        const spec = transferFromTransaction(facts, {
+        const spec = await transferFromTransaction(this.connection, facts, {
           postingDate: facts.date ?? '',
           referenceDate: facts.date ?? '',
           referenceNo: referenceOf(facts),
@@ -546,14 +604,26 @@ export class BankService {
    */
   async autoReconcile(
     bankAccount: string,
-    input: Omit<Parameters<typeof linkedPayments>[2], 'documentTypes' | 'autoReconcile'> & {
+    input: Omit<
+      Parameters<typeof linkedPayments>[2],
+      'documentTypes' | 'autoReconcile'
+    > & {
       readonly limit: number;
       readonly mayWrite: (type: string) => Promise<boolean>;
     },
     call?: ReceiptCall,
-  ): Promise<{ reconciled: string[]; partiallyReconciled: string[]; processed: number; hasMore: boolean }> {
+  ): Promise<{
+    reconciled: string[];
+    partiallyReconciled: string[];
+    processed: number;
+    hasMore: boolean;
+  }> {
     return this.claimed(call, async () => {
-      const page = await this.list({ bankAccount, limit: input.limit, offset: 0 });
+      const page = await this.list({
+        bankAccount,
+        limit: input.limit,
+        offset: 0,
+      });
       const reconciled: string[] = [];
       const partial: string[] = [];
       for (const transaction of page.rows) {
@@ -566,11 +636,16 @@ export class BankService {
         const allowed: VoucherInput[] = [];
         for (const item of found)
           if (await input.mayWrite(item.paymentDocument))
-            allowed.push({ paymentDocument: item.paymentDocument, paymentName: item.id });
+            allowed.push({
+              paymentDocument: item.paymentDocument,
+              paymentName: item.id,
+            });
         if (!allowed.length) continue;
         const outcome = await this.reconcile(id, allowed, false);
         if (outcome.status === 'reconciled') reconciled.push(id);
-        else if (numberOf(transaction.unallocatedAmount) !== outcome.unallocatedAmount)
+        else if (
+          numberOf(transaction.unallocatedAmount) !== outcome.unallocatedAmount
+        )
           partial.push(id);
       }
       return {
@@ -610,14 +685,19 @@ export class BankService {
     });
   }
 
-  private async auditClearance(tx: DatabaseConnection, item: ClearanceDone): Promise<void> {
+  private async auditClearance(
+    tx: DatabaseConnection,
+    item: ClearanceDone,
+  ): Promise<void> {
     await this.deps.audit()?.record(tx, {
       category: 'data',
       action: 'accounting.bankClearance',
       objectType: item.type,
       objectId: item.id,
       ...(item.number ? { objectLabel: item.number } : {}),
-      changes: { details: { clearanceDateFrom: item.from, clearanceDateTo: item.to } },
+      changes: {
+        details: { clearanceDateFrom: item.from, clearanceDateTo: item.to },
+      },
     });
   }
 
@@ -626,7 +706,9 @@ export class BankService {
     input: Parameters<typeof updateTransaction>[2],
     call?: ReceiptCall,
   ) {
-    return transactionUnder(this.connection, call, (tx) => updateTransaction(tx, id, input));
+    return transactionUnder(this.connection, call, (tx) =>
+      updateTransaction(tx, id, input),
+    );
   }
 
   setClosingBalance(

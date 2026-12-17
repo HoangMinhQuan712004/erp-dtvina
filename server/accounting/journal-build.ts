@@ -78,8 +78,11 @@ export async function buildJournalLines(
       credit,
       debitInAccountCurrency: numberOf(row.debitInAccountCurrency),
       creditInAccountCurrency: numberOf(row.creditInAccountCurrency),
+      accountCurrency: text(row.accountCurrency) ?? undefined,
+      bankAccount: text(row.bankAccount),
       // `build_gl_map` of the entry: the line is in its account's currency, at the rate of the row; the finance book is the entry's.
-      transactionCurrency: text(row.accountCurrency) ?? context.company.defaultCurrency,
+      transactionCurrency:
+        text(row.accountCurrency) ?? context.company.defaultCurrency,
       transactionExchangeRate: numberOf(row.exchangeRate) || 1,
       debitInTransactionCurrency: numberOf(row.debitInAccountCurrency),
       creditInTransactionCurrency: numberOf(row.creditInAccountCurrency),
@@ -216,7 +219,12 @@ export function reversalInput(
       creditInAccountCurrency: numberOf(row.debitInAccountCurrency),
       // B17: a line keeps its rate; an exchange gain or loss entry has no derived company amounts, so these swap too.
       exchangeRate: numberOf(row.exchangeRate),
-      ...(type === 'exchangeGainOrLoss' && flag(source.multiCurrency)
+      // So does a revaluation row that carries the company's currency only.
+      accountCurrency: text(row.accountCurrency),
+      ...((type === 'exchangeGainOrLoss' && flag(source.multiCurrency)) ||
+      (type === 'exchangeRateRevaluation' &&
+        !numberOf(row.debitInAccountCurrency) &&
+        !numberOf(row.creditInAccountCurrency))
         ? { debit: numberOf(row.credit), credit: numberOf(row.debit) }
         : {}),
       referenceType: text(row.referenceType),

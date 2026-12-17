@@ -24,6 +24,7 @@ export const moduleMap = {
       periodEnd: 'Cuối kỳ',
       bank: 'Ngân hàng',
       subscriptionToCash: 'Từ thuê bao đến thu tiền',
+      orderToReceipt: 'Từ đặt hàng đến hoá đơn',
       invoiceToPayment: 'Từ hoá đơn đến trả tiền',
       itemToDocuments: 'Mặt hàng đi vào chứng từ',
       stockFlow: 'Nhập, xuất và tồn kho',

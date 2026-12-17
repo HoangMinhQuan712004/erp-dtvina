@@ -118,3 +118,26 @@ export function carryHidden<T extends { readonly values: Readonly<Row> }>(
     };
   });
 }
+
+/** `hidden` with the header and line fields of `groups` as well: the information groups a person may not see or edit. */
+export function withGroups(
+  hidden: HiddenFields | undefined,
+  groups: readonly {
+    readonly fields: readonly string[];
+    readonly lines?: Readonly<Record<string, readonly string[]>>;
+  }[],
+): HiddenFields | undefined {
+  if (!groups.length) return hidden;
+  const fields = new Set(hidden?.fields ?? []);
+  const lines: Record<string, readonly string[] | '*'> = {
+    ...(hidden?.lines ?? {}),
+  };
+  for (const group of groups) {
+    for (const name of group.fields) fields.add(name);
+    for (const [key, names] of Object.entries(group.lines ?? {})) {
+      const own = lines[key];
+      if (own !== '*') lines[key] = [...new Set([...(own ?? []), ...names])];
+    }
+  }
+  return { fields: [...fields], lines };
+}

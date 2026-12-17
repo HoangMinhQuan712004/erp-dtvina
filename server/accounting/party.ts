@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
+import { DocumentError } from '../documents/values.js';
 import { assertNoBankAccountOf } from './banking.js';
 import { customerOutstanding } from './credit-limit.js';
 import { AccountingError } from './errors.js';
@@ -135,9 +136,12 @@ async function checkHeader(
     if (currency && (!before || 'defaultCurrency' in values))
       await assertCurrency(tx, currency, 'defaultCurrency');
   }
-  const bankAccount = kind.type === 'customer' ? text(all.defaultBankAccount) : null;
+  const bankAccount =
+    kind.type === 'customer' ? text(all.defaultBankAccount) : null;
   if (bankAccount) {
-    const bank = await rowOf(tx, 'bankAccounts', bankAccount, ['isCompanyAccount']);
+    const bank = await rowOf(tx, 'bankAccounts', bankAccount, [
+      'isCompanyAccount',
+    ]);
     if (bank && !flag(bank.isCompanyAccount))
       throw new AccountingError(
         'ACCOUNTING_PARTY_BANK_ACCOUNT_NOT_COMPANY',
@@ -364,6 +368,36 @@ const PRICE_LIST_HOLDERS: Readonly<Record<'selling' | 'buying', string[]>> = {
  */
 export function priceListRules(): DocumentRules {
   return {
+    lines: async ({ tx }, { lines }) => {
+      const rows = lines?.items;
+      if (!rows) return;
+      const seen = new Set<string>();
+      const units = new Map<string, unknown>();
+      for (const [index, row] of rows.entries()) {
+        const item = text(row.item);
+        if (!item) continue;
+        // MH0a: a price with no unit is the price of the stock unit; one price for an item and unit.
+        if (!text(row.uom)) {
+          if (!units.has(item)) {
+            const found = await tx.query
+              .selectFrom('items')
+              .select('uom')
+              .where('id', '=', item)
+              .executeTakeFirst<Record<string, unknown>>();
+            units.set(item, found?.uom);
+          }
+          row.uom = units.get(item);
+        }
+        const key = `${item}|${text(row.uom) ?? ''}`;
+        if (seen.has(key))
+          throw new DocumentError(
+            'DUPLICATE_LINE',
+            'An item has one price for a unit.',
+            `lines.items.${index}.item`,
+          );
+        seen.add(key);
+      }
+    },
     beforeCreate: async (_context, values) => {
       const selling = 'selling' in values ? values.selling : true;
       if (!flag(values.buying) && !flag(selling))

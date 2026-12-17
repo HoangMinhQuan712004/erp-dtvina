@@ -36,7 +36,10 @@ import {
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
+import { useBuyingReads } from '#hooks/use-buying-reads';
+import { useRateDateNote } from '#hooks/use-exchange-rate';
 
+import { useFeatureOff } from '#lib/features';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import {
   useDimensionDefaults,
@@ -297,7 +300,10 @@ export function InvoiceForm({
   const api = useApiClient();
   const refs = useNamedLinks(description, draft.values, known, READ_LINKS);
   const money = useMoney();
-  const { settings, company } = useInvoiceSettings();
+  const { settings, company } = useInvoiceSettings(kind);
+  const booksOff = useFeatureOff('accounting');
+  const buyingReads = useBuyingReads();
+  const viaBuying = kind.key === 'purchase' && buyingReads === 'purchasing';
   const engine = useInvoiceEngine({ kind, draft, onChange, settings, company });
   const controls = useAccountingControls();
   const values = draft.values;
@@ -324,6 +330,19 @@ export function InvoiceForm({
     parent,
     autoFocus,
     latest: engine.latest,
+  });
+  const rateDate = useRateDateNote({
+    // Nothing is asked until the person's right to the accounting routes is known.
+    from:
+      kind.key === 'purchase' && buyingReads === 'pending'
+        ? undefined
+        : values.currency,
+    buying: viaBuying,
+    to: COMPANY_CURRENCY,
+    date: values.postingDate,
+    value: values.conversionRate,
+    forType: kind.type,
+    side: kind.key === 'sales' ? 'forSelling' : 'forBuying',
   });
   const { active: dimensionList, enabled: dimensionsOn } = useDimensions();
   useDimensionDefaults({
@@ -624,7 +643,9 @@ export function InvoiceForm({
     setAdvanceNote(undefined);
     try {
       const { data } = await api.request<{ data: Advance[] }>({
-        path: `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`,
+        path: booksOff
+          ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
+          : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`,
       });
       const taken = new Set(
         (draft.lines.advances ?? []).map(
@@ -942,6 +963,7 @@ export function InvoiceForm({
             from: values.currency,
             to: COMPANY_CURRENCY,
           }),
+          hint: rateDate,
           error: engine.rateMissing
             ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
             : undefined,
@@ -1086,7 +1108,12 @@ export function InvoiceForm({
       role: 'amount',
       width: 'minmax(6rem,1fr)',
     },
-  ];
+    // A column whose field the server leaves out (the account, with Accounting off) is left out too.
+  ].filter(
+    (column) =>
+      column.key !== 'accountHead' ||
+      kit.lineField('taxes', 'accountHead') !== undefined,
+  ) as DocLineColumn[];
   const taxHolds = (row: LineDraft, name: string): boolean => {
     const rule = rules.taxes?.depends?.[name];
     return !rule || kitHolds(rule, row.values, parent);

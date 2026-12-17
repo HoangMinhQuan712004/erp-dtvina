@@ -17,6 +17,7 @@ import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import { usePageSearch } from '#hooks/use-page-search';
+import { useFeatureOff } from '#lib/features';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
@@ -58,6 +59,7 @@ export function InvoiceListPage({
   readonly kind: InvoiceKind;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const booksOff = useFeatureOff('accounting');
   const search = usePageSearch();
   const links = useCatalogLinks(kind.module);
   const date = useDate();
@@ -393,7 +395,11 @@ export function InvoiceListPage({
         tone={tone}
         title={t(`${kind.copy}.emptyTitle`)}
         description={
-          create ? t(`${kind.copy}.emptyText`) : t('accountingInvoice.noCreate')
+          create
+            ? t(
+                `${kind.copy}.${booksOff && kind.key === 'purchase' ? 'emptyTextNoBooks' : 'emptyText'}`,
+              )
+            : t('accountingInvoice.noCreate')
         }
         action={
           create ? (

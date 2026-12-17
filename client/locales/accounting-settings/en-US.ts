@@ -361,8 +361,6 @@ export const settings = {
     allowStale: 'Allow stale exchange rates',
     staleDays: 'Stale days',
     exchangeGainLossPostingDate: 'Posting date of exchange gain or loss',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
-      'Allow multi-currency invoices against a single party account',
     subscriptionGracePeriod: 'Grace days after the due date',
     subscriptionCancelAfterGrace:
       'Cancel a subscription after the grace period',
@@ -388,8 +386,6 @@ export const settings = {
     staleDays:
       'A rate older than this many days is ignored. The external rate source, if on, is asked again.',
     exchangeGainLossPostingDate: 'Applies to normal payments only.',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
-      'Allows an invoice in a foreign currency against a party account in the company currency.',
     subscriptionGracePeriod:
       'A subscription becomes unpaid when its invoice is overdue by more than this many days, 0 to 365.',
     subscriptionCancelAfterGrace:
@@ -499,8 +495,6 @@ export const search = {
     allowStale: 'exchange rate, stale, foreign currency',
     staleDays: 'exchange rate, stale, days',
     exchangeGainLossPostingDate: 'exchange rate, gain, loss, posting date',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
-      'foreign currency, party account, receivable',
     subscriptionGracePeriod: 'subscription, grace, unpaid, overdue, days',
     subscriptionCancelAfterGrace: 'subscription, auto cancel, grace, unpaid',
     automaticallyProcessDeferredAccountingEntry:

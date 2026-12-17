@@ -22,11 +22,13 @@ import { stockError } from './errors.js';
 import { isValuationMethod } from './methods.js';
 import { PricingReader } from './pricing.js';
 import {
+  applyAdjustment,
   EMPTY_STATE,
   flt,
   strategyOf,
   type Applied,
   type EntryInput,
+  type LayerPiece,
   type PairState,
   type QueueLayer,
 } from './strategy.js';
@@ -87,6 +89,49 @@ export interface SleRow {
   readonly returnAgainstDetailNo: string | null;
   /** K1c: the batch the row is of (`batches.name` of its item); `null` for an item that is not kept by batch. */
   readonly batchNo: string | null;
+  /** A row with no quantity: the amount it was asked to add to the value of the stock; `null` on every other row. */
+  readonly valueAdjustment: number | null;
+  /** The receipt row a value row changes. */
+  readonly sourceSleId: string | null;
+  /** `FIFO` issues: `[[receiptRowId, qty], …]`; `null` on rows written before it was kept. */
+  readonly consumedLayers: string | null;
+}
+
+/** A row that only changes value (an invoice at another price, a late cost): no quantity moves. */
+export const isValueRow = (row: {
+  readonly actualQty: number;
+  readonly valueAdjustment: number | null;
+}): boolean => row.valueAdjustment !== null && row.actualQty === 0;
+
+export function piecesOf(text: string | null): LayerPiece[] {
+  if (!text) return [];
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.map((piece) => [
+          String((piece as unknown[])[0]),
+          Number((piece as unknown[])[1]),
+        ])
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function queueOf(text: string | null): QueueLayer[] {
+  if (!text) return [];
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((layer) => {
+      const [qty, rate, source] = layer as [number, number, string?];
+      return source
+        ? [Number(qty), Number(rate), String(source)]
+        : [Number(qty), Number(rate)];
+    });
+  } catch {
+    return [];
+  }
 }
 
 const optionalNumber = (value: unknown): number | null =>
@@ -130,6 +175,9 @@ export function sleRowOf(row: Record<string, unknown>): SleRow {
     returnAgainstDetailNo:
       (row.return_against_detail_no as string | null) ?? null,
     batchNo: (row.batch_no as string | null) ?? null,
+    valueAdjustment: optionalNumber(row.value_adjustment),
+    sourceSleId: (row.source_sle_id as string | null) ?? null,
+    consumedLayers: (row.consumed_layers as string | null) ?? null,
   };
 }
 
@@ -167,6 +215,25 @@ export interface StockVoucher {
   readonly entries: readonly StockEntryDraft[];
   readonly allowNegativeStock?: boolean;
   readonly allowZeroRate?: boolean;
+}
+
+/** What `postValueAdjustment` writes: per row, the amount added to the value of the stock (negative takes it off). */
+export interface ValueVoucher {
+  readonly voucherType: string;
+  readonly voucherId: string;
+  readonly voucherNumber?: string | null;
+  readonly postingDate: string;
+  readonly postingTime?: string | null;
+  readonly actorId?: string | null;
+  readonly entries: readonly {
+    readonly itemCode: string;
+    readonly warehouse: string;
+    readonly amount: number;
+    /** The receipt row the amount is about (`FIFO` layers). */
+    readonly sourceSleId?: string | null;
+    readonly batchNo?: string | null;
+    readonly voucherDetailNo?: string | null;
+  }[];
 }
 
 /** A pair of item and warehouse, and the key every process orders them by. */
@@ -260,24 +327,11 @@ export async function lastLive(
 
 export function stateOf(row: SleRow | undefined): PairState {
   if (!row) return EMPTY_STATE();
-  let queue: QueueLayer[] = [];
-  if (row.stockQueue) {
-    try {
-      const parsed = JSON.parse(row.stockQueue) as unknown;
-      if (Array.isArray(parsed))
-        queue = parsed.map((layer) => [
-          Number((layer as number[])[0]),
-          Number((layer as number[])[1]),
-        ]);
-    } catch {
-      queue = [];
-    }
-  }
   return {
     qty: row.qtyAfterTransaction,
     value: row.stockValue,
     rate: row.valuationRate,
-    queue,
+    queue: queueOf(row.stockQueue),
   };
 }
 
@@ -422,11 +476,7 @@ export async function refreshBatchBins(
     .whereNotNull('batch_no')
     .groupBy('batch_no')
     .select('batch_no')
-    .sum({ qty: 'actual_qty', value: 'stock_value_difference' })) as Array<{
-    batch_no: unknown;
-    qty: unknown;
-    value: unknown;
-  }>;
+    .sum({ qty: 'actual_qty', value: 'stock_value_difference' }));
   const now = new Date();
   const seen = new Set<string>();
   for (const row of rows) {
@@ -477,6 +527,8 @@ export async function valueRows(
     readonly allowZeroRate: boolean;
     /** The rate a receipt row takes when its row names none, by row id (the receiving leg of a transfer). */
     readonly incomingOverride?: ReadonlyMap<string, number>;
+    /** The receipt rows the receiving leg of a transfer brings (`FIFO`), by row id. */
+    readonly incomingPieces?: ReadonlyMap<string, readonly LayerPiece[]>;
   },
 ): Promise<ValuedRows> {
   const reader = new PricingReader(knex);
@@ -516,11 +568,48 @@ export async function valueRows(
         ? row.valuationMethod
         : method,
     );
+    if (isValueRow(row)) {
+      const byBatch =
+        row.batchNo && strategy.name === 'Specific Identification'
+          ? await batchOf(row)
+          : undefined;
+      const adjusted = applyAdjustment(
+        strategy.name,
+        state,
+        row.valueAdjustment as number,
+        row.sourceSleId,
+        { precision: context.precision },
+        byBatch,
+      );
+      state = adjusted.state;
+      const known = row.batchNo ? batches.get(row.batchNo) : undefined;
+      if (known) known.value += adjusted.stockValueDifference;
+      updates.push({
+        id: row.id,
+        row,
+        values: {
+          incoming_rate: 0,
+          qty_after_transaction: adjusted.qtyAfter,
+          valuation_rate: adjusted.valuationRate,
+          stock_value: adjusted.stockValue,
+          stock_value_difference: adjusted.stockValueDifference,
+          stock_queue: adjusted.queue ? JSON.stringify(adjusted.queue) : null,
+          valuation_method: strategy.name,
+          is_provisional_rate: false,
+        },
+      });
+      continue;
+    }
     const input: { -readonly [K in keyof EntryInput]: EntryInput[K] } = {
       actualQty: row.actualQty,
       incomingRate: options.incomingOverride?.get(row.id) ?? row.incomingRate,
       outgoingRate: row.outgoingRate,
     };
+    if (row.actualQty > 0) {
+      if (row.recalculateRate)
+        input.pieces = options.incomingPieces?.get(row.id);
+      else input.source = row.id;
+    }
     const issue = row.actualQty < 0;
     let batchState: { qty: number; value: number } | undefined;
     if (item.hasBatchNo) {
@@ -635,6 +724,9 @@ export async function valueRows(
       stock_queue: applied.queue ? JSON.stringify(applied.queue) : null,
       valuation_method: strategy.name,
       is_provisional_rate: applied.extras?.isProvisionalRate ?? false,
+      consumed_layers: applied.consumed
+        ? JSON.stringify(applied.consumed)
+        : null,
     };
     const extras = applied.extras;
     if (extras) {
@@ -672,6 +764,8 @@ export function changed(row: SleRow, values: Record<string, unknown>): boolean {
     !near(row.stockValue, Number(values.stock_value)) ||
     !near(row.stockValueDifference, Number(values.stock_value_difference)) ||
     (row.stockQueue ?? null) !== (values.stock_queue ?? null) ||
+    (values.consumed_layers !== undefined &&
+      (row.consumedLayers ?? null) !== values.consumed_layers) ||
     row.valuationMethod !== values.valuation_method ||
     row.isProvisionalRate !==
       (values.is_provisional_rate ?? row.isProvisionalRate) ||
@@ -1137,6 +1231,8 @@ export class StockLedgerService {
     );
     const issueRates = new Map<number, number>();
     const incomingOverride = new Map<string, number>();
+    const issuePieces = new Map<number, LayerPiece[]>();
+    const incomingPieces = new Map<string, LayerPiece[]>();
     const written: WrittenRow[] = [];
     const shortages: Shortage[] = [];
     const repost: { item: string; warehouse: string }[] = [];
@@ -1147,6 +1243,8 @@ export class StockLedgerService {
         if (row.entry.incomingRateFromIndex !== undefined) {
           const rate = issueRates.get(row.entry.incomingRateFromIndex);
           if (rate !== undefined) incomingOverride.set(row.id, rate);
+          const pieces = issuePieces.get(row.entry.incomingRateFromIndex);
+          if (pieces) incomingPieces.set(row.id, pieces);
         }
       }
       const key: RowKey = { postingDatetime: datetime, seq: list[0].seq };
@@ -1177,6 +1275,7 @@ export class StockLedgerService {
             item.allowNegativeStock,
           allowZeroRate: voucher.allowZeroRate === true,
           incomingOverride,
+          incomingPieces,
         },
       );
       shortages.push(...valued.shortages);
@@ -1195,7 +1294,13 @@ export class StockLedgerService {
                 Number(values.stock_value_difference) / update.row.actualQty,
               )
             : 0;
-        if (update.row.actualQty < 0) issueRates.set(planRow.index, rate);
+        if (update.row.actualQty < 0) {
+          issueRates.set(planRow.index, rate);
+          issuePieces.set(
+            planRow.index,
+            piecesOf(values.consumed_layers as string | null),
+          );
+        }
         delta += update.row.actualQty;
         written.push({
           id: update.id,
@@ -1384,6 +1489,9 @@ export class StockLedgerService {
           valuation_method: row.valuationMethod,
           batch_no: row.batchNo,
           has_batch_no: row.batchNo !== null,
+          value_adjustment:
+            row.valueAdjustment === null ? null : -row.valueAdjustment,
+          source_sle_id: row.sourceSleId,
           seq: counter,
           created_at: createdAt,
         };
@@ -1416,6 +1524,8 @@ export class StockLedgerService {
       }
       if (anyLater) {
         const first = mine[0];
+        // A cancellation of value alone moves no quantity: it cannot take the stock below zero.
+        const moves = mine.some((row) => row.actualQty !== 0);
         const low = (await knex(LEDGER_TABLE)
           .where({
             item_code: pair.item,
@@ -1427,6 +1537,7 @@ export class StockLedgerService {
           .orderBy('seq')
           .first()) as Record<string, unknown> | undefined;
         if (
+          moves &&
           low &&
           !(
             ref.allowNegativeStock === true ||
@@ -1458,8 +1569,308 @@ export class StockLedgerService {
         await refreshBatchBins(knex, pair.item, pair.warehouse);
     }
     if (shortages.length) throw shortageError(shortages);
+    await this.moveBatchCosts(knex, context, rows, -1);
     return rows.length;
   }
+
+  /**
+   * Specific Identification prices a receipt into a batch at `batches.unitCost`: a change of value moves it by the amount over the
+   * quantity the batch held then (`sign` -1 takes it back on a cancellation).
+   */
+  private async moveBatchCosts(
+    knex: Knex,
+    context: StockContext,
+    rows: readonly Pick<
+      SleRow,
+      | 'itemCode'
+      | 'batchNo'
+      | 'valueAdjustment'
+      | 'actualQty'
+      | 'postingDate'
+      | 'postingDatetime'
+    >[],
+    sign: 1 | -1,
+  ): Promise<void> {
+    const moved = new Map<
+      string,
+      { row: (typeof rows)[number]; sum: number }
+    >();
+    for (const row of rows) {
+      if (!row.batchNo || !isValueRow(row)) continue;
+      const key = pairKey(row.itemCode, row.batchNo);
+      const found = moved.get(key) ?? { row, sum: 0 };
+      found.sum += row.valueAdjustment as number;
+      moved.set(key, found);
+    }
+    if (!moved.size) return;
+    const items = await this.itemsOf(knex, [
+      ...new Set([...moved.values()].map(({ row }) => row.itemCode)),
+    ]);
+    for (const { row, sum } of moved.values()) {
+      const item = items.get(row.itemCode);
+      if (
+        !item ||
+        methodOfItem(item, context, row.postingDate) !==
+          'Specific Identification'
+      )
+        continue;
+      const held = (await knex(LEDGER_TABLE)
+        .where({
+          item_code: row.itemCode,
+          batch_no: row.batchNo,
+          is_cancelled: false,
+        })
+        .where('posting_datetime', '<=', row.postingDatetime as Date)
+        .sum({ qty: 'actual_qty' })
+        .first()) as { qty: unknown } | undefined;
+      const qty = numberOf(held?.qty);
+      if (!(qty > 0)) continue;
+      await knex(BATCH_TABLE)
+        .where({ item_code: row.itemCode, name: row.batchNo as string })
+        .update({
+          unit_cost: knex.raw('unit_cost + ?', [(sign * sum) / qty]),
+        });
+    }
+  }
+
+  /**
+   * Writes rows that change the value of stock and move no quantity (docs/design/mua-hang-fields/dot-2-hoa-don-va-tra-tien.md 4.2),
+   * at the instant of the voucher that changes it. Same gates as `post`: frozen and closed periods, the back-dated role, the lock of
+   * the pair; later rows are queued to be valued again. `cancel` takes them back. Use `spreadValueChange` (`spread.ts`) to work out
+   * where the amount goes: it also says what belongs to goods already gone, which no ledger row holds.
+   */
+  async postValueAdjustment(
+    tx: DatabaseConnection,
+    voucher: ValueVoucher,
+  ): Promise<WrittenRow[]> {
+    const entries = voucher.entries.filter((entry) => entry.amount !== 0);
+    if (!entries.length) return [];
+    const knex = await tx.client<Knex>();
+    const context = await readStockContext(tx);
+    await this.assertOpen(knex, context, voucher);
+    const items = await this.itemsOf(knex, [
+      ...new Set(entries.map((entry) => entry.itemCode)),
+    ]);
+    const warehouses = await this.warehousesOf(knex, [
+      ...new Set(entries.map((entry) => entry.warehouse)),
+    ]);
+    entries.forEach((entry, index) => {
+      const field = `entries.${index}`;
+      if (!items.get(entry.itemCode)?.isStockItem)
+        throw stockError(
+          'ACCOUNTING_STOCK_NOT_STOCK_ITEM',
+          `Item ${entry.itemCode} is not kept in stock.`,
+          `${field}.itemCode`,
+        );
+      const warehouse = warehouses.get(entry.warehouse);
+      if (!warehouse || warehouse.isGroup)
+        throw stockError(
+          warehouse
+            ? 'ACCOUNTING_STOCK_WAREHOUSE_GROUP'
+            : 'ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE',
+          `Warehouse ${entry.warehouse} cannot hold stock.`,
+          `${field}.warehouse`,
+        );
+    });
+    const time = clockOf(voucher.postingTime);
+    const datetime = instantOf(voucher.postingDate, time);
+    const pairs = [
+      ...new Map(
+        entries.map((entry) => [
+          pairKey(entry.itemCode, entry.warehouse),
+          {
+            item: entry.itemCode,
+            warehouse: entry.warehouse,
+            uom: items.get(entry.itemCode)?.uom ?? null,
+          },
+        ]),
+      ).values(),
+    ];
+    const counters = await lockPairs(tx, pairs);
+    const last = await lastLiveOf(knex, pairs);
+    const backdatedRole = context.settings.backdatedRole;
+    if (
+      backdatedRole &&
+      !(
+        voucher.actorId &&
+        (await this.deps.holdsRole(voucher.actorId, backdatedRole))
+      )
+    )
+      for (const pair of pairs) {
+        const row = last.get(pairKey(pair.item, pair.warehouse));
+        if (row && instantOfRow(row) > datetime.getTime())
+          throw stockError(
+            'ACCOUNTING_STOCK_BACKDATED',
+            `The last stock transaction of ${pair.item} in ${pair.warehouse} is later than this one.`,
+            'postingDate',
+            { itemCode: pair.item, warehouse: pair.warehouse },
+          );
+      }
+    const fiscal = (await knex('fiscal_years')
+      .select('id')
+      .where('year_start_date', '<=', voucher.postingDate)
+      .where('year_end_date', '>=', voucher.postingDate)
+      .orderBy('year_start_date', 'desc')
+      .first()) as { id?: string } | undefined;
+    const createdAt = this.now();
+    // What the pair held at the instant: its last row, or, when rows exist after it, the last one up to it.
+    const later = pairs.filter((pair) => {
+      const row = last.get(pairKey(pair.item, pair.warehouse));
+      return row !== undefined && instantOfRow(row) > datetime.getTime();
+    });
+    const before = new Map(last);
+    for (const pair of later) {
+      const key = pairKey(pair.item, pair.warehouse);
+      const row = await previousLive(knex, pair.item, pair.warehouse, {
+        postingDatetime: datetime,
+        seq: Number.MAX_SAFE_INTEGER,
+      });
+      if (row) before.set(key, row);
+      else before.delete(key);
+    }
+    const written: WrittenRow[] = [];
+    const inserts: Record<string, unknown>[] = [];
+    const added: SleRow[] = [];
+    for (const pair of pairs) {
+      const key = pairKey(pair.item, pair.warehouse);
+      const item = items.get(pair.item) as ItemInfo;
+      let seq = counters.get(key) ?? 0;
+      const rows = entries
+        .filter((entry) => pairKey(entry.itemCode, entry.warehouse) === key)
+        .map((entry) => {
+          seq += 1;
+          const batchNo = item.hasBatchNo ? (entry.batchNo ?? null) : null;
+          return sleRowOf({
+            id: randomUUID(),
+            item_code: entry.itemCode,
+            warehouse: entry.warehouse,
+            posting_date: voucher.postingDate,
+            posting_time: time,
+            posting_datetime: datetime,
+            voucher_type: voucher.voucherType,
+            voucher_no: voucher.voucherId,
+            voucher_number: voucher.voucherNumber ?? null,
+            voucher_detail_no: entry.voucherDetailNo ?? null,
+            actual_qty: 0,
+            value_adjustment: entry.amount,
+            source_sle_id: entry.sourceSleId ?? null,
+            batch_no: batchNo,
+            seq,
+          });
+        });
+      const valued = await valueRows(
+        knex,
+        context,
+        item,
+        pair.warehouse,
+        stateOf(before.get(key)),
+        rows,
+        { allowNegative: true, allowZeroRate: true },
+      );
+      for (const { row, values } of valued.updates) {
+        inserts.push({
+          id: row.id,
+          item_code: row.itemCode,
+          warehouse: row.warehouse,
+          posting_date: voucher.postingDate,
+          posting_time: time,
+          posting_datetime: datetime,
+          voucher_type: voucher.voucherType,
+          voucher_no: voucher.voucherId,
+          voucher_number: voucher.voucherNumber ?? null,
+          voucher_detail_no: row.voucherDetailNo,
+          actual_qty: 0,
+          outgoing_rate: 0,
+          stock_uom: item.uom,
+          project: null,
+          fiscal_year: fiscal?.id ?? null,
+          is_cancelled: false,
+          recalculate_rate: false,
+          is_adjustment_entry: true,
+          batch_no: row.batchNo,
+          has_batch_no: row.batchNo !== null,
+          value_adjustment: row.valueAdjustment,
+          source_sle_id: row.sourceSleId,
+          seq: row.seq,
+          created_at: createdAt,
+          ...values,
+        });
+        added.push(row);
+        written.push({
+          id: row.id,
+          itemCode: row.itemCode,
+          warehouse: row.warehouse,
+          voucherDetailNo: row.voucherDetailNo,
+          batchNo: row.batchNo,
+          actualQty: 0,
+          stockValueDifference: Number(values.stock_value_difference),
+          valuationRate: Number(values.valuation_rate),
+          qtyAfterTransaction: Number(values.qty_after_transaction),
+        });
+      }
+      counters.set(key, seq);
+    }
+    for (let at = 0; at < inserts.length; at += 200)
+      await knex(LEDGER_TABLE).insert(inserts.slice(at, at + 200));
+    await this.moveBatchCosts(knex, context, added, 1);
+    for (const pair of pairs) {
+      const key = pairKey(pair.item, pair.warehouse);
+      await refreshBin(knex, pair.item, pair.warehouse, counters.get(key));
+      if (items.get(pair.item)?.hasBatchNo)
+        await refreshBatchBins(knex, pair.item, pair.warehouse);
+    }
+    for (const pair of later)
+      await enqueueRepost(tx, {
+        itemCode: pair.item,
+        warehouse: pair.warehouse,
+        from: { postingDatetime: datetime, seq: 0 },
+        reason: 'Value adjustment',
+        actorId: voucher.actorId ?? null,
+      });
+    return written;
+  }
+}
+
+/** `HH:mm:ss` of a posting time as written; midnight when it is none. */
+export const clockOf = (time: string | null | undefined): string =>
+  time && /^\d\d:\d\d/u.test(time)
+    ? time.length === 5
+      ? `${time}:00`
+      : time.slice(0, 8)
+    : '00:00:00';
+
+/** The last live row of each pair, in one statement (each branch uses the index of the pair). */
+export async function lastLiveOf(
+  knex: Knex,
+  pairs: readonly { readonly item: string; readonly warehouse: string }[],
+  upTo?: Date,
+): Promise<Map<string, SleRow>> {
+  const found = new Map<string, SleRow>();
+  for (let at = 0; at < pairs.length; at += 100) {
+    const branches = pairs.slice(at, at + 100).map((pair, index) => {
+      const query = knex(LEDGER_TABLE)
+        .where({
+          item_code: pair.item,
+          warehouse: pair.warehouse,
+          is_cancelled: false,
+        })
+        .orderBy('posting_datetime', 'desc')
+        .orderBy('seq', 'desc')
+        .limit(1);
+      if (upTo) void query.where('posting_datetime', '<=', upTo);
+      return knex.select('*').from(query.as(`p${index}`));
+    });
+    const [first, ...rest] = branches;
+    const rows = (await (rest.length ? first.unionAll(rest) : first)) as Record<
+      string,
+      unknown
+    >[];
+    for (const raw of rows) {
+      const row = sleRowOf(raw);
+      found.set(pairKey(row.itemCode, row.warehouse), row);
+    }
+  }
+  return found;
 }
 
 /** The instant of a row as a number, however the dialect hands the datetime back (a `Date`, a number of milliseconds, or text). */
@@ -1469,7 +1880,11 @@ export function instantOfRow(row: {
   const value = row.postingDatetime;
   if (value instanceof Date) return value.getTime();
   if (typeof value === 'number') return value;
-  const parsed = new Date(String(value)).getTime();
+  // SQLite can hand a stored instant back as the digits of its milliseconds.
+  const text = String(value);
+  const parsed = /^\d+(\.\d+)?$/u.test(text)
+    ? Number(text)
+    : new Date(text).getTime();
   return Number.isFinite(parsed) ? parsed : 0;
 }
 

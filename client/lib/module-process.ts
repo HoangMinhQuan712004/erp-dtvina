@@ -88,6 +88,18 @@ export const MODULE_PROCESSES: Partial<
   ],
   purchasing: [
     {
+      title: lane('orderToReceipt'),
+      nodes: {
+        order: at(0, 0, 'purchaseOrders'),
+        receive: at(1, 0, 'purchaseReceipts'),
+        invoice: at(2, 0, 'purchaseInvoices'),
+      },
+      edges: [
+        ['order', 'receive'],
+        ['receive', 'invoice'],
+      ],
+    },
+    {
       title: lane('invoiceToPayment'),
       nodes: {
         invoice: at(0, 0, 'purchaseInvoices'),

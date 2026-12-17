@@ -42,6 +42,8 @@ export const messages = {
     emptyTitle: 'Chưa có hoá đơn mua nào',
     emptyText:
       'Nhập hoá đơn mua đầu tiên: chọn nhà cung cấp, thêm dòng hàng, lưu nháp rồi duyệt để ghi sổ.',
+    emptyTextNoBooks:
+      'Nhập hoá đơn mua đầu tiên: chọn nhà cung cấp, thêm dòng hàng, lưu nháp rồi duyệt.',
     save: 'Lưu hoá đơn',
     created: 'Đã nhập hoá đơn {{number}}',
     createFailed: 'Không lưu được hoá đơn. Thử lại.',

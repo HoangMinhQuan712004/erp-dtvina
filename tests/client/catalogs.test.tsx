@@ -401,7 +401,12 @@ describe("a catalog record's drawer", () => {
     const { user, drawer } = await open();
     // Read: the values, no field.
     expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull();
-    expect(within(drawer).queryByRole('textbox')).toBeNull();
+    // A unit's conversions are rows of their own, typed directly (MH0a); the record's fields are read.
+    expect(
+      within(drawer)
+        .queryAllByRole('textbox')
+        .filter((box) => !box.closest('[data-slot="uom-conversions"]')),
+    ).toEqual([]);
     expect(within(drawer).getAllByText('Piece').length).toBeGreaterThan(0);
     await user.click(
       within(drawer).getAllByRole('button', { name: /^Edit/u })[0]!,

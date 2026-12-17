@@ -265,6 +265,8 @@ class Seeder {
     options: {
       lines?: Record<string, readonly { values: Row }[]>;
       by?: string;
+      /** The typed code of a record that must have one (Item Naming By "item code"). */
+      code?: string;
     } = {},
   ): Promise<string> {
     const by = options.by ?? 'name';
@@ -284,6 +286,7 @@ class Seeder {
     }
     const record = await this.documents.create(this.caller, type, {
       values,
+      ...(options.code ? { code: options.code } : {}),
       ...(options.lines ? { lines: options.lines } : {}),
     });
     map.set(key, record as Row);
@@ -865,7 +868,7 @@ async function work(
   const taxTemplates = await seeder.records('itemTaxTemplate');
 
   const itemIds = new Map<string, string>();
-  for (const item of ITEMS) {
+  for (const [index, item] of ITEMS.entries()) {
     const lines: Record<string, { values: Row }[]> = {
       itemDefaults: [
         {
@@ -901,7 +904,7 @@ async function work(
           isSalesItem: true,
           isPurchaseItem: item.kind === 'goods',
         },
-        { lines },
+        { lines, code: `MH-${String(index + 1).padStart(3, '0')}` },
       ),
     );
   }

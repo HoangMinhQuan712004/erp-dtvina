@@ -31,6 +31,7 @@ import {
   ReadRow,
 } from '#components/record-frame/groups';
 import { DatePicker } from '#components/date-picker';
+import { useRateDateNote } from '#hooks/use-exchange-rate';
 import type {
   CatalogRefs,
   DescribedField,
@@ -55,7 +56,8 @@ import { fieldId } from '../../catalogs/noun.js';
 import { today } from '../invoices/draft.js';
 import { allocateOldestFirst, amountOf, plain, referenceRow } from './calc.js';
 import { DocCurrencyProvider } from '#hooks/doc-currency';
-import { COMPANY_CURRENCY } from '#hooks/use-currencies';
+import { COMPANY_CURRENCY, useCurrencies } from '#hooks/use-currencies';
+import { CurrencyField } from '../../catalogs/currency-field.js';
 import { NumberCell } from '../invoices/number-cell.js';
 import { DocControl } from './doc-control.js';
 import { GainLossBlock } from './gain-loss-block.js';
@@ -166,6 +168,22 @@ export function PaymentFields({
   const openRow = useOpenRowControl();
   // "Cho sửa ngày hạch toán": the date starts as today and is locked until the padlock is opened; a saved draft on another day
   // starts open.
+  const rateOfSide = (
+    currency: string | undefined,
+    value: string | undefined,
+  ) => ({
+    from: editing ? currency : undefined,
+    to: COMPANY_CURRENCY,
+    date: values.postingDate,
+    value,
+    forType: 'paymentEntry',
+  });
+  const sourceRateDate = useRateDateNote(
+    rateOfSide(values.paidFromAccountCurrency, values.sourceExchangeRate),
+  );
+  const targetRateDate = useRateDateNote(
+    rateOfSide(values.paidToAccountCurrency, values.targetExchangeRate),
+  );
   const [unlocked, setUnlocked] = useState(
     () => Boolean(values.postingDate) && values.postingDate !== today(),
   );
@@ -177,6 +195,10 @@ export function PaymentFields({
   const lineFields = (key: string): readonly DescribedField[] =>
     description.lines.find((line) => line.key === key)?.fields ?? [];
   const references = draft.lines.references ?? [];
+  // A company with no foreign currency switched on sees nothing new.
+  const foreignInUse = useCurrencies().list.some(
+    (item) => item.enabled && item.code !== COMPANY_CURRENCY,
+  );
   const deductions = draft.lines.deductions ?? [];
   const taxes = draft.lines.taxes ?? [];
 
@@ -248,10 +270,17 @@ export function PaymentFields({
       ...held,
       ...Object.fromEntries(documents.map((item) => [item.id, item.number])),
     }));
-    engine.commit({
+    const owedIn = documents[0]?.currency || COMPANY_CURRENCY;
+    // Documents in another currency than the payment's set it, and the rates follow.
+    const apply =
+      owedIn === (draft.values.partyCurrency || COMPANY_CURRENCY)
+        ? engine.commit
+        : engine.change;
+    apply({
       ...draft,
       values: {
         ...draft.values,
+        partyCurrency: owedIn,
         paidAmount: plain(amount),
         // As ERPNext: the cost centre asked in "Get Outstanding Invoices" becomes the payment's own.
         ...(costCenter ? { costCenter } : {}),
@@ -348,6 +377,7 @@ export function PaymentFields({
       readonly span?: 1 | 2 | 4;
       readonly trailing?: ReactNode;
       readonly sub?: ReactNode;
+      readonly hint?: ReactNode;
       readonly big?: boolean;
       /** A link's closed box shows this many lines of its name at most: 1 in the band (rule 22). */
       readonly clamp?: 1 | 2 | 3;
@@ -418,6 +448,17 @@ export function PaymentFields({
         relockLabel={t('doc.lock.relock')}
         className={cn(error && 'border-destructive ring-3 ring-destructive/20')}
       />
+    ) : name === 'partyCurrency' ? (
+      <CurrencyField
+        id={id}
+        label={label}
+        value={values.partyCurrency || COMPANY_CURRENCY}
+        onChange={(next) => set(name, next)}
+        invalid={Boolean(error)}
+        describedBy={error ? `${id}-error` : undefined}
+        // The documents already listed say the currency.
+        disabled={locked || references.length > 0}
+      />
     ) : (
       <div
         className={cn(
@@ -453,7 +494,7 @@ export function PaymentFields({
         label={label}
         required={required}
         error={error}
-        hint={name === 'postingDate' ? notes.postingDate : undefined}
+        hint={name === 'postingDate' ? notes.postingDate : options.hint}
         sub={options.sub}
         span={options.span}
         trailing={options.trailing}
@@ -478,6 +519,7 @@ export function PaymentFields({
         from: currency,
         to: COMPANY_CURRENCY,
       }),
+      hint: side === 'source' ? sourceRateDate : targetRateDate,
       error: engine.rateMissing.includes(side)
         ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
         : undefined,
@@ -947,6 +989,9 @@ export function PaymentFields({
       ])}
     >
       {partySide ? cell(partySide, { always: true }) : null}
+      {transfer || !foreignInUse
+        ? null
+        : cell('partyCurrency', { always: true })}
       {cell('modeOfPayment')}
       {cell('costCenter')}
       {transfer ? null : cell('bankAccount')}

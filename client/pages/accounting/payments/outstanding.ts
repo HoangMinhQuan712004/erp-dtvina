@@ -100,6 +100,7 @@ export function useOutstandingLoader(): (input: {
         outstanding: Number(text(record.outstandingAmount) || '0'),
         billNo: text(record.billNo),
         account: text(record.debitTo) || text(record.creditTo),
+        currency: text(record.partyAccountCurrency) || text(record.currency),
         isReturn: record.isReturn === true,
       }));
     },

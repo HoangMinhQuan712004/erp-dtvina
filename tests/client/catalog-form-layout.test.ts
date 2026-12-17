@@ -81,6 +81,8 @@ const BEFORE: Record<string, string[]> = {
     'noOfMonths',
     'noOfMonthsExp',
     'note',
+    // MH0a: the default purchase unit.
+    'purchaseUom',
     'standardPrice',
     'uom',
   ],
@@ -209,6 +211,8 @@ const BEFORE: Record<string, string[]> = {
     'branchCode',
     'code',
     'companyAccount',
+    // The currency of the deposit (docs/design/ngoai-te.md, decision 5).
+    'currency',
     'iban',
     'isCompanyAccount',
     'isCreditCard',
@@ -266,7 +270,8 @@ describe('Làm lại 4 leaves no box out of a catalog form', () => {
       MODE_ACCOUNT_SPEC: 1,
       ITEM_TAXES_SPEC: 4,
       ITEM_TAX_SPEC: 3,
-      PRICE_SPEC: 2,
+      // MH0a added the unit of a price.
+      PRICE_SPEC: 3,
       TERMS_SPEC: 10,
       SALES_TAXES_SPEC: 9,
       PURCHASE_TAXES_SPEC: 11,

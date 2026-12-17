@@ -24,6 +24,7 @@ import { ROUNDING_METHODS } from '../accounting/settings.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
 import { SYSTEM_SETTINGS } from '../providers/features.js';
 import { featuresServiceToken } from '../features/service.js';
+import { PURCHASING_SETTINGS } from '../purchasing/access.js';
 import {
   isSettingGroup,
   NUMBER_FORMATS,
@@ -36,6 +37,7 @@ const SETTINGS = { type: 'settings', id: ACCOUNTING_SETTINGS.id } as const;
 const OWN_ITEM: Partial<Record<SettingGroup, string>> = {
   system: SYSTEM_SETTINGS.id,
   stock: 'stock.settings',
+  buying: PURCHASING_SETTINGS.id,
 };
 const tags = ['Settings'];
 const errors = {
@@ -73,6 +75,17 @@ const INPUTS: Readonly<Record<SettingGroup, z.ZodType>> = {
       suppMasterName: z.enum(['name', 'series']),
       supplierGroup: id,
       buyingPriceList: id,
+      poRequired: z.boolean(),
+      prRequired: z.boolean(),
+      maintainSameRate: z.boolean(),
+      maintainSameRateAction: z.enum(['block', 'warn']),
+      overrideRateRole: z.string().max(64).nullable(),
+      overReceiptAllowance: z.number().min(0).max(100),
+      overBillingAllowance: z.number().min(0).max(100),
+      overReceiptRole: z.string().max(64).nullable(),
+      allowMultipleItems: z.boolean(),
+      autoFillLastRate: z.boolean(),
+      checkSupplierInvoiceUniqueness: z.boolean(),
     })
     .partial()
     .strict(),
@@ -201,7 +214,7 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Save System, Selling, Buying or Stock Settings',
         description:
-          'The fields sent change, the rest stay. A choice must be one of its options and a link must name a record that is on (400 `ACCOUNTING_ERP_SETTINGS_*`). Written to the audit trail. Needs `accounting.settings` update; `system` also takes `erp.systemSettings` update, `stock` also `stock.settings` update.',
+          'The fields sent change, the rest stay. A choice must be one of its options and a link must name a record that is on (400 `ACCOUNTING_ERP_SETTINGS_*`). Written to the audit trail. Needs `accounting.settings` update; `system` also takes `erp.systemSettings` update, `stock` also `stock.settings` update, `buying` also `purchasing.settings` update.',
         operationId: 'updateErpSettings',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),

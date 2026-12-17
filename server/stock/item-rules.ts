@@ -42,6 +42,19 @@ export async function checkStockItem(
       'hasBatchNo',
     );
   if (!id || !before) return;
+  // MH0a: the stock unit is what the ledger counts and what the conversion table converts to (item.py `cant_change`, `stock_uom`).
+  if (before.uom && (merged.uom ?? null) !== before.uom) {
+    const knex = await tx.client<Knex>();
+    if (
+      (await knex('stock_ledger_entries').where({ item_code: id }).first('id')) ||
+      (await knex('item_uoms').where({ document_id: id }).first('id'))
+    )
+      throw stockError(
+        'ACCOUNTING_STOCK_ITEM_LOCKED',
+        'The stock unit of an item that has stock entries or a conversion table does not change.',
+        'uom',
+      );
+  }
   if (Boolean(before.hasBatchNo) !== Boolean(merged.hasBatchNo)) {
     const knex = await tx.client<Knex>();
     if (await knex('stock_ledger_entries').where({ item_code: id }).first('id'))

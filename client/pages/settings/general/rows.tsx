@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 
 import { CatalogPicker } from '#components/catalog-picker';
 import { PickedValue } from '#components/picked-value';
+import { SegmentedButtons } from '#components/segmented-buttons';
+import { Input } from '#components/ui/input';
 import {
   ChoiceSettingRow,
   ReadOnlyValue,
@@ -23,6 +25,7 @@ import {
   type SettingGroupKey,
   type SettingRowDefinition,
 } from './groups.js';
+import { useRoleNames, useTitle } from '../permissions/data.js';
 
 const NONE = '__none__';
 const LIST_CLASS =
@@ -40,6 +43,13 @@ export function useGeneralRows(
   const group = SETTING_GROUPS.find((item) => item.key === key)!;
   const { current, canUpdate, value, set, error } = form;
   const savedBefore = (name: string): string => asText(current?.[name]);
+  const roles = useRoleNames().data?.data;
+  const roleTitle = useTitle();
+  const roleText = (raw: string): string => {
+    if (!raw) return t('generalSettings.unset');
+    const found = roles?.find((role) => role.key === raw);
+    return found ? roleTitle(found.title, found.key) : raw;
+  };
 
   const label = (row: SettingRowDefinition): string =>
     t(`generalSettings.${key}.${row.name}.label`);
@@ -53,9 +63,171 @@ export function useGeneralRows(
   const optionLabel = (row: SettingRowDefinition, option: string): string =>
     t(`generalSettings.${key}.${row.name}.options.${option}.label`);
 
+  /** Two or three short choices side by side. */
+  const segmented = (
+    row: SettingRowDefinition,
+    choices: readonly string[],
+    chosen: string,
+    was: string,
+    onChange: (next: string) => void,
+    changed: boolean,
+  ): ReactElement => {
+    const options = choices.map((option) => ({
+      value: option,
+      label: optionLabel(row, option),
+    }));
+    const textOf = (option: string) =>
+      options.find((item) => item.value === option)?.label ?? option;
+    return (
+      <SettingRow
+        key={row.name}
+        id={row.name}
+        label={label(row)}
+        {...hinted(row)}
+        changed={changed}
+        previous={textOf(was)}
+        error={error(row.name)}
+        control={
+          canUpdate ? (
+            <SegmentedButtons
+              value={chosen}
+              options={options}
+              ariaLabel={label(row)}
+              onChange={onChange}
+              className='justify-self-start'
+            />
+          ) : (
+            <ReadOnlyValue>{textOf(chosen)}</ReadOnlyValue>
+          )
+        }
+      />
+    );
+  };
+  const priceCheck = (values: (name: string) => unknown): string =>
+    values('maintainSameRate') !== true
+      ? 'off'
+      : values('maintainSameRateAction') === 'warn'
+        ? 'warn'
+        : 'block';
+
   const rowFor = (row: SettingRowDefinition): ReactElement => {
     const name = row.name;
     const id = `general-${key}-${name}`;
+    if (row.kind === 'priceCheck')
+      return segmented(
+        row,
+        ['off', 'warn', 'block'],
+        priceCheck(value),
+        priceCheck((field) => current?.[field]),
+        (next) => {
+          set('maintainSameRate', next !== 'off');
+          if (next !== 'off') set('maintainSameRateAction', next);
+        },
+        form.changed('maintainSameRate') ||
+          form.changed('maintainSameRateAction'),
+      );
+    if (row.kind === 'segmented' && row.options)
+      return segmented(
+        row,
+        row.options,
+        asText(value(name)) || row.options[0],
+        savedBefore(name) || row.options[0],
+        (next) => set(name, next),
+        form.changed(name),
+      );
+    if (row.kind === 'percent')
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={id}
+          label={label(row)}
+          {...hinted(row)}
+          changed={form.changed(name)}
+          previous={`${savedBefore(name)}%`}
+          error={error(name)}
+          control={
+            canUpdate ? (
+              <span className='flex items-center gap-2'>
+                <Input
+                  id={id}
+                  type='number'
+                  min={0}
+                  max={100}
+                  inputMode='decimal'
+                  value={asText(value(name))}
+                  onChange={(event) =>
+                    set(
+                      name,
+                      event.target.value === ''
+                        ? ''
+                        : Number(event.target.value),
+                    )
+                  }
+                  aria-invalid={error(name) !== undefined}
+                  className='w-28 text-right tabular-nums pointer-coarse:min-h-11'
+                />
+                <span className='text-muted-foreground'>%</span>
+              </span>
+            ) : (
+              <ReadOnlyValue>{`${asText(value(name))}%`}</ReadOnlyValue>
+            )
+          }
+        />
+      );
+    if (row.kind === 'role') {
+      const chosenRole = asText(value(name));
+      const items = [
+        { value: NONE, label: t('generalSettings.unset') },
+        ...(roles ?? []).map((role) => ({
+          value: role.key,
+          label: roleTitle(role.title, role.key),
+        })),
+      ];
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={id}
+          label={label(row)}
+          {...hinted(row)}
+          changed={form.changed(name)}
+          previous={roleText(savedBefore(name))}
+          error={error(name)}
+          control={
+            canUpdate ? (
+              <Select
+                value={chosenRole || NONE}
+                items={items}
+                onValueChange={(next) => {
+                  if (next) set(name, next === NONE ? null : String(next));
+                }}
+              >
+                <SelectTrigger
+                  id={id}
+                  aria-label={label(row)}
+                  className='w-full pointer-coarse:min-h-11'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent
+                  alignItemWithTrigger={false}
+                  className={LIST_CLASS}
+                >
+                  {items.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <ReadOnlyValue>{roleText(chosenRole)}</ReadOnlyValue>
+            )
+          }
+        />
+      );
+    }
     if (row.kind === 'switch')
       return (
         <SwitchSettingRow

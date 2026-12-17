@@ -110,6 +110,9 @@ describe('the lines a fill makes', () => {
         partyName: 'A',
         account: 'ar',
         outstanding: 100,
+        currency: 'VND',
+        bookValue: 100,
+        exchangeRate: 1,
       },
       {
         id: 'i2',
@@ -119,6 +122,9 @@ describe('the lines a fill makes', () => {
         partyName: 'B',
         account: 'ar',
         outstanding: 50.5,
+        currency: 'VND',
+        bookValue: 50.5,
+        exchangeRate: 1,
       },
     ];
     const sales = writeOffLines(invoices, 'receivable');
@@ -143,6 +149,32 @@ describe('the lines a fill makes', () => {
       debitInAccountCurrency: '100',
     });
     expect(bought[2]?.values.creditInAccountCurrency).toBe('150.5');
+  });
+
+  it('keeps the currency and rate of a foreign debt on its line and balances with its booked value', () => {
+    const lines = writeOffLines(
+      [
+        {
+          id: 'i3',
+          number: 'SI-3',
+          postingDate: '2026-01-03',
+          party: 'c3',
+          partyName: 'C',
+          account: 'ar',
+          outstanding: 60.01,
+          currency: 'USD',
+          bookValue: 1_536_256,
+          exchangeRate: 25_600,
+        },
+      ],
+      'receivable',
+    );
+    expect(lines[0]?.values).toMatchObject({
+      creditInAccountCurrency: '60.01',
+      accountCurrency: 'USD',
+      exchangeRate: '25600',
+    });
+    expect(lines[1]?.values.debitInAccountCurrency).toBe('1536256');
   });
 });
 
@@ -266,7 +298,9 @@ describe('the quick entry box', () => {
   it('says what is missing and makes nothing', async () => {
     const user = userEvent.setup();
     const onCreated = await open();
-    await user.click(await screen.findByRole('button', { name: /^Make draft/u }));
+    await user.click(
+      await screen.findByRole('button', { name: /^Make draft/u }),
+    );
     expect(await screen.findAllByText('Choose an account')).toHaveLength(2);
     expect(screen.getByText('Type an amount greater than 0')).toBeVisible();
     expect(onCreated).not.toHaveBeenCalled();

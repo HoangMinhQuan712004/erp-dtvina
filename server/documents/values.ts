@@ -1,3 +1,5 @@
+import type { UomErrorReason } from '../catalogs/uom-errors.js';
+import type { PurchasingErrorReason } from '../purchasing/errors.js';
 import type { DocumentFieldDefinition } from './registry.js';
 
 /**
@@ -12,6 +14,10 @@ export type DocumentErrorReason =
   | 'ACTION_DENIED'
   | 'GROUP_NOT_EDITABLE'
   | 'FIELD_NOT_ALLOWED'
+  | PurchasingErrorReason
+  | 'PURCHASING_SETUP_INCOMPLETE'
+  | 'PURCHASING_PAYMENT_KIND'
+  | 'PURCHASING_ITEM_TAX_ONE_RATE'
   | 'FIELD_NOT_FILTERABLE'
   | 'INVALID_VALUE'
   | 'NOT_EDITABLE'
@@ -62,6 +68,8 @@ export type DocumentErrorReason =
   // The accounting rules of a type (`server/accounting/rules.ts`): each has a reason of its own, `ACCOUNTING_<NAME>`, whose
   // status is in `ACCOUNTING_ERRORS` (`server/accounting/errors.ts`).
   | `ACCOUNTING_${string}`
+  // Units of measure of an item (server/catalogs/uom-errors.ts).
+  | UomErrorReason
   // Work assignment (phase 10): the source has work of this type and the person is not its assignee or dispatcher.
   | 'WORK_NOT_ASSIGNED';
 

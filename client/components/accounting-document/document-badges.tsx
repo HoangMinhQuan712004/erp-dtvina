@@ -1,5 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 
+import { useFeatureOff } from '#lib/features';
+
 import { InvoiceStatusBadge } from './payment-status';
 import { useLedgerEntries } from './ledger';
 import { PostingStatusBadge } from './posting-status';
@@ -35,8 +37,10 @@ export function AccountingDocumentBadges({
   readonly children?: ReactNode;
 }): ReactElement {
   const status = textOf(record.status);
+  // With Kế toán off the books are kept underneath and nothing of the posting is shown or asked.
+  const booksOff = useFeatureOff('accounting');
   const read = useLedgerEntries(type, recordId, {
-    active: status !== 'draft' && status !== 'returned',
+    active: !booksOff && status !== 'draft' && status !== 'returned',
     version: Date.parse(textOf(record.updatedAt)) || 0,
   });
   return (

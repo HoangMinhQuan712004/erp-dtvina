@@ -306,8 +306,6 @@ export const settings = {
     allowStale: '允许使用过期汇率',
     staleDays: '过期天数',
     exchangeGainLossPostingDate: '汇兑损益记账日期',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
-      '允许多币种发票使用单一往来科目',
     subscriptionGracePeriod: '到期后宽限天数',
     subscriptionCancelAfterGrace: '宽限期过后取消订阅',
     automaticallyProcessDeferredAccountingEntry: '自动入账到期的摊销期间',
@@ -328,8 +326,6 @@ export const settings = {
     allowStale: '开启后，单据取不晚于其日期的最近一条已存汇率，无论多旧。',
     staleDays: '早于此天数的汇率被忽略；若开启外部汇率源，则重新查询。',
     exchangeGainLossPostingDate: '仅适用于普通收付款。',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
-      '允许外币发票记入公司本位币的往来科目。',
     subscriptionGracePeriod:
       '发票逾期超过此天数，订阅变为未付，范围 0 到 365。',
     subscriptionCancelAfterGrace:
@@ -420,7 +416,6 @@ export const search = {
     allowStale: '汇率,过期,外币',
     staleDays: '汇率,过期,天数',
     exchangeGainLossPostingDate: '汇率,损益,记账日期',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '外币,往来科目,应收',
     subscriptionGracePeriod: '订阅, 宽限, 未付, 逾期, 天数',
     subscriptionCancelAfterGrace: '订阅, 自动取消, 宽限, 未付',
     automaticallyProcessDeferredAccountingEntry:

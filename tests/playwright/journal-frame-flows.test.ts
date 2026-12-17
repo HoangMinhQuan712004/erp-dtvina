@@ -76,6 +76,8 @@ async function accountsToUse(page: Page): Promise<[string, string]> {
       !item.isGroup &&
       item.active &&
       item.reportType === 'balanceSheet' &&
+      // An account that must stay on one side refuses the other side of the entry.
+      !item.balanceMustBe &&
       (!item.accountType || item.accountType === 'equity'),
   );
   expect(usable.length).toBeGreaterThan(1);
@@ -279,8 +281,8 @@ test('6 cancel asks first and ends cancelled', async ({ page }) => {
   await page.getByRole('menuitem', { name: /Huỷ/u }).click();
   await page
     .getByRole('alertdialog')
-    // "Huỷ <số>?" (frappe's "Permanently Cancel"): the question, then the red button "Huỷ".
-    .getByRole('button', { name: /^Huỷ$/u })
+    // "Huỷ <số>?" (frappe's "Permanently Cancel"): the question, then the red button "Huỷ chứng từ".
+    .getByRole('button', { name: /^Huỷ chứng từ/u })
     .last()
     .click();
   await expect(page.locator('[data-slot=record-header]')).toContainText(

@@ -587,6 +587,7 @@ export const HEAD_SURFACE = {
     'remarks',
     'bankAccount',
     'partyBankAccount',
+    'partyCurrency',
     'customRemarks',
     'purchaseTaxesAndChargesTemplate',
     'salesTaxesAndChargesTemplate',
