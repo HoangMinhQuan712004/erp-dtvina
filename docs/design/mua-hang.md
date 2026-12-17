@@ -169,8 +169,8 @@ Hoá đơn mua có loại "Bảng kê thu mua": đủ ô của mẫu 02/TNDN (t�
 4. **Cước đã có hoá đơn.** "Lấy từ hoá đơn" lấy dòng dịch vụ của hoá đơn đã xác nhận, ghi Có đúng tài khoản mà hoá đơn đã ghi Nợ ở dòng đó, không ghi
    331 lần hai. Dòng chỉ lấy được phần chưa phân bổ; huỷ hoá đơn khi dòng đã phân bổ thì chặn và nêu số phiếu. Gõ tay và chưa trả tiền thì ghi Có 331
    của người được trả, nên khi đó phải chọn một nhà cung cấp; trả ngay thì ghi Có 111 hoặc 112.
-5. **Thuế nhập khẩu** ghi Có 3333 và giữ số tờ khai. Phiếu nhận hoặc hoá đơn đã có dòng thuế nhập khẩu, hoặc tờ khai đã nằm ở phiếu phân bổ khác, thì
-   chặn và chỉ ra chứng từ đó. Gõ theo từng mặt hàng vì mỗi mặt hàng một thuế suất.
+5. **Thuế nhập khẩu** chỉ làm ở hoá đơn nhập khẩu, cùng tờ khai và thuế GTGT ([nhap-khau.md](nhap-khau.md)). Phiếu phân bổ của lô nhập khẩu chỉ có phí hải quan, vận
+   chuyển và nhắc thuế đã nằm ở hoá đơn nào.
 6. **Chia theo số lượng** chỉ mở khi mọi dòng quy được về cùng một đơn vị (tấn và kg thì được). Không được thì nút khoá kèm lý do.
 7. **Vào từ đâu.** Trình đơn trái có thêm "Chi phí mua hàng" dưới "Hoá đơn mua hàng", là một mục bật tắt được; danh sách theo mẫu danh sách chung. Trả
    hàng nằm trong danh sách phiếu nhận và hoá đơn, lọc bằng "Loại".

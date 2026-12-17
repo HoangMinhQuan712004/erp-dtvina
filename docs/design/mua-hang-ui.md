@@ -194,8 +194,7 @@ là bao nhiêu. Chọn "Gõ tay" thì cột "Thêm chi phí" thành ô nhập.
 
 - `nhap`: hàng còn nguyên trong kho.
 - `hang-da-ban`: hai cột tách phần vào hàng còn trong kho (439.200 đ) và phần vào giá vốn hàng đã xuất (1.190.800 đ).
-- `nhap-khau`: thuế nhập khẩu có cột riêng, gõ theo từng mặt hàng trên tờ khai vì mỗi mặt hàng một thuế suất; chi phí còn lại mới chia. Thuế
-  giá trị gia tăng khâu nhập khẩu được khấu trừ nên không vào đây.
+- `nhap-khau`: chỉ phí hải quan và vận chuyển. Thuế nhập khẩu đã nằm trong giá nhập từ hoá đơn nhập khẩu, màn chỉ ra hoá đơn đó.
 - `duyet`: chỉ đọc.
 - `tren-phieu` (ở `phieu-nhan.html`): bấm "Thêm tiền vận chuyển, bốc xếp" dưới bảng hàng của phiếu nhận. Thủ kho gõ khoản chi, không thấy giá
   hàng sau khi chia. Liên kết này cũng được thêm vào trạng thái `nhap` đã duyệt.
