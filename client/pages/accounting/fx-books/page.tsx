@@ -70,6 +70,16 @@ function useFxScreen() {
   return { filters, update, clear };
 }
 
+/** The print target of each form (`server/print/fx-book-data.ts`). */
+const FX_PRINT: Readonly<
+  Record<string, 'tt99.s32dn' | 'tt99.s33dn' | 'tt133.s13dnn' | 'tt133.s14dnn'>
+> = {
+  'S32-DN': 'tt99.s32dn',
+  'S33-DN': 'tt99.s33dn',
+  'S13-DNN': 'tt133.s13dnn',
+  'S14-DNN': 'tt133.s14dnn',
+};
+
 function FxBooksPage({ kind }: { readonly kind: FxBookKind }): ReactElement {
   const { t } = useTranslation();
   const { filters, update, clear } = useFxScreen();
@@ -93,11 +103,30 @@ function FxBooksPage({ kind }: { readonly kind: FxBookKind }): ReactElement {
     filters.book,
   );
   const answer = read.pages[0];
+  // "In theo mẫu" in the ⋯ menu beside "In" and "Xuất": the form of the company's circular decides the template (the server names
+  // it in the answer, `form.code`).
+  const printKey = answer ? FX_PRINT[answer.form.code] : undefined;
   const exporter = useReportExport(
     kind === 'party' ? 'foreignPartyBook' : 'foreignPaymentBook',
     read.status === 'ready' ? body : null,
     title,
-    { refresh: read.retry },
+    {
+      refresh: read.retry,
+      ...(printKey
+        ? {
+            template: {
+              title,
+              target: {
+                kind: 'report' as const,
+                report: printKey,
+                filters: body,
+                fileName: answer?.form.code ?? title,
+                title,
+              },
+            },
+          }
+        : {}),
+    },
   );
 
   const currencyOptions = [

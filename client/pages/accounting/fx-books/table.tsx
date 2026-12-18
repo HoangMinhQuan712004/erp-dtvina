@@ -201,7 +201,7 @@ export function FxBookTable({
               t('fxBooks.col.discountDate'),
               (line) =>
                 line.discountDate ? format.date(line.discountDate) : null,
-              { minWidth: 108, fitWidth: 112 },
+              { minWidth: 184, fitWidth: 190 },
             ),
           ]
         : []),

@@ -59,10 +59,18 @@ const BY_ROUTE: Readonly<Record<string, string>> = {
   salesInvoicesNew: DRAWER_WIDTH.invoice,
   purchaseInvoicesRecord: DRAWER_WIDTH.invoice,
   purchaseInvoicesNew: DRAWER_WIDTH.invoice,
+  materialRequestsRecord: DRAWER_WIDTH.invoice,
+  materialRequestsNew: DRAWER_WIDTH.invoice,
+  purchasingRfqsRecord: DRAWER_WIDTH.invoice,
+  purchasingRfqsNew: DRAWER_WIDTH.invoice,
+  purchasingQuotationsRecord: DRAWER_WIDTH.invoice,
+  purchasingQuotationsNew: DRAWER_WIDTH.invoice,
   purchaseOrdersRecord: DRAWER_WIDTH.invoice,
   purchaseOrdersNew: DRAWER_WIDTH.invoice,
   purchaseReceiptsRecord: DRAWER_WIDTH.invoice,
   purchaseReceiptsNew: DRAWER_WIDTH.invoice,
+  purchasingLandedRecord: DRAWER_WIDTH.invoice,
+  purchasingLandedNew: DRAWER_WIDTH.invoice,
 };
 
 /** Widths pages configured in this session, for routes not listed above, such as a document type's record drawer. */

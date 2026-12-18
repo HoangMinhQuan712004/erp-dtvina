@@ -60,6 +60,11 @@ export interface DocumentFrameProps {
   readonly bar?: ReactNode;
   readonly className?: string;
   readonly totalsWide?: boolean;
+  /**
+   * `after` stands in the right column under the totals instead of under the lines, as a record page draws its own two:
+   * a new record then has the saved one's layout. Narrow, the totals come before the lines and `after` follows them.
+   */
+  readonly afterAside?: boolean;
   /** Nothing ever stands beside the lines (a goods receipt being written shows no money): the lines take the whole width. */
   readonly noSide?: boolean;
   /**
@@ -116,6 +121,7 @@ function InlineDocumentFrame({
   className,
   totalsWide = false,
   noSide = false,
+  afterAside = false,
 }: DocumentFrameProps): ReactElement {
   const { t } = useTranslation();
   const people = useRecordPeople();
@@ -151,6 +157,10 @@ function InlineDocumentFrame({
             is bounded: the whole page scrolls as one, and the bar sticks to the scroller's foot. */}
       <div className='flex min-h-0 flex-1 flex-col px-3 py-3 @min-[40rem]/doc:px-6 @min-[40rem]/doc:py-5 @min-[64rem]/doc:pb-0'>
         {strip}
+        {/* With `after` aside the head spans both columns, as above a record page's tabs. */}
+        {afterAside && top ? (
+          <div className='mb-[22px] min-w-0'>{top}</div>
+        ) : null}
         <div
           data-slot='document-body'
           className={cn(
@@ -169,9 +179,18 @@ function InlineDocumentFrame({
             aria-label={t('doc.scrollMain')}
             className='contents @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:flex @min-[64rem]/doc:min-w-0 @min-[64rem]/doc:flex-col @min-[64rem]/doc:gap-y-[22px] @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5'
           >
-            {top ? <div className='min-w-0'>{top}</div> : null}
-            {lines ? <div className='min-w-0'>{lines}</div> : null}
-            {after ? (
+            {top && !afterAside ? <div className='min-w-0'>{top}</div> : null}
+            {lines ? (
+              <div
+                className={cn(
+                  'min-w-0',
+                  afterAside && 'order-2 @min-[64rem]/doc:order-none',
+                )}
+              >
+                {lines}
+              </div>
+            ) : null}
+            {after && !afterAside ? (
               <div className='order-2 grid min-w-0 content-start gap-3 @min-[64rem]/doc:order-none'>
                 {after}
               </div>
@@ -186,10 +205,23 @@ function InlineDocumentFrame({
               'order-1 min-w-0 w-full justify-self-end @min-[64rem]/doc:order-none @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:sticky @min-[64rem]/doc:top-(--record-sticky-height,0px) @min-[64rem]/doc:max-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] @min-[64rem]/doc:self-start @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',
               !totalsWide && 'max-w-[24rem]',
               !totals && !people && 'hidden @min-[64rem]/doc:block',
+              afterAside && 'contents @min-[64rem]/doc:block',
             )}
           >
-            {totals}
-            {people}
+            {afterAside ? (
+              <>
+                <div className='order-1 min-w-0'>{totals}</div>
+                <div className='order-3 grid min-w-0 content-start gap-[22px] @min-[64rem]/doc:mt-[22px]'>
+                  {after}
+                  {people}
+                </div>
+              </>
+            ) : (
+              <>
+                {totals}
+                {people}
+              </>
+            )}
           </div>
         </div>
       </div>

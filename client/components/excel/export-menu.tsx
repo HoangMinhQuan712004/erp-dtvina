@@ -79,6 +79,8 @@ export function ExcelExportMenu({
     ...(query.sort?.length ? { sort: query.sort } : {}),
     ...(query.q ? { q: query.q } : {}),
     columns: query.columns,
+    // The words of the choices (`<field>=<value>`) go with the columns, so a cell says them and not the code.
+    ...(query.titles ? { titles: query.titles } : {}),
     typeTitle,
     locale: i18n.language,
   };

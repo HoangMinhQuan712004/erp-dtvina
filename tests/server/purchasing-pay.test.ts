@@ -106,6 +106,14 @@ for (const off of [false, true])
       operationKey(),
     );
     expect(ahead.status).toBe('approved');
+    // The payment's own note names the order by its number, never by its id.
+    const note = String(
+      (await rowOf(app, 'paymentEntries', String(ahead.id))).remarks,
+    );
+    expect(note).toContain(
+      String((await rowOf(app, 'purchaseOrders', order)).number),
+    );
+    expect(note).not.toContain(order);
     expect(await entries(app, String(ahead.id))).toEqual([
       '111 C 300000',
       '331 D 300000',

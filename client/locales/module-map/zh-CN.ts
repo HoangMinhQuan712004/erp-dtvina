@@ -9,6 +9,8 @@ export const moduleMap = {
   process: {
     title: '流程',
     steps: {
+      quotation: '报价',
+      compare: '比价',
       runSubscriptions: '运行订阅',
       receive: '收款',
       pay: '付款',
@@ -25,6 +27,7 @@ export const moduleMap = {
       bank: '银行',
       subscriptionToCash: '从订阅到收款',
       orderToPayment: '从订单到付款',
+      beforeOrder: '下单之前',
       itemToDocuments: '物料的去向',
       stockFlow: '入库、出库与库存',
       stockCatalog: '库存的基础资料',
@@ -60,13 +63,13 @@ export const moduleMap = {
     repair: '账簿修复工具',
   },
   entries: {
+    quotes: '询价与比价',
     autoEmail: '邮件发送报表',
     exchangeRates: '汇率',
     fxSource: '自动获取汇率',
     loadChart: '载入科目表',
     submissionQueue: '提交队列',
     accountingSettings: '会计设置',
-    purchaseReturns: '采购退货',
     salesReturns: '销售退货',
     collections: '应收收款',
     supplierLedger: '供应商往来明细账',

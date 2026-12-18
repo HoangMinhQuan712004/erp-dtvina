@@ -110,6 +110,9 @@ async function addresses(
 const lines = (record: DocumentRecord): Row[] =>
   ((record.lines ?? {}) as Record<string, Row[]>).items ?? [];
 
+export const isReturn = (record: DocumentRecord): boolean =>
+  record.isReturn === true || record.isReturn === 1;
+
 /** `08:30:00` as `08:30`; nothing for anything else. */
 const clock = (value: unknown): string => {
   const match = /^(\d{1,2}):(\d{2})/u.exec(text(value));
@@ -421,6 +424,71 @@ export async function purchaseReceiptPrint(
 }
 
 /** The `d.vt` block of a stock voucher's print. */
+/**
+ * A return to the supplier on Mẫu số 02 - VT, from a goods receipt or an invoice with the return flag: the goods that leave
+ * again, written as positive figures at the value of the return. A person without the price fields gets the price and
+ * amount places empty.
+ */
+export async function returnPrint(
+  connection: DatabaseConnection,
+  typeKey: string,
+  record: DocumentRecord,
+  refs: DocumentRefs,
+  language: PrintLanguage,
+): Promise<Record<string, unknown>> {
+  // An invoice's row without a line of the returned invoice takes no goods back.
+  const rows = lines(record).filter(
+    (row) =>
+      num(row.qty) < 0 &&
+      (typeKey !== 'purchaseInvoice' || text(row.returnAgainstItem)),
+  );
+  const ids = unique(rows.map((row) => text(row.warehouse)));
+  const places = await addresses(connection, ids);
+  const accounts = await voucherAccounts(connection, typeKey, text(record.id));
+  const prices = rows.every((row) => row.baseNetAmount !== undefined);
+  let total = 0;
+  const printed = rows.map((row, index) => {
+    const qty = Math.abs(num(row.qty));
+    const amount = Math.abs(num(row.baseNetAmount));
+    total += amount;
+    const item = label(refs, 'item', row.itemCode);
+    return {
+      no: index + 1,
+      code: item.code,
+      name: text(row.itemName) || item.name,
+      uom: label(refs, 'uom', row.uom || row.stockUom).name,
+      documentQtyText: '',
+      qtyText: qtyText(qty),
+      rateText: prices ? rateText(amount / qty) : '',
+      amountText: prices ? moneyText(amount) : '',
+    };
+  });
+  total = round(total);
+  const priced = prices && rows.length > 0;
+  return {
+    debit: accounts.debit.join(', '),
+    credit: accounts.credit.join(', '),
+    receiver: text(record.collectedBy),
+    receiverPlace:
+      text(record.supplierName) ||
+      label(refs, 'supplier', record.supplier).name,
+    warehouse: unique(
+      rows.map((row) => label(refs, 'warehouse', row.warehouse).name),
+    ).join(', '),
+    warehouseAddress: ids
+      .map((id) => places.get(id) ?? '')
+      .filter(Boolean)
+      .join('; '),
+    reason: [
+      'Trả lại hàng cho người bán',
+      ...unique(rows.map((row) => text(row.returnReason))),
+    ].join(', '),
+    rows: printed,
+    totalText: priced ? moneyText(total) : '',
+    totalWords: priced ? wordsText(total, 'VND', language) : '',
+  };
+}
+
 export async function stockPrint(
   connection: DatabaseConnection,
   typeKey: string,
@@ -430,16 +498,23 @@ export async function stockPrint(
 ): Promise<Record<string, unknown>> {
   return {
     vt:
-      typeKey === 'purchaseReceipt'
-        ? {
-            ...(await purchaseReceiptPrint(connection, record, refs, language)),
-            ...(await inspectionPrint(connection, record, refs)),
-          }
-        : typeKey === 'stockEntry'
-          ? await entryPrint(connection, record, refs, language)
-          : text(record.purpose) === 'openingStock'
-            ? await openingPrint(record, refs)
-            : await countPrint(connection, record, refs, language),
+      typeKey === 'purchaseReceipt' && isReturn(record)
+        ? await returnPrint(connection, typeKey, record, refs, language)
+        : typeKey === 'purchaseReceipt'
+          ? {
+              ...(await purchaseReceiptPrint(
+                connection,
+                record,
+                refs,
+                language,
+              )),
+              ...(await inspectionPrint(connection, record, refs)),
+            }
+          : typeKey === 'stockEntry'
+            ? await entryPrint(connection, record, refs, language)
+            : text(record.purpose) === 'openingStock'
+              ? await openingPrint(record, refs)
+              : await countPrint(connection, record, refs, language),
   };
 }
 
@@ -462,7 +537,12 @@ export function stockTags(typeKey: string) {
     tag('warehouse', 'Kho thành phẩm'),
     tag('warehouseAddress', '12 Nguyễn Huệ, Quận 1'),
   ];
-  if (typeKey === 'stockEntry' || typeKey === 'purchaseReceipt')
+  // A purchase invoice reads `d.vt` when it is a return (Mẫu số 02 - VT).
+  if (
+    typeKey === 'stockEntry' ||
+    typeKey === 'purchaseReceipt' ||
+    typeKey === 'purchaseInvoice'
+  )
     return [
       // 03 - VT, the record of inspection of a goods receipt.
       ...(typeKey === 'purchaseReceipt'
@@ -497,6 +577,9 @@ export function stockTags(typeKey: string) {
       tag('credit', '331'),
       ...place,
       tag('reason', 'Xuất kho bán hàng'),
+      // Who takes returned goods back, on 02 - VT of a purchase return.
+      tag('receiver', 'Đỗ Văn Tài'),
+      tag('receiverPlace', 'Công ty TNHH Thép Việt'),
       tag('totalText', '1.250.000'),
       tag('totalWords', 'Một triệu hai trăm năm mươi nghìn đồng chẵn'),
       row('no', '1'),

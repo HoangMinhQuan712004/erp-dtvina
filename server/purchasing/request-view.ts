@@ -52,13 +52,15 @@ export interface Named {
 export interface RequestPermissions {
   readonly order: boolean;
   readonly entry: boolean;
+  /** Create on the request for quotation. */
+  readonly rfq: boolean;
 }
 
 export interface ViewDeps {
   readonly userName: (id: string) => Promise<string | undefined>;
-  /** Kho and "Đặt hàng trước khi nhận" switched off change what can be made. */
+  /** Kho, "Đặt hàng trước khi nhận" and "Hỏi và so sánh giá" switched off change what can be made. */
   readonly closed: (tx: DatabaseConnection) => Promise<{
-    has(key: 'stock' | 'purchaseOrdering'): boolean;
+    has(key: 'stock' | 'purchaseOrdering' | 'quotations'): boolean;
   }>;
 }
 
@@ -92,6 +94,20 @@ export interface RequestAction {
   readonly reason: LockReason | null;
   /** How many documents it would make. */
   readonly count: number;
+}
+
+function ordersFor(lines: readonly Row[]): number {
+  const seen = new Map<string, number>();
+  const orders = new Set<string>();
+  for (const line of lines) {
+    const supplier = text(line.supplier);
+    if (!supplier) continue;
+    const pair = `${supplier}|${String(line.itemCode)}`;
+    const at = seen.get(pair) ?? 0;
+    seen.set(pair, at + 1);
+    orders.add(`${supplier}|${at}`);
+  }
+  return orders.size;
 }
 
 export async function requestView(
@@ -191,6 +207,30 @@ export async function requestView(
       status: taking.status,
     });
 
+  const quoting = purpose === 'purchase' && !closed.has('quotations');
+  if (quoting)
+    for (const row of await tx.query
+      .selectFrom('requestForQuotationItems')
+      .innerJoin(
+        'requestForQuotations',
+        'requestForQuotations.id',
+        'requestForQuotationItems.documentId',
+      )
+      .select([
+        'requestForQuotations.id as id',
+        'requestForQuotations.number as number',
+        'requestForQuotations.status as status',
+      ])
+      .where('requestForQuotationItems.materialRequest', '=', id)
+      .where('requestForQuotations.status', '!=', 'cancelled')
+      .execute<Row>())
+      documents.set(String(row.id), {
+        type: 'requestForQuotation',
+        id: String(row.id),
+        number: text(row.number),
+        status: String(row.status),
+      });
+
   const status = String(header.status);
   const openStatus = OPEN_REQUEST_STATES.includes(status);
   const remaining = lines.filter(
@@ -247,15 +287,18 @@ export async function requestView(
       total: lines.length,
     },
     anyReceived: lines.some((line) => numberOf(line.receivedQty) > 0),
+    viaTransit: takings.some((taking) => taking.viaTransit),
     lines: rows,
     documents: [...documents.values()],
     actions: {
       createOrders: action(
         purpose === 'purchase' && !closed.has('purchaseOrdering'),
         may.order,
-        new Set(remaining.map((line) => text(line.supplier) ?? line.id)).size,
+        // The orders the button makes: of the lines with a supplier, one a supplier, a second when an item comes twice.
+        ordersFor(remaining),
         unsupplied.length === remaining.length ? 'noSupplier' : null,
       ),
+      createRfq: action(quoting, may.rfq, 1, null),
       createEntry: action(
         purpose !== 'purchase' && !closed.has('stock'),
         may.entry,
@@ -282,7 +325,8 @@ const inTab = (row: Row, tab: RequestTab): boolean => {
   if (tab === 'draft') return status === 'draft' || status === 'returned';
   if (!OPEN_REQUEST_STATES.includes(status)) return false;
   const ordered = numberOf(row.progressOrdered);
-  if (tab === 'toOrder') return ordered < 100;
+  // Only a purchase is ordered; a transfer or an issue has no order to place.
+  if (tab === 'toOrder') return row.purpose === 'purchase' && ordered < 100;
   return ordered > 0 && numberOf(row.progressReceived) < ordered;
 };
 
@@ -397,6 +441,7 @@ export async function requestAttention(
       .selectFrom('materialRequests')
       .select(['id', 'scheduleDate'])
       .where('status', 'in', OPEN_REQUEST_STATES)
+      .where('purpose', '=', 'purchase')
       .where('progressOrdered', '<', 100)
       .execute<Row>()
   ).filter((row) => visible === true || visible.has(String(row.id)));

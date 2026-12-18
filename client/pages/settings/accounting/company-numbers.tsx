@@ -134,7 +134,9 @@ export function NumberRowField({
         }))
       : ['bankers', 'commercial'].map((option) => ({
           value: option,
-          label: t(`generalSettings.system.roundingMethod.options.${option}.label`),
+          label: t(
+            `generalSettings.system.roundingMethod.options.${option}.label`,
+          ),
         }));
   const raw = asText(form.value(name));
   const shown =

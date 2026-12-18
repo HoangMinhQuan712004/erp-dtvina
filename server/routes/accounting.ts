@@ -128,7 +128,8 @@ const CompanyInput = z
     depreciationCostCenter: account,
     seriesForDepreciationEntry: text(64),
     defaultFinanceBook: account,
-    // K2u-b: the stock accounts and warehouses of the company (Thiết lập kho); the inventory method is not here, it changes by command.
+    // K2u-b: the stock accounts and warehouses of the company (Thiết lập kho); the inventory method is chosen once at setup: it saves until the stock ledger has a row, then 400 ACCOUNTING_STOCK_METHOD_LOCKED.
+    inventoryAccountingMethod: z.enum(['perpetual', 'periodic']),
     defaultInventoryAccount: account,
     stockAdjustmentAccount: account,
     enableItemWiseInventoryAccount: z.boolean(),

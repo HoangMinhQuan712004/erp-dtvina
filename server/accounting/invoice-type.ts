@@ -1,4 +1,5 @@
 import type {
+  DocumentFieldGroup,
   DocumentType,
   DocumentTypeDefinition,
 } from '../documents/registry.js';
@@ -38,6 +39,16 @@ import { flag, text } from './records.js';
  * ledger voucher subtype tells them apart. No approval flow is declared: the shared one ends at Đã duyệt, which posts.
  */
 
+/**
+ * The seller's identity number of a bảng kê thu mua is personal data: a person with no grant on the group `identity` reads
+ * it in no API, Excel, audit row or print (dot-4 3.1). The supplier's own `idNumber` is in a group of the same key.
+ */
+const IDENTITY_GROUP: DocumentFieldGroup = {
+  key: 'identity',
+  title: 'purchasingDocs.groups.identity',
+  fields: ['sellerIdNumber'],
+};
+
 const LINE_TITLES = {
   items: 'accounting.invoice.lines.items',
   taxes: 'accounting.invoice.lines.taxes',
@@ -53,6 +64,7 @@ function invoiceType(
     readonly items: DocumentTypeDefinition['fields'];
     readonly taxes: DocumentTypeDefinition['fields'];
     readonly advances: DocumentTypeDefinition['fields'];
+    readonly groups?: readonly DocumentFieldGroup[];
   },
 ): DocumentType {
   const sales = spec.kind === 'sales';
@@ -71,6 +83,7 @@ function invoiceType(
     // B11: the dimensions and the project, on the head and on each line table of the invoice.
     // B12: the tax category the tax rules read (hoa-don.md 1.1 and 1.7, stage 2).
     fields: { ...parts.header, ...taxCategoryField(), ...dimensionFields() },
+    ...(parts.groups ? { fieldGroups: parts.groups } : {}),
     lines: [
       {
         key: 'items',
@@ -151,6 +164,7 @@ export function invoiceTypes(): Record<InvoiceSpec['type'], DocumentType> {
       items: PURCHASE_ITEM_FIELDS,
       taxes: PURCHASE_TAX_FIELDS,
       advances: PURCHASE_ADVANCE_FIELDS,
+      groups: [IDENTITY_GROUP],
     }),
   };
   return made;

@@ -486,6 +486,18 @@ export const CARRIED: readonly string[] = [
   'awaitingQty',
   'taxShares',
   'stockSpread',
+  // Returns to a supplier: a return of goods opens its own screen (`purchasing/return/`), which draws what a person reads of
+  // these; the invoice form never does.
+  'returnDocumentNo',
+  'collectedBy',
+  'adjustmentBy',
+  'adjustmentReceivedDate',
+  'offsetAmount',
+  'returnBooking',
+  'returnLostVat',
+  'returnAgainstItem',
+  'returnReason',
+  'returnShares',
 ];
 
 /** A `base…` copy of an amount (`baseTotal`, `baseRate`). */

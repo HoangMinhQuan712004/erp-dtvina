@@ -12,6 +12,7 @@ import {
   type PayableEntry,
   type Visible,
 } from './payables.js';
+import { owedReturns } from './return-list.js';
 import type { Row } from './shared.js';
 
 /**
@@ -25,7 +26,8 @@ export interface AttentionItem {
     | 'dueThisWeek'
     | 'lateOrders'
     | 'unbilledReceipts'
-    | 'awaitingAdjustment';
+    | 'awaitingAdjustment'
+    | 'supplierOwes';
   readonly count: number;
   /** Company currency; null where the person sees no price. */
   readonly amount: number | null;
@@ -35,7 +37,12 @@ export interface AttentionItem {
   readonly supplier: string | null;
   readonly number: string | null;
   readonly list: {
-    readonly type: 'purchaseInvoice' | 'purchaseOrder' | 'purchaseReceipt';
+    /** `purchaseReturn` is the returns list on its "Người bán nợ lại" tab; it takes no filter. */
+    readonly type:
+      | 'purchaseInvoice'
+      | 'purchaseOrder'
+      | 'purchaseReceipt'
+      | 'purchaseReturn';
     readonly filter: readonly DocumentFilterCondition[];
   };
 }
@@ -47,6 +54,8 @@ export interface HomeAccess {
   readonly receipts: boolean;
   readonly orderPrices: boolean;
   readonly receiptPrices: boolean;
+  /** "Trả hàng" is on and the person sees invoice prices. */
+  readonly returns: boolean;
 }
 
 export async function homeAttention(
@@ -191,6 +200,24 @@ export async function homeAttention(
         },
       });
     }
+  }
+  // Money suppliers owe back for goods returned: the returns of the tab "Người bán nợ lại" of the returns list.
+  if (access.invoices && access.returns) {
+    const back = await owedReturns(connection, access.visible);
+    if (back.length)
+      out.push({
+        key: 'supplierOwes',
+        count: new Set(back.map((one) => one.supplier)).size,
+        amount: roundTo(
+          back.reduce((total, one) => total + one.base, 0),
+          places,
+        ),
+        days: null,
+        date: null,
+        supplier: null,
+        number: null,
+        list: { type: 'purchaseReturn', filter: [] },
+      });
   }
   return out;
 }

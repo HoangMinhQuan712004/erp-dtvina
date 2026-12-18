@@ -143,6 +143,7 @@ export function DocControl({
         invalid={invalid}
         describedBy={describedBy}
         bare={bare}
+        placeholder={placeholder}
         className={className}
         {...(clamp ? { clamp } : {})}
       />

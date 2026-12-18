@@ -7,6 +7,7 @@ import { useSettled } from '../shared-hooks.js';
 import {
   allocationsOf,
   amountOfRows,
+  creditsTotal,
   plainNumber,
   toNumber,
   type PayForm,
@@ -28,6 +29,7 @@ export function emptyForm(date: string): PayForm {
     discount: '',
     invoices: {},
     orders: {},
+    credits: {},
     referenceNo: '',
     referenceDate: '',
     payeeName: '',
@@ -122,7 +124,7 @@ export function usePayData(
         ? {
             supplier: form.supplier,
             currency,
-            allocations: allocationsOf(form),
+            allocations: allocationsOf(form, open.invoices),
             ...(form.source ? { source: form.source } : {}),
             ...(form.date ? { date: form.date } : {}),
             ...(toNumber(form.discount) > 0
@@ -176,7 +178,7 @@ export function usePayData(
   const invoicesOf = (result: PayPreview): Record<string, string> =>
     Object.fromEntries(
       result.allocations
-        .filter((one) => one.type === 'purchaseInvoice')
+        .filter((one) => one.type !== 'purchaseOrder')
         .map((one) => [one.id, plainNumber(one.amount)]),
     );
 
@@ -221,7 +223,8 @@ export function usePayData(
       const rate = held.exchangeRate ? toNumber(held.exchangeRate) : 0;
       const owed =
         (rate > 0 ? toNumber(amount) / rate : toNumber(amount)) +
-        toNumber(held.discount);
+        toNumber(held.discount) +
+        creditsTotal(held);
       spread({ amount: Math.round(owed * 100) / 100 }, (result, now) => ({
         ...now,
         invoices: invoicesOf(result),

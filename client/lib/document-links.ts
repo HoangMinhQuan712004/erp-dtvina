@@ -71,6 +71,27 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     record: 'salesInvoicesRecord',
   },
   {
+    type: 'materialRequest',
+    title: 'purchasingScreens.request.new',
+    list: 'materialRequests',
+    create: 'materialRequestsNew',
+    record: 'materialRequestsRecord',
+  },
+  {
+    type: 'requestForQuotation',
+    title: 'purchasingQuotes.rfq.new',
+    list: 'purchasingRfqs',
+    create: 'purchasingRfqsNew',
+    record: 'purchasingRfqsRecord',
+  },
+  {
+    type: 'supplierQuotation',
+    title: 'purchasingQuotes.quotation.new',
+    list: 'purchasingQuotations',
+    create: 'purchasingQuotationsNew',
+    record: 'purchasingQuotationsRecord',
+  },
+  {
     type: 'purchaseOrder',
     title: 'purchasingScreens.order.new',
     list: 'purchaseOrders',
@@ -83,6 +104,13 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     list: 'purchaseReceipts',
     create: 'purchaseReceiptsNew',
     record: 'purchaseReceiptsRecord',
+  },
+  {
+    type: 'landedCostVoucher',
+    title: 'purchasingLanded.make',
+    list: 'purchasingLanded',
+    create: 'purchasingLandedNew',
+    record: 'purchasingLandedRecord',
   },
   {
     type: 'purchaseInvoice',

@@ -53,6 +53,7 @@ import {
 import type { CatalogPlace } from './modules.js';
 import {
   ITEM_DEFAULTS_SPEC,
+  ITEM_REORDERS_SPEC,
   ITEM_TAX_SPEC,
   ITEM_TAXES_SPEC,
   ITEM_UOMS_SPEC,
@@ -149,6 +150,8 @@ export interface CatalogParts {
   readonly liveEdit?: boolean;
   /** The record's drawer is as wide as a voucher's. */
   readonly wide?: boolean;
+  /** `Actions` are the record's main steps: they stand after "…", outermost. */
+  readonly actionsLast?: boolean;
   /** The fields the side column has a box for: the form beside it leaves them out. A hook, called like `useSummary`. */
   readonly useSideFields?: (
     bundle: RecordPageBundle | undefined,
@@ -211,6 +214,7 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
       uoms: ITEM_UOMS_SPEC,
       itemDefaults: ITEM_DEFAULTS_SPEC,
       taxes: ITEM_TAXES_SPEC,
+      itemReorders: ITEM_REORDERS_SPEC,
     }),
   },
   itemGroup: {
@@ -232,6 +236,7 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     liveEdit: true,
     wide: true,
     Actions: SupplierActions,
+    actionsLast: true,
     useSummary: useSupplierSummary,
     useHead: useSupplierHead,
   },

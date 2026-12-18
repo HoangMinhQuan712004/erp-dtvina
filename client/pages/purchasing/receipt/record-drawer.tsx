@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PackageCheck, ReceiptText } from 'lucide-react';
+import { PackageCheck, ReceiptText, Undo2 } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -8,7 +8,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -20,12 +20,15 @@ import {
   withoutRecordTab,
   type RecordPageBundle,
 } from '#components/record-page/model';
-import { AssignmentsBlock } from '#components/record-page/record-assignments';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import type { SubmitGate } from '#components/approval/submit-actions';
+import {
+  useSubmitStep,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useIsMobile } from '#hooks/use-mobile';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -50,7 +53,8 @@ import { useStockLedgerRows } from '../../stock/ledger-rows.js';
 import { StockLedgerTab } from '../../stock/ledger-tab.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { ORDER_KEY, RECEIPT_KEY, RECEIPT_PATH } from '../config.js';
-import { PurchaseLinksTab } from '../links-tab.js';
+import { PurchaseLinksTab, useReturnsOf } from '../links-tab.js';
+import { isGoodsReturn, newReturnPath, returnPath } from '../return/model.js';
 import {
   editedCells,
   numberOf,
@@ -59,6 +63,11 @@ import {
   relatedDocuments,
 } from '../model.js';
 import { ShownChip } from '../shared.js';
+import {
+  hasReceiptCharges,
+  ReceiptCharges,
+} from '../landed/receipt-charges.js';
+import { useLandedMenuItems } from '../landed/entry.js';
 import { OrderLink, ReceiptFields } from './fields.js';
 import { ReturnDialog, type HeldLine } from './return-dialog.js';
 
@@ -106,6 +115,7 @@ function ReturnHistory({
 
 function InfoTab({
   page,
+  gate,
   description,
   edits,
   onEdit,
@@ -113,12 +123,20 @@ function InfoTab({
   onReturn,
 }: {
   readonly page: RecordPageContextValue;
+  readonly gate: SubmitGate;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
   readonly recordId: string;
   readonly onReturn?: () => void;
 }): ReactElement {
+  const phone = useIsMobile();
+  const step = useSubmitStep({
+    type: RECEIPT_KEY,
+    recordId: recordId,
+    gate,
+    onChanged: page.reload,
+  });
   const { t } = useTranslation();
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
@@ -210,7 +228,6 @@ function InfoTab({
           },
         ]),
   ];
-  const creator = page.bundle.refs?.users?.[textOf(record.createdById)];
   const returnedWhat = (lineId: string, qty: number): string => {
     const lines = (
       record.lines as Record<string, Record<string, unknown>[]> | undefined
@@ -235,18 +252,19 @@ function InfoTab({
         status={status}
         facts={facts}
         onReturn={onReturn}
-        below={
-          <>
-            {creator ? (
-              <div className='flex min-h-8 items-center justify-between gap-3 text-13'>
-                <span className='text-muted-foreground'>
-                  {t('purchasingScreens.receipt.receiver')}
-                </span>
-                <span>{creator}</span>
-              </div>
-            ) : null}
-            <AssignmentsBlock placement='row' />
-          </>
+        charges={
+          hasReceiptCharges(description) ? (
+            <ReceiptCharges
+              draft={draft}
+              onChange={page.editable && status === 'draft' ? edit : undefined}
+              problems={page.errors}
+              idPrefix='purchase-receipt'
+              recordId={recordId}
+              supplierName={(id) =>
+                String(page.bundle.refs?.catalogs?.supplier?.[id]?.name ?? '')
+              }
+            />
+          ) : undefined
         }
         returned={
           status !== 'draft' && returns?.length ? (
@@ -260,6 +278,14 @@ function InfoTab({
                 busy: page.saving,
                 edited: editedCells(kept?.base ?? stored, draft),
                 pageSaves: true,
+                send:
+                  phone && step?.canSubmit
+                    ? {
+                        label: step.label,
+                        disabled: step.busy,
+                        onSelect: step.send,
+                      }
+                    : undefined,
                 onDiscard: () => {
                   onEdit(undefined);
                   page.replaceErrors({});
@@ -284,6 +310,7 @@ function BundleReport({
 }
 
 function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
+  const returnsOf = useReturnsOf(id);
   // The right the server asks of a correction after approval.
   const maySubmit = useDocumentCan(RECEIPT_KEY, 'submit').can;
   const { t } = useTranslation();
@@ -295,12 +322,17 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
   );
   const description = useVisibleDescription(RECEIPT_KEY, described.data?.data);
   const noAccounting = useFeatureOff('accounting');
+  const noReturns = useFeatureOff('purchaseReturns');
+  const landedItems = useLandedMenuItems(RECEIPT_KEY, id);
+  const mayReturn = useDocumentCan(RECEIPT_KEY, 'create').can;
   const listTo = `${RECEIPT_PATH}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const uoms = useCatalogRows('uom');
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
+  // A person without the price group gets no grandTotal and the books refuse them: no Bút toán tab then.
+  const unpriced = bundle ? bundle.record.grandTotal === undefined : false;
   const [returning, setReturning] = useState(false);
   const canBill = useDocumentCan('purchaseInvoice', 'create').can;
   const navigate = useNavigate();
@@ -397,6 +429,10 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
   const canReturn =
     maySubmit && ['approved', 'active', 'completed'].includes(status);
 
+  // A return has its own screen under "Trả lại hàng mua".
+  if (!noReturns && bundle && isGoodsReturn(bundle.record))
+    return <Navigate to={`${returnPath(RECEIPT_KEY, id)}${search}`} replace />;
+
   return (
     <>
       <DocumentRecordDrawer
@@ -428,6 +464,22 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
         ]}
         comments
         createItems={() => []}
+        menuItems={({ record }) => [
+          ...(!noReturns &&
+          mayReturn &&
+          record.isReturn !== true &&
+          ['approved', 'active', 'completed'].includes(textOf(record.status))
+            ? [
+                {
+                  key: 'returnGoods',
+                  label: t('purchasingReturns.make'),
+                  icon: Undo2,
+                  onSelect: () => void navigate(newReturnPath(RECEIPT_KEY, id)),
+                },
+              ]
+            : []),
+          ...(record.isReturn !== true ? landedItems : []),
+        ]}
         fieldLabel={(name) => {
           const field = description
             ? formFields(description).find((item) => item.name === name)
@@ -454,6 +506,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
               return (
                 <InfoTab
                   page={page}
+                  gate={gate}
                   description={description}
                   edits={edits}
                   onEdit={setEdits}
@@ -484,7 +537,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
           {
             value: 'ledger',
             label: t('accountingDocument.ledger.tab'),
-            hidden: noAccounting,
+            hidden: noAccounting || unpriced,
             content: (page) => (
               <LedgerTab
                 type={RECEIPT_KEY}
@@ -498,7 +551,9 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
           {
             value: 'links',
             label: t('purchasingScreens.links.tab'),
-            count: bundle ? relatedDocuments(bundle).length : undefined,
+            count: bundle
+              ? relatedDocuments(bundle).length + returnsOf.length
+              : undefined,
             content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
           },
         ]}
@@ -523,6 +578,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
           ) : null
         }
         submitGate={gate}
+        submitInBarOnPhone
         headerPrintLabel={
           status && status !== 'draft' && status !== 'cancelled'
             ? t('purchasingScreens.receipt.print')
@@ -530,7 +586,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
         }
         fillActionsOnPhone
         frame='document'
-        {...(noAccounting ? {} : { ledgerType: RECEIPT_KEY })}
+        {...(noAccounting || unpriced ? {} : { ledgerType: RECEIPT_KEY })}
         dirtyCount={
           description && edits ? editedCells(edits.base, edits.draft) : 0
         }

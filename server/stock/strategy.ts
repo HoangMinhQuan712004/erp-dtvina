@@ -155,6 +155,8 @@ export const movingAverage: ValuationStrategy = {
         rate = newQty
           ? (prev.qty * prev.rate + actual * entry.outgoingRate) / newQty
           : entry.outgoingRate;
+        // A dearer issue never leaves the rest below nothing: it takes at most the value there is.
+        if (rate < 0) rate = 0;
       }
     } else {
       if (prev.qty >= 0 && entry.outgoingRate) rate = entry.outgoingRate;

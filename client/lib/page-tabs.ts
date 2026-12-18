@@ -42,6 +42,15 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
     ],
   },
   {
+    // "Hỏi và so sánh giá" (docs/design/mua-hang-ui.md): the requests for quotation and the quotations they get.
+    key: 'quotes',
+    title: 'pageTabs.quotes.title',
+    tabs: [
+      { page: 'purchasingRfqs', title: 'pageTabs.quotes.rfq' },
+      { page: 'purchasingQuotations', title: 'pageTabs.quotes.quotation' },
+    ],
+  },
+  {
     key: 'inbox',
     title: 'pageTabs.inbox.title',
     tabs: [

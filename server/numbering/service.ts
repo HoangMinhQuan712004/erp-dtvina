@@ -92,6 +92,11 @@ export interface NumberingSeries {
   readonly used: boolean;
 }
 
+export type ReservedNumbers = (
+  tx: DatabaseConnection,
+  number: string,
+) => Promise<boolean>;
+
 export type NumberingErrorReason =
   | 'NUMBERING_TYPE_NOT_FOUND'
   | 'NUMBERING_SERIES_NOT_FOUND'
@@ -242,6 +247,45 @@ export function conditionsHold(
 
 export class NumberingService {
   private readonly cache = new Map<string, CachedType>();
+  private readonly reserved = new Map<string, ReservedNumbers>();
+
+  /**
+   * Numbers of a type that are held outside its records (a payment slip made by a confirmation is no payment entry).
+   * A typed number is refused when `holds` says so, and both sides take the type's lock first. Returns the removal.
+   */
+  useReserved(typeKey: string, holds: ReservedNumbers): () => void {
+    this.reserved.set(typeKey, holds);
+    return () => {
+      if (this.reserved.get(typeKey) === holds) this.reserved.delete(typeKey);
+    };
+  }
+
+  /**
+   * One row every writer of a type's reserved or typed numbers writes first, so the one that comes second sees what the
+   * first has committed.
+   */
+  private async lockNumbers(
+    tx: DatabaseConnection,
+    typeKey: string,
+  ): Promise<void> {
+    const knex = await tx.client<Knex>();
+    await knex('numbering_settings')
+      .insert({ type: typeKey, manual_used: false, updated_at: new Date() })
+      .onConflict('type')
+      .merge(['updated_at']);
+  }
+
+  /**
+   * As `issue`, for a number that is kept outside the type's records: under the type's lock, and past every number a
+   * record or another holder already has.
+   */
+  async issueReserved(
+    tx: DatabaseConnection,
+    plan: NumberingPlan,
+  ): Promise<{ number: string; seriesId: string }> {
+    await this.lockNumbers(tx, plan.type.key);
+    return this.issue(tx, { ...plan, checkFree: true });
+  }
 
   constructor(
     private readonly database: DatabaseManager,
@@ -269,11 +313,17 @@ export class NumberingService {
     return setting ?? type.kind === 'catalog';
   }
 
-  /** The type's patterns and settings, with the default pattern created the first time; outside any transaction. */
-  private async load(type: DocumentType): Promise<CachedType> {
+  /**
+   * The type's patterns and settings, with the default pattern created the first time; outside any transaction, or, when
+   * `inside` is the caller's transaction, read through it and not kept (it may roll back).
+   */
+  private async load(
+    type: DocumentType,
+    inside?: DatabaseConnection,
+  ): Promise<CachedType> {
     const cached = this.cache.get(type.key);
     if (cached && Date.now() - cached.at < CACHE_MS) return cached;
-    const connection = this.database.connection();
+    const connection = inside ?? this.database.connection();
     let rows = await connection.query
       .selectFrom(NUMBERING_TABLES.series)
       .selectAll()
@@ -322,7 +372,7 @@ export class NumberingService {
           : asBoolean(settings.manualNumber),
       manualUsed: asBoolean(settings?.manualUsed),
     };
-    this.cache.set(type.key, loaded);
+    if (!inside) this.cache.set(type.key, loaded);
     return loaded;
   }
 
@@ -354,9 +404,11 @@ export class NumberingService {
   async plan(
     typeKey: string,
     values: Readonly<Record<string, unknown>>,
+    /** Given when the number is needed inside a transaction already open (a payment slip made by a confirmation). */
+    inside?: DatabaseConnection,
   ): Promise<NumberingPlan> {
     const type = this.type(typeKey);
-    const state = await this.load(type);
+    const state = await this.load(type, inside);
     const series = state.series.find(
       (item) => item.active && conditionsHold(item.conditions, values),
     );
@@ -462,7 +514,8 @@ export class NumberingService {
         .select('key')
         .where({ type: type.key, number })
         .limit(1);
-      return rows.length > 0;
+      if (rows.length > 0) return true;
+      return (await this.reserved.get(type.key)?.(tx, number)) ?? false;
     }
     // A catalog's table: its metadata is read here instead of by the insert that follows.
     const row = await tx.query
@@ -588,6 +641,7 @@ export class NumberingService {
     field: string,
   ): Promise<void> {
     const type = this.type(typeKey);
+    if (this.reserved.has(type.key)) await this.lockNumbers(tx, type.key);
     if (await this.taken(tx, type, number))
       throw new NumberingError(
         'NUMBER_TAKEN',

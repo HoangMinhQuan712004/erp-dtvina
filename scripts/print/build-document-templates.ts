@@ -62,6 +62,7 @@ import {
   table,
   type Cell,
 } from './office.js';
+import { materialRequestType } from '../../server/purchasing/request-types.js';
 import { pageHead } from './page-head.js';
 import { lookup, sheet, translated, usedOutsideSheet, word, wordsOf } from './words.js';
 import viVN from '../../client/locales/vi-VN.js';
@@ -89,6 +90,10 @@ const SPECS: readonly Spec[] = [
         (type) => type.key === PURCHASE_ORDER,
       )!,
     erp: 'buying/doctype/purchase_order',
+  },
+  {
+    create: () => materialRequestType(noopStep),
+    erp: 'stock/doctype/material_request',
   },
   { create: () => createDunningType(noop), erp: 'accounts/doctype/dunning' },
   { create: () => createPaymentRequestType(noop), erp: 'accounts/doctype/payment_request' },

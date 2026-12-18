@@ -7,6 +7,7 @@ import { dateText, flag, text } from '../accounting/records.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { lockEntries } from '../process/progress.js';
+import { draftingAdjustment } from './invoice-chain.js';
 import { APPROVED } from './capture.js';
 import { parseList, type TaxShare } from './invoice-goods.js';
 import { writeInvoiceReceived } from './invoiced.js';
@@ -159,57 +160,59 @@ export async function createAdjustment(
     .orderBy('sort')
     .execute<Row>();
   const places = precisionOf(text(invoice.currency) ?? 'VND');
-  const created = await documents.create(caller, 'purchaseInvoice', {
-    values: {
-      supplier: String(invoice.supplier),
-      isReturn: true,
-      returnAgainst: id,
-      updateOutstandingForSelf: false,
-      updateStock: false,
-      currency: text(invoice.currency),
-      conversionRate: numberOf(invoice.conversionRate),
-      creditTo: text(invoice.creditTo),
-      postingDate: input.postingDate ?? today(),
-      setPostingTime: true,
-      billNo: input.billNo ?? null,
-      billDate: input.billDate ?? null,
-    },
-    lines: {
-      items: open.map((row) => ({
-        values: {
-          itemCode: text(row.itemCode),
-          itemName: text(row.itemName),
-          uom: text(row.uom),
-          conversionFactor: numberOf(row.conversionFactor) || 1,
-          qty: -numberOf(row.missingQty),
-          rate: numberOf(row.netRate),
-          expenseAccount: text(row.expenseAccount),
-          costCenter: text(row.costCenter),
-          itemTaxTemplate: text(row.itemTaxTemplate),
-          purchaseInvoiceItem: String(row.id),
-          purchaseOrder: text(row.purchaseOrder),
-          purchaseOrderItem: text(row.purchaseOrderItem),
-        },
-      })),
-      taxes: taxes.map((row) => ({
-        values: {
-          chargeType: text(row.chargeType),
-          accountHead: text(row.accountHead),
-          description: text(row.description),
-          category: text(row.category),
-          addDeductTax: text(row.addDeductTax),
-          includedInPrintRate: flag(row.includedInPrintRate),
-          rowId: row.rowId ?? null,
-          costCenter: text(row.costCenter),
-          ...(row.chargeType === 'actual'
-            ? {
-                taxAmount: roundTo(-numberOf(row.taxAmount) * share, places),
-              }
-            : { rate: numberOf(row.rate) }),
-        },
-      })),
-    },
-  });
+  const created = await draftingAdjustment.run(true, () =>
+    documents.create(caller, 'purchaseInvoice', {
+      values: {
+        supplier: String(invoice.supplier),
+        isReturn: true,
+        returnAgainst: id,
+        updateOutstandingForSelf: false,
+        updateStock: false,
+        currency: text(invoice.currency),
+        conversionRate: numberOf(invoice.conversionRate),
+        creditTo: text(invoice.creditTo),
+        postingDate: input.postingDate ?? today(),
+        setPostingTime: true,
+        billNo: input.billNo ?? null,
+        billDate: input.billDate ?? null,
+      },
+      lines: {
+        items: open.map((row) => ({
+          values: {
+            itemCode: text(row.itemCode),
+            itemName: text(row.itemName),
+            uom: text(row.uom),
+            conversionFactor: numberOf(row.conversionFactor) || 1,
+            qty: -numberOf(row.missingQty),
+            rate: numberOf(row.netRate),
+            expenseAccount: text(row.expenseAccount),
+            costCenter: text(row.costCenter),
+            itemTaxTemplate: text(row.itemTaxTemplate),
+            purchaseInvoiceItem: String(row.id),
+            purchaseOrder: text(row.purchaseOrder),
+            purchaseOrderItem: text(row.purchaseOrderItem),
+          },
+        })),
+        taxes: taxes.map((row) => ({
+          values: {
+            chargeType: text(row.chargeType),
+            accountHead: text(row.accountHead),
+            description: text(row.description),
+            category: text(row.category),
+            addDeductTax: text(row.addDeductTax),
+            includedInPrintRate: flag(row.includedInPrintRate),
+            rowId: row.rowId ?? null,
+            costCenter: text(row.costCenter),
+            ...(row.chargeType === 'actual'
+              ? {
+                  taxAmount: roundTo(-numberOf(row.taxAmount) * share, places),
+                }
+              : { rate: numberOf(row.rate) }),
+          },
+        })),
+      },
+    }),
+  );
   const adjustment = String(created.id);
   await connection.query
     .updateTable('purchaseInvoices')

@@ -130,14 +130,14 @@ export function ProcessDiagram({
                 }}
               >
                 {lane.steps.map(
-                  ({ page, label, col, row, alone, periodic, id }) => {
+                  ({ page, label, icon, col, row, alone, periodic, id }) => {
                     const { route } = page;
                     const title = route.navigation?.title ?? '';
                     const name = t(title, {
                       ns: route.packageName,
                       defaultValue: title,
                     });
-                    const Icon = route.navigation?.icon;
+                    const Icon = icon ?? route.navigation?.icon;
                     const cell: CSSProperties = {
                       gridColumn: col + 1,
                       gridRow: row + 1,

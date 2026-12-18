@@ -7,8 +7,10 @@ import {
   useState,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { Send } from 'lucide-react';
 
 import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 
@@ -17,6 +19,7 @@ import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
+import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { AmendNote } from '#components/amend-note';
 import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
@@ -46,10 +49,16 @@ import {
   withPseudo,
   type InvoiceForm,
 } from './draft.js';
+import { useBuyingListLock } from '../../purchasing/invoice/buying-list-model.js';
 import { useInvoiceSettings } from './engine.js';
 import { editedCells, landingOf, rebase } from './edited.js';
 import { InvoiceForm as InvoiceFormView } from './form.js';
-import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
+import {
+  INVOICE_KINDS,
+  checkConfigOf,
+  itemsSpec,
+  type InvoiceKind,
+} from './kinds.js';
 
 interface Created {
   readonly id: string;
@@ -60,10 +69,13 @@ function CreateHead({
   kind,
   eyebrow,
   title,
+  action,
 }: {
   readonly kind: InvoiceKind;
   readonly eyebrow: string;
   readonly title: string;
+  /** "Xác nhận" / "Gửi duyệt" of a purchase invoice not saved yet. */
+  readonly action?: ReactNode;
 }): ReactElement {
   const controls = useDrawerHeadControls();
   const tone = catalogModule(kind.module).tone;
@@ -77,6 +89,7 @@ function CreateHead({
           {title}
         </h2>
       </div>
+      {action}
       {controls?.end}
     </header>
   );
@@ -136,7 +149,10 @@ function CreateForm({
       : undefined;
   // A purchase invoice that names no receipt brings the goods in itself, into the company's warehouse (mua-hang-ui.md 3).
   const buying = useListData<{
-    data: { company: { defaultWarehouse?: string | null } };
+    data: {
+      company: { defaultWarehouse?: string | null };
+      submitLabel?: 'submit' | 'confirm';
+    };
   }>('purchasing/formSettings', { active: kind.key === 'purchase' });
   const direct =
     kind.key === 'purchase' &&
@@ -175,6 +191,27 @@ function CreateForm({
       : undefined;
   // Sửa đổi: the form opens on the copy of the cancelled invoice and saves nothing until it is saved (form.js amend_doc).
   const amend = useAmendDraft(kind.type);
+  const firstLine = itemsSpec(kind).newLine;
+  // A new purchase opens on one empty row, ready for its item.
+  const opened =
+    fresh && direct
+      ? {
+          ...fresh,
+          lines: {
+            ...fresh.lines,
+            items: [
+              {
+                key: 'first',
+                values: {
+                  ...(typeof firstLine === 'function'
+                    ? firstLine([], fresh.values)
+                    : firstLine),
+                },
+              },
+            ],
+          },
+        }
+      : fresh;
   const amended =
     description && amend.draft
       ? withPseudo(draftOf(description, amend.draft.record))
@@ -185,15 +222,20 @@ function CreateForm({
       ? fromOriginal
       : fromAsset
         ? withCard
-        : fresh;
+        : opened;
   // What the form worked out or brought in on its own (the figures, the due date, the customer's details, an item's price)
   // moves the baseline too, so only what the person typed counts as "đã sửa".
   const [brought, setBrought] = useState<CatalogDraft>();
   const initial = brought ?? start;
   const draft = typed ?? initial;
+  // A buying list the person may not make: the head button stays shut too (the form's own bar is shut by the same hook).
+  const listLocked = useBuyingListLock(
+    kind.key === 'purchase' && draft?.values.purchaseKind === 'buyingList',
+  ).locked;
 
   const edited = draft && initial ? editedCells(initial, draft) : 0;
   const dirty = typed !== undefined && edited > 0;
+  const step = useSubmission();
   const submitRef = useRef<() => Promise<void>>(async () => undefined);
   const leave = usePageLeave(
     dirty && !busy,
@@ -220,7 +262,8 @@ function CreateForm({
     );
   }
 
-  async function submit(): Promise<void> {
+  /** `confirm`: after saving, the draft is sent on; a refusal leaves the person on the saved draft. */
+  async function submit(confirm = false): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
@@ -281,18 +324,79 @@ function CreateForm({
     announceDataChange({ scopes: [`documents/${kind.type}`] });
     savedRef.current = true;
     leave.allow();
-    toaster.show({
-      type: 'success',
-      title: t(`${kind.copy}.created`, { number: created.number ?? '' }),
-    });
+    if (!confirm || !(await send(created.id)))
+      toaster.show({
+        type: 'success',
+        title: t(`${kind.copy}.created`, { number: created.number ?? '' }),
+      });
     await navigate(landingOf(listPath, created.id, search), {
       replace: true,
     });
   }
 
+  async function send(id: string): Promise<boolean> {
+    const record = `documents/${kind.type}/records/${encodeURIComponent(id)}`;
+    try {
+      const { data } = await api.request<{
+        data: { version: number; submitLabel: 'submit' | 'confirm' };
+      }>({ path: `${record}/process` });
+      const path = `${record}/transitions/submit`;
+      const json = { expectVersion: data.version };
+      await step.run({ path, body: json }, (key, signal) =>
+        api
+          .request({
+            path,
+            method: 'POST',
+            json,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      announceDataChange({ scopes: [`documents/${kind.type}`] });
+      toaster.show({
+        type: 'success',
+        title: t(
+          data.submitLabel === 'confirm'
+            ? 'approval.submit.confirmed'
+            : 'approval.submit.submitted',
+        ),
+      });
+      return true;
+    } catch (error) {
+      settleSubmission(step, error);
+      const reason = (error as { reason?: string } | null)?.reason;
+      toaster.show({
+        type: 'error',
+        title: reason
+          ? t(`docs.errors.${reason}`, {
+              defaultValue: t('approval.submit.failed'),
+            })
+          : t('approval.submit.failed'),
+      });
+      return false;
+    }
+  }
+
   useEffect(() => {
-    submitRef.current = submit;
+    submitRef.current = () => submit();
   });
+
+  // With a mouse, a new direct purchase starts in the item of its one row (`sua-mh2d-1.md` A). Not under a finger: the
+  // keyboard would cover the head.
+  const shownDraft = Boolean(description && draft && ready);
+  useEffect(() => {
+    if (!shownDraft || !direct) return;
+    if (!window.matchMedia?.('(pointer: fine)').matches) return;
+    const timer = window.setTimeout(() => {
+      rootRef.current
+        ?.querySelector<HTMLElement>(
+          '[data-slot="doc-lines"] [role="combobox"]',
+        )
+        ?.focus();
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [shownDraft, direct]);
 
   // No `<form>` (the overlay would count it as unsaved after saving); Ctrl+Enter saves, Enter in a cell moves down.
   function onKeyDown(event: KeyboardEvent): void {
@@ -320,7 +424,28 @@ function CreateForm({
         data-slot='invoice-create-drawer'
       >
         {leave.dialog}
-        <CreateHead kind={kind} eyebrow={t(`${kind.copy}.new`)} title={title} />
+        <CreateHead
+          kind={kind}
+          eyebrow={t(`${kind.copy}.new`)}
+          title={title}
+          action={
+            kind.key === 'purchase' && buying.data && draft ? (
+              <Button
+                type='button'
+                className='pointer-coarse:min-h-11'
+                disabled={busy || listLocked}
+                onClick={() => void submit(true)}
+              >
+                <Send aria-hidden />
+                {t(
+                  buying.data.data.submitLabel === 'submit'
+                    ? 'approval.submit.submit'
+                    : 'approval.submit.confirm',
+                )}
+              </Button>
+            ) : null
+          }
+        />
         <AmendNote draft={amend.draft} />
         <fieldset
           ref={rootRef}
@@ -354,9 +479,16 @@ function CreateForm({
               }
               save={{
                 primary: {
-                  label: t(`${kind.copy}.save`),
+                  label:
+                    kind.key === 'purchase'
+                      ? t('purchasingScreens.saveDraft')
+                      : t(`${kind.copy}.save`),
                   onSelect: () => void submit(),
                   shortcut: 'Ctrl S',
+                  // The head holds the one bold button of a purchase invoice.
+                  ...(kind.key === 'purchase'
+                    ? { variant: 'outline' as const }
+                    : {}),
                 },
                 busy,
                 edited,

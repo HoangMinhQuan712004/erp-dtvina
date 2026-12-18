@@ -36,7 +36,7 @@ export const errors = {
   ACCOUNTING_STOCK_METHOD_UNSUPPORTED:
     'Phương pháp tính giá này chưa được hỗ trợ.',
   ACCOUNTING_STOCK_METHOD_LOCKED:
-    'Đã có phát sinh kho thì không đổi được phương pháp tính giá.',
+    'Đã có số liệu kho nên không đổi được',
   ACCOUNTING_STOCK_ITEM_LOCKED:
     'Mặt hàng đã có phát sinh kho thì không đổi được trường này.',
   ACCOUNTING_STOCK_REPOST_PENDING:
@@ -59,9 +59,6 @@ export const errors = {
   ACCOUNTING_STOCK_PERIOD_RATE: 'Không tính được giá của kỳ.',
   ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
     'Chỉ chốt giá cuối kỳ cho doanh nghiệp hạch toán hàng tồn kho theo kê khai thường xuyên.',
-  ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: 'Việc đổi phương pháp không hợp lệ.',
-  ACCOUNTING_STOCK_METHOD_CHANGE_USED:
-    'Từ ngày đó đã có phiếu kho nên không đổi phương pháp từ ngày này được.',
   ACCOUNTING_STOCK_ENTRY_TYPE:
     'Loại phiếu kho thiếu hoặc không dùng được cho phiếu này.',
   ACCOUNTING_STOCK_ENTRY_WAREHOUSE:
@@ -126,7 +123,6 @@ export const permissions = {
   stockValuationPeriods: 'Chốt giá cuối kỳ',
   stockRetailMargins: 'Tỷ lệ chênh lệch giá bán lẻ',
   stockStandardCosts: 'Chi phí chuẩn và giá hạch toán',
-  stockMethodChange: 'Đổi phương pháp tính giá',
 };
 
 export const catalogFields = {

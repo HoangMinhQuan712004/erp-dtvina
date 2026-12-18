@@ -7,21 +7,104 @@ import type { TagInfo } from './dto.js';
  */
 
 /** Tags every print has, whatever the target. */
+/**
+ * The one supplier a file of Yêu cầu báo giá is addressed to. It is not a field of the request, which names several:
+ * sending (server/purchasing/rfq-send.ts) puts one in for each file, and a print from the record leaves the lines out.
+ */
+export const RFQ_SUPPLIER_TAGS: readonly TagInfo[] = [
+  {
+    tag: '{d.vendor.name}',
+    kind: 'text',
+    titleKey: null,
+    example: 'Công ty TNHH Đông Á',
+  },
+  {
+    tag: '{d.vendor.contactPerson}',
+    kind: 'text',
+    titleKey: null,
+    example: 'Trần Thị Bình',
+  },
+  {
+    tag: '{d.vendor.address}',
+    kind: 'text',
+    titleKey: null,
+    example: '5 Lê Lợi, Đà Nẵng',
+  },
+  {
+    tag: '{d.vendor.phone}',
+    kind: 'text',
+    titleKey: null,
+    example: '0236 382 0000',
+  },
+  {
+    tag: '{d.vendor.email}',
+    kind: 'text',
+    titleKey: null,
+    example: 'baogia@donga.vn',
+  },
+  {
+    tag: '{d.vendor.taxId}',
+    kind: 'text',
+    titleKey: null,
+    example: '0401234567',
+  },
+];
+
 export const COMMON_TAGS: readonly TagInfo[] = [
-  { tag: '{d.company.name}', kind: 'text', titleKey: null, example: 'Công ty TNHH Ánh Dương' },
-  { tag: '{d.company.taxId}', kind: 'text', titleKey: null, example: '0312345678' },
-  { tag: '{d.company.address}', kind: 'text', titleKey: null, example: '12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh' },
-  { tag: '{d.company.phone}', kind: 'text', titleKey: null, example: '028 3822 0000' },
-  { tag: '{d.company.email}', kind: 'text', titleKey: null, example: 'ketoan@anhduong.vn' },
-  { tag: '{d.company.website}', kind: 'text', titleKey: null, example: 'www.anhduong.vn' },
+  {
+    tag: '{d.company.name}',
+    kind: 'text',
+    titleKey: null,
+    example: 'Công ty TNHH Ánh Dương',
+  },
+  {
+    tag: '{d.company.taxId}',
+    kind: 'text',
+    titleKey: null,
+    example: '0312345678',
+  },
+  {
+    tag: '{d.company.address}',
+    kind: 'text',
+    titleKey: null,
+    example: '12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',
+  },
+  {
+    tag: '{d.company.phone}',
+    kind: 'text',
+    titleKey: null,
+    example: '028 3822 0000',
+  },
+  {
+    tag: '{d.company.email}',
+    kind: 'text',
+    titleKey: null,
+    example: 'ketoan@anhduong.vn',
+  },
+  {
+    tag: '{d.company.website}',
+    kind: 'text',
+    titleKey: null,
+    example: 'www.anhduong.vn',
+  },
   { tag: '{d.letterhead}', kind: 'boolean', titleKey: null, example: 'true' },
   // The picture at the head of a document's page: its letter head's picture, else the company logo; empty when there is none.
   { tag: '{d.letterHeadImage}', kind: 'text', titleKey: null, example: '' },
-  { tag: '{d.printedAt}', kind: 'date', titleKey: null, example: '29/11/2026 14:05' },
+  {
+    tag: '{d.printedAt}',
+    kind: 'date',
+    titleKey: null,
+    example: '29/11/2026 14:05',
+  },
   { tag: '{d.printedAtDay}', kind: 'text', titleKey: null, example: '29' },
   { tag: '{d.printedAtMonth}', kind: 'text', titleKey: null, example: '11' },
   { tag: '{d.printedAtYear}', kind: 'text', titleKey: null, example: '2026' },
-  { tag: '{d.printedBy}', kind: 'text', titleKey: null, example: 'Nguyễn Văn An' },
+  {
+    tag: '{d.printedBy}',
+    kind: 'text',
+    titleKey: null,
+    example: 'Nguyễn Văn An',
+  },
 ];
 
 /** `{d.items[i+1].qty:formatN}` as `items[i].qty`: the path the data has, without the repeat marker and formatters. */

@@ -8,6 +8,7 @@ import type { Knex } from 'knex';
 
 import { numberOf, precisionOf } from '../posting-math.js';
 import { parseAgeingRange } from '../settings.js';
+import { chargeVoucherNumbers, holdsCharges } from '../charge-debts.js';
 import { cachedResult } from './result-cache.js';
 import {
   GL,
@@ -547,8 +548,11 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
       for (const row of found) returns.add(str(row.id));
     }
   }
+  // A receipt books the debt of its typed buying costs under `buyingCharge`: that line is the debt's own.
   const selfOf = (entry: Entry) =>
-    entry.voucherType === entry.againstType &&
+    (entry.voucherType === entry.againstType ||
+      (entry.voucherType === 'purchaseReceipt' &&
+        entry.againstType === 'buyingCharge')) &&
     entry.voucherNo === entry.againstNo;
   const byTarget = new Map<string, Entry[]>();
   for (const entry of entries) {
@@ -944,6 +948,14 @@ async function buildDetailRows(
     for (const row of found)
       if (row.number) numbers.set(str(row.voucher_no), str(row.number));
   }
+  if (withNumbers && plan.partyType === 'supplier')
+    for (const [id, number] of await chargeVoucherNumbers(
+      ctx.knex,
+      vouchers
+        .filter((voucher) => holdsCharges(voucher.voucherType))
+        .map((voucher) => voucher.voucherNo),
+    ))
+      numbers.set(id, number);
   const bills = new Map<
     string,
     { billNo: string | null; billDate: string | null }

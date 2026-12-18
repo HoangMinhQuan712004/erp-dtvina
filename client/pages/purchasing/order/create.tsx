@@ -10,6 +10,8 @@ import { useVisibleDescription } from '#lib/visible-type';
 import { today } from '../../accounting/invoices/draft.js';
 import { ORDER_KEY, ORDER_PATH } from '../config.js';
 import { PurchaseCreateDrawer } from '../create-drawer.js';
+import { requestSources } from '../request/model.js';
+import { TakeRequests } from '../request/take.js';
 import { usePurchaseDefaults } from '../shared-hooks.js';
 import { OrderFields } from './fields.js';
 
@@ -32,6 +34,10 @@ export function OrderCreatePage(): ReactElement {
       eyebrow={t('purchasingScreens.order.kind')}
       title={t('purchasingScreens.order.newTitle')}
       description={description}
+      body={(made, draft) => {
+        const sources = requestSources(draft);
+        return sources.length ? { ...made, sources } : made;
+      }}
       initial={{
         transactionDate: day,
         currency: defaults.companyCurrency,
@@ -48,6 +54,9 @@ export function OrderCreatePage(): ReactElement {
           idPrefix='purchase-order-new'
           status='draft'
           bar={form.bar}
+          addExtra={
+            <TakeRequests draft={form.draft} onChange={form.onChange} />
+          }
         />
       )}
     </PurchaseCreateDrawer>

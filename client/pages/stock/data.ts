@@ -114,27 +114,6 @@ export interface StandardCost {
   readonly note: string | null;
 }
 
-export interface MethodChange {
-  readonly id: string;
-  readonly scope: 'item' | 'company' | 'companyValuation';
-  readonly itemCode: string | null;
-  readonly effectiveDate: string;
-  readonly fromMethod: string | null;
-  readonly toMethod: string;
-  /** Set for a day to come: it waits and takes effect on that day. */
-  readonly pending?: boolean;
-}
-
-export interface MethodDates {
-  readonly changes: readonly MethodChange[];
-  readonly dates: readonly {
-    readonly id: string | null;
-    readonly startDate: string;
-    readonly endDate: string | null;
-    readonly future?: boolean;
-  }[];
-}
-
 export interface AccountSource {
   readonly id: string;
   readonly number: string | null;

@@ -50,12 +50,9 @@ function read(api: ReturnType<typeof useApiClient>): Promise<Currencies> {
     api.request<{ data: { items: Raw[] } }>({
       path: 'documents/currency/records?limit=200',
     }),
-    api
-      .request<{ data: Raw }>({ path: 'accounting/company' })
-      .catch(() => undefined),
     readErpSettings(api, 'system'),
   ])
-    .then(([records, company, system]) => ({
+    .then(([records, system]) => ({
       list: records.data.items
         .map((row): CurrencyInfo => ({
           code: text(row.name),
@@ -80,7 +77,7 @@ function read(api: ReturnType<typeof useApiClient>): Promise<Currencies> {
           enabled: row.active !== false,
         }))
         .sort((a, b) => a.code.localeCompare(b.code)),
-      base: text(company?.data?.defaultCurrency, COMPANY_CURRENCY),
+      base: text(system.companyCurrency, COMPANY_CURRENCY),
     }))
     .catch(() => {
       cached = undefined;

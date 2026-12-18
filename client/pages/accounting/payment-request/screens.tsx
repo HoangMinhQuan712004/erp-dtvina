@@ -87,4 +87,8 @@ export const REQUEST_SCREEN = screenOf('accounting');
 export const PURCHASE_REQUEST_SCREEN: ScreenConfig = {
   ...screenOf('purchasing'),
   ...PURCHASE_REQUEST_STATIC,
+  // Mua hàng asks to pay suppliers; what a customer is asked to pay stays in Kế toán.
+  // `eq`: an `in` on a choice the list holds no options for is dropped on the way to the server.
+  listOnly: [{ field: 'paymentRequestType', op: 'eq', value: 'outward' }],
+  listWithout: ['paymentRequestType'],
 };

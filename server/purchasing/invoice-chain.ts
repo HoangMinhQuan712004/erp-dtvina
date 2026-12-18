@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { readCompany } from '../accounting/company.js';
@@ -42,6 +44,12 @@ export async function invoiceRights(
   };
 }
 
+/**
+ * Set while the supplier's adjusting invoice is drafted: it is flagged only once it exists, and until then it looks like
+ * a return of goods, which it is not (the goods it takes off never arrived).
+ */
+export const draftingAdjustment = new AsyncLocalStorage<boolean>();
+
 /** The columns only the server writes. */
 export const SERVER_HEADER = [
   'progressReceived',
@@ -49,6 +57,10 @@ export const SERVER_HEADER = [
   'isSupplierAdjustment',
   'goodsCaptured',
   'vatDirect',
+  'adjustmentReceivedDate',
+  'offsetAmount',
+  'returnBooking',
+  'returnLostVat',
 ] as const;
 const SERVER_ROW = [
   'orderRate',
@@ -383,7 +395,7 @@ async function assertOrdersOpen(
     direct.map((one) => one.order),
   );
   for (const { index, order } of direct) {
-    const status = String(orders.get(order)?.status ?? '');
+    const status = text(orders.get(order)?.status) ?? '';
     if (['approved', 'active', 'completed'].includes(status)) continue;
     const number = text(orders.get(order)?.number) ?? '';
     refuse(
@@ -410,6 +422,8 @@ export async function checkChain(
   rows: readonly Row[],
 ): Promise<void> {
   if (flag(header.isReturn) || flag(header.isOpening)) return;
+  // A buying list needs no order and no receipt first (dot-4 3.2).
+  if (text(header.purchaseKind) === 'buyingList') return;
   const settings = await readSettingsGroup(tx, 'buying');
   const closed = await deps.closed(tx);
   const items = await readItems(

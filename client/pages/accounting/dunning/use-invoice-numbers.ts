@@ -8,7 +8,13 @@ import { textOf } from '../doc-screen/text.js';
  * number). Read once for each id the screen has not seen; an id still being read has no entry, one that could not be read is `''`. Never fall back to the id: a person reads numbers (`RecordRefLink` says the kind of document for `''`).
  */
 export function useInvoiceNumbers(
-  type: 'salesInvoice' | 'purchaseInvoice' | 'paymentEntry' | 'journalEntry',
+  type:
+    | 'salesInvoice'
+    | 'purchaseInvoice'
+    | 'paymentEntry'
+    | 'journalEntry'
+    | 'purchaseReceipt'
+    | 'landedCostVoucher',
   ids: readonly string[],
   /** Numbers the screen already knows (the dialog that took the invoices). */
   known: Readonly<Record<string, string>> = {},

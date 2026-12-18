@@ -48,7 +48,24 @@ export const stockUi = {
   },
   settings: {
     description: 'Costing, stock freezing, transfers and defaults for items.',
+    autoReorder: {
+      label: 'Make requests automatically',
+      hint: 'Once a day, by the reorder levels of each item.',
+    },
+    reorderTime: {
+      label: 'Run time',
+      hint: "The company's time, 24-hour clock.",
+    },
+    reorderNotifyRole: {
+      label: 'Role to tell',
+      hint: 'People with this role are told when requests are made.',
+    },
     groups: {
+      reorder: {
+        title: 'Reordering',
+        description:
+          'When an item falls to its reorder level, a material request is made automatically.',
+      },
       cost: {
         title: 'Costing',
         description:
@@ -68,12 +85,10 @@ export const stockUi = {
     },
     inventoryMethod: {
       label: 'Inventory accounting method',
-      hint: 'Can only change from the first day of a fiscal year and never re-prices past periods.',
-      using: 'In use since fiscal year {{year}}',
+      hint: 'Chosen once at setup; it can be changed until the first stock entry.',
     },
     valuationMethod: {
       label: 'Default valuation method',
-      locked: 'The ledger has rows already.',
     },
     allowNegativeStock: {
       label: 'Allow negative stock',
@@ -123,36 +138,7 @@ export const stockUi = {
     },
     warehouseNoun: 'warehouse',
   },
-  change: {
-    schedule: 'Schedule the change',
-    titleValuation: "Change the company's default valuation method",
-    futureTag: 'not begun',
-    noteValuation:
-      'Only from the start of a fiscal year, so the periods of a year compare. The change is written to the log and can be cancelled before {{day}}.',
-    pendingLine: 'Changes to {{method}} on {{day}}',
-    cancelPending: 'Cancel the schedule',
-    cancelFailed: 'The schedule could not be cancelled.',
-    link: 'Change from {{day}}',
-    titleCompany: 'Change the inventory accounting method',
-    titleItem: 'Change the valuation method of the item',
-    apply: 'Change valuation',
-    from: 'Applies from',
-    to: 'New valuation method',
-    toPlaceholder: 'Choose the new method',
-    dayYear: '{{day}}, start of fiscal year {{year}}',
-    noDay: 'No fiscal year has begun yet',
-    whenChanged: 'When changed',
-    untilEnd: 'Until the end of {{day}}',
-    stillUses: 'Still values by {{method}}',
-    opening: 'Stock at {{day}} becomes opening stock by the new method',
-    keepsValue: 'Value unchanged',
-    nowStock: 'Stock now, as an estimate',
-    noteCompany:
-      'Only from the start of a fiscal year, so the periods of a year compare. The change is written to the log.',
-    noteItem:
-      'Only from the start of a fiscal year, so the periods of a year compare. The change is written to the log and can be cancelled before {{day}}.',
-    failed: 'Could not change.',
-  },
+  lockedOnce: 'Stock figures exist, so this cannot be changed.',
   closing: {
     card: 'Period-end carry-over',
     kind: 'Period kind',
@@ -402,8 +388,6 @@ export const stockUi = {
     valuationMethod: 'Valuation method',
     followsCompanyHint: "Left empty, the company's method applies",
     followsCompany: "The company's: {{method}}",
-    lockedMethod:
-      'The stock ledger has rows, so this is locked until the end of the year.',
     methodWhy:
       'Only the methods {{framework}} allows for {{kind}} are listed; the others do not fit this kind of item.',
     defaultWarehouse: 'Default warehouse',

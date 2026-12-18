@@ -36,17 +36,28 @@ type KnexRaw = {
   raw<T = unknown>(sql: string, bindings?: readonly unknown[]): Promise<T>;
 };
 
+interface Measured {
+  readonly count: number;
+  readonly sql: string[];
+  /** The key of each counter read from `erp_cache_stamps`. */
+  readonly stamps: unknown[];
+  readonly body: unknown;
+}
+
 /** The statements one call runs; the fewest of three, so a plugin cache expiring once does not count. */
 async function statements(
   connection: DatabaseConnection,
   work: () => Promise<Response>,
-): Promise<{ count: number; sql: string[]; body: unknown }> {
+): Promise<Measured> {
   const knex = await connection.client<Knex>();
-  let best: { count: number; sql: string[]; body: unknown } | undefined;
+  let best: Measured | undefined;
   for (let run = 0; run < 3; run += 1) {
     const sql: string[] = [];
-    const listener = (query: { sql: string }) => {
+    const stamps: unknown[] = [];
+    const listener = (query: { sql: string; bindings?: unknown[] }) => {
       sql.push(query.sql);
+      if (query.sql.includes('erp_cache_stamps'))
+        stamps.push(query.bindings?.[0]);
     };
     knex.on('query', listener);
     const response = await work();
@@ -54,7 +65,7 @@ async function statements(
     expect(response.status).toBe(200);
     const body = (await response.json()) as unknown;
     if (!best || sql.length < best.count)
-      best = { count: sql.length, sql, body };
+      best = { count: sql.length, sql, stamps, body };
   }
   return best!;
 }
@@ -154,9 +165,8 @@ test('statements per request: document list, audit trail, user directory', async
   );
   // The stamp is one read of the counter by primary key (4), never an aggregate over the table.
   expect(stamp).toEqual([]);
-  expect(
-    people.sql.filter((sql) => sql.includes('erp_cache_stamps')),
-  ).toHaveLength(1);
+  // Every `/api` request also reads the `dimensions` counter once (dimension-sync.ts); the directory reads only its own.
+  expect([...people.stamps].sort()).toEqual(['dimensions', 'users']);
   if (process.env.QUERY_COUNT_SQL)
     appendFileSync(
       process.env.QUERY_COUNT_SQL,

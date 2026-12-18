@@ -178,7 +178,7 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'System, Selling, Buying or Stock Settings',
         description:
-          '`group` is `system`, `selling`, `buying` or `stock`. Any signed-in person may read it.',
+          '`group` is `system`, `selling`, `buying` or `stock`. Any signed-in person may read it. `system` also carries the read-only `companyCurrency`.',
         operationId: 'getErpSettings',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),
@@ -187,9 +187,20 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
       }),
       async (context) => {
         const group = groupOf(context);
-        return context.json({
-          data: await shown(group, await accounting().erpSettings(group)),
-        });
+        const values = await shown(
+          group,
+          await accounting().erpSettings(group),
+        );
+        // The company's currency is all of the company a buying form needs and Mua hàng runs without Kế toán:
+        // `system` carries it, read only (the PUT body does not take it); nothing else of the company is here.
+        if (group === 'system')
+          return context.json({
+            data: {
+              ...values,
+              companyCurrency: (await accounting().company()).defaultCurrency,
+            },
+          });
+        return context.json({ data: values });
       },
     );
 

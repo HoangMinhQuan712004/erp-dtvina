@@ -128,6 +128,8 @@ export interface CatalogPickerProps {
    * 5111 Doanh thu"), in the same muted type as the placeholder.
    */
   readonly emptyText?: string;
+  /** What an empty `bare` cell says instead of the short "Chọn", on one line: "Chọn mặt hàng" where the column is wide. */
+  readonly placeholder?: string;
   /** The list's first line: what it is filtered by ("Doanh thu, chỉ tài khoản chi tiết"). */
   readonly filterNote?: string;
   /** Said under the count at the foot of the list ("Tài khoản nhóm không chọn được."). */
@@ -170,6 +172,7 @@ export function CatalogPicker({
   // A field of a form is one line, as tall as the inputs beside it; a bare table cell shows a name whole.
   clamp = bare ? undefined : 1,
   emptyText,
+  placeholder: cellText,
   filterNote,
   footerNote,
 }: CatalogPickerProps): ReactElement {
@@ -329,11 +332,11 @@ export function CatalogPicker({
   const text = current?.number
     ? `${current.number} ${current.name}`
     : current?.name;
-  // A cell of a table is too narrow for "Chọn điều khoản thanh toán": it says "Chọn…".
+  // A cell of a table is too narrow for "Chọn điều khoản thanh toán": it says "Chọn" unless the cell gives its own text.
   const placeholder =
     emptyText ??
     (bare
-      ? t('catalogs.common.choosePlaceholder')
+      ? (cellText ?? t('catalogs.common.choosePlaceholder'))
       : t('catalogs.picker.placeholder', { noun }));
   const hasClear = clearable && value !== null && !disabled;
   // The number and the name are two columns of a grid aligned on the first line: when the name takes a second line,
@@ -438,6 +441,8 @@ export function CatalogPicker({
     <Button
       type='button'
       variant='outline'
+      // ui-audit: a bare box in a line table grows with the name it shows.
+      data-bare={bare || undefined}
       className={cn(
         // The box grows with the chosen value (h-auto) instead of cutting it with an ellipsis. One line is exactly the 32px
         // (44px touch) of the inputs beside it (py-1 / py-2.5 + a 20px line + the border stay under the minimum).

@@ -28,6 +28,12 @@ import {
  * not loaded and the others still answer.
  */
 
+/** Types whose rows flagged `isReturn` are returns to a supplier. */
+const SUPPLIER_RETURN_TYPES: ReadonlySet<string> = new Set([
+  'purchaseReceipt',
+  'purchaseInvoice',
+]);
+
 export const GLOBAL_SEARCH_PER_TYPE = 5;
 export const GLOBAL_SEARCH_TIMEOUT_MS = 500;
 
@@ -38,6 +44,8 @@ export interface GlobalSearchItem {
   readonly label: string | null;
   readonly status: string | null;
   readonly createdAt: unknown;
+  /** A return to a supplier (a receipt or an invoice with `isReturn`): the palette names it so and opens its return page. */
+  readonly supplierReturn?: true;
 }
 
 export interface GlobalSearchGroup {
@@ -120,6 +128,10 @@ export class GlobalSearch {
         text(type.searchFields[0] ? row[type.searchFields[0]] : null) ?? number,
       status: text(row.status),
       createdAt: row.createdAt ?? null,
+      ...(SUPPLIER_RETURN_TYPES.has(type.key) &&
+      (row.isReturn === true || row.isReturn === 1)
+        ? { supplierReturn: true as const }
+        : {}),
     };
   }
 

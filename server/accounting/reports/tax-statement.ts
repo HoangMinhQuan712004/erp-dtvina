@@ -58,8 +58,7 @@ export interface TaxStatementFilters {
   readonly projects?: readonly string[] | undefined;
   /** The dimension filters, by `fieldname` of the dimension. */
   readonly dimensions?:
-    | Readonly<Record<string, readonly string[] | undefined>>
-    | undefined;
+    Readonly<Record<string, readonly string[] | undefined>> | undefined;
   /** Only these rate groups are listed and counted (the 01/GTGT opens the groups of an indicator); absent or empty: all. */
   readonly groups?: readonly RateGroup[] | undefined;
   /**
@@ -188,12 +187,19 @@ export async function taxStatement(
       )
       .where('status', 'approved')
       .where('is_opening', false)
-      .where(dated, '>=', filters.from)
-      .where(dated, '<=', filters.to)
       .orderBy(dated)
       .orderBy('number')
       .orderBy('id');
-    if (purchase) query.where('is_import', imports);
+    // A return with goods the supplier adjusts counts when the adjustment invoice comes; one the company invoices
+    // itself is in the sales list (below), not here.
+    if (purchase && !imports)
+      query.whereRaw(
+        "((return_booking IS NULL AND posting_date >= ? AND posting_date <= ?) OR (return_booking IS NOT NULL AND adjustment_by = 'supplier' AND adjustment_received_date >= ? AND adjustment_received_date <= ?))",
+        [filters.from, filters.to, filters.from, filters.to],
+      );
+    else query.where(dated, '>=', filters.from).where(dated, '<=', filters.to);
+    // A bảng kê thu mua has no deductible tax and is in no return or list of the VAT (dot-4 3.2).
+    if (purchase) query.where('is_import', imports).whereNot('purchase_kind', 'buyingList');
     if (imports) query.where('is_return', false);
     if (filters.parties?.length)
       query.whereIn(tables.party, [...filters.parties]);
@@ -205,6 +211,35 @@ export async function taxStatement(
     rowsOf(headersOf(false)),
     purchase ? rowsOf(headersOf(true)) : Promise.resolve([]),
   ]);
+  const soldBack = purchase
+    ? []
+    : await rowsOf(
+        (() => {
+          const back = TABLES.purchase;
+          const query = knex(back.header)
+            .select(
+              'id',
+              'number',
+              back.party,
+              back.name,
+              'tax_id',
+              'remarks',
+              'bill_no',
+              knex.raw(`${dateOf(ctx, 'bill_date')} as bill_date`),
+              knex.raw(`${dateOf(ctx, 'posting_date')} as posting_date`),
+            )
+            .where('status', 'approved')
+            .whereNotNull('return_booking')
+            .where('adjustment_by', 'buyer')
+            .where('posting_date', '>=', filters.from)
+            .where('posting_date', '<=', filters.to);
+          // A customer filter names no supplier.
+          if (filters.parties?.length) query.whereRaw('1 = 0');
+          if (costIds) query.whereIn('cost_center', costIds);
+          applyDimensionFilters(query, filters);
+          return query;
+        })(),
+      );
   const invoices = imported.length
     ? [...domestic, ...imported].sort(
         (a, b) =>
@@ -220,8 +255,20 @@ export async function taxStatement(
   const byGroup = new Map<RateGroup, TaxStatementRow[]>(
     RATE_GROUPS.map((group) => [group, []]),
   );
-  for (let at = 0; at < invoices.length; at += 500) {
-    const chunk = invoices.slice(at, at + 500);
+  const sources = [
+    { tables, invoices, sign: 1 },
+    { tables: TABLES.purchase, invoices: soldBack, sign: -1 },
+  ];
+  const chunks = sources.flatMap((source) =>
+    Array.from(
+      { length: Math.ceil(source.invoices.length / 500) },
+      (_, at) => ({
+        ...source,
+        chunk: source.invoices.slice(at * 500, (at + 1) * 500),
+      }),
+    ),
+  );
+  for (const { tables, chunk, sign } of chunks) {
     const ids = chunk.map((invoice) => str(invoice.id));
     const items = await rowsOf(
       knex(tables.items)
@@ -336,8 +383,9 @@ export async function taxStatement(
                 ? { group: 'outOfScope' as RateGroup, rate: null }
                 : groupOf(detail?.rate ?? 0);
         const part = split.get(group) ?? { taxable: 0, tax: 0, rate };
-        part.taxable += sumOf(item.base_net_amount);
-        part.tax += deductibleOf ? (deducted ?? 0) : (detail?.amount ?? 0);
+        part.taxable += sign * sumOf(item.base_net_amount);
+        part.tax +=
+          sign * (deductibleOf ? (deducted ?? 0) : (detail?.amount ?? 0));
         split.set(group, part);
       }
       for (const [group, part] of split) {
@@ -369,6 +417,17 @@ export async function taxStatement(
       }
     }
   }
+  if (soldBack.length)
+    for (const list of byGroup.values()) {
+      list.sort(
+        (a, b) =>
+          a.invoiceDate.localeCompare(b.invoiceDate) ||
+          str(a.invoiceNumber).localeCompare(str(b.invoiceNumber)),
+      );
+      list.forEach((row, at) => {
+        list[at] = { ...row, seq: at + 1 };
+      });
+    }
   if (filters.groups?.length)
     for (const group of RATE_GROUPS)
       if (!filters.groups.includes(group)) byGroup.set(group, []);
@@ -394,7 +453,7 @@ export async function taxStatement(
     total: {
       taxable: money(groups.reduce((sum, g) => sum + g.taxable, 0)),
       tax: money(groups.reduce((sum, g) => sum + g.tax, 0)),
-      invoices: invoices.length,
+      invoices: invoices.length + soldBack.length,
     },
     rows: flat.slice(cut.start, cut.end),
     count: flat.length,

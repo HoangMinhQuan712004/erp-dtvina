@@ -12,14 +12,19 @@ import {
   SALES_INVOICE_ROUTE,
 } from '../accounting/invoices/routes.js';
 import {
+  MATERIAL_REQUEST_ROUTE,
   PURCHASE_ORDER_ROUTE,
   PURCHASE_PAYABLES_ROUTE,
   PURCHASE_PAYMENT_ROUTE,
   PURCHASE_REQUEST_ROUTE,
   PURCHASE_RECEIPT_ROUTE,
+  PURCHASE_LANDED_ROUTE,
+  PURCHASE_RETURN_ROUTE,
 } from '../purchasing/routes.js';
+import { QUOTATION_ROUTE, RFQ_ROUTE } from '../purchasing/quote/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
 import { STOCK_REPORT_ROUTES } from '../stock/reports/routes.js';
+import { PURCHASE_REPORT_ROUTES } from '../purchasing/reports/routes.js';
 import {
   STOCK_PERIODS_ROUTE,
   STOCK_MARGINS_ROUTE,
@@ -336,14 +341,21 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               name: 'purchasingDocuments',
               navigation: { title: 'catalogs.groups.purchasingDocuments' },
               children: [
+                MATERIAL_REQUEST_ROUTE,
+                RFQ_ROUTE,
+                QUOTATION_ROUTE,
                 PURCHASE_ORDER_ROUTE,
                 PURCHASE_RECEIPT_ROUTE,
                 PURCHASE_INVOICE_ROUTE,
+                PURCHASE_LANDED_ROUTE,
+                PURCHASE_RETURN_ROUTE,
                 PURCHASE_PAYMENT_ROUTE,
                 PURCHASE_REQUEST_ROUTE,
                 PURCHASE_PAYABLES_ROUTE,
               ],
             },
+            // The reports of Mua hàng (MH4f): their home and the six reports, in the menu's "Báo cáo" group.
+            ...PURCHASE_REPORT_ROUTES,
           ]
         : []),
       // The catalogs (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"): one "Danh mục" group per module that has

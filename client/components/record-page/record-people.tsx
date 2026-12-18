@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { PersonAvatar } from '#components/person-avatar';
 
@@ -32,9 +32,12 @@ function Person({
  */
 export function RecordPeopleGroup({
   assignments = true,
+  lead = null,
 }: {
   /** `false` for a type whose `blocks` leave "Được giao" out. */
   readonly assignments?: boolean;
+  /** Rows a type puts first in the group (a buying list's maker and signer): the screen has one "Người" group, not two. */
+  readonly lead?: ReactNode;
 } = {}): ReactElement | null {
   const { t } = useTranslation();
   const { bundle } = useRecordPage();
@@ -51,13 +54,14 @@ export function RecordPeopleGroup({
   const owner = useOwnerState();
   // A record made by the system (no creator, no editor, no owner, nobody to assign) has nothing to put under the title:
   // the group is not drawn (rule 18) instead of a lone "Người" heading.
-  if (!created && !updated && !owner.show && !assignments) return null;
+  if (!lead && !created && !updated && !owner.show && !assignments) return null;
   return (
     <section data-slot='record-people' className='grid gap-0.5 py-3'>
       <h2 className='mb-1 text-xs font-semibold text-muted-foreground'>
         {t('doc.frame.people')}
       </h2>
       <PropertyList>
+        {lead}
         {created ? (
           <PropertyRow label={t('doc.frame.createdBy')}>{created}</PropertyRow>
         ) : null}

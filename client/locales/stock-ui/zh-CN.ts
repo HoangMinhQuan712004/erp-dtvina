@@ -40,7 +40,23 @@ export const stockUi = {
   },
   settings: {
     description: '成本计价、库存冻结、调拨以及物料默认值。',
+    autoReorder: {
+      label: '自动生成申请',
+      hint: '每天一次，按各物料的补货点。',
+    },
+    reorderTime: {
+      label: '运行时间',
+      hint: '公司所在时区，24 小时制。',
+    },
+    reorderNotifyRole: {
+      label: '通知角色',
+      hint: '系统生成申请时通知该角色的用户。',
+    },
     groups: {
+      reorder: {
+        title: '自动补货',
+        description: '物料降到补货点时，系统自动生成物料申请。',
+      },
       cost: {
         title: '成本',
         description: '存货核算方法及发出计价方式。',
@@ -52,12 +68,10 @@ export const stockUi = {
     },
     inventoryMethod: {
       label: '存货核算方法',
-      hint: '只能从会计年度第一天更改，且不会重算过去的期间。',
-      using: '自 {{year}} 年度起使用',
+      hint: '初始设置时选定；在第一条库存记录之前可以修改。',
     },
     valuationMethod: {
       label: '默认计价方式',
-      locked: '库存账已有记录。',
     },
     allowNegativeStock: {
       label: '允许负库存',
@@ -107,35 +121,7 @@ export const stockUi = {
     },
     warehouseNoun: '仓库',
   },
-  change: {
-    schedule: '预约变更',
-    titleValuation: '变更公司默认的出库计价方法',
-    futureTag: '尚未开始',
-    noteValuation:
-      '只能从会计年度开始日变更，使年内各期可比。变更会记入日志，{{day}} 前可取消。',
-    pendingLine: '将于 {{day}} 改为 {{method}}',
-    cancelPending: '取消预约',
-    cancelFailed: '无法取消预约。',
-    link: '从 {{day}} 更改',
-    titleCompany: '更改存货核算方法',
-    titleItem: '更改物料的计价方式',
-    apply: '更改计价方式',
-    from: '生效日期',
-    to: '新的计价方法',
-    toPlaceholder: '选择新方式',
-    dayYear: '{{day}}，{{year}} 会计年度开始',
-    noDay: '尚无已开始的会计年度',
-    whenChanged: '更改后',
-    untilEnd: '截至 {{day}}',
-    stillUses: '仍按 {{method}} 计价',
-    opening: '{{day}} 的结存成为按新方法计价的期初',
-    keepsValue: '金额不变',
-    nowStock: '当前库存，仅作估计',
-    noteCompany: '只能从会计年度开始日变更，使年内各期可比。变更会记入日志。',
-    noteItem:
-      '只能从会计年度开始日变更，使年内各期可比。变更会记入日志，{{day}} 前可取消。',
-    failed: '无法更改。',
-  },
+  lockedOnce: '已有库存数据，无法更改。',
   closing: {
     card: '期末结转',
     kind: '结转期间',
@@ -368,7 +354,6 @@ export const stockUi = {
     valuationMethod: '计价方式',
     followsCompanyHint: '留空则按公司的方式',
     followsCompany: '按公司：{{method}}',
-    lockedMethod: '已有库存账记录，本年内锁定。',
     methodWhy:
       '只列出{{framework}}对{{kind}}允许的方式，其他方式不适用于此类物料。',
     defaultWarehouse: '默认仓库',

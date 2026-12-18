@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDown, Loader2 } from 'lucide-react';
+import { ChevronDown, Loader2, Send } from 'lucide-react';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
@@ -81,6 +81,7 @@ export function DocBar({
   shortcuts = true,
   className,
   discardOnPhone = false,
+  send,
 }: {
   /** Untouched: the figure the person needs (the total, the unallocated amount, Nợ and Có). */
   readonly summary?: ReactNode;
@@ -105,6 +106,15 @@ export function DocBar({
     readonly disabled?: boolean;
     /** `outline`: the head already holds the screen's one bold button, this one is its second. */
     readonly variant?: 'outline';
+  };
+  /**
+   * A second main button that sends the document on, for a phone whose head has no room for it: the bar is then the two
+   * buttons side by side, without the summary and "Bỏ thay đổi".
+   */
+  readonly send?: {
+    readonly label: string;
+    readonly onSelect: () => void;
+    readonly disabled?: boolean;
   };
   /** A phone shows "Bỏ thay đổi" too; by default it is left to Esc and the leave question there. */
   readonly discardOnPhone?: boolean;
@@ -197,9 +207,16 @@ export function DocBar({
           </span>
         </button>
       ) : null}
-      <div className='min-w-0 flex-1 text-sm'>{left}</div>
-      <div className='flex shrink-0 items-center gap-2'>
-        {onDiscard ? (
+      {send && !errors ? null : (
+        <div className='min-w-0 flex-1 text-sm'>{left}</div>
+      )}
+      <div
+        className={cn(
+          'flex items-center gap-2',
+          send && !errors ? 'min-w-0 flex-1 [&>*]:flex-1' : 'shrink-0',
+        )}
+      >
+        {onDiscard && !send ? (
           <Button
             type='button'
             variant='ghost'
@@ -220,7 +237,7 @@ export function DocBar({
             data-slot='doc-bar-primary'
             variant={primary.variant ?? 'default'}
             disabled={primary.disabled || busy}
-            className='pointer-coarse:h-11'
+            className={cn('pointer-coarse:h-11', send && 'flex-1')}
             // The theme sets every button's radius outside the utility layer, so the joined corners go inline.
             style={
               menu.length
@@ -284,6 +301,18 @@ export function DocBar({
             </DropdownMenu>
           ) : null}
         </div>
+        {send ? (
+          <Button
+            type='button'
+            data-slot='doc-bar-send'
+            disabled={send.disabled || busy}
+            className='pointer-coarse:h-11'
+            onClick={send.onSelect}
+          >
+            <Send data-icon='inline-start' />
+            {send.label}
+          </Button>
+        ) : null}
       </div>
     </div>
   );

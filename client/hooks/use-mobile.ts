@@ -8,6 +8,11 @@ export function useIsMobile() {
   );
 
   React.useEffect(() => {
+    // jsdom (page tests) has no matchMedia: read the width once, as a browser without media queries would.
+    if (typeof window.matchMedia !== 'function') {
+      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
+      return;
+    }
     const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
     const onChange = () => {
       setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);

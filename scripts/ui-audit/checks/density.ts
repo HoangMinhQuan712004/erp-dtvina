@@ -32,6 +32,12 @@ export function controlHeights(h: H, ctx: CheckContext): Finding[] {
     if (el.closest('[data-slot=doc-error-strip]')) continue;
     // A row's own picker (the line table's name column) may grow with its name (rule 23).
     if (el.closest('[data-doc-role="name"], [data-doc-name]')) continue;
+    // So may a bare picker in any other cell of a table (a supplier beside the item): it shows the name whole.
+    if (
+      el.matches('[data-bare]') &&
+      el.closest('[role=cell], td, [data-doc-cell]')
+    )
+      continue;
     const r = el.getBoundingClientRect();
     const s = h.style(el);
     const line = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.4;

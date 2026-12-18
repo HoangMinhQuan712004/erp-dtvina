@@ -19,6 +19,8 @@ export interface ExcelColumn {
   readonly catalog?: string;
   /** A choice field: the values a cell takes. */
   readonly options?: readonly string[];
+  /** A choice field: each value's words in the language of the person asking; a file writes these, not the codes. */
+  readonly labels?: Readonly<Record<string, string>>;
   readonly title: string;
   readonly required?: boolean;
   /** The import's key: the code of a catalog, the reference number of a document. */
@@ -78,6 +80,8 @@ export function toCell(
   if (column.ref && typeof value === 'string') return names(column.ref, value);
   if (column.catalog && typeof value === 'string')
     return catalogName(column.catalog, value);
+  if (column.labels && typeof value === 'string')
+    return column.labels[value] ?? value;
   switch (column.kind) {
     case 'status':
       return words.status(textOf(value));
@@ -266,6 +270,12 @@ export function parseCell(column: ExcelColumn, raw: unknown): Parsed {
           : typeof plain === 'number'
             ? String(plain)
             : textOf(plain).trim();
+      // A choice cell holds the words the file wrote; the code is taken too.
+      const wanted = text.toLowerCase();
+      const code = Object.entries(column.labels ?? {}).find(
+        ([, label]) => label.toLowerCase() === wanted,
+      )?.[0];
+      if (code !== undefined) return { value: code };
       if (column.maxLength && text.length > column.maxLength)
         return { problem: 'TOO_LONG' };
       return { value: text };

@@ -9,6 +9,9 @@ export const purchasingPay = {
   payCashAnyway: 'Vẫn trả tiền mặt',
   payByBank: 'Trả qua ngân hàng',
   print: 'In phiếu',
+  credits: 'Người bán còn nợ lại',
+  takeCredit: 'Trừ {{number}}',
+  creditsTaken: 'Trừ khoản trả hàng',
   cash: 'Tiền mặt',
   supplier: 'Nhà cung cấp',
   supplierNoun: 'nhà cung cấp',
@@ -148,6 +151,8 @@ export const purchasingPay = {
       },
     },
     items: {
+      supplierOwes: 'Người bán còn nợ lại',
+      openRequests: 'Yêu cầu vật tư còn phải đặt',
       overdueInvoices: 'Hoá đơn quá hạn trả',
       dueThisWeek: 'Hoá đơn tới hạn tuần này',
       lateOrders: 'Đơn mua trễ hẹn',
@@ -155,6 +160,8 @@ export const purchasingPay = {
       awaitingAdjustment: 'Hoá đơn chờ người bán điều chỉnh',
     },
     words: {
+      supplierOwes: '{{count}} người bán',
+      openRequests: 'Cần sớm nhất {{date}}',
       overdueInvoices: 'Lâu nhất {{count}} ngày, {{supplier}}',
       lateOrders: 'Lâu nhất {{count}} ngày, {{number}}',
       unbilledReceipts: 'Tạm tính, chưa thuế',
@@ -164,6 +171,8 @@ export const purchasingPay = {
     dueTomorrow: 'Gần nhất ngày mai, {{supplier}}',
     dueOn: 'Gần nhất {{date}}, {{supplier}}',
     kinds: {
+      materialRequest: 'Yêu cầu {{items}}',
+      autoRequest: 'Máy tự lập vì sắp hết {{items}}',
       purchaseOrder: 'Đơn mua {{supplier}}',
       purchaseReceipt: 'Nhận hàng {{supplier}}',
       purchaseInvoice: 'Hoá đơn {{supplier}}',
@@ -198,6 +207,7 @@ export const purchasingPay = {
     per: 'một {{unit}}',
     up: 'tăng {{percent}}%',
     down: 'giảm {{percent}}%',
+    lessReturned: 'Trừ: người bán nợ lại',
     lessPaidAhead: 'Trừ đã trả trước',
     net: 'Còn phải trả',
     payee: 'Nhận tiền qua',
@@ -210,6 +220,7 @@ export const purchasingPay = {
     },
   },
   payables: {
+    ofReturned: 'gồm nợ lại {{amount}}',
     ofWhich: 'Trong đó {{currency}}',
     more: 'Thao tác khác',
     debtDate: 'Ngày ghi nợ',

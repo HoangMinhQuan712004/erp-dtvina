@@ -595,6 +595,7 @@ function CatalogRecord({
           ),
         ]}
         saveInHeader={false}
+        stateActionsLast={CATALOG_PARTS[type]?.actionsLast}
         stateActions={(page, head) => {
           const { bundle: current, editable } = page;
           const Own = CATALOG_PARTS[type]?.Actions;

@@ -490,6 +490,10 @@
    "title": "Nhập và xuất Excel"
   },
   {
+   "path": "/settings/features",
+   "title": "Phân hệ và tính năng"
+  },
+  {
    "path": "/settings/general/system",
    "title": "Cài đặt chung"
   },
@@ -609,7 +613,7 @@
    "path": "/accounting/bank-accounts",
    "records": 4,
    "kind": "catalog",
-   "fields": 21
+   "fields": 22
   },
   "paymentTerm": {
    "path": "/accounting/payment-terms/default-term-thanh-toan-ngay",
@@ -631,7 +635,7 @@
   },
   "purchaseTaxesAndChargesTemplate": {
    "path": "/accounting/purchase-tax-templates",
-   "records": 1,
+   "records": 2,
    "kind": "catalog",
    "fields": 10
   },
@@ -673,7 +677,7 @@
   },
   "currencyExchange": {
    "path": "/accounting/currency-exchanges",
-   "records": 2,
+   "records": 11,
    "kind": "catalog",
    "fields": 14
   },
@@ -757,7 +761,7 @@
   },
   "processSubscription": {
    "path": "/search",
-   "records": 18,
+   "records": 19,
    "kind": "document",
    "fields": 12
   },
@@ -781,13 +785,13 @@
   },
   "paymentRequest": {
    "path": "/search",
-   "records": 5,
+   "records": 6,
    "kind": "document",
    "fields": 41
   },
   "journalEntry": {
    "path": "/accounting/journal-entries",
-   "records": 68,
+   "records": 77,
    "kind": "document",
    "fields": 39
   },
@@ -876,10 +880,10 @@
    "fields": 10
   },
   "warehouse": {
-   "path": "/stock/warehouses/default-warehouse-kho-thanh-pham",
-   "records": 30,
+   "path": "/stock/warehouses",
+   "records": 32,
    "kind": "catalog",
-   "fields": 20
+   "fields": 21
   },
   "territory": {
    "path": "/sales/territories/default-territory-vinh-long",
@@ -889,13 +893,13 @@
   },
   "item": {
    "path": "/stock/items",
-   "records": 242,
+   "records": 304,
    "kind": "catalog",
-   "fields": 32
+   "fields": 35
   },
   "priceList": {
-   "path": "/sales/price-lists/default-pricelist-bang-gia-mua-chuan",
-   "records": 5,
+   "path": "/sales/price-lists",
+   "records": 6,
    "kind": "catalog",
    "fields": 10
   },
@@ -907,7 +911,7 @@
   },
   "customer": {
    "path": "/sales/customers",
-   "records": 203,
+   "records": 205,
    "kind": "catalog",
    "fields": 32
   },
@@ -919,27 +923,27 @@
   },
   "supplier": {
    "path": "/purchasing/suppliers",
-   "records": 34,
+   "records": 68,
    "kind": "catalog",
-   "fields": 25
+   "fields": 31
   },
   "salesInvoice": {
    "path": "/sales/sales-invoices",
-   "records": 38,
+   "records": 43,
    "kind": "document",
    "fields": 96
   },
   "purchaseInvoice": {
    "path": "/purchasing/purchase-invoices",
-   "records": 26,
+   "records": 74,
    "kind": "document",
-   "fields": 114
+   "fields": 139
   },
   "paymentEntry": {
    "path": "/search",
-   "records": 12,
+   "records": 28,
    "kind": "document",
-   "fields": 72
+   "fields": 77
   },
   "unreconcilePayment": {
    "path": "/search",
@@ -1057,13 +1061,67 @@
   },
   "stockEntry": {
    "path": "/stock/entries",
-   "records": 21,
+   "records": 42,
    "kind": "document",
    "fields": 30
   },
   "stockReconciliation": {
    "path": "/stock/counts",
-   "records": 3,
+   "records": 8,
+   "kind": "document",
+   "fields": 21
+  },
+  "batch": {
+   "path": "/stock/batches",
+   "records": 2,
+   "kind": "catalog",
+   "fields": 12
+  },
+  "buyingPlace": {
+   "path": null,
+   "records": 0,
+   "kind": "catalog",
+   "fields": 9
+  },
+  "materialRequest": {
+   "path": "/purchasing/material-requests",
+   "records": 7,
+   "kind": "document",
+   "fields": 21
+  },
+  "requestForQuotation": {
+   "path": "/purchasing/rfqs",
+   "records": 5,
+   "kind": "document",
+   "fields": 22
+  },
+  "supplierQuotation": {
+   "path": "/purchasing/quotations",
+   "records": 8,
+   "kind": "document",
+   "fields": 47
+  },
+  "stockPeriodClosing": {
+   "path": null,
+   "records": 0,
+   "kind": "document",
+   "fields": 27
+  },
+  "purchaseOrder": {
+   "path": "/purchasing/purchase-orders",
+   "records": 39,
+   "kind": "document",
+   "fields": 55
+  },
+  "purchaseReceipt": {
+   "path": "/purchasing/purchase-receipts",
+   "records": 42,
+   "kind": "document",
+   "fields": 50
+  },
+  "landedCostVoucher": {
+   "path": "/purchasing/landed-costs",
+   "records": 9,
    "kind": "document",
    "fields": 21
   }

@@ -21,6 +21,10 @@ import {
 import { PurchaseCreateDrawer } from '../create-drawer.js';
 import { usePurchaseDefaults } from '../shared-hooks.js';
 import { withSources } from '../model.js';
+import {
+  hasReceiptCharges,
+  ReceiptCharges,
+} from '../landed/receipt-charges.js';
 import { OrderLink, ReceiptFields } from './fields.js';
 
 interface Draft {
@@ -150,6 +154,16 @@ export function ReceiptCreatePage(): ReactElement {
           status='draft'
           facts={facts(form.draft)}
           bar={form.bar}
+          charges={
+            hasReceiptCharges(description) ? (
+              <ReceiptCharges
+                draft={form.draft}
+                onChange={form.onChange}
+                problems={form.problems}
+                idPrefix='purchase-receipt-new'
+              />
+            ) : undefined
+          }
         />
       )}
     </PurchaseCreateDrawer>

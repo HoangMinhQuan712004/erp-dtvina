@@ -245,7 +245,7 @@ test('routes: signed in with the permission, signed out, and without it', async 
   );
   expect(created.status).toBe(201);
   const member = await signIn(testApp, { username: 'khongquyen', password: 'Member-test-123!' });
-  for (const path of [url, '/stock/valuation/retail-margins', '/stock/valuation/standard-costs', '/stock/valuation/method-changes']) {
+  for (const path of [url, '/stock/valuation/retail-margins', '/stock/valuation/standard-costs', '/stock/valuation/method-lock']) {
     expect((await call(member, path)).status).toBe(403);
   }
   expect((await call(member, '/stock/valuation/periods/2026-04/close', send({}))).status).toBe(403);

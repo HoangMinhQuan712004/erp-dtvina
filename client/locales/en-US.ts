@@ -16,7 +16,11 @@ import { stockUi } from './stock-ui/en-US.js';
 import { stockVouchers } from './stock-vouchers/en-US.js';
 import { stockReports } from './stock-reports/en-US.js';
 import { purchasingPay } from './purchasing-pay/en-US.js';
+import { purchasingLanded } from './purchasing-landed/en-US.js';
+import { purchasingReports } from './purchasing-reports/en-US.js';
+import { purchasingReturns } from './purchasing-returns/en-US.js';
 import { purchasingScreens } from './purchasing-screens/en-US.js';
+import { purchasingQuotes } from './purchasing-quotes/en-US.js';
 import { stockScreens } from './stock-screens/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingNotes from './accounting-notes/en-US.js';
@@ -268,6 +272,9 @@ const enUS = {
     pickEnd: 'Now pick the last day',
     presets: 'Ready-made ranges',
   },
+  timeInput: {
+    invalid: 'Type a time from 00:00 to 23:59',
+  },
   datePicker: {
     ...systemEnUS.datePicker,
     clearLabel: 'Clear {{label}}',
@@ -287,7 +294,11 @@ const enUS = {
   stockVouchers,
   stockReports,
   purchasingPay,
+  purchasingLanded,
+  purchasingReports,
+  purchasingReturns,
   purchasingScreens,
+  purchasingQuotes,
   stockScreens,
   stockUi,
   documents: {
@@ -1256,6 +1267,15 @@ const enUS = {
       emptyText:
         'Add a template to give to customers, suppliers and the company.',
     },
+    buyingPlace: {
+      title: 'Places of buying',
+      description:
+        'Where the seller hands over goods on a buying list: a name and an address, printed on the list.',
+      new: 'Add a place of buying',
+      newTitle: 'New place of buying',
+      emptyTitle: 'No place of buying yet',
+      emptyText: 'Add a place of buying to pick it on a buying list.',
+    },
     supplierGroup: {
       title: 'Supplier groups',
       description: 'Suppliers grouped in a tree.',
@@ -1692,6 +1712,7 @@ const enUS = {
       fiscalYear: 'Fiscal year',
       paymentTerm: 'Payment term',
       paymentTermsTemplate: 'Payment terms template',
+      buyingPlace: 'Place of buying',
       supplierGroup: 'Supplier group',
       supplier: 'Supplier',
       bank: 'Bank',
@@ -3713,6 +3734,7 @@ const enUS = {
         writeOffCostCenter: 'Write-off cost centre',
       },
       options: {
+        ...purchasingInvoices.invoiceOptions,
         applyDiscountOn: {
           grandTotal: 'Grand total',
           netTotal: 'Net total',
@@ -3765,6 +3787,8 @@ const enUS = {
           salesInvoice: 'Sales invoice',
           purchaseInvoice: 'Purchase invoice',
           journalEntry: 'Journal entry',
+          buyingCharge: 'Receipt buying cost',
+          landedCostVoucher: 'Buying cost voucher',
         },
       },
     },
@@ -3884,6 +3908,8 @@ const enUS = {
           journalEntry: 'Journal entry',
           salesOrder: 'Sales order',
           purchaseOrder: 'Purchase order',
+          buyingCharge: 'Receipt buying cost',
+          landedCostVoucher: 'Buying cost voucher',
         },
         chargeType: {
           actual: 'Actual',

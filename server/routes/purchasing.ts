@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { approvalServiceToken } from '../approval/service.js';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -440,7 +441,7 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'What the purchase forms read of the settings and the company',
         description:
-          'The rounding method, the two discount switches, whether a stale exchange rate is allowed, the company currency and, while Kế toán is on, its default payable account. Needs a signed-in person.',
+          'The rounding method, the two discount switches, whether a stale exchange rate is allowed, the company currency and, while Kế toán is on, its default payable account, and whether a new purchase invoice is submitted or confirmed. Needs a signed-in person.',
         operationId: 'getPurchasingFormSettings',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -449,8 +450,13 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
         const settings = await readSettings(tx);
         const company = await readCompany(tx);
         const off = await booksOff();
+        const submitLabel = await app.container
+          .resolve(approvalServiceToken)
+          .submitLabel('purchaseInvoice');
         return context.json({
           data: {
+            // What the head button of a new purchase invoice reads: "Gửi duyệt" while a flow takes it.
+            submitLabel,
             settings: {
               roundingMethod: settings.roundingMethod,
               allowStale: settings.allowStale,

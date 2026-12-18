@@ -37,6 +37,7 @@ export function resolveColumns(
   declared: readonly string[],
   saved: TableSettings | null | undefined,
   defaultHidden: readonly string[] = [],
+  defaultPinned: readonly string[] = [],
 ): ResolvedColumns {
   const known = new Set(declared);
   const savedOrder = (saved?.order ?? []).filter(
@@ -55,7 +56,10 @@ export function resolveColumns(
     hidden: new Set(
       (saved?.hidden ?? defaultHidden).filter((id) => known.has(id)),
     ),
-    pinned: new Set((saved?.pinned ?? []).filter((id) => known.has(id))),
+    // `meta.defaultPinned` (MH4f, the purchase analysis): the name column of a table of many period columns stays while they scroll.
+    pinned: new Set(
+      (saved?.pinned ?? defaultPinned).filter((id) => known.has(id)),
+    ),
   };
 }
 
@@ -70,6 +74,7 @@ export function toSettings(
   declared: readonly string[],
   resolved: ResolvedColumns,
   defaultHidden: readonly string[] = [],
+  defaultPinned: readonly string[] = [],
 ): TableSettings | null {
   const sameOrder =
     resolved.order.length === declared.length &&
@@ -88,7 +93,10 @@ export function toSettings(
     defaultHidden.every((id) => resolved.hidden.has(id));
   // Written even when empty if it departs from the declaration, so a shown default-hidden column stays shown.
   if (!hiddenAsDeclared) settings.hidden = [...resolved.hidden];
-  if (resolved.pinned.size) settings.pinned = [...resolved.pinned];
+  const pinnedAsDeclared =
+    resolved.pinned.size === defaultPinned.length &&
+    defaultPinned.every((id) => resolved.pinned.has(id));
+  if (!pinnedAsDeclared) settings.pinned = [...resolved.pinned];
   return Object.keys(settings).length ? settings : null;
 }
 

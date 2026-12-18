@@ -13,7 +13,6 @@ export function useItemPanel(
       scopes: [
         'stock/panel',
         'stock/valuation',
-        'stock/method-changes',
         'documents/item',
       ],
     },

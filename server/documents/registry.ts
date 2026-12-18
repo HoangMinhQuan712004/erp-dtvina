@@ -293,6 +293,14 @@ export interface DocumentTypeDefinition {
   /** Business fields the client may write. The common columns are the framework's own. */
   readonly fields: Readonly<Record<string, DocumentFieldDefinition>>;
   readonly fieldGroups?: readonly DocumentFieldGroup[];
+  /**
+   * A type whose "Hoàn thành" is read by one of its choice fields (a material request: received, transferred or issued in
+   * full): the field and, by value, the client key of the words. Excel takes them from `excel.completed.<key>.<value>`.
+   */
+  readonly completedBy?: {
+    readonly field: string;
+    readonly titles: Readonly<Record<string, string>>;
+  };
   /** Line tables. */
   readonly lines?: readonly DocumentLineDefinition[];
   readonly actions?: readonly DocumentCustomAction[];

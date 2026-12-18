@@ -353,6 +353,37 @@ export const SUBSCRIPTION_PLANS_SPEC: LinesSpec = {
   ],
 };
 
+/** The reorder levels of an item, one line a warehouse (dot-3 2.1); the group of warehouses stays in the line's detail. */
+export const ITEM_REORDERS_SPEC: LinesSpec = {
+  // A table from the item's drawer on a desktop; the source and group of warehouses are in the line's detail.
+  tableFrom: 640,
+  // A card is headed by its warehouse.
+  cardTitle: true,
+  collapse: true,
+  newLine: { purpose: 'purchase' },
+  emptyIcon: PackageOpen,
+  cells: [
+    { fields: ['warehouse'], width: 'minmax(0,1fr)', need: 8, main: true },
+    {
+      fields: ['reorderLevel'],
+      width: '6.5rem',
+      need: 6.5,
+      main: true,
+      half: true,
+    },
+    {
+      fields: ['reorderQty'],
+      width: '8.5rem',
+      need: 8.5,
+      main: true,
+      half: true,
+    },
+    { fields: ['purpose'], width: '7.5rem', need: 7.5, main: true },
+    { fields: ['fromWarehouse'], main: true },
+    { fields: ['warehouseGroup'] },
+  ],
+};
+
 /** The units an item is also counted in: what one of each is worth in the stock unit (item.json "uoms"). */
 export const ITEM_UOMS_SPEC: LinesSpec = {
   tableFrom: 480,

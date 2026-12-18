@@ -103,7 +103,7 @@ Mẫu: [loai-cong-ty-ui.md](loai-cong-ty-ui.md). Mục này thắng khi hai tài
 
 ## Thứ tự
 
-Mua hàng, Bán hàng (kèm bán tại quầy gọn), bước chọn loại công ty cùng kế toán ba lớp và sổ hộ, siêu nhỏ, hoá đơn điện tử, Dự án, Sản xuất, Xây dựng.
+**18/12/2026, chủ xếp lại ưu tiên:** Loại công ty (kèm kế toán ba lớp, sổ hộ và siêu nhỏ, chốt giá quý/năm), rồi Bán hàng (kèm bán tại quầy gọn), rồi Sản xuất. Sau đó hoá đơn điện tử, Dự án, Xây dựng. Trước đó: Mua hàng hoàn tất.
 
 ## Tiêu chí nghiệm thu
 

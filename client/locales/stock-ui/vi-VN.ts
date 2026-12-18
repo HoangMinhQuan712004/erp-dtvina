@@ -46,7 +46,24 @@ export const stockUi = {
   settings: {
     description:
       'Cách tính giá vốn, khoá sổ kho, chuyển kho và mặc định cho mặt hàng.',
+    autoReorder: {
+      label: 'Tự lập yêu cầu',
+      hint: 'Mỗi ngày một lần, theo mức đặt lại ghi ở từng mặt hàng.',
+    },
+    reorderTime: {
+      label: 'Giờ chạy',
+      hint: 'Giờ Việt Nam, dạng 24 giờ.',
+    },
+    reorderNotifyRole: {
+      label: 'Báo cho vai trò',
+      hint: 'Người có vai trò này nhận thông báo khi máy lập yêu cầu.',
+    },
     groups: {
+      reorder: {
+        title: 'Tự đặt lại',
+        description:
+          'Mặt hàng xuống tới mức đặt lại thì máy lập yêu cầu vật tư.',
+      },
       cost: {
         title: 'Giá vốn',
         description: 'Phương pháp kế toán hàng tồn kho và cách tính giá xuất.',
@@ -67,12 +84,10 @@ export const stockUi = {
     },
     inventoryMethod: {
       label: 'Phương pháp kế toán hàng tồn kho',
-      hint: 'Đổi chỉ được từ ngày đầu niên độ và không tính lại kỳ đã qua.',
-      using: 'Đang dùng từ niên độ {{year}}',
+      hint: 'Chọn một lần lúc thiết lập; sửa được cho đến khi có dòng sổ kho đầu tiên.',
     },
     valuationMethod: {
       label: 'Cách tính giá xuất mặc định',
-      locked: 'Đã có dòng sổ kho.',
     },
     allowNegativeStock: {
       label: 'Cho phép xuất âm kho',
@@ -122,36 +137,7 @@ export const stockUi = {
     },
     warehouseNoun: 'kho',
   },
-  change: {
-    schedule: 'Đặt lịch đổi',
-    titleValuation: 'Đổi cách tính giá xuất mặc định của công ty',
-    futureTag: 'đã có niên độ mới',
-    noteValuation:
-      'Chỉ đổi được từ đầu năm tài chính để số liệu các kỳ trong năm so sánh được. Lệnh đổi được ghi vào Nhật ký và có thể huỷ trước {{day}}.',
-    pendingLine: 'Sẽ đổi sang {{method}} từ {{day}}',
-    cancelPending: 'Huỷ lịch',
-    cancelFailed: 'Không huỷ được lịch.',
-    link: 'Đổi từ {{day}}',
-    titleCompany: 'Đổi phương pháp kế toán hàng tồn kho',
-    titleItem: 'Đổi cách tính giá của mặt hàng',
-    apply: 'Đổi cách tính giá',
-    from: 'Áp dụng từ',
-    to: 'Cách tính giá mới',
-    toPlaceholder: 'Chọn cách mới',
-    dayYear: '{{day}}, đầu năm tài chính {{year}}',
-    noDay: 'Chưa có niên độ nào đã bắt đầu',
-    whenChanged: 'Khi đổi',
-    untilEnd: 'Đến hết {{day}}',
-    stillUses: 'Vẫn tính {{method}}',
-    opening: 'Tồn cuối {{day}} thành tồn đầu theo cách mới',
-    keepsValue: 'Giữ nguyên giá trị',
-    nowStock: 'Tồn hiện nay, để ước lượng',
-    noteCompany:
-      'Chỉ đổi được từ đầu năm tài chính để số liệu các kỳ trong năm so sánh được. Lệnh đổi được ghi vào Nhật ký.',
-    noteItem:
-      'Chỉ đổi được từ đầu năm tài chính để số liệu các kỳ trong năm so sánh được. Lệnh đổi được ghi vào Nhật ký và có thể huỷ trước {{day}}.',
-    failed: 'Không đổi được.',
-  },
+  lockedOnce: 'Đã có số liệu kho nên không đổi được',
   closing: {
     card: 'Kết chuyển cuối kỳ',
     kind: 'Kỳ kết chuyển',
@@ -392,7 +378,6 @@ export const stockUi = {
     valuationMethod: 'Cách tính giá',
     followsCompanyHint: 'Để trống thì dùng cách của công ty',
     followsCompany: 'Theo công ty: {{method}}',
-    lockedMethod: 'Đã có dòng sổ kho nên khoá đến hết năm.',
     methodWhy:
       'Chỉ liệt kê các cách {{framework}} cho phép với {{kind}}; các cách khác không hợp với loại hàng này.',
     defaultWarehouse: 'Kho mặc định',

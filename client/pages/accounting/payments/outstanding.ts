@@ -3,11 +3,59 @@ import { useCallback, useEffect, useState } from 'react';
 
 import type { Outstanding } from './calc.js';
 
+/** A buying cost typed by hand and still owed (`GET accounting/paymentCostDebts`). */
+interface CostDebt {
+  readonly type: 'buyingCharge' | 'landedCostVoucher';
+  readonly id: string;
+  readonly number: string | null;
+  readonly account: string;
+  readonly currency: string | null;
+  readonly postingDate: string | null;
+  readonly dueDate: string | null;
+  readonly total: number;
+  readonly outstanding: number;
+}
+
+async function costDebts(
+  api: ReturnType<typeof useApiClient>,
+  supplier: string,
+  all: boolean,
+): Promise<readonly CostDebt[]> {
+  try {
+    const answer = await api.request<{
+      data: { items: readonly CostDebt[] };
+    }>({
+      path: 'accounting/paymentCostDebts',
+      query: { supplier, ...(all ? { all: 'true' } : {}) },
+    });
+    return answer.data.items;
+  } catch {
+    // The invoices are still offered to someone who may not read the cost debts.
+    return [];
+  }
+}
+
+/** The dialog's own filters on a cost debt; it carries no cost centre. */
+function wanted(debt: CostDebt, filter: OutstandingFilter): boolean {
+  const within = (value: string | null, from?: string, to?: string) =>
+    (!from || String(value) >= from) && (!to || String(value) <= to);
+  const above = Number(filter.above || NaN);
+  const below = Number(filter.below || NaN);
+  return (
+    !filter.costCenter &&
+    within(debt.postingDate, filter.from, filter.to) &&
+    within(debt.dueDate, filter.dueFrom, filter.dueTo) &&
+    (!Number.isFinite(above) || debt.outstanding > above) &&
+    (!Number.isFinite(below) || debt.outstanding < below)
+  );
+}
+
 /**
  * The invoices a party still owes or is owed, for the payment's box "Lấy chứng từ còn nợ" (docs/design/accounting-ui.md 6):
  * the approved invoices of the party whose outstanding amount is not 0, oldest due first. A return (a credit note) has a
  * negative amount owed and is a document to settle too. Read from the invoice type's own list, so it is the viewer's view of
- * them: the server still reads the amounts again when the payment is saved and approved.
+ * them: the server still reads the amounts again when the payment is saved and approved. A supplier's buying costs typed by
+ * hand and still owed follow them.
  */
 
 export interface OutstandingFilter {
@@ -88,7 +136,13 @@ export function useOutstandingLoader(): (input: {
           limit: '200',
         },
       });
-      return answer.data.items.map((record): Outstanding => ({
+      const costs =
+        partyType === 'supplier'
+          ? (await costDebts(api, party, false)).filter((debt) =>
+              wanted(debt, filter),
+            )
+          : [];
+      const invoices = answer.data.items.map((record): Outstanding => ({
         type,
         id: text(record.id),
         number: text(record.number),
@@ -103,6 +157,22 @@ export function useOutstandingLoader(): (input: {
         currency: text(record.partyAccountCurrency) || text(record.currency),
         isReturn: record.isReturn === true,
       }));
+      return [
+        ...invoices,
+        ...costs.map((debt): Outstanding => ({
+          type: debt.type,
+          id: debt.id,
+          number: debt.number ?? '',
+          dueDate: debt.dueDate,
+          postingDate: debt.postingDate,
+          total: debt.total,
+          outstanding: debt.outstanding,
+          billNo: '',
+          account: debt.account,
+          currency: debt.currency ?? '',
+          isReturn: false,
+        })),
+      ].sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
     },
     [api],
   );
@@ -149,8 +219,8 @@ export function useReferenceFacts({
     if (!partyType || !party || !wanted) return;
     let live = true;
     const type = invoiceTypeOf(partyType);
-    void api
-      .request<{ data: { items: readonly Record<string, unknown>[] } }>({
+    void Promise.all([
+      api.request<{ data: { items: readonly Record<string, unknown>[] } }>({
         path: `documents/${type}/records`,
         query: {
           filter: JSON.stringify([
@@ -164,8 +234,10 @@ export function useReferenceFacts({
           sort: 'dueDate',
           limit: '200',
         },
-      })
-      .then((answer) => {
+      }),
+      partyType === 'supplier' ? costDebts(api, party, true) : [],
+    ])
+      .then(([answer, costs]) => {
         if (!live) return;
         const numbers: Record<string, string> = {};
         const returns = new Set<string>();
@@ -176,6 +248,8 @@ export function useReferenceFacts({
           numbers[id] = text(record.number);
           if (record.isReturn === true) returns.add(id);
         }
+        for (const debt of costs)
+          if (asked.has(debt.id)) numbers[debt.id] = debt.number ?? '';
         setFacts({ key, value: { numbers, returns } });
       })
       .catch(() => {

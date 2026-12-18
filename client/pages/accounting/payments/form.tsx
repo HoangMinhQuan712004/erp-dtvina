@@ -232,7 +232,9 @@ export function PaymentFields({
       if (askedRef.current.has(entry)) continue;
       askedRef.current.add(entry);
       const [type, id] = entry.split(':');
-      void recordOf(type, id).then((found) => {
+      // A buying cost typed by hand carries the number of its receipt.
+      const held = type === 'buyingCharge' ? 'purchaseReceipt' : type;
+      void recordOf(held, id).then((found) => {
         if (!live) return;
         setLone((held) => ({
           ...held,

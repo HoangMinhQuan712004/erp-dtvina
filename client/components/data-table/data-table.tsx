@@ -475,6 +475,8 @@ declare module '@tanstack/react-table' {
     readonly plain?: boolean;
     /** Hidden until a person shows it in "Column settings", such as a log's secondary columns. */
     readonly defaultHidden?: boolean;
+    /** Pinned to the left edge until a person chooses otherwise (the name column of a table of many period columns). */
+    readonly defaultPinned?: boolean;
     /**
      * Left out while the table's place is too narrow for every column, until a person chooses columns in "Column
      * settings". Lower stays longer; no number means never left out. The shown columns are the ones with the lowest
@@ -810,6 +812,18 @@ export function DataTable<TData, TValue = unknown>({
     () => (defaultHiddenKey ? defaultHiddenKey.split('\u0000') : []),
     [defaultHiddenKey],
   );
+  const defaultPinnedKey = withSelection
+    .flatMap((column) =>
+      'columns' in column && column.columns ? column.columns : [column],
+    )
+    .filter((column) => column.meta?.defaultPinned)
+    .map((column) => columnId(column))
+    .filter((id): id is string => id !== undefined)
+    .join('\u0000');
+  const defaultPinned = useMemo(
+    () => (defaultPinnedKey ? defaultPinnedKey.split('\u0000') : []),
+    [defaultPinnedKey],
+  );
   const { settings, save } = useTableSettings(tableId);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [placeWidth, setPlaceWidth] = useState(0);
@@ -837,8 +851,8 @@ export function DataTable<TData, TValue = unknown>({
     return () => observer.disconnect();
   }, [cards]);
   const baseResolved = useMemo(
-    () => resolveColumns(declared, settings, defaultHidden),
-    [declared, settings, defaultHidden],
+    () => resolveColumns(declared, settings, defaultHidden, defaultPinned),
+    [declared, settings, defaultHidden, defaultPinned],
   );
   // Columns that declare `autoHide` leave while the place is too narrow, unless the person chose the columns.
   const fitInfo = useMemo(() => {
@@ -969,6 +983,7 @@ export function DataTable<TData, TValue = unknown>({
           declared,
           same ? { ...next, hidden: baseResolved.hidden } : next,
           defaultHidden,
+          defaultPinned,
         ),
       );
     },
@@ -976,6 +991,7 @@ export function DataTable<TData, TValue = unknown>({
       declared,
       saveKeepingViews,
       defaultHidden,
+      defaultPinned,
       resolved.hidden,
       baseResolved.hidden,
     ],

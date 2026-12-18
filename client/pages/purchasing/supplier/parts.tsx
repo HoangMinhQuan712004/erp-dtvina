@@ -97,10 +97,16 @@ export function useSupplierSummary(
               value={figure(summary.unbilled)}
             />
           ) : null}
-          {summary.prepaid ? (
+          {summary.prepaid - summary.returned ? (
             <FigureRow
               label={t('purchasingPay.supplierPage.lessPaidAhead')}
-              value={figure(-summary.prepaid)}
+              value={figure(summary.returned - summary.prepaid)}
+            />
+          ) : null}
+          {summary.returned ? (
+            <FigureRow
+              label={t('purchasingPay.supplierPage.lessReturned')}
+              value={figure(-summary.returned)}
             />
           ) : null}
           {summary.net !== null ? (

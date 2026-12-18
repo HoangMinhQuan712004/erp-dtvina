@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 
 import { numberOf } from '../posting-math.js';
+import { chargeVoucherNumbers, holdsCharges } from '../charge-debts.js';
 import {
   applyFinanceBook,
   financeBookCondition,
@@ -674,6 +675,13 @@ async function enrich(
     for (const row of numbers)
       if (row.number) againstNumbers.set(str(row.voucher_no), str(row.number));
   }
+  for (const [id, number] of await chargeVoucherNumbers(
+    ctx.knex,
+    rows
+      .filter((row) => holdsCharges(str(row.against_voucher_type)))
+      .map((row) => str(row.against_voucher)),
+  ))
+    againstNumbers.set(id, number);
   const purchaseIds = [
     ...new Set([
       ...against,

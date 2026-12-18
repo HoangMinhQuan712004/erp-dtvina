@@ -73,6 +73,7 @@ export type CatalogKey =
   | 'paymentTerm'
   | 'paymentTermsTemplate'
   | 'supplierGroup'
+  | 'buyingPlace'
   | 'supplier'
   | 'bank'
   | 'bankAccount'
@@ -421,6 +422,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'isSalesItem',
           'isPurchaseItem',
           'purchaseUom',
+          'leadTimeDays',
           'description',
         ],
       },
@@ -458,6 +460,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     depends: {
       standardPrice: { field: 'isSalesItem', filled: true },
       purchaseUom: { field: 'isPurchaseItem', filled: true },
+      leadTimeDays: { field: 'isPurchaseItem', filled: true },
       assetCategory: { field: 'isFixedAsset', filled: true },
       autoCreateAssets: { field: 'isFixedAsset', filled: true },
       assetNamingSeries: { field: 'isFixedAsset', filled: true },
@@ -469,6 +472,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
     },
     mandatory: { assetCategory: { field: 'isFixedAsset', filled: true } },
+    // Đặt lại: a source warehouse only for a line that moves stock between warehouses.
+    lineRules: {
+      itemReorders: {
+        depends: { fromWarehouse: { field: 'purpose', oneOf: ['transfer'] } },
+      },
+    },
     readOnlyWhen: { isFixedAsset: { field: 'itemType', oneOf: ['goods'] } },
     money: ['standardPrice'],
     // item.json 279: shown only while the item is new, and only for a sales item (`eval:doc.__islocal && doc.is_sales_item`).
@@ -605,6 +614,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       'defaultBankAccount',
       'website',
       'supplierDetails',
+      'contactPerson',
+      'phone',
+      'email',
+      'address',
+      'idNumber',
     ],
     currencyFields: ['defaultCurrency'],
     filters: ['supplierType', 'supplierGroup'],
@@ -625,7 +639,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'taxCategory',
           'country',
           'language',
+          'idNumber',
         ],
+      },
+      {
+        title: 'catalogForm.groups.contact',
+        rows: ['contactPerson', 'phone', 'email', 'address'],
       },
       {
         title: 'catalogForm.groups.hold',
@@ -640,6 +659,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
     ],
     showWhen: { holdType: 'onHold', releaseDate: 'onHold' },
+    depends: { idNumber: { field: 'supplierType', oneOf: ['individual'] } },
+    span: { phone: 2 },
     createAs: 'drawer',
     keepOnCreateMore: ['supplierType', 'supplierGroup'],
     drawer: 'record',
@@ -1467,6 +1488,13 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   financeBook: simple('financeBook', BookMarked, { noOwner: true }),
   // location.json (B20-1): a tree of places, "Tất cả vị trí" at the root. The container flag and the coordinates are kept (add-e1); the drawn map and
   // the `area` it gives (read only there) are not: the app has no map part.
+  // Nơi thu mua (buying list's place): named by its own name, one address. The head of a bảng kê thu mua picks it.
+  buyingPlace: simple('buyingPlace', MapPin, {
+    noOwner: true,
+    columns: [{ field: 'name' }, { field: 'address' }],
+    card: ['address'],
+    form: [{ rows: ['name', 'address'] }],
+  }),
   location: simple('location', MapPin, {
     noOwner: true,
     tree: { parent: 'parentLocation', view: 'tree' },
@@ -1947,6 +1975,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
  * Selling and Buying Settings (`useHideCode`); an item keeps its code.
  */
 const NAMED_BY_NAME: readonly CatalogKey[] = [
+  'buyingPlace',
   'uom',
   'itemGroup',
   'warehouse',
@@ -2070,6 +2099,7 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   financeBook: BookMarked,
   financialReportTemplate: LayoutTemplate,
   location: MapPin,
+  buyingPlace: MapPin,
   assetShiftFactor: Timer,
   assetCategory: Boxes,
   maintenanceTeam: HardHat,
@@ -2104,6 +2134,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     paymentTerm: 'accounting',
     paymentTermsTemplate: 'accounting',
     supplierGroup: 'purchasing',
+    buyingPlace: 'purchasing',
     supplier: 'purchasing',
     bank: 'accounting',
     bankAccount: 'accounting',

@@ -12,6 +12,7 @@ export function OptionalRow({
   value,
   error,
   control,
+  opened = false,
 }: {
   readonly name: string;
   readonly label: string;
@@ -20,9 +21,11 @@ export function OptionalRow({
   readonly value: string;
   readonly error?: string;
   readonly control: ReactNode;
+  /** Draws the input at once. */
+  readonly opened?: boolean;
 }): ReactElement {
   const [open, setOpen] = useState(false);
-  const editing = open || Boolean(error);
+  const editing = open || opened || Boolean(error);
   return (
     <div
       data-slot='optional-field'
@@ -50,7 +53,7 @@ export function OptionalRow({
           type='button'
           aria-label={label}
           className={cn(
-            'ml-auto flex min-h-8 max-w-full items-center rounded-md text-right text-13 hover:bg-muted pointer-coarse:min-h-11',
+            'ml-auto flex min-h-8 max-w-full items-center justify-end rounded-md text-right text-13 hover:bg-muted pointer-coarse:min-h-11 pointer-coarse:min-w-11',
             value
               ? 'font-medium'
               : 'border border-dashed px-1.5 text-muted-foreground',

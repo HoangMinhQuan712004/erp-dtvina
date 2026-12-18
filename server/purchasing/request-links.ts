@@ -50,6 +50,8 @@ export interface Taking {
   readonly requestItem: string;
   readonly qty: number;
   readonly received: number;
+  /** A transfer sent by way of the in-transit warehouse: it arrives later than it leaves. */
+  readonly viaTransit?: boolean;
 }
 
 /**
@@ -125,14 +127,19 @@ export async function takingsOf(
     ),
     ...entries.map((row) => {
       const qty = numberOf(row.transferQty) || numberOf(row.qty);
-      return base(
-        'stockEntry',
-        row,
-        qty,
-        flag(row.addToTransit)
-          ? numberOf(row.transferredQty) * (numberOf(row.conversionFactor) || 1)
-          : qty,
-      );
+      const viaTransit = flag(row.addToTransit);
+      return {
+        ...base(
+          'stockEntry',
+          row,
+          qty,
+          viaTransit
+            ? numberOf(row.transferredQty) *
+                (numberOf(row.conversionFactor) || 1)
+            : qty,
+        ),
+        viaTransit,
+      };
     }),
   ];
 }

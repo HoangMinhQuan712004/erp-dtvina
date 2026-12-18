@@ -27,10 +27,14 @@ import {
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
-import { Button } from '#components/ui/button';
+import type { RecordStep } from '#components/record-page/record-page';
 import { Skeleton } from '#components/ui/skeleton';
-import type { SubmitGate } from '#components/approval/submit-actions';
+import {
+  useSubmitStep,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useIsMobile } from '#hooks/use-mobile';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -60,7 +64,7 @@ import {
   RECEIPT_PATH,
   PAYMENT_PATH,
 } from '../config.js';
-import { PurchaseLinksTab } from '../links-tab.js';
+import { PurchaseLinksTab, useReturnsOf } from '../links-tab.js';
 import {
   editedCells,
   numberOf,
@@ -70,6 +74,7 @@ import {
 import { ShownChip } from '../shared.js';
 import { useMoney, usePurchaseDefaults } from '../shared-hooks.js';
 import { CloseOrderDialog, type CloseLine } from './close-dialog.js';
+import { TakeRequests } from '../request/take.js';
 import { OrderFields, SupplierLink } from './fields.js';
 import { UpdateItemsDialog } from './update-items-dialog.js';
 
@@ -154,17 +159,26 @@ function PendingNote({
 
 function InfoTab({
   page,
+  gate,
   description,
   edits,
   onEdit,
   recordId,
 }: {
   readonly page: RecordPageContextValue;
+  readonly gate: SubmitGate;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
   readonly recordId: string;
 }): ReactElement {
+  const phone = useIsMobile();
+  const step = useSubmitStep({
+    type: ORDER_KEY,
+    recordId: recordId,
+    gate,
+    onChanged: page.reload,
+  });
   const { t } = useTranslation();
   const noStock = useFeatureOff('stock');
   const warehouses = useCatalogRows('warehouse');
@@ -240,6 +254,11 @@ function InfoTab({
         description={description}
         draft={draft}
         onChange={editable ? edit : undefined}
+        addExtra={
+          editable && (status === 'draft' || status === 'returned') ? (
+            <TakeRequests draft={draft} onChange={edit} />
+          ) : undefined
+        }
         problems={page.errors}
         refs={page.bundle.refs?.catalogs}
         idPrefix='purchase-order'
@@ -258,6 +277,14 @@ function InfoTab({
                 busy: page.saving,
                 edited: editedCells(kept?.base ?? stored, draft),
                 pageSaves: true,
+                send:
+                  phone && step?.canSubmit
+                    ? {
+                        label: step.label,
+                        disabled: step.busy,
+                        onSelect: step.send,
+                      }
+                    : undefined,
                 onDiscard: () => {
                   onEdit(undefined);
                   page.replaceErrors({});
@@ -282,6 +309,7 @@ function BundleReport({
 }
 
 function OrderRecord({ id }: { readonly id: string }): ReactElement {
+  const returnsOf = useReturnsOf(id);
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -470,6 +498,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
               return (
                 <InfoTab
                   page={page}
+                  gate={gate}
                   description={description}
                   edits={edits}
                   onEdit={setEdits}
@@ -481,90 +510,61 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
           {
             value: 'links',
             label: t('purchasingScreens.links.tab'),
-            count: bundle ? relatedDocuments(bundle).length : undefined,
+            count: bundle
+              ? relatedDocuments(bundle).length + returnsOf.length
+              : undefined,
             content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
           },
         ]}
-        stateActions={(page) => {
+        stateSteps={(page) => {
           const current = page.bundle.record;
           const status = textOf(current.status);
-          const receive =
-            canReceive &&
-            !noStock &&
-            RUNNING.has(status) &&
-            numberOf(current.progressReceived) < 100;
-          const bill =
-            canBill &&
-            (RUNNING.has(status) || status === 'completed') &&
-            numberOf(current.progressInvoiced) < 100;
-          const billButton = bill ? (
-            <Button
-              type='button'
-              size='sm'
-              variant={receive ? 'outline' : 'default'}
-              className='pointer-coarse:h-11'
-              onClick={() =>
-                void navigate({
-                  pathname: '/purchasing/purchase-invoices/new',
-                  search: `?order=${encodeURIComponent(id)}`,
-                })
-              }
-            >
-              <ReceiptText data-icon='inline-start' />
-              {t('purchasingScreens.invoice.make')}
-            </Button>
-          ) : null;
+          const open = (pathname: string) => () =>
+            void navigate({
+              pathname,
+              search: `?order=${encodeURIComponent(id)}`,
+            });
+          const steps: RecordStep[] = [];
           // Money ahead of the invoices: the payment opens on this order.
-          const payButton =
+          if (
             canPay &&
             RUNNING.has(status) &&
             numberOf(current.progressInvoiced) < 100 &&
-            numberOf(current.advancePaid) < numberOf(current.grandTotal) ? (
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                className='pointer-coarse:h-11'
-                onClick={() =>
-                  void navigate({
-                    pathname: `${PAYMENT_PATH}/new`,
-                    search: `?order=${encodeURIComponent(id)}`,
-                  })
-                }
-              >
-                <Banknote data-icon='inline-start' />
-                {t('purchasingPay.pay')}
-              </Button>
-            ) : null;
-          if (!receive)
-            return (
-              <>
-                {payButton}
-                {billButton}
-              </>
-            );
-          return (
-            <>
-              {payButton}
-              {billButton}
-              <Button
-                type='button'
-                size='sm'
-                className='pointer-coarse:h-11'
-                onClick={() =>
-                  void navigate({
-                    pathname: `${RECEIPT_PATH}/new`,
-                    search: `?order=${encodeURIComponent(id)}`,
-                  })
-                }
-              >
-                <PackageCheck data-icon='inline-start' />
-                {t('purchasingScreens.order.receive')}
-              </Button>
-            </>
-          );
+            numberOf(current.advancePaid) < numberOf(current.grandTotal)
+          )
+            steps.push({
+              key: 'pay',
+              label: t('purchasingPay.pay'),
+              icon: Banknote,
+              onSelect: open(`${PAYMENT_PATH}/new`),
+            });
+          if (
+            canBill &&
+            (RUNNING.has(status) || status === 'completed') &&
+            numberOf(current.progressInvoiced) < 100
+          )
+            steps.push({
+              key: 'bill',
+              label: t('purchasingScreens.invoice.make'),
+              icon: ReceiptText,
+              onSelect: open('/purchasing/purchase-invoices/new'),
+            });
+          if (
+            canReceive &&
+            !noStock &&
+            RUNNING.has(status) &&
+            numberOf(current.progressReceived) < 100
+          )
+            steps.push({
+              key: 'receive',
+              label: t('purchasingScreens.order.receive'),
+              icon: PackageCheck,
+              onSelect: open(`${RECEIPT_PATH}/new`),
+            });
+          return steps;
         }}
         submitGate={gate}
+        submitInBarOnPhone
         stateActionsLast
         fillActionsOnPhone
         frame='document'

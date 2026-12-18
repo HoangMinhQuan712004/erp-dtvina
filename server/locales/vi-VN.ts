@@ -149,6 +149,13 @@ const viVN: AppServerResource = {
       closed: 'Đã đóng',
       cancelled: 'Đã huỷ',
     },
+    completed: {
+      materialRequest: {
+        purchase: 'Đã nhận đủ',
+        transfer: 'Đã chuyển đủ',
+        issue: 'Đã xuất đủ',
+      },
+    },
     columns: {
       code: 'Mã',
       referenceNo: 'Số tham chiếu',
@@ -240,6 +247,8 @@ const viVN: AppServerResource = {
   purchasingDocs: {
     reorderNotices: purchasingDocs.reorderNotices,
     reorderTemplates: purchasingDocs.reorderTemplates,
+    rfqMail: purchasingDocs.rfqMail,
+    rfqMailTemplates: purchasingDocs.rfqMailTemplates,
   },
   accountingReports: {
     frame: {
@@ -578,6 +587,8 @@ const viVN: AppServerResource = {
       workInProgress: 'Đang xây dựng',
     },
     voucherTypes: {
+      buyingCharge: 'Chi phí trên phiếu nhận',
+      landedCostVoucher: 'Phiếu phân bổ chi phí',
       salesInvoice: 'Hoá đơn bán hàng',
       purchaseInvoice: 'Hoá đơn mua hàng',
       journalEntry: 'Phiếu kế toán',

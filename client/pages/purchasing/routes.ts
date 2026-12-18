@@ -1,13 +1,17 @@
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
 import {
   Banknote,
+  ClipboardList,
   HandCoins,
   PackageCheck,
   ShoppingBasket,
+  Split,
+  Undo2,
 } from 'lucide-react';
 
 import { ORDER_KEY, RECEIPT_KEY } from './config.js';
 import { PAYMENT_ENTRY } from './pay/model.js';
+import { REQUEST_KEY } from './request/model.js';
 
 /**
  * Đơn mua hàng và Phiếu nhận hàng under the Mua hàng module: the list, the add drawer and the record's drawer as the
@@ -52,6 +56,28 @@ function purchaseRoute(options: {
   };
 }
 
+/** Yêu cầu vật tư: the first step of buying; closed with its switch (features/manifest.ts). */
+export const MATERIAL_REQUEST_ROUTE = purchaseRoute({
+  name: 'materialRequests',
+  path: 'material-requests',
+  key: REQUEST_KEY,
+  title: 'purchasingScreens.request.title',
+  newTitle: 'purchasingScreens.request.newTitle',
+  icon: ClipboardList,
+  list: () =>
+    import('./request/list-page.js').then((page) => ({
+      default: page.RequestListPage,
+    })),
+  create: () =>
+    import('./request/create.js').then((page) => ({
+      default: page.RequestCreatePage,
+    })),
+  record: () =>
+    import('./request/record-drawer.js').then((page) => ({
+      default: page.RequestRecordPage,
+    })),
+});
+
 export const PURCHASE_ORDER_ROUTE = purchaseRoute({
   name: 'purchaseOrders',
   path: 'purchase-orders',
@@ -94,6 +120,28 @@ export const PURCHASE_RECEIPT_ROUTE = purchaseRoute({
     })),
 });
 
+/** "Chi phí mua hàng": a cost of buying (freight, handling) shared into the goods already received; closed with its switch. */
+export const PURCHASE_LANDED_ROUTE: AppClientRouteDefinition = purchaseRoute({
+  name: 'purchasingLanded',
+  path: 'landed-costs',
+  key: 'landedCostVoucher',
+  title: 'purchasingLanded.title',
+  newTitle: 'purchasingLanded.newTitle',
+  icon: Split,
+  list: () =>
+    import('./landed/list-page.js').then((page) => ({
+      default: page.LandedListPage,
+    })),
+  create: () =>
+    import('./landed/create.js').then((page) => ({
+      default: page.LandedCreatePage,
+    })),
+  record: () =>
+    import('./landed/record-drawer.js').then((page) => ({
+      default: page.LandedRecordPage,
+    })),
+});
+
 export const PURCHASE_PAYMENT_ROUTE = purchaseRoute({
   name: 'purchasingPayments',
   path: 'payments',
@@ -111,6 +159,46 @@ export const PURCHASE_PAYMENT_ROUTE = purchaseRoute({
       default: page.PaymentRecordPage,
     })),
 });
+
+/**
+ * "Trả lại hàng mua": the returns of receipts and of invoices in one list. A return is a receipt or an invoice, so the
+ * record's address says which; closed with its switch (features/manifest.ts).
+ */
+export const PURCHASE_RETURN_ROUTE: AppClientRouteDefinition = {
+  name: 'purchasingReturns',
+  path: 'returns',
+  auth: 'required',
+  authz: {
+    resource: { type: 'composite', id: 'doc.purchaseReceipt' },
+    action: 'view',
+  },
+  navigation: { title: 'purchasingReturns.title', icon: Undo2 },
+  breadcrumb: { title: 'purchasingReturns.title' },
+  componentLoader: () =>
+    import('./return/list-page.js').then((page) => ({
+      default: page.ReturnListPage,
+    })),
+  children: [
+    {
+      name: 'purchasingReturnsNew',
+      path: 'new',
+      presentation: { kind: 'drawer', title: 'purchasingReturns.newTitle' },
+      componentLoader: () =>
+        import('./return/create.js').then((page) => ({
+          default: page.ReturnCreatePage,
+        })),
+    },
+    {
+      name: 'purchasingReturnsRecord',
+      path: ':type/:id',
+      presentation: { kind: 'drawer', title: 'purchasingReturns.title' },
+      componentLoader: () =>
+        import('./return/record-drawer.js').then((page) => ({
+          default: page.ReturnRecordPage,
+        })),
+    },
+  ],
+};
 
 export { PURCHASE_REQUEST_ROUTE } from '../accounting/payment-request/routes.js';
 

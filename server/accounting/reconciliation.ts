@@ -31,7 +31,8 @@ import {
   noticeAllocations,
   paymentAccountsOf,
 } from './payments.js';
-import { PAYMENT_TYPE } from './payment-types.js';
+import { CHARGE_DEBT_VOUCHERS, chargeDebts, debtKey } from './charge-debts.js';
+import { isChargeDebtType, PAYMENT_TYPE } from './payment-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import type { PostingService } from './posting.js';
 import type { ReconciliationReason } from './reconciliation-errors.js';
@@ -64,6 +65,8 @@ export const INVOICE_TARGET_TYPES = [
   'salesInvoice',
   'purchaseInvoice',
   'journalEntry',
+  'buyingCharge',
+  'landedCostVoucher',
 ] as const;
 export type InvoiceTargetType = (typeof INVOICE_TARGET_TYPES)[number];
 
@@ -627,6 +630,36 @@ async function outstandingInvoicesPage(
       });
     }
   }
+  // Buying costs still owed (dot-4): no invoice carries them, and they stand on no cost centre of their own.
+  if (!customer && !query.costCenter)
+    for (const debt of await chargeDebts(tx, {
+      supplier: query.party,
+      account: query.receivablePayableAccount,
+    })) {
+      const date = debt.postingDate;
+      if (
+        !(debt.outstanding > 0) ||
+        (query.fromInvoiceDate && (!date || date < query.fromInvoiceDate)) ||
+        (query.toInvoiceDate && (!date || date > query.toInvoiceDate)) ||
+        (query.minimumInvoiceAmount &&
+          debt.outstanding < query.minimumInvoiceAmount) ||
+        (query.maximumInvoiceAmount &&
+          debt.outstanding > query.maximumInvoiceAmount) ||
+        (query.invoiceName && !(debt.number ?? '').includes(query.invoiceName))
+      )
+        continue;
+      out.push({
+        invoiceType: debt.type,
+        invoiceNumber: debt.id,
+        invoiceLabel: debt.number,
+        invoiceDate: date,
+        dueDate: debt.dueDate,
+        currency: debt.currency,
+        amount: debt.total,
+        outstandingAmount: debt.outstanding,
+        costCenter: null,
+      });
+    }
   return pageOf(
     out.sort((a, b) =>
       (a.invoiceDate ?? '9999-12-31').localeCompare(
@@ -724,6 +757,33 @@ async function readInvoice(
   const knex = await tx.client<Knex>();
   const field = cell(index, 'invoiceNumber');
   const spec = specOfType(allocation.invoiceType);
+  if (isChargeDebtType(allocation.invoiceType)) {
+    const [debt] = await chargeDebts(tx, {
+      supplier: input.partyType === 'supplier' ? input.party : '',
+      vouchers: [
+        { type: allocation.invoiceType, id: allocation.invoiceNumber },
+      ],
+      account: input.receivablePayableAccount,
+    });
+    if (!debt)
+      return fail(
+        'ACCOUNTING_RECON_INVOICE_NOT_FOUND',
+        `Nothing is owed on ${allocation.invoiceNumber} to this party.`,
+        field,
+      );
+    return {
+      type: debt.type,
+      id: debt.id,
+      number: debt.number,
+      total: debt.total,
+      outstanding: debt.outstanding,
+      dueDate: debt.dueDate,
+      billNo: null,
+      postingDate: debt.postingDate,
+      costCenter: null,
+      currency: debt.currency ?? (await readCompany(tx)).defaultCurrency,
+    };
+  }
   if (!spec && allocation.invoiceType !== 'journalEntry')
     return fail(
       'ACCOUNTING_RECON_INVOICE_TYPE_INVALID',
@@ -928,7 +988,7 @@ async function lockKeys(
   const knex = await tx.client<Knex>();
   const keys = new Set<string>();
   for (const row of input.allocations) {
-    keys.add(docKey(row.invoiceType, row.invoiceNumber));
+    keys.add(debtKey(row.invoiceType, row.invoiceNumber));
     keys.add(docKey(row.referenceType, row.referenceName));
   }
   // The vouchers a payment or an entry already points at are read again with it (the payment ledger is made again), so they are
@@ -946,7 +1006,7 @@ async function lockKeys(
       .whereIn('document_id', payments)) as Row[])
       if (text(row.reference_doctype) && text(row.reference_name))
         keys.add(
-          docKey(String(row.reference_doctype), String(row.reference_name)),
+          debtKey(String(row.reference_doctype), String(row.reference_name)),
         );
   const entries = [
     ...new Set(
@@ -961,7 +1021,7 @@ async function lockKeys(
       .whereIn('document_id', entries)) as Row[])
       if (text(row.reference_type) && text(row.reference_name))
         keys.add(
-          docKey(String(row.reference_type), String(row.reference_name)),
+          debtKey(String(row.reference_type), String(row.reference_name)),
         );
   return [...keys];
 }
@@ -1335,7 +1395,11 @@ export class ReconciliationService {
       string,
       { type: string; id: string; number: string | null; with: Row[] }
     >();
-    const note = (type: string, id: string, other: Row): void => {
+    const note = (of: string, id: string, other: Row): void => {
+      // A charge debt is logged on the voucher it stands on.
+      const type = isChargeDebtType(of)
+        ? CHARGE_DEBT_VOUCHERS[of].lockType
+        : of;
       const key = `${type}:${id}`;
       const entry = changes.get(key) ?? {
         type,

@@ -441,7 +441,7 @@ export class PostingService implements PostingGate {
           fiscalYear: prepared.fiscalYear,
           voucherType: type.key,
           voucherNo: request.id,
-          voucherNumber: text(record.number),
+          voucherNumber: line.voucherNumber ?? text(record.number),
           voucherSubtype: prepared.subtype,
           isCancelled: false,
           sort: index,
@@ -719,7 +719,7 @@ export class PostingService implements PostingGate {
           fiscalYear: years.get(day) ?? null,
           voucherType: type.key,
           voucherNo: request.id,
-          voucherNumber: text(record.number),
+          voucherNumber: line.voucherNumber ?? text(record.number),
           voucherSubtype:
             typeof def.subtype === 'function'
               ? (def.subtype(record) ?? null)
@@ -883,7 +883,7 @@ export class PostingService implements PostingGate {
       plan: request.plan,
       collect: false,
     });
-    if (!prepared.lines.length) return { entries: 0 };
+    if (!prepared.lines.length && !prepared.ple.length) return { entries: 0 };
     const live = await liveGlOf(tx, type.key, request.id, true);
     const base =
       live.reduce((max, row) => Math.max(max, numberOf(row.sort)), -1) + 1;
@@ -897,7 +897,7 @@ export class PostingService implements PostingGate {
           fiscalYear: prepared.fiscalYear,
           voucherType: type.key,
           voucherNo: request.id,
-          voucherNumber: text(record.number),
+          voucherNumber: line.voucherNumber ?? text(record.number),
           voucherSubtype: null,
           isCancelled: false,
           sort: base + index,
@@ -905,6 +905,19 @@ export class PostingService implements PostingGate {
         }),
       ),
     );
+    // A line on a party account also moves what is owed (a supplier's adjustment of goods returned).
+    if (prepared.ple.length) {
+      const touched = outstandingKeys(this.deps.registry, prepared.ple);
+      await lockEntries(
+        tx,
+        touched.map((key) => docKey(key.type, key.id)),
+      );
+      await insertPle(
+        tx,
+        prepared.ple.map((row) => ({ ...row, created_at: createdAt })),
+      );
+      await this.recomputeOutstanding(tx, touched);
+    }
     return { entries: prepared.lines.length };
   }
 
@@ -2390,6 +2403,7 @@ function normalize(
     isAdvance: line.isAdvance ?? false,
     dueDate: line.dueDate ?? defaults.dueDate,
     financeBook: line.financeBook ?? null,
+    voucherNumber: line.voucherNumber ?? null,
     advanceVoucherType: line.advanceVoucherType ?? null,
     advanceVoucherNo: line.advanceVoucherNo ?? null,
     postNetValue: line.postNetValue ?? false,
@@ -2420,6 +2434,7 @@ function mergeSimilar(
       line.party,
       line.partyType,
       line.voucherDetailNo,
+      line.voucherNumber,
       line.postingDate,
       line.againstVoucher,
       line.againstVoucherType,

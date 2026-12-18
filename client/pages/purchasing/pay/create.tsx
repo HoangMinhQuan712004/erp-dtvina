@@ -96,6 +96,18 @@ function filled(
       orders: {},
     };
   }
+  // What the supplier owes for returns is suggested off the invoices, as long as something is still left to pay.
+  let room = Object.values(next.invoices).reduce(
+    (sum, value) => sum + Number(value || 0),
+    0,
+  );
+  const credits: Record<string, string> = {};
+  for (const one of open.credits)
+    if (one.currency === next.currency && one.amount < room) {
+      credits[one.invoiceId] = plainNumber(one.amount);
+      room -= one.amount;
+    }
+  next = { ...next, credits };
   // The rate is not known yet for a foreign bank; the amount follows once it is.
   return { ...next, amount: amountOfRows(next) };
 }
@@ -261,6 +273,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
       ...(preset.amend ? { amendedFrom: preset.amend } : {}),
       companyCurrency,
       foreign: data.foreign,
+      debts: data.open?.invoices,
     });
     const path = 'purchasing/pay';
     setBusy(true);

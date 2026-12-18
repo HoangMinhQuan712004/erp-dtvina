@@ -61,7 +61,12 @@ export const CHANNEL_SETTINGS_TABLE = 'notificationChannelSettings';
 export const USER_CHOICES_TABLE = 'notificationUserChoices';
 
 /** Kinds that do not go to a signed-in person's own notices (an invitee, an address typed into a request). */
-const NOT_PERSONAL = ['users.', 'erp2.accounting.'] as const;
+const NOT_PERSONAL = [
+  'users.',
+  'erp2.accounting.',
+  // Goes to a supplier, never to a person of the company.
+  'erp2.purchasing.rfq',
+] as const;
 
 /** One kind as one person sees it: only the channels the administrator lets through, each with that person's choice. */
 export interface PersonalKindView {

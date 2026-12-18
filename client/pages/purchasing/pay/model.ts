@@ -16,7 +16,12 @@ export interface PaySource {
 
 export type Bucket = 'overdue' | 'thisWeek' | 'nextWeek' | 'later';
 
+/** A debt a payment settles: an invoice, or a cost still owed on a receipt or a buying cost voucher. */
+export type DebtType = 'purchaseInvoice' | 'buyingCharge' | 'landedCostVoucher';
+
 export interface OpenInvoice {
+  /** Left out: an invoice. */
+  readonly type?: DebtType;
   readonly id: string;
   readonly number: string | null;
   readonly billNo: string | null;
@@ -56,8 +61,18 @@ export interface Advance {
   } | null;
 }
 
+/** A return the supplier still owes for, offered for deduction from what is paid now. */
+export interface Credit {
+  readonly invoiceId: string;
+  readonly number: string | null;
+  readonly billNo: string | null;
+  readonly currency: string;
+  readonly amount: number;
+  readonly date: string | null;
+}
+
 export interface Allocation {
-  readonly type: 'purchaseInvoice' | 'purchaseOrder';
+  readonly type: DebtType | 'purchaseOrder';
   readonly id: string;
   readonly amount: number;
 }
@@ -76,6 +91,7 @@ export interface PayOpen {
   readonly invoices: readonly OpenInvoice[];
   readonly orders: readonly OpenOrder[];
   readonly advances: readonly Advance[];
+  readonly credits: readonly Credit[];
   readonly sources: readonly PaySource[];
   readonly suggestion: readonly Allocation[];
   readonly cashWarning: CashWarning | null;
@@ -94,6 +110,7 @@ export interface PayPreview {
 }
 
 export interface PaidInvoice {
+  readonly type?: DebtType;
   readonly id: string;
   readonly number: string | null;
   readonly billNo: string | null;
@@ -146,6 +163,10 @@ export interface PaymentDetail {
   readonly remarks: string | null;
   readonly invoices: readonly PaidInvoice[];
   readonly orders: readonly PaidOrder[];
+  readonly credits: readonly Pick<
+    Credit,
+    'invoiceId' | 'number' | 'billNo' | 'amount'
+  >[];
   readonly owed: number;
   readonly remaining: number;
   readonly count: number;
@@ -171,6 +192,8 @@ export interface PayForm {
   readonly discount: string;
   readonly invoices: Readonly<Record<string, string>>;
   readonly orders: Readonly<Record<string, string>>;
+  /** What is deducted for returns, by return invoice. */
+  readonly credits: Readonly<Record<string, string>>;
   readonly referenceNo: string;
   readonly referenceDate: string;
   readonly payeeName: string;
@@ -196,14 +219,20 @@ export function amountOfRows(form: PayForm): string {
     form.exchangeRate && toNumber(form.exchangeRate) > 0
       ? toNumber(form.exchangeRate)
       : 1;
-  const value = Math.max(0, sum - toNumber(form.discount)) * rate;
+  const value =
+    Math.max(0, sum - total(form.credits) - toNumber(form.discount)) * rate;
   return value > 0 ? plainNumber(value) : '';
 }
 
-export function allocationsOf(form: PayForm): Allocation[] {
+export function allocationsOf(
+  form: PayForm,
+  /** The open debts, which say what each ticked line is. */
+  debts: readonly Pick<OpenInvoice, 'id' | 'type'>[] = [],
+): Allocation[] {
+  const types = new Map(debts.map((one) => [one.id, one.type]));
   return [
     ...Object.entries(form.invoices).map(([id, amount]) => ({
-      type: 'purchaseInvoice' as const,
+      type: types.get(id) ?? ('purchaseInvoice' as const),
       id,
       amount: toNumber(amount),
     })),
@@ -213,6 +242,16 @@ export function allocationsOf(form: PayForm): Allocation[] {
       amount: toNumber(amount),
     })),
   ].filter((one) => one.amount > 0);
+}
+
+export const creditsTotal = (form: PayForm): number => total(form.credits);
+
+/** The returns deducted: only from invoices paid now. */
+export function creditsOf(form: PayForm): { id: string; amount: number }[] {
+  if (!Object.keys(form.invoices).length) return [];
+  return Object.entries(form.credits)
+    .map(([id, amount]) => ({ id, amount: toNumber(amount) }))
+    .filter((one) => one.amount > 0);
 }
 
 /** The body of `POST /purchasing/pay`. */
@@ -225,6 +264,7 @@ export function bodyOf(
     readonly amendedFrom?: string;
     readonly companyCurrency: string;
     readonly foreign: boolean;
+    readonly debts?: readonly Pick<OpenInvoice, 'id' | 'type'>[] | undefined;
   },
 ): Record<string, unknown> {
   return {
@@ -232,7 +272,8 @@ export function bodyOf(
     source: form.source,
     date: form.date,
     amount: toNumber(form.amount),
-    allocations: allocationsOf(form),
+    allocations: allocationsOf(form, options.debts),
+    ...(creditsOf(form).length ? { credits: creditsOf(form) } : {}),
     ...(toNumber(form.discount) > 0
       ? { discount: toNumber(form.discount) }
       : {}),
@@ -295,6 +336,9 @@ export function formOfDetail(
     discount: detail.discount ? plainNumber(detail.discount) : '',
     invoices: rows(detail.invoices),
     orders: rows(detail.orders),
+    credits: Object.fromEntries(
+      detail.credits.map((one) => [one.invoiceId, plainNumber(one.amount)]),
+    ),
     referenceNo: detail.referenceNo ?? '',
     referenceDate: detail.referenceDate ?? '',
     payeeName: detail.payeeName ?? '',

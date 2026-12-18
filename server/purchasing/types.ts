@@ -57,8 +57,10 @@ const supplier = catalog(
     phone: field('phone', { type: 'string', maxLength: 64 }),
     address: field('address', { type: 'text' }),
     contactPerson: field('contactPerson', { type: 'string', maxLength: 255 }),
-    // Số CCCD của nhà cung cấp là cá nhân (bảng kê thu mua không có hoá đơn).
+    // Số CCCD của nhà cung cấp là cá nhân (bảng kê thu mua không có hoá đơn): personal data, the group `identity`.
     idNumber: field('idNumber', { type: 'string', maxLength: 32 }),
+    // The place a seller of a bảng kê thu mua is usually bought from (dot-4 3.1).
+    buyingPlace: link('buyingPlace'),
     // B12 (khai-bao.md, Supplier `tax_category`): the tax rules pick the taxes template by it.
     taxCategory: link('taxCategory'),
     defaultPriceList: link('priceList', {
@@ -110,8 +112,28 @@ const supplier = catalog(
   supplierNaming,
 );
 
+/** Nơi thu mua (dot-4 3.1): named by its own name, which is its code; the head of a bảng kê thu mua takes it. */
+const buyingPlace = catalog(
+  'buyingPlace',
+  'buyingPlaces',
+  PURCHASING_SUBSYSTEM,
+  null,
+  { address: field('address', { type: 'text' }) },
+);
+
 /** After the supplier group, which the supplier names; the catalogs it also names are registered before this module. */
 export const PURCHASING_TYPES: readonly DocumentType[] = [
+  buyingPlace,
   supplierGroup,
-  supplier,
+  // The identity number is personal data: only who holds the group `identity` reads or writes it, anywhere.
+  {
+    ...supplier,
+    fieldGroups: [
+      {
+        key: 'identity',
+        title: 'purchasingDocs.groups.identity',
+        fields: ['idNumber'],
+      },
+    ],
+  },
 ].map(defineDocumentType);

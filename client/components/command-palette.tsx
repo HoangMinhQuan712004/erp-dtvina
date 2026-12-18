@@ -1,8 +1,6 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useApiClient } from '@nocobase/app-client';
-import type {
-  AppClientRouteIcon,
-} from '@nocobase/app-client/plugins';
+import type { AppClientRouteIcon } from '@nocobase/app-client/plugins';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Command as CommandPrimitive } from 'cmdk';
@@ -90,6 +88,9 @@ import {
   type SearchItem,
   type SearchResult,
 } from './command-palette-model.js';
+
+/** Where a return to a supplier opens (`pages/purchasing/return/model.ts` `RETURNS_PATH`; not imported, a page stays out of this component). */
+const SUPPLIER_RETURNS_PATH = '/purchasing/returns';
 
 /** Every path of a route tree. */
 function routePaths(
@@ -617,6 +618,15 @@ const PaletteResults = memo(function PaletteResults({
       },
     });
   };
+  /** A hit: a return to a supplier opens its own return page, any other document its record. */
+  const openHit = (document: RecentDocument, item: SearchItem) => {
+    if (item.supplierReturn) {
+      recent.rememberDocument(document);
+      go(`${SUPPLIER_RETURNS_PATH}/${document.type}/${document.id}`, true);
+      return;
+    }
+    openDocument(document);
+  };
   const openDocument = (document: RecentDocument) => {
     recent.rememberDocument(document);
     const record = links.recordPath(document.type, document.id);
@@ -709,7 +719,9 @@ const PaletteResults = memo(function PaletteResults({
       groups.push(
         <CommandGroup key='exact' heading={t('search.palette.openDocument')}>
           {data.exact.map((item) => {
-            const typeTitle = titleOf(item.type) ?? item.type;
+            const typeTitle = item.supplierReturn
+              ? 'purchasingReturns.kind'
+              : (titleOf(item.type) ?? item.type);
             return (
               <DocumentRow
                 key={`exact:${item.type}:${item.id}`}
@@ -723,13 +735,14 @@ const PaletteResults = memo(function PaletteResults({
                 icon={FileSearch}
                 solid
                 onSelect={() =>
-                  openDocument(
+                  openHit(
                     asRecent(
                       item.type,
                       typeTitle,
                       item,
                       documentTypeTone(item.type, item.tone),
                     ),
+                    item,
                   )
                 }
               />
@@ -880,18 +893,23 @@ const PaletteResults = memo(function PaletteResults({
                 number={item.number}
                 label={item.label}
                 status={item.status}
-                typeTitle={t(group.title)}
+                typeTitle={t(
+                  item.supplierReturn ? 'purchasingReturns.kind' : group.title,
+                )}
                 tone={documentTypeTone(group.type, group.tone)}
                 query={q}
                 icon={FileText}
                 onSelect={() =>
-                  openDocument(
+                  openHit(
                     asRecent(
                       group.type,
-                      group.title,
+                      item.supplierReturn
+                        ? 'purchasingReturns.kind'
+                        : group.title,
                       item,
                       documentTypeTone(group.type, group.tone),
                     ),
+                    item,
                   )
                 }
               />

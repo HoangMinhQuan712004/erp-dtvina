@@ -109,6 +109,7 @@ test('payables, supplier page, home and the account a buyer reads', async ({
     debt: 1_500_000,
     unbilled: 400_000,
     prepaid: 200_000,
+    returned: 0,
     invoices: 3,
     note: { kind: 'overdue', amount: 300_000, days: 6 },
   });
@@ -127,6 +128,7 @@ test('payables, supplier page, home and the account a buyer reads', async ({
     debt: 1_500_000,
     unbilled: 400_000,
     prepaid: 200_000,
+    returned: 0,
     net: 1_700_000,
   });
   expect((overview.counts as Row).debts).toBe(5);

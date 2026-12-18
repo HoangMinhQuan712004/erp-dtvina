@@ -12,7 +12,7 @@ import {
   type DocLineColumn,
 } from '#components/document-form';
 import { RecordLink } from '#components/record-link';
-import { Input } from '#components/ui/input';
+import { TimeInput } from '#components/time-input';
 
 import { CATALOG_ICONS } from '../../catalogs/config.js';
 import type { LineDraft } from '../../catalogs/form-model.js';
@@ -104,15 +104,12 @@ export function DateTimeCell({
           }
         />
       </div>
-      <Input
-        type='time'
-        aria-label={t('accounting.assetMovementScreen.time')}
+      <TimeInput
+        label={t('accounting.assetMovementScreen.time')}
         value={hour}
         disabled={!day}
-        className='w-36 shrink-0 pointer-coarse:min-h-11'
-        onChange={(event) =>
-          onChange(`${day}T${event.target.value || '00:00'}`)
-        }
+        className='w-20'
+        onChange={(next) => onChange(`${day}T${next}`)}
       />
     </div>
   );

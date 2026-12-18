@@ -28,7 +28,6 @@ import {
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
 import {
-  stockMethodChangeServiceToken,
   stockPeriodServiceToken,
   stockRatesServiceToken,
 } from '../stock/services.js';
@@ -36,8 +35,8 @@ import { translate } from './documents.js';
 
 /**
  * `/api/stock`: the valuation methods of the circulars (docs/design/kho-fields/k1-phuong-phap.md, .agents/rules/stock.md): the end-of-period
- * close, the retail margins, the standard costs and book rates, and the change of method from the first day of a fiscal year. Each
- * path owns its check: `stock.valuationPeriods`, `stock.retailMargins`, `stock.standardCosts`, `stock.methodChange` (none is given to a role
+ * close, the retail margins, the standard costs and book rates. There is no change of method: the choices are made once at setup and lock with the first ledger row (`method-lock`). Each
+ * path owns its check: `stock.valuationPeriods`, `stock.retailMargins`, `stock.standardCosts` (none is given to a role
  * here). Every change takes an `Idempotency-Key`.
  */
 const tags = ['Stock'];
@@ -91,29 +90,6 @@ const CostInput = z
   })
   .strict();
 const CostChange = z.object({ rate: Rate.optional(), note: Note }).strict();
-const ItemChange = z
-  .object({
-    toMethod: z.string().min(1).max(64),
-    effectiveDate: Day,
-    reason: z.string().max(500).nullable().optional(),
-    rate: Rate.optional(),
-  })
-  .strict();
-const CompanyChange = z
-  .object({
-    toMethod: z.enum(['perpetual', 'periodic']),
-    effectiveDate: Day,
-    reason: z.string().max(500).nullable().optional(),
-  })
-  .strict();
-
-const ValuationChange = z
-  .object({
-    toMethod: z.string().min(1).max(64),
-    effectiveDate: Day,
-    reason: z.string().max(500).nullable().optional(),
-  })
-  .strict();
 
 export const stockValuationRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -122,7 +98,6 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
     const authz = app.container.resolve(authorizationToken);
     const periods = () => app.container.resolve(stockPeriodServiceToken);
     const rates = () => app.container.resolve(stockRatesServiceToken);
-    const changes = () => app.container.resolve(stockMethodChangeServiceToken);
     const allowed = (
       id: string,
       action: 'read' | 'create' | 'update' | 'delete',
@@ -474,148 +449,27 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    // Change of method ------------------------------------------------------------------------------------------------------
+    // The lock on the three valuation choices -------------------------------------------------------------------------------
+    // 18/12/2026 owner decision: the choices are made once at setup; there is no command to change them (docs/design/kho-fields/k1-phuong-phap.md 8).
     router.get(
-      '/stock/valuation/method-changes',
-      // Thiết lập kho reads whether the ledger locks its default method, so its own item is enough to see them.
-      createMiddleware(async (context, next) => {
-        const authz = authzOf(context);
-        const read = (id: string) => ({
-          resource: { type: 'settings', id },
-          action: 'read',
-        });
-        if (!(await authz.can(read('stock.settings'))))
-          await authz.require(read('stock.methodChange'));
-        await next();
-      }),
+      '/stock/valuation/method-lock',
+      // Thiết lập kho and the item screen read whether the ledger locks the choices, so the stock settings item is enough to see it.
+      allowed('stock.settings', 'read'),
       describeRoute({
         tags,
-        summary:
-          'The changes of method made, and the days one may take effect on',
+        summary: 'Whether the stock ledger locks the valuation choices',
         description:
-          '`dates` are the first days of the fiscal years; a `future` one has not come, and a change set for it waits (`pending`).',
-        operationId: 'listStockMethodChanges',
+          '`locked` is true once the stock ledger has a row: the default valuation method, the inventory accounting method and the method of every item then no longer change.',
+        operationId: 'getStockMethodLock',
         responses: { '200': dataResponse(Any), ...errors },
       }),
-      apiValidator(
-        'query',
-        z
-          .object({
-            scope: z.enum(['item', 'company', 'companyValuation']).optional(),
-            itemCode: Id.optional(),
-          })
-          .strict(),
-      ),
       async (context) => {
-        const query = context.req.valid('query');
-        const [list, dates] = await translate(() =>
-          Promise.all([
-            changes().list({
-              ...(query.scope ? { scope: query.scope } : {}),
-              ...(query.itemCode ? { itemCode: query.itemCode } : {}),
-            }),
-            changes().dates(),
-          ]),
-        );
-        // K2u-b: whether the ledger has any row yet, which is what locks the method choices of Thiết lập kho.
         const knex = await app.container
           .resolve(databaseManagerToken)
           .connection()
           .client<Knex>();
         const used: unknown = await knex('stock_ledger_entries').first('id');
-        return context.json({
-          data: { changes: list, dates, hasLedger: used !== undefined },
-        });
-      },
-    );
-
-    router.post(
-      '/stock/valuation/method-changes/item',
-      allowed('stock.methodChange', 'update'),
-      describeRoute({
-        tags,
-        summary: 'Change the valuation method of an item',
-        description:
-          'Only from the first day of a fiscal year, when the item has no stock voucher from that day on but opening stock. Rows before the day keep their method; nothing is valued again backwards. `rate` gives the first book rate or standard cost when the new method needs one.' +
-          RECEIPT_NOTE,
-        operationId: 'changeStockItemMethod',
-        responses: { '201': dataResponse(Any), ...errors },
-      }),
-      apiValidator('json', ItemChange.extend({ itemCode: Id }).strict()),
-      async (context) => {
-        const input = context.req.valid('json');
-        const receipt = receiptOf(context);
-        const view = await translate(() =>
-          changes().changeItem(input, actorOf(context), receipt),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data: view }, 201);
-      },
-    );
-
-    router.post(
-      '/stock/valuation/method-changes/company',
-      allowed('stock.methodChange', 'update'),
-      describeRoute({
-        tags,
-        summary: 'Change the inventory accounting method of the company',
-        description:
-          'Perpetual or periodic, only from the first day of a fiscal year with no stock voucher from that day on but opening stock, and when every item keeps a method the circular allows under the new one.' +
-          RECEIPT_NOTE,
-        operationId: 'changeStockCompanyMethod',
-        responses: { '201': dataResponse(Any), ...errors },
-      }),
-      apiValidator('json', CompanyChange),
-      async (context) => {
-        const input = context.req.valid('json');
-        const receipt = receiptOf(context);
-        const view = await translate(() =>
-          changes().changeCompany(input, actorOf(context), receipt),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data: view }, 201);
-      },
-    );
-
-    router.post(
-      '/stock/valuation/method-changes/company-valuation',
-      allowed('stock.methodChange', 'update'),
-      describeRoute({
-        tags,
-        summary: 'Change the default valuation method of the company',
-        description:
-          'The method the items without one of their own are valued by, from the first day of a fiscal year with no stock voucher from that day on but opening stock. A day to come is kept as a change that waits and takes effect on that day; nothing is valued again backwards.' +
-          RECEIPT_NOTE,
-        operationId: 'changeStockCompanyValuationMethod',
-        responses: { '201': dataResponse(Any), ...errors },
-      }),
-      apiValidator('json', ValuationChange),
-      async (context) => {
-        const input = context.req.valid('json');
-        const receipt = receiptOf(context);
-        const view = await translate(() =>
-          changes().changeCompanyValuation(input, actorOf(context), receipt),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data: view }, 201);
-      },
-    );
-
-    router.delete(
-      '/stock/valuation/method-changes/:id',
-      allowed('stock.methodChange', 'update'),
-      describeRoute({
-        tags,
-        summary: 'Cancel a change of method that waits for its day',
-        description: 'A change already in force is history and is refused.',
-        operationId: 'cancelStockMethodChange',
-        responses: { '200': dataResponse(Any), ...errors },
-      }),
-      apiValidator('param', z.object({ id: Id }).strict()),
-      async (context) => {
-        const { id } = context.req.valid('param');
-        await translate(() => changes().cancel(id, actorOf(context)));
-        return context.json({ data: { id } });
+        return context.json({ data: { locked: used !== undefined } });
       },
     );
 

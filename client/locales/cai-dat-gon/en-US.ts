@@ -1,5 +1,10 @@
 /** The words of docs/design/cai-dat-gon.md: the common tab strips and the pages that left the accounting settings. */
 export const pageTabs = {
+  quotes: {
+    title: 'Quotes',
+    rfq: 'Requests for quotation',
+    quotation: 'Quotations',
+  },
   exchangeRates: {
     title: 'Exchange rates',
     table: 'Rate table',

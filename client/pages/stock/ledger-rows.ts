@@ -26,7 +26,7 @@ export interface Refusal {
 
 /** The rows of a voucher's stock ledger (or its draft's preview): one read, shared by the tab and its count. */
 export function useStockLedgerRows(
-  kind: 'entries' | 'reconciliations' | 'receipts',
+  kind: 'entries' | 'reconciliations' | 'receipts' | 'landed',
   recordId: string,
   status: string,
   version: number,
@@ -41,13 +41,18 @@ export function useStockLedgerRows(
   readonly refusal: Refusal | undefined;
 } {
   // A goods receipt has no preview of a draft: its tab reads the ledger only once it is confirmed.
-  const base = kind === 'receipts' ? 'purchasing/receipts' : `stock/${kind}`;
+  const base =
+    kind === 'receipts'
+      ? 'purchasing/receipts'
+      : kind === 'landed'
+        ? 'purchasing/landedCosts'
+        : `stock/${kind}`;
   const path = `${base}/${encodeURIComponent(recordId)}/${status === 'draft' ? 'preview' : 'ledger'}?v=${version}`;
   const read = useListData<{
     data: { rows: readonly LedgerRow[]; refused?: Refusal };
   }>(path, {
     scopes: [
-      `documents/${kind === 'entries' ? 'stockEntry' : kind === 'receipts' ? 'purchaseReceipt' : 'stockReconciliation'}`,
+      `documents/${kind === 'entries' ? 'stockEntry' : kind === 'receipts' ? 'purchaseReceipt' : kind === 'landed' ? 'landedCostVoucher' : 'stockReconciliation'}`,
     ],
     active,
   });

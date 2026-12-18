@@ -30,7 +30,7 @@ export const reorderScenarioId = (kind: ReorderKind): string =>
     : 'erp2.purchasing.reorderFailed';
 const CHANNELS: readonly ChannelKey[] = ['inbox', 'push', 'email'];
 /** Where the messages lead. */
-export const REQUESTS_PATH = '/purchasing/requests';
+export const REQUESTS_PATH = '/purchasing/material-requests';
 /** Requests or groups named in one message; the rest is counted. */
 const NAMED = 10;
 

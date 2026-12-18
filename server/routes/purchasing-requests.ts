@@ -29,6 +29,8 @@ import {
   createOrders,
   setLineSuppliers,
 } from '../purchasing/request-commands.js';
+import { createRfq } from '../purchasing/quote-commands.js';
+import { REQUEST_FOR_QUOTATION } from '../purchasing/quote-types.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
 import {
   REQUEST_TABS,
@@ -78,6 +80,7 @@ const Orders = z
       .max(500),
   })
   .strict();
+const Rfq = z.object({ suppliers: z.array(id).max(100).optional() }).strict();
 const Suppliers = z
   .object({
     lines: z
@@ -135,6 +138,7 @@ export const purchasingRequestRoutes: AppApiRouteContribution<Application> =
       requestView(database(), viewDeps, requestId, {
         order: await may(caller, PURCHASE_ORDER, 'create'),
         entry: await may(caller, STOCK_ENTRY, 'create'),
+        rfq: await may(caller, REQUEST_FOR_QUOTATION, 'create'),
       });
 
     router.use('/purchasing/requests', auth.required(), authz.middleware());
@@ -232,6 +236,45 @@ export const purchasingRequestRoutes: AppApiRouteContribution<Application> =
             (tx) =>
               createOrders(tx, { documents }, caller, requestId, body.lines),
             () => assertMay(caller, requestId, PURCHASE_ORDER),
+          ),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/purchasing/requests/:id/createRfq',
+      describeRoute({
+        tags,
+        summary: 'A draft request for quotation from a material request',
+        description: `Of the lines still to order, to \`suppliers\`, else to the usual suppliers of those lines. Needs view on the request and create on the request for quotation.${RECEIPT_NOTE}`,
+        operationId: 'materialRequestCreateRfq',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', Rfq),
+      async (context) => {
+        const { id: requestId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
+        const data = await translate(() =>
+          receipted(
+            database(),
+            receipt,
+            `purchasing.request.createRfq:${requestId}`,
+            body,
+            (tx) =>
+              createRfq(tx, { documents }, caller, requestId, body.suppliers),
+            () => assertMay(caller, requestId, REQUEST_FOR_QUOTATION),
           ),
         );
         markReplayed(context, receipt);

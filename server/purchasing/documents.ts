@@ -12,8 +12,10 @@ import {
 } from '../documents/registry.js';
 import type { ProcessRule } from '../process/declaration.js';
 import { invoicedPercent, receivedPercent } from './progress.js';
+import { CHARGE_TYPES } from './charge-types.js';
 import { PURCHASING_SUBSYSTEM } from './types.js';
 import { MATERIAL_REQUEST } from './request-types.js';
+import { SUPPLIER_QUOTATION } from './quote-types.js';
 
 /**
  * Đơn mua hàng và Phiếu nhận hàng (docs/design/mua-hang-fields/dot-1-don-va-nhan.md). Their tables are
@@ -40,7 +42,7 @@ type Options = {
   readonly noCopy?: boolean;
 };
 
-const fieldsOf = (ns: string) => {
+export const fieldsOf = (ns: string) => {
   const field = (
     name: string,
     definition: Omit<DocumentFieldDefinition, 'title'>,
@@ -150,11 +152,25 @@ const orderPrices: DocumentFieldGroup = {
   },
 };
 
+/** Charges typed on a receipt (dot-4 2.5): split by value or quantity; by hand would ask for prices. */
+export const CHARGE_SPLITS = ['amount', 'qty'] as const;
+
+const rc = fieldsOf('receiptCharge');
+
 const receiptPrices: DocumentFieldGroup = {
   key: 'price',
   title: 'purchasingDocs.groups.price',
-  fields: [...TOTAL_FIELDS, 'advanceAmount'],
-  lines: { items: [...LINE_PRICE_FIELDS, 'valuationRate'] },
+  fields: ['returnExchange', ...TOTAL_FIELDS, 'advanceAmount'],
+  lines: {
+    items: [
+      'returnSurplusAmount',
+      'returnStockValue',
+      ...LINE_PRICE_FIELDS,
+      'valuationRate',
+      'landedCharge',
+      'chargeShares',
+    ],
+  },
 };
 
 /** "Before submit": a document with no row asks for nothing. Shown on the disabled button with its reason. */
@@ -174,7 +190,7 @@ const purchaseOrder = (): DocumentTypeDefinition => ({
     reset: 'year',
     dateField: 'transactionDate',
   },
-  sources: [MATERIAL_REQUEST],
+  sources: [MATERIAL_REQUEST, SUPPLIER_QUOTATION],
   fields: {
     supplier: o.cat('supplier', 'supplier'),
     supplierName: o.str('supplierName', 255, { searchable: true }),
@@ -270,6 +286,8 @@ const purchaseOrder = (): DocumentTypeDefinition => ({
         invoicedQty: oi.num('invoicedQty'),
         materialRequest: oi.str('materialRequest', 64),
         materialRequestItem: oi.str('materialRequestItem', 64),
+        supplierQuotation: oi.str('supplierQuotation', 64),
+        supplierQuotationItem: oi.str('supplierQuotationItem', 64),
       },
     },
     {
@@ -392,6 +410,18 @@ const purchaseReceipt = (): DocumentTypeDefinition => ({
       filterable: true,
       noCopy: true,
     }),
+    // Trả hàng cho nhà cung cấp (dot-4 1.1): a receipt with the flag, its quantities and money negative.
+    isReturn: r.flag('isReturn', { filterable: true, noCopy: true }),
+    returnAgainst: { ...r.str('returnAgainst', 64), noCopy: true },
+    returnDocumentNo: r.str('returnDocumentNo', 140, {
+      searchable: true,
+      noCopy: true,
+    }),
+    collectedBy: r.str('collectedBy', 140, { noCopy: true }),
+    progressReturned: r.num('progressReturned', { noCopy: true }),
+    returnExchange: r.num('returnExchange', { noCopy: true }),
+    chargeDistributeBy: r.choice('chargeDistributeBy', CHARGE_SPLITS, 'amount'),
+    cashConfirmed: r.flag('cashConfirmed', { noCopy: true }),
   },
   fieldGroups: [receiptPrices],
   lines: [
@@ -437,12 +467,34 @@ const purchaseReceipt = (): DocumentTypeDefinition => ({
         purchaseInvoice: ri.str('purchaseInvoice', 64),
         purchaseInvoiceItem: ri.str('purchaseInvoiceItem', 64),
         invoicedQty: ri.num('invoicedQty'),
+        returnAgainstItem: ri.str('returnAgainstItem', 64),
+        returnReason: ri.str('returnReason', 140),
+        returnedQty: ri.num('returnedQty'),
+        returnSurplusAmount: ri.num('returnSurplusAmount'),
+        returnStockValue: ri.num('returnStockValue'),
         // A receipt made from an invoice: what of its value was goods in transit, and each account's share of VAT.
         transitAmount: ri.num('transitAmount'),
         taxShares: ri.txt('taxShares'),
         expenseAccount: ri.cat('expenseAccount', 'account'),
         costCenter: ri.cat('costCenter', 'costCenter'),
         project: ri.cat('project', 'project'),
+        landedCharge: ri.num('landedCharge'),
+        chargeShares: ri.txt('chargeShares'),
+      },
+    },
+    {
+      key: 'charges',
+      collection: 'purchaseReceiptCharges',
+      title: 'purchasingDocs.receipt.lines.charges',
+      fields: {
+        chargeType: rc.choice('chargeType', CHARGE_TYPES),
+        description: rc.str('description'),
+        supplier: rc.cat('supplier', 'supplier'),
+        payeeName: rc.str('payeeName'),
+        paymentSource: rc.str('paymentSource', 64),
+        amount: rc.num('amount'),
+        creditAccount: rc.cat('creditAccount', 'account'),
+        paymentNumber: rc.str('paymentNumber', 64),
       },
     },
   ],

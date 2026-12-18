@@ -148,6 +148,13 @@ const zhCN: AppServerResource = {
       closed: '已关闭',
       cancelled: '已取消',
     },
+    completed: {
+      materialRequest: {
+        purchase: '已收齐',
+        transfer: '已调齐',
+        issue: '已发齐',
+      },
+    },
     columns: {
       code: '编码',
       referenceNo: '参考号',
@@ -237,6 +244,8 @@ const zhCN: AppServerResource = {
   purchasingDocs: {
     reorderNotices: purchasingDocs.reorderNotices,
     reorderTemplates: purchasingDocs.reorderTemplates,
+    rfqMail: purchasingDocs.rfqMail,
+    rfqMailTemplates: purchasingDocs.rfqMailTemplates,
   },
   accountingReports: {
     frame: {
@@ -573,6 +582,8 @@ const zhCN: AppServerResource = {
       workInProgress: '在建',
     },
     voucherTypes: {
+      buyingCharge: '收货单采购费用',
+      landedCostVoucher: '采购费用分摊单',
       salesInvoice: '销售发票',
       purchaseInvoice: '采购发票',
       journalEntry: '记账凭证',

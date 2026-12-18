@@ -50,7 +50,8 @@ export const catalogScreens = {
   },
   batch: {
     title: 'Lô',
-    description: 'Các lô của mặt hàng, do phiếu nhập kho tạo ra; mỗi lô có một giá.',
+    description:
+      'Các lô của mặt hàng, do phiếu nhập kho tạo ra; mỗi lô có một giá.',
     new: 'Thêm lô',
     newTitle: 'Lô mới',
     emptyTitle: 'Chưa có lô nào',

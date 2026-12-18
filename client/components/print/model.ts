@@ -120,7 +120,14 @@ export type PrintTarget =
         | 'tt133.s07dnn'
         | 'balanceSheet'
         | 'profitAndLoss'
-        | 'cashFlow';
+        | 'cashFlow'
+        | 'buyingListMonth'
+        | 'tt99.s03a3dn'
+        | 'tt133.s03a3dnn'
+        | 'tt99.s32dn'
+        | 'tt99.s33dn'
+        | 'tt133.s13dnn'
+        | 'tt133.s14dnn';
       readonly method?: 'indirect' | 'direct';
       readonly filters: Readonly<Record<string, unknown>>;
       readonly fileName: string;

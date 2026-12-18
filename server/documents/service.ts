@@ -406,6 +406,20 @@ export interface CreateDocumentInput {
   readonly lines?: DocumentLinesInput;
 }
 
+/**
+ * A check of the records a write names by id, run before its transaction: a person may not link a record they cannot read,
+ * and the record scope can only be read through the root connection.
+ */
+export type DocumentReach = (
+  caller: DocumentCaller,
+  change: {
+    /** The record being edited; absent on a create. */
+    readonly id?: string;
+    readonly values: Readonly<Record<string, unknown>>;
+    readonly lines: DocumentLinesInput | undefined;
+  },
+) => Promise<void>;
+
 type Scope = true | FilterAst;
 
 /** A checked filter field: its column, on the document or on one of its line tables. */
@@ -531,6 +545,35 @@ const isStatus = (value: unknown, list: readonly DocumentStatus[]) =>
   typeof value === 'string' && (list as readonly string[]).includes(value);
 
 /**
+ * A step on one document and a step on a document it comes from (a return and its receipt) lock the two in opposite order;
+ * PostgreSQL then ends one of them, with everything it wrote rolled back. That one runs again and is judged by what the
+ * other left, so the person reads the rule's own refusal, not a server error.
+ */
+async function againAfterDeadlock<T>(run: () => Promise<T>): Promise<T> {
+  for (let left = 2; ; left -= 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (left <= 0 || !isDeadlock(error)) throw error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 50 + Math.random() * 150),
+      );
+    }
+  }
+}
+
+/** PostgreSQL's `deadlock_detected`, however deep the database layer wrapped it. */
+function isDeadlock(error: unknown): boolean {
+  for (
+    let at = error as { code?: unknown; cause?: unknown } | null | undefined;
+    at && typeof at === 'object';
+    at = at.cause as typeof at
+  )
+    if (at.code === '40P01') return true;
+  return false;
+}
+
+/**
  * Reads and writes documents and catalogs under the person's roles (data-scope.md):
  *
  * - which records: the scope a role gives the action, OR'ed for reads with the automatic sources (approvers, assignees,
@@ -653,6 +696,15 @@ export class DocumentService {
 
   private readonly rules = new Map<string, DocumentRules>();
   private readonly saveChecks = new Set<DocumentSaveCheck>();
+  private readonly reaches = new Map<string, DocumentReach>();
+
+  /** Adds the check of what a type's writes name by id; one per type. Returns the removal. */
+  useReach(typeKey: string, reach: DocumentReach): () => void {
+    this.reaches.set(typeKey, reach);
+    return () => {
+      if (this.reaches.get(typeKey) === reach) this.reaches.delete(typeKey);
+    };
+  }
 
   /**
    * Adds a feature's rules to a catalog type (`server/documents/rules.ts`); one set per type. Returns the removal.
@@ -3216,6 +3268,10 @@ export class DocumentService {
           await this.viewScope(caller, this.type(source.type)),
         );
 
+    await this.reaches.get(type.key)?.(caller, {
+      values: input.values,
+      lines: input.lines,
+    });
     const ruleInput = await this.prepareRules(type, caller);
     const checkInput = await this.prepareSaveChecks(type, caller);
     const engine = this.engine();
@@ -3646,6 +3702,7 @@ export class DocumentService {
     const values = this.validate(type, input, false);
     if (!Object.keys(values).length && !lines)
       throw new DocumentError('INVALID_VALUE', 'Nothing to change.');
+    await this.reaches.get(type.key)?.(caller, { id, values, lines });
     const ruleInput = await this.prepareRules(type, caller);
     const checkInput = await this.prepareSaveChecks(type, caller);
     const levels = await this.groupLevels(caller, type);
@@ -4432,7 +4489,7 @@ export class DocumentService {
     ...args: Parameters<DocumentService['transitionChecked']>
   ): Promise<DocumentStep> {
     return this.withoutBookWords(args[1], () =>
-      this.transitionChecked(...args),
+      againAfterDeadlock(() => this.transitionChecked(...args)),
     );
   }
 

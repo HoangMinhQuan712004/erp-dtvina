@@ -268,6 +268,8 @@ export const messages = {
       salesInvoice: 'Sales invoice',
       purchaseInvoice: 'Purchase invoice',
       journalEntry: 'Journal entry',
+      buyingCharge: 'Receipt buying cost',
+      landedCostVoucher: 'Buying cost voucher',
     },
     returnTypes: {
       salesInvoice: 'Sales return',
@@ -346,6 +348,8 @@ export const reconciliation = {
     salesInvoice: 'Sales invoice',
     purchaseInvoice: 'Purchase invoice',
     journalEntry: 'Journal entry',
+    buyingCharge: 'Receipt buying cost',
+    landedCostVoucher: 'Buying cost voucher',
   },
   emptyBoth:
     'No outstanding invoices and no unreconciled payments for {{party}}. Widen the filters if you are filtering.',

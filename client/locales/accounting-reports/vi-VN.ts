@@ -263,6 +263,8 @@ export const messages = {
     ledgerCheck: 'Đối chiếu sổ cái và sổ công nợ',
   },
   voucherTypes: {
+    buyingCharge: 'Chi phí trên phiếu nhận',
+    landedCostVoucher: 'Phiếu phân bổ chi phí',
     salesInvoice: 'Hoá đơn bán',
     purchaseInvoice: 'Hoá đơn mua',
     journalEntry: 'Phiếu kế toán',

@@ -309,7 +309,7 @@ describe('the rows and the search catalogue', () => {
   const tabRows = (tab: string) =>
     index.filter((entry) => entry.tab === tab).map((entry) => entry.id);
 
-  it('Công ty draws its ten rows and the five number rows in three groups with no index, and each company row is in the catalogue', async () => {
+  it('Công ty draws its eleven rows and the five number rows in three groups with no index, and each company row is in the catalogue', async () => {
     await render('company');
     await loaded();
     const declared = COMPANY_GROUPS.flatMap((group) => group.rows);
@@ -319,6 +319,7 @@ describe('the rows and the search catalogue', () => {
       'taxId',
       'address',
       'country',
+      'vatMethod',
       'defaultCurrency',
       'companyLogo',
       'phoneNo',

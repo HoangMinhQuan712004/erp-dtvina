@@ -10,6 +10,7 @@ import { Switch } from '#components/ui/switch';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
 import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, type CatalogDraft } from '../../catalogs/form-model.js';
@@ -89,6 +90,7 @@ export function GoodsNotices({
   const toaster = useToaster();
   const navigate = useNavigate();
   const submission = useSubmission();
+  const booksOff = useFeatureOff('accounting');
   const [busy, setBusy] = useState(false);
   const maySubmit = useDocumentCan(INVOICE_KEY, 'submit').can;
   const mayCreate = useDocumentCan(INVOICE_KEY, 'create').can;
@@ -273,6 +275,13 @@ export function GoodsNotices({
                 (line) => `${qtyOf(line, line.missingQty)} ${nameOf(line.id)}`,
               )
               .join(', '),
+            // What has not come, before tax, so the buyer sees what the answer is about.
+            amount: money(
+              short.reduce(
+                (sum, line) => sum + rateOf(line) * numberOf(line.missingQty),
+                0,
+              ),
+            ),
           })}
         </p>
         <div className='mt-2 grid gap-2 @min-[40rem]/doc:grid-cols-3'>
@@ -301,9 +310,12 @@ export function GoodsNotices({
                 <span className='block text-13 text-muted-foreground'>
                   {choice.payable === undefined
                     ? words(`short.${choice.handling}.plain`)
-                    : words(`short.${choice.handling}.text`, {
-                        amount: money(choice.payable),
-                      })}
+                    : words(
+                        `short.${choice.handling}.${booksOff ? 'short' : 'text'}`,
+                        {
+                          amount: money(choice.payable),
+                        },
+                      )}
                 </span>
               </span>
             </label>

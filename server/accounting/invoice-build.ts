@@ -36,9 +36,15 @@ import {
   invoiceRights,
   markSurplus,
   SERVER_HEADER,
+  draftingAdjustment,
   type InvoiceRights,
 } from '../purchasing/invoice-chain.js';
 import type { PurchasingDeps } from '../purchasing/shared.js';
+import {
+  buyingListWarning,
+  isBuyingList,
+  prepareBuyingList,
+} from '../purchasing/buying-list.js';
 import {
   goodsLines,
   goodsMoney,
@@ -47,6 +53,12 @@ import {
   splitDebt,
   type RowGoods,
 } from '../purchasing/invoice-goods.js';
+import {
+  fillInvoiceReturn,
+  givesGoodsBack,
+  returnInvoiceLines,
+} from '../purchasing/invoice-return.js';
+import { DocumentError } from '../documents/values.js';
 
 /** The active bank account of a ledger account that is kept in `currency`. */
 async function bankAccountIn(
@@ -205,6 +217,7 @@ export function invoiceRules(
             : false,
         booksOff: (await deps.booksOff?.()) ?? false,
         rights: goods ? await invoiceRights(goods, caller.userId) : null,
+        identity: (await goods?.identityLevel?.(caller)) ?? 'edit',
       };
     },
     // The columns only the server fills never come from the client.
@@ -226,7 +239,10 @@ export function invoiceRules(
       const prepared = context.prepared as Pick<
         InvoiceContext,
         'company' | 'settings' | 'creditController' | 'booksOff'
-      > & { readonly rights: InvoiceRights | null };
+      > & {
+        readonly rights: InvoiceRights | null;
+        readonly identity: 'edit' | 'view' | 'hidden';
+      };
       const stored = change.id
         ? typedLines(
             context.type,
@@ -241,7 +257,41 @@ export function invoiceRules(
         ...typedRow(context.type.fields, change.before ?? {}),
         ...change.values,
       };
-      if (goods && prepared.rights) {
+      // A return of goods takes everything from the invoice it returns (purchasing/invoice-return.ts).
+      const goodsBack =
+        goods !== undefined &&
+        flag(header.isReturn) &&
+        !flag(header.isSupplierAdjustment) &&
+        !draftingAdjustment.getStore() &&
+        Boolean(text(header.returnAgainst)) &&
+        (await givesGoodsBack(context.tx, String(header.returnAgainst)));
+      if (goodsBack) {
+        if ((await goods.closed(context.tx)).has('purchaseReturns'))
+          throw new DocumentError(
+            'PURCHASING_RETURN_OFF',
+            'Returns are switched off.',
+          );
+        const filled = await fillInvoiceReturn(
+          context.tx,
+          header,
+          lines,
+          change.id ?? null,
+          sent?.taxes !== undefined,
+        );
+        for (const [name, value] of Object.entries(filled))
+          change.values[name] = value;
+      } else if (goods && prepared.rights) {
+        // The rules of a bảng kê thu mua, and the kind of a saved document staying as it was (before the order and receipt rules).
+        const buying = await prepareBuyingList(context.tx, goods, {
+          userId: context.caller.userId,
+          header,
+          lines,
+          before: change.before,
+          typed: new Set(Object.keys(change.values)),
+          identity: prepared.identity,
+        });
+        for (const [name, value] of Object.entries(buying))
+          change.values[name] = value;
         const filled = await fillGoods(
           context.tx,
           goods,
@@ -281,7 +331,7 @@ export function invoiceRules(
             taxesTemplate !== change.before?.taxesAndCharges,
         },
       );
-      if (goods && prepared.rights)
+      if (goods && prepared.rights && !goodsBack)
         await markSurplus(
           context.tx,
           prepared.rights,
@@ -290,6 +340,34 @@ export function invoiceRules(
         );
       for (const [name, value] of Object.entries(outcome.values))
         if (context.type.fields[name]) change.values[name] = value;
+      if (goods && isBuyingList(header)) {
+        // Cash from 5,000,000 with what that seller was bought from that day: a reminder, never a refusal.
+        const account = text(outcome.values.cashBankAccount);
+        const kind = account
+          ? (
+              await context.tx.query
+                .selectFrom('accounts')
+                .select(['accountType'])
+                .where('id', '=', account)
+                .executeTakeFirst<{ accountType: string | null }>()
+            )?.accountType
+          : null;
+        change.values.cashWarning =
+          flag(outcome.values.isPaid ?? header.isPaid) && kind === 'cash'
+            ? await buyingListWarning(context.tx, {
+                id: change.id ?? null,
+                supplier: text(header.supplier),
+                idNumber: text(header.sellerIdNumber),
+                date:
+                  dateText(outcome.values.postingDate ?? header.postingDate) ??
+                  todayOf(),
+                amount: numberOf(
+                  outcome.values.baseRoundedTotal ||
+                    outcome.values.baseGrandTotal,
+                ),
+              })
+            : false;
+      }
       for (const key of INVOICE_LINE_KEYS) {
         const definition = context.type.lines.find((line) => line.key === key);
         if (!definition) continue;
@@ -441,6 +519,9 @@ export async function buildInvoiceLines(
   if (!sales)
     for (const hook of hooks)
       await hook.captureGoods?.(context, header, lines, spec);
+  // A return of goods has all its figures kept: nothing is worked out from its lines.
+  if (!sales && text(header.returnBooking))
+    return returnInvoiceLines(context.connection, header);
   const out: PostingLine[] = [];
   const voucherId = String(header.id);
   const partyId = text(header[spec.party]);

@@ -89,6 +89,12 @@ const authzOf = (context: Context) =>
  * /api/accounting/ledger/preview/:type/:id` needs the person to be able to read that document (its own view grant and record
  * scope), and writes nothing.
  */
+/** Buying types whose entries are read only with the prices of the document. */
+const PRICED_BUYING_TYPES: ReadonlySet<string> = new Set([
+  'purchaseReceipt',
+  'purchaseInvoice',
+]);
+
 export const ledgerRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
     const router = new Hono();
@@ -211,7 +217,7 @@ export const ledgerRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The entries a document posted',
         description:
-          'The ledger lines the document wrote, in the order they were written (those of a cancelled document and the reversal its cancel added too, `isCancelled` and `reversal`), each with the account number and name, the party and the cost centre named, and the document\'s `postingStatus` (`pending` waits for the background job, `posted`, `reversed`; null for a draft). 404 for a type that posts nothing. Needs the person to be able to read the document.',
+          "The ledger lines the document wrote, in the order they were written (those of a cancelled document and the reversal its cancel added too, `isCancelled` and `reversal`), each with the account number and name, the party and the cost centre named, and the document's `postingStatus` (`pending` waits for the background job, `posted`, `reversed`; null for a draft). 404 for a type that posts nothing. Needs the person to be able to read the document.",
         operationId: 'getLedgerEntries',
         responses: { '200': dataResponse(EntriesSchema), ...errors },
       }),
@@ -242,9 +248,23 @@ export const ledgerRoutes: AppApiRouteContribution<Application> =
             domain: 'accounting',
             message: `You may not view ${type}.`,
           });
-        await translate(() =>
+        const seen = await translate(() =>
           app.container.resolve(documentServiceToken).get(caller, type, id),
         );
+        // A buying receipt or invoice read without its prices (the total is hidden) posts nothing the person may see:
+        // its entries are all amounts.
+        // A landed cost voucher has no total of its own: its price group (`totalToStock`) is what the person may lack.
+        const hidden =
+          type === 'landedCostVoucher'
+            ? seen.totalToStock === undefined
+            : PRICED_BUYING_TYPES.has(type) && seen.grandTotal === undefined;
+        if (hidden)
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'accounting',
+            message: `You may not see the amounts of ${type}.`,
+          });
         const data = await ledgerEntriesOf(
           app.container.resolve(databaseManagerToken).connection(),
           { type, collection: registered.collection, id },

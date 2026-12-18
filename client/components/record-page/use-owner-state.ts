@@ -12,8 +12,10 @@ export function useOwnerState(): {
 } {
   const { t } = useTranslation();
   const { bundle, blocks } = useRecordPage();
+  // A record the machine made has no person in charge: 'system' is not an account.
+  const stored = bundle.record.ownerId;
   const ownerId =
-    typeof bundle.record.ownerId === 'string' ? bundle.record.ownerId : null;
+    typeof stored === 'string' && stored !== 'system' ? stored : null;
   const status = bundle.record.status;
   const canChange =
     bundle.permissions.changeOwner &&

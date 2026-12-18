@@ -51,9 +51,6 @@ export function useItemStockSummary(
         <ItemStockFields
           panel={panel}
           id={id}
-          name={
-            typeof bundle.record.name === 'string' ? bundle.record.name : ''
-          }
           canEdit={
             bundle.permissions.update === true && bundle.record.active !== false
           }

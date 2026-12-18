@@ -632,7 +632,7 @@ test('stock and system settings have their own permission, and the old one still
     [keeper, 200],
     [w.member, 403],
   ] as const)
-    expect((await call(who, '/stock/valuation/method-changes')).status).toBe(
+    expect((await call(who, '/stock/valuation/method-lock')).status).toBe(
       status,
     );
   // The same with Kế toán off.

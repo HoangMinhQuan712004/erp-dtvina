@@ -1,4 +1,5 @@
 import { assertNotRevalued } from './debt-currency.js';
+import { assertReturnCancel } from '../purchasing/return-cancel.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { diffFields, type AuditService } from '../audit/service.js';
@@ -220,6 +221,8 @@ export const afterStepOf =
     const record = await storedInvoice(tx, spec, step.id);
     if (!record) return;
     if (step.cancelling) await assertNotRevalued(tx, spec.type, step.id);
+    if (step.cancelling && spec.kind === 'purchase')
+      await assertReturnCancel(tx, record);
     // The payments the invoice takes or lets go of (B7a): before its status is read, so the status sees them.
     for (const hook of invoicePostingHooks())
       if (step.cancelling)

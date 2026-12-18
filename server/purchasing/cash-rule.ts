@@ -24,6 +24,15 @@ export interface PlannedCash {
   readonly date: string;
 }
 
+/** A cost still owed that cash would pay now: no invoice, so no VAT, only the expense. */
+export interface PlannedCost {
+  readonly number: string;
+  readonly amount: number;
+  /** What was booked as owed on it. */
+  readonly total: number;
+  readonly date: string;
+}
+
 export interface CashLoss {
   readonly invoiceId: string;
   /** Empty for an invoice paid at once; `planned` for money not written yet. */
@@ -77,32 +86,158 @@ export async function cashCandidates(
   ].sort();
 }
 
-/** The dates on which the supplier's invoices together reach the limit. */
-async function fullDays(
+const invoiceDay = (row: Row): string =>
+  dateText(row.billDate) ?? dateText(row.postingDate) ?? '';
+
+/** Who is paid: a supplier, or else the name written for the payee of a cost. */
+export interface Seller {
+  readonly supplier: string | null;
+  readonly payeeName?: string | null;
+  /**
+   * A buying list names the seller by identity number too: two suppliers made for one person are one seller
+   * (docs/design/mua-hang-fields/dot-4-tra-hang-va-chi-phi.md 3.2).
+   */
+  readonly idNumber?: string | null;
+}
+
+/** What one day with one seller holds, company currency. */
+export interface SellerDay {
+  /** Their invoices of that invoice date. */
+  bought: number;
+  /** Costs paid in cash on confirmed buying cost vouchers and receipts (they carry no invoice). */
+  costs: number;
+  /** Cash handed over that day: invoices paid at once and cash payment entries. */
+  paid: number;
+}
+
+const emptyDay = (): SellerDay => ({ bought: 0, costs: 0, paid: 0 });
+
+/** What was bought from the seller that day: what makes an invoice of the day need a payment other than cash. */
+export const purchasesOf = (day: SellerDay): number => day.bought + day.costs;
+
+/** What the day weighs when cash is handed over: a payment and the invoice it pays count once. */
+export const cashWeightOf = (day: SellerDay): number =>
+  day.costs + Math.max(day.bought, day.paid);
+
+/**
+ * The one place the figures of a day with a seller are read, for the invoice and payment side and for the costs paid at
+ * once. With `date` only that day; without, every day that has an invoice or a cost. `paid` is read for one day only.
+ */
+export async function sellerDays(
   tx: DatabaseConnection,
-  supplier: string,
-  also: ReadonlySet<string>,
-): Promise<Set<string>> {
-  const rows = await tx.query
+  seller: Seller,
+  options: {
+    readonly date?: string;
+    /** Invoices being approved in this step count too. */
+    readonly approving?: ReadonlySet<string>;
+    /** The buying cost voucher or receipt being confirmed, counted apart by the caller. */
+    readonly except?: string | null;
+    /** An invoice left out of what was bought: the one the caller is adding by itself. */
+    readonly exceptInvoice?: string | null;
+  } = {},
+): Promise<Map<string, SellerDay>> {
+  const out = new Map<string, SellerDay>();
+  const at = (date: string): SellerDay => {
+    const found = out.get(date) ?? emptyDay();
+    out.set(date, found);
+    return found;
+  };
+  const { supplier, payeeName, idNumber } = seller;
+  if (!supplier && !payeeName && !idNumber) return out;
+  const knex = await tx.client<Knex>();
+  const { date, approving, except, exceptInvoice } = options;
+  for (const [charges, heads] of [
+    ['landed_cost_charges', 'landed_cost_vouchers'],
+    ['purchase_receipt_charges', 'purchase_receipts'],
+  ]) {
+    const query = knex(`${charges} as c`)
+      .join(`${heads} as h`, 'h.id', 'c.document_id')
+      .where('c.payment_source', 'cash')
+      .where('h.status', 'approved')
+      .groupBy('h.posting_date')
+      .select('h.posting_date as date')
+      .sum({ amount: 'c.amount' });
+    if (supplier) void query.where('c.supplier', supplier);
+    else if (payeeName)
+      void query.whereNull('c.supplier').where('c.payee_name', payeeName);
+    else continue;
+    if (date) void query.where('h.posting_date', date);
+    if (except) void query.whereNot('h.id', except);
+    for (const row of (await query) as Row[])
+      at(dateText(row.date) ?? '').costs += numberOf(row.amount);
+  }
+  // The other sheets of the same person, whatever supplier they name.
+  const counted = new Set<string>();
+  if (idNumber) {
+    const sheets = knex('purchase_invoices as i')
+      .where('i.seller_id_number', idNumber)
+      .where('i.purchase_kind', 'buyingList')
+      .where('i.is_return', false)
+      .select(
+        'i.id as id',
+        'i.status as status',
+        'i.posting_date as postingDate',
+        'i.base_grand_total as baseGrandTotal',
+      );
+    if (date) void sheets.where('i.posting_date', date);
+    for (const row of (await sheets) as Row[]) {
+      const id = String(row.id);
+      if (id === exceptInvoice) continue;
+      if (row.status !== 'approved' && !approving?.has(id)) continue;
+      counted.add(id);
+      at(dateText(row.postingDate) ?? '').bought += numberOf(
+        row.baseGrandTotal,
+      );
+    }
+  }
+  if (!supplier) return out;
+  const bought = tx.query
     .selectFrom('purchaseInvoices')
     .select(['id', 'billDate', 'postingDate', 'baseGrandTotal', 'status'])
     .where('supplier', '=', supplier)
-    .where('isReturn', '=', false)
-    .execute<Row>();
-  const totals = new Map<string, number>();
-  for (const row of rows) {
+    .where('isReturn', '=', false);
+  for (const row of await bought.execute<Row>()) {
     // Only approved invoices count, and the one being approved now.
-    if (row.status !== 'approved' && !also.has(String(row.id))) continue;
+    if (row.id === exceptInvoice || counted.has(String(row.id))) continue;
+    if (row.status !== 'approved' && !approving?.has(String(row.id))) continue;
     const day = invoiceDay(row);
-    totals.set(day, (totals.get(day) ?? 0) + numberOf(row.baseGrandTotal));
+    if (date && day !== date) continue;
+    at(day).bought += numberOf(row.baseGrandTotal);
   }
-  return new Set(
-    [...totals].filter(([, sum]) => sum >= CASH_LIMIT).map(([day]) => day),
-  );
+  if (!date) return out;
+  const atOnce: Row[] = await knex('purchase_invoices as i')
+    .join('accounts as a', 'a.id', 'i.cash_bank_account')
+    .where('i.supplier', supplier)
+    .where('i.status', 'approved')
+    .where('i.is_paid', true)
+    .where('i.posting_date', date)
+    .where('a.account_type', 'cash')
+    .sum({ amount: 'i.paid_amount' });
+  const payments: Row[] = await knex('payment_entries as p')
+    .where('p.party', supplier)
+    .where('p.status', 'approved')
+    .where('p.payment_type', 'pay')
+    .where('p.paid_from_account_type', 'cash')
+    .where('p.posting_date', date)
+    .sum({ amount: 'p.base_paid_amount' });
+  const paid = numberOf(atOnce[0]?.amount) + numberOf(payments[0]?.amount);
+  if (paid) at(date).paid += paid;
+  return out;
 }
 
-const invoiceDay = (row: Row): string =>
-  dateText(row.billDate) ?? dateText(row.postingDate) ?? '';
+/** The dates on which what was bought from the supplier reaches the limit. */
+async function fullDays(
+  tx: DatabaseConnection,
+  supplier: string,
+  approving: ReadonlySet<string>,
+): Promise<Set<string>> {
+  const days = await sellerDays(tx, { supplier }, { approving });
+  return new Set(
+    [...days]
+      .filter(([, day]) => purchasesOf(day) >= CASH_LIMIT)
+      .map(([date]) => date),
+  );
+}
 
 /**
  * What cash takes from these invoices, payment by payment in date order; the parts add up to the share of the whole that
@@ -183,6 +318,8 @@ export async function planCash(
     for (const invoice of invoices) {
       const id = String(invoice.id);
       if (flag(invoice.isReturn)) continue;
+      // A buying list has no tax to lose; cash is only a reminder there (`buying-list.ts`).
+      if (text(invoice.purchaseKind) === 'buyingList') continue;
       if (invoice.status !== 'approved' && !approving.has(id)) continue;
       const base =
         numberOf(invoice.baseRoundedTotal) || numberOf(invoice.baseGrandTotal);
@@ -297,13 +434,29 @@ export async function cashWarning(
   tx: DatabaseConnection,
   supplier: string,
   planned: readonly PlannedCash[],
-  options: { readonly approving?: readonly string[] } = {},
+  options: {
+    readonly approving?: readonly string[];
+    /** Costs still owed (they carry no invoice) that this cash would pay. */
+    readonly costs?: readonly PlannedCost[];
+  } = {},
 ): Promise<CashWarning | null> {
   const ids = [...new Set(planned.map((one) => one.invoiceId))];
   const found = await planCash(tx, supplier, ids, { ...options, planned });
   let lostVat = 0;
   let disallowed = 0;
   const numbers: string[] = [];
+  const costs = options.costs ?? [];
+  for (const date of new Set(costs.map((one) => one.date))) {
+    const own = costs.filter((one) => one.date === date);
+    const sum = own.reduce((total, one) => total + one.amount, 0);
+    const day = (await sellerDays(tx, { supplier }, { date })).get(date);
+    const full = (day ? cashWeightOf(day) : 0) + sum >= CASH_LIMIT;
+    for (const one of own)
+      if (full || one.total >= CASH_LIMIT) {
+        disallowed += one.amount;
+        numbers.push(one.number);
+      }
+  }
   for (const one of found) {
     const own = one.losses.filter((loss) => loss.paymentId === 'planned');
     if (!own.length) continue;

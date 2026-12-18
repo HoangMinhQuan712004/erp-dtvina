@@ -1125,6 +1125,14 @@ export const HEAD_SURFACE = {
     'subscription',
     'fromDate',
     'toDate',
+    // Returns to a supplier: the return screen will show them.
+    'returnDocumentNo',
+    'collectedBy',
+    'adjustmentBy',
+    'adjustmentReceivedDate',
+    'offsetAmount',
+    'returnBooking',
+    'returnLostVat',
   ],
 } as const;
 
@@ -1206,6 +1214,10 @@ export const ITEM_SURFACE = {
     'awaitingQty',
     'taxShares',
     'stockSpread',
+    // Returns to a supplier: the return screen will show them.
+    'returnAgainstItem',
+    'returnReason',
+    'returnShares',
     'itemGroup',
     'financeBook',
     'itemTaxRate',

@@ -90,6 +90,9 @@ trước khi xác nhận.
 
 **Bật Kế toán** (`kt`): thêm khối tài khoản, kỳ kê khai, bút toán xem trước và tab Bút toán. Phần còn lại giữ nguyên chỗ.
 
+Chốt 18/12: ô "Kỳ kê khai thuế" làm cùng tờ khai thuế, vì trước đó chưa có chỗ nào đọc nó. Sau khi duyệt, trung tâm chi phí,
+dự án và chiều phân tích còn trống vẫn chọn được từ khối Kế toán.
+
 **Khác ERPNext.** ERPNext chỉ chặn hay cho qua khi lệch số lượng; ở đây hỏi nguyên nhân vì mỗi nguyên nhân ghi nợ một kiểu.
 
 ## 4. Trả tiền

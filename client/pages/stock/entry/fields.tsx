@@ -73,6 +73,7 @@ import {
   rowAmount,
   stockQtyOf,
   shortRows,
+  carryHeadWarehouse,
 } from './model.js';
 import { useEntryContext } from './use-entry-context.js';
 
@@ -603,7 +604,7 @@ export function EntryFields({
                 invalid={
                   shortKeys.has(row.key) || Boolean(cellError(index, 'qty'))
                 }
-                className='w-14 min-w-0 pointer-coarse:h-11'
+                className='w-14 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
               />
               {unitControl(row, `${id}-unit`)}
             </span>
@@ -968,7 +969,11 @@ export function EntryFields({
               id={id}
               label={label(name)}
               value={values[name] ?? ''}
-              onChange={(next) => set(name, next)}
+              onChange={(next) =>
+                name === 'fromWarehouse' || name === 'toWarehouse'
+                  ? commit(carryHeadWarehouse(draftNow(), name, next))
+                  : set(name, next)
+              }
               head={values}
               refs={refs}
               invalid={Boolean(error)}

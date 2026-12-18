@@ -1,13 +1,18 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
-import { text } from '../accounting/records.js';
+import { flag, text } from '../accounting/records.js';
 import { docKey } from '../documents/registry.js';
 import type { ProcessEngine } from '../process/engine.js';
 import { invoiceRowsOf } from './capture.js';
 import { lockEntries } from '../process/progress.js';
 import { countedQty, writeReceived } from './receipt.js';
 import { weightedPercent } from './progress.js';
+import {
+  countedAfterReturns,
+  returnedOf,
+  returnedOfReceiptLines,
+} from './returns.js';
 import type { Row } from './shared.js';
 import { refreshRequestsOfOrders } from './request-links.js';
 
@@ -58,6 +63,11 @@ async function writeReceipts(
     .where('documentId', 'in', [...receiptIds])
     .execute<Row>();
   const billed = await invoiceRowsOf(tx, 'purchaseReceipt', receiptIds, null);
+  const returned = await returnedOfReceiptLines(
+    tx,
+    lines.map((line) => String(line.id)),
+    null,
+  );
   const progress = new Map<
     string,
     { qty: number; done: number; amount: number }[]
@@ -85,12 +95,19 @@ async function writeReceipts(
       .where('id', '=', String(line.id))
       .execute();
     const key = String(line.documentId);
+    // What was returned is no longer to be billed.
+    const counted = countedQty(line);
+    const left =
+      countedAfterReturns(
+        counted * factor,
+        returnedOf(returned, String(line.id)),
+      ) / factor;
     progress.set(key, [
       ...(progress.get(key) ?? []),
       {
-        qty: countedQty(line),
+        qty: left,
         done: invoiced,
-        amount: numberOf(line.baseNetAmount),
+        amount: counted ? (numberOf(line.baseNetAmount) * left) / counted : 0,
       },
     ]);
   }
@@ -124,23 +141,29 @@ export async function writeInvoiceReceived(
       text(row.purchaseReceiptItem) ||
       numberOf(row.missingQty) > 0,
   );
+  const head = await tx.query
+    .selectFrom('purchaseInvoices')
+    .select(['isReturn'])
+    .where('id', '=', invoiceId)
+    .executeTakeFirst<Row>();
   await tx.query
     .updateTable('purchaseInvoices')
     .set({
-      progressReceived: goods.length
-        ? weightedPercent(
-            goods.map((row) => ({
-              qty: numberOf(row.qty),
-              // What still waits, or was billed and will never come until corrected, has not arrived.
-              done:
-                numberOf(row.qty) -
-                (text(row.missingHandling) === 'await'
-                  ? numberOf(row.awaitingQty)
-                  : numberOf(row.missingQty)),
-              amount: numberOf(row.baseNetAmount),
-            })),
-          )
-        : null,
+      progressReceived:
+        goods.length && !flag(head?.isReturn)
+          ? weightedPercent(
+              goods.map((row) => ({
+                qty: numberOf(row.qty),
+                // What still waits, or was billed and will never come until corrected, has not arrived.
+                done:
+                  numberOf(row.qty) -
+                  (text(row.missingHandling) === 'await'
+                    ? numberOf(row.awaitingQty)
+                    : numberOf(row.missingQty)),
+                amount: numberOf(row.baseNetAmount),
+              })),
+            )
+          : null,
     })
     .where('id', '=', invoiceId)
     .execute();

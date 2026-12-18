@@ -10,6 +10,7 @@ import type {
 import { defineDocumentType, docKey } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { lockEntries } from '../process/progress.js';
+import { CHARGE_DEBT_VOUCHERS, debtKey } from './charge-debts.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
 import { releaseJournalReference } from './journal-advances.js';
@@ -19,7 +20,7 @@ import {
   noticeAllocations,
   releaseReference,
 } from './payments.js';
-import { PAYMENT_TYPE } from './payment-types.js';
+import { isChargeDebtType, PAYMENT_TYPE } from './payment-types.js';
 import { numberOf, precisionOf } from './posting-math.js';
 import type { PostingService } from './posting.js';
 import type { ReconciliationReason } from './reconciliation-errors.js';
@@ -56,6 +57,8 @@ export const UNRECONCILE_REFERENCE_TYPES = [
   'salesInvoice',
   'purchaseInvoice',
   'journalEntry',
+  'buyingCharge',
+  'landedCostVoucher',
 ] as const;
 
 /** The settings item of the roles' page that gates both tools (reconcile, unreconcile). */
@@ -71,6 +74,8 @@ const TABLE_OF: Readonly<Record<string, string>> = {
   journalEntry: 'journal_entries',
   salesInvoice: 'sales_invoices',
   purchaseInvoice: 'purchase_invoices',
+  buyingCharge: 'purchase_receipts',
+  landedCostVoucher: 'landed_cost_vouchers',
 };
 
 const field = (
@@ -333,7 +338,7 @@ export async function unreconcileApproved(
   await lockEntries(tx, [
     docKey(voucherType, voucherId),
     ...rows.map((row) =>
-      docKey(String(row.reference_doctype), String(row.reference_name)),
+      debtKey(String(row.reference_doctype), String(row.reference_name)),
     ),
   ]);
   const voucher = await readVoucher(tx, voucherType, voucherId);
@@ -399,7 +404,10 @@ export async function unreconcileApproved(
         other: { type, id: name },
       },
       {
-        type,
+        // A charge debt is logged on the voucher it stands on.
+        type: isChargeDebtType(type)
+          ? CHARGE_DEBT_VOUCHERS[type].lockType
+          : type,
         id: name,
         number: null,
         other: { type: voucherType, id: voucherId },

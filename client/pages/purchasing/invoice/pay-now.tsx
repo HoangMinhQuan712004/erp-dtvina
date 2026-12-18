@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { DocField } from '#components/document-form';
 import { PropertyGroup } from '#components/record-frame/groups';
@@ -21,12 +21,15 @@ export function PayNowGroup({
   onChange,
   idPrefix,
   total,
+  children,
 }: {
   readonly kit: FieldKit;
   readonly draft: () => CatalogDraft;
   readonly onChange: (draft: CatalogDraft) => void;
   readonly idPrefix: string;
   readonly total: number;
+  /** The dates a direct entry keeps here (the due day; the voucher day with Kế toán off). */
+  readonly children?: ReactNode;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const sources = usePaySources(Boolean(kit.field('paymentSource')));
@@ -97,6 +100,7 @@ export function PayNowGroup({
       ) : (
         kit.head('paymentTermsTemplate')
       )}
+      {children}
     </PropertyGroup>
   );
 }

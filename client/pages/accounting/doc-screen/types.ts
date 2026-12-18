@@ -67,6 +67,14 @@ export interface ScreenConfig {
   readonly approvable: boolean;
   /** The list has no "Thêm" button: the records are made from another screen (an invoice's Tạo menu). */
   readonly noCreateButton?: boolean;
+  /** A module's part of the type: every tab of the list holds these conditions. */
+  readonly listOnly?: readonly {
+    readonly field: string;
+    readonly op: 'eq';
+    readonly value: string;
+  }[];
+  /** Columns and filters of the screen's list left out, such as the one `listOnly` fixes. */
+  readonly listWithout?: readonly string[];
   readonly Fields: ComponentType<ScreenFieldsProps>;
   /** Cells of the list drawn by the screen (a card's state in its own colour), by field name. */
   readonly listCells?: DocumentCellRenderers;

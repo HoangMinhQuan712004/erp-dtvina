@@ -156,6 +156,13 @@ const enUS = {
       closed: 'Closed',
       cancelled: 'Cancelled',
     },
+    completed: {
+      materialRequest: {
+        purchase: 'Received in full',
+        transfer: 'Transferred in full',
+        issue: 'Issued in full',
+      },
+    },
     columns: {
       code: 'Code',
       referenceNo: 'Reference number',
@@ -245,6 +252,8 @@ const enUS = {
   purchasingDocs: {
     reorderNotices: purchasingDocs.reorderNotices,
     reorderTemplates: purchasingDocs.reorderTemplates,
+    rfqMail: purchasingDocs.rfqMail,
+    rfqMailTemplates: purchasingDocs.rfqMailTemplates,
   },
   accountingReports: {
     frame: {
@@ -583,6 +592,8 @@ const enUS = {
       workInProgress: 'Work in progress',
     },
     voucherTypes: {
+      buyingCharge: 'Receipt buying cost',
+      landedCostVoucher: 'Buying cost voucher',
       salesInvoice: 'Sales invoice',
       purchaseInvoice: 'Purchase invoice',
       journalEntry: 'Journal entry',

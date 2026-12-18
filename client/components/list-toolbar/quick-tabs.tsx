@@ -7,8 +7,8 @@ import { ScrollRow } from './scroll-row.js';
 
 /**
  * The quick tabs of a list (docs/design/accounting-ui.md, "Mô hình lọc chung"): words with a 2px line under the chosen
- * one, no border and no ground, so they are not mistaken for buttons or chips. One value of one field; no count on a
- * tab (the list never writes how many). A row of tabs scrolls sideways on a phone, each 44px under a finger.
+ * one, no border and no ground, so they are not mistaken for buttons or chips. One value of one field; a tab carries a
+ * number only when its list says so (a tab of work waiting, as the mocks of Mua hàng draw it). A row of tabs scrolls sideways on a phone, each 44px under a finger.
  *
  * To turn the tabs off, delete the `quickTabs` declaration of the list (see components.md, "client/components/list-toolbar/").
  */
@@ -73,6 +73,18 @@ export function QuickTabs({
               onKeyDown={(event) => move(event, index)}
             >
               {tab.label}
+              {tab.count ? (
+                <span
+                  data-slot='quick-tab-count'
+                  className={cn(
+                    'ml-1 font-semibold tabular-nums',
+                    tab.countTone === 'danger' && 'text-destructive',
+                    tab.countTone === 'warning' && 'text-tone-amber-foreground',
+                  )}
+                >
+                  {tab.count}
+                </span>
+              ) : null}
             </button>
           );
         })}

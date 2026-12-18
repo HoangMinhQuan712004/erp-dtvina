@@ -40,6 +40,7 @@ import {
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
+import { TimeInput } from '#components/time-input';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
@@ -70,7 +71,7 @@ import {
 
 /** On a phone the head's fields stand two to a row, the supplier on a row of its own (mock, 390). */
 const PHONE_PAIRS =
-  '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:[&>[data-doc-field=supplier]]:col-span-2';
+  '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:[&>[data-doc-field=supplier]]:col-span-2 @max-[30rem]/band:[&>[data-doc-field=postingDate]]:col-span-2';
 
 export interface ReceiptFieldsProps {
   readonly description: DocumentTypeDescription;
@@ -87,12 +88,20 @@ export interface ReceiptFieldsProps {
   readonly returned?: ReactNode;
   /** Under the lines of a draft, which has no property column: who receives it and who it is assigned to. */
   readonly below?: ReactNode;
+  /** "Chi phí giao hàng" under the lines (`ReceiptCharges`), absent while Chi phí mua hàng or Kho is off. */
+  readonly charges?: ReactNode;
   readonly bar?: {
     readonly onSave: () => void;
     readonly busy?: boolean;
     readonly edited: number;
     readonly onDiscard?: () => void;
     readonly pageSaves?: boolean;
+    /** On a phone a draft's send step stands in the bar beside "Lưu nháp". */
+    readonly send?: {
+      readonly label: string;
+      readonly onSelect: () => void;
+      readonly disabled?: boolean;
+    };
   };
 }
 
@@ -161,6 +170,7 @@ export function ReceiptFields({
   onReturn,
   returned,
   below,
+  charges,
   bar,
 }: ReceiptFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
@@ -1095,7 +1105,7 @@ export function ReceiptFields({
 
   const needsSupplier = live && !fromOrder;
   const top = live ? (
-    <div className='grid min-w-0 gap-3'>
+    <div className='grid min-w-0 gap-1'>
       {facts?.length ? <DocView facts meta={facts} /> : null}
       <div data-slot='purchase-receipt-fields' className={BAND_FRAME}>
         <div className={cn(BAND_ROW, PHONE_PAIRS)}>
@@ -1114,37 +1124,32 @@ export function ReceiptFields({
             error={problems.postingDate}
             htmlFor={fieldId(idPrefix, 'postingDate')}
           >
-            <DatePicker
-              id={fieldId(idPrefix, 'postingDate')}
-              label={label('postingDate')}
-              value={values.postingDate ?? ''}
-              onChange={(next) => {
-                setValue('postingDate', next);
-                setValue('setPostingTime', 'true');
-              }}
-              clearable={false}
-              className={cn(
-                'w-full min-w-0',
-                problems.postingDate && DOC_INVALID_CLASS,
-              )}
-            />
-          </DocField>
-          <DocField
-            name='postingTime'
-            label={t('purchasingScreens.receipt.time')}
-            required
-            htmlFor={fieldId(idPrefix, 'postingTime')}
-          >
-            <Input
-              id={fieldId(idPrefix, 'postingTime')}
-              type='time'
-              value={(values.postingTime ?? '').slice(0, 5) || nowTime}
-              onChange={(event) => {
-                setValue('postingTime', event.target.value);
-                setValue('setPostingTime', 'true');
-              }}
-              className='w-full min-w-0 pointer-coarse:h-11'
-            />
+            {/* The day and the hour of arrival share one cell; the hour is typed in 24 hours. */}
+            <div className='flex min-w-0 items-start gap-2'>
+              <DatePicker
+                id={fieldId(idPrefix, 'postingDate')}
+                label={label('postingDate')}
+                value={values.postingDate ?? ''}
+                onChange={(next) => {
+                  setValue('postingDate', next);
+                  setValue('setPostingTime', 'true');
+                }}
+                clearable={false}
+                className={cn(
+                  'min-w-0 flex-1',
+                  problems.postingDate && DOC_INVALID_CLASS,
+                )}
+              />
+              <TimeInput
+                id={fieldId(idPrefix, 'postingTime')}
+                label={t('purchasingScreens.receipt.time')}
+                value={(values.postingTime ?? '').slice(0, 5) || nowTime}
+                onChange={(next) => {
+                  setValue('postingTime', next);
+                  setValue('setPostingTime', 'true');
+                }}
+              />
+            </div>
           </DocField>
           {needsSupplier && (manyCurrencies || foreign)
             ? cell('currency')
@@ -1308,6 +1313,7 @@ export function ReceiptFields({
           }
           rowTitle={(row) => itemName(row)}
         />
+        {charges}
         {live && !totals && below ? (
           <div
             data-slot='receipt-people'
@@ -1330,6 +1336,7 @@ export function ReceiptFields({
         if (first) focusDocField(first.field, first.reveal);
       }}
       onDiscard={bar.onDiscard}
+      send={bar.send}
       busy={bar.busy}
       summary={
         items.length > 0
@@ -1355,7 +1362,8 @@ export function ReceiptFields({
       lines={lines}
       totals={totals}
       totalsWide
-      noSide={live && !totals}
+      // A record page's property column ("Người": who made it, who it is assigned to) stays beside a draft (rule 25).
+      noSide={live && !totals && !bar?.pageSaves}
       placement='page'
       after={delivery}
       bar={barNode}

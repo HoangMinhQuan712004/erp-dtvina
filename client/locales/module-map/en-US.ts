@@ -9,6 +9,8 @@ export const moduleMap = {
   process: {
     title: 'Process',
     steps: {
+      quotation: 'Quotation',
+      compare: 'Compare quotations',
       runSubscriptions: 'Run subscriptions',
       receive: 'Receive money',
       pay: 'Pay',
@@ -25,6 +27,7 @@ export const moduleMap = {
       bank: 'Banking',
       subscriptionToCash: 'From subscription to cash',
       orderToPayment: 'From order to payment',
+      beforeOrder: 'Before ordering',
       itemToDocuments: 'Where items are used',
       stockFlow: 'Receipts, issues and stock',
       stockCatalog: 'Catalogs of the stock',
@@ -60,13 +63,13 @@ export const moduleMap = {
     repair: 'Ledger repair tools',
   },
   entries: {
+    quotes: 'Quotes',
     autoEmail: 'Email reports',
     exchangeRates: 'Exchange rates',
     fxSource: 'Automatic exchange rates',
     loadChart: 'Load a chart of accounts',
     submissionQueue: 'Submission queue',
     accountingSettings: 'Accounting settings',
-    purchaseReturns: 'Purchase returns',
     salesReturns: 'Sales returns',
     collections: 'Collections',
     supplierLedger: 'Supplier ledger',

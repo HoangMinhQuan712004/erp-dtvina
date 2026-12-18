@@ -254,6 +254,8 @@ export const messages = {
     ledgerCheck: '总账与往来账核对',
   },
   voucherTypes: {
+    buyingCharge: '收货单采购费用',
+    landedCostVoucher: '采购费用分摊单',
     salesInvoice: '销售发票',
     purchaseInvoice: '采购发票',
     journalEntry: '记账凭证',

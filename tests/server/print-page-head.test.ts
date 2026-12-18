@@ -141,7 +141,7 @@ describe('the page head on a shipped template', () => {
     expect(result.text).toContain('Địa chỉ: 12 Nguyen Hue');
     expect(result.text).toContain('Điện thoại: 028 3822 0000');
     expect(result.text).toContain('Email: ketoan@minhan.vn');
-    expect(result.text).toContain('Website: www.minhan.vn');
+    expect(result.text).toContain('Trang web: www.minhan.vn');
   });
 
   it('hides a line without data, label included, and moves the words to the left when there is no logo', async () => {
@@ -154,7 +154,7 @@ describe('the page head on a shipped template', () => {
     expect(result.images).toBe(0);
     expect(result.text).toContain('Email: ketoan@minhan.vn');
     expect(result.text).not.toContain('Điện thoại');
-    expect(result.text).not.toContain('Website');
+    expect(result.text).not.toContain('Trang web');
     // The customer's own address and tax code lines (dotted leaders) stay; the company's are gone.
     expect(result.text.match(/Địa chỉ/gu)).toHaveLength(1);
     expect(result.text.match(/Mã số thuế/gu)).toHaveLength(1);

@@ -23,7 +23,7 @@ export function StockLedgerTab({
   version,
   dirty = false,
 }: {
-  readonly kind: 'entries' | 'reconciliations' | 'receipts';
+  readonly kind: 'entries' | 'reconciliations' | 'receipts' | 'landed';
   readonly recordId: string;
   readonly status: string;
   readonly version: number;
@@ -97,8 +97,8 @@ export function StockLedgerTab({
         meta: {
           label: head('warehouse'),
           wrap: true,
-          fitWidth: 170,
-          minWidth: 130,
+          fitWidth: 190,
+          minWidth: 170,
         },
         cell: ({ row }) => (
           <span

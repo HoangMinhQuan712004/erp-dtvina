@@ -31,7 +31,14 @@ const codeOf = (record: Record<string, unknown>): string => {
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { INVOICE_KINDS, type InvoiceKind } from './kinds.js';
-import { AwaitingChip, DueNote } from '../../purchasing/invoice/list-marks.js';
+import {
+  DueNote,
+  PurchaseCard,
+  PurchaseStatus,
+} from '../../purchasing/invoice/list-marks.js';
+import { overdueBy } from '../../purchasing/invoice/overdue.js';
+import { useInvoiceTabCounts } from '../../purchasing/invoice/tab-counts.js';
+import { BuyingMonthPrint } from '../../purchasing/invoice/buying-month-print.js';
 
 /**
  * The invoices of one kind (docs/design/accounting-ui.md 5, "Danh sách"): number, status with "Quá hạn", date, party, due
@@ -61,6 +68,9 @@ export function InvoiceListPage({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const booksOff = useFeatureOff('accounting');
+  const purchase = kind.key === 'purchase';
+  const buyingListsOff = useFeatureOff('buyingLists');
+  const counts = useInvoiceTabCounts(purchase);
   const search = usePageSearch();
   const links = useCatalogLinks(kind.module);
   const date = useDate();
@@ -118,7 +128,7 @@ export function InvoiceListPage({
             defaultHidden: hidden || undefined,
           },
         );
-      return [
+      const columns: ColumnDef<DocumentRecord>[] = [
         {
           ...head(
             'number',
@@ -141,24 +151,29 @@ export function InvoiceListPage({
         head(
           'status',
           t('documents.columns.status'),
-          ({ row }) => (
-            <span className='flex flex-wrap items-center gap-1.5'>
-              <InvoiceStatusBadge record={row.original} size='sm' />
-              <AwaitingChip record={row.original} />
-              {row.original.onHold === true ? (
-                <span
-                  data-slot='hold-mark'
-                  className='text-xs font-semibold whitespace-nowrap text-muted-foreground'
-                >
-                  {t('accountingInvoice.holdMark')}
-                </span>
-              ) : null}
-            </span>
-          ),
+          ({ row }) =>
+            kind.key === 'purchase' ? (
+              <span className='flex items-center whitespace-nowrap'>
+                <PurchaseStatus record={row.original} />
+              </span>
+            ) : (
+              <span className='flex flex-wrap items-center gap-1.5'>
+                <InvoiceStatusBadge record={row.original} size='sm' />
+                {row.original.onHold === true ? (
+                  <span
+                    data-slot='hold-mark'
+                    className='text-xs font-semibold whitespace-nowrap text-muted-foreground'
+                  >
+                    {t('accountingInvoice.holdMark')}
+                  </span>
+                ) : null}
+              </span>
+            ),
           {
-            fitWidth: kind.key === 'purchase' ? 270 : 190,
-            minWidth: kind.key === 'purchase' ? 200 : 150,
-            // A purchase invoice may carry two chips: `minWidth` holds only for a column that may wrap them.
+            fitWidth: kind.key === 'purchase' ? 220 : 190,
+            // The longest badge of a purchase, "Chờ hoá đơn điều chỉnh", needs this much: a column that may squeeze
+            // keeps its floor, where a measured one took the width of the rows seen first.
+            minWidth: kind.key === 'purchase' ? 196 : 150,
             wrap: kind.key === 'purchase',
           },
         ),
@@ -189,7 +204,7 @@ export function InvoiceListPage({
           ? [
               head(
                 'billNo',
-                t('accountingInvoice.columns.billNo'),
+                t('purchasingScreens.invoice.side.billNo'),
                 ({ row }) => (
                   <span className='truncate'>
                     {textOf(row.original.billNo)}
@@ -201,9 +216,16 @@ export function InvoiceListPage({
           : []),
         head(
           'dueDate',
-          t('accountingInvoice.columns.dueDate'),
+          purchase
+            ? t('purchasingScreens.invoice.side.dueDate')
+            : t('accountingInvoice.columns.dueDate'),
           ({ row }) => (
-            <span className='tabular-nums'>
+            <span
+              className={cn(
+                'tabular-nums',
+                purchase && overdueBy(row.original) > 0 && 'text-destructive',
+              )}
+            >
               {date(textOf(row.original.dueDate))}
               {kind.key === 'purchase' ? (
                 <DueNote record={row.original} />
@@ -212,14 +234,57 @@ export function InvoiceListPage({
           ),
           { fitWidth: 140, minWidth: 116, autoHide: 2 },
         ),
-        money('grandTotal', t('accountingInvoice.columns.grandTotal')),
+        money(
+          'grandTotal',
+          purchase
+            ? t('purchasingScreens.invoice.side.totalColumn')
+            : t('accountingInvoice.columns.grandTotal'),
+        ),
         money(
           'outstandingAmount',
           t('accountingInvoice.columns.outstandingAmount'),
         ),
       ];
+      if (kind.key !== 'purchase') return columns;
+      const byId = new Map(columns.map((column) => [column.id, column]));
+      const owed = byId.get('outstandingAmount')!;
+      byId.set('outstandingAmount', {
+        ...owed,
+        cell: ({ row }) => {
+          const value = textOf(row.original.outstandingAmount);
+          return value === '' || row.original.status === 'draft' ? null : (
+            <span className='font-bold tabular-nums'>
+              {formatAmount(value, i18n.language)}
+              {codeOf(row.original)}
+            </span>
+          );
+        },
+      });
+      byId.set(
+        'billDate',
+        head(
+          'billDate',
+          t('purchasingScreens.invoice.side.billDate'),
+          ({ row }) => (
+            <span className='tabular-nums'>
+              {date(textOf(row.original.billDate))}
+            </span>
+          ),
+          { fitWidth: 130, minWidth: 116, autoHide: 4 },
+        ),
+      );
+      return [
+        'number',
+        'billNo',
+        kind.party,
+        'status',
+        'billDate',
+        'dueDate',
+        'grandTotal',
+        'outstandingAmount',
+      ].flatMap((id) => byId.get(id) ?? []);
     },
-    [t, i18n.language, kind, recordHref, date],
+    [t, i18n.language, kind, recordHref, date, purchase],
   );
 
   const renderCard = useCallback(
@@ -233,6 +298,19 @@ export function InvoiceListPage({
           context.refs?.catalogs?.[kind.partyCatalog]?.[id]?.name ??
           textOf(record[kind.partyName]);
         const owed = textOf(record.outstandingAmount);
+        if (kind.key === 'purchase')
+          return (
+            <PurchaseCard
+              record={record}
+              name={name}
+              select={card.select}
+              actions={card.actions}
+              to={{ pathname: recordHref(record), search: context.search }}
+              amount={(value) =>
+                `${formatAmount(value, i18n.language)}${codeOf(record)}`
+              }
+            />
+          );
         return (
           <div
             data-slot='invoice-card'
@@ -250,7 +328,6 @@ export function InvoiceListPage({
                 {textOf(record.number)}
               </RecordLink>
               <InvoiceStatusBadge record={record} size='sm' />
-              <AwaitingChip record={record} />
               <span className='relative z-10 ml-auto'>{card.actions}</span>
             </div>
             <span className='pr-2 break-words'>{name}</span>
@@ -290,11 +367,13 @@ export function InvoiceListPage({
         compact
         icon={kind.icon}
         tone={tone}
+        actions={purchase ? <BuyingMonthPrint /> : undefined}
         primaryAction={
           create
             ? {
                 label: t(`${kind.copy}.new`),
                 icon: Plus,
+                labelOnPhone: purchase,
                 render: <Link to={{ pathname: `${listPath}/new`, search }} />,
               }
             : undefined
@@ -306,80 +385,96 @@ export function InvoiceListPage({
     // Quick tabs: delete this declaration to turn them off (components.md, "client/components/list-toolbar/").
     quickTabs: {
       label: t('listToolbar.tabsLabel'),
-      tabs: [
-        { value: 'all', label: t('accountingInvoice.tabs.all') },
-        {
-          value: 'draft',
-          label: t('accountingInvoice.tabs.draft'),
-          conditions: [{ field: 'status', op: 'in', value: ['draft'] }],
-        },
-        {
-          value: 'unpaid',
-          label: t('accountingInvoice.tabs.unpaid'),
-          title: t('accountingInvoice.tabs.unpaidTitle'),
-          conditions: [
+      tabs: purchase
+        ? [
+            { value: 'all', label: t('accountingInvoice.tabs.all') },
             {
-              field: 'paymentStatus',
-              op: 'in',
-              value: ['unpaid', 'partlyPaid', 'overdue'],
+              value: 'overdue',
+              label: t('accountingInvoice.tabs.overdue'),
+              count: counts.overdue,
+              countTone: 'danger',
+              conditions: [
+                { field: 'paymentStatus', op: 'in', value: ['overdue'] },
+              ],
+            },
+            {
+              value: 'dueWeek',
+              label: t('purchasingScreens.invoice.tabs.dueWeek'),
+              count: counts.dueWeek,
+              countTone: 'warning',
+              conditions: [
+                { field: 'dueDate', op: 'period', value: 'thisWeek' },
+                {
+                  field: 'paymentStatus',
+                  op: 'in',
+                  value: ['unpaid', 'partlyPaid'],
+                },
+              ],
+            },
+            {
+              value: 'awaiting',
+              label: t('purchasingScreens.invoice.tabs.awaiting'),
+              count: counts.awaiting,
+              conditions: [
+                { field: 'awaitingAdjustment', op: 'eq', value: true },
+              ],
+            },
+            {
+              value: 'draft',
+              label: t('accountingInvoice.tabs.draft'),
+              conditions: [{ field: 'status', op: 'in', value: ['draft'] }],
+            },
+            // The buying lists (Bảng kê thu mua), only while that item is on.
+            ...(buyingListsOff
+              ? []
+              : [
+                  {
+                    value: 'buyingList',
+                    label: t('purchasingScreens.invoice.buyingList.tab'),
+                    conditions: [
+                      {
+                        field: 'purchaseKind',
+                        op: 'eq' as const,
+                        value: 'buyingList',
+                      },
+                    ],
+                  },
+                ]),
+          ]
+        : [
+            { value: 'all', label: t('accountingInvoice.tabs.all') },
+            {
+              value: 'draft',
+              label: t('accountingInvoice.tabs.draft'),
+              conditions: [{ field: 'status', op: 'in', value: ['draft'] }],
+            },
+            {
+              value: 'unpaid',
+              label: t('accountingInvoice.tabs.unpaid'),
+              title: t('accountingInvoice.tabs.unpaidTitle'),
+              conditions: [
+                {
+                  field: 'paymentStatus',
+                  op: 'in',
+                  value: ['unpaid', 'partlyPaid', 'overdue'],
+                },
+              ],
+            },
+            {
+              value: 'overdue',
+              label: t('accountingInvoice.tabs.overdue'),
+              conditions: [
+                { field: 'paymentStatus', op: 'in', value: ['overdue'] },
+              ],
+            },
+            {
+              value: 'paid',
+              label: t('accountingInvoice.tabs.paid'),
+              conditions: [
+                { field: 'paymentStatus', op: 'in', value: ['paid'] },
+              ],
             },
           ],
-        },
-        {
-          value: 'overdue',
-          label: t('accountingInvoice.tabs.overdue'),
-          conditions: [
-            { field: 'paymentStatus', op: 'in', value: ['overdue'] },
-          ],
-        },
-        ...(kind.key === 'purchase'
-          ? [
-              {
-                value: 'dueWeek',
-                label: t('purchasingScreens.invoice.tabs.dueWeek'),
-                conditions: [
-                  {
-                    field: 'dueDate',
-                    op: 'period' as const,
-                    value: 'thisWeek',
-                  },
-                  {
-                    field: 'paymentStatus',
-                    op: 'in' as const,
-                    value: ['unpaid', 'partlyPaid'],
-                  },
-                ],
-              },
-              {
-                value: 'awaiting',
-                label: t('purchasingScreens.invoice.tabs.awaiting'),
-                conditions: [
-                  {
-                    field: 'awaitingAdjustment',
-                    op: 'eq' as const,
-                    value: true,
-                  },
-                ],
-              },
-            ]
-          : []),
-        {
-          value: 'paid',
-          label: t('accountingInvoice.tabs.paid'),
-          conditions: [{ field: 'paymentStatus', op: 'in', value: ['paid'] }],
-        },
-        ...(kind.key === 'purchase'
-          ? [
-              {
-                value: 'onHold',
-                label: t('accountingInvoice.tabs.onHold'),
-                conditions: [
-                  { field: 'onHold', op: 'eq' as const, value: true },
-                ],
-              },
-            ]
-          : []),
-      ],
     },
     hideByDefault: 'cancelled',
     savedViews: true,
@@ -391,22 +486,46 @@ export function InvoiceListPage({
       'outstandingAmount',
       'ownerId',
     ],
-    suggestions: [
-      {
-        key: 'month',
-        label: t('accountingInvoice.suggest.thisMonth'),
-        conditions: [
-          { field: 'postingDate', op: 'period', value: 'thisMonth' },
+    suggestions: purchase
+      ? [
+          {
+            key: 'unpaid',
+            label: t('accountingInvoice.tabs.unpaid'),
+            conditions: [
+              {
+                field: 'paymentStatus',
+                op: 'in',
+                value: ['unpaid', 'partlyPaid', 'overdue'],
+              },
+            ],
+          },
+          {
+            key: 'paid',
+            label: t('accountingInvoice.tabs.paid'),
+            conditions: [{ field: 'paymentStatus', op: 'in', value: ['paid'] }],
+          },
+          {
+            key: 'onHold',
+            label: t('accountingInvoice.tabs.onHold'),
+            conditions: [{ field: 'onHold', op: 'eq', value: true }],
+          },
+        ]
+      : [
+          {
+            key: 'month',
+            label: t('accountingInvoice.suggest.thisMonth'),
+            conditions: [
+              { field: 'postingDate', op: 'period', value: 'thisMonth' },
+            ],
+          },
+          {
+            key: 'owed',
+            label: t('accountingInvoice.suggest.owedFrom'),
+            conditions: [
+              { field: 'outstandingAmount', op: 'gte', value: '10000000' },
+            ],
+          },
         ],
-      },
-      {
-        key: 'owed',
-        label: t('accountingInvoice.suggest.owedFrom'),
-        conditions: [
-          { field: 'outstandingAmount', op: 'gte', value: '10000000' },
-        ],
-      },
-    ],
     columns,
     // A choice filters by the several values the chips and the filter panel name only when it has its choices:
     // without them the "in" condition of a chip is dropped and the list never changes.
@@ -483,7 +602,7 @@ export function InvoiceListPage({
     kind.party,
     kind.partyName,
     ...(kind.key === 'purchase'
-      ? ['billNo', 'onHold', 'awaitingAdjustment']
+      ? ['billNo', 'billDate', 'onHold', 'awaitingAdjustment', 'purchaseKind']
       : []),
     'dueDate',
     'grandTotal',

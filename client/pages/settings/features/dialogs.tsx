@@ -5,20 +5,24 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ClipboardList,
-  ClipboardPen,
   BookOpenCheck,
   CalendarRange,
   ChevronRight,
   CircleAlert,
+  ClipboardList,
+  ClipboardPen,
   Coins,
   Database,
   EyeOff,
   LockKeyhole,
+  ReceiptText,
   RefreshCw,
+  Scale,
   Shapes,
   Warehouse,
   type LucideIcon,
+  Truck,
+  Undo2,
 } from 'lucide-react';
 import {
   useState,
@@ -74,6 +78,10 @@ function iconOf(key: FeatureKey): ComponentType<{ className?: string }> {
   if (key === 'itemGroup') return Shapes;
   if (key === 'foreignCurrency') return Coins;
   if (key === 'materialRequests') return ClipboardPen;
+  if (key === 'quotations') return Scale;
+  if (key === 'purchaseReturns') return Undo2;
+  if (key === 'landedCosts') return Truck;
+  if (key === 'buyingLists') return ReceiptText;
   return key === 'purchaseOrdering' ? ClipboardList : moduleByKey(key).icon;
 }
 

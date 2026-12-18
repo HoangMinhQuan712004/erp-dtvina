@@ -25,9 +25,12 @@ import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { featuresServiceToken } from '../features/service.js';
 import { DocumentError } from '../documents/values.js';
+import { chargeDebts } from '../accounting/charge-debts.js';
+import { isChargeDebtType } from '../accounting/payment-types.js';
 import { cashWarning, type PlannedCash } from '../purchasing/cash-rule.js';
 import {
   chosen,
+  isDebtType,
   listPayments,
   openInvoices,
   openOrders,
@@ -73,7 +76,13 @@ const Allocations = z
   .array(
     z
       .object({
-        type: z.enum(['purchaseInvoice', 'purchaseOrder']),
+        // `buyingCharge` is a receipt's cost still owed, `landedCostVoucher` a buying cost voucher's.
+        type: z.enum([
+          'purchaseInvoice',
+          'buyingCharge',
+          'landedCostVoucher',
+          'purchaseOrder',
+        ]),
         id,
         amount: z.number().finite().positive(),
       })
@@ -104,6 +113,11 @@ const PayBody = z
     /** What leaves the cash or the bank account, in its currency. */
     amount: z.number().finite().positive(),
     allocations: Allocations.optional(),
+    /** Returns the supplier owes for, taken off what is paid now. */
+    credits: z
+      .array(z.object({ id, amount: z.number().finite().positive() }).strict())
+      .max(100)
+      .optional(),
     discount: money.optional(),
     /** For a debt in another currency: that currency and the rate paid at. */
     currency: z.string().max(16).optional(),
@@ -211,6 +225,55 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
         });
     }
 
+    /** The part of each allocation that leaves in cash: the discount is left out. */
+    const cashShare = (
+      allocations: readonly Allocation[],
+      discount: number,
+    ): number => {
+      const total = allocations.reduce((sum, one) => sum + one.amount, 0);
+      return total ? Math.max(0, total - discount) / total : 1;
+    };
+
+    /** What paying these in cash would lose: the invoices, and the costs still owed among them. */
+    async function warningOf(
+      supplier: string,
+      allocations: readonly Allocation[],
+      discount: number,
+      date: string,
+    ) {
+      const share = cashShare(allocations, discount);
+      const costs = allocations.flatMap((one) =>
+        isChargeDebtType(one.type)
+          ? [{ type: one.type, id: one.id, amount: one.amount * share }]
+          : [],
+      );
+      const debts = costs.length
+        ? await chargeDebts(connection(), {
+            supplier,
+            vouchers: costs,
+            all: true,
+          })
+        : [];
+      return cashWarning(
+        connection(),
+        supplier,
+        planned(allocations, discount, date),
+        {
+          costs: costs.map((one) => {
+            const debt = debts.find(
+              (own) => own.type === one.type && own.id === one.id,
+            );
+            return {
+              number: debt?.number ?? one.id,
+              amount: one.amount,
+              total: debt?.total ?? one.amount,
+              date,
+            };
+          }),
+        },
+      );
+    }
+
     /** The invoices of an allocation, the discount left out of what is paid in cash. */
     const planned = (
       allocations: readonly Allocation[],
@@ -220,8 +283,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
       const invoices = allocations.filter(
         (one) => one.type === 'purchaseInvoice',
       );
-      const total = allocations.reduce((sum, one) => sum + one.amount, 0);
-      const share = total ? Math.max(0, total - discount) / total : 1;
+      const share = cashShare(allocations, discount);
       return invoices.map((one) => ({
         invoiceId: one.id,
         amount: one.amount * share,
@@ -231,15 +293,20 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
 
     async function open(context: Context, supplier: string) {
       const company = (await readCompany(connection())).defaultCurrency;
-      const [invoiceScope, orderScope] = [
+      const [invoiceScope, orderScope, receiptScope, costScope] = [
         await scopeOf(context, 'purchaseInvoice', 'view'),
         await scopeOf(context, 'purchaseOrder', 'view'),
+        await scopeOf(context, 'purchaseReceipt', 'view'),
+        await scopeOf(context, 'landedCostVoucher', 'view'),
       ];
       const today = todayOf();
       const visible = {
         purchaseInvoice:
           invoiceScope === false ? new Set<string>() : invoiceScope,
-        purchaseReceipt: new Set<string>(),
+        // The receipts and vouchers whose costs are still owed to this supplier.
+        purchaseReceipt:
+          receiptScope === false ? new Set<string>() : receiptScope,
+        landedCostVoucher: costScope === false ? new Set<string>() : costScope,
       };
       const prepaid = (
         await payableEntries(connection(), {
@@ -249,6 +316,10 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           visible,
         })
       ).filter((entry) => entry.kind === 'prepaid');
+      // What a return invoice leaves the supplier owing is offered apart from money paid ahead.
+      const credits = prepaid.filter(
+        (entry) => entry.voucherType === 'purchaseInvoice',
+      );
       return {
         company,
         today,
@@ -266,8 +337,47 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
                 companyCurrency: company,
                 visible: orderScope,
               }),
-        advances: await advancesOf(prepaid),
+        advances: await advancesOf(
+          prepaid.filter((entry) => entry.voucherType !== 'purchaseInvoice'),
+        ),
+        credits: await creditsOf(credits),
       };
+    }
+
+    /** Returns the supplier still owes for, offered for deduction at the next payment. */
+    async function creditsOf(
+      entries: readonly {
+        voucherId: string;
+        amount: number;
+        currency: string;
+        date: string | null;
+      }[],
+    ) {
+      const ids = entries.map((entry) => entry.voucherId);
+      const rows = ids.length
+        ? await connection()
+            .query.selectFrom('purchaseInvoices')
+            .select(['id', 'number', 'billNo'])
+            .where('id', 'in', ids)
+            .where('isReturn', '=', true)
+            .execute<Record<string, unknown>>()
+        : [];
+      const known = new Map(rows.map((row) => [String(row.id), row]));
+      return entries.flatMap((entry) => {
+        const row = known.get(entry.voucherId);
+        return row
+          ? [
+              {
+                invoiceId: entry.voucherId,
+                number: text(row.number),
+                billNo: text(row.billNo),
+                currency: entry.currency,
+                amount: Math.abs(entry.amount),
+                date: entry.date,
+              },
+            ]
+          : [];
+      });
     }
 
     /** Money paid ahead, with the order it was paid for when it names one. */
@@ -352,22 +462,20 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             invoices: found.invoices,
             orders: found.orders,
             advances: found.advances,
+            credits: found.credits,
             sources: await paySources(connection(), found.company),
-            cashWarning: await cashWarning(
-              connection(),
+            cashWarning: await warningOf(
               supplier,
-              planned(
-                due.map((invoice) => ({
-                  type: 'purchaseInvoice' as const,
-                  id: invoice.id,
-                  amount: invoice.outstanding,
-                })),
-                0,
-                found.today,
-              ),
+              due.map((invoice) => ({
+                type: invoice.type,
+                id: invoice.id,
+                amount: invoice.outstanding,
+              })),
+              0,
+              found.today,
             ),
             suggestion: due.map((invoice) => ({
-              type: 'purchaseInvoice' as const,
+              type: invoice.type,
               id: invoice.id,
               amount: invoice.outstanding,
             })),
@@ -391,9 +499,12 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
       if (input.allocations) {
         for (const allocation of input.allocations) {
           const owed =
-            allocation.type === 'purchaseInvoice'
-              ? invoices.find((one) => one.id === allocation.id)?.outstanding
-              : orders.find((one) => one.id === allocation.id)?.left;
+            allocation.type === 'purchaseOrder'
+              ? orders.find((one) => one.id === allocation.id)?.left
+              : invoices.find(
+                  (one) =>
+                    one.id === allocation.id && one.type === allocation.type,
+                )?.outstanding;
           if (owed === undefined)
             throw new DocumentError(
               'PURCHASING_PAY_NOTHING',
@@ -460,7 +571,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             places,
           );
         const paidInvoices = made.allocations.filter(
-          (one) => one.type === 'purchaseInvoice',
+          (one) => one.type !== 'purchaseOrder',
         );
         const owed = roundTo(
           invoices.reduce((total, one) => total + one.outstanding, 0),
@@ -476,14 +587,11 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             remaining: roundTo(owed - sum(paidInvoices), places),
             cashWarning:
               body.source === 'cash'
-                ? await cashWarning(
-                    connection(),
+                ? await warningOf(
                     body.supplier,
-                    planned(
-                      made.allocations,
-                      body.discount ?? 0,
-                      body.date ?? found.today,
-                    ),
+                    made.allocations,
+                    body.discount ?? 0,
+                    body.date ?? found.today,
                   )
                 : null,
             count: paidInvoices.length,
@@ -546,8 +654,23 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
                 },
               )
             : { allocations: [], rest: 0 };
+          // What the supplier owes for returns comes off the invoices paid now.
+          const credits = (body.credits ?? []).map((one) => {
+            const held = found.credits.find(
+              (credit) =>
+                credit.invoiceId === one.id && credit.currency === currency,
+            );
+            if (!held || one.amount > held.amount + 1e-9)
+              refuse(
+                'PURCHASING_PAY_OVER',
+                'More than the supplier owes back.',
+                'credits',
+              );
+            return one;
+          });
           const settled = roundTo(
-            made.allocations.reduce((sum, one) => sum + one.amount, 0),
+            made.allocations.reduce((sum, one) => sum + one.amount, 0) -
+              credits.reduce((sum, one) => sum + one.amount, 0),
             places,
           );
           const discount = body.discount ?? 0;
@@ -558,10 +681,11 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             : settled - discount || body.amount / (body.exchangeRate ?? 1);
           const warning =
             body.source === 'cash'
-              ? await cashWarning(
-                  connection(),
+              ? await warningOf(
                   body.supplier,
-                  planned(made.allocations, discount, body.date),
+                  made.allocations,
+                  discount,
+                  body.date,
                 )
               : null;
           if (warning && !body.confirmCash && !body.draft)
@@ -588,14 +712,18 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
               : {}),
           };
           // The payment requests of these invoices are named on the rows, so paying settles them.
-          const rows = await withPaymentRequests(
-            connection(),
-            made.allocations.map((one) => ({
+          const rows = await withPaymentRequests(connection(), [
+            ...made.allocations.map((one) => ({
               referenceDoctype: one.type,
               referenceName: one.id,
               allocatedAmount: one.amount,
             })),
-          );
+            ...credits.map((one) => ({
+              referenceDoctype: 'purchaseInvoice',
+              referenceName: one.id,
+              allocatedAmount: -one.amount,
+            })),
+          ]);
           const lines = {
             references: rows.map((row) => ({ values: { ...row } })),
           };
@@ -790,7 +918,32 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
                 numberOf(row.allocatedAmount),
               ]),
           );
-        const onInvoices = paid('purchaseInvoice');
+        // A row below zero takes a return the supplier owes for off what is paid: it is told apart from the invoices paid.
+        const onReferences = new Map([
+          ...paid('purchaseInvoice'),
+          ...paid('buyingCharge'),
+          ...paid('landedCostVoucher'),
+        ]);
+        const onInvoices = new Map(
+          [...onReferences].filter(([, amount]) => amount >= 0),
+        );
+        const onCredits = new Map(
+          [...onReferences].filter(([, amount]) => amount < 0),
+        );
+        const credits = onCredits.size
+          ? (
+              await connection()
+                .query.selectFrom('purchaseInvoices')
+                .select(['id', 'number', 'billNo'])
+                .where('id', 'in', [...onCredits.keys()])
+                .execute<Record<string, unknown>>()
+            ).map((row) => ({
+              invoiceId: String(row.id),
+              number: text(row.number),
+              billNo: text(row.billNo),
+              amount: -(onCredits.get(String(row.id)) ?? 0),
+            }))
+          : [];
         const onOrders = paid('purchaseOrder');
         const currency = text(record.paidToAccountCurrency) ?? found.company;
         const places = precisionOf(currency);
@@ -815,6 +968,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           const due = dateText(row.dueDate);
           const left = due ? daysBetween(found.today, due) : null;
           return {
+            type: 'purchaseInvoice',
             id: String(row.id),
             number: text(row.number),
             billNo: text(row.billNo),
@@ -827,6 +981,35 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             daysLeft: left !== null && left >= 0 ? left : null,
           };
         });
+        // The costs paid, settled ones too.
+        const costRefs = refs.flatMap((row) => {
+          const type = String(row.referenceDoctype);
+          return isChargeDebtType(type)
+            ? [{ type, id: String(row.referenceName) }]
+            : [];
+        });
+        for (const debt of await chargeDebts(connection(), {
+          supplier,
+          vouchers: costRefs,
+          all: true,
+        })) {
+          const left = debt.dueDate
+            ? daysBetween(found.today, debt.dueDate)
+            : null;
+          rows.push({
+            type: debt.type,
+            id: debt.id,
+            number: debt.number,
+            billNo: null,
+            invoiceDate: debt.postingDate,
+            dueDate: debt.dueDate,
+            outstanding: debt.outstanding,
+            amount: onInvoices.get(debt.id) ?? 0,
+            bucket: debt.dueDate ? bucketOf(debt.dueDate, found.today) : null,
+            overdueDays: left !== null && left < 0 ? -left : 0,
+            daysLeft: left !== null && left >= 0 ? left : null,
+          });
+        }
         if (draft)
           for (const invoice of found.invoices)
             if (invoice.currency === currency && !onInvoices.has(invoice.id))
@@ -901,6 +1084,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             payeeName: text(record.payeeName),
             remarks: text(record.remarks),
             invoices: rows,
+            credits,
             orders: orders.map((row) => ({
               id: String(row.id),
               number: text(row.number),
@@ -916,22 +1100,22 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             advances: found.advances.filter((entry) => entry.paymentId !== id),
             cashWarning:
               cash && draft
-                ? await cashWarning(
-                    connection(),
+                ? await warningOf(
                     supplier,
-                    planned(
-                      refs
-                        .filter(
-                          (row) => row.referenceDoctype === 'purchaseInvoice',
-                        )
-                        .map((row) => ({
-                          type: 'purchaseInvoice' as const,
-                          id: String(row.referenceName),
-                          amount: numberOf(row.allocatedAmount),
-                        })),
-                      numberOf(record.purchaseDiscount),
-                      dateText(record.postingDate) ?? found.today,
-                    ),
+                    refs.flatMap((row) => {
+                      const type = String(row.referenceDoctype);
+                      return isDebtType(type)
+                        ? [
+                            {
+                              type,
+                              id: String(row.referenceName),
+                              amount: numberOf(row.allocatedAmount),
+                            },
+                          ]
+                        : [];
+                    }),
+                    numberOf(record.purchaseDiscount),
+                    dateText(record.postingDate) ?? found.today,
                   )
                 : null,
             confirmedCash: flag(record.cashWarning),

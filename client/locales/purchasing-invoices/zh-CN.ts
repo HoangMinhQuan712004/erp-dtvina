@@ -28,6 +28,26 @@ export const invoiceFields = {
   awaitingQty: '待交货数量',
   taxShares: '按行税额',
   stockSpread: '库存价值差异',
+  returnDocumentNo: '退货单编号',
+  collectedBy: '提货人',
+  adjustmentBy: '退货部分的发票',
+  adjustmentReceivedDate: '收到调整发票日期',
+  offsetAmount: '冲减原发票金额',
+  returnBooking: '退货记账数据',
+  returnLostVat: '退货中已计入成本的税额',
+  returnAgainstItem: '退货行',
+  returnReason: '退货原因',
+  returnShares: '退货分行数据',
+  purchaseKind: '类型',
+  sellerName: '卖方',
+  sellerAddress: '卖方地址',
+  sellerIdNumber: '身份证号',
+  sellerPhone: '电话',
+  buyingPlace: '收购地点',
+  buyerName: '制表人',
+  signerName: '批准人',
+  cashWarning: '已提示现金付款',
+  lineNote: '备注',
 };
 
 export const errors = {
@@ -51,4 +71,26 @@ export const errors = {
   PURCHASING_PI_NOTHING_TO_AWAIT: '本发票没有待调整的行。',
   PURCHASING_PR_NOT_AWAITED: '没有发票在等待这批货物。',
   PURCHASING_PR_OVER_AWAITED: '{{item}}：发票仅待收 {{remaining}}。',
+  PURCHASING_BL_OFF: '已关闭收购清单。',
+  PURCHASING_BL_TAX: '收购清单没有可抵扣的税。',
+  PURCHASING_BL_SELLER: '收购清单需要卖方的地址和身份证号。',
+  PURCHASING_BL_NAME: '请输入卖方姓名。',
+  PURCHASING_BL_PLACE: '请选择收购地点。',
+  PURCHASING_BL_FOREIGN: '收购清单只能用越南盾。',
+  PURCHASING_BL_SOURCE: '收购清单不能由订单或收货单生成，也不是退货。',
+  PURCHASING_BL_KIND: '已保存单据的类型不能更改。',
+  PURCHASING_BL_RETURN: '收购清单的货物暂不能退货。',
+  PURCHASING_BL_DENIED: '您无权查看身份证号。',
+  PURCHASING_BL_IDENTITY: '需要查看身份证号的权限才能编制收购清单。',
+};
+
+export const invoiceOptions = {
+  purchaseKind: {
+    invoice: '发票',
+    buyingList: '收购清单',
+  },
+  adjustmentBy: {
+    supplier: '由供应商开具调整发票',
+    buyer: '本公司开具退货发票',
+  },
 };

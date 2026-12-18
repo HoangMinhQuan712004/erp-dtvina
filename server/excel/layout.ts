@@ -16,6 +16,20 @@ export type Titles = Readonly<Record<string, string>>;
 const titleOf = (titles: Titles, key: string, fallback: string) =>
   titles[key]?.trim() || fallback;
 
+/** A choice field's words as the client sent them, under `<field>=<value>` among the titles. */
+function labelsOf(
+  titles: Titles,
+  key: string,
+  options: readonly { readonly value: string }[] | undefined,
+): { labels?: Record<string, string> } {
+  const labels: Record<string, string> = {};
+  for (const { value } of options ?? []) {
+    const label = titles[`${key}=${value}`]?.trim();
+    if (label) labels[value] = label;
+  }
+  return Object.keys(labels).length ? { labels } : {};
+}
+
 /**
  * The columns of an export as the table shows them: the columns asked for, in their order, kept to the fields the
  * person reads (a hidden group's column is dropped, not refused, so a saved column choice still exports).
@@ -24,6 +38,7 @@ export function displayColumns(
   type: DocumentType,
   fields: readonly DescribedField[],
   requested: readonly { readonly field: string; readonly title?: string }[],
+  titles: Titles = {},
 ): ExcelColumn[] {
   const byName = new Map(fields.map((field) => [field.name, field]));
   const columns: ExcelColumn[] = [];
@@ -38,6 +53,7 @@ export function displayColumns(
       kind: field.name === 'status' ? 'status' : field.type,
       ...(field.ref ? { ref: field.ref } : {}),
       ...(field.catalog ? { catalog: field.catalog } : {}),
+      ...labelsOf(titles, field.name, field.options),
       title: item.title?.trim() || field.name,
     });
   }
@@ -54,6 +70,7 @@ export function displayColumns(
           kind: field.type,
           ...(field.ref ? { ref: field.ref } : {}),
           ...(field.catalog ? { catalog: field.catalog } : {}),
+          ...labelsOf(titles, field.name, field.options),
           title: field.name,
         });
   return columns;
@@ -122,7 +139,10 @@ export function editColumns(
       ...(definition.ref ? { ref: definition.ref } : {}),
       ...(definition.catalog ? { catalog: definition.catalog } : {}),
       ...(definition.options
-        ? { options: definition.options.map((option) => option.value) }
+        ? {
+            options: definition.options.map((option) => option.value),
+            ...labelsOf(titles, name, definition.options),
+          }
         : {}),
       title: titleOf(titles, name, name),
       ...(definition.required && definition.default === undefined
@@ -144,7 +164,10 @@ export function editColumns(
         ...(definition.ref ? { ref: definition.ref } : {}),
         ...(definition.catalog ? { catalog: definition.catalog } : {}),
         ...(definition.options
-          ? { options: definition.options.map((option) => option.value) }
+          ? {
+              options: definition.options.map((option) => option.value),
+              ...labelsOf(titles, key, definition.options),
+            }
           : {}),
         title: titleOf(titles, key, key),
         ...(definition.required && definition.default === undefined

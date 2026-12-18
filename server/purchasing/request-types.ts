@@ -56,6 +56,15 @@ export function materialRequestType(
     kind: 'document',
     title: 'purchasingDocs.request.title',
     subsystem: PURCHASING_SUBSYSTEM,
+    completedBy: {
+      field: 'purpose',
+      titles: Object.fromEntries(
+        REQUEST_PURPOSES.map((value) => [
+          value,
+          `purchasingDocs.request.stages.${value}.done`,
+        ]),
+      ),
+    },
     numbering: {
       pattern: 'YCVT-{YYYY}-{#####}',
       reset: 'year',

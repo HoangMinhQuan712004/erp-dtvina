@@ -369,7 +369,18 @@ export const DOCUMENT_WORDS: Readonly<Record<PrintLanguage, Readonly<Record<stri
     "purchasingDocs.orderItem.fields.itemCode": "Item",
     "purchasingDocs.orderItem.fields.qty": "Quantity",
     "purchasingDocs.orderItem.fields.rate": "Rate",
-    "purchasingDocs.orderItem.fields.uom": "Unit"
+    "purchasingDocs.orderItem.fields.uom": "Unit",
+    "purchasingDocs.request.fields.scheduleDate": "Needed by",
+    "purchasingDocs.request.fields.setFromWarehouse": "From warehouse",
+    "purchasingDocs.request.fields.setWarehouse": "Into warehouse",
+    "purchasingDocs.request.fields.transactionDate": "Request date",
+    "purchasingDocs.request.lines.items": "Items",
+    "purchasingDocs.request.title": "Material request",
+    "purchasingDocs.requestItem.fields.itemCode": "Item",
+    "purchasingDocs.requestItem.fields.qty": "Quantity",
+    "purchasingDocs.requestItem.fields.scheduleDate": "Needed by",
+    "purchasingDocs.requestItem.fields.uom": "Unit",
+    "purchasingDocs.requestItem.fields.warehouse": "Warehouse"
   },
   "vi-VN": {
     "accounting.asset.fields.additionalAssetCost": "Chi phí thêm",
@@ -737,7 +748,18 @@ export const DOCUMENT_WORDS: Readonly<Record<PrintLanguage, Readonly<Record<stri
     "purchasingDocs.orderItem.fields.itemCode": "Mặt hàng",
     "purchasingDocs.orderItem.fields.qty": "Số lượng",
     "purchasingDocs.orderItem.fields.rate": "Đơn giá",
-    "purchasingDocs.orderItem.fields.uom": "Đơn vị"
+    "purchasingDocs.orderItem.fields.uom": "Đơn vị",
+    "purchasingDocs.request.fields.scheduleDate": "Ngày cần",
+    "purchasingDocs.request.fields.setFromWarehouse": "Kho lấy",
+    "purchasingDocs.request.fields.setWarehouse": "Kho nhận",
+    "purchasingDocs.request.fields.transactionDate": "Ngày lập",
+    "purchasingDocs.request.lines.items": "Hàng cần",
+    "purchasingDocs.request.title": "Yêu cầu vật tư",
+    "purchasingDocs.requestItem.fields.itemCode": "Mặt hàng",
+    "purchasingDocs.requestItem.fields.qty": "Số lượng",
+    "purchasingDocs.requestItem.fields.scheduleDate": "Ngày cần",
+    "purchasingDocs.requestItem.fields.uom": "Đơn vị",
+    "purchasingDocs.requestItem.fields.warehouse": "Kho"
   },
   "zh-CN": {
     "accounting.asset.fields.additionalAssetCost": "附加成本",
@@ -1105,6 +1127,17 @@ export const DOCUMENT_WORDS: Readonly<Record<PrintLanguage, Readonly<Record<stri
     "purchasingDocs.orderItem.fields.itemCode": "物料",
     "purchasingDocs.orderItem.fields.qty": "数量",
     "purchasingDocs.orderItem.fields.rate": "单价",
-    "purchasingDocs.orderItem.fields.uom": "单位"
+    "purchasingDocs.orderItem.fields.uom": "单位",
+    "purchasingDocs.request.fields.scheduleDate": "需求日期",
+    "purchasingDocs.request.fields.setFromWarehouse": "调出仓库",
+    "purchasingDocs.request.fields.setWarehouse": "入库仓库",
+    "purchasingDocs.request.fields.transactionDate": "申请日期",
+    "purchasingDocs.request.lines.items": "所需物料",
+    "purchasingDocs.request.title": "物料申请",
+    "purchasingDocs.requestItem.fields.itemCode": "物料",
+    "purchasingDocs.requestItem.fields.qty": "数量",
+    "purchasingDocs.requestItem.fields.scheduleDate": "需求日期",
+    "purchasingDocs.requestItem.fields.uom": "单位",
+    "purchasingDocs.requestItem.fields.warehouse": "仓库"
   }
 };

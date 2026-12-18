@@ -409,3 +409,7 @@ bảng xem trước, nói rõ "luật không quy định, phần mềm làm như
 Thứ tự đợt: K1a gồm lõi sổ kho, bình quân sau mỗi lần nhập, FIFO, cổng chọn phương pháp, tài khoản kho, bút toán, tính lại
 giá vốn, khoá sổ và ô phương pháp của công ty. Sau đó đến K1b, gồm bình quân cuối kỳ, giá bán lẻ, chi phí chuẩn và giá
 hạch toán. K2 là chứng từ kho. K1c là kiểm kê định kỳ và đích danh cùng lô, sau K2.
+
+> **18/12/2026:** Q12 "không hồi tố" sai với đổi tự nguyện (VAS 29 đoạn 10b). Xem `luat-ho-i-to-gia-kho.md` mục 9.
+>
+> 18/12/2026: chủ dự án quyết chọn một lần lúc thiết lập, bỏ lệnh đổi (Q12 không còn dùng).

@@ -32,6 +32,27 @@ export async function syncPaymentSuppliers(
     await syncCashLosses(tx, deps, supplier, actorId ?? null);
 }
 
+/**
+ * After a voucher with costs paid in cash is confirmed or cancelled: what was bought from those sellers that day changed,
+ * so the tax of their other invoices of the day is worked out again.
+ */
+export async function syncChargeSuppliers(
+  tx: DatabaseConnection,
+  deps: CashDeps,
+  table: 'purchaseReceiptCharges' | 'landedCostCharges',
+  documentId: string,
+): Promise<void> {
+  const rows = await tx.query
+    .selectFrom(table)
+    .select(['supplier'])
+    .where('documentId', '=', documentId)
+    .where('paymentSource', '=', 'cash')
+    .execute<Row>();
+  const suppliers = rows.flatMap((row) => text(row.supplier) ?? []);
+  for (const supplier of [...new Set(suppliers)].sort())
+    await syncCashLosses(tx, deps, supplier, null);
+}
+
 export function cashLossHooks(deps: CashDeps): {
   before: InvoicePostingHooks;
   after: InvoicePostingHooks;

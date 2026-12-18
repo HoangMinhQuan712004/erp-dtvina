@@ -15,14 +15,37 @@ import { useAllocationListener } from '../accounting/payments.js';
 import {
   cashLossHooks,
   cashLossReceipts,
+  syncChargeSuppliers,
   syncPaymentSuppliers,
 } from '../purchasing/cash-hooks.js';
+import { releaseChargePayments } from '../purchasing/charge-release.js';
+import { buyingReach, REACH_SPECS } from '../purchasing/reach.js';
+import { slipNumberTaken } from '../purchasing/payment-slips.js';
+import { DocumentChain } from '../documents/chain.js';
 import { documentRegistryToken } from '../documents/registry.js';
-import { documentServiceToken } from '../documents/service.js';
+import {
+  documentServiceToken,
+  type DocumentCaller,
+} from '../documents/service.js';
 import { purchasingDeps } from '../purchasing/deps.js';
 import { goodsHooks } from '../purchasing/invoice-hooks.js';
+import { enteredByReturn } from '../purchasing/invoice-return.js';
+import { settleReturnedOrders } from '../purchasing/return-orders.js';
 import { runTransit } from '../purchasing/transit.js';
-import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import {
+  NUMBERING_TIME_ZONE,
+  numberingServiceToken,
+} from '../numbering/service.js';
+import {
+  buildLandedLines,
+  landedRules,
+  landedStepHandler,
+} from '../purchasing/landed.js';
+import {
+  refuseInvoiceCancel,
+  refuseReceiptCancel,
+} from '../purchasing/landed-links.js';
+import { LANDED_COST, landedCostType } from '../purchasing/landed-types.js';
 import { processEngineToken } from '../process/engine.js';
 import {
   PURCHASE_ORDER,
@@ -30,6 +53,8 @@ import {
   purchasingDocumentTypes,
 } from '../purchasing/documents.js';
 import { orderRules, orderStep } from '../purchasing/order.js';
+import { syncRequestChain } from '../purchasing/request-chain.js';
+import { orderQuotationStep } from '../purchasing/quote-links.js';
 import {
   orderRequestStep,
   refreshRequestsOfReceipt,
@@ -97,19 +122,52 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
     const posting = container.resolve(postingServiceToken);
     const stock = container.resolve(stockLedgerServiceToken);
     const deps = purchasingDeps(container);
+    const chain = new DocumentChain(registry);
     const cash = { posting: () => posting, stock: () => stock };
+    const numbering = () => container.resolve(numberingServiceToken);
+    // Money is recorded as paid at once by whoever may make a payment.
+    const canPay = async (caller: DocumentCaller) => {
+      const payment = registry.get('paymentEntry');
+      return (
+        !!payment &&
+        (await documents.roleScope(caller, payment, 'create')) !== false
+      );
+    };
+    numbering().useReserved('paymentEntry', slipNumberTaken);
+    for (const key of Object.keys(REACH_SPECS))
+      documents.useReach(
+        key,
+        buyingReach(key, {
+          documents: () => documents,
+          registry,
+          connection: () =>
+            container.resolve(databaseManagerToken).connection(),
+        }),
+      );
     const losses = cashLossHooks(cash);
     const receipts = cashLossReceipts(cash);
+    const landedSteps = landedStepHandler(posting, {
+      stock: () => stock,
+      numbering,
+    });
     // The request figures follow every step of an order, after the order's own checks.
     const orderSteps: typeof orderStep = async (tx, step) => {
       await orderStep(tx, step);
-      if (container.has(processEngineToken))
-        await orderRequestStep(
-          tx,
-          container.resolve(processEngineToken),
-          step,
-          !(await deps.closed(tx)).has('materialRequests'),
-        );
+      if (!container.has(processEngineToken)) return;
+      const off = await deps.closed(tx);
+      // The quotations first: the locks are always taken quotation, then material request.
+      await orderQuotationStep(
+        tx,
+        container.resolve(processEngineToken),
+        step,
+        !off.has('quotations'),
+      );
+      await orderRequestStep(
+        tx,
+        container.resolve(processEngineToken),
+        step,
+        !off.has('materialRequests'),
+      );
     };
     for (const type of purchasingDocumentTypes(orderSteps, {
       postingDate: 'postingDate',
@@ -123,10 +181,42 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
     }))
       this.releases.push(registry.add(type));
     this.releases.push(
-      documents.useRules(PURCHASE_ORDER, orderRules(deps)),
-      documents.useRules(PURCHASE_RECEIPT, receiptRules(deps)),
+      registry.add(
+        landedCostType({
+          postingDate: 'postingDate',
+          remarks: 'remarks',
+          build: buildLandedLines,
+        }),
+      ),
+      documents.useRules(
+        LANDED_COST,
+        // Money is recorded as paid by whoever may make a payment.
+        landedRules(canPay),
+      ),
+      posting.useStepHandler(LANDED_COST, async (tx, step, plan) => {
+        await landedSteps(tx, step, plan);
+        // Cash paid for a cost is a purchase of that day from that seller (the 5.000.000 rule).
+        await syncChargeSuppliers(tx, cash, 'landedCostCharges', step.id);
+      }),
+      useInvoicePostingHooks({
+        afterCancel: (tx, invoice) =>
+          refuseInvoiceCancel(tx, String(invoice.id)),
+      }),
+    );
+    this.releases.push(
+      documents.useRules(
+        PURCHASE_ORDER,
+        orderRules(deps, (context, id) =>
+          syncRequestChain(context, { chain, documents }, id),
+        ),
+      ),
+      documents.useRules(PURCHASE_RECEIPT, receiptRules(deps, canPay)),
       useStockGlComposer(PURCHASE_RECEIPT, receiptComposer()),
-      useStockGlComposer('purchaseInvoice', { ownEntries: true }),
+      useStockGlComposer('purchaseInvoice', {
+        ownEntries: true,
+        entered: (tx, voucher, row) =>
+          enteredByReturn(tx, voucher.id, String(row.voucherDetailNo)),
+      }),
       // Before the goods are taken back the rows of value standing on them go.
       useInvoicePostingHooks(losses.before),
       useInvoicePostingHooks(
@@ -143,14 +233,30 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
       useInvoicePostingHooks(losses.after),
       registerStockVoucherType(posting, stock, {
         type: PURCHASE_RECEIPT,
-        load: (tx, id) => receiptVoucher(tx, id, posting),
+        load: (tx, id) => receiptVoucher(tx, id, posting, numbering),
         beforeCancel: async (tx, id) => {
           await receipts.beforeCancel(tx, id);
           await beforeReceiptCancel(tx, id);
+          await refuseReceiptCancel(tx, id);
+          await releaseChargePayments(tx, posting, 'buyingCharge', id);
         },
         after: async (tx, step) => {
           await afterReceiptStep(tx, step, posting);
           await receipts.after(tx, step.id);
+          await syncChargeSuppliers(
+            tx,
+            cash,
+            'purchaseReceiptCharges',
+            step.id,
+          );
+          if (container.has(processEngineToken))
+            // A return changes what the order has received, and no source link says so.
+            await settleReturnedOrders(
+              tx,
+              container.resolve(processEngineToken),
+              'purchaseReceiptItems',
+              step.id,
+            );
           if (container.has(processEngineToken))
             await refreshRequestsOfReceipt(
               tx,

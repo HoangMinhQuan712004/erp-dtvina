@@ -265,6 +265,8 @@ export const messages = {
       salesInvoice: 'Hoá đơn bán',
       purchaseInvoice: 'Hoá đơn mua',
       journalEntry: 'Phiếu kế toán',
+      buyingCharge: 'Chi phí trên phiếu nhận',
+      landedCostVoucher: 'Phiếu phân bổ chi phí',
     },
     returnTypes: {
       salesInvoice: 'Hoá đơn bán trả hàng',
@@ -342,6 +344,8 @@ export const reconciliation = {
     salesInvoice: 'Hoá đơn bán',
     purchaseInvoice: 'Hoá đơn mua',
     journalEntry: 'Phiếu kế toán',
+    buyingCharge: 'Chi phí trên phiếu nhận',
+    landedCostVoucher: 'Phiếu phân bổ chi phí',
   },
   emptyBoth:
     'Không có hoá đơn còn nợ và thanh toán chưa đối trừ của {{party}}. Thử nới điều kiện nếu đang lọc.',

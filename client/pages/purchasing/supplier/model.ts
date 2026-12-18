@@ -32,6 +32,8 @@ export interface Overview {
       readonly debt: number;
       readonly unbilled: number | null;
       readonly prepaid: number;
+      /** The part of `prepaid` the supplier owes for goods returned. */
+      readonly returned: number;
       readonly net: number | null;
     };
   } | null;

@@ -38,7 +38,7 @@ export const errors = {
   ACCOUNTING_STOCK_METHOD_UNSUPPORTED:
     'This valuation method is not supported yet.',
   ACCOUNTING_STOCK_METHOD_LOCKED:
-    'The valuation method of an item that has stock entries cannot be changed.',
+    'Stock figures exist, so this cannot be changed.',
   ACCOUNTING_STOCK_ITEM_LOCKED:
     'This field of an item that has stock entries cannot be changed.',
   ACCOUNTING_STOCK_REPOST_PENDING:
@@ -64,9 +64,6 @@ export const errors = {
     'A price of the period could not be worked out.',
   ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
     'The period price is closed only for a company that keeps stock continuously (perpetual).',
-  ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: 'The change of method is not valid.',
-  ACCOUNTING_STOCK_METHOD_CHANGE_USED:
-    'There are stock vouchers from that day on, so the method cannot change from it.',
   ACCOUNTING_STOCK_ENTRY_TYPE:
     'The type of entry is missing or is not one the entry can take.',
   ACCOUNTING_STOCK_ENTRY_WAREHOUSE:
@@ -132,7 +129,6 @@ export const permissions = {
   stockValuationPeriods: 'Price periods',
   stockRetailMargins: 'Retail margins',
   stockStandardCosts: 'Standard costs and book rates',
-  stockMethodChange: 'Change of valuation method',
 };
 
 export const catalogFields = {

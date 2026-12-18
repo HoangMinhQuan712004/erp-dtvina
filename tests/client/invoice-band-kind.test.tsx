@@ -134,7 +134,7 @@ describe('the invoice kind in the band row', () => {
     );
   });
 
-  it('the purchase invoice has two kinds', async () => {
+  it('a purchase asks for no kind at its head; "Return" is a row of the side column', async () => {
     api.mockClear();
     settings = {};
     await show(
@@ -144,8 +144,12 @@ describe('the invoice kind in the band row', () => {
         initial={start(purchaseDescription)}
       />,
     );
-    await userEvent.click(document.querySelector('#t-kind')!);
-    expect(await screen.findAllByRole('option')).toHaveLength(2);
+    expect(document.querySelector('#t-kind')).toBeNull();
+    expect(
+      document.querySelector(
+        '[data-slot=optional-field][data-doc-field=isReturn]',
+      ),
+    ).not.toBeNull();
   });
 
   it('a return made from an original shows the kind locked, not a select', async () => {

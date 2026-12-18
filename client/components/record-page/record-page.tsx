@@ -166,6 +166,16 @@ export interface RecordMenuItem {
   readonly separatorBefore?: boolean;
 }
 
+/** A next step of the record as a button of the head (`stateSteps`). */
+export interface RecordStep {
+  readonly key: string;
+  readonly label: string;
+  readonly icon?: LucideIcon;
+  readonly onSelect: () => void;
+  readonly disabled?: boolean;
+  readonly title?: string;
+}
+
 /** A type that can be made next from this record ("Tạo ▾"). */
 export interface RecordCreateItem {
   readonly key: string;
@@ -196,7 +206,8 @@ export interface RecordPageProps {
   readonly ledgerType?: string;
   readonly draftHasPreview?: boolean;
   /** What the line above the code calls the record when this door names it otherwise than its type (a translation key). */
-  readonly typeLabel?: string;
+  readonly typeLabel?:
+    string | ((bundle: RecordPageBundle) => string | undefined);
   /** One muted line under the code that says what the record is for (rule 2): its title or remark. */
   readonly purpose?: (bundle: RecordPageBundle) => ReactNode;
   /** With `frame='document'`: how many cells are edited and unsaved, for the leave question ("Còn 9 ô chưa lưu"). */
@@ -264,6 +275,8 @@ export interface RecordPageProps {
   readonly sideColumn?: boolean;
   /** The phone's "Tóm tắt" block above the page; off while the page is a form, where the boxes already say it (R4-4). */
   readonly summaryFold?: boolean;
+  /** Rows a type puts first in the "Người" group (`RecordPeopleGroup` `lead`), given the record's page. */
+  readonly peopleLead?: (bundle: RecordPageBundle) => ReactNode;
   /**
    * `drawer` when the page is the body of a record's drawer over its list (`DocumentRecordDrawer`, docs/design/
    * drawer.md "Chứng từ và danh mục"): it leaves the shell's breadcrumb to the list. Either way it lays itself out by
@@ -288,12 +301,22 @@ export interface RecordPageProps {
     page: RecordPageContextValue,
     head: { readonly narrowHead: boolean },
   ) => ReactNode;
+  /**
+   * `stateActions` as data, least to most important: the last is the main button, the others outlined. With
+   * `fillActionsOnPhone` a phone draws the last two and puts the rest first in "…", so the head stays one row.
+   */
+  readonly stateSteps?: (page: RecordPageContextValue) => readonly RecordStep[];
   /** `stateActions` is the screen's main step: it stands after "…", outermost. Off: before "…". */
   readonly stateActionsLast?: boolean;
   /** "In" as a button of the head with this label (and no longer an entry of "…"), for who may print. */
   readonly headerPrintLabel?: string;
-  /** On a phone the last button of the actions row takes the room left in it. */
+  /**
+   * On a phone the last button of the actions row takes the room left in it, and a "In" button (`headerPrintLabel`)
+   * moves into "…" when the record has a next step to show there.
+   */
   readonly fillActionsOnPhone?: boolean;
+  /** A draft's send step leaves the head on a phone: the page's own form bar draws it (`useSubmitStep`, `DocBar` `send`). */
+  readonly submitInBarOnPhone?: boolean;
   /** Xoá as the type asks it, in place of the page's own confirmation. */
   readonly onDelete?: (bundle: RecordPageBundle) => void;
   /** Why Xoá cannot be used now: the entry stays in the menu, disabled, with this reason under it. */
@@ -304,6 +327,8 @@ export interface RecordPageProps {
   readonly submitGate?: SubmitGate;
   /** Where "Sửa đổi" opens the new form, for a type whose own screen is not its registered create page. */
   readonly amendPath?: string;
+  /** `false` for a record that cannot be copied (a return is made from its source): no "Nhân bản", no "Sửa đổi". */
+  readonly copyable?: boolean;
 }
 
 /** The common columns' names (`documents.columns.*`); a type passes `fieldLabel` for its own fields. */
@@ -663,16 +688,20 @@ function LoadedRecordPage({
   purpose: purposeOf,
   dirtyCount,
   stateActions,
+  stateSteps,
   stateActionsLast = false,
   headerPrintLabel,
   fillActionsOnPhone = false,
+  submitInBarOnPhone = false,
   onDelete,
   deleteBlocked,
   watch,
   submitGate,
   amendPath,
+  copyable = true,
   saveInHeader = true,
   summaryFold = true,
+  peopleLead,
   sideColumn,
 }: RecordPageProps & {
   readonly data: RecordPageBundle;
@@ -1281,7 +1310,7 @@ function LoadedRecordPage({
         {t('recordPage.save')}
       </Button>
     );
-  else if (data.permissions.amend)
+  else if (copyable && data.permissions.amend)
     // toolbar.js:860: a cancelled document's main button is Amend.
     primary = (
       <Button data-slot='record-amend' onClick={amend}>
@@ -1289,7 +1318,22 @@ function LoadedRecordPage({
         {t('recordPage.amend')}
       </Button>
     );
-  else if (isDocument && process)
+  // `ApprovalSubmitActions` draws nothing when the process offers no send or withdraw step (an approved document), so the head
+  // must not count it as an action: otherwise "…" stays alone on a row of its own (the same test as `useSubmitStep`).
+  else if (
+    isDocument &&
+    process &&
+    process.transitions.some(
+      (item) =>
+        (item.name === 'submit' &&
+          (item.allowed ||
+            (submitGate !== undefined &&
+              item.permitted &&
+              item.blockers.length > 0))) ||
+        (item.name === 'withdraw' && item.allowed),
+    ) &&
+    !(submitInBarOnPhone && phone && editable)
+  )
     primary = (
       <ApprovalSubmitActions
         type={type}
@@ -1301,6 +1345,31 @@ function LoadedRecordPage({
     );
 
   const typeItems = menuItems?.(data) ?? [];
+  // A phone's action row is one row: the main step, one beside it, "…" for the rest.
+  const compact = fillActionsOnPhone && narrowHead;
+  const steps = stateSteps?.(context) ?? [];
+  const drawnSteps = compact ? steps.slice(-2) : steps;
+  const foldedSteps = steps.slice(0, steps.length - drawnSteps.length);
+  const stateNode = stateSteps
+    ? drawnSteps.length
+      ? drawnSteps.map(({ key, label, icon: Icon, onSelect, ...rest }) => (
+          <Button
+            key={key}
+            type='button'
+            size='sm'
+            variant={key === steps.at(-1)?.key ? 'default' : 'outline'}
+            className='pointer-coarse:h-11'
+            disabled={rest.disabled}
+            title={rest.title}
+            onClick={onSelect}
+          >
+            {Icon ? <Icon data-icon='inline-start' /> : null}
+            {label}
+          </Button>
+        ))
+      : null
+    : stateActions?.(context, { narrowHead });
+  const printInMenu = compact && Boolean(stateNode);
   const startPrint = (): void => {
     const number = documentNumber(data.record.number, recordId);
     print.start(
@@ -1316,12 +1385,21 @@ function LoadedRecordPage({
             variant='outline'
             size='icon'
             aria-label={t('recordPage.more')}
+            // Alone on a phone's action row it stays a square: only a main action fills the row.
+            data-record-more
+            className='pointer-coarse:size-11'
           />
         }
       >
         <MoreHorizontal />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto min-w-48'>
+        {foldedSteps.map(({ key, label, icon: Icon, onSelect, disabled }) => (
+          <DropdownMenuItem key={key} onClick={onSelect} disabled={disabled}>
+            {Icon ? <Icon /> : null}
+            {label}
+          </DropdownMenuItem>
+        ))}
         {phone
           ? creates.map((item) => (
               <DropdownMenuItem
@@ -1351,13 +1429,13 @@ function LoadedRecordPage({
             {t('doc.frame.next')}
           </DropdownMenuItem>
         ) : null}
-        {isDocument && print.can && !headerPrintLabel ? (
+        {isDocument && print.can && (!headerPrintLabel || printInMenu) ? (
           <DropdownMenuItem data-slot='record-print' onClick={startPrint}>
             <Printer />
-            {t('print.button')}
+            {headerPrintLabel ?? t('print.button')}
           </DropdownMenuItem>
         ) : null}
-        {data.permissions.duplicate ? (
+        {copyable && data.permissions.duplicate ? (
           <DropdownMenuItem onClick={() => void duplicate()}>
             <Copy />
             {t('docs.actions.duplicate')}
@@ -1453,7 +1531,7 @@ function LoadedRecordPage({
   );
 
   const headerPrint =
-    headerPrintLabel && isDocument && print.can ? (
+    headerPrintLabel && isDocument && print.can && !printInMenu ? (
       <Button
         type='button'
         variant='outline'
@@ -1468,7 +1546,6 @@ function LoadedRecordPage({
 
   // A phone's head keeps its controls on the title's row (rule 36): when the actions are only "…", it sits beside the close
   // button instead of alone on a row of its own; with anything else (edit, the main action) the row below stays as before.
-  const stateNode = stateActions?.(context, { narrowHead });
   const rowHasMore =
     Boolean(primary) ||
     Boolean(stateNode) ||
@@ -1533,12 +1610,20 @@ function LoadedRecordPage({
               // Under a finger the link itself is 44px tall (padding paid back by a negative margin, so the header does not grow).
               className='hover:text-foreground hover:underline underline-offset-4 pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:min-w-11 pointer-coarse:py-3.5'
             >
-              {t(typeLabel ?? data.type.title, {
-                defaultValue: list.label,
-              })}
+              {t(
+                (typeof typeLabel === 'function'
+                  ? typeLabel(data)
+                  : typeLabel) ?? data.type.title,
+                {
+                  defaultValue: list.label,
+                },
+              )}
             </Link>
           ) : (
-            t(typeLabel ?? data.type.title)
+            t(
+              (typeof typeLabel === 'function' ? typeLabel(data) : typeLabel) ??
+                data.type.title,
+            )
           )}
           {codeOf?.(data) ? (
             <span data-slot='record-code' className='ml-1.5 tabular-nums'>
@@ -1642,7 +1727,7 @@ function LoadedRecordPage({
               : '@max-xl/record:col-span-full @max-xl/record:row-start-2'),
           fillActionsOnPhone &&
             !menuBesideClose &&
-            '@max-xl/record:justify-start @max-xl/record:[&>:last-child]:flex-1 @max-xl/record:[&>:last-child]:justify-center @max-xl/record:[&>:last-child_button]:w-full',
+            '@max-xl/record:justify-start @max-xl/record:[&>:last-child:not([data-record-more])]:flex-1 @max-xl/record:[&>:last-child:not([data-record-more])]:min-w-max! @max-xl/record:[&>:last-child:not([data-record-more])]:justify-center @max-xl/record:[&>:last-child_button]:w-full',
         )}
       >
         <span className='contents @max-xl/record:hidden'>
@@ -1740,6 +1825,7 @@ function LoadedRecordPage({
   const people = (
     <RecordPeopleGroup
       assignments={!blocks || blocks.includes('assignments')}
+      lead={peopleLead?.(data) ?? null}
     />
   );
   const failedLabel = (tab: RecordTab): ReactNode =>

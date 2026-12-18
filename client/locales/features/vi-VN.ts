@@ -31,6 +31,10 @@ export const features = {
     purchaseOrdering: 'Đặt hàng trước khi nhận',
     foreignCurrency: 'Có mua bán bằng ngoại tệ',
     materialRequests: 'Yêu cầu vật tư và nhắc đặt lại',
+    quotations: 'Hỏi và so sánh giá',
+    purchaseReturns: 'Trả hàng cho nhà cung cấp',
+    landedCosts: 'Chi phí mua hàng',
+    buyingLists: 'Bảng kê thu mua',
     itemGroup: 'Nhóm hàng',
   },
   parts: {

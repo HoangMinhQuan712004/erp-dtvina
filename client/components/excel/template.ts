@@ -1,20 +1,35 @@
 import type { ApiClient } from '@nocobase/app-client';
 
-import type { DocumentTypeDescription } from '#components/document-list';
+import type {
+  DescribedField,
+  DocumentTypeDescription,
+} from '#components/document-list';
 
 import { saveStream } from './model.js';
 
-/** The column titles of a type's workbooks, as the screen words them: fields, then `line.field` for each line table. */
+/**
+ * The column titles of a type's workbooks, as the screen words them: fields, then `line.field` for each line table. A
+ * choice also sends `<column>=<value>`, so a file says it in the reader's language instead of the code.
+ */
 export function importFieldTitles(
   description: DocumentTypeDescription,
   t: (key: string) => string,
 ): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const field of description.fields) result[field.name] = t(field.title);
+  const add = (key: string, field: DescribedField, title: string) => {
+    result[key] = title;
+    for (const option of field.options ?? [])
+      result[`${key}=${option.value}`] = t(option.title);
+  };
+  for (const field of description.fields)
+    add(field.name, field, t(field.title));
   for (const line of description.lines ?? [])
     for (const field of line.fields)
-      result[`${line.key}.${field.name}`] =
-        `${t(line.title)}: ${t(field.title)}`;
+      add(
+        `${line.key}.${field.name}`,
+        field,
+        `${t(line.title)}: ${t(field.title)}`,
+      );
   return result;
 }
 

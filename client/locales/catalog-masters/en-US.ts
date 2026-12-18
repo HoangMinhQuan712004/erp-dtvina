@@ -51,7 +51,8 @@ export const catalogScreens = {
   },
   batch: {
     title: 'Batch',
-    description: 'The batches of an item, made by stock receipts; each batch has one price.',
+    description:
+      'The batches of an item, made by stock receipts; each batch has one price.',
     new: 'Add batch',
     newTitle: 'New batch',
     emptyTitle: 'No batches yet',

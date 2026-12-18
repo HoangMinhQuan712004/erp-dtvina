@@ -29,10 +29,10 @@ export const messages = {
       'Tiền khách đã trả trước cho hoá đơn này. Cấn vào đây thì số còn nợ giảm tương ứng.',
   },
   purchase: {
-    title: 'Hoá đơn mua',
+    title: 'Hoá đơn mua hàng',
     description:
       'Nhập hoá đơn của nhà cung cấp, duyệt (ghi sổ) và theo dõi tiền còn phải trả.',
-    new: 'Nhập hoá đơn mua',
+    new: 'Lập hoá đơn',
     newTitle: {
       regular: 'Hoá đơn mua mới',
       return: 'Trả hàng mua mới',

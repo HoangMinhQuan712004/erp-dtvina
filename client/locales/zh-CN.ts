@@ -16,7 +16,11 @@ import { stockUi } from './stock-ui/zh-CN.js';
 import { stockVouchers } from './stock-vouchers/zh-CN.js';
 import { stockReports } from './stock-reports/zh-CN.js';
 import { purchasingPay } from './purchasing-pay/zh-CN.js';
+import { purchasingLanded } from './purchasing-landed/zh-CN.js';
+import { purchasingReports } from './purchasing-reports/zh-CN.js';
+import { purchasingReturns } from './purchasing-returns/zh-CN.js';
 import { purchasingScreens } from './purchasing-screens/zh-CN.js';
+import { purchasingQuotes } from './purchasing-quotes/zh-CN.js';
 import { stockScreens } from './stock-screens/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingNotes from './accounting-notes/zh-CN.js';
@@ -253,6 +257,9 @@ const zhCN: AppResource = {
     pickEnd: '再选择结束日期',
     presets: '常用范围',
   },
+  timeInput: {
+    invalid: '请输入 00:00 到 23:59 之间的时间',
+  },
   datePicker: {
     ...systemZhCN.datePicker,
     clearLabel: '清除{{label}}',
@@ -272,7 +279,11 @@ const zhCN: AppResource = {
   stockVouchers,
   stockReports,
   purchasingPay,
+  purchasingLanded,
+  purchasingReports,
+  purchasingReturns,
   purchasingScreens,
+  purchasingQuotes,
   stockScreens,
   stockUi,
   documents: {
@@ -1215,6 +1226,14 @@ const zhCN: AppResource = {
       emptyTitle: '还没有付款条款模板',
       emptyText: '添加模板，可用于客户、供应商和公司。',
     },
+    buyingPlace: {
+      title: '收购地点',
+      description: '编制收购清单时卖方交货的地点：名称和地址，印在清单上。',
+      new: '添加收购地点',
+      newTitle: '新收购地点',
+      emptyTitle: '还没有收购地点',
+      emptyText: '添加收购地点，编制收购清单时选用。',
+    },
     supplierGroup: {
       title: '供应商分组',
       description: '按树形分组供应商。',
@@ -1627,6 +1646,7 @@ const zhCN: AppResource = {
       fiscalYear: '会计年度',
       paymentTerm: '付款条款',
       paymentTermsTemplate: '付款条款模板',
+      buyingPlace: '收购地点',
       supplierGroup: '供应商分组',
       supplier: '供应商',
       bank: '银行',
@@ -3408,6 +3428,7 @@ const zhCN: AppResource = {
         writeOffCostCenter: '核销成本中心',
       },
       options: {
+        ...purchasingInvoices.invoiceOptions,
         applyDiscountOn: {
           grandTotal: '总计',
           netTotal: '净合计',
@@ -3460,6 +3481,8 @@ const zhCN: AppResource = {
           salesInvoice: '销售发票',
           purchaseInvoice: '采购发票',
           journalEntry: '记账凭证',
+          buyingCharge: '收货单采购费用',
+          landedCostVoucher: '采购费用分摊单',
         },
       },
     },
@@ -3577,6 +3600,8 @@ const zhCN: AppResource = {
           journalEntry: '记账凭证',
           salesOrder: '销售订单',
           purchaseOrder: '采购订单',
+          buyingCharge: '收货单采购费用',
+          landedCostVoucher: '采购费用分摊单',
         },
         chargeType: {
           actual: '实际金额',

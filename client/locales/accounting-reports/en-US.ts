@@ -264,6 +264,8 @@ export const messages = {
     ledgerCheck: 'General ledger against payment ledger',
   },
   voucherTypes: {
+    buyingCharge: 'Receipt buying cost',
+    landedCostVoucher: 'Buying cost voucher',
     salesInvoice: 'Sales invoice',
     purchaseInvoice: 'Purchase invoice',
     journalEntry: 'Journal entry',

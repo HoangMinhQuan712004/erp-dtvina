@@ -28,6 +28,7 @@ import {
 } from './shared.js';
 import { voucherLedger } from '../stock/voucher-figures.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
+import { orderQuotationCorrected } from './quote-links.js';
 import { orderRequestCorrected } from './request-links.js';
 
 /** "Sửa đơn" and "Đã trả người bán" (docs/design/mua-hang-fields/dot-1-don-va-nhan.md, mục 2.4 and decision 1). */
@@ -348,6 +349,7 @@ export async function updateOrderItems(
     id,
     number: text(record.number),
   });
+  await orderQuotationCorrected(tx, deps.engine(), id, stored.items);
   await orderRequestCorrected(
     tx,
     deps.engine(),

@@ -318,6 +318,13 @@ async function transferAndIssue(app: Application, testApp: TestApp, w: World) {
   });
   expect((await step(w.admin, 'stockEntry', entry, 'cancel')).status).toBe(200);
   expect((await viewOf(w, one)).progressOrdered).toBe(0);
+  // Its transfer cancelled, it has everything left to do, and still is nothing to order.
+  const toOrder = await call(w.admin, '/purchasing/requests?tab=toOrder');
+  expect(
+    (toOrder.body.data as unknown as { rows: { id: string }[] }).rows.map(
+      (row) => row.id,
+    ),
+  ).not.toContain(one);
 
   const issue = await transfer(8, 'issue');
   const issued = await entryFrom(issue);
@@ -401,7 +408,10 @@ async function transferAndIssue(app: Application, testApp: TestApp, w: World) {
     stage: 'awaiting',
     progressOrdered: 100,
     progressReceived: 0,
+    viaTransit: true,
   });
+  // Sent in one step, or issued: arriving is no second step.
+  expect((await viewOf(w, issue)).viaTransit).toBe(false);
 }
 
 /** Without the books, without the item, without stock, and who may. */

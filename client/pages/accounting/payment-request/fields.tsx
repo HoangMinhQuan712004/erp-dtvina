@@ -13,6 +13,7 @@ import { FigureRow, ReadRow } from '#components/record-frame/groups';
 import { RecordRefLink } from '#components/record-ref-link';
 import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
 
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
@@ -67,6 +68,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   const rows = draft.lines[REQUEST_LINES] ?? [];
   const api = useApiClient();
   const module = requestModule(useLocation().pathname);
+  const booksOff = useFeatureOff('accounting');
   // Mua hàng pays from its own payment screen, which names the request on the payment it writes.
   const invoiceId = String(values.referenceName ?? '');
   const payTo =
@@ -279,7 +281,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
       // Rule 37: the kind (inward or outward), the day and the amount asked are the required three, in one row. An approved
       // request names the amount once, in the totals card of the column.
       band={[
-        'paymentRequestType',
+        ...(module === 'purchasing' ? [] : ['paymentRequestType']),
         'transactionDate',
         ...(editing || !approved
           ? [
@@ -350,7 +352,10 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
         },
         {
           key: 'accounting',
-          title: group('accounting'),
+          // With Kế toán off what is left here is how the money goes.
+          title: booksOff
+            ? t('purchasingScreens.invoice.pay.title')
+            : group('accounting'),
           fields: [
             'bankAccount',
             'costCenter',

@@ -4,15 +4,18 @@ export const errors = {
   ACCOUNTING_ITEM_ASSET_STOCK: '固定资产物料不能按库存管理。',
   ACCOUNTING_ITEM_ASSET_CATEGORY_REQUIRED: '固定资产物料必须选择资产类别。',
   ACCOUNTING_ITEM_ASSET_EXISTS: '该物料已有资产卡,不能取消"是固定资产"。',
-  ACCOUNTING_ASSET_CATEGORY_NON_DEPRECIABLE: '该类别下仍有正在折旧的资产,不能设为不折旧。',
+  ACCOUNTING_ASSET_CATEGORY_NON_DEPRECIABLE:
+    '该类别下仍有正在折旧的资产,不能设为不折旧。',
   ACCOUNTING_ASSET_CATEGORY_BOOK_COUNT: '账簿行的折旧总次数至少为 1。',
-  ACCOUNTING_ASSET_CATEGORY_BOOK_FREQUENCY: '账簿行两次折旧之间的月数至少为 1。',
+  ACCOUNTING_ASSET_CATEGORY_BOOK_FREQUENCY:
+    '账簿行两次折旧之间的月数至少为 1。',
   ACCOUNTING_ASSET_CATEGORY_BOOK_SALVAGE: '残值率必须在 0 到 100 之间。',
   ACCOUNTING_ASSET_CATEGORY_BOOK_RATE: '折旧率不能为负数。',
   ACCOUNTING_ASSET_CATEGORY_ACCOUNTS_REQUIRED: '资产类别需要一行科目。',
   ACCOUNTING_ASSET_CATEGORY_ACCOUNT_DUPLICATE: '资产类别只能有一行科目。',
   ACCOUNTING_ASSET_CATEGORY_ACCOUNT_INVALID: '科目必须是启用的明细科目。',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_TYPE: '该科目的类型与此栏不符。请修改科目类型或选择其他科目。',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_TYPE:
+    '该科目的类型与此栏不符。请修改科目类型或选择其他科目。',
   ACCOUNTING_ASSET_CATEGORY_ACCOUNT_CURRENCY: '科目的币种必须是公司本位币。',
   ACCOUNTING_ASSET_CATEGORY_CWIP_ACCOUNT:
     '启用在建工程核算时，须在科目行或“默认科目”中设置在建工程科目。',
@@ -24,16 +27,20 @@ export const errors = {
   ACCOUNTING_ASSET_DEPRECIATION_ACCOUNTS_MISSING:
     '请在资产类别或“默认科目”中设置累计折旧和折旧费用科目。',
   ACCOUNTING_ASSET_SHIFT_FACTOR_VALUE: '班次系数必须大于 0。',
-  ACCOUNTING_ASSET_SHIFT_FACTOR_DEFAULT: '已有其他默认班次系数。请先取消它的默认标记。',
+  ACCOUNTING_ASSET_SHIFT_FACTOR_DEFAULT:
+    '已有其他默认班次系数。请先取消它的默认标记。',
   ACCOUNTING_ASSET_ITEM_MISSING: '物料不存在。',
   ACCOUNTING_ASSET_ITEM_DISABLED: '物料已停用。',
   ACCOUNTING_ASSET_ITEM_NOT_FIXED: '资产卡的物料必须是固定资产物料。',
   ACCOUNTING_ASSET_ITEM_STOCK: '资产卡的物料不能按库存管理。',
   ACCOUNTING_ASSET_CATEGORY_MISSING: '该物料没有资产类别。',
-  ACCOUNTING_ASSET_NON_DEPRECIABLE: '该资产类别不折旧。请关闭折旧计算或选择其他类别。',
+  ACCOUNTING_ASSET_NON_DEPRECIABLE:
+    '该资产类别不折旧。请关闭折旧计算或选择其他类别。',
   ACCOUNTING_ASSET_NET_AMOUNT_REQUIRED: '请输入净购入金额。',
-  ACCOUNTING_ASSET_NET_AMOUNT_PURCHASE: '净购入金额必须等于单项资产的购入金额。',
-  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_REQUIRED: '该类别核算在建工程,资产卡必须由采购入库单或采购发票生成。',
+  ACCOUNTING_ASSET_NET_AMOUNT_PURCHASE:
+    '净购入金额必须等于单项资产的购入金额。',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_REQUIRED:
+    '该类别核算在建工程,资产卡必须由采购入库单或采购发票生成。',
   ACCOUNTING_ASSET_AVAILABLE_DATE_REQUIRED: '请输入可使用日期。',
   ACCOUNTING_ASSET_AVAILABLE_BEFORE_PURCHASE: '可使用日期不能早于购入日期。',
   ACCOUNTING_ASSET_FINANCE_BOOKS_REQUIRED: '请输入折旧信息。',
@@ -46,20 +53,27 @@ export const errors = {
   ACCOUNTING_ASSET_FINANCE_BOOK_DUPLICATE:
     '每个财务账簿只能有一行。请选择其他账簿。',
   ACCOUNTING_ASSET_FINANCE_BOOK_EMPTY: '有多行账簿时,每行都必须选择财务账簿。',
-  ACCOUNTING_ASSET_BOOK_SALVAGE_NEGATIVE: '使用寿命结束后的预计价值不能为负数。',
-  ACCOUNTING_ASSET_BOOK_SALVAGE_TOO_HIGH: '使用寿命结束后的预计价值必须小于净购入金额。',
+  ACCOUNTING_ASSET_BOOK_SALVAGE_NEGATIVE:
+    '使用寿命结束后的预计价值不能为负数。',
+  ACCOUNTING_ASSET_BOOK_SALVAGE_TOO_HIGH:
+    '使用寿命结束后的预计价值必须小于净购入金额。',
   ACCOUNTING_ASSET_BOOK_START_BEFORE_PURCHASE: '下次折旧日期不能早于购入日期。',
-  ACCOUNTING_ASSET_BOOK_START_BEFORE_AVAILABLE: '折旧开始日期不能早于可使用日期。',
+  ACCOUNTING_ASSET_BOOK_START_BEFORE_AVAILABLE:
+    '折旧开始日期不能早于可使用日期。',
   ACCOUNTING_ASSET_BOOK_COUNT: '折旧总次数必须大于 0。',
   ACCOUNTING_ASSET_BOOK_FREQUENCY: '两次折旧之间的月数必须大于 0。',
-  ACCOUNTING_ASSET_BOOK_WDV_RATE: '余额递减法需要折旧率或使用寿命结束后的预计价值。',
+  ACCOUNTING_ASSET_BOOK_WDV_RATE:
+    '余额递减法需要折旧率或使用寿命结束后的预计价值。',
   ACCOUNTING_ASSET_BOOK_OPENING: '期初累计折旧不能超过可折旧金额。',
   ACCOUNTING_ASSET_BOOK_OPENING_COUNT: '折旧总次数必须大于期初已记账折旧次数。',
   ACCOUNTING_ASSET_CAPITALIZE_FIRST: '组合资产须先资本化才能审批。',
-  ACCOUNTING_ASSET_CANCEL_MAINTENANCE: '资产处于故障或维护中。请先完成维修和维护再取消资产卡。',
+  ACCOUNTING_ASSET_CANCEL_MAINTENANCE:
+    '资产处于故障或维护中。请先完成维修和维护再取消资产卡。',
   ACCOUNTING_ASSET_CANCEL_STATUS: '资产卡在当前状态下不能取消。',
-  ACCOUNTING_ASSET_CANCEL_LINKED: '无法作废资产卡:仍有已提交的单据与其关联。请先作废该单据。',
-  ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE: '资产未审批、已出售、已报废或已资本化,或被重复选择,不能调拨。',
+  ACCOUNTING_ASSET_CANCEL_LINKED:
+    '无法作废资产卡:仍有已提交的单据与其关联。请先作废该单据。',
+  ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE:
+    '资产未审批、已出售、已报废或已资本化,或被重复选择,不能调拨。',
   ACCOUNTING_ASSET_MOVEMENT_TARGET_LOCATION: '请选择目标位置。',
   ACCOUNTING_ASSET_MOVEMENT_SOURCE_LOCATION_WRONG: '资产不在所选的源位置。',
   ACCOUNTING_ASSET_MOVEMENT_FROM_EMPLOYEE: '请选择当前保管资产的人。',
@@ -68,28 +82,38 @@ export const errors = {
   ACCOUNTING_ASSET_MOVEMENT_SAME_LOCATION: '源位置和目标位置不能相同。',
   ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE: '调拨日期不能早于上一次调拨。',
   ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: '请添加需要调拨的资产。',
-  ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY: '该资产已有期初已计提期数；折旧开始日期须在可使用日期之后至少这么多期。请更正日期。',
-  ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE: '资产原值过小，无法按所填期数折旧：首期金额不大于零。',
-  ACCOUNTING_ASSET_SCHEDULE_NO_DEFAULT_SHIFT: '按班次折旧需先设置一个默认班次系数。',
+  ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY:
+    '该资产已有期初已计提期数；折旧开始日期须在可使用日期之后至少这么多期。请更正日期。',
+  ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE:
+    '资产原值过小，无法按所填期数折旧：首期金额不大于零。',
+  ACCOUNTING_ASSET_SCHEDULE_NO_DEFAULT_SHIFT:
+    '按班次折旧需先设置一个默认班次系数。',
   ACCOUNTING_ASSET_SCHEDULE_NOT_FOUND: '未找到该资产和账簿的折旧计划。',
   ACCOUNTING_ASSET_SCHEDULE_NOT_CALCULATED: '该资产未设置计提折旧。',
   ACCOUNTING_ASSET_SCHEDULE_ASSET_NOT_APPROVED: '资产卡片尚未审批，请先审批。',
   ACCOUNTING_ASSET_SCHEDULE_NOT_DRAFT: '只能修改尚未审批的资产卡片的折旧计划。',
-  ACCOUNTING_ASSET_SCHEDULE_NOT_MANUAL: '只有“手动”折旧账簿的计划可以手工修改。',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_MANUAL:
+    '只有“手动”折旧账簿的计划可以手工修改。',
   ACCOUNTING_ASSET_SCHEDULE_ROW_BOOKED: '该期已有折旧凭证，不能修改。',
   ACCOUNTING_ASSET_SCHEDULE_MANUAL_AMOUNT: '每期折旧金额必须大于零。',
   ACCOUNTING_ASSET_SCHEDULE_MANUAL_DATE: '折旧日期不能早于可使用日期。',
-  ACCOUNTING_ASSET_SCHEDULE_MANUAL_TOTAL: '未入账各期折旧金额之和必须等于应折旧价值（折旧后价值减预计残值）。',
-  ACCOUNTING_ASSET_EXPECTED_VALUE: '预计残值不能小于整个计划执行完后的剩余价值。',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_TOTAL:
+    '未入账各期折旧金额之和必须等于应折旧价值（折旧后价值减预计残值）。',
+  ACCOUNTING_ASSET_EXPECTED_VALUE:
+    '预计残值不能小于整个计划执行完后的剩余价值。',
   ACCOUNTING_ASSET_DEPR_ENTRY_TYPE: '含折旧科目的凭证必须是“折旧凭证”类型。',
   ACCOUNTING_ASSET_DEPR_ENTRY_EXPENSE: '折旧费用科目必须是费用类科目。',
   ACCOUNTING_ASSET_DEPR_ACCOUNT_ROOT: '折旧费用科目必须是收入或费用类科目。',
   ACCOUNTING_ASSET_DEPR_ROW_BOOKED: '该折旧期已有凭证。',
-  ACCOUNTING_ASSET_DEPR_STATUS: '资产状态不允许计提折旧（须为已审批或部分折旧，且计提折旧）。',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE: '未找到该资产和账簿正在使用的折旧计划。',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED: '该资产和账簿的折旧计划不按班次折旧。',
+  ACCOUNTING_ASSET_DEPR_STATUS:
+    '资产状态不允许计提折旧（须为已审批或部分折旧，且计提折旧）。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE:
+    '未找到该资产和账簿正在使用的折旧计划。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED:
+    '该资产和账簿的折旧计划不按班次折旧。',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOKED: '已计提折旧的期间不能更改班次。',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED: '增加的班次无法通过减少变更行之后各行的班次来平衡。',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED:
+    '增加的班次无法通过减少变更行之后各行的班次来平衡。',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: '找不到能抵消系数差的班次。',
   ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE:
     '无法取消：班次分配审批后折旧计划已变化或已计提折旧。',
@@ -100,17 +124,21 @@ export const errors = {
   ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED:
     '自动创建资产的物料需要资产编号规则。',
   ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED: '自动创建资产的行需要资产位置。',
-  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED: '无法作废发票:已有提交的资产与其关联。请先作废资产。',
-  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED: '无法退货:已有提交的资产与原发票关联。请先作废资产。',
+  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED:
+    '无法作废发票:已有提交的资产与其关联。请先作废资产。',
+  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED:
+    '无法退货:已有提交的资产与原发票关联。请先作废资产。',
   ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT: '资产的采购发票必须已提交。',
   ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY: '资产数量超过采购发票的数量。',
   ACCOUNTING_ASSET_PURCHASE_EXISTING: '现有资产不能关联采购发票。',
   ACCOUNTING_ASSET_SALE_ASSET_REQUIRED: '销售资产物料的行必须选择资产。',
-  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED: '资产销售的退货必须填写原发票。',
+  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED:
+    '资产销售的退货必须填写原发票。',
   ACCOUNTING_ASSET_SALE_NOT_APPROVED: '出售的资产必须已提交。',
   ACCOUNTING_ASSET_SALE_STATUS: '资产当前状态不能出售。',
   ACCOUNTING_ASSET_SALE_ALREADY_SOLD: '该资产已出售。',
-  ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: '出售日期不能早于最近一次折旧分录。',
+  ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION:
+    '出售日期不能早于最近一次折旧分录。',
   ACCOUNTING_ASSET_SALE_QTY: '出售数量超过资产数量。',
   ACCOUNTING_ASSET_SALE_NOT_PREPARED:
     '出售前资产还有未计提的折旧或未拆分的部分:请直接从草稿审批发票,或先计提到出售日的折旧。',
@@ -121,7 +149,8 @@ export const errors = {
   ACCOUNTING_ASSET_SCRAP_STATUS: '资产必须已提交,且未出售、报废或资本化。',
   ACCOUNTING_ASSET_SCRAP_FUTURE: '不能在未来日期报废资产。',
   ACCOUNTING_ASSET_SCRAP_BEFORE_PURCHASE: '报废日期不能早于购买日期。',
-  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION: '报废日期不能早于最近一次折旧分录。',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION:
+    '报废日期不能早于最近一次折旧分录。',
   ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: '资产未报废,无法恢复。',
   ACCOUNTING_ASSET_SPLIT_STATUS: '资产当前状态不能拆分。',
   ACCOUNTING_ASSET_SPLIT_QTY: '拆分数量必须大于0且小于资产数量。',
@@ -129,29 +158,37 @@ export const errors = {
   ACCOUNTING_ASSET_ADJUST_NOT_APPROVED: '资产必须先审批才能重估价值。',
   ACCOUNTING_ASSET_ADJUST_DISPOSED: '资产已出售、报废或资本化,不能重估价值。',
   ACCOUNTING_ASSET_ADJUST_BEFORE_PURCHASE: '重估日期不能早于资产购买日期。',
-  ACCOUNTING_ASSET_ADJUST_BEFORE_DEPRECIATION: '重估日期不能早于最近一次折旧分录。',
+  ACCOUNTING_ASSET_ADJUST_BEFORE_DEPRECIATION:
+    '重估日期不能早于最近一次折旧分录。',
   ACCOUNTING_ASSET_ADJUST_NEGATIVE: '新资产价值不能为负。',
   ACCOUNTING_ASSET_ADJUST_BOOK_NOT_ON_ASSET: '该账簿未设置在资产上。',
   ACCOUNTING_ASSET_ADJUST_BOOK_REQUIRED: '请选择账簿,该资产有命名账簿。',
   ACCOUNTING_ASSET_ADJUST_NO_DIFFERENCE: '新资产价值与当前价值相同。',
   ACCOUNTING_ASSET_ADJUST_ACCOUNT: '差额科目必须是存在的明细科目。',
-  ACCOUNTING_ASSET_ADJUST_SPLIT_AFTER: '资产在此重估后已被拆分,无法取消。请分别重估各资产。',
+  ACCOUNTING_ASSET_ADJUST_SPLIT_AFTER:
+    '资产在此重估后已被拆分,无法取消。请分别重估各资产。',
   ACCOUNTING_ASSET_REPAIR_STATUS: '资产已出售、报废或资本化,不能维修。',
   ACCOUNTING_ASSET_REPAIR_COMPLETION_REQUIRED: '已完成的维修必须填写完成日期。',
   ACCOUNTING_ASSET_REPAIR_DATES: '完成日期不能早于故障日期。',
   ACCOUNTING_ASSET_REPAIR_BEFORE_AVAILABLE: '故障日期不能早于资产可使用日期。',
   ACCOUNTING_ASSET_REPAIR_DUPLICATE: '同一采购发票和费用科目出现在多行。',
   ACCOUNTING_ASSET_REPAIR_INVOICE_NOT_APPROVED: '采购发票必须已审批。',
-  ACCOUNTING_ASSET_REPAIR_EXPENSE_ACCOUNT: '该费用科目不属于采购发票的非库存行。',
-  ACCOUNTING_ASSET_REPAIR_EXCEEDS: '维修费用超过采购发票未被其他维修占用的金额。',
+  ACCOUNTING_ASSET_REPAIR_EXPENSE_ACCOUNT:
+    '该费用科目不属于采购发票的非库存行。',
+  ACCOUNTING_ASSET_REPAIR_EXCEEDS:
+    '维修费用超过采购发票未被其他维修占用的金额。',
   ACCOUNTING_ASSET_REPAIR_NOT_COMPLETED: '只有状态为“已完成”的维修单才能审批。',
   ACCOUNTING_ASSET_CAP_TARGET_TYPE: '目标资产必须是组合资产。',
-  ACCOUNTING_ASSET_CAP_TARGET_STATE: '目标资产必须是未出售、报废或资本化的草稿。',
-  ACCOUNTING_ASSET_CAP_CONSUMED_STATE: '被使用的资产必须已审批,且未出售、报废或资本化。',
+  ACCOUNTING_ASSET_CAP_TARGET_STATE:
+    '目标资产必须是未出售、报废或资本化的草稿。',
+  ACCOUNTING_ASSET_CAP_CONSUMED_STATE:
+    '被使用的资产必须已审批,且未出售、报废或资本化。',
   ACCOUNTING_ASSET_CAP_CONSUMED_TARGET: '被使用的资产不能是目标资产。',
   ACCOUNTING_ASSET_CAP_CONSUMED_DUPLICATE: '被使用的资产重复添加。',
-  ACCOUNTING_ASSET_CAP_CONSUMED_BEFORE_DEPRECIATION: '被使用的资产不能早于其最近一次折旧分录进行资本化。',
-  ACCOUNTING_ASSET_CAP_SERVICE_ITEM: '服务行需要既非库存也非固定资产的服务物料。',
+  ACCOUNTING_ASSET_CAP_CONSUMED_BEFORE_DEPRECIATION:
+    '被使用的资产不能早于其最近一次折旧分录进行资本化。',
+  ACCOUNTING_ASSET_CAP_SERVICE_ITEM:
+    '服务行需要既非库存也非固定资产的服务物料。',
   ACCOUNTING_ASSET_CAP_SERVICE_AMOUNT: '服务行的数量和单价必须大于 0。',
   ACCOUNTING_ASSET_CAP_SOURCE_REQUIRED: '资本化至少需要一行被使用资产或服务。',
   ACCOUNTING_ASSET_CAP_TARGET_ACTIVE: '目标资产已有有效的资本化单。',

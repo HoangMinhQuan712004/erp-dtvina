@@ -9,6 +9,9 @@ export const purchasingPay = {
   payCashAnyway: '仍用现金付款',
   payByBank: '通过银行付款',
   print: '打印凭证',
+  credits: '供应商应退款',
+  takeCredit: '抵扣 {{number}}',
+  creditsTaken: '抵扣退货款',
   cash: '现金',
   supplier: '供应商',
   supplierNoun: '供应商',
@@ -139,6 +142,8 @@ export const purchasingPay = {
       openingDebts: { title: '录入期初欠款', text: '启用软件前尚未付清的发票' },
     },
     items: {
+      supplierOwes: '供应商尚欠款',
+      openRequests: '待下单的物料申请',
       overdueInvoices: '逾期未付发票',
       dueThisWeek: '本周到期发票',
       lateOrders: '逾期未到货订单',
@@ -146,6 +151,8 @@ export const purchasingPay = {
       awaitingAdjustment: '等待卖方调整的发票',
     },
     words: {
+      supplierOwes: '{{count}} 家供应商',
+      openRequests: '最早需要日期 {{date}}',
       overdueInvoices: '最长 {{count}} 天，{{supplier}}',
       lateOrders: '最长 {{count}} 天，{{number}}',
       unbilledReceipts: '暂估，不含税',
@@ -155,6 +162,8 @@ export const purchasingPay = {
     dueTomorrow: '最近一笔明天到期，{{supplier}}',
     dueOn: '最近一笔 {{date}} 到期，{{supplier}}',
     kinds: {
+      materialRequest: '申请 {{items}}',
+      autoRequest: '库存不足自动生成：{{items}}',
       purchaseOrder: '向 {{supplier}} 订购',
       purchaseReceipt: '{{supplier}} 到货',
       purchaseInvoice: '{{supplier}} 发票',
@@ -189,6 +198,7 @@ export const purchasingPay = {
     per: '每{{unit}}',
     up: '上涨 {{percent}}%',
     down: '下降 {{percent}}%',
+    lessReturned: '减：供应商应退款',
     lessPaidAhead: '减已预付',
     net: '尚应付',
     payee: '收款账户',
@@ -201,6 +211,7 @@ export const purchasingPay = {
     },
   },
   payables: {
+    ofReturned: '含应退款 {{amount}}',
     ofWhich: '其中 {{currency}}',
     more: '更多操作',
     debtDate: '欠款日期',

@@ -6,6 +6,7 @@ import {
   DOCUMENT_SEEDS,
   SHIPPED_DOCUMENT_TEMPLATES,
 } from './document-seeds.js';
+import { RFQ_SEEDS, SHIPPED_RFQ_TEMPLATES } from './rfq-template.js';
 import { SHIPPED_TEMPLATES } from './shipped-templates.js';
 
 /**
@@ -43,6 +44,13 @@ export const REGIME_SEEDS: Readonly<Record<string, 'tt99' | 'tt133'>> = {
   'stockEntry.receipt.tt133': 'tt133',
   'stockEntry.issue.tt133': 'tt133',
   'stockReconciliation.count.tt133': 'tt133',
+  // A return to the supplier on 02 - VT, from a goods receipt or an invoice.
+  'purchaseReceipt.return': 'tt99',
+  'purchaseReceipt.return.tt133': 'tt133',
+  'purchaseInvoice.return': 'tt99',
+  'purchaseInvoice.return.tt133': 'tt133',
+  'purchaseInvoice.buyingList.vt': 'tt99',
+  'purchaseInvoice.buyingList.vt.tt133': 'tt133',
 };
 
 /** The templates written by hand (`scripts/print/build-templates.ts`), then the standard format of the other accounting documents. */
@@ -196,6 +204,101 @@ const HAND_MADE: readonly SeedTemplate[] = [
     format: 'docx',
   },
   {
+    seedKey: 'purchaseReceipt.return',
+    targetKind: 'document',
+    targetKey: 'purchaseReceipt',
+    name: 'Phiếu xuất kho trả hàng (Mẫu số 02 - VT)',
+    description:
+      'Phiếu xuất kho theo Thông tư 99/2025/TT-BTC, dùng cho phiếu trả hàng lập từ phiếu nhận hàng.',
+    file: 'phieu-xuat-tra-hang-02-vt.docx',
+    format: 'docx',
+    whenField: 'isReturn',
+    whenValue: 'true',
+  },
+  {
+    seedKey: 'purchaseReceipt.return.tt133',
+    targetKind: 'document',
+    targetKey: 'purchaseReceipt',
+    name: 'Phiếu xuất kho trả hàng (Mẫu số 02 - VT, Thông tư 133)',
+    description:
+      'Phiếu xuất kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu trả hàng lập từ phiếu nhận hàng.',
+    file: 'phieu-xuat-tra-hang-02-vt-133.docx',
+    format: 'docx',
+    whenField: 'isReturn',
+    whenValue: 'true',
+  },
+  {
+    seedKey: 'purchaseInvoice.return',
+    targetKind: 'document',
+    targetKey: 'purchaseInvoice',
+    name: 'Phiếu xuất kho trả hàng (Mẫu số 02 - VT)',
+    description:
+      'Phiếu xuất kho theo Thông tư 99/2025/TT-BTC, dùng cho phiếu trả hàng lập từ hoá đơn mua hàng.',
+    file: 'phieu-xuat-tra-hang-02-vt.docx',
+    format: 'docx',
+    whenField: 'isReturn',
+    whenValue: 'true',
+  },
+  {
+    seedKey: 'purchaseInvoice.return.tt133',
+    targetKind: 'document',
+    targetKey: 'purchaseInvoice',
+    name: 'Phiếu xuất kho trả hàng (Mẫu số 02 - VT, Thông tư 133)',
+    description:
+      'Phiếu xuất kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu trả hàng lập từ hoá đơn mua hàng.',
+    file: 'phieu-xuat-tra-hang-02-vt-133.docx',
+    format: 'docx',
+    whenField: 'isReturn',
+    whenValue: 'true',
+  },
+  // Bảng kê thu mua (dot-4 3.3): 02/TNDN of Thông tư 20/2026/TT-BTC, and 06 - VT in the words of each regime.
+  {
+    seedKey: 'purchaseInvoice.buyingList.tndn',
+    targetKind: 'document',
+    targetKey: 'purchaseInvoice',
+    name: 'Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn (Mẫu số 02/TNDN)',
+    description:
+      'Bảng kê thu mua theo Thông tư 20/2026/TT-BTC, dùng cho bảng kê thu mua của người bán không có hóa đơn.',
+    file: 'bang-ke-thu-mua-02-tndn.docx',
+    format: 'docx',
+    whenField: 'purchaseKind',
+    whenValue: 'buyingList',
+  },
+  {
+    seedKey: 'buyingListMonth.tndn',
+    targetKind: 'report',
+    targetKey: 'buyingListMonth',
+    name: 'Bảng kê thu mua theo tháng (Mẫu số 02/TNDN)',
+    description:
+      'Bảng kê thu mua hàng hóa, dịch vụ không có hóa đơn của một tháng và một nơi thu mua, xếp theo ngày mua.',
+    file: 'bang-ke-thu-mua-02-tndn-gop.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'purchaseInvoice.buyingList.vt',
+    targetKind: 'document',
+    targetKey: 'purchaseInvoice',
+    name: 'Bảng kê mua hàng (Mẫu số 06 - VT)',
+    description:
+      'Bảng kê mua hàng theo Thông tư 99/2025/TT-BTC, dùng cho bảng kê thu mua của người bán không có hóa đơn.',
+    file: 'bang-ke-mua-hang-06-vt.docx',
+    format: 'docx',
+    whenField: 'purchaseKind',
+    whenValue: 'buyingList',
+  },
+  {
+    seedKey: 'purchaseInvoice.buyingList.vt.tt133',
+    targetKind: 'document',
+    targetKey: 'purchaseInvoice',
+    name: 'Bảng kê mua hàng (Mẫu số 06 - VT, Thông tư 133)',
+    description:
+      'Bảng kê mua hàng theo Thông tư 133/2016/TT-BTC, dùng cho bảng kê thu mua của người bán không có hóa đơn.',
+    file: 'bang-ke-mua-hang-06-vt-133.docx',
+    format: 'docx',
+    whenField: 'purchaseKind',
+    whenValue: 'buyingList',
+  },
+  {
     seedKey: 'stockReconciliation.count.tt133',
     targetKind: 'document',
     targetKey: 'stockReconciliation',
@@ -226,6 +329,66 @@ const HAND_MADE: readonly SeedTemplate[] = [
     description:
       'Thẻ kho (sổ kho) của một mặt hàng ở một kho theo Thông tư 133/2016/TT-BTC.',
     file: 'the-kho-s08-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt99.s03a3dn',
+    targetKind: 'report',
+    targetKey: 'tt99.s03a3dn',
+    name: 'Sổ nhật ký mua hàng (Mẫu số S03a3-DN)',
+    description:
+      'Sổ nhật ký mua hàng theo Thông tư 99/2025/TT-BTC: mỗi trang 25 dòng, có số trang trước chuyển sang và cộng chuyển sang trang sau.',
+    file: 'so-nhat-ky-mua-hang-s03a3-dn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.s03a3dnn',
+    targetKind: 'report',
+    targetKey: 'tt133.s03a3dnn',
+    name: 'Sổ nhật ký mua hàng (Mẫu số S03a3-DNN)',
+    description:
+      'Sổ nhật ký mua hàng theo Thông tư 133/2016/TT-BTC: mỗi trang 25 dòng, có số trang trước chuyển sang và cộng chuyển sang trang sau.',
+    file: 'so-nhat-ky-mua-hang-s03a3-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt99.s32dn',
+    targetKind: 'report',
+    targetKey: 'tt99.s32dn',
+    name: 'Sổ chi tiết thanh toán với người mua (người bán) bằng ngoại tệ (Mẫu số S32-DN)',
+    description:
+      'Sổ chi tiết thanh toán với người mua (người bán) bằng ngoại tệ theo Thông tư 99/2025/TT-BTC: mỗi tài khoản, đối tượng và loại ngoại tệ một sổ.',
+    file: 'so-chi-tiet-thanh-toan-ngoai-te-s32-dn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt99.s33dn',
+    targetKind: 'report',
+    targetKey: 'tt99.s33dn',
+    name: 'Sổ theo dõi thanh toán bằng ngoại tệ (Mẫu số S33-DN)',
+    description:
+      'Sổ theo dõi thanh toán bằng ngoại tệ theo Thông tư 99/2025/TT-BTC: mỗi tài khoản, đối tượng và loại ngoại tệ một sổ.',
+    file: 'so-theo-doi-thanh-toan-ngoai-te-s33-dn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.s13dnn',
+    targetKind: 'report',
+    targetKey: 'tt133.s13dnn',
+    name: 'Sổ chi tiết thanh toán với người mua (người bán) bằng ngoại tệ (Mẫu số S13-DNN)',
+    description:
+      'Sổ chi tiết thanh toán với người mua (người bán) bằng ngoại tệ theo Thông tư 133/2016/TT-BTC: mỗi tài khoản, đối tượng và loại ngoại tệ một sổ.',
+    file: 'so-chi-tiet-thanh-toan-ngoai-te-s13-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.s14dnn',
+    targetKind: 'report',
+    targetKey: 'tt133.s14dnn',
+    name: 'Sổ theo dõi thanh toán bằng ngoại tệ (Mẫu số S14-DNN)',
+    description:
+      'Sổ theo dõi thanh toán bằng ngoại tệ theo Thông tư 133/2016/TT-BTC: mỗi tài khoản, đối tượng và loại ngoại tệ một sổ.',
+    file: 'so-theo-doi-thanh-toan-ngoai-te-s14-dnn.docx',
     format: 'docx',
   },
   {
@@ -651,11 +814,15 @@ const HAND_MADE: readonly SeedTemplate[] = [
 export const SEED_TEMPLATES: readonly SeedTemplate[] = [
   ...HAND_MADE,
   ...DOCUMENT_SEEDS,
+  ...RFQ_SEEDS,
 ];
 
 /** The bytes of a shipped template (`shipped-templates.ts`, written with the `.docx` files by `build-templates.ts`). */
 export function shippedTemplate(file: string): Buffer {
-  const encoded = SHIPPED_TEMPLATES[file] ?? SHIPPED_DOCUMENT_TEMPLATES[file];
+  const encoded =
+    SHIPPED_TEMPLATES[file] ??
+    SHIPPED_DOCUMENT_TEMPLATES[file] ??
+    SHIPPED_RFQ_TEMPLATES[file];
   if (encoded === undefined)
     throw new Error(
       `No shipped print template ${file}; run scripts/print/build-templates.ts.`,

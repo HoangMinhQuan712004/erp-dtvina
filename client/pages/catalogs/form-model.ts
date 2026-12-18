@@ -189,6 +189,14 @@ export function problemsOf(
   const problems: Record<string, FormProblems[string]> = {};
   for (const field of formFields(description)) {
     if (field.name === 'code') continue;
+    // A buying list names its seller in `sellerName`: a new one has no supplier yet, the server makes it on save
+    // (server/purchasing/buying-list.ts), so the supplier is not asked for here.
+    if (
+      field.name === 'supplier' &&
+      draft.values.purchaseKind === 'buyingList' &&
+      (draft.values.sellerName ?? '').trim()
+    )
+      continue;
     // A field that is not on the form is not asked for.
     if (!fieldShown(config, field.name, draft.values)) continue;
     const problem = problemOf(

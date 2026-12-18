@@ -1,13 +1,13 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowLeftRight,
   Calculator,
   Lock,
   Package,
+  RefreshCw,
   Warehouse,
 } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 
 import { CatalogPicker } from '#components/catalog-picker';
 import { PickedValue } from '#components/picked-value';
@@ -18,6 +18,7 @@ import {
   SettingsLayout,
   SwitchSettingRow,
 } from '#components/settings-form';
+import { TimeInput } from '#components/time-input';
 import { Input } from '#components/ui/input';
 import {
   Select,
@@ -43,8 +44,7 @@ import { useGeneralRows } from '../settings/general/rows.js';
 import { SETTING_GROUPS } from '../settings/general/groups.js';
 import { SettingsModulePage } from '../settings/settings-module-page.js';
 
-import { METHOD_KEY, type MethodDates } from './data.js';
-import { MethodChangeDialog } from './method-change-dialog.js';
+import { METHOD_KEY } from './data.js';
 import { defaultChoices } from './methods.js';
 import { useFeatureOff, useHiddenSettings } from '#lib/features';
 
@@ -73,6 +73,9 @@ const GROUP_OF: Readonly<Record<string, string>> = {
   stockFrozenUptoDays: 'lock',
   stockAuthRole: 'lock',
   roleAllowedToCreateEditBackDatedTransactions: 'lock',
+  autoReorder: 'reorder',
+  reorderTime: 'reorder',
+  reorderNotifyRole: 'reorder',
   validateMaterialTransferWarehouses: 'transfer',
   defaultInTransitWarehouse: 'transfer',
   itemNamingBy: 'items',
@@ -134,14 +137,10 @@ function LockNote({
 /**
  * Thiết lập kho (docs/design/kho-ui.md, mục 8; mock `thiet-lap.html?s=form`): the Stock Settings and the stock columns of the company on one
  * settings form, in four groups: Giá vốn, Khoá sổ kho, Chuyển kho, Mặt hàng. Rows are live; the save bar stands after the first change. The two
- * choices a ledger locks (the inventory accounting method, the default valuation method) show a padlock and, for the first, "Đổi từ 01/01/…".
+ * choices a ledger locks (the inventory accounting method, the default valuation method) show a padlock and, a short line "Đã có số liệu kho nên không đổi được" (`stockUi.lockedOnce`), and the choices are free before the first ledger row.
  */
 export function StockSettingsPage(): ReactElement {
   const { t } = useTranslation();
-  const mayChange = useCan({
-    resource: { type: 'settings', id: 'stock.methodChange' },
-    action: 'update',
-  }).can;
   const form = useAccountingForm('settings/stock', (draft) => draft, {
     tab: t('generalSettings.stock.tab'),
     groupOf: (field) => {
@@ -161,27 +160,22 @@ export function StockSettingsPage(): ReactElement {
   const noItemGroups = useFeatureOff('itemGroup');
   const hiddenSettings = useHiddenSettings('stock');
   const generalRow = useGeneralRows(form, 'stock');
-  const changes = useListData<{ data: MethodDates & { hasLedger: boolean } }>(
-    'stock/valuation/method-changes',
-    {
-      scopes: ['stock/method-changes'],
-    },
+  // The ledger locks the valuation choices once it has a row: they are made once at setup (owner decision 18/12/2026).
+  const lock = useListData<{ data: { locked: boolean } }>(
+    'stock/valuation/method-lock',
+    { scopes: ['stock/ledger'] },
   );
-  const [changing, setChanging] = useState(false);
   // What other screens read of these settings is read again after the page is left.
   useEffect(() => () => forgetErpSettings(), []);
   const { current, canUpdate, value, set, error } = form;
   const framework = asText(current?.framework) || 'tt133';
-  const inventory = asText(current?.inventoryAccountingMethod) || 'perpetual';
+  const inventory = asText(value('inventoryAccountingMethod')) || 'perpetual';
+  const inventoryItems = (['perpetual', 'periodic'] as const).map((method) => ({
+    value: method,
+    label: t(`stockUi.inventoryMethods.${method}.label`),
+  }));
   const periodic = inventory === 'periodic';
-  const dates = changes.data?.data;
-  const hasLedger = dates?.hasLedger === true;
-  const firstDay = dates?.dates[0]?.startDate;
-  const begunDay = dates?.dates.find((item) => item.future !== true)?.startDate;
-  const pendingValuation = dates?.changes.find(
-    (change) => change.scope === 'companyValuation' && change.pending === true,
-  );
-  const [changingValuation, setChangingValuation] = useState(false);
+  const hasLedger = lock.data?.data.locked === true;
   const choices = defaultChoices(framework, inventory).filter(
     (method) =>
       !(noAccounting && method === 'Book Rate') &&
@@ -339,32 +333,50 @@ export function StockSettingsPage(): ReactElement {
                   controlId='stock-inventoryMethod'
                   label={t('stockUi.settings.inventoryMethod.label')}
                   hint={t('stockUi.settings.inventoryMethod.hint')}
+                  changed={form.changed('inventoryAccountingMethod')}
+                  error={error('inventoryAccountingMethod')}
                   control={
                     <div className='flex flex-col gap-1.5'>
-                      {canUpdate ? (
+                      {hasLedger && canUpdate ? (
                         <LockedValue id='stock-inventoryMethod'>
                           {t(`stockUi.inventoryMethods.${inventory}.label`)}
                         </LockedValue>
+                      ) : canUpdate ? (
+                        <Select
+                          value={inventory}
+                          items={inventoryItems}
+                          onValueChange={(next) => {
+                            if (next)
+                              set('inventoryAccountingMethod', String(next));
+                          }}
+                        >
+                          <SelectTrigger
+                            id='stock-inventoryMethod'
+                            aria-label={t(
+                              'stockUi.settings.inventoryMethod.label',
+                            )}
+                            className='w-full pointer-coarse:min-h-11'
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent
+                            alignItemWithTrigger={false}
+                            className={LIST_CLASS}
+                          >
+                            {inventoryItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       ) : (
                         <ReadOnlyValue>
                           {t(`stockUi.inventoryMethods.${inventory}.label`)}
                         </ReadOnlyValue>
                       )}
-                      {begunDay ? (
-                        <LockNote
-                          {...(mayChange
-                            ? {
-                                action: t('stockUi.change.link', {
-                                  day: dayText(begunDay),
-                                }),
-                                onAction: () => setChanging(true),
-                              }
-                            : {})}
-                        >
-                          {t('stockUi.settings.inventoryMethod.using', {
-                            year: begunDay.slice(0, 4),
-                          })}
-                        </LockNote>
+                      {hasLedger ? (
+                        <LockNote>{t('stockUi.lockedOnce')}</LockNote>
                       ) : null}
                     </div>
                   }
@@ -410,31 +422,7 @@ export function StockSettingsPage(): ReactElement {
                 {
                   hint: false,
                   note: hasLedger ? (
-                    <>
-                      {pendingValuation ? (
-                        <LockNote>
-                          {t('stockUi.change.pendingLine', {
-                            method: methodText(pendingValuation.toMethod),
-                            day: dayText(pendingValuation.effectiveDate),
-                          })}
-                        </LockNote>
-                      ) : null}
-                      <LockNote
-                        {...(mayChange &&
-                        !noAccounting &&
-                        firstDay &&
-                        !pendingValuation
-                          ? {
-                              action: t('stockUi.change.link', {
-                                day: dayText(firstDay),
-                              }),
-                              onAction: () => setChangingValuation(true),
-                            }
-                          : {})}
-                      >
-                        {t('stockUi.settings.valuationMethod.locked')}
-                      </LockNote>
-                    </>
+                    <LockNote>{t('stockUi.lockedOnce')}</LockNote>
                   ) : undefined,
                 },
               )}
@@ -515,6 +503,38 @@ export function StockSettingsPage(): ReactElement {
               {roleRow('roleAllowedToCreateEditBackDatedTransactions')}
             </SettingsGroup>
 
+            {/* "Yêu cầu vật tư" off: the server hides the three settings and the group goes with them. */}
+            {hiddenSettings.has('autoReorder') ? null : (
+              <SettingsGroup
+                id='stock-reorder'
+                tone='amber'
+                icon={RefreshCw}
+                title={t('stockUi.settings.groups.reorder.title')}
+                description={t('stockUi.settings.groups.reorder.description')}
+              >
+                {switchRow('autoReorder')}
+                {value('autoReorder') === true
+                  ? fieldRow(
+                      'reorderTime',
+                      canUpdate ? (
+                        <TimeInput
+                          label={t('stockUi.settings.reorderTime.label')}
+                          value={asText(value('reorderTime')) || '06:00'}
+                          onChange={(next) => set('reorderTime', next)}
+                        />
+                      ) : (
+                        <ReadOnlyValue>
+                          {asText(current.reorderTime)}
+                        </ReadOnlyValue>
+                      ),
+                    )
+                  : null}
+                {value('autoReorder') === true
+                  ? roleRow('reorderNotifyRole')
+                  : null}
+              </SettingsGroup>
+            )}
+
             <SettingsGroup
               id='stock-transfer'
               tone='blue'
@@ -541,33 +561,6 @@ export function StockSettingsPage(): ReactElement {
           </SettingsLayout>
         ) : null}
       </FormFrame>
-      {firstDay ? (
-        <MethodChangeDialog
-          open={changingValuation}
-          onClose={() => setChangingValuation(false)}
-          onDone={() => {
-            form.request.reload();
-            changes.reload();
-          }}
-          scope='companyValuation'
-          subject={asText(current?.companyName)}
-          fromValue={asText(current?.valuationMethod) || 'FIFO'}
-          choices={choices}
-          dates={dates}
-        />
-      ) : null}
-      {begunDay ? (
-        <MethodChangeDialog
-          open={changing}
-          onClose={() => setChanging(false)}
-          onDone={() => form.request.reload()}
-          scope='company'
-          subject={asText(current?.companyName)}
-          fromValue={inventory}
-          choices={['perpetual', 'periodic']}
-          dates={dates}
-        />
-      ) : null}
     </SettingsModulePage>
   );
 }

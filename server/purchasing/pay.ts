@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { isChargeDebtType } from '../accounting/payment-types.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import {
@@ -19,7 +20,14 @@ import type { Row } from './shared.js';
  * `paymentEntry`, written and approved through the document service.
  */
 
+/** A debt a payment can settle: an invoice, or a cost still owed (on a receipt or a buying cost voucher). */
+export type DebtType = 'purchaseInvoice' | 'buyingCharge' | 'landedCostVoucher';
+
+export const isDebtType = (type: string): type is DebtType =>
+  type === 'purchaseInvoice' || isChargeDebtType(type);
+
 export interface OpenInvoice {
+  readonly type: DebtType;
   readonly id: string;
   readonly number: string | null;
   readonly billNo: string | null;
@@ -65,11 +73,13 @@ export async function openInvoices(
       supplier: input.supplier,
       visible: input.visible,
     })
-  ).filter(
-    (entry) => entry.kind === 'debt' && entry.voucherType === 'purchaseInvoice',
-  );
+  ).filter((entry) => entry.kind === 'debt' && isDebtType(entry.voucherType));
   const held = new Set<string>();
-  for (const part of inChunks(entries.map((entry) => entry.voucherId))) {
+  for (const part of inChunks(
+    entries
+      .filter((entry) => entry.voucherType === 'purchaseInvoice')
+      .map((entry) => entry.voucherId),
+  )) {
     const rows = await connection.query
       .selectFrom('purchaseInvoices')
       .select(['id', 'onHold', 'releaseDate'])
@@ -85,6 +95,7 @@ export async function openInvoices(
   const labels = await voucherLabels(connection, open);
   return open
     .map((entry) => ({
+      type: entry.voucherType as DebtType,
       id: entry.voucherId,
       number: labels.get(entry.voucherId)?.number ?? null,
       billNo: labels.get(entry.voucherId)?.billNo ?? null,
@@ -222,10 +233,10 @@ export async function paySources(
   );
   // The short name of a list cell: the bank; two accounts of one bank take the last four digits too.
   const bankOf = (row: Row): string =>
-    bankNames.get(String(row.bank)) ?? String(row.name ?? '');
+    bankNames.get(String(row.bank)) ?? text(row.name) ?? '';
   const shortOf = (row: Row): string =>
     banks.filter((other) => bankOf(other) === bankOf(row)).length > 1
-      ? `${bankOf(row)} ${String(row.bankAccountNo ?? '').slice(-4)}`.trim()
+      ? `${bankOf(row)} ${(text(row.bankAccountNo) ?? '').slice(-4)}`.trim()
       : bankOf(row);
   return [
     {
@@ -253,7 +264,7 @@ export async function paySources(
 export type Choice = 'overdue' | 'week' | 'all';
 
 export interface Allocation {
-  readonly type: 'purchaseInvoice' | 'purchaseOrder';
+  readonly type: DebtType | 'purchaseOrder';
   readonly id: string;
   readonly amount: number;
 }
@@ -285,7 +296,7 @@ export function spread(
     const take = Math.min(left, invoice.outstanding);
     if (take <= 0) continue;
     allocations.push({
-      type: 'purchaseInvoice',
+      type: invoice.type,
       id: invoice.id,
       amount: roundTo(take, places),
     });
@@ -490,6 +501,8 @@ export async function listPayments(
     ? await knex('payment_entry_references as r')
         .leftJoin('purchase_invoices as i', 'i.id', 'r.reference_name')
         .leftJoin('purchase_orders as o', 'o.id', 'r.reference_name')
+        .leftJoin('purchase_receipts as pr', 'pr.id', 'r.reference_name')
+        .leftJoin('landed_cost_vouchers as lc', 'lc.id', 'r.reference_name')
         .whereIn(
           'r.document_id',
           rows.map((row) => String(row.id)),
@@ -501,6 +514,8 @@ export async function listPayments(
           'i.number as invoice',
           'i.bill_no as billNo',
           'o.number as order',
+          'pr.number as receipt',
+          'lc.number as costs',
         )
     : [];
   const banks = new Map(
@@ -529,10 +544,13 @@ export async function listPayments(
             ? null
             : (banks.get(String(row.bankAccount))?.short ?? null),
         },
+        // Costs still owed are paid like invoices: named by the voucher they stand on.
         invoices: own.flatMap((ref) =>
           ref.type === 'purchaseInvoice'
             ? (text(ref.invoice) ?? text(ref.billNo) ?? [])
-            : [],
+            : isChargeDebtType(String(ref.type))
+              ? (text(ref.receipt) ?? text(ref.costs) ?? [])
+              : [],
         ),
         orders: own.flatMap((ref) =>
           ref.type === 'purchaseOrder' ? (text(ref.order) ?? []) : [],

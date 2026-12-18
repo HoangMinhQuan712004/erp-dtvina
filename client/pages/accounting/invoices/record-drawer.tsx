@@ -16,7 +16,12 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 
 import { CutText } from '#components/cut-text';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
@@ -27,7 +32,10 @@ import {
   type PostingConfirmHandle,
 } from '#components/accounting-document/posting-confirm';
 import { UnreconcileDialog } from '#components/accounting-document/unreconcile-dialog';
-import type { SubmitGate } from '#components/approval/submit-actions';
+import {
+  useSubmitStep,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
 import { DatePicker } from '#components/date-picker';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
@@ -46,12 +54,14 @@ import {
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { PropertyRow } from '#components/record-page/side-section';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useFeatureOff } from '#lib/features';
+import { useIsMobile } from '#hooks/use-mobile';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -95,6 +105,12 @@ import {
   useInvoiceGoods,
 } from '../../purchasing/invoice/goods-model.js';
 import { InvoiceLinksTab } from '../../purchasing/invoice/links.js';
+import {
+  isGoodsReturn,
+  newReturnPath,
+  returnPath,
+} from '../../purchasing/return/model.js';
+import { useLandedMenuItems } from '../../purchasing/landed/entry.js';
 import { StatusBadge } from '#components/status-badge';
 
 /** A form being edited, and the version of the record it started from. */
@@ -118,6 +134,7 @@ function dayText(value: string, language: string): string {
 function InfoTab({
   kind,
   page,
+  gate,
   description,
   edits,
   onEdit,
@@ -126,12 +143,20 @@ function InfoTab({
 }: {
   readonly kind: InvoiceKind;
   readonly page: RecordPageContextValue;
+  readonly gate: SubmitGate;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
   readonly strip: ReactNode;
   readonly paymentsNode: HTMLElement | null;
 }): ReactElement {
+  const phone = useIsMobile();
+  const step = useSubmitStep({
+    type: kind.type,
+    recordId: textOf(page.bundle.record.id),
+    gate,
+    onChanged: page.reload,
+  });
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
@@ -221,10 +246,22 @@ function InfoTab({
               label: t('doc.frame.saveDraft'),
               onSelect: () => void page.save(),
               shortcut: 'Ctrl S',
+              // The head holds "Xác nhận" / "Gửi duyệt", the one bold button of a purchase draft.
+              ...(kind.key === 'purchase'
+                ? { variant: 'outline' as const }
+                : {}),
             },
             busy: page.saving,
             edited,
             pageSaves: true,
+            send:
+              kind.key === 'purchase' && phone && step?.canSubmit
+                ? {
+                    label: step.label,
+                    disabled: step.busy,
+                    onSelect: step.send,
+                  }
+                : undefined,
             onDiscard: () => {
               onEdit(undefined);
               page.replaceErrors({});
@@ -431,6 +468,13 @@ function InvoiceRecord({
   readonly id: string;
 }): ReactElement {
   const booksOff = useFeatureOff('accounting');
+  const noReturns = useFeatureOff('purchaseReturns');
+  const mayReturn = useDocumentCan('purchaseInvoice', 'create').can;
+  const landedItems = useLandedMenuItems(
+    'purchaseInvoice',
+    id,
+    kind.key === 'purchase',
+  );
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -683,6 +727,17 @@ function InvoiceRecord({
 
   const approved = status === 'approved';
 
+  // A return of goods has its own screen under "Trả lại hàng mua"; a credit note stays here.
+  if (
+    kind.key === 'purchase' &&
+    !noReturns &&
+    bundle &&
+    isGoodsReturn(bundle.record)
+  )
+    return (
+      <Navigate to={`${returnPath('purchaseInvoice', id)}${search}`} replace />
+    );
+
   return (
     <>
       <DocumentRecordDrawer
@@ -703,6 +758,12 @@ function InvoiceRecord({
             ''
           );
         }}
+        // A buying list says so above its number, not "Hoá đơn mua hàng".
+        typeLabel={({ record }) =>
+          kind.key === 'purchase' && record.purchaseKind === 'buyingList'
+            ? 'purchasingScreens.invoice.buyingList.kind'
+            : undefined
+        }
         icon={kind.icon}
         list={{ label: t(`${kind.copy}.title`), to: listTo }}
         recordHref={(other) =>
@@ -717,7 +778,8 @@ function InvoiceRecord({
               type={kind.type}
               recordId={id}
               record={current.record}
-              payment
+              // One badge, as in the list: waiting for a correction stands in place of the payment.
+              payment={current.record.awaitingAdjustment !== true}
             >
               {current.record.awaitingAdjustment === true ? (
                 <StatusBadge
@@ -783,6 +845,7 @@ function InvoiceRecord({
                 <InfoTab
                   kind={kind}
                   page={page}
+                  gate={gate}
                   description={description}
                   edits={edits}
                   onEdit={setEdits}
@@ -838,8 +901,26 @@ function InvoiceRecord({
           },
         ]}
         menuItems={({ record, permissions }) => {
-          if (record.status !== 'approved') return [];
           const items = [];
+          // "Trả hàng" of Mua hàng: goods that went into stock go back on their own screen, paid or not.
+          if (
+            kind.key === 'purchase' &&
+            !noReturns &&
+            mayReturn &&
+            record.isReturn !== true &&
+            touchesStock(goods) &&
+            ['approved', 'active', 'completed'].includes(textOf(record.status))
+          )
+            items.push({
+              key: 'returnGoods',
+              label: t('purchasingReturns.make'),
+              icon: Undo2,
+              onSelect: () =>
+                void navigate(newReturnPath('purchaseInvoice', id)),
+            });
+          if (kind.key === 'purchase' && record.isReturn !== true)
+            items.push(...landedItems);
+          if (record.status !== 'approved') return items;
           // Returning goods that went into stock is a later step (the server refuses it).
           if (
             permissions.duplicate &&
@@ -932,15 +1013,25 @@ function InvoiceRecord({
           const owed = Number(record.outstandingAmount ?? 0);
           // A return is paid back: "Hoàn tiền". The payment form starts from this invoice and comes back here once approved.
           const refund = record.isReturn === true || owed < 0;
+          const showPay =
+            kind.key === 'purchase' &&
+            canPay &&
+            owed > 0 &&
+            record.onHold !== true;
+          const showRecord =
+            !booksOff &&
+            canPay &&
+            owed !== 0 &&
+            (kind.key !== 'purchase' || owed < 0) &&
+            record.onHold !== true;
+          // Nothing to offer (a paid invoice): no node at all, so the head knows its action row holds only "…".
+          if (!showPay && !showRecord) return null;
           return (
             <>
               {/* Create > Payment (sales_invoice.js:96, purchase_invoice.js:121-127, hidden while the purchase invoice is on hold):
                   opens the full payment entry form prefilled from this invoice; the person looks, edits and saves it. */}
               {/* A supplier is paid on Mua hàng's own payment screen, with Kế toán on or off. */}
-              {kind.key === 'purchase' &&
-              canPay &&
-              owed > 0 &&
-              record.onHold !== true ? (
+              {showPay ? (
                 <Button
                   data-action='pay'
                   className='pointer-coarse:min-h-11'
@@ -954,11 +1045,7 @@ function InvoiceRecord({
                   {t('purchasingScreens.invoice.pay.action')}
                 </Button>
               ) : null}
-              {!booksOff &&
-              canPay &&
-              owed !== 0 &&
-              (kind.key !== 'purchase' || owed < 0) &&
-              record.onHold !== true ? (
+              {showRecord ? (
                 <Button
                   data-action='record-payment'
                   className='pointer-coarse:min-h-11'
@@ -981,8 +1068,35 @@ function InvoiceRecord({
         }}
         submitGate={gate}
         frame='document'
+        // A buying list's maker and signer are the first rows of the one "Người" group.
+        peopleLead={(current) =>
+          kind.key === 'purchase' &&
+          current.record.purchaseKind === 'buyingList' ? (
+            <>
+              {(['buyerName', 'signerName'] as const).map((name) => (
+                <PropertyRow
+                  key={name}
+                  label={t(`purchasingScreens.invoice.buyingList.${name}`)}
+                >
+                  {typeof current.record[name] === 'string' &&
+                  current.record[name] ? (
+                    current.record[name]
+                  ) : (
+                    <span className='text-muted-foreground'>
+                      {t('purchasingScreens.invoice.buyingList.noPerson')}
+                    </span>
+                  )}
+                </PropertyRow>
+              ))}
+            </>
+          ) : null
+        }
         {...(kind.key === 'purchase'
-          ? { stateActionsLast: true, fillActionsOnPhone: true }
+          ? {
+              stateActionsLast: true,
+              fillActionsOnPhone: true,
+              submitInBarOnPhone: true,
+            }
           : {})}
         singleStatus={({ record }) => record.status === 'approved'}
         dirtyCount={

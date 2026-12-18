@@ -2,7 +2,7 @@ export const purchasing = {
   permissions: {
     section: 'Buying',
     settings: 'Buying settings',
-    reports: 'Accounts payable',
+    reports: 'Buying reports and accounts payable',
     reconciliation: 'Supplier reconciliation',
     actions: {
       view: 'View',

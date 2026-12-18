@@ -12,6 +12,9 @@ export interface QuickTab {
   readonly value: string;
   readonly label: string;
   readonly title?: string;
+  /** Records behind the tab that call for work, written after its label; nothing at zero. */
+  readonly count?: number;
+  readonly countTone?: 'danger' | 'warning';
   /** What the tab asks of the server; the list reads it, the toolbar only shows the tab. */
   readonly conditions?: readonly FilterCondition[];
 }
@@ -28,7 +31,10 @@ export interface QuickTabsDeclaration {
 /** What `DataTable` draws: the declaration with the chosen tab. */
 export interface DataTableQuickTabs {
   readonly label: string;
-  readonly tabs: readonly Pick<QuickTab, 'value' | 'label' | 'title'>[];
+  readonly tabs: readonly Pick<
+    QuickTab,
+    'value' | 'label' | 'title' | 'count' | 'countTone'
+  >[];
   readonly value: string;
   readonly onChange: (value: string) => void;
 }

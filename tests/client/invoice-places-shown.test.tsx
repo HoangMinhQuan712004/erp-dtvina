@@ -192,10 +192,11 @@ describe.each([
       );
       // Terms, accounting, print (the one that closes), other: the order of hdb-draft after "Tiền" (the money group is the totals slot,
       // which the page puts first; the frame test draws it alone).
-      // A purchase has no "Terms" group: its deadline is in the band and its terms under "Thanh toán".
+      // A purchase has no "Terms" group: its deadline is in the band and its terms under "Thanh toán"; what is rarely
+      // typed, printing included, is a row of "Other".
       const order =
         kind === 'purchase'
-          ? ['Accounting', 'Print', 'Other']
+          ? ['Accounting', 'Other']
           : ['Terms', 'Accounting', 'Print', 'Other'];
       const at = order.map((word) =>
         titles.findIndex((title) =>

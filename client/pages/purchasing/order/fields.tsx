@@ -96,12 +96,20 @@ export interface OrderFieldsProps {
   readonly facts?: readonly DocMetaItem[];
   /** The notice over the lines (a receipt someone is writing, a cancelled order). */
   readonly note?: ReactNode;
+  /** Beside "Thêm dòng hàng": where the lines can also come from (a new order takes them from material requests). */
+  readonly addExtra?: ReactNode;
   readonly bar?: {
     readonly onSave: () => void;
     readonly busy?: boolean;
     readonly edited: number;
     readonly onDiscard?: () => void;
     readonly pageSaves?: boolean;
+    /** On a phone a draft's send step stands in the bar beside "Lưu nháp". */
+    readonly send?: {
+      readonly label: string;
+      readonly onSelect: () => void;
+      readonly disabled?: boolean;
+    };
   };
 }
 
@@ -138,6 +146,7 @@ export function OrderFields({
   record,
   facts,
   note,
+  addExtra,
   bar,
 }: OrderFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
@@ -369,7 +378,7 @@ export function OrderFields({
           unit='number'
           label={t('purchasingScreens.order.qty')}
           invalid={Boolean(errorOf(index, 'qty'))}
-          className='w-14 min-w-0 pointer-coarse:h-11'
+          className='w-14 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
         />
         <ItemUnitSelect
           id={`${id}-unit`}
@@ -556,14 +565,14 @@ export function OrderFields({
             key: 'rate',
             header: t('purchasingScreens.order.rate'),
             role: live ? ('rate' as const) : ('amount' as const),
-            width: live ? '5.5rem' : '5rem',
+            width: live ? '5.5rem' : '6rem',
             card: 'pair' as const,
           },
           {
             key: 'amount',
             header: t('purchasingScreens.order.amount'),
             role: 'amount' as const,
-            width: '5.5rem',
+            width: '6.5rem',
             card: 'pair' as const,
           },
         ]
@@ -1234,6 +1243,7 @@ export function OrderFields({
             values.scheduleDate,
           ]}
           addLabel={live ? t('purchasingScreens.addLine') : undefined}
+          addExtra={live ? addExtra : undefined}
           onAdd={live ? addRow : undefined}
           onRemove={live ? (row) => removeRow(row.id) : undefined}
           openControl={openRow}
@@ -1256,6 +1266,7 @@ export function OrderFields({
         if (first) focusDocField(first.field, first.reveal);
       }}
       onDiscard={bar.onDiscard}
+      send={bar.send}
       busy={bar.busy}
       summary={
         items.length > 0
@@ -1283,6 +1294,7 @@ export function OrderFields({
       totals={totals}
       totalsWide
       placement='page'
+      afterAside
       after={
         <>
           {payment}

@@ -90,6 +90,7 @@ describe('the common tab strips', () => {
     expect(new Set(pages).size).toBe(pages.length);
     expect(PAGE_TABS.map((strip) => strip.key)).toEqual([
       'exchangeRates',
+      'quotes',
       'inbox',
       'print',
       'process',
@@ -100,6 +101,7 @@ describe('the common tab strips', () => {
     expect(PAGE_TABS.map((strip) => strip.tabs.map((tab) => tab.page))).toEqual(
       [
         ['accountingCurrencyExchanges', 'accountingExchangeRates'],
+        ['purchasingRfqs', 'purchasingQuotations'],
         ['inbox', 'todos'],
         [
           'printTemplates',

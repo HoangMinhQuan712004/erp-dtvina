@@ -21,6 +21,7 @@ export function NumberCell({
   className,
   id,
   placeholder,
+  column,
 }: {
   readonly value: string;
   readonly onChange: (value: string) => void;
@@ -34,6 +35,8 @@ export function NumberCell({
   readonly id?: string;
   /** What an empty cell says ("Chưa đếm" in a stock count). */
   readonly placeholder?: string;
+  /** Names the column, so Enter goes to the same column of the next line (the prices of a quotation). */
+  readonly column?: string;
 }): ReactElement {
   const { i18n } = useTranslation();
   const [typed, setTyped] = useState<string>();
@@ -44,7 +47,7 @@ export function NumberCell({
     <Input
       id={id}
       aria-label={label}
-      data-doc-next
+      data-doc-next={column ?? true}
       inputMode={unit === 'money' ? 'numeric' : 'decimal'}
       enterKeyHint={last ? 'done' : 'next'}
       autoComplete='off'

@@ -9,6 +9,9 @@ export const purchasingPay = {
   payCashAnyway: 'Pay in cash anyway',
   payByBank: 'Pay by bank',
   print: 'Print voucher',
+  credits: 'Supplier owes back',
+  takeCredit: 'Deduct {{number}}',
+  creditsTaken: 'Returns deducted',
   cash: 'Cash',
   supplier: 'Supplier',
   supplierNoun: 'supplier',
@@ -148,6 +151,8 @@ export const purchasingPay = {
       },
     },
     items: {
+      supplierOwes: 'Suppliers owe us back',
+      openRequests: 'Material requests still to order',
       overdueInvoices: 'Overdue invoices',
       dueThisWeek: 'Invoices due this week',
       lateOrders: 'Late purchase orders',
@@ -155,6 +160,8 @@ export const purchasingPay = {
       awaitingAdjustment: 'Invoices waiting for the seller to adjust',
     },
     words: {
+      supplierOwes: 'Suppliers: {{count}}',
+      openRequests: 'Needed first on {{date}}',
       overdueInvoices: 'Up to {{count}} days, {{supplier}}',
       lateOrders: 'Up to {{count}} days, {{number}}',
       unbilledReceipts: 'Estimated, before tax',
@@ -164,6 +171,8 @@ export const purchasingPay = {
     dueTomorrow: 'Next one tomorrow, {{supplier}}',
     dueOn: 'Next one {{date}}, {{supplier}}',
     kinds: {
+      materialRequest: 'Request for {{items}}',
+      autoRequest: 'Made automatically, running low on {{items}}',
       purchaseOrder: 'Order to {{supplier}}',
       purchaseReceipt: 'Goods from {{supplier}}',
       purchaseInvoice: 'Invoice of {{supplier}}',
@@ -198,6 +207,7 @@ export const purchasingPay = {
     per: 'per {{unit}}',
     up: 'up {{percent}}%',
     down: 'down {{percent}}%',
+    lessReturned: 'Less: owed back for returns',
     lessPaidAhead: 'Less paid ahead',
     net: 'Still to pay',
     payee: 'Paid to',
@@ -210,6 +220,7 @@ export const purchasingPay = {
     },
   },
   payables: {
+    ofReturned: '{{amount}} owed back',
     ofWhich: 'Of which {{currency}}',
     more: 'More actions',
     debtDate: 'Debt date',

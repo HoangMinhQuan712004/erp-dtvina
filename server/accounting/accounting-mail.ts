@@ -9,7 +9,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
-import { channelsOf } from '../approval/notify.js';
+import { channelsOf, isIdempotencyConflict } from '../approval/notify.js';
 import type { Translate } from '../excel/service.js';
 import type {
   NotificationSettingsService,
@@ -97,7 +97,10 @@ export const NOTICE_VARIABLES: Readonly<
     ['date', '2026-11-30'],
     ['count', '2'],
     ['assets', 'TS-00001, TS-00002'],
-    ['errors', 'TS-00001 2026-11-30: kỳ đã khoá hoặc bị đóng băng, chưa hạch toán'],
+    [
+      'errors',
+      'TS-00001 2026-11-30: kỳ đã khoá hoặc bị đóng băng, chưa hạch toán',
+    ],
   ],
   autoEmailReport: [
     ['title', 'Bảng cân đối phát sinh'],
@@ -188,12 +191,50 @@ export class AccountingMailer {
 
   /** Whether an email can leave for this kind now, and why not. */
   async canEmail(kind: AccountingNoticeKind): Promise<MailRefusal | null> {
+    return this.canSend(accountingNoticeId(kind));
+  }
+
+  /** The same question for a notice of another subsystem, by the id of its kind. */
+  async canSend(scenarioId: string): Promise<MailRefusal | null> {
     if (!this.deps.notifications() || !this.deps.channels().email)
       return 'notConfigured';
     const settings = this.deps.settings?.();
-    if (settings && !(await settings.gate(accountingNoticeId(kind))).email)
+    if (settings && !(await settings.gate(scenarioId)).email)
       return 'switchedOff';
     return null;
+  }
+
+  /**
+   * One email with files to one address, for a notice of another subsystem (a request for quotation to a supplier).
+   * The same `key` sends once, also when two processes ask at the same moment. Call {@link canSend} first.
+   */
+  async sendFiles(
+    scenarioId: string,
+    input: {
+      readonly key: string;
+      readonly referenceId: string;
+      readonly to: string;
+      readonly subject: string;
+      readonly text: string;
+      readonly attachments: readonly AccountingMailAttachment[];
+    },
+  ): Promise<void> {
+    try {
+      await this.deps.notifications()!.send({
+        idempotencyKey: `${scenarioId}:${input.key}:${digest(input.to)}`,
+        source: { type: scenarioId, referenceId: input.referenceId },
+        messages: {
+          [this.deps.channels().email!]: {
+            to: input.to,
+            subject: input.subject,
+            text: input.text,
+            attachments: input.attachments,
+          },
+        },
+      });
+    } catch (error) {
+      if (!isIdempotencyConflict(error)) throw error;
+    }
   }
 
   /**
@@ -225,7 +266,10 @@ export class AccountingMailer {
     for (const address of input.to) {
       await service.send({
         idempotencyKey: `accounting:${kind}:${input.key}:${digest(address)}`,
-        source: { type: accountingNoticeId(kind), referenceId: input.referenceId },
+        source: {
+          type: accountingNoticeId(kind),
+          referenceId: input.referenceId,
+        },
         messages: {
           [channel]: {
             to: address,
@@ -262,14 +306,19 @@ export class AccountingMailer {
     for (const address of input.to) {
       await service.send({
         idempotencyKey: `accounting:autoEmailReport:${input.key}:${digest(address)}`,
-        source: { type: accountingNoticeId('autoEmailReport'), referenceId: input.referenceId },
+        source: {
+          type: accountingNoticeId('autoEmailReport'),
+          referenceId: input.referenceId,
+        },
         messages: {
           [channel]: {
             to: address,
             subject: input.subject,
             text: input.text,
             html: input.html,
-            ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+            ...(input.attachments?.length
+              ? { attachments: input.attachments }
+              : {}),
           },
         },
       });
@@ -320,7 +369,10 @@ export class AccountingMailer {
       if (!Object.keys(messages).length) return;
       await service.send({
         idempotencyKey: `accounting:${kind}:${input.key}`,
-        source: { type: accountingNoticeId(kind), referenceId: input.referenceId },
+        source: {
+          type: accountingNoticeId(kind),
+          referenceId: input.referenceId,
+        },
         messages,
       } as never);
     } catch (error) {

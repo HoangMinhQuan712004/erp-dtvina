@@ -7,6 +7,10 @@ export const FEATURE_KEYS = [
   'purchasing',
   'purchaseOrdering',
   'materialRequests',
+  'quotations',
+  'purchaseReturns',
+  'landedCosts',
+  'buyingLists',
   'sales',
   'stock',
   'fixedAssets',
@@ -104,11 +108,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     needs: [],
     types: ACCOUNTING_TYPES,
     // `/accounting/*` is closed as a whole; see `ACCOUNTING_OPEN_PATHS`.
-    apiPaths: [
-      'accounting',
-      'stock/reports/comparison',
-      'stock/valuation/method-changes/company-valuation',
-    ],
+    apiPaths: ['accounting', 'stock/reports/comparison'],
     permissions: [
       // The company stays, under `erp.systemSettings` (features/company-access.ts).
       'accounting.settings',
@@ -163,6 +163,9 @@ export const FEATURES: readonly FeatureDefinition[] = [
       materialRequest: {
         lines: { items: ['expenseAccount', 'costCenter', 'project'] },
       },
+      supplierQuotation: {
+        lines: { taxes: ['accountHead', 'costCenter', 'accountCurrency'] },
+      },
       // The order and the receipt name no cost centre or project without the books.
       purchaseOrder: {
         fields: ['costCenter', 'project'],
@@ -175,7 +178,12 @@ export const FEATURES: readonly FeatureDefinition[] = [
         fields: ['costCenter', 'project'],
         lines: {
           items: ['expenseAccount', 'costCenter', 'project', 'taxShares'],
+          charges: ['creditAccount'],
         },
+      },
+      landedCostVoucher: {
+        fields: ['booking'],
+        lines: { charges: ['creditAccount', 'costCenter'] },
       },
       // Mua hàng without the books (mua-hang-fields/dot-0-nen.md 2.5): the machine fills every account.
       purchaseInvoice: {
@@ -260,16 +268,24 @@ export const FEATURES: readonly FeatureDefinition[] = [
     types: [
       'supplier',
       'supplierGroup',
+      'buyingPlace',
       'purchaseOrder',
       'purchaseReceipt',
       'purchaseInvoice',
       'materialRequest',
+      'requestForQuotation',
+      'supplierQuotation',
+      'landedCostVoucher',
     ],
     // A receipt moves stock: with Kho off, goods come in by the invoice alone.
     typesNeeding: {
       materialRequest: ['materialRequests'],
+      requestForQuotation: ['quotations'],
+      supplierQuotation: ['quotations'],
       purchaseOrder: ['purchaseOrdering'],
       purchaseReceipt: ['stock'],
+      landedCostVoucher: ['landedCosts', 'stock'],
+      buyingPlace: ['buyingLists'],
     },
     apiPaths: ['purchasing'],
     permissions: [
@@ -336,10 +352,135 @@ export const FEATURES: readonly FeatureDefinition[] = [
       stockEntry: {
         lines: { items: ['materialRequest', 'materialRequestItem'] },
       },
+      requestForQuotation: {
+        lines: { items: ['materialRequest', 'materialRequestItem'] },
+      },
+      supplierQuotation: {
+        lines: { items: ['materialRequest', 'materialRequestItem'] },
+      },
     },
     hiddenSettings: {
       stock: ['autoReorder', 'reorderTime', 'reorderNotifyRole'],
       buying: ['overOrderAllowance'],
+    },
+  },
+  // "Hỏi và so sánh giá": the request for quotation, the quotations and their comparison.
+  {
+    key: 'quotations',
+    kind: 'item',
+    parent: 'purchasing',
+    needs: ['purchasing'],
+    types: [],
+    apiPaths: [
+      'purchasing/rfqs',
+      'purchasing/quotations',
+      'purchasing/requests/*/createRfq',
+    ],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      purchaseOrder: {
+        lines: { items: ['supplierQuotation', 'supplierQuotationItem'] },
+      },
+    },
+  },
+  // "Chi phí mua hàng": cước, bốc xếp, hải quan shared into the goods. What was shared before stays in their value.
+  {
+    key: 'landedCosts',
+    kind: 'item',
+    parent: 'purchasing',
+    needs: ['purchasing'],
+    types: [],
+    apiPaths: ['purchasing/landedCosts'],
+    routes: ['purchasingLanded', 'purchasingLandedNew', 'purchasingLandedRecord'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      purchaseReceipt: {
+        fields: ['chargeDistributeBy', 'cashConfirmed'],
+        lines: { items: ['landedCharge', 'chargeShares'], charges: '*' },
+      },
+    },
+  },
+  // "Bảng kê thu mua": buying from people with no invoice (a purchase invoice of kind `buyingList`, with its places, sheets and
+  // reports). What was entered before stays; the sheets of an invoice are the purchase invoice's own.
+  {
+    key: 'buyingLists',
+    kind: 'item',
+    parent: 'purchasing',
+    needs: ['purchasing'],
+    types: [],
+    apiPaths: ['purchasing/buyingLists'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: ['buyingList'],
+    hiddenFields: {
+      purchaseInvoice: {
+        fields: [
+          'purchaseKind',
+          'sellerName',
+          'sellerAddress',
+          'sellerIdNumber',
+          'sellerPhone',
+          'buyingPlace',
+          'buyerName',
+          'signerName',
+          'cashWarning',
+        ],
+        lines: { items: ['lineNote'] },
+      },
+      supplier: { fields: ['buyingPlace'] },
+    },
+  },
+  // "Trả hàng cho nhà cung cấp": returning from a receipt or an invoice. What was returned before stays.
+  {
+    key: 'purchaseReturns',
+    kind: 'item',
+    parent: 'purchasing',
+    needs: ['purchasing'],
+    types: [],
+    apiPaths: ['purchasing/returns'],
+    routes: [
+      'purchasingReturns',
+      'purchasingReturnsNew',
+      'purchasingReturnsRecord',
+    ],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      purchaseReceipt: {
+        fields: [
+          'returnAgainst',
+          'returnDocumentNo',
+          'collectedBy',
+          'progressReturned',
+        ],
+        lines: {
+          items: ['returnAgainstItem', 'returnReason', 'returnedQty'],
+        },
+      },
+      purchaseInvoice: {
+        fields: [
+          'returnDocumentNo',
+          'collectedBy',
+          'adjustmentBy',
+          'adjustmentReceivedDate',
+          'offsetAmount',
+          'returnLostVat',
+        ],
+        lines: { items: ['returnAgainstItem', 'returnReason'] },
+      },
     },
   },
   {
@@ -393,7 +534,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'stock.valuationPeriods',
       'stock.retailMargins',
       'stock.standardCosts',
-      'stock.methodChange',
       'stock.periodClosing',
       'stock.settings',
     ],
@@ -403,6 +543,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
     printReports: [],
     // Nothing is reordered without stock.
     hiddenFields: {
+      requestForQuotation: {
+        fields: ['deliveryWarehouse'],
+        lines: { items: ['warehouse'] },
+      },
       item: { fields: ['leadTimeDays'], lines: { itemReorders: '*' } },
       purchaseInvoice: {
         fields: ['updateStock', 'setWarehouse', 'progressReceived'],
@@ -520,6 +664,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
     ],
     baseCurrencyWrites: true,
     hiddenFields: {
+      supplierQuotation: {
+        fields: ['currency', 'conversionRate'],
+        lines: { taxes: ['accountCurrency'] },
+      },
       purchaseInvoice: {
         fields: [
           'currency',

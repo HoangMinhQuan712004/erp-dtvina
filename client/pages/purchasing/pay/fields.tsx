@@ -23,6 +23,7 @@ import {
 } from '#components/record-frame/groups';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
@@ -32,11 +33,14 @@ import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { ORDER_PATH, PAYMENT_PATH } from '../config.js';
 import { OptionalRow } from '../optional-row.js';
+import { returnPath } from '../return/model.js';
 import { useMoney } from '../shared-hooks.js';
 import { SupplierLink } from '../order/fields.js';
 import { PayLines, type PayLine } from './lines.js';
 import { useAmountText } from './model.js';
 import {
+  amountOfRows,
+  creditsTotal,
   sourceLabel,
   toNumber,
   type CashWarning,
@@ -57,7 +61,7 @@ const CASH_LIMIT = 5_000_000;
 
 /** The line between the lines and the column beside them, down the whole pane (layout line, mock 1440). */
 const BESIDE =
-  '@min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:max-h-none @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:self-stretch @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:border-l @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:pl-7';
+  '@min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:max-h-none @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:self-stretch @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:border-l @min-[64rem]/doc:[&_[data-slot=document-totals-slot]]:pl-7 @max-[64rem]/doc:[&_[data-slot=document-totals-slot]]:contents';
 
 export interface PayFieldsProps {
   readonly form: PayForm;
@@ -158,6 +162,7 @@ export function PayFields({
                 amount: '',
                 invoices: {},
                 orders: {},
+                credits: {},
                 mode: 'invoices',
               })
             }
@@ -238,6 +243,7 @@ export function PayFields({
                   amount: '',
                   invoices: {},
                   orders: {},
+                  credits: {},
                 })
               }
             />
@@ -322,6 +328,7 @@ export function PayFields({
     )
     .map((one) => ({
       id: one.id,
+      type: one.type,
       number: one.number,
       billNo: one.billNo,
       date: one.invoiceDate,
@@ -635,8 +642,87 @@ export function PayFields({
   ) : null;
 
   const advances = live ? (open?.advances ?? []) : (detail?.advances ?? []);
+  // What the supplier owes for returns: ticked to come off this payment, or what a saved one took off.
+  const credits = live
+    ? (open?.credits ?? []).filter((one) => one.currency === currency)
+    : (detail?.credits ?? []);
+  const taken = credits.filter((one) =>
+    live ? form.credits[one.invoiceId] !== undefined : true,
+  );
+  const setCredit = (id: string, value: string | undefined): void => {
+    const next = { ...form.credits };
+    if (value === undefined) delete next[id];
+    else next[id] = value;
+    const changed = { ...form, credits: next };
+    onChange?.({ ...changed, amount: amountOfRows(changed) });
+  };
+  const creditBox =
+    credits.length && !ordersOnly ? (
+      <PropertyGroup title={t('purchasingPay.credits')}>
+        <div className='grid gap-1.5' data-slot='pay-credits'>
+          {credits.map((one) => {
+            const ticked = live
+              ? form.credits[one.invoiceId] !== undefined
+              : true;
+            return (
+              <div
+                key={one.invoiceId}
+                className='flex min-h-8 items-center justify-between gap-2 text-13 pointer-coarse:min-h-11'
+              >
+                <span className='flex min-w-0 items-center gap-2'>
+                  {live ? (
+                    <Checkbox
+                      checked={ticked}
+                      aria-label={t('purchasingPay.takeCredit', {
+                        number: one.number ?? '',
+                      })}
+                      onCheckedChange={(next) =>
+                        setCredit(
+                          one.invoiceId,
+                          next === true ? String(one.amount) : undefined,
+                        )
+                      }
+                    />
+                  ) : null}
+                  <Link
+                    to={returnPath('purchaseInvoice', one.invoiceId)}
+                    className='truncate font-medium text-primary hover:underline'
+                  >
+                    {one.number}
+                  </Link>
+                </span>
+                {live && ticked ? (
+                  <NumberCell
+                    unit='money'
+                    className='w-32 pointer-coarse:h-11'
+                    label={t('purchasingPay.takeCredit', {
+                      number: one.number ?? '',
+                    })}
+                    value={form.credits[one.invoiceId] ?? ''}
+                    onChange={(next) => setCredit(one.invoiceId, next)}
+                  />
+                ) : (
+                  <span className='tabular-nums'>{debt(one.amount)}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {taken.length ? (
+          <FigureRow
+            label={t('purchasingPay.creditsTaken')}
+            value={`−${debt(
+              live
+                ? creditsTotal(form)
+                : taken.reduce((sum, one) => sum + one.amount, 0),
+            )}`}
+          />
+        ) : null}
+      </PropertyGroup>
+    ) : null;
   const after = (
     <>
+      {creditBox}
       {paymentBox}
       {!noAccounting && detail?.status === 'draft' && detail.ledger?.length ? (
         <PropertyGroup title={t('purchasingPay.ledgerOnConfirm')}>
@@ -740,9 +826,14 @@ export function PayFields({
       {...(standalone
         ? {
             totals: (
-              <div className='grid content-start gap-3'>
-                {totals}
-                {after}
+              // Narrow: what is owed stands above the lines, as on the saved voucher; the rest stays under them.
+              <div className='grid content-start gap-3 @max-[64rem]/doc:contents'>
+                <div className='min-w-0 @max-[64rem]/doc:-order-1'>
+                  {totals}
+                </div>
+                <div className='grid min-w-0 content-start gap-3 @max-[64rem]/doc:order-2'>
+                  {after}
+                </div>
               </div>
             ),
             className: BESIDE,

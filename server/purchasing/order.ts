@@ -12,7 +12,7 @@ import { readSettings } from '../accounting/settings.js';
 import { readTerms, renderTerms } from '../accounting/terms.js';
 import { factorOf, priceOf, toStock } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
-import type { DocumentRules } from '../documents/rules.js';
+import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
 import { DocumentError } from '../documents/values.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { computeMoney, lineMoney, templateTaxes } from './money.js';
@@ -28,6 +28,7 @@ import {
   type PurchasingDeps,
   type Row,
 } from './shared.js';
+import { assertQuotationLines, dropUnlinkedQuoted } from './quote-links.js';
 import { assertLinkedLines, dropUnlinkedOrder } from './request-links.js';
 
 /** The rules of the purchase order (docs/design/mua-hang-fields/dot-1-don-va-nhan.md, mục 1 và 2). */
@@ -370,7 +371,11 @@ const RECOMPUTE = [
   'tcName',
 ];
 
-export function orderRules(deps: PurchasingDeps): DocumentRules {
+export function orderRules(
+  deps: PurchasingDeps,
+  /** Keeps the chain in step with the lines of a saved draft (`request-chain.ts`). */
+  chain?: (context: DocumentRuleContext, id: string) => Promise<void>,
+): DocumentRules {
   return {
     lines: async ({ tx }, { id, before, values, lines, replaceLines }) => {
       if (before && !lines && !RECOMPUTE.some((name) => name in values)) return;
@@ -401,6 +406,7 @@ export function orderRules(deps: PurchasingDeps): DocumentRules {
       const taxes = lines?.taxes ?? (retaken ? [] : (stored?.taxes ?? []));
       const built = await buildOrder(tx, deps, header, items, taxes);
       await assertLinkedLines(tx, built.items, 'purchase');
+      await assertQuotationLines(tx, text(header.supplier), built.items);
       Object.assign(values, built.header);
       replaceLines('items', built.items.map(withoutKeys));
       replaceLines('taxes', built.taxes.map(withoutKeys));
@@ -414,9 +420,13 @@ export function orderRules(deps: PurchasingDeps): DocumentRules {
       values.transactionDate ??= today();
       return Promise.resolve();
     },
-    // "Nhân bản" keeps the line's columns and not the link to the request.
+    // "Nhân bản" keeps the line's columns and not the links to the request and the quotation.
     afterCreate: async ({ tx }, { id }) => {
       await dropUnlinkedOrder(tx, id);
+      await dropUnlinkedQuoted(tx, id);
+    },
+    afterUpdate: async (context, { id }) => {
+      await chain?.(context, id);
     },
   };
 }

@@ -23,13 +23,18 @@ import {
 } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { readCompany } from '../accounting/company.js';
+import { todayOf } from '../accounting/invoice-build.js';
+
 import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
 import { NoteService } from '../accounting/notes/note-service.js';
 import { statutoryFor } from '../accounting/financial/statutory.js';
 import { stockReportWorkbook } from '../stock/reports-excel.js';
 import { payablesWorkbook } from '../purchasing/payables-export.js';
-import { payableAccess } from '../purchasing/visibility.js';
+import { purchaseReportWorkbook } from '../purchasing/buying-reports-export.js';
+import { returnsWorkbook } from '../purchasing/return-export.js';
+import { payableAccess, reportAccess } from '../purchasing/visibility.js';
 import { AccountingReportExporter } from '../accounting/reports/export.js';
 import { CarboneRenderer } from '../print/renderer.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
@@ -143,6 +148,32 @@ export default class ExcelProvider extends ServiceProvider<Application> {
               caller,
             ),
           ),
+        returns: async (request, caller) =>
+          returnsWorkbook(
+            container.resolve(databaseManagerToken).connection(),
+            request,
+            await payableAccess(
+              container.resolve(documentServiceToken),
+              container.resolve(documentRegistryToken),
+              caller,
+            ),
+          ),
+        purchaseReport: async (request, caller) => {
+          const connection = container.resolve(databaseManagerToken).connection();
+          return purchaseReportWorkbook(
+            connection,
+            request,
+            await reportAccess(
+              container.resolve(documentServiceToken),
+              container.resolve(documentRegistryToken),
+              caller,
+            ),
+            {
+              today: todayOf(),
+              companyCurrency: (await readCompany(connection)).defaultCurrency,
+            },
+          );
+        },
         stockReport: async (request) =>
           stockReportWorkbook(
             container.resolve(databaseManagerToken).connection(),

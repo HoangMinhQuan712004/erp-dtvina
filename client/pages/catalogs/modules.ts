@@ -345,6 +345,7 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
             'SupplierGroups',
             'supplier-groups',
           ),
+          place('purchasing', 'buyingPlace', 'BuyingPlaces', 'buying-places'),
         ],
       },
     ],

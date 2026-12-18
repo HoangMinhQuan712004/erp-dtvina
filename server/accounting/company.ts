@@ -9,6 +9,12 @@ import { accountingFramework, type AccountingFramework } from './framework.js';
 import { REVALUATION_FREQUENCIES } from './fx-types.js';
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
+import { kindOfItem } from '../stock/item-rules.js';
+import {
+  allowedMethods,
+  INVENTORY_METHODS,
+  type InventoryMethod,
+} from '../stock/methods.js';
 import {
   asString,
   dateText,
@@ -85,8 +91,8 @@ export interface CompanyView {
   /** B17: the finance book a report and the ledger take when none is picked (`default_finance_book`). */
   defaultFinanceBook: string | null;
   /**
-   * K2u-b (màn Thiết lập kho): the stock columns of the company. `inventoryAccountingMethod` (`perpetual` or `periodic`) is read
-   * only: it changes only by the command of `stock/method-change.ts`. The other three are written with the form.
+   * K2u-b (màn Thiết lập kho): the stock columns of the company. `inventoryAccountingMethod` (`perpetual` or `periodic`) is chosen once
+   * at setup: it is written with the form until the stock ledger has a row and never after (owner decision 18/12/2026; `checkInventoryMethod`).
    */
   inventoryAccountingMethod: string;
   enableItemWiseInventoryAccount: boolean;
@@ -161,6 +167,7 @@ export const COMPANY_FIELDS = [
   'chartOfAccounts',
   ...COMPANY_ACCOUNT_FIELDS,
   'defaultFinanceBook',
+  'inventoryAccountingMethod',
   'enableItemWiseInventoryAccount',
   'defaultInTransitWarehouse',
   'defaultWarehouse',
@@ -281,6 +288,92 @@ const trimmed = (value: string | null | undefined): string | null => {
 };
 
 /**
+ * The inventory accounting method (perpetual or periodic) is chosen once at setup (owner decision 18/12/2026): once the stock ledger has a
+ * row it never changes (400 `ACCOUNTING_STOCK_METHOD_LOCKED`). Before that, a method the circular does not allow under the new one
+ * (k1-phuong-phap.md 4.10) for an item stops the change, naming the items.
+ */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access --
+   raw knex rows are untyped; each value is narrowed where it is read (the same as server/stock/item-rules.ts). */
+async function checkInventoryMethod(
+  tx: DatabaseConnection,
+  next: CompanyView,
+): Promise<void> {
+  const to = next.inventoryAccountingMethod;
+  if (!(INVENTORY_METHODS as readonly string[]).includes(to))
+    throw new AccountingError(
+      'ACCOUNTING_STOCK_METHOD_INVALID',
+      `${to} is not an inventory accounting method.`,
+      'inventoryAccountingMethod',
+    );
+  const used = await tx.query
+    .selectFrom('stockLedgerEntries')
+    .select(['id'])
+    .limit(1)
+    .executeTakeFirst();
+  if (used)
+    throw new AccountingError(
+      'ACCOUNTING_STOCK_METHOD_LOCKED',
+      'The inventory accounting method cannot change: there are stock ledger rows.',
+      'inventoryAccountingMethod',
+    );
+  const knex = await tx.client<import('knex').Knex>();
+  const stockItems = (await knex('items')
+    .where('is_stock_item', true)
+    .orderBy('id')
+    .select('id', 'name', 'item_group', 'valuation_method'));
+  const company = await stockColumnsOfCompany(knex);
+  const lost: { id: string; name: string | null; method: string }[] = [];
+  for (const row of stockItems) {
+    const method =
+      (row.valuation_method as string | null) ||
+      company.valuationMethod ||
+      'FIFO';
+    const kind = await kindOfItem(
+      knex,
+      String(row.id),
+      { itemGroup: row.item_group },
+      company.defaultInventoryAccount,
+    );
+    if (
+      !allowedMethods(
+        next.framework,
+        kind,
+        to as InventoryMethod,
+      ).includes(method as never)
+    )
+      lost.push({
+        id: String(row.id),
+        name: typeof row.name === 'string' ? row.name : null,
+        method,
+      });
+  }
+  if (lost.length)
+    throw new AccountingError(
+      'ACCOUNTING_STOCK_METHOD_INVALID',
+      `Keeping stock by ${to} does not allow the method of: ${lost
+        .slice(0, 20)
+        .map((row) => `${row.name ?? row.id} (${row.method})`)
+        .join(', ')}. Change those items first.`,
+      'inventoryAccountingMethod',
+    );
+}
+
+async function stockColumnsOfCompany(knex: import('knex').Knex): Promise<{
+  valuationMethod: string | null;
+  defaultInventoryAccount: string | null;
+}> {
+  const row = (await knex('companies')
+    .where('id', 'main')
+    .first('valuation_method', 'default_inventory_account'));
+  return {
+    valuationMethod: row?.valuation_method ?? null,
+    defaultInventoryAccount: row?.default_inventory_account ?? null,
+  };
+}
+
+/* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+
+/**
  * `validate_default_accounts` and its neighbours (company.py 364 to 457): every default account exists, is in use, is a
  * ledger account and holds the company's currency (or none); the cost centres are ledger cost centres; the currency
  * cannot change once there are entries.
@@ -307,6 +400,8 @@ async function check(
       'The currency cannot change: the company already has transactions.',
       'defaultCurrency',
     );
+  if (next.inventoryAccountingMethod !== before.inventoryAccountingMethod)
+    await checkInventoryMethod(tx, next);
   if (next.chartOfAccounts && !context.charts.has(next.chartOfAccounts))
     throw new AccountingError(
       'ACCOUNTING_COMPANY_CHART_SOURCE',

@@ -16,6 +16,7 @@ import {
   until,
   type Row,
 } from './accounting-fx-world.js';
+import { books } from './purchasing-cases.js';
 import {
   accountBalance,
   approve,
@@ -127,6 +128,14 @@ test('dollars at another rate, the page of a payment, the export and the scope',
   });
   expect((open.invoices as Row[])[0]).toMatchObject({ id: bill, amount: 1000 });
   expect((open.ledger as Row[]).length).toBeGreaterThan(1);
+  // Kế toán off: the voucher carries no entry, account or number of the books.
+  await books(app, true, w.admin);
+  expect(await ok(w, `/purchasing/payments/${String(draft.id)}`)).toMatchObject(
+    {
+      ledger: null,
+    },
+  );
+  await books(app, false, w.admin);
   expect((open.transitions as Row[]).some((one) => one.name === 'submit')).toBe(
     true,
   );

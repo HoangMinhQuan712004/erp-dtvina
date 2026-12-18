@@ -16,7 +16,11 @@ import { stockUi } from './stock-ui/vi-VN.js';
 import { stockVouchers } from './stock-vouchers/vi-VN.js';
 import { stockReports } from './stock-reports/vi-VN.js';
 import { purchasingPay } from './purchasing-pay/vi-VN.js';
+import { purchasingLanded } from './purchasing-landed/vi-VN.js';
+import { purchasingReports } from './purchasing-reports/vi-VN.js';
+import { purchasingReturns } from './purchasing-returns/vi-VN.js';
 import { purchasingScreens } from './purchasing-screens/vi-VN.js';
+import { purchasingQuotes } from './purchasing-quotes/vi-VN.js';
 import { stockScreens } from './stock-screens/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingNotes from './accounting-notes/vi-VN.js';
@@ -214,6 +218,9 @@ const viVN: AppResource = {
     pickEnd: 'Giờ chọn ngày cuối',
     presets: 'Khoảng có sẵn',
   },
+  timeInput: {
+    invalid: 'Gõ giờ từ 00:00 đến 23:59',
+  },
   datePicker: {
     ...systemViVN.datePicker,
     clearLabel: 'Xoá {{label}}',
@@ -233,7 +240,11 @@ const viVN: AppResource = {
   stockVouchers,
   stockReports,
   purchasingPay,
+  purchasingLanded,
+  purchasingReports,
+  purchasingReturns,
   purchasingScreens,
+  purchasingQuotes,
   stockScreens,
   stockUi,
   documents: {
@@ -1198,6 +1209,15 @@ const viVN: AppResource = {
       emptyTitle: 'Chưa có mẫu điều khoản thanh toán',
       emptyText: 'Thêm mẫu để gắn cho khách hàng, nhà cung cấp và công ty.',
     },
+    buyingPlace: {
+      title: 'Nơi thu mua',
+      description:
+        'Nơi người bán giao hàng khi lập bảng kê thu mua: tên và địa chỉ, in lên bảng kê.',
+      new: 'Thêm nơi thu mua',
+      newTitle: 'Nơi thu mua mới',
+      emptyTitle: 'Chưa có nơi thu mua',
+      emptyText: 'Thêm nơi thu mua để chọn khi lập bảng kê.',
+    },
     supplierGroup: {
       title: 'Nhóm nhà cung cấp',
       description: 'Xếp nhà cung cấp theo nhóm, theo cây.',
@@ -1625,6 +1645,7 @@ const viVN: AppResource = {
       fiscalYear: 'Năm tài chính',
       paymentTerm: 'Điều khoản thanh toán',
       paymentTermsTemplate: 'Mẫu điều khoản thanh toán',
+      buyingPlace: 'Nơi thu mua',
       supplierGroup: 'Nhóm nhà cung cấp',
       supplier: 'Nhà cung cấp',
       bank: 'Ngân hàng',
@@ -3639,6 +3660,7 @@ const viVN: AppResource = {
         writeOffCostCenter: 'Bộ phận xoá nợ',
       },
       options: {
+        ...purchasingInvoices.invoiceOptions,
         applyDiscountOn: {
           grandTotal: 'Tổng cộng',
           netTotal: 'Tổng trước thuế',
@@ -3666,7 +3688,7 @@ const viVN: AppResource = {
       },
     },
     salesInvoice: { title: 'Hoá đơn bán' },
-    purchaseInvoice: { title: 'Hoá đơn mua' },
+    purchaseInvoice: { title: 'Hoá đơn mua hàng' },
     unreconcilePayment: {
       title: 'Bỏ đối trừ',
       lines: { allocations: 'Dòng đã đối trừ' },
@@ -3691,6 +3713,8 @@ const viVN: AppResource = {
           salesInvoice: 'Hoá đơn bán hàng',
           purchaseInvoice: 'Hoá đơn mua hàng',
           journalEntry: 'Bút toán',
+          buyingCharge: 'Chi phí trên phiếu nhận',
+          landedCostVoucher: 'Phiếu phân bổ chi phí',
         },
       },
     },
@@ -3809,6 +3833,8 @@ const viVN: AppResource = {
           journalEntry: 'Phiếu kế toán',
           salesOrder: 'Đơn bán hàng',
           purchaseOrder: 'Đơn mua hàng',
+          buyingCharge: 'Chi phí trên phiếu nhận',
+          landedCostVoucher: 'Phiếu phân bổ chi phí',
         },
         chargeType: {
           actual: 'Số tiền cố định',

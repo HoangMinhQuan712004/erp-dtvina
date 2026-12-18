@@ -124,6 +124,8 @@ export interface LineCell {
   readonly drop?: number;
   /** A main cell: a settled line shows it in its collapsed card (with the summary). */
   readonly main?: boolean;
+  /** On a card, stands beside the next such cell instead of taking the whole row (two short numbers). */
+  readonly half?: boolean;
   /** An amount whose column heading already says the currency ("Nợ (VND)"): no "VND" beside the box or the value. */
   readonly noSuffix?: boolean;
   /** A column of the reading table that is no field of the line but worked out from it (an item's tax rate). */
@@ -193,6 +195,8 @@ export interface LinesSpec {
   readonly cells: readonly LineCell[];
   /** The table is drawn from this width of its own (px); narrower, each line is a card. */
   readonly tableFrom: number;
+  /** A card (folded, or being read) is headed by the first cell's name, not "Line 1", and does not say it again. */
+  readonly cardTitle?: boolean;
   /**
    * What a new line starts with; a function reads the lines and the record's own values, so a journal entry's new line
    * starts with the amount that balances the others.
@@ -2162,15 +2166,41 @@ export function LinesEditor({
                   </li>
                 );
               const folded = isFolded(row, index);
+              const firstCell = spec.cells[0];
+              const firstName = cellField(firstCell, row.values);
+              // Only where the card's cells are words: a card being typed keeps the box that changes the name.
+              const titled =
+                spec.cardTitle === true &&
+                (folded || !editable) &&
+                Boolean(firstName && row.values[firstName]);
+              const carded = (cells: readonly LineCell[]) =>
+                titled ? cells.filter((cell) => cell !== firstCell) : cells;
               // Reading, the details are words under the card (one to three) or a panel (four or more); editing, a panel of inputs.
               const plan = editable ? undefined : planOf(row, index);
               const hasPanel = editable
                 ? panelCells(row, index).length > 0
                 : Boolean(plan?.panel);
               const selected = panelKey === row.key;
+              // Cells marked `half` stand two to a row on a card; the others take the row.
+              const halved = (folded ? mainCells : tableCells).some(
+                (cell) => cell.half,
+              );
+              const onCard = (cell: LineCell, asText = false): ReactNode => {
+                const node = labelled(row, index, cell, asText);
+                return node && halved ? (
+                  <div
+                    key={cell.fields.join()}
+                    className={cn('min-w-0', !cell.half && 'col-span-2')}
+                  >
+                    {node}
+                  </div>
+                ) : (
+                  node
+                );
+              };
               const foldedNodes = folded
-                ? mainCells
-                    .map((cell) => labelled(row, index, cell, true))
+                ? carded(mainCells)
+                    .map((cell) => onCard(cell, true))
                     .filter(Boolean)
                 : [];
               return (
@@ -2215,7 +2245,19 @@ export function LinesEditor({
                 >
                   {/* One first row: the number, the line's own words beside it, the small arrow and the menu. No empty row above. */}
                   <div className='flex min-w-0 items-start gap-2'>
-                    <span className='mt-1 shrink-0'>{numberText}</span>
+                    {titled ? (
+                      <p
+                        data-slot='lines-card-title'
+                        className='min-w-0 flex-1 pt-1 font-medium break-words'
+                      >
+                        <span className='sr-only'>
+                          {w('line', { line: number })}{' '}
+                        </span>
+                        {rowTitle(row, index)}
+                      </p>
+                    ) : (
+                      <span className='mt-1 shrink-0'>{numberText}</span>
+                    )}
                     {summary ? (
                       <p
                         data-slot='lines-summary'
@@ -2223,7 +2265,7 @@ export function LinesEditor({
                       >
                         {summary}
                       </p>
-                    ) : (
+                    ) : titled ? null : (
                       <span className='flex-1' />
                     )}
                     {hasPanel ? (
@@ -2248,14 +2290,22 @@ export function LinesEditor({
                     foldedNodes.length ? (
                       <div
                         data-slot='lines-folded'
-                        className='grid min-w-0 gap-x-4 gap-y-2 @[28rem]/lines:grid-cols-2'
+                        className={cn(
+                          'grid min-w-0 gap-x-4 gap-y-2 @[28rem]/lines:grid-cols-2',
+                          halved && 'grid-cols-2',
+                        )}
                       >
                         {foldedNodes}
                       </div>
                     ) : null
                   ) : (
-                    <div className='grid min-w-0 gap-3'>
-                      {tableCells.map((cell) => labelled(row, index, cell))}
+                    <div
+                      className={cn(
+                        'grid min-w-0 gap-3',
+                        halved && 'grid-cols-2',
+                      )}
+                    >
+                      {carded(tableCells).map((cell) => onCard(cell))}
                     </div>
                   )}
                   {plan ? <DocSubline items={plan.sub} /> : null}

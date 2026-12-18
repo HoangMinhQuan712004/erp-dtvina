@@ -184,6 +184,8 @@ export interface DocLinesProps<Row extends DocLineRow> {
   /** The label of the add row ("Thêm mặt hàng"); without `onAdd` the row is not drawn. */
   readonly addLabel?: string;
   readonly onAdd?: () => void;
+  /** Another way to add rows, on the add row's line ("Lấy từ phiếu nhận"). */
+  readonly addExtra?: ReactNode;
   /** Why a row cannot be added yet ("Chọn khách hàng trước"): shown in place of the add button. */
   readonly addBlockedReason?: string;
   readonly onDuplicate?: (row: Row, index: number) => void;
@@ -283,6 +285,7 @@ export function DocLines<Row extends DocLineRow>({
   detailsLocked,
   addLabel,
   onAdd,
+  addExtra,
   addBlockedReason,
   onDuplicate,
   onRemove,
@@ -671,7 +674,15 @@ export function DocLines<Row extends DocLineRow>({
         const nexts = Array.from(
           rootRef.current?.querySelectorAll<HTMLElement>('[data-doc-next]') ??
             [],
-        );
+        ).filter((cell) => {
+          // A cell that names its column steps down that column only.
+          const column = target.getAttribute('data-doc-next');
+          return (
+            !column ||
+            column === 'true' ||
+            cell.getAttribute('data-doc-next') === column
+          );
+        });
         const next = nexts[nexts.indexOf(target) + 1];
         if (next) {
           event.preventDefault();
@@ -780,6 +791,25 @@ export function DocLines<Row extends DocLineRow>({
     setOpen(row.id);
   };
 
+  /** A cell of the table while reading: plain text starts on the first line of the arrow and of the bold amounts. */
+  const tableCell = (
+    row: Row,
+    column: DocLineColumn,
+    index: number,
+  ): ReactNode => {
+    const cell = renderCell(row, column, index, 'table');
+    if (
+      mode === 'edit' ||
+      (typeof cell !== 'string' && typeof cell !== 'number')
+    )
+      return cell;
+    return (
+      <span className='min-w-0 pt-1.5 leading-5 break-words pointer-coarse:pt-3'>
+        {cell}
+      </span>
+    );
+  };
+
   const errorLine = (row: Row): ReactNode =>
     rowErrors?.[row.id] ? (
       <p
@@ -832,6 +862,7 @@ export function DocLines<Row extends DocLineRow>({
                 <Plus data-icon='inline-start' />
                 {addLabel ?? t('doc.lines.add')}
               </Button>
+              {addExtra}
               {!cards ? (
                 <span className='text-xs text-muted-foreground'>
                   {t('doc.lines.addHint')}
@@ -1298,12 +1329,12 @@ export function DocLines<Row extends DocLineRow>({
                                 {expander(row, index, plan)}
                               </span>
                               <div className='flex min-w-0 flex-1 flex-col'>
-                                {renderCell(row, column, index, 'table')}
+                                {tableCell(row, column, index)}
                                 {nameExtras(row, plan)}
                               </div>
                             </div>
                           ) : (
-                            renderCell(row, column, index, 'table')
+                            tableCell(row, column, index)
                           )}
                         </Cell>
                       ))}

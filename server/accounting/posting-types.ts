@@ -105,6 +105,11 @@ export interface PostingLine {
   readonly isAdvance?: boolean;
   readonly dueDate?: string | null;
   readonly financeBook?: string | null;
+  /**
+   * The number this line shows in the books when it is not the voucher's: money paid at once on a document that is no
+   * payment entry carries the number of its payment slip (phiếu chi), which the cash book records.
+   */
+  readonly voucherNumber?: string | null;
   /** The sales or purchase order a prepayment is made for (kept for the advance ledger of B7; not stored here). */
   readonly advanceVoucherType?: string | null;
   readonly advanceVoucherNo?: string | null;
@@ -263,6 +268,7 @@ export interface LedgerLine {
   roundOff?: boolean;
   /** The 1-based place of the line in what the builder returned, for the issues of a preview. */
   sourceLine?: number;
+  voucherNumber: string | null;
 }
 
 /** A reason a voucher cannot be posted, as the preview reports it. */

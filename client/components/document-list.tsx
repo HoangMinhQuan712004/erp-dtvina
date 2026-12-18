@@ -28,6 +28,7 @@ import {
 } from '#components/data-table';
 import { useRegisterListSearch } from '#components/command-palette';
 import { ExcelExportMenu } from '#components/excel/export-menu';
+import { importFieldTitles } from '#components/excel/template';
 import { useExcelExport } from '#components/excel/use-excel-export';
 import { documentNumber } from '#components/print/model';
 import { usePrint } from '#components/print/use-print';
@@ -1002,16 +1003,10 @@ export function DocumentListPage({
   // "In" on the picked rows (.agents/rules/print.md): one PDF of up to 100 records, made in the background.
   const printing = usePrint();
   const excelType = useExcelTypes().data?.find((item) => item.key === type);
-  const titles = useMemo(() => {
-    const result: Record<string, string> = {};
-    for (const field of description?.fields ?? [])
-      result[field.name] = t(field.title);
-    for (const line of description?.lines ?? [])
-      for (const field of line.fields)
-        result[`${line.key}.${field.name}`] =
-          `${t(line.title)}: ${t(field.title)}`;
-    return result;
-  }, [description, t]);
+  const titles = useMemo(
+    () => (description ? importFieldTitles(description, t) : {}),
+    [description, t],
+  );
   // What the list shows, an export holds too: cancelled documents stay out while the chip is off.
   const exported = cancelledHidden
     ? [...server, { field: 'status', op: 'ne' as const, value: 'cancelled' }]
@@ -1261,6 +1256,7 @@ export function DocumentListPage({
                                     field: field.name,
                                     title: titles[field.name] ?? field.name,
                                   })),
+                                  titles,
                                   typeTitle: title,
                                   locale: i18n.language,
                                 },

@@ -1067,6 +1067,48 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     name: 'purchaseInvoicesRecord',
     authorizedAs: 'composite:doc.purchaseInvoice',
   },
+  // Yêu cầu vật tư.
+  {
+    name: 'materialRequests',
+    authorizedAs: 'composite:doc.materialRequest',
+  },
+  {
+    name: 'materialRequestsNew',
+    authorizedAs: 'composite:doc.materialRequest',
+  },
+  {
+    name: 'materialRequestsRecord',
+    authorizedAs: 'composite:doc.materialRequest',
+  },
+  // Hỏi giá, Báo giá nhà cung cấp và So sánh báo giá.
+  {
+    name: 'purchasingRfqs',
+    authorizedAs: 'composite:doc.requestForQuotation',
+  },
+  {
+    name: 'purchasingRfqsNew',
+    authorizedAs: 'composite:doc.requestForQuotation',
+  },
+  {
+    name: 'purchasingRfqsRecord',
+    authorizedAs: 'composite:doc.requestForQuotation',
+  },
+  {
+    name: 'purchasingRfqComparison',
+    authorizedAs: 'composite:doc.supplierQuotation',
+  },
+  {
+    name: 'purchasingQuotations',
+    authorizedAs: 'composite:doc.supplierQuotation',
+  },
+  {
+    name: 'purchasingQuotationsNew',
+    authorizedAs: 'composite:doc.supplierQuotation',
+  },
+  {
+    name: 'purchasingQuotationsRecord',
+    authorizedAs: 'composite:doc.supplierQuotation',
+  },
   // Purchase orders and receipts (edc7119b).
   {
     name: 'purchaseOrders',
@@ -1093,6 +1135,45 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     authorizedAs: 'composite:doc.purchaseReceipt',
   },
   {
+    name: 'purchasingReturns',
+    authorizedAs: 'composite:doc.purchaseReceipt',
+  },
+  {
+    name: 'purchasingReturnsNew',
+    authorizedAs: 'composite:doc.purchaseReceipt',
+  },
+  {
+    name: 'purchasingReturnsRecord',
+    authorizedAs: 'composite:doc.purchaseReceipt',
+  },
+  {
+    name: 'purchasingLanded',
+    authorizedAs: 'composite:doc.landedCostVoucher',
+  },
+  {
+    name: 'purchasingLandedNew',
+    authorizedAs: 'composite:doc.landedCostVoucher',
+  },
+  {
+    name: 'purchasingLandedRecord',
+    authorizedAs: 'composite:doc.landedCostVoucher',
+  },
+  {
+    name: 'purchasingOpeningDebts',
+    authorizedAs: 'settings:purchasing.settings',
+  },
+  {
+    name: 'purchasingOpeningDebtsInvoice',
+    authorizedAs: 'settings:purchasing.settings',
+  },
+  { name: 'purchasingPayables', authorizedAs: 'settings:purchasing.reports' },
+  { name: 'purchasingPayments', authorizedAs: 'composite:doc.paymentEntry' },
+  { name: 'purchasingPaymentsNew', authorizedAs: 'composite:doc.paymentEntry' },
+  {
+    name: 'purchasingPaymentsRecord',
+    authorizedAs: 'composite:doc.paymentEntry',
+  },
+  {
     name: 'purchasingPaymentRequests',
     authorizedAs: 'composite:doc.paymentRequest',
   },
@@ -1103,6 +1184,39 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   {
     name: 'purchasingPaymentRequestsRecord',
     authorizedAs: 'composite:doc.paymentRequest',
+  },
+  { name: 'purchasingReports', authorizedAs: 'settings:purchasing.reports' },
+  {
+    name: 'purchasingReportOpenOrders',
+    authorizedAs: 'settings:purchasing.reports',
+  },
+  {
+    name: 'purchasingReportOpenRequests',
+    authorizedAs: 'settings:purchasing.reports',
+  },
+  {
+    name: 'purchasingReportUnbilled',
+    authorizedAs: 'settings:purchasing.reports',
+  },
+  {
+    name: 'purchasingReportItemHistory',
+    authorizedAs: 'settings:purchasing.reports',
+  },
+  {
+    name: 'purchasingReportItemPurchases',
+    authorizedAs: 'settings:purchasing.reports',
+  },
+  {
+    name: 'purchasingReportAnalysis',
+    authorizedAs: 'settings:purchasing.reports',
+  },
+  {
+    name: 'purchasingReportComparison',
+    authorizedAs: 'settings:purchasing.reports',
+  },
+  {
+    name: 'purchasingReportJournal',
+    authorizedAs: 'settings:accounting.reports',
   },
   { name: 'purchasingSuppliers', authorizedAs: 'composite:doc.supplier' },
   { name: 'purchasingSuppliersNew', authorizedAs: 'composite:doc.supplier' },
@@ -1118,6 +1232,18 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   {
     name: 'purchasingSupplierGroupsRecord',
     authorizedAs: 'composite:doc.supplierGroup',
+  },
+  {
+    name: 'purchasingBuyingPlaces',
+    authorizedAs: 'composite:doc.buyingPlace',
+  },
+  {
+    name: 'purchasingBuyingPlacesNew',
+    authorizedAs: 'composite:doc.buyingPlace',
+  },
+  {
+    name: 'purchasingBuyingPlacesRecord',
+    authorizedAs: 'composite:doc.buyingPlace',
   },
   { name: 'excel', authorizedAs: null },
   { name: 'excelTask', authorizedAs: null },

@@ -1,4 +1,3 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock, Warehouse } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -15,8 +14,6 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
-import { useListData } from '#hooks/use-list-data';
-import { dayText } from '#lib/day-text';
 
 import {
   METHOD_KEY,
@@ -26,10 +23,8 @@ import {
   numberText,
   useStockWrite,
   type ItemPanel,
-  type MethodDates,
 } from './data.js';
 import { Qty } from './qty.js';
-import { MethodChangeDialog } from './method-change-dialog.js';
 import { useFeatureOff } from '#lib/features';
 
 /**
@@ -37,7 +32,7 @@ import { useFeatureOff } from '#lib/features';
  * (Quản lý tồn kho, Cách tính giá, Kho mặc định, Đơn giá dự phòng, Ngừng dùng từ) and the "Kế toán" group (Tài khoản kho, read only with
  * where it comes from). The controls are live; a small save bar stands under them after the first change and writes only these fields
  * (`PATCH documents/item/records/:id`), apart from the "Sửa" form of the other fields. Once the item has ledger rows the stock switch and
- * the method are locked and the method changes only from the first day of a fiscal year, through the dialog.
+ * the method are locked for good: the method is chosen once (owner decision 18/12/2026), the screen says so with a padlock.
  */
 interface Draft {
   isStockItem: boolean;
@@ -70,26 +65,19 @@ function Hint({
 
 export function ItemStockFields({
   panel,
-  name,
   id,
   canEdit,
 }: {
   readonly panel: ItemPanel;
-  readonly name: string;
   readonly id: string;
   readonly canEdit: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const write = useStockWrite();
-  const mayChange = useCan({
-    resource: { type: 'settings', id: 'stock.methodChange' },
-    action: 'update',
-  }).can;
   const [edit, setEdit] = useState<Draft>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const [changing, setChanging] = useState(false);
   const noAccounting = useFeatureOff('accounting');
   const noSales = useFeatureOff('sales');
   const saved = draftOf(panel);
@@ -102,34 +90,6 @@ export function ItemStockFields({
       (key) => edit[key] !== saved[key],
     );
   const locked = panel.ledgerRows > 0;
-  const dates = useListData<{ data: MethodDates }>(
-    'stock/valuation/method-changes',
-    {
-      active: locked && mayChange,
-      scopes: ['stock/method-changes'],
-    },
-  );
-  const firstDay = dates.data?.data.dates[0]?.startDate;
-  const pendingChange = dates.data?.data.changes.find(
-    (change) =>
-      change.scope === 'item' &&
-      change.itemCode === id &&
-      change.pending === true,
-  );
-  const cancelPending = async (changeId: string | undefined): Promise<void> => {
-    if (!changeId) return;
-    try {
-      await write(
-        'DELETE',
-        `stock/valuation/method-changes/${encodeURIComponent(changeId)}`,
-        undefined,
-        ['stock/method-changes', 'stock/panel'],
-      );
-      dates.reload();
-    } catch {
-      setProblem(t('stockUi.change.cancelFailed'));
-    }
-  };
 
   // Book Rate is settled against the books, Retail against a selling price: neither is offered while its part is off (an
   // item that already has it keeps it).
@@ -345,41 +305,8 @@ export function ItemStockFields({
                   </SelectContent>
                 </Select>
               )}
-              {pendingChange ? (
-                <p
-                  data-slot='method-pending'
-                  className='flex flex-wrap items-center gap-x-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs'
-                >
-                  <span className='font-medium'>
-                    {t('stockUi.change.pendingLine', {
-                      method: methodName(pendingChange.toMethod),
-                      day: dayText(pendingChange.effectiveDate),
-                    })}
-                  </span>
-                  {mayChange ? (
-                    <Button
-                      variant='link'
-                      className='h-6 p-0 text-xs'
-                      onClick={() => void cancelPending(pendingChange.id)}
-                    >
-                      {t('stockUi.change.cancelPending')}
-                    </Button>
-                  ) : null}
-                </p>
-              ) : null}
               {locked ? (
-                <Hint>
-                  {t('stockUi.item.lockedMethod')}{' '}
-                  {mayChange && firstDay ? (
-                    <Button
-                      variant='link'
-                      className='h-6 p-0 text-xs'
-                      onClick={() => setChanging(true)}
-                    >
-                      {t('stockUi.change.link', { day: dayText(firstDay) })}
-                    </Button>
-                  ) : null}
-                </Hint>
+                <Hint>{t('stockUi.lockedOnce')}</Hint>
               ) : missing.length > 0 ? (
                 <Hint>
                   {t('stockUi.item.methodWhy', {
@@ -475,24 +402,6 @@ export function ItemStockFields({
           {problem}
         </p>
       ) : null}
-
-      <MethodChangeDialog
-        open={changing}
-        onClose={() => setChanging(false)}
-        onDone={() => dates.reload()}
-        scope='item'
-        subject={name}
-        itemCode={id}
-        fromValue={panel.effectiveMethod}
-        choices={offered.filter((value) => value !== panel.effectiveMethod)}
-        dates={dates.data?.data}
-        stock={{
-          qty: panel.totalQty,
-          value: numberText(panel.totalValue, language),
-          qtyText:
-            `${numberText(panel.totalQty, language, 3)} ${panel.uomName ?? ''}`.trim(),
-        }}
-      />
     </div>
   );
 }

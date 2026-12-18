@@ -92,7 +92,8 @@ export const excelSettingsRoutes: AppClientRouteContribution =
                 kind: 'dialog',
                 title: 'chungTu.excelLimits.title',
               },
-              componentLoader: () => import('../settings/excel/limits-dialog.js'),
+              componentLoader: () =>
+                import('../settings/excel/limits-dialog.js'),
             },
           ],
         },

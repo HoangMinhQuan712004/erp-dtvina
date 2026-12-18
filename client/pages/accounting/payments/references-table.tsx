@@ -295,9 +295,17 @@ export function ReferencesTable({
       mode={editing ? 'edit' : 'view'}
       rows={rows.map((row) => ({ ...row, id: row.key }))}
       columns={columns}
-      renderCell={(row, column, index, layout) =>
-        renderCell(row, column, index, layout)
-      }
+      renderCell={(row, column, index, layout) => {
+        const cell = renderCell(row, column, index, layout);
+        // While reading, every cell starts on the first line of the row's number and arrow.
+        return layout === 'table' && !editing ? (
+          <div className='min-w-0 pt-1.5 leading-5 pointer-coarse:pt-3'>
+            {cell}
+          </div>
+        ) : (
+          cell
+        );
+      }}
       renderDetails={(row, index) => details(row, index)}
       onRemove={
         editing

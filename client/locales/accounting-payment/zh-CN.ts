@@ -231,6 +231,8 @@ export const messages = {
       salesInvoice: '销售发票',
       purchaseInvoice: '采购发票',
       journalEntry: '记账凭证',
+      buyingCharge: '收货单采购费用',
+      landedCostVoucher: '采购费用分摊单',
     },
     returnTypes: {
       salesInvoice: '销售退货发票',
@@ -305,6 +307,8 @@ export const reconciliation = {
     salesInvoice: '销售发票',
     purchaseInvoice: '采购发票',
     journalEntry: '记账凭证',
+    buyingCharge: '收货单采购费用',
+    landedCostVoucher: '采购费用分摊单',
   },
   emptyBoth:
     '{{party}} 没有未结发票，也没有未核销的收付款。如在筛选，请放宽条件。',

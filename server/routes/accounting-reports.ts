@@ -51,6 +51,7 @@ import type {
   LedgerSort,
   LedgerSortKey,
 } from '../accounting/reports/general-ledger.js';
+import { buyingJournal } from '../accounting/reports/buying-journal.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
 import {
   excelServiceToken,
@@ -724,6 +725,36 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const data = await translate(() =>
           reports().trialBalance(clean(context.req.valid('query'))),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/accounting/reports/buyingJournal',
+      describeRoute({
+        tags,
+        summary: 'Purchase journal S03a3-DN / S03a3-DNN',
+        description:
+          'One line for each purchase invoice booked on credit in the period (invoices paid at once are not in it): goods (156), materials (152), the other accounts it debits and the payable to the seller (331). `page` (from 1) is cut in pages of 25 lines with the totals carried in and out; `total` is the whole period. The form code follows the regime (S03a3-DN for Thông tư 99, S03a3-DNN for Thông tư 133). Needs `accounting.reports` view.',
+        operationId: 'getAccountingBuyingJournal',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator(
+        'query',
+        z
+          .object({
+            from: day,
+            to: day,
+            supplier: id.optional(),
+            page: pageNumber.optional(),
+          })
+          .strict(),
+      ),
+      async (context) => {
+        const { page, ...filters } = context.req.valid('query');
+        const data = await translate(async () =>
+          buyingJournal(await reports().context(), filters, page),
         );
         return context.json({ data });
       },

@@ -21,6 +21,14 @@ import {
   payablesTitle,
   type PayablesExportRequest,
 } from '../purchasing/payables-export.js';
+import {
+  purchaseReportTitle,
+  type PurchaseReportExportRequest,
+} from '../purchasing/buying-reports-export.js';
+import {
+  returnsTitle,
+  type ReturnsExportRequest,
+} from '../purchasing/return-export.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { PassThrough } from 'node:stream';
 
@@ -107,6 +115,10 @@ export const REPORT_EXPORT = '@report';
 export const STOCK_REPORT_EXPORT = '@stock-report';
 /** The `typeKey` of the payables of Mua hàng (`server/purchasing/payables-export.ts`). */
 export const PAYABLES_EXPORT = '@payables';
+/** The `typeKey` of the returns of Mua hàng (`server/purchasing/return-export.ts`). */
+export const RETURNS_EXPORT = '@purchaseReturns';
+/** The `typeKey` of the reports of Mua hàng (`server/purchasing/buying-reports-export.ts`). */
+export const PURCHASE_REPORT_EXPORT = '@purchaseReports';
 
 /** What a stock report's export carries: the screen's filters and the ids the caller's view scope reaches (read when it is queued). */
 export interface StockExportRequest {
@@ -365,6 +377,16 @@ export interface ExcelDependencies {
   /** Writes the payables of Mua hàng as `caller` sees them. */
   readonly payables?: (
     request: PayablesExportRequest,
+    caller: DocumentCaller,
+  ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
+  /** Writes the returns of Mua hàng as `caller` sees them. */
+  readonly returns?: (
+    request: ReturnsExportRequest,
+    caller: DocumentCaller,
+  ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
+  /** Writes a report of Mua hàng (open orders, history, analysis...) as `caller` sees it. */
+  readonly purchaseReport?: (
+    request: PurchaseReportExportRequest,
     caller: DocumentCaller,
   ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
   readonly stockReport?: (request: StockExportRequest) => Promise<{
@@ -1141,6 +1163,72 @@ export class ExcelService {
     );
   }
 
+  /** "Xuất Excel" of the returns of Mua hàng, in the background like every export. */
+  async startReturnsExport(
+    actor: ExcelActor,
+    request: ReturnsExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${RETURNS_EXPORT}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const title = returnsTitle(request.language);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        RETURNS_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(title)}-${stamp(new Date())}.xlsx`,
+          options: { mode: 'all', forEdit: false, typeTitle: title, request },
+        },
+        connection,
+      ),
+    );
+  }
+
+  /** "Xuất Excel" of a report of Mua hàng, in the background like every export. */
+  async startPurchaseReportExport(
+    actor: ExcelActor,
+    request: PurchaseReportExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'purchasing.reports' },
+      action: 'view',
+    });
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${PURCHASE_REPORT_EXPORT}:${request.report}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const title = purchaseReportTitle(request);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        PURCHASE_REPORT_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(title)}-${stamp(new Date())}.xlsx`,
+          options: { mode: 'all', forEdit: false, typeTitle: title, request },
+        },
+        connection,
+      ),
+    );
+  }
+
   /** "Xuất Excel" of a stock report: the filters of the screen, in the background like every export. */
   async startStockExport(
     actor: ExcelActor,
@@ -1315,6 +1403,24 @@ export class ExcelService {
       );
       return;
     }
+    if (row.typeKey === PURCHASE_REPORT_EXPORT) {
+      await this.runPurchaseReport(
+        row,
+        id,
+        actor,
+        request as unknown as PurchaseReportExportRequest,
+      );
+      return;
+    }
+    if (row.typeKey === RETURNS_EXPORT) {
+      await this.runReturns(
+        row,
+        id,
+        actor,
+        request as unknown as ReturnsExportRequest,
+      );
+      return;
+    }
     const isReport = row.typeKey === REPORT_EXPORT;
     if (isReport) {
       await this.runReport(
@@ -1453,7 +1559,11 @@ export class ExcelService {
       : column.catalog
         ? t('excel.guide.catalog')
         : column.options
-          ? t('excel.guide.choice', { values: column.options.join(', ') })
+          ? t('excel.guide.choice', {
+              values: column.options
+                .map((value) => column.labels?.[value] ?? value)
+                .join(', '),
+            })
           : column.kind === 'boolean'
             ? t('excel.guide.boolean', { yes: words.yes, no: words.no })
             : column.kind === 'date'
@@ -1490,8 +1600,16 @@ export class ExcelService {
     if (!validations) return;
     columns.forEach((column, index) => {
       const list =
-        column.kind === 'boolean' ? [words.yes, words.no] : column.options;
-      if (!list) return;
+        column.kind === 'boolean'
+          ? [words.yes, words.no]
+          : column.options?.map((value) => column.labels?.[value] ?? value);
+      // Excel's inline list is split at commas and holds 255 characters; a longer one would break the file.
+      if (
+        !list ||
+        list.some((item) => item.includes(',')) ||
+        list.join(',').length > 253
+      )
+        return;
       const letter = columnLetter(index + 1);
       validations.add(`${letter}${firstRow}:${letter}${firstRow + 100_000}`, {
         type: 'list',
@@ -1531,7 +1649,12 @@ export class ExcelService {
       });
     } else {
       const description = await documents.describe(caller, typeKey);
-      columns = displayColumns(type, description.fields, request.columns ?? []);
+      columns = displayColumns(
+        type,
+        description.fields,
+        request.columns ?? [],
+        titles,
+      );
     }
     const sheet = workbook.addWorksheet(
       safeName(request.typeTitle ?? type.key).slice(0, 31),
@@ -1572,6 +1695,22 @@ export class ExcelService {
       const numFmt = numberFormat(column);
       return numFmt ? { numFmt } : {};
     });
+    /** A header cell; a type's "Hoàn thành" may be read by one of its fields (`completedBy`). */
+    const headerCell = (
+      column: ExcelColumn,
+      item: Readonly<Record<string, unknown>>,
+      name: Parameters<typeof toCell>[3],
+      catalogName: Parameters<typeof toCell>[4],
+    ) => {
+      const by = type.completedBy?.field;
+      const value = by ? item[by] : undefined;
+      return column.kind === 'status' &&
+        item.status === 'completed' &&
+        typeof value === 'string' &&
+        type.completedBy?.titles[value]
+        ? t(`excel.completed.${type.key}.${value}`)
+        : toCell(column, item[column.field], words, name, catalogName);
+    };
     const addRow = (values: unknown[]) => {
       const row = sheet.addRow(values);
       row.eachCell((cell, at) => {
@@ -1617,7 +1756,7 @@ export class ExcelService {
               column.line
                 ? toCell(column, line[column.field], words, name, lineName)
                 : index === 0 || column.isKey
-                  ? toCell(column, item[column.field], words, name, catalogName)
+                  ? headerCell(column, item, name, catalogName)
                   : null,
             );
             addRow(values);
@@ -1625,9 +1764,7 @@ export class ExcelService {
         else
           addRow(
             columns.map((column) =>
-              column.line
-                ? null
-                : toCell(column, item[column.field], words, name, catalogName),
+              column.line ? null : headerCell(column, item, name, catalogName),
             ),
           );
         written += 1;
@@ -1775,6 +1912,100 @@ export class ExcelService {
         changes: {
           details: { report: request.report, rows, filters: request.filters },
         },
+      });
+    await this.notifyFinished(id);
+  }
+
+  private async runPurchaseReport(
+    row: Record<string, unknown>,
+    id: string,
+    actor: ExcelActor,
+    request: PurchaseReportExportRequest,
+  ): Promise<void> {
+    await this.patch(id, {
+      status: 'running',
+      startedAt: new Date(),
+      processed: 0,
+    });
+    const build = this.deps.purchaseReport;
+    if (!build) throw new Error('The purchase report export is not available.');
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'purchasing.reports' },
+      action: 'view',
+    });
+    const key = `excel/exports/${id}.xlsx`;
+    let rows: number;
+    try {
+      // What the person may read is read again now, inside the builder.
+      const file = await build(request, this.caller(actor));
+      rows = file.rows;
+      await this.deps.disk().put(key, file.bytes);
+    } catch (error) {
+      await this.removeFiles([key]);
+      throw error;
+    }
+    await this.patch(id, {
+      status: 'completed',
+      fileKey: key,
+      processed: rows,
+      total: rows,
+      counts: { rows },
+      finishedAt: new Date(),
+    });
+    const audit = this.deps.audit();
+    if (audit)
+      await audit.recordStandalone({
+        category: 'export',
+        action: 'excel.export',
+        objectType: 'purchaseInvoice',
+        objectId: id,
+        objectLabel: textOf(row.fileName),
+        changes: { details: { rows, filters: { ...request } } },
+      });
+    await this.notifyFinished(id);
+  }
+
+  private async runReturns(
+    row: Record<string, unknown>,
+    id: string,
+    actor: ExcelActor,
+    request: ReturnsExportRequest,
+  ): Promise<void> {
+    await this.patch(id, {
+      status: 'running',
+      startedAt: new Date(),
+      processed: 0,
+    });
+    const build = this.deps.returns;
+    if (!build) throw new Error('The returns export is not available.');
+    const key = `excel/exports/${id}.xlsx`;
+    let rows: number;
+    try {
+      // What the person may read is read again now, inside the builder.
+      const file = await build(request, this.caller(actor));
+      rows = file.rows;
+      await this.deps.disk().put(key, file.bytes);
+    } catch (error) {
+      await this.removeFiles([key]);
+      throw error;
+    }
+    await this.patch(id, {
+      status: 'completed',
+      fileKey: key,
+      processed: rows,
+      total: rows,
+      counts: { rows },
+      finishedAt: new Date(),
+    });
+    const audit = this.deps.audit();
+    if (audit)
+      await audit.recordStandalone({
+        category: 'export',
+        action: 'excel.export',
+        objectType: 'purchaseReceipt',
+        objectId: id,
+        objectLabel: textOf(row.fileName),
+        changes: { details: { rows, filters: { ...request } } },
       });
     await this.notifyFinished(id);
   }

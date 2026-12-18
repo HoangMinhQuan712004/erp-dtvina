@@ -405,7 +405,7 @@ export async function updateSettingsGroup(
   const names = Object.keys(changed);
   if (!names.length) return { before, after: before };
   if (group === 'stock' && names.includes('valuationMethod')) {
-    // company.py `cant_change_valuation_method`: with stock rows written, only a change set for a day (method-change.ts) moves it.
+    // company.py `cant_change_valuation_method`; owner decision 18/12/2026: with stock rows written the default method never changes (no change command).
     const used = await tx.query
       .selectFrom('stockLedgerEntries')
       .select(['id'])
@@ -417,7 +417,7 @@ export async function updateSettingsGroup(
     )
       throw stockError(
         'ACCOUNTING_STOCK_METHOD_LOCKED',
-        'The default method of valuation cannot change here: there are stock ledger rows.',
+        'The default method of valuation cannot change: there are stock ledger rows.',
         'valuationMethod',
       );
     await writeDefaultMethod(tx, after.valuationMethod as string | null);

@@ -237,7 +237,19 @@ export async function invoiceSources(tx: DatabaseConnection, supplier: string) {
         itemName: text(line.itemName),
         uom: text(line.uom),
         conversionFactor: numberOf(line.conversionFactor) || 1,
-        qty: roundTo(countedQty(line) - numberOf(line.invoicedQty), 9),
+        // Goods returned before they were billed are not billed any more; a surplus of unknown cause goes back first.
+        qty: roundTo(
+          countedQty(line) -
+            Math.max(
+              numberOf(line.returnedQty) -
+                (line.surplusHandling === 'unknown'
+                  ? numberOf(line.surplusQty)
+                  : 0),
+              0,
+            ) -
+            numberOf(line.invoicedQty),
+          9,
+        ),
         rate: numberOf(line.netRate),
         orderId: text(line.purchaseOrder),
         orderLineId: text(line.purchaseOrderItem),

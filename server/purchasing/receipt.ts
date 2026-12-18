@@ -12,11 +12,23 @@ import type {
 import { dateText, flag, text } from '../accounting/records.js';
 import { factorOf, priceOf, toStock } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
+import type { DocumentCaller } from '../documents/service.js';
+import type { NumberingService } from '../numbering/service.js';
+import { refusePayment } from './payment-slips.js';
+import {
+  buildReceiptCharges,
+  RECEIPT_CHARGE_DEBT,
+  receiptChargeLines,
+  settleReceiptCharges,
+  sharesOfRow,
+  storedReceiptCharges,
+} from './receipt-charges.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { DocumentError } from '../documents/values.js';
 import { lockEntries } from '../process/progress.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { nameNewBatch } from '../stock/entry.js';
+import { readStockContext } from '../stock/context.js';
 import { buildStockGl, type StockGlComposer } from '../stock/gl.js';
 import type { StockVoucher } from '../stock/ledger.js';
 import {
@@ -26,7 +38,15 @@ import {
   fillArrival,
   settleArrival,
 } from './arrival.js';
+import { goodsAccountOf } from './capture.js';
+import { returnExchangeLines } from './return-exchange.js';
 import { accountByNumber } from './invoice-goods.js';
+import {
+  buildReturnReceipt,
+  returnReceiptVoucher,
+  writeReturnedOfReceipt,
+} from './receipt-return.js';
+import { approvedReturnNumbers, costOfGoodsAccount } from './returns.js';
 import { computeMoney, lineMoney, templateTaxes } from './money.js';
 import { storedOrderLines } from './order.js';
 import {
@@ -482,13 +502,26 @@ const RECOMPUTE = [
   'conversionRate',
   'buyingPriceList',
   'taxesAndCharges',
+  'returnAgainst',
+  'postingTime',
+  'chargeDistributeBy',
 ];
 
-export function receiptRules(deps: PurchasingDeps): DocumentRules {
+const SERVER_FIELDS = ['progressReturned', 'returnExchange'];
+
+type ReceiptPrepared = ReceiptCallerRights & { readonly canPay: boolean };
+
+export function receiptRules(
+  deps: PurchasingDeps,
+  /** Whether the person may record money as paid at once. */
+  canPay: (caller: DocumentCaller) => Promise<boolean>,
+): DocumentRules {
   return {
     // Roles are read through the organisation snapshot, which may not be read inside the write transaction.
-    prepare: async (caller) =>
-      receiptRights(deps.connection(), deps, caller.userId),
+    prepare: async (caller): Promise<ReceiptPrepared> => ({
+      ...(await receiptRights(deps.connection(), deps, caller.userId)),
+      canPay: await canPay(caller),
+    }),
     lines: async (
       { tx, prepared },
       { id, before, values, lines, replaceLines },
@@ -504,14 +537,40 @@ export function receiptRules(deps: PurchasingDeps): DocumentRules {
       let rows = lines?.items;
       const stored = !rows && id !== undefined;
       if (stored) rows = await storedReceiptItems(tx, id);
-      const built = await buildReceipt(
+      let built: Row;
+      if (flag(header.isReturn)) {
+        if ((await deps.closed(tx)).has('purchaseReturns'))
+          refuse('PURCHASING_RETURN_OFF', 'Returns are switched off.');
+        built = await buildReturnReceipt(tx, header, rows ?? [], id ?? null);
+      } else {
+        for (const row of rows ?? []) {
+          row.returnAgainstItem = null;
+          row.returnReason = null;
+          row.returnedQty = 0;
+        }
+        built = await buildReceipt(
+          tx,
+          deps,
+          prepared as ReceiptCallerRights,
+          header,
+          rows ?? [],
+        );
+      }
+      Object.assign(values, built);
+      const charges = await buildReceiptCharges(
         tx,
-        deps,
-        prepared as ReceiptCallerRights,
         header,
         rows ?? [],
+        lines?.charges ??
+          (id === undefined ? [] : await storedReceiptCharges(tx, id)),
       );
-      Object.assign(values, built);
+      if (lines?.charges)
+        refusePayment(
+          lines.charges,
+          (prepared as ReceiptPrepared).canPay,
+          (at) => `lines.charges.${at}.paymentSource`,
+        );
+      replaceLines('charges', charges);
       // Lines the write did not send are read and written back as they were, with their money worked out again.
       if (stored && rows)
         replaceLines(
@@ -527,6 +586,15 @@ export function receiptRules(deps: PurchasingDeps): DocumentRules {
     },
     beforeCreate: (_context, values) => {
       values.postingDate ??= today();
+      for (const name of SERVER_FIELDS) delete values[name];
+      if (!flag(values.isReturn)) values.returnAgainst = null;
+      return Promise.resolve();
+    },
+    // What a document is does not change once it is made.
+    beforeUpdate: (_context, { values }) => {
+      for (const name of SERVER_FIELDS) delete values[name];
+      delete values.isReturn;
+      delete values.returnAgainst;
       return Promise.resolve();
     },
   };
@@ -648,8 +716,16 @@ export async function receiptVoucher(
   tx: DatabaseConnection,
   id: string,
   posting: PostingService,
+  numbering: () => NumberingService,
 ): Promise<StockVoucher> {
   const record = await readReceipt(tx, id);
+  if (flag(record.isReturn)) {
+    const set = flag(record.setPostingTime);
+    return returnReceiptVoucher(tx, record, {
+      postingDate: set ? (dateText(record.postingDate) ?? today()) : today(),
+      postingTime: set ? (text(record.postingTime) ?? timeNow()) : timeNow(),
+    });
+  }
   const rows = await storedReceiptItems(tx, id);
   const orderIds = orderIdsOf(rows);
   // Two people approving two receipts of one order wait for each other here.
@@ -744,6 +820,24 @@ export async function receiptVoucher(
 
   const value = await settleValue(tx, record, rows);
   await settleArrival(tx, posting, rows, value, postingDate);
+  const charged = await settleReceiptCharges(
+    tx,
+    { ...record, postingDate },
+    rows,
+    numbering,
+    (supplier) => payableAccount(tx, supplier),
+  );
+  for (const [index, row] of rows.entries()) {
+    const stockQty = ledgerQty(row) * (numberOf(row.conversionFactor) || 1);
+    if (charged[index] && stockQty > 0)
+      await tx.query
+        .updateTable('purchaseReceiptItems')
+        .set({
+          valuationRate: roundTo((value[index] + charged[index]) / stockQty, 9),
+        })
+        .where('id', '=', String(row.id))
+        .execute();
+  }
   const items = await readItems(
     tx,
     rows.map((row) => String(row.itemCode)),
@@ -770,7 +864,7 @@ export async function receiptVoucher(
       warehouse: String(row.warehouse),
       actualQty: qty,
       // Unrounded, so the stock value of the row is its value to the last digit.
-      incomingRate: value[index] / qty,
+      incomingRate: (value[index] + charged[index]) / qty,
       voucherDetailNo: String(row.id),
       project: text(row.project) ?? text(record.project),
       batchNo,
@@ -988,6 +1082,16 @@ export async function afterReceiptStep(
 ): Promise<void> {
   const rows = await storedReceiptItems(tx, step.id);
   const record = await readReceipt(tx, step.id);
+  if (flag(record.isReturn)) {
+    await writeReceived(tx, orderIdsOf(rows));
+    const knex = await tx.client<Knex>();
+    await knex(PLE_TABLE)
+      .where({ voucher_type: 'purchaseReceipt', voucher_no: step.id })
+      .whereNot('against_voucher_type', RECEIPT_CHARGE_DEBT)
+      .update({ is_provisional: true });
+    await writeReturnedOfReceipt(tx, String(record.returnAgainst));
+    return;
+  }
   // Tax of an invoice dated after the goods arrived is entered on the invoice's day.
   if (!step.cancelling)
     for (const one of await arrivalTaxLines(
@@ -1008,6 +1112,7 @@ export async function afterReceiptStep(
   const knex = await tx.client<Knex>();
   await knex(PLE_TABLE)
     .where({ voucher_type: 'purchaseReceipt', voucher_no: step.id })
+    .whereNot('against_voucher_type', RECEIPT_CHARGE_DEBT)
     .update({ is_provisional: true });
   await tx.query
     .updateTable('purchaseReceipts')
@@ -1023,10 +1128,25 @@ export async function beforeReceiptCancel(
   id: string,
 ): Promise<void> {
   const rows = await storedReceiptItems(tx, id);
-  await lockEntries(
-    tx,
-    orderIdsOf(rows).map((order) => docKey('purchaseOrder', order)),
-  );
+  const record = await readReceipt(tx, id);
+  await lockEntries(tx, [
+    docKey(
+      'purchaseReceipt',
+      flag(record.isReturn) ? String(record.returnAgainst) : id,
+    ),
+    ...orderIdsOf(rows).map((order) => docKey('purchaseOrder', order)),
+  ]);
+  if (flag(record.isReturn)) return;
+  const returns = await approvedReturnNumbers(tx, 'purchaseReceipt', id);
+  if (returns.length) {
+    const list = returns.join(', ');
+    refuse(
+      'PURCHASING_PR_HAS_RETURN',
+      `There is already a return ${list}.`,
+      undefined,
+      { list },
+    );
+  }
   const billed = await tx.query
     .selectFrom('purchaseInvoiceItems')
     .innerJoin(
@@ -1115,14 +1235,70 @@ async function surplusAccount(tx: DatabaseConnection): Promise<string> {
   return String(row.id);
 }
 
+/**
+ * The entries of a return in a company that counts at period end: the reverse of its purchase, at the price (mục 1.3).
+ */
+async function periodicReturnLines(
+  tx: DatabaseConnection,
+  record: Row,
+  rows: readonly Row[],
+): Promise<PostingLine[]> {
+  const payable = await payableAccount(tx, String(record.supplier));
+  const knex = await tx.client<Knex>();
+  const company = await knex('companies')
+    .where('id', 'main')
+    .first<{ cost_center?: string | null } | undefined>('cost_center');
+  const lines: PostingLine[] = [];
+  for (const row of rows) {
+    const money = -numberOf(row.baseNetAmount);
+    const surplus = numberOf(row.returnSurplusAmount);
+    const total = roundTo(money + surplus, 9);
+    if (!total) continue;
+    const goods = await goodsAccountOf(
+      tx,
+      String(row.itemCode),
+      String(row.warehouse),
+    );
+    const detail = String(row.id);
+    const costCenter = text(row.costCenter) ?? company?.cost_center ?? null;
+    if (money)
+      lines.push({
+        account: payable,
+        debit: money,
+        voucherDetailNo: detail,
+        costCenter,
+      });
+    if (surplus)
+      lines.push({
+        account: await surplusAccount(tx),
+        debit: surplus,
+        voucherDetailNo: detail,
+        costCenter,
+      });
+    lines.push({
+      account: goods,
+      credit: total,
+      voucherDetailNo: detail,
+      costCenter,
+    });
+  }
+  return lines;
+}
+
 /** The other side of the stock entries of a receipt: the supplier's payable; a surplus of unknown cause, 3381. */
 export function receiptComposer(): StockGlComposer {
   return {
     // A receipt from invoices enters 151 and tax besides the stock entries: a repost leaves them alone.
-    ownEntries: async (tx, voucher) =>
-      (await storedReceiptItems(tx, voucher.id)).some((row) =>
+    ownEntries: async (tx, voucher) => {
+      // A return of a company that counts at period end holds only the reverse of its purchase: nothing to rebuild.
+      if (flag((await readReceipt(tx, voucher.id)).isReturn))
+        return !(await readStockContext(tx)).company.perpetual;
+      return (await storedReceiptItems(tx, voucher.id)).some((row) =>
         text(row.purchaseInvoiceItem),
-      ),
+      );
+    },
+    keepsZero: async (tx, voucher) =>
+      flag((await readReceipt(tx, voucher.id)).isReturn),
     counterAccount: async (tx, voucher) => {
       const record = await readReceipt(tx, voucher.id);
       return payableAccount(tx, String(record.supplier));
@@ -1133,35 +1309,100 @@ export function receiptComposer(): StockGlComposer {
         .selectAll()
         .where('id', '=', String(ledger.voucherDetailNo))
         .executeTakeFirst<Row>();
-      if (text(row?.purchaseInvoiceItem)) {
-        const head = await readReceipt(tx, voucher.id);
-        return arrivalParts(
-          tx,
-          row!,
-          amount,
-          await payableAccount(tx, String(head.supplier)),
-          await accountByNumber(tx, '151'),
-        );
+      const head = await readReceipt(tx, voucher.id);
+      // Charges typed on the receipt are paid from their own accounts; the rest is what the goods' entry says.
+      const shares = sharesOfRow(row);
+      const charged = shares.reduce((sum, one) => sum + one.amount, 0);
+      if (charged) {
+        const goods = roundTo(amount - charged, 9);
+        const payable = await payableAccount(tx, String(head.supplier));
+        const parts =
+          (await goodsParts(tx, voucher.id, row, goods)) ??
+          (goods
+            ? [{ account: payable, amount: goods, costCenter: null }]
+            : []);
+        return [
+          ...parts,
+          ...shares.map((one) => ({
+            account: one.account,
+            amount: one.amount,
+            costCenter: null,
+          })),
+        ];
       }
-      if (row?.surplusHandling !== 'unknown') return null;
-      const record = await readReceipt(tx, voucher.id);
-      const qty = ledgerQty(row);
-      const unknown = roundTo(
-        (amount * numberOf(row.surplusQty)) / (qty || 1),
-        precisionOf((await readCompany(tx)).defaultCurrency),
-      );
-      const owed = roundTo(amount - unknown, 9);
-      const payable = await payableAccount(tx, String(record.supplier));
-      return [
-        ...(owed ? [{ account: payable, amount: owed, costCenter: null }] : []),
-        {
-          account: await surplusAccount(tx),
-          amount: unknown,
-          costCenter: null,
-        },
-      ];
+      if (row && flag(head.isReturn)) {
+        const money = -numberOf(row.baseNetAmount);
+        const surplus = numberOf(row.returnSurplusAmount);
+        // The difference between what the goods leave the stock at and what the supplier takes back is a cost.
+        const gap = roundTo(
+          amount - money - surplus,
+          precisionOf((await readCompany(tx)).defaultCurrency),
+        );
+        return [
+          {
+            account: await payableAccount(tx, String(head.supplier)),
+            amount: money,
+            costCenter: null,
+          },
+          ...(surplus
+            ? [
+                {
+                  account: await surplusAccount(tx),
+                  amount: surplus,
+                  costCenter: null,
+                },
+              ]
+            : []),
+          ...(gap
+            ? [
+                {
+                  account: await costOfGoodsAccount(tx),
+                  amount: gap,
+                  costCenter: null,
+                },
+              ]
+            : []),
+        ];
+      }
+      return goodsParts(tx, voucher.id, row, amount);
     },
   };
+}
+
+/** The other side of one line's goods, when it is not the supplier's payable alone. */
+async function goodsParts(
+  tx: DatabaseConnection,
+  id: string,
+  row: Row | undefined,
+  amount: number,
+): Promise<
+  { account: string; amount: number; costCenter: string | null }[] | null
+> {
+  const record = await readReceipt(tx, id);
+  if (text(row?.purchaseInvoiceItem))
+    return arrivalParts(
+      tx,
+      row!,
+      amount,
+      await payableAccount(tx, String(record.supplier)),
+      await accountByNumber(tx, '151'),
+    );
+  if (row?.surplusHandling !== 'unknown') return null;
+  const qty = ledgerQty(row);
+  const unknown = roundTo(
+    (amount * numberOf(row.surplusQty)) / (qty || 1),
+    precisionOf((await readCompany(tx)).defaultCurrency),
+  );
+  const owed = roundTo(amount - unknown, 9);
+  const payable = await payableAccount(tx, String(record.supplier));
+  return [
+    ...(owed ? [{ account: payable, amount: owed, costCenter: null }] : []),
+    {
+      account: await surplusAccount(tx),
+      amount: unknown,
+      costCenter: null,
+    },
+  ];
 }
 
 /** The `accounting.build` of a receipt: the stock entries, with the supplier on the payable lines. */
@@ -1170,9 +1411,13 @@ export async function buildReceiptLines(
 ): Promise<PostingLine[]> {
   const tx = context.connection;
   const id = String(context.record.id);
-  const lines = await buildStockGl(tx, { type: 'purchaseReceipt', id });
-  if (!lines.length) return [];
   const record = await readReceipt(tx, id);
+  const isReturn = flag(record.isReturn);
+  const lines: readonly PostingLine[] =
+    isReturn && !(await readStockContext(tx)).company.perpetual
+      ? await periodicReturnLines(tx, record, await storedReceiptItems(tx, id))
+      : await buildStockGl(tx, { type: 'purchaseReceipt', id });
+  if (!lines.length) return [];
   const supplier = String(record.supplier);
   const payable = await payableAccount(tx, supplier);
   const currency = String(record.currency);
@@ -1184,11 +1429,15 @@ export async function buildReceiptLines(
     rows.map((row) => [
       String(row.id),
       {
-        amount: roundTo(
-          numberOf(row.netRate) * ledgerQty(row),
-          precisionOf(currency),
+        amount: Math.abs(
+          isReturn
+            ? numberOf(row.netAmount)
+            : roundTo(
+                numberOf(row.netRate) * ledgerQty(row),
+                precisionOf(currency),
+              ),
         ),
-        base: numberOf(row.baseNetAmount),
+        base: Math.abs(numberOf(row.baseNetAmount)),
       },
     ]),
   );
@@ -1201,7 +1450,9 @@ export async function buildReceiptLines(
   );
   const booked = lines.map((line) => {
     const invoice = invoiceOfRow.get(String(line.voucherDetailNo));
-    const base = line.debit || line.credit;
+    const debit = line.debit ?? 0;
+    const credit = line.credit ?? 0;
+    const base = Math.abs(debit || credit);
     const of = foreign.get(String(line.voucherDetailNo));
     const inForeign =
       currency === company || !of || !of.base
@@ -1209,8 +1460,8 @@ export async function buildReceiptLines(
         : roundTo((of.amount * base) / of.base, precisionOf(currency));
     return {
       account: line.account,
-      debit: line.debit,
-      credit: line.credit,
+      debit,
+      credit,
       voucherDetailNo: line.voucherDetailNo,
       costCenter: line.costCenter,
       ...(inForeign === undefined
@@ -1218,15 +1469,17 @@ export async function buildReceiptLines(
         : {
             transactionCurrency: currency,
             transactionExchangeRate: rate,
-            debitInTransactionCurrency: line.debit ? inForeign : 0,
-            creditInTransactionCurrency: line.credit ? inForeign : 0,
+            debitInTransactionCurrency: debit ? inForeign : 0,
+            creditInTransactionCurrency: credit ? inForeign : 0,
           }),
       ...(line.account === payable
         ? {
             partyType: 'supplier' as const,
             party: supplier,
             againstVoucherType: invoice ? 'purchaseInvoice' : 'purchaseReceipt',
-            againstVoucher: invoice ?? id,
+            // A return takes its money off the debt of the receipt it returns.
+            againstVoucher:
+              invoice ?? (isReturn ? String(record.returnAgainst) : id),
             // The invoice holds this debt in the payment ledger already.
             ...(invoice ? { only: 'gl' as const } : {}),
             // The debt is in the order's currency, also on a payable account kept in dong.
@@ -1234,8 +1487,8 @@ export async function buildReceiptLines(
               ? {}
               : {
                   accountCurrency: currency,
-                  debitInAccountCurrency: line.debit ? inForeign : 0,
-                  creditInAccountCurrency: line.credit ? inForeign : 0,
+                  debitInAccountCurrency: debit ? inForeign : 0,
+                  creditInAccountCurrency: credit ? inForeign : 0,
                 }),
           }
         : {}),
@@ -1248,5 +1501,22 @@ export async function buildReceiptLines(
     dateText(record.postingDate) ?? '',
     false,
   );
-  return [...booked, ...tax.flatMap((one) => one.lines)];
+  const exchange = isReturn ? numberOf(record.returnExchange) : 0;
+  return [
+    ...(await receiptChargeLines(tx, id, rows, booked)),
+    ...tax.flatMap((one) => one.lines),
+    ...(exchange
+      ? await returnExchangeLines(tx, {
+          exchange,
+          payable,
+          supplier,
+          currency,
+          against: {
+            type: 'purchaseReceipt',
+            id: String(record.returnAgainst),
+          },
+          accountCurrency: currency,
+        })
+      : []),
+  ];
 }

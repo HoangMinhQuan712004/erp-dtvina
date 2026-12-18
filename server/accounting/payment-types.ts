@@ -31,6 +31,9 @@ export const PAYMENT_REFERENCE_TYPES = [
   'journalEntry',
   'salesOrder',
   'purchaseOrder',
+  // Buying costs still owed (dot-4): on a receipt, or on a buying cost voucher.
+  'buyingCharge',
+  'landedCostVoucher',
 ] as const;
 export type PaymentReferenceType = (typeof PAYMENT_REFERENCE_TYPES)[number];
 
@@ -39,8 +42,19 @@ export const REFERENCE_TYPES_OF_PARTY: Readonly<
   Record<PaymentPartyType, readonly PaymentReferenceType[]>
 > = {
   customer: ['salesOrder', 'salesInvoice', 'journalEntry'],
-  supplier: ['purchaseOrder', 'purchaseInvoice', 'journalEntry'],
+  supplier: [
+    'purchaseOrder',
+    'purchaseInvoice',
+    'journalEntry',
+    'buyingCharge',
+    'landedCostVoucher',
+  ],
 };
+
+export const CHARGE_DEBT_TYPES = ['buyingCharge', 'landedCostVoucher'] as const;
+export type ChargeDebtType = (typeof CHARGE_DEBT_TYPES)[number];
+export const isChargeDebtType = (type: string): type is ChargeDebtType =>
+  (CHARGE_DEBT_TYPES as readonly string[]).includes(type);
 
 /** `charge_type` of the taxes of a payment (ERPNext's Advance Taxes and Charges list). */
 export const PAYMENT_CHARGE_TYPES = [

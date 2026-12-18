@@ -329,6 +329,17 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   billNo: str('billNo', 140, { searchable: true }),
   billDate: date('billDate'),
   returnAgainst: str('returnAgainst', 64),
+  // Returning goods to the supplier (dot-4 1.1 and 8.1).
+  returnDocumentNo: {
+    ...str('returnDocumentNo', 140, { searchable: true }),
+    noCopy: true,
+  },
+  collectedBy: { ...str('collectedBy', 140), noCopy: true },
+  adjustmentBy: choice('adjustmentBy', ['supplier', 'buyer']),
+  adjustmentReceivedDate: { ...date('adjustmentReceivedDate'), noCopy: true },
+  offsetAmount: { ...num('offsetAmount'), noCopy: true },
+  returnBooking: { ...txt('returnBooking'), noCopy: true },
+  returnLostVat: { ...num('returnLostVat'), noCopy: true },
   addressDisplay: txt('addressDisplay'),
   contactDisplay: txt('contactDisplay'),
   contactMobile: txt('contactMobile'),
@@ -417,6 +428,19 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   isSupplierAdjustment: { ...flag('isSupplierAdjustment'), noCopy: true },
   goodsCaptured: { ...flag('goodsCaptured'), noCopy: true },
   vatDirect: { ...flag('vatDirect'), noCopy: true },
+  // Bảng kê thu mua (dot-4 3.1): the kind, the facts of the seller taken on the day, the place and the two signers. The seller's
+  // identity number is the group `identity` (`purchasing/buying-list.ts`); `cashWarning` is the server's, never copied.
+  purchaseKind: choice('purchaseKind', ['invoice', 'buyingList'], {
+    default: 'invoice',
+  }),
+  sellerName: str('sellerName', 255),
+  sellerAddress: txt('sellerAddress'),
+  sellerIdNumber: str('sellerIdNumber', 32),
+  sellerPhone: str('sellerPhone', 32),
+  buyingPlace: cat('buyingPlace', 'buyingPlace'),
+  buyerName: str('buyerName', 255),
+  signerName: str('signerName', 255),
+  cashWarning: { ...flag('cashWarning', { filterable: true }), noCopy: true },
 };
 
 export const PURCHASE_ITEM_FIELDS: Readonly<
@@ -500,6 +524,11 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   awaitingQty: { ...num('awaitingQty'), noCopy: true },
   taxShares: { ...txt('taxShares'), noCopy: true },
   stockSpread: { ...txt('stockSpread'), noCopy: true },
+  returnAgainstItem: str('returnAgainstItem', 64),
+  returnReason: str('returnReason', 140),
+  returnShares: { ...txt('returnShares'), noCopy: true },
+  // Bảng kê thu mua: what is said of the line on the sheet (column 10 of 02/TNDN).
+  lineNote: str('lineNote', 255),
 };
 
 export const PURCHASE_TAX_FIELDS: Readonly<

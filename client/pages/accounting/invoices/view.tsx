@@ -44,6 +44,7 @@ import {
   nameBilledColumn,
   useInvoiceGoods,
 } from '../../purchasing/invoice/goods-model.js';
+import { DueNote } from '../../purchasing/invoice/list-marks.js';
 import {
   sourceName,
   usePaySources,
@@ -248,6 +249,11 @@ export function InvoiceView({
     'billDate',
     // Paid at once: the totals card already says how much ("Đã trả ngay").
     ...(values.isPaid === 'true' ? ['paidAmount'] : []),
+    // A purchase invoice lists what was filled, not the switches: the paid amount and the goods speak for themselves.
+    ...(kind.key === 'purchase' ? ['isPaid', 'updateStock'] : []),
+    ...(kind.key === 'purchase' && values.currency === COMPANY_CURRENCY
+      ? ['currency']
+      : []),
     // The rate is told once, as "1 USD = 25.000 VND", by the cell above.
     'conversionRate',
   ]);
@@ -273,12 +279,12 @@ export function InvoiceView({
       ? ([
           {
             key: 'billNo',
-            label: t(field('billNo')?.title ?? ''),
+            label: t('purchasingScreens.invoice.side.billNo'),
             value: text('billNo'),
           },
           {
             key: 'billDate',
-            label: t(field('billDate')?.title ?? ''),
+            label: t('purchasingScreens.invoice.side.billDate'),
             value: text('billDate'),
           },
         ] satisfies DocMetaItem[])
@@ -294,7 +300,12 @@ export function InvoiceView({
       : []),
     {
       key: 'postingDate',
-      label: t(field('postingDate')?.title ?? ''),
+      label:
+        kind.key === 'purchase'
+          ? t(
+              `purchasingScreens.invoice.side.${booksOff ? 'docDate' : 'postingDate'}`,
+            )
+          : t(field('postingDate')?.title ?? ''),
       value: [
         text('postingDate'),
         values.setPostingTime === 'true' ? values.postingTime : '',
@@ -302,6 +313,26 @@ export function InvoiceView({
         .filter(Boolean)
         .join(' '),
     },
+    // A buying list names its seller (address, identity number, phone) and the place it was bought at beside the date, and the two
+    // people who made and signed it with the rest (mock `bang-ke`).
+    ...(values.purchaseKind === 'buyingList'
+      ? (
+          [
+            'sellerAddress',
+            'sellerIdNumber',
+            'sellerPhone',
+            'buyingPlace',
+            'buyerName',
+            'signerName',
+          ] as const
+        ).flatMap((name): DocMetaItem[] => {
+          const found = field(name);
+          const value = text(name);
+          return found && value
+            ? [{ key: name, label: t(found.title), value }]
+            : [];
+        })
+      : []),
     ...(imported
       ? ([
           {
@@ -371,6 +402,10 @@ export function InvoiceView({
     'returnAgainst',
     'customs',
     'customsRate',
+    'sellerAddress',
+    'sellerIdNumber',
+    'sellerPhone',
+    'buyingPlace',
   ];
   // The receipts and orders the rows name stand among the facts, each a link to its page.
   const chain = (key: 'receipt' | 'order', path: string): DocMetaItem[] => {
@@ -406,8 +441,16 @@ export function InvoiceView({
     ...chain('receipt', '/purchasing/purchase-receipts'),
     ...chain('order', '/purchasing/purchase-orders'),
   ];
+  // Where the money of a purchase paid at once came from stands with the payment.
+  const paidFrom =
+    kind.key === 'purchase'
+      ? headMeta.filter((item) => item.key === 'paymentSource')
+      : [];
   const restHead = headMeta.filter(
-    (item) => !FACT_KEYS.includes(item.key) && item.key !== 'dueDate',
+    (item) =>
+      !FACT_KEYS.includes(item.key) &&
+      item.key !== 'dueDate' &&
+      !paidFrom.includes(item),
   );
 
   // ---- The item table: seven things a person compares; the rest opens under the row.
@@ -451,7 +494,16 @@ export function InvoiceView({
       1,
     );
   const chainColumns = goodsColumns(goods, t);
-  columns.splice(1, 0, ...chainColumns);
+  // What came and what did not stand after what the invoice says, as in the form.
+  const arrived = chainColumns.filter(
+    (column) => column.key === 'received' || column.key === 'missing',
+  );
+  columns.splice(2, 0, ...arrived);
+  columns.splice(
+    1,
+    0,
+    ...chainColumns.filter((column) => !arrived.includes(column)),
+  );
   nameBilledColumn(columns, chainColumns, t);
   const cellText = (
     table: 'items' | 'taxes' | 'paymentSchedule' | 'advances',
@@ -548,12 +600,25 @@ export function InvoiceView({
           cellText('items', row, 'itemName') ||
           cellText('items', row, 'itemCode')
         }
-        renderCell={(row, column) => {
+        renderCell={(row, column, _index, surface) => {
           const chain = goodsCell(goods, column.key, row.id, language, t);
-          if (chain !== undefined) return chain;
+          // On the row's first line, beside the arrow and the figures written as plain text.
+          if (chain !== undefined)
+            return surface === 'table' ? (
+              <div className='min-w-0 pt-1.5 leading-5 pointer-coarse:pt-3'>
+                {chain}
+              </div>
+            ) : (
+              chain
+            );
           if (column.key === 'item')
             return (
-              <span className='min-w-0 break-words'>
+              <span
+                className={cn(
+                  'min-w-0 break-words',
+                  surface === 'table' && 'pt-1.5 pointer-coarse:pt-3',
+                )}
+              >
                 {cellText('items', row, 'itemName') ||
                   cellText('items', row, 'itemCode')}
               </span>
@@ -639,6 +704,15 @@ export function InvoiceView({
   const paymentLines = view.lines.filter(
     (line) => !MONEY_KEYS.includes(line.key),
   );
+  // Nothing taken off a purchase invoice yet: its total and what is left are one figure.
+  const owesAll =
+    kind.key === 'purchase' &&
+    !paymentLines.length &&
+    view.outstanding === printed &&
+    printed !== 0;
+  // A bảng kê (list of goods bought from people with no invoice) has one figure: what is paid to the seller.
+  const isBuyingList =
+    kind.key === 'purchase' && values.purchaseKind === 'buyingList';
   const totalsCard = (
     <div id='doc-totals' data-slot='doc-totals'>
       <>
@@ -657,8 +731,22 @@ export function InvoiceView({
               }
             />
           ) : null}
+          {kind.key === 'purchase' &&
+          !isBuyingList &&
+          !view.lines.some((line) => line.key === 'total') ? (
+            <FigureRow
+              name='goods'
+              label={t('purchasingScreens.invoice.side.goods')}
+              value={inCurrency(money(amountOf(values.total)))}
+            />
+          ) : null}
           {view.lines
-            .filter((line) => MONEY_KEYS.includes(line.key))
+            .filter(
+              (line) =>
+                !isBuyingList &&
+                MONEY_KEYS.includes(line.key) &&
+                !(kind.key === 'purchase' && line.key === 'netTotal'),
+            )
             .map((line) => (
               <FigureRow
                 key={line.key}
@@ -668,24 +756,45 @@ export function InvoiceView({
                 tone={line.tone}
               />
             ))}
-          <FigureRow
-            big
-            name='grandTotal'
-            label={t(
-              imported
-                ? 'accountingInvoice.import.payable'
-                : `accountingInvoice.doc.totalHead.${view.head}`,
-            )}
-            value={inCurrency(money(printed))}
-          />
-          <p
-            data-slot='doc-totals-words'
-            className='text-[12px] leading-5 text-muted-foreground'
-          >
-            {t('doc.totals.words', {
-              words: moneyInWords(Math.abs(printed), values.currency || 'VND'),
-            })}
-          </p>
+          {isBuyingList ? (
+            <FigureRow
+              big
+              name='grandTotal'
+              label={t('purchasingScreens.invoice.buyingList.payTo')}
+              value={inCurrency(money(printed))}
+            />
+          ) : owesAll ? (
+            <FigureRow
+              big
+              name='outstanding'
+              label={t('purchasingScreens.invoice.side.owed')}
+              value={inCurrency(money(printed))}
+            />
+          ) : (
+            <FigureRow
+              big
+              name='grandTotal'
+              label={t(
+                imported
+                  ? 'accountingInvoice.import.payable'
+                  : `accountingInvoice.doc.totalHead.${view.head}`,
+              )}
+              value={inCurrency(money(printed))}
+            />
+          )}
+          {kind.key === 'purchase' ? null : (
+            <p
+              data-slot='doc-totals-words'
+              className='text-[12px] leading-5 text-muted-foreground'
+            >
+              {t('doc.totals.words', {
+                words: moneyInWords(
+                  Math.abs(printed),
+                  values.currency || 'VND',
+                ),
+              })}
+            </p>
+          )}
         </PropertyGroup>
       </>
       {imported ? (
@@ -709,6 +818,7 @@ export function InvoiceView({
         title={t('accountingInvoice.groupPaid')}
         empty={
           !paymentLines.length &&
+          !paidFrom.length &&
           view.outstanding === undefined &&
           !(dueDate && outstandingNow > 0)
         }
@@ -721,6 +831,11 @@ export function InvoiceView({
             value={inCurrency(money(shownValue(line)))}
             tone={line.tone}
           />
+        ))}
+        {paidFrom.map((item) => (
+          <ReadRow key={item.key} name={item.key} label={item.label}>
+            {item.value}
+          </ReadRow>
         ))}
         {view.progress === undefined ? null : (
           <div
@@ -742,25 +857,36 @@ export function InvoiceView({
             />
           </div>
         )}
-        {view.outstanding === undefined ? null : (
+        {view.outstanding === undefined || owesAll || isBuyingList ? null : (
           <FigureRow
             big
             name='outstanding'
-            label={t('accountingInvoice.totals.outstanding')}
+            label={t(
+              kind.key === 'purchase'
+                ? 'purchasingScreens.invoice.side.owed'
+                : 'accountingInvoice.totals.outstanding',
+            )}
             value={inCurrency(money(view.outstanding))}
           />
         )}
         {dueDate && outstandingNow > 0 ? (
           <ReadRow
             name='dueDate'
-            label={t(
-              field('dueDate')?.title ?? 'accountingInvoice.columns.dueDate',
-            )}
+            label={
+              kind.key === 'purchase'
+                ? t('purchasingScreens.invoice.side.dueDate')
+                : t(
+                    field('dueDate')?.title ??
+                      'accountingInvoice.columns.dueDate',
+                  )
+            }
           >
             <span className={cn(overdue && 'text-destructive')}>
               {text('dueDate')}
             </span>
-            {overdue ? (
+            {kind.key === 'purchase' ? (
+              <DueNote record={record} />
+            ) : overdue ? (
               <span className='block text-[12px] font-normal text-destructive'>
                 {t('accountingInvoice.overdueDays', { count: daysPast })}
               </span>
@@ -1036,7 +1162,16 @@ export function InvoiceView({
             (item.kind === 'extra' ? 'accounting' : 'other')) === group,
       )
       .map((item) => (
-        <AllowRow key={item.key} name={item.key} read={() => text(item.key)} />
+        <AllowRow
+          key={item.key}
+          name={item.key}
+          label={
+            kind.key === 'purchase' && item.key === 'costCenter'
+              ? t('purchasingScreens.invoice.side.costCenter')
+              : undefined
+          }
+          read={() => text(item.key)}
+        />
       ));
   const rowsOf = (items: readonly DocMetaItem[]): ReactNode =>
     items.map((item) => (
@@ -1068,11 +1203,14 @@ export function InvoiceView({
   ]);
   const moreItems = metaOf(places.more ?? [], taken);
   const contactItems = moreItems.filter((item) => CONTACT.has(item.key));
+  // A buying list's two people (who made it, who signs for the company) stand in their own "Người" group after the payment, as in
+  // the form, and both are always named: an empty signer reads "chưa có" instead of the row going missing.
+  const PEOPLE = new Set(['buyerName', 'signerName']);
   const otherItems = [
     ...restHead,
     ...moreItems.filter((item) => !CONTACT.has(item.key)),
     ...metaOf(places.hold ?? [], taken),
-  ];
+  ].filter((item) => !(isBuyingList && PEOPLE.has(item.key)));
   // Which advances are taken is how the invoice was built, not something a buyer reads afterwards.
   const ADVANCE_SWITCHES = new Set([
     'allocateAdvancesAutomatically',
@@ -1108,12 +1246,52 @@ export function InvoiceView({
       render={(items) => <>{rowsOf(items)}</>}
     />
   );
-  const accountingItems = [
+  const purchase = kind.key === 'purchase';
+  const booked = [
     ...metaOf(places.accounting ?? [], taken),
     ...metaOf(places.writeOff ?? [], taken),
-  ];
+  ].map((item) =>
+    purchase && item.key === 'creditTo'
+      ? { ...item, label: t('purchasingScreens.invoice.side.payable') }
+      : purchase && item.key === 'costCenter'
+        ? { ...item, label: t('purchasingScreens.invoice.side.costCenter') }
+        : item,
+  );
+  // A purchase invoice's remarks are no entry of the books: they stand with "Khác", also with Kế toán off.
+  const accountingItems = booked.filter(
+    (item) => !purchase || item.key !== 'remarks',
+  );
+  const remarksItems = booked.filter(
+    (item) => purchase && item.key === 'remarks',
+  );
   const printItems = metaOf(places.print ?? [], taken);
-  const accountingAllow = allowRows('accounting');
+  // An account for a write-off or a cash payment that there is none of is not asked for.
+  const idle = new Set(
+    purchase
+      ? [
+          ...(Number(values.writeOffAmount) ? [] : ['writeOffAccount']),
+          ...(values.isPaid === 'true' ? [] : ['cashBankAccount']),
+        ]
+      : [],
+  );
+  // On a purchase invoice the column lists what was filled: no empty "Chọn…" box (`sua-mh2d-1.md` A), except the cost
+  // centre, the project and the dimensions, which ERPNext lets a person fill after approval.
+  const fillable = new Set(
+    allow?.canUpdate
+      ? (allow.spec.head ?? [])
+          .filter((item) => item.kind === 'extra' || item.key === 'costCenter')
+          .map((item) => item.key)
+      : [],
+  );
+  const filled = (name: string): boolean =>
+    Boolean(values[name]) && values[name] !== 'false';
+  const shownRows = (rows: ReactElement[]): ReactElement[] =>
+    rows.filter(
+      (row) =>
+        !idle.has(String(row.key)) &&
+        (!purchase || filled(String(row.key)) || fillable.has(String(row.key))),
+    );
+  const accountingAllow = shownRows(allowRows('accounting'));
   const groups = (
     <>
       <PropertyGroup
@@ -1125,10 +1303,11 @@ export function InvoiceView({
       <PropertyGroup
         title={t('accountingInvoice.accountingTitle')}
         empty={
-          !accountingItems.length &&
-          !accountingAllow.length &&
-          !draft.values.project &&
-          !imported
+          (purchase && booksOff) ||
+          (!accountingItems.length &&
+            !accountingAllow.length &&
+            !draft.values.project &&
+            !imported)
         }
       >
         {imported ? (
@@ -1144,17 +1323,22 @@ export function InvoiceView({
       </PropertyGroup>
       <PropertyGroup
         title={t('accountingInvoice.printTitle')}
-        rare
+        rare={!purchase}
         empty={!printItems.length}
       >
         {rowsOf(printItems)}
       </PropertyGroup>
       <PropertyGroup
         title={t('accountingInvoice.groupOther')}
-        empty={!otherItems.length && !allow}
+        empty={
+          !otherItems.length &&
+          !remarksItems.length &&
+          (purchase ? !shownRows(allowRows('other')).length : !allow)
+        }
       >
         {rowsOf(otherItems)}
-        {allowRows('other')}
+        {rowsOf(remarksItems)}
+        {shownRows(allowRows('other'))}
       </PropertyGroup>
       <PropertyGroup
         title={t('accountingInvoice.groupContact')}

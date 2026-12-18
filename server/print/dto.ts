@@ -8,6 +8,7 @@ import { INVOICE_TYPES } from './invoice-print.js';
 import { dateParts, dateTimeText, numberText, wordsText } from './format.js';
 import type { PrintLanguage } from './language.js';
 import { sheetWord } from './sheet-words.js';
+import { buyingListTags } from './buying-list-print.js';
 import { STOCK_PRINT_TYPES, stockTags } from './stock-print.js';
 
 /**
@@ -67,7 +68,8 @@ function shape(
     case 'text': {
       if (field.ref === 'user' || field.ref === 'unit') {
         const id = text(value);
-        const names = field.ref === 'user' ? source.refs.users : source.refs.units;
+        const names =
+          field.ref === 'user' ? source.refs.users : source.refs.units;
         out[name] = { id, name: id ? (names[id] ?? '') : '' };
       } else out[name] = text(value);
       return;
@@ -80,14 +82,21 @@ function shape(
           : Number(value);
       out[name] = number;
       const digits = field.digits?.[1] ?? 4;
-      out[`${name}Text`] = numberText(number, field.type === 'integer' ? 0 : digits);
-      if (field.type === 'decimal') out[`${name}Words`] = wordsText(number, currency, source.language);
+      out[`${name}Text`] = numberText(
+        number,
+        field.type === 'integer' ? 0 : digits,
+      );
+      if (field.type === 'decimal')
+        out[`${name}Words`] = wordsText(number, currency, source.language);
       return;
     }
     case 'boolean': {
       const flag = value === true || value === 1 || value === '1';
       out[name] = flag;
-      out[`${name}Text`] = sheetWord(source.language ?? 'vi-VN', flag ? 'yes' : 'no');
+      out[`${name}Text`] = sheetWord(
+        source.language ?? 'vi-VN',
+        flag ? 'yes' : 'no',
+      );
       return;
     }
     case 'date': {
@@ -109,7 +118,10 @@ function shape(
         ? source.refs.catalogs[field.catalog ?? '']?.[id]
         : undefined;
       const code = found?.number ?? found?.code ?? '';
-      const label = [code, found?.name ?? ''].filter(Boolean).join(' ');
+      // A unit or warehouse whose code is its name is written once.
+      const label = [...new Set([code, found?.name ?? ''])]
+        .filter(Boolean)
+        .join(' ');
       out[name] = {
         id,
         code: text(code),
@@ -156,11 +168,21 @@ export function documentData(source: PrintSource): Record<string, unknown> {
   data.number = text(record.number);
   data.referenceNo = text(record.referenceNo);
   const status = text(record.status);
-  data.status = { value: status, label: source.labels.status?.[status] ?? status };
+  const completed =
+    status === 'completed' && type.completedBy
+      ? source.labels.completed?.[text(record[type.completedBy.field])]
+      : undefined;
+  data.status = {
+    value: status,
+    label: completed ?? source.labels.status?.[status] ?? status,
+  };
   const created = dateParts(record.createdAt);
   data.createdAt = created?.text ?? '';
   const owner = text(record.ownerId);
-  data.owner = { id: owner, name: owner ? (source.refs.users[owner] ?? '') : '' };
+  data.owner = {
+    id: owner,
+    name: owner ? (source.refs.users[owner] ?? '') : '',
+  };
   const unit = text(record.unitId);
   data.unit = { id: unit, name: unit ? (source.refs.units[unit] ?? '') : '' };
   data.typeTitle = source.labels.$type?.title ?? type.key;
@@ -243,7 +265,12 @@ function tagsOf(
       case 'decimal':
         add(name, 'number', title, '1250000');
         add(`${name}Text`, 'text', title, '1.250.000');
-        add(`${name}Words`, 'text', title, 'Một triệu hai trăm năm mươi nghìn đồng chẵn');
+        add(
+          `${name}Words`,
+          'text',
+          title,
+          'Một triệu hai trăm năm mươi nghìn đồng chẵn',
+        );
         break;
       case 'boolean':
         add(name, 'boolean', title, 'true');
@@ -276,22 +303,82 @@ function tagsOf(
 export function documentTags(type: DocumentType): TagInfo[] {
   const header = tagsOf(type.fields, (name) => name);
   const standard: TagInfo[] = [
-    { tag: '{d.number}', kind: 'text', titleKey: null, example: 'PT-2026-00012' },
-    { tag: '{d.referenceNo}', kind: 'text', titleKey: null, example: 'HĐ-0345' },
-    { tag: '{d.status.label}', kind: 'choice', titleKey: null, example: 'Đã duyệt' },
-    { tag: '{d.createdAt}', kind: 'date', titleKey: null, example: '29/11/2026' },
-    { tag: '{d.owner.name}', kind: 'text', titleKey: null, example: 'Nguyễn Văn An' },
-    { tag: '{d.unit.name}', kind: 'text', titleKey: null, example: 'Phòng Kế toán' },
-    { tag: '{d.typeTitle}', kind: 'text', titleKey: null, example: 'Phiếu thanh toán' },
+    {
+      tag: '{d.number}',
+      kind: 'text',
+      titleKey: null,
+      example: 'PT-2026-00012',
+    },
+    {
+      tag: '{d.referenceNo}',
+      kind: 'text',
+      titleKey: null,
+      example: 'HĐ-0345',
+    },
+    {
+      tag: '{d.status.label}',
+      kind: 'choice',
+      titleKey: null,
+      example: 'Đã duyệt',
+    },
+    {
+      tag: '{d.createdAt}',
+      kind: 'date',
+      titleKey: null,
+      example: '29/11/2026',
+    },
+    {
+      tag: '{d.owner.name}',
+      kind: 'text',
+      titleKey: null,
+      example: 'Nguyễn Văn An',
+    },
+    {
+      tag: '{d.unit.name}',
+      kind: 'text',
+      titleKey: null,
+      example: 'Phòng Kế toán',
+    },
+    {
+      tag: '{d.typeTitle}',
+      kind: 'text',
+      titleKey: null,
+      example: 'Phiếu thanh toán',
+    },
   ];
   // An invoice's print also reads its letter head, its print heading as the title, its terms (`invoice-print.ts`).
   const invoice: TagInfo[] = INVOICE_TYPES.has(type.key)
     ? [
-        { tag: '{d.invoiceTitle}', kind: 'text', titleKey: null, example: 'HOÁ ĐƠN BÁN HÀNG' },
-        { tag: '{d.termsText}', kind: 'text', titleKey: null, example: 'Thanh toán trong 30 ngày.' },
-        { tag: '{d.letterHeadHeader}', kind: 'text', titleKey: null, example: 'Công ty TNHH Ánh Dương' },
-        { tag: '{d.letterHeadFooter}', kind: 'text', titleKey: null, example: 'Cảm ơn quý khách' },
-        { tag: '{d.letterHeadFooterImage}', kind: 'text', titleKey: null, example: '' },
+        {
+          tag: '{d.invoiceTitle}',
+          kind: 'text',
+          titleKey: null,
+          example: 'HOÁ ĐƠN BÁN HÀNG',
+        },
+        {
+          tag: '{d.termsText}',
+          kind: 'text',
+          titleKey: null,
+          example: 'Thanh toán trong 30 ngày.',
+        },
+        {
+          tag: '{d.letterHeadHeader}',
+          kind: 'text',
+          titleKey: null,
+          example: 'Công ty TNHH Ánh Dương',
+        },
+        {
+          tag: '{d.letterHeadFooter}',
+          kind: 'text',
+          titleKey: null,
+          example: 'Cảm ơn quý khách',
+        },
+        {
+          tag: '{d.letterHeadFooterImage}',
+          kind: 'text',
+          titleKey: null,
+          example: '',
+        },
       ]
     : [];
   const lines = type.lines.flatMap((line) => [
@@ -305,8 +392,12 @@ export function documentTags(type: DocumentType): TagInfo[] {
     ...tagsOf(line.fields, (name) => `${line.key}[i].${name}`, line.key),
   ]);
   // A stock voucher's print reads the figures of its forms under `vt` (stock-print.ts).
-  const stock: TagInfo[] = STOCK_PRINT_TYPES.has(type.key)
-    ? [...stockTags(type.key)]
-    : [];
-  return [...standard, ...invoice, ...stock, ...header, ...lines];
+  const stock: TagInfo[] =
+    STOCK_PRINT_TYPES.has(type.key) || type.key === 'purchaseInvoice'
+      ? [...stockTags(type.key)]
+      : [];
+  // A buying list's print reads `d.bl` (buying-list-print.ts).
+  const sheet: TagInfo[] =
+    type.key === 'purchaseInvoice' ? [...buyingListTags()] : [];
+  return [...standard, ...invoice, ...stock, ...sheet, ...header, ...lines];
 }

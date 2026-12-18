@@ -42,15 +42,21 @@ export const errors = {
     'Another shift factor is the default. Remove its default mark first.',
   ACCOUNTING_ASSET_ITEM_MISSING: 'The item no longer exists.',
   ACCOUNTING_ASSET_ITEM_DISABLED: 'The item has been disabled.',
-  ACCOUNTING_ASSET_ITEM_NOT_FIXED: 'The item of an asset card must be a fixed asset item.',
-  ACCOUNTING_ASSET_ITEM_STOCK: 'The item of an asset card must be a non-stock item.',
+  ACCOUNTING_ASSET_ITEM_NOT_FIXED:
+    'The item of an asset card must be a fixed asset item.',
+  ACCOUNTING_ASSET_ITEM_STOCK:
+    'The item of an asset card must be a non-stock item.',
   ACCOUNTING_ASSET_CATEGORY_MISSING: 'The item has no asset category.',
-  ACCOUNTING_ASSET_NON_DEPRECIABLE: 'This asset category is non-depreciable. Turn off depreciation or choose another category.',
+  ACCOUNTING_ASSET_NON_DEPRECIABLE:
+    'This asset category is non-depreciable. Turn off depreciation or choose another category.',
   ACCOUNTING_ASSET_NET_AMOUNT_REQUIRED: 'Enter the net purchase amount.',
-  ACCOUNTING_ASSET_NET_AMOUNT_PURCHASE: 'The net purchase amount must equal the purchase amount of one single asset.',
-  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_REQUIRED: 'This category books capital work in progress, so the card must come from a purchase receipt or purchase invoice.',
+  ACCOUNTING_ASSET_NET_AMOUNT_PURCHASE:
+    'The net purchase amount must equal the purchase amount of one single asset.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_REQUIRED:
+    'This category books capital work in progress, so the card must come from a purchase receipt or purchase invoice.',
   ACCOUNTING_ASSET_AVAILABLE_DATE_REQUIRED: 'Enter the available-for-use date.',
-  ACCOUNTING_ASSET_AVAILABLE_BEFORE_PURCHASE: 'The available-for-use date cannot be before the purchase date.',
+  ACCOUNTING_ASSET_AVAILABLE_BEFORE_PURCHASE:
+    'The available-for-use date cannot be before the purchase date.',
   ACCOUNTING_ASSET_FINANCE_BOOKS_REQUIRED: 'Enter the depreciation details.',
   ACCOUNTING_ASSET_FULLY_DEPRECIATED_CALC:
     'Depreciation cannot be calculated for a fully depreciated asset.',
@@ -95,12 +101,18 @@ export const errors = {
   ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE:
     'The asset is not approved, is sold, scrapped or capitalized, or is picked twice, so it cannot be moved.',
   ACCOUNTING_ASSET_MOVEMENT_TARGET_LOCATION: 'Pick the target location.',
-  ACCOUNTING_ASSET_MOVEMENT_SOURCE_LOCATION_WRONG: 'The asset is not at the source location picked.',
-  ACCOUNTING_ASSET_MOVEMENT_FROM_EMPLOYEE: 'Pick the person who holds the asset.',
-  ACCOUNTING_ASSET_MOVEMENT_FROM_EMPLOYEE_WRONG: 'This person does not hold the asset.',
-  ACCOUNTING_ASSET_MOVEMENT_TO_EMPLOYEE: 'Pick the person who receives the asset.',
-  ACCOUNTING_ASSET_MOVEMENT_SAME_LOCATION: 'The source and target locations cannot be the same.',
-  ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE: 'The movement date cannot be earlier than the previous movement.',
+  ACCOUNTING_ASSET_MOVEMENT_SOURCE_LOCATION_WRONG:
+    'The asset is not at the source location picked.',
+  ACCOUNTING_ASSET_MOVEMENT_FROM_EMPLOYEE:
+    'Pick the person who holds the asset.',
+  ACCOUNTING_ASSET_MOVEMENT_FROM_EMPLOYEE_WRONG:
+    'This person does not hold the asset.',
+  ACCOUNTING_ASSET_MOVEMENT_TO_EMPLOYEE:
+    'Pick the person who receives the asset.',
+  ACCOUNTING_ASSET_MOVEMENT_SAME_LOCATION:
+    'The source and target locations cannot be the same.',
+  ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE:
+    'The movement date cannot be earlier than the previous movement.',
   ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: 'Add the assets to move.',
   ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY:
     'The asset already has opening booked depreciations; the depreciation start date must be at least that many periods after the available for use date. Correct the dates.',
@@ -173,7 +185,8 @@ export const errors = {
   ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED:
     'A return of an asset sale must name the original invoice.',
   ACCOUNTING_ASSET_SALE_NOT_APPROVED: 'The asset sold must be submitted.',
-  ACCOUNTING_ASSET_SALE_STATUS: 'The asset cannot be sold in its current status.',
+  ACCOUNTING_ASSET_SALE_STATUS:
+    'The asset cannot be sold in its current status.',
   ACCOUNTING_ASSET_SALE_ALREADY_SOLD: 'This asset is already sold.',
   ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION:
     'The sale date cannot be before the last depreciation entry.',
@@ -200,35 +213,63 @@ export const errors = {
   ACCOUNTING_ASSET_SPLIT_QTY:
     'The split quantity must be above 0 and below the quantity of the asset.',
   ACCOUNTING_ASSET_NOT_FOUND: 'The asset does not exist.',
-  ACCOUNTING_ASSET_ADJUST_NOT_APPROVED: 'The asset must be submitted before its value is adjusted.',
-  ACCOUNTING_ASSET_ADJUST_DISPOSED: 'The asset is sold, scrapped or capitalized, so its value cannot be adjusted.',
-  ACCOUNTING_ASSET_ADJUST_BEFORE_PURCHASE: 'The adjustment date cannot be before the purchase date of the asset.',
-  ACCOUNTING_ASSET_ADJUST_BEFORE_DEPRECIATION: 'The adjustment date cannot be before the last depreciation entry.',
+  ACCOUNTING_ASSET_ADJUST_NOT_APPROVED:
+    'The asset must be submitted before its value is adjusted.',
+  ACCOUNTING_ASSET_ADJUST_DISPOSED:
+    'The asset is sold, scrapped or capitalized, so its value cannot be adjusted.',
+  ACCOUNTING_ASSET_ADJUST_BEFORE_PURCHASE:
+    'The adjustment date cannot be before the purchase date of the asset.',
+  ACCOUNTING_ASSET_ADJUST_BEFORE_DEPRECIATION:
+    'The adjustment date cannot be before the last depreciation entry.',
   ACCOUNTING_ASSET_ADJUST_NEGATIVE: 'The new asset value cannot be negative.',
-  ACCOUNTING_ASSET_ADJUST_BOOK_NOT_ON_ASSET: 'The finance book is not set on the asset.',
-  ACCOUNTING_ASSET_ADJUST_BOOK_REQUIRED: 'Select a finance book, as the asset has named finance books.',
-  ACCOUNTING_ASSET_ADJUST_NO_DIFFERENCE: 'The new asset value is the same as the current asset value.',
-  ACCOUNTING_ASSET_ADJUST_ACCOUNT: 'The difference account must be an existing ledger account.',
-  ACCOUNTING_ASSET_ADJUST_SPLIT_AFTER: 'The asset was split after this adjustment, so it cannot be cancelled. Adjust the value of each asset instead.',
-  ACCOUNTING_ASSET_REPAIR_STATUS: 'The asset is sold, scrapped or capitalized, so it cannot be repaired.',
-  ACCOUNTING_ASSET_REPAIR_COMPLETION_REQUIRED: 'Completion date is mandatory for a completed asset repair.',
-  ACCOUNTING_ASSET_REPAIR_DATES: 'The completion date cannot be before the failure date.',
-  ACCOUNTING_ASSET_REPAIR_BEFORE_AVAILABLE: 'The failure date cannot be before the available-for-use date of the asset.',
-  ACCOUNTING_ASSET_REPAIR_DUPLICATE: 'The same purchase invoice and expense account appear in more than one row.',
-  ACCOUNTING_ASSET_REPAIR_INVOICE_NOT_APPROVED: 'The purchase invoice must be submitted.',
-  ACCOUNTING_ASSET_REPAIR_EXPENSE_ACCOUNT: 'The expense account is not an expense account of a non-stock row of the purchase invoice.',
-  ACCOUNTING_ASSET_REPAIR_EXCEEDS: 'The repair cost exceeds the amount of the purchase invoice that no other repair has taken.',
-  ACCOUNTING_ASSET_REPAIR_NOT_COMPLETED: 'Only an asset repair with repair status Completed can be submitted.',
-  ACCOUNTING_ASSET_CAP_TARGET_TYPE: 'The target asset must be a composite asset.',
-  ACCOUNTING_ASSET_CAP_TARGET_STATE: 'The target asset must be a draft that is not sold, scrapped or capitalized.',
-  ACCOUNTING_ASSET_CAP_CONSUMED_STATE: 'A consumed asset must be submitted and not sold, scrapped or capitalized.',
-  ACCOUNTING_ASSET_CAP_CONSUMED_TARGET: 'A consumed asset cannot be the target asset.',
-  ACCOUNTING_ASSET_CAP_CONSUMED_DUPLICATE: 'A consumed asset is added more than once.',
-  ACCOUNTING_ASSET_CAP_CONSUMED_BEFORE_DEPRECIATION: 'A consumed asset cannot be capitalized before its last depreciation entry.',
-  ACCOUNTING_ASSET_CAP_SERVICE_ITEM: 'A service row needs a service item that is neither kept in stock nor a fixed asset.',
-  ACCOUNTING_ASSET_CAP_SERVICE_AMOUNT: 'The quantity and the rate of a service row must be above zero.',
-  ACCOUNTING_ASSET_CAP_SOURCE_REQUIRED: 'Consumed asset items or service items are mandatory for a capitalization.',
-  ACCOUNTING_ASSET_CAP_TARGET_ACTIVE: 'The target asset already has an approved capitalization that is not cancelled.',
+  ACCOUNTING_ASSET_ADJUST_BOOK_NOT_ON_ASSET:
+    'The finance book is not set on the asset.',
+  ACCOUNTING_ASSET_ADJUST_BOOK_REQUIRED:
+    'Select a finance book, as the asset has named finance books.',
+  ACCOUNTING_ASSET_ADJUST_NO_DIFFERENCE:
+    'The new asset value is the same as the current asset value.',
+  ACCOUNTING_ASSET_ADJUST_ACCOUNT:
+    'The difference account must be an existing ledger account.',
+  ACCOUNTING_ASSET_ADJUST_SPLIT_AFTER:
+    'The asset was split after this adjustment, so it cannot be cancelled. Adjust the value of each asset instead.',
+  ACCOUNTING_ASSET_REPAIR_STATUS:
+    'The asset is sold, scrapped or capitalized, so it cannot be repaired.',
+  ACCOUNTING_ASSET_REPAIR_COMPLETION_REQUIRED:
+    'Completion date is mandatory for a completed asset repair.',
+  ACCOUNTING_ASSET_REPAIR_DATES:
+    'The completion date cannot be before the failure date.',
+  ACCOUNTING_ASSET_REPAIR_BEFORE_AVAILABLE:
+    'The failure date cannot be before the available-for-use date of the asset.',
+  ACCOUNTING_ASSET_REPAIR_DUPLICATE:
+    'The same purchase invoice and expense account appear in more than one row.',
+  ACCOUNTING_ASSET_REPAIR_INVOICE_NOT_APPROVED:
+    'The purchase invoice must be submitted.',
+  ACCOUNTING_ASSET_REPAIR_EXPENSE_ACCOUNT:
+    'The expense account is not an expense account of a non-stock row of the purchase invoice.',
+  ACCOUNTING_ASSET_REPAIR_EXCEEDS:
+    'The repair cost exceeds the amount of the purchase invoice that no other repair has taken.',
+  ACCOUNTING_ASSET_REPAIR_NOT_COMPLETED:
+    'Only an asset repair with repair status Completed can be submitted.',
+  ACCOUNTING_ASSET_CAP_TARGET_TYPE:
+    'The target asset must be a composite asset.',
+  ACCOUNTING_ASSET_CAP_TARGET_STATE:
+    'The target asset must be a draft that is not sold, scrapped or capitalized.',
+  ACCOUNTING_ASSET_CAP_CONSUMED_STATE:
+    'A consumed asset must be submitted and not sold, scrapped or capitalized.',
+  ACCOUNTING_ASSET_CAP_CONSUMED_TARGET:
+    'A consumed asset cannot be the target asset.',
+  ACCOUNTING_ASSET_CAP_CONSUMED_DUPLICATE:
+    'A consumed asset is added more than once.',
+  ACCOUNTING_ASSET_CAP_CONSUMED_BEFORE_DEPRECIATION:
+    'A consumed asset cannot be capitalized before its last depreciation entry.',
+  ACCOUNTING_ASSET_CAP_SERVICE_ITEM:
+    'A service row needs a service item that is neither kept in stock nor a fixed asset.',
+  ACCOUNTING_ASSET_CAP_SERVICE_AMOUNT:
+    'The quantity and the rate of a service row must be above zero.',
+  ACCOUNTING_ASSET_CAP_SOURCE_REQUIRED:
+    'Consumed asset items or service items are mandatory for a capitalization.',
+  ACCOUNTING_ASSET_CAP_TARGET_ACTIVE:
+    'The target asset already has an approved capitalization that is not cancelled.',
 };
 
 /** Names of catalog types (`catalogs.types`). */
@@ -329,7 +370,8 @@ export const asset = {
     valueAdjustmentAmount: 'Value adjustment amount',
     valueAfterDepreciation: 'Value after depreciation',
     openingAccumulatedDepreciation: 'Opening accumulated depreciation',
-    openingNumberOfBookedDepreciations: 'Opening number of booked depreciations',
+    openingNumberOfBookedDepreciations:
+      'Opening number of booked depreciations',
     depreciationMethod: 'Depreciation method',
     totalNumberOfDepreciations: 'Total number of depreciations',
     frequencyOfDepreciation: 'Months between two depreciations',
@@ -516,8 +558,10 @@ export const assetCapitalization = {
 export const notices = {
   depreciationFailed: {
     name: 'Depreciation entry failed',
-    trigger: 'The depreciation job could not book some asset rows, or they fall in a closed or frozen period',
-    recipients: 'The people who hold the role in Accounts Settings (the person of the company when none does)',
+    trigger:
+      'The depreciation job could not book some asset rows, or they fall in a closed or frozen period',
+    recipients:
+      'The people who hold the role in Accounts Settings (the person of the company when none does)',
     rule: 'Inbox, and email when the person has an address. A failed row is tried again by the next run; a row in a closed period is booked once the period is open.',
     title: 'Depreciation could not be booked for {{count}} asset rows',
     body: 'The depreciation job of {{date}} left {{count}} rows unbooked on the assets {{assets}}:\n{{errors}}',

@@ -115,8 +115,8 @@ const TaskParams = z.object({ id: z.string().min(1).max(64) }).strict();
 const locale = z.enum(['vi-VN', 'en-US', 'zh-CN']).optional();
 const Titles = z
   .record(z.string().max(120), z.string().max(200))
-  .refine((value) => Object.keys(value).length <= 300, {
-    message: 'At most 300 titles.',
+  .refine((value) => Object.keys(value).length <= 1500, {
+    message: 'At most 1 500 titles (fields, then the words of each choice).',
   });
 
 const ExportInput = z

@@ -133,13 +133,15 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
       return new Set(found.items.map((item) => String(item.id)));
     }
     async function visibility(context: Context): Promise<Visible> {
-      const [invoice, receipt] = await Promise.all([
+      const [invoice, receipt, costs] = await Promise.all([
         visibleOf(context, 'purchaseInvoice'),
         visibleOf(context, 'purchaseReceipt'),
+        visibleOf(context, 'landedCostVoucher'),
       ]);
       return {
         purchaseInvoice: invoice === false ? new Set() : invoice,
         purchaseReceipt: receipt === false ? new Set() : receipt,
+        landedCostVoucher: costs === false ? new Set() : costs,
       };
     }
     async function seesPrice(context: Context, key: string): Promise<boolean> {
@@ -460,6 +462,7 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
               debt: roundTo(totals.debt, places),
               unbilled: prices ? roundTo(totals.unbilled, places) : null,
               prepaid: roundTo(totals.prepaid, places),
+              returned: roundTo(totals.returned, places),
               net: prices
                 ? roundTo(
                     totals.debt + totals.unbilled - totals.prepaid,
@@ -617,6 +620,9 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
         const currency = (await readCompany(connection())).defaultCurrency;
         const invoiceScope = await visibleOf(context, 'purchaseInvoice');
         const receiptScope = await visibleOf(context, 'purchaseReceipt');
+        const closed = await app.container
+          .resolve(featuresServiceToken)
+          .closed();
         const attention = await homeAttention(connection(), {
           today: todayOf(),
           companyCurrency: currency,
@@ -626,18 +632,21 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
                 invoiceScope === false ? new Set() : invoiceScope,
               purchaseReceipt:
                 receiptScope === false ? new Set() : receiptScope,
+              // What needs attention lists invoices and goods, not costs.
+              landedCostVoucher: new Set(),
             },
             orders: await visibleOf(context, 'purchaseOrder'),
             invoices: invoiceScope !== false,
             receipts: receiptScope !== false,
             orderPrices: await seesPrice(context, 'purchaseOrder'),
             receiptPrices: await seesPrice(context, 'purchaseReceipt'),
+            returns:
+              !closed.has('purchaseReturns') &&
+              (await seesPrice(context, 'purchaseInvoice')),
           },
         });
         // Its own field: null while "Yêu cầu vật tư" is off (the type is then closed) or nothing waits.
-        const requestScope = (
-          await app.container.resolve(featuresServiceToken).closed()
-        ).has('materialRequests')
+        const requestScope = closed.has('materialRequests')
           ? false
           : await visibleOf(context, 'materialRequest');
         return context.json({

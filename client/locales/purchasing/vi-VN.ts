@@ -3,7 +3,7 @@ export const purchasing = {
   permissions: {
     section: 'Mua hàng',
     settings: 'Thiết lập mua hàng',
-    reports: 'Công nợ phải trả',
+    reports: 'Báo cáo mua hàng và công nợ phải trả',
     reconciliation: 'Đối trừ nhà cung cấp',
     actions: {
       view: 'Xem',

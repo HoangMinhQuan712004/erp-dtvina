@@ -140,7 +140,8 @@ describe('the form of every catalog', () => {
     warehouse: 14,
     customerGroup: 6,
     territory: 4,
-    item: 22,
+    // Buying round 3 added the lead time in days: 22 -> 23.
+    item: 23,
     priceList: 2,
     // B12 added the tax category to the customer and supplier forms.
     // The catalog masters (2026-12-01) added the industry, the language and the market segment.
@@ -149,7 +150,8 @@ describe('the form of every catalog', () => {
     supplierGroup: 5,
     // The country and the language (supplier.json) came with the catalog masters (2026-12-01).
     // relatedParty was added to the supplier too in 06527327: 18 -> 19.
-    supplier: 19,
+    // Buying round 3 added the contact (person, phone, email, address) and the ID number of an individual: 19 -> 24.
+    supplier: 24,
     paymentTerm: 12,
     paymentTermsTemplate: 3,
     // B17 added the account's currency.

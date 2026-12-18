@@ -27,7 +27,8 @@ export const errors = {
   ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE: '仓库不存在。',
   ACCOUNTING_STOCK_METHOD_INVALID: '按当前会计制度，该物料不得使用此计价方法。',
   ACCOUNTING_STOCK_METHOD_UNSUPPORTED: '暂不支持此计价方法。',
-  ACCOUNTING_STOCK_METHOD_LOCKED: '已有库存分录的物料不能更改计价方法。',
+  ACCOUNTING_STOCK_METHOD_LOCKED:
+    '已有库存数据，无法更改。',
   ACCOUNTING_STOCK_ITEM_LOCKED: '已有库存分录的物料不能更改此字段。',
   ACCOUNTING_STOCK_REPOST_PENDING: '正在重新计价；完成后再试。',
   ACCOUNTING_STOCK_CLOSING_DATE: '结账日期无效。',
@@ -46,9 +47,6 @@ export const errors = {
   ACCOUNTING_STOCK_PERIOD_RATE: '无法计算期间价格。',
   ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
     '仅对采用永续盘存制的企业做期末结价。',
-  ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: '方法变更无效。',
-  ACCOUNTING_STOCK_METHOD_CHANGE_USED:
-    '该日起已有库存单据，不能从该日变更方法。',
   ACCOUNTING_STOCK_ENTRY_TYPE: '缺少库存单类型或该类型不适用。',
   ACCOUNTING_STOCK_ENTRY_WAREHOUSE:
     '行的仓库与单据用途不符：入库只有目标仓，出库只有来源仓，调拨两者都要。',
@@ -99,7 +97,6 @@ export const permissions = {
   stockValuationPeriods: '期末结价',
   stockRetailMargins: '零售毛利率',
   stockStandardCosts: '标准成本和计划价',
-  stockMethodChange: '变更计价方法',
 };
 
 export const catalogFields = {

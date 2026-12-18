@@ -36,7 +36,6 @@ import {
   onRepostQueued,
   stockLedgerServiceToken,
 } from '../stock/ledger.js';
-import { StockMethodChangeService } from '../stock/method-change.js';
 import { StockPeriodService } from '../stock/period.js';
 import {
   registerClosingStep,
@@ -48,7 +47,6 @@ import {
 import { StockRatesService } from '../stock/rates.js';
 import { RepostService } from '../stock/repost.js';
 import {
-  stockMethodChangeServiceToken,
   stockPeriodClosingServiceToken,
   stockPeriodServiceToken,
   stockRatesServiceToken,
@@ -95,11 +93,6 @@ export const STOCK_SETTINGS = [
     actions: ['read', 'create', 'update', 'delete'],
   },
   {
-    id: 'stock.methodChange',
-    title: 'stockMethodChange',
-    actions: ['read', 'update'],
-  },
-  {
     id: 'stock.periodClosing',
     title: 'stockPeriodClosing',
     actions: ['read', 'update'],
@@ -136,15 +129,6 @@ export default class StockProvider extends ServiceProvider<Application> {
     container.singleton(
       stockRatesServiceToken,
       () => new StockRatesService({ database, audit }),
-    );
-    container.singleton(
-      stockMethodChangeServiceToken,
-      () =>
-        new StockMethodChangeService({
-          database,
-          audit,
-          rates: () => container.resolve(stockRatesServiceToken),
-        }),
     );
     container.singleton(
       stockPeriodClosingServiceToken,

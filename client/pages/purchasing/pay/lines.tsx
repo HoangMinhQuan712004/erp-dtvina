@@ -17,7 +17,7 @@ import { dayText } from '#lib/day-text';
 
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { ORDER_PATH } from '../config.js';
-import { plainNumber, useAmountText } from './model.js';
+import { plainNumber, useAmountText, type DebtType } from './model.js';
 
 const LINK =
   'font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5';
@@ -25,6 +25,8 @@ const LINK =
 /** A line of either table: an invoice owed, or an order paid ahead. */
 export interface PayLine {
   readonly id: string;
+  /** What kind of debt a line of the invoices table is. */
+  readonly type?: DebtType | undefined;
   readonly number: string | null;
   readonly billNo?: string | null;
   /** The invoice's day, or the order's. */
@@ -115,15 +117,26 @@ export function PayLines({
   const { t } = useTranslation();
   const amount = useAmountText();
   const orders = kind === 'orders';
-  const path = (id: string): string =>
-    orders
-      ? `${ORDER_PATH}/${encodeURIComponent(id)}`
-      : `/purchasing/purchase-invoices/${encodeURIComponent(id)}`;
-  const document = (row: PayLine): ReactNode => (
-    <Link to={path(row.id)} className={LINK}>
-      {row.number}
-    </Link>
-  );
+  // A buying cost voucher has no screen of its own yet: its number is plain.
+  const path = (row: PayLine): string | undefined => {
+    const id = encodeURIComponent(row.id);
+    if (orders) return `${ORDER_PATH}/${id}`;
+    if (row.type === 'buyingCharge')
+      return `/purchasing/purchase-receipts/${id}`;
+    if (row.type === 'landedCostVoucher') return undefined;
+    return `/purchasing/purchase-invoices/${id}`;
+  };
+  const linked = (row: PayLine, words: ReactNode): ReactNode => {
+    const to = path(row);
+    return to ? (
+      <Link to={to} className={LINK}>
+        {words}
+      </Link>
+    ) : (
+      words
+    );
+  };
+  const document = (row: PayLine): ReactNode => linked(row, row.number);
   const name = (row: PayLine): string => row.billNo || row.number || row.id;
   const tickBox = (row: PayLine): ReactElement | null =>
     onTick ? (
@@ -264,13 +277,12 @@ export function PayLines({
             <div className='flex items-center gap-3'>
               {tickBox(row)}
               <span className='min-w-0 flex-1 font-semibold'>
-                {orders || !row.billNo ? (
-                  document(row)
-                ) : (
-                  <Link to={path(row.id)} className={LINK}>
-                    {t('purchasingPay.invoiceNamed', { number: row.billNo })}
-                  </Link>
-                )}
+                {orders || !row.billNo
+                  ? document(row)
+                  : linked(
+                      row,
+                      t('purchasingPay.invoiceNamed', { number: row.billNo }),
+                    )}
               </span>
               <span className='font-semibold whitespace-nowrap tabular-nums'>
                 {amount(row.figure)}

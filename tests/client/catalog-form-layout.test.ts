@@ -62,6 +62,8 @@ const BEFORE: Record<string, string[]> = {
   territory: ['code', 'isGroup', 'name', 'parentTerritory'],
   // B19 (2026-11-30) added the two deferral switches and their months (item.json `enable_deferred_revenue`, `no_of_months`, and the expense pair).
   item: [
+    // MH0a: the default purchase unit.
+    // Yêu cầu vật tư: the days the item takes to arrive (needed day of a reorder).
     'assetCategory',
     'assetNamingSeries',
     'autoCreateAssets',
@@ -76,12 +78,12 @@ const BEFORE: Record<string, string[]> = {
     'isSalesItem',
     'itemGroup',
     'itemType',
+    'leadTimeDays',
     'maxDiscount',
     'name',
     'noOfMonths',
     'noOfMonthsExp',
     'note',
-    // MH0a: the default purchase unit.
     'purchaseUom',
     'standardPrice',
     'uom',
@@ -127,17 +129,23 @@ const BEFORE: Record<string, string[]> = {
   // `relatedParty` (Bên liên quan) came with the B09 notes (2026-12-10).
   // The country and the language (supplier.json `country`, `language`) came with the catalog masters (2026-12-01).
   supplier: [
+    // Who to write to and ring, and the identity number of a person (dot-3 9.5).
+    'address',
     'code',
+    'contactPerson',
     'country',
     'defaultBankAccount',
     'defaultCurrency',
     'defaultPriceList',
+    'email',
     'holdType',
+    'idNumber',
     'isFrozen',
     'language',
     'name',
     'onHold',
     'paymentTerms',
+    'phone',
     'relatedParty',
     'releaseDate',
     'supplierDetails',

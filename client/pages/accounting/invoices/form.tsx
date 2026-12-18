@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Info, Lock, Plus } from 'lucide-react';
+import { Info, Lock } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import {
   useEffect,
@@ -40,6 +40,7 @@ import { useBuyingReads } from '#hooks/use-buying-reads';
 import { useRateDateNote } from '#hooks/use-exchange-rate';
 
 import { useFeatureOff } from '#lib/features';
+import { useIsMobile } from '#hooks/use-mobile';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import {
   useDimensionDefaults,
@@ -82,6 +83,26 @@ import {
   TakeSources,
 } from '../../purchasing/invoice/sources.js';
 import {
+  AdvanceRow,
+  EntriesPreview,
+  PurchaseMoney,
+} from '../../purchasing/invoice/side-groups.js';
+import { OptionalField } from '../../purchasing/invoice/side-optional.js';
+import { SourceFacts } from '../../purchasing/invoice/source-facts.js';
+import {
+  CashWarning,
+  LockedNote,
+  NoTaxNote,
+  SellerFacts,
+  SellerField,
+} from '../../purchasing/invoice/buying-list.js';
+import {
+  useBuyingListLock,
+  useCashWarning,
+} from '../../purchasing/invoice/buying-list-model.js';
+import { usePaySources } from '../../purchasing/invoice/pay-sources.js';
+import { OptionalRow } from '../../purchasing/optional-row.js';
+import {
   CustomsSection,
   ImportSwitch,
   ImportTaxSection,
@@ -94,6 +115,10 @@ import {
  */
 const PHONE_PAIRS =
   '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:items-end @max-[30rem]/band:[&>[data-band-wide]]:col-span-2 @max-[30rem]/band:[&_label]:whitespace-normal @max-[30rem]/band:[&_label_*]:whitespace-normal';
+
+/** Five fields of a direct purchase stand in one row from 44rem, at 1024 as at 1440 (mock). */
+const PURCHASE_ROW =
+  '@min-[44rem]/band:items-end @min-[44rem]/band:[&>*]:min-w-28! @min-[44rem]/band:[&>*]:basis-28! @min-[44rem]/band:[&>[data-band-wide]]:min-w-48! @min-[44rem]/band:[&>[data-band-wide]]:basis-48!';
 
 /** The accounts of a purchase invoice are read through Mua hàng: a buyer has no access to the chart. */
 const purchasingAccountPath = (catalog: string, id: string) =>
@@ -139,6 +164,12 @@ export interface InvoiceFormProps {
     readonly onDiscard?: () => void;
     /** The page already binds Ctrl S (a record page does): the bar only writes the key. */
     readonly pageSaves?: boolean;
+    /** On a phone a purchase draft's send step stands in the bar beside "Lưu nháp". */
+    readonly send?: {
+      readonly label: string;
+      readonly onSelect: () => void;
+      readonly disabled?: boolean;
+    };
   };
   /** A failure the server gave in words (not at a cell). */
   readonly failure?: string;
@@ -472,17 +503,57 @@ export function InvoiceForm({
     names.some((name) => Boolean(problems[name]));
 
   // ---- Kind picker: sales / return / debit note are one invoice with flags.
-  const form: 'regular' | 'return' | 'debitNote' =
-    values.isDebitNote === 'true'
+  // Application change (docs/design/mua-hang-ui.md 13): a fourth form of the purchase invoice, the buying list. It is offered
+  // only while the item "Bảng kê thu mua" is on (the field then exists) and the invoice comes from no order or receipt.
+  const buyingListOn =
+    kind.key === 'purchase' && Boolean(kit.field('purchaseKind'));
+  const buyingList = buyingListOn && values.purchaseKind === 'buyingList';
+  const lock = useBuyingListLock(buyingList);
+  const phoneView = useIsMobile();
+  const cashAnswer = useCashWarning(recordId, saved?.version, buyingList);
+  const cashWarned = cashAnswer.warned;
+  const bankSources = usePaySources(buyingList);
+  // While the choice exists, "Loại" stands in the head: a buying list is chosen there, as the mock shows.
+  const kindInHead = (
+    v: Readonly<Record<string, string | undefined>>,
+  ): boolean =>
+    buyingListOn &&
+    !itemRows.some(
+      (row) => row.values.purchaseOrderItem || row.values.purchaseReceiptItem,
+    ) &&
+    !v.returnAgainst;
+  const fromDocuments = itemRows.some(
+    (row) => row.values.purchaseOrderItem || row.values.purchaseReceiptItem,
+  );
+  const form: 'regular' | 'return' | 'debitNote' | 'buyingList' = buyingList
+    ? 'buyingList'
+    : values.isDebitNote === 'true'
       ? 'debitNote'
       : values.isReturn === 'true'
         ? 'return'
         : 'regular';
-  const pickKind = (next: 'regular' | 'return' | 'debitNote') =>
+  const pickKind = (next: 'regular' | 'return' | 'debitNote' | 'buyingList') =>
     engine.change({
       ...draft,
+      ...(next === 'buyingList'
+        ? { lines: { ...draft.lines, taxes: [] } }
+        : {}),
       values: {
         ...values,
+        ...(buyingListOn
+          ? { purchaseKind: next === 'buyingList' ? 'buyingList' : 'invoice' }
+          : {}),
+        // A buying list is paid at once, in cash unless the person says otherwise, and has no tax.
+        ...(next === 'buyingList'
+          ? {
+              isPaid: 'true',
+              paymentSource: values.paymentSource || 'cash',
+              taxesAndCharges: '',
+              taxCategory: '',
+              billNo: '',
+              billDate: '',
+            }
+          : {}),
         isReturn: next === 'return' ? 'true' : 'false',
         ...(kind.forms.includes('debitNote')
           ? { isDebitNote: next === 'debitNote' ? 'true' : 'false' }
@@ -491,14 +562,25 @@ export function InvoiceForm({
           next === 'return' && values.returnAgainst ? 'true' : 'false',
       },
     });
-  const kinds = kind.forms.map((value) => ({
-    value,
-    label: t(
-      value === 'regular'
-        ? `accountingInvoice.doc.kinds.${kind.key}`
-        : `accountingInvoice.doc.kinds.${value}`,
-    ),
-  }));
+  const kinds = [
+    ...kind.forms.map((value) => ({
+      value: value,
+      label: t(
+        value === 'regular'
+          ? `accountingInvoice.doc.kinds.${kind.key}`
+          : `accountingInvoice.doc.kinds.${value}`,
+      ),
+    })),
+    ...(buyingListOn &&
+    (buyingList || (!fromDocuments && !values.returnAgainst))
+      ? [
+          {
+            value: 'buyingList',
+            label: t('purchasingScreens.invoice.buyingList.kind'),
+          },
+        ]
+      : []),
+  ];
 
   // ---- The item table.
   const itemSpec = itemsSpec(kind);
@@ -571,11 +653,17 @@ export function InvoiceForm({
       : itemColumns.filter((column) => column.key !== 'percent');
     if (!extra.length) return own;
     const [first, ...rest] = own;
+    // What came and what did not stand after what the invoice says (mock): "Hoá đơn ghi", "Đã nhận", "Chưa về".
+    const after = extra.filter(
+      (column) => column.key === 'received' || column.key === 'missing',
+    );
     const columns = [
       first,
-      ...extra,
-      ...rest.map((column) =>
-        column.key === 'qty' ? { ...column, width: '10rem' } : column,
+      ...extra.filter((column) => !after.includes(column)),
+      ...rest.flatMap((column) =>
+        column.key === 'qty'
+          ? [{ ...column, width: '10rem' }, ...after]
+          : [column],
       ),
     ];
     nameBilledColumn(columns, extra, t);
@@ -799,7 +887,9 @@ export function InvoiceForm({
             value={form}
             options={kinds}
             onChange={(next) =>
-              pickKind(next as 'regular' | 'return' | 'debitNote')
+              pickKind(
+                next as 'regular' | 'return' | 'debitNote' | 'buyingList',
+              )
             }
             clearable={false}
             compact
@@ -826,57 +916,131 @@ export function InvoiceForm({
   const postingLabel = t(
     kit.field('postingDate')?.title ?? 'accountingInvoice.columns.postingDate',
   );
-  const headTop = (
+  // A purchase invoice made from an order or a receipt names them as text; a direct entry types its supplier.
+  const sourced =
+    purchase &&
+    itemRows.some(
+      (row) => row.values.purchaseOrderItem || row.values.purchaseReceiptItem,
+    );
+  const fromSources = Boolean(sourced && recordId && goods);
+  const links = useCatalogLinks(kind.module);
+  const headDate = (name: string, label: string) => (
+    <div>
+      {kit.head(name, { label: t(`purchasingScreens.invoice.side.${label}`) })}
+    </div>
+  );
+  const postingField = (label: string) => (
+    <DocField
+      name='postingDate'
+      label={label}
+      required
+      htmlFor={`${idPrefix}-postingDate`}
+      error={problems.postingDate}
+      hint={posting}
+    >
+      <LockedDate
+        id={`${idPrefix}-postingDate`}
+        label={label}
+        value={values.postingDate ?? ''}
+        onChange={(next) => kit.set('postingDate', next)}
+        unlocked={unlocked}
+        onUnlockedChange={(next) =>
+          kit.set('setPostingTime', next ? 'true' : 'false')
+        }
+        time={values.postingTime}
+        onTimeChange={(next) => kit.set('postingTime', next)}
+        invalid={Boolean(problems.postingDate)}
+      />
+    </DocField>
+  );
+  const patchValues = (patch: Readonly<Record<string, string>>): void => {
+    const now = engine.latest();
+    engine.change({ ...now, values: { ...now.values, ...patch } });
+  };
+  // The buying list's head (mock `bang-ke`): the seller, the kind, the day, the goods coming in at once and their warehouse; under
+  // it the seller's address, identity number, phone and the place of buying. No supplier's bill, no due date.
+  const listTop = (
+    <div ref={attachColumn} data-slot='required-row' className={BAND_FRAME}>
+      {lock.locked ? <LockedNote reason={lock.reason} /> : null}
+      <div className={cn(BAND_ROW, PHONE_PAIRS, PURCHASE_ROW)}>
+        <SellerField
+          kit={kit}
+          idPrefix={idPrefix}
+          patch={patchValues}
+          error={problems.sellerName}
+        />
+        {kindField}
+        <div>
+          {postingField(t('purchasingScreens.invoice.buyingList.buyDate'))}
+        </div>
+        <div>{kit.headSwitch('updateStock')}</div>
+        {values.updateStock === 'true' ? (
+          <div>{kit.head('setWarehouse')}</div>
+        ) : null}
+      </div>
+      {/* On a phone the four fields of the seller go below the lines (below), so this row is for wider panes. */}
+      {phoneView ? null : (
+        <div
+          data-slot='seller-facts'
+          className={cn(BAND_ROW, PHONE_PAIRS, PURCHASE_ROW, 'mt-3')}
+        >
+          <SellerFacts kit={kit} />
+        </div>
+      )}
+    </div>
+  );
+  const directTop = (
     // As many fields to a row as the band's width fits (rule 38, `../band-grid.ts`): each at least 12rem, the party 16rem; under
     // 30rem one field to a line (rule 34). The kind is a select of the row, as ERPNext's `is_return` / `is_debit_note`, never a
     // strip of its own. The fields stand in the order they are written, so Tab runs in that order.
     <div ref={attachColumn} data-slot='required-row' className={BAND_FRAME}>
-      <div className={cn(BAND_ROW, purchase && PHONE_PAIRS)}>
-        {purchase ? null : kindField}
-        {/* The party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a party that
+      <div className={cn(BAND_ROW, purchase && [PHONE_PAIRS, PURCHASE_ROW])}>
+        {purchase && !kindInHead(values) ? null : kindField}
+        {fromSources ? (
+          <SourceFacts
+            supplier={values[kind.partyName] ?? ''}
+            supplierPath={links.recordPath('supplier', values.supplier ?? '')}
+            goods={goods}
+          />
+        ) : (
+          <>
+            {/* The party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a party that
           has them does not make the row taller than the others (rule 37). */}
-        <div
-          data-band-wide
-          className={cn(
-            '@min-[30rem]/band:relative',
-            '@min-[30rem]/band:[&_[data-slot=doc-field-sub]]:absolute @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:top-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:right-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:leading-5',
-          )}
-        >
-          {kit.head(kind.party, {
-            clamp: 1,
-            sub: partyHint ? <CutText text={partyHint} lines={1} /> : undefined,
-          })}
-        </div>
-        <div>
-          <DocField
-            name='postingDate'
-            label={postingLabel}
-            required
-            htmlFor={`${idPrefix}-postingDate`}
-            error={problems.postingDate}
-            hint={posting}
-          >
-            <LockedDate
-              id={`${idPrefix}-postingDate`}
-              label={postingLabel}
-              value={values.postingDate ?? ''}
-              onChange={(next) => kit.set('postingDate', next)}
-              unlocked={unlocked}
-              onUnlockedChange={(next) =>
-                kit.set('setPostingTime', next ? 'true' : 'false')
-              }
-              time={values.postingTime}
-              onTimeChange={(next) => kit.set('postingTime', next)}
-              invalid={Boolean(problems.postingDate)}
-            />
-          </DocField>
-        </div>
-        <div>{kit.head(purchase ? 'billNo' : 'poNo')}</div>
-        <div>{kit.head(purchase ? 'billDate' : 'poDate')}</div>
+            <div
+              data-band-wide
+              className={cn(
+                '@min-[30rem]/band:relative',
+                '@min-[30rem]/band:[&_[data-slot=doc-field-sub]]:absolute @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:top-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:right-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:leading-5',
+              )}
+            >
+              {kit.head(kind.party, {
+                clamp: 1,
+                sub: partyHint ? (
+                  <CutText text={partyHint} lines={1} />
+                ) : undefined,
+              })}
+            </div>
+          </>
+        )}
+        {purchase ? null : <div>{postingField(postingLabel)}</div>}
         {purchase ? (
           <>
-            {values.isPaid === 'true' ? null : <div>{kit.head('dueDate')}</div>}
-            {itemRows.some((row) => row.values.purchaseReceiptItem) ? null : (
+            {headDate('billNo', 'billNo')}
+            {headDate('billDate', 'billDate')}
+            {sourced ? (
+              <>
+                <div>
+                  {postingField(
+                    t(
+                      `purchasingScreens.invoice.side.${booksOff ? 'docDate' : 'postingDate'}`,
+                    ),
+                  )}
+                </div>
+                {values.isPaid === 'true'
+                  ? null
+                  : headDate('dueDate', 'dueDate')}
+              </>
+            ) : (
               <>
                 <div>{kit.headSwitch('updateStock')}</div>
                 {values.updateStock === 'true' ? (
@@ -885,10 +1049,17 @@ export function InvoiceForm({
               </>
             )}
           </>
-        ) : null}
+        ) : (
+          <>
+            <div>{kit.head('poNo')}</div>
+            <div>{kit.head('poDate')}</div>
+          </>
+        )}
       </div>
     </div>
   );
+
+  const headTop = buyingList ? listTop : directTop;
 
   const linesSection = (
     // The tab is named "Dòng hàng N" already, so the section repeats no title (rule 33); "Phím tắt" is a thin row at the right,
@@ -897,9 +1068,22 @@ export function InvoiceForm({
       data-slot='doc-section'
       className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2'
     >
-      <div className='flex justify-end'>
-        <DocShortcuts />
-      </div>
+      {buyingList &&
+      cashWarned &&
+      values.isPaid === 'true' &&
+      (!values.paymentSource || values.paymentSource === 'cash') ? (
+        <CashWarning
+          detail={cashAnswer.detail}
+          money={money}
+          bank={bankSources.find((source) => source.id !== 'cash')?.id}
+          onBank={(source) => kit.set('paymentSource', source)}
+        />
+      ) : null}
+      {purchase ? null : (
+        <div className='flex justify-end'>
+          <DocShortcuts />
+        </div>
+      )}
       <DocLines<LineDraft & { readonly id: string }>
         layout={layoutFor(740)}
         mode='edit'
@@ -913,6 +1097,16 @@ export function InvoiceForm({
         rowTitle={(row) => row.values.itemName || row.values.itemCode || ''}
         rowErrors={rowErrors}
         onAdd={() => addItem()}
+        addExtra={
+          purchase && values.supplier && values.isReturn !== 'true' ? (
+            <TakeSources
+              supplier={values.supplier}
+              draft={engine.latest}
+              commit={engine.commit}
+              change={engine.change}
+            />
+          ) : null
+        }
         onDuplicate={(row) => addItem(row)}
         onRemove={(row) =>
           engine.change({
@@ -944,7 +1138,10 @@ export function InvoiceForm({
                   className={cn(
                     'min-w-0',
                     layoutFor(740) === 'table'
-                      ? 'w-12 shrink-0'
+                      ? // A purchase in hundreds of thousands of units still reads whole.
+                        purchase
+                        ? 'w-18 shrink-0'
+                        : 'w-12 shrink-0'
                       : 'w-20 shrink-0',
                   )}
                 >
@@ -1008,20 +1205,21 @@ export function InvoiceForm({
         ]}
         rowDep={rowDep}
       />
-      {purchase && values.supplier && values.isReturn !== 'true' ? (
-        <TakeSources
-          supplier={values.supplier}
-          draft={engine.latest}
-          commit={engine.commit}
-          change={engine.change}
-        />
-      ) : null}
       {purchase && !recordId ? (
         <SourcesFromAddress
           draft={engine.latest}
           commit={engine.commit}
           change={engine.change}
         />
+      ) : null}
+      {buyingList && phoneView ? (
+        // On a phone the seller's four fields stand below the lines (mock, 390), where the person has just typed the goods.
+        <div
+          data-slot='seller-facts-phone'
+          className={cn(BAND_ROW, PHONE_PAIRS, 'mt-2')}
+        >
+          <SellerFacts kit={kit} />
+        </div>
       ) : null}
     </div>
   );
@@ -1204,29 +1402,16 @@ export function InvoiceForm({
   };
 
   // Under the item lines, always open (record-layout.md rule 24: no fold in the body). The template pickers are in "Tiền".
+  const addFirstTax = (): void =>
+    engine.change({
+      ...draft,
+      lines: {
+        ...draft.lines,
+        taxes: [{ key: rowKey(), values: { ...newTaxValues(kind) } }],
+      },
+    });
   const taxFold =
-    purchase && !taxRows.length ? (
-      <div key='taxes'>
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          className='pointer-coarse:min-h-11'
-          onClick={() =>
-            engine.change({
-              ...draft,
-              lines: {
-                ...draft.lines,
-                taxes: [{ key: rowKey(), values: { ...newTaxValues(kind) } }],
-              },
-            })
-          }
-        >
-          <Plus aria-hidden />
-          {t('accountingInvoice.taxesEditor.add')}
-        </Button>
-      </div>
-    ) : (
+    purchase && !taxRows.length ? null : (
       <DocSection
         key='taxes'
         title={t('accountingInvoice.taxesTitle')}
@@ -1413,7 +1598,6 @@ export function InvoiceForm({
   // A new purchase with nothing to show here yet (no template, at most one term, no advances) keeps the form short.
   const emptyTerms =
     purchase &&
-    !recordId &&
     !values.paymentTermsTemplate &&
     scheduleRows.length <= 1 &&
     !advanceRows.length;
@@ -1750,6 +1934,218 @@ export function InvoiceForm({
     </PropertyGroup>
   );
 
+  // ---- The column of a purchase invoice (mock `hoa-don`): money, then paying, the books, and one row for each field
+  // few invoices fill. Nothing folds.
+  const row = (name: string, label?: string) => (
+    <OptionalField
+      kit={kit}
+      name={name}
+      refs={refs}
+      problems={problems}
+      label={label}
+    />
+  );
+  const sideDue =
+    sourced || values.isPaid === 'true' ? null : headDate('dueDate', 'dueDate');
+  const purchaseSide = !purchase ? null : (
+    <>
+      <PayNowGroup
+        kit={kit}
+        draft={engine.latest}
+        onChange={engine.change}
+        idPrefix={idPrefix}
+        total={totals.total}
+      >
+        {buyingList ? null : sideDue}
+        {booksOff && !sourced && !buyingList
+          ? postingField(t('purchasingScreens.invoice.side.docDate'))
+          : null}
+      </PayNowGroup>
+      {buyingList ? (
+        <>
+          <PropertyGroup
+            title={t('purchasingScreens.invoice.buyingList.people')}
+          >
+            {kit.head('buyerName')}
+            {kit.head('signerName')}
+            {row('remarks')}
+          </PropertyGroup>
+        </>
+      ) : null}
+      {booksOff ? null : (
+        <PropertyGroup title={t('accountingInvoice.accountingTitle')}>
+          {kit.head(kind.accountField, {
+            label: t('purchasingScreens.invoice.side.payable'),
+          })}
+          {kit.head('costCenter', {
+            label: t('purchasingScreens.invoice.side.costCenter'),
+          })}
+          {sourced || buyingList
+            ? null
+            : postingField(t('purchasingScreens.invoice.side.postingDate'))}
+        </PropertyGroup>
+      )}
+      <EntriesPreview
+        path={
+          // Not asked while a shortage has no answer: approving would be refused.
+          recordId &&
+          !booksOff &&
+          goods &&
+          !goods.lines.some(
+            (line) => Number(line.missingQty) > 0 && !line.missingHandling,
+          )
+            ? `purchasing/invoices/${encodeURIComponent(recordId)}/preview?v=${String((saved?.version as number | string | undefined) ?? '')}`
+            : ''
+        }
+      />
+      <PropertyGroup
+        title={t('purchasingScreens.invoice.side.other')}
+        empty={buyingList}
+      >
+        {foreignCode || buyingList ? null : row('currency')}
+        {buyingList ? null : row('taxCategory')}
+        {buyingList ? null : row('taxesAndCharges')}
+        {row(
+          'additionalDiscountPercentage',
+          t('accountingInvoice.doc.discount.percent'),
+        )}
+        {row('discountAmount', t('accountingInvoice.doc.discount.amount'))}
+        {discountTyped ? row('applyDiscountOn') : null}
+        {discountTyped ? row('isCashOrNonTradeDiscount') : null}
+        {row('disableRoundedTotal')}
+        {kit.field('isReturn') && !kindInHead(values) ? (
+          <OptionalRow
+            name='isReturn'
+            label={t('accountingInvoice.doc.kinds.label')}
+            hint={t('purchasingScreens.invoice.side.pick')}
+            value={
+              form === 'regular'
+                ? ''
+                : (kinds.find((option) => option.value === form)?.label ?? '')
+            }
+            control={
+              <ChoiceField
+                id={`${idPrefix}-kind`}
+                label={t('accountingInvoice.doc.kinds.label')}
+                value={form}
+                options={kinds}
+                onChange={(next) =>
+                  pickKind(
+                    next as 'regular' | 'return' | 'debitNote' | 'buyingList',
+                  )
+                }
+                clearable={false}
+                compact
+                className='w-full min-w-0'
+              />
+            }
+            opened={Boolean(against)}
+          />
+        ) : null}
+        <ImportSwitch
+          kit={kit}
+          draft={engine.latest}
+          onChange={engine.change}
+        />
+        {row(kind.priceListField)}
+        {against ? (
+          <DocField
+            name='returnAgainst'
+            label={t(
+              kit.field('returnAgainst')?.title ??
+                'accountingInvoice.returnAgainst',
+            )}
+          >
+            <AgainstValue kind={kind} id={against} />
+          </DocField>
+        ) : null}
+        {against && form === 'return' ? row('updateOutstandingForSelf') : null}
+        {row('allocateAdvancesAutomatically')}
+        {row('onlyIncludeAllocatedPayments')}
+        {row('ignoreDefaultPaymentTermsTemplate')}
+        {row('onHold')}
+        {values.onHold === 'true' ? row('releaseDate') : null}
+        {values.onHold === 'true' ? row('holdComment') : null}
+        {booksOff ? null : (
+          <>
+            {row('againstExpenseAccount')}
+            {row('additionalDiscountAccount')}
+            {dimensionList.map((item) => (
+              <OptionalField
+                key={item.fieldname}
+                kit={kit}
+                name={item.fieldname}
+                refs={refs}
+                problems={problems}
+                label={item.label}
+              />
+            ))}
+            {dimensionNames.includes('project') ? row('project') : null}
+            {imported ? (
+              <FigureRow
+                name='goodsCost'
+                label={t('accountingInvoice.import.cost')}
+                value={money(goodsCost(draft))}
+              />
+            ) : null}
+            {row('useCompanyRoundoffCostCenter')}
+            {row('isOpening')}
+            {row('writeOffAmount')}
+            {row('writeOffAccount')}
+            {row('writeOffCostCenter')}
+          </>
+        )}
+        {row('letterHead')}
+        {row('selectPrintHeading')}
+        {row('groupSameItems')}
+        <MoreReads
+          kit={kit}
+          refs={refs}
+          shown={readsOf(kit, ['language'], refs, saved)}
+        />
+        {row('tcName')}
+        {row('terms')}
+        <MoreReads kit={kit} refs={refs} shown={otherShown} />
+        {row('remarks')}
+      </PropertyGroup>
+    </>
+  );
+  const purchaseMoney = !purchase ? null : (
+    <PurchaseMoney
+      kit={kit}
+      totals={totals}
+      money={money}
+      goods={amountOf(values.total)}
+      foreignCode={foreignCode}
+      baseTotal={baseTotal}
+      rateDate={rateDate}
+      rateMissing={Boolean(engine.rateMissing)}
+      onAddTax={taxRows.length || buyingList ? undefined : addFirstTax}
+      buyingList={buyingList}
+      advance={
+        buyingList ? null : (
+          <AdvanceRow
+            rows={advanceRows}
+            draft={engine.latest}
+            onCommit={engine.commit}
+            path={
+              recordId && values.isReturn !== 'true' && values.isPaid !== 'true'
+                ? booksOff
+                  ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
+                  : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`
+                : ''
+            }
+            total={totals.total}
+            idPrefix={idPrefix}
+          />
+        )
+      }
+    >
+      {imported ? <StateTaxGroup draft={draft} /> : null}
+      {buyingList ? <NoTaxNote /> : null}
+    </PurchaseMoney>
+  );
+
   // The head's one-line summary of the band while it is scrolled away (rule 38): the party, the dates and the total with its
   // currency; no kind, code or state (the head has them).
   const summaryDay = (value: string | undefined): string => {
@@ -1779,6 +2175,7 @@ export function InvoiceForm({
       <DocumentFrame
         summary={summary}
         totalsWide
+        afterAside={purchase}
         strip={
           <>
             {strip}
@@ -1840,30 +2237,22 @@ export function InvoiceForm({
             {paymentsNode ? createPortal(termsFold, paymentsNode) : null}
           </>
         }
-        totals={
+        totals={purchaseMoney ?? totalsCard}
+        after={
           purchase ? (
             <>
-              {totalsCard}
-              <PayNowGroup
-                kit={kit}
-                draft={engine.latest}
-                onChange={engine.change}
-                idPrefix={idPrefix}
-                total={totals.total}
-              />
+              {purchaseSide}
+              {contactGroup}
             </>
           ) : (
-            totalsCard
+            <>
+              {termsGroup}
+              {accountingGroup}
+              {printGroup}
+              {otherGroup}
+              {contactGroup}
+            </>
           )
-        }
-        after={
-          <>
-            {purchase ? null : termsGroup}
-            {accountingGroup}
-            {printGroup}
-            {otherGroup}
-            {contactGroup}
-          </>
         }
         bar={
           <DocBar
@@ -1890,7 +2279,11 @@ export function InvoiceForm({
             }}
             onDiscard={save.onDiscard}
             shortcuts={!save.pageSaves}
-            primary={save.primary}
+            discardOnPhone={purchase}
+            send={save.send}
+            primary={
+              lock.locked ? { ...save.primary, disabled: true } : save.primary
+            }
             busy={save.busy}
           />
         }

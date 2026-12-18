@@ -30,6 +30,10 @@ export const features = {
   items: {
     purchaseOrdering: '先订货后收货',
     materialRequests: '物料申请与补货提醒',
+    quotations: '询价与比价',
+    purchaseReturns: '向供应商退货',
+    landedCosts: '采购费用',
+    buyingLists: '收购清单',
     foreignCurrency: '有外币买卖',
     itemGroup: '物料组',
   },

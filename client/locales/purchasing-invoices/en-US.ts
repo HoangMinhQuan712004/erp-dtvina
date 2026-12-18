@@ -28,6 +28,26 @@ export const invoiceFields = {
   awaitingQty: 'Awaiting delivery',
   taxShares: 'Tax by line',
   stockSpread: 'Stock value difference',
+  returnDocumentNo: 'Return note number',
+  collectedBy: 'Collected by',
+  adjustmentBy: 'Invoice for the returned goods',
+  adjustmentReceivedDate: 'Adjustment invoice received on',
+  offsetAmount: 'Taken off the original invoice',
+  returnBooking: 'Booked figures of the return',
+  returnLostVat: 'Returned tax already taken as cost',
+  returnAgainstItem: 'Returned line',
+  returnReason: 'Return reason',
+  returnShares: 'Return figures by line',
+  purchaseKind: 'Kind',
+  sellerName: 'Seller',
+  sellerAddress: 'Seller address',
+  sellerIdNumber: 'Identity number',
+  sellerPhone: 'Phone number',
+  buyingPlace: 'Place of buying',
+  buyerName: 'Prepared by',
+  signerName: 'Approved by',
+  cashWarning: 'Cash reminder shown',
+  lineNote: 'Note',
 };
 
 export const errors = {
@@ -62,4 +82,29 @@ export const errors = {
   PURCHASING_PR_NOT_AWAITED: 'No invoice waits for these goods.',
   PURCHASING_PR_OVER_AWAITED:
     '{{item}}: the invoice waits for {{remaining}} only.',
+  PURCHASING_BL_OFF: 'Buying lists are switched off.',
+  PURCHASING_BL_TAX: 'A buying list has no deductible tax.',
+  PURCHASING_BL_SELLER:
+    'A buying list needs the address and identity number of the seller.',
+  PURCHASING_BL_NAME: 'Enter the seller’s name.',
+  PURCHASING_BL_PLACE: 'Choose the place of buying.',
+  PURCHASING_BL_FOREIGN: 'A buying list is made in Vietnamese dong only.',
+  PURCHASING_BL_SOURCE:
+    'A buying list is not made from an order or a receipt, and is not a return.',
+  PURCHASING_BL_KIND: 'The kind of a saved document cannot change.',
+  PURCHASING_BL_RETURN: 'Goods of a buying list cannot be returned yet.',
+  PURCHASING_BL_DENIED: 'You may not see identity numbers.',
+  PURCHASING_BL_IDENTITY:
+    'You need the right to see identity numbers to make a buying list.',
+};
+
+export const invoiceOptions = {
+  purchaseKind: {
+    invoice: 'Invoice',
+    buyingList: 'Buying list',
+  },
+  adjustmentBy: {
+    supplier: 'The supplier issues an adjustment invoice',
+    buyer: 'We issue a return invoice',
+  },
 };

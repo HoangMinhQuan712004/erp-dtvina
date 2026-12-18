@@ -100,6 +100,8 @@ describe('the process diagrams', () => {
     // (docs/design/kho-ui.md, mục 5).
     const repeated: Partial<Record<string, string[]>> = {
       stock: ['stockEntries'],
+      // So sánh báo giá is a page of one request: its step opens the list of requests.
+      purchasing: ['purchasingRfqs'],
     };
     const pageOf = (node: { route: string | readonly string[] }) =>
       [node.route].flat()[0];
@@ -112,7 +114,9 @@ describe('the process diagrams', () => {
       );
       for (const lane of lanes) {
         const own = Object.values(lane.nodes).map(pageOf);
-        expect(new Set(own).size).toBe(own.length);
+        expect(own.length - new Set(own).size).toBeLessThanOrEqual(
+          module === 'purchasing' ? 1 : 0,
+        );
         const cells = Object.values(lane.nodes).map(
           (node) => `${node.col},${node.row}`,
         );

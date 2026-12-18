@@ -67,20 +67,32 @@ function reasonOf(error: unknown): string | undefined {
  * or "Xác nhận" when no active flow of the type has a level; Rút lại shows while nobody has decided. What the
  * document's process allows the viewer decides which show (`GET …/process`); the server checks again.
  */
-export function ApprovalSubmitActions({
+/** What the submit step of a record offers right now, and how to send it; null while it is read or when nothing is offered. */
+export interface SubmitStep {
+  readonly busy: boolean;
+  readonly canSubmit: boolean;
+  readonly canWithdraw: boolean;
+  /** The submit step is allowed (not only shown to bring the server's refusal). */
+  readonly allowed: boolean;
+  readonly label: string;
+  readonly send: () => void;
+  readonly withdraw: () => void;
+}
+
+/** The send and withdraw steps of a record, for a button that is not the head's (a phone's form bar). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useSubmitStep({
   type,
   recordId,
   onChanged,
-  className,
   gate,
 }: {
   readonly type: string;
   readonly recordId: string;
   /** After a step: read the document again. */
   readonly onChanged?: () => void;
-  readonly className?: string;
   readonly gate?: SubmitGate;
-}): ReactElement | null {
+}): SubmitStep | null {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -234,38 +246,67 @@ export function ApprovalSubmitActions({
     }
   }
 
+  const label =
+    gate?.warningLabel ??
+    t(
+      view.submitLabel === 'confirm'
+        ? 'approval.submit.confirm'
+        : 'approval.submit.submit',
+    );
+  return {
+    busy: busy !== null,
+    canSubmit: Boolean(submit),
+    canWithdraw: Boolean(withdraw),
+    allowed: Boolean(submit?.allowed),
+    label,
+    send: () =>
+      // A blocked step is sent as it is: asking "Ghi sổ?" would only be followed by the refusal.
+      gate?.before && submit?.allowed
+        ? gate.before(() => fire('submit'))
+        : void fire('submit'),
+    withdraw: () => void fire('withdraw'),
+  };
+}
+
+export function ApprovalSubmitActions({
+  type,
+  recordId,
+  onChanged,
+  className,
+  gate,
+}: {
+  readonly type: string;
+  readonly recordId: string;
+  /** After a step: read the document again. */
+  readonly onChanged?: () => void;
+  readonly className?: string;
+  readonly gate?: SubmitGate;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const step = useSubmitStep({ type, recordId, onChanged, gate });
+  if (!step) return null;
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
-      {withdraw ? (
+      {step.canWithdraw ? (
         <Button
           variant='outline'
           className='pointer-coarse:min-h-11'
-          disabled={busy !== null}
-          onClick={() => void fire('withdraw')}
+          disabled={step.busy}
+          onClick={step.withdraw}
         >
           <Undo2 aria-hidden />
           {t('approval.submit.withdraw')}
         </Button>
       ) : null}
-      {submit ? (
+      {step.canSubmit ? (
         <Button
           variant={gate?.warningLabel ? 'outline' : 'default'}
           className='pointer-coarse:min-h-11'
-          disabled={busy !== null}
-          onClick={() =>
-            // A blocked step is sent as it is: asking "Ghi sổ?" would only be followed by the refusal.
-            gate?.before && submit.allowed
-              ? gate.before(() => fire('submit'))
-              : void fire('submit')
-          }
+          disabled={step.busy}
+          onClick={step.send}
         >
           <Send aria-hidden />
-          {gate?.warningLabel ??
-            t(
-              view.submitLabel === 'confirm'
-                ? 'approval.submit.confirm'
-                : 'approval.submit.submit',
-            )}
+          {step.label}
         </Button>
       ) : null}
     </div>

@@ -18,8 +18,14 @@ import type { StockLedgerService } from '../stock/ledger.js';
 import { spreadValueChange } from '../stock/spread.js';
 import type { SpreadPart, TaxShare } from './invoice-goods.js';
 import { checkChain } from './invoice-chain.js';
+import { captureReturn, givesGoodsBack } from './invoice-return.js';
 import { computeMoney } from './money.js';
 import { countedQty, ledgerQty, payableAccount } from './receipt.js';
+import {
+  countedAfterReturns,
+  returnedOf,
+  returnedOfReceiptLines,
+} from './returns.js';
 import {
   lineField,
   readItems,
@@ -54,6 +60,8 @@ export interface ReceiptPart {
   /** Already invoiced from those amounts. */
   readonly takenAmount: number;
   readonly takenDocAmount: number;
+  /** Returned from the receipt, stock units. */
+  readonly returnedStock: number;
 }
 
 const byId = async (
@@ -135,6 +143,7 @@ export async function receiptParts(
     except,
   );
   const places = precisionOf((await readCompany(tx)).defaultCurrency);
+  const returned = await returnedOfReceiptLines(tx, [...lines.keys()], null);
   const out = new Map<string, ReceiptPart>();
   for (const [id, line] of lines) {
     const receipt = receipts.get(String(line.documentId));
@@ -149,23 +158,27 @@ export async function receiptParts(
       places,
     );
     const own = earlier.filter((row) => String(row.purchaseReceiptItem) === id);
+    const back = returnedOf(returned, id);
     out.set(id, {
+      returnedStock: back.stockQty,
       receipt,
       line,
       countedStock: counted * factor,
+      // Goods returned before they were billed are not billed any more, nor is their money.
       remainingStock: roundTo(
-        (counted - numberOf(line.invoicedQty)) * factor,
+        countedAfterReturns(counted * factor, back) -
+          numberOf(line.invoicedQty) * factor,
         9,
       ),
       owed,
       owedDoc: roundTo(numberOf(line.netRate) * counted, precisionOf(currency)),
       takenAmount: own.reduce(
         (sum, row) => sum + numberOf(row.provisionalAmount),
-        0,
+        back.amount,
       ),
       takenDocAmount: own.reduce(
         (sum, row) => sum + numberOf(row.provisionalDocAmount),
-        0,
+        back.docAmount,
       ),
     });
   }
@@ -297,29 +310,14 @@ export async function captureGoods(
     rowMode(row, header, items.get(text(row.itemCode) ?? ''), stockOn),
   );
 
-  if (isReturn && !adjustment && text(header.returnAgainst)) {
-    const original = await tx.query
-      .selectFrom('purchaseInvoiceItems')
-      .select(['purchaseReceiptItem', 'awaitingQty', 'warehouse', 'matchedQty'])
-      .where('documentId', '=', String(header.returnAgainst))
-      .execute<Row>();
-    const head = await tx.query
-      .selectFrom('purchaseInvoices')
-      .select(['goodsCaptured', 'updateStock'])
-      .where('id', '=', String(header.returnAgainst))
-      .executeTakeFirst<Row>();
-    if (
-      flag(head?.goodsCaptured) &&
-      (flag(head?.updateStock) ||
-        original.some(
-          (row) =>
-            text(row.purchaseReceiptItem) || numberOf(row.awaitingQty) > 0,
-        ))
-    )
-      refuse(
-        'PURCHASING_PI_RETURN_LATER',
-        'Returning goods of this invoice is not available yet.',
-      );
+  if (
+    isReturn &&
+    !adjustment &&
+    text(header.returnAgainst) &&
+    (await givesGoodsBack(tx, String(header.returnAgainst)))
+  ) {
+    await captureReturn(deps, context, header, lines);
+    return;
   }
 
   if (isReturn && flag(header.updateStock))
@@ -420,6 +418,21 @@ export async function captureGoods(
         );
       const before = taken.get(key) ?? { qty: 0, amount: 0, doc: 0 };
       const remaining = Math.max(part.remainingStock - before.qty, 0);
+      // Goods returned after this draft was made: take the quantity again, or say the supplier adjusts.
+      if (
+        approval &&
+        part.returnedStock > 0 &&
+        !text(row.missingHandling) &&
+        qty * factor > remaining + EPSILON
+      ) {
+        const back = roundTo(part.returnedStock / factor, 6);
+        refuse(
+          'PURCHASING_PI_RETURNED',
+          `${item?.name ?? ''}: ${back} was returned after the draft was made.`,
+          lineField(index, 'qty'),
+          { item: item?.name ?? '', qty: back },
+        );
+      }
       if (remaining <= EPSILON)
         refuse(
           'PURCHASING_PI_FULLY_INVOICED',

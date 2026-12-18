@@ -2,7 +2,7 @@ export const purchasing = {
   permissions: {
     section: '采购',
     settings: '采购设置',
-    reports: '应付账款',
+    reports: '采购报表和应付账款',
     reconciliation: '供应商对账',
     actions: {
       view: '查看',

@@ -28,6 +28,26 @@ export const invoiceFields = {
   awaitingQty: 'Đang chờ giao',
   taxShares: 'Thuế theo dòng',
   stockSpread: 'Chênh lệch giá trị kho',
+  returnDocumentNo: 'Số phiếu trả hàng',
+  collectedBy: 'Người đến lấy hàng',
+  adjustmentBy: 'Hoá đơn cho phần trả lại',
+  adjustmentReceivedDate: 'Ngày nhận hoá đơn điều chỉnh',
+  offsetAmount: 'Trừ vào hoá đơn gốc',
+  returnBooking: 'Số liệu ghi sổ của phiếu trả',
+  returnLostVat: 'Thuế của hàng trả đã tính vào chi phí',
+  returnAgainstItem: 'Dòng trả',
+  returnReason: 'Lý do trả',
+  returnShares: 'Số liệu trả theo dòng',
+  purchaseKind: 'Loại',
+  sellerName: 'Người bán',
+  sellerAddress: 'Địa chỉ người bán',
+  sellerIdNumber: 'Số căn cước',
+  sellerPhone: 'Số điện thoại',
+  buyingPlace: 'Nơi thu mua',
+  buyerName: 'Người lập bảng kê',
+  signerName: 'Người ký duyệt',
+  cashWarning: 'Đã nhắc tiền mặt',
+  lineNote: 'Ghi chú',
 };
 
 export const errors = {
@@ -58,4 +78,27 @@ export const errors = {
   PURCHASING_PI_NOTHING_TO_AWAIT: 'Hoá đơn không còn dòng nào chờ điều chỉnh.',
   PURCHASING_PR_NOT_AWAITED: 'Không còn hoá đơn nào chờ số hàng này.',
   PURCHASING_PR_OVER_AWAITED: '{{item}}: hoá đơn chỉ còn chờ {{remaining}}.',
+  PURCHASING_BL_OFF: 'Đã tắt bảng kê thu mua.',
+  PURCHASING_BL_TAX: 'Bảng kê thu mua không có thuế được khấu trừ.',
+  PURCHASING_BL_SELLER: 'Bảng kê cần địa chỉ và số căn cước của người bán.',
+  PURCHASING_BL_NAME: 'Nhập tên người bán.',
+  PURCHASING_BL_PLACE: 'Chọn nơi thu mua.',
+  PURCHASING_BL_FOREIGN: 'Bảng kê thu mua chỉ lập bằng đồng Việt Nam.',
+  PURCHASING_BL_SOURCE:
+    'Bảng kê thu mua không lập từ đơn mua hay phiếu nhận, và không là hoá đơn trả hàng.',
+  PURCHASING_BL_KIND: 'Không đổi loại của chứng từ đã lưu.',
+  PURCHASING_BL_RETURN: 'Chưa trả được hàng của bảng kê thu mua.',
+  PURCHASING_BL_DENIED: 'Bạn không có quyền xem số căn cước.',
+  PURCHASING_BL_IDENTITY: 'Cần quyền xem số căn cước để lập bảng kê.',
+};
+
+export const invoiceOptions = {
+  purchaseKind: {
+    invoice: 'Hoá đơn',
+    buyingList: 'Bảng kê thu mua',
+  },
+  adjustmentBy: {
+    supplier: 'Người bán lập hoá đơn điều chỉnh',
+    buyer: 'Công ty mình lập hoá đơn trả hàng',
+  },
 };

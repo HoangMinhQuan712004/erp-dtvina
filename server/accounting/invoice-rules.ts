@@ -48,6 +48,7 @@ import {
   applyPurchaseAssetRow,
   checkPurchaseReturn,
 } from './asset-purchase.js';
+import { timeNow } from '../stock/voucher-common.js';
 import { moneyInWords } from './money-words.js';
 import { openJournalLines } from './journal-advances.js';
 import { advanceEntries, unallocatedOf } from './payments.js';
@@ -401,8 +402,7 @@ export async function checkInvoice(
   const isPaid = spec.kind === 'purchase' && flag(header.isPaid);
   const postingDate = dateText(header.postingDate) ?? ctx.today;
   set('postingDate', postingDate);
-  if (!text(header.postingTime))
-    set('postingTime', new Date().toISOString().slice(11, 19));
+  if (!text(header.postingTime)) set('postingTime', timeNow());
 
   // ---- 2.1 step 3, 10: the party ---------------------------------------------------------------------------------------
   const partyId = text(header[spec.party]);

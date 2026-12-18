@@ -170,7 +170,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/accounting.md](.agents/rules/accounting.md)               | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader and its build |
 | [.agents/rules/features.md](.agents/rules/features.md)                   | Adding a type, `/accounting` path or job; switching subsystems or items off                                            |
 | [.agents/rules/stock.md](.agents/rules/stock.md)                         | The stock core: ledger, bins, valuation methods, repost job, stock closing, stock entries, the method gate             |
-| [.agents/rules/purchasing.md](.agents/rules/purchasing.md)               | Mua hàng without Kế toán: its API, permissions, hidden fields, books                                                   |
+| [.agents/rules/purchasing.md](.agents/rules/purchasing.md)               | Mua hàng without Kế toán: API, permissions, fields, books; [bảng kê, reports](.agents/rules/purchasing-buying-list.md) |
 | [.agents/rules/i18n-vi.md](.agents/rules/i18n-vi.md)                     | Vietnamese text: the words that may stay English, the Vietnamese name of each business term, the scans                 |
 | [.agents/rules/record-layout.md](.agents/rules/record-layout.md)         | Any screen or table of one record or its lines (read FIRST, wins over older rules): head, tabs, no folds, keep-list    |
 | [.agents/rules/line-details.md](.agents/rules/line-details.md)           | A table line with more than its columns: the sub-line, the side detail panel, the phone sheet; never a strip under it  |

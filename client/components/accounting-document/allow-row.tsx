@@ -20,7 +20,10 @@ import { useAllowOnSubmit } from './allow-on-submit-context.js';
 export function AllowRow({
   name,
   read,
+  label: given,
 }: {
+  /** The row's name when the screen calls the field otherwise. */
+  readonly label?: string;
   readonly name: string;
   readonly read: () => ReactNode;
 }): ReactElement | null {
@@ -59,7 +62,7 @@ export function AllowRow({
   });
   const found = allow?.spec.head.find((item) => item.key === name);
   if (!allow || !found) return null;
-  const label = allow.label(name);
+  const label = given ?? allow.label(name);
   const value = allow.head(found);
   // A switch that is off is empty too: it is not drawn as a switch while reading (rule 18), the dashed box opens it (rule 15).
   const empty = !value;

@@ -30,6 +30,10 @@ export const features = {
   items: {
     purchaseOrdering: 'Order before receiving',
     materialRequests: 'Material requests and reordering',
+    quotations: 'Quotes and price comparison',
+    purchaseReturns: 'Returns to suppliers',
+    landedCosts: 'Buying costs',
+    buyingLists: 'Buying lists',
     foreignCurrency: 'Buys and sells in foreign currencies',
     itemGroup: 'Item groups',
   },

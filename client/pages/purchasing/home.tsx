@@ -15,6 +15,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { useDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
 import { useCatalogLinks } from '../catalogs/links.js';
@@ -30,6 +31,9 @@ import {
 import { INVOICE_PATH } from './invoice/goods-model.js';
 import { orderShown, receiptShown } from './model.js';
 import { PayChip } from './pay/status.js';
+import { REQUEST_PATH, RUNNING, stageOf } from './request/model.js';
+import { RETURNS_PATH } from './return/model.js';
+import { RequestChip } from './request/status.js';
 import { ShownChip } from './shared.js';
 
 interface Attention {
@@ -38,7 +42,8 @@ interface Attention {
     | 'dueThisWeek'
     | 'lateOrders'
     | 'unbilledReceipts'
-    | 'awaitingAdjustment';
+    | 'awaitingAdjustment'
+    | 'supplierOwes';
   readonly count: number;
   readonly amount: number | null;
   readonly days: number | null;
@@ -51,6 +56,11 @@ interface Attention {
 interface HomeData {
   readonly currency: string;
   readonly attention: readonly Attention[];
+  /** Null while material requests are off, not the person's to see, or none waits. */
+  readonly requests?: {
+    readonly count: number;
+    readonly earliest: string | null;
+  } | null;
   readonly start:
     | readonly {
         readonly key: 'suppliers' | 'items' | 'openingDebts';
@@ -64,6 +74,7 @@ const LIST_PATHS: Readonly<Record<string, string>> = {
   purchaseReceipt: RECEIPT_PATH,
   purchaseInvoice: INVOICE_PATH,
   paymentEntry: PAYMENT_PATH,
+  materialRequest: REQUEST_PATH,
 };
 
 const TONES: Readonly<Record<Attention['key'], string>> = {
@@ -72,6 +83,7 @@ const TONES: Readonly<Record<Attention['key'], string>> = {
   lateOrders: 'bg-tone-rose-surface text-tone-rose-foreground',
   unbilledReceipts: 'bg-tone-violet-surface text-tone-violet-foreground',
   awaitingAdjustment: 'bg-tone-violet-surface text-tone-violet-foreground',
+  supplierOwes: 'bg-tone-amber-surface text-tone-amber-foreground',
 };
 
 const ROW =
@@ -82,6 +94,7 @@ const TYPES = [
   'purchaseReceipt',
   'purchaseInvoice',
   'paymentEntry',
+  'materialRequest',
 ] as const;
 type Type = (typeof TYPES)[number];
 const RECENT = 6;
@@ -95,6 +108,8 @@ interface Change {
 /** The documents of buying changed last: each type is asked, a type the person may not read is left out. */
 function useRecentDocuments() {
   const api = useApiClient();
+  // A switched-off part answers 404: it is not asked.
+  const noRequests = useFeatureOff('materialRequests');
   const [attempt, setAttempt] = useState(0);
   const [items, setItems] = useState<readonly Change[]>();
   useDataChange(
@@ -104,37 +119,39 @@ function useRecentDocuments() {
   useEffect(() => {
     const controller = new AbortController();
     void Promise.allSettled(
-      TYPES.map(async (type) => {
-        const { data } = await api.request<{
-          data: {
-            items: DocumentRecord[];
-            refs?: {
-              catalogs?: Record<string, Record<string, { name?: string }>>;
+      TYPES.filter((type) => !noRequests || type !== 'materialRequest').map(
+        async (type) => {
+          const { data } = await api.request<{
+            data: {
+              items: DocumentRecord[];
+              refs?: {
+                catalogs?: Record<string, Record<string, { name?: string }>>;
+              };
             };
-          };
-        }>({
-          path: `documents/${type}/records`,
-          query: {
-            sort: '-updatedAt',
-            limit: String(RECENT),
-            ...(type === 'paymentEntry'
-              ? {
-                  filter: JSON.stringify([
-                    { field: 'partyType', op: 'eq', value: 'supplier' },
-                  ]),
-                }
-              : {}),
-          },
-          signal: controller.signal,
-        });
-        return data.items.map((record): Change => ({
-          type,
-          record,
-          supplier:
-            data.refs?.catalogs?.supplier?.[textOf(record.supplier)]?.name ??
-            textOf(record.supplierName ?? record.partyName),
-        }));
-      }),
+          }>({
+            path: `documents/${type}/records`,
+            query: {
+              sort: '-updatedAt',
+              limit: String(RECENT),
+              ...(type === 'paymentEntry'
+                ? {
+                    filter: JSON.stringify([
+                      { field: 'partyType', op: 'eq', value: 'supplier' },
+                    ]),
+                  }
+                : {}),
+            },
+            signal: controller.signal,
+          });
+          return data.items.map((record): Change => ({
+            type,
+            record,
+            supplier:
+              data.refs?.catalogs?.supplier?.[textOf(record.supplier)]?.name ??
+              textOf(record.supplierName ?? record.partyName),
+          }));
+        },
+      ),
     ).then((answers) => {
       if (controller.signal.aborted) return;
       setItems(
@@ -151,7 +168,7 @@ function useRecentDocuments() {
       );
     });
     return () => controller.abort();
-  }, [api, attempt]);
+  }, [api, attempt, noRequests]);
   return items;
 }
 
@@ -160,6 +177,13 @@ function Chip({ change }: { readonly change: Change }): ReactElement {
     return <ShownChip shown={orderShown(change.record)} />;
   if (change.type === 'purchaseReceipt')
     return <ShownChip shown={receiptShown(change.record)} />;
+  if (change.type === 'materialRequest')
+    return (
+      <RequestChip
+        stage={stageOf(change.record)}
+        purpose={textOf(change.record.purpose)}
+      />
+    );
   if (change.type === 'paymentEntry')
     return <PayChip status={textOf(change.record.status)} />;
   return <InvoiceStatusBadge record={change.record} size='sm' />;
@@ -188,6 +212,8 @@ export function PurchasingHome(): ReactElement {
       number: item.number ?? '',
       date: item.date ? dayText(item.date) : '',
     };
+    if (item.key === 'supplierOwes')
+      return t('purchasingPay.home.words.supplierOwes', { count: item.count });
     if (item.key === 'dueThisWeek')
       return t(
         item.days === 0
@@ -271,21 +297,20 @@ export function PurchasingHome(): ReactElement {
       <h2 className='px-2 text-sm font-semibold'>
         {t('catalogList.home.attention')}
       </h2>
-      {data.attention.length === 0 ? (
+      {data.attention.length === 0 && !data.requests ? (
         <p className='px-2 py-1 text-sm text-muted-foreground'>
           {t('catalogList.home.attentionNone')}
         </p>
       ) : (
         <ul className='flex flex-col divide-y'>
           {data.attention.map((item) => {
-            const base = LIST_PATHS[item.list.type];
+            const to =
+              item.list.type === 'purchaseReturn'
+                ? `${RETURNS_PATH}?tab=owed`
+                : `${LIST_PATHS[item.list.type]}?${new URLSearchParams({ filter: JSON.stringify(item.list.filter) }).toString()}`;
             return (
               <li key={item.key}>
-                <Link
-                  to={`${base}?${new URLSearchParams({ filter: JSON.stringify(item.list.filter) }).toString()}`}
-                  data-attention={item.key}
-                  className={ROW}
-                >
+                <Link to={to} data-attention={item.key} className={ROW}>
                   <span
                     className={cn(
                       'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg px-1.5 text-sm font-bold tabular-nums',
@@ -298,11 +323,9 @@ export function PurchasingHome(): ReactElement {
                     <span className='block'>
                       {t(`purchasingPay.home.items.${item.key}`)}
                     </span>
-                    <CutText
-                      text={words(item)}
-                      lines={1}
-                      className='text-xs text-muted-foreground'
-                    />
+                    <span className='block text-xs break-words text-muted-foreground'>
+                      {words(item)}
+                    </span>
                   </span>
                   {item.amount !== null ? (
                     <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>
@@ -317,6 +340,41 @@ export function PurchasingHome(): ReactElement {
               </li>
             );
           })}
+          {data.requests ? (
+            <li>
+              <Link
+                to={`${REQUEST_PATH}?${new URLSearchParams({
+                  filter: JSON.stringify([
+                    { field: 'status', op: 'in', value: RUNNING },
+                    { field: 'purpose', op: 'eq', value: 'purchase' },
+                    { field: 'progressOrdered', op: 'lt', value: '100' },
+                  ]),
+                }).toString()}`}
+                data-attention='openRequests'
+                className={ROW}
+              >
+                <span className='flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-tone-blue-surface px-1.5 text-sm font-bold text-tone-blue-foreground tabular-nums'>
+                  {data.requests.count}
+                </span>
+                <span className='min-w-0 flex-1'>
+                  <span className='block'>
+                    {t('purchasingPay.home.items.openRequests')}
+                  </span>
+                  {data.requests.earliest ? (
+                    <span className='block text-xs break-words text-muted-foreground'>
+                      {t('purchasingPay.home.words.openRequests', {
+                        date: dayText(data.requests.earliest),
+                      })}
+                    </span>
+                  ) : null}
+                </span>
+                <ChevronRight
+                  aria-hidden
+                  className='size-4 shrink-0 text-muted-foreground'
+                />
+              </Link>
+            </li>
+          ) : null}
         </ul>
       )}
     </section>
@@ -365,9 +423,20 @@ export function PurchasingHome(): ReactElement {
                             {textOf(change.record.number)}
                           </span>
                           <CutText
-                            text={t(`purchasingPay.home.kinds.${change.type}`, {
-                              supplier: change.supplier,
-                            })}
+                            text={
+                              change.type === 'materialRequest'
+                                ? t(
+                                    change.record.autoReorder
+                                      ? 'purchasingPay.home.kinds.autoRequest'
+                                      : 'purchasingPay.home.kinds.materialRequest',
+                                    {
+                                      items: textOf(change.record.itemSummary),
+                                    },
+                                  )
+                                : t(`purchasingPay.home.kinds.${change.type}`, {
+                                    supplier: change.supplier,
+                                  })
+                            }
                             lines={1}
                             className='text-xs text-muted-foreground'
                           />

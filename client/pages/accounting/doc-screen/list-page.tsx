@@ -35,10 +35,12 @@ export function ScreenListPage({
     (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
     [listPath],
   );
+  const only = config.listOnly ?? [];
+  const without = new Set(config.listWithout);
   return (
     <DocumentListPage
       type={config.key}
-      columns={columns}
+      columns={columns.filter((name) => !without.has(name))}
       recordHref={recordHref}
       cellOf={config.listCells}
       listToolbar={{
@@ -47,11 +49,16 @@ export function ScreenListPage({
               quickTabs: {
                 label: t('listToolbar.tabsLabel'),
                 tabs: [
-                  { value: 'all', label: t('listToolbar.tabs.all') },
+                  {
+                    value: 'all',
+                    label: t('listToolbar.tabs.all'),
+                    ...(only.length ? { conditions: [...only] } : {}),
+                  },
                   {
                     value: 'draft',
                     label: t('listToolbar.tabs.draft'),
                     conditions: [
+                      ...only,
                       { field: 'status', op: 'in', value: ['draft'] },
                     ],
                   },
@@ -59,6 +66,7 @@ export function ScreenListPage({
                     value: 'approved',
                     label: t('listToolbar.tabs.approved'),
                     conditions: [
+                      ...only,
                       { field: 'status', op: 'in', value: ['approved'] },
                     ],
                   },
@@ -68,7 +76,7 @@ export function ScreenListPage({
             }
           : {}),
         savedViews: true,
-        common,
+        common: common.filter((name) => !without.has(name)),
       }}
       actions={
         create ? (

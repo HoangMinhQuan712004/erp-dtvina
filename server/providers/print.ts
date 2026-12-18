@@ -37,6 +37,13 @@ import {
   type ReportEngine,
   type StockBookReader,
 } from '../print/service.js';
+import { buyingJournal } from '../accounting/reports/buying-journal.js';
+import {
+  fxBookContext,
+  fxBookKeys,
+  readFxBook,
+  type FxBookFilters,
+} from '../accounting/reports/fx-books.js';
 import { bookDetail, bookSummary } from '../stock/reports-books.js';
 import { reachFor } from '../stock/reports-reach.js';
 import { APP_NAMESPACE, appText } from './audit.js';
@@ -87,6 +94,33 @@ export default class PrintProvider extends ServiceProvider<Application> {
             }).view(id),
           ...(container.has(accountingReportServiceToken)
             ? {
+                buyingJournal: async (filters: {
+                  from: string;
+                  to: string;
+                  supplier?: string | undefined;
+                }) =>
+                  buyingJournal(
+                    await container
+                      .resolve(accountingReportServiceToken)
+                      .context(),
+                    filters,
+                    1,
+                    { allPages: true },
+                  ),
+                foreignBooks: async (
+                  kind: 'party' | 'payment',
+                  filters: FxBookFilters,
+                ) => {
+                  const ctx = await container
+                    .resolve(accountingReportServiceToken)
+                    .context();
+                  const { companyCurrency } = await fxBookContext(ctx);
+                  const keys = await fxBookKeys(ctx, kind, filters);
+                  const books = [];
+                  for (const key of keys)
+                    books.push(await readFxBook(ctx, key, filters));
+                  return { books, companyCurrency };
+                },
                 trialBalance: (filters: Record<string, unknown>) =>
                   container.resolve(accountingReportServiceToken).trialBalance({
                     ...(typeof filters.fromFiscalYear === 'string'

@@ -267,12 +267,17 @@ export function PaymentListPage(): ReactElement {
           </span>
         ),
       ),
-      column('source', { fitWidth: 160, minWidth: 120 }, sourceText, (row) => (
-        <span title={row.source.name ?? undefined}>{sourceText(row)}</span>
-      )),
+      column(
+        'source',
+        { fitWidth: 160, minWidth: 120, autoHide: 1 },
+        sourceText,
+        (row) => (
+          <span title={row.source.name ?? undefined}>{sourceText(row)}</span>
+        ),
+      ),
       column(
         'paidFor',
-        { fitWidth: 200, minWidth: 130, wrap: true },
+        { fitWidth: 200, minWidth: 130, autoHide: 2 },
         paidFor,
         (row) => words(paidFor(row)),
       ),

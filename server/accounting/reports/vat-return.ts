@@ -85,6 +85,10 @@ const TABLES = {
  * its import VAT was PAID in (`import_vat_paid_date`; none, no period), its value is the VAT base of the customs declaration and
  * its tax the import VAT of each row, grouped by the row's own rate (none: not subject). A return of imported goods changes
  * nothing here. The two halves are one statement (`UNION ALL`).
+ *
+ * A return to a supplier with goods (docs/design/mua-hang-fields/dot-4-tra-hang-va-chi-phi.md, 8.1) counts by who issues its
+ * invoice: the supplier's adjustment comes off the purchases of the period it was received in; an invoice the company
+ * issues itself is a sale of the period it is made.
  */
 export async function taxGroups(
   ctx: ReportContext,
@@ -101,12 +105,18 @@ export async function taxGroups(
   const costIds = filters.costCenters?.length
     ? await costCentersWithChildren(ctx, filters.costCenters)
     : null;
+  // The period of a purchase invoice, the same in the scope and in the main statement.
+  const periodSql = purchase
+    ? "(h.purchase_kind <> 'buyingList' AND ((h.return_booking IS NULL AND h.posting_date >= ? AND h.posting_date <= ?) OR (h.return_booking IS NOT NULL AND h.adjustment_by = 'supplier' AND h.adjustment_received_date >= ? AND h.adjustment_received_date <= ?)))"
+    : 'h.posting_date >= ? AND h.posting_date <= ?';
+  const periodBindings = purchase
+    ? [filters.from, filters.to, filters.from, filters.to]
+    : [filters.from, filters.to];
   const scope = knex(`${t.header} as h`)
     .select('h.id')
     .where('h.status', 'approved')
     .where('h.is_opening', false)
-    .where('h.posting_date', '>=', filters.from)
-    .where('h.posting_date', '<=', filters.to);
+    .whereRaw(periodSql, periodBindings);
   if (purchase) scope.where('h.is_import', false);
   if (costIds) scope.whereIn('h.cost_center', costIds);
   const scopeSql = scope.toSQL();
@@ -114,14 +124,13 @@ export async function taxGroups(
   const costSql = costIds
     ? ` AND h.cost_center IN (${costIds.map(() => '?').join(', ')})`
     : '';
-  const filterSql = `h.status = ? AND h.is_opening = ? AND h.posting_date >= ? AND h.posting_date <= ?${
+  const filterSql = `h.status = ? AND h.is_opening = ? AND ${periodSql}${
     purchase ? ' AND h.is_import = ?' : ''
   }${costSql}`;
   const filterBindings = [
     'approved',
     false,
-    filters.from,
-    filters.to,
+    ...periodBindings,
     ...(purchase ? [false] : []),
     ...(costIds ?? []),
   ];
@@ -155,12 +164,32 @@ export async function taxGroups(
         ...(costIds ?? []),
       ]
     : [];
+  // The returns the company invoices itself are sales: positive figures from the purchase side's rows.
+  const soldBack = purchase
+    ? ''
+    : ` UNION ALL SELECT ${kind('d.rate')} AS grp, 0 AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(-i.base_net_amount), 0) AS taxable, COALESCE(SUM(-d.amount), 0) AS tax FROM purchase_invoices h JOIN purchase_invoice_items i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN (SELECT k.document_id AS document_id, CAST(k.item_row AS INTEGER) AS item_no, SUM(k.rate) AS rate, SUM(k.amount) AS amount FROM purchase_invoice_item_wise_tax_details k JOIN purchase_invoices r ON r.id = k.document_id WHERE r.return_booking IS NOT NULL AND r.adjustment_by = ? AND r.posting_date >= ? AND r.posting_date <= ? GROUP BY k.document_id, CAST(k.item_row AS INTEGER)) d ON d.document_id = i.document_id AND d.item_no = i.sort + 1 WHERE h.return_booking IS NOT NULL AND h.adjustment_by = ? AND h.status = ? AND h.posting_date >= ? AND h.posting_date <= ?${costSql} GROUP BY ${kind('d.rate')}`;
+  const soldBackBindings = purchase
+    ? []
+    : [
+        'buyer',
+        filters.from,
+        filters.to,
+        'buyer',
+        'approved',
+        filters.from,
+        filters.to,
+        ...(costIds ?? []),
+      ];
   // The fast statement joins each line to its detail row (an invoice line has one: the VAT row) and groups by invoice and group, then by
   // group. A line with two detail rows (two tax rows) would be counted twice, so the guard below looks for one first and, if there is,
   // the exact statement adds the rates of the rows of a line before it takes the group (as `taxStatement` does), at the price of one more
   // pass over the detail lines.
-  const fast = `SELECT ${kind('k.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(k.amount), 0) AS tax${imp} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN ${t.details} k ON k.document_id = i.document_id AND k.item_row = CAST(i.sort + 1 AS VARCHAR(64)) WHERE ${filterSql} GROUP BY ${kind('k.rate')}${imported}`;
-  const fastBindings = [...filterBindings, ...importedBindings];
+  const fast = `SELECT ${kind('k.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(k.amount), 0) AS tax${imp} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN ${t.details} k ON k.document_id = i.document_id AND k.item_row = CAST(i.sort + 1 AS VARCHAR(64)) WHERE ${filterSql} GROUP BY ${kind('k.rate')}${imported}${soldBack}`;
+  const fastBindings = [
+    ...filterBindings,
+    ...importedBindings,
+    ...soldBackBindings,
+  ];
   // The number of lines the invoices have: the fast statement counts a line twice when it has two detail rows, so a different count
   // sends the statement to the exact way (one cheap pass, instead of grouping the detail rows to look for a repeat).
   const guard = `SELECT COUNT(*) AS n FROM ${t.items} i JOIN ${t.header} h ON h.id = i.document_id WHERE ${filterSql}`;
@@ -181,11 +210,12 @@ export async function taxGroups(
   const joined = fastRows.reduce((sum, row) => sum + Number(row.lines), 0);
   if (joined !== Number(guarded[0]?.n ?? 0)) {
     const detailSql = `SELECT k.document_id AS document_id, CAST(k.item_row AS INTEGER) AS item_no, SUM(k.rate) AS rate, SUM(k.amount) AS amount FROM ${t.details} k WHERE k.document_id IN (${scopeSql.sql}) GROUP BY k.document_id, CAST(k.item_row AS INTEGER)`;
-    const exact = `SELECT ${kind('d.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(d.amount), 0) AS tax${imp.replaceAll('k.amount', 'd.amount')} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN (${detailSql}) d ON d.document_id = i.document_id AND d.item_no = i.sort + 1 WHERE ${filterSql} GROUP BY ${kind('d.rate')}${imported}`;
+    const exact = `SELECT ${kind('d.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(d.amount), 0) AS tax${imp.replaceAll('k.amount', 'd.amount')} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN (${detailSql}) d ON d.document_id = i.document_id AND d.item_no = i.sort + 1 WHERE ${filterSql} GROUP BY ${kind('d.rate')}${imported}${soldBack}`;
     rows = await run(exact, [
       ...scopeSql.bindings,
       ...filterBindings,
       ...importedBindings,
+      ...soldBackBindings,
     ]);
   }
   const groups = Object.fromEntries(
@@ -219,8 +249,19 @@ export async function taxGroups(
         ['posted', 'approved', filters.from, filters.to, ...(costIds ?? [])],
       )
     : [];
+  // What a return gives back of that lost tax, in the period the return counts.
+  const lostBack = purchase
+    ? await run(
+        `SELECT COALESCE(SUM(h.return_lost_vat), 0) AS n FROM purchase_invoices h WHERE ${filterSql}`,
+        filterBindings,
+      )
+    : [];
   const deductibleTax = purchase
-    ? totalTax - sumOf(notDeductedRows[0]?.n) - impBlocked - sumOf(lost[0]?.n)
+    ? totalTax -
+      sumOf(notDeductedRows[0]?.n) -
+      impBlocked -
+      sumOf(lost[0]?.n) +
+      sumOf(lostBack[0]?.n)
     : 0;
   return {
     groups,

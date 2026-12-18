@@ -1,6 +1,5 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { docKey } from '../documents/registry.js';
 import { DocumentError } from '../documents/values.js';
 import { lockEntries } from '../process/progress.js';
 import { bookedRateOfReturn } from './advance-rate.js';
@@ -38,7 +37,9 @@ import {
   type CalcTax,
   type PaymentCalcOutput,
 } from './payment-calc.js';
+import { CHARGE_DEBT_VOUCHERS, chargeDebts, debtKey } from './charge-debts.js';
 import {
+  isChargeDebtType,
   isInvoiceType,
   isOrderType,
   PAYMENT_KINDS,
@@ -176,7 +177,8 @@ async function checkReferences(
     for (const { row } of kept) {
       const type = text(row.referenceDoctype);
       const name = text(row.referenceName);
-      if (type && name && isInvoiceType(type)) keys.add(docKey(type, name));
+      if (type && name && (isInvoiceType(type) || isChargeDebtType(type)))
+        keys.add(debtKey(type, name));
     }
     if (keys.size) await lockEntries(tx, [...keys].sort());
   }
@@ -576,6 +578,51 @@ async function readReference(
       account: partyAccount,
     };
   }
+  if (isChargeDebtType(type)) {
+    const head = await tx.query
+      .selectFrom(CHARGE_DEBT_VOUCHERS[type].collection)
+      .select(['status'])
+      .where('id', '=', id)
+      .executeTakeFirst<Row>();
+    if (!head)
+      refuse(
+        'REFERENCE_NOT_FOUND',
+        `${id} does not exist.`,
+        at('referenceName'),
+      );
+    if (head.status !== 'approved')
+      refuse(
+        'REFERENCE_NOT_APPROVED',
+        `${id} must be approved.`,
+        at('referenceName'),
+      );
+    const [debt] = await chargeDebts(tx, {
+      supplier: partyType === 'supplier' ? party : '',
+      vouchers: [{ type, id }],
+      all: true,
+    });
+    if (!debt)
+      refuse(
+        'REFERENCE_PARTY_MISMATCH',
+        `${id} owes this ${partyType} nothing.`,
+        at('referenceName'),
+      );
+    if (debt.account !== partyAccount)
+      refuse(
+        'REFERENCE_PARTY_ACCOUNT',
+        `${id} is on account ${debt.account}, not ${partyAccount}.`,
+        at('referenceName'),
+      );
+    return {
+      ...empty,
+      currency: debt.currency ?? ctx.company.defaultCurrency,
+      total: debt.total,
+      outstanding: debt.outstanding,
+      dueDate: debt.dueDate,
+      billNo: null,
+      account: debt.account,
+    };
+  }
   // An order: B6's orders register themselves with the journal references (`journalReferencesToken`); until then, none is known.
   const resolver = ctx.references().get(type);
   if (!resolver)
@@ -727,6 +774,9 @@ async function referenceCurrency(
         .where('party', '=', party)
         .executeTakeFirst<Row>();
       if (line) return text(line.accountCurrency) ?? company.defaultCurrency;
+    } else if (isChargeDebtType(type)) {
+      // Charges are owed in the company's money only.
+      return company.defaultCurrency;
     } else {
       const order = await orderMoney(tx, type, id, company.defaultCurrency);
       if (order) return order.currency;
@@ -1432,28 +1482,15 @@ export async function checkPayment(
     // `set_remarks` (payment_entry.py:1445): the party account's currency, and the voucher by its number (a person reads it).
     const numbers: Record<string, string> = {};
     for (const row of references) {
-      const doctype = String(row.referenceDoctype);
       const id = String(row.referenceName);
-      const found =
-        doctype === 'salesInvoice'
-          ? await tx.query
-              .selectFrom('salesInvoices')
-              .select('number')
-              .where('id', '=', id)
-              .executeTakeFirst<Row>()
-          : doctype === 'purchaseInvoice'
-            ? await tx.query
-                .selectFrom('purchaseInvoices')
-                .select('number')
-                .where('id', '=', id)
-                .executeTakeFirst<Row>()
-            : doctype === 'journalEntry'
-              ? await tx.query
-                  .selectFrom('journalEntries')
-                  .select('number')
-                  .where('id', '=', id)
-                  .executeTakeFirst<Row>()
-              : undefined;
+      const table = NUMBERED_REFERENCES[String(row.referenceDoctype)];
+      const found = table
+        ? await tx.query
+            .selectFrom(table)
+            .select('number')
+            .where('id', '=', id)
+            .executeTakeFirst<Row>()
+        : undefined;
       numbers[id] = text(found?.number) ?? id;
     }
     set(
@@ -1493,12 +1530,24 @@ const REFERENCE_NAMES: Readonly<Record<string, string>> = {
   journalEntry: 'phiếu kế toán',
   salesOrder: 'đơn bán hàng',
   purchaseOrder: 'đơn mua hàng',
+  buyingCharge: 'chi phí trên phiếu nhận',
+  landedCostVoucher: 'phiếu phân bổ chi phí',
 };
 
 /** The words for a document type in a remark; a type with no words here keeps its key. */
 export function referenceDocumentName(type: string): string {
   return REFERENCE_NAMES[type] ?? type;
 }
+
+/** The tables of the vouchers a payment may name, to write each by its number in the remarks. */
+const NUMBERED_REFERENCES: Readonly<Record<string, string>> = {
+  salesInvoice: 'salesInvoices',
+  purchaseInvoice: 'purchaseInvoices',
+  purchaseOrder: 'purchaseOrders',
+  journalEntry: 'journalEntries',
+  buyingCharge: CHARGE_DEBT_VOUCHERS.buyingCharge.collection,
+  landedCostVoucher: CHARGE_DEBT_VOUCHERS.landedCostVoucher.collection,
+};
 
 /** `set_remarks` (payment_entry.py:1445): what the payment says about itself, unless the person wrote it. */
 function remarksOf(

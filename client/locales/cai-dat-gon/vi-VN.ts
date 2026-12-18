@@ -1,5 +1,10 @@
 /** The words of docs/design/cai-dat-gon.md: the common tab strips and the pages that left Thiết lập kế toán. */
 export const pageTabs = {
+  quotes: {
+    title: 'Hỏi và so sánh giá',
+    rfq: 'Yêu cầu báo giá',
+    quotation: 'Báo giá',
+  },
   exchangeRates: {
     title: 'Tỷ giá',
     table: 'Bảng tỷ giá',

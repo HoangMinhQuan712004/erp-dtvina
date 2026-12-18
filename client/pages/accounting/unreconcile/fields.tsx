@@ -54,12 +54,23 @@ export function UnreconcileFields(props: ScreenFieldsProps): ReactElement {
     'journalEntry',
     referenceIds('journalEntry'),
   );
+  // A buying cost typed by hand is owed on its receipt or voucher.
+  const receipts = useInvoiceNumbers(
+    'purchaseReceipt',
+    referenceIds('buyingCharge'),
+  );
+  const costVouchers = useInvoiceNumbers(
+    'landedCostVoucher',
+    referenceIds('landedCostVoucher'),
+  );
   const numberOf = (row: LineDraft): string => {
     const id = row.values.referenceName ?? '';
     const found = {
       salesInvoice: sales,
       purchaseInvoice: purchases,
       journalEntry: journals,
+      buyingCharge: receipts,
+      landedCostVoucher: costVouchers,
     }[row.values.referenceDoctype ?? ''];
     return found?.[id] ?? '';
   };

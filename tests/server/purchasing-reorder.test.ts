@@ -217,7 +217,11 @@ async function reorder(app: Application, testApp: TestApp) {
   const told = async () =>
     (
       (await call(w.admin, '/notificationInApp/messages?pageSize=50')).body
-        .data as unknown as { title: string; body: string }[]
+        .data as unknown as {
+        title: string;
+        body: string;
+        target?: { type: string; path: string };
+      }[]
     ).filter((message) => message.body.includes(String(line.number)));
   await vi.waitFor(async () => expect(await told()).toHaveLength(1), {
     timeout: 90_000,
@@ -226,6 +230,8 @@ async function reorder(app: Application, testApp: TestApp) {
   const [message] = await told();
   // Words, not the keys: the server's own locale files hold them.
   expect(message.title).toMatch(/^(Máy vừa lập|.*request)/);
+  // It leads to the list of material requests.
+  expect(message.target?.path).toBe('/purchasing/material-requests');
 
   await diedHalfWay(app, w);
   await movingStock(app, w);

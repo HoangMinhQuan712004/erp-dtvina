@@ -9,6 +9,8 @@ export const moduleMap = {
   process: {
     title: 'Quy trình',
     steps: {
+      quotation: 'Báo giá',
+      compare: 'So sánh báo giá',
       runSubscriptions: 'Chạy thuê bao',
       receive: 'Thu tiền',
       pay: 'Trả tiền',
@@ -25,6 +27,7 @@ export const moduleMap = {
       bank: 'Ngân hàng',
       subscriptionToCash: 'Từ thuê bao đến thu tiền',
       orderToPayment: 'Từ đơn mua đến trả tiền',
+      beforeOrder: 'Trước khi đặt hàng',
       itemToDocuments: 'Mặt hàng đi vào chứng từ',
       stockFlow: 'Nhập, xuất và tồn kho',
       stockCatalog: 'Danh mục của kho',
@@ -60,13 +63,13 @@ export const moduleMap = {
     repair: 'Công cụ sửa sổ',
   },
   entries: {
+    quotes: 'Hỏi và so sánh giá',
     autoEmail: 'Gửi báo cáo qua email',
     exchangeRates: 'Tỷ giá',
     fxSource: 'Lấy tỷ giá tự động',
     loadChart: 'Nạp bộ tài khoản',
     submissionQueue: 'Hàng đợi duyệt phiếu',
     accountingSettings: 'Thiết lập kế toán',
-    purchaseReturns: 'Trả lại hàng mua',
     salesReturns: 'Trả lại hàng bán',
     collections: 'Thu nợ',
     supplierLedger: 'Sổ chi tiết công nợ nhà cung cấp',

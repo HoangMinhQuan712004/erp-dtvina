@@ -36,6 +36,8 @@ export interface PayableEntry {
 export interface Visible {
   readonly purchaseInvoice: ReadonlySet<string> | true;
   readonly purchaseReceipt: ReadonlySet<string> | true;
+  /** Buying cost vouchers, whose costs still owed are debts of their own. */
+  readonly landedCostVoucher: ReadonlySet<string> | true;
 }
 
 /** IN lists in parts every dialect takes. */
@@ -140,9 +142,11 @@ export async function payableEntries(
     const visible =
       voucherType === 'purchaseInvoice'
         ? input.visible.purchaseInvoice
-        : voucherType === 'purchaseReceipt'
+        : voucherType === 'purchaseReceipt' || voucherType === 'buyingCharge'
           ? input.visible.purchaseReceipt
-          : true;
+          : voucherType === 'landedCostVoucher'
+            ? input.visible.landedCostVoucher
+            : true;
     if (visible !== true && !visible.has(voucherId)) continue;
     const currency = text(row.currency) ?? input.companyCurrency;
     const places = precisionOf(currency);
@@ -186,6 +190,8 @@ export interface Figures {
   debt: number;
   unbilled: number;
   prepaid: number;
+  /** The part of `prepaid` the supplier owes for goods returned. */
+  returned: number;
   outsideLedger: number;
 }
 
@@ -197,6 +203,7 @@ export const emptyFigures = (): Figures => ({
   debt: 0,
   unbilled: 0,
   prepaid: 0,
+  returned: 0,
   outsideLedger: 0,
 });
 
@@ -207,8 +214,10 @@ export function addTo(
 ): void {
   figures.outsideLedger += entry.outsideLedger;
   if (entry.kind === 'unbilled') figures.unbilled += value;
-  else if (entry.kind === 'prepaid') figures.prepaid += value;
-  else {
+  else if (entry.kind === 'prepaid') {
+    figures.prepaid += value;
+    if (entry.voucherType === 'purchaseInvoice') figures.returned += value;
+  } else {
     figures.debt += value;
     if (entry.bucket === 'overdue') {
       figures.overdue += value;
@@ -262,6 +271,9 @@ const TABLES: Readonly<Record<string, string>> = {
   purchaseReceipt: 'purchaseReceipts',
   paymentEntry: 'paymentEntries',
   journalEntry: 'journalEntries',
+  // Charges still owed: typed on a receipt, or on a buying cost voucher.
+  buyingCharge: 'purchaseReceipts',
+  landedCostVoucher: 'landedCostVouchers',
 };
 
 /** The numbers and words of the vouchers on one page, a fixed number of statements. */

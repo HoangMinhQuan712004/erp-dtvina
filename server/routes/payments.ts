@@ -17,6 +17,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { chargeDebts } from '../accounting/charge-debts.js';
 import { setPurchaseHold } from '../accounting/invoices.js';
 import { auditServiceToken } from '../audit/service.js';
 import { storedInvoice } from '../accounting/invoice-store.js';
@@ -25,6 +26,7 @@ import { advanceEntries } from '../accounting/payments.js';
 import { flag, text } from '../accounting/records.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { payableAccess } from '../purchasing/visibility.js';
 import {
   markReplayed,
   operationReceipt,
@@ -53,6 +55,28 @@ const AdvancesSchema = z.array(
     unallocatedAmount: z.number(),
   }),
 );
+const CostDebtQuery = z
+  .object({
+    supplier: z.string().min(1).max(64),
+    all: z.enum(['true']).optional(),
+  })
+  .strict();
+const CostDebtsSchema = z.object({
+  items: z.array(
+    z.object({
+      type: z.enum(['buyingCharge', 'landedCostVoucher']),
+      id: z.string(),
+      number: z.string().nullable(),
+      supplier: z.string(),
+      account: z.string(),
+      currency: z.string().nullable(),
+      postingDate: z.string().nullable(),
+      dueDate: z.string().nullable(),
+      total: z.number(),
+      outstanding: z.number(),
+    }),
+  ),
+});
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
 const HoldParams = z.object({ id: z.string().min(1).max(64) }).strict();
 const HoldBody = z
@@ -86,6 +110,71 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
     const router = new Hono();
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
+
+    router.get(
+      '/accounting/paymentCostDebts',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The buying costs a payment can settle',
+        description:
+          "A supplier's buying costs typed by hand and still owed, on a purchase receipt (`buyingCharge`) or a buying cost voucher (`landedCostVoucher`), oldest first; `all=true` adds the settled ones. Only those of receipts and vouchers the caller may read. Needs view on the payment entry type.",
+        operationId: 'listPaymentCostDebts',
+        responses: { '200': dataResponse(CostDebtsSchema), ...errors },
+      }),
+      apiValidator('query', CostDebtQuery),
+      async (context) => {
+        const query = context.req.valid('query');
+        const registry = app.container.resolve(documentRegistryToken);
+        const payment = registry.get('paymentEntry');
+        const decision = payment
+          ? await authzOf(context).authorize({
+              resource: { type: 'composite', id: payment.compositeId },
+              action: 'view',
+            })
+          : undefined;
+        if (!decision || decision.effect === 'deny')
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'accounting',
+            message: 'You may not view paymentEntry.',
+          });
+        const caller = callerOf(context);
+        const { visible, prices } = await translate(() =>
+          payableAccess(
+            app.container.resolve(documentServiceToken),
+            registry,
+            caller,
+          ),
+        );
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const debts = await chargeDebts(connection, {
+          supplier: query.supplier,
+          all: query.all === 'true',
+        });
+        const items = debts.filter((debt) => {
+          if (debt.type === 'buyingCharge' && !prices) return false;
+          const seen =
+            visible[
+              debt.type === 'buyingCharge'
+                ? 'purchaseReceipt'
+                : 'landedCostVoucher'
+            ];
+          return seen === true || seen.has(debt.id);
+        });
+        // Bounded as the invoices beside it: the oldest still owed, or the newest of every one.
+        return context.json({
+          data: {
+            items:
+              query.all === 'true' ? items.slice(-200) : items.slice(0, 200),
+          },
+        });
+      },
+    );
 
     for (const purchasing of [false, true]) {
       const base = purchasing

@@ -77,6 +77,24 @@ export interface StockGlComposer {
     | readonly { account: string; amount: number; costCenter: string | null }[]
     | null
   >;
+  /**
+   * A row whose stock value did not move still has entries (goods returned at no value, which the supplier still takes off
+   * the debt): `counterParts` is asked with an amount of 0.
+   */
+  /**
+   * An `ownEntries` voucher that takes goods out: what its entry credited the stock of this line with (below zero), so
+   * that a repost moves only what the ledger now holds differently. `null` leaves the line alone.
+   */
+  entered?(
+    tx: DatabaseConnection,
+    voucher: { readonly type: string; readonly id: string },
+    row: SleRow,
+  ): Promise<number | null>;
+  keepsZero?(
+    tx: DatabaseConnection,
+    voucher: { readonly type: string; readonly id: string },
+    row: SleRow,
+  ): Promise<boolean>;
 }
 
 const composers = new Map<string, StockGlComposer>();
@@ -241,7 +259,7 @@ export async function buildStockGl(
     // A row of value alone is entered by the voucher that changes the value (its own `build`, from `spreadValueChange`).
     if (isValueRow(row)) continue;
     const diff = roundTo(row.stockValueDifference, ctx.precision.money);
-    if (!diff) continue;
+    if (!diff && !(await composer?.keepsZero?.(tx, voucher, row))) continue;
     if (periodic && diff < 0) continue;
     const realStock = await accounts.of(row.itemCode, row.warehouse);
     // TT133 Điều 60: the cost of what is bought goes to 611 "Mua hàng" (finished goods, which the circular enters at 632, Điều 62).
@@ -264,30 +282,35 @@ export async function buildStockGl(
       null;
     const amount = Math.abs(diff);
     const increases = diff > 0;
-    lines.push({
-      account: stock,
-      debit: increases ? amount : 0,
-      credit: increases ? 0 : amount,
-      against: counter,
-      voucherDetailNo: row.voucherDetailNo,
-      // 611 and 632 are accounts of profit and loss: they take the cost center a balance sheet account does not.
-      costCenter: purchases ? costCenter : null,
-    });
+    if (amount)
+      lines.push({
+        account: stock,
+        debit: increases ? amount : 0,
+        credit: increases ? 0 : amount,
+        against: counter,
+        voucherDetailNo: row.voucherDetailNo,
+        // 611 and 632 are accounts of profit and loss: they take the cost center a balance sheet account does not.
+        costCenter: purchases ? costCenter : null,
+      });
     const parts = (await composer?.counterParts?.(
       tx,
       voucher,
       row,
       amount,
     )) ?? [{ account: counter, amount, costCenter }];
-    for (const part of parts)
+    for (const part of parts) {
+      // A part below zero goes on the other side.
+      const value = increases ? -part.amount : part.amount;
+      if (!value) continue;
       lines.push({
         account: part.account,
-        debit: increases ? 0 : part.amount,
-        credit: increases ? part.amount : 0,
+        debit: Math.max(value, 0),
+        credit: Math.max(-value, 0),
         against: stock,
         voucherDetailNo: row.voucherDetailNo,
         costCenter: part.costCenter ?? costCenter,
       });
+    }
   }
   return lines;
 }
@@ -437,7 +460,7 @@ export async function rewriteStockGl(
   const own =
     typeof owns === 'function' ? await owns(tx, voucher) : owns === true;
   if (own || rows.some(isValueRow))
-    return settleValueGap(tx, context, rows, live, options, own);
+    return settleValueGap(tx, context, rows, live, options, own, voucher);
   const expected = await buildStockGl(tx, voucher, context);
   const places = context.precision.money;
   const have = netOf(
@@ -530,6 +553,7 @@ async function settleValueGap(
   options: { readonly immutable?: boolean; readonly today?: string },
   /** The entries of the goods received are the voucher's own too: entered at quantity times rate. */
   received = false,
+  voucher?: { readonly type: string; readonly id: string },
 ): Promise<boolean> {
   if (!context.company.perpetual) return false;
   const places = context.precision.money;
@@ -547,9 +571,16 @@ async function settleValueGap(
   for (const row of rows) {
     const value = isValueRow(row);
     if (!value && !received) continue;
-    const entered = value
+    let entered = value
       ? (row.valueAdjustment as number)
       : roundTo(row.actualQty * row.incomingRate, places);
+    if (!value && row.actualQty < 0 && voucher) {
+      const known = await composers
+        .get(voucher.type)
+        ?.entered?.(tx, voucher, row);
+      if (known === null || known === undefined) continue;
+      entered = known;
+    }
     const gap = roundTo(entered - row.stockValueDifference, places);
     if (!gap) continue;
     const stock = await accounts.of(row.itemCode, row.warehouse);

@@ -328,13 +328,39 @@ export async function submittedDocuments(
   ];
 }
 
+/** The requests for quotation asking for its lines that are past draft. */
+async function submittedRfqs(
+  tx: DatabaseConnection,
+  requestId: string,
+): Promise<string[]> {
+  const rows = await tx.query
+    .selectFrom('requestForQuotationItems')
+    .innerJoin(
+      'requestForQuotations',
+      'requestForQuotations.id',
+      'requestForQuotationItems.documentId',
+    )
+    .select(['requestForQuotations.number as number'])
+    .where('requestForQuotationItems.materialRequest', '=', requestId)
+    .where('requestForQuotations.status', 'not in', [
+      'draft',
+      'returned',
+      'cancelled',
+    ])
+    .execute<{ number: string }>();
+  return [...new Set(rows.map((row) => String(row.number)))];
+}
+
 /** What a step of a request checks, in the step's transaction (mục 1.5). */
 export async function requestStep(
   tx: DatabaseConnection,
   step: { readonly id: string; readonly transition: string },
 ): Promise<void> {
   if (step.transition !== 'cancel') return;
-  const numbers = await submittedDocuments(tx, step.id);
+  const numbers = [
+    ...(await submittedDocuments(tx, step.id)),
+    ...(await submittedRfqs(tx, step.id)),
+  ];
   if (!numbers.length) return;
   const list = numbers.join(', ');
   refuse(

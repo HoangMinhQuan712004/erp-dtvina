@@ -1,11 +1,14 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { readCompany } from '../accounting/company.js';
+import type { AuditService } from '../audit/service.js';
 import { getExchangeRate } from '../accounting/fx.js';
 import { numberOf } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
+import type { DocumentCaller } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import type { FeatureKey } from '../features/manifest.js';
+import type { NumberingService } from '../numbering/service.js';
 import type { PurchasingErrorReason } from './errors.js';
 
 export type Row = Record<string, unknown>;
@@ -19,6 +22,14 @@ export interface PurchasingDeps {
   ) => Promise<{ has(key: FeatureKey): boolean }>;
   /** Whether the person holds the role of this key. */
   readonly holdsRole: (userId: string, role: string) => Promise<boolean>;
+  /** The numbering of records, for a supplier a buying list makes (`buying-list.ts`); absent where nothing is numbered. */
+  readonly numbering?: () => NumberingService;
+  /** The audit trail, for the supplier a buying list makes or corrects (`buying-list.ts`); absent where nothing is audited. */
+  readonly audit?: () => AuditService | undefined;
+  /** How much of the identity group of the sheet and of the supplier the person has; absent where groups are not read. */
+  readonly identityLevel?: (
+    caller: DocumentCaller,
+  ) => Promise<'edit' | 'view' | 'hidden'>;
 }
 
 export function refuse(

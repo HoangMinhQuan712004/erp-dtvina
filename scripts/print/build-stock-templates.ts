@@ -187,12 +187,13 @@ function infoLine(
   width: number,
   size: number,
   before = 0,
+  values: Record<string, string> = VALUES[form],
 ): string {
   if (info.plain) return para(info.plain, { before, run: { size } });
   const segments = info.segments!;
   const weights = WEIGHTS[segments.length]!;
   return dotsLine(
-    segments.map((label) => ({ label, value: VALUES[form][label] ?? '' })),
+    segments.map((label) => ({ label, value: values[label] ?? '' })),
     stopsOf(weights, width),
     size,
     '',
@@ -312,7 +313,18 @@ const dateLine = (size: number): string => {
 
 // -------------------------------------------------------- 01 - VT, 02 - VT
 
-function entryForm(regime: Regime, form: '01-VT' | '02-VT'): Promise<Buffer> {
+/** 02 - VT of a purchase return also names who takes the goods back. */
+const RETURN_VALUES: Record<string, string> = {
+  ...VALUES['02-VT'],
+  '- Họ và tên người nhận hàng:': '{d.vt.receiver}',
+  'Địa chỉ (bộ phận)': '{d.vt.receiverPlace}',
+};
+
+function entryForm(
+  regime: Regime,
+  form: '01-VT' | '02-VT',
+  values?: Record<string, string>,
+): Promise<Buffer> {
   const circular = fixture[regime];
   const words = circular.forms[form];
   const spec = columnsOf(form);
@@ -471,7 +483,7 @@ function entryForm(regime: Regime, form: '01-VT' | '02-VT'): Promise<Buffer> {
     ...(words.layout === 'numberRight' ? [dateLine(size)] : []),
     numberBlock,
     ...words.info.map((info, index) =>
-      infoLine(info, form, width, size, index === 0 ? 120 : 0),
+      infoLine(info, form, width, size, index === 0 ? 120 : 0, values),
     ),
     para('', { after: 80 }),
     table({ widths: w, grid: true, header: 3, rows }),
@@ -909,7 +921,22 @@ async function main(): Promise<void> {
     'bien-ban-kiem-nghiem-03-vt.docx': await inspectionForm('tt99'),
     'bien-ban-kiem-nghiem-03-vt-133.docx': await inspectionForm('tt133'),
     'openingStock-chuan.docx': await openingForm(),
+    'phieu-xuat-tra-hang-02-vt.docx': await entryForm(
+      'tt99',
+      '02-VT',
+      RETURN_VALUES,
+    ),
+    'phieu-xuat-tra-hang-02-vt-133.docx': await entryForm(
+      'tt133',
+      '02-VT',
+      RETURN_VALUES,
+    ),
   };
+  // File names on the command line write only those: the zip holds a date, so writing a file again changes its bytes.
+  const only = process.argv.slice(2);
+  if (only.length)
+    for (const name of Object.keys(files))
+      if (!only.includes(name)) delete files[name];
   for (const [name, content] of Object.entries(files)) {
     await writeFile(path.join(OUT, name), content);
     console.log(name, content.length);

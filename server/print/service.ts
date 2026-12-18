@@ -42,6 +42,25 @@ import {
   INVOICE_TYPES,
   invoiceExtras,
 } from './invoice-print.js';
+import { buyingListPrint, isBuyingListRecord } from './buying-list-print.js';
+import { JOURNAL_PRINT_PAGES, journalData } from './buying-journal-data.js';
+import {
+  FX_BOOK_PRINT_ROWS,
+  fxBookData,
+  fxBookLineCount,
+  fxBookTarget,
+} from './fx-book-data.js';
+import type { FxBook } from '../accounting/reports/fx-books.js';
+import type {
+  BuyingJournal,
+  JournalPage,
+} from '../accounting/reports/buying-journal.js';
+import {
+  BUYING_MONTH_REPORT,
+  BUYING_MONTH_SHEETS,
+  buyingMonthData,
+} from './buying-month-data.js';
+import { reportAccess } from '../purchasing/visibility.js';
 import { dateParts, dateTimeText } from './format.js';
 import { headPicture } from './letter-head.js';
 import {
@@ -70,7 +89,12 @@ import {
 import { ofOtherFramework } from '../accounting/framework.js';
 import { REGIME_SEEDS, SEED_TEMPLATES, shippedTemplate } from './seeds.js';
 import { sheetWord } from './sheet-words.js';
-import { STOCK_PRINT_TYPES, stockPrint } from './stock-print.js';
+import {
+  isReturn,
+  returnPrint,
+  STOCK_PRINT_TYPES,
+  stockPrint,
+} from './stock-print.js';
 import type { Book, Summary } from '../stock/reports-books.js';
 import {
   STOCK_BOOK_PRINT_ROWS,
@@ -78,7 +102,12 @@ import {
   stockBookTarget,
 } from './stock-book-data.js';
 import { firstPagePng, inThumbnailLine } from './thumbnail.js';
-import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
+import {
+  sampleData,
+  tagPaths,
+  COMMON_TAGS,
+  RFQ_SUPPLIER_TAGS,
+} from './tags.js';
 import { checkTemplate } from './template-check.js';
 
 /**
@@ -192,6 +221,24 @@ export interface ReportEngine {
   trialBalance?(filters: Record<string, unknown>): Promise<unknown>;
   /** The Thuyết minh (B09) saved under this id, as the screen draws it (`NoteService.view`). */
   noteView?(id: string): Promise<unknown>;
+  /** The purchase journal (S03a3) of the screen's own reader, every page. */
+  buyingJournal?(filters: {
+    from: string;
+    to: string;
+    supplier?: string | undefined;
+  }): Promise<BuyingJournal & { readonly pages?: readonly JournalPage[] }>;
+  /** The books in a foreign currency of the period (every account, party and currency), with the company's currency. */
+  foreignBooks?(
+    kind: 'party' | 'payment',
+    filters: {
+      from: string;
+      to: string;
+      account?: string | undefined;
+      partyType?: 'customer' | 'supplier' | undefined;
+      party?: string | undefined;
+      currency?: string | undefined;
+    },
+  ): Promise<{ books: readonly FxBook[]; companyCurrency: string }>;
 }
 
 export type TemplateRow = Record<string, unknown>;
@@ -419,7 +466,9 @@ export class PrintService {
       kind === 'document'
         ? documentTags(this.deps.registry.get(key)!)
         : reportTags(key);
-    return [...COMMON_TAGS, ...own];
+    return key === 'requestForQuotation'
+      ? [...COMMON_TAGS, ...own, ...RFQ_SUPPLIER_TAGS]
+      : [...COMMON_TAGS, ...own];
   }
 
   /**
@@ -450,6 +499,8 @@ export class PrintService {
         value: status,
         key: `docs.statuses.${status}`,
       });
+    for (const [value, key] of Object.entries(type.completedBy?.titles ?? {}))
+      out.push({ scope: 'completed', value, key });
     const add = (
       scope: string,
       fields: Readonly<
@@ -528,7 +579,18 @@ export class PrintService {
           seedHash: string | null;
           currentRevisionId: string | null;
         }>();
-      const bytes = shippedTemplate(seed.file);
+      // One seed whose file is missing (a release half built) must not stop the seeds after it: every print of a document
+      // type would then find no template.
+      let bytes: Buffer;
+      try {
+        bytes = shippedTemplate(seed.file);
+      } catch (error) {
+        this.deps.logger?.error(
+          { err: error, seed: seed.seedKey },
+          'print: a shipped template is missing',
+        );
+        continue;
+      }
       if (found) {
         await this.refreshIssued(connection, seed, found, bytes);
         continue;
@@ -1624,7 +1686,29 @@ export class PrintService {
             lines: { ...rows, items: groupSameItems(rows.items ?? []) },
           }
         : record;
+    // A purchase return also brings Mẫu số 02 - VT; "Nợ" and "Có" stay empty while Kế toán is off.
+    let back: Record<string, unknown> | undefined;
+    if (typeKey === 'purchaseInvoice' && isReturn(record)) {
+      back = await returnPrint(
+        this.connection(),
+        typeKey,
+        record,
+        refs,
+        language,
+      );
+      if ((await this.deps.closed?.())?.has('accounting'))
+        Object.assign(back, { debit: '', credit: '' });
+    }
+    // A buying list also brings the figures of Mẫu số 02/TNDN and 06 - VT (buying-list-print.ts).
+    let sheet: Record<string, unknown> | undefined;
+    if (typeKey === 'purchaseInvoice' && isBuyingListRecord(record)) {
+      sheet = await buyingListPrint(this.connection(), record, refs, language);
+      if ((await this.deps.closed?.())?.has('accounting'))
+        Object.assign(sheet, { debit: '', credit: '' });
+    }
     return {
+      ...(back ? { vt: back } : {}),
+      ...(sheet ? { bl: sheet } : {}),
       ...documentData({ type, record: grouped, refs, labels, language }),
       ...(await invoiceExtras(
         this.connection(),
@@ -1638,6 +1722,106 @@ export class PrintService {
         ),
       )),
     };
+  }
+
+  /**
+   * One record as PDF on its default template, for a file the application itself sends (a request for quotation to one
+   * supplier): the caller has checked who may ask. Fields follow what `actor` sees; `keep` chooses what the reader of the
+   * file may, since the company lines are added after it.
+   */
+  async renderRecord(
+    actor: PrintActor,
+    typeKey: string,
+    id: string,
+    keep: (data: Record<string, unknown>) => Record<string, unknown>,
+    language: PrintLanguage = 'vi-VN',
+  ): Promise<RenderedFile> {
+    await this.seed();
+    const data = await this.loadDocument(
+      actor,
+      typeKey,
+      id,
+      {},
+      true,
+      language,
+    );
+    const chosen = this.pick(
+      await this.rows({ kind: 'document', key: typeKey, activeOnly: true }),
+      data,
+      await this.documentFramework(),
+    );
+    if (!chosen)
+      throw new PrintError(
+        'TEMPLATE_NOT_FOUND',
+        'This type has no print template.',
+      );
+    const kept = keep(data);
+    return this.render(
+      chosen,
+      { ...kept, ...(await this.common(actor, true, kept)) },
+      'pdf',
+      language,
+    );
+  }
+
+  /**
+   * The payment slip (02 - TT) of money paid at once on a voucher that is no payment entry (a buying cost line): printed
+   * on the payment entries' template from the figures given. The caller has checked who may ask.
+   */
+  async renderPaymentSlip(
+    actor: PrintActor,
+    slip: {
+      readonly number: string;
+      readonly postingDate: string;
+      readonly payee: string;
+      readonly reason: string;
+      readonly amount: number;
+      readonly currency: string;
+      /** The account numbers of the two sides; empty while Kế toán is off. */
+      readonly debit: string;
+      readonly credit: string;
+    },
+    language: PrintLanguage = 'vi-VN',
+  ): Promise<RenderedFile> {
+    await this.seed();
+    const type = this.deps.registry.get('paymentEntry')!;
+    const data = documentData({
+      type,
+      record: {
+        number: slip.number,
+        postingDate: slip.postingDate,
+        paymentType: 'pay',
+        partyName: slip.payee,
+        remarks: slip.reason,
+        paidAmount: slip.amount,
+        paidFromAccountCurrency: slip.currency,
+      },
+      refs: { users: {}, units: {}, catalogs: {} },
+      labels: {},
+      language,
+    });
+    data.paidTo = { code: slip.debit };
+    data.paidFrom = { code: slip.credit };
+    const chosen = this.pick(
+      await this.rows({
+        kind: 'document',
+        key: 'paymentEntry',
+        activeOnly: true,
+      }),
+      data,
+      await this.documentFramework(),
+    );
+    if (!chosen)
+      throw new PrintError(
+        'TEMPLATE_NOT_FOUND',
+        'This type has no print template.',
+      );
+    return this.render(
+      chosen,
+      { ...data, ...(await this.common(actor, true, data)) },
+      'pdf',
+      language,
+    );
   }
 
   /**
@@ -1862,6 +2046,34 @@ export class PrintService {
     if (!target)
       throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
     const title = labels.$type?.title ?? target.key;
+    if (target.kind === 'buying') {
+      if (!request.actor)
+        throw new PrintError('TARGET_UNKNOWN', 'A person is needed.');
+      const caller = {
+        authz: request.actor.authz,
+        userId: request.actor.userId,
+      };
+      const access = await reportAccess(
+        this.deps.documents(),
+        this.deps.registry,
+        caller,
+      );
+      const invoice = this.deps.registry.get('purchaseInvoice');
+      const levels = invoice
+        ? await this.deps.documents().groupLevels(caller, invoice)
+        : undefined;
+      const found = await buyingMonthData(
+        this.connection(),
+        {
+          visible: access.visible.purchaseInvoice,
+          prices: access.prices.purchaseInvoice,
+          identity: (levels?.get('identity') ?? 'edit') !== 'hidden',
+        },
+        request.filters,
+        language ?? 'vi-VN',
+      );
+      return { data: found.data, title };
+    }
     if (target.kind === 'stock')
       return {
         data: await this.stockBookData(
@@ -1887,6 +2099,76 @@ export class PrintService {
       )
         throw new PrintError('TARGET_UNKNOWN', 'The note is on another form.');
       return { data: { ...noteData(view), typeTitle: title }, title };
+    }
+    if (target.kind === 'journal') {
+      const { from, to, supplier } = request.filters;
+      if (
+        !engine.buyingJournal ||
+        typeof from !== 'string' ||
+        typeof to !== 'string'
+      )
+        throw new PrintError(
+          'TARGET_UNKNOWN',
+          'The purchase journal needs the days it covers.',
+        );
+      const source = await engine.buyingJournal({
+        from,
+        to,
+        ...(typeof supplier === 'string' && supplier ? { supplier } : {}),
+      });
+      if ((source.pages?.length ?? 0) > JOURNAL_PRINT_PAGES)
+        throw new PrintError(
+          'REPORT_TOO_LARGE',
+          'The journal is too long to print; narrow the days or export it to Excel.',
+        );
+      return {
+        data: { ...journalData(source, { from, to }), typeTitle: title },
+        title,
+      };
+    }
+    if (target.kind === 'fxBook') {
+      const fx = fxBookTarget(target.key);
+      const { from, to } = request.filters;
+      if (
+        !fx ||
+        !engine.foreignBooks ||
+        typeof from !== 'string' ||
+        typeof to !== 'string'
+      )
+        throw new PrintError(
+          'TARGET_UNKNOWN',
+          'The book in a foreign currency needs the days it covers.',
+        );
+      const text = (name: string): string | undefined => {
+        const value = request.filters[name];
+        return typeof value === 'string' && value ? value : undefined;
+      };
+      const partyType = text('partyType');
+      const source = await engine.foreignBooks(fx.kind, {
+        from,
+        to,
+        account: text('account'),
+        partyType:
+          partyType === 'customer' || partyType === 'supplier'
+            ? partyType
+            : undefined,
+        party: text('party'),
+        currency: text('currency'),
+      });
+      if (fxBookLineCount(source.books) > FX_BOOK_PRINT_ROWS)
+        throw new PrintError(
+          'REPORT_TOO_LARGE',
+          'The books are too long to print; narrow the days or export them to Excel.',
+        );
+      return {
+        data: {
+          ...fxBookData(fx, source.books, {
+            currency: source.companyCurrency,
+          }),
+          typeTitle: title,
+        },
+        title,
+      };
     }
     if (target.kind === 'f01') {
       if (!engine.trialBalance)
@@ -1984,6 +2266,11 @@ export class PrintService {
     actor: PrintActor,
     key: string,
   ): Promise<boolean> {
+    if (key === BUYING_MONTH_REPORT)
+      return actor.authz.can({
+        resource: { type: 'settings', id: 'purchasing.reports' },
+        action: 'view',
+      });
     if (stockBookTarget(key))
       return actor.authz.can({
         resource: { type: 'settings', id: 'stock.ledger' },
@@ -2006,15 +2293,19 @@ export class PrintService {
       preview?: boolean | undefined;
       background?: boolean | undefined;
       runId?: string | undefined;
+      /** Called by a background run: no limit of sheets then. */
+      fromRun?: boolean | undefined;
     },
   ): Promise<PrintResult> {
     await this.require(actor, request.preview ? 'manage' : 'print');
     if (!(await this.mayReadReports(actor, request.report)))
       throw new PrintError(
         'PRINT_DENIED',
-        stockBookTarget(request.report)
-          ? 'Needs stock.ledger read.'
-          : 'Needs accounting.reports view.',
+        request.report === BUYING_MONTH_REPORT
+          ? 'Needs purchasing.reports view.'
+          : stockBookTarget(request.report)
+            ? 'Needs stock.ledger read.'
+            : 'Needs accounting.reports view.',
       );
     const target = reportTarget(request.report);
     if (!target)
@@ -2070,6 +2361,17 @@ export class PrintService {
       request.options.labels,
       first,
     );
+    // The merged 02/TNDN of many sheets is a background run, like many documents (dot-4 3.3).
+    if (
+      request.report === BUYING_MONTH_REPORT &&
+      !request.fromRun &&
+      Number((data.rep as { documents?: number } | undefined)?.documents) >
+        BUYING_MONTH_SHEETS
+    )
+      throw new PrintError(
+        'REPORT_TOO_LARGE',
+        `More than ${BUYING_MONTH_SHEETS} sheets: print it as a background run.`,
+      );
     chosen ??= this.pick(templates, data);
     if (!chosen)
       throw new PrintError(
@@ -2355,6 +2657,7 @@ export class PrintService {
               ? { templateId: text(row.templateId) }
               : {}),
             options,
+            fromRun: true,
           }),
         );
         if (result.kind === 'file') parts.push(result.file.bytes);

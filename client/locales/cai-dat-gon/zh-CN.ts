@@ -1,5 +1,10 @@
 /** The words of docs/design/cai-dat-gon.md: the common tab strips and the pages that left the accounting settings. */
 export const pageTabs = {
+  quotes: {
+    title: '询价与比价',
+    rfq: '询价单',
+    quotation: '报价单',
+  },
   exchangeRates: {
     title: '汇率',
     table: '汇率表',

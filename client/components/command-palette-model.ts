@@ -260,6 +260,8 @@ export interface SearchItem {
   readonly label: string | null;
   readonly status: string | null;
   readonly createdAt: unknown;
+  /** A return to a supplier: named "Trả hàng nhà cung cấp" and opened on its return page. */
+  readonly supplierReturn?: boolean;
 }
 
 export interface SearchGroup {

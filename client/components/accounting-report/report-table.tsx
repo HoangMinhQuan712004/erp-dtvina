@@ -35,6 +35,8 @@ export interface ReportColumn<Item> {
   /** The room the column asks for, in px; 140 for a figure, 220 for text by default. */
   readonly fit?: number;
   readonly min?: number;
+  /** The column stays at the left edge while the others scroll under it (the name column of a table of many periods). */
+  readonly pinned?: boolean;
 }
 
 /** The room a heading asks for on one line: about 7px a letter plus the cell's padding and the sort mark, at most 260px. */
@@ -94,6 +96,7 @@ export function ReportTable<Item>({
             label: column.header,
             ...(column.align === 'end' ? { align: 'end' as const } : { wrap: true }),
             plain: true,
+            ...(column.pinned ? { defaultPinned: true } : {}),
             ...(column.hideRank !== undefined ? { autoHide: column.hideRank } : {}),
             // A heading is as wide as its words on one line (12px, medium: about 7px a letter, 24px of padding and the sort mark),
             // never wider than 260px, then it wraps to its second line (rule 22: a head never overflows its cell).

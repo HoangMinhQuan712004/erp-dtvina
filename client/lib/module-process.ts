@@ -1,3 +1,6 @@
+import type { AppClientRouteIcon } from '@nocobase/app-client/plugins';
+import { GitCompare } from 'lucide-react';
+
 import type { Tone } from '#components/tone';
 
 import type { ModuleKey } from './module-map.js';
@@ -30,6 +33,8 @@ export interface ProcessNode {
   readonly row: number;
   /** A step done by period, not by voucher: drawn with a dashed outline though it has an arrow (Cuối kỳ kho). */
   readonly periodic?: boolean;
+  /** Its own icon, when the step is not the page it opens. */
+  readonly icon?: AppClientRouteIcon;
 }
 
 export interface ProcessLane {
@@ -103,6 +108,25 @@ export const MODULE_PROCESSES: Partial<
         ['receive', 'invoice'],
         ['invoice', 'pay'],
         ['invoice', 'payables'],
+      ],
+    },
+    // Each step closes with its own switch (features/manifest.ts). So sánh báo giá is a page of one request, so its step
+    // opens the list of requests: the one page named twice.
+    {
+      title: lane('beforeOrder'),
+      nodes: {
+        request: at(0, 0, 'materialRequests'),
+        rfq: at(1, 0, 'purchasingRfqs'),
+        quotation: at(2, 0, 'purchasingQuotations', step('quotation')),
+        compare: {
+          ...at(3, 0, 'purchasingRfqs', step('compare')),
+          icon: GitCompare,
+        },
+      },
+      edges: [
+        ['request', 'rfq'],
+        ['rfq', 'quotation'],
+        ['quotation', 'compare'],
       ],
     },
   ],
@@ -240,6 +264,7 @@ export interface OpenStep<T> {
   /** Done by period: the same dashed outline as a step done on its own. */
   readonly periodic: boolean;
   readonly page: T;
+  readonly icon?: AppClientRouteIcon;
 }
 
 export interface OpenLane<T> {
@@ -283,6 +308,7 @@ export function openProcess<T>(
       found.push({
         id,
         label: node.label,
+        icon: node.icon,
         col: node.col,
         row: node.row,
         alone: !definition.edges.some((edge) => edge.includes(id)),
