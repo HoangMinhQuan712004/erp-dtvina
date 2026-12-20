@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Keyboard, PackageX, ScanLine } from 'lucide-react';
+import { Camera, PackageX, ScanLine } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
@@ -12,12 +12,10 @@ import {
 } from '#components/overlay';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import { ScanInput } from '#components/scan-input';
+import { ScanCamera } from '#components/scan-camera';
 
 import type { LineDraft } from '../../catalogs/form-model.js';
 import {
-  applySerialScan,
-  DELIVERY_SCAN_FIELDS,
   serialsNeeded,
   serialsOf,
   withSerial,
@@ -67,8 +65,10 @@ export function SerialBanner({
 }
 
 /**
- * "Quét sê-ri" of one line (mocks phieu-giao-giao-quet, -giao-mo): the scan box of the stock vouchers, the serials taken so far, and a
- * box to type the ones that will not scan. The serials are written into the line as they come.
+ * "Quét sê-ri" of one line (mock phieu-giao-chi-tiet: one box "Quét mã hoặc gõ sê-ri rồi Enter"), the camera on a touch screen, and
+ * the serials taken so far. The serials are written into the line as they come. It does not use the stock vouchers' scan box: that
+ * box belongs to the "Mã vạch" switch and reads item codes, so with the switch off (staging) the dialog had no box and no camera
+ * (owner, 2026-12-20).
  */
 export function SerialDialog({
   row,
@@ -85,13 +85,19 @@ export function SerialDialog({
 }): ReactElement {
   const { t } = useTranslation();
   const [typed, setTyped] = useState('');
+  const [last, setLast] = useState('');
+  const [camera, setCamera] = useState(false);
   const current = rows.find((one) => one.key === row.key) ?? row;
   const held = serialsOf(current.values.serialNo);
   const need = serialsNeeded(current);
-  const add = (): void => {
-    const text = typed.trim();
+  const left = Math.max(need - held.length, 0);
+  // A scanner types the code and Enter into the box; the camera (phones and tablets) hands it over the same way. The code is the
+  // serial itself; the server checks it against the stock when the note is confirmed, as on the "Hàng lên xe" scan screen.
+  const add = (code: string): void => {
+    const text = code.trim();
     if (!text) return;
     onRows(rows.map((one) => (one.key === row.key ? withSerial(one, text) : one)));
+    setLast(text);
     setTyped('');
   };
   return (
@@ -109,13 +115,51 @@ export function SerialDialog({
       footer={<OverlayFooter primary={{ label: t('sales.screens.delivery.draft.done'), onClick: onClose }} />}
     >
       <FormSection>
-        <ScanInput
-          rows={rows}
-          onRows={onRows}
-          fields={DELIVERY_SCAN_FIELDS}
-          apply={(all, match) => applySerialScan(all, match, row.key)}
-          after={() => t('sales.screens.delivery.draft.serialLeft', { count: Math.max(need - held.length, 0) })}
-        />
+        <div className='flex flex-wrap items-center gap-2'>
+          <div className='relative min-w-0 flex-1 basis-56'>
+            <ScanLine
+              aria-hidden
+              className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
+            />
+            <Input
+              autoFocus
+              value={typed}
+              aria-label={t('sales.screens.delivery.draft.scanOrType')}
+              placeholder={t('sales.screens.delivery.draft.scanOrType')}
+              className='pl-9 pointer-coarse:h-11'
+              onChange={(event) => setTyped(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                add(typed);
+              }}
+            />
+          </div>
+          <Button
+            type='button'
+            variant={camera ? 'secondary' : 'outline'}
+            aria-pressed={camera}
+            className='hidden h-11 pointer-coarse:inline-flex'
+            onClick={() => setCamera((on) => !on)}
+          >
+            <Camera aria-hidden />
+            {t('k57.camera.button')}
+          </Button>
+        </div>
+        {camera ? (
+          // The camera stays open in the dialog and reads one serial after another, so the chips below fill as the boxes pass.
+          <div data-slot='scan-frame' className='rounded-xl bg-slate-900 p-2'>
+            <ScanCamera inline continuous onCode={add} />
+          </div>
+        ) : null}
+        {last ? (
+          <p role='status' className='text-13'>
+            {t('sales.screens.delivery.load.justScanned', { serial: last })}{' '}
+            {left > 0
+              ? t('sales.screens.delivery.draft.serialLeft', { count: left })
+              : t('sales.screens.delivery.load.serialDone')}
+          </p>
+        ) : null}
         <div className='flex flex-wrap items-baseline gap-2 pt-2'>
           <span className='font-semibold'>{t('sales.screens.delivery.draft.scanned')}</span>
           <span className='text-13 text-muted-foreground tabular-nums'>
@@ -128,29 +172,11 @@ export function SerialDialog({
               {serial}
             </span>
           ))}
-          {need > held.length ? (
+          {left > 0 ? (
             <span className='rounded border border-dashed px-1.5 py-0.5 font-mono text-12 text-muted-foreground'>
-              {t('sales.screens.delivery.draft.serialLeft', { count: need - held.length })}
+              {t('sales.screens.delivery.draft.serialLeft', { count: left })}
             </span>
           ) : null}
-        </div>
-        <div className='relative'>
-          <Keyboard
-            aria-hidden
-            className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
-          />
-          <Input
-            value={typed}
-            aria-label={t('sales.screens.delivery.draft.serialType')}
-            placeholder={t('sales.screens.delivery.draft.serialType')}
-            className='pl-9 pointer-coarse:h-11'
-            onChange={(event) => setTyped(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              add();
-            }}
-          />
         </div>
       </FormSection>
     </FormDialog>

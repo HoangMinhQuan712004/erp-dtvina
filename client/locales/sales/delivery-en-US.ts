@@ -85,6 +85,7 @@ export const delivery = {
         scanned: "Scanned",
         serialLeft: "{{count}} serials left",
         serialType: "Type a serial that will not scan",
+        scanOrType: "Scan a code or type a serial, then Enter",
         short: {
           cell: "short {{qty}}",
           head: "{{name}} is short by {{short}} {{unit}} in {{from}}. {{other}} holds {{otherQty}} {{unit}}.",

@@ -76,6 +76,7 @@
     "@vitest/coverage-v8": "^4.1.10",
     "@xyflow/react": "^12.11.5",
     "ai": "7.0.128",
+    "barcode-detector": "3.2.6",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.4.0",
@@ -114,7 +115,8 @@
     "typescript-js-api": "npm:typescript@6.0.3",
     "vite": "^6.4.6",
     "vitest": "^4.1.10",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "zxing-wasm": "3.1.9"
   },
   "files": [
     ".prettierignore",
@@ -164,11 +166,11 @@
   },
   "dependencies": {
     "@erp2/accounting-calc": "workspace:*",
-    "@erp2/approval-graph": "workspace:*",
     "@erp2/app-plugin-concurrency-redis": "workspace:*",
     "@erp2/app-plugin-jobs-redis": "workspace:*",
     "@erp2/app-plugin-queue-redis": "workspace:*",
     "@erp2/app-plugin-realtime-redis": "workspace:*",
+    "@erp2/approval-graph": "workspace:*",
     "@nocobase/app-cli": "1.0.0-beta.45",
     "@nocobase/app-plugin-agents": "2.0.0-beta.26",
     "@nocobase/app-plugin-api-keys": "1.0.0-beta.32",

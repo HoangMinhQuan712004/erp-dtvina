@@ -10,16 +10,76 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 
-/** The browser's own reader (Chrome and Safari on phones); where it is missing, the button says so instead of failing silently. */
+/**
+ * The reader: the browser's own BarcodeDetector where it reads Code 128 (Chrome on Android), otherwise the zxing reader shipped with
+ * the app (Safari on iPhone has no BarcodeDetector; owner, 2026-12-20: "trên android vs iphone có quét được đâu"). The zxing wasm is
+ * served from this app's own build, never a CDN, so it works behind the customer's firewall too.
+ */
 interface Detector {
   detect: (
     source: HTMLVideoElement,
   ) => Promise<readonly { readonly rawValue: string }[]>;
 }
-type DetectorClass = new (options?: { formats?: string[] }) => Detector;
+type DetectorClass = (new (options?: { formats?: string[] }) => Detector) & {
+  getSupportedFormats?: () => Promise<readonly string[]>;
+};
 
-function detectorClass(): DetectorClass | undefined {
-  return (globalThis as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
+let loading: Promise<DetectorClass | undefined> | undefined;
+
+async function nativeReader(): Promise<DetectorClass | undefined> {
+  const Native = (globalThis as { BarcodeDetector?: DetectorClass })
+    .BarcodeDetector;
+  if (!Native) return undefined;
+  try {
+    const formats = (await Native.getSupportedFormats?.()) ?? [];
+    return formats.includes('code_128') ? Native : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Loads the reader once per page; resolves undefined only when neither reader can start. */
+function loadReader(): Promise<DetectorClass | undefined> {
+  loading ??= (async () => {
+    const native = await nativeReader();
+    if (native) return native;
+    try {
+      const [{ BarcodeDetector, prepareZXingModule }, { default: wasmUrl }] =
+        await Promise.all([
+          import('barcode-detector/ponyfill'),
+          import('zxing-wasm/reader/zxing_reader.wasm?url'),
+        ]);
+      await prepareZXingModule({
+        overrides: {
+          locateFile: (path: string, prefix: string) =>
+            path.endsWith('.wasm') ? wasmUrl : prefix + path,
+        },
+        fireImmediately: true,
+      });
+      return BarcodeDetector as unknown as DetectorClass;
+    } catch {
+      loading = undefined;
+      return undefined;
+    }
+  })();
+  return loading;
+}
+
+/** The reader for this page, or `undefined` while it loads and `null` when no reader can start here. */
+function useReader(wanted: boolean): DetectorClass | null | undefined {
+  const [reader, setReader] = useState<DetectorClass | null>();
+  useEffect(() => {
+    if (!wanted || reader !== undefined) return;
+    let gone = false;
+    void loadReader().then((found) => {
+      // A class is a function: hand it over through an updater, or React would call it as one.
+      if (!gone) setReader(() => found ?? null);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [wanted, reader]);
+  return reader;
 }
 
 /**
@@ -50,9 +110,10 @@ export function ScanCamera({
     giveRef.current = onCode;
   }, [onCode]);
 
+  const Reader = useReader(open || inline);
+
   useEffect(() => {
     if (!open && !inline) return;
-    const Reader = detectorClass();
     if (!Reader) return;
     let stopped = false;
     let stream: MediaStream | undefined;
@@ -108,12 +169,12 @@ export function ScanCamera({
       window.clearTimeout(timer);
       stream?.getTracks().forEach((track) => track.stop());
     };
-  }, [open, inline, continuous, t]);
+  }, [open, inline, continuous, t, Reader]);
 
   if (inline)
     return (
       <div data-slot='scan-camera-inline' className='grid w-full gap-2'>
-        {problem || !detectorClass() ? (
+        {problem || Reader === null ? (
           <p role='alert' className='text-center text-sm text-white'>
             {problem ?? t('k57.camera.unsupported')}
           </p>
@@ -148,7 +209,7 @@ export function ScanCamera({
         <DialogContent className='max-w-md'>
           <DialogTitle>{t('k57.camera.title')}</DialogTitle>
           <DialogDescription>{t('k57.camera.hint')}</DialogDescription>
-          {problem || !detectorClass() ? (
+          {problem || Reader === null ? (
             <p role='alert' className='text-sm text-destructive'>
               {problem ?? t('k57.camera.unsupported')}
             </p>

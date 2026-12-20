@@ -1,6 +1,3 @@
-import type { ScanFields, ScanMatch } from '#components/scan-input';
-import type { applyScan } from '#components/scan-apply';
-
 import type { LineDraft } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
 import type { DeliveryRowContext } from './use-delivery-context.js';
@@ -16,44 +13,11 @@ export const serialsOf = (text: string | undefined): string[] =>
 export const serialsNeeded = (row: LineDraft): number =>
   Math.round(numberOf(row.values.qty) * (numberOf(row.values.conversionFactor) || 1));
 
-/** The cells of a delivery line a scan reads (the lot and the warehouse stay as the person set them). */
-export const DELIVERY_SCAN_FIELDS: ScanFields = {
-  item: 'itemCode',
-  qty: 'qty',
-  uom: 'uom',
-  stockUom: 'stockUom',
-  conversionFactor: 'conversionFactor',
-  warehouse: 'warehouse',
-  batch: 'batchNo',
-};
-
 /** A line's serials with one more; what a scan or a typed serial does. Nothing changes when the serial is already there. */
 export function withSerial(row: LineDraft, serial: string): LineDraft {
   const held = serialsOf(row.values.serialNo);
   if (held.some((one) => one.toLowerCase() === serial.toLowerCase())) return row;
   return { ...row, values: { ...row.values, serialNo: [...held, serial].join('\n') } };
-}
-
-/**
- * A scanned serial goes into the serials of the line of its item that still lacks some (or into the line the dialog is on); the
- * quantity stays what the order asked. Another kind of code is left to the default of the scan box.
- */
-export function applySerialScan(
-  rows: readonly LineDraft[],
-  match: ScanMatch,
-  onlyRow?: string,
-): ReturnType<typeof applyScan> | undefined {
-  if (match.kind !== 'serial' || !match.serialNo || !match.itemCode) return undefined;
-  const wanted = match.itemCode;
-  const at = rows.findIndex(
-    (row) =>
-      (onlyRow ? row.key === onlyRow : row.values.itemCode === wanted) &&
-      row.values.itemCode === wanted &&
-      (onlyRow || serialsOf(row.values.serialNo).length < serialsNeeded(row)),
-  );
-  if (at < 0) return undefined;
-  const next = rows.map((row, index) => (index === at ? withSerial(row, match.serialNo ?? '') : row));
-  return { rows: next, line: at + 1, qty: serialsOf(next[at].values.serialNo).length, added: false };
 }
 
 export interface MissingSerial {

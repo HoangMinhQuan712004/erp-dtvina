@@ -85,6 +85,7 @@ export const delivery = {
         scanned: "已扫描",
         serialLeft: "还差 {{count}} 个",
         serialType: "扫不出来就手输序列号",
+        scanOrType: "扫码或输入序列号后按回车",
         short: {
           cell: "缺 {{qty}}",
           head: "{{name}} 在 {{from}} 缺 {{short}} {{unit}}。{{other}} 有 {{otherQty}} {{unit}}。",

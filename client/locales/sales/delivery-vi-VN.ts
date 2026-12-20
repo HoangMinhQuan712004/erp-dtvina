@@ -85,6 +85,7 @@ export const delivery = {
         scanned: "Đã quét",
         serialLeft: "Còn {{count}} sê-ri",
         serialType: "Không quét được thì gõ sê-ri",
+        scanOrType: "Quét mã hoặc gõ sê-ri rồi Enter",
         short: {
           cell: "thiếu {{qty}}",
           head: "{{name}} thiếu {{short}} {{unit}} ở {{from}}. {{other}} còn {{otherQty}} {{unit}}.",
