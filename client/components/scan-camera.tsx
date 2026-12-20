@@ -17,8 +17,64 @@ import {
  */
 interface Detector {
   detect: (
-    source: HTMLVideoElement,
+    source: HTMLCanvasElement,
   ) => Promise<readonly { readonly rawValue: string }[]>;
+}
+
+/**
+ * The aim frame, as parts of the shown picture: a band across the middle. Only this part of the picture is read, so a phone reads
+ * a third of the pixels per try and a code elsewhere in sight is not taken by mistake (owner, 2026-12-20: "khung ngắm ở giữa").
+ */
+const AIM = { left: 0.1, top: 0.3, width: 0.8, height: 0.4 } as const;
+
+/** Copies the part of the camera picture under the aim frame into `canvas`; false while the video has no picture yet. */
+function cropAim(video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean {
+  const sourceWidth = video.videoWidth;
+  const sourceHeight = video.videoHeight;
+  const boxWidth = video.clientWidth;
+  const boxHeight = video.clientHeight;
+  if (!sourceWidth || !sourceHeight || !boxWidth || !boxHeight) return false;
+  // The video fills its box with object-cover: the shown part is the centre of the picture at this scale.
+  const scale = Math.max(boxWidth / sourceWidth, boxHeight / sourceHeight);
+  const shownWidth = boxWidth / scale;
+  const shownHeight = boxHeight / scale;
+  const x = (sourceWidth - shownWidth) / 2 + AIM.left * shownWidth;
+  const y = (sourceHeight - shownHeight) / 2 + AIM.top * shownHeight;
+  const width = Math.round(AIM.width * shownWidth);
+  const height = Math.round(AIM.height * shownHeight);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const draw = canvas.getContext('2d', { willReadFrequently: true });
+  if (!draw) return false;
+  draw.drawImage(video, x, y, width, height, 0, 0, width, height);
+  return true;
+}
+
+/** Calls `next` at the video's next frame (or the screen's next paint where the browser has no frame callback). */
+function onNextFrame(video: HTMLVideoElement, next: () => void): () => void {
+  if ('requestVideoFrameCallback' in video) {
+    const handle = video.requestVideoFrameCallback(() => next());
+    return () => video.cancelVideoFrameCallback(handle);
+  }
+  const handle = window.requestAnimationFrame(() => next());
+  return () => window.cancelAnimationFrame(handle);
+}
+
+/** The aim frame drawn over the picture, with the outside dimmed. */
+function AimFrame(): ReactElement {
+  return (
+    <div
+      aria-hidden
+      data-slot='scan-aim'
+      className='pointer-events-none absolute rounded-lg border-2 border-white shadow-[0_0_0_100vmax_rgb(0_0_0/0.35)]'
+      style={{
+        left: `${AIM.left * 100}%`,
+        top: `${AIM.top * 100}%`,
+        width: `${AIM.width * 100}%`,
+        height: `${AIM.height * 100}%`,
+      }}
+    />
+  );
 }
 type DetectorClass = (new (options?: { formats?: string[] }) => Detector) & {
   getSupportedFormats?: () => Promise<readonly string[]>;
@@ -117,13 +173,23 @@ export function ScanCamera({
     if (!Reader) return;
     let stopped = false;
     let stream: MediaStream | undefined;
-    let timer = 0;
+    let cancel = (): void => undefined;
     const reader = new Reader();
+    const canvas = document.createElement('canvas');
+    // One try at a time: the next starts at the first frame after the last try ends, so a slow phone reads less often instead of
+    // piling tries up, and a fast one tries every frame (owner, 2026-12-20: no 250 ms pause between tries).
     const look = (): void => {
       const element = videoRef.current;
       if (stopped || !element) return;
+      const again = (): void => {
+        if (!stopped) cancel = onNextFrame(element, look);
+      };
+      if (!cropAim(element, canvas)) {
+        again();
+        return;
+      }
       reader
-        .detect(element)
+        .detect(canvas)
         .then((found) => {
           const value = found[0]?.rawValue;
           if (value && !stopped) {
@@ -134,7 +200,7 @@ export function ScanCamera({
               const seen = lastRef.current;
               lastRef.current = { code: value, at: now };
               if (value !== seen.code || now - seen.at > 2500) giveRef.current(value);
-              timer = window.setTimeout(look, 250);
+              again();
               return;
             }
             stopped = true;
@@ -142,11 +208,9 @@ export function ScanCamera({
             giveRef.current(value);
             return;
           }
-          timer = window.setTimeout(look, 250);
+          again();
         })
-        .catch(() => {
-          timer = window.setTimeout(look, 500);
-        });
+        .catch(again);
     };
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: 'environment' } })
@@ -167,7 +231,7 @@ export function ScanCamera({
       });
     return () => {
       stopped = true;
-      window.clearTimeout(timer);
+      cancel();
       stream?.getTracks().forEach((track) => track.stop());
     };
   }, [open, inline, continuous, t, Reader]);
@@ -180,12 +244,15 @@ export function ScanCamera({
             {problem ?? t('k57.camera.unsupported')}
           </p>
         ) : (
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            className='aspect-[4/3] w-full rounded-xl bg-black object-cover'
-          />
+          <div className='relative overflow-hidden rounded-xl'>
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              className='block aspect-[4/3] w-full bg-black object-cover'
+            />
+            <AimFrame />
+          </div>
         )}
       </div>
     );
@@ -215,12 +282,15 @@ export function ScanCamera({
               {problem ?? t('k57.camera.unsupported')}
             </p>
           ) : (
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              className='aspect-[4/3] w-full rounded-lg bg-muted object-cover'
-            />
+            <div className='relative overflow-hidden rounded-lg'>
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                className='block aspect-[4/3] w-full bg-muted object-cover'
+              />
+              <AimFrame />
+            </div>
           )}
         </DialogContent>
       </Dialog>
