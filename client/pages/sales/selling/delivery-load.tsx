@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -556,6 +557,7 @@ function SerialScan({
         const hit = found.data.matches?.find((match) => match.kind === 'serial' && match.serialNo);
         if (hit?.serialNo) {
           if (hit.itemCode && hit.itemCode !== line.itemCode) {
+            scanBeep('error');
             setProblem(t('sales.screens.delivery.load.otherItem', { serial: hit.serialNo }));
             return;
           }
@@ -564,7 +566,11 @@ function SerialScan({
       } catch {
         // A code the lookup cannot read is kept as typed; the server checks the serials when the note is confirmed.
       }
-      if (latest.current.some((one) => one.toLowerCase() === serial.toLowerCase())) return;
+      if (latest.current.some((one) => one.toLowerCase() === serial.toLowerCase())) {
+        scanBeep('error');
+        return;
+      }
+      scanBeep('ok');
       const next = [...latest.current, serial];
       latest.current = next;
       setSerials(next);
@@ -577,6 +583,7 @@ function SerialScan({
           json: { id, lineId: line.id, serials: next },
         });
       } catch {
+        scanBeep('error');
         setProblem(t('sales.screens.delivery.load.failed'));
       }
     },

@@ -96,7 +96,7 @@ export function ScanCamera({
   readonly disabled?: boolean;
   /** The camera runs in a frame in the page (no button, no dialog), from the first draw until the page leaves; for the van's scan screen. */
   readonly inline?: boolean;
-  /** Keeps reading after a code: the same code is not given twice within 2.5 seconds. The default reads one code and stops. */
+  /** Keeps reading after a code: the same code is given again only after 2.5 seconds out of sight. The default reads one code and stops. */
   readonly continuous?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
@@ -128,11 +128,12 @@ export function ScanCamera({
           const value = found[0]?.rawValue;
           if (value && !stopped) {
             if (continuous) {
+              // The same code is given again only after it has been out of sight for 2.5 seconds: a box held under the camera
+              // gives its code once (and one beep), not every 2.5 seconds.
               const now = Date.now();
-              if (value !== lastRef.current.code || now - lastRef.current.at > 2500) {
-                lastRef.current = { code: value, at: now };
-                giveRef.current(value);
-              }
+              const seen = lastRef.current;
+              lastRef.current = { code: value, at: now };
+              if (value !== seen.code || now - seen.at > 2500) giveRef.current(value);
               timer = window.setTimeout(look, 250);
               return;
             }

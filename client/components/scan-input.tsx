@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, ScanBarcode, Warehouse } from 'lucide-react';
 import { useRef, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
 import { Input } from '#components/ui/input';
 import { useErpSettings } from '#hooks/use-erp-settings';
@@ -153,6 +154,7 @@ export function ScanInput({
           })}${more ? ` ${more}` : ''}`,
     });
     setFlash((value) => value + 1);
+    scanBeep('ok');
     setCode('');
     refocus();
   };
@@ -166,14 +168,17 @@ export function ScanInput({
         data: { matches: readonly ScanMatch[] };
       }>({ path: `stock/scan?code=${encodeURIComponent(text)}` });
       const matches = data.matches;
-      if (matches.length === 0)
+      if (matches.length === 0) {
+        scanBeep('error');
         setMessage({ kind: 'error', text: t('k57.scan.notFound', { code: text }) });
+      }
       else if (matches.length === 1) take(matches[0]);
       else {
         setChoices(matches);
         setMessage({ kind: 'ok', text: t('k57.scan.several', { count: matches.length }) });
       }
     } catch {
+      scanBeep('error');
       setMessage({ kind: 'error', text: t('k57.scan.failed') });
     } finally {
       setBusy(false);

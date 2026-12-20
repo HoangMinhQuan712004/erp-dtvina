@@ -12,6 +12,7 @@ import {
 } from '#components/overlay';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+import { scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
 
 import type { LineDraft } from '../../catalogs/form-model.js';
@@ -96,9 +97,15 @@ export function SerialDialog({
   const add = (code: string): void => {
     const text = code.trim();
     if (!text) return;
+    setTyped('');
+    // A serial already on the line sounds the refusal, so a box passed twice under the camera is noticed.
+    if (held.some((one) => one.toLowerCase() === text.toLowerCase())) {
+      scanBeep('error');
+      return;
+    }
+    scanBeep('ok');
     onRows(rows.map((one) => (one.key === row.key ? withSerial(one, text) : one)));
     setLast(text);
-    setTyped('');
   };
   return (
     <FormDialog
