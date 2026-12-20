@@ -90,6 +90,7 @@ import { ofOtherFramework } from '../accounting/framework.js';
 import { REGIME_SEEDS, SEED_TEMPLATES, shippedTemplate } from './seeds.js';
 import { sheetWord } from './sheet-words.js';
 import {
+  blankAccountsWhenClosed,
   isReturn,
   returnPrint,
   STOCK_PRINT_TYPES,
@@ -1629,6 +1630,16 @@ export class PrintService {
     output: 'pdf' | 'native',
     language?: PrintLanguage,
   ): Promise<RenderedFile> {
+    // The delivery note on the template with amounts is for whoever holds the "Giá" group (owner decision 20/12/2026).
+    if (
+      template.targetKey === 'deliveryNote' &&
+      template.whenField !== 'printWithoutAmount' &&
+      (data.vt as { priced?: unknown } | undefined)?.priced === false
+    )
+      throw new PrintError(
+        'PRICE_GROUP_REQUIRED',
+        'The template with amounts needs the Giá group.',
+      );
     return this.deps.renderer.render({
       format: template.format,
       template: await this.templateBytes(template),
@@ -1664,13 +1675,27 @@ export class PrintService {
         language,
       );
       // The Ministry's forms keep their "Nợ" and "Có" with nothing written while Kế toán is off (Q3).
-      if ((await this.deps.closed?.())?.has('accounting')) {
-        const vt = figures.vt as Record<string, unknown>;
-        if ('debit' in vt) Object.assign(vt, { debit: '', credit: '' });
-      }
+      blankAccountsWhenClosed(figures, await this.deps.closed?.());
+      // Whoever does not hold the "Giá" group gets the delivery note without amounts (the server leaves the money out for them).
+      const unpriced =
+        typeKey === 'deliveryNote' &&
+        (figures.vt as Record<string, unknown>).priced === false;
       return {
         ...documentData({ type, record, refs, labels, language }),
         ...figures,
+        ...(unpriced ? { printWithoutAmount: true } : {}),
+      };
+    }
+    // A repair of an asset names the card by its number (the record keeps the card's id).
+    if (typeKey === 'assetRepair') {
+      const card = await this.connection()
+        .query.selectFrom('assets')
+        .select(['number'])
+        .where('id', '=', text(record.asset))
+        .executeTakeFirst<{ number: unknown }>();
+      return {
+        ...documentData({ type, record, refs, labels, language }),
+        assetNumber: text(card?.number),
       };
     }
     if (!INVOICE_TYPES.has(typeKey))

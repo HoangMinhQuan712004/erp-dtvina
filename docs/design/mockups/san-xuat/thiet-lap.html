@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thiết lập sản xuất</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="../ban-hang/ban.css" />
+    <link rel="stylesheet" href="sx.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="../ban-hang/ban-icons.js"></script>
+    <script src="sx-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="sx.js"></script>
+    <style>
+      /* Kit Settings forms giống Thiết lập bán hàng: cột 70rem, nhóm là thẻ, nhãn trái, ô 26rem phải. */
+      .sf { max-width: 70rem; margin: 0 auto; container-type: inline-size; }
+      .grp { border: 1px solid var(--b); border-radius: 12px; background: var(--card); margin-top: 16px; }
+      .grp > .gh { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--bl); flex-wrap: wrap; }
+      .grp > .gh .tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+      .grp > .gh .t { font-size: 15px; font-weight: 600; }
+      .grp > .gh .fact { margin-left: auto; font-size: 13px; color: var(--mut); }
+      .grp > .gh .fact b { color: var(--fg); font-weight: 600; }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 6px 24px; padding: 10px 16px; align-items: center; }
+      .row + .row { border-top: 1px solid var(--bl); }
+      .row .lb { font-size: 14px; font-weight: 500; }
+      .row .hn { font-size: 13px; color: var(--mut); margin-top: 2px; }
+      .swr { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; }
+      @container (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } .row.s { grid-template-columns: minmax(0, 1fr) auto; } .grp > .gh .fact { margin-left: 44px; flex: 1 1 100%; } }
+    </style>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, qty, page } = K;
+      const { pr, pg, nav, more, drawer, listHead, tools } = M;
+      const { KT, TT133, hm, WH, OPS, people } = SX;
+      const row = (l, ctl, h, s, cls = '') => `<div class="row ${s ? 's' : ''} ${cls}"><div><div class="lb">${l}</div>${h ? `<div class="hn">${h}</div>` : ''}</div><div>${ctl}</div></div>`;
+      const sw = (l, on, h, cls) => row(l, `<div class="swr"><span class="sw ${on ? 'on' : ''}"></span><span style="width:40px">${on ? 'Có' : 'Không'}</span></div>`, h, 1, cls);
+      const sel = (v) => `<div class="in sel"><span class="v">${v}</span></div>`;
+      const num = (v) => `<div class="in r" style="width:7rem;margin-left:auto">${v}<span class="u">%</span></div>`;
+      const seg = (list, on) => `<div style="display:flex;justify-content:flex-end"><span class="seg">${list.map((t, i) => `<button class="${i === on ? 'on' : ''}">${t}</button>`).join('')}</span></div>`;
+      const grp = (tile, icon, t, fact, rows) => `<section class="grp"><div class="gh"><div class="tile ${tile}">${I(icon)}</div><div class="t">${t}</div>${fact ? `<div class="fact">${fact}</div>` : ''}</div>${rows.join('')}</section>`;
+
+      function form(changed) {
+        const c = (on) => (changed && on ? 'chg' : '');
+        return `<div class="sf"><div class="ph"><div class="tile a">${I('settings-2')}</div><h1>Thiết lập sản xuất</h1></div>
+          ${grp('b', 'arrow-up-from-line', 'Xuất nguyên liệu', 'Tháng này <b>1 lần</b> bị chặn vì vượt mức, <b>1</b> phiếu Xuất thêm', [
+            row('Cho xuất vượt số cần của lệnh', num('10'), 'Vượt mức này thì dùng Xuất thêm trên lệnh. Không kiểm khi tiêu hao theo số đã xuất.'),
+            row('Khi nhập thành phẩm, nguyên liệu dùng điền theo', seg(['Định mức (BOM)', 'Số đã xuất'], changed ? 1 : 0), 'Theo số đã xuất: phiếu cuối của lệnh lấy hết phần còn ở kho xưởng.', 0, c(1)),
+            sw('Phiếu tiêu hao riêng', false, 'Ghi tiêu hao nguyên liệu bằng phiếu riêng trong lúc làm, không chờ phiếu nhập thành phẩm.'),
+            sw('Không cho dùng ít hơn định mức', false, 'Chặn phiếu nhập thành phẩm có dòng nguyên liệu thấp hơn định mức.'),
+          ])}
+          ${grp('g', 'arrow-down-to-line', 'Nhập thành phẩm', '', [row('Cho làm vượt số của lệnh', num(changed ? '5' : '2'), `Ví dụ lệnh 20.000 tờ, ${changed ? '5&nbsp;% cho nhập tới 21.000' : '2&nbsp;% cho nhập tới 20.400'}.`, 0, c(1))])}
+          ${grp('t', 'warehouse', 'Kho mặc định cho lệnh mới', '', [row('Kho xưởng', sel(WH.XU), `Nơi để nguyên liệu đã xuất cho lệnh.${KT ? ' Cùng TK kho với kho nguyên liệu nên chuyển kho không có bút toán.' : ''}`), row('Kho thành phẩm', sel(WH.TP))])}
+          ${KT ? grp('v', 'calculator', 'Kế toán', '', [row('TK chi phí chế biến mặc định', sel(TT133 ? '154 Chi phí sản xuất, kinh doanh dở dang' : '627 Chi phí sản xuất chung'), TT133 ? 'TT133 không có 622, 627: chi phí chế biến vào thẳng 154.' : 'Dùng khi trạm chưa khai TK theo thành phần chi phí.')]) : ''}
+          ${changed ? `<div class="savebar"><span class="mut">Đã đổi 2 mục</span><span class="sp"></span><button class="btn gh">Bỏ thay đổi <span class="kbd">Esc</span></button><button class="btn pri">Lưu <span class="kbd">Ctrl S</span></button></div>` : ''}</div>`;
+      }
+
+      // trạm: mã, tên, giá giờ, phút tháng này, công suất bình thường (giờ / tháng)
+      const TR = [['TR-001', 'in', 569, 12], ['TR-002', 'can', 305, 8], ['TR-003', 'be', 390, 8], ['TR-004', 'dan', 575, 12]];
+      function tram() {
+        return listHead({ tile: 't', icon: 'cog', title: 'Trạm sản xuất', btn: 'Tạo trạm' }) + tools('Mã, tên trạm') +
+          `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Mã</th><th>Tên</th><th class="r">Giá giờ</th><th>Kho xưởng</th><th class="r">Giờ tháng này</th>${KT ? '<th class="r">Công suất bình thường</th>' : ''}</tr></thead><tbody>
+          ${TR.map((t) => `<tr><td class="nw b6">${t[0]}</td><td class="nw">${OPS[t[1]].ws}</td><td class="r">${money(OPS[t[1]].rate)}</td><td class="nw">${WH.XU}</td><td class="r nw">${hm(t[2])}</td>${KT ? `<td class="r nw">${t[3]} giờ<span class="sub">dùng ${Math.round((t[2] / 60 / t[3]) * 100)}&nbsp;%</span></td>` : ''}</tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${TR.map((t) => `<div class="pcard"><div class="l1"><b>${OPS[t[1]].ws}</b></div><div class="l2"><span class="mut">${t[0]}</span><span>${money(OPS[t[1]].rate)} / giờ</span></div><div class="l2"><span class="mut">Tháng này ${hm(t[2])}</span>${KT ? `<span class="mut">công suất ${t[3]} giờ</span>` : ''}</div></div>`).join('')}</div>`;
+      }
+      const CDL = [['CD01', 'in', 3], ['CD02', 'can', 2], ['CD03', 'be', 2], ['CD04', 'dan', 2]];
+      function congDoan() {
+        return listHead({ tile: 'a', icon: 'workflow', title: 'Công đoạn', btn: 'Tạo công đoạn' }) + tools('Mã, tên công đoạn') +
+          `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Mã</th><th>Tên</th><th>Trạm mặc định</th><th class="r">Định mức đang dùng</th></tr></thead><tbody>
+          ${CDL.map((c) => `<tr><td class="nw b6">${c[0]}</td><td class="nw">${OPS[c[1]].n}</td><td class="nw">${OPS[c[1]].ws}</td><td class="r">${c[2]}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${CDL.map((c) => `<div class="pcard"><div class="l1"><b>${OPS[c[1]].n}</b><span class="sp"></span><span class="mut">${c[0]}</span></div><div class="l2"><span class="mut">${OPS[c[1]].ws}</span><span class="mut">${c[2]} định mức</span></div></div>`).join('')}</div>`;
+      }
+      function tramMo() {
+        const cards = [['CD-2026-00191', 'LSX-2026-00048', 'Đang làm', 102], ['CD-2026-00179', 'LSX-2026-00047', 'Hoàn thành', 125], ['CD-2026-00171', 'LSX-2026-00045', 'Hoàn thành', 310], ['CD-2026-00151', 'LSX-2026-00041', 'Hoàn thành', 32]];
+        return drawer({
+          head: { tile: 't', icon: 'cog', kind: 'Trạm sản xuất', code: 'TR-001', chips: '', logs: 2, acts: `${nav()}${more}` },
+          above: M.facts([['Tên', OPS.in.ws], ['Kho xưởng', WH.XU], ['Công đoạn mặc định', 'In offset']]),
+          tabs: [['l', 'Phiếu công đoạn tháng này', 4]], on: 'l',
+          left: `<div class="tw desk"><table class="tbl"><thead><tr><th>Phiếu</th><th>Lệnh</th><th>Trạng thái</th><th class="r">Giờ</th></tr></thead><tbody>${cards.map((c) => `<tr><td class="nw"><a class="link">${c[0]}</a></td><td class="nw">${c[1]}</td><td>${chip(c[2] === 'Đang làm' ? 'transit' : 'ok', c[2])}</td><td class="r nw">${hm(c[3])}</td></tr>`).join('')}<tr class="tot"><td>Cộng</td><td></td><td></td><td class="r nw">${hm(569)}</td></tr></tbody></table></div>
+            <div class="phone pcards">${cards.map((c) => `<div class="pcard"><div class="l1"><a class="link">${c[0]}</a>${chip(c[2] === 'Đang làm' ? 'transit' : 'ok', c[2])}</div><div class="l2"><span class="mut">${c[1]}</span><span>${hm(c[3])}</span></div></div>`).join('')}</div>`,
+          props: (KT
+            ? pg('Giá giờ', pr('Nhân công', money(180000)), pr('Điện', money(150000)), pr('Khấu hao máy', money(90000)), pr('Vật tư phụ', money(30000)), pr('Cộng', money(OPS.in.rate), 'big'), `<div class="pnote">Mỗi thành phần ghi vào TK riêng: ${TT133 ? '154' : '622, 6277, 6274, 6272'}.</div>`) +
+              pg('Công suất bình thường', pr('Mỗi tháng', '12 giờ'), pr('Tháng này đã chạy', `${hm(569)}, 79&nbsp;%`), `<div class="pnote">Dùng để phân bổ chi phí sản xuất chung cố định ở Giá thành kỳ (TT99 TK 154 nguyên tắc đ).</div>`)
+            : pg('Giá giờ', pr('Chi phí một giờ', money(OPS.in.rate), 'big'), `<div class="pnote">Dùng tính chi phí chế biến tạm tính của lệnh.</div>`)) + people('Phạm Quốc Huy'),
+        });
+      }
+      const PAGES = { form: () => form(0), doi: () => form(1), tram, 'cong-doan': congDoan, 'tram-mo': tram };
+      page({
+        states: [['form', 'Thiết lập'], ['doi', 'Đã đổi, thanh lưu'], ['cong-doan', 'Danh mục Công đoạn'], ['tram', 'Danh mục Trạm'], ['tram-mo', 'Một trạm']],
+        render: (s) => SX.shell({ active: 'thiet-lap', crumb: ['Sản xuất', 'Thiết lập'], body: PAGES[s](), overlay: s === 'tram-mo' ? tramMo() : '' }),
+      });
+    </script>
+  </body>
+</html>

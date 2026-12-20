@@ -32,6 +32,7 @@ import {
 } from '#components/record-frame/groups';
 import { DatePicker } from '#components/date-picker';
 import { useRateDateNote } from '#hooks/use-exchange-rate';
+import { useFeatureOff } from '#lib/features';
 import type {
   CatalogRefs,
   DescribedField,
@@ -60,9 +61,11 @@ import { COMPANY_CURRENCY, useCurrencies } from '#hooks/use-currencies';
 import { CurrencyField } from '../../catalogs/currency-field.js';
 import { NumberCell } from '../invoices/number-cell.js';
 import { DocControl } from './doc-control.js';
+import { PaymentSourceControl } from './pay-source.js';
 import { GainLossBlock } from './gain-loss-block.js';
 import { readValue } from './read-value.js';
 import { describeFor } from './describe.js';
+import { SALES_RECEIPTS, usePaymentsBase } from './base.js';
 import { usePaymentEngine, usePaymentSettings, sidesOf } from './engine.js';
 import { checkConfig, PAYMENT_MONEY, PAYMENT_TYPE } from './kinds.js';
 import { DimensionsRead } from '../dimensions/dimensions-read.js';
@@ -149,6 +152,9 @@ export function PaymentFields({
   const allow = useAllowOnSubmit();
   const language = i18n.language;
   const { settings, company } = usePaymentSettings();
+  const booksOff = useFeatureOff('accounting');
+  // Opened under Bán hàng ("Thu tiền"): the money from a customer only, said in the seller's words.
+  const receipts = usePaymentsBase() === SALES_RECEIPTS;
   const engine = usePaymentEngine({ draft, onChange, settings, company });
   const edit = onChange ? engine.change : undefined;
   const editing = Boolean(onChange);
@@ -373,6 +379,19 @@ export function PaymentFields({
   };
 
   /** One field of the grid: label, star, control, error, hint. `null` while its rule hides it. */
+  // The one source of the money reads by the direction: where it comes into, or where it goes out from.
+  const ownLabel = (name: string): string | undefined =>
+    receipts && name === 'party'
+      ? t('sales.payment.party')
+      : receipts && name === 'partyBankAccount'
+        ? t('sales.payment.partyBank')
+        : undefined;
+  const sourceLabel = (): string =>
+    t(
+      values.paymentType === 'pay'
+        ? 'sales.payment.sourcePay'
+        : 'sales.payment.sourceReceive',
+    );
   const cell = (
     name: string,
     options: {
@@ -394,7 +413,10 @@ export function PaymentFields({
     const field = byName.get(name);
     if (!field) return null;
     if (!options.always && !fieldShown(config, name, values)) return null;
-    const label = options.label ?? t(field.title);
+    const label =
+      options.label ??
+      ownLabel(name) ??
+      (name === 'paymentSource' ? sourceLabel() : t(field.title));
     const id = fieldId(idPrefix, name);
     const locked = holds(config.readOnlyWhen?.[name], { values });
     const required = needed(name);
@@ -449,6 +471,14 @@ export function PaymentFields({
         unlockLabel={t('doc.lock.edit')}
         relockLabel={t('doc.lock.relock')}
         className={cn(error && 'border-destructive ring-3 ring-destructive/20')}
+      />
+    ) : name === 'paymentSource' ? (
+      <PaymentSourceControl
+        id={id}
+        label={label}
+        value={values.paymentSource ?? ''}
+        onChange={(next) => set(name, next)}
+        disabled={locked}
       />
     ) : name === 'partyCurrency' ? (
       <CurrencyField
@@ -540,6 +570,15 @@ export function PaymentFields({
       ? (refs?.[values.partyType]?.[values.party]?.name ?? '')
       : '');
   const label = (name: string): string => {
+    // The one source of the money reads by the direction: where it comes into, or where it goes out from.
+    if (name === 'paymentSource')
+      return t(
+        values.paymentType === 'pay'
+          ? 'sales.payment.sourcePay'
+          : 'sales.payment.sourceReceive',
+      );
+    const own = ownLabel(name);
+    if (own) return own;
     const field = byName.get(name);
     return field ? t(field.title) : name;
   };
@@ -564,8 +603,13 @@ export function PaymentFields({
       {editing ? (
         <div className='flex min-h-8 flex-wrap items-center gap-2'>
           {!party ? (
-            <p className='min-w-0 flex-1 text-[13px] text-muted-foreground'>
-              {t('accountingPayment.takeNeedsParty')}
+            // Its own line when the room is short: the hint is never squeezed beside the button, the button never cut (rule 22).
+            <p className='min-w-48 flex-1 text-[13px] text-muted-foreground'>
+              {t(
+                receipts
+                  ? 'sales.payment.takeNeedsParty'
+                  : 'accountingPayment.takeNeedsParty',
+              )}
             </p>
           ) : null}
           <Button
@@ -617,8 +661,9 @@ export function PaymentFields({
     </div>
   );
 
+  // With Kế toán off there is no tax account or write-off account to name: a customer's money is the amount and its documents.
   const taxesSection =
-    (editing && values.partyType) || taxes.length > 0 ? (
+    !booksOff && ((editing && values.partyType) || taxes.length > 0) ? (
       <DocSection
         key='taxes'
         title={t('accountingPayment.taxesTitle')}
@@ -655,7 +700,7 @@ export function PaymentFields({
     ) : null;
 
   const deductionsSection =
-    editing || deductions.length > 0 ? (
+    !booksOff && (editing || deductions.length > 0) ? (
       <DocSection
         key='deductions'
         title={t('accountingPayment.deductionsTitle')}
@@ -780,10 +825,19 @@ export function PaymentFields({
       ? (['receivedAmountAfterTax', values.receivedAmountAfterTax] as const)
       : null,
   ].filter((item) => item !== null);
+  // While the form is being filled the group holds only figures that already exist: before any amount it is not drawn (no bare heading).
+  const moneyHasFigures =
+    !editing ||
+    (foreignPaid && paid !== 0) ||
+    showReceived ||
+    exchangeDifference !== 0 ||
+    taxTotal !== 0 ||
+    afterTax.length > 0 ||
+    inWords !== '';
   const moneyGroup = (
     <PropertyGroup
       title={t('accountingPayment.groupMoney')}
-      empty={!editing && paid === 0 && taxes.length === 0}
+      empty={!moneyHasFigures || (!editing && paid === 0 && taxes.length === 0)}
     >
       {!editing ? (
         <FigureRow
@@ -983,7 +1037,11 @@ export function PaymentFields({
   const accountsGroup = editing ? (
     <PropertyGroup
       key='accounts'
-      title={t('accountingPayment.groupAccounts')}
+      title={t(
+        booksOff
+          ? 'sales.payment.groupMoney'
+          : 'accountingPayment.groupAccounts',
+      )}
       forceOpen={failedIn([
         ...(partySide ? [partySide] : []),
         'bankAccount',
@@ -994,19 +1052,38 @@ export function PaymentFields({
       {transfer || !foreignInUse
         ? null
         : cell('partyCurrency', { always: true })}
-      {cell('modeOfPayment')}
+      {/* Kế toán off: one choice of where the money goes; the server finds the accounts. */}
+      {booksOff ? cell('paymentSource', { always: true }) : null}
+      {booksOff ? null : cell('modeOfPayment')}
       {cell('costCenter')}
-      {transfer ? null : cell('bankAccount')}
+      {transfer || booksOff ? null : cell('bankAccount')}
       {cell('partyBankAccount')}
       {transfer ? cell('paidFromBankAccount') : null}
       {transfer ? cell('paidToBankAccount') : null}
       {cell('chequeNo', { always: true })}
       {cell('chequeDate', { always: true })}
-      {cell('expectedDeliveryDate')}
+      {/* An advance's expected date feeds the books' maturity split (TT99 B01): not a seller's field while Kế toán is off. */}
+      {booksOff ? null : cell('expectedDeliveryDate')}
       {readRows(['bank', 'bankAccountNo'])}
     </PropertyGroup>
   ) : (
-    <PropertyGroup key='accounts' title={t('accountingPayment.groupAccounts')}>
+    <PropertyGroup
+      key='accounts'
+      title={t(
+        booksOff
+          ? 'sales.payment.groupMoney'
+          : 'accountingPayment.groupAccounts',
+      )}
+    >
+      {booksOff && values.paymentSource ? (
+        <ReadRow name='paymentSource' label={label('paymentSource')}>
+          {values.paymentSource === 'cash'
+            ? t('sales.payment.cash')
+            : values.bankAccount
+              ? text('bankAccount')
+              : ''}
+        </ReadRow>
+      ) : null}
       {transfer
         ? readRows([
             'paidFrom',
@@ -1131,7 +1208,7 @@ export function PaymentFields({
   const after = (
     <>
       {accountsGroup}
-      {accountingGroup}
+      {booksOff ? null : accountingGroup}
       {otherGroup}
     </>
   );
@@ -1184,7 +1261,7 @@ export function PaymentFields({
 
   // ---- The head ----------------------------------------------------------------------------------------------------------
   const partyToggle =
-    editing && !transfer ? (
+    editing && !transfer && !receipts ? (
       <span className='-my-1.5 block'>
         <DocKindPicker
           label={label('partyType')}
@@ -1194,10 +1271,15 @@ export function PaymentFields({
               value: 'customer',
               label: t('accountingPayment.partyKinds.customer'),
             },
-            {
-              value: 'supplier',
-              label: t('accountingPayment.partyKinds.supplier'),
-            },
+            // A supplier is paid on Mua hàng's own payment screen while Kế toán is off.
+            ...(booksOff
+              ? []
+              : [
+                  {
+                    value: 'supplier',
+                    label: t('accountingPayment.partyKinds.supplier'),
+                  },
+                ]),
           ]}
           onChange={(next) => set('partyType', next)}
         />
@@ -1211,7 +1293,9 @@ export function PaymentFields({
       {/* The type is a select of the band's first row (ERPNext's `payment_type`, rule 37), not a strip of its own. As many
           fields stand in a row as the band's width fits, each at least 12rem and a party or account 16rem (rule 38). */}
       <div className={BAND_ROW}>
-        {cell('paymentType', { span: 2, always: true, clearable: false })}
+        {receipts
+          ? null
+          : cell('paymentType', { span: 2, always: true, clearable: false })}
         {transfer ? (
           <>
             {cell('paidFrom', { span: 2, clamp: 1 })}

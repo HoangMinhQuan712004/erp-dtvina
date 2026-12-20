@@ -323,18 +323,16 @@ export async function sendRfq(
   if (sent.length)
     await deps.audit()?.recordStandalone({
       category: 'data',
-      action: 'record.update',
+      action: 'record.emailSent',
       objectType: REQUEST_FOR_QUOTATION,
       objectId: rfqId,
       objectLabel: number,
       changes: {
-        fields: {
-          emailSentTo: {
-            from: null,
-            to: sent.map((one) => `${one.supplier} <${one.email}>`).join(', '),
-          },
+        details: {
+          what: 'requestForQuotation',
+          to: sent.map((one) => one.email).join(', '),
+          date: dateText(header.transactionDate),
         },
-        details: { date: dateText(header.transactionDate) },
       },
     });
   return { sent, already };

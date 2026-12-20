@@ -218,6 +218,8 @@ export interface FieldKit {
       readonly readOnly?: boolean;
       /** The panel's group for an input ("Tài khoản và thuế"). */
       readonly group?: string;
+      /** The input takes the whole row of its group (a long text), not half. */
+      readonly wide?: boolean;
     },
   ) => DocDetail | null;
   /** A cell that is only read, as text: `null` when it holds nothing. */
@@ -848,7 +850,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       }
       const node = kit.stripCell(table, row, name, index, extra);
       return node
-        ? { key: name, label, kind: 'edit', group: extra.group, node }
+        ? { key: name, label, kind: 'edit', group: extra.group, node, wide: extra.wide }
         : null;
     },
   };

@@ -123,15 +123,8 @@ export function CountListPage(): ReactElement {
           cell: ({ row }) => {
             const value = Number(textOf(row.original.differenceAmount) || 0);
             return (
-              <span
-                className={
-                  value < 0
-                    ? 'text-destructive tabular-nums'
-                    : value > 0
-                      ? 'text-tone-green-foreground tabular-nums'
-                      : 'tabular-nums'
-                }
-              >
+              // A figure keeps the plain text colour; its sign says short or over (owner list 2026-12-20, rule 3).
+              <span className='tabular-nums'>
                 {value > 0 ? '+' : ''}
                 {formatAmount(String(value), i18n.language)}
               </span>

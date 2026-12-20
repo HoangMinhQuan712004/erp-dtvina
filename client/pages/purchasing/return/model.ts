@@ -52,6 +52,8 @@ export interface SourceLine {
   readonly uom: string;
   readonly uomName: string | null;
   readonly warehouseName: string | null;
+  /** The warehouse the goods are taken out of (the serials of a line are picked there). */
+  readonly warehouse?: string | null;
   readonly received: number;
   readonly returnable: number;
   readonly onHand: number | null;
@@ -231,6 +233,7 @@ export function draftOfSource(
             qty: qty ? String(qty) : '',
             uom: textOf(row?.uom) || line.uom,
             returnReason: textOf(row?.returnReason),
+            serialNo: textOf(row?.serialNo),
           },
         };
       }),
@@ -279,6 +282,8 @@ export function returnBody(
           qty: numberOf(row.values.qty),
           uom: row.values.uom,
           returnReason: row.values.returnReason || null,
+          // K57b: the serials that go back to the supplier (an item kept by serial).
+          ...(row.values.serialNo ? { serialNo: row.values.serialNo } : {}),
         },
       })),
     },

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kiểm tra chất lượng</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+    <style>
+      .rd td.v { width: 64px; }
+      .rd .in { min-width: 0; padding: 0 6px; text-align: right; }
+      .rd .in.txt { text-align: left; }
+      .rd .in.bad { border-color: var(--red); color: var(--red); }
+      .qcell { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+      .kpis { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin: 4px 0 14px; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Phần 7: kiểm tra chất lượng (k7 mục A). Công tắc qualityInspection, mặc định tắt. Số lượng bị loại không vào kho (giữ như hiện nay).
+      // Hai ô Thiết lập kho: "Phiếu kiểm chưa duyệt" và "Phiếu kiểm không đạt", mỗi ô Chặn hoặc Cảnh báo. Hôm nay 18/12/2026.
+      const { listBg, drawer, fact, field, pg, pr, sw, saveBar, draftBar, dialog, tick, chip, money, qty, I } = K57;
+      const { shell, page } = K;
+
+      // ---------- Phiếu nhận hàng có cột kiểm ----------
+      function receipt(s) {
+        const off = s === 'tat';
+        const stop = s === 'nhan-chan';
+        const warn = s === 'nhan-canh-bao';
+        const q2 = s === 'nhan' ? `<div class="qcell"><span class="mut t12">Chưa kiểm</span><button class="btn sec sm">${I('flask-conical', 's14')}Tạo phiếu kiểm</button></div>`
+          : `<div class="qcell"><a class="link nw">KN-2026-00013</a>${chip('cancel', 'Không đạt')}</div>`;
+        const L = [
+          ['Cà phê nhân Robusta Đắk Lắk', 'RB-2612-A', 600, 0, 'kg', `<div class="qcell"><a class="link nw">KN-2026-00012</a>${chip('ok', 'Đạt')}</div>`],
+          ['Hạt cacao lên men Bến Tre', 'CC-2612-B', warn ? 160 : 200, warn ? 40 : 0, 'kg', q2],
+          ['Túi zip giấy kraft 500g', '', 3000, 0, 'cái', '<span class="mut t12">Không cần kiểm</span>'],
+        ];
+        const desk = `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th>Lô</th><th class="r">Nhận</th><th class="r">Bị loại</th>${off ? '' : '<th>Kiểm chất lượng</th>'}<th class="bin"></th></tr></thead><tbody>
+          ${L.map((l, i) => `<tr class="${(stop || warn) && i === 1 ? 'selrow' : ''}"><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${l[0]}</td><td class="${l[1] ? '' : 'mut'}">${l[1] || 'Không theo lô'}</td>
+            <td class="r nw">${qty(l[2])} ${l[4]}</td><td class="r nw">${l[3] ? `${qty(l[3])} ${l[4]}<span class="sub">Độ ẩm quá 7,5%</span>` : ''}</td>${off ? '' : `<td>${l[5]}</td>`}<td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${L.map((l, i) => `<div class="pcard ${(stop || warn) && i === 1 ? 'sel' : ''}"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${l[0]}</b>${I('chevron-right', 's14')}</div><div class="l2"><span class="mut">Nhận</span><b>${qty(l[2])} ${l[4]}</b></div>${l[3] ? `<div class="l2"><span class="mut">Bị loại</span><span>${qty(l[3])} ${l[4]}</span></div>` : ''}${off ? '' : `<div>${l[5]}</div>`}</div>`).join('')}</div>`;
+        let note = '';
+        if (s === 'nhan') note = `<div class="sug" style="margin-bottom:12px">${I('lightbulb')}<div class="nb"><span class="nt">Dòng 2 cần phiếu kiểm trước khi xác nhận.</span> Hạt cacao của Nông sản Tây Nguyên: 2 trong 6 lần nhận gần nhất không đạt độ ẩm. Nên kiểm 5 mẫu như mẫu kiểm đặt sẵn.</div></div>`;
+        if (stop) note = `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa xác nhận được: phiếu kiểm KN-2026-00013 của dòng 2 không đạt.</span> Thiết lập kho đặt "Chặn" khi phiếu kiểm không đạt. Bỏ dòng 2 khỏi phiếu này để xác nhận hai dòng còn lại; phần cacao làm việc với nhà cung cấp rồi nhận bằng phiếu khác.</div><button class="btn sec sm">Bỏ dòng 2</button></div>`;
+        if (warn) note = `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><span class="nt">Phiếu kiểm KN-2026-00013 của dòng 2 không đạt.</span> Thiết lập kho đặt "Cảnh báo" nên vẫn xác nhận được. Đã ghi 40 kg bị loại, chỉ 160 kg vào kho; hàng bị loại không vào kho nào.</div></div>`;
+        const head = { tile: 'b', icon: 'package-check', kind: 'Phiếu nhận hàng', code: 'PNH-2026-00035', chips: chip('draft', 'Nháp'), acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>` };
+        const facts = fact('Nhà cung cấp', 'Công ty TNHH Nông sản Tây Nguyên') + fact('Đơn mua', '<a class="link">DMH-2026-00056</a>') + fact('Kho nhận', 'Kho xưởng rang Bình Dương');
+        const props = pg('Kiểm chất lượng', pr('Phải kiểm', '2 trên 3 dòng') + pr('Đã đạt', '1') + pr(stop || warn ? 'Không đạt' : 'Chưa kiểm', '1') + `<div class="pnote">Theo Thiết lập kho: phiếu kiểm chưa duyệt thì Chặn; không đạt thì ${warn ? 'Cảnh báo' : 'Chặn'}.</div>`) + pg('Người', pr('Người lập', 'Phạm Quốc Dũng'));
+        return drawer({ head, facts, tabsList: [['l', 'Dòng hàng', 3], ['sk', 'Sổ kho', 0], ['lk', 'Liên kết', off ? 1 : 3], ['f', 'Tệp đính kèm', 1], ['log', 'Nhật ký', 2]], tabOn: 'l',
+          left: `${off ? '' : note}<div class="shead" style="margin-top:0">Dòng hàng <span class="n">3</span></div>${desk}`, props: off ? pg('Người', pr('Người lập', 'Phạm Quốc Dũng')) : props, bar: draftBar('3 dòng hàng') });
+      }
+
+      // ---------- Phiếu kiểm ----------
+      const P = [
+        ['Độ ẩm', 'Hạt', 'Từ 0 đến 7,5 %', ['7,1', '7,4', '8,2', '7,0', '7,3'], false, 2],
+        ['Tỷ lệ hạt lên men tốt', 'Hạt', 'Bình quân từ 75 %', ['78', '81', '76', '80', '79'], true],
+        ['Hạt mốc', 'Hạt', 'Từ 0 đến 3 %', ['1,2', '0,8', '2,1', '1,0', '1,5'], true],
+        ['Mùi', 'Cảm quan', 'Chua nhẹ, không mốc', ['Chua nhẹ, không mốc'], true],
+      ];
+      function inspection(s) {
+        const ok = s === 'kn-dat';
+        const done = s !== 'kn-nhap';
+        let rows = ok ? P.map((p, i) => (i === 0 ? [p[0], p[1], p[2], ['7,1', '7,4', '7,2', '7,0', '7,3'], true] : p)) : P;
+        if (!done) rows = rows.map((p, i) => (i === 3 ? [p[0], p[1], p[2], [''], p[4]] : p));
+        const desk = `<div class="tw desk"><table class="tbl rd"><thead><tr><th>Chỉ tiêu</th><th>Chuẩn</th>${[1, 2, 3, 4, 5].map((n) => `<th class="r">Mẫu ${n}</th>`).join('')}<th>Kết quả</th></tr></thead><tbody>
+          ${rows.map((p) => `<tr><td>${p[0]}<span class="sub">${p[1]}</span></td><td class="nw">${p[2]}</td>${p[3].length === 1 ? (done ? `<td colspan="5">${p[3][0]}</td>` : `<td colspan="5"><div class="in txt">${p[3][0]}</div></td>`) : p[3].map((v, j) => (done ? `<td class="v r ${p[5] === j ? 'red b6' : ''}">${v}</td>` : `<td class="v"><div class="in ${p[5] === j ? 'bad' : ''}">${v}</div></td>`)).join('')}<td>${done ? (p[4] ? chip('ok', 'Đạt') : chip('cancel', 'Không đạt')) : '<span class="mut t12">Chưa đủ</span>'}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${rows.map((p) => `<div class="pcard"><div class="l1"><b style="flex:1">${p[0]}</b>${done ? (p[4] ? chip('ok', 'Đạt') : chip('cancel', 'Không đạt')) : ''}</div><div class="t12 mut">Chuẩn: ${p[2]}</div>${done
+            ? `<div class="t13" style="display:flex;gap:12px;flex-wrap:wrap">${p[3].map((v, j) => `<span class="${p[5] === j ? 'red b6' : ''}">${v}</span>`).join('')}</div>`
+            : `<div style="display:grid;grid-template-columns:repeat(${p[3].length === 1 ? 1 : 5},minmax(0,1fr));gap:6px">${p[3].map((v, j) => `<div class="in ${p[3].length === 1 ? '' : 'r'} ${p[5] === j ? 'err' : ''} ${v ? '' : 'ph'}" style="min-width:0;padding:0 6px">${v || 'Nhập kết quả cảm quan'}</div>`).join('')}</div>`}</div>`).join('')}</div>
+          <div class="pnote" style="margin-top:8px">Kết quả tự tính: chỉ tiêu số đạt khi mọi mẫu nằm trong khoảng, hoặc khi đúng công thức (ở đây: bình quân từ 75). Phiếu không đạt nếu có một chỉ tiêu không đạt.</div>`;
+        const verdict = ok ? `<div class="note info" style="margin-bottom:12px">${I('circle-check')}<div class="nb"><span class="nt">Đạt cả 4 chỉ tiêu.</span> Mã phiếu kiểm đã ghi vào dòng 2 của PNH-2026-00035.</div></div>`
+          : done ? `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Không đạt: Độ ẩm mẫu 3 là 8,2%, quá 7,5%.</span> Dòng 2 của phiếu nhận sẽ bị ${'Chặn'} khi xác nhận. Nếu chỉ một phần lô bị ẩm, tách phần đó ra ở ô "Bị loại" trên phiếu nhận.</div></div>` : '';
+        const head = { tile: 'v', icon: 'flask-conical', kind: 'Phiếu kiểm', code: 'KN-2026-00013', chips: done ? (ok ? chip('ok', 'Đạt') : chip('cancel', 'Không đạt')) + chip('appr', 'Đã duyệt') : chip('draft', 'Nháp'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button>${done ? `<button class="btn out">${I('printer', 's14')}In</button>` : `<button class="btn pri">${I('send', 's14')}Duyệt</button>`}` };
+        const facts = fact('Kiểm', 'Hàng nhập') + fact('Phiếu', '<a class="link">PNH-2026-00035</a>, dòng 2') + fact('Mặt hàng', 'Hạt cacao lên men Bến Tre') + fact('Lô', 'CC-2612-B');
+        const props = pg('Kiểm', pr('Mẫu kiểm', '<a class="link">Hạt cacao lên men</a>') + pr('Cỡ mẫu', done ? '5' : '<div class="in r" style="width:80px">5</div>') + pr('Tự chọn kết quả', sw(false)) + '<div class="pnote" style="margin-top:-4px">Bật thì người kiểm tự đặt Đạt hoặc Không đạt.</div>') +
+          pg('Người', pr('Người kiểm', 'Võ Thị Lan') + pr('Người xác nhận', done ? 'Phạm Quốc Dũng' : '<div class="in sel" style="min-width:140px"><span class="v mut">Chọn</span></div>') + pr('Ngày kiểm', '18/12/2026'));
+        return drawer({ head, facts, tabsList: [['c', 'Chỉ tiêu', 4], ['f', 'Tệp đính kèm', done ? 2 : 0], ['bl', 'Bình luận', 0], ['log', 'Nhật ký', done ? 3 : 1]], tabOn: 'c', left: verdict + desk, props, bar: done ? '' : draftBar('Đã nhập 3 trên 4 chỉ tiêu') });
+      }
+
+      // ---------- Mẫu kiểm ----------
+      function template() {
+        const R = [['Độ ẩm', 'Số', 'Từ 0 đến 7,5', '%'], ['Tỷ lệ hạt lên men tốt', 'Công thức', 'mean >= 75', '%'], ['Hạt mốc', 'Số', 'Từ 0 đến 3', '%'], ['Mùi', 'Chữ', 'Chua nhẹ, không mốc', '']];
+        const head = { tile: 'v', icon: 'list-checks', kind: 'Mẫu kiểm', code: 'Hạt cacao lên men', chips: chip('ok', 'Đang dùng'), acts: `<button class="ib bd">${I('ellipsis')}</button>` };
+        const left = `<div class="shead" style="margin-top:0">Chỉ tiêu <span class="n">4</span></div><div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Chỉ tiêu</th><th>Cách đánh giá</th><th>Chuẩn</th><th class="bin"></th></tr></thead><tbody>
+          ${R.map((r, i) => `<tr><td class="no">${i + 1}</td><td><div class="in sel"><span class="v">${r[0]}</span></div></td><td style="width:140px"><div class="in sel"><span class="v">${r[1]}</span></div></td><td><div class="in">${r[2]}${r[3] ? ` <span class="mut">${r[3]}</span>` : ''}</div></td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}</tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm chỉ tiêu</button><span class="t12 mut">Công thức dùng mean (bình quân) và reading_1 đến reading_10, ví dụ mean >= 75 and reading_1 > 70.</span></div></div>
+          <div class="phone pcards">${R.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r[0]}</b><span class="mut">${r[1]}</span></div><div class="t13">${r[2]} ${r[3]}</div></div>`).join('')}</div>`;
+        const props = pg('Dùng ở', pr('Mặt hàng', '2') + pr('Phiếu kiểm', '14') + pr('Không đạt', '3 trên 14') + '<div class="pnote">Lần không đạt gần nhất: KN-2026-00013, độ ẩm.</div>');
+        return drawer({ head, facts: fact('Chỉ tiêu', 4) + fact('Dùng cho', 'Hạt cacao lên men Bến Tre, Hạt cacao Đắk Lắk'), tabsList: [['tt', 'Thông tin'], ['log', 'Nhật ký', 2]], tabOn: 'tt', left, props });
+      }
+
+      // ---------- Chỉ tiêu (danh mục) ----------
+      function params() {
+        const R = [['Độ ẩm', 'Hạt', 3], ['Hạt mốc', 'Hạt', 2], ['Tỷ lệ hạt lên men tốt', 'Hạt', 1], ['Kích cỡ sàng 18', 'Hạt', 1], ['Mùi', 'Cảm quan', 3], ['Màu hạt', 'Cảm quan', 1], ['Độ kín miệng túi', 'Bao bì', 1]];
+        return `<div class="ph"><div class="tile v">${I('list-checks')}</div><h1>Chỉ tiêu kiểm</h1><div style="flex:1"></div><button class="btn pri">${I('plus', 's14')}Thêm chỉ tiêu</button></div>
+          <nav class="qtabs"><a class="on">Tất cả <span class="mut">7</span></a><a>Hạt <span class="mut">4</span></a><a>Cảm quan <span class="mut">2</span></a><a>Bao bì <span class="mut">1</span></a></nav>
+          <div class="tools"><div class="search">${I('search', 's14')}Tên chỉ tiêu</div></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Chỉ tiêu</th><th>Nhóm chỉ tiêu</th><th class="r">Dùng trong mẫu kiểm</th></tr></thead><tbody>${R.map((r) => `<tr><td class="b5">${r[0]}</td><td>${r[1]}</td><td class="r">${r[2]}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${R.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r[0]}</b><span class="mut">${r[1]}</span></div></div>`).join('')}</div>`;
+      }
+
+      // ---------- Mặt hàng ----------
+      function item() {
+        const head = { tile: 'g', icon: 'package', kind: 'Mặt hàng', code: 'Hạt cacao lên men Bến Tre', chips: chip('ok', 'Đang dùng'), acts: `<button class="ib bd">${I('ellipsis')}</button>` };
+        const left = `<div class="shead" style="margin-top:0">Phiếu kiểm gần đây <span class="n">6</span><span class="sp"></span><a class="link t13">Tóm tắt kiểm tra chất lượng ${I('chevron-right', 's14')}</a></div>
+          <div class="tw"><table class="tbl"><thead><tr><th>Phiếu kiểm</th><th>Ngày</th><th>Phiếu nhận</th><th>Kết quả</th><th>Lý do</th></tr></thead><tbody>
+          ${[['KN-2026-00013', '18/12/2026', 'PNH-2026-00035', 0, 'Độ ẩm 8,2%'], ['KN-2026-00011', '02/12/2026', 'PNH-2026-00032', 1, ''], ['KN-2026-00008', '14/11/2026', 'PNH-2026-00027', 1, ''], ['KN-2026-00006', '30/10/2026', 'PNH-2026-00022', 0, 'Hạt mốc 3,6%'], ['KN-2026-00004', '12/10/2026', 'PNH-2026-00019', 1, ''], ['KN-2026-00002', '25/09/2026', 'PNH-2026-00014', 1, '']]
+            .map((r) => `<tr><td><a class="link nw">${r[0]}</a></td><td>${r[1]}</td><td class="nw">${r[2]}</td><td>${r[3] ? chip('ok', 'Đạt') : chip('cancel', 'Không đạt')}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table></div>
+          <div class="sug" style="margin-top:12px">${I('lightbulb')}<div class="nb"><span class="nt">2 trong 6 lần nhận gần nhất không đạt, cùng nhà cung cấp Nông sản Tây Nguyên.</span> Cả hai lần đều ở chỉ tiêu hạt (độ ẩm, hạt mốc).</div></div>`;
+        const props = pg('Kiểm tra chất lượng', pr('Kiểm khi nhập', sw(true)) + pr('Kiểm khi xuất', sw(false)) + `<div class="pr stack"><span>Mẫu kiểm</span><div class="in sel"><span class="v">Hạt cacao lên men</span></div></div>`) + pg('Kho', pr('Có số lô', sw(true, true)) + pr('Tồn', '1.240 kg'));
+        return drawer({ head, purpose: 'CC-BT, nguyên liệu tính bằng kg', facts: fact('Nhóm hàng', 'Nguyên liệu') + fact('Tồn', '1.240 kg trong 5 lô'), tabsList: [['tt', 'Thông tin'], ['kn', 'Phiếu kiểm', 6], ['tk', 'Tồn kho', 1], ['sk', 'Sổ kho', 18], ['log', 'Nhật ký', 4]], tabOn: 'kn', left, props });
+      }
+
+      // ---------- Báo cáo ----------
+      function report(s) {
+        if (s === 'bc-rong') return `<div class="ph"><div class="tile t">${I('flask-conical')}</div><h1>Tóm tắt kiểm tra chất lượng</h1></div>${bar()}<div class="tw"><div class="empty"><div class="ic">${I('flask-conical')}</div><b>Không có phiếu kiểm nào trong tháng 12/2026</b><div class="t13 mut">Phiếu kiểm được lập từ dòng phiếu nhận hàng của mặt hàng bật "Kiểm khi nhập". Hiện có 2 mặt hàng bật.</div></div></div>`;
+        const R = [['KN-2026-00013', '18/12/2026', 0, 'Hạt cacao lên men Bến Tre', 5, 'Nhập', 'PNH-2026-00035', 'Võ Thị Lan'], ['KN-2026-00012', '18/12/2026', 1, 'Cà phê nhân Robusta Đắk Lắk', 5, 'Nhập', 'PNH-2026-00035', 'Võ Thị Lan'], ['KN-2026-00011', '02/12/2026', 1, 'Hạt cacao lên men Bến Tre', 5, 'Nhập', 'PNH-2026-00032', 'Võ Thị Lan'], ['KN-2026-00010', '01/12/2026', 1, 'Cà phê nhân Robusta Đắk Lắk', 5, 'Nhập', 'PNH-2026-00031', 'Phạm Quốc Dũng']];
+        return `<div class="ph"><div class="tile t">${I('flask-conical')}</div><h1>Tóm tắt kiểm tra chất lượng</h1><div style="flex:1"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>${bar()}
+          <div class="kpis"><div class="donut" style="background:conic-gradient(var(--t-green) 0 75%, var(--red) 75% 100%)"><div style="display:flex;flex-direction:column;line-height:18px"><b>4</b><span class="t12 mut">phiếu</span></div></div>
+            <div class="legend"><span><span class="d" style="background:var(--t-green)"></span>Đạt 3</span><span><span class="d" style="background:var(--red)"></span>Không đạt 1</span></div></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Phiếu kiểm</th><th>Ngày</th><th>Kết quả</th><th>Mặt hàng</th><th class="r">Cỡ mẫu</th><th>Kiểm</th><th>Phiếu</th><th>Người kiểm</th></tr></thead><tbody>
+          ${R.map((r) => `<tr><td><a class="link nw">${r[0]}</a></td><td>${r[1]}</td><td>${r[2] ? chip('ok', 'Đạt') : chip('cancel', 'Không đạt')}</td><td>${r[3]}</td><td class="r">${r[4]}</td><td>${r[5]}</td><td class="nw">${r[6]}</td><td>${r[7]}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${R.map((r) => `<div class="pcard"><div class="l1"><a class="link" style="flex:1">${r[0]}</a>${r[2] ? chip('ok', 'Đạt') : chip('cancel', 'Không đạt')}</div><div class="t13">${r[3]}</div><div class="t12 mut">${r[1]}, ${r[6]}, ${r[7]}</div></div>`).join('')}</div>`;
+      }
+      const bar = () => `<div class="rbar2"><div class="fl w"><label>Khoảng ngày</label><div class="in sel"><span class="v">01/12/2026 – 18/12/2026</span></div></div><div class="fl"><label>Kết quả</label><div class="in sel"><span class="v mut">Mọi kết quả</span></div></div><div class="fl"><label>Mặt hàng</label><div class="in sel"><span class="v mut">Mọi mặt hàng</span></div></div><div class="fl"><label>Người kiểm</label><div class="in sel"><span class="v mut">Mọi người</span></div></div></div>`;
+
+      page({
+        states: [['nhan', 'Phiếu nhận: chưa kiểm'], ['nhan-chan', 'Không đạt: Chặn'], ['nhan-canh-bao', 'Không đạt: Cảnh báo'], ['kn-nhap', 'Phiếu kiểm nháp'], ['kn', 'Phiếu kiểm không đạt'], ['kn-dat', 'Phiếu kiểm đạt'], ['mau', 'Mẫu kiểm'], ['chi-tieu', 'Chỉ tiêu'], ['mh', 'Mặt hàng'], ['bc', 'Báo cáo'], ['bc-rong', 'Báo cáo trống'], ['tat', 'Công tắc tắt']],
+        render: (s) => {
+          if (s.startsWith('nhan') || s === 'tat') return shell({ active: 'phieu-kho', crumb: ['Mua hàng', 'Phiếu nhận hàng'], body: listBg('Phiếu nhận hàng', 'package-check', 'b'), overlay: receipt(s) });
+          if (s.startsWith('kn')) return shell({ active: 'phieu-kho', crumb: ['Kho', 'Phiếu kiểm'], body: listBg('Phiếu kiểm', 'flask-conical', 'v'), overlay: inspection(s) });
+          if (s === 'mau') return shell({ active: 'thiet-lap', crumb: ['Kho', 'Thiết lập', 'Mẫu kiểm'], body: listBg('Mẫu kiểm', 'list-checks', 'v'), overlay: template() });
+          if (s === 'chi-tieu') return shell({ active: 'thiet-lap', crumb: ['Kho', 'Thiết lập', 'Chỉ tiêu kiểm'], body: params() });
+          if (s === 'mh') return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: listBg('Mặt hàng', 'package', 'g'), overlay: item() });
+          return shell({ active: 'bao-cao', crumb: ['Kho', 'Báo cáo', 'Tóm tắt kiểm tra chất lượng'], body: report(s) });
+        },
+      });
+    </script>
+  </body>
+</html>

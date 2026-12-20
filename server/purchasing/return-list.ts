@@ -107,7 +107,7 @@ function union(knex: Knex, visible: Visible, of?: string): Knex.QueryBuilder {
         knex.raw('? as type', [type]),
         'id',
         'number',
-        'supplier',
+        // Once: PostgreSQL refuses an outer `r.supplier` when the union names two columns `supplier` (SQLite takes the first).
         'supplier',
         'supplier_name',
         'status',

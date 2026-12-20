@@ -1,4 +1,7 @@
-import { FINANCE_BOOK_NAMES, writeFinanceBook } from './finance-book-filters.js';
+import {
+  FINANCE_BOOK_NAMES,
+  writeFinanceBook,
+} from './finance-book-filters.js';
 import {
   useDimensionFilterKey,
   writeDimensionFilters,
@@ -21,6 +24,7 @@ import {
   type AgingSummaryRow,
   type AgingTotals,
 } from './aging-model.js';
+import { pathUnder, useReportsBase } from './reports-base.js';
 import { usePagedReport } from './use-report.js';
 import { backToFirstPage, readPaging } from './use-report-paging.js';
 
@@ -36,13 +40,7 @@ const FLAGS = [
   'forRevaluationJournals',
   'inPartyCurrency',
 ] as const;
-const LISTS = [
-  'parties',
-  'costCenters',
-  'ranges',
-  'was',
-  'projects',
-] as const;
+const LISTS = ['parties', 'costCenters', 'ranges', 'was', 'projects'] as const;
 const TEXTS = [
   'reportDate',
   'ageingBasedOn',
@@ -60,6 +58,7 @@ const TEXTS = [
  * screen and a cut of a part of the rows would be a wrong answer.
  */
 export function useAgingScreen(kind: AgingKind) {
+  const base = useReportsBase();
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
   const dimensionKey = useDimensionFilterKey();
@@ -78,7 +77,7 @@ export function useAgingScreen(kind: AgingKind) {
     [query, pageSize],
   );
   const read = usePagedReport<AgingPage>(
-    'accounting/reports/aging',
+    pathUnder(base, 'accounting/reports/aging'),
     readQuery,
     page,
   );
@@ -180,7 +179,10 @@ export function useAgingScreen(kind: AgingKind) {
   const exporting = useMemo(() => agingExportFilters(query), [query]);
 
   const items = useMemo<readonly AgingRow[]>(
-    () => (filters.mode === 'detail' ? ((first?.rows as readonly AgingRow[]) ?? []) : []),
+    () =>
+      filters.mode === 'detail'
+        ? ((first?.rows as readonly AgingRow[]) ?? [])
+        : [],
     [filters.mode, first],
   );
   const summaryRows = useMemo<readonly AgingSummaryRow[]>(

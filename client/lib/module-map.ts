@@ -8,6 +8,7 @@ import {
   Building2,
   Calculator,
   ChartColumn,
+  Factory,
   Landmark,
   Package,
   Percent,
@@ -19,7 +20,6 @@ import {
   ShoppingBasket,
   ShoppingCart,
   Undo2,
-  Wallet,
   Warehouse,
 } from 'lucide-react';
 
@@ -39,7 +39,12 @@ import type { RouteNavigationItem } from '../routing/route-navigation.js';
  * owner (`#lib/subsystem`). `tests/client/module-map.test.ts` fails when a menu page has no owner or two.
  */
 export type ModuleKey =
-  'accounting' | 'purchasing' | 'sales' | 'stock' | 'fixedAssets';
+  | 'accounting'
+  | 'purchasing'
+  | 'sales'
+  | 'stock'
+  | 'manufacturing'
+  | 'fixedAssets';
 
 type Query = Readonly<Record<string, string>>;
 
@@ -370,7 +375,10 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     tone: 'orange',
     home: 'sales',
     column: [
-      page('salesCustomers'),
+      // The order of the approved mock (ban-hang-mau.md, Menu): the flow first, the customers after it.
+      page('salesQuotations'),
+      page('salesOrders'),
+      page('salesDeliveryNotes'),
       page('salesInvoices'),
       view(
         'salesReturns',
@@ -378,12 +386,8 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         { filter: filter('isReturn', 'eq', true) },
         Undo2,
       ),
-      view(
-        'collections',
-        'accountingPaymentEntries',
-        { tab: 'receive', filter: filter('partyType', 'in', ['customer']) },
-        Wallet,
-      ),
+      page('salesReceipts', 'moduleMap.entries.collections'),
+      page('salesCustomers'),
       page('accountingDunnings'),
       group('items', pages(words('salesItems salesPriceLists'))),
       group(
@@ -391,13 +395,10 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         pages(acc('Subscriptions ProcessSubscriptions SubscriptionPlans')),
       ),
       group('reports', [
-        also('accountingAgingReceivable'),
-        view('customerLedger', 'accountingPartyLedger', {
-          partyType: 'customer',
-        }),
-        view('customerSummary', 'accountingPartySummary', {
-          partyType: 'customer',
-        }),
+        // Bán hàng's own receivable reports (`sales.reports`), which open with Kế toán off.
+        page('salesAgingReceivable'),
+        page('salesPartyLedger'),
+        page('salesPartySummary'),
         allReports('sales', 'parties'),
       ]),
       group('setup', [
@@ -420,7 +421,10 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     column: [
       page('stockEntries'),
       page('stockCounts'),
+      page('stockQualityInspections'),
       page('stockItems'),
+      page('stockBatches'),
+      page('stockSerialNos'),
       page('stockWarehouses'),
       page('stockPeriods'),
       group('reports', [
@@ -429,13 +433,43 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         page('stockBook'),
         page('stockSummary'),
         page('stockComparison'),
+        page('stockItemVariantReport'),
+        page('stockBatchBalance'),
+        page('stockBatchExpiryReport'),
+        page('stockTraceReport'),
+        page('stockSerialLedgerReport'),
+        page('stockQualityReport'),
       ]),
       group('setup', [
         page('generalStockSettings'),
         page('stockRetailMargins'),
         heading('catalogs'),
         ...pages(
-          words('stockItemGroups stockBatches stockUoms stockUomCategories'),
+          words(
+            'stockItemGroups stockItemAttributes stockUoms stockUomCategories stockQualityInspectionTemplates stockQualityInspectionParameters stockQualityInspectionParameterGroups',
+          ),
+        ),
+      ]),
+    ],
+  },
+  {
+    // Sản xuất (docs/design/san-xuat-ui.md 1): dot 0 has only the set-up; the work orders, job cards and the rest join the column with
+    // their dots. The home is the catalogs' module page at `/manufacturing`.
+    key: 'manufacturing',
+    title: 'catalogs.modules.manufacturing.title',
+    icon: Factory,
+    tone: 'amber',
+    home: 'manufacturing',
+    column: [
+      page('manufacturingWorkOrders'),
+      page('manufacturingBoms'),
+      group('setup', [
+        page('generalManufacturingSettings'),
+        heading('catalogs'),
+        ...pages(
+          words(
+            'manufacturingOperations manufacturingRoutings manufacturingWorkstations',
+          ),
         ),
       ]),
     ],
@@ -462,6 +496,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       ),
       group('reports', [
         ...pages(acc('AssetRegister AssetDepreciationLedger AssetBalances')),
+        ...pages(['assetsReportByLocation', 'assetsReportMaintenanceDue']),
         allReports('fixedAssets', 'assets'),
       ]),
       group('setup', pages(acc('AssetCategories Locations AssetShiftFactors'))),

@@ -23,6 +23,7 @@ export const COMPANY_STOCK_READ: readonly string[] = [
   'companyName',
   'framework',
   'inventoryAccountingMethod',
+  'valuationPeriodKind',
   'enableItemWiseInventoryAccount',
   'defaultInventoryAccount',
   'defaultInTransitWarehouse',
@@ -30,7 +31,8 @@ export const COMPANY_STOCK_READ: readonly string[] = [
 ];
 export const COMPANY_STOCK_WRITE: readonly string[] = [
   'inventoryAccountingMethod',
-  ...COMPANY_STOCK_READ.slice(3),
+  'valuationPeriodKind',
+  ...COMPANY_STOCK_READ.slice(4),
 ];
 
 /** The company's columns Thiết lập mua hàng reads and saves, for whoever holds `purchasing.settings`, books on or off. */

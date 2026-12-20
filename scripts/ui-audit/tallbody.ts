@@ -35,6 +35,7 @@ type Probe = {
   vh: number;
   maxScroll: number;
   headTop: number | null;
+  headBottom: number;
   tableLong: boolean;
   point: { x: number; y: number };
 };
@@ -75,6 +76,9 @@ async function probe(page: Page): Promise<Probe | null> {
         ? Math.round(scroller.scrollHeight - scroller.clientHeight)
         : 0,
       headTop: head ? Math.round(head.getBoundingClientRect().top) : null,
+      headBottom: Math.round(
+        root.querySelector('[data-slot=record-header]')?.getBoundingClientRect().bottom ?? 0,
+      ),
       tableLong: grid ? grid.getBoundingClientRect().height > vh : false,
       point: { x: Math.round(m.x + m.width * 0.3), y: Math.round(vh * 0.7) },
     };
@@ -148,7 +152,10 @@ export async function tallBodyCheck(
       const after = await probe(page);
       if (after) {
         scrolled = after.rest;
-        if (after.rest < (wide ? 80 : 74))
+        // A page that ends before its strip reaches the head never has a stuck strip (a short record at a narrow width: the
+        // summary groups above the tabs are all it has to scroll): the share of the body is measured only with the strip stuck.
+        const stuck = after.tabsTop <= after.headBottom + 80;
+        if (stuck && after.rest < (wide ? 80 : 74))
           out.push(
             make(
               `sau khi cuộn tới lúc dải tab dính phần thân chỉ ${after.rest}% chiều cao, cần ít nhất ${wide ? 80 : 74}% (luật 38)`,

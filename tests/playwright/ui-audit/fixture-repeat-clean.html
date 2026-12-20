@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- repeat checks, correct. Checks of scripts/ui-audit/checks/repeat.ts and cardFacts; self-check.mjs runs both fixtures: every defect here must be reported
+     in the "bad" one and nothing in the "clean" one. The markup copies the application's data-slot names. -->
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { --foreground:#0f172a; --muted-foreground:#5b6b82; }
+      * { box-sizing: border-box; }
+      body { margin:0; padding:16px; font:13px/20px Inter,sans-serif; color:var(--foreground); background:#fff; }
+      .text-muted-foreground { color:var(--muted-foreground); }
+      .text-xs { font-size:12px; }
+      .trigger { display:flex; align-items:center; width:150px; height:32px; border:1px solid #cbd5e1; padding:0 8px; }
+      .cut { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .pane { width:300px; border:1px solid #e2e8f0; padding:8px; margin-bottom:16px; }
+      table { border-collapse:collapse; margin-bottom:16px; }
+      td { border:1px solid #e2e8f0; padding:4px 8px; text-align:right; }
+      .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:600px; margin-bottom:16px; }
+      .switch { display:flex; justify-content:space-between; align-items:center; min-height:32px; border:1px solid #cbd5e1; padding:0 10px; }
+      .card { width:358px; border:1px solid #e2e8f0; padding:12px; margin-bottom:16px; }
+      .head { display:flex; align-items:baseline; }
+      .fact { display:flex; justify-content:space-between; gap:12px; }
+    </style>
+  </head>
+  <body>
+    <button data-slot="catalog-picker" class="trigger"><span class="cut text-muted-foreground">Chọn</span></button>
+    <div data-slot="record-side" class="pane" style="overflow:hidden"><div style="width:270px">Tồn 0 Cái ở kho</div></div>
+    <table><tr>
+      <td data-doc-role="quantity">1.250</td>
+      <td data-doc-role="amount">3.000.000 đ</td>
+      <td><span data-slot="badge" style="color:#16a34a">Đạt</span></td>
+    </tr></table>
+    <div data-slot="catalog-grid" class="grid4">
+      <div style="grid-column:1/-1"><label data-slot="switch-cell" class="switch"><span>Có biến thể</span><button>o</button></label></div>
+    </div>
+    <div data-doc-row class="card">
+      <div data-doc-cell data-card-role="quantity" class="fact"><span class="text-xs text-muted-foreground">Cần làm</span><span>2.000 cái</span></div>
+    </div>
+    <div data-doc-row class="card">
+      <div class="head">
+        <span>1.</span>
+        <div data-doc-cell data-doc-name style="flex:1;min-width:0;padding-left:4px"><span>Keo silicon trung tính 300 ml aa9b6 loại đặc biệt cho mặt kính</span></div>
+        <span data-doc-cell data-card-main style="flex-shrink:0;white-space:nowrap;padding-left:12px;font-weight:600">1.800.000</span>
+      </div>
+    </div>
+  </body>
+</html>

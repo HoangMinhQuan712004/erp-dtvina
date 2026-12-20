@@ -50,6 +50,10 @@ import { Button } from '#components/ui/button';
 import { useLatest } from '#hooks/use-latest';
 import { dayText } from '#lib/day-text';
 
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { QUALITY_KEY } from '../quality/config.js';
+import { useVoucherQuality } from '../quality/voucher-hook.js';
+import { QualityBanner, QualityCell } from '../quality/voucher-quality.js';
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { today } from '../../accounting/invoices/draft.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
@@ -62,6 +66,11 @@ import {
 } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { ENTRY_KEY, type EntryPurpose } from '../voucher-config.js';
+import { BatchSuggestBox } from '../trace/batch-suggest.js';
+import { ExpiredLotsButton } from '../trace/expired-lots-button.js';
+import { SerialCell } from '../trace/serial-cell.js';
+import { serialList } from '../trace/serial-list.js';
+import { useSerialTracked } from '../use-serial-tracked.js';
 import { BatchCell } from '../batch-cell.js';
 import { ItemUnitSelect } from '#components/item-unit-select';
 import { useBatchTracked } from '../use-batch-tracked.js';
@@ -76,6 +85,8 @@ import {
   carryHeadWarehouse,
 } from './model.js';
 import { useEntryContext } from './use-entry-context.js';
+import { BarcodeTag } from '#components/barcode-tag';
+import { ScanInput } from '#components/scan-input';
 
 export interface EntryFieldsProps {
   readonly description: DocumentTypeDescription;
@@ -145,6 +156,9 @@ export function EntryFields({
   const editing = Boolean(onChange);
   const values = draft.values;
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
+  // K57c: what the quality inspection says of each row (nothing while the switch is off or the entry is not inspected).
+  const quality = useVoucherQuality('stockEntry', recordId);
+  const mayInspect = useDocumentCan(QUALITY_KEY, 'create').can;
   const costs = useMemo(() => draft.lines.additionalCosts ?? [], [draft.lines]);
   const types = useCatalogRows('stockEntryType');
   const warehouses = useCatalogRows('warehouse');
@@ -155,6 +169,11 @@ export function EntryFields({
   );
   const showBatch =
     batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo));
+  const serialItems = useSerialTracked(
+    items.map((row) => row.values.itemCode ?? ''),
+  );
+  const showSerial =
+    serialItems.size > 0 || items.some((row) => Boolean(row.values.serialNo));
   const purpose =
     (type?.purpose as EntryPurpose | undefined) ??
     (values.purpose as EntryPurpose | undefined) ??
@@ -421,13 +440,15 @@ export function EntryFields({
       const found = byRow.get(row.key);
       if (!found) return '';
       return (
-        <span className='flex flex-col items-end leading-tight'>
-          <span className='tabular-nums'>{rate2(found.estimatedRate)}</span>
-          {found.provisional ? (
-            <span className='text-12 text-tone-amber-foreground'>
-              {t('stockScreens.entry.lines.provisional')}
-            </span>
-          ) : null}
+        <span
+          className='tabular-nums'
+          title={
+            found.provisional
+              ? t('stockScreens.entry.lines.provisional')
+              : undefined
+          }
+        >
+          {rate2(found.estimatedRate)}
         </span>
       );
     }
@@ -489,7 +510,7 @@ export function EntryFields({
         <div className='min-w-0 pt-1.5 pointer-coarse:pt-3'>{node}</div>
       )
     ) : (
-      <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>
+      <div className='flex min-h-8 w-full items-center justify-end in-data-[card-role]:justify-start pointer-coarse:min-h-11'>
         {node}
       </div>
     );
@@ -501,6 +522,10 @@ export function EntryFields({
   ): ReactNode => {
     const id = fieldId(idPrefix, `items-${index}-${column.key}`);
     switch (column.key) {
+      case 'quality':
+        return quality ? (
+          <QualityCell quality={quality} index={index} canCreate={mayInspect} />
+        ) : null;
       case 'item': {
         const field = lineField('itemCode');
         if (!field) return null;
@@ -523,6 +548,7 @@ export function EntryFields({
               <span className='break-words'>
                 {name ?? row.values.itemName ?? ''}
               </span>
+              <BarcodeTag code={row.values.barcode} />
               {tag}
             </span>
           );
@@ -543,6 +569,7 @@ export function EntryFields({
               bare
               placeholder={t('stockScreens.entry.lines.pickItem')}
             />
+            <BarcodeTag code={row.values.barcode} />
             {tag}
           </span>
         );
@@ -587,35 +614,66 @@ export function EntryFields({
           />
         );
       }
+      case 'serial': {
+        const code = row.values.itemCode ?? '';
+        if (!code || !serialItems.has(code))
+          return (
+            <span className='block w-full text-left text-muted-foreground'>
+              {row.values.serialNo ? serialList(row.values.serialNo).length : '-'}
+            </span>
+          );
+        const receives =
+          purpose === 'materialReceipt' ||
+          (!row.values.sWarehouse && Boolean(row.values.tWarehouse));
+        return (
+          <SerialCell
+            itemCode={code}
+            warehouse={
+              (receives ? row.values.tWarehouse : row.values.sWarehouse) ||
+              values.fromWarehouse ||
+              values.toWarehouse ||
+              ''
+            }
+            qty={numberOf(row.values.qty)}
+            value={row.values.serialNo ?? ''}
+            onChange={(next) =>
+              patchRow('items', row.key, (held) => ({ ...held, serialNo: next }))
+            }
+            receives={receives}
+            invalid={Boolean(cellError(index, 'serialNo'))}
+            editable={live}
+          />
+        );
+      }
       case 'stock':
         return stockCell(row);
       case 'qty':
         return live ? (
-          <span className='flex flex-col items-end leading-tight'>
-            <span className='flex items-center justify-end gap-1.5'>
-              <NumberCell
-                id={id}
-                value={row.values.qty ?? ''}
-                onChange={(next) =>
-                  patchRow('items', row.key, (held) => ({ ...held, qty: next }))
-                }
-                unit='number'
-                label={t('stockVouchers.stockEntryItem.fields.qty')}
-                invalid={
-                  shortKeys.has(row.key) || Boolean(cellError(index, 'qty'))
-                }
-                className='w-14 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
-              />
-              {unitControl(row, `${id}-unit`)}
-            </span>
-            {stockLine(row)}
-          </span>
+          <NumberCell
+            id={id}
+            value={row.values.qty ?? ''}
+            onChange={(next) =>
+              patchRow('items', row.key, (held) => ({ ...held, qty: next }))
+            }
+            unit='number'
+            label={t('stockVouchers.stockEntryItem.fields.qty')}
+            invalid={
+              shortKeys.has(row.key) || Boolean(cellError(index, 'qty'))
+            }
+            className='w-14 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
+          />
         ) : (
-          <span className='flex flex-col items-end leading-tight'>
-            <span className='tabular-nums'>
-              {money(numberOf(row.values.qty))}{' '}
+          <span className='tabular-nums'>{money(numberOf(row.values.qty))}</span>
+        );
+      // Owner 2026-12-19 (record-layout.md 22b): the unit is its own column, the conversion hint sits under it.
+      case 'uom':
+        return (
+          <span className='flex flex-col items-start leading-tight'>
+            {live ? (
+              unitControl(row, `${id}-unit`)
+            ) : (
               <span className='text-muted-foreground'>{unitOf(row)}</span>
-            </span>
+            )}
             {stockLine(row)}
           </span>
         );
@@ -664,16 +722,39 @@ export function EntryFields({
       key: 'item',
       header: t('stockScreens.entry.lines.item'),
       role: 'name',
-      width: 'minmax(9rem,1fr)',
-      keepFloor: true,
+      // The name keeps its room whatever else is on (owner 2026-12-19, rule 22): a table too wide for the drawer scrolls sideways, the
+      // name is never squeezed to one word a line.
+      width: 'minmax(13rem,1fr)',
     },
+    ...(quality
+      ? [
+          {
+            key: 'quality',
+            header: t('stockQuality.voucher.column'),
+            role: 'text' as const,
+            width: '11rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
     ...(showBatch
       ? [
           {
             key: 'batch',
             header: t('stockScreens.entry.batch.label'),
             role: 'text' as const,
-            width: '7rem',
+            width: '8.75rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
+    ...(showSerial
+      ? [
+          {
+            key: 'serial',
+            header: t('k57b.serialCell.header'),
+            role: 'text' as const,
+            width: '6.5rem',
             card: 'full' as const,
           },
         ]
@@ -684,7 +765,7 @@ export function EntryFields({
             key: 'stock',
             header: t('stockScreens.entry.lines.stock'),
             role: 'quantity' as const,
-            width: showBatch ? '5rem' : COLUMN_WIDTH.stock,
+            width: showBatch || showSerial ? '4.5rem' : COLUMN_WIDTH.stock,
             card: 'pair' as const,
           },
         ]
@@ -693,9 +774,16 @@ export function EntryFields({
       key: 'qty',
       header: t('stockVouchers.stockEntryItem.fields.qty'),
       role: 'quantity',
-      width: COLUMN_WIDTH.qty,
+      width: showBatch || showSerial ? '5.5rem' : '6rem',
       required: true,
       card: 'pair',
+    },
+    {
+      key: 'uom',
+      header: t('k57b.unitColumn'),
+      role: 'text' as const,
+      width: live ? '6.5rem' : '4.5rem',
+      card: 'pair' as const,
     },
     ...(twoStep && !receipt && !live
       ? [
@@ -738,7 +826,7 @@ export function EntryFields({
             key: 'rate',
             header: t('stockScreens.entry.lines.rate'),
             role: 'rate' as const,
-            width: showBatch ? '8.5rem' : COLUMN_WIDTH.rate,
+            width: showBatch || showSerial ? '7rem' : COLUMN_WIDTH.rate,
             card: 'pair' as const,
           },
         ]),
@@ -746,7 +834,7 @@ export function EntryFields({
       key: 'amount',
       header: t('stockScreens.entry.lines.amount'),
       role: 'amount',
-      width: COLUMN_WIDTH.amount,
+      width: showBatch || showSerial ? '6.5rem' : COLUMN_WIDTH.amount,
       card: 'pair',
     },
   ];
@@ -1031,6 +1119,7 @@ export function EntryFields({
               })
             : null}
           {dateCell}
+          {cell('inspectionRequired')}
           {cell('remarks')}
         </div>
       </div>
@@ -1222,11 +1311,95 @@ export function EntryFields({
   const linesSection = (
     <>
       {shortBanner}
+      {/* Above the lines, as the mock lo-han-dung-xuat has it (owner 2026-12-19): what the box says is read before the table. */}
+      {live && purpose !== 'materialReceipt' ? (
+        <BatchSuggestBox
+          rows={items}
+          warehouse={values.fromWarehouse ?? ''}
+          itemField='itemCode'
+          qtyField='qty'
+          batchField='batchNo'
+          onRows={(next) => setRows('items', next)}
+        />
+      ) : null}
       <DocSection
         title={t('stockScreens.entry.lines.title')}
         count={items.length}
       >
         <div data-slot='stock-entry-lines' className='min-w-0'>
+          {live && purpose !== 'materialReceipt' ? (
+            <div className='mb-3 flex flex-col gap-3'>
+              {type?.isDisposal === true || type?.isDisposal === 'true' ? (
+                <ExpiredLotsButton
+                  rows={items}
+                  warehouse={values.fromWarehouse ?? ''}
+                  fields={{
+                    item: 'itemCode',
+                    qty: 'qty',
+                    batch: 'batchNo',
+                    warehouse: 'sWarehouse',
+                    uom: 'uom',
+                    stockUom: 'stockUom',
+                    factor: 'conversionFactor',
+                  }}
+                  onRows={(next) => setRows('items', next)}
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {live ? (
+            <div className='mb-3'>
+              <ScanInput
+                rows={items}
+                onRows={(next) => setRows('items', next)}
+                fields={{
+                  item: 'itemCode',
+                  qty: 'qty',
+                  uom: 'uom',
+                  stockUom: 'stockUom',
+                  conversionFactor: 'conversionFactor',
+                  warehouse: purpose === 'materialReceipt' ? 'tWarehouse' : 'sWarehouse',
+                  batch: 'batchNo',
+                  barcode: 'barcode',
+                  scanned: 'hasItemScanned',
+                }}
+                warehouse={
+                  (purpose === 'materialReceipt'
+                    ? values.toWarehouse
+                    : values.fromWarehouse)
+                    ? {
+                        id:
+                          (purpose === 'materialReceipt'
+                            ? values.toWarehouse
+                            : values.fromWarehouse) ?? '',
+                        name: warehouses.name(
+                          (purpose === 'materialReceipt'
+                            ? values.toWarehouse
+                            : values.fromWarehouse) ?? '',
+                        ),
+                      }
+                    : undefined
+                }
+                onWarehouse={(id) =>
+                  set(
+                    purpose === 'materialReceipt' ? 'toWarehouse' : 'fromWarehouse',
+                    id,
+                  )
+                }
+              />
+            </div>
+          ) : null}
+          {quality ? (
+            <QualityBanner
+              quality={quality}
+              names={(index) => items[index]?.values.itemName ?? ''}
+              onDrop={
+                live
+                  ? (index) => setRows('items', items.filter((_, at) => at !== index))
+                  : undefined
+              }
+            />
+          ) : null}
           <DocLines<LineDraft & { readonly id: string }>
             mode={live ? 'edit' : 'view'}
             rows={items.map((row) => ({ ...row, id: row.key }))}
@@ -1250,6 +1423,7 @@ export function EntryFields({
               uoms.rows,
               receipt,
               twoStep,
+              quality,
             ]}
             addLabel={live ? t('stockScreens.entry.lines.add') : undefined}
             onAdd={live ? addRow : undefined}

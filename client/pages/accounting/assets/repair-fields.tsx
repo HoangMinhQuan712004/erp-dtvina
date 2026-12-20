@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { useOptionNames } from '#components/accounting-report/filters';
 import {
@@ -17,7 +17,7 @@ import { useLatest } from '#hooks/use-latest';
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { useScreenCells } from '../doc-screen/cells.js';
-import { ScreenFrame } from '../doc-screen/screen-frame.js';
+import { ScreenFrame, type FrameField } from '../doc-screen/screen-frame.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { NumberCell } from '../invoices/number-cell.js';
 import {
@@ -27,8 +27,11 @@ import {
   REPAIR_KEY,
   repairRules,
 } from './adjust-model.js';
+import { useFeatureOff } from '#lib/features';
+
 import { AdjustAssetCell, NumberLink } from './adjust-parts.js';
 import { DateTimeCell, companyNow } from './movement-fields.js';
+import { PersonCell } from './people.js';
 import { RecordPicker } from './record-picker.js';
 
 /** One expense account a purchase invoice offers a repair, with what the other repairs left of it. */
@@ -51,6 +54,7 @@ const INVOICE_ACCOUNTS = `documents/${REPAIR_KEY}/options/${REPAIR_INVOICES}.exp
 export function RepairFields(props: ScreenFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
+  const booksOff = useFeatureOff('accounting');
   const {
     description,
     draft,
@@ -61,6 +65,7 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
     refs,
     recordId,
     record,
+    people,
   } = props;
   const editing = Boolean(onChange);
   const cells = useScreenCells({
@@ -73,6 +78,11 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
     idPrefix,
   });
   const values = draft.values;
+  const own = (name: string, node: ReactNode, text: string | undefined): FrameField => ({
+    name,
+    node,
+    text: text ?? '',
+  });
   const saved = Boolean(recordId);
   const rows = draft.lines[REPAIR_INVOICES] ?? [];
   const latest = useLatest(draft);
@@ -80,16 +90,21 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
   // The state of the card (asset_repair.js `refresh`: a fully depreciated card cannot take the cost) and the accounts of each invoice.
   const asset = values.asset ?? '';
   const [cardStatus, setCardStatus] = useState('');
+  // The card's number for the head (the repair holds its id, and the server names no `asset` ref).
+  const [cardNumber, setCardNumber] = useState('');
   useEffect(() => {
     if (!asset) return;
     let live = true;
     void api
-      .request<{ data: { assetStatus?: string } }>({
+      .request<{ data: { assetStatus?: string; number?: string } }>({
         path: `documents/asset/records/${encodeURIComponent(asset)}`,
       })
       .then(
         ({ data }) => {
-          if (live) setCardStatus(data.assetStatus ?? '');
+          if (live) {
+            setCardStatus(data.assetStatus ?? '');
+            setCardNumber(data.number ?? '');
+          }
         },
         () => undefined,
       );
@@ -143,6 +158,25 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
     const current = latest();
     onChange?.({ ...current, values: { ...current.values, ...patch } });
   };
+  // Who repaired it (TS0): a person, shown by name, never by id.
+  const repairer = (
+    <DocField
+      name='repairedBy'
+      label={cells.label('repairedBy')}
+      view={!editing}
+      htmlFor={`${idPrefix}-repairedBy`}
+      error={problems.repairedBy}
+    >
+      <PersonCell
+        source='documents/assetRepair/options/repairedBy'
+        id={`${idPrefix}-repairedBy`}
+        label={cells.label('repairedBy')}
+        value={values.repairedBy ?? ''}
+        names={people}
+        onChange={editing ? (next) => apply({ repairedBy: next }) : undefined}
+      />
+    </DocField>
+  );
   const setRows = (next: readonly LineDraft[]): void => {
     const current = latest();
     onChange?.({
@@ -372,7 +406,7 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
         {
           name: 'asset',
           label: cells.label('asset'),
-          text: refs?.asset?.[asset]?.name || asset,
+          text: refs?.asset?.[asset]?.name || cardNumber || asset,
           node: (
             <DocField
               name='asset'
@@ -463,7 +497,18 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
             </ReadRow>
           ) : null,
         },
-        ...(rules.capitalizeShown
+        // TS0: who repaired it, and with Kế toán off the cost typed by hand (kept for tracking; no entry, no invoice).
+        {
+          key: 'repairer',
+          title: t('assetsOwn.repair.group'),
+          fields: [
+            own('repairedBy', repairer, values.repairedBy),
+            ...(booksOff && editing
+              ? [{ name: 'repairCost', options: { unit: 'money' as const } }]
+              : []),
+          ],
+        },
+        ...(rules.capitalizeShown && !booksOff
           ? [
               {
                 key: 'capitalize',
@@ -486,15 +531,19 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
               },
             ]
           : []),
-        {
-          key: 'dimensions',
-          title: t('accounting.assetAdjust.dimensions'),
-          fields: ['costCenter', 'project'],
-        },
+        ...(booksOff
+          ? []
+          : [
+              {
+                key: 'dimensions',
+                title: t('accounting.assetAdjust.dimensions'),
+                fields: ['costCenter', 'project'],
+              },
+            ]),
       ]}
       lines={
         <div className='grid min-w-0 gap-4' data-slot='repair-lines'>
-          {invoiceTable}
+          {booksOff ? null : invoiceTable}
           <section className='grid gap-2'>
             <h3 className='text-sm font-semibold'>
               {t('accounting.assetRepairScreen.what')}

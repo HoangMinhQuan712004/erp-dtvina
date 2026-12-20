@@ -78,6 +78,11 @@ export const stockReports = {
     provisionalTitle: '{{count}} dòng xuất đang dùng giá tạm',
     provisionalText:
       'Giá vốn của các dòng này sẽ được tính lại khi chốt giá cuối kỳ kho; số tồn và giá trị tồn của các dòng sau đó cũng đổi theo.',
+    periodNote:
+      'Đơn giá có chữ "tạm" thuộc mặt hàng tính giá bình quân cuối kỳ. Kỳ tính là {{unit}}: {{parts}}, nên giá vốn từ {{from}} sẽ đổi khi chốt.{{closed}}',
+    periodWaiting: '{{period}} chưa chốt',
+    periodGoing: '{{period}} đang mở',
+    periodClosed: ' {{period}} đã chốt.',
     provisionalAction: 'Mở Cuối kỳ kho',
     saved: 'Báo cáo đã lưu',
   },

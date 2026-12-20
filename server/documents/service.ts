@@ -24,13 +24,16 @@ import {
   type OrgSnapshot,
 } from '../organization/tree.js';
 import type { NumberingService } from '../numbering/service.js';
-import { namingReader, readNaming, type DocumentNaming } from './naming.js';
+import { namingReader, type DocumentNaming } from './naming.js';
 import type { ProcessEngine } from '../process/engine.js';
 import type { UserDirectory } from '../users/directory.js';
 import { DocumentProcess, type PreparedLines } from '../process/documents.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import { readColumnsOf } from './access.js';
-import { isBookRefusal } from '../features/book-refusals.js';
+import {
+  isBookRefusal,
+  setupIncompleteReason,
+} from '../features/book-refusals.js';
 import { defaultItemGroup } from '../features/item-group.js';
 import type { Closed } from '../features/closed.js';
 import {
@@ -119,7 +122,7 @@ import {
   type DocumentLineInput,
   type DocumentLinesInput,
 } from './values.js';
-import { isSystemWrite } from './system-write.js';
+import { asSystemWrite, isSystemWrite } from './system-write.js';
 
 // Moved to `values.ts` to break the import cycle with `server/process/documents.ts`; re-exported so every importer of
 // this module keeps working, with one `DocumentError` class.
@@ -661,6 +664,7 @@ export class DocumentService {
   }
 
   private readonly beforeApprovals = new Map<string, BeforeApprovalHook[]>();
+  private readonly beforeFlowApprovals = new Map<string, BeforeApprovalHook[]>();
   private readonly relatedHooks = new Map<string, RelatedHook[]>();
 
   /**
@@ -692,6 +696,45 @@ export class DocumentService {
       const at = list.indexOf(hook);
       if (at >= 0) list.splice(at, 1);
     };
+  }
+
+  /**
+   * Like `useBeforeApproval`, for the moment an approval flow ends and approves the document (the last approver's decision),
+   * which is the step `validate` runs again in ERPNext (`before_submit` of a submitted-for-approval document). The hook gets
+   * the person who sent the document for approval, and may write to the document of `typeKey` as the server (`asSystemWrite`):
+   * the approver may hold no grant to edit it. Returns the removal.
+   */
+  useBeforeFlowApproval(typeKey: string, hook: BeforeApprovalHook): () => void {
+    const list = this.beforeFlowApprovals.get(typeKey) ?? [];
+    list.push(hook);
+    this.beforeFlowApprovals.set(typeKey, list);
+    return () => {
+      const at = list.indexOf(hook);
+      if (at >= 0) list.splice(at, 1);
+    };
+  }
+
+  /** Runs the `useBeforeFlowApproval` hooks of a type inside `tx`, joined to it; called by the approval service. */
+  async runBeforeFlowApproval(
+    tx: DatabaseConnection,
+    typeKey: string,
+    id: string,
+    userId: string,
+  ): Promise<void> {
+    const hooks = this.beforeFlowApprovals.get(typeKey) ?? [];
+    if (!hooks.length) return;
+    // The submitter's id with every right: the writes are the server's own (`asSystemWrite`), after the flow decided.
+    const caller: DocumentCaller = {
+      userId,
+      authz: {
+        authorize: () => Promise.resolve({ effect: 'permit' }),
+      } as unknown as DocumentCaller['authz'],
+    };
+    await this.join(tx, () =>
+      asSystemWrite([typeKey], async () => {
+        for (const hook of hooks) await hook(caller, { id });
+      }),
+    );
   }
 
   private readonly rules = new Map<string, DocumentRules>();
@@ -1406,9 +1449,12 @@ export class DocumentService {
       )
         throw error;
       this.refusedInBooks(typeKey, error);
+      const selling = setupIncompleteReason(typeKey) === 'SALES_SETUP_INCOMPLETE';
       throw new DocumentError(
-        'PURCHASING_SETUP_INCOMPLETE',
-        'Buying is not set up yet. Ask an administrator to check the Company settings.',
+        selling ? 'SALES_SETUP_INCOMPLETE' : 'PURCHASING_SETUP_INCOMPLETE',
+        selling
+          ? 'Selling is not set up yet. Ask an administrator to check the Company settings.'
+          : 'Buying is not set up yet. Ask an administrator to check the Company settings.',
       );
     }
   }
@@ -2301,6 +2347,26 @@ export class DocumentService {
       order: 'asc',
     });
     return page.items.map((user) => ({ id: user.id, name: user.name }));
+  }
+
+  /**
+   * What a new record's form needs of its number: whether one may be typed by hand ("Cho nhập tay" on the numbering page). A
+   * catalog named by its own fields never takes a number, so it says no. Anyone who may view the type may ask.
+   */
+  async numberingOf(
+    caller: DocumentCaller,
+    typeKey: string,
+  ): Promise<{ readonly manualNumber: boolean }> {
+    const type = this.type(typeKey);
+    if ((await this.viewScope(caller, type)) === false)
+      throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
+    if (type.kind === 'catalog' && type.naming) return { manualNumber: false };
+    const numbering = this.numbering();
+    return {
+      manualNumber: numbering
+        ? await numbering.manualNumber(type.key)
+        : type.kind === 'catalog',
+    };
   }
 
   /**
@@ -3213,31 +3279,15 @@ export class DocumentService {
     const amended = origin?.amendedFrom ?? amendedByInput?.origin;
     // A catalog named by its fields (ERPNext's `autoname: field:…`): its code is that name, never typed and never numbered.
     const naming = type.kind === 'catalog' ? type.naming : undefined;
-    const namingSettings = naming
-      ? await readNaming(this.database.connection())
-      : undefined;
-    const keyed =
-      naming && namingSettings
-        ? await naming.key(
-            values,
-            namingSettings,
-            namingReader(this.database.connection()),
-          )
-        : null;
+    const keyed = naming
+      ? await naming.key(values, namingReader(this.database.connection()))
+      : null;
     const typed = amended
       ? amended.number
       : keyed !== null
         ? null
         : (type.kind === 'document' ? input.number : input.code)?.trim() ||
           null;
-    // Item Code naming: the code is the item's name and cannot be empty (`item.py:185`).
-    if (
-      naming?.typed &&
-      namingSettings &&
-      naming.typed(namingSettings) &&
-      !typed
-    )
-      throw new DocumentError('INVALID_VALUE', 'The code is required.', 'code');
     if (typed && typed.length > (type.kind === 'document' ? 64 : 100))
       throw new DocumentError(
         'INVALID_VALUE',
@@ -3561,6 +3611,12 @@ export class DocumentService {
       // Only a key of the number or the name is "taken" (`unique-target.ts`); any other unique key is a fault of the server and
       // goes on as one, with its log, instead of being told to the user as a number already used.
       const target = uniqueTargetOf(error);
+      if (target === 'einvoice')
+        throw new DocumentError(
+          'EINVOICE_NUMBER_TAKEN',
+          'This electronic invoice number is already used for the same template and series.',
+          'einvoiceNumber',
+        );
       if (target === 'number' || target === 'name') {
         numbering?.invalidate(type.key);
         if (keyed !== null)
@@ -3819,14 +3875,9 @@ export class DocumentService {
         // A record named by its fields follows them when they change (ERPNext's rename): the key is checked as a new one is.
         let renamed: string | undefined;
         if (type.kind === 'catalog' && type.naming) {
-          const settings = await readNaming(tx);
           const reader = namingReader(tx);
-          const was = await type.naming.key(before, settings, reader);
-          const next = await type.naming.key(
-            { ...before, ...values },
-            settings,
-            reader,
-          );
+          const was = await type.naming.key(before, reader);
+          const next = await type.naming.key({ ...before, ...values }, reader);
           if (
             was !== null &&
             was === before.code &&
@@ -4561,8 +4612,9 @@ export class DocumentService {
         : undefined;
     const target = plan?.target;
     // What the ledger reads outside a transaction (it posts when the step ends at Đã duyệt).
+    // Also at "resume": a held order is checked against the credit limit again, and only the credit controller passes it over.
     const posting =
-      transition === 'submit'
+      transition === 'submit' || transition === 'resume'
         ? await engine.preparePosting(type, caller.userId)
         : {};
     // The lifecycle's own request id is the operation key when the caller gave none (submission.md: a lifecycle
@@ -4937,16 +4989,18 @@ export class DocumentService {
     caller: DocumentCaller,
     type: DocumentType,
     id: string,
+    /** What the reader needs on the source: a copy of the record, or only to see it (the variants made from a template). */
+    action: 'duplicate' | 'view' = 'duplicate',
   ): Promise<{
     readonly source: Record<string, unknown>;
     readonly values: Record<string, unknown>;
     readonly lines: Record<string, DocumentLineInput[]>;
   }> {
-    const scopes = await this.scopesFor(caller, type, 'duplicate');
+    const scopes = await this.scopesFor(caller, type, action);
     const levels = await this.groupLevels(caller, type);
     const connection = this.database.connection();
     const source = await this.guarded(() =>
-      this.forAction(connection, scopes, type, id, 'duplicate'),
+      this.forAction(connection, scopes, type, id, action),
     );
     const values: Record<string, unknown> = {};
     const hidden = withGroups(
@@ -4967,7 +5021,7 @@ export class DocumentService {
         id,
       );
       for (const line of type.lines.filter(
-        (item) => !hiddenTable(hidden, item.key),
+        (item) => !item.noCopy && !hiddenTable(hidden, item.key),
       ))
         lines[line.key] = (own?.[line.key] ?? []).map((row) => ({
           values: Object.fromEntries(
@@ -4979,6 +5033,28 @@ export class DocumentService {
         }));
     }
     return { source, values, lines };
+  }
+
+  /**
+   * The values and lines of a record as a new one starts from them (the fields and tables a copy takes), read for a person who may
+   * see it. The variants of an item template are made from it (`server/stock/variants.ts`); the caller drops what a variant does not
+   * take and creates the record with `create`.
+   */
+  async copyValues(
+    caller: DocumentCaller,
+    typeKey: string,
+    id: string,
+  ): Promise<{
+    readonly values: Record<string, unknown>;
+    readonly lines: Record<string, DocumentLineInput[]>;
+  }> {
+    const { values, lines } = await this.copyOf(
+      caller,
+      this.type(typeKey),
+      id,
+      'view',
+    );
+    return { values, lines };
   }
 
   /**

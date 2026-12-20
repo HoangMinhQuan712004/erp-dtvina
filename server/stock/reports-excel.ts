@@ -5,6 +5,9 @@ import { companyToday } from '../accounting/company-today.js';
 import { bookDetail, bookSummary, valueComparison } from './reports-books.js';
 import type { Reach } from './reports-shared.js';
 import { balanceReport, ledgerReport } from './reports.js';
+import { batchBalance } from './traceability.js';
+import { qualitySummary } from './quality-report.js';
+import { variantReport } from './variant-views.js';
 
 /**
  * The Excel file of each stock report (K3): the same figures as the screen, every row up to {@link EXPORT_ROWS}, in one workbook. A
@@ -15,7 +18,7 @@ import { balanceReport, ledgerReport } from './reports.js';
 export const EXPORT_ROWS = 50_000;
 
 export type StockReportKey =
-  'ledger' | 'balance' | 'book' | 'summary' | 'comparison';
+  'ledger' | 'balance' | 'book' | 'summary' | 'comparison' | 'variants' | 'batchBalance' | 'quality';
 type Language = 'vi' | 'en' | 'zh';
 
 const WORDS: Record<Language, Record<string, string>> = {
@@ -59,6 +62,22 @@ const WORDS: Record<Language, Record<string, string>> = {
     glEntry: 'Sổ cái',
     group: 'Nhóm hàng',
     rateAvg: 'Đơn giá bình quân',
+    variants: 'Chi tiết biến thể mặt hàng',
+    batchBalance: 'Tồn theo lô',
+    quality: 'Tóm tắt kiểm tra chất lượng',
+    qualityNumber: 'Số phiếu kiểm',
+    qualitySample: 'Số mẫu',
+    qualityResult: 'Kết quả',
+    qualityAccepted: 'Đạt',
+    qualityRejected: 'Không đạt',
+    qualityType: 'Loại kiểm',
+    batch: 'Lô',
+    expiry: 'Hạn dùng',
+    daysLeft: 'Còn (ngày)',
+    issued30: 'Xuất 30 ngày',
+    coverDays: 'Đủ bán (ngày)',
+    avgPurchase: 'Giá mua bình quân',
+    templateItem: 'Mặt hàng mẫu',
   },
   en: {
     ledger: 'Stock ledger',
@@ -101,6 +120,22 @@ const WORDS: Record<Language, Record<string, string>> = {
     glEntry: 'General ledger',
     group: 'Item group',
     rateAvg: 'Average rate',
+    variants: 'Item variant details',
+    batchBalance: 'Batch-wise balance',
+    quality: 'Quality inspection summary',
+    qualityNumber: 'Inspection no.',
+    qualitySample: 'Sample size',
+    qualityResult: 'Result',
+    qualityAccepted: 'Accepted',
+    qualityRejected: 'Rejected',
+    qualityType: 'Inspection type',
+    batch: 'Batch',
+    expiry: 'Expiry date',
+    daysLeft: 'Days left',
+    issued30: 'Issued in 30 days',
+    coverDays: 'Days of stock',
+    avgPurchase: 'Average purchase price',
+    templateItem: 'Template item',
   },
   zh: {
     ledger: '库存分类账',
@@ -142,6 +177,22 @@ const WORDS: Record<Language, Record<string, string>> = {
     glEntry: '总账',
     group: '物料组',
     rateAvg: '平均单价',
+    variants: '物料变体明细',
+    batchBalance: '按批次库存',
+    quality: '质量检验汇总',
+    qualityNumber: '检验单号',
+    qualitySample: '样本数',
+    qualityResult: '结果',
+    qualityAccepted: '合格',
+    qualityRejected: '不合格',
+    qualityType: '检验类型',
+    batch: '批次',
+    expiry: '有效期至',
+    daysLeft: '剩余天数',
+    issued30: '近30天出库',
+    coverDays: '可售天数',
+    avgPurchase: '平均采购价',
+    templateItem: '模板物料',
   },
 };
 
@@ -423,6 +474,135 @@ async function table(
       ],
       widths: [18, 12, 34, 16, 14, 12, 16, 12, 16, 12, 16, 14],
       rows,
+    };
+  }
+  if (report === 'batchBalance') {
+    const to = filters.to ?? today;
+    const data = await batchBalance(connection, reach, {
+      from: filters.from ?? `${today.slice(0, 4)}-01-01`,
+      to,
+      itemCode: filters.itemCode || undefined,
+      warehouse: filters.warehouse || undefined,
+      hideEmpty: filters.hideEmpty !== '0',
+    });
+    const dated = data.showExpiry;
+    return {
+      title: w.batchBalance,
+      lines: [`${filters.from ?? `${today.slice(0, 4)}-01-01`} - ${to}`],
+      head: [
+        w.item,
+        w.warehouse,
+        w.batch,
+        ...(dated ? [w.expiry, w.daysLeft] : []),
+        w.opening,
+        w.inQty,
+        w.outQty,
+        w.closing,
+        w.uom,
+      ],
+      formats: [
+        undefined,
+        undefined,
+        undefined,
+        ...(dated ? [DAY, '#,##0'] : []),
+        QTY,
+        QTY,
+        QTY,
+        QTY,
+        undefined,
+      ],
+      widths: [40, 24, 18, ...(dated ? [14, 12] : []), 14, 12, 12, 14, 12],
+      rows: data.rows.map((row): Cell[] => [
+        String(row.itemName),
+        String(row.warehouseName),
+        String(row.batchNo),
+        ...(dated
+          ? [typeof row.expiryDate === 'string' && row.expiryDate ? new Date(`${row.expiryDate}T00:00:00Z`) : null, typeof row.daysLeft === 'number' ? row.daysLeft : null]
+          : []),
+        Number(row.opening),
+        Number(row.qtyIn),
+        Number(row.qtyOut),
+        Number(row.closing),
+        typeof row.uomName === 'string' ? row.uomName : '',
+      ]),
+    };
+  }
+  if (report === 'quality') {
+    // K57c: the approved quality checks of the period, the same rows as the screen; the caller's view of the items is the `reach`.
+    const from = filters.from ?? `${today.slice(0, 8)}01`;
+    const to = filters.to ?? today;
+    const data = await qualitySummary(connection, reach, {
+      from,
+      to,
+      ...(filters.result === 'Accepted' || filters.result === 'Rejected' ? { result: filters.result } : {}),
+      ...(filters.itemCode ? { itemCode: filters.itemCode } : {}),
+      ...(filters.inspectedBy ? { inspectedBy: filters.inspectedBy } : {}),
+    });
+    const result = (value: string | null): string =>
+      value === 'Accepted' ? w.qualityAccepted : value === 'Rejected' ? w.qualityRejected : (value ?? '');
+    return {
+      title: w.quality,
+      lines: [`${from} - ${to}`],
+      head: [w.qualityNumber, w.date, w.itemCode, w.item, w.qualityType, w.voucher, w.qualitySample, w.qualityResult],
+      formats: [undefined, DAY, undefined, undefined, undefined, undefined, QTY, undefined],
+      widths: [20, 14, 18, 36, 18, 20, 12, 14],
+      rows: data.rows.map((row): Cell[] => [
+        row.number ?? '',
+        day(row.reportDate),
+        row.itemCode,
+        row.itemName ?? '',
+        row.inspectionType,
+        row.referenceNumber ?? row.referenceName,
+        row.sampleSize,
+        result(row.inspectionStatus),
+      ]),
+    };
+  }
+  if (report === 'variants') {
+    const split = (value: string | undefined): string[] =>
+      value ? value.split(',').filter(Boolean) : [];
+    const data = await variantReport(connection, {
+      templates: split(filters.templates),
+      itemGroups: split(filters.itemGroups),
+      warehouses: split(filters.warehouses),
+    });
+    return {
+      title: w.variants,
+      lines: [],
+      head: [
+        w.itemCode,
+        w.item,
+        w.group,
+        ...data.attributes.map((attribute) => attribute.name),
+        w.uom,
+        w.qtyAfter,
+        w.issued30,
+        w.coverDays,
+        w.avgPurchase,
+      ],
+      formats: [
+        undefined,
+        undefined,
+        undefined,
+        ...data.attributes.map(() => undefined),
+        undefined,
+        QTY,
+        QTY,
+        '#,##0',
+        MONEY,
+      ],
+      widths: [18, 40, 20, ...data.attributes.map(() => 16), 12, 12, 14, 12, 16],
+      rows: data.rows.map((row): Cell[] => [
+        row.code,
+        row.parent ? `    ${row.name}` : row.name,
+        row.itemGroupName,
+        ...data.attributes.map((attribute) => row.attributes[attribute.id] ?? ''),
+        row.stockUomName,
+        row.stockQty,
+        row.issuedQty,
+        row.coverDays,
+        row.avgRate,
+      ]),
     };
   }
   if (report === 'summary') {

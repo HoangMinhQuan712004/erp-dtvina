@@ -52,6 +52,8 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { useStockLedgerRows } from '../../stock/ledger-rows.js';
 import { StockLedgerTab } from '../../stock/ledger-tab.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { QUALITY_KEY } from '../../stock/quality/config.js';
+import { useVoucherQuality } from '../../stock/quality/voucher-hook.js';
 import { ORDER_KEY, RECEIPT_KEY, RECEIPT_PATH } from '../config.js';
 import { PurchaseLinksTab, useReturnsOf } from '../links-tab.js';
 import { isGoodsReturn, newReturnPath, returnPath } from '../return/model.js';
@@ -156,6 +158,8 @@ function InfoTab({
     `purchasing/receipts/${encodeURIComponent(recordId)}/returns`,
     { scopes: [`documents/${RECEIPT_KEY}`] },
   ).data?.data;
+  const quality = useVoucherQuality(RECEIPT_KEY, recordId, page.refreshKey);
+  const mayInspect = useDocumentCan(QUALITY_KEY, 'create').can;
   if (!description) return <Skeleton className='h-40 w-full' />;
   const stamp = textOf(record.updatedAt);
   const stored = draftOf(description, record);
@@ -251,6 +255,8 @@ function InfoTab({
         idPrefix='purchase-receipt'
         status={status}
         facts={facts}
+        quality={quality}
+        canMakeInspection={mayInspect}
         onReturn={onReturn}
         charges={
           hasReceiptCharges(description) ? (
@@ -272,7 +278,12 @@ function InfoTab({
           ) : undefined
         }
         bar={
-          page.editable
+          // The bar stands after the first change; a phone keeps it for the one step the head no longer holds.
+          page.editable &&
+          (kept ||
+            editedCells(stored, draft) > 0 ||
+            Object.keys(page.errors).length > 0 ||
+            (phone && step?.canSubmit))
             ? {
                 onSave: () => void page.save(),
                 busy: page.saving,

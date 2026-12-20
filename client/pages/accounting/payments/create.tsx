@@ -20,6 +20,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { AmendNote } from '#components/amend-note';
 import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -41,14 +42,10 @@ import { usePaymentSettings } from './engine.js';
 import { editedCells } from './allocation.js';
 import { PaymentFields } from './form.js';
 import { overAllocated } from './allocation.js';
+import { SALES_RECEIPTS, usePaymentsBase } from './base.js';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { plain } from './calc.js';
-import {
-  checkConfig,
-  PAYMENT_ICON,
-  PAYMENT_PATH,
-  PAYMENT_TYPE,
-} from './kinds.js';
+import { checkConfig, PAYMENT_ICON, PAYMENT_TYPE } from './kinds.js';
 import {
   parseFromInvoice,
   serverPrefillPath,
@@ -60,8 +57,6 @@ interface Created {
   readonly id: string;
   readonly number?: string;
 }
-
-const LIST_PATH = `/accounting${PAYMENT_PATH}`;
 
 function CreateHead({
   eyebrow,
@@ -92,6 +87,7 @@ function CreateForm({
 }: {
   readonly description: DocumentTypeDescription | undefined;
 }): ReactElement {
+  const listPath = usePaymentsBase();
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -103,12 +99,14 @@ function CreateForm({
     kept.delete(AMEND_PARAM);
     kept.delete('fromDunning');
     kept.delete('fromRequest');
+    kept.delete('party');
     return kept.size ? `?${kept}` : '';
   });
   const from = parseFromInvoice(params.get('fromInvoice'));
   const problemsText = useFormProblems(description);
   const submission = useSubmission();
   const { settings, company, ready } = usePaymentSettings();
+  const booksOff = useFeatureOff('accounting');
   const prefill = usePrefill({ from, description, settings, company, ready });
   // From a dunning or a payment request the server makes the values and rows (get_payment_entry, make_payment_entry).
   const serverPath = serverPrefillPath(params);
@@ -131,8 +129,15 @@ function CreateForm({
         postingDate: today(),
         paymentType: 'receive',
         partyType: 'customer',
-        paidFrom: company.defaultReceivableAccount ?? '',
-        paidTo: company.defaultBankAccount ?? '',
+        // From the box of an order over the credit limit (Bán hàng): the customer to collect from.
+        ...(params.get('party') ? { party: params.get('party') ?? '' } : {}),
+        // With Kế toán off nobody picks an account: the money goes to the cash box until a source is chosen (`paymentSource`).
+        ...(booksOff
+          ? { paymentSource: 'cash' }
+          : {
+              paidFrom: company.defaultReceivableAccount ?? '',
+              paidTo: company.defaultBankAccount ?? '',
+            }),
       })
     : undefined;
   // Sửa đổi: the form opens on the copy of the cancelled payment and saves nothing until it is saved (form.js amend_doc).
@@ -235,7 +240,7 @@ function CreateForm({
       title: t('accountingPayment.created', { number: created.number ?? '' }),
     });
     await navigate(
-      { pathname: `${LIST_PATH}/${encodeURIComponent(created.id)}`, search },
+      { pathname: `${listPath}/${encodeURIComponent(created.id)}`, search },
       { replace: true },
     );
   }
@@ -256,12 +261,15 @@ function CreateForm({
     void submit();
   }
 
+  const receipts = listPath === SALES_RECEIPTS;
   const title = t(
-    from || serverPath
-      ? draft?.values.paymentType === 'pay'
-        ? 'accountingPayment.newFrom.pay'
-        : 'accountingPayment.newFrom.receive'
-      : 'accountingPayment.newTitle',
+    receipts
+      ? 'sales.payment.newTitle'
+      : from || serverPath
+        ? draft?.values.paymentType === 'pay'
+          ? 'accountingPayment.newFrom.pay'
+          : 'accountingPayment.newFrom.receive'
+        : 'accountingPayment.newTitle',
   );
   return (
     <RouteDrawer
@@ -276,7 +284,12 @@ function CreateForm({
         data-slot='payment-create-drawer'
       >
         {leave.dialog}
-        <CreateHead eyebrow={t('accountingPayment.new')} title={title} />
+        <CreateHead
+          eyebrow={t(
+            receipts ? 'sales.payment.listTitle' : 'accountingPayment.new',
+          )}
+          title={title}
+        />
         <AmendNote draft={amend.draft} />
         <fieldset
           ref={rootRef}

@@ -92,6 +92,55 @@ describe('routes of parts switched off', () => {
     expect(pages.map((page) => page.path)).toContain('/stock/entries');
   });
 
+  it('drop the quality inspection pages with their switch and bring them back with it', () => {
+    const names = [
+      'stockQualityInspections',
+      'stockQualityInspectionsNew',
+      'stockQualityInspectionsRecord',
+      'stockQualityInspectionTemplates',
+      'stockQualityInspectionParameters',
+      'stockQualityInspectionParameterGroups',
+      'stockQualityReport',
+    ];
+    for (const name of names) expect(find(tree, name) !== undefined).toBe(true);
+    const off = openRoutes(tree, ['qualityInspection']);
+    expect(names.filter((name) => find(off, name))).toEqual([]);
+    // Another part off leaves them where they are.
+    const other = openRoutes(tree, ['itemGroup']);
+    expect(names.filter((name) => !find(other, name))).toEqual([]);
+    // The part on again: nothing is off, the same tree.
+    expect(openRoutes(tree, [])).toBe(tree);
+  });
+
+  it('drop the manufacturing pages with Sản xuất', () => {
+    const names: string[] = [];
+    const walk = (nodes: readonly AppClientRegisteredRoute[]): void => {
+      for (const node of nodes) {
+        if (node.name && /^manufacturing/u.test(node.name))
+          names.push(node.name);
+        walk(node.children ?? []);
+      }
+    };
+    walk(tree);
+    expect(names.length).toBeGreaterThan(0);
+    const off = openRoutes(tree, ['manufacturing']);
+    expect(names.filter((name) => find(off, name))).toEqual([]);
+  });
+
+  it('drop the work order pages and their menu entry with Sản xuất, and keep them with it on', () => {
+    const pages = [
+      'manufacturingWorkOrders',
+      'manufacturingWorkOrdersNew',
+      'manufacturingWorkOrdersRecord',
+    ];
+    for (const name of pages) expect(find(tree, name)).toBeDefined();
+    const off = openRoutes(tree, ['manufacturing']);
+    expect(pages.filter((name) => find(off, name))).toEqual([]);
+    // Another part off leaves them where they are.
+    const other = openRoutes(tree, ['itemGroup']);
+    expect(pages.filter((name) => !find(other, name))).toEqual([]);
+  });
+
   it('drop the item group catalog with Nhóm hàng', () => {
     expect(find(tree, 'stockItemGroups')).toBeDefined();
     expect(
@@ -137,6 +186,89 @@ describe('fields of parts switched off', () => {
     const body = createBody(shown, draftOf(shown, record as never));
     expect(body.values).not.toHaveProperty('itemGroup');
     expect(body.values).toMatchObject({ name: 'Drill' });
+  });
+
+  it('take the money of a work order off the form with Kế toán off', () => {
+    const order = {
+      key: 'workOrder',
+      kind: 'document',
+      title: 'workOrder',
+      subsystem: 'manufacturing',
+      statuses: [],
+      fields: [
+        field('qty'),
+        field('plannedOperatingCost'),
+        field('totalOperatingCost'),
+      ],
+      lines: [
+        {
+          key: 'items',
+          title: 'items',
+          fields: [field('requiredQty'), field('rate')],
+        },
+        {
+          key: 'operations',
+          title: 'operations',
+          fields: [field('timeInMins'), field('hourRate')],
+        },
+      ],
+    } as unknown as DocumentTypeDescription;
+    const shown = visibleDescription(
+      order,
+      hiddenOf(answer(['accounting']), 'workOrder'),
+    );
+    expect(shown.fields.map((item) => item.name)).toEqual(['qty']);
+    expect(
+      shown.lines.map((line) => line.fields.map((item) => item.name)),
+    ).toEqual([['requiredQty'], ['timeInMins']]);
+    // With Sản xuất off the sales order lines lose the two figures the work orders write.
+    const sales = {
+      key: 'salesOrder',
+      kind: 'document',
+      title: 'salesOrder',
+      subsystem: 'sales',
+      statuses: [],
+      fields: [field('customer')],
+      lines: [
+        {
+          key: 'items',
+          title: 'items',
+          fields: [field('qty'), field('workOrderQty'), field('producedQty')],
+        },
+      ],
+    } as unknown as DocumentTypeDescription;
+    const salesShown = visibleDescription(
+      sales,
+      hiddenOf(answer(['manufacturing']), 'salesOrder'),
+    );
+    expect(salesShown.lines[0]?.fields.map((item) => item.name)).toEqual([
+      'qty',
+    ]);
+  });
+
+  it("closes the delivery note with Kho and takes the books' words off its lines with Kế toán", () => {
+    expect(closedBy(['stock']).types.has('deliveryNote')).toBe(true);
+    expect(closedBy(['accounting']).types.has('deliveryNote')).toBe(false);
+    const note = {
+      key: 'deliveryNote',
+      kind: 'document',
+      title: 'deliveryNote',
+      subsystem: 'sales',
+      statuses: [],
+      fields: [field('customer')],
+      lines: [
+        {
+          key: 'items',
+          title: 'items',
+          fields: [field('qty'), field('expenseAccount'), field('costCenter')],
+        },
+      ],
+    } as unknown as DocumentTypeDescription;
+    const shown = visibleDescription(
+      note,
+      hiddenOf(answer(['accounting']), 'deliveryNote'),
+    );
+    expect(shown.lines[0]?.fields.map((item) => item.name)).toEqual(['qty']);
   });
 
   it('leave the description as it is while nothing is off', () => {
@@ -294,6 +426,46 @@ describe('Phân hệ và tính năng', () => {
       expect(sent).toEqual([
         { version: 4, disabled: [], alsoEnable: ['purchasing'] },
       ]),
+    );
+  });
+
+  // "Mặc định tắt": an item that starts off looks like any item switched off; the screen sends the same lists as for those.
+  it('treats an item that starts off as an ordinary switched-off item', async () => {
+    const off = item('foreignCurrency', {
+      kind: 'item',
+      parent: null,
+      needs: [],
+      enabled: false,
+      offBecause: 'toggle',
+      documents: null,
+    });
+    view.items = [...view.items, off];
+    const user = userEvent.setup();
+    await renderScreen();
+    const name = 'Buys and sells in foreign currencies';
+    const row = await screen.findByRole('switch', { name });
+    expect(row).not.toBeChecked();
+    // Another part off: it is still sent as off.
+    await user.click(
+      within(await card('Accounting')).getByRole('switch', {
+        name: 'Accounting',
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Switch off 4 modules',
+      }),
+    );
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { version: 4, disabled: ['foreignCurrency', 'accounting'] },
+      ]),
+    );
+    sent.length = 0;
+    // Switched on: it leaves the list, with nothing else asked.
+    await user.click(screen.getByRole('switch', { name }));
+    await waitFor(() =>
+      expect(sent).toEqual([{ version: 4, disabled: [], alsoEnable: [] }]),
     );
   });
 

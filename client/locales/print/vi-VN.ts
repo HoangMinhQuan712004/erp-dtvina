@@ -80,6 +80,10 @@ export const print = {
     rfqNeededBy: 'Cần hàng trước ngày',
     rfqDeliverTo: 'Nơi giao hàng',
     rfqSigner: 'Người đề nghị',
+    quotationTitle: 'BÁO GIÁ',
+    quotationValidTill: 'Có giá trị đến',
+    quotationSigner: 'Người báo giá',
+    discount: 'Chiết khấu',
   },
   dialog: {
     titleFor: 'In {{name}}',
@@ -197,6 +201,7 @@ export const print = {
     RUN_NOT_FOUND: 'Không tìm thấy lượt in này.',
     RUN_NOT_READY: 'Bản in chưa xong.',
     REPORT_TOO_LARGE: 'Báo cáo quá lớn để in ngay, đang chuyển sang chạy nền.',
+    PRICE_GROUP_REQUIRED: 'Bạn không xem được giá nên chỉ in được mẫu không thể hiện tiền.',
   },
   permissions: {
     section: 'Mẫu in',

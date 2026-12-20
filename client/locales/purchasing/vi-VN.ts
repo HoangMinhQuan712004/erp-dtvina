@@ -19,6 +19,6 @@ export const purchasing = {
     PURCHASING_ITEM_TAX_ONE_RATE:
       'Mẫu thuế mặt hàng chỉ nhận một dòng thuế suất.',
     PURCHASING_PAYMENT_KIND:
-      'Ở đây chỉ trả tiền hoặc nhận hoàn tiền của nhà cung cấp.',
+      'Ở đây chỉ ghi tiền trả hoặc thu của nhà cung cấp và khách hàng.',
   },
 };

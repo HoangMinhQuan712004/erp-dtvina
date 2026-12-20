@@ -11,6 +11,11 @@ import {
 } from './item-stock-fields.js';
 import { useItemPanel } from './item-panel.js';
 import { useFeatureOff } from '#lib/features';
+import { useVariantGrid } from './variants/use-variant-grid.js';
+import {
+  TemplateSideGroups,
+  VariantSideGroups,
+} from './variants/side-groups.js';
 
 const SIDE_FIELDS: readonly string[] = ['defaultWarehouse'];
 const NO_FIELDS: readonly string[] = [];
@@ -20,7 +25,14 @@ export function useItemSideFields(
   bundle: RecordPageBundle | undefined,
 ): readonly string[] {
   const panel = useItemPanel(bundle ? String(bundle.record.id) : '').data?.data;
-  return panel?.isStockItem ? SIDE_FIELDS : NO_FIELDS;
+  const variantsOff = useFeatureOff('itemVariants');
+  // A template and a variant draw their own side groups (no stock fields), so the form keeps the default warehouse box.
+  const own =
+    !variantsOff &&
+    (bundle?.record.hasVariants === true ||
+      (typeof bundle?.record.variantOf === 'string' &&
+        bundle.record.variantOf !== ''));
+  return panel?.isStockItem && !own ? SIDE_FIELDS : NO_FIELDS;
 }
 
 /**
@@ -36,9 +48,48 @@ export function useItemStockSummary(
   const base = useItemSummary(bundle, place);
   const id = bundle ? String(bundle.record.id) : '';
   const panel = useItemPanel(id).data?.data;
+  // K57a: a template and a variant have side groups of their own (mock bien-the.html) instead of the stock fields.
+  const variantsOff = useFeatureOff('itemVariants');
+  const isTemplate = bundle?.record.hasVariants === true;
+  const parentId =
+    typeof bundle?.record.variantOf === 'string' ? bundle.record.variantOf : '';
+  const ownGrid = useVariantGrid(id, isTemplate && !variantsOff).data?.data;
+  const parentGrid = useVariantGrid(parentId, parentId !== '' && !variantsOff)
+    .data?.data;
+  if (bundle && !variantsOff && isTemplate && ownGrid)
+    return [
+      ...base,
+      {
+        label: t('k57.variants.side.title'),
+        section: true,
+        value: (
+          <TemplateSideGroups
+            grid={ownGrid}
+            code={typeof bundle.record.code === 'string' ? bundle.record.code : ''}
+          />
+        ),
+      },
+    ];
+  if (bundle && !variantsOff && parentId && parentGrid && panel) {
+    const own = parentGrid.variants.find((variant) => variant.id === id);
+    return [
+      ...base,
+      {
+        label: t('k57.variants.side.variantTitle'),
+        section: true,
+        value: (
+          <VariantSideGroups
+            parent={parentGrid}
+            attributes={own?.attributes ?? {}}
+            panel={panel}
+          />
+        ),
+      },
+    ];
+  }
   if (!bundle || !panel) return base;
+  // The price-list line goes last: the mock (lo-han-dung-mh) opens the column with the stock figures.
   return [
-    ...base,
     {
       label: t('stockUi.item.groups.figures'),
       section: true,
@@ -66,5 +117,7 @@ export function useItemStockSummary(
           },
         ]
       : []),
+    // A section, so the column's own order keeps it after the stock groups (the column draws plain rows first).
+    ...base.map((item) => ({ ...item, section: true as const })),
   ];
 }

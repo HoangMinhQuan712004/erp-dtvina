@@ -64,6 +64,7 @@ import {
   type RecordSlotNodes,
 } from '#components/record-frame/slots-context';
 import { useLedgerCount } from '#components/accounting-document/ledger';
+import { useFeatureOff } from '#lib/features';
 import { useAttachmentCount } from '#components/record-attachments-count';
 import { documentNumber } from '#components/print/model';
 import { usePrint } from '#components/print/use-print';
@@ -137,8 +138,8 @@ export const LOG_TAB = 'log';
 export const FILES_TAB = 'files';
 export const COMMENTS_TAB = 'comments';
 
-/** The page width from which the side column stands beside the content (48rem; plan.md, "Layout"). */
-const WIDE_PX = 768;
+/** The page width from which the side column stands beside the content (64rem, as every record frame: rule 34 of record-layout.md; it was 48rem, which left a 560px body beside the column in a 1024 drawer). */
+const WIDE_PX = 1024;
 
 /** One tab of a record page. */
 export interface RecordTab {
@@ -180,7 +181,10 @@ export interface RecordStep {
 export interface RecordCreateItem {
   readonly key: string;
   readonly label: string;
-  readonly to: string;
+  /** A link to the page that makes the document. */
+  readonly to?: string;
+  /** Or an action: a dialog that opens over the record (`#lib/create-menu`, `dialog`). */
+  readonly onSelect?: () => void;
 }
 
 export interface RecordPageProps {
@@ -855,12 +859,15 @@ function LoadedRecordPage({
   const logCount = activity.data?.data.items.length;
   const rawStatus = (data.record as Record<string, unknown>).status;
   const statusText = typeof rawStatus === 'string' ? rawStatus : '';
+  // Kế toán off: the books are kept underneath and the ledger endpoint is closed, so nothing of it is asked.
+  const booksOff = useFeatureOff('accounting');
   const ledgerCount = useLedgerCount(
     ledgerType ?? '',
     recordId,
     statusText,
     refreshKey,
     ledgerType !== undefined &&
+      !booksOff &&
       (draftHasPreview ||
         (statusText !== 'draft' && statusText !== 'returned')),
   );
@@ -1068,7 +1075,7 @@ function LoadedRecordPage({
   const tone = toneOverride ?? documentTypeTone(type, data.type.tone);
   const process = data.process;
   const isDocument = data.type.kind === 'document';
-  const creates =
+  const creates: readonly RecordCreateItem[] =
     createItems?.(data) ??
     (isStatus(status) && (status === 'approved' || status === 'active')
       ? (process?.progress ?? []).flatMap((part) => {
@@ -1140,6 +1147,8 @@ function LoadedRecordPage({
             .then((answer) => ({ queued: answer?.data?.queued })),
       );
       if (!sent) return;
+      // The list behind the drawer shows the new state at once, not at its next visit.
+      announceDataChange({ scopes: [`documents/${type}`] });
       // More than 100 lines: the step is done by a background job, and the person is told how it ended (`queue_submission`).
       if (sent.queued) {
         showQueuedToast(toaster, t, (to) => void navigate(to), sent.queued);
@@ -1404,7 +1413,7 @@ function LoadedRecordPage({
           ? creates.map((item) => (
               <DropdownMenuItem
                 key={`create-${item.key}`}
-                render={<Link to={item.to} />}
+                {...(item.to ? { render: <Link to={item.to} /> } : { onClick: item.onSelect })}
               >
                 <Plus />
                 {t('recordPage.createNamed', { type: item.label })}
@@ -1552,9 +1561,75 @@ function LoadedRecordPage({
     Boolean(headerPrint) ||
     (creates.length > 0 && !phone) ||
     (!narrowHead && Boolean(neighbours.previous || neighbours.next));
-  const menuBesideClose = !rowHasMore && (drawerStart || closeOnly);
+  // A button of the row that a stylesheet hides at this width (the stock entry's "In phiếu" is `max-lg:hidden`) is still in the
+  // tree, so `rowHasMore` cannot tell: the head measures its actions row and, when "…" is all that shows, puts it beside the close
+  // button instead of alone on a row of its own, empty at its start (owner 2026-12-20, stock entry at 390).
+  const actionsRef = useRef<HTMLDivElement | null>(null);
+  const [moreAlone, setMoreAlone] = useState(false);
+  useLayoutEffect(() => {
+    const row = actionsRef.current;
+    if (!row) return;
+    const shows = (node: Element): boolean =>
+      node instanceof HTMLElement &&
+      (getComputedStyle(node).display === 'contents'
+        ? [...node.children].some(shows)
+        : node.offsetWidth > 0 && node.offsetHeight > 0);
+    const alone = ![...row.children].some(
+      (child) => !child.matches('[data-record-more]') && shows(child),
+    );
+    setMoreAlone((was) => (was === alone ? was : alone));
+  });
+  const menuBesideClose =
+    (!rowHasMore || moreAlone) && (drawerStart || closeOnly);
+  // From 36rem the actions share the title's row. A tablet's drawer (about 40rem) cannot hold three buttons beside the number and
+  // its chip: the actions wrap into a column and squeeze the title, which drops its chip under the number (rule 36, seen 20/12/2026
+  // on purchase orders, inquiries and supplier quotes at 768). When the actions wrap, they take the row below the title instead;
+  // they go back beside it once the head is 10rem wider than when it stacked.
+  const headerRef = useRef<HTMLElement | null>(null);
+  const [stacked, setStacked] = useState(false);
+  const stackedAt = useRef(0);
+  useLayoutEffect(() => {
+    const head = headerRef.current;
+    const row = actionsRef.current;
+    if (!head || !row) return;
+    const measure = (): void => {
+      const width = head.clientWidth;
+      if (stacked) {
+        if (width > stackedAt.current + 160) setStacked(false);
+        return;
+      }
+      let first = Infinity;
+      let last = -Infinity;
+      row.querySelectorAll('a, button').forEach((node) => {
+        const box = node.getBoundingClientRect();
+        if (box.width <= 0 || box.height <= 0) return;
+        const middle = (box.top + box.bottom) / 2;
+        first = Math.min(first, middle);
+        last = Math.max(last, middle);
+      });
+      // The chip dropped under the number: the title column was squeezed by the actions although they fit on one line.
+      const title = head.querySelector('h1');
+      const chip = head.querySelector('[data-slot=badge]');
+      const chipDropped =
+        title && chip
+          ? chip.getBoundingClientRect().top - title.getBoundingClientRect().top >
+            title.getBoundingClientRect().height
+          : false;
+      // Buttons of one row differ by a few pixels in height; a second line is a button's height lower.
+      if (last - first > 16 || chipDropped) {
+        stackedAt.current = width;
+        setStacked(true);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(head);
+    return () => watch.disconnect();
+  }, [stacked]);
   const header = (
     <header
+      ref={headerRef}
       data-slot='record-header'
       className={cn(
         // Under 42rem the gaps narrow: at a tablet's drawer a long status chip otherwise drops under the number (rule 36).
@@ -1713,6 +1788,7 @@ function LoadedRecordPage({
         </div>
       </div>
       <div
+        ref={actionsRef}
         data-slot='record-header-actions'
         className={cn(
           'flex flex-wrap items-center justify-end gap-2 self-start',
@@ -1720,11 +1796,15 @@ function LoadedRecordPage({
           drawerStart &&
             (menuBesideClose
               ? 'col-start-3 row-start-1 @xl/record:col-start-4'
-              : 'col-span-full row-start-2 @xl/record:col-span-1 @xl/record:col-start-4 @xl/record:row-start-1'),
+              : stacked
+                ? 'col-span-full row-start-2'
+                : 'col-span-full row-start-2 @xl/record:col-span-1 @xl/record:col-start-4 @xl/record:row-start-1'),
           closeOnly &&
             (menuBesideClose
               ? '@max-xl/record:col-start-2 @max-xl/record:row-start-1'
-              : '@max-xl/record:col-span-full @max-xl/record:row-start-2'),
+              : stacked
+                ? 'col-span-full row-start-2'
+                : '@max-xl/record:col-span-full @max-xl/record:row-start-2'),
           fillActionsOnPhone &&
             !menuBesideClose &&
             '@max-xl/record:justify-start @max-xl/record:[&>:last-child:not([data-record-more])]:flex-1 @max-xl/record:[&>:last-child:not([data-record-more])]:min-w-max! @max-xl/record:[&>:last-child:not([data-record-more])]:justify-center @max-xl/record:[&>:last-child_button]:w-full',
@@ -1741,7 +1821,10 @@ function LoadedRecordPage({
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-auto min-w-44'>
               {creates.map((item) => (
-                <DropdownMenuItem key={item.key} render={<Link to={item.to} />}>
+                <DropdownMenuItem
+                  key={item.key}
+                  {...(item.to ? { render: <Link to={item.to} /> } : { onClick: item.onSelect })}
+                >
                   {item.label}
                 </DropdownMenuItem>
               ))}
@@ -1974,11 +2057,6 @@ function LoadedRecordPage({
                         />
                       </div>
                     ) : null}
-                    {!columns && hasSide && !documentFrame && summaryFold ? (
-                      <RecordSummaryFold
-                        footer={sideColumn === undefined ? people : undefined}
-                      />
-                    ) : null}
                     {isDocument &&
                     !editable &&
                     data.permissions.update &&
@@ -2045,6 +2123,12 @@ function LoadedRecordPage({
                         )}
                       </TabsContent>
                     ))}
+                    {/* One column: the tab's body comes first and the property column (the summary fold) closes the page under it (rule 34 of record-layout.md). */}
+                    {!columns && hasSide && !documentFrame && summaryFold ? (
+                      <RecordSummaryFold
+                        footer={sideColumn === undefined ? people : undefined}
+                      />
+                    ) : null}
                     {/* No side column (rule 27): "Người" is the last group of the body, on the record's own tabs only. */}
                     {!documentFrame &&
                     !hasSide &&

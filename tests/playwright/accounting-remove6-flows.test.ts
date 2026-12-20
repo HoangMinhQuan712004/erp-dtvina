@@ -327,7 +327,7 @@ for (const phone of [false, true]) {
       page,
     }) => {
       const card = await makeCard(page);
-      await page.goto(`${applicationUrl}/accounting/assets/${card.id}`, {
+      await page.goto(`${applicationUrl}/fixed-assets/assets/${card.id}`, {
         waitUntil: 'networkidle',
       });
       const dlg = drawer(page);

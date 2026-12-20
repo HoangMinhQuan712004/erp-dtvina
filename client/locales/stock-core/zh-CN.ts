@@ -29,6 +29,8 @@ export const errors = {
   ACCOUNTING_STOCK_METHOD_UNSUPPORTED: '暂不支持此计价方法。',
   ACCOUNTING_STOCK_METHOD_LOCKED:
     '已有库存数据，无法更改。',
+  ACCOUNTING_STOCK_METHOD_PER_COMPANY:
+    '计价方式在设置时为全公司选定一次；物料没有自己的方式。',
   ACCOUNTING_STOCK_ITEM_LOCKED: '已有库存分录的物料不能更改此字段。',
   ACCOUNTING_STOCK_REPOST_PENDING: '正在重新计价；完成后再试。',
   ACCOUNTING_STOCK_CLOSING_DATE: '结账日期无效。',
@@ -45,6 +47,7 @@ export const errors = {
   ACCOUNTING_STOCK_PERIOD_STATE: '期间当前状态不允许此操作。',
   ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN: '上一期间尚未结价。',
   ACCOUNTING_STOCK_PERIOD_RATE: '无法计算期间价格。',
+  ACCOUNTING_STOCK_PERIOD_KIND_LOCKED: '已结期，无法更改平均价的计算期间。',
   ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
     '仅对采用永续盘存制的企业做期末结价。',
   ACCOUNTING_STOCK_ENTRY_TYPE: '缺少库存单类型或该类型不适用。',

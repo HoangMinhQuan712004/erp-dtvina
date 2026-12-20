@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Xuất nguyên liệu</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="../ban-hang/ban.css" />
+    <link rel="stylesheet" href="sx.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="../ban-hang/ban-icons.js"></script>
+    <script src="sx-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="sx.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, qty, page } = K;
+      const { fl, date, facts, pr, pg, more, drawer, listHead, tools } = M;
+      const { KT, n, sum, WH, IT, L45, people } = SX;
+
+      const KIND = { x: 'Xuất nguyên liệu', t: 'Xuất thêm', r: 'Trả nguyên liệu' };
+      // số, loại, lệnh, mặt hàng của lệnh, ngày, trạng thái, số dòng, tóm tắt
+      const ROWS = [
+        ['XNL-2026-00065', 'x', 'LSX-2026-00048', 'hqt', '19/12/2026', 'ok', 4],
+        ['XNL-2026-00063', 'x', 'LSX-2026-00046', 'tr', '16/12/2026', 'ok', 2],
+        ['XNL-2026-00064', 'x', 'LSX-2026-00047', 'hbp', '15/12/2026', 'ok', 4],
+        ['XNL-2026-00062', 't', 'LSX-2026-00045', 'hqt', '15/12/2026', 'ok', 1],
+        ['XNL-2026-00061', 'x', 'LSX-2026-00045', 'hqt', '14/12/2026', 'ok', 4],
+        ['XNL-2026-00058', 'r', 'LSX-2026-00041', 'hqt', '11/12/2026', 'ok', 4],
+      ];
+      function list() {
+        const from = (r) => (r[1] === 'r' ? WH.XU : WH.NL), to = (r) => (r[1] === 'r' ? WH.NL : WH.XU);
+        return (
+          listHead({ tile: 'b', icon: 'arrow-up-from-line', title: 'Xuất nguyên liệu', sub: 'Lập từ lệnh sản xuất: nút Xuất nguyên liệu, Xuất thêm hoặc Trả nguyên liệu trên lệnh' }) +
+          `<nav class="qtabs"><a class="on">Tất cả</a><a>Xuất nguyên liệu</a><a>Xuất thêm</a><a>Trả nguyên liệu</a><a>Nháp</a></nav>` +
+          tools('Số phiếu, lệnh, nguyên liệu, lô') +
+          `<div class="tw desk-l"><table class="tbl"><thead><tr><th class="sel"><span class="cb"></span></th><th>Số</th><th>Loại</th><th>Lệnh sản xuất</th><th>Trạng thái</th><th>Ngày</th><th class="m-hide">Từ kho</th><th class="m-hide">Đến kho</th><th class="r">Số dòng</th></tr></thead><tbody>
+          ${ROWS.map((r) => `<tr><td class="sel"><span class="cb"></span></td><td class="b6 nw">${r[0]}</td><td class="nw">${KIND[r[1]]}</td><td class="nw"><a class="link">${r[2]}</a><span class="sub">${IT[r[3]].n}</span></td><td>${chip('ok', 'Đã xác nhận')}</td><td class="nw">${r[4]}</td><td class="nw m-hide">${from(r)}</td><td class="nw m-hide">${to(r)}</td><td class="r">${r[6]}</td></tr>`).join('')}</tbody></table></div>
+          <div class="t12 mut desk-l" style="margin-top:8px">${ROWS.length} trên 66 phiếu, mới nhất trước</div>
+          <div class="pcards phone-l">${ROWS.map((r) => `<div class="pcard"><div class="l1"><b>${r[0]}</b>${chip('ok', 'Đã xác nhận')}</div><div class="l2"><span>${KIND[r[1]]}</span><a class="link">${r[2]}</a></div><div class="l2"><span class="mut">${IT[r[3]].n}</span><span class="mut">${r[4].slice(0, 5)}</span></div></div>`).join('')}</div>`
+        );
+      }
+
+      // ---------- dòng của phiếu xuất ----------
+      // k, sl (số lượng gõ), u (ĐVT chọn), lo, ton (tồn ở kho nguồn, theo ĐVT kho), can, daXuat, state: '', 'warn', 'err'
+      const LO = { muc: 'Lô M-2611-07', keo: 'Lô K-2611-02' };
+      function lines(rows, { mode }) {
+        const ret = mode === 'r';
+        const qinput = (r, i) => `<div class="in r ${r.st === 'err' ? 'err' : r.focus ? 'focus' : ''}" style="width:96px;margin-left:auto">${n(r.sl)}</div>`;
+        const ucell = (r) => (IT[r.k].alt ? `<div class="in sel uu">${r.u}</div>` : IT[r.k].u);
+        const fac = (r) => (r.u === IT[r.k].u ? 1 : IT[r.k].alt[1]);
+        const stock = (r) => r.sl * fac(r);
+        // còn được xuất theo lệnh = cần cộng 10 % trừ đã xuất (ERPNext get_allowed_transfer_qty trừ transferred_qty)
+        const maxX = (r) => Math.round((r.can * 1.1 - r.daXuat) * 100) / 100;
+        const hint = (r) => {
+          if (ret) return r.st === 'err' ? `<span class="hint2 red">Tối đa ${n(r.max)} ${IT[r.k].u}</span>` : `<span class="hint2">tối đa ${n(r.max)}</span>`;
+          const base = `Cần ${n(r.can)}, đã xuất ${n(r.daXuat)} ${IT[r.k].u}`;
+          const over = stock(r) + r.daXuat - r.can;
+          if (r.st === 'err' && mode === 'x') return `<span class="hint2 red">Vượt mức cho phép: tối đa ${n(maxX(r))} ${IT[r.k].u}</span>`;
+          return `<span class="hint2">${base}${over > 0 && mode === 'x' ? `, hơn ${n(over)}` : ''}</span>`;
+        };
+        const anyQ = false; // quy đổi nằm ở dòng phụ dưới ô ĐVT, không thành cột riêng
+        const quy = (r) => (fac(r) === 1 ? '' : `<b>${n(stock(r))}</b> ${IT[r.k].u}<span class="sub">1 ${r.u} = ${IT[r.k].alt[1]} ${IT[r.k].u}</span>`);
+        const tonCell = (r) => (r.ton < stock(r) ? `${n(r.ton)}<span class="sub"><span class="red b5">thiếu</span> ${n(stock(r) - r.ton)}</span>` : n(r.ton));
+        const head = ret
+          ? `<th class="no">#</th><th>Nguyên liệu</th><th class="r">Đã xuất</th><th class="r">Đã dùng</th><th class="r">Số lượng trả</th><th class="u">ĐVT</th><th class="r">Thực dùng</th><th class="bin">${I('settings-2', 's14')}</th>`
+          : `<th class="no">#</th><th>Nguyên liệu</th><th class="r">Số lượng</th><th class="u">ĐVT</th>${anyQ ? '<th class="r">Theo ĐVT kho</th>' : ''}<th class="r">Tồn kho xuất</th><th class="bin">${I('settings-2', 's14')}</th>`;
+        const row = (r, i) =>
+          ret
+            ? `<tr class="${r.st === 'err' ? 'over' : ''}"><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${IT[r.k].n}${LO[r.k] ? `<div><span class="gchip">${LO[r.k]}</span></div>` : ''}</td><td class="r">${n(r.xuat)}</td><td class="r">${n(r.dung)}</td><td class="r in-cell">${qinput(r, i)}${hint(r)}</td><td class="u">${IT[r.k].u}</td><td class="r nw">${r.st === 'err' ? '<span class="mut">Chưa tính</span>' : n(r.xuat - r.sl)}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`
+            : `<tr class="${r.st === 'err' ? 'over' : r.st === 'warn' ? 'warn' : ''}"><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${IT[r.k].n}${LO[r.k] ? `<div><span class="gchip">${LO[r.k]}</span></div>` : ''}</td><td class="r in-cell">${qinput(r, i)}${hint(r)}</td><td class="u nw">${ucell(r)}${fac(r) > 1 ? `<span class="sub">= ${n(stock(r))} ${IT[r.k].u}</span>` : ''}</td>${anyQ ? `<td class="r nw">${quy(r)}</td>` : ''}<td class="r nw">${tonCell(r)}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`;
+        const card = (r, i) =>
+          `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${IT[r.k].n}</b>${I('chevron-right', 's14')}</div>${LO[r.k] ? `<div><span class="gchip">${LO[r.k]}</span></div>` : ''}
+            <div class="qgrid"><label>${ret ? 'Số lượng trả' : 'Số lượng'}<span class="in r ${r.st === 'err' ? 'err' : ''}">${n(r.sl)}</span></label><label>ĐVT${IT[r.k].alt && !ret ? `<span class="in sel tx">${r.u}</span>` : `<span class="t15 b5" style="display:flex;align-items:center;height:48px;color:var(--fg)">${IT[r.k].u}</span>`}</label></div>
+            <div class="t12 ${r.st === 'err' ? 'red' : 'mut'}">${ret ? (r.st === 'err' ? `Tối đa ${n(r.max)} ${IT[r.k].u}: đã xuất ${n(r.xuat)}, đã dùng ${n(r.dung)}` : `Tối đa ${n(r.max)}. Thực dùng ${n(r.xuat - r.sl)} ${IT[r.k].u}`) : `Cần ${n(r.can)}, đã xuất ${n(r.daXuat)} ${IT[r.k].u}${fac(r) > 1 ? `. Quy ra ${n(stock(r))} ${IT[r.k].u}` : ''}${r.st === 'err' && mode === 'x' ? `. Vượt mức cho phép: tối đa ${n(maxX(r))} ${IT[r.k].u}` : stock(r) + r.daXuat > r.can && mode === 'x' ? `, hơn ${n(stock(r) + r.daXuat - r.can)}` : ''}`}</div></div>`;
+        return `<div class="tw desk"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${rows.map(row).join('')}</tbody></table>${ret ? '' : `<div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng</button></div>`}</div>
+          <div class="phone pcards">${rows.map(card).join('')}</div>`;
+      }
+
+      // ---------- một phiếu nháp ----------
+      function doc({ code, kind, lenh, item, date: d, rows, mode, note = '', from, to, lenhFacts, above2 = '' }) {
+        const blocked = rows.some((r) => r.st === 'err');
+        const ret = mode === 'r';
+        const val = sum(rows, (r) => (ret ? r.sl : r.sl * (r.u === IT[r.k].u ? 1 : IT[r.k].alt[1])) * IT[r.k].g);
+        return drawer({
+          head: { tile: ret ? 'g' : 'b', icon: ret ? 'rotate-ccw' : 'arrow-up-from-line', kind, code, chips: chip('draft', 'Nháp'), acts: `<span class="solo" style="display:contents">${more}<button class="btn pri not-ph" ${blocked ? 'disabled' : ''}>${I('send', 's14')}Xác nhận</button></span>` },
+          above: facts([['Lệnh sản xuất', `<a class="link">${lenh}</a>`], ['Mặt hàng', IT[item].n]]) + `<div class="band b4">${fl('Từ kho', from, { req: 1, sel: 1 })}${fl('Đến kho', to, { req: 1, sel: 1 })}${date('Ngày', d, { req: 1 })}${fl('Ghi chú', '', { ph: 'Gõ cho thủ kho' })}</div>${above2}`,
+          tabs: [['l', 'Nguyên liệu', rows.length], ['sk', 'Sổ kho', 0], ['lk', 'Chứng từ', 1]],
+          left: note + lines(rows, { mode }),
+          props: pg('Lệnh', ...lenhFacts.map(([k, v]) => pr(k, v))) + (KT ? pg('Kế toán', pr('Giá trị theo giá bình quân', money(val)), `<div class="pnote">${WH.NL} và ${WH.XU} cùng TK 152 nên không có bút toán. Nguyên liệu vào chi phí lúc nhập thành phẩm.</div>`) : '') + people('Đỗ Minh Thư'),
+          bar: `<span class="mut cnt">${rows.length} dòng</span><span class="sp not-ph"></span><button class="btn gh not-ph">Bỏ thay đổi <span class="kbd">Esc</span></button><button class="btn sec grow">Lưu nháp <span class="kbd">Ctrl S</span></button><button class="btn pri only-ph grow" ${blocked ? 'disabled' : ''}>${I('send', 's14')}Xác nhận</button>`,
+        });
+      }
+      const R45 = (o = {}) => [
+        { k: 'giay', sl: 1320, u: 'tờ', ton: 2420, can: 1300, daXuat: 0 },
+        { k: 'muc', sl: o.thung ? 1 : 12, u: o.thung ? 'thùng' : 'kg', ton: 58, can: 12, daXuat: 0, st: o.st, focus: !o.st && o.thung },
+        { k: 'mang', sl: 7.5, u: 'kg', ton: 26, can: 7.5, daXuat: 0 },
+        { k: 'keo', sl: 4, u: 'kg', ton: 16, can: 4, daXuat: 0 },
+      ];
+      const lf45 = [['Cần làm', '5.000 cái'], ['Mức cho phép xuất vượt', '10&nbsp;%'], ['Tiêu hao theo', 'Định mức (BOM)']];
+      const x45 = (o) => doc({ code: 'XNL-2026-00061', kind: 'Xuất nguyên liệu', lenh: 'LSX-2026-00045', item: 'hqt', date: '14/12/2026', from: WH.NL, to: WH.XU, mode: 'x', lenhFacts: lf45, ...o });
+
+      const S = {
+        'binh-thuong': () => x45({ rows: R45() }),
+        thung: () => x45({
+          rows: R45({ thung: 1, st: 'err' }),
+          note: `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa xác nhận được: 1 thùng mực là 20 kg, lệnh chỉ cho xuất tối đa 13,2 kg</span> (cần 12 kg, Thiết lập Sản xuất cho vượt 10&nbsp;%). Đổi ĐVT về kg và ghi 12. Cần cả thùng thì sau phiếu này dùng Xuất thêm trên lệnh, hoặc đổi lệnh sang tiêu hao theo số đã xuất (chế độ đó không kiểm mức).</div></div>`,
+        }),
+        vuot: () => doc({
+          code: 'XNL-2026-00068', kind: 'Xuất nguyên liệu', lenh: 'LSX-2026-00045', item: 'hqt', date: '15/12/2026', from: WH.NL, to: WH.XU, mode: 'x', lenhFacts: lf45,
+          rows: [{ k: 'muc', sl: 2, u: 'kg', ton: 46, can: 12, daXuat: 12, st: 'err', focus: 1 }],
+          note: `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Không xác nhận được: lệnh đã xuất 12 kg mực ở XNL-2026-00061, phiếu này chỉ còn được 1,2 kg.</span> Mức cho phép tính dồn theo lệnh, không theo từng phiếu. Cần thêm thì dùng Xuất thêm trên lệnh.</div></div>`,
+        }),
+        'xuat-them': () => doc({
+          code: 'XNL-2026-00062', kind: 'Xuất thêm', lenh: 'LSX-2026-00045', item: 'hqt', date: '15/12/2026', from: WH.NL, to: WH.XU, mode: 't',
+          rows: [{ k: 'muc', sl: 8, u: 'kg', ton: 46, can: 12, daXuat: 12, focus: 1 }],
+          note: `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb">Xuất thêm tính theo số thành phẩm, không kiểm từng nguyên liệu. Lệnh 5.000 cái cho vượt 10&nbsp;% nên được xuất thêm cho tối đa 500 cái; dòng nguyên liệu điền theo định mức của 500 cái, sửa hoặc xoá dòng tuỳ ý. Phần thừa trả lại được khi lệnh Hoàn thành.</div></div>`,
+          above2: `<div class="band b4">${fl('Xuất thêm cho', '500', { req: 1, r: 1, hint: 'Tối đa 500 cái' })}<div class="fl"><label>ĐVT</label><div style="min-height:32px;display:flex;align-items:center">cái</div></div></div>`,
+          lenhFacts: [['Cần làm', '5.000 cái'], ['Đã xuất theo lệnh', 'cho 5.000 cái'], ['Còn được xuất thêm', 'cho 500 cái']],
+        }),
+        thieu: () => doc({
+          code: 'XNL-2026-00067', kind: 'Xuất nguyên liệu', lenh: 'LSX-2026-00049', item: 'hbp', date: '19/12/2026', from: WH.NL, to: WH.XU, mode: 'x',
+          rows: [{ k: 'giay', sl: 400, u: 'tờ', ton: 380, can: 400, daXuat: 0, st: 'warn' }, { k: 'muc', sl: 2.8, u: 'kg', ton: 46, can: 2.8, daXuat: 0 }, { k: 'mang', sl: 2, u: 'kg', ton: 18.5, can: 2, daXuat: 0 }, { k: 'keo', sl: 1, u: 'kg', ton: 12, can: 1, daXuat: 0 }],
+          note: `<div class="note warn" style="margin-bottom:12px">${I('package-x')}<div class="nb"><span class="nt">Giấy ivory thiếu 20 tờ ở ${WH.NL}.</span> Đơn mua <a class="link">DMH-2026-00052</a> có 1.000 tờ, hẹn về 21/12/2026. Xác nhận lúc này sẽ bị chặn vì không đủ tồn; xuất 380 tờ trước thì phần còn lại xuất ở phiếu sau.</div></div>`,
+          lenhFacts: [['Cần làm', '2.000 cái'], ['Bắt đầu', '21/12/2026']],
+        }),
+        'tra-thua': () => tra(),
+        'tra-vuot': () => tra(1),
+      };
+      function tra(err) {
+        const rows = [
+          { k: 'giay', xuat: 1320, dung: 1300, sl: 20, max: 20 },
+          { k: 'muc', xuat: 20, dung: 12, sl: err ? 8.6 : 8, max: 8, st: err ? 'err' : '', focus: !err },
+          { k: 'keo', xuat: 4, dung: 3.6, sl: 0.4, max: 0.4 },
+        ];
+        return doc({
+          code: 'XNL-2026-00066', kind: 'Trả nguyên liệu', lenh: 'LSX-2026-00045', item: 'hqt', date: '19/12/2026', from: WH.XU, to: WH.NL, mode: 'r', rows,
+          note: err
+            ? `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Mực in offset 4 màu trả 8,6 kg, quá số còn ở kho xưởng 8 kg</span> (đã xuất 20, đã dùng 12). Cân lại thùng mực rồi sửa số trả.</div></div>`
+            : `<div class="note info" style="margin-bottom:12px">${I('scale')}<div class="nb">Điền sẵn bằng số thừa theo sổ (đã xuất trừ đã dùng). Cân phần còn lại rồi sửa nếu khác. Màng BOPP đã dùng hết nên không có dòng.</div></div>`,
+          lenhFacts: [['Trạng thái lệnh', chip('ok', 'Hoàn thành')], ['Đã nhập kho', '4.880 trên 5.000 cái']],
+        });
+      }
+
+      page({
+        states: [['list', 'Danh sách'], ['binh-thuong', 'Bình thường'], ['thung', 'Xuất bằng thùng, bị chặn'], ['vuot', 'Vượt dồn theo lệnh (lỗi)'], ['xuat-them', 'Xuất thêm'], ['thieu', 'Thiếu tồn'], ['tra-thua', 'Trả thừa'], ['tra-vuot', 'Trả vượt trần (lỗi)']],
+        render: (s) => SX.shell({ active: 'xuat', crumb: ['Sản xuất', 'Xuất nguyên liệu'], body: list(), overlay: S[s] ? S[s]() : '', who: 'MT' }),
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lệnh sản xuất</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="../ban-hang/ban.css" />
+    <link rel="stylesheet" href="sx.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="../ban-hang/ban-icons.js"></script>
+    <script src="sx-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="sx.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, qty, page } = K;
+      const { fl, date, facts, pr, pg, nav, more, drawer, listHead, tools } = M;
+      const { KT, n, sum, pct, hm, WH, IT, OPS, L45, L47, LENH, ST, opCost, planCost, people, recent } = SX;
+
+      // ---------- danh sách ----------
+      function list(mode) {
+        const head = listHead({ tile: 'a', icon: 'factory', title: 'Lệnh sản xuất', btn: 'Tạo lệnh' });
+        if (mode === 'trong')
+          return head + `<div class="empty"><div class="ic">${I('factory', 's24')}</div><div class="t">Chưa có lệnh sản xuất nào</div><div class="s">Lệnh lấy nguyên liệu và công đoạn từ một định mức (BOM) đã duyệt. Đang có 2 định mức đã duyệt: Hộp quà Tết 25x18x8 cm và Hộp bánh pía 12x12x5 cm.</div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn out">${I('list-ordered', 's14')}Xem định mức</button><button class="btn pri">${I('plus', 's14')}Tạo lệnh</button></div></div>`;
+        if (mode === 'loi')
+          return head + `<nav class="qtabs"><a class="on">Tất cả</a><a>Đang làm</a><a>Trễ hạn</a><a>Chờ trả nguyên liệu</a><a>Nháp</a></nav>${tools('Số lệnh, mặt hàng, định mức')}
+            <div class="note err">${I('wifi-off')}<div class="nb"><span class="nt">Không tải được danh sách lệnh.</span> Mất kết nối tới máy chủ lúc 10:42. Bộ lọc và ô tìm vẫn giữ nguyên.</div><button class="btn out sm">${I('refresh-cw', 's14')}Thử lại</button></div>`;
+        const bar = (r) => { const p = pct(r[3], r[2]); return `<div class="bar pri" style="margin-top:3px"><i style="width:${p}%"></i></div>`; };
+        return (
+          head +
+          `<nav class="qtabs"><a class="on">Tất cả</a><a>Đang làm <b class="b6">3</b></a><a>Trễ hạn <b class="b6">1</b></a><a>Chờ trả nguyên liệu <b class="b6">1</b></a><a>Nháp</a></nav>` +
+          tools('Số lệnh, mặt hàng, định mức') +
+          `<div class="tw desk-l"><table class="tbl"><thead><tr><th class="sel"><span class="cb"></span></th><th>Số</th><th>Mặt hàng</th><th>Trạng thái</th><th class="r">Cần làm</th><th class="r">Đã nhập kho</th><th>ĐVT</th><th>Dự kiến xong</th><th class="m-hide">Bắt đầu</th></tr></thead><tbody>
+          ${LENH.map((r) => `<tr><td class="sel"><span class="cb"></span></td><td class="b6 nw">${r[0]}</td><td class="nw">${IT[r[1]].n}${r[8] ? '' : '<span class="sub">Không có công đoạn</span>'}</td><td class="nw">${chip(...ST[r[4]])}${r[7] ? `<span class="sub ${r[9] || ''}">${r[7]}</span>` : ''}</td><td class="r">${qty(r[2])}</td><td class="r" style="min-width:110px">${r[3] ? qty(r[3]) : '<span class="mut">Chưa có</span>'}${r[4] === 'nhap' ? '' : bar(r)}</td><td class="u">${IT[r[1]].u}</td><td class="nw ${r[9] === 'red' && r[4] === 'dang' ? 'red b5' : ''}">${r[6]}</td><td class="nw m-hide">${r[5] || '<span class="mut">Chưa có</span>'}</td></tr>`).join('')}</tbody></table></div>
+          <div class="t12 mut desk-l" style="margin-top:8px">${LENH.length} trên 50 lệnh, lệnh đang làm và lệnh trễ đứng trước</div>
+          <div class="pcards phone-l">${LENH.map((r) => `<div class="pcard"><div class="l1"><b>${r[0]}</b>${chip(...ST[r[4]])}</div>
+            <div class="l2"><span>${IT[r[1]].n}</span></div>
+            <div class="l2"><span class="mut">Đã nhập <b style="color:var(--fg)">${qty(r[3])}</b> trên ${qty(r[2])} ${IT[r[1]].u}</span><span class="${r[9] === 'red' && r[4] === 'dang' ? 'red b5' : 'mut'}">Xong ${r[6].slice(0, 5)}</span></div>${r[4] === 'nhap' ? '' : bar(r)}${r[7] ? `<div class="${r[9] || 'mut'} b5 t13">${r[7]}</div>` : ''}</div>`).join('')}</div>`
+        );
+      }
+
+      // ---------- dữ liệu một lệnh ----------
+      const ops = (list, plan) => list.map(([cd, k, dat, hong, min, p, st]) => ({ cd, k, dat, hong, min, plan: p, st }));
+      const D = {
+        49: { code: 'LSX-2026-00049', item: 'hbp', q: 2000, done: 0, loss: 0, st: 'chua', bom: 'DM-2026-00014', start: '21/12/2026', plannedEnd: '24/12/2026',
+          rm: [{ k: 'giay', can: 400, xuat: 0, dung: 0, tra: 0, op: 'in', ton: 380 }, { k: 'muc', can: 2.8, xuat: 0, dung: 0, tra: 0, op: 'in', ton: 46 }, { k: 'mang', can: 2, xuat: 0, dung: 0, tra: 0, op: 'can', ton: 18.5 }, { k: 'keo', can: 1, xuat: 0, dung: 0, tra: 0, op: 'dan', ton: 12 }],
+          ops: ops([['CD-2026-00195', 'in', 0, 0, 0, 80, 'chua'], ['CD-2026-00196', 'can', 0, 0, 0, 53, 'chua'], ['CD-2026-00197', 'be', 0, 0, 0, 67, 'chua'], ['CD-2026-00198', 'dan', 0, 0, 0, 150, 'chua']]),
+          logs: [['QH', 'Xác nhận lệnh, tạo 4 phiếu công đoạn', '18/12 16:20'], ['QH', 'Đổi ngày bắt đầu <span class="chg"><s>20/12/2026</s> <b>21/12/2026</b></span>', '18/12 16:18'], ['QH', 'Lập lệnh từ định mức DM-2026-00014', '18/12 16:05']] },
+        48: { code: 'LSX-2026-00048', item: 'hqt', q: 3000, done: 0, loss: 0, st: 'dang', bom: 'DM-2026-00012', start: '19/12/2026', plannedEnd: '23/12/2026',
+          rm: [{ k: 'giay', can: 780, xuat: 780, dung: 0, tra: 0, op: 'in' }, { k: 'muc', can: 7.2, xuat: 7.2, dung: 0, tra: 0, op: 'in' }, { k: 'mang', can: 4.5, xuat: 4.5, dung: 0, tra: 0, op: 'can' }, { k: 'keo', can: 2.4, xuat: 2.4, dung: 0, tra: 0, op: 'dan' }],
+          ops: ops([['CD-2026-00191', 'in', 0, 0, 102, 180, 'dang'], ['CD-2026-00192', 'can', 0, 0, 0, 120, 'chua'], ['CD-2026-00193', 'be', 0, 0, 0, 150, 'chua'], ['CD-2026-00194', 'dan', 0, 0, 0, 225, 'chua']]),
+          logs: [['LT', 'Bắt đầu lượt in ở CD-2026-00191', '07:30'], ['MT', 'Xác nhận phiếu xuất XNL-2026-00065, 4 dòng', '07:05'], ['QH', 'Xác nhận lệnh, tạo 4 phiếu công đoạn', '18/12 15:40']] },
+        47: { ...L47, st: 'dang', logs: [['MT', 'Xác nhận phiếu nhập thành phẩm NTP-2026-00039, 1.800 cái', '18/12 16:30'], ['NH', 'Ghi lượt dán ở CD-2026-00182: đạt 1.800 cái', '18/12 16:10'], ['TA', 'Kết thúc công đoạn Bế ở CD-2026-00181: đạt 2.950, hao hụt 20', '18/12 11:05']] },
+        46: { code: 'LSX-2026-00046', item: 'tr', q: 20000, done: 12000, loss: 0, st: 'dang', bom: 'DM-2026-00011', start: '16/12/2026', plannedEnd: '21/12/2026', noOps: 1,
+          rm: [{ k: 'couche', can: 10200, xuat: 10200, dung: 6120, tra: 0 }, { k: 'muc', can: 6, xuat: 6, dung: 3.6, tra: 0 }],
+          ops: [], logs: [['MT', 'Xác nhận phiếu nhập thành phẩm NTP-2026-00037, 12.000 tờ', '18/12 17:00'], ['MT', 'Xác nhận phiếu xuất XNL-2026-00063, 2 dòng', '16/12 08:10'], ['QH', 'Xác nhận lệnh', '15/12 17:30']] },
+        45: { ...L45, st: 'xong', logs: [['SYS', 'Lệnh chuyển sang Hoàn thành sau phiếu nhập cuối', '18/12 17:42'], ['MT', 'Xác nhận phiếu nhập thành phẩm NTP-2026-00040: 2.480 cái, hao hụt 120', '18/12 17:42'], ['NH', 'Kết thúc công đoạn Dán hộp ở CD-2026-00174: đạt 4.880, hao hụt 30', '18/12 17:15']] },
+        41: { code: 'LSX-2026-00041', item: 'hqt', q: 500, done: 420, loss: 0, st: 'dong', bom: 'DM-2026-00012', start: '08/12/2026', plannedEnd: '10/12/2026', end: '10/12/2026',
+          rm: [{ k: 'giay', can: 130, xuat: 130, dung: 110, tra: 20 }, { k: 'muc', can: 1.2, xuat: 1.2, dung: 1.01, tra: 0.19 }, { k: 'mang', can: 0.75, xuat: 0.75, dung: 0.63, tra: 0.12 }, { k: 'keo', can: 0.4, xuat: 0.4, dung: 0.34, tra: 0.06 }],
+          ops: ops([['CD-2026-00151', 'in', 440, 10, 32, 30, 'xong'], ['CD-2026-00152', 'can', 432, 8, 20, 20, 'xong'], ['CD-2026-00153', 'be', 425, 7, 26, 25, 'xong'], ['CD-2026-00154', 'dan', 420, 5, 40, 38, 'xong']]),
+          logs: [['QH', 'Đóng lệnh: khách giảm số hộp mẫu, làm 420 trên 500', '11/12 09:00'], ['MT', 'Xác nhận phiếu trả nguyên liệu XNL-2026-00058, 4 dòng', '11/12 08:40'], ['MT', 'Xác nhận phiếu nhập thành phẩm NTP-2026-00033, 420 cái', '10/12 16:50']] },
+      };
+      const opSt = { chua: ['slate', 'Chưa làm'], dang: ['transit', 'Đang làm'], xong: ['ok', 'Hoàn thành'] };
+
+      // ---------- phần của màn một lệnh ----------
+      const late = (d) => d.st === 'dang' && d.plannedEnd === '18/12/2026';
+      function hprog(d) {
+        const u = IT[d.item].u, p = pct(d.done, d.q);
+        const cls = d.st === 'xong' || d.st === 'dong' ? 'ok' : late(d) ? 'late' : 'part';
+        const right = d.st === 'nhap' || d.st === 'chua' ? 'Chưa nhập kho' : d.loss ? `hao hụt ${qty(d.loss)} ${u}` : d.st === 'dong' ? `đóng ở ${qty(d.done)}` : `còn ${qty(d.q - d.done)} ${u}`;
+        return `<div class="hprog"><div class="pr"><span>Đã nhập kho <b>${qty(d.done)}</b> trên <b>${qty(d.q)}</b> ${u}</span><span class="mut">${right}</span></div><div class="bar pri"><i style="width:${p}%"></i></div></div>`;
+      }
+      function flow(d) {
+        if (d.noOps) return '';
+        const cell = (o, i) => {
+          const prev = d.ops[i - 1], inQ = prev ? prev.dat : d.q;
+          const lock = o.st === 'chua' && prev && !prev.dat && d.st !== 'chua';
+          const cls = o.st === 'xong' ? 'done' : o.st === 'dang' ? 'run' : lock ? 'lock' : '';
+          const p = pct(o.dat, d.q);
+          return `<div class="fs ${cls}"><div class="h"><span class="no">${o.st === 'xong' ? I('check', 's12') : i + 1}</span><b>${OPS[o.k].n}</b></div><div class="ws">${OPS[o.k].ws}</div>
+            <div class="v"><span class="mut">Đạt</span><b>${qty(o.dat)}</b></div><div class="bar ${o.st === 'xong' ? 'ok' : 'part'}"><i style="width:${p}%"></i></div>
+            <div class="v"><span class="mut">${o.st === 'dang' && prev ? `Còn làm được` : 'Hao hụt'}</span><b>${o.st === 'dang' && prev ? qty(inQ - o.dat - o.hong) : qty(o.hong)}</b></div>
+            ${lock ? `<div class="t12 mut">Chờ ${OPS[prev.k].n} có số đạt</div>` : o.st === 'dang' ? `<div class="t12 amb b5">${o.dat ? `Đang làm, ${hm(o.min)}` : `Đang chạy từ 07:30`}</div>` : ''}</div>`;
+        };
+        return `<div class="shead" style="margin-top:0">Công đoạn <span class="n">${d.ops.filter((o) => o.st === 'xong').length} trên ${d.ops.length} xong</span></div><div class="flow" style="--n:${d.ops.length}">${d.ops.map(cell).join('')}</div>`;
+      }
+      const NOTES = {
+        49: `<div class="note err">${I('package-x')}<div class="nb"><span class="nt">Kho nguyên liệu thiếu 20 tờ giấy ivory 350 gsm</span> (cần 400, tồn 380). Đơn mua <a class="link">DMH-2026-00052</a> có 1.000 tờ, hẹn về 21/12. Các nguyên liệu khác đủ.</div></div>`,
+        48: `<div class="note info">${I('play')}<div class="nb">Lê Văn Tài đang in ở <a class="link">CD-2026-00191</a> từ 07:30. Kế hoạch 3 giờ cho công đoạn này.</div></div>`,
+        47: `<div class="note warn">${I('clock-alert')}<div class="nb"><span class="nt">Trễ 1 ngày so với dự kiến 18/12/2026.</span> Dán hộp làm được thêm 1.150 cái (Bế đạt 2.950, Dán đã đạt 1.800). Theo tốc độ lượt trước 800 cái mỗi giờ, cần khoảng 1 giờ 30 phút.</div></div>`,
+        46: `<div class="note info">${I('info')}<div class="nb">Lệnh không có công đoạn: nhập thành phẩm thẳng sau khi xuất nguyên liệu. Còn 8.000 tờ chưa nhập kho, nguyên liệu ở Kho xưởng in đủ cho phần này.</div></div>`,
+        45: `<div class="note warn">${I('scale')}<div class="nb"><span class="nt">Còn thừa ở Kho xưởng in: 8 kg mực, 20 tờ giấy, 0,4 kg keo.</span> Cân phần còn lại rồi trả về Kho nguyên liệu. Hao hụt thành phẩm 120 cái (2,4&nbsp;%), định mức 2&nbsp;%.</div></div>`,
+        41: `<div class="note info">${I('lock')}<div class="nb"><span class="nt">Đóng 11/12/2026, Phạm Quốc Huy.</span> Khách giảm số hộp mẫu, làm 420 trên 500 cái. Nguyên liệu thừa đã trả ở <a class="link">XNL-2026-00058</a>.</div></div>`,
+      };
+      function overview(id) {
+        const d = D[id];
+        return `${NOTES[id] || ''}<div style="height:16px"></div>${flow(d)}${recent(d.logs)}`;
+      }
+      function nvlTable(d, sel) {
+        const u = (r) => IT[r.k].u;
+        const xuatSub = (r) => {
+          if (d.st === 'chua') return r.ton < r.can ? `<span class="sub">tồn ${qty(r.ton)}, <span class="red b5">thiếu</span> ${n(r.can - r.ton)}</span>` : `<span class="sub">tồn ${n(r.ton)}</span>`;
+          if (d.st === 'xong' && r.xuat - r.dung - r.tra > 0) return `<span class="sub"><span class="amb b5">thừa</span> ${n(r.xuat - r.dung - r.tra)}</span>`;
+          if (r.xuat > r.can) return `<span class="sub">hơn cần ${n(r.xuat - r.can)}</span>`;
+          return r.xuat >= r.can ? '<span class="sub grn">Đủ</span>' : '';
+        };
+        const val = (r) => Math.round(r.dung * IT[r.k].g);
+        return `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Nguyên liệu</th><th class="r">Cần</th><th class="r">Đã xuất</th><th class="r">Đã dùng</th><th class="r">Đã trả</th><th class="u">ĐVT</th>${KT ? '<th class="r">Giá trị đã dùng</th>' : ''}</tr></thead><tbody>
+          ${d.rm.map((r, i) => `<tr class="${sel === i ? 'selrow' : ''}"><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${IT[r.k].n}${r.op ? `<span class="sub">công đoạn ${OPS[r.op].n}</span>` : ''}</td><td class="r">${n(r.can)}</td><td class="r nw">${d.st === 'chua' ? '<span class="mut">Chưa xuất</span>' : n(r.xuat)}${xuatSub(r)}</td><td class="r">${r.dung ? n(r.dung) : '<span class="mut">Chưa dùng</span>'}</td><td class="r">${r.tra ? n(r.tra) : '<span class="mut">Chưa trả</span>'}</td><td class="u">${u(r)}</td>${KT ? `<td class="r nw">${r.dung ? money(val(r)) : '<span class="mut">Chưa tính</span>'}</td>` : ''}</tr>`).join('')}
+          ${KT ? `<tr class="tot"><td></td><td>Cộng</td><td></td><td></td><td></td><td></td><td></td><td class="r">${money(sum(d.rm, val))}</td></tr>` : ''}</tbody></table></div>
+          <div class="phone pcards">${d.rm.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${IT[r.k].n}</b>${I('chevron-right', 's14')}</div>
+            <div class="q3 q4"><span>Cần<b>${n(r.can)}</b></span><span>Đã xuất<b>${n(r.xuat)}</b></span><span>Đã dùng<b>${n(r.dung)}</b></span><span>Đã trả<b>${n(r.tra)}</b></span></div><div class="l2"><span class="mut">ĐVT ${u(r)}</span>${xuatSub(r).replace('class="sub', 'class="t12 b5')}</div></div>`).join('')}</div>`;
+      }
+      function opTable(d) {
+        return `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Công đoạn, trạm</th><th class="r">Đạt</th><th class="r">Hao hụt</th><th class="u">ĐVT</th><th class="r">Giờ thực tế</th><th>Trạng thái</th>${KT ? '<th class="r">Chi phí thực tế</th>' : ''}</tr></thead><tbody>
+          ${d.ops.map((o, i) => `<tr><td class="no">${i + 1}</td><td class="nw"><span class="b5">${OPS[o.k].n}</span><span class="sub"><a class="link">${o.cd}</a>, ${OPS[o.k].ws}</span></td><td class="r">${qty(o.dat)}</td><td class="r">${qty(o.hong)}</td><td class="u">${IT[d.item].u}</td><td class="r nw">${o.min ? hm(o.min) : '<span class="mut">Chưa ghi</span>'}<span class="sub">kế hoạch ${hm(o.plan)}</span></td><td class="nw">${chip(...opSt[o.st])}</td>${KT ? `<td class="r nw">${o.min ? money(opCost(o)) : '<span class="mut">Chưa tính</span>'}<span class="sub">kế hoạch ${money(planCost(o))}</span></td>` : ''}</tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${d.ops.map((o, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${OPS[o.k].n}</b>${chip(...opSt[o.st])}</div><div class="l2"><span class="mut">${OPS[o.k].ws}</span><a class="link">${o.cd}</a></div>
+            <div class="q3"><span>Đạt<b>${qty(o.dat)} ${IT[d.item].u}</b></span><span>Hao hụt<b>${qty(o.hong)}</b></span><span>Giờ<b>${o.min ? hm(o.min) : 'Chưa ghi'}</b></span></div></div>`).join('')}</div>`;
+      }
+      function related() {
+        const rows = [
+          ['Xuất nguyên liệu', 'XNL-2026-00061', '14/12/2026', ['ok', 'Đã xác nhận'], '4 dòng, 1.320 tờ giấy, 12 kg mực, 7,5 kg màng, 4 kg keo'],
+          ['Xuất thêm', 'XNL-2026-00062', '15/12/2026', ['ok', 'Đã xác nhận'], 'Mực in offset 4 màu 8 kg (phần còn lại của thùng 20 kg)'],
+          ...L45.ops.map((o) => ['Phiếu công đoạn', o.cd, o.k === 'in' ? '14/12/2026' : o.k === 'can' ? '15/12/2026' : o.k === 'be' ? '16/12/2026' : '18/12/2026', ['ok', 'Hoàn thành'], `${OPS[o.k].n}: đạt ${qty(o.dat)}, hao hụt ${qty(o.hong)}`]),
+          ['Nhập thành phẩm', 'NTP-2026-00038', '17/12/2026', ['ok', 'Đã xác nhận'], '2.400 cái'],
+          ['Nhập thành phẩm', 'NTP-2026-00040', '18/12/2026', ['ok', 'Đã xác nhận'], '2.480 cái, hao hụt 120'],
+        ];
+        return `<div class="tw desk"><table class="tbl"><thead><tr><th>Loại</th><th>Số</th><th>Ngày</th><th>Trạng thái</th><th>Nội dung</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="nw">${r[0]}</td><td class="nw"><a class="link">${r[1]}</a></td><td class="nw">${r[2]}</td><td class="nw">${chip(...r[3])}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${rows.map((r) => `<div class="pcard"><div class="l1"><a class="link">${r[1]}</a>${chip(...r[3])}</div><div class="l2"><span>${r[0]}</span><span class="mut">${r[2]}</span></div><div class="t13 mut">${r[4]}</div></div>`).join('')}</div>`;
+      }
+
+      function props(d) {
+        const lateP = late(d);
+        const cost = () => {
+          if (!KT || d.st === 'chua' || d.st === 'nhap') return '';
+          const rmv = sum(d.rm, (r) => r.dung * IT[r.k].g), opv = sum(d.ops, opCost), opp = sum(d.ops, planCost);
+          return M.pg('Chi phí', d.ops.length ? pr('Chế biến kế hoạch', money(opp)) : '', d.ops.length ? pr('Chế biến thực tế', money(opv)) : '', pr('Nguyên liệu đã dùng', money(rmv)), d.done ? pr('Giá thành phẩm tạm tính', money((rmv + opv) / d.done) + ` / ${IT[d.item].u}`) : '', `<div class="pnote">Tạm tính theo giá bình quân nguyên liệu và giờ công đoạn. Giá thật tính ở Giá thành kỳ cuối tháng.</div>`);
+        };
+        return (
+          pg('Kế hoạch', pr('Bắt đầu', d.start), d.end ? pr('Hoàn thành', d.end) : pr('Dự kiến xong', lateP ? `<span class="red">${d.plannedEnd}, trễ 1 ngày</span>` : d.plannedEnd)) +
+          pg('Kho', pr('Lấy nguyên liệu từ', WH.NL), pr('Kho xưởng', WH.XU), pr('Nhập thành phẩm vào', WH.TP)) +
+          pg('Định mức', d.noOps ? pr('Công đoạn', 'Không có') : pr('Chuyển nguyên liệu theo', 'Lệnh'), pr('Hao hụt thành phẩm cho phép', d.item === 'hqt' ? '2&nbsp;%' : '1&nbsp;%')) +
+          cost() +
+          people('Phạm Quốc Huy')
+        );
+      }
+
+      // nút theo trạng thái (work_order.js): Xuất nguyên liệu, Xuất thêm, Nhập thành phẩm, Trả nguyên liệu, Đóng
+      function acts(d, menu) {
+        const m = menu ? menuOpen(d) : more;
+        if (d.st === 'chua') return `${nav()}${m}<button class="btn pri">${I('arrow-up-from-line', 's14')}Xuất nguyên liệu</button>`;
+        if (d.st === 'dang') return `${nav()}${m}<button class="btn out not-ph">${I('plus', 's14')}Xuất thêm</button><button class="btn pri">${I('arrow-down-to-line', 's14')}Nhập thành phẩm</button>`;
+        if (d.st === 'xong') return `${nav()}${m}<button class="btn pri">${I('rotate-ccw', 's14')}Trả nguyên liệu</button>`;
+        return `${nav()}${m}`;
+      }
+      function menuOpen(d) {
+        const o = (ic, t, s, off, sep) => `${sep ? '<hr>' : ''}<div class="o ${off ? 'off' : ''}" ${off ? 'aria-disabled="true"' : ''}>${I(ic)}<span>${t}${s ? `<span class="s">${s}</span>` : ''}</span></div>`;
+        return `<span class="rel"><button class="ib bd on" aria-expanded="true">${I('ellipsis')}</button><div class="menu more">
+          ${o('plus', 'Xuất thêm', 'Cho tối đa 10&nbsp;% số cần làm, tính theo thành phẩm')}
+          ${o('rotate-ccw', 'Trả nguyên liệu', 'Chỉ trả được khi lệnh Hoàn thành hoặc Đã đóng. Lệnh này còn 1.150 cái chưa dán.', 1)}
+          ${o('printer', 'In lệnh sản xuất', '')}
+          ${o('lock', 'Đóng lệnh', 'Dừng lệnh ở 1.800 trên 3.000 cái, không làm tiếp', 0, 1)}
+          ${o('circle-x', 'Huỷ lệnh', 'Không huỷ được: đã có phiếu xuất và phiếu nhập thành phẩm', 1)}</div></span>`;
+      }
+
+      function rec(id, o = {}) {
+        const d = D[id];
+        const tab = o.tab || 'o';
+        const tabs = [['o', 'Tổng quan'], ['nl', 'Nguyên liệu', d.rm.length], ...(d.noOps ? [] : [['cd', 'Công đoạn', d.ops.length]]), ['pl', 'Phiếu liên quan', id === 45 ? 8 : id === 49 ? d.ops.length : id === 48 ? 5 : id === 47 ? 6 : id === 41 ? 7 : 2]];
+        const left = tab === 'nl' ? nvlTable(d, o.sel) : tab === 'cd' ? opTable(d) : tab === 'pl' ? related() : overview(id);
+        return drawer({
+          head: { tile: 'a', icon: 'factory', kind: 'Lệnh sản xuất', code: d.code, chips: chip(...ST[d.st]), logs: id === 45 ? 14 : 6, notes: id === 47 ? 2 : 0, acts: acts(d, o.menu) },
+          above: facts([['Mặt hàng', `<a class="link">${IT[d.item].n}</a>`], ['Định mức', `<a class="link">${d.bom}</a>`]]) + hprog(d),
+          tabs, on: tab, left, props: props(d),
+        });
+      }
+
+      // ---------- nháp ----------
+      function nhap() {
+        const rm = [{ k: 'giay', q: 520, ton: 380 }, { k: 'muc', q: 4.8, ton: 46 }, { k: 'mang', q: 3, ton: 18.5 }, { k: 'keo', q: 1.6, ton: 12 }];
+        const unit = `<div class="fl"><label>ĐVT</label><div style="min-height:32px;display:flex;align-items:center;font-size:13px">cái</div></div>`;
+        const left = `<p class="mut" style="margin:0 0 10px">Lấy từ định mức DM-2026-00012, tính cho 2.000 cái (định mức cho 1.000 cái). Muốn đổi nguyên liệu thì sửa định mức.</p>
+          <div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Nguyên liệu</th><th>Công đoạn</th><th class="r">Cần</th><th class="u">ĐVT</th><th class="r">Tồn ở Kho nguyên liệu</th></tr></thead><tbody>
+          ${rm.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm">${IT[r.k].n}</td><td class="nw">${OPS[SX.BOM12.rm[i].op].n}</td><td class="r">${n(r.q)}</td><td class="u">${IT[r.k].u}</td><td class="r nw">${r.ton < r.q ? `${qty(r.ton)}<span class="sub"><span class="red b5">thiếu</span> ${qty(r.q - r.ton)}</span>` : n(r.ton)}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${rm.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${IT[r.k].n}</b></div><div class="l2"><span>Cần <b>${n(r.q)} ${IT[r.k].u}</b></span><span class="mut">Tồn ${n(r.ton)}${r.ton < r.q ? `, <span class="red b5">thiếu</span> ${qty(r.q - r.ton)}` : ''}</span></div></div>`).join('')}</div>`;
+        const kho = (l, v) => `<div class="pr"><span>${l}</span><div class="in sel" style="min-width:150px">${v}</div></div>`;
+        return drawer({
+          head: { tile: 'a', icon: 'factory', kind: 'Lệnh sản xuất', code: 'LSX-2026-00050', chips: chip('draft', 'Nháp'), acts: `<span class="solo" style="display:contents">${more}<button class="btn pri not-ph">${I('send', 's14')}Xác nhận</button></span>` },
+          above: `<div class="band b5">${fl('Mặt hàng', 'Hộp quà Tết 25x18x8 cm', { req: 1, sel: 1 })}${fl('Định mức', 'DM-2026-00012', { req: 1, sel: 1 })}${fl('Số cần làm', '2.000', { req: 1, r: 1, cls: 'focus' })}${unit}${date('Dự kiến xong', '28/12/2026')}</div>`,
+          tabs: [['nl', 'Nguyên liệu', 4], ['cd', 'Công đoạn', 4]], on: 'nl', left,
+          props: pg('Kho', kho('Lấy nguyên liệu từ', WH.NL), kho('Kho xưởng', WH.XU), kho('Nhập thành phẩm vào', WH.TP)) + pg('Thiết lập', `<div class="pr"><span>Chuyển nguyên liệu theo</span><div class="in sel" style="min-width:150px">Lệnh</div></div>`, `<div class="pr"><span>Không qua kho xưởng</span><span class="swl" style="min-height:0"><span class="sw"></span>Không</span></div>`, pr('Dự kiến bắt đầu', '<span class="dash">Chọn ngày</span>')) + people('Phạm Quốc Huy'),
+          bar: `<span class="mut cnt">Lưu nháp chưa tạo phiếu công đoạn</span><span class="sp not-ph"></span><button class="btn gh not-ph">Bỏ thay đổi <span class="kbd">Esc</span></button><button class="btn sec grow">Lưu nháp <span class="kbd">Ctrl S</span></button><button class="btn pri only-ph grow">${I('send', 's14')}Xác nhận</button>`,
+        });
+      }
+
+      // ---------- chi tiết một dòng nguyên liệu: hộp nổi với các phiếu của dòng ----------
+      function nvlPop() {
+        const rows = [['XNL-2026-00061', '14/12/2026', 'Xuất nguyên liệu', 12, ''], ['XNL-2026-00062', '15/12/2026', 'Xuất thêm', 8, ''], ['NTP-2026-00038', '17/12/2026', 'Dùng khi nhập thành phẩm', -5.76, ''], ['NTP-2026-00040', '18/12/2026', 'Dùng khi nhập thành phẩm', -6.24, '']];
+        return rec(45, { tab: 'nl', sel: 1 }) + `<div class="scrim2"></div><div class="dlg" role="dialog"><div class="dh"><div style="flex:1"><div class="t12 mut">Dòng 2 của 4</div><div class="t16 b6">Mực in offset 4 màu</div></div><button class="ib bd">${I('chevron-up', 's14')}</button><button class="ib bd">${I('chevron-down', 's14')}</button><button class="ib">${I('x')}</button></div>
+          <div class="db"><div class="tw"><table class="tbl nwa"><thead><tr><th>Phiếu</th><th>Ngày</th><th>Việc</th><th class="r">Số lượng</th><th>ĐVT</th></tr></thead><tbody>
+            ${rows.map((r) => `<tr><td class="nw"><a class="link">${r[0]}</a></td><td class="nw">${r[1]}</td><td>${r[2]}</td><td class="r nw">${r[3] > 0 ? '+' : ''}${n(r[3])}</td><td class="u">kg</td></tr>`).join('')}
+            <tr class="tot"><td>Còn ở Kho xưởng in</td><td></td><td></td><td class="r">8</td><td class="u">kg</td></tr></tbody></table></div>
+            <div class="mut">Xuất nguyên thùng 20 kg: 12 kg theo lệnh, 8 kg bằng phiếu Xuất thêm vì vượt mức cho phép 10&nbsp;%. Đã dùng đúng định mức 12 kg.</div></div>
+          <div class="df"><span class="sp"></span><button class="btn pri">Xong <span class="kbd">Enter</span></button></div></div>`;
+      }
+
+      const S = {
+        nhap, 'chua-bat-dau': () => rec(49), 'dang-lam': () => rec(47), 'dang-in': () => rec(48), 'cong-doan': () => rec(47, { tab: 'cd' }), 'khong-cd': () => rec(46),
+        'hoan-thanh': () => rec(45), 'nguyen-lieu': () => rec(45, { tab: 'nl' }), 'nvl-dong': nvlPop, phieu: () => rec(45, { tab: 'pl' }), dong: () => rec(41), 'tra-khoa': () => rec(47, { menu: 1 }),
+      };
+      page({
+        states: [['list', 'Danh sách'], ['trong', 'Trống'], ['loi', 'Lỗi tải'], ['nhap', 'Nháp'], ['chua-bat-dau', 'Chưa bắt đầu, thiếu NVL'], ['dang-in', 'Đang làm, công đoạn 1'], ['dang-lam', 'Đang làm một phần, trễ'], ['cong-doan', 'Tab Công đoạn'], ['tra-khoa', 'Trả nguyên liệu bị khoá'], ['khong-cd', 'Không có công đoạn'], ['hoan-thanh', 'Hoàn thành'], ['nguyen-lieu', 'Tab Nguyên liệu'], ['nvl-dong', 'Dòng nguyên liệu mở'], ['phieu', 'Phiếu liên quan'], ['dong', 'Đã đóng']],
+        render: (s) => SX.shell({ active: 'lenh', crumb: ['Sản xuất', 'Lệnh sản xuất'], body: list(s), overlay: S[s] ? S[s]() : '' }),
+      });
+    </script>
+  </body>
+</html>

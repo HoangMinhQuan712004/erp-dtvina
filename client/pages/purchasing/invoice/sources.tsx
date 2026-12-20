@@ -80,9 +80,25 @@ export function SourcesFromAddress(apply: Apply): null {
       ? sources.receipts
           .filter((one) => receipts.includes(one.id))
           .map((document) => ({ kind: 'receipt', document }))
-      : sources.orders
-          .filter((one) => one.id === order)
-          .map((document) => ({ kind: 'order', document }));
+      : [
+          // What the order already received is invoiced from its receipts, the rest from the order itself.
+          ...sources.receipts
+            .filter((one) => one.lines.some((line) => line.orderId === order))
+            .map(
+              (document): Picked => ({
+                kind: 'receipt',
+                document: {
+                  ...document,
+                  lines: document.lines.filter(
+                    (line) => line.orderId === order,
+                  ),
+                },
+              }),
+            ),
+          ...sources.orders
+            .filter((one) => one.id === order)
+            .map((document): Picked => ({ kind: 'order', document })),
+        ];
     if (picked.length) void run(picked, supplier);
   });
   return null;

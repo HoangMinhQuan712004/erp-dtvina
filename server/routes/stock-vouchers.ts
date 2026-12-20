@@ -197,6 +197,10 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
         data: {
           ...draft,
           header: withoutHidden(off.hiddenFields[STOCK_ENTRY], draft.header),
+          // The lines go back as written, so a column a switch hides (the serial numbers, K57b) must not come with them.
+          items: withoutHidden(off.hiddenFields[STOCK_ENTRY], {
+            lines: { items: draft.items },
+          }).lines.items,
         },
       });
     },

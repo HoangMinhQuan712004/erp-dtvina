@@ -607,6 +607,12 @@ export class NumberingService {
   }
 
   /** Before the transaction: refuses a typed number when the type does not take one. */
+  /** Whether a new record of the type may take a number typed by hand ("Cho nhập tay"); read through the 30 s cache. */
+  async manualNumber(typeKey: string): Promise<boolean> {
+    const type = this.type(typeKey);
+    return this.manualAllowed(type, (await this.load(type)).manualSetting);
+  }
+
   async assertManualAllowed(typeKey: string, field: string): Promise<void> {
     const type = this.type(typeKey);
     const state = await this.load(type);

@@ -3,6 +3,7 @@
  * request (never kept between requests), so a change by one process is what every process answers next.
  */
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import type { Knex } from 'knex';
 import {
   createServiceToken,
   type ServiceToken,
@@ -14,10 +15,16 @@ import { memoizePerRequest } from '../telemetry/request-store.js';
 import {
   closedBy,
   isFeatureKey,
+  storedOff,
   withRequirements,
   type Closed,
 } from './closed.js';
-import { FEATURE_KEYS, FEATURES, type FeatureKey } from './manifest.js';
+import {
+  FEATURE_KEYS,
+  FEATURES,
+  STARTS_OFF,
+  type FeatureKey,
+} from './manifest.js';
 
 const TABLE = 'featureToggles';
 const ROW = 'main';
@@ -37,7 +44,16 @@ export interface FeatureBlocker {
     /** Vouchers that wrote the books in another currency (cancelled ones stay readable). */
     | 'FOREIGN_ENTRIES'
     /** Vouchers not cancelled, drafts included, in another currency. */
-    | 'FOREIGN_DOCUMENTS';
+    | 'FOREIGN_DOCUMENTS'
+    /** Item templates that still have variants (`itemVariants`). */
+    | 'VARIANTS_IN_USE'
+    /** Serial numbers still in a warehouse, draft vouchers that name serials, items kept by serial (`serialNumbers`). */
+    | 'SERIALS_IN_STOCK'
+    | 'SERIAL_DRAFTS'
+    | 'SERIAL_ITEMS'
+    /** Lots with an expiry date that still hold stock, and items that carry an expiry date (`batchExpiry`). */
+    | 'EXPIRY_LOTS'
+    | 'EXPIRY_ITEMS';
   readonly count?: number;
   /** The frozen date, `YYYY-MM-DD`. */
   readonly date?: string;
@@ -119,7 +135,13 @@ export class FeatureError extends Error {
 }
 
 interface Stored {
+  /**
+   * What the table says is off: the `disabled` column and every key that starts off and is not in `enabled`, so a closed
+   * key is one here whichever way it got closed. `rawDisabled` and `enabled` are the two columns themselves.
+   */
   readonly disabled: readonly FeatureKey[];
+  readonly rawDisabled: readonly FeatureKey[];
+  readonly enabled: readonly FeatureKey[];
   readonly version: number;
   readonly stockVouchersAtOff: number | null;
 }
@@ -152,19 +174,39 @@ export class FeaturesService {
   private async read(connection: DatabaseConnection): Promise<Stored> {
     const rows = await connection.query
       .selectFrom(TABLE)
-      .select(['disabled', 'version', 'stockVouchersAtOff'])
+      .select(['disabled', 'enabled', 'version', 'stockVouchersAtOff'])
       .where('id', '=', ROW)
       .execute<{
         disabled: string;
+        enabled: string | null;
         version: number | string;
         stockVouchersAtOff: number | string | null;
       }>();
     const row = rows[0];
-    if (!row) return { disabled: [], version: 0, stockVouchersAtOff: null };
-    // A key a later release no longer declares is dropped, so an old row cannot stop anything.
-    const parsed = JSON.parse(row.disabled) as string[];
+    // No row: nothing was switched off, and nothing that starts off was switched on.
+    if (!row)
+      return {
+        disabled: storedOff([], []),
+        rawDisabled: [],
+        enabled: [],
+        version: 0,
+        stockVouchersAtOff: null,
+      };
+    // A key a later release no longer declares is dropped, so an old row cannot stop anything. `enabled` holds only keys
+    // that start off, and a key in both columns counts as off.
+    const rawDisabled = (JSON.parse(row.disabled) as string[]).filter(
+      isFeatureKey,
+    );
+    const enabled = (JSON.parse(row.enabled ?? '[]') as string[]).filter(
+      (key): key is FeatureKey =>
+        isFeatureKey(key) &&
+        STARTS_OFF.includes(key) &&
+        !rawDisabled.includes(key),
+    );
     return {
-      disabled: parsed.filter(isFeatureKey),
+      disabled: storedOff(rawDisabled, enabled),
+      rawDisabled,
+      enabled,
       version: Number(row.version),
       stockVouchersAtOff:
         row.stockVouchersAtOff === null ? null : Number(row.stockVouchersAtOff),
@@ -492,6 +534,19 @@ export class FeaturesService {
     }
     if (keys.includes('foreignCurrency'))
       found.push(...(await foreignCurrencyInUse(connection)));
+    if (keys.includes('itemVariants')) {
+      const templates = await connection.query
+        .selectFrom('items')
+        .select((eb) => [eb.fn.countAll().as('count')])
+        .where('hasVariants', '=', true)
+        .execute<{ count: number | string }>();
+      const used = Number(templates[0]?.count ?? 0);
+      if (used) found.push({ code: 'VARIANTS_IN_USE', count: used });
+    }
+    if (keys.includes('serialNumbers'))
+      found.push(...(await serialsInUse(connection)));
+    if (keys.includes('batchExpiry'))
+      found.push(...(await expiryInUse(connection)));
     if (keys.includes('itemGroup')) {
       const rows = await connection.query
         .selectFrom('stockSettings')
@@ -574,9 +629,22 @@ export class FeaturesService {
           'Something still in use has to be removed before this can be switched off.',
           { blockers },
         );
-      if (next.join() === stored.disabled.join()) return;
+      if (
+        next.join() ===
+        stored.disabled.filter((key) => !this.ceiling.includes(key)).join()
+      )
+        return;
+      // A key that starts off is kept in `enabled` once switched on and in neither column while off, any other key in
+      // `disabled` while off. Keys the ceiling closes are in neither.
       const values = {
-        disabled: JSON.stringify(next),
+        disabled: JSON.stringify(
+          next.filter((key) => !STARTS_OFF.includes(key)),
+        ),
+        enabled: JSON.stringify(
+          STARTS_OFF.filter(
+            (key) => !next.includes(key) && !this.ceiling.includes(key),
+          ),
+        ),
         version: stored.version + 1,
         stockVouchersAtOff: after.includes('accounting')
           ? (stored.stockVouchersAtOff ??
@@ -715,3 +783,56 @@ const isoDay = (value: string | Date) =>
 
 export const featuresServiceToken: ServiceToken<FeaturesService> =
   createServiceToken<FeaturesService>('erp2.features');
+
+
+/** The three things that keep the serial numbers on: serials in a warehouse, drafts that name them, items kept by serial (owner's rule 18/12/2026). */
+async function serialsInUse(connection: DatabaseConnection): Promise<FeatureBlocker[]> {
+  const knex = await connection.client<Knex>();
+  const found: FeatureBlocker[] = [];
+  const inStock = Number(
+    ((await knex('serial_nos').where({ status: 'Active' }).count({ n: '*' }).first()) as { n: number | string } | undefined)?.n ?? 0,
+  );
+  if (inStock) found.push({ code: 'SERIALS_IN_STOCK', count: inStock });
+  let drafts = 0;
+  for (const [lines, header] of [
+    ['stock_entry_items', 'stock_entries'],
+    ['stock_reconciliation_items', 'stock_reconciliations'],
+    ['purchase_receipt_items', 'purchase_receipts'],
+    ['purchase_invoice_items', 'purchase_invoices'],
+  ] as const) {
+    const rows = (await knex(`${lines} as l`)
+      .join(`${header} as h`, 'h.id', 'l.document_id')
+      .whereNotNull('l.serial_no')
+      .where('l.serial_no', '<>', '')
+      .where('h.status', 'draft')
+      .countDistinct({ n: 'h.id' })
+      .first()) as { n: number | string } | undefined;
+    drafts += Number(rows?.n ?? 0);
+  }
+  if (drafts) found.push({ code: 'SERIAL_DRAFTS', count: drafts });
+  const items = Number(
+    ((await knex('items').where({ has_serial_no: true }).count({ n: '*' }).first()) as { n: number | string } | undefined)?.n ?? 0,
+  );
+  if (items) found.push({ code: 'SERIAL_ITEMS', count: items });
+  return found;
+}
+
+/** Lots with an expiry date that still hold stock, and the items that carry an expiry date. */
+async function expiryInUse(connection: DatabaseConnection): Promise<FeatureBlocker[]> {
+  const knex = await connection.client<Knex>();
+  const found: FeatureBlocker[] = [];
+  const lots = (await knex('stock_batch_bins as s')
+    .join('batches as b', function join() {
+      this.on('b.item_code', 's.item_code').andOn('b.name', 's.batch_no');
+    })
+    .whereNotNull('b.expiry_date')
+    .where('s.actual_qty', '>', 0)
+    .countDistinct({ n: 'b.id' })
+    .first()) as { n: number | string } | undefined;
+  if (Number(lots?.n ?? 0)) found.push({ code: 'EXPIRY_LOTS', count: Number(lots?.n) });
+  const items = Number(
+    ((await knex('items').where({ has_expiry_date: true }).count({ n: '*' }).first()) as { n: number | string } | undefined)?.n ?? 0,
+  );
+  if (items) found.push({ code: 'EXPIRY_ITEMS', count: items });
+  return found;
+}

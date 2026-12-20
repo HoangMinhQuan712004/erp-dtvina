@@ -3,7 +3,10 @@ import {
   writeDimensionFilters,
   type DimensionFilters,
 } from './dimension-filters.js';
-import { FINANCE_BOOK_NAMES, writeFinanceBook } from './finance-book-filters.js';
+import {
+  FINANCE_BOOK_NAMES,
+  writeFinanceBook,
+} from './finance-book-filters.js';
 import { useCallback, useMemo, useState } from 'react';
 
 import { usePageSearchParams } from '#hooks/use-page-search';
@@ -18,6 +21,7 @@ import {
   type LedgerPage,
   type LedgerSort,
 } from './model.js';
+import { pathUnder, useReportsBase } from './reports-base.js';
 import { usePagedReport } from './use-report.js';
 import { backToFirstPage, readPaging } from './use-report-paging.js';
 
@@ -26,19 +30,19 @@ export type LedgerScreenKind = 'generalLedger' | 'partyLedger';
 /** The filters of a ledger screen as they stand on the URL, and what changing them does. */
 export type LedgerPatch = Partial<LedgerFilters>;
 
-const FLAGS = ['showCancelled', 'showOpeningEntries', 'excludeClosing'] as const;
-const LISTS = [
-  'accounts',
-  'parties',
-  'costCenters',
-  'projects',
+const FLAGS = [
+  'showCancelled',
+  'showOpeningEntries',
+  'excludeClosing',
 ] as const;
+const LISTS = ['accounts', 'parties', 'costCenters', 'projects'] as const;
 
 /**
  * One ledger screen's state (general ledger and party ledger share it): the filters live on the URL so a reload and a
  * link keep them, every change reads the report again, and the pages read so far feed the lines the screen draws.
  */
 export function useLedgerScreen(kind: LedgerScreenKind) {
+  const base = useReportsBase();
   const [params, setParams] = usePageSearchParams();
   const search = params.toString();
   const dimensionKey = useDimensionFilterKey();
@@ -66,12 +70,14 @@ export function useLedgerScreen(kind: LedgerScreenKind) {
     [query, sort, pageSize],
   );
   const read = usePagedReport<LedgerPage>(
-    `accounting/reports/${kind}`,
+    pathUnder(base, `accounting/reports/${kind}`),
     // Party ledger needs its party type; the URL always has one by default.
     readQuery,
     page,
   );
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
   const update = useCallback(
     (patch: LedgerPatch) => {

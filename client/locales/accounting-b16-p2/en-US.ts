@@ -245,6 +245,7 @@ export const analysis = {
   partySummary: {
     menu: 'Party summary',
     title: 'Receivables and payables by party',
+    titleSales: 'Receivables by customer',
     partyType: 'Party type',
     party: { customer: 'Customer', supplier: 'Supplier' },
     addParty: 'Add {{name}}',

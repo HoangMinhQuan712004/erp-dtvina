@@ -67,6 +67,15 @@ export function chipInBody(h: H, ctx: CheckContext): Finding[] {
             '[data-slot=record-header], table, [role=table], [role=grid], [data-slot=data-table], [data-slot=doc-lines], [data-slot=record-tab-strip], [data-slot=record-comments], [data-slot=record-log]',
           ),
       )
+      // The status of ANOTHER document in a list of links (the quotes an inquiry gathered, the payments of an invoice): the chip stands
+      // beside the number that opens that document, in the same row, and is not the record's own status.
+      .filter(
+        (b) =>
+          !(
+            b.parentElement?.querySelector('a[href]') ||
+            b.parentElement?.parentElement?.querySelector('a[href]')
+          ),
+      )
       // A chip that is the value of a labelled row ("Trạng thái: Đang chạy") is a fact, not a floating second status; it is wrong
       // only when the header already says the same word (rule 17).
       .filter((b) => !b.closest('dd') || said((b.textContent ?? '').trim()))

@@ -1,0 +1,43 @@
+import { useListData } from '#hooks/use-list-data';
+
+import { numberOf } from '../../purchasing/model.js';
+
+/** The lines of the box of a customer over the limit (`server/sales/credit-detail.ts`). */
+export interface CreditDetail {
+  readonly ledger: number;
+  readonly orders: readonly { id: string; number: string; amount: number }[];
+  readonly deliveries: number;
+  readonly overdue: { count: number; amount: number };
+}
+
+export interface CreditStatus {
+  readonly detail?: CreditDetail;
+  /** The names of the people who hold the credit controller role. */
+  readonly controllers?: readonly string[];
+  readonly limit: number;
+  readonly outstanding: number;
+  readonly available: number | null;
+  readonly over: number;
+  readonly controller: boolean;
+}
+
+/** What the customer owes against the limit (`GET /api/sales/creditStatus`); nothing while the customer has no limit. */
+export function useCreditStatus(
+  customer: string,
+  exclude: string | undefined,
+  active: boolean,
+): CreditStatus | undefined {
+  const query = new URLSearchParams({ customer });
+  if (exclude) query.set('exclude', exclude);
+  const read = useListData<{ data: CreditStatus }>(
+    `sales/creditStatus?${query.toString()}`,
+    { active: active && Boolean(customer), keepPreviousData: true },
+  );
+  const found = customer ? read.data?.data : undefined;
+  return found && numberOf(found.limit) > 0 ? found : undefined;
+}
+
+/** Whether the order, with what it adds, goes over the limit. */
+export function goesOver(status: CreditStatus | undefined, adds: number): boolean {
+  return Boolean(status) && numberOf(status!.outstanding) + adds > numberOf(status!.limit);
+}

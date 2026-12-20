@@ -147,7 +147,7 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
     node: (
       <ReadRow name='asset' label={cells.label('asset')} long>
         {asset ? (
-          <RecordLink to={`/accounting/assets/${encodeURIComponent(asset)}`}>
+          <RecordLink to={`/fixed-assets/assets/${encodeURIComponent(asset)}`}>
             <span className='inline-flex min-w-0 items-center gap-1.5 break-words'>
               <Factory
                 aria-hidden

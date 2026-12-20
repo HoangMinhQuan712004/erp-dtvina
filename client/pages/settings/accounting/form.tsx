@@ -224,7 +224,7 @@ export function RoleField({
       <SelectTrigger
         id={id}
         aria-label={label}
-        className='h-auto min-h-8 w-full py-1.5 whitespace-normal *:data-[slot=select-value]:line-clamp-none pointer-coarse:min-h-11'
+        className='h-auto data-[size=default]:h-auto min-h-8 w-full py-1.5 whitespace-normal *:data-[slot=select-value]:line-clamp-none pointer-coarse:min-h-11'
       >
         <SelectValue placeholder={t('accounting.common.choose')} />
       </SelectTrigger>
@@ -272,7 +272,7 @@ export function ChoiceField({
       <SelectTrigger
         id={id}
         aria-label={label}
-        className='h-auto min-h-8 w-full py-1.5 whitespace-normal *:data-[slot=select-value]:line-clamp-none pointer-coarse:min-h-11'
+        className='h-auto data-[size=default]:h-auto min-h-8 w-full py-1.5 whitespace-normal *:data-[slot=select-value]:line-clamp-none pointer-coarse:min-h-11'
       >
         <SelectValue placeholder={t('accounting.common.choose')} />
       </SelectTrigger>

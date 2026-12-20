@@ -230,7 +230,7 @@ for (const phone of [false, true]) {
 
     test(`card of 60.000.000: the books fill by themselves, approve, move, cancel the move, cancel the card (${name})`, async ({ page }) => {
       // ---- the card
-      await page.goto(`${applicationUrl}/accounting/assets/new`, { waitUntil: 'networkidle' });
+      await page.goto(`${applicationUrl}/fixed-assets/assets/new`, { waitUntil: 'networkidle' });
       const dlg = drawer(page);
       await expect(dlg.locator('[data-doc-field=itemCode]')).toBeVisible({ timeout: 45_000 });
       await pickFrom(page, dlg.locator('[data-doc-field=itemCode]'), MARK, new RegExp(MARK.replace(/[[\]]/gu, '\\$&'), 'u'), phone);
@@ -248,7 +248,7 @@ for (const phone of [false, true]) {
       await page.waitForTimeout(800);
       await press(dlg.locator('[data-doc-field=calculateDepreciation] [role=switch]'), phone);
       for (const field of ['purchaseDate', 'availableForUseDate']) {
-        // Day 1: the books start on the category's date or today (accounting/assetDefaults), and a card may not start before it is bought.
+        // Day 1: the books start on the category's date or today (assets/defaults), and a card may not start before it is bought.
         await press(dlg.locator(`[data-doc-field=${field}] [data-slot=popover-trigger]`).first(), phone);
         await pickDay(page, 1, phone);
       }
@@ -279,7 +279,7 @@ for (const phone of [false, true]) {
       await shot(page, `ub20-card-approved-${tag}`);
 
       // ---- the movement, from the card's tab
-      await page.goto(`${applicationUrl}/accounting/asset-movements/new?fromAsset=${card.id}`, { waitUntil: 'networkidle' });
+      await page.goto(`${applicationUrl}/fixed-assets/asset-movements/new?fromAsset=${card.id}`, { waitUntil: 'networkidle' });
       const move = drawer(page);
       // The card is in the first row as a transfer, with its place.
       await expect(move.getByText(/Xưởng 08bda/u).first()).toBeVisible({ timeout: 30_000 });
@@ -315,7 +315,7 @@ for (const phone of [false, true]) {
       expect(record.location).toBe(setup.yard);
       expect(record.custodian).toBeTruthy();
       expect(record.custodian).not.toBe(keeper);
-      await page.goto(`${applicationUrl}/accounting/assets/${card.id}`, { waitUntil: 'networkidle' });
+      await page.goto(`${applicationUrl}/fixed-assets/assets/${card.id}`, { waitUntil: 'networkidle' });
       await expect(drawer(page).getByText(/Sân 08bda/u).first()).toBeVisible({ timeout: 30_000 });
       await shot(page, `ub20-card-moved-${tag}`);
 

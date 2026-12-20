@@ -254,6 +254,11 @@ export interface DocumentLineDefinition {
    * `(documentId, <field>)` for each.
    */
   readonly unique?: readonly string[];
+  /**
+   * The table is not carried into a copy of the record (`duplicate`, the variants made from a template): ERPNext's `no_copy` on a
+   * child table (an item's barcodes, which name one item each).
+   */
+  readonly noCopy?: boolean;
 }
 
 export interface DocumentFieldGroup {

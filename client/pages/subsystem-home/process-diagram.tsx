@@ -22,8 +22,7 @@ import type { useProcess } from './use-process.js';
  */
 type Lane = ReturnType<typeof useProcess>[number];
 
-const WIRE =
-  'pointer-events-none absolute border-[color-mix(in_srgb,var(--muted-foreground)_65%,var(--card))]';
+const WIRE = 'pointer-events-none absolute border-muted-foreground/60';
 /** The space between an icon and the end of an arrow. */
 const GAP = '(var(--tile) / 2 + 5px)';
 

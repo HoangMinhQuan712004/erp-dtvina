@@ -1,5 +1,15 @@
 import type { ComponentType, ReactNode } from 'react';
 
+import { VariantsTab } from '../stock/variants/variants-tab.js';
+import { ItemLotsTab, ItemSerialsTab } from '../stock/trace/item-tabs.js';
+import { ItemQualityTab } from '../stock/quality/item-tab.js';
+import { SerialHistoryTab } from '../stock/trace/serial-history-tab.js';
+import {
+  useAttributeHead,
+  useAttributeSummary,
+} from '../stock/variants/attribute-usage.js';
+import { ItemActions } from '../stock/item-actions.js';
+import { BarcodeNote, BarcodeProblems } from '../stock/barcode-note.js';
 import type {
   CatalogRefs,
   DocumentTypeDescription,
@@ -42,6 +52,8 @@ import {
   useSupplierSummary,
 } from '../purchasing/supplier/parts.js';
 import { SupplierActions } from '../purchasing/supplier/actions.js';
+import { RoutingLines } from '../manufacturing/routing-lines.js';
+import { useWorkstationHead } from '../manufacturing/workstation-parts.js';
 import { useWarehouseSummary } from '../stock/warehouse-summary.js';
 import { UomConversions } from './uom-conversions.js';
 import { ItemStockTab } from '../stock/item-stock-tab.js';
@@ -54,6 +66,10 @@ import type { CatalogPlace } from './modules.js';
 import {
   ITEM_DEFAULTS_SPEC,
   ITEM_REORDERS_SPEC,
+  ITEM_BARCODES_SPEC,
+  ITEM_VARIANT_ATTRIBUTES_SPEC,
+  ITEM_ATTRIBUTE_VALUES_SPEC,
+  QUALITY_TEMPLATE_PARAMETERS_SPEC,
   ITEM_TAX_SPEC,
   ITEM_TAXES_SPEC,
   ITEM_UOMS_SPEC,
@@ -131,6 +147,26 @@ export interface CatalogParts {
    */
   readonly Actions?: ComponentType<{ readonly page: RecordPageContextValue }>;
   /** Under the fields of a saved record: rows of its own that are saved one by one (a unit's conversions). */
+  /** Drawn above the line table that has a tab of its own: what a refused save says about its rows. */
+  readonly LineTabTop?: Readonly<
+    Record<
+      string,
+      ComponentType<{ readonly problems?: Readonly<Record<string, string>> }>
+    >
+  >;
+  /** Drawn under the line table that has a tab of its own (`CatalogConfig.lineTabs`), by the table's key. */
+  readonly LineTabNote?: Readonly<
+    Record<
+      string,
+      ComponentType<{
+        readonly draft: {
+          readonly values: Readonly<Record<string, string>>;
+          readonly lines: Readonly<Record<string, readonly LineDraft[]>>;
+        };
+        readonly refs?: CatalogRefs;
+      }>
+    >
+  >;
   readonly Extra?: ComponentType<{
     readonly recordId: string;
     /** May the reader change the record. */
@@ -175,11 +211,20 @@ export interface CatalogHead {
   readonly deleteBlocked?: string;
   /** Tabs of the part that this record does not have (the "Kho con" tab of a warehouse that is not a group). */
   readonly hiddenTabs?: readonly string[];
+  /** The tab the record opens on, when it is not "Thông tin" (a variant opens on its stock). */
+  readonly firstTab?: string;
 }
 
 /** Only the lazy pages import this, so a catalog's components stay out of the startup bundle. */
 export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
-  uom: { Extra: UomConversions },
+  uom: { Extra: UomConversions, liveEdit: true },
+  // The operations of a routing: the table of a BOM's operations (`manufacturing/operation-lines.tsx`).
+  routing: { Lines: RoutingLines, liveEdit: true },
+  workstation: {
+    wide: true,
+    liveEdit: true,
+    useHead: useWorkstationHead,
+  },
   warehouse: {
     liveEdit: true,
     useSummary: (bundle) => useWarehouseSummary(bundle),
@@ -203,11 +248,37 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     useSummary: useItemStockSummary,
     useSideFields: useItemSideFields,
     useHead: useItemHead,
+    Actions: ItemActions,
+    LineTabNote: { barcodes: BarcodeNote },
+    LineTabTop: { barcodes: BarcodeProblems },
     tabs: (t) => [
       {
         value: 'stock',
         label: t('stockUi.item.tab'),
         content: (page) => createElement(ItemStockTab, { page }),
+      },
+      // K57a: drawn for a template only (`useItemHead` hides it for the rest and with the switch off).
+      {
+        value: 'variants',
+        label: t('k57.variants.tab'),
+        content: (page) => createElement(VariantsTab, { page }),
+      },
+      // K57b: the lots and the serials of an item (drawn only for an item that keeps them, with the switch on).
+      {
+        value: 'lots',
+        label: t('k57b.lots.tab'),
+        content: (page) => createElement(ItemLotsTab, { page }),
+      },
+      {
+        value: 'serials',
+        label: t('k57b.serialsTab.tab'),
+        content: (page) => createElement(ItemSerialsTab, { page }),
+      },
+      // K57c: the quality inspections of an item (hidden with the switch off, see `useItemHead`).
+      {
+        value: 'quality',
+        label: t('stockQuality.itemTab.tab'),
+        content: (page) => createElement(ItemQualityTab, { page }),
       },
     ],
     Lines: linesFor('item', {
@@ -215,6 +286,30 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
       itemDefaults: ITEM_DEFAULTS_SPEC,
       taxes: ITEM_TAXES_SPEC,
       itemReorders: ITEM_REORDERS_SPEC,
+      barcodes: ITEM_BARCODES_SPEC,
+      variantAttributes: ITEM_VARIANT_ATTRIBUTES_SPEC,
+    }),
+  },
+  // K57b: the history of a serial number, its own tab (a serial has no other lines).
+  serialNo: {
+    tabs: (t) => [
+      {
+        value: 'history',
+        label: t('k57b.serialHistory.tab'),
+        content: (page) => createElement(SerialHistoryTab, { page }),
+      },
+    ],
+  },
+  itemAttribute: {
+    // No "Sửa" gate (owner rule 12-13), as the mock bien-the.html shows the attribute.
+    liveEdit: true,
+    useHead: useAttributeHead,
+    useSummary: (bundle) => useAttributeSummary(bundle),
+    Lines: linesFor('itemAttribute', { values: ITEM_ATTRIBUTE_VALUES_SPEC }),
+  },
+  qualityInspectionTemplate: {
+    Lines: linesFor('qualityInspectionTemplate', {
+      parameters: QUALITY_TEMPLATE_PARAMETERS_SPEC,
     }),
   },
   itemGroup: {

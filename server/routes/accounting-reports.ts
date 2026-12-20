@@ -517,7 +517,7 @@ const checkFilters = (
         message: issue.message,
       });
 };
-const ExportBody = exportShape.superRefine(checkFilters);
+export const ExportBody = exportShape.superRefine(checkFilters);
 
 /** The first problem of a report's saved filters, as the export route would refuse them; null when valid (Auto Email Report `validate`). */
 export function reportFilterProblem(
@@ -529,7 +529,7 @@ export function reportFilterProblem(
   const issue = parsed.error.issues[0];
   return `${issue.path.join('.') || 'filters'}: ${issue.message}`;
 }
-const ColumnsBody = z
+export const ColumnsBody = z
   .object({
     report: z.enum(REPORT_KEYS),
     filters: z.record(z.string(), z.unknown()),
@@ -553,12 +553,12 @@ const authzOf = (context: Context) =>
   (context.var as unknown as { authz: AuthorizationContext }).authz;
 
 /** Without the keys a filter leaves unset (`exactOptionalPropertyTypes`). */
-const clean = <T extends Record<string, unknown>>(value: T): T =>
+export const clean = <T extends Record<string, unknown>>(value: T): T =>
   Object.fromEntries(
     Object.entries(value).filter(([, item]) => item !== undefined),
   ) as T;
 
-function actorOf(context: Context): ExcelActor {
+export function actorOf(context: Context): ExcelActor {
   const authz = authzOf(context);
   const user = (
     context.var as {
@@ -582,7 +582,7 @@ function actorOf(context: Context): ExcelActor {
 }
 
 /** The reports' refusals as API errors whose `reason` the client translates (`accounting.errors.<reason>`). */
-async function translate<T>(work: () => Promise<T>): Promise<T> {
+export async function translate<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (caught) {

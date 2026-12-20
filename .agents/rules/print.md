@@ -232,3 +232,26 @@ Phiếu kho in trên Mẫu số 01 - VT (Phiếu nhập kho, mục đích Nhập
 - Sổ ngoại tệ lấy số liệu từ chính bộ đọc của màn hình (`fxBookKeys`, `readFxBook`) và các dòng của biểu mẫu Excel (`fxRows`), nên bản in và tệp Excel giống nhau, kể cả ô "x". Mỗi sổ (tài khoản, đối tượng, loại tiền) một trang; kỳ không có sổ nào thì in biểu mẫu trắng. Nút: menu ⋯ của màn hình, "In theo mẫu".
 - **Carbone lặp từ đoạn đầu tiên có thẻ `[i]`**: muốn mỗi tờ lặp cả đầu mẫu (Đơn vị, Mẫu số, tên sổ), đặt thẻ rỗng `{d.xxx.pages[i].marker}` ở đoạn đầu tiên (đã sửa cho S03a3: trước đó chỉ bảng và chân trang lặp, đầu mẫu chỉ in một lần).
 - Đối chiếu từng chữ: TT99 trang 532, 533 của bản quét (đọc bằng hình), TT133 `tt133full.txt` dòng 13087-13160; bảng đối chiếu ở `docs/design/ngoai-te-dac-ta.md` 4.3. Test: `tests/server/fx-book-print.test.ts`, `buying-journal-print.test.ts`.
+
+## Thẻ tài sản và phiếu sửa chữa (TS0 2026-12-19)
+
+`asset-chuan` và `assetRepair-chuan` dùng `HIDE_EMPTY_TABLE` trong `scripts/print/build-document-templates.ts`: mỗi bảng dòng (kể cả tiêu đề)
+nằm trong khối `{d.<dòng>:ifEM():hideBegin}`…`hideEnd`, nên khi Kế toán tắt không in "Sổ khấu hao" hay bảng hoá đơn mua, dù rỗng.
+Thẻ in thêm số serial và hãng sản xuất (`EXTRA_FIELDS`); phiếu sửa chữa in số thẻ và tên thật (`assetNumber`, `loadDocument` trong
+`server/print/service.ts`) và người sửa. Đổi mẫu thì chạy lại `pnpm exec tsx scripts/print/build-document-templates.ts`, đừng sửa tay
+`document-seeds.ts`.
+
+
+## Mẫu "Báo giá" (Bán hàng đợt 1, 2026-12-19)
+
+Mẫu chuẩn của báo giá, thư gửi khách, đi theo khuôn của "Đề nghị báo giá": `scripts/print/build-quotation-template.ts` ghi
+`server/print/templates/quotation-chuan.docx` và `server/print/quotation-template.ts` (hạt `quotation.standard`, nối vào `seeds.ts` cạnh `RFQ_SEEDS`).
+Đổi mẫu thì sửa script rồi chạy `pnpm exec tsx scripts/print/build-quotation-template.ts`, đừng sửa tay hai file sinh ra. Nội dung: tiêu đề thư của công ty
+(`pageHead`), "Kính gửi" khách, người liên hệ, địa chỉ, số và ngày, "Có giá trị đến", bảng hàng (STT, tên hàng, Số lượng, ĐVT hai cột, đơn giá, thành tiền),
+cộng tiền hàng, thuế (chỉ in khi lớn hơn 0), chiết khấu (như thuế), tổng cộng kèm mã tiền tệ, số tiền bằng chữ, điều khoản, chỗ ký. Chữ lấy từ `print.sheet.*`
+(`quotationTitle`, `quotationValidTill`, `quotationSigner`, `discount`), nên theo ngôn ngữ in. Mục "In" của ngăn báo giá in đúng mẫu này; đơn bán hàng chưa có mẫu.
+Bản gửi khách (`server/sales/quotation-send.ts`) chỉ đưa vào dữ liệu in các trường nằm trong danh sách `SENT_FIELDS` và `SENT_LINE_FIELDS`, để một trường
+nội bộ thêm sau (ghi chú, lý do mất) không tự ra ngoài.
+Tiêu đề thư có logo, tên công ty, MST, địa chỉ, điện thoại và email (`page-head.ts`): chúng đến từ khối `company` và `letterHeadImage` của `PrintService.common`, không nằm
+trong `SENT_FIELDS`. Kiểm bằng `tests/server/sales-quotation-print.test.ts` (đặt công ty có logo, in PDF, đọc chữ và ảnh; `QUOTATION_PDF_OUT=<file>` giữ lại PDF để xem trang).
+Bảng dòng của mẫu này thẳng lề với chữ: `table({ indent: 70 })` dời bảng sang phải đúng lề ô (70 twips) và bảng thu hẹp tương ứng. Mẫu Yêu cầu báo giá chưa đổi (bảng vẫn thò ra lề trái bằng lề ô).

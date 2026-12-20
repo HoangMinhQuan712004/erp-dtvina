@@ -1,0 +1,315 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { AccountingError } from '../accounting/errors.js';
+import { numberOf, roundTo } from '../accounting/posting-math.js';
+import { flag, text } from '../accounting/records.js';
+import type { DocumentRules } from '../documents/rules.js';
+import { defaultBomOf, explodeBom, type Explosion } from './bom-explode.js';
+import type { ManufacturingErrorReason } from './error-reasons.js';
+import { readManufacturingSettings } from './settings.js';
+
+type Row = Record<string, unknown>;
+
+const refuse = (
+  reason: ManufacturingErrorReason,
+  message: string,
+  field?: string,
+): AccountingError => new AccountingError(reason, message, field);
+
+/** The columns keep nine decimals; the same as the BOM's. */
+const stored = (value: number): number => roundTo(value, 9);
+
+const today = (): string =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+/** What a sales order in these statuses lets a work order serve it (`check_on_hold_or_closed_status`, work_order.py:588). */
+const SALES_ORDER_OPEN = ['approved', 'active', 'completed'];
+
+export interface BuiltWorkOrder {
+  readonly header: Row;
+  readonly items: Row[];
+  readonly operations: Row[];
+  readonly explosion: Explosion;
+}
+
+/**
+ * A work order as it is stored after a write: the head's defaults and checks (`validate`, work_order.py:323-362), its materials
+ * (`set_required_items`, required_items.py:92: the BOM's rows times `qty / bom.quantity`) and its operations
+ * (`set_work_order_operations`, operations.py:274: the BOM's rows, the time for `qty`), and the costs (`calculate_operating_cost`,
+ * operations.py:69-84).
+ *
+ * The rows are the BOM's, never typed: the work order is changed by changing the BOM (the mock "Muốn đổi nguyên liệu thì sửa định mức").
+ * Operations are copied only when Thiết lập sản xuất has "Cho dùng công đoạn" on and the BOM has them; ERPNext's own function reads
+ * only `with_operations` of the BOM, and the app adds the switch since the phiếu công đoạn of the operations is that switch's meaning.
+ */
+export async function buildWorkOrder(
+  tx: DatabaseConnection,
+  headerIn: Row,
+  /** `preview`: the new order's screen asks what the BOM would give before any warehouse is chosen; the warehouses are not asked. */
+  options: { readonly preview?: boolean } = {},
+): Promise<BuiltWorkOrder> {
+  const out: Row = {};
+  const qty = numberOf(headerIn.qty);
+  // validate_qty (work_order.py:1080).
+  if (!(qty > 0))
+    throw refuse(
+      'ACCOUNTING_MFG_WO_QTY',
+      'Quantity to Manufacture must be greater than 0.',
+      'qty',
+    );
+  const itemId = text(headerIn.itemId);
+  const bomId =
+    text(headerIn.bomId) ?? (itemId ? await defaultBomOf(tx, itemId) : null);
+  if (!bomId)
+    throw refuse(
+      'ACCOUNTING_MFG_WO_BOM',
+      'Choose the BOM: the item has no default BOM.',
+      'bomId',
+    );
+  const explosion = await explodeBom(tx, bomId, qty);
+  // validate_production_bom: approved and in use, and for this item.
+  if (!explosion.usable)
+    throw refuse(
+      'ACCOUNTING_MFG_WO_BOM_NOT_USABLE',
+      'The BOM must be approved and in use.',
+      'bomId',
+    );
+  if (itemId && itemId !== explosion.itemId)
+    throw refuse(
+      'ACCOUNTING_MFG_WO_BOM_ITEM',
+      'The BOM is not for this item.',
+      'bomId',
+    );
+  const item = await tx.query
+    .selectFrom('items')
+    .select(['id', 'name', 'uom'])
+    .where('id', '=', explosion.itemId)
+    .executeTakeFirst<Row>();
+  out.itemId = explosion.itemId;
+  out.itemName = text(item?.name) ?? explosion.itemId;
+  out.uomId = text(item?.uom) ?? explosion.uomId;
+  out.bomId = bomId;
+  out.qty = qty;
+  const unit = await tx.query
+    .selectFrom('uoms')
+    .select(['wholeNumber'])
+    .where('id', '=', String(out.uomId))
+    .executeTakeFirst<Row>();
+  if (flag(unit?.wholeNumber) && !Number.isInteger(qty))
+    throw refuse(
+      'ACCOUNTING_MFG_WO_QTY_FRACTION',
+      'The unit counts whole things only: the quantity cannot have a fraction.',
+      'qty',
+    );
+
+  // set_default_warehouse (work_order.py:657): the workshop and the finished goods warehouse of Thiết lập sản xuất.
+  const settings = await readManufacturingSettings(tx);
+  const skipTransfer = flag(headerIn.skipTransfer);
+  out.skipTransfer = skipTransfer;
+  out.wipWarehouseId = skipTransfer
+    ? null
+    : (text(headerIn.wipWarehouseId) ?? settings.defaultWipWarehouseId);
+  out.fgWarehouseId =
+    text(headerIn.fgWarehouseId) ?? settings.defaultFgWarehouseId;
+  out.sourceWarehouseId = text(headerIn.sourceWarehouseId);
+  for (const [name, required] of [
+    ['wipWarehouseId', !skipTransfer],
+    ['fgWarehouseId', true],
+  ] as const)
+    if (!options.preview && required && !text(out[name]))
+      throw refuse(
+        'ACCOUNTING_MFG_WO_WAREHOUSE',
+        'Choose the warehouse.',
+        name,
+      );
+  const warehouseIds = [
+    ...new Set(
+      [out.wipWarehouseId, out.fgWarehouseId, out.sourceWarehouseId]
+        .map(text)
+        .filter((id): id is string => !!id),
+    ),
+  ];
+  if (warehouseIds.length)
+    for (const row of await tx.query
+      .selectFrom('warehouses')
+      .select(['id', 'isGroup'])
+      .where('id', 'in', warehouseIds)
+      .execute<Row>())
+      if (flag(row.isGroup)) {
+        const field = (
+          ['wipWarehouseId', 'fgWarehouseId', 'sourceWarehouseId'] as const
+        ).find((name) => text(out[name]) === String(row.id));
+        throw refuse(
+          'ACCOUNTING_MFG_WO_WAREHOUSE_GROUP',
+          'A group warehouse holds no goods.',
+          field,
+        );
+      }
+
+  // The operations: copied from the BOM (operations.py:274), the time for `qty`.
+  const copyOperations =
+    settings.enableOperationsAndJobCards &&
+    explosion.withOperations &&
+    explosion.operations.length > 0;
+  const operations: Row[] = copyOperations
+    ? explosion.operations.map((row, index) => ({
+        sequence: index + 1,
+        operationId: row.operationId,
+        workstationId: row.workstationId,
+        timeInMins: stored(row.timeInMins),
+        hourRate: stored(row.hourRate),
+        // operations.py:90: the hour rate times the minutes over sixty.
+        plannedOperatingCost: stored((row.hourRate * row.timeInMins) / 60),
+        actualOperatingCost: 0,
+        completedQty: 0,
+        processLossQty: 0,
+        status: 'pending',
+      }))
+    : [];
+  out.withOperations = operations.length > 0;
+  out.operationCount = operations.length;
+  // transfer_material_against is only a choice for an order with operations (work_order.py:1105).
+  out.transferMaterialAgainst =
+    operations.length &&
+    !skipTransfer &&
+    headerIn.transferMaterialAgainst === 'jobCard'
+      ? 'jobCard'
+      : 'workOrder';
+
+  // set_required_items (required_items.py:92): one operation only, a row without its own takes it (`:102`).
+  const only =
+    operations.length === 1 ? String(operations[0].operationId) : null;
+  const items: Row[] = explosion.materials.map((row) => ({
+    itemId: row.itemId,
+    itemName: row.itemName,
+    requiredQty: stored(row.qty),
+    uomId: row.uomId,
+    conversionFactor: row.conversionFactor,
+    stockUomId: row.stockUomId,
+    requiredStockQty: stored(row.stockQty),
+    transferredQty: 0,
+    consumedQty: 0,
+    returnedQty: 0,
+    sourceWarehouseId: row.sourceWarehouseId ?? text(out.sourceWarehouseId),
+    operationId: row.operationId ?? only,
+    includeItemInManufacturing: row.includeItemInManufacturing,
+    rate: stored(row.rate),
+  }));
+
+  // calculate_operating_cost (operations.py:69-84): `total = additional + (actual or planned)`.
+  const planned = operations.reduce(
+    (sum, row) => sum + numberOf(row.plannedOperatingCost),
+    0,
+  );
+  out.plannedOperatingCost = stored(planned);
+  out.actualOperatingCost = 0;
+  const additional = numberOf(headerIn.additionalOperatingCost);
+  out.additionalOperatingCost = additional;
+  out.totalOperatingCost = stored(additional + planned);
+  return { header: out, items, operations, explosion };
+}
+
+/**
+ * `validate_sales_order` (work_order.py:568): the sales order is confirmed and not on hold or closed, delivers by a delivery note, and
+ * has the item (and the line, when the line is named). A line named without its order brings the order.
+ */
+export async function assertSalesOrderServes(
+  tx: DatabaseConnection,
+  header: Row,
+  itemId: string,
+): Promise<void> {
+  const lineId = text(header.salesOrderLineId);
+  let orderId = text(header.salesOrderId);
+  if (!orderId && !lineId) return;
+  const line = lineId
+    ? await tx.query
+        .selectFrom('salesOrderItems')
+        .select(['id', 'documentId', 'itemCode'])
+        .where('id', '=', lineId)
+        .executeTakeFirst<Row>()
+    : undefined;
+  if (lineId && !line)
+    throw refuse(
+      'ACCOUNTING_MFG_WO_SO_ITEM',
+      'The sales order line does not exist.',
+      'salesOrderLineId',
+    );
+  if (line) {
+    if (orderId && orderId !== String(line.documentId))
+      throw refuse(
+        'ACCOUNTING_MFG_WO_SO_ITEM',
+        'The line is not on this sales order.',
+        'salesOrderLineId',
+      );
+    orderId = String(line.documentId);
+    header.salesOrderId = orderId;
+  }
+  const order = await tx.query
+    .selectFrom('salesOrders')
+    .select(['id', 'status', 'skipDeliveryNote'])
+    .where('id', '=', orderId as string)
+    .executeTakeFirst<Row>();
+  if (
+    !order ||
+    !SALES_ORDER_OPEN.includes(String(order.status)) ||
+    flag(order.skipDeliveryNote)
+  )
+    throw refuse(
+      'ACCOUNTING_MFG_WO_SO_STATE',
+      'The sales order must be confirmed, not on hold or closed, and delivered by a delivery note.',
+      'salesOrderId',
+    );
+  const has = line
+    ? String(line.itemCode) === itemId
+    : Boolean(
+        await tx.query
+          .selectFrom('salesOrderItems')
+          .select(['id'])
+          .where('documentId', '=', orderId as string)
+          .where('itemCode', '=', itemId)
+          .executeTakeFirst<Row>(),
+      );
+  if (!has)
+    throw refuse(
+      'ACCOUNTING_MFG_WO_SO_ITEM',
+      'The item is not on the sales order.',
+      line ? 'salesOrderLineId' : 'salesOrderId',
+    );
+}
+
+/** Header fields whose change moves the rows and the figures. */
+const RECOMPUTE = [
+  'itemId',
+  'bomId',
+  'qty',
+  'skipTransfer',
+  'wipWarehouseId',
+  'fgWarehouseId',
+  'sourceWarehouseId',
+  'transferMaterialAgainst',
+  'additionalOperatingCost',
+  'salesOrderId',
+  'salesOrderLineId',
+];
+
+/** The rules of a work order: what a save fills in and checks. An order past draft is not rewritten (the framework refuses the edit). */
+export function workOrderRules(): DocumentRules {
+  return {
+    beforeCreate: (_context, values) => {
+      values.postingDate ??= today();
+      return Promise.resolve();
+    },
+    lines: async ({ tx }, { before, values, lines, replaceLines }) => {
+      if (before && !lines && !RECOMPUTE.some((name) => name in values)) return;
+      const header: Row = { ...before, ...values };
+      const built = await buildWorkOrder(tx, header);
+      await assertSalesOrderServes(tx, header, String(built.header.itemId));
+      Object.assign(values, built.header, {
+        salesOrderId: text(header.salesOrderId),
+        salesOrderLineId: text(header.salesOrderLineId),
+      });
+      replaceLines('items', built.items);
+      replaceLines('operations', built.operations);
+    },
+  };
+}

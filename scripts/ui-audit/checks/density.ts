@@ -9,7 +9,18 @@ import type { CheckContext, Finding, H } from './helpers.ts';
  */
 export function controlHeights(h: H, ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
-  const allowed = ctx.touch ? [44] : [32, 28, 24];
+  // The compact preset tightens `--spacing` (0.225rem against 0.25rem), so Tailwind's `h-7`, `size-6`... come out at 25.2 and
+  // 21.6px there: the scale 32/28/24 shrinks with it (the same way `bodyFont` takes 13px for 14px). Under touch the compact preset
+  // takes the default scale back (client/styles.css, "pointer: coarse"), so 44px stays 44px.
+  const spacing = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--spacing'),
+  );
+  const scale = spacing > 0 ? (spacing * 16) / 4 : 1;
+  const allowed = ctx.touch
+    ? [44]
+    : scale < 0.99
+      ? [32, 28, 24, 32 * scale, 28 * scale, 24 * scale]
+      : [32, 28, 24];
   const press =
     'button, [role=button], input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, [role=combobox], [data-slot=select-trigger]';
   const seen = new Set<Element>();
@@ -38,6 +49,8 @@ export function controlHeights(h: H, ctx: CheckContext): Finding[] {
       el.closest('[role=cell], td, [data-doc-cell]')
     )
       continue;
+    // A long value that wraps under its label (an address, OptionalRow `wrap`) is as tall as its lines, rule 22: never cut it.
+    if (el.matches('[data-wrap-value]')) continue;
     const r = el.getBoundingClientRect();
     const s = h.style(el);
     const line = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.4;
@@ -55,7 +68,7 @@ export function controlHeights(h: H, ctx: CheckContext): Finding[] {
       h.make(
         'density',
         'controlHeights',
-        `${ctx.touch ? 'Chạm' : 'Chuột'}: điều khiển cao ${Math.round(r.height)}px, phải là ${allowed.join('/')}px`,
+        `${ctx.touch ? 'Chạm' : 'Chuột'}: điều khiển cao ${Math.round(r.height)}px, phải là ${allowed.map((a) => Math.round(a * 10) / 10).join('/')}px`,
         el,
       ),
     );

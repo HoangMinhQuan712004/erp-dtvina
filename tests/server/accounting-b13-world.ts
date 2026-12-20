@@ -13,6 +13,7 @@ import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { withItemCode } from './item-code';
 
@@ -110,6 +111,7 @@ export function world(
   testApp: Parameters<typeof signIn>[0],
 ): Promise<World> {
   built ??= (async () => {
+    await foreignCurrencyOn(app);
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     app.container.resolve(accountingServiceToken).useChartsDirectory(FIXTURES);
     expect(

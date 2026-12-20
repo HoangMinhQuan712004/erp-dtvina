@@ -13,7 +13,7 @@ export function AssetLink({
   const wanted = useMemo(() => [{ type: 'asset', id }], [id]);
   const number = useRecordTexts(wanted).get(`asset:${id}`) ?? '';
   return number ? (
-    <RecordLink to={`/accounting/assets/${encodeURIComponent(id)}`}>
+    <RecordLink to={`/fixed-assets/assets/${encodeURIComponent(id)}`}>
       {number}
     </RecordLink>
   ) : null;

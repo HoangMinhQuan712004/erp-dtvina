@@ -14,6 +14,12 @@ export interface Blocker {
     | 'BUDGETS'
     | 'MANDATORY_DIMENSIONS'
     | 'NO_DEFAULT_ITEM_GROUP'
+    | 'VARIANTS_IN_USE'
+    | 'SERIALS_IN_STOCK'
+    | 'SERIAL_DRAFTS'
+    | 'SERIAL_ITEMS'
+    | 'EXPIRY_LOTS'
+    | 'EXPIRY_ITEMS'
     | 'FOREIGN_ACCOUNTS'
     | 'FOREIGN_ENTRIES'
     | 'FOREIGN_DOCUMENTS';
@@ -76,24 +82,41 @@ export const TONES_OF: Readonly<Record<FeatureKey, Tone>> = {
   fixedAssets: 'violet',
   itemGroup: 'teal',
   purchaseOrdering: 'blue',
+  salesQuotes: 'orange',
+  salesOrdering: 'orange',
   materialRequests: 'blue',
   quotations: 'blue',
   purchaseReturns: 'blue',
   landedCosts: 'blue',
   buyingLists: 'blue',
   foreignCurrency: 'amber',
+  itemBarcodes: 'teal',
+  itemVariants: 'teal',
+  serialNumbers: 'teal',
+  batchExpiry: 'teal',
+  traceability: 'teal',
+  qualityInspection: 'teal',
+  manufacturing: 'amber',
 };
 
 /** The name of a part: a subsystem carries the menu's own, a small item one of the screen's. */
 export function titleKey(key: FeatureKey): string {
   return key === 'itemGroup' ||
     key === 'purchaseOrdering' ||
+    key === 'salesQuotes' ||
+    key === 'salesOrdering' ||
     key === 'materialRequests' ||
     key === 'quotations' ||
     key === 'purchaseReturns' ||
     key === 'landedCosts' ||
     key === 'buyingLists' ||
-    key === 'foreignCurrency'
+    key === 'foreignCurrency' ||
+    key === 'itemBarcodes' ||
+    key === 'itemVariants' ||
+    key === 'serialNumbers' ||
+    key === 'batchExpiry' ||
+    key === 'traceability' ||
+    key === 'qualityInspection'
     ? `features.items.${key}`
     : moduleByKey(key).title;
 }

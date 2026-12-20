@@ -1,4 +1,5 @@
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
+import type { Knex } from 'knex';
 
 /**
  * A new installation keeps foreign currencies on: `202612180600` finds the company row another migration has just made and
@@ -8,8 +9,12 @@ const KEY = 'foreignCurrency';
 
 const migration: MigrationDefinition = defineMigration({
   name: '202612180601_foreign_currency_new_installation',
-  async up({ query }) {
-    const used = await query.selectFrom('user').select(['id']).limit(1).execute();
+  async up({ connection, query }) {
+    // An application without the Authentication plugin (a migration test) has no `user` table, and so no installation to keep.
+    const knex = await connection.client<Knex>();
+    const used = (await knex.schema.hasTable('user'))
+      ? await query.selectFrom('user').select(['id']).limit(1).execute()
+      : [];
     if (used.length) return;
     const rows = await query
       .selectFrom('featureToggles')

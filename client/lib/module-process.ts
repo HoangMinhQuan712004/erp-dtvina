@@ -40,6 +40,8 @@ export interface ProcessNode {
 export interface ProcessLane {
   /** The translation key of the card's title. */
   readonly title: string;
+  /** The title when the step is not offered (a closed part): the card must not name what is not there. */
+  readonly titleWithout?: { readonly node: string; readonly title: string };
   /** Its own colour, when it is not the subsystem's. */
   readonly tone?: Tone;
   readonly nodes: Readonly<Record<string, ProcessNode>>;
@@ -67,8 +69,31 @@ export const MODULE_PROCESSES: Partial<
   Record<ModuleKey, readonly ProcessLane[]>
 > = {
   sales: [
+    // The approved mock's chain (ban-hang-mau.md, trang-chu): Báo giá, Đơn bán hàng, Hoá đơn bán hàng, then the money. The delivery note
+    // stands between the order and the invoice (đợt 2). Each step closes with its own switch (features/manifest.ts).
+    {
+      title: lane('quoteToCash'),
+      nodes: {
+        quotation: at(0, 0, 'salesQuotations'),
+        order: at(1, 0, 'salesOrders'),
+        // The delivery note closes with Kho; without it the order hands over to the invoice (the bridge in `openProcess`).
+        delivery: at(2, 0, 'salesDeliveryNotes'),
+        invoice: at(3, 0, 'salesInvoices'),
+        receive: at(4, 0, 'salesReceipts', step('receive')),
+        receivables: at(4, 1, 'salesAgingReceivable', step('receivables')),
+      },
+      edges: [
+        ['quotation', 'order'],
+        ['order', 'delivery'],
+        ['delivery', 'invoice'],
+        ['invoice', 'receive'],
+        ['invoice', 'receivables'],
+      ],
+    },
     {
       title: lane('subscriptionToCash'),
+      // Subscriptions close with Kế toán: without them the flow starts at the invoice.
+      titleWithout: { node: 'plan', title: lane('invoiceToCash') },
       nodes: {
         plan: at(0, 1, 'accountingSubscriptions'),
         run: at(
@@ -78,7 +103,7 @@ export const MODULE_PROCESSES: Partial<
           step('runSubscriptions'),
         ),
         invoice: at(2, 1, 'salesInvoices'),
-        receive: at(3, 0, 'accountingPaymentEntries', step('receive')),
+        receive: at(3, 0, 'salesReceipts', step('receive')),
         request: at(3, 1, 'accountingPaymentRequests'),
         dunning: at(3, 2, 'accountingDunnings'),
       },
@@ -289,6 +314,7 @@ export function openProcess<T>(
   const open = lanes.flatMap((definition): OpenLane<T>[] => {
     let edges = [...definition.edges];
     const found: OpenStep<T>[] = [];
+    let title = definition.title;
     for (const [id, node] of Object.entries(definition.nodes)) {
       let page: T | undefined;
       for (const name of [node.route].flat()) {
@@ -296,6 +322,8 @@ export function openProcess<T>(
         if (page !== undefined) break;
       }
       if (page === undefined) {
+        if (definition.titleWithout?.node === id)
+          title = definition.titleWithout.title;
         const before = edges.filter(([, to]) => to === id);
         const after = edges.filter(([from]) => from === id);
         edges = edges.filter(([from, to]) => from !== id && to !== id);
@@ -323,7 +351,7 @@ export function openProcess<T>(
     const rows = used(found.map((item) => item.row));
     return [
       {
-        title: definition.title,
+        title,
         tone: definition.tone,
         steps: found
           .map((item) => ({

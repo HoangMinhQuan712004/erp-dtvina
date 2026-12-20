@@ -180,6 +180,9 @@ export function PurchaseCreateDrawer({
     const kept = new URLSearchParams(params);
     kept.delete('order');
     kept.delete('supplier');
+    // Bán hàng: an order made from a quotation, a quotation or an order for a customer.
+    kept.delete('quotation');
+    kept.delete('customer');
     kept.delete('returnType');
     kept.delete('returnOf');
     kept.delete('landedType');
@@ -361,8 +364,7 @@ export function PurchaseCreateDrawer({
             confirm && draft && !sendInBar ? (
               <Button
                 type='button'
-                size='sm'
-                className='pointer-coarse:h-11'
+                className='pointer-coarse:min-h-11'
                 disabled={busy || confirm.disabled}
                 onClick={() => void submit(true)}
               >

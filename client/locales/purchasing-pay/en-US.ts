@@ -181,6 +181,13 @@ export const purchasingPay = {
   },
   supplierPage: {
     contact: 'Contact',
+    docsTitle: 'Made',
+    docs: {
+      purchaseOrder: 'Purchase orders',
+      purchaseReceipt: 'Receipts',
+      purchaseInvoice: 'Purchase invoices',
+      paymentEntry: 'Payments',
+    },
     tabDebts: 'Debts',
     tabGoods: 'Goods bought',
     tabDocuments: 'Documents',

@@ -1,6 +1,7 @@
 /** 采购订单和收货单界面（client/pages/purchasing）。 */
 export const purchasingScreens = {
   item: '物料',
+  unitColumn: '单位',
   supplier: '供应商',
   warehouse: '收货仓库',
   lines: '物料行',
@@ -209,6 +210,7 @@ export const purchasingScreens = {
     onHand: '申请时库存',
     level: '再订货点 {{qty}}',
     from: '调出仓库',
+    state: '状态',
     issueWarehouse: '发料仓库',
     taken: {
       purchase: '已订',
@@ -337,7 +339,6 @@ export const purchasingScreens = {
     none: '暂无',
     full: '已齐',
     late: '逾期 {{count}} 天',
-    notDue: '未到期',
     notAwaited: '不再等待',
     net: '货款',
     total: '合计',
@@ -425,8 +426,6 @@ export const purchasingScreens = {
     rejected: '不合格',
     reason: '原因',
     after: '本次之后',
-    noReject: '无',
-    perUnit: '每{{unit}}',
     surplus: '多 {{qty}} {{unit}}',
     stillShort: '还差 {{qty}} {{unit}}',
     shortage:
@@ -436,6 +435,7 @@ export const purchasingScreens = {
     provisionalFromOrder: '按订单价格，不含税。',
     provisionalNote: '不含税。',
     held: '代管，待退供应商',
+    heldState: '待退回',
     delivery: '送货',
     fromOrderFailed: '无法读取订单行。',
     over: {

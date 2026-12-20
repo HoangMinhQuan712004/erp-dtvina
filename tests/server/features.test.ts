@@ -12,19 +12,27 @@ import type { MigrationContext } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import migration from '../../database/main/migrations/202612162100_feature_toggles.js';
+import enabledMigration from '../../database/main/migrations/202612220140_feature_toggles_enabled.js';
 import grantsMigration from '../../database/main/migrations/202612162400_own_settings_grants.js';
 import { documentRegistryToken } from '../../server/documents/registry.js';
-import { closedBy, isPathClosed } from '../../server/features/closed.js';
+import {
+  closedBy,
+  isPathClosed,
+  storedOff,
+  withRequirements,
+} from '../../server/features/closed.js';
 import {
   CORE_TYPES,
   FEATURES,
   SHARED_TYPES,
+  STARTS_OFF,
 } from '../../server/features/manifest.js';
 import { featuresServiceToken } from '../../server/features/service.js';
 import {
   isSettingGroup,
   settingFields,
 } from '../../server/settings/erp-settings.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   call,
@@ -35,6 +43,7 @@ import {
   step,
   type Row,
   type Session,
+  enableLegacyMethods,
 } from './accounting-fx-world.js';
 
 /** Switching parts off (docs/design/tat-phan-he.md): the ceiling, the toggles and every way in. */
@@ -44,6 +53,9 @@ const test = createAppTest({
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
+});
+test.beforeEach(({ app }) => {
+  enableLegacyMethods(app);
 });
 
 const today = new Intl.DateTimeFormat('en-CA', {
@@ -110,6 +122,11 @@ function world(
   testApp: Parameters<typeof signIn>[0],
 ): Promise<World> {
   built ??= (async () => {
+    // Every key that starts off is on in the world: a part added later that starts off needs no edit here.
+    await foreignCurrencyOn(
+      app,
+      STARTS_OFF.filter((key) => key !== 'foreignCurrency'),
+    );
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     expect(
       (
@@ -169,7 +186,16 @@ test('every registered type is declared, and nothing declared is missing', async
     .map((type) => type.key)
     .sort();
   const declared = [
-    ...FEATURES.flatMap((feature) => [...feature.types]),
+    ...FEATURES.flatMap((feature) => [
+      ...feature.types,
+      // Tài sản's value and depreciation types are declared only in `typesNeeding` (they close with Kế toán).
+      ...Object.keys(feature.typesNeeding ?? {}).filter(
+        (key) =>
+          !FEATURES.some((other) => other.types.includes(key)) &&
+          !(key in SHARED_TYPES) &&
+          !CORE_TYPES.includes(key),
+      ),
+    ]),
     ...Object.keys(SHARED_TYPES),
     ...CORE_TYPES,
   ];
@@ -313,7 +339,7 @@ test('the toggle API: signed out, without the permission, with it, and a stale v
     send({ version: before.version, disabled: ['sales'] }, 'PUT'),
   );
   expect(saved.status).toBe(200);
-  expect(await disabled(w.member)).toEqual(['sales']);
+  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering']);
   const stale = await call(
     keeper,
     '/features/settings',
@@ -381,15 +407,14 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
   expect(saved.status).toBe(200);
   for (const url of byId)
     expect([url, (await call(w.admin, url)).status]).toEqual([url, 404]);
-  expect(await disabled(w.admin)).toEqual([
-    'accounting',
-    'sales',
-    'fixedAssets',
-  ]);
+  // Tài sản stays open without Kế toán (TS0): only its value and depreciation types close with it.
+  expect(await disabled(w.admin)).toEqual(['accounting']);
   // The money catalogs are Mua hàng's too: they stay open with it.
   for (const url of [
     `/documents/modeOfPayment/records/${w.journal}`,
     '/documents/paymentEntry/records',
+    // Bán hàng no longer needs Kế toán.
+    '/documents/salesInvoice/records',
   ])
     expect([url, (await call(w.admin, url)).status]).toEqual([url, 200]);
 
@@ -400,10 +425,8 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
     `/documents/account/records/${counter}`,
     '/documents/journalEntry/records',
     '/documents/journalEntry/records/x/page',
-    '/documents/salesInvoice/records',
     '/numbering/types/journalEntry',
     '/stock/reports/comparison',
-    '/settings/selling',
   ])
     for (const session of [w.admin, w.member])
       expect([url, (await call(session, url)).status]).toEqual([url, 404]);
@@ -413,7 +436,6 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
     '/accounting/%72eports/aging',
     '/documents/%61ccount/records',
     `/documents/journal%45ntry/records`,
-    '/settings/s%65lling',
   ]) {
     const answer = await call(w.admin, url);
     expect([url, answer.status, answer.body.error?.reason]).toEqual([
@@ -446,7 +468,8 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
   );
   expect(keys).toContain('stockEntry');
   expect(keys).not.toContain('account');
-  expect(keys).not.toContain('salesInvoice');
+  expect(keys).toContain('salesInvoice');
+  expect(keys).not.toContain('journalEntry');
   const search = await call(w.admin, `/search?q=${mark}`);
   expect(JSON.stringify(search.body)).not.toContain('costCenter');
   const excel = await call(w.admin, '/excel/types');
@@ -520,15 +543,12 @@ test('accounting off: nobody reaches it, by path, by id or by picker; stock vouc
   ).toBe(1);
   expect(
     after.items.find((i) => i.key === 'accounting')!.turnsBackOnWith,
-  ).toEqual(['sales', 'fixedAssets']);
+  ).toEqual([]);
 
-  // Back on, keeping one of the two off.
-  const back = await save(w.admin, {
-    disabled: [],
-    alsoEnable: ['sales'],
-  });
+  // Back on (Bán hàng and Tài sản were never switched off with Kế toán).
+  const back = await save(w.admin, { disabled: [] });
   expect(back.status).toBe(200);
-  expect(await disabled(w.admin)).toEqual(['fixedAssets']);
+  expect(await disabled(w.admin)).toEqual([]);
   expect(
     (await call(w.admin, `/documents/account/records/${counter}`)).status,
   ).toBe(200);
@@ -601,6 +621,7 @@ test('stock and system settings have their own permission, and the old one still
     'enableItemWiseInventoryAccount',
     'framework',
     'inventoryAccountingMethod',
+    'valuationPeriodKind',
   ]);
   const change = (body: Row) =>
     call(keeper, '/accounting/company', send(body, 'PUT'));
@@ -837,18 +858,21 @@ test('notices about a part switched off leave the list, the unread number and th
   const run = (type: string) =>
     `/inbox?kind=approval&approvalItem=${encodeURIComponent(`run:${type}:r:1`)}`;
   const gone = [
-    '/records/salesInvoice/x?comment=1',
+    '/records/journalEntry/x?comment=1',
     '/accounting/journal-entries/x',
-    `/excel/tasks/${await task('customer')}`,
+    `/excel/tasks/${await task('account')}`,
     `/excel/tasks/${await task('@report')}`,
     '/settings/notifications/types/erp2.accounting.dunning',
-    run('salesInvoice'),
+    run('journalEntry'),
   ];
   const kept = [
     '/records/stockEntry/x',
     // Mua hàng works without Kế toán: its notices stay.
     '/records/purchaseInvoice/x',
     '/purchasing/invoices/x',
+    // Bán hàng works without Kế toán too.
+    '/records/salesInvoice/x?comment=1',
+    run('salesInvoice'),
     `/excel/tasks/${await task('item')}`,
     '/me/api-keys',
     run('stockEntry'),
@@ -909,7 +933,7 @@ test('notices about a part switched off leave the list, the unread number and th
   expect(next.body.data).toMatchObject(
     [...kept]
       .reverse()
-      .slice(3)
+      .slice(3, 6)
       .map((body) => ({ body })),
   );
   // Mua hàng off takes its own notices away as well.
@@ -1044,9 +1068,10 @@ test('a second process sees the toggle, and the project ceiling closes from the 
       lockedByCeiling: true,
       offBecause: 'ceiling',
     });
+    // Bán hàng no longer needs Kế toán: it stays on under the ceiling.
     expect(view.data.items.find((i) => i.key === 'sales')).toMatchObject({
-      lockedByCeiling: true,
-      offBecause: 'requirement',
+      lockedByCeiling: false,
+      offBecause: null,
     });
   } finally {
     await capped.close();
@@ -1113,15 +1138,100 @@ test('foreign currencies off: currency fields and paths close, and foreign books
     .execute();
 });
 
+test('a key that starts off is closed with no row, opens by `enabled`, and goes back', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const rows = async () =>
+    (
+      await connectionOf(app)
+        .query.selectFrom('featureToggles')
+        .selectAll()
+        .execute<Row>()
+    )[0];
+  const item = async () =>
+    (await state(w.admin)).items.find((one) => one.key === 'foreignCurrency')!;
+  // No row at all: nothing is switched off, and what starts off is off.
+  await connectionOf(app)
+    .query.deleteFrom('featureToggles')
+    .where('id', '=', 'main')
+    .execute();
+  expect(await disabled(w.member)).toEqual([...STARTS_OFF]);
+  expect(await item()).toMatchObject({ enabled: false, offBecause: 'toggle' });
+  expect(
+    (await call(w.admin, '/accounting/reports/foreignBooks?kind=party')).status,
+  ).toBe(404);
+
+  // Switched on: it is in `enabled`, and in no list of what is off.
+  expect((await save(w.admin, { disabled: [] })).status).toBe(200);
+  expect(await disabled(w.member)).toEqual([]);
+  expect(JSON.parse(String((await rows())!.enabled))).toEqual([
+    ...STARTS_OFF,
+  ]);
+  expect(JSON.parse(String((await rows())!.disabled))).toEqual([]);
+
+  // Another part switched off leaves it on: it is not one of the keys the screen sends as off.
+  expect((await save(w.admin, { disabled: ['sales'] })).status).toBe(200);
+  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering']);
+  expect(await item()).toMatchObject({ enabled: true });
+
+  // Back off: out of `enabled`, and never written to `disabled`.
+  expect(
+    (await save(w.admin, { disabled: ['sales', 'foreignCurrency'] })).status,
+  ).toBe(200);
+  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering', 'foreignCurrency']);
+  expect(JSON.parse(String((await rows())!.enabled))).toEqual(
+    STARTS_OFF.filter((key) => key !== 'foreignCurrency'),
+  );
+  expect(JSON.parse(String((await rows())!.disabled))).toEqual(['sales']);
+  // Saving the same state again is not a change: the version stays.
+  const version = (await state(w.admin)).version;
+  expect(
+    (await save(w.admin, { disabled: ['sales', 'foreignCurrency'] })).status,
+  ).toBe(200);
+  expect((await state(w.admin)).version).toBe(version);
+  await allOn(w.admin);
+});
+
+test('starting off, with a made-up key: off without `enabled`, on with it, and what needs it follows', () => {
+  const fake = 'madeUp' as never;
+  const child = 'madeUpChild' as never;
+  expect(storedOff(['stock'], [], [fake])).toEqual(['stock', fake]);
+  expect(storedOff(['stock'], [fake], [fake])).toEqual(['stock']);
+  // A key that does not start off is not closed by an empty `enabled`.
+  expect(storedOff([], [], [])).toEqual([]);
+  const features = [
+    { key: fake, needs: [] as never[] },
+    { key: child, needs: [fake] },
+  ];
+  expect(withRequirements(storedOff([], [], [fake]), features)).toEqual([
+    fake,
+    child,
+  ]);
+  expect(withRequirements(storedOff([], [fake], [fake]), features)).toEqual([]);
+  // The real manifest: `blockers` still refuse switching it off again, so it opens only through `enabled`.
+  expect(closedBy(storedOff([], [])).has('foreignCurrency')).toBe(true);
+  expect(
+    closedBy(storedOff([], ['foreignCurrency'])).has('foreignCurrency'),
+  ).toBe(false);
+});
+
 test('the migration runs down and up', async ({ app, database }) => {
   const context = {
     builder: database.builder(),
+    connection: connectionOf(app),
+    query: connectionOf(app).query,
   } as unknown as MigrationContext;
+  // The column of "mặc định tắt" goes first and comes last: the table is made again between.
+  await enabledMigration.down(context);
   await migration.down(context);
   await migration.up(context);
+  await enabledMigration.up(context);
   const rows = await connectionOf(app)
     .query.selectFrom('featureToggles')
     .selectAll()
-    .execute();
-  expect(rows).toEqual([]);
+    .execute<Row>();
+  // Nothing is off by hand; a running installation keeps the key that starts off switched on, as it was.
+  for (const row of rows) expect(JSON.parse(String(row.disabled))).toEqual([]);
 });

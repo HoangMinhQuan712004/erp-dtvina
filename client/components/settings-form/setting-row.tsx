@@ -257,7 +257,7 @@ export function SwitchSettingRow({
 export interface SettingChoice<V extends string> {
   readonly value: V;
   readonly label: string;
-  readonly description?: string;
+  readonly description?: ReactNode;
 }
 
 /**
@@ -278,11 +278,14 @@ export function ChoiceSettingRow<V extends string>({
   previous,
   error,
   explain,
+  note,
 }: {
   readonly id?: string;
   readonly controlId: string;
   readonly label: string;
   readonly hint?: ReactNode;
+  /** A line under the choices (what the choice means for this company's figures). */
+  readonly note?: ReactNode;
   readonly value: V;
   /** A reader sees the chosen option as text. */
   readonly readOnly?: boolean;
@@ -303,6 +306,7 @@ export function ChoiceSettingRow<V extends string>({
       {...(previous !== undefined ? { previous } : {})}
       {...(error !== undefined ? { error } : {})}
       {...(explain ? { explain } : {})}
+      {...(note ? { note } : {})}
       control={
         readOnly === true ? (
           <ReadOnlyValue>
@@ -323,7 +327,7 @@ export function ChoiceSettingRow<V extends string>({
                 <label
                   key={choice.value}
                   htmlFor={itemId}
-                  className='flex cursor-pointer items-start gap-2.5 rounded-lg p-1.5 hover:bg-muted pointer-coarse:min-h-11'
+                  className='flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 hover:bg-muted has-[[aria-checked=true]]:border-primary pointer-coarse:min-h-11'
                 >
                   <RadioGroupItem
                     id={itemId}

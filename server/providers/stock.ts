@@ -22,6 +22,11 @@ import {
   STOCK_RECONCILIATION,
 } from '../stock/documents.js';
 import { stockEntryTypeRules } from '../stock/entry-types.js';
+import { INSPECTED_KEYS, QUALITY_INSPECTION, qualityInspectionType } from '../stock/quality-documents.js';
+import { assertInspected } from '../stock/quality-gate.js';
+import { qualityInspectionRules, qualityStep } from '../stock/quality-rules.js';
+import { serialNoRules } from '../stock/serial-rules.js';
+import { itemAttributeRules } from '../stock/variants.js';
 import {
   afterEntryStep,
   assertNoReceipts,
@@ -214,8 +219,23 @@ export default class StockProvider extends ServiceProvider<Application> {
     for (const type of stockVoucherTypes())
       this.releases.push(registry.add(type));
     this.releases.push(registry.add(stockPeriodClosingType()));
+    // K57c: the quality inspection (closed with the `qualityInspection` switch) and the gate that holds a purchase receipt, a purchase
+    // invoice that moves stock and a stock entry until their rows are inspected (quality-gate.ts). The gate is open while the switch is off.
+    this.releases.push(registry.add(qualityInspectionType(qualityStep)));
+    const gate = (type: string) => async (_caller: unknown, step: { readonly id: string }) => {
+      const db = this.database();
+      if ((await purchasingDeps(container).closed(db)).has('qualityInspection')) return;
+      await assertInspected(db, type, step.id);
+    };
+    for (const type of INSPECTED_KEYS)
+      this.releases.push(documents.useBeforeApproval(type, gate(type)), documents.useBeforeFlowApproval(type, gate(type)));
     this.releases.push(
+      documents.useRules(QUALITY_INSPECTION, qualityInspectionRules()),
       documents.useRules(STOCK_ENTRY_TYPE, stockEntryTypeRules()),
+      // K57a: the attributes of item variants (a catalog of the stock part).
+      documents.useRules('itemAttribute', itemAttributeRules()),
+      // K57b: the serial numbers are made by the vouchers (the list reads them).
+      documents.useRules('serialNo', serialNoRules()),
       documents.useRules(
         STOCK_ENTRY,
         stockEntryRules(() => this.database()),

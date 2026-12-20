@@ -1,4 +1,5 @@
 import { DimensionColumnText } from './dimension-cell.js';
+import { useReportsBase } from './reports-base.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
@@ -259,10 +260,10 @@ function GroupToggle({
           : 'accountingReports.group.collapse',
         { name: item.label },
       )}
-      className='-my-1 flex min-h-8 w-full items-center gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:items-start pointer-coarse:py-1'
+      className='-my-1 flex min-h-8 w-full items-center gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:py-1'
       onClick={() => onToggle(item.key)}
     >
-      <Icon aria-hidden className='size-4 shrink-0 text-muted-foreground pointer-coarse:mt-1' />
+      <Icon aria-hidden className='size-4 shrink-0 text-muted-foreground' />
       <GroupLabel item={item} />
       {item.collapsed ? (
         <span className='ml-auto text-xs font-normal text-muted-foreground'>
@@ -326,6 +327,7 @@ const layoutOf = (width: number): Layout =>
   width === 0 || width >= 1200 ? 'wide' : width >= 880 ? 'mid' : 'narrow';
 
 export function LedgerResult(props: LedgerViewProps): ReactElement {
+  const sellerReports = useReportsBase() === 'sales';
   const { view, kind, sort, onSort, onToggle, paging } = props;
   const { t } = useTranslation();
   const format = useReportFormat();
@@ -847,6 +849,7 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
           onSortingChange={onSortingChange}
           sortableColumns={allowed}
           getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
+          noPhoneSort={sellerReports}
           topLines={top}
           groups={groups}
           renderCard={renderCard}

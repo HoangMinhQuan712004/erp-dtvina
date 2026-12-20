@@ -23,7 +23,23 @@ import {
   SETUP_STEPS,
   SETUP_VALUATION_METHODS,
   SetupService,
+  type UnattendedBooks,
 } from '../accounting/setup.js';
+import {
+  SETUP_KEYS,
+  SETUP_PARTS,
+  SetupApply,
+  SetupApplyError,
+  booksOn,
+  type SetupInput,
+} from '../company-type/apply.js';
+import { INDUSTRIES, REVENUE_BANDS } from '../company-type/presets.js';
+import type { RevenueBand } from '../company-type/presets.js';
+import {
+  CompanyTypeError,
+  companyTypeServiceToken,
+} from '../company-type/service.js';
+import { featuresServiceToken } from '../features/service.js';
 import { documentServiceToken } from '../documents/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { ensureFiscalYearFor } from '../accounting/fiscal-year.js';
@@ -38,6 +54,11 @@ import {
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
 import { callerOf, translate } from './documents.js';
+import {
+  receiptCall,
+  replayReceipt,
+  runReceipt,
+} from '../shared/operation-receipt.js';
 
 const BASE = '/erp/setup';
 const tags = ['Settings'];
@@ -58,7 +79,51 @@ const Declaration = z
   })
   .strict();
 
+const Industry = z.enum(INDUSTRIES);
+/**
+ * The setup of Loại công ty (docs/design/loai-cong-ty-plan.md, đợt 6): the answers of the three steps. The server works the type
+ * out of the answers itself (`resolveScale`); the screen's own reading of them is never trusted.
+ */
+const Apply = z
+  .object({
+    companyName: z.string().max(255),
+    taxId: z.string().max(32).nullable().optional(),
+    address: z.string().max(500).nullable().optional(),
+    fiscalYearStart: z.string().max(10),
+    industries: z.array(Industry).min(1).max(4),
+    primaryIndustry: Industry.nullable(),
+    employeesBand: z.enum(['upTo10', 'over10']).nullable(),
+    revenueBand: z
+      .enum(REVENUE_BANDS as [RevenueBand, ...RevenueBand[]])
+      .nullable(),
+    capitalOver3: z.boolean().nullable(),
+    selfBooked: z.boolean().nullable(),
+    incomeTaxBasis: z.enum(['profit', 'revenue']).nullable(),
+    regime: z.enum(['tt133', 'tt99']).nullable(),
+    valuationMethod: z.enum(SETUP_VALUATION_METHODS).nullable(),
+    valuationPeriodKind: z.enum(['month', 'quarter', 'year']).nullable(),
+    vatMethod: z.enum(['deduction', 'direct']),
+    enable: z.array(z.enum(SETUP_KEYS as [string, ...string[]])).max(20),
+  })
+  .strict();
+/** "Nạp tiếp": carries on with the setup stored by the first request. */
+const Resume = z.object({ resume: z.literal(true) }).strict();
+
+const Progress = z.object({
+  state: z.enum(['none', 'pending', 'applied']),
+  busy: z.boolean(),
+  regime: z.string().nullable(),
+  parts: z.array(
+    z.object({
+      key: z.enum(SETUP_PARTS),
+      state: z.enum(['done', 'waiting', 'failed']),
+      error: z.object({ code: z.string(), message: z.string() }).optional(),
+    }),
+  ),
+});
+
 const Status = z.object({
+  setup: Progress,
   declared: z.boolean(),
   company: z.object({ name: z.string(), taxId: z.string().nullable() }),
   chart: z.object({ loaded: z.boolean(), key: z.string().nullable() }),
@@ -84,6 +149,12 @@ const Status = z.object({
 const GuideState = z.object({ state: z.enum(['open', 'later']) }).strict();
 const SkippedStep = z.object({ step: z.enum(SETUP_STEPS) }).strict();
 
+const toInput = (body: z.infer<typeof Apply>): SetupInput => ({
+  ...body,
+  taxId: body.taxId ?? null,
+  address: body.address ?? null,
+});
+
 /**
  * `/api/erp/setup`: the first setup of an installation, shown on the home page (server/accounting/setup.ts). Reading it
  * needs `accounting.settings` read, declaring, putting the setup off
@@ -95,46 +166,93 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
     const router = new Hono();
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
-    const setup = (): SetupService =>
+    const connection = () =>
+      app.container.resolve(databaseManagerToken).connection();
+    /** What the books keep underneath while Kế toán is off, for the chart of this regime. */
+    const unattendedBooks = (regime: 'tt99' | 'tt133'): UnattendedBooks => ({
+      chart: FRAMEWORK_CHART_KEY[regime],
+      openYear: async (day) => {
+        const type = app.container.resolve(documentRegistryToken).get('fiscalYear');
+        if (type) await ensureFiscalYearFor(connection(), type, day);
+      },
+      stockDefaults: async () => {
+        await connection()
+          .query.updateTable('companies')
+          .set({ enableItemWiseInventoryAccount: true })
+          .where('id', '=', 'main')
+          .execute();
+        // Only where nobody chose one on Thiết lập kho.
+        const chosen = await connection()
+          .query.selectFrom('stockSettings')
+          .select(['valuationMethod'])
+          .where('id', '=', 'main')
+          .executeTakeFirst<{ valuationMethod: string | null }>();
+        if (!chosen?.valuationMethod)
+          await writeDefaultMethod(connection(), 'Moving Average');
+        app.container.resolve(postingServiceToken).forget();
+      },
+    });
+    /**
+     * The regime of the books kept underneath: the company's type, once it has one (the setup of Loại công ty); the project's
+     * configuration is only the value that stands before that (docs/design/loai-cong-ty-plan.md, section 2, row 7).
+     */
+    const regimeOf = async (): Promise<'tt99' | 'tt133'> => {
+      const stored = (await app.container.resolve(companyTypeServiceToken).read())
+        .type?.regime;
+      if (stored) return stored === 'tt99' ? 'tt99' : 'tt133';
+      return app.config.get<FeaturesConfig>('features')?.accountingRegime ===
+        'TT99'
+        ? 'tt99'
+        : 'tt133';
+    };
+    const newSetup = (
+      unattended: () => Promise<UnattendedBooks | undefined>,
+    ): SetupService =>
       new SetupService({
-        connection: () =>
-          app.container.resolve(databaseManagerToken).connection(),
+        connection,
         accounting: app.container.resolve(accountingServiceToken),
         documents: app.container.resolve(documentServiceToken),
         forget: () => app.container.resolve(postingServiceToken).forget(),
-        unattended: async () => {
-          if (!(await booksOff(app))) return undefined;
-          const connection = () =>
-            app.container.resolve(databaseManagerToken).connection();
-          const regime =
-            app.config.get<FeaturesConfig>('features')?.accountingRegime;
-          return {
-            chart: FRAMEWORK_CHART_KEY[regime === 'TT99' ? 'tt99' : 'tt133'],
-            openYear: async (day) => {
-              const type = app.container
-                .resolve(documentRegistryToken)
-                .get('fiscalYear');
-              if (type) await ensureFiscalYearFor(connection(), type, day);
-            },
-            stockDefaults: async () => {
-              await connection()
-                .query.updateTable('companies')
-                .set({ enableItemWiseInventoryAccount: true })
-                .where('id', '=', 'main')
-                .execute();
-              // Only where nobody chose one on Thiết lập kho.
-              const chosen = await connection()
-                .query.selectFrom('stockSettings')
-                .select(['valuationMethod'])
-                .where('id', '=', 'main')
-                .executeTakeFirst<{ valuationMethod: string | null }>();
-              if (!chosen?.valuationMethod)
-                await writeDefaultMethod(connection(), 'Moving Average');
-              app.container.resolve(postingServiceToken).forget();
-            },
-          };
-        },
+        unattended,
       });
+    const setup = (): SetupService =>
+      newSetup(async () =>
+        (await booksOff(app)) ? unattendedBooks(await regimeOf()) : undefined,
+      );
+    const applier = (): SetupApply =>
+      new SetupApply({
+        database: app.container.resolve(databaseManagerToken),
+        types: app.container.resolve(companyTypeServiceToken),
+        features: () => app.container.resolve(featuresServiceToken),
+        accounting: () => app.container.resolve(accountingServiceToken),
+        // Kế toán is one of the parts the plan decides, so whether it is off comes from the plan, not from what the toggles say
+        // at the moment (they are written by this very request).
+        setup: ({ unattended, regime }) =>
+          newSetup(() =>
+            Promise.resolve(
+              unattended
+                ? unattendedBooks(regime === 'tt99' ? 'tt99' : 'tt133')
+                : undefined,
+            ),
+          ),
+        forget: () => app.container.resolve(postingServiceToken).forget(),
+      });
+    /** The status with the progress of the setup of Loại công ty beside it. */
+    const withProgress = async (apply: SetupApply) => {
+      const plan = await apply.storedPlan();
+      const progress = await apply.progress();
+      // Right after the toggles were written the memoised reading of them is old: the plan says whether the books are on.
+      const status = plan
+        ? await newSetup(() =>
+            Promise.resolve(
+              booksOn(plan) ? undefined : unattendedBooks(
+                progress.regime === 'tt99' ? 'tt99' : 'tt133',
+              ),
+            ),
+          ).status()
+        : await setup().status();
+      return { ...status, setup: progress };
+    };
 
     const allowed = (action: 'read' | 'update') =>
       createMiddleware(async (context, next) => {
@@ -171,7 +289,8 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
         operationId: 'getErpSetup',
         responses: { '200': dataResponse(Status), ...errors },
       }),
-      async (context) => context.json({ data: await setup().status() }),
+      async (context) =>
+        context.json({ data: await withProgress(applier()) }),
     );
 
     router.post(
@@ -182,21 +301,56 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
         summary:
           'Declare the company, the accounting regime and the first fiscal year',
         description:
-          'Saves the company name, tax code and, when given, the VAT method (`vatMethod`) and the default method of valuation (`valuationMethod`, ignored once stock has moved), loads the chart of accounts (`vn_tt99_2025` or `vn_tt133_2016`) and makes a twelve month fiscal year from `fiscalYearStart`. What already exists is left as it is, so a request that failed half way can be sent again. Circular 99 needs a start on or after 2026-01-01 (400 `ACCOUNTING_SETUP_TT99_START`). Needs `accounting.settings` update, and create on the fiscal years.' +
+          'Two bodies. (1) The declaration: saves the company name, tax code and, when given, the VAT method (`vatMethod`) and the default method of valuation (`valuationMethod`, ignored once stock has moved), loads the chart of accounts (`vn_tt99_2025` or `vn_tt133_2016`) and makes a twelve month fiscal year from `fiscalYearStart`. What already exists is left as it is, so a request that failed half way can be sent again. Circular 99 needs a start on or after 2026-01-01 (400 `ACCOUNTING_SETUP_TT99_START`). (2) The setup of Loại công ty (a body with `industries`, or `{ "resume": true }`): the answers of the three steps; the server works the company type out of them, then applies the parts one by one (`declare`, `features`, `masters`, `choices`, `location`), each in a transaction of its own, and answers the status with `setup.parts`: what is done, waiting, or failed with its reason. A part that fails stops the rest and the answer is still 200; sending the body again, or `{ "resume": true }`, does only the parts not done. Answers sent after a part is done are not read: the stored setup goes on. A second request while one is applying answers `setup.busy` and applies nothing. Needs `accounting.settings` update (`erp.systemSettings` with Kế toán off), and create on the fiscal years.' +
           RECEIPT_NOTE,
         operationId: 'declareErpSetup',
         responses: { '200': dataResponse(Status), ...errors },
       }),
-      apiValidator('json', Declaration),
+      apiValidator('json', z.union([Apply, Resume, Declaration])),
       async (context) => {
         const caller = callerOf(context);
         const receipt = operationReceipt(context, app.appName, caller.userId);
-        const input = context.req.valid('json');
-        const status = await translate(() =>
-          setup().declare(caller, input, receipt),
+        const body = context.req.valid('json');
+        if (!('resume' in body) && !('industries' in body)) {
+          const status = await translate(() =>
+            setup().declare(caller, body, receipt),
+          );
+          markReplayed(context, receipt);
+          return context.json({
+            data: { ...status, setup: await applier().progress() },
+          });
+        }
+        const call = receiptCall(receipt, { operation: 'setup.apply', input: body });
+        const prior = await replayReceipt<Awaited<ReturnType<typeof withProgress>>>(
+          connection(),
+          call,
         );
-        markReplayed(context, receipt);
-        return context.json({ data: status });
+        if (prior) {
+          markReplayed(context, receipt);
+          return context.json({ data: prior.data });
+        }
+        const apply = applier();
+        try {
+          const progress = await translate(() =>
+            apply.run(caller, 'resume' in body ? null : toInput(body)),
+          );
+          const data = await withProgress(apply);
+          // Only a setup that is over is kept under the key: a failed one is sent again to go on.
+          if (progress.state === 'applied')
+            await runReceipt(connection(), call, () => Promise.resolve(data));
+          return context.json({ data });
+        } catch (error) {
+          if (error instanceof SetupApplyError || error instanceof CompanyTypeError)
+            throw new ApiError({
+              status:
+                error.code === 'COMPANY_TYPE_STALE' ? 'ABORTED' : 'INVALID_ARGUMENT',
+              reason: error.code,
+              domain: 'companyType',
+              message: error.message,
+              ...(error.details ? { metadata: error.details } : {}),
+            });
+          throw error;
+        }
       },
     );
 

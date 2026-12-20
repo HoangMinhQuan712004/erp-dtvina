@@ -78,6 +78,10 @@ export const print = {
     rfqNeededBy: 'Goods needed by',
     rfqDeliverTo: 'Deliver to',
     rfqSigner: 'Requested by',
+    quotationTitle: 'QUOTATION',
+    quotationValidTill: 'Valid until',
+    quotationSigner: 'Quoted by',
+    discount: 'Discount',
   },
   dialog: {
     titleFor: 'Print {{name}}',
@@ -202,6 +206,8 @@ export const print = {
     RUN_NOT_READY: 'The print is not ready yet.',
     REPORT_TOO_LARGE:
       'The report is too large to print at once; it now runs in the background.',
+    PRICE_GROUP_REQUIRED:
+      'You cannot see prices, so only the template without amounts can be printed.',
   },
   permissions: {
     section: 'Print templates',

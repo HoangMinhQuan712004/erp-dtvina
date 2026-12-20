@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trả nguyên liệu thừa</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="../ban-hang/ban.css" />
+    <link rel="stylesheet" href="sx.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="../ban-hang/ban-icons.js"></script>
+    <script src="sx-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="sx.js"></script>
+  </head>
+  <body>
+    <script>
+      // Cân trả phần thừa trên điện thoại (san-xuat-ui.md 4.2). Mở từ lệnh Hoàn thành, nút "Trả nguyên liệu".
+      // Một ô nhập duy nhất mỗi dòng: Số lượng trả (điền sẵn bằng số thừa theo sổ). Dòng "Thực dùng" tự tính, chỉ để xem.
+      const { I, chip, qty, page } = K;
+      const { n, IT, WH } = SX;
+
+      // dòng còn thừa của LSX-2026-00045 (màng BOPP dùng hết nên không có)
+      const ROWS = [
+        { k: 'giay', xuat: 1320, dung: 1300 },
+        { k: 'muc', xuat: 20, dung: 12 },
+        { k: 'keo', xuat: 4, dung: 3.6 },
+      ];
+      function card(r, tra, st) {
+        const u = IT[r.k].u, thua = r.xuat - r.dung, err = st === 'err';
+        const used = r.xuat - tra, diff = used - r.dung;
+        return `<div class="rt ${err ? 'err' : ''}"><div class="nm">${IT[r.k].n}</div>
+          <div class="bk"><span>Đã xuất <b>${n(r.xuat)} ${u}</b></span><span>đã dùng <b>${n(r.dung)} ${u}</b></span><span>thừa <b>${n(thua)} ${u}</b></span></div>
+          <div class="bq"><div><label>Số lượng trả</label><div class="in r ${err ? 'err' : st === 'focus' ? 'focus' : ''}">${n(tra)}</div></div><div class="uc">${u}</div>
+            ${err ? `<div class="hint err"><b>Tối đa ${n(thua)} ${u}</b>: kho xưởng chỉ còn ${n(thua)} ${u} theo sổ. Cân lại rồi sửa.</div>` : ''}</div>
+          ${err ? '' : `<div class="used"><span class="mut">Thực dùng = đã xuất trừ số trả</span><b class="nw">${n(used)}&nbsp;${u}${diff > 0.0001 ? ` <span class="mut">hơn sổ&nbsp;${n(diff)}</span>` : ''}</b></div>`}
+          ${diff > 0.0001 && !err ? `<div class="t13 mut">${n(diff)} ${u} chênh vẫn ghi ở ${WH.XU} trên sổ kho; kiểm kê kho xưởng sẽ điều chỉnh.</div>` : ''}</div>`;
+      }
+      function form(mode) {
+        const muc = mode === 'so-le' ? 7.6 : mode === 'vuot-tran' ? 8.6 : 8;
+        const st = mode === 'vuot-tran' ? 'err' : 'focus';
+        return `<div class="shop"><div class="ph"><button class="ib bd">${I('chevron-left', 's14')}</button><div style="flex:1;min-width:0"><div class="mut t12">LSX-2026-00045 ${chip('ok', 'Hoàn thành')}</div><h1>Trả nguyên liệu thừa</h1></div></div>
+          <div class="t13 mut" style="margin-top:8px">${IT.hqt.n}. Từ ${WH.XU} về ${WH.NL}. Cân phần còn lại của từng thứ rồi gõ số trả.</div>
+          ${mode === 'vuot-tran' ? `<div class="note err" style="margin-top:12px">${I('circle-alert')}<div class="nb"><span class="nt">Sửa 1 dòng trước khi trả:</span> mực trả 8,6 kg, quá 8 kg còn ở kho xưởng.</div></div>` : ''}
+          <div class="jcs">${card(ROWS[0], 20)}${card(ROWS[1], muc, st)}${card(ROWS[2], 0.4)}</div>
+          <div class="fbar"><button class="btn pri" ${mode === 'vuot-tran' ? 'disabled' : ''}>${I('rotate-ccw')}Trả vào kho, 3 dòng</button></div></div>`;
+      }
+      function xong() {
+        const rows = [['giay', 20], ['muc', 8], ['keo', 0.4]];
+        return `<div class="shop"><div class="okbox"><div class="ic">${I('circle-check')}</div><div class="t16 b6">Đã trả vào ${WH.NL}</div><div class="mut">Phiếu <a class="link">XNL-2026-00066</a> lúc 10:05, Lê Văn Tài</div></div>
+          <div class="logs" style="margin-top:12px">${rows.map(([k, q]) => `<div class="lg"><span>${IT[k].n}</span><span class="q">${n(q)} ${IT[k].u}</span><span class="w">Thực dùng ${n(ROWS.find((r) => r.k === k).xuat - q)} ${IT[k].u}</span><span></span></div>`).join('')}</div>
+          <div class="fbar"><button class="btn sec">Về danh sách</button><button class="btn pri">${I('factory')}Mở lệnh</button></div></div>`;
+      }
+      page({
+        states: [['binh-thuong', 'Bình thường'], ['so-le', 'Số lẻ, cân ít hơn sổ'], ['vuot-tran', 'Trả vượt trần (lỗi)'], ['xong', 'Đã trả, xác nhận có số']],
+        render: (s) => SX.shell({ active: 'lenh', crumb: ['Sản xuất', 'Lệnh sản xuất', 'Trả nguyên liệu'], body: s === 'xong' ? xong() : form(s), who: 'LT' }),
+      });
+    </script>
+  </body>
+</html>

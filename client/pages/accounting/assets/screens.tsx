@@ -1,3 +1,5 @@
+import type { RecordPageContextValue } from '#components/record-page/context';
+
 import { changesOf, createBody } from '../../catalogs/form-model.js';
 import { knownDimensionFieldnames } from '../dimensions/use-dimensions.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
@@ -105,13 +107,18 @@ export const ASSET_SCREEN: ScreenConfig = {
     written(changesOf(description, base, draft), writtenCells(), ASSET_TABLES),
   stateActions: (page) => <AssetActions page={page} />,
   extraTabs: (context) => [
-    {
-      value: 'schedule',
-      label: context.t('accounting.assetScreen.scheduleTab'),
-      content: (page) => (
-        <ScheduleTab page={page} canEdit={context.mayEdit(page)} />
-      ),
-    },
+    // The depreciation schedule is the books' (docs/design/tai-san-khong-ke-toan.md, 4.2): no tab while Kế toán is off.
+    ...(context.booksOff
+      ? []
+      : [
+          {
+            value: 'schedule',
+            label: context.t('accounting.assetScreen.scheduleTab'),
+            content: (page: RecordPageContextValue) => (
+              <ScheduleTab page={page} canEdit={context.mayEdit(page)} />
+            ),
+          },
+        ]),
     {
       value: 'movements',
       label: context.t('accounting.assetScreen.movementsTab'),

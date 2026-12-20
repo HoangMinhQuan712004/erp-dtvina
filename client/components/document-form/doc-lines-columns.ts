@@ -60,7 +60,8 @@ export function arrangeLineColumns(
   saved: TableSettings | null | undefined,
 ): LineColumnView {
   const declared = columns.map((column) => column.key);
-  const resolved = resolveColumns(declared, saved);
+  const defaultHidden = columns.filter((column) => column.defaultHidden).map((column) => column.key);
+  const resolved = resolveColumns(declared, saved, defaultHidden);
   const byKey = new Map(columns.map((column) => [column.key, column]));
   const ordered = resolved.order.flatMap((key) => {
     const column = byKey.get(key);
@@ -100,5 +101,6 @@ export function lineSettingsOf(
       hidden: next.hidden,
       pinned: next.pinned,
     },
+    columns.filter((column) => column.defaultHidden).map((column) => column.key),
   );
 }

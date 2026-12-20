@@ -133,6 +133,15 @@ export const PURCHASE_PLACES: Readonly<
     ['billDate', 'f'],
     ['currency', 'f'],
     ['conversionRate', 'f'],
+    // The buying list (`purchasing-buying-list.md`): its kind, the seller of the day, the place and the two signers.
+    ['purchaseKind', 'f'],
+    ['sellerName', 'f'],
+    ['sellerAddress', 'f'],
+    ['sellerIdNumber', 'f'],
+    ['sellerPhone', 'f'],
+    ['buyingPlace', 'f'],
+    ['buyerName', 'f'],
+    ['signerName', 'f'],
     ['returnAgainst', 'f'],
     ['billingAddressDisplay', 'r'],
     ['updateOutstandingForSelf', 'f'],
@@ -301,6 +310,9 @@ export const ROW_PLACES: Readonly<{
       ['conversionFactor', 'f'],
       ['warehouse', 'f'],
       ['batchNo', 'f'],
+      ['serialNo', 'f'],
+      ['manufacturingDate', 'f'],
+      ['expiryDate', 'f'],
       ['discountAmount', 'f'],
       ['expenseAccount', 'f'],
       ['itemTaxTemplate', 'f'],
@@ -462,6 +474,12 @@ export const CARRIED: readonly string[] = [
   // The chain of a purchase invoice (order, receipt, what arrived, what waits): set by the server and told by
   // `purchasing/invoices/:id/goods`, which draws them as columns and questions; no cell of the form edits them.
   'cashConfirmed',
+  // The cash warning of a buying list is the server's (`cashWarning`); the note of a buying-list line is stored with it, no cell edits it.
+  'cashWarning',
+  'lineNote',
+  // K57a: the code the scan box read on a line and the mark that it was scanned; the box fills them, no cell edits them.
+  'barcode',
+  'hasItemScanned',
   'progressReceived',
   'awaitingAdjustment',
   'isSupplierAdjustment',

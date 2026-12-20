@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thiết lập bán hàng</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="ban.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="ban-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="ban.js"></script>
+    <style>
+      /* Kit Settings forms giống Thiết lập mua hàng: cột 70rem, nhóm là thẻ, nhãn trái, ô 26rem phải. */
+      .sf { max-width: 70rem; margin: 0 auto; container-type: inline-size; }
+      .grp { border: 1px solid var(--b); border-radius: 12px; background: var(--card); margin-top: 16px; }
+      .grp > .gh { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--bl); flex-wrap: wrap; }
+      .grp > .gh .tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+      .grp > .gh .t { font-size: 15px; font-weight: 600; }
+      .grp > .gh .fact { margin-left: auto; font-size: 13px; color: var(--mut); }
+      .grp > .gh .fact b { color: var(--fg); font-weight: 600; }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 6px 24px; padding: 10px 16px; align-items: center; }
+      .row + .row { border-top: 1px solid var(--bl); }
+      .row .lb { font-size: 14px; font-weight: 500; }
+      .row .hn { font-size: 13px; color: var(--mut); margin-top: 2px; }
+      .row.sub { padding-left: 40px; }
+      .swr { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; }
+      @container (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } .row.s { grid-template-columns: minmax(0, 1fr) auto; } .row.sub { padding-left: 16px; } .grp > .gh .fact { margin-left: 44px; flex: 1 1 100%; } }
+    </style>
+  </head>
+  <body>
+    <script>
+      const { I, page } = K;
+      const { KT, BG } = B;
+      const row = (l, ctl, h, s, cls = '') => `<div class="row ${s ? 's' : ''} ${cls}"><div><div class="lb">${l}</div>${h ? `<div class="hn">${h}</div>` : ''}</div><div>${ctl}</div></div>`;
+      const sw = (l, on, h, cls) => row(l, `<div class="swr"><span class="sw ${on ? 'on' : ''}"></span><span style="width:40px">${on ? 'Có' : 'Không'}</span></div>`, h, 1, cls);
+      const sel = (v, ph) => `<div class="in sel ${ph ? 'ph' : ''}"><span class="v">${v}</span></div>`;
+      const num = (v) => `<div class="in r" style="width:7rem;margin-left:auto">${v}<span class="u">%</span></div>`;
+      const seg = (list, on) => `<div style="display:flex;justify-content:flex-end"><span class="seg">${list.map((t, i) => `<button class="${i === on ? 'on' : ''}">${t}</button>`).join('')}</span></div>`;
+      const grp = (tile, icon, t, fact, rows) => `<section class="grp"><div class="gh"><div class="tile ${tile}">${I(icon)}</div><div class="t">${t}</div>${fact ? `<div class="fact">${fact}</div>` : ''}</div>${rows.join('')}</section>`;
+
+      function body(changed) {
+        const c = (on) => (changed && on ? 'chg' : '');
+        return `<div class="sf"><div class="ph"><div class="tile b">${I('settings-2')}</div><h1>Thiết lập bán hàng</h1></div>
+        ${grp('b', 'shopping-cart', 'Chứng từ phải có trước', 'Tháng này <b>12 trên 31</b> hoá đơn lập không qua đơn bán', [
+          sw('Bắt buộc có đơn bán hàng', changed, 'Chặn phiếu giao và hoá đơn không lập từ đơn bán. Khách có cờ "bỏ qua" ở hồ sơ thì không bị chặn.', c(1)),
+          sw('Bắt buộc có phiếu giao trước hoá đơn', false, 'Chặn hoá đơn có hàng tồn kho mà không lập từ phiếu giao. Hoá đơn kiêm xuất kho và dòng dịch vụ không bị chặn.'),
+          sw('Dòng dịch vụ không cần phiếu giao', true, 'Đơn chỉ có dịch vụ thì tính là đã giao, đi thẳng sang lập hoá đơn.'),
+          sw('Cho một mặt hàng nằm ở nhiều dòng', true),
+          sw('Cho một số đơn của khách dùng ở nhiều đơn bán', false, 'Tắt thì số đơn khách gửi (PO, đơn đặt hàng của khách) trùng sẽ bị chặn.'),
+        ])}
+        ${grp('a', 'tags', 'Giá bán', 'Tháng này <b>4 dòng</b> bán dưới giá vốn', [
+          row('Bảng giá bán mặc định', sel('Giá bán sỉ')),
+          sw('Thiếu giá ở bảng giá của khách thì lấy bảng giá mặc định', true),
+          sw('Giữ giá từ báo giá đến hoá đơn', true, 'Giá ở đơn, phiếu giao, hoá đơn phải bằng giá ở chứng từ trước.'),
+          row('Khi giá khác', seg(['Cảnh báo', 'Chặn'], changed ? 1 : 0), '', 0, `sub ${c(1)}`),
+          row('Vai trò được bỏ qua khi bị chặn', sel('Trưởng phòng kinh doanh'), '', 0, 'sub'),
+          sw('Không cho bán dưới giá vốn', false, 'So với giá vốn ở sổ kho hoặc giá mua gần nhất. Tắt thì chỉ cảnh báo trên báo giá và đơn.'),
+          sw('Cho đơn giá âm', false),
+        ])}
+        ${BG ? grp('v', 'message-square-quote', 'Báo giá', '<b>2</b> báo giá hết hạn trong 3 ngày tới', [sw('Cho đặt đơn từ báo giá đã hết hạn', false, 'Tắt thì phải đổi ngày hiệu lực trước khi tạo đơn bán.')]) : ''}
+        ${grp('g', 'truck', 'Giao và lập hoá đơn vượt số đặt', '', [
+          row('Cho giao vượt', num('0'), 'So với số lượng từng dòng đơn bán. 0 là không cho vượt.'),
+          row('Cho lập hoá đơn vượt', num('0'), 'So với số đã đặt hoặc đã giao.'),
+          row('Vai trò được giao vượt mức cho phép', sel('Quản lý kho')),
+        ])}
+        ${grp('v', 'shield-alert', 'Hạn mức nợ', '<b>5 trên 7</b> khách có hạn mức, <b>1</b> đơn đang chờ vì vượt', [
+          row('Vai trò được xác nhận khi vượt hạn mức', sel('Kiểm soát hạn mức nợ'), `Nợ tính gồm hoá đơn còn nợ${KT ? ' (số dư TK 131)' : ''}, đơn đã xác nhận chưa lập hoá đơn và phiếu giao chưa lập hoá đơn. Hạn mức đặt ở hồ sơ từng khách.`),
+        ])}
+        ${grp('t', 'users', 'Khách hàng mới', '', [row('Nhóm khách mặc định', sel('Cửa hàng bán lẻ')), row('Khu vực mặc định', sel('TP Hồ Chí Minh'))])}
+        ${grp('b', 'printer', 'In', '', [sw('Ẩn mã số thuế của khách trên báo giá và đơn bán in ra', false, 'Hoá đơn luôn in mã số thuế.')])}
+        ${changed ? `<div class="savebar"><span class="mut">Đã đổi 2 mục</span><span class="sp"></span><button class="btn gh">Bỏ thay đổi <span class="kbd">Esc</span></button><button class="btn pri">Lưu <span class="kbd">Ctrl S</span></button></div>` : ''}</div>`;
+      }
+      page({ states: [['form', 'Thiết lập'], ['doi', 'Đã đổi, thanh lưu']], render: (s) => B.shell({ active: 'thiet-lap', crumb: ['Bán hàng', 'Thiết lập bán hàng'], body: body(s === 'doi') }) });
+    </script>
+  </body>
+</html>

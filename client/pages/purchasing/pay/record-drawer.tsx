@@ -89,13 +89,18 @@ function DraftTab({
           label,
         }))}
         idPrefix='payment'
-        bar={{
-          edited: kept ? 1 : 0,
-          busy: page.saving,
-          pageSaves: true,
-          onSave: saveRef,
-          onDiscard: () => onEdit(undefined),
-        }}
+        bar={
+          // After the first change, or while a refusal has something to show.
+          kept || Object.keys(problems).length
+            ? {
+                edited: kept ? 1 : 0,
+                busy: page.saving,
+                pageSaves: true,
+                onSave: saveRef,
+                onDiscard: () => onEdit(undefined),
+              }
+            : undefined
+        }
       />
     </div>
   );

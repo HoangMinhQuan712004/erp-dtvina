@@ -173,3 +173,13 @@ Mọi báo cáo có nút xuất chung (`REPORT_KEYS` ở `server/accounting/repo
   - Test: `tests/server/accounting-report-text-width.test.ts` (đo so với số dòng LibreOffice ra, ít nhất 97 % đúng và không lệch quá một dòng ở cột từ 10 trở lên).
 - Test: `tests/server/accounting-report-frame.test.ts` (khung, số, khung kẻ, ký, dòng chảy 6.000 dòng), `tests/server/accounting-reports.test.ts` (đọc bảng bằng
   `textOf` chỉ lấy các hàng có viền; khung đọc bằng `frameText`).
+
+## Xuất báo cáo thiết bị (Tài sản, TS0 2026-12-19)
+
+Hai báo cáo thiết bị (`byLocation` theo nơi dùng, `maintenanceDue` bảo trì sắp tới hạn) xuất Excel và PDF bằng `POST /api/assets/reports/export`
+(`{report, filters, language, format: 'xlsx' | 'pdf'}`, trả 202 và việc nền như mọi lần xuất). Loại việc là `@asset-report`
+(`ASSET_REPORT_EXPORT` trong `server/excel/service.ts`), quyền `settings:assets.reports` xem, đối tượng kiểm toán `assets.reports`;
+`server/assets/reports-excel.ts` dựng sổ làm việc (tối đa 50.000 dòng, chữ vi/en/zh), PDF đi qua `deps.toPdf`. Đường này sống khi Kế toán
+tắt (`/api/accounting/*` đóng), và loại việc bị ẩn khỏi Lịch sử Excel khi `fixedAssets` tắt. Nút ở `client/pages/assets/reports/export-buttons.tsx`.
+Test: `tests/server/assets-own.test.ts` (xlsx, PDF, 400 báo cáo lạ, 403 không quyền).
+

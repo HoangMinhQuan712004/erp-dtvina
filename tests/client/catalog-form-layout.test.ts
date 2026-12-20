@@ -72,6 +72,10 @@ const BEFORE: Record<string, string[]> = {
     'description',
     'enableDeferredExpense',
     'enableDeferredRevenue',
+    // K57a: the item has variants. K57c: the two inspection switches and the template of a checked item (closed with the switch).
+    'hasVariants',
+    'inspectionRequiredBeforeDelivery',
+    'inspectionRequiredBeforePurchase',
     'isFixedAsset',
     'isGroupedAsset',
     'isPurchaseItem',
@@ -85,6 +89,7 @@ const BEFORE: Record<string, string[]> = {
     'noOfMonthsExp',
     'note',
     'purchaseUom',
+    'qualityInspectionTemplate',
     'standardPrice',
     'uom',
   ],

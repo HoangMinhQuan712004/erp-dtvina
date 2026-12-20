@@ -158,9 +158,10 @@ describe('the actions column is as wide as its buttons', () => {
 describe('a unit never loses its name', () => {
   it('sizes the quantity column by its content and lets the unit box follow its text (4rem to 8rem, one line)', () => {
     const form = source('client/pages/accounting/invoices/form.tsx');
-    // The quantity column is 8rem to 14rem (a track of max-content would take the whole text of a long unit); the item name
-    // column keeps 14rem (never under 13rem) and takes what is left.
-    expect(form).toContain("width: 'minmax(10rem,14rem)'");
+    // Owner 2026-12-19 (rule 22b): the quantity column holds the number only (6rem) and the unit is its own column, 5.5rem to 9rem
+    // (a track of max-content would take the whole text of a long unit); the item name column keeps 9rem and takes what is left.
+    expect(form).toContain("width: '6rem'");
+    expect(form).toContain("width: 'minmax(5.5rem,9rem)'");
     expect(form).toContain("width: 'minmax(9rem,1fr)'");
     expect(form).toContain('keepFloor: true');
     // The unit box is as wide as its text between 3rem and 11rem (no fixed width), and never takes a second line.

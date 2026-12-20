@@ -159,6 +159,13 @@ export interface ApprovalDependencies {
   readonly users: () => UserAdministrationService | undefined;
   readonly audit: () => AuditService | undefined;
   readonly engine: () => ProcessEngine;
+  /** Told inside the transaction that approves a document at the end of its flow, before the approving step (`DocumentService.useBeforeFlowApproval`). */
+  readonly beforeApproved?: (
+    tx: DatabaseConnection,
+    type: string,
+    id: string,
+    submitterId: string,
+  ) => Promise<void>;
   readonly notifier: ApprovalNotifier;
   /** Where a step's notices wait for their job (perf-background.md, B1); without it they are sent after the commit. */
   readonly outbox?: NoticeOutbox;
@@ -3143,6 +3150,13 @@ export class ApprovalService implements ApprovalGate {
             .where('id', '=', work.run.recordId)
             .execute();
       }
+      if (document && work.transition === 'approve')
+        await this.deps.beforeApproved?.(
+          work.tx,
+          work.type.key,
+          work.run.recordId,
+          work.run.submitterId,
+        );
       if (document && work.transition)
         await this.deps
           .engine()

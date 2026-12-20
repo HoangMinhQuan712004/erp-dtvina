@@ -15,7 +15,7 @@ const SCREENS: Record<string, string> = {
   guarantee: '/accounting/bank-guarantees/62928884-261f-4298-86b6-6a880968884e',
   budget: '/accounting/budgets/7c11b924-3929-4b80-8c1a-0ec266a0de8e',
   request: '/accounting/payment-requests/68d82961-42f4-410f-9a8e-0f757e3ef877',
-  repair: '/accounting/asset-repairs/017080e7-9378-4dbd-a4ed-94fc1c354f7d',
+  repair: '/fixed-assets/asset-repairs/017080e7-9378-4dbd-a4ed-94fc1c354f7d',
 };
 
 async function signIn(page: Page): Promise<void> {

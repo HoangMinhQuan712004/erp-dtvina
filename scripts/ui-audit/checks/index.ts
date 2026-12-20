@@ -25,10 +25,18 @@ import {
   inputSurface,
   names,
   readViewInputs,
+  cardFacts,
   rowAlign,
   verticalCut,
 } from './space.ts';
 import { bodyFont, controlHeights, drawerPadding } from './density.ts';
+import {
+  numberColour,
+  numberText,
+  paneOverflow,
+  placeholderCut,
+  switchGap,
+} from './repeat.ts';
 import { clip, colours, fontSizes, rightAlignedParagraph } from './text.ts';
 
 export type Check = {
@@ -70,6 +78,12 @@ export const CHECKS: Check[] = [
   { id: 'readViewInputs', rules: ['28'], run: readViewInputs },
   { id: 'verticalCut', rules: ['29'], run: verticalCut },
   { id: 'rowAlign', rules: ['30'], run: rowAlign },
+  { id: 'cardFacts', rules: ['card'], run: cardFacts },
+  { id: 'placeholderCut', rules: ['22'], run: placeholderCut },
+  { id: 'paneOverflow', rules: ['34'], run: paneOverflow },
+  { id: 'numberColour', rules: ['3'], run: numberColour },
+  { id: 'numberText', rules: ['22b'], run: numberText },
+  { id: 'switchGap', rules: ['24'], run: switchGap },
   { id: 'emptyTable', rules: ['31'], run: emptyTable },
   { id: 'inputSurface', rules: ['32'], run: inputSurface },
   { id: 'tabStrip', rules: ['35'], run: tabStrip },

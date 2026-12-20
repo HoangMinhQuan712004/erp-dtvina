@@ -24,7 +24,13 @@ import { NUMBER_FORMAT_DECIMALS } from '@erp2/accounting-calc';
  * modules the app does not have (orders, delivery notes, stock entries) and is not added.
  */
 
-export const SETTING_GROUPS = ['system', 'selling', 'buying', 'stock'] as const;
+export const SETTING_GROUPS = [
+  'system',
+  'selling',
+  'buying',
+  'stock',
+  'manufacturing',
+] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
 /** `time` is `HH:mm` of the company day. */
@@ -83,7 +89,6 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
     table: 'sellingSettings',
     title: 'Selling Settings',
     fields: {
-      custMasterName: { kind: 'choice', options: ['name', 'series'] },
       customerGroup: {
         kind: 'link',
         table: 'customerGroups',
@@ -102,6 +107,30 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
         where: { selling: true },
         nullable: true,
       },
+      // Dot 0 of Bán hàng (docs/design/ban-hang-fields/dot-0-nen.md 2; selling_settings.json), with ERPNext's defaults. The chain
+      // documents of the later dots read them; `dontReserveOnReturn` is left out because nothing here reserves stock for an order.
+      soRequired: { kind: 'choice', boolean: true },
+      dnRequired: { kind: 'choice', boolean: true },
+      skipDeliveryNoteForServiceItems: { kind: 'choice', boolean: true },
+      maintainSameRate: { kind: 'choice', boolean: true },
+      maintainSameRateAction: { kind: 'choice', options: ['block', 'warn'] },
+      overrideRateRole: { kind: 'text', nullable: true },
+      allowMultipleItems: { kind: 'choice', boolean: true },
+      allowAgainstMultiplePo: { kind: 'choice', boolean: true },
+      validateSellingPrice: { kind: 'choice', boolean: true },
+      allowOrderFromExpiredQuotation: { kind: 'choice', boolean: true },
+      overDeliveryAllowance: { kind: 'percent' },
+      overBillingAllowance: { kind: 'percent' },
+      overDeliveryRole: { kind: 'text', nullable: true },
+      allowNegativeRates: { kind: 'choice', boolean: true },
+      fallbackToDefaultPriceList: { kind: 'choice', boolean: true },
+      hideTaxId: { kind: 'choice', boolean: true },
+      // Accounts Settings' own row (`credit_controller`): Kế toán's page and this one change the same value.
+      creditController: {
+        kind: 'text',
+        nullable: true,
+        storedIn: 'accountSettings',
+      },
     },
   },
   // buying/doctype/buying_settings/buying_settings.json.
@@ -109,7 +138,6 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
     table: 'buyingSettings',
     title: 'Buying Settings',
     fields: {
-      suppMasterName: { kind: 'choice', options: ['name', 'series'] },
       supplierGroup: {
         kind: 'link',
         table: 'supplierGroups',
@@ -143,12 +171,46 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
       },
     },
   },
+  // manufacturing/doctype/manufacturing_settings/manufacturing_settings.json (docs/design/san-xuat-fields/dot-0-nen.md): only what the
+  // later dots read, with ERPNext's defaults. `defaultOperatingCostAccountId` is hidden with Kế toán off (features manifest).
+  manufacturing: {
+    table: 'manufacturingSettings',
+    title: 'Manufacturing Settings',
+    fields: {
+      overproductionPercentageForWorkOrder: { kind: 'percent' },
+      transferExtraMaterialsPercentage: { kind: 'percent' },
+      backflushRawMaterialsBasedOn: {
+        kind: 'choice',
+        options: ['bom', 'transferred'],
+      },
+      materialConsumption: { kind: 'choice', boolean: true },
+      validateComponentsQuantitiesPerBom: { kind: 'choice', boolean: true },
+      enableOperationsAndJobCards: { kind: 'choice', boolean: true },
+      defaultWipWarehouseId: {
+        kind: 'link',
+        table: 'warehouses',
+        where: { isGroup: false },
+        nullable: true,
+      },
+      defaultFgWarehouseId: {
+        kind: 'link',
+        table: 'warehouses',
+        where: { isGroup: false },
+        nullable: true,
+      },
+      defaultOperatingCostAccountId: {
+        kind: 'link',
+        table: 'accounts',
+        where: { isGroup: false },
+        nullable: true,
+      },
+    },
+  },
   // stock/doctype/stock_settings/stock_settings.json.
   stock: {
     table: 'stockSettings',
     title: 'Stock Settings',
     fields: {
-      itemNamingBy: { kind: 'choice', options: ['code', 'series'] },
       itemGroup: {
         kind: 'link',
         table: 'itemGroups',
@@ -179,6 +241,24 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
       // K2s (k-thiet-lap.md): the source warehouse of a transfer may not be the target; the two accounts a stock count writes its
       // difference to (decision of 2026-12-15: 1381 for a shortage, 3381 for a surplus; TT99 TK152 3.13 b), the default of a count.
       validateMaterialTransferWarehouses: { kind: 'choice', boolean: true },
+      // K57a (stock_settings.json `show_barcode_field`): the scan box on the stock entry, the count, the receipt and the purchase invoice.
+      // Hidden with the `itemBarcodes` switch (server/features/manifest.ts).
+      showBarcodeField: { kind: 'choice', boolean: true },
+      // K57a (item_variant_settings.json): the three boxes of the one settings record of variants, kept with the stock settings.
+      doNotUpdateVariants: { kind: 'choice', boolean: true },
+      allowRenameAttributeValue: { kind: 'choice', boolean: true },
+      allowDifferentUom: { kind: 'choice', boolean: true },
+      // K57b (cong-tac.html, `thiet-lap`): lots and serial numbers. The first two are the core (a receipt that names no batch makes one);
+      // the lot offered first, the days of warning, the serials an issue takes and their default series go with the switches Hạn dùng and Số sê-ri.
+      autoCreateBatch: { kind: 'choice', boolean: true },
+      pickBatchBy: { kind: 'choice', options: ['expiry', 'fifo'] },
+      batchExpiryAlertDays: { kind: 'int', min: 1, max: 3650 },
+      pickSerialBy: { kind: 'choice', options: ['fifo', 'none'] },
+      // K57c (stock_settings.json): what a voucher does with a row whose quality inspection is not approved or did not pass, and whether
+      // inspections may follow the voucher. Hidden with the `qualityInspection` switch.
+      actionIfQualityInspectionIsNotSubmitted: { kind: 'choice', options: ['Stop', 'Warn'] },
+      actionIfQualityInspectionIsRejected: { kind: 'choice', options: ['Stop', 'Warn'] },
+      allowToMakeQualityInspectionAfterPurchaseOrDelivery: { kind: 'choice', boolean: true },
       stockCountShortageAccount: {
         kind: 'link',
         table: 'accounts',

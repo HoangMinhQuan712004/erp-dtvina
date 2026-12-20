@@ -170,9 +170,16 @@ export function RfqFields({
       key: 'qty',
       header: t('purchasingScreens.order.qty'),
       role: 'quantity',
-      width: live ? '9.5rem' : '7rem',
+      width: live ? '6rem' : '5.5rem',
       required: true,
-      card: 'full',
+      card: 'pair',
+    },
+    {
+      key: 'uom',
+      header: t('purchasingScreens.unitColumn'),
+      role: 'text',
+      width: live ? '6.5rem' : 'minmax(3.5rem,7rem)',
+      card: 'pair',
     },
     ...(live
       ? []
@@ -220,28 +227,9 @@ export function RfqFields({
           {dayText(row.values.scheduleDate || values.scheduleDate || '')}
         </span>
       );
-    if (!live)
-      return (
-        <span className='flex min-h-8 items-center justify-end gap-1 tabular-nums'>
-          {figure(row.values.qty)}
-          <span className='text-muted-foreground'>
-            {uoms.name(row.values.uom)}
-          </span>
-        </span>
-      );
-    return (
-      <span className='flex w-full items-center justify-end gap-1.5'>
-        <NumberCell
-          id={id}
-          value={row.values.qty ?? ''}
-          onChange={(next) =>
-            patchRow(row.key, (held) => ({ ...held, qty: next }))
-          }
-          unit='number'
-          label={t('purchasingScreens.order.qty')}
-          invalid={Boolean(errorOf('items', index, 'qty'))}
-          className='w-20 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
-        />
+    // The quantity holds only its number; the unit is the next column (owner 2026-12-19, record-layout rule 22b).
+    if (key === 'uom')
+      return live ? (
         <ItemUnitSelect
           id={`${id}-unit`}
           itemId={row.values.itemCode || undefined}
@@ -254,9 +242,31 @@ export function RfqFields({
               conversionFactor: String(factor ?? 1),
             }))
           }
-          className='w-16 shrink-0 gap-1 px-2 text-left pointer-coarse:h-11'
+          className='w-full min-w-0 gap-1 px-2 text-left pointer-coarse:h-11'
         />
-      </span>
+      ) : (
+        <span className='flex min-h-8 items-center'>
+          {uoms.name(row.values.uom)}
+        </span>
+      );
+    if (!live)
+      return (
+        <span className='flex min-h-8 items-center justify-end tabular-nums'>
+          {figure(row.values.qty)}
+        </span>
+      );
+    return (
+      <NumberCell
+        id={id}
+        value={row.values.qty ?? ''}
+        onChange={(next) =>
+          patchRow(row.key, (held) => ({ ...held, qty: next }))
+        }
+        unit='number'
+        label={t('purchasingScreens.order.qty')}
+        invalid={Boolean(errorOf('items', index, 'qty'))}
+        className='w-full min-w-0 pointer-coarse:h-11'
+      />
     );
   };
 

@@ -176,10 +176,15 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    for (const purchasing of [false, true]) {
+    // `books` is the Kế toán path of either invoice; `purchasing` and `sales` serve their own invoice alone and stay open
+    // with Kế toán off.
+    for (const side of ['books', 'purchasing', 'sales'] as const) {
+      const purchasing = side === 'purchasing';
       const base = purchasing
         ? 'purchasing/invoices'
-        : 'accounting/invoices/:type';
+        : side === 'sales'
+          ? 'sales/invoices'
+          : 'accounting/invoices/:type';
       const holdPath = purchasing
         ? '/purchasing/invoices/:id/hold'
         : '/accounting/invoices/purchaseInvoice/:id/hold';
@@ -194,18 +199,24 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
             "The approved payments of the invoice's party with an unallocated amount (and the lines of approved journal entries marked as an advance and naming no voucher, `referenceType: journalEntry`), of the kind that pays this invoice (a receipt for a sales invoice, a payment for a purchase invoice), on the invoice's receivable or payable account, oldest first. Each is `{ referenceType, referenceRow, id, number, postingDate, remarks, unallocatedAmount }`. Needs view on the invoice type and a right to read the invoice.",
           operationId: purchasing
             ? 'listPurchasingInvoiceAdvances'
-            : 'listInvoiceAdvances',
+            : side === 'sales'
+              ? 'listSalesInvoiceAdvances'
+              : 'listInvoiceAdvances',
           responses: { '200': dataResponse(AdvancesSchema), ...errors },
         }),
-        apiValidator('param', purchasing ? HoldParams : Params),
+        apiValidator('param', side === 'books' ? Params : HoldParams),
         async (context) => {
           const params = context.req.valid('param') as {
             type?: string;
             id: string;
           };
           const id = params.id;
-          // The Purchasing path serves the purchase invoice alone.
-          const type = purchasing ? 'purchaseInvoice' : (params.type ?? '');
+          // The Purchasing and Sales paths serve their own invoice alone.
+          const type = purchasing
+            ? 'purchaseInvoice'
+            : side === 'sales'
+              ? 'salesInvoice'
+              : (params.type ?? '');
           const caller = callerOf(context);
           const registered = app.container
             .resolve(documentRegistryToken)
@@ -259,6 +270,8 @@ export const paymentRoutes: AppApiRouteContribution<Application> =
         },
       );
 
+      // Only a purchase invoice can be held from payment.
+      if (side === 'sales') continue;
       router.post(
         holdPath,
         auth.required(),

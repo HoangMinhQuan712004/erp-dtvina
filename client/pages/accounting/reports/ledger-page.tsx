@@ -77,8 +77,14 @@ function Summary({
       )}
     >
       {figures.map((figure) => (
-        <div key={figure.key} data-figure={figure.key} className='flex min-w-0 flex-col'>
-          <dt className='text-12 break-words text-muted-foreground'>{figure.label}</dt>
+        <div
+          key={figure.key}
+          data-figure={figure.key}
+          className='flex min-w-0 flex-col'
+        >
+          <dt className='text-12 break-words text-muted-foreground'>
+            {figure.label}
+          </dt>
           <dd className='text-14 font-semibold whitespace-nowrap tabular-nums sm:text-16'>
             {figure.text}
           </dd>
@@ -94,11 +100,13 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
   const screen = useLedgerScreen(kind);
   const paging = useReportPaging();
   const { filters } = screen;
-  const exporter = useReportExport(kind, screen.exporting, t(`accountingReports.${kind}.title`),
-  { refresh: screen.read.retry },
+  const exporter = useReportExport(
+    kind,
+    screen.exporting,
+    t(`accountingReports.${kind}.title`),
+    { refresh: screen.read.retry },
   );
   const empty = screen.read.status === 'ready' && screen.view.rows === 0;
-  const range = `${format.date(filters.from)} – ${format.date(filters.to)}`;
   return (
     <ReportPage
       title={t(`accountingReports.${kind}.title`)}
@@ -124,11 +132,11 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
           <Summary view={screen.view} format={format} />
         ) : null}
         <ReportState
-  report={screen.read}
-  showing={screen.read.pages.length > 0}
-  empty={empty}
-  emptyTitle={t('accountingReports.empty.title')}
->
+          report={screen.read}
+          showing={screen.read.pages.length > 0}
+          empty={empty}
+          emptyTitle={t('accountingReports.empty.title')}
+        >
           <LedgerResult
             view={screen.view}
             kind={kind}
@@ -136,7 +144,10 @@ function LedgerScreen({ kind }: { readonly kind: LedgerKind }): ReactElement {
             onToggle={screen.toggle}
             sort={screen.sort}
             onSort={screen.setSort}
-            chosen={{ accounts: filters.accounts.length, parties: filters.parties.length }}
+            chosen={{
+              accounts: filters.accounts.length,
+              parties: filters.parties.length,
+            }}
             paging={{
               page: screen.page,
               pageSize: screen.pageSize,

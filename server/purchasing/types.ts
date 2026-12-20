@@ -6,7 +6,6 @@ import {
   partyAccountLines,
   treeOf,
 } from '../catalogs/types.js';
-import { supplierNaming } from '../documents/naming.js';
 import type { DocumentType } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentTone } from '../documents/tone.js';
@@ -107,9 +106,7 @@ const supplier = catalog(
     }),
   },
   partyAccountLines('supplierAccounts', 'payable'),
-  undefined,
-  // Supplier Naming By: the supplier's name (a taken one is refused), or the series (buying_settings.json `supp_master_name`).
-  supplierNaming,
+  // The code comes from the numbering page (owner, 2026-12-18): typed while "Cho nhập tay" is on, else the series.
 );
 
 /** Nơi thu mua (dot-4 3.1): named by its own name, which is its code; the head of a bảng kê thu mua takes it. */

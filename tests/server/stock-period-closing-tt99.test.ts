@@ -5,7 +5,9 @@ import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
-import { connectionOf, step } from './accounting-fx-world.js';
+import { connectionOf, step,
+  enableLegacyMethods,
+} from './accounting-fx-world.js';
 import { buildScenario, entriesOf, runClosing, type Scenario } from './stock-period-closing-cases.js';
 
 /**
@@ -15,6 +17,9 @@ import { buildScenario, entriesOf, runClosing, type Scenario } from './stock-per
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: { app: { publicOrigin: 'http://localhost' }, auth: { secret: 'test-auth-secret-at-least-32-characters' } },
+});
+test.beforeEach(({ app }) => {
+  enableLegacyMethods(app);
 });
 
 let built: Promise<Scenario> | undefined;

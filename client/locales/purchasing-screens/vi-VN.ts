@@ -1,6 +1,7 @@
 /** Màn hình Đơn mua hàng và Phiếu nhận hàng (client/pages/purchasing). */
 export const purchasingScreens = {
   item: 'Mặt hàng',
+  unitColumn: 'ĐVT',
   supplier: 'Nhà cung cấp',
   warehouse: 'Kho nhận',
   lines: 'Dòng hàng',
@@ -214,6 +215,7 @@ export const purchasingScreens = {
     onHand: 'Tồn khi lập',
     level: 'mức đặt lại {{qty}}',
     from: 'Lấy từ kho',
+    state: 'Tình trạng',
     issueWarehouse: 'Kho xuất',
     taken: {
       purchase: 'Đã đặt',
@@ -312,7 +314,7 @@ export const purchasingScreens = {
       taxesAndCharges: 'Chọn mẫu',
       contactPerson: 'Gõ tên người liên hệ',
       shippingAddress: 'Gõ địa chỉ giao',
-      orderConfirmationNo: 'Gõ số xác nhận',
+      orderConfirmationNo: 'Gõ số',
       remarks: 'Gõ cho nhà cung cấp',
       orderConfirmationDate: 'Chọn ngày',
     },
@@ -344,7 +346,6 @@ export const purchasingScreens = {
     none: 'Chưa có',
     full: 'Đủ',
     late: 'trễ {{count}} ngày',
-    notDue: 'chưa tới hạn',
     notAwaited: 'Không chờ nữa',
     net: 'Tiền hàng',
     total: 'Tổng cộng',
@@ -432,8 +433,6 @@ export const purchasingScreens = {
     rejected: 'Không đạt',
     reason: 'Lý do',
     after: 'Sau lần này',
-    noReject: 'Không',
-    perUnit: 'một {{unit}}',
     surplus: 'thừa {{qty}} {{unit}}',
     stillShort: 'còn {{qty}} {{unit}}',
     shortage:
@@ -443,6 +442,7 @@ export const purchasingScreens = {
     provisionalFromOrder: 'Theo giá trên đơn mua, chưa gồm thuế.',
     provisionalNote: 'Chưa gồm thuế.',
     held: 'Giữ hộ, chờ trả người bán',
+    heldState: 'Chờ trả',
     delivery: 'Giao hàng',
     fromOrderFailed: 'Chưa lấy được hàng của đơn.',
     over: {

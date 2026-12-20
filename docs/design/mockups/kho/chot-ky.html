@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chốt giá theo quý và năm</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <style>
+      /* Trang thiết lập dạng form (như thiet-lap.html và settings.tsx đang chạy): nhóm là thẻ, nhãn trái, ô 26rem phải. */
+      .sf { max-width: 70rem; margin: 0 auto; container-type: inline-size; }
+      .grp { border: 1px solid var(--b); border-radius: 12px; background: var(--card); margin-top: 16px; }
+      .grp > .gh { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--bl); }
+      .grp > .gh .tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+      .grp > .gh .t { font-size: 15px; font-weight: 600; }
+      .grp > .gh .d { font-size: 13px; color: var(--mut); }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 8px 24px; padding: 14px 16px; align-items: start; }
+      .row + .row { border-top: 1px solid var(--bl); }
+      .row .lb { font-size: 14px; font-weight: 500; }
+      .row .hn { font-size: 13px; color: var(--mut); margin-top: 2px; }
+      .row .ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+      .row .swr { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; }
+      .row.new { background: color-mix(in srgb, var(--pri) 4%, var(--card)); }
+      .rad { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--b); border-radius: 8px; background: var(--card); }
+      .rad .o { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--input); flex: none; margin-top: 2px; }
+      .rad.on { border-color: var(--pri); background: var(--acc); }
+      .rad.on .o { border: 5px solid var(--pri); }
+      .rad .s { display: block; font-size: 12px; line-height: 16px; color: var(--mut); }
+      .rad .s b { color: var(--fg); font-weight: 500; }
+      @container (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } }
+      @media (pointer: coarse) { .rad { min-height: 44px; } .in { height: 44px; } }
+      .lnote { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 16px; color: var(--mut); }
+      .lnote svg { margin-top: 1px; }
+      /* Thẻ việc chính của Cuối kỳ kho */
+      .cmd .fig { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 4px 0 14px; }
+      .cmd .fig .k { font-size: 12px; color: var(--mut); }
+      .cmd .fig .v { font-size: 16px; font-weight: 600; }
+      .cmd .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      @media (max-width: 767px) { .cmd .fig { grid-template-columns: 1fr 1fr; } .cmd .fig > :last-child { grid-column: 1 / -1; } }
+      .mrow { display: grid; grid-template-columns: 7rem minmax(0, 1fr) 7rem 8rem; gap: 12px; align-items: center; font-size: 13px; padding: 5px 0; }
+      .mrow + .mrow { border-top: 1px solid var(--bl); }
+      .mrow .r { text-align: right; font-variant-numeric: tabular-nums; }
+      .mrow .bar { height: 6px; }
+      .mhead { font-size: 12px; color: var(--mut); padding-bottom: 4px; }
+      @media (max-width: 767px) { .mrow { grid-template-columns: 5.5rem minmax(0, 1fr) 6.5rem; } .mrow .hide-p { display: none; } }
+      .range { display: block; font-size: 12px; line-height: 16px; color: var(--mut); font-weight: 400; }
+      .lockline { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 8px 10px; border: 1px solid var(--b); border-radius: 8px; background: var(--th); }
+      .lockline svg { color: var(--mut); }
+      .kstep { padding: 12px 0; }
+      .kstep + .kstep { border-top: 1px solid var(--bl); }
+      .kstep .kh { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; }
+      .kstep .kb { padding-left: 34px; min-width: 0; }
+      @media (max-width: 767px) { .kstep .kb { padding-left: 0; } }
+      .nb2 { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--bl); flex: none; }
+      .nb2.ok { background: color-mix(in srgb, var(--c-ok) 20%, var(--card)); color: var(--f-ok); }
+      .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 32px 16px; }
+      .empty .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--bl); color: var(--mut); }
+      /* Thanh lưu của trang thiết lập khi có ô đổi (SaveBar sau thay đổi đầu tiên, không có bước "Sửa"). */
+      .sbar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 10px 16px; margin: 16px auto 0; max-width: 70rem; border: 1px solid var(--b); border-radius: 12px; background: var(--card); box-shadow: 0 -4px 16px rgb(15 23 42 / 0.08); }
+      .sbar .sp { flex: 1; }
+      /* Ảnh chụp cả trang: thanh bên không dừng ở chiều cao màn hình. */
+      .cchip { height: auto; min-height: 28px; flex-wrap: wrap; padding-top: 3px; padding-bottom: 3px; }
+      .shead { flex-wrap: wrap; row-gap: 2px; }
+      .bar.mag > i { background: #94a3b8; }
+      :root[data-theme='dark'] .bar.mag > i { background: #64748b; }
+      body.shot .sbar { position: static; }
+      body.shot .rail, body.shot .mmenu { position: static; height: auto; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Phần 1 của K5–K7 vẽ: kỳ tính bình quân (tháng, quý, năm) trên Thiết lập kho, và màn Cuối kỳ kho khi kỳ là quý hoặc năm.
+      // Đặc tả: docs/design/kho-fields/k7-chat-luong-chot-ky-tai-san.md mục B. Quyết định chủ 18/12/2026: kỳ chọn một lần, khoá sau
+      // lần chốt đầu tiên, không có lệnh đổi. Dữ liệu giả: công ty rang xay cà phê, TT133, kê khai thường xuyên, hôm nay 18/12/2026.
+      const { I, chip, money, qty, shell, page } = K;
+      const sign = (n) => (n > 0 ? '+' : '') + money(n);
+
+      // ---------- Thiết lập kho ----------
+      const row = (label, hint, ctl, cls = '') => `<div class="row ${cls}"><div><div class="lb">${label}</div>${hint ? `<div class="hn">${hint}</div>` : ''}</div><div class="ctl">${ctl}</div></div>`;
+      const sw = (on) => `<div class="swr"><span class="sw ${on ? 'on' : ''}"></span><span>${on ? 'Có' : 'Không'}</span></div>`;
+      const sel = (v) => `<div class="in sel"><span class="v">${v}</span></div>`;
+      const locked = (v, why) => `<div class="in lock">${I('lock', 's14')}<span class="v">${v}</span></div><div class="lnote">${why}</div>`;
+      const grp = (tile, icon, t, d, rows) => `<section class="grp"><div class="gh"><div class="tile ${tile}">${I(icon)}</div><div><div class="t">${t}</div><div class="d">${d}</div></div></div>${rows}</section>`;
+      const LEDGER_LOCK = 'Đã có số liệu kho nên không đổi được';
+
+      function settings(s) {
+        const head = `<div class="ph"><div class="tile t">${I('settings-2')}</div><div><h1>Thiết lập kho</h1><div class="mut t13">Cách tính giá vốn, khoá sổ kho, chuyển kho và mặc định cho mặt hàng.</div></div></div>`;
+        const fifo = s === 'tl-an';
+        const method = row('Phương pháp kế toán hàng tồn kho', 'Chọn một lần lúc thiết lập.', locked('Kê khai thường xuyên', LEDGER_LOCK));
+        const valuation = row('Cách tính giá xuất mặc định', '', locked(fifo ? 'Nhập trước, xuất trước' : 'Bình quân cuối kỳ', LEDGER_LOCK));
+        let period = '';
+        if (s === 'tl-chon') {
+          // Chưa chốt kỳ nào: ba cách bày ra hết, chọn sẵn Tháng; mỗi cách nói nó làm gì với chính số liệu của công ty.
+          period = row('Kỳ tính bình quân cuối kỳ',
+            'Trong kỳ, phiếu xuất ghi giá tạm; hết kỳ thì chốt để tính lại. Chọn một lần: chốt kỳ đầu tiên xong thì không đổi được.',
+            `<div class="rad"><span class="o"></span><span>Tháng<span class="s">Tháng 10 và tháng 11/2026 đã hết, <b>chốt được ngay</b>. Mỗi năm chốt 12 lần.</span></span></div>
+             <div class="rad on"><span class="o"></span><span>Quý<span class="s">Quý 4/2026 chốt được từ 01/01/2027. Tháng 10, 11, 12 mang giá tạm tới lúc đó.</span></span></div>
+             <div class="rad"><span class="o"></span><span>Năm<span class="s">Năm 2026 chốt được từ 01/01/2027. Mọi báo cáo trong năm mang giá tạm.</span></span></div>
+             <div class="lnote">${I('info', 's12')}<span>Có ô này vì 18 mặt hàng tính giá bình quân cuối kỳ. Chưa chốt kỳ nào: 1.284 dòng xuất từ 01/10/2026 đang mang giá tạm.</span></div>`);
+        } else if (s === 'tl-khoa') {
+          period = row('Kỳ tính bình quân cuối kỳ', 'Trong kỳ, phiếu xuất ghi giá tạm; hết kỳ thì chốt để tính lại.',
+            locked('Quý', 'Đã chốt quý 1/2026 nên không đổi được'));
+        }
+        const g1 = grp('a', 'calculator', 'Giá vốn', 'Phương pháp kế toán hàng tồn kho và cách tính giá xuất.',
+          method + valuation + period +
+          row('Cho phép xuất âm kho', 'Cho xuất khi tồn không đủ; giá lấy theo giá gần nhất.', sw(false)) +
+          row('Tài khoản kho riêng cho từng nhóm hàng', '', sw(true)) +
+          row('Tài khoản kho mặc định', 'Dùng khi kho và mặt hàng không có tài khoản riêng.', sel('156 Hàng hoá')) +
+          row('Tài khoản cho hàng thiếu khi kiểm kê', '', sel('1381 Tài sản thiếu chờ xử lý')) +
+          row('Tài khoản cho hàng thừa khi kiểm kê', '', sel('3381 Tài sản thừa chờ giải quyết')));
+        const lockHint = s === 'tl-khoa' ? 'Chốt giá một quý cũng khoá cả quý đó.' : fifo ? '' : 'Chốt giá một kỳ cũng khoá kỳ đó.';
+        const g2 = grp('v', 'lock', 'Khoá sổ kho', 'Chặn sửa phiếu kho của kỳ đã qua.',
+          row('Khoá đến ngày', lockHint, `<div class="in sel"><span class="v">${s === 'tl-khoa' ? '30/06/2026' : 'Không đặt'}</span></div>`) +
+          row('Luôn khoá các ngày cũ hơn', '', `<div class="in r" style="max-width:10rem"><span class="mut">Không đặt</span><span class="u">ngày</span></div>`) +
+          row('Vai trò được ghi vào ngày đã khoá', '', sel('Kế toán trưởng')));
+        const bar = s === 'tl-chon' ? `<div class="sbar"><span class="t13">Đã đổi 1 ô</span><span class="sp"></span><button class="btn gh">Bỏ thay đổi</button><button class="btn pri">Lưu</button></div>` : '';
+        return `<div class="sf">${head}${g1}${g2}</div>${bar}`;
+      }
+
+      // ---------- Cuối kỳ kho, kỳ là quý ----------
+      // [quý, trạng thái, nhãn, mặt hàng, dòng xuất, đổi khi chốt, người chốt, từ, đến]
+      const QUARTERS = [
+        ['4/2026', 'open', 'Đang mở', 21, 431, null, 'Chốt được từ 01/01/2027', '01/10', '31/12/2026'],
+        ['3/2026', 'transit', 'Chưa chốt', 21, 642, 3126000, '', '01/07', '30/09/2026'],
+        ['2/2026', 'closed', 'Đã chốt', 20, 598, -1412000, 'Trần Thu Hà, 06/07/2026', '01/04', '30/06/2026'],
+        ['1/2026', 'closed', 'Đã chốt', 19, 540, 845000, 'Trần Thu Hà, 08/04/2026', '01/01', '31/03/2026'],
+      ];
+      // Giá trị xuất đổi khi chốt quý 3, chia theo tháng: bút toán ghi lại ở ngày của từng phiếu nên số của từng tháng đổi.
+      const Q3_MONTHS = [
+        ['Tháng 7', 214, 612450000, 1204000],
+        ['Tháng 8', 208, 598320000, 986000],
+        ['Tháng 9', 220, 623790000, 936000],
+      ];
+
+      function modeLine(kind) {
+        return `<div class="tools" style="margin:14px 0 0"><span class="cchip"><span class="k">Phương pháp kế toán hàng tồn kho</span><b>Kê khai thường xuyên</b></span>
+          <span class="cchip">${I('lock', 's12')}<span class="k">Kỳ tính bình quân</span><b>${kind}</b></span>
+          <span class="t12 mut">Phiếu xuất trong kỳ ghi giá tạm; chốt kỳ thì ghi lại giá kỳ cho mọi dòng xuất của cả ${kind.toLowerCase()}.</span></div>`;
+      }
+
+      function byMonth(rows, cap) {
+        const max = Math.max(...rows.map((m) => Math.abs(m[3])));
+        return `<div class="shead" style="margin:4px 0 6px">${cap}</div>
+          <div class="mrow mhead"><span>Tháng</span><span></span><span class="r hide-p">Dòng xuất</span><span class="r">Đổi</span></div>
+          ${rows.map((m) => `<div class="mrow"><span class="b5">${m[0]}</span><span class="bar mag" title="${sign(m[3])}"><i style="width:${Math.round((Math.abs(m[3]) / max) * 100)}%"></i></span><span class="r hide-p mut">${m[1]}</span><span class="r b5">${sign(m[3])}</span></div>`).join('')}`;
+      }
+
+      function quarterCard(s) {
+        const running = s === 'quy-chay';
+        const failed = s === 'quy-loi';
+        const blocked = s === 'quy-chan';
+        const chipNow = running ? chip('draft', 'Đang chốt quý 3') : failed ? chip('cancel', 'Chốt quý 3 lỗi') : chip('transit', 'Quý 3 chưa chốt');
+        const figs = `<div class="fig"><div><div class="k">Mặt hàng tính lại</div><div class="v">21</div><div class="t12 mut">18 bình quân cuối kỳ, 3 giá hạch toán</div></div>
+            <div><div class="k">Dòng xuất đang giá tạm</div><div class="v">642</div><div class="t12 mut">từ 01/07 đến 30/09/2026</div></div>
+            <div><div class="k">Giá trị xuất dự kiến đổi</div><div class="v num">+${money(3126000)}</div><div class="t12 mut">ghi vào ngày của từng phiếu xuất</div></div></div>`;
+        let foot;
+        if (running) {
+          foot = `<div class="bar" style="margin-bottom:6px"><i style="width:64%"></i></div>
+            <div class="pnote">Đã tính 410 trên 642 dòng. Chạy nền, có thể rời trang; xong sẽ báo ở Hộp thư.</div>
+            <div class="lockline" style="margin-top:10px">${I('lock', 's14')}<span>Đang chốt nên không lập, sửa hay huỷ được phiếu kho ngày từ 01/07 đến 30/09/2026.</span></div>`;
+        } else if (failed) {
+          foot = `<div class="note err">${I('circle-alert')}<div class="nb"><span class="nt">Không chốt được quý 3: 1 mặt hàng không tính được giá kỳ.</span>
+              Cà phê nhân Catimor Sơn La ở Kho xưởng rang Bình Dương: tồn đầu quý cộng nhập trong quý là 0 kg nhưng có 4 dòng xuất 38 kg. Sửa phiếu nhập hoặc phiếu xuất của mặt hàng này rồi chốt lại; các mặt hàng khác chưa bị ghi lại.
+              <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm">${I('book-open', 's14')}Xem sổ kho mặt hàng</button></div></div></div>
+            <div class="acts" style="margin-top:12px"><button class="btn pri">${I('rotate-ccw', 's14')}Chốt lại quý 3</button><button class="btn gh">Xem 642 dòng</button></div>`;
+        } else if (blocked) {
+          foot = `<div class="acts"><button class="btn pri" disabled>${I('calendar-check', 's14')}Chốt quý 3</button><button class="btn gh">Xem 642 dòng</button></div>
+            <ul class="red t13" style="margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+              <li>Đang tính lại giá kho cho 1 phiếu sửa sau (PNK-2026-00093, ngày 14/08/2026). Chốt được khi việc này xong, thường dưới một phút.</li></ul>`;
+        } else {
+          foot = `<div class="acts"><button class="btn pri">${I('calendar-check', 's14')}Chốt quý 3</button><button class="btn gh">Xem 642 dòng</button></div>
+            <div class="pnote" style="margin-top:8px">Chốt xong, cả quý 3 bị khoá. Còn 2 phiếu kho nháp ngày trong quý 3. <a class="link">Xem 2 phiếu</a></div>`;
+        }
+        return `<section class="card cmd"><div class="ct">${I('calculator', 's14')}Chốt giá cuối kỳ<span class="sp"></span>${chipNow}</div>
+          ${figs}<div style="margin-bottom:14px">${byMonth(Q3_MONTHS, '<span class="nw">Theo tháng</span> <span class="n">tháng nào cũng đổi vì bút toán ghi ở ngày phiếu</span>')}</div>${foot}</section>`;
+      }
+
+      function quartersTable(s) {
+        const shown = (q) => {
+          if (q[0] === '3/2026' && s === 'quy-chay') return chip('draft', 'Đang chốt');
+          if (q[0] === '3/2026' && s === 'quy-loi') return chip('cancel', 'Lỗi');
+          return chip(q[1], q[2]);
+        };
+        const change = (q) => q[5] === null ? '<span class="mut">Giá tạm</span>'
+          : q[1] === 'closed' ? `<span>${sign(q[5])}</span>` : `<span class="mut">${sign(q[5])}</span><span class="tag">dự kiến</span>`;
+        const who = (q) => {
+          if (q[1] === 'closed') return `<span class="nw">${q[6]}</span>${q[0] === '2/2026' ? ' <a class="link" style="margin-left:10px">Mở lại</a>' : ''}`;
+          if (q[0] === '3/2026') return s === 'quy-loi' ? '<span class="red">Mặt hàng không tính được giá kỳ</span>' : '<span class="mut">Chưa chốt</span>';
+          return `<span class="mut">${q[6]}</span>`;
+        };
+        return `<div class="shead">Các quý <span class="n">năm 2026</span></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Quý</th><th>Trạng thái</th><th class="r">Mặt hàng</th><th class="r">Dòng xuất</th><th class="r">Giá trị xuất đổi khi chốt</th><th>Người chốt</th></tr></thead><tbody>
+          ${QUARTERS.map((q) => `<tr class="${q[0] === '3/2026' ? 'hl' : ''}"><td class="b5">Quý ${q[0]}<span class="range">${q[7]} đến ${q[8]}</span></td><td>${shown(q)}</td><td class="r">${q[3]}</td><td class="r">${q[4]}</td><td class="r">${change(q)}</td><td>${who(q)}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${QUARTERS.map((q) => `<div class="pcard"><div class="l1"><b style="flex:1">Quý ${q[0]}</b>${shown(q)}</div>
+            <div class="l2"><span class="mut">${q[3]} mặt hàng, ${q[4]} dòng xuất</span><span>${q[5] === null ? '<span class="mut">Giá tạm</span>' : sign(q[5])}</span></div>
+            <div class="l2 t12"><span class="mut">${q[7]} đến ${q[8]}</span><span class="mut">${q[1] === 'closed' ? q[6] : q[6] || (s === 'quy-chay' ? 'Đang tính' : s === 'quy-loi' ? 'Lỗi, xem thẻ trên' : 'Chưa chốt')}</span></div>
+            ${q[0] === '2/2026' ? '<a class="link t13">Mở lại quý 2</a>' : ''}</div>`).join('')}</div>
+          <div class="pnote" style="margin-top:8px">Chốt lần lượt từng quý. Chốt ghi lại bút toán của từng phiếu xuất ở đúng ngày và tài khoản đối ứng của phiếu đó, chỉ đổi số tiền. Mở lại là mở cả quý, chỉ quý chốt gần nhất.</div>`;
+      }
+
+      // ---------- Cuối kỳ kho, kỳ là năm ----------
+      function yearPage() {
+        const Q = [['Quý 1', 540], ['Quý 2', 598], ['Quý 3', 642], ['Quý 4 đến nay', 431]];
+        const max = Math.max(...Q.map((q) => q[1]));
+        const card = `<section class="card cmd"><div class="ct">${I('calculator', 's14')}Chốt giá cuối kỳ<span class="sp"></span>${chip('open', 'Năm 2026 đang mở')}</div>
+          <div class="fig"><div><div class="k">Mặt hàng tính giá theo kỳ</div><div class="v">21</div><div class="t12 mut">18 bình quân cuối kỳ, 3 giá hạch toán</div></div>
+            <div><div class="k">Dòng xuất đang giá tạm</div><div class="v">2.211</div><div class="t12 mut">từ 01/01/2026 đến hôm nay</div></div>
+            <div><div class="k">Chốt được từ</div><div class="v">01/01/2027</div><div class="t12 mut">còn 14 ngày</div></div></div>
+          <div class="shead" style="margin:4px 0 6px">Dòng xuất giá tạm theo quý</div>
+          ${Q.map((q) => `<div class="mrow" style="grid-template-columns:7.5rem minmax(0,1fr) 6rem"><span class="b5">${q[0]}</span><span class="bar mag"><i style="width:${Math.round((q[1] / max) * 100)}%"></i></span><span class="r">${qty(q[1])}</span></div>`).join('')}
+          <div class="note warn" style="margin-top:12px">${I('triangle-alert')}<div class="nb">Báo cáo kho, sổ kho và giá vốn của năm 2026 đang theo giá tạm. Báo cáo tài chính lập trước khi chốt năm ghi rõ "giá vốn theo giá tạm".</div></div></section>`;
+        const table = `<div class="shead">Các năm</div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Năm</th><th>Trạng thái</th><th class="r">Mặt hàng</th><th class="r">Dòng xuất</th><th class="r">Giá trị xuất đổi khi chốt</th><th>Người chốt</th></tr></thead><tbody>
+            <tr><td class="b5">Năm 2026<span class="range">01/01 đến 31/12/2026</span></td><td>${chip('open', 'Đang mở')}</td><td class="r">21</td><td class="r">2.211</td><td class="r"><span class="mut">Giá tạm</span></td><td class="mut">Chốt được từ 01/01/2027</td></tr>
+            <tr><td class="b5">Năm 2025<span class="range">01/01 đến 31/12/2025</span></td><td>${chip('closed', 'Đã chốt')}</td><td class="r">19</td><td class="r">2.164</td><td class="r">+${money(4982000)}</td><td><span class="nw">Trần Thu Hà, 12/01/2026</span> <a class="link" style="margin-left:10px">Mở lại</a></td></tr>
+          </tbody></table></div>
+          <div class="pcards phone-l"><div class="pcard"><div class="l1"><b style="flex:1">Năm 2026</b>${chip('open', 'Đang mở')}</div><div class="l2"><span class="mut">21 mặt hàng, 2.211 dòng xuất</span><span class="mut">Giá tạm</span></div><div class="t12 mut">Chốt được từ 01/01/2027</div></div>
+            <div class="pcard"><div class="l1"><b style="flex:1">Năm 2025</b>${chip('closed', 'Đã chốt')}</div><div class="l2"><span class="mut">19 mặt hàng, 2.164 dòng xuất</span><span>+${money(4982000)}</span></div><div class="t12 mut">Trần Thu Hà, 12/01/2026</div><a class="link t13">Mở lại năm 2025</a></div></div>
+          <div class="pnote" style="margin-top:8px">Mở lại là mở cả năm, chỉ khi năm sau chưa chốt.</div>`;
+        return card + table;
+      }
+
+      // ---------- Hộp chốt quý ----------
+      function closeDialog() {
+        const GL = [
+          ['154 Chi phí sản xuất, kinh doanh dở dang', '152', 1462000, '288 dòng xuất nguyên liệu cho xưởng rang'],
+          ['632 Giá vốn hàng bán', '155', 921000, '174 dòng bán thành phẩm'],
+          ['632 Giá vốn hàng bán', '156', 552000, '147 dòng bán hàng hoá'],
+          ['641 Chi phí bán hàng', '155', 118000, '18 dòng xuất hàng mẫu'],
+          ['642 Chi phí quản lý doanh nghiệp', '152', 73000, '15 dòng dùng ở văn phòng'],
+        ];
+        const P = [
+          ['Cà phê rang xay Mộc 500g', 'Kho 155', 213800, 215120, 842000],
+          ['Cà phê nhân Robusta Đắk Lắk', 'Kho 152', 96500, 97380, 516000],
+          ['Ly giấy 12oz in logo', 'Kho 156', 2680, 2706, 461000],
+          ['Túi zip giấy kraft 500g', 'Kho 152', 1150, 1171, 388000],
+          ['Sữa đặc có đường 380g', 'Kho 156', 21500, 21310, -294000],
+        ];
+        const B = [
+          ['Cà phê nhân Catimor Sơn La', '152', 162800000, 164920000],
+          ['Cà phê rang Blend Sáng 1kg', '155', 371500000, 368410000],
+          ['Hạt cacao lên men Bến Tre', '152', 44600000, 45830000],
+        ];
+        const k = (b) => (b[3] / b[2]).toFixed(4).replace('.', ',');
+        return `<div class="scrim2"></div><div class="dlg" role="dialog" aria-label="Chốt giá cuối kỳ quý 3/2026" style="width:min(52rem,calc(100vw - 32px))">
+          <div class="dh"><div style="flex:1"><div class="t12 mut">Cuối kỳ kho</div><div class="t16 b6">Chốt giá cuối kỳ quý 3/2026</div><div class="t12 mut">từ 01/07 đến 30/09/2026</div></div><button class="ib">${I('x')}</button></div>
+          <div class="db">
+            <div class="g2"><div class="pg"><div class="pr"><span>Mặt hàng tính lại</span><span>21</span></div><div class="pr"><span>Dòng xuất tính lại</span><span>642</span></div></div>
+              <div class="pg"><div class="pr"><span>Giá trị xuất tạm đã ghi</span><span>${money(1834560000)}</span></div><div class="pr big"><span>Giá trị xuất sau khi chốt</span><span class="num">${money(1837686000)}</span></div></div></div>
+            <div><div class="shead" style="margin-top:0">Theo tháng <span class="n">bút toán ghi lại ở ngày của từng phiếu</span></div>
+              <div class="tw desk-l"><table class="tbl"><thead><tr><th>Tháng</th><th class="r">Dòng xuất</th><th class="r">Giá trị xuất tạm</th><th class="r">Sau khi chốt</th><th class="r">Đổi</th></tr></thead><tbody>
+              ${Q3_MONTHS.map((m) => `<tr><td class="b5">${m[0]}/2026</td><td class="r">${m[1]}</td><td class="r">${money(m[2])}</td><td class="r">${money(m[2] + m[3])}</td><td class="r">${sign(m[3])}</td></tr>`).join('')}
+              <tr class="tot"><td>Cộng quý 3</td><td class="r">642</td><td class="r">${money(1834560000)}</td><td class="r">${money(1837686000)}</td><td class="r">${sign(3126000)}</td></tr></tbody></table></div>
+              <div class="pcards phone-l">${Q3_MONTHS.map((m) => `<div class="pcard"><div class="l1"><b style="flex:1">${m[0]}/2026</b><span class="b6">${sign(m[3])}</span></div><div class="l2"><span class="mut">${m[1]} dòng xuất</span><span class="mut">${money(m[2])} thành ${money(m[2] + m[3])}</span></div></div>`).join('')}</div></div>
+            <div><div class="shead" style="margin-top:0">Bút toán ghi lại</div>
+              <div class="tw desk-l"><table class="tbl"><thead><tr><th>Nợ</th><th>Có</th><th class="r">Số tiền</th><th>Từ các dòng xuất</th></tr></thead><tbody>
+              ${GL.map((g) => `<tr><td>${g[0]}</td><td>${g[1]}</td><td class="r">${money(g[2])}</td><td class="mut">${g[3]}</td></tr>`).join('')}
+              <tr class="tot"><td>Cộng</td><td></td><td class="r">${money(3126000)}</td><td>642 dòng</td></tr></tbody></table></div>
+              <div class="pcards phone-l">${GL.map((g) => `<div class="pcard"><div class="l1"><b style="flex:1">Nợ ${g[0].split(' ')[0]}, Có ${g[1]}</b><b class="num">${money(g[2])}</b></div><div class="t12 mut">${g[3]}</div></div>`).join('')}</div>
+              <div class="pnote" style="margin-top:6px">Mỗi phiếu xuất giữ ngày và tài khoản đối ứng của nó; chốt chỉ ghi lại số tiền.</div></div>
+            <div><div class="shead" style="margin-top:0">Bình quân cuối kỳ, đổi nhiều nhất <span class="n">5 trên 18 mặt hàng</span></div>
+              <div class="tw desk-l"><table class="tbl"><thead><tr><th>Mặt hàng</th><th class="r">Đơn giá tạm bình quân</th><th class="r">Đơn giá quý</th><th class="r">Giá trị xuất đổi</th></tr></thead><tbody>
+              ${P.map((p) => `<tr><td class="nm">${p[0]}<span class="sub">${p[1]}</span></td><td class="r">${money(p[2])}</td><td class="r b5">${money(p[3])}</td><td class="r">${sign(p[4])}</td></tr>`).join('')}</tbody></table></div>
+              <div class="pcards phone-l">${P.map((p) => `<div class="pcard"><div class="l1"><b style="flex:1">${p[0]}</b><span class="b6">${sign(p[4])}</span></div><div class="l2"><span class="mut">${money(p[2])} thành ${money(p[3])}</span><span class="mut">${p[1]}</span></div></div>`).join('')}</div></div>
+            <div><div class="shead" style="margin-top:0">Hệ số chênh lệch <span class="n">3 mặt hàng giá hạch toán, tính cho cả quý</span></div>
+              <div class="tw desk-l"><table class="tbl"><thead><tr><th>Mặt hàng</th><th class="r">Giá hạch toán tồn đầu quý + nhập</th><th class="r">Giá thực tế tồn đầu quý + nhập</th><th class="r">Hệ số</th></tr></thead><tbody>
+              ${B.map((b) => `<tr><td class="nm">${b[0]}<span class="sub">Kho ${b[1]}</span></td><td class="r">${money(b[2])}</td><td class="r">${money(b[3])}</td><td class="r b6">${k(b)}</td></tr>`).join('')}</tbody></table></div>
+              <div class="pcards phone-l">${B.map((b) => `<div class="pcard"><div class="l1"><b style="flex:1">${b[0]}</b><b>${k(b)}</b></div><div class="t12 mut">Hạch toán ${money(b[2])}, thực tế ${money(b[3])}</div></div>`).join('')}</div></div>
+            <div class="note warn">${I('triangle-alert')}<div class="nb"><span class="nt">Chốt xong, cả quý 3 bị khoá, từ 01/07 đến 30/09/2026.</span> Sổ kho, báo cáo và giá vốn của tháng 7, 8, 9 đổi theo giá quý; bản đã in trước đó cần in lại. 2 phiếu kho nháp ngày trong quý 3 sẽ không xác nhận được nữa. <a class="link">Xem 2 phiếu</a></div></div></div>
+          <div class="df"><span class="sp"></span><button class="btn gh">Huỷ</button><button class="btn pri">Chốt quý 3</button></div></div>`;
+      }
+
+      function reopenDialog() {
+        return `<div class="scrim2"></div><div class="dlg" role="alertdialog" aria-label="Mở lại quý 2/2026" style="width:min(30rem,calc(100vw - 32px))">
+          <div class="dh"><div style="flex:1"><div class="t12 mut">Cuối kỳ kho</div><div class="t16 b6">Mở lại quý 2/2026?</div></div><button class="ib">${I('x')}</button></div>
+          <div class="db" style="gap:10px"><div class="t13">Mở lại cả quý, từ 01/04 đến 30/06/2026. Không mở riêng một tháng.</div>
+            <div class="pg"><div class="pr"><span>Dòng xuất trở về giá tạm</span><span>598</span></div><div class="pr"><span>Bút toán ghi lại bị bỏ</span><span>${sign(-1412000)}</span></div><div class="pr"><span>Ngày khoá sổ kho lùi về</span><span>31/03/2026</span></div></div>
+            <div class="pnote">Sửa phiếu xong thì chốt lại quý 2 trước khi chốt quý 3.</div></div>
+          <div class="df"><span class="sp"></span><button class="btn gh">Huỷ</button><button class="btn pri">Mở lại quý 2</button></div></div>`;
+      }
+
+      // ---------- Nhãn giá tạm trên báo cáo ----------
+      function ledgerTam() {
+        const R = [
+          ['16/12/2026', 'PXK-2026-00044', 'Xuất kho', 'Cà phê nhân Robusta Đắk Lắk', 'Kho xưởng rang Bình Dương', 0, 120, 410, 97010, true],
+          ['15/12/2026', 'HDB-2026-01302', 'Hoá đơn bán', 'Cà phê rang xay Mộc 500g', 'Cửa hàng Thảo Điền', 0, 12, 36, 215400, true],
+          ['12/12/2026', 'PXK-2026-00041', 'Xuất kho', 'Sữa đặc có đường 380g', 'Cửa hàng Lê Lợi', 0, 28, 44, 21420, true],
+          ['10/12/2026', 'PNK-2026-00119', 'Nhập kho', 'Cà phê nhân Robusta Đắk Lắk', 'Kho tổng Thủ Đức', 160, 0, 240, 98300, false],
+          ['29/09/2026', 'PXK-2026-00031', 'Xuất kho', 'Cà phê nhân Robusta Đắk Lắk', 'Kho xưởng rang Bình Dương', 0, 140, 380, 96500, true],
+          ['28/09/2026', 'HDB-2026-01107', 'Hoá đơn bán', 'Cà phê rang xay Mộc 500g', 'Cửa hàng Lê Lợi', 0, 20, 64, 213800, true],
+          ['27/06/2026', 'PXK-2026-00019', 'Xuất kho', 'Cà phê nhân Robusta Đắk Lắk', 'Kho xưởng rang Bình Dương', 0, 150, 310, 95860, false],
+        ];
+        const desk = `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Thời điểm</th><th>Chứng từ</th><th>Mặt hàng</th><th>Kho</th><th class="r">Nhập</th><th class="r">Xuất</th><th class="r">Tồn sau</th><th class="r">Đơn giá vốn</th><th class="r">Giá trị thay đổi</th></tr></thead><tbody>
+          ${R.map((r) => { const dv = (r[5] - r[6]) * r[8]; return `<tr><td class="nw">${r[0]}</td><td class="nw"><a class="link">${r[1]}</a><span class="sub">${r[2]}</span></td><td>${r[3]}</td><td>${r[4]}</td>
+            <td class="r">${r[5] ? qty(r[5]) : ''}</td><td class="r">${r[6] ? qty(r[6]) : ''}</td><td class="r">${qty(r[7])}</td><td class="r nw">${money(r[8])}${r[9] ? '<span class="tag tam">tạm</span>' : ''}</td><td class="r">${dv > 0 ? '+' : ''}${money(dv)}</td></tr>`; }).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${R.map((r) => { const dv = (r[5] - r[6]) * r[8]; return `<div class="pcard"><div class="l1"><b style="flex:1">${r[3]}</b><span class="b6 num">${r[5] ? '+' + qty(r[5]) : '−' + qty(r[6])}</span></div><div class="l2"><span class="mut">${r[4]}</span><span class="mut">Tồn ${qty(r[7])}</span></div><div class="l2"><span class="t12 mut">${r[0]} <a class="link">${r[1]}</a></span><span class="t12">${money(r[8])}${r[9] ? '<span class="tag tam">tạm</span>' : ''}</span></div></div>`; }).join('')}</div>`;
+        return `<div class="ph"><div class="tile t">${I('book-open')}</div><h1>Sổ kho</h1></div>
+          <div class="tools" style="margin-top:14px"><button class="btn out">${I('calendar-range', 's14')}01/06/2026 – 18/12/2026</button><button class="btn out">Mọi kho${I('chevron-down', 's14')}</button><button class="btn out">Mọi mặt hàng${I('chevron-down', 's14')}</button><button class="btn sec">${I('list-filter', 's14')}Lọc</button><div style="flex:1" class="desk-l"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>
+          <div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb">Đơn giá có chữ "tạm" thuộc mặt hàng tính giá bình quân cuối kỳ. Kỳ tính là quý: quý 3 chưa chốt, quý 4 đang mở, nên giá vốn từ 01/07/2026 sẽ đổi khi chốt. Quý 2 đã chốt.</div><button class="btn sec sm">Cuối kỳ kho</button></div>${desk}`;
+      }
+
+      // ---------- Kiểm kê định kỳ, kỳ là quý ----------
+      function periodicQuarter() {
+        const step = (n, done, title, body) => `<div class="kstep"><div class="kh"><span class="nb2 ${done ? 'ok' : ''}">${done ? I('check', 's12') : n}</span><span class="b6 t14">${title}</span></div><div class="kb">${body}</div></div>`;
+        return `<div class="tools" style="margin:14px 0 0"><span class="cchip"><span class="k">Phương pháp kế toán hàng tồn kho</span><b>Kiểm kê định kỳ</b></span>
+            <span class="cchip">${I('lock', 's12')}<span class="k">Kỳ kết chuyển</span><b>Quý</b></span><span class="t12 mut">Phiếu xuất trong quý ghi số lượng vào sổ kho, giá trị có sau kết chuyển.</span></div>
+          <section class="card cmd" style="margin-top:16px"><div class="ct">${I('clipboard-list', 's14')}Kiểm kê và kết chuyển cuối kỳ<span class="sp"></span>${chip('transit', 'Quý 3 chưa kết chuyển')}</div>
+            <div class="t13 mut" style="margin:-4px 0 6px">Quý 3/2026, từ 01/07 đến 30/09/2026. Kỳ lấy theo Thiết lập kho, không chọn lại ở đây.</div>
+            ${step(1, true, 'Kiểm kê', '<div class="t13">5 trên 5 kho đã có phiếu kiểm kê ngày 30/09/2026, đủ 64 cặp kho và mặt hàng. <a class="link">Xem 5 phiếu</a></div>')}
+            ${step(2, true, 'Tính giá trị xuất theo mặt hàng', `<div class="pg" style="max-width:30rem"><div class="pr"><span>Tồn đầu quý</span><span>${money(53984000)}</span></div><div class="pr"><span>Nhập trong quý</span><span>${money(276450000)}</span></div><div class="pr"><span>Tồn cuối quý theo kiểm kê</span><span>${money(46974000)}</span></div><div class="pr big"><span>Trị giá xuất</span><span>${money(283460000)}</span></div></div><a class="link t13">Xem 64 mặt hàng</a>`)}
+            ${step(3, false, 'Chia giá trị xuất theo nơi dùng', '<div class="t13">632 Giá vốn hàng bán 121.320.000, 631 Giá thành sản xuất 162.140.000. <a class="link">Sửa bảng chia</a></div>')}
+            <div class="acts" style="margin-top:14px"><button class="btn pri">${I('calendar-check', 's14')}Kết chuyển quý 3</button></div></section>
+          <div class="shead">Các quý <span class="n">năm 2026</span></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Quý</th><th>Trạng thái</th><th class="r">Kho đã kiểm kê</th><th class="r">Giá trị xuất</th><th>Người kết chuyển</th></tr></thead><tbody>
+            <tr><td class="b5">Quý 4/2026<span class="range">01/10 đến 31/12/2026</span></td><td>${chip('open', 'Đang mở')}</td><td class="r">0/5 kho</td><td class="r mut">Chưa tính</td><td class="mut">Kết chuyển được từ 31/12/2026</td></tr>
+            <tr class="hl"><td class="b5">Quý 3/2026<span class="range">01/07 đến 30/09/2026</span></td><td>${chip('transit', 'Chưa kết chuyển')}</td><td class="r">5/5 kho</td><td class="r">${money(283460000)}</td><td class="mut">Chưa kết chuyển</td></tr>
+            <tr><td class="b5">Quý 2/2026<span class="range">01/04 đến 30/06/2026</span></td><td>${chip('closed', 'Đã kết chuyển')}</td><td class="r">5/5 kho</td><td class="r">${money(271905000)}</td><td>Trần Thu Hà, 04/07/2026</td></tr></tbody></table></div>
+          <div class="pcards phone-l"><div class="pcard"><div class="l1"><b style="flex:1">Quý 4/2026</b>${chip('open', 'Đang mở')}</div><div class="t12 mut">Kết chuyển được từ 31/12/2026</div></div>
+            <div class="pcard sel"><div class="l1"><b style="flex:1">Quý 3/2026</b>${chip('transit', 'Chưa kết chuyển')}</div><div class="l2"><span class="mut">5/5 kho</span><span>${money(283460000)}</span></div></div>
+            <div class="pcard"><div class="l1"><b style="flex:1">Quý 2/2026</b>${chip('closed', 'Đã kết chuyển')}</div><div class="l2"><span class="mut">5/5 kho</span><span>${money(271905000)}</span></div><div class="t12 mut">Trần Thu Hà, 04/07/2026</div></div></div>`;
+      }
+
+      function emptyPage() {
+        return `<section class="card"><div class="empty"><div class="ic">${I('calendar-check', 's20')}</div>
+          <div class="t15 b6">Chưa có kỳ nào để chốt</div>
+          <div class="t13 mut" style="max-width:34rem">Kỳ đầu tiên là quý của phiếu kho đầu tiên, chốt được khi quý đó hết. Kỳ tính bình quân là quý, chọn ở Thiết lập kho; chốt kỳ đầu tiên xong thì không đổi được.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px"><button class="btn pri">${I('plus', 's14')}Lập phiếu nhập kho</button><button class="btn out">Thiết lập kho</button></div></div></section>`;
+      }
+
+      function periodPage(s) {
+        const head = `<div class="ph"><div class="tile v">${I('calendar-check')}</div><div><h1>Cuối kỳ kho</h1><div class="mut t13">Các việc phải làm khi hết kỳ để giá vốn và tồn kho đúng</div></div></div>`;
+        if (s === 'kkdk-quy') return head + periodicQuarter();
+        if (s === 'nam') return head + modeLine('Năm') + `<div style="margin-top:16px">${yearPage()}</div>`;
+        if (s === 'rong') return head + modeLine('Quý') + `<div style="margin-top:16px">${emptyPage()}</div>`;
+        return head + modeLine('Quý') + `<div style="margin-top:16px">${quarterCard(s)}</div>` + quartersTable(s);
+      }
+
+      page({
+        states: [
+          ['tl-chon', 'Thiết lập: chưa chốt kỳ nào'], ['tl-khoa', 'Thiết lập: đã khoá'], ['tl-an', 'Thiết lập: không có bình quân cuối kỳ'],
+          ['quy', 'Cuối kỳ: quý'], ['quy-chot', 'Hộp chốt quý 3'], ['quy-chay', 'Đang chốt (khoá ghi)'], ['quy-chan', 'Chưa chốt được'],
+          ['quy-loi', 'Chốt lỗi'], ['quy-mo-lai', 'Mở lại quý 2'], ['nam', 'Cuối kỳ: năm'], ['rong', 'Rỗng'], ['kkdk-quy', 'Kiểm kê định kỳ theo quý'],
+          ['gia-tam', 'Sổ kho: nhãn giá tạm'],
+        ],
+        render: (s) => {
+          if (s.startsWith('tl-')) return shell({ active: 'thiet-lap', crumb: ['Kho', 'Thiết lập', 'Thiết lập kho'], body: settings(s) });
+          if (s === 'gia-tam') return shell({ active: 'bao-cao', crumb: ['Kho', 'Báo cáo', 'Sổ kho'], body: ledgerTam() });
+          const overlay = s === 'quy-chot' ? closeDialog() : s === 'quy-mo-lai' ? reopenDialog() : '';
+          return shell({ active: 'cuoi-ky', crumb: ['Kho', 'Cuối kỳ kho'], body: periodPage(s === 'quy-chot' || s === 'quy-mo-lai' ? 'quy' : s), overlay });
+        },
+      });
+    </script>
+  </body>
+</html>

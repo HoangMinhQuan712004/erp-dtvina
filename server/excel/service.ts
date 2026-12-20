@@ -3,6 +3,7 @@ import type {
   ReportExporter,
   ReportExportRequest,
 } from '../accounting/reports/export.js';
+import { assetReportTitle } from '../assets/reports-excel.js';
 import { stockReportTitle } from '../stock/reports-excel.js';
 import {
   defaultOptions,
@@ -111,8 +112,30 @@ export const MAX_ROWS_LIMIT = 50_000;
 export const AUDIT_EXPORT = '@audit';
 /** The `typeKey` of an export of an accounting report (`server/accounting/reports/export.ts`). */
 export const REPORT_EXPORT = '@report';
+/**
+ * The `typeKey` of an export of a receivable report of Bán hàng (aging, customer ledger, customer summary). It is built by the
+ * same table builder as an accounting report, but it must stay visible while Kế toán is off, which hides `@report`.
+ */
+export const SALES_REPORT_EXPORT = '@salesReports';
+/** The reports of Bán hàng that may be exported, read under `sales.reports`. */
+export const SALES_REPORT_KEYS = [
+  'agingDetail',
+  'agingSummary',
+  'partyLedger',
+  'partySummary',
+] as const;
 /** The `typeKey` of an export of a stock report (`server/stock/reports-excel.ts`, K3). */
 export const STOCK_REPORT_EXPORT = '@stock-report';
+/** The `typeKey` of an export of an equipment report (`server/assets/reports-excel.ts`, TS0). */
+export const ASSET_REPORT_EXPORT = '@asset-report';
+
+/** What an equipment report's export carries: the screen's filters, the words' language and the file (Excel, or PDF through the converter). */
+export interface AssetExportRequest {
+  readonly report: 'byLocation' | 'maintenanceDue';
+  readonly filters: Record<string, string>;
+  readonly language: 'vi' | 'en' | 'zh';
+  readonly format: 'xlsx' | 'pdf';
+}
 /** The `typeKey` of the payables of Mua hàng (`server/purchasing/payables-export.ts`). */
 export const PAYABLES_EXPORT = '@payables';
 /** The `typeKey` of the returns of Mua hàng (`server/purchasing/return-export.ts`). */
@@ -122,7 +145,8 @@ export const PURCHASE_REPORT_EXPORT = '@purchaseReports';
 
 /** What a stock report's export carries: the screen's filters and the ids the caller's view scope reaches (read when it is queued). */
 export interface StockExportRequest {
-  readonly report: 'ledger' | 'balance' | 'book' | 'summary' | 'comparison';
+  readonly report:
+    'ledger' | 'balance' | 'book' | 'summary' | 'comparison' | 'variants' | 'batchBalance' | 'quality';
   readonly filters: Record<string, string>;
   readonly language: 'vi' | 'en' | 'zh';
   readonly reach: {
@@ -394,6 +418,12 @@ export interface ExcelDependencies {
     readonly name: string;
     readonly rows: number;
   }>;
+  /** An equipment report as a workbook (no amount; right with Kế toán on or off). */
+  readonly assetReport?: (request: AssetExportRequest) => Promise<{
+    readonly bytes: Uint8Array;
+    readonly name: string;
+    readonly rows: number;
+  }>;
   /** A report built as a workbook, turned into a PDF (LibreOffice, `server/print/renderer.ts`); without it a PDF fails. */
   readonly toPdf?: (bytes: Uint8Array) => Promise<Uint8Array>;
   /** The drive disk the files live on. */
@@ -479,6 +509,7 @@ export class ExcelService {
       ...off.types,
       ...(off.has('accounting') ? [REPORT_EXPORT] : []),
       ...(off.has('stock') ? [STOCK_REPORT_EXPORT] : []),
+      ...(off.has('fixedAssets') ? [ASSET_REPORT_EXPORT] : []),
     ];
   }
 
@@ -1128,6 +1159,53 @@ export class ExcelService {
     );
   }
 
+  /** "Xuất Excel" of a receivable report of Bán hàng: the same builder, under `sales.reports`, customers only. */
+  async startSalesReportExport(
+    actor: ExcelActor,
+    request: ReportExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'sales.reports' },
+      action: 'view',
+    });
+    if (!(SALES_REPORT_KEYS as readonly string[]).includes(request.report))
+      throw new ExcelError(
+        'ACTION_DENIED',
+        'This report is not one of Bán hàng.',
+      );
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${SALES_REPORT_EXPORT}:${request.report}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const now = new Date();
+    const locale = this.locale(request.locale);
+    const { t } = await this.words(locale);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        SALES_REPORT_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(t(`accountingReports.reports.${request.report}`))}-${stamp(now)}.${request.format === 'csv' ? 'csv' : request.format === 'pdf' ? 'pdf' : 'xlsx'}`,
+          options: {
+            mode: 'all',
+            forEdit: false,
+            typeTitle: t(`accountingReports.reports.${request.report}`),
+            request: { ...request, locale },
+          },
+        },
+        connection,
+      ),
+    );
+  }
+
   /** "Xuất Excel" of the payables, in the background like every export. */
   async startPayablesExport(
     actor: ExcelActor,
@@ -1235,14 +1313,18 @@ export class ExcelService {
     request: StockExportRequest,
     receipt?: OperationReceipt,
   ): Promise<ExcelTask> {
-    await actor.authz.require({
-      resource: {
-        type: 'settings',
-        id:
-          request.report === 'comparison' ? 'stock.comparison' : 'stock.ledger',
-      },
-      action: 'read',
-    });
+    await actor.authz.require(
+      request.report === 'quality'
+        ? // The quality summary is read as the view of the check, as on its screen.
+          { resource: { type: 'composite', id: 'doc.qualityInspection' }, action: 'view' }
+        : {
+            resource: {
+              type: 'settings',
+              id: request.report === 'comparison' ? 'stock.comparison' : 'stock.ledger',
+            },
+            action: 'read',
+          },
+    );
     const call = receiptCall(receipt, {
       operation: `excel.export:${STOCK_REPORT_EXPORT}:${request.report}`,
       input: request,
@@ -1273,6 +1355,46 @@ export class ExcelService {
     );
   }
 
+  /** "Xuất Excel" or "In" (PDF) of an equipment report: the filters of the screen, in the background like every export. */
+  async startAssetExport(
+    actor: ExcelActor,
+    request: AssetExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'assets.reports' },
+      action: 'view',
+    });
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${ASSET_REPORT_EXPORT}:${request.report}:${request.format}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const title = assetReportTitle(request.report, request.language);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        ASSET_REPORT_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(title)}-${stamp(new Date())}.${request.format}`,
+          options: {
+            mode: 'all',
+            forEdit: false,
+            typeTitle: title,
+            request,
+          },
+        },
+        connection,
+      ),
+    );
+  }
+
   /**
    * The columns of an accounting report's table for the filters of a screen ("Pick columns" of ERPNext's print view). Builds
    * the table the way an export does and gives its titles; no row is written.
@@ -1280,15 +1402,24 @@ export class ExcelService {
   async reportColumns(
     actor: ExcelActor,
     request: ReportExportRequest,
+    permission = 'accounting.reports',
   ): Promise<{
     readonly title: string;
     readonly tree: boolean;
     readonly columns: readonly { key: string; label: string }[];
   }> {
     await actor.authz.require({
-      resource: { type: 'settings', id: 'accounting.reports' },
+      resource: { type: 'settings', id: permission },
       action: 'view',
     });
+    if (
+      permission === 'sales.reports' &&
+      !(SALES_REPORT_KEYS as readonly string[]).includes(request.report)
+    )
+      throw new ExcelError(
+        'ACTION_DENIED',
+        'This report is not one of Bán hàng.',
+      );
     const exporter = this.deps.reports?.();
     if (!exporter) throw new Error('The accounting reports are not available.');
     const { t } = await this.words(this.locale(request.locale));
@@ -1394,6 +1525,15 @@ export class ExcelService {
       );
       return;
     }
+    if (row.typeKey === ASSET_REPORT_EXPORT) {
+      await this.runAssetReport(
+        row,
+        id,
+        actor,
+        request as unknown as AssetExportRequest,
+      );
+      return;
+    }
     if (row.typeKey === PAYABLES_EXPORT) {
       await this.runPayables(
         row,
@@ -1422,13 +1562,14 @@ export class ExcelService {
       return;
     }
     const isReport = row.typeKey === REPORT_EXPORT;
-    if (isReport) {
+    if (isReport || row.typeKey === SALES_REPORT_EXPORT) {
       await this.runReport(
         row,
         id,
         actor,
         request as unknown as ReportExportRequest,
         report,
+        isReport ? 'accounting.reports' : 'sales.reports',
       );
       return;
     }
@@ -1916,6 +2057,74 @@ export class ExcelService {
     await this.notifyFinished(id);
   }
 
+  /** An equipment report as a workbook, or as a PDF of it. The permission is read again when the task runs. */
+  private async runAssetReport(
+    row: Record<string, unknown>,
+    id: string,
+    actor: ExcelActor,
+    request: AssetExportRequest,
+  ): Promise<void> {
+    await this.patch(id, {
+      status: 'running',
+      startedAt: new Date(),
+      processed: 0,
+    });
+    const build = this.deps.assetReport;
+    if (!build) throw new Error('The equipment reports are not available.');
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'assets.reports' },
+      action: 'view',
+    });
+    const key = `excel/exports/${id}.${request.format}`;
+    let rows: number;
+    try {
+      const file = await build(request);
+      rows = file.rows;
+      if (request.format === 'pdf') {
+        if (!this.deps.toPdf)
+          throw new ExcelError(
+            'PDF_UNAVAILABLE',
+            'The PDF converter is not available.',
+          );
+        if (rows > PDF_ROWS_MAX)
+          throw new ExcelError(
+            'TOO_MANY_ROWS',
+            `A PDF holds at most ${PDF_ROWS_MAX} lines; export the report to Excel instead.`,
+          );
+        await this.deps.disk().put(key, await this.deps.toPdf(file.bytes));
+      } else await this.deps.disk().put(key, file.bytes);
+    } catch (error) {
+      await this.removeFiles([key]);
+      throw error;
+    }
+    await this.patch(id, {
+      status: 'completed',
+      fileKey: key,
+      processed: rows,
+      total: rows,
+      counts: { rows },
+      finishedAt: new Date(),
+    });
+    const audit = this.deps.audit();
+    if (audit)
+      await audit.recordStandalone({
+        category: 'export',
+        action: 'excel.export',
+        objectType: 'assets.reports',
+        objectId: id,
+        objectLabel: textOf(row.fileName),
+        changes: {
+          details: {
+            report: request.report,
+            format: request.format,
+            rows,
+            filters: request.filters,
+          },
+        },
+      });
+    await this.notifyFinished(id);
+  }
+
   private async runPurchaseReport(
     row: Record<string, unknown>,
     id: string,
@@ -2069,6 +2278,7 @@ export class ExcelService {
     actor: ExcelActor,
     request: ReportExportRequest,
     report?: (percent: number) => Promise<void>,
+    permission = 'accounting.reports',
   ): Promise<void> {
     await this.patch(id, {
       status: 'running',
@@ -2089,7 +2299,7 @@ export class ExcelService {
       if (!exporter)
         throw new Error('The accounting reports are not available.');
       await actor.authz.require({
-        resource: { type: 'settings', id: 'accounting.reports' },
+        resource: { type: 'settings', id: permission },
         action: 'view',
       });
       const locale = this.locale(request.locale);

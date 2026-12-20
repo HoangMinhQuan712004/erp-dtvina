@@ -27,6 +27,7 @@ export const stockVouchers = {
       valueDifference: 'Value difference',
       totalAdditionalCosts: 'Total additional costs',
       isOpening: 'Is opening',
+      inspectionRequired: 'Inspection required',
       project: 'Project',
       remarks: 'Remarks',
       perTransferred: 'Received (%)',

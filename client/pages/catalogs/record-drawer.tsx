@@ -34,7 +34,7 @@ import { Button } from '#components/ui/button';
 import { Kbd } from '#components/ui/kbd';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
-import { useHideCode } from '#hooks/use-erp-settings';
+import { hidesCode } from '#hooks/use-erp-settings';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -107,7 +107,10 @@ function InfoTab({
   sideHolds,
   onStartEdit,
   onLeaveEdit,
+  only,
 }: {
+  /** The tab shows only these line tables (`CatalogConfig.lineTabs`), with no fields, picture or people. */
+  readonly only?: readonly string[];
   readonly page: RecordPageContextValue;
   readonly place: CatalogPlace;
   readonly config: CatalogConfig;
@@ -217,13 +220,19 @@ function InfoTab({
           : undefined
       }
     >
-      {Lead ? (
+      {Lead && !only ? (
         <Lead
           recordId={String(record.id)}
           name={textOf(record.name)}
           record={record}
         />
       ) : null}
+      {only
+        ? only.map((line) => {
+            const Top = CATALOG_PARTS[config.key]?.LineTabTop?.[line];
+            return Top ? <Top key={line} problems={page.errors} /> : null;
+          })
+        : null}
       <CatalogFields
         place={place}
         config={config}
@@ -235,18 +244,36 @@ function InfoTab({
         mode='edit'
         idPrefix={`catalog-${place.key}`}
         recordId={String(record.id)}
-        autoFocus={editing && !live ? firstBox(config) : undefined}
+        autoFocus={editing && !live && !only ? firstBox(config) : undefined}
+        linesOnly={only}
+        linesExcept={only ? undefined : Object.keys(config.lineTabs ?? {})}
       />
-      {Preview ? <Preview draft={draft} /> : null}
-      {Extra ? <Extra recordId={String(record.id)} editable={canEdit} /> : null}
+      {only
+        ? only.map((line) => {
+            const Note = CATALOG_PARTS[config.key]?.LineTabNote?.[line];
+            return Note ? (
+              <Note
+                key={line}
+                draft={draft}
+                refs={page.bundle.refs?.catalogs}
+              />
+            ) : null;
+          })
+        : null}
+      {Preview && !only ? <Preview draft={draft} /> : null}
+      {Extra && !only ? (
+        <Extra recordId={String(record.id)} editable={canEdit} />
+      ) : null}
       {/* A page with no side column ends in "Người" (rule 27), above the bar. */}
       {/* With a side column, "Người" stands in it from 48rem and closes the body under that. */}
-      <div
-        data-slot='catalog-people'
-        className={cn('border-t', sideHolds && '@min-[48rem]/record:hidden')}
-      >
-        <RecordPeopleGroup assignments={config.drawer !== 'simple'} />
-      </div>
+      {only ? null : (
+        <div
+          data-slot='catalog-people'
+          className={cn('border-t', sideHolds && '@min-[48rem]/record:hidden')}
+        >
+          <RecordPeopleGroup assignments={config.drawer !== 'simple'} />
+        </div>
+      )}
       {editing && canEdit && live && !changed ? null : editing && canEdit ? (
         <DocBar
           className='mt-auto -mx-4 -mb-4 @xl/record:-mx-6 @xl/record:-mb-6'
@@ -311,7 +338,7 @@ function CatalogRecord({
   const api = useApiClient();
   const navigate = useNavigate();
   const search = usePageSearch();
-  const hideCode = useHideCode(config);
+  const hideCode = hidesCode(config);
   const type = config.key;
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${type}`,
@@ -384,6 +411,8 @@ function CatalogRecord({
     'accountingPartyLedger',
     'accountingAgingReceivable',
     'accountingAgingPayable',
+    'salesPartyLedger',
+    'salesAgingReceivable',
   ]);
   const partyKind =
     type === 'customer' ? 'customer' : type === 'supplier' ? 'supplier' : null;
@@ -393,7 +422,11 @@ function CatalogRecord({
           key: 'partyLedger',
           label: t('accountingReports.partyLedger.link'),
           icon: UsersRound,
-          to: reportPaths.get('accountingPartyLedger'),
+          to:
+            reportPaths.get('accountingPartyLedger') ??
+            (partyKind === 'customer'
+              ? reportPaths.get('salesPartyLedger')
+              : undefined),
           query: { partyType: partyKind } as Record<string, string>,
         },
         {
@@ -404,11 +437,15 @@ function CatalogRecord({
               : 'accountingReports.agingPayable.title',
           ),
           icon: Hourglass,
-          to: reportPaths.get(
-            partyKind === 'customer'
-              ? 'accountingAgingReceivable'
-              : 'accountingAgingPayable',
-          ),
+          to:
+            reportPaths.get(
+              partyKind === 'customer'
+                ? 'accountingAgingReceivable'
+                : 'accountingAgingPayable',
+            ) ??
+            (partyKind === 'customer'
+              ? reportPaths.get('salesAgingReceivable')
+              : undefined),
           query: {} as Record<string, string>,
         },
       ].flatMap((item) => (item.to ? [{ ...item, to: item.to }] : []))
@@ -517,6 +554,15 @@ function CatalogRecord({
         // The code is not a box (it never changes): it is the small line above the name.
         code={({ record }) => (hideCode ? null : textOf(record.code))}
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
+        // K57a: an item template is called so above its name (mock bien-the.html), a variant keeps "Mặt hàng".
+        typeLabel={
+          config.key === 'item'
+            ? (current) =>
+                current.record.hasVariants === true
+                  ? 'k57.variants.templateKind'
+                  : undefined
+            : undefined
+        }
         badges={(current) => (
           <>
             <BundleReport bundle={current} onBundle={setBundle} />
@@ -547,53 +593,95 @@ function CatalogRecord({
             ? t(field.title)
             : t(`documents.columns.${name}`, { defaultValue: name });
         }}
-        tabs={[
-          {
-            value: 'info',
-            label: config.mainLines
-              ? t(config.mainLines.tab)
-              : t('catalogs.common.infoTab'),
-            count: config.mainLines
-              ? (edits?.draft.lines[config.mainLines.line]?.length ??
-                (description
-                  ? draftOf(description, bundle?.record ?? {}).lines[
-                      config.mainLines.line
-                    ]?.length
-                  : undefined))
-              : undefined,
-            fields: [
-              ...(description
-                ? formFields(description).map((field) => field.name)
-                : []),
-              'lines',
-            ],
-            content: (page) => (
-              <InfoTab
-                page={page}
-                place={place}
-                config={formConfig}
-                description={description}
-                edits={edits}
-                onEdit={setEdits}
-                editing={formOpen}
-                live={live}
-                sideHolds={summary.length > 0}
-                onStartEdit={() => setEditing(true)}
-                onLeaveEdit={(discard) => {
-                  if (discard) setEdits(undefined);
-                  setEditing(false);
-                }}
-              />
+        tabs={firstTabFirst(
+          [
+            {
+              value: 'info',
+              label: config.mainLines
+                ? t(config.mainLines.tab)
+                : t('catalogs.common.infoTab'),
+              count: config.mainLines
+                ? (edits?.draft.lines[config.mainLines.line]?.length ??
+                  (description
+                    ? draftOf(description, bundle?.record ?? {}).lines[
+                        config.mainLines.line
+                      ]?.length
+                    : undefined))
+                : undefined,
+              fields: [
+                ...(description
+                  ? formFields(description).map((field) => field.name)
+                  : []),
+                ...(config.lineTabs && description
+                  ? description.lines
+                      .filter((line) => !config.lineTabs?.[line.key])
+                      .map((line) => `lines.${line.key}`)
+                  : ['lines']),
+              ],
+              content: (page) => (
+                <InfoTab
+                  page={page}
+                  place={place}
+                  config={formConfig}
+                  description={description}
+                  edits={edits}
+                  onEdit={setEdits}
+                  editing={formOpen}
+                  live={live}
+                  sideHolds={summary.length > 0}
+                  onStartEdit={() => setEditing(true)}
+                  onLeaveEdit={(discard) => {
+                    if (discard) setEdits(undefined);
+                    setEditing(false);
+                  }}
+                />
+              ),
+            },
+            ...Object.entries(config.lineTabs ?? {}).flatMap(([line, tab]) =>
+              description?.lines.some((item) => item.key === line)
+                ? [
+                    {
+                      value: tab.value,
+                      label: t(tab.tab),
+                      count: (
+                        edits?.draft ??
+                        draftOf(description, bundle?.record ?? {})
+                      ).lines[line]?.length,
+                      fields: [`lines.${line}`],
+                      hidden: head.hiddenTabs?.includes(tab.value),
+                      content: (page: RecordPageContextValue) => (
+                        <InfoTab
+                          page={page}
+                          place={place}
+                          config={formConfig}
+                          description={description}
+                          edits={edits}
+                          onEdit={setEdits}
+                          editing={formOpen}
+                          live={live}
+                          sideHolds={summary.length > 0}
+                          onStartEdit={() => setEditing(true)}
+                          onLeaveEdit={(discard) => {
+                            if (discard) setEdits(undefined);
+                            setEditing(false);
+                          }}
+                          only={[line]}
+                        />
+                      ),
+                    },
+                  ]
+                : [],
             ),
-          },
-          ...(CATALOG_PARTS[type]?.tabs?.((key) => t(key)) ?? []).map(
-            (tab) => ({
-              ...tab,
-              count: head.counts?.[tab.value] ?? tab.count,
-              hidden: head.hiddenTabs?.includes(tab.value) ?? tab.hidden,
-            }),
-          ),
-        ]}
+            ...(CATALOG_PARTS[type]?.tabs?.((key) => t(key)) ?? []).map(
+              (tab) => ({
+                ...tab,
+                count: head.counts?.[tab.value] ?? tab.count,
+                hidden: head.hiddenTabs?.includes(tab.value) ?? tab.hidden,
+              }),
+            ),
+          ],
+          head.firstTab,
+        )}
         saveInHeader={false}
         stateActionsLast={CATALOG_PARTS[type]?.actionsLast}
         stateActions={(page, head) => {
@@ -710,6 +798,18 @@ function BundleReport({
 }
 
 /** The record's drawer of one catalog under one module: the shared record page over the list. */
+/**
+ * A record that opens on another tab than "Thông tin" (a variant opens on its stock, mock bien-the.html): that tab goes first, the
+ * others keep their order. The page opens on the first tab and the tab bar shows them in this order.
+ */
+function firstTabFirst<Tab extends { readonly value: string }>(
+  tabs: readonly Tab[],
+  first: string | undefined,
+): Tab[] {
+  const at = first ? tabs.findIndex((tab) => tab.value === first) : -1;
+  return at <= 0 ? [...tabs] : [tabs[at], ...tabs.filter((_, i) => i !== at)];
+}
+
 export function CatalogRecordPage({
   place,
 }: {

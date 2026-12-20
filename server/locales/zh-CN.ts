@@ -241,6 +241,23 @@ const zhCN: AppServerResource = {
   accounting: { notices: accountingNotices },
   systemStatus,
   meNotices,
+  salesDocs: {
+    quotationMail: {
+      subject: '报价单 {{number}}',
+      body: '尊敬的 {{customer}}：\n随信附上报价单 {{number}}。如需更多信息，请直接回复本邮件。\n{{company}}',
+    },
+    quotationMailTemplates: {
+      category: '销售',
+      name: '报价单',
+      trigger: '有人把有效报价单发送给客户',
+      recipients: '发送框中选择的邮箱地址',
+      variables: {
+        number: '报价单号',
+        company: '公司名称',
+        customer: '客户名称',
+      },
+    },
+  },
   purchasingDocs: {
     reorderNotices: purchasingDocs.reorderNotices,
     reorderTemplates: purchasingDocs.reorderTemplates,

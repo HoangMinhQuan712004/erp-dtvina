@@ -1,3 +1,4 @@
+import type { BooksSwitch } from '../features/books.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentType } from '../documents/registry.js';
@@ -470,13 +471,15 @@ export async function deriveRepair(
   header: Row,
   invoices: Row[],
   repairId: string | null,
+  /** Kế toán off: the cost is what the person typed, for tracking only; no invoice, no capitalising (tai-san-khong-ke-toan.md, 4.3). */
+  manualCost = false,
 ): Promise<Row> {
   const assetId = text(header.asset);
   const asset = assetId ? await readAsset(tx, assetId) : undefined;
   if (!asset) return refuse('ACCOUNTING_ASSET_NOT_FOUND', 'The asset does not exist.', 'asset');
   if (DISPOSED.includes(asset.assetStatus) || asset.status !== 'approved')
     refuse('ACCOUNTING_ASSET_REPAIR_STATUS', `Asset ${asset.number ?? asset.id} is in ${asset.assetStatus} status and cannot be repaired.`, 'asset');
-  let capitalize = flag(header.capitalizeRepairCost);
+  let capitalize = manualCost ? false : flag(header.capitalizeRepairCost);
   let increase = Math.trunc(numberOf(header.increaseInAssetLife));
   // `get_status() == "Fully Depreciated"`: the cost is not added to a card with nothing left to depreciate.
   if (asset.assetStatus === 'fullyDepreciated') {
@@ -498,7 +501,7 @@ export async function deriveRepair(
   const precision = precisionOf(company.defaultCurrency);
   const seen = new Set<string>();
   let cost = 0;
-  for (const [index, row] of invoices.entries()) {
+  for (const [index, row] of manualCost ? [] : invoices.entries()) {
     const at = `lines.invoices.${index}`;
     const key = `${text(row.purchaseInvoice)}|${text(row.expenseAccount)}`;
     if (seen.has(key))
@@ -521,6 +524,7 @@ export async function deriveRepair(
       refuse('ACCOUNTING_ASSET_REPAIR_EXCEEDS', `Row #${index + 1}: Repair cost ${numberOf(row.repairCost)} exceeds available amount ${available} for Purchase Invoice ${invoiceId} and Account ${account}`, `${at}.repairCost`, { available });
     cost += numberOf(row.repairCost);
   }
+  if (manualCost) cost = numberOf(header.repairCost);
   cost = roundTo(cost, precision);
   const downtime =
     status === 'completed' && failure && completion
@@ -533,7 +537,9 @@ export async function deriveRepair(
     repairCost: cost,
     totalRepairCost: cost,
     downtime,
-    costCenter: text(header.costCenter) ?? company.costCenter ?? company.depreciationCostCenter,
+    costCenter: manualCost
+      ? null
+      : (text(header.costCenter) ?? company.costCenter ?? company.depreciationCostCenter),
   };
 }
 
@@ -549,9 +555,12 @@ const settleAsset = (
   });
 };
 
-export function assetRepairRules(deps: {
-  readonly database: () => DatabaseConnection;
-}): DocumentRules {
+export function assetRepairRules(
+  deps: {
+    readonly database: () => DatabaseConnection;
+  },
+  books?: BooksSwitch,
+): DocumentRules {
   return {
     lines: async (context, change) => {
       const { tx } = context;
@@ -559,7 +568,7 @@ export function assetRepairRules(deps: {
       const header: Row = { ...(change.before ?? {}), ...change.values };
       const sent = change.lines?.[ASSET_REPAIR_INVOICES];
       const rows = sent ?? (change.id ? await storedLines(tx, ASSET_REPAIR_INVOICES_COLLECTION, change.id) : []);
-      Object.assign(change.values, await deriveRepair(tx, header, rows, change.id ?? null));
+      Object.assign(change.values, await deriveRepair(tx, header, rows, change.id ?? null, (await books?.booksOff(tx)) === true));
       if (!text(change.values.repairStatus) && !change.before) change.values.repairStatus = 'pending';
       settleAsset(deps, tx, String(header.asset));
     },
@@ -570,9 +579,12 @@ export function assetRepairRules(deps: {
 }
 
 /** Before the step: only a Completed repair is approved (`check_repair_status`), and the figures are worked out again (`validate` runs on submit). */
-export function assetRepairBefore(deps: {
-  readonly database: () => DatabaseConnection;
-}): BeforeApprovalHook {
+export function assetRepairBefore(
+  deps: {
+    readonly database: () => DatabaseConnection;
+  },
+  books?: BooksSwitch,
+): BeforeApprovalHook {
   return async (_caller, step) => {
     const connection = deps.database();
     const record = await readDocument(connection, ASSET_REPAIR_COLLECTION, step.id);
@@ -580,7 +592,7 @@ export function assetRepairBefore(deps: {
     if (record.repairStatus !== 'completed')
       refuse('ACCOUNTING_ASSET_REPAIR_NOT_COMPLETED', 'Only an Asset Repair with Repair Status Completed can be submitted.', 'repairStatus');
     const rows = await storedLines(connection, ASSET_REPAIR_INVOICES_COLLECTION, step.id);
-    const derived = await deriveRepair(connection, record, rows, step.id);
+    const derived = await deriveRepair(connection, record, rows, step.id, (await books?.booksOff(connection)) === true);
     await connection.transaction(async (tx: DatabaseConnection) => {
       await tx.query.updateTable(ASSET_REPAIR_COLLECTION).set(derived).where('id', '=', step.id).execute();
       for (const row of rows)

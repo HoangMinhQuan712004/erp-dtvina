@@ -19,6 +19,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { PURCHASING_ERRORS } from '../purchasing/errors.js';
+import { SALES_ERRORS } from '../sales/errors.js';
 import { ChainError } from '../documents/chain.js';
 import { collectStepNotices } from '../documents/step-notices.js';
 import {
@@ -58,6 +59,8 @@ const STATUS: Record<
   FIELD_NOT_ALLOWED: 'INVALID_ARGUMENT',
   FOREIGN_CURRENCY_OFF: 'INVALID_ARGUMENT',
   PURCHASING_SETUP_INCOMPLETE: 'FAILED_PRECONDITION',
+  SALES_SETUP_INCOMPLETE: 'FAILED_PRECONDITION',
+  SALES_CREDIT_LIMIT_EXCEEDED: 'ABORTED',
   PURCHASING_PAYMENT_KIND: 'INVALID_ARGUMENT',
   PURCHASING_ITEM_TAX_ONE_RATE: 'INVALID_ARGUMENT',
   FIELD_NOT_FILTERABLE: 'INVALID_ARGUMENT',
@@ -76,6 +79,7 @@ const STATUS: Record<
   CHAIN_TOO_DEEP: 'FAILED_PRECONDITION',
   NUMBER_TAKEN: 'ALREADY_EXISTS',
   NAME_TAKEN: 'ALREADY_EXISTS',
+  EINVOICE_NUMBER_TAKEN: 'ALREADY_EXISTS',
   CONFLICT: 'ABORTED',
   DOCUMENT_LOCKED: 'FAILED_PRECONDITION',
   INVALID_STEP: 'FAILED_PRECONDITION',
@@ -102,6 +106,7 @@ const STATUS: Record<
   ITEM_UOM_FRACTION: 'INVALID_ARGUMENT',
   ITEM_PURCHASE_UOM: 'INVALID_ARGUMENT',
   ...PURCHASING_ERRORS,
+  ...SALES_ERRORS,
   // Answered with 409 (`HTTP_STATUS`).
   RECORD_IN_USE: 'FAILED_PRECONDITION',
   TREE_LOOP: 'INVALID_ARGUMENT',
@@ -536,6 +541,29 @@ export const documentRoutes: AppApiRouteContribution<Application> =
           documents().describe(callerOf(context), type),
         );
         return context.json({ data: description });
+      },
+    );
+
+    router.get(
+      '/documents/:type/numbering',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'How a new record of the type is numbered',
+        description:
+          'For the create form: `manualNumber` is whether a number (a catalog code) may be typed by hand, the "Cho nhập tay" switch of the numbering page; when it is off the series numbers the record and the form asks for nothing. A catalog named by its own fields answers false. 403 without view on the type.',
+        operationId: 'getDocumentTypeNumbering',
+        responses: {
+          '200': dataResponse(z.object({ manualNumber: z.boolean() })),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const data = await translate(() =>
+          documents().numberingOf(callerOf(context), type),
+        );
+        return context.json({ data });
       },
     );
 

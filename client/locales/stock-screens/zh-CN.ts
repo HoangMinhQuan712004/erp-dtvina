@@ -237,6 +237,8 @@ export const stockScreens = {
       over: '盘盈({{count}} 行)',
       short: '盘亏({{count}} 行)',
       net: '净差异',
+      statusShort: '盘亏',
+      statusOver: '盘盈',
     },
     entries: {
       short: '盘亏:借 1381 / 贷库存科目',

@@ -22,6 +22,7 @@ export const doc = {
   columns: {
     item: '品项',
     qty: '数量',
+    uom: '单位',
     rate: '单价',
     percent: '折扣 %',
     amount: '金额',
@@ -57,6 +58,7 @@ export const doc = {
   referenceRow: '来源单据第 {{row}} 行',
   rowGroups: {
     accountsTax: '科目与税',
+    lots: '批次与序列号',
     asset: '资产',
     deferredRevenue: '递延收入',
     deferredExpense: '递延费用',

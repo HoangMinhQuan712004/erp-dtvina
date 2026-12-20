@@ -8,6 +8,7 @@ import {
   flag,
   merged,
   otherRowHas,
+  outputVatAccount,
   readAccount,
   readCompanyRow,
   text,
@@ -245,11 +246,13 @@ export function taxTemplateRules(
     },
     lines: async ({ tx }, { lines }) => {
       if (!lines?.taxes) return;
-      // With Kế toán off nobody chooses an account: a purchase row takes the company's deductible VAT account.
-      if (kind === 'purchase' && (await books?.booksOff(tx))) {
-        const account = text(
-          (await readCompanyRow(tx)).importVatDeductibleAccount,
-        );
+      // With Kế toán off nobody chooses an account: a purchase row takes the company's deductible VAT account, a sales row the
+      // output VAT account (33311, else 3331).
+      if (await books?.booksOff(tx)) {
+        const account =
+          kind === 'purchase'
+            ? text((await readCompanyRow(tx)).importVatDeductibleAccount)
+            : await outputVatAccount(tx);
         for (const row of lines.taxes) {
           if (text(row.accountHead)) continue;
           row.accountHead = account;

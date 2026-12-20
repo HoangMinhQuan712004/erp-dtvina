@@ -21,6 +21,14 @@ import {
   type StockContext,
 } from './context.js';
 import { stockError } from './errors.js';
+import {
+  PERIOD_KINDS,
+  type PeriodKind,
+  isPeriodKind,
+  periodBounds,
+  periodOf,
+  readPeriodSetup,
+} from './period-calendar.js';
 import { InventoryAccounts } from './gl.js';
 import { LEDGER_TABLE, enqueueRepost, instantOf } from './ledger.js';
 import { stockKindOf } from './methods.js';
@@ -51,8 +59,7 @@ export const CLOSING_ITEMS = 'items';
 export const CLOSING_ITEMS_COLLECTION = 'stockPeriodClosingItems';
 export const CLOSING_SPLITS = 'splits';
 export const CLOSING_SPLITS_COLLECTION = 'stockPeriodClosingSplits';
-export const PERIOD_KINDS = ['month', 'quarter', 'year'] as const;
-export type PeriodKind = (typeof PERIOD_KINDS)[number];
+export { PERIOD_KINDS, type PeriodKind };
 export const RUN_STATUSES = [
   'Draft',
   'Queued',
@@ -70,19 +77,17 @@ const text = (value: unknown): string | null =>
 
 // ----------------------------------------------------------------------------------------------------------------- the period
 
-const pad = (value: number): string => String(value).padStart(2, '0');
-const dayOf = (year: number, month: number, day: number): string =>
-  `${year}-${pad(month)}-${pad(day)}`;
-const lastDay = (year: number, month: number): number =>
-  new Date(Date.UTC(year, month, 0)).getUTCDate();
-
 /** The day before a `YYYY-MM-DD` day. */
 export const dayBefore = (day: string): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000)
     .toISOString()
     .slice(0, 10);
 
-/** Whether `start` to `end` is a whole month, quarter or year of the calendar, or a fiscal year of the company (Q11: the period of the company). */
+/**
+ * Whether `start` to `end` is a whole period of the kind the company closes by (Loại công ty, đợt 3): a month, or a quarter or a year of the
+ * fiscal year of the company (`period-calendar.ts`). The kind of the voucher is the company's (Q11); another kind is refused. A fiscal year of
+ * the company is a year whatever its length (a short first year).
+ */
 export async function assertPeriod(
   knex: Knex,
   kind: string,
@@ -92,31 +97,21 @@ export async function assertPeriod(
   const bad = (field: string): never => {
     throw stockError(
       'ACCOUNTING_STOCK_CLOSING_PERIOD',
-      'The period is not a whole month, quarter or year.',
+      'The period is not a whole month, quarter or year of the company.',
       field,
       { kind, start, end },
     );
   };
   if (!start || !/^\d{4}-\d\d-\d\d$/u.test(start)) return bad('startDate');
   if (!end || !/^\d{4}-\d\d-\d\d$/u.test(end)) return bad('endDate');
-  if (!(PERIOD_KINDS as readonly string[]).includes(kind))
-    return bad('periodKind');
-  const [year, month, day] = start.split('-').map(Number);
-  const months = kind === 'month' ? 1 : kind === 'quarter' ? 3 : 12;
-  const monthOk =
-    kind === 'month' ||
-    (kind === 'quarter' && (month - 1) % 3 === 0) ||
-    kind === 'year';
-  if (day === 1 && monthOk) {
-    const last = month - 1 + months;
-    const endYear = year + Math.floor((last - 1) / 12);
-    const endMonth = ((last - 1) % 12) + 1;
-    if (
-      end === dayOf(endYear, endMonth, lastDay(endYear, endMonth)) &&
-      (kind !== 'year' || month === 1)
-    )
-      return;
-  }
+  if (!isPeriodKind(kind)) return bad('periodKind');
+  const setup = await readPeriodSetup(knex);
+  if (kind !== setup.kind) return bad('periodKind');
+  const whole = periodBounds(
+    periodOf(kind, start, setup.calendar),
+    setup.calendar,
+  );
+  if (whole.start === start && whole.end === end) return;
   if (kind === 'year') {
     const fiscal = await knex('fiscal_years')
       .where({ year_start_date: start, year_end_date: end })
@@ -1373,12 +1368,10 @@ export function stockPeriodClosingRules(): DocumentRules {
         );
       const start = dateText(merged.startDate);
       const end = dateText(merged.endDate);
-      await assertPeriod(
-        knex,
-        String(merged.periodKind ?? 'month'),
-        start,
-        end,
-      );
+      // The kind is the company's, chosen once (Loại công ty, đợt 3): a voucher takes it, the person does not pick one.
+      const kind = (await readPeriodSetup(knex)).kind;
+      change.values.periodKind = kind;
+      await assertPeriod(knex, kind, start, end);
       if (
         change.before &&
         change.values.runStatus === undefined &&

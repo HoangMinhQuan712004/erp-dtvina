@@ -1,15 +1,23 @@
+import { manufacturingZh } from './manufacturing/zh-CN.js';
+import { mergeLocale } from './manufacturing/merge.js';
 import permissionAdmin from './permission-admin/zh-CN.js';
 import permissionMatrix from './permission-matrix/zh-CN.js';
 import luongDuyet from './luong-duyet/zh-CN.js';
 import luotChay from './luot-chay/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
 import homeSetupWords from './home-setup/zh-CN.js';
+import { companySetup } from './company-type/zh-CN.js';
 import homeDashboardWords from './home-daily/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as stockCore from './stock-core/zh-CN.js';
+import * as stockK57a from './stock-k57a/zh-CN.js';
+import * as stockK57b from './stock-k57b/zh-CN.js';
+import * as stockK57c from './stock-k57c/zh-CN.js';
 import { features } from './features/zh-CN.js';
 import { purchasing } from './purchasing/zh-CN.js';
+import { sales, invoiceFields as salesInvoiceFields, invoiceOptions as salesInvoiceOptions } from './sales/zh-CN.js';
+import { assetsOwn } from './assets-own/zh-CN.js';
 import * as purchasingDocuments from './purchasing-documents/zh-CN.js';
 import * as purchasingInvoices from './purchasing-invoices/zh-CN.js';
 import { stockUi } from './stock-ui/zh-CN.js';
@@ -103,6 +111,8 @@ import systemZhCN from './system/zh-CN.js';
 const zhCN: AppResource = {
   features,
   purchasing,
+  sales,
+  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, maintenanceGroup: assetsOwn.maintenanceGroup },
   purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy; see `./en-US.ts`.
   ...systemZhCN,
@@ -603,7 +613,10 @@ const zhCN: AppResource = {
         settingsUpdate: '修改 Excel 导入导出设置',
       },
       jobs: { retry: '重试失败的后台任务' },
-      features: { update: '修改模块与功能' },
+      features: {
+        update: '修改模块与功能',
+        companyTypeUpdate: '修改公司类型',
+      },
       accounting: {
         autoEmailReportCreate: '创建自动邮件报表',
         autoEmailReportDelete: '删除自动邮件报表',
@@ -721,6 +734,7 @@ const zhCN: AppResource = {
         view: '查看',
         cancel: '作废',
         changeOwner: '更换负责人',
+        emailSent: '发送邮件',
         create: '创建',
         update: '修改',
         delete: '删除',
@@ -909,7 +923,7 @@ const zhCN: AppResource = {
   accountingPayment: accountingPayment.messages,
   catalogForm: {
     ...catalogForm.messages,
-    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups },
+    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups, ...stockK57a.formGroups, ...stockK57b.formGroups },
     image: catalogMasters.formImage,
   },
   accountingJournal: accountingJournal.messages,
@@ -967,6 +981,21 @@ const zhCN: AppResource = {
       irreversible: '提交后不能修改',
       action: '提交',
       warnings: '提示，不影响提交',
+    },
+    // 采购发票：与采购订单、收货单同一套词（按钮、确认框和提示）。
+    confirmPurchase: {
+      eyebrow: '确认',
+      title: '确认 {{number}}？',
+      irreversible: '确认后不能修改',
+      action: '确认',
+      warnings: '提示，不影响确认',
+    },
+    sendPurchase: {
+      eyebrow: '送审',
+      title: '送审 {{number}}？',
+      irreversible: '等待审批期间不能修改',
+      action: '送审',
+      warnings: '提示，不影响送审',
     },
     posting: {
       pending: '过账中',
@@ -1052,8 +1081,14 @@ const zhCN: AppResource = {
   numberingRedo,
   numberingV2,
   printRedo,
+  k57: stockK57a.k57,
+  k57b: stockK57b.k57b,
+  stockQuality: stockK57c.stockQuality,
   catalogs: {
     ...stockCore.unitCatalogs,
+    ...stockK57a.catalogs,
+    ...stockK57b.catalogs,
+    ...stockK57c.catalogs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1155,6 +1190,10 @@ const zhCN: AppResource = {
       newTitle: '新物料',
       emptyTitle: '还没有物料',
       emptyText: '添加物料后可列入价格表。',
+      // 销售关闭时：物料是用来采购和存放的，不提销售。
+      descriptionBuying: '您采购的商品和服务；每个物料有一个组和一个单位。',
+      descriptionBuyingPlain: '您采购的货物和服务，每个物料一个计量单位。',
+      emptyTextBuying: '添加物料后可用于采购订单。',
       imageSet: '图片取自附件中最新的一张图片。',
       imageNone: '还没有图片。在附件区域添加一张图片即可作为图片。',
     },
@@ -1300,13 +1339,15 @@ const zhCN: AppResource = {
       emptyText: '加载科目表以获得增值税模板，或自行添加。',
     },
     common: {
+      ...stockK57a.common,
+      ...stockK57b.common,
+      ...stockK57c.common,
       pickDate: '选择日期',
       ownerShort: '负责人',
       inactive: '已停用',
       active: '使用中',
       unset: '未设置',
-      codeHint: '按{{noun}}的编号规则自动生成。',
-      codeTyped: '输入物料编码，不得与其他编码重复。',
+      codeHint: '留空则按{{noun}}的编号规则自动生成。',
       codeLocked: '编码生成后不可修改。',
       codePlaceholder: '留空则自动编号',
       currency: 'VND',
@@ -1621,6 +1662,9 @@ const zhCN: AppResource = {
       priceListsCount: '{{count}} 个价格表',
     },
     types: {
+      ...stockK57a.types,
+      ...stockK57b.types,
+      ...stockK57c.types,
       accountingPeriod: accountingPeriod.catalogType,
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
@@ -1657,6 +1701,9 @@ const zhCN: AppResource = {
       itemTaxTemplate: '商品税模板',
     },
     fields: {
+      ...stockK57a.fields,
+      ...stockK57b.fields,
+      ...stockK57c.fields,
       ...purchasingDocuments.catalogFields,
       ...accountingPeriod.catalogFields,
       ...stockCore.catalogFields,
@@ -1735,6 +1782,7 @@ const zhCN: AppResource = {
       account: '应收或应付科目',
       advanceAccount: '预付科目',
       overdueBillingThreshold: '逾期额度',
+      bypassCreditLimitCheck: '下订单时不检查额度',
       buying: '用于采购',
       selling: '用于销售',
       supplierType: '供应商类型',
@@ -1807,6 +1855,8 @@ const zhCN: AppResource = {
       minimumNetRate: '最低净单价',
     },
     lines: {
+      ...stockK57a.lines,
+      ...stockK57c.lines,
       uoms: '单位换算',
       ...purchasingDocuments.catalogLines,
       ...accountingPeriod.catalogLines,
@@ -1827,6 +1877,8 @@ const zhCN: AppResource = {
       itemGroupTaxes: '商品组税',
     },
     options: {
+      ...stockK57a.options,
+      ...stockK57b.options,
       ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
@@ -1834,6 +1886,11 @@ const zhCN: AppResource = {
       ...accountingNotes.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
+      // Two catalogs name a state `status`: the projects' words and the serial numbers' (K57b).
+      status: {
+        ...accountingDimension.catalogOptions.status,
+        ...stockK57b.options.status,
+      },
       statementBasis: {
         goingConcern: '持续经营',
         notGoingConcern: '非持续经营',
@@ -2205,7 +2262,12 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: '您无权取消核销。',
       ...accountingControls.errors,
       ...stockCore.errors,
+      ...stockK57a.errors,
+      ...stockK57b.errors,
+      ...stockK57c.errors,
       ...purchasing.errors,
+      ...sales.errors,
+      ...assetsOwn.errors,
       ...purchasingDocuments.errors,
       ...purchasingInvoices.errors,
       ...accountingPeriod.errors,
@@ -3354,6 +3416,7 @@ const zhCN: AppResource = {
         itemRow: '物料行',
         itemTaxRate: '物料税率',
         itemTaxTemplate: '物料税模板',
+        itemAttribute: '物料属性',
         marginRateOrAmount: '利润率或金额',
         marginType: '利润类型',
         modeOfPayment: '付款方式',
@@ -3390,6 +3453,7 @@ const zhCN: AppResource = {
         returnAgainst: '退货原发票',
         ...accountingB14.invoiceFields,
         ...catalogMasters.invoiceFields,
+        ...salesInvoiceFields,
         ...purchasingInvoices.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
@@ -3429,6 +3493,7 @@ const zhCN: AppResource = {
       },
       options: {
         ...purchasingInvoices.invoiceOptions,
+        ...salesInvoiceOptions,
         applyDiscountOn: {
           grandTotal: '总计',
           netTotal: '净合计',
@@ -5510,6 +5575,7 @@ const zhCN: AppResource = {
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
   homeSetup: homeSetupWords,
+  companySetup,
   homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
@@ -6298,6 +6364,8 @@ const zhCN: AppResource = {
       changedHidden: '修改了{{field}}',
       moved: '将状态从 {{from}} 改为 {{to}}',
       ownerChanged: '将负责人从 {{from}} 改为 {{to}}',
+      emailSent: '已将{{what}}发送给 {{to}}',
+      emailWhat: { quotation: '报价单', requestForQuotation: '询价单' },
       invoiceHold: '暂缓支付该发票',
       invoiceHoldUntil: '暂缓支付该发票至 {{date}}',
       invoiceHoldReason: '暂缓支付该发票，原因：{{reason}}',
@@ -6930,4 +6998,5 @@ const zhCN: AppResource = {
   },
 };
 
-export default rebrand(zhCN);
+// Sản xuất: its words are merged in at the paths they name (`./manufacturing/merge.ts`).
+export default rebrand(mergeLocale(zhCN, manufacturingZh));

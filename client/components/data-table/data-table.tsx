@@ -284,6 +284,8 @@ export interface DataTableProps<TData, TValue = unknown> {
    * not render another one in `toolbar`.
    */
   readonly getColumnLabel?: (column: Column<TData, unknown>) => ReactNode;
+  /** A phone's card list shows no "Sort" menu by itself: a report whose cards already stand in their order has no toolbar to hold it. */
+  readonly noPhoneSort?: boolean;
   /**
    * Rendered on the toolbar row after the search, filters and phone sort, and handed the table instance, for other
    * list controls such as `DataTableViewOptions`, an export, or bulk actions while rows are selected.
@@ -605,7 +607,7 @@ export function settlePlace(
   next: number,
 ): number {
   if (Math.abs(old - next) <= 1) return old;
-  while (recent.length > 0 && now - recent[0]! > 400) recent.shift();
+  while (recent.length > 0 && now - (recent[0] ?? now) > 400) recent.shift();
   recent.push(now);
   return recent.length > 4 ? Math.min(old, next) : next;
 }
@@ -659,6 +661,7 @@ export function DataTable<TData, TValue = unknown>({
   noResultsState,
   summary,
   getColumnLabel,
+  noPhoneSort,
   renderCard,
   actionsColumnId = 'actions',
   cardsBelow = 'md',
@@ -1183,7 +1186,9 @@ export function DataTable<TData, TValue = unknown>({
   const narrow = useNarrow();
   const [savedOpen, setSavedOpen] = useState(false);
   const phoneSort =
-    cards && getColumnLabel !== undefined ? getColumnLabel : undefined;
+    cards && getColumnLabel !== undefined && !noPhoneSort
+      ? getColumnLabel
+      : undefined;
   const selectionHeader =
     cards && cardsSelectable
       ? table
@@ -1545,7 +1550,11 @@ export function DataTable<TData, TValue = unknown>({
         tableElement.style.width = 'max-content';
         for (const cell of cells) {
           const id = cell.dataset.column!;
-          natural[id] = cell.offsetWidth;
+          // Rounded up from the real box: `offsetWidth` rounds down, and a badge 78.4px wide in a 78px cell showed "…" (rule 22).
+          natural[id] = Math.max(
+            cell.offsetWidth,
+            Math.ceil(cell.getBoundingClientRect().width),
+          );
           // The heading alone (its text and sort mark, with the cell's padding): no column is squeezed below it.
           // A heading that cannot sort is measured too (`data-table-heading`): only the sortable ones used to be, so a plain
           // column such as a tree's number was squeezed below its heading (owner, 2026-11-28).
@@ -1655,6 +1664,15 @@ export function DataTable<TData, TValue = unknown>({
         const own = Math.max(info?.minWidth ?? 0, heading[id] ?? 0);
         if (own > 0) floors[id] = own;
       } else if (natural[id] > 0) floors[id] = natural[id];
+    }
+    // A heading breaks only between its words and takes two lines at most: no column is narrower than its heading on two lines
+    // (the longest word counts, so "Opening" is never read "Openin/g"). A table that cannot give every column that much scrolls
+    // sideways (rule 22).
+    for (const id of flexible) {
+      const least = headingTwo[id];
+      if (!(least > 0)) continue;
+      if ((next[id] ?? 0) < least) next[id] = least;
+      if ((floors[id] ?? 0) < least) floors[id] = least;
     }
     // The gear cell at the end of the head takes 40px of the place too (`growColumns` below counts it): squeezing
     // against the whole place left a table up to 40px wider than its box, with its last column under a scrollbar.
@@ -1878,6 +1896,11 @@ export function DataTable<TData, TValue = unknown>({
               (width !== undefined &&
                 declared.includes(id) &&
                 !fitInfo.get(id)?.wrap) ||
+              undefined,
+            gearEnd:
+              (!hasActionsColumn &&
+                id === lastVisibleId &&
+                fitInfo.get(id)?.end) ||
               undefined,
           },
         ];
@@ -2664,6 +2687,8 @@ interface RowLayout {
         readonly left?: CSSProperties['left'];
         readonly first?: true;
         readonly truncate?: true;
+        /** The last column, a number one, whose head keeps room for the gear: its cells keep the same room, so the heading sits over the figures. */
+        readonly gearEnd?: true;
       }
     >
   >;
@@ -2904,6 +2929,7 @@ function DataTableBodyCellImpl<TData>({
       data-column={cell.column.id}
       data-pinned={own.pinned}
       data-first={own.first}
+      data-gear-end={own.gearEnd}
       className={cn(
         align === 'end' && 'text-right tabular-nums',
         own.truncate && 'truncate',
@@ -3343,9 +3369,7 @@ function HeaderCell<TData>({
           }}
         >
           {/* A heading is never cut with an ellipsis: when the column is squeezed it takes a second or third line (rule 22). */}
-          <span className='line-clamp-3 break-words whitespace-normal'>
-            {content}
-          </span>
+          <span className='line-clamp-2 whitespace-normal'>{content}</span>
           <SortIndicator direction={sorted} />
         </button>
       ) : settings ? (

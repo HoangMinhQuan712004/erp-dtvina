@@ -85,6 +85,15 @@ wrap a list in a card.
 - The pagination foot: no row count (owner decision 2026-11-22); on the left only "N of M selected" while rows are
   selected; on the right rows per page, "Page N of M" (or "Page N" when the count is capped) and the four buttons. A
   page does not print its own total line under the table.
+- A table inside a record's tab or side block (a lot list, a serial's history, any line list) whose rows all fit on
+  one page shows no pagination foot at all (owner rejected K57b 2026-12-19: a three-row lot table carried "Số dòng
+  mỗi trang", "Trang 1/1" and four buttons). The foot appears only once rows exceed the first page.
+- In a card's label and value pair the value stays beside its label: under it and left-aligned in a two-column grid
+  of pairs (numbers too: the table's right alignment does not carry into the card), or on the same row as its label
+  across the full card width with the value at the right. A number pushed to the far edge of half a card, away from
+  its label, is a defect (owner rejected K57b 2026-12-19, the item's Lô tab at 1024: "Còn … 40", "Giá của lô 100"
+  centred under nothing). A table inside a two-column record stays a table and scrolls sideways (record-layout.md
+  rules 22, 34); it is never turned into cards to dodge its width.
 
 - `tableId` is required: a stable id such as `settings.users`, under which each person's column order, widths, hidden
   and pinned columns are saved (`userTableSettings`, `GET/PUT/DELETE /api/me/tableSettings/:tableId`, own row only).
@@ -304,6 +313,8 @@ circles only avatars and dots.
   or card it becomes a stretched link over the whole cell or card, the other controls there staying above it (one
   record link per card). Table rows are 44px. `collapsible-trigger` is 44px high. Do not add `pointer-coarse:` hit
   areas to record links on a page.
+- **Touch sizes survive the compact preset (2026-12-19).** The compact preset sets `--spacing: 0.225rem`, and every Tailwind size utility is a multiple of it, so under it `size-11`, `min-h-11`, `h-11` and `min-w-11` (hundreds of `pointer-coarse:` uses) came out at 39.6px, a checkbox's 16px box at 14.4px, and a finger target built from them failed the 44px rule on every page (the UI audit of 2026-12-19: 84 touch errors on pages that were clean under the default preset). The `@media (pointer: coarse)` block at the top of the touch section of `client/styles.css` now puts the default scale back (`--spacing: 0.25rem`) on `:root[data-theme='compact']`, so `min-h-11` is 44px under a finger in both presets and a mouse keeps the compact density. Never write `pointer-coarse:min-h-[2.75rem]` or a page's own pixel size to work around it, and never restate `--spacing` in a component. A new preset that changes `--spacing` must do the same.
+- **The audit knows the preset.** With a mouse the compact preset draws `h-8` at 28.8px, `h-7`/`size-7` at 25.2px and `h-6`/`size-6` at 21.6px (0.9 of 32/28/24, on purpose: tighter spacing). `controlHeights` (`scripts/ui-audit/checks/density.ts`) reads `--spacing` and accepts the scale of the preset the page runs in, the way `bodyFont` takes 13px in compact. Under touch the allowed height is 44px in both. Run it under both presets: `run.mjs --preset compact` and `--preset default` (the dev server's `defaultTheme` is `default` in `config.yml`; a build without that line opens compact).
 - `tests/playwright/control-shape.test.ts` (fixture `tests/fixtures/control-shape.tsx`) checks every variant and size
   in both presets and modes, the 44px squares under touch, and that badges and avatars stay round.
 
@@ -312,7 +323,7 @@ circles only avatars and dots.
 One density for the whole application, not only for record screens and tables. [record-layout.md](record-layout.md) rules 20 (type scale), 22 (row 32px) and 23 (field 32px) stay the source for documents and tables; this section covers everything they do not name: Settings, /me, Sign-in, Home, Inbox, drawers, dialogs, popovers.
 
 - **The page's own text is 14px.** `--text-base` is 0.875rem in `default.css` (13px, 0.8125rem, in `compact.css`) and `body` keeps `text-base`, so any text that names no size is 14px. It used to be 17px, which is why every screen that did not set a size (the flow editor, Settings blocks) looked oversized. `html` stays 16px (rem is unchanged) and `--spacing` stays 0.25rem. Never put a size on a screen to get back to 17 or 18: **there is no 17px or 18px text anywhere** (`text-lg` is 18px: do not use it in the application's own screens).
-- **Size by role.** Running text 14. A field label, a hint, secondary text, a chip 12. A block title 14 bold 600. A page or drawer title 20 (`text-20`). A headline figure of an overview `text-28`. Table cells and record property rows keep 13 (rule 20), the purpose line 15, total rows 16. These are the utilities `text-12/13/14/15/16/20/28`; `text-xs/sm/base` mean 12/14/14.
+- **Size by role.** Running text 14. A field label, a hint, secondary text, a chip 12. A block title 14 bold 600. A page or drawer title 20 (`text-20`; the title of a create screen or create drawer was `text-lg`, 18px, until 2026-12-19). A headline figure of an overview `text-28`. Table cells and record property rows keep 13 (rule 20), the purpose line 15, total rows 16. These are the utilities `text-12/13/14/15/16/20/28`; `text-xs/sm/base` mean 12/14/14.
 - **Height by control, with a mouse.** Button, input, select, segmented control 32px (`h-8`, the primitives' default). A small button inside a line 28px (`h-7`). An extra small control or chip 20 to 24px (`h-5` to `h-6`). **No control is 36 or 40px**: `h-9`, `h-10`, `h-11` are not used on a button, input or select unless paired with the touch size below. By touch (`pointer-coarse`) every control is 44px; that comes from the touch block of `client/styles.css` ([Control shape and touch size](#control-shape-and-touch-size-owner-order-2026-11-21)), so a page never adds its own `pointer-coarse:` height.
 - **Spacing only 4, 8, 12, 16, 24px** (`1`, `2`, `3`, `4`, `6`). Between fields in a block 8 to 12; between blocks 16; the inner margin of a block or card 12 to 16; **a drawer's inner margin is 16px, 24px only when the drawer is 64rem wide or more**. No `p-6` or `gap-6` inside a small block, no `p-5`, `gap-5`, `space-y-5`, `mt-7`.
 - **A line of information (label and value on one line) is 32px high**, never 40 to 48px. A suggestion block ("Còn thiếu", the yellow "Chưa có …" strip) is at most about 64px: one line of text and one button.
@@ -747,6 +758,7 @@ errorCount, note, cleanText, onCancel, cancelLabel, hideCancel, extra })`. The s
 - `FormDialog({ open, onClose, size: 'sm' | 'md' | 'lg' | 'xl', header, footer, children, dirty, busy, role })`: a
   centred dialog (a bottom sheet below 640px). With `dirty`, Esc, the close button and Cancel ask first ("Bỏ thay đổi" or
   "Tiếp tục sửa"); nothing closes while `busy`. `DangerDialog({ title, eyebrow, meta, consequences, options, onConfirm,
+  Without `children` it draws no body at all (no empty band between head and footer), e.g. the posting confirm with no warnings.
 tone, ... })` lists the consequences, preselects the first (safer) option and asks for the typed word only for an option
   with `confirmText`; it is an `alertdialog`. `MoveDialog({ subjects, preview, target, footer, ... })` names the people
   moved, then the target field, then the from → to chips with their sentence on a row below.
@@ -1866,6 +1878,10 @@ The rules for every form built on `FIELD_GRID`:
 1. **A half-row field (2 of 4 parts) starts on part one or part three.** After a lone quarter cell, it moves to part three and the second part stays empty.
 2. **A bare switch drops one label line when it shares a row with labelled fields.** A bare switch is one whose words sit inside its box, with no label above. The drop is the 13px/20px label plus the 6px gap, so its box lines up with their boxes. A row of switches only does not drop.
 3. **Both rules hold at both widths.** In the four-part grid, and in the two-part grid under 36rem of the form's own width.
+4. **A switch in a titled group fills its row (owner, 2026-12-20).** On the item form, Biến thể, Phân bổ nhiều kỳ and Tài sản cố định each showed a title and a quarter-wide switch with the rest of the row empty, and the labels wrapped ("Phân bổ / doanh thu"). In `CatalogFields` a bare switch under a group title takes the whole row (label left, switch right, like the record's side column); the fields that depend on it (months, asset category) show under it when it is on. A form must never leave a row mostly empty beside a lone switch.
+5. **An empty catalog box in a form says only "Chọn" (owner, 2026-12-20).** The label above it names the field; "Chọn đơn vị tính" was cut in a half-row box. A bare cell of a table already did this; a catalog form passes `placeholder` for the same.
+6. **An amount is an amount everywhere (owner, 2026-12-20).** "Đơn giá dự phòng" of an item showed `125000`: a money field uses `MoneyInput` (grouped by thousands read and typed), never a bare `Input`.
+7. **A group of one field named like the group has no title (owner, 2026-12-20).** "Ghi chú" over "Ghi chú" says the word twice; `CatalogFields` leaves the group title out and the field's label stays.
 
 Do not pair fields by hand in a configuration to fix a row. The placement is computed:
 
@@ -1877,5 +1893,76 @@ Do not pair fields by hand in a configuration to fix a row. The placement is com
 - a form with a quarter switch followed by a half-row field;
 - a form with a half-row field followed by two quarter switches;
 - each one at 1440 and at 390 (two-part grid).
+- a titled group made only of switches (item: Biến thể, Phân bổ nhiều kỳ, Tài sản cố định) at 1440, 1140 and 390: no empty stretch of row, no wrapped label;
+- the item form at 1165: no empty box with a cut placeholder, every money figure with its dots, no group title repeated by its only field;
+- a record with a side column at 1140 and 1165 (the column appears from 64rem of the record's own width): no value flush to the right edge, no cut text, whether the scrollbar is classic or overlay.
 
 On each, check that the left and right edges of every box line up down the form.
+
+## Mua hàng chạy thử công ty mới, Kế toán tắt (owner order 2026-12-18; `storage/ui-workflow/mua-hang/thu-cong-ty-moi/phat-hien.md`)
+
+- **A catalog shared by several modules is listed under a module that is on** (the home's "Phân hệ của bạn", `home/welcome.tsx`
+  `sharedUnderOpenModule`): with Kế toán and Bán hàng off, Bảng giá, Chứng từ thanh toán and Tài khoản ngân hàng are Mua hàng's, never a
+  group named after a part the person cannot open. A line with no page to open is left out: every line shown can be pressed.
+- **The "Cần xử lý" cards are drawn only when they hold work the greeting strip does not.** The card "làm trước" counts in `total`
+  but is not in `groups`: a heading "1 việc" with a full bar over a line that says there is none is a defect (`home/todo.tsx`).
+- **A saved draft shows its save bar after the first change** (order, receipt, request, quotation, payment, purchase invoice). A refusal
+  with something to show (`page.errors`) and, on a phone, the send step the head no longer holds keep it. A new document keeps its bar.
+- **After a step of a record (Xác nhận, Huỷ, …) the list behind the drawer reads again**: `RecordPage.runStep` announces
+  `documents/<type>`; a drawer never leaves "Nháp" on a row whose record moved on.
+- **One word for the purchase chain: "Xác nhận"** on the button, in the question and in the notice, for the order, the receipt and the
+  invoice (`accountingDocument.confirmPurchase`, `PostingConfirm` `wording='purchase'`). "Duyệt" stays the books' word.
+- **Items without Bán hàng say nothing of selling** (`catalogs.item.descriptionBuying[Plain]`, `emptyTextBuying`).
+
+**States to open before calling such a screen done:** Kế toán and Bán hàng off, a new company with no data; each draft of the chain
+opened with no edit (no bar), then after one edit (bar); the list behind a drawer after "Xác nhận".
+
+**Thanh tiến độ và số trong khối tóm tắt không đổi màu theo ngưỡng** (duyệt ảnh Bán hàng đợt 1, 19/12/2026). Thanh tiến độ, thanh "Đang dùng / Hạn mức" và con số bên cạnh dùng màu chữ thường và `--primary` dù đã đầy hay vượt; chuyện vượt ngưỡng do hộp đỏ phía trên nói, không do thanh hay con số. Chữ "trễ", "đủ" trong thẻ dòng là chỗ duy nhất tô màu trạng thái.
+
+## Tự soát trước khi báo xong (điều phối 20/12/2026, sau các lỗi chủ dự án bắt lại nhiều lần)
+
+Mỗi đợt giao diện chạy danh sách này ở 1440, 1140, 1024, 768 và 390 trước khi báo xong. Ghi kết quả từng dòng vào báo cáo; dòng nào không áp thì ghi lý do.
+
+1. Không chữ nào bị cắt: tên, số, nhãn, chữ gợi ý trong ô chọn (luật 22). Bảng cuộn ngang, không cắt.
+2. Số lượng và ĐVT là hai cột; cột ĐVT rộng theo nội dung (luật 22b). Ô số chỉ chứa số, không chữ "Không có".
+3. Số màu thường; chỉ chữ trạng thái có màu; thanh tiến độ dùng `--primary`. Ô tiền có dấu phân cách nghìn cả lúc xem và lúc gõ.
+4. Mọi bảng có nút "Cấu hình cột" ở cuối. Làm lại màn không bỏ cột nào đã có (record-layout §10b).
+5. Thẻ điện thoại: dòng 1 tên đậm và số chính kèm đơn vị; sau đó nhãn trái giá trị phải; bỏ dòng rỗng; không số thứ tự trôi nổi.
+6. Không mảng trống trong form: công tắc lẻ trong nhóm chiếm trọn hàng; không tiêu đề nhóm trùng nhãn ô duy nhất.
+7. Ngăn bản ghi ở 1140 và 1165 có thanh cuộn thật: cột phải không tràn, không bị cắt.
+8. Ô tiền nằm trong nhóm thông tin "Giá và chi phí" khi chứng từ thuộc kho hoặc sản xuất; chụp thêm một lượt với người không có nhóm.
+9. Thứ tự khối ở 390 theo đúng mẫu đã duyệt.
+10. Bảng đối chiếu mẫu và bản dựng theo từng trạng thái, mỗi dòng có cặp ảnh. Chỉ ghi "Khớp" khi đã đặt hai ảnh cạnh nhau.
+11. ui-audit 0 lỗi. Chụp màn phải chặn `/api/features` trong trình duyệt, không bật tắt công tắc thật trên dev.
+
+## Thẻ dòng ở chế độ xem trên điện thoại: nhãn bên trái, giá trị bên phải cùng một dòng (chủ dự án, 20/12/2026)
+
+Chủ dự án bắt lỗi ở thẻ dòng 390 của tab Lệnh sản xuất: số thứ tự lơ lửng, nhãn và giá trị xếp lưới hai cột lệch nhau, ĐVT tách khỏi số lượng, nhãn của ô trống vẫn hiện. Cách xếp mặc định của `DocLines` (`cardRow`, `client/components/document-form/doc-lines.tsx`) nay theo mẫu đã duyệt, nên bảng nào không khai thẻ riêng cũng đúng:
+
+1. **Hàng 1 là tên và số chính** (chủ dự án, 20/12/2026, sửa lại sau khi xem phiếu kho ở 390). Số dòng "1." chữ nhỏ, tên in đậm (`font-semibold`), cùng hàng bên phải là số chính, in đậm, canh phải, `data-card-main`. Số chính là Thành tiền (cột `amount` CUỐI của thẻ, vì trang có thể đặt một cột tiền khác như giá đơn đặt trước nó) khi dòng có tiền và người xem thấy tiền; nếu không (ô tiền trống) thì Số lượng kèm ĐVT. Số đã lên hàng 1 thì không lặp ở dưới; thẻ xem không còn thanh dưới có đường kẻ. Khoảng trên tên là 12px của `p-3`, không thêm đệm. Thẻ có `cardBody` của trang giữ cách xếp riêng. Test: `tests/client/doc-lines-card-main.test.tsx`.
+2. **Mỗi thông tin phụ là một dòng "nhãn bên trái, giá trị bên phải".** Không lưới nhãn trên giá trị dưới. Giá trị canh phải, chữ số `tabular-nums`.
+3. **ĐVT gộp vào số lượng** ("2.000 Cái"): cột chữ có khoá `uom`, `unit` hoặc `stockUom` đi cùng cột số lượng đầu tiên, không có dòng riêng. Luật 22b về hai cột chỉ áp cho bảng.
+4. **Ô trống không vẽ nhãn.** Giá trị `null`, `false` hoặc chuỗi rỗng/"-" thì bỏ cả dòng.
+5. **Ô của trang vẽ bằng chiều cao ô nhập** (`min-h-8`, `justify-start` trong thẻ) bị ép về một dòng chữ ở thẻ xem: đó là việc của `cardRow`, trang không phải lo.
+6. Chế độ nhập (thẻ đang sửa) giữ hàng gói của từng ô nhập. Màn cần thẻ khác hẳn khai `cardBody` hoặc `renderCard` theo mẫu của màn đó.
+7. **Đầu bản ghi ở 390: nút "⋯" không được ở một hàng riêng bỏ trống bên trái.** Có nút còn nằm trong cây nhưng bị CSS ẩn ở độ rộng này (nút "In phiếu" của phiếu kho là `max-lg:hidden`), nên `rowHasMore` đếm sai. `record-page.tsx` đo hàng thao tác sau khi vẽ (`moreAlone`): chỉ còn "⋯" hiện thì nó đứng cùng hàng với nút đóng. Mở phiếu kho đã duyệt ở 390 để kiểm.
+
+8. **Thẻ đang sửa: ô không có điều khiển là dòng dữ kiện.** Ô nhập giữ nhãn trên ô; ô chỉ hiện số hoặc chữ (tồn sổ, chênh lệch, ĐVT) vẽ nhãn bên trái, giá trị bên phải như thẻ xem, và ô rỗng tự ẩn, không để lại nhãn trơ (`EditCardCell` trong `doc-lines.tsx`; thẻ kiểm kê nháp ở 390 để kiểm).
+9. **Đầu bản ghi ở khoảng 36 đến 48rem: nút thao tác xuống hàng dưới tiêu đề khi chúng làm số hiệu và chip rớt dòng.** `record-page.tsx` đo (`stacked`): nút xếp thành hai dòng, hoặc chip trạng thái nằm dưới số hiệu, thì cả hàng nút chiếm hàng thứ hai; rộng hơn 10rem so với lúc xếp thì về lại cạnh tiêu đề. Mở đơn mua, hỏi giá, báo giá nhà cung cấp ở 768 để kiểm (luật 36).
+
+**States to open cho thẻ dòng ở chế độ xem:** phiếu kho, phiếu nhận hàng (có dòng không đạt), hoá đơn mua, kiểm kê, bút toán, ở 390: dòng 1 có tên đậm và số chính ở cuối, số chính không xuống dòng, khoảng cách chữ tên tới số ít nhất 12px (thử tên dài), nhãn trái và giá trị phải cùng một dòng, số không có màu (chỉ chữ trạng thái bên cạnh có màu), nút "⋯" ở đầu bản ghi cùng hàng với nút đóng. Kiểm bằng `cardFacts` của ui-audit.
+
+**Các màn cần mở trước khi báo xong:** một phiếu kế toán, một đơn mua, một phiếu kho đã duyệt và tab dòng của một chứng từ sản xuất, mỗi màn ở 390: không số thứ tự lơ lửng, mỗi giá trị cùng dòng với nhãn của nó, số lượng liền đơn vị, không nhãn nào thiếu giá trị. Máy chấm ui-audit đo hai điều này ở thẻ (`cardFacts` trong `scripts/ui-audit/measure.mjs`).
+
+### Máy chấm ui-audit tự bắt các lỗi hay lặp lại (20/12/2026)
+
+Năm phép đo mới ở `scripts/ui-audit/checks/repeat.ts`, cộng `cardFacts` (`space.ts`) và các phép có từ trước, bắt dòng 1 đến 7 của danh sách trên bằng máy. Mỗi lỗi ghi đường dẫn phần tử và độ rộng đo:
+
+- `placeholderCut`: chữ gợi ý trong ô chọn bị cắt, kể cả khi có tooltip (dòng 1).
+- `paneOverflow`: phần tử vượt mép phải của ngăn bản ghi hoặc ô chọn (dòng 7).
+- `numberColour`: số trong bảng hoặc thẻ có màu khác màu số thường của màn (dòng 3).
+- `numberText`: ô số lượng, đơn giá, phần trăm, thành tiền chứa chữ (dòng 2).
+- `switchGap`: nhóm toàn công tắc có hàng trống hoặc nhãn bị bẻ dòng (dòng 6).
+- `cardFacts` và `keepList`: thẻ có nhãn không giá trị hoặc nhãn nằm trên giá trị; bảng thiếu nút "Cấu hình cột" (dòng 4, 5).
+
+Tự kiểm bộ đo: `node scripts/ui-audit/self-check.mjs`. Mỗi phép có một trang sai (`tests/playwright/ui-audit/fixture-repeat-bad.html`) phải bắt được và một trang đúng (`fixture-repeat-clean.html`) không được báo nhầm. Thêm phép mới thì thêm cả hai trang và một dòng `REPEAT` trong `self-check.mjs`.

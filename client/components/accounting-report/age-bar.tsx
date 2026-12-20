@@ -87,7 +87,7 @@ export function AgeTabs({
               aria-selected={on}
               data-slice={tab.key || 'all'}
               className={cn(
-                'flex min-h-11 shrink-0 flex-col items-start justify-center gap-0 rounded-md px-3 py-1 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-10',
+                'flex min-h-11 shrink-0 flex-col items-start justify-center gap-0 rounded-md px-3 py-1 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-10 pointer-coarse:min-h-11',
                 on ? 'bg-accent ring-1 ring-ring' : 'text-muted-foreground',
                 !on && tab.key !== '' && tab.rows === 0 && 'opacity-60',
               )}

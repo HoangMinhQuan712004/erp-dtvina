@@ -95,6 +95,9 @@ import {
   createAssetType,
 } from '../accounting/asset-types.js';
 import { JOURNAL_TYPE } from '../accounting/journal-types.js';
+import { ASSETS_ITEMS } from '../assets/access.js';
+import { appText } from './audit.js';
+import { booksSwitch } from '../features/books.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { userAdminServiceToken } from '../users/admin.js';
@@ -127,6 +130,28 @@ export default class AssetsProvider extends ServiceProvider<Application> {
     const container = this.app.container;
     const registry = container.resolve(documentRegistryToken);
     const documents = container.resolve(documentServiceToken);
+    if (container.has(authorizationToken)) {
+      const authz = container.resolve(authorizationToken);
+      authz.ui.sections.add({
+        name: 'erp2.assets',
+        title: appText('assetsOwn.permissions.section'),
+        parent: 'administration',
+      });
+      for (const item of ASSETS_ITEMS) {
+        authz.settings.add({
+          id: item.id,
+          title: appText(`assetsOwn.permissions.${item.title}`),
+          actions: item.actions.map((name) => ({
+            name,
+            title: appText(`assetsOwn.permissions.actions.${name}`),
+          })),
+        });
+        authz.ui.place(
+          { type: 'settings', id: item.id },
+          { section: 'erp2.assets' },
+        );
+      }
+    }
     const movement = createAssetMovementType((tx, step) =>
       movementOnStep(tx, step),
     );
@@ -209,7 +234,7 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       registry.add(repair),
       registry.add(adjustment),
       documents.useRules(ASSET_VALUE_ADJUSTMENT, assetValueAdjustmentRules()),
-      documents.useRules(ASSET_REPAIR, assetRepairRules({ database })),
+      documents.useRules(ASSET_REPAIR, assetRepairRules({ database }, booksSwitch(container))),
       documents.useRules(ASSET_CAPITALIZATION, assetCapitalizationRules()),
       // U-B20-3: the card lists the three documents, and each of them lists its card (shown only, never a reason to refuse Huỷ).
       documents.useRelated(ASSET, assetAdjustmentsRelated()),
@@ -225,7 +250,7 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       ),
       documents.useBeforeApproval(
         ASSET_REPAIR,
-        assetRepairBefore({ database }),
+        assetRepairBefore({ database }, booksSwitch(container)),
       ),
       documents.useBeforeApproval(
         ASSET_CAPITALIZATION,
@@ -247,9 +272,9 @@ export default class AssetsProvider extends ServiceProvider<Application> {
           .execute<{ id: string }>();
         for (const card of gone) await refreshAsset(tx, card.id);
       }),
-      documents.useRules(ASSET_CATEGORY, assetCategoryRules()),
+      documents.useRules(ASSET_CATEGORY, assetCategoryRules(booksSwitch(container))),
       documents.useRules(ASSET_SHIFT_FACTOR, assetShiftFactorRules()),
-      documents.useRules(ASSET, assetRules()),
+      documents.useRules(ASSET, assetRules(booksSwitch(container))),
       // B20-2 UI: the card's "Liên quan" lists its invoices and the depreciation and scrap entries of its disposal.
       documents.useRelated(ASSET, assetRelated()),
       documents.useRelated('purchaseInvoice', purchaseInvoiceCards()),
@@ -301,7 +326,7 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       name: 'book',
       options: { cron: '20 1 * * *', tz: NUMBERING_TIME_ZONE },
       payload: {},
-      execute: unlessOff(this.app.container, 'assets', async () => {
+      execute: unlessOff(this.app.container, 'assetBooks', async () => {
         await runDepreciationJob({
           database: () => container.resolve(databaseManagerToken).connection(),
           documents: () => container.resolve(documentServiceToken),

@@ -119,6 +119,31 @@ export function useSupplierSummary(
         </div>
       ),
     });
+  // What was made for this supplier, by kind (the tabs count them all together): the column is not left with the debt alone.
+  const made = data?.documents;
+  if (made)
+    items.push({
+      label: t('purchasingPay.supplierPage.docsTitle'),
+      section: true,
+      value: (
+        <div className='grid gap-2'>
+          {(
+            [
+              'purchaseOrder',
+              'purchaseReceipt',
+              'purchaseInvoice',
+              'paymentEntry',
+            ] as const
+          ).map((key) => (
+            <FigureRow
+              key={key}
+              label={t(`purchasingPay.supplierPage.docs.${key}`)}
+              value={String(made[key])}
+            />
+          ))}
+        </div>
+      ),
+    });
   const contact = contactOf(bundle, t('purchasingPay.supplierPage.contact'));
   if (contact) items.push(contact);
   if (data?.payee)

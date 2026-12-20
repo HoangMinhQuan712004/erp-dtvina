@@ -3,6 +3,7 @@ import type { RoundingMethod } from '@erp2/accounting-calc';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { COMPANY_CURRENCY, useCurrencies } from '#hooks/use-currencies';
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
@@ -47,8 +48,23 @@ export function usePaymentSettings(): {
   readonly company: CompanyData;
   readonly ready: boolean;
 } {
-  const settings = useListData<{ data: SettingsData }>('accounting/settings');
-  const company = useListData<{ data: CompanyData }>('accounting/company');
+  // With Kế toán off the accounting settings are closed: Bán hàng's own answer carries what the form reads.
+  const booksOff = useFeatureOff('accounting');
+  const settings = useListData<{ data: SettingsData }>('accounting/settings', {
+    active: !booksOff,
+  });
+  const company = useListData<{ data: CompanyData }>('accounting/company', {
+    active: !booksOff,
+  });
+  const own = useListData<{
+    data: { settings: SettingsData; company: CompanyData };
+  }>('sales/formSettings', { active: booksOff });
+  if (booksOff)
+    return {
+      settings: own.data?.data.settings ?? {},
+      company: own.data?.data.company ?? {},
+      ready: Boolean(own.data),
+    };
   return {
     settings: settings.data?.data ?? {},
     company: company.data?.data ?? {},
@@ -98,6 +114,7 @@ export function usePaymentEngine({
 }): PaymentEngine {
   const api = useApiClient();
   const currencies = useCurrencies();
+  const booksOff = useFeatureOff('accounting');
   const draftRef = useRef(draft);
   const changeRef = useRef(onChange);
   const contextOf = () => ({
@@ -167,8 +184,10 @@ export function usePaymentEngine({
       if (code === base) return '1';
       const got = await api
         .request<{ data: { rate: number | string } }>({
-          path: 'accounting/exchangeRate',
-          query: { from: code, to: base, date, forType: 'paymentEntry' },
+          path: booksOff ? 'sales/exchangeRate' : 'accounting/exchangeRate',
+          query: booksOff
+            ? { from: code, to: base, date }
+            : { from: code, to: base, date, forType: 'paymentEntry' },
         })
         .then((answer) => Number(answer.data.rate) || 0)
         .catch(() => 0);
@@ -189,7 +208,7 @@ export function usePaymentEngine({
     finish(
       withValues({ sourceExchangeRate: source, targetExchangeRate: target }),
     );
-  }, [api, finish, withValues]);
+  }, [api, booksOff, finish, withValues]);
 
   /** What the account is: its use (a bank account asks for the bank's reference) and its currency. */
   const fillAccountTypes = useCallback(

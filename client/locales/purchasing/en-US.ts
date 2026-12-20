@@ -18,6 +18,6 @@ export const purchasing = {
     PURCHASING_ITEM_TAX_ONE_RATE:
       'An item tax template takes one rate row only.',
     PURCHASING_PAYMENT_KIND:
-      'Only payments to a supplier, or refunds from one, are recorded here.',
+      'Only money paid to or received from a supplier or a customer is recorded here.',
   },
 };

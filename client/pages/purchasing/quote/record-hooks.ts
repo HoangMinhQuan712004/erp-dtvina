@@ -132,7 +132,12 @@ export function useDocumentEdits(typeKey: string, id: string) {
       if (Object.keys(page.errors).length) page.replaceErrors({});
     };
     const bar = (editable: boolean) =>
-      editable && (textOf(record.status) === 'draft' || kept)
+      // The bar stands after the first change (or a refusal that has something to show).
+      editable &&
+      (kept ||
+        (textOf(record.status) === 'draft' &&
+          (editedCells(stored, draft) > 0 ||
+            Object.keys(page.errors).length > 0)))
         ? {
             onSave: () => void page.save(),
             busy: page.saving,

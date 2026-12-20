@@ -15,7 +15,7 @@ import {
 } from 'react';
 
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
-import { useBuyingReads } from '#hooks/use-buying-reads';
+import { useBuyingReads, useSellingReads } from '#hooks/use-buying-reads';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
@@ -79,9 +79,13 @@ export function useInvoiceSettings(kind: InvoiceKind): {
   readonly ready: boolean;
 } {
   const reads = useBuyingReads();
+  const sellReads = useSellingReads();
   const purchase = kind.key === 'purchase';
   const viaBuying = purchase && reads === 'purchasing';
-  const viaBooks = !purchase || reads === 'accounting';
+  const viaSales = !purchase && sellReads === 'sales';
+  const viaBooks = purchase
+    ? reads === 'accounting'
+    : sellReads === 'accounting';
   const settings = useListData<{ data: SettingsData }>('accounting/settings', {
     active: viaBooks,
   });
@@ -91,12 +95,17 @@ export function useInvoiceSettings(kind: InvoiceKind): {
   const buying = useListData<{
     data: { settings: SettingsData; company: CompanyData };
   }>('purchasing/formSettings', { active: viaBuying });
-  if (!viaBooks)
+  const selling = useListData<{
+    data: { settings: SettingsData; company: CompanyData };
+  }>('sales/formSettings', { active: viaSales });
+  if (!viaBooks) {
+    const own = viaSales ? selling : buying;
     return {
-      settings: buying.data?.data.settings ?? {},
-      company: buying.data?.data.company ?? {},
-      ready: Boolean(buying.data),
+      settings: own.data?.data.settings ?? {},
+      company: own.data?.data.company ?? {},
+      ready: Boolean(own.data),
     };
+  }
   return {
     settings: settings.data?.data ?? {},
     company: company.data?.data ?? {},
@@ -186,7 +195,9 @@ export function useInvoiceEngine({
   const api = useApiClient();
   // A purchase invoice asks Mua hàng's routes when the accounting ones are closed to it (Kế toán off, or no right to them).
   const reads = useBuyingReads();
+  const sellReads = useSellingReads();
   const viaBuying = kind.key === 'purchase' && reads !== 'accounting';
+  const viaSales = kind.key === 'sales' && sellReads !== 'accounting';
   const draftRef = useRef(draft);
   useLayoutEffect(() => {
     draftRef.current = draft;
@@ -658,7 +669,7 @@ export function useInvoiceEngine({
       if (kind.key === 'purchase' && values.isImport === 'true') return;
       const query: Record<string, string> = {
         // The Mua hàng path takes a supplier only and names no party type.
-        ...(viaBuying
+        ...(viaBuying || viaSales
           ? {}
           : { partyType: kind.key === 'sales' ? 'customer' : 'supplier' }),
         party,
@@ -679,7 +690,9 @@ export function useInvoiceEngine({
           }>({
             path: viaBuying
               ? 'purchasing/taxTemplate'
-              : 'accounting/taxTemplate',
+              : viaSales
+                ? 'sales/taxTemplate'
+                : 'accounting/taxTemplate',
             query,
           })
         ).data;
@@ -706,7 +719,7 @@ export function useInvoiceEngine({
       );
       void fillTaxes(answer.taxesAndCharges);
     },
-    [api, viaBuying, kind, finish, fillTaxes],
+    [api, viaBuying, viaSales, kind, finish, fillTaxes],
   );
 
   /**
@@ -733,12 +746,14 @@ export function useInvoiceEngine({
         .request<{ data: { rate: number | string } }>({
           path: viaBuying
             ? 'purchasing/exchangeRate'
-            : 'accounting/exchangeRate',
+            : viaSales
+              ? 'sales/exchangeRate'
+              : 'accounting/exchangeRate',
           query: {
             from: currency,
             to: COMPANY_CURRENCY,
             date,
-            ...(viaBuying ? {} : { side, forType: kind.type }),
+            ...(viaBuying || viaSales ? {} : { side, forType: kind.type }),
           },
         })
         .then((got) => Number(got.data.rate) || 0)
@@ -758,7 +773,7 @@ export function useInvoiceEngine({
         true,
       );
     },
-    [api, viaBuying, kind, finish],
+    [api, viaBuying, viaSales, kind, finish],
   );
 
   const change = useCallback(

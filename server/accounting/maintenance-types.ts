@@ -209,7 +209,7 @@ const assetMaintenance: DocumentTypeDefinition = (() => {
     fields: { ...base.fields, name: { ...nameField, required: false } },
     // The record is named by its card: `field:asset_name`, which is the card's number.
     naming: {
-      key: async (values, _settings, reader) => {
+      key: async (values, reader) => {
         const asset =
           typeof values.asset === 'string' ? values.asset.trim() : '';
         return asset ? reader.numberOf('assets', asset) : null;

@@ -12,6 +12,7 @@ import {
   excessOf,
 } from '#components/accounting-document/budget-notice';
 import { Button } from '#components/ui/button';
+import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -94,6 +95,11 @@ export function useSubmitStep({
   readonly gate?: SubmitGate;
 }): SubmitStep | null {
   const { t } = useTranslation();
+  // The list behind the drawer shows the new state at once (a record sent, withdrawn, approved), not at its next visit.
+  const changed = () => {
+    announceDataChange({ scopes: [`documents/${type}`] });
+    onChanged?.();
+  };
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
@@ -159,7 +165,7 @@ export function useSubmitStep({
       if (sent.queued) {
         showQueuedToast(toaster, t, (to) => void navigate(to), sent.queued);
         process.reload();
-        onChanged?.();
+        changed();
         return;
       }
       toaster.show({
@@ -186,7 +192,7 @@ export function useSubmitStep({
           });
       }
       process.reload();
-      onChanged?.();
+      changed();
     } catch (error) {
       if (gate?.onError?.(error)) {
         process.reload();

@@ -63,7 +63,7 @@ export const stockScreens = {
     },
     batch: {
       label: 'Lô',
-      pickPlaceholder: 'Chọn lô có tồn',
+      pickPlaceholder: 'Chọn lô',
       newPlaceholder: 'Số lô (mới hoặc đã có)',
       option: 'Nhập {{date}}, còn {{qty}} {{unit}}',
       optionAfter: 'Nhập {{date}}, còn {{qty}} {{unit}} sau dòng {{line}}',
@@ -241,6 +241,8 @@ export const stockScreens = {
       over: 'Thừa ({{count}} dòng)',
       short: 'Thiếu ({{count}} dòng)',
       net: 'Chênh lệch ròng',
+      statusShort: 'Thiếu',
+      statusOver: 'Thừa',
     },
     entries: {
       short: 'Thiếu: Nợ 1381 / Có tài khoản kho',

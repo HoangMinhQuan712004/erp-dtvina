@@ -13,6 +13,7 @@ export function OptionalRow({
   error,
   control,
   opened = false,
+  wrap = false,
 }: {
   readonly name: string;
   readonly label: string;
@@ -23,6 +24,8 @@ export function OptionalRow({
   readonly control: ReactNode;
   /** Draws the input at once. */
   readonly opened?: boolean;
+  /** A long value (an address) wraps onto lines instead of being cut at the end of the first. */
+  readonly wrap?: boolean;
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const editing = open || opened || Boolean(error);
@@ -30,7 +33,7 @@ export function OptionalRow({
     <div
       data-slot='optional-field'
       data-doc-field={name}
-      className='grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] items-center gap-x-2'
+      className='grid grid-cols-[minmax(7rem,max-content)_minmax(0,1fr)] items-center gap-x-2'
     >
       <span className='text-13 text-muted-foreground'>{label}</span>
       {editing ? (
@@ -52,15 +55,23 @@ export function OptionalRow({
         <button
           type='button'
           aria-label={label}
+          data-wrap-value={wrap && value ? '' : undefined}
           className={cn(
-            'ml-auto flex min-h-8 max-w-full items-center justify-end rounded-md text-right text-13 hover:bg-muted pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+            'flex min-h-8 max-w-full items-center rounded-md text-13 hover:bg-muted pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+            // A long value wraps under its label, left aligned (rule 16); a short one sits at the right edge.
+            wrap && value
+              ? 'col-span-2 w-full justify-start text-left'
+              : 'ml-auto justify-end text-right',
             value
               ? 'font-medium'
               : 'border border-dashed px-1.5 text-muted-foreground',
           )}
           onClick={() => setOpen(true)}
         >
-          <span className='min-w-0 truncate' title={value || hint}>
+          <span
+            className={cn('min-w-0', wrap && value ? 'break-words' : 'truncate')}
+            title={value || hint}
+          >
             {value || hint}
           </span>
         </button>

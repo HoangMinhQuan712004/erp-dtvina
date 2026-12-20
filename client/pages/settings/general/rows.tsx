@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { CatalogPicker } from '#components/catalog-picker';
 import { PickedValue } from '#components/picked-value';
 import { SegmentedButtons } from '#components/segmented-buttons';
+import { useFeatureOff } from '#lib/features';
 import { Input } from '#components/ui/input';
 import {
   ChoiceSettingRow,
@@ -39,7 +40,7 @@ export function useGeneralRows(
   form: ReturnType<typeof useAccountingForm>,
   key: SettingGroupKey,
 ): (row: SettingRowDefinition) => ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const group = SETTING_GROUPS.find((item) => item.key === key)!;
   const { current, canUpdate, value, set, error } = form;
   const savedBefore = (name: string): string => asText(current?.[name]);
@@ -54,12 +55,28 @@ export function useGeneralRows(
   const label = (row: SettingRowDefinition): string =>
     t(`generalSettings.${key}.${row.name}.label`);
   // Only a setting easily read wrong has a line under its label (vong-3-day-dan.md, 16).
-  const hint = (row: SettingRowDefinition): string | undefined =>
-    row.plain ? undefined : t(`generalSettings.${key}.${row.name}.hint`);
+  const booksOff = useFeatureOff('accounting');
+  const hint = (row: SettingRowDefinition): string | undefined => {
+    if (row.plain) return undefined;
+    const base = `generalSettings.${key}.${row.name}`;
+    // Thiết lập Sản xuất (mock `thiet-lap`): the example follows the number typed ("5 % cho nhập tới 21.000"), and the line about the
+    // warehouse that posts nothing is there only while the books are on.
+    const percent = Number(value(row.name)) || 0;
+    const limit = Math.round(20000 * (1 + percent / 100));
+    return t(
+      key === 'manufacturing' && row.name === 'defaultWipWarehouseId' && !booksOff
+        ? `${base}.hintBooks`
+        : `${base}.hint`,
+      { percent, limit: limit.toLocaleString(i18n.language) },
+    );
+  };
   const hinted = (row: SettingRowDefinition): { hint?: string } => {
     const text = hint(row);
     return text ? { hint: text } : {};
   };
+  /** A row that belongs to the one above stands further in (the mock's `.row.sub`). */
+  const subClass = (row: SettingRowDefinition): { className?: string } =>
+    row.sub ? { className: 'pl-8 @[640px]/settings:pl-10' } : {};
   const optionLabel = (row: SettingRowDefinition, option: string): string =>
     t(`generalSettings.${key}.${row.name}.options.${option}.label`);
 
@@ -87,6 +104,7 @@ export function useGeneralRows(
         changed={changed}
         previous={textOf(was)}
         error={error(row.name)}
+        {...subClass(row)}
         control={
           canUpdate ? (
             <SegmentedButtons
@@ -194,6 +212,7 @@ export function useGeneralRows(
           changed={form.changed(name)}
           previous={roleText(savedBefore(name))}
           error={error(name)}
+          {...subClass(row)}
           control={
             canUpdate ? (
               <Select

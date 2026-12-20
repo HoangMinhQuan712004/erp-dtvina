@@ -204,7 +204,7 @@ export const AUDIT_ACTIONS = {
   // Phase 12 (.agents/rules/import-export.md): System settings › Nhập và xuất Excel.
   excel: ['excel.settingsUpdate'],
   // System settings › Phân hệ và tính năng.
-  features: ['features.update'],
+  features: ['features.update', 'features.companyTypeUpdate'],
   // System settings › Mẫu in (.agents/rules/print.md).
   print: [
     'print.templateUpload',
@@ -259,6 +259,8 @@ export const AUDIT_ACTIONS = {
     'record.cancel',
     'record.transition',
     'record.changeOwner',
+    // An email with the record's file sent to someone outside (báo giá, yêu cầu báo giá).
+    'record.emailSent',
     'record.view',
     'record.export',
     // Phase 12: an Excel export, import and its undo, filed under the document type or catalog.

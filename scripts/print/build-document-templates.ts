@@ -246,6 +246,15 @@ const ALIAS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   asset: { status: 'assetStatus' },
 };
 
+/** Fields of erp2 that the ERPNext form lacks and the print still shows (TS0: the equipment card and its repair). */
+const EXTRA_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  asset: ['serialNumber', 'manufacturer'],
+  assetRepair: ['repairedBy'],
+};
+
+/** A child table that prints nothing when it has no row, heading included (the equipment forms with Kế toán off have none). */
+const HIDE_EMPTY_TABLE = new Set(['asset', 'assetRepair']);
+
 const FONT_SIZE = 22;
 
 const headWords = () => ({
@@ -302,8 +311,24 @@ function standardBody(type: DocumentType, erp: string): Built {
       continue;
     }
     const item = shownField(own, field, raw.label ?? '');
-    body.push(fieldLine(item.label, item.tag('')));
+    // A repair names its card by the card's number, not by the id the record keeps (`d.assetNumber`, print/service.ts).
+    body.push(
+      fieldLine(
+        item.label,
+        type.key === 'assetRepair' && own === 'asset'
+          ? 'assetNumber'
+          : item.tag(''),
+      ),
+    );
     shown += 1;
+  }
+  // The fields erp2 added to the equipment forms (TS0), which ERPNext's own form does not have.
+  for (const own of EXTRA_FIELDS[type.key] ?? []) {
+    const field = type.fields[own];
+    if (!field || fields.some((f) => f.fieldname && camel(f.fieldname) === own))
+      continue;
+    const item = shownField(own, field, '');
+    body.push(fieldLine(item.label, item.tag('')));
   }
   // The posting date of the document is a field of its own in the forms that have one.
   if (type.fields.postingDate && !body.some((x) => x.includes('{d.postingDate'))) {
@@ -338,6 +363,8 @@ function standardBody(type: DocumentType, erp: string): Built {
       continue;
     }
     const heading = words(line.title) || line.key;
+    const hidden = HIDE_EMPTY_TABLE.has(type.key);
+    if (hidden) body.push(para(`{d.${line.key}:ifEM():hideBegin}`));
     body.push(para(heading, { before: 200, after: 80, run: { b: true } }));
     const names = columns.map((f) => camel(f.fieldname as string));
     const noWidth = 700;
@@ -382,6 +409,7 @@ function standardBody(type: DocumentType, erp: string): Built {
         ],
       }),
     );
+    if (hidden) body.push(para(`{d.${line.key}:hideEnd}`));
   }
   void shown;
   return { body, skipped };

@@ -1,5 +1,6 @@
 import type { UomErrorReason } from '../catalogs/uom-errors.js';
 import type { PurchasingErrorReason } from '../purchasing/errors.js';
+import type { SalesErrorReason } from '../sales/errors.js';
 import type { DocumentFieldDefinition } from './registry.js';
 
 /**
@@ -15,7 +16,11 @@ export type DocumentErrorReason =
   | 'GROUP_NOT_EDITABLE'
   | 'FIELD_NOT_ALLOWED'
   | PurchasingErrorReason
+  | SalesErrorReason
   | 'PURCHASING_SETUP_INCOMPLETE'
+  | 'SALES_SETUP_INCOMPLETE'
+  | 'EINVOICE_NUMBER_TAKEN'
+  | 'SALES_CREDIT_LIMIT_EXCEEDED'
   | 'PURCHASING_PAYMENT_KIND'
   | 'PURCHASING_ITEM_TAX_ONE_RATE'
   | 'FIELD_NOT_FILTERABLE'

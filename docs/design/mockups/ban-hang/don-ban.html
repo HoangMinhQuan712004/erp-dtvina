@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Đơn bán hàng</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="ban.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="ban-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="ban.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, qty, page } = K;
+      const { fl, date, facts, pr, pg, prog, people, nav, more, moreMenu, drawer, draftBar, addCard, listHead, tools } = M;
+      const { KT, KHO, BG, tao, limit, lineName, unitCell, C, IT, L, sum, vat, DBH108, NO } = B;
+
+      // ---------- danh sách: đơn trễ giao và vượt hạn mức đứng đầu ----------
+      const ST = { nhap: ['draft', 'Nháp'], gh: ['appr', 'Chờ giao và lập hoá đơn'], g: ['part', 'Chờ giao'], h: ['transit', 'Chờ lập hoá đơn'], xong: ['ok', 'Hoàn thành'], giu: ['slate', 'Tạm giữ'], dong: ['closed', 'Đã đóng'], huy: ['cancel', 'Đã huỷ'] };
+      // số, khách, trạng thái, ngày đặt, ngày giao, trễ, giao %, hoá đơn %, tổng, ghi chú đỏ
+      const ROWS = [
+        ['DBH-2026-00113', C.AK, 'nhap', '19/12/2026', '28/12/2026', 0, null, null, 81972000, 'Vượt hạn mức'],
+        ['DBH-2026-00108', C.TL, 'gh', '15/12/2026', '18/12/2026', 1, 35, 17, 89035200],
+        ['DBH-2026-00101', C.BT, 'h', '10/12/2026', '13/12/2026', 0, 100, 0, 30780000],
+        ['DBH-2026-00114', C.MC, 'nhap', '19/12/2026', '23/12/2026', 0, null, null, 49356000],
+        ['DBH-2026-00112', C.AK, 'gh', '17/12/2026', '28/12/2026', 0, 0, 0, 133920000],
+        ['DBH-2026-00111', C.BT, 'h', '17/12/2026', '', 0, 100, 0, 26460000],
+        ['DBH-2026-00104', C.MC, 'g', '12/12/2026', '21/12/2026', 0, 50, 100, 51840000],
+        ['DBH-2026-00110', C.PL, 'giu', '16/12/2026', '05/01/2027', 0, 0, 0, 38610000],
+        ['DBH-2026-00097', C.TL, 'xong', '02/12/2026', '05/12/2026', 0, 100, 100, 22680000],
+        ['DBH-2026-00095', C.TG, 'dong', '28/11/2026', '03/12/2026', 0, 80, 80, 13878000],
+        ['DBH-2026-00099', C.AK, 'huy', '08/12/2026', '15/12/2026', 0, 0, 0, 24494400],
+      ];
+      const pct = (v, late) =>
+        v === null ? '' : v === 100 ? '<span class="grn b5">Đủ</span>' : v === 0 ? `<span class="${late ? 'red b5' : 'mut'}">Chưa có</span>`
+          : `<span class="pct"><span class="bar ${late ? 'late' : 'part'}"><i style="width:${v}%"></i></span><span class="r">${v}%</span></span>`;
+      const need = (r) => (r[5] ? `<span class="red b5">${r[4]}</span><span class="sub red">trễ ${r[5]} ngày</span>` : r[4] || '<span class="mut">Không cần giao</span>');
+      function list() {
+        const R = KHO ? ROWS : ROWS.filter((r) => r[2] !== 'g');
+        return (
+          listHead({ tile: 'b', icon: 'shopping-cart', title: 'Đơn bán hàng', btn: 'Lập đơn bán' }) +
+          `<nav class="qtabs"><a class="on">Tất cả</a>${KHO ? '<a>Trễ giao <b class="red">1</b></a><a>Chờ giao</a>' : ''}<a>Chờ lập hoá đơn <b class="amb">3</b></a><a>Vượt hạn mức <b class="red">1</b></a><a>Nháp</a></nav>` +
+          tools('Số đơn, khách hàng, số đơn của khách') +
+          `<div class="tw desk-l"><table class="tbl"><thead><tr><th class="sel"><span class="cb"></span></th><th>Số</th><th>Khách hàng</th><th>Trạng thái</th><th class="m-hide">Ngày đặt</th>${KHO ? '<th>Ngày giao</th><th>Đã giao</th>' : ''}<th>Đã lập hoá đơn</th><th class="r">Tổng tiền</th></tr></thead><tbody>
+          ${R.map((r) => `<tr><td class="sel"><span class="cb"></span></td><td class="b6 nw">${r[0]}</td><td class="nw">${r[1]}</td><td class="nw">${chip(...ST[r[2]])}${r[9] ? `<span class="sub red">${r[9]}</span>` : ''}</td><td class="nw m-hide">${r[3]}</td>${KHO ? `<td class="nw">${need(r)}</td><td>${pct(r[6], r[5])}</td>` : ''}<td>${pct(r[7])}</td><td class="r nw">${money(r[8])}</td></tr>`).join('')}</tbody></table></div>
+          <div class="t12 mut desk-l" style="margin-top:8px">${R.length} trên 114 đơn, đơn trễ giao và vượt hạn mức đứng trước</div>
+          <div class="pcards phone-l">${R.map((r) => `<div class="pcard"><div class="l1"><b>${r[0]}</b>${chip(...ST[r[2]])}</div>
+            <div class="l2"><span>${r[1]}</span><b class="num">${money(r[8])}</b></div>
+            <div class="l2"><span class="${r[5] ? 'red b5' : 'mut'}">${r[4] ? `Giao ${r[4].slice(0, 5)}${r[5] ? `, trễ ${r[5]} ngày` : ''}` : 'Không cần giao'}</span>${r[9] ? `<span class="red b5">${r[9]}</span>` : r[6] === null ? '' : `<span class="mut">Giao ${r[6]}%, hoá đơn ${r[7]}%</span>`}</div></div>`).join('')}</div>`
+        );
+      }
+
+      // ---------- các phần dùng chung của ngăn đơn ----------
+      const net = (rows) => sum(rows, (r) => r.sl * r.g);
+      const money3 = (rows) => { const n = net(rows), v = vat(n); return { n, v, t: n + v }; };
+      const tien = (rows) => { const m = money3(rows); return pg('Tiền', pr('Tiền hàng', money(m.n)), pr('Thuế giá trị gia tăng 8%', money(m.v)), pr('Tổng cộng', money(m.t) + ' đ', 'big')); };
+      const ktGroup = (edit) => (KT ? pg('Kế toán', edit ? `<div class="pr"><span>Trung tâm chi phí</span><div class="in sel" style="min-width:120px">Kinh doanh</div></div>` : pr('Trung tâm chi phí', 'Kinh doanh'), edit ? pr('Dự án', '<span class="dash">Chọn dự án</span>') : '') : '');
+      const terms = (v) => `<div class="pr stack"><span>Điều khoản thanh toán</span><div class="in sel"><span class="v">${v}</span></div></div>`;
+      const taoList = (o = {}) => [
+        ...(KHO ? [['truck', 'Phiếu giao hàng', o.pg || 'Còn 4 dòng chưa giao, 1 dòng trễ', o.pgOff]] : []),
+        ['receipt-text', 'Hoá đơn bán hàng', o.hd || '8 cuộn dây đã giao, chưa lập hoá đơn'],
+        ['banknote', 'Thu tiền', o.tt || 'Thu trước theo đơn này'],
+      ];
+      const moreOrder = [['circle-pause', 'Tạm giữ', 'Chưa giao, chưa lập hoá đơn tiếp'], ['square-pen', 'Sửa đơn', 'Đổi số lượng, giá, ngày giao, thêm dòng'], ['lock', 'Đóng đơn', 'Thôi chờ phần chưa giao'], ['printer', 'In đơn bán', ''], ['circle-x', 'Huỷ đơn', '', 1]];
+
+      // bảng dòng đã xác nhận: Số lượng, ĐVT tách riêng
+      const giaoCell = (r) => {
+        if (r.svc) return '<span class="mut">Không cần giao</span>';
+        if (r.giao >= r.sl) return '<span class="grn b5">Đủ</span>';
+        const con = `còn ${qty(r.sl - r.giao)}`;
+        if (!r.giao) return r.tre ? `<span class="red b5">Chưa giao</span><span class="sub red">trễ ${r.tre} ngày</span>` : `<span class="mut">Chưa giao</span><span class="sub">hẹn ${r.ngay.slice(0, 5)}</span>`;
+        return `${qty(r.giao)}<span class="sub ${r.tre ? 'red' : ''}">${con}${r.tre ? `, trễ ${r.tre} ngày` : ''}</span>`;
+      };
+      const hdCell = (r) => (r.hd >= r.sl ? '<span class="grn b5">Đủ</span>' : r.hd ? `${qty(r.hd)}<span class="sub">còn ${qty(r.sl - r.hd)}</span>` : '<span class="mut">Chưa có</span>');
+      function readLines(rows, o = {}) {
+        const kho = KHO && !o.svc;
+        return `<div class="tw desk"><table class="tbl nar"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Số lượng</th><th class="u">ĐVT</th>${kho ? '<th class="r">Đã giao</th>' : ''}<th class="r">Đã lập hoá đơn</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th></tr></thead><tbody>
+          ${rows.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm" style="min-width:170px">${lineName(r)}</td><td class="r">${qty(r.sl)}</td>${unitCell(r)}${kho ? `<td class="r nw">${giaoCell(r)}</td>` : ''}<td class="r nw">${hdCell(r)}</td><td class="r nw">${money(r.g)}</td><td class="r b6 nw">${money(r.sl * r.g)}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${rows.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b><b class="num">${money(r.sl * r.g)}</b></div>
+            <div class="l2"><span>${qty(r.sl)} ${r.u}</span><span class="mut">${money(r.g)} một ${r.u}</span></div>
+            <div class="l2">${kho ? `<span class="${r.tre && r.giao < r.sl ? 'red b5' : r.giao >= r.sl ? 'grn b5' : 'mut'}">${r.giao >= r.sl ? 'Giao đủ' : `Đã giao ${qty(r.giao)}, hẹn ${r.ngay.slice(0, 5)}${r.tre ? `, trễ ${r.tre} ngày` : ''}`}</span>` : '<span></span>'}<span class="${r.hd >= r.sl ? 'grn b5' : 'mut'}">${r.hd >= r.sl ? 'Hoá đơn đủ' : `Hoá đơn ${qty(r.hd)}`}</span></div></div>`).join('')}</div>`;
+      }
+      const progress = (rows, o = {}) => {
+        const n = net(rows), g = (sum(rows, (r) => Math.min(r.giao, r.sl) * r.g) / n) * 100, h = (sum(rows, (r) => Math.min(r.hd, r.sl) * r.g) / n) * 100;
+        const lab = (p) => (p >= 100 ? 'Đủ' : p ? Math.round(p) + '%' : 'Chưa có');
+        return pg('Tiến độ', ...(KHO && !o.svc ? [prog('Đã giao', lab(g), g, g >= 100 ? 'ok' : o.late ? 'late' : 'part')] : o.svc ? [pr('Đã giao', '<span class="mut">Không cần giao</span>')] : []), prog('Đã lập hoá đơn', lab(h), h, h >= 100 ? 'ok' : 'part'));
+      };
+      const shipTo = (addr, who) => pg('Giao hàng', `<div class="pr stack"><span>Địa chỉ giao</span><span>${addr}</span></div>`, pr('Người nhận', who));
+
+      // ---------- đang lập đơn: tồn có thể bán và giá lần trước ----------
+      const DRAFT = [
+        L('cap15', { sl: 15, ton: 42, gan: 1180000 }),
+        L('cb', { sl: 120, ton: 86, ve: '21/12', gan: 145000 }),
+        L('bom', { sl: 4, ton: 9, gan: 2600000, g: 2650000 }),
+      ];
+      function nhap() {
+        const m = money3(DRAFT);
+        const tonCell = (r) => (r.ton >= r.sl ? `${qty(r.ton)}` : `<span class="amb b6">${qty(r.ton)}</span>`);
+        const diff = (r) => (r.g > r.gan ? `<span class="sub amb">nay tăng ${money(r.g - r.gan)}</span>` : '');
+        const left = `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb"><div>${C.MC} còn hoá đơn <a class="link">HDB-2026-00072</a> nợ 8.640.000 đ, quá hạn 21 ngày.</div>${KHO ? `<div>Cầu dao 32 A thiếu 34 cái để giao đủ. 40 cái đang về theo đơn mua <a class="link">DMH-2026-00036</a>, hẹn 21/12, kịp ngày giao 23/12.</div>` : ""}</div></div>
+          <div class="tw desk"><table class="tbl nar"><thead><tr><th class="no">#</th><th>Mặt hàng</th>${KHO ? '<th class="r w">Tồn có thể bán</th>' : ''}<th class="r">Số lượng</th><th>ĐVT</th><th class="r w">Giá lần trước</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th class="bin">${I('settings-2', 's14')}</th></tr></thead>
+            <tbody>${DRAFT.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm" style="min-width:120px"><span class="op">${I('chevron-right', 's14')}</span>${r.n}</td>${KHO ? `<td class="r nw">${tonCell(r)}</td>` : ''}<td><div class="in r" style="width:56px;margin-left:auto">${qty(r.sl)}</div></td>
+              <td>${r.quy ? `<div class="in sel" style="width:70px">${r.u}</div>` : r.u}</td><td class="r nw">${money(r.gan)}${diff(r)}</td><td><div class="in r" style="width:84px;margin-left:auto">${money(r.g)}</div></td><td class="r b6 nw">${money(r.sl * r.g)}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}
+            <tr><td class="no">4</td><td class="nm"><div class="in sel ph">Gõ tên hoặc mã mặt hàng</div></td>${KHO ? '<td></td>' : ''}<td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
+            <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button>${BG ? `<button class="btn">${I('message-square-quote', 's14')}Lấy dòng từ báo giá</button>` : ''}</div></div>
+          <div class="phone pcards">${DRAFT.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b>${I('chevron-right', 's14')}</div>
+            ${KHO ? `<div class="l2"><span class="mut">Tồn có thể bán</span><span class="${r.ton < r.sl ? 'amb b5' : ''}">${qty(r.ton)} ${r.u}${r.ton < r.sl ? `, thiếu ${qty(r.sl - r.ton)}` : ''}</span></div>` : ''}
+            <div class="qgrid"><label>Số lượng<span class="in r">${qty(r.sl)} <span class="u">${r.u}</span></span></label><label>Đơn giá<span class="in r">${money(r.g)}</span></label></div>
+            <div class="l2"><span class="${r.g > r.gan ? 'amb b5' : 'mut'}">Lần trước ${money(r.gan)}</span><b class="num">${money(r.sl * r.g)}</b></div></div>`).join('')}${addCard}</div>`;
+        const used = sum(NO[C.MC], (h) => h[3]);
+        return drawer({
+          head: { tile: 'b', icon: 'shopping-cart', kind: 'Đơn bán hàng', code: 'DBH-2026-00114', chips: chip('draft', 'Nháp'), acts: `${more}<button class="btn pri">${I('send', 's14')}Xác nhận</button>` },
+          above: `<div class="band b5">${fl('Khách hàng', C.MC, { req: 1, sel: 1 })}${date('Ngày đặt', '19/12/2026', { req: 1 })}${date('Ngày giao', '23/12/2026', { req: 1 })}${KHO ? fl('Kho giao', 'Kho Thủ Đức', { req: 1, sel: 1 }) : ''}${fl('Số đơn của khách', 'MC-2312')}</div>`,
+          sum: tien(DRAFT),
+          tabs: [['l', 'Dòng hàng', 3], ['lk', 'Chứng từ', 0]],
+          left,
+          props: pg('Thanh toán', terms('30 ngày từ ngày hoá đơn')) + limit(200000000, used, m.t) + ktGroup(true) + people('Phạm Thu Trang'),
+          bar: draftBar('3 dòng hàng'),
+        });
+      }
+
+      // ---------- đơn đã xác nhận: các trạng thái đọc ----------
+      const used = (cust, extra = 0) => sum(NO[cust] || [], (h) => h[3]) + extra;
+      const O = {
+        gh: { code: 'DBH-2026-00108', st: 'gh', cust: C.TL, rows: DBH108, late: 1, bg: 'BG-2026-00052', po: 'TL-1215', ngay: '15/12/2026', lim: [150000000, used(C.TL, 74130000)], addr: '214 Lê Văn Việt, phường Tăng Nhơn Phú, TP Hồ Chí Minh', who: 'Anh Lành, 0908 214 336', pgs: 2, hds: 1 },
+        g: { code: 'DBH-2026-00104', st: 'g', cust: C.MC, rows: [L('cap25', { sl: 12, giao: 6, hd: 12, ngay: '21/12/2026' }), L('led', { sl: 12, giao: 6, hd: 12, ngay: '21/12/2026' }), L('keo', { sl: 6, giao: 3, hd: 6, ngay: '21/12/2026' })], po: 'MC-1210', ngay: '12/12/2026', lim: [200000000, used(C.MC)], addr: '88 Quốc lộ 1K, phường Linh Xuân, TP Hồ Chí Minh', who: 'Chị Châu, 0913 880 127', pgs: 1, hds: 1 },
+        h: { code: 'DBH-2026-00101', st: 'h', cust: C.BT, rows: [L('cb', { sl: 18, giao: 18, hd: 0, ngay: '13/12/2026' }), L('cap25', { sl: 13, giao: 13, hd: 0, ngay: '13/12/2026' }), L('oc', { sl: 4, giao: 4, hd: 0, ngay: '13/12/2026' })], po: 'BT-0912', ngay: '10/12/2026', lim: [120000000, used(C.BT, 57240000)], addr: 'Công trình Bảo Tín, 12 đường số 9, phường Bình Trưng, TP Hồ Chí Minh', who: 'Anh Tín, 0938 120 905', pgs: 1, hds: 0 },
+        xong: { code: 'DBH-2026-00097', st: 'xong', cust: C.TL, rows: [L('oc', { sl: 20, giao: 20, hd: 20, ngay: '05/12/2026' }), L('cap15', { sl: 10, giao: 10, hd: 10, ngay: '05/12/2026' })], po: 'TL-1202', ngay: '02/12/2026', lim: [150000000, used(C.TL, 74130000)], addr: '214 Lê Văn Việt, phường Tăng Nhơn Phú, TP Hồ Chí Minh', who: 'Anh Lành, 0908 214 336', pgs: 1, hds: 1, thu: 22680000 },
+        giu: { code: 'DBH-2026-00110', st: 'giu', cust: C.PL, rows: [L('bom', { sl: 4, giao: 0, hd: 0, ngay: '05/01/2027' }), L('quat', { sl: 13, giao: 0, hd: 0, ngay: '05/01/2027' }), L('cb', { sl: 4, giao: 0, hd: 0, ngay: '05/01/2027' })], po: '', ngay: '16/12/2026', lim: [80000000, used(C.PL, 32886000)], addr: '45 Nguyễn Thị Thập, phường Tân Hưng, TP Hồ Chí Minh', who: 'Anh Lộc, 0903 451 772', pgs: 0, hds: 0 },
+        dong: { code: 'DBH-2026-00095', st: 'dong', cust: C.TG, rows: [L('cap25', { sl: 5, giao: 4, hd: 4, ngay: '03/12/2026' }), L('ong', { sl: 200, giao: 160, hd: 160, ngay: '03/12/2026' })], po: '', ngay: '28/11/2026', lim: [60000000, used(C.TG)], addr: 'Công trình nhà phố, 7 Trần Não, phường An Khánh, TP Hồ Chí Minh', who: 'Anh Gia, 0977 300 418', pgs: 1, hds: 1 },
+        huy: { code: 'DBH-2026-00099', st: 'huy', cust: C.AK, rows: [L('quat', { sl: 12, giao: 0, hd: 0, ngay: '15/12/2026' })], po: 'AK-1208', ngay: '08/12/2026', lim: [300000000, 261556000], addr: 'Công trình An Khang Residence, phường Phú Hữu, TP Hồ Chí Minh', who: 'Anh Khang, 0909 600 211', pgs: 0, hds: 0 },
+        svc: { code: 'DBH-2026-00111', st: 'h', cust: C.BT, svc: 1, rows: [{ n: 'Lắp đặt hệ thống điện tầng 2, trọn gói', u: 'gói', sl: 1, g: 18500000, giao: 1, hd: 0, svc: 1, ngay: '' }, { n: 'Bảo trì tủ điện 6 tháng', u: 'gói', sl: 1, g: 6000000, giao: 1, hd: 0, svc: 1, ngay: '' }], po: 'BT-1217', ngay: '17/12/2026', lim: [120000000, used(C.BT, 57240000)], pgs: 0, hds: 0 },
+      };
+      // dịch vụ thuế suất 8% giống hàng
+      function read(k, o = {}) {
+        const d = O[k];
+        const notes = {
+          gh: `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><span class="nt">Dây điện đôi 2x2,5 mm² trễ giao 1 ngày, còn 12 cuộn.</span> Kho Thủ Đức đang có 26 cuộn. Phiếu giao nháp <a class="link">PGH-2026-00148</a> đã có dòng này.</div></div>`,
+          h: `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><span class="nt">Giao đủ từ 13/12/2026, đã 6 ngày chưa lập hoá đơn.</span> Nghị định 254/2026 Điều 9: hoá đơn bán hàng lập lúc chuyển giao hàng cho người mua.</div></div>`,
+          giu: `<div class="note info" style="margin-bottom:12px">${I('circle-pause')}<div class="nb"><span class="nt">Tạm giữ từ 17/12/2026, Phạm Thu Trang.</span> Khách dời công trình sang tháng 1. Đơn tạm giữ không lập phiếu giao và hoá đơn được. Bỏ tạm giữ thì kiểm lại hạn mức nợ.</div></div>`,
+          dong: `<div class="note info" style="margin-bottom:12px">${I('lock')}<div class="nb"><span class="nt">Đã đóng 04/12/2026, không giao 1 cuộn dây và 40 cây ống, trị giá 2.570.000 đ.</span> Khách đủ vật tư cho công trình. Mở lại thì phần này lại chờ giao.</div></div>`,
+          huy: `<div class="note err" style="margin-bottom:12px">${I('circle-x')}<div class="nb"><span class="nt">Đã huỷ 10/12/2026, Phạm Thu Trang.</span> Khách chuyển sang đặt theo báo giá BG-2026-00058.</div></div>`,
+          svc: `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb">Đơn chỉ có dịch vụ nên không cần phiếu giao. Thiết lập bán hàng đang bật "Dòng dịch vụ không cần phiếu giao".</div></div>`,
+        };
+        const t = money3(d.rows);
+        const done = d.st === 'xong' || d.st === 'huy' || d.st === 'dong';
+        const acts =
+          d.st === 'giu' ? `${nav()}${more}<button class="btn pri">${I('play', 's14')}Bỏ tạm giữ</button>`
+          : d.st === 'dong' ? `${nav()}${more}<button class="btn out">${I('lock-open', 's14')}Mở lại</button>`
+          : done ? `${nav()}${more}`
+          : `${nav()}${o.menu ? moreMenu(moreOrder) : more}${tao(taoList(d.svc ? { pg: 'Đơn không có hàng cần giao', pgOff: 1, hd: 'Hai dòng dịch vụ, 24.500.000 đ chưa thuế' } : k === 'g' ? { pg: 'Còn 6 cuộn dây và 6 thùng bóng', hd: 'Đã lập đủ hoá đơn', tt: 'Đã thu đủ' } : k === 'h' ? { pg: 'Đã giao đủ', pgOff: 1, hd: 'Cả 3 dòng đã giao, chưa lập hoá đơn' } : {}), o.tao)}`;
+        const fx = [['Khách hàng', `<a class="link">${d.cust}</a>`], ...(d.bg && BG ? [['Báo giá', `<a class="link">${d.bg}</a>`]] : []), ...(d.po ? [['Số đơn của khách', d.po]] : []), ['Ngày đặt', d.ngay], ...(KHO && !d.svc ? [['Kho giao', 'Kho Thủ Đức']] : [])];
+        const thu = d.thu ? pr('Đã thu', `<span class="grn b5">${money(d.thu)}</span>`) : pr('Đã thu trước', '<span class="mut">Chưa có</span>');
+        return drawer({
+          head: { tile: 'b', icon: 'shopping-cart', kind: 'Đơn bán hàng', code: d.code, chips: chip(...ST[d.st]), files: k === 'gh' ? 1 : 0, logs: k === 'gh' ? 5 : 3, acts },
+          above: facts(fx),
+          sum: d.st === 'huy' ? '' : progress(d.rows, { late: d.late, svc: d.svc }),
+          tabs: [['l', 'Dòng hàng', d.rows.length], ['lk', 'Chứng từ', d.pgs + d.hds + (d.bg ? 1 : 0)]],
+          left: (notes[k] || '') + readLines(d.rows, { svc: d.svc }),
+          props:
+            tien(d.rows) +
+            pg('Thanh toán', pr('Điều khoản', '30 ngày từ ngày hoá đơn'), thu) +
+            (done ? '' : limit(d.lim[0], d.lim[1])) +
+            (d.addr && KHO ? shipTo(d.addr, d.who) : '') +
+            ktGroup() +
+            people('Phạm Thu Trang'),
+        });
+      }
+
+      // ---------- vượt hạn mức nợ ----------
+      const AK113 = [L('bom', { sl: 10, ton: 14 }), L('quat', { sl: 20, ton: 31 }), L('cb', { sl: 80, ton: 86 })];
+      function vuot(ctl) {
+        const m = money3(AK113);
+        const hd = sum(NO[C.AK], (h) => h[3]), don = 133920000, phieu = 4536000, lim = 300000000;
+        const after = hd + don + phieu + m.t, over = after - lim;
+        const math = `<div class="math"><span>Hoá đơn còn nợ</span><span>${money(hd)}</span><span>Đơn đã xác nhận, chưa lập hoá đơn (<a class="link">DBH-2026-00112</a>)</span><span>${money(don)}</span><span>Phiếu giao chưa lập hoá đơn (<a class="link">PGH-2026-00144</a>)</span><span>${money(phieu)}</span><span>Đơn này</span><span>${money(m.t)}</span><span class="t">Cộng, trên hạn mức ${money(lim)}</span><span class="t red">${money(after)}</span></div>`;
+        const left = `<div class="note err" style="margin-bottom:12px">${I('shield-alert')}<div class="nb"><div class="nt">Vượt hạn mức nợ ${money(over)} đ. Đơn chưa xác nhận được.</div>${math}
+            <div style="margin-top:8px">${C.AK} có 2 hoá đơn quá hạn, cộng ${money(41200000 + 17100000)} đ. Thu được số này thì đơn qua hạn mức.</div>
+            ${ctl ? `<div style="margin-top:8px">Bạn có vai trò Kiểm soát hạn mức nợ nên vẫn xác nhận được.</div>` : `<div style="margin-top:8px">Người có vai trò Kiểm soát hạn mức nợ vẫn xác nhận được: Trần Quốc Bảo.</div>`}
+            <div class="acts2">${ctl ? `<button class="btn pri">${I('send', 's14')}Vẫn xác nhận</button>` : ''}<button class="btn out">${I('banknote', 's14')}Thu tiền ${C.AK}</button></div></div></div>
+          <div class="tw desk"><table class="tbl nar"><thead><tr><th class="no">#</th><th>Mặt hàng</th>${KHO ? '<th class="r w">Tồn có thể bán</th>' : ''}<th class="r">Số lượng</th><th>ĐVT</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th class="bin">${I('settings-2', 's14')}</th></tr></thead><tbody>
+            ${AK113.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm" style="min-width:150px"><span class="op">${I('chevron-right', 's14')}</span>${r.n}</td>${KHO ? `<td class="r">${qty(r.ton)}</td>` : ''}<td><div class="in r" style="width:64px;margin-left:auto">${qty(r.sl)}</div></td><td>${r.u}</td><td><div class="in r" style="width:92px;margin-left:auto">${money(r.g)}</div></td><td class="r b6 nw">${money(r.sl * r.g)}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}</tbody></table>
+            <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button>${BG ? `<button class="btn">${I('message-square-quote', 's14')}Lấy dòng từ báo giá</button>` : ''}</div></div>
+          <div class="phone pcards">${AK113.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b>${I('chevron-right', 's14')}</div>
+            <div class="qgrid"><label>Số lượng<span class="in r">${qty(r.sl)} <span class="u">${r.u}</span></span></label><label>Đơn giá<span class="in r">${money(r.g)}</span></label></div><div class="l2"><span></span><b class="num">${money(r.sl * r.g)}</b></div></div>`).join('')}${addCard}</div>`;
+        return drawer({
+          head: { tile: 'b', icon: 'shopping-cart', kind: 'Đơn bán hàng', code: 'DBH-2026-00113', chips: chip('draft', 'Nháp'), acts: `${more}<button class="btn ${ctl ? 'out' : 'pri'}">${I('send', 's14')}Xác nhận</button>` },
+          above: `<div class="band b5">${fl('Khách hàng', C.AK, { req: 1, sel: 1 })}${date('Ngày đặt', '19/12/2026', { req: 1 })}${date('Ngày giao', '28/12/2026', { req: 1 })}${KHO ? fl('Kho giao', 'Kho Thủ Đức', { req: 1, sel: 1 }) : ''}${fl('Số đơn của khách', 'AK-1219')}</div>`,
+          sum: tien(AK113),
+          tabs: [['l', 'Dòng hàng', 3], ['lk', 'Chứng từ', 0]],
+          left,
+          // hạn mức đã kể đủ trong thanh báo nên cột phải không lặp lại (record-layout 17)
+          props: pg('Thanh toán', terms('30 ngày từ ngày hoá đơn')) + ktGroup(true) + people('Phạm Thu Trang'),
+          bar: draftBar('3 dòng hàng'),
+        });
+      }
+
+      // ---------- sửa đơn đã xác nhận ----------
+      function sua() {
+        const rows = DBH108.map((r, i) => ({ ...r, nsl: i === 1 ? 25 : i === 4 ? 8 : r.sl }));
+        const dlg = `<div class="scrim2"></div><div class="dlg w48" role="dialog"><div class="dh"><div style="flex:1"><div class="t16 b6">Sửa đơn DBH-2026-00108</div><div class="mut">Đổi số lượng, đơn giá, ngày giao hoặc thêm dòng. Dòng đã giao hay đã lập hoá đơn không xoá được.</div></div><button class="ib">${I('x')}</button></div>
+          <div class="db"><div class="tw desk"><table class="tbl nar"><thead><tr><th>Mặt hàng</th><th class="r">Đã giao</th><th class="r">Số lượng</th><th>ĐVT</th><th class="r">Đơn giá</th><th>Ngày giao</th></tr></thead><tbody>
+            ${rows.map((r, i) => `<tr class="${i === 1 ? 'warn' : ''}"><td class="nm">${r.n}${i === 1 ? '<span class="sub red">Không thấp hơn 30 đã giao</span>' : ''}</td><td class="r">${r.giao ? qty(r.giao) : '<span class="mut">Chưa</span>'}</td><td><div class="in r ${i === 1 ? 'focus' : ''}" style="width:60px;margin-left:auto${i === 1 ? ';border-color:var(--red)' : ''}">${qty(r.nsl)}</div></td><td>${r.u}</td><td><div class="in r" style="width:92px;margin-left:auto">${money(r.g)}</div></td><td><div class="in" style="width:104px">${r.ngay}</div></td></tr>`).join('')}</tbody></table>
+            <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button></div></div>
+            <div class="phone pcards">${rows.map((r, i) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b><span class="mut">Đã giao ${qty(r.giao)}</span></div><div class="qgrid"><label>Số lượng<span class="in r" ${i === 1 ? 'style="border-color:var(--red)"' : ''}>${qty(r.nsl)} <span class="u">${r.u}</span></span></label><label>Ngày giao<span class="in tx">${r.ngay}</span></label></div>${i === 1 ? '<div class="red b5">Không thấp hơn 30 đã giao</div>' : ''}</div>`).join('')}</div>
+            <div class="mut">Quạt trần 6 thành 8 cái: tổng đơn thêm ${money(2 * 1890000 * 1.08)} đ, hạn mức của khách vẫn còn đủ.</div></div>
+          <div class="df"><span class="sp"></span><button class="btn gh">Bỏ qua</button><button class="btn pri">Lưu thay đổi</button></div></div>`;
+        return read('gh') + dlg;
+      }
+
+      const S = {
+        list: () => '', nhap, 'cho-giao-hd': () => read('gh'), 'cho-giao': () => read('g'), 'cho-hd': () => read('h'), 'hoan-thanh': () => read('xong'),
+        'tam-giu': () => read('giu'), 'da-dong': () => read('dong'), 'da-huy': () => read('huy'), 'khong-giao': () => read('svc'),
+        tao: () => read('gh', { tao: 1 }), 'thao-tac': () => read('gh', { menu: 1 }), 'sua-don': sua, 'vuot-han-muc': () => vuot(false), 'vuot-han-muc-duyet': () => vuot(true),
+      };
+      page({
+        states: [['list', 'Danh sách'], ['nhap', 'Đang lập đơn'], ['vuot-han-muc', 'Vượt hạn mức'], ['vuot-han-muc-duyet', 'Vượt hạn mức, người kiểm soát'], ['cho-giao-hd', 'Chờ giao và lập hoá đơn'], ['tao', 'Nút Tạo mở'], ['thao-tac', 'Trình đơn ba chấm'], ['sua-don', 'Sửa đơn'], ['cho-giao', 'Chờ giao'], ['cho-hd', 'Chờ lập hoá đơn'], ['khong-giao', 'Chỉ dịch vụ'], ['hoan-thanh', 'Hoàn thành'], ['tam-giu', 'Tạm giữ'], ['da-dong', 'Đã đóng'], ['da-huy', 'Đã huỷ']],
+        render: (s) => B.shell({ active: 'don-ban', crumb: ['Bán hàng', 'Đơn bán hàng'], body: list(), overlay: S[s](), who: s.startsWith('vuot-han-muc-duyet') ? 'QB' : 'TT' }),
+      });
+    </script>
+  </body>
+</html>

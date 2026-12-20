@@ -1,4 +1,8 @@
 import { ApiClientError, useApiClient } from '@nocobase/app-client';
+import {
+  pathUnder,
+  useReportsBase,
+} from '../../pages/accounting/reports/reports-base.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   DownloadIcon,
@@ -80,6 +84,7 @@ export function ReportPrintDialog({
   const [attempt, setAttempt] = useState(0);
   const [stored, setStored] = useState<{ forKey: string; view: View }>();
 
+  const base = useReportsBase();
   const requestText = JSON.stringify(request);
   const picked = pick && chosen && chosen.length > 0 ? chosen : undefined;
   const runKey = JSON.stringify([
@@ -98,7 +103,7 @@ export function ReportPrintDialog({
     const abort = new AbortController();
     void api
       .request<{ data: { columns: { key: string; label: string }[] } }>({
-        path: 'accounting/reports/columns',
+        path: pathUnder(base, 'accounting/reports/columns'),
         method: 'POST',
         json: JSON.parse(requestText) as Record<string, unknown>,
         signal: abort.signal,
@@ -109,7 +114,7 @@ export function ReportPrintDialog({
       })
       .catch(() => undefined);
     return () => abort.abort();
-  }, [api, columns.length, open, pick, requestText]);
+  }, [api, base, columns.length, open, pick, requestText]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -120,7 +125,7 @@ export function ReportPrintDialog({
     void (async () => {
       try {
         const queued = await api.request<{ data: Task }>({
-          path: 'accounting/reports/export',
+          path: pathUnder(base, 'accounting/reports/export'),
           method: 'POST',
           json: {
             ...(JSON.parse(requestText) as Record<string, unknown>),

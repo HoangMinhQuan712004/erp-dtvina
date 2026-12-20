@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useListData } from '#hooks/use-list-data';
@@ -19,6 +20,10 @@ export function RequestCreatePage(): ReactElement {
   );
   const description = useVisibleDescription(REQUEST_KEY, described.data?.data);
   const [day] = useState(today);
+  // From the variants tab of a template ("Lập yêu cầu mua hàng"): the variant that runs short, and the quantity it sold in 30 days.
+  const [params] = useSearchParams();
+  const item = params.get('item');
+  const qty = Number(params.get('qty'));
   return (
     <PurchaseCreateDrawer
       typeKey={REQUEST_KEY}
@@ -27,7 +32,19 @@ export function RequestCreatePage(): ReactElement {
       eyebrow={t('purchasingScreens.request.kind')}
       title={t('purchasingScreens.request.newTitle')}
       description={description}
-      initial={{ purpose: 'purchase', transactionDate: day }}
+      initial={{
+        purpose: 'purchase',
+        transactionDate: day,
+        ...(item
+          ? {
+              lines: {
+                items: [
+                  { itemCode: item, ...(qty > 0 ? { qty } : {}) },
+                ],
+              },
+            }
+          : {}),
+      }}
     >
       {(form) => (
         <RequestFields

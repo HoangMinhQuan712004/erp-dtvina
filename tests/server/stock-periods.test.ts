@@ -15,7 +15,9 @@ import {
   stockPeriodServiceToken,
   stockRatesServiceToken,
 } from '../../server/stock/services.js';
-import { call, connectionOf, create, send, type Session } from './accounting-fx-world.js';
+import { call, connectionOf, create, send, type Session,
+  enableLegacyMethods,
+} from './accounting-fx-world.js';
 
 /**
  * The valuation methods of K1b: the period price (3.3, hand numbers), the book rate with its factor (3.7), Retail with its margin
@@ -27,6 +29,9 @@ const test = createAppTest({
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
+});
+test.beforeEach(({ app }) => {
+  enableLegacyMethods(app);
 });
 
 interface World {

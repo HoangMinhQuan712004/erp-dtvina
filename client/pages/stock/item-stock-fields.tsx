@@ -1,29 +1,21 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock, Warehouse } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
 
 import { CatalogPicker } from '#components/catalog-picker';
 import { DatePicker } from '#components/date-picker';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
 
 import {
-  METHOD_KEY,
-  METHOD_ORDER,
-  SUPPORTED_METHODS,
   isRefusal,
   numberText,
   useStockWrite,
   type ItemPanel,
 } from './data.js';
+import { MoneyInput } from '../catalogs/money-input.js';
 import { Qty } from './qty.js';
 import { useFeatureOff } from '#lib/features';
 
@@ -33,11 +25,14 @@ import { useFeatureOff } from '#lib/features';
  * where it comes from). The controls are live; a small save bar stands under them after the first change and writes only these fields
  * (`PATCH documents/item/records/:id`), apart from the "Sửa" form of the other fields. Once the item has ledger rows the stock switch and
  * the method are locked for good: the method is chosen once (owner decision 18/12/2026), the screen says so with a padlock.
+ * There is no valuation method box any more (owner order 20/12/2026: "chọn lúc đầu rồi thì không chọn sau nữa, và không cần thấy nữa"): every item is valued by the method of the company.
  */
 interface Draft {
   isStockItem: boolean;
   hasBatchNo: boolean;
-  valuationMethod: string;
+  hasSerialNo: boolean;
+  hasExpiryDate: boolean;
+  shelfLifeInDays: string;
   defaultWarehouse: string;
   valuationRate: string;
   endOfLife: string;
@@ -46,7 +41,10 @@ interface Draft {
 const draftOf = (panel: ItemPanel): Draft => ({
   isStockItem: panel.isStockItem,
   hasBatchNo: panel.hasBatchNo,
-  valuationMethod: panel.valuationMethod ?? '',
+  hasSerialNo: panel.hasSerialNo,
+  hasExpiryDate: panel.hasExpiryDate,
+  shelfLifeInDays:
+    panel.shelfLifeInDays === null ? '' : String(panel.shelfLifeInDays),
   defaultWarehouse: panel.defaultWarehouse ?? '',
   valuationRate:
     panel.valuationRate === null ? '' : String(panel.valuationRate),
@@ -60,6 +58,30 @@ function Hint({
 }): ReactElement {
   return (
     <p className='text-xs leading-snug text-muted-foreground'>{children}</p>
+  );
+}
+
+/** "Lô tiếp theo: LO-0001" and the way to change the pattern: the numbers come from the numbering page, no box of its own. */
+function NextNumber({
+  label,
+  show,
+  type,
+}: {
+  readonly label: string;
+  readonly show: boolean;
+  readonly type: 'batch' | 'serialNo';
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <p className='text-xs leading-snug text-muted-foreground'>
+      {show ? `${label}. ` : ''}
+      <Link
+        to={`/settings/numbering?type=${type}`}
+        className='text-primary underline-offset-4 hover:underline'
+      >
+        {t('k57b.item.changePattern')}
+      </Link>
+    </p>
   );
 }
 
@@ -78,8 +100,8 @@ export function ItemStockFields({
   const [edit, setEdit] = useState<Draft>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const noAccounting = useFeatureOff('accounting');
-  const noSales = useFeatureOff('sales');
+  const noSerials = useFeatureOff('serialNumbers');
+  const noExpiry = useFeatureOff('batchExpiry');
   const saved = draftOf(panel);
   const draft = edit ?? saved;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]): void =>
@@ -90,54 +112,6 @@ export function ItemStockFields({
       (key) => edit[key] !== saved[key],
     );
   const locked = panel.ledgerRows > 0;
-
-  // Book Rate is settled against the books, Retail against a selling price: neither is offered while its part is off (an
-  // item that already has it keeps it).
-  const listed = (method: (typeof METHOD_ORDER)[number]): boolean =>
-    SUPPORTED_METHODS.includes(method) &&
-    !(noAccounting && method === 'Book Rate') &&
-    !(noSales && method === 'Retail');
-  const offered = METHOD_ORDER.filter(
-    (method) =>
-      listed(method) &&
-      (method !== 'Specific Identification' || draft.hasBatchNo) &&
-      panel.allowedMethods.includes(method),
-  );
-  const missing = METHOD_ORDER.filter(
-    (method) => listed(method) && !panel.allowedMethods.includes(method),
-  );
-  const methodName = (value: string): string =>
-    t(`stockUi.methods.${METHOD_KEY[value] ?? value}.label`);
-  const describe = (value: string): string =>
-    t(`stockUi.methods.${METHOD_KEY[value] ?? value}.description`);
-  const options: { value: string; label: string; description: string }[] = [
-    ...(draft.valuationMethod === ''
-      ? [
-          {
-            value: '',
-            label: t('stockUi.item.followsCompany', {
-              method: methodName(panel.effectiveMethod),
-            }),
-            description: t('stockUi.item.followsCompanyHint'),
-          },
-        ]
-      : []),
-    ...offered.map((value) => ({
-      value,
-      label: methodName(value),
-      description: describe(value),
-    })),
-  ];
-  // A choice made before the item had ledger rows may be one the regime no longer lists; it stays in the list so it reads as chosen.
-  if (
-    draft.valuationMethod &&
-    !(offered as readonly string[]).includes(draft.valuationMethod)
-  )
-    options.push({
-      value: draft.valuationMethod,
-      label: methodName(draft.valuationMethod),
-      description: describe(draft.valuationMethod),
-    });
 
   const reset = (): void => {
     setEdit(undefined);
@@ -153,8 +127,13 @@ export function ItemStockFields({
         values.isStockItem = edit.isStockItem;
       if (edit.hasBatchNo !== saved.hasBatchNo)
         values.hasBatchNo = edit.hasBatchNo;
-      if (edit.valuationMethod !== saved.valuationMethod)
-        values.valuationMethod = edit.valuationMethod || null;
+      if (edit.hasSerialNo !== saved.hasSerialNo)
+        values.hasSerialNo = edit.hasSerialNo;
+      if (edit.hasExpiryDate !== saved.hasExpiryDate)
+        values.hasExpiryDate = edit.hasExpiryDate;
+      if (edit.shelfLifeInDays !== saved.shelfLifeInDays)
+        values.shelfLifeInDays =
+          edit.shelfLifeInDays === '' ? null : Number(edit.shelfLifeInDays);
       if (edit.defaultWarehouse !== saved.defaultWarehouse)
         values.defaultWarehouse = edit.defaultWarehouse || null;
       if (edit.valuationRate !== saved.valuationRate)
@@ -185,12 +164,6 @@ export function ItemStockFields({
       setBusy(false);
     }
   };
-
-  const frameworkName = t(
-    `stockUi.item.frameworks.${panel.company.framework}`,
-    { defaultValue: panel.company.framework },
-  );
-  const kindName = t(`stockUi.item.kinds.${panel.kind}`);
 
   return (
     <div className='flex flex-col gap-3'>
@@ -227,6 +200,9 @@ export function ItemStockFields({
 
         {draft.isStockItem ? (
           <>
+            <p className='pt-1 text-xs font-medium text-muted-foreground'>
+              {t('k57b.item.lotsGroup')}
+            </p>
             <div className='flex flex-col gap-1'>
               <div className='flex items-center justify-between gap-2'>
                 <label
@@ -250,73 +226,87 @@ export function ItemStockFields({
                   />
                 </span>
               </div>
-              <Hint>{t('stockUi.item.hasBatchNoHint')}</Hint>
-            </div>
-            <div className='flex flex-col gap-1'>
-              <span
-                className='text-sm text-muted-foreground'
-                id='item-method-label'
-              >
-                {t('stockUi.item.valuationMethod')}
-              </span>
-              {locked ? (
-                <div className='flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm'>
-                  <Lock
-                    className='size-3.5 text-muted-foreground'
-                    aria-hidden
-                  />
-                  {methodName(panel.effectiveMethod)}
-                </div>
-              ) : (
-                <Select
-                  value={draft.valuationMethod}
-                  onValueChange={(next) => set('valuationMethod', String(next))}
-                  items={options}
-                  disabled={!canEdit}
-                >
-                  <SelectTrigger
-                    aria-labelledby='item-method-label'
-                    className='w-full'
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {options.map((option) => (
-                      <SelectItem
-                        key={option.value || 'default'}
-                        value={option.value}
-                      >
-                        <span className='flex min-w-0 flex-col whitespace-normal'>
-                          <span>{option.label}</span>
-                          <span className='text-xs text-muted-foreground'>
-                            {option.description}
-                          </span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                    {missing.length > 0 ? (
-                      <p className='border-t px-3 py-2 text-xs text-muted-foreground'>
-                        {t('stockUi.item.methodWhy', {
-                          framework: frameworkName,
-                          kind: kindName,
-                        })}
-                      </p>
-                    ) : null}
-                  </SelectContent>
-                </Select>
-              )}
-              {locked ? (
-                <Hint>{t('stockUi.lockedOnce')}</Hint>
-              ) : missing.length > 0 ? (
-                <Hint>
-                  {t('stockUi.item.methodWhy', {
-                    framework: frameworkName,
-                    kind: kindName,
-                  })}
-                </Hint>
+              {draft.hasBatchNo ? (
+                <NextNumber
+                  label={t('k57b.item.nextBatch', { batch: panel.nextBatch })}
+                  show={panel.nextBatch !== null}
+                  type='batch'
+                />
               ) : null}
             </div>
-
+            {noExpiry || !draft.hasBatchNo ? null : (
+              <div className='flex flex-col gap-1'>
+                <div className='flex items-center justify-between gap-2'>
+                  <label
+                    htmlFor='item-expiry-switch'
+                    className='text-sm text-muted-foreground'
+                  >
+                    {t('k57b.item.hasExpiryDate')}
+                  </label>
+                  <Switch
+                    id='item-expiry-switch'
+                    checked={draft.hasExpiryDate}
+                    disabled={!canEdit}
+                    onCheckedChange={(next) =>
+                      set('hasExpiryDate', next === true)
+                    }
+                  />
+                </div>
+                {draft.hasExpiryDate ? (
+                  <label className='flex flex-col gap-1 text-sm text-muted-foreground'>
+                    {t('k57b.item.shelfLifeInDays')}
+                    <Input
+                      inputMode='numeric'
+                      value={draft.shelfLifeInDays}
+                      disabled={!canEdit}
+                      onChange={(event) =>
+                        set(
+                          'shelfLifeInDays',
+                          event.target.value.replace(/\D/gu, ''),
+                        )
+                      }
+                    />
+                  </label>
+                ) : null}
+              </div>
+            )}
+            {noSerials ? null : (
+              <div className='flex flex-col gap-1'>
+                <div className='flex items-center justify-between gap-2'>
+                  <label
+                    htmlFor='item-serial-switch'
+                    className='text-sm text-muted-foreground'
+                  >
+                    {t('k57b.item.hasSerialNo')}
+                  </label>
+                  <span className='flex items-center gap-2'>
+                    {locked ? (
+                      <Lock
+                        className='size-3.5 text-muted-foreground'
+                        aria-hidden
+                      />
+                    ) : null}
+                    <Switch
+                      id='item-serial-switch'
+                      checked={draft.hasSerialNo}
+                      disabled={!canEdit || locked}
+                      onCheckedChange={(next) =>
+                        set('hasSerialNo', next === true)
+                      }
+                    />
+                  </span>
+                </div>
+                {draft.hasSerialNo ? (
+                  <NextNumber
+                    label={t('k57b.item.nextSerial', {
+                      serial: panel.nextSerial,
+                    })}
+                    show={panel.nextSerial !== null}
+                    type='serialNo'
+                  />
+                ) : null}
+              </div>
+            )}
             {/* Where this shows, the form beside it leaves the box out (`useItemSideFields`): one box per field. */}
             {panel.isStockItem ? (
               <div className='flex flex-col gap-1'>
@@ -349,14 +339,17 @@ export function ItemStockFields({
                 >
                   {t('stockUi.item.valuationRate')}
                 </label>
-                <Input
-                  id='item-valuation-rate'
-                  inputMode='decimal'
-                  className='w-36 text-right tabular-nums'
-                  value={draft.valuationRate}
-                  disabled={!canEdit}
-                  onChange={(event) => set('valuationRate', event.target.value)}
-                />
+                {/* An amount like every other: grouped by thousands while read and while typed (owner 2026-12-20: 125000 had no dot). */}
+                <div className='w-36'>
+                  <MoneyInput
+                    id='item-valuation-rate'
+                    value={draft.valuationRate}
+                    invalid={false}
+                    readOnly={!canEdit}
+                    suffixClassName='hidden'
+                    onChange={(next) => set('valuationRate', next)}
+                  />
+                </div>
               </div>
               <Hint>{t('stockUi.item.valuationRateHint')}</Hint>
             </div>

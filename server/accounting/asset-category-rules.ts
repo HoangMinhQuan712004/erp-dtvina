@@ -1,3 +1,4 @@
+import type { BooksSwitch } from '../features/books.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRules } from '../documents/rules.js';
@@ -110,10 +111,13 @@ async function hasActiveAssets(
  * books, the account types, the account currency and details, the accounts as a whole, and a change of an account that a card uses.
  * One company, so the table holds one row (`validate_duplicate_rows`, :148, is the second row) and `company_name` is not a column.
  */
-export function assetCategoryRules(): DocumentRules {
+export function assetCategoryRules(booksSwitch?: BooksSwitch): DocumentRules {
   return {
     lines: async (context, change) => {
       const { tx } = context;
+      // Kế toán off: the category is a name; its books and accounts are hidden and nothing of them is checked
+      // (docs/design/tai-san-khong-ke-toan.md, 4.6). A write that names them was refused before this rule ran.
+      if (await booksSwitch?.booksOff(tx)) return;
       const values = { ...(change.before ?? {}), ...change.values };
       const id = change.id;
       if (flag(values.nonDepreciableCategory) && id)

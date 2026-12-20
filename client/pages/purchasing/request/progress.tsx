@@ -164,28 +164,26 @@ export function RequestProgress({
       </Link>
     ));
 
-  const taken = (row: ViewLine): ReactNode => (
-    <span className='flex flex-col items-end leading-tight tabular-nums'>
-      {row.orderedQty > 0 ? (
-        <span>{figure(row.orderedQty)}</span>
-      ) : (
-        <span className='text-muted-foreground'>
-          {t(`purchasingScreens.request.none.${view.purpose}`)}
-        </span>
-      )}
-      {links(row)}
-    </span>
-  );
+  // The figure columns hold a figure and nothing else (rule 22b): what a line is waiting for (done, drafted, the documents made, the
+  // reorder level) stands in the "Tình trạng" column.
+  const taken = (row: ViewLine): ReactNode =>
+    row.orderedQty > 0 ? (
+      <span className='tabular-nums'>{figure(row.orderedQty)}</span>
+    ) : (
+      <span className='text-muted-foreground'>—</span>
+    );
 
   const left = (row: ViewLine, withUnit = true): ReactNode =>
     row.remainingQty > EPSILON ? (
       <span className='font-semibold text-tone-amber-foreground tabular-nums'>
         {withUnit
-          ? `${figure(row.remainingQty)} ${unit(row)}`
+          ? figure(row.remainingQty)
           : t('purchasingScreens.request.shortLeft', {
               qty: `${figure(row.remainingQty)} ${unit(row)}`,
             })}
       </span>
+    ) : withUnit ? (
+      <span className='text-muted-foreground'>—</span>
     ) : row.draftQty > EPSILON ? (
       <span className='text-muted-foreground'>
         {t('purchasingScreens.request.drafted')}
@@ -196,26 +194,31 @@ export function RequestProgress({
       </span>
     );
 
+  const stateCell = (row: ViewLine): ReactNode => (
+    <span className='flex min-w-0 flex-col px-1 leading-tight'>
+      {row.remainingQty > EPSILON ? null : row.draftQty > EPSILON ? (
+        <span className='text-muted-foreground'>
+          {t('purchasingScreens.request.drafted')}
+        </span>
+      ) : (
+        <span className='font-medium text-tone-green-foreground'>
+          {t('purchasingScreens.request.full')}
+        </span>
+      )}
+      {links(row)}
+      {row.reorderLevel ? (
+        <span className='text-12 text-muted-foreground'>
+          {t('purchasingScreens.request.level', {
+            qty: figure(row.reorderLevel),
+          })}
+        </span>
+      ) : null}
+    </span>
+  );
+
   const onHandCell = (row: ViewLine): ReactNode =>
     row.onHandQty === null ? null : (
-      <span className='flex flex-col items-end leading-tight tabular-nums'>
-        <span
-          className={cn(
-            row.reorderLevel !== null &&
-              row.onHandQty <= row.reorderLevel &&
-              'font-medium text-destructive',
-          )}
-        >
-          {figure(row.onHandQty)}
-        </span>
-        {row.reorderLevel ? (
-          <span className='text-12 whitespace-nowrap text-muted-foreground'>
-            {t('purchasingScreens.request.level', {
-              qty: figure(row.reorderLevel),
-            })}
-          </span>
-        ) : null}
-      </span>
+      <span className='tabular-nums'>{figure(row.onHandQty)}</span>
     );
 
   const hasOnHand =
@@ -237,7 +240,8 @@ export function RequestProgress({
             key: 'onHand',
             header: t('purchasingScreens.request.onHand'),
             role: 'quantity' as const,
-            width: '5.25rem',
+            width: '4.5rem',
+            wrapHeader: true,
           },
         ]
       : []),
@@ -245,20 +249,33 @@ export function RequestProgress({
       key: 'qty',
       header: t('purchasingScreens.request.need'),
       role: 'quantity',
-      width: '4.5rem',
+      width: '4rem',
+    },
+    {
+      key: 'uom',
+      header: t('purchasingScreens.unitColumn'),
+      role: 'text',
+      width: 'minmax(3.5rem,7rem)',
     },
     {
       key: 'taken',
       header: t(`purchasingScreens.request.taken.${view.purpose}`),
       role: 'quantity',
-      width: '7.5rem',
+      width: '4.25rem',
+      wrapHeader: true,
     },
     {
       key: 'left',
       header: t(`purchasingScreens.request.left.${view.purpose}`),
       role: 'quantity',
-      width: '5.25rem',
+      width: '4.75rem',
       wrapHeader: true,
+    },
+    {
+      key: 'state',
+      header: t('purchasingScreens.request.state'),
+      role: 'text',
+      width: 'minmax(9rem,10rem)',
     },
     ...(supplying
       ? [
@@ -276,7 +293,7 @@ export function RequestProgress({
             key: 'from',
             header: t('purchasingScreens.request.from'),
             role: 'text' as const,
-            width: '9rem',
+            width: '6rem',
           },
         ]
       : []),
@@ -290,20 +307,22 @@ export function RequestProgress({
         return onHandCell(row);
       case 'qty':
         return (
-          <span className='tabular-nums'>
-            {figure(row.qty)}{' '}
-            <span className='text-muted-foreground'>{unit(row)}</span>
-          </span>
+          <span className='tabular-nums'>{figure(row.qty)}</span>
         );
+      // The unit has its own column (owner 2026-12-19, record-layout rule 22b).
+      case 'uom':
+        return <span>{unit(row)}</span>;
       case 'taken':
         return taken(row);
       case 'left':
         return left(row);
+      case 'state':
+        return stateCell(row);
       case 'supplier':
         return supplierCell(row);
       case 'from':
         return (
-          <span className='break-words'>{row.fromWarehouse?.name ?? ''}</span>
+          <span className='break-words pr-1'>{row.fromWarehouse?.name ?? ''}</span>
         );
       default:
         return null;

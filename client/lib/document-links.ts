@@ -55,6 +55,13 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     create: 'stockCountsNew',
     record: 'stockCountsRecord',
   },
+  {
+    type: 'qualityInspection',
+    title: 'stockQuality.screens.new',
+    list: 'stockQualityInspections',
+    create: 'stockQualityInspectionsNew',
+    record: 'stockQualityInspectionsRecord',
+  },
   // The accounting documents (docs/design/accounting-ui.md 4): a type adds its entry here.
   {
     type: 'journalEntry',

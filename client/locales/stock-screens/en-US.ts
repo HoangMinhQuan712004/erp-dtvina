@@ -244,6 +244,8 @@ export const stockScreens = {
       over: 'Surplus ({{count}} rows)',
       short: 'Shortage ({{count}} rows)',
       net: 'Net difference',
+      statusShort: 'Shortage',
+      statusOver: 'Surplus',
     },
     entries: {
       short: 'Shortage: Dr 1381 / Cr stock account',

@@ -15,6 +15,7 @@ import {
   FieldError,
   FieldHint,
   FIELD_GRID,
+  type FieldSpan,
   FIELD_SPAN as SPAN_CLASS,
   FormField,
 } from '#components/overlay';
@@ -24,7 +25,7 @@ import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 import { TouchSwitch } from '#components/touch-switch';
 import { Textarea } from '#components/ui/textarea';
-import { useErpSettings, useHideCode } from '#hooks/use-erp-settings';
+import { hidesCode, useManualNumber } from '#hooks/use-erp-settings';
 import { useLatest } from '#hooks/use-latest';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
@@ -107,6 +108,10 @@ export interface CatalogFieldsProps {
   readonly pickQuery?: Readonly<
     Record<string, Readonly<Record<string, string>>>
   >;
+  /** Only these line tables are drawn, with no field (a line table that has a tab of its own: an item's barcodes). */
+  readonly linesOnly?: readonly string[];
+  /** These line tables are left out here: they are drawn in a tab of their own. */
+  readonly linesExcept?: readonly string[];
 }
 
 /** The shared field grid with tighter rows: a customer's edit page has to stay near one screen (design table, "Làm lại 4"). */
@@ -144,6 +149,8 @@ export function CatalogFields({
   locked,
   notes,
   pickQuery,
+  linesOnly,
+  linesExcept,
 }: CatalogFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const outerUnit = useMoneyUnit();
@@ -169,10 +176,13 @@ export function CatalogFields({
   // The value an empty cell will take is said once, under the cell the cursor is in; the cell itself only says "Mặc định".
   const [focused, setFocused] = useState<string>();
   // A record that exists shows its code above its name, not as a box that cannot be changed; only a new one has the box.
-  const hideCode = useHideCode(config);
-  const stock = useErpSettings('stock');
-  const codeShown =
+  const hideCode = hidesCode(config);
+  const codeAsked =
     byName.has('code') && shown('code') && mode === 'create' && !hideCode;
+  // The code box of a new record is there only while "Cho nhập tay" is on (the numbering page, owner 2026-12-18); off, the series
+  // numbers the record and the form asks for nothing. Until the switch is read the box is left out, so it never shows then goes.
+  const manualNumber = useManualNumber(config.key, codeAsked);
+  const codeShown = codeAsked && manualNumber === true;
   const api = useApiClient();
   const latest = useLatest(draft);
   /**
@@ -356,7 +366,22 @@ export function CatalogFields({
     return value === (yes?.on ?? (field.type === 'choice' ? 'yes' : 'true'));
   };
 
-  const control = (name: string, place?: CellPlacement): ReactNode => {
+  // A switch in a titled group fills the row (label left, switch right, like a record's side column): a quarter-wide cell
+  // left the rest of the row empty and wrapped its label (owner 2026-12-20, item form: Biến thể, Phân bổ, Tài sản cố định).
+  const spanFor = (
+    field: DescribedField,
+    titled: boolean,
+  ): FieldSpan =>
+    titled && isSwitch(field, config) && !config.span?.[field.name]
+      ? 4
+      : spanOf(field, config, codeShown);
+
+  const control = (
+    name: string,
+    place?: CellPlacement,
+    titled = false,
+    labelHidden = false,
+  ): ReactNode => {
     const field = byName.get(name);
     if (!field || !shown(name)) return null;
     if (mode !== 'create' && config.createOnly?.includes(name)) return null;
@@ -365,14 +390,11 @@ export function CatalogFields({
     const value = draft.values[name] ?? '';
     const error = problems[name];
     const code = name === 'code';
-    // Item Code naming (Stock Settings, `item_naming_by`): the code is typed and required (`item.py:185-186`).
-    const typedCode =
-      code && config.key === 'item' && stock?.itemNamingBy === 'code';
-    const needed = isNeeded(name) || (mode === 'create' && typedCode);
+    const needed = isNeeded(name);
     const lockedByRule =
       holds(config.readOnlyWhen?.[name], { values: draft.values }) ||
       (mode === 'edit' && Boolean(config.lockedOnEdit?.includes(name)));
-    const span = spanOf(field, config, codeShown);
+    const span = spanFor(field, titled);
     if (!onChange) {
       // Reading shows only what the record has: no "Chưa đặt", and a switch that is off says nothing (docs/design/
       // accounting-ui.md, "Làm lại 4", luật "ô trống không hiện ở chế độ xem").
@@ -391,7 +413,12 @@ export function CatalogFields({
             span === 4 ? 'basis-full flex-col' : 'items-baseline',
           )}
         >
-          <dt className='shrink-0 text-[13px] leading-5 text-muted-foreground'>
+          <dt
+            className={cn(
+              'shrink-0 text-[13px] leading-5 text-muted-foreground',
+              labelHidden && 'sr-only',
+            )}
+          >
             {label}
           </dt>
           <dd className='min-w-0 text-sm leading-6 font-medium break-words'>
@@ -407,9 +434,7 @@ export function CatalogFields({
       refs?.[field.catalog]?.[value]?.active === false;
     const hint = code
       ? mode === 'create'
-        ? typedCode
-          ? t('catalogs.common.codeTyped')
-          : t('catalogs.common.codeHint', { noun: noun(config.key) })
+        ? t('catalogs.common.codeHint', { noun: noun(config.key) })
         : t('catalogs.common.codeLocked')
       : retired && field.catalog
         ? t('catalogs.picker.retired', {
@@ -494,6 +519,9 @@ export function CatalogFields({
           }
           // An empty cell says what it will take ("Công ty: 511"), short enough to read in the cell itself.
           emptyText={inherited.texts[name]}
+          // The label above the box already names the field, so the empty box says only "Chọn": "Chọn đơn vị tính" was cut in a
+          // half-row box (rule 22, owner 2026-12-20).
+          placeholder={t('catalogs.common.choosePlaceholder')}
           value={value || null}
           selected={value ? refs?.[target]?.[value] : undefined}
           onChange={(next) => set(name, next ?? '')}
@@ -634,7 +662,7 @@ export function CatalogFields({
     else if (config.money?.includes(name))
       input = (
         <DocCurrencyProvider currency={ownCurrency}>
-          <MoneyInput {...shared} />
+          <MoneyInput {...shared} readOnly={lockedByRule} />
         </DocCurrencyProvider>
       );
     else if (config.days?.includes(name)) input = <DaysInput {...shared} />;
@@ -686,7 +714,7 @@ export function CatalogFields({
           autoFocus={shared.autoFocus}
           readOnly={code && mode === 'edit'}
           placeholder={
-            code && mode === 'create' && !typedCode
+            code && mode === 'create'
               ? t('catalogForm.create.codeAuto')
               : undefined
           }
@@ -779,6 +807,7 @@ export function CatalogFields({
         className={placementClass(place)}
         required={needed && !code}
         markOptional={false}
+        labelHidden={labelHidden}
         hint={notes?.[name] ?? hint}
         error={error}
       >
@@ -797,8 +826,13 @@ export function CatalogFields({
    * The cells of one grid, each with its placement while editing (reading draws a line of facts, not a grid). The cells are
    * the ones `control` draws, so the packing sees the rows the screen shows.
    */
-  const controls = (names: readonly string[]): ReactNode[] => {
-    if (!onChange) return names.map((name) => control(name));
+  const controls = (
+    names: readonly string[],
+    titled = false,
+    labelHidden = false,
+  ): ReactNode[] => {
+    if (!onChange)
+      return names.map((name) => control(name, undefined, false, labelHidden));
     const drawn = names.flatMap((name) => {
       const field = byName.get(name);
       if (!field || !shown(name)) return [];
@@ -806,13 +840,15 @@ export function CatalogFields({
       return [
         {
           name,
-          span: spanOf(field, config, codeShown),
+          span: spanFor(field, titled),
           bare: isSwitch(field, config),
         },
       ];
     });
     const places = placeCells(drawn);
-    return drawn.map((cell) => control(cell.name, places.get(cell.name)));
+    return drawn.map((cell) =>
+      control(cell.name, places.get(cell.name), titled, labelHidden),
+    );
   };
 
   /** The fields of a group that are on the form now, in reading order. */
@@ -859,7 +895,12 @@ export function CatalogFields({
       const field = byName.get(name);
       return field && !viewValue(field, draft.values[name] ?? '');
     }).length;
-    // A titled group is always open (rule 24): a small title and the grid, no frame and no arrow.
+    // A titled group is always open (rule 24): a small title and the grid, no frame and no arrow. A group of one field named like
+    // the group ("Ghi chú" over "Ghi chú") keeps its title, which tells where the group starts, and hides the field's label (read
+    // aloud, not drawn): without the title the box looks like part of the group above it (owner 2026-12-20).
+    const sameName =
+      names.length === 1 &&
+      t(group.title) === t(byName.get(names[0] ?? '')?.title ?? '');
     blocks.push(
       <section
         key={`section-${at}`}
@@ -878,7 +919,7 @@ export function CatalogFields({
           </p>
         ) : null}
         <div className={onChange ? CATALOG_GRID : FACTS_LINE}>
-          {controls(names)}
+          {controls(names, true, sameName)}
         </div>
       </section>,
     );
@@ -890,9 +931,15 @@ export function CatalogFields({
       data-slot='catalog-fields'
       className='@container/overlay flex min-w-0 flex-col gap-3'
     >
-      {blocks}
+      {linesOnly ? null : blocks}
       {Lines
-        ? description.lines.map((line) => (
+        ? description.lines
+            .filter(
+              (line) =>
+                (!linesOnly || linesOnly.includes(line.key)) &&
+                !linesExcept?.includes(line.key),
+            )
+            .map((line) => (
             <Lines
               key={line.key}
               place={place}

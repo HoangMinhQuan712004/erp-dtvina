@@ -1,5 +1,6 @@
 import {
   Calculator,
+  Factory,
   ShoppingBasket,
   ShoppingCart,
   Warehouse,
@@ -99,6 +100,7 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
           place('stock', 'item', 'Items', 'items'),
           place('stock', 'itemGroup', 'ItemGroups', 'item-groups'),
           place('stock', 'batch', 'Batches', 'batches'),
+          place('stock', 'serialNo', 'SerialNos', 'serial-nos'),
         ],
       },
       {
@@ -108,6 +110,31 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
           place('stock', 'warehouse', 'Warehouses', 'warehouses'),
           place('stock', 'uom', 'Uoms', 'uoms'),
           place('stock', 'uomCategory', 'UomCategories', 'uom-categories'),
+          place(
+            'stock',
+            'itemAttribute',
+            'ItemAttributes',
+            'item-attributes',
+          ),
+          // K57c: the templates and parameters of the quality inspections (closed with the `qualityInspection` switch).
+          place(
+            'stock',
+            'qualityInspectionTemplate',
+            'QualityInspectionTemplates',
+            'quality-inspection-templates',
+          ),
+          place(
+            'stock',
+            'qualityInspectionParameter',
+            'QualityInspectionParameters',
+            'quality-inspection-parameters',
+          ),
+          place(
+            'stock',
+            'qualityInspectionParameterGroup',
+            'QualityInspectionParameterGroups',
+            'quality-inspection-parameter-groups',
+          ),
         ],
       },
     ],
@@ -346,6 +373,33 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
             'supplier-groups',
           ),
           place('purchasing', 'buyingPlace', 'BuyingPlaces', 'buying-places'),
+        ],
+      },
+    ],
+  },
+  // Sản xuất, dot 0: the two catalogs of the set-up. The documents (dots 1 to 6) have their own routes.
+  {
+    key: 'manufacturing',
+    icon: Factory,
+    tone: 'amber',
+    groups: [
+      {
+        name: 'manufacturingSetup',
+        title: 'catalogs.groups.manufacturingSetup',
+        places: [
+          place(
+            'manufacturing',
+            'operation',
+            'Operations',
+            'operations',
+          ),
+          place(
+            'manufacturing',
+            'workstation',
+            'Workstations',
+            'workstations',
+          ),
+          place('manufacturing', 'routing', 'Routings', 'routings'),
         ],
       },
     ],

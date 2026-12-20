@@ -800,7 +800,7 @@ describe('RecordPage', () => {
 });
 
 /** A page 1000px wide: the side column shows beside the fields. jsdom has no layout, so the observer is the test's. */
-function widePage(width = 1000): void {
+function widePage(width = 1100): void {
   vi.stubGlobal(
     'ResizeObserver',
     class {

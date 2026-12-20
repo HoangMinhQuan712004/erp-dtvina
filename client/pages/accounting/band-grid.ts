@@ -37,6 +37,8 @@ export const BAND_ROW = [
   '@min-[30rem]/band:[&>[data-doc-field=party]]:min-w-56 @min-[30rem]/band:[&>[data-doc-field=party]]:max-w-none @min-[30rem]/band:[&>[data-doc-field=party]]:basis-56 @min-[30rem]/band:[&>[data-doc-field=party]]:grow-[3]',
   '@min-[30rem]/band:[&>[data-doc-field=paidFrom]]:min-w-56 @min-[30rem]/band:[&>[data-doc-field=paidFrom]]:max-w-none @min-[30rem]/band:[&>[data-doc-field=paidFrom]]:basis-56 @min-[30rem]/band:[&>[data-doc-field=paidFrom]]:grow-[3]',
   '@min-[30rem]/band:[&>[data-doc-field=paidTo]]:min-w-56 @min-[30rem]/band:[&>[data-doc-field=paidTo]]:max-w-none @min-[30rem]/band:[&>[data-doc-field=paidTo]]:basis-56 @min-[30rem]/band:[&>[data-doc-field=paidTo]]:grow-[3]',
+  // A customer (Bán hàng): about twice a plain field, so a company name shows whole at 1440 and 1024 (rule 22).
+  '@min-[30rem]/band:[&>[data-doc-field=customer]]:min-w-64 @min-[30rem]/band:[&>[data-doc-field=customer]]:max-w-none @min-[30rem]/band:[&>[data-doc-field=customer]]:basis-64 @min-[30rem]/band:[&>[data-doc-field=customer]]:grow-[3]',
   '@min-[30rem]/band:[&>[data-doc-field=userRemark]]:min-w-64 @min-[30rem]/band:[&>[data-doc-field=userRemark]]:max-w-none @min-[30rem]/band:[&>[data-doc-field=userRemark]]:grow-[3]',
   '[&_label]:whitespace-nowrap',
 ].join(' ');

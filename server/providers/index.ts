@@ -3,6 +3,7 @@ import ApprovalProvider from './approval.js';
 import AssignmentProvider from './assignment.js';
 import AuditProvider from './audit.js';
 import FeaturesProvider from './features.js';
+import CompanyTypeProvider from './company-type.js';
 import CatalogsProvider from './catalogs.js';
 import DocumentsProvider from './documents.js';
 import ExcelProvider from './excel.js';
@@ -24,7 +25,10 @@ import AccountingControlsProvider from './accounting-controls.js';
 import AccountingReportsProvider from './accounting-reports.js';
 import AccountingFinancialProvider from './accounting-financial.js';
 import PurchasingProvider from './purchasing.js';
+import SalesProvider from './sales.js';
+import ManufacturingProvider from './manufacturing.js';
 import StockProvider from './stock.js';
+import StockVariantsProvider from './stock-variants.js';
 import PurchasingDocumentsProvider from './purchasing-documents.js';
 import PurchasingRequestsProvider from './purchasing-requests.js';
 import PurchasingQuotesProvider from './purchasing-quotes.js';
@@ -47,6 +51,8 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SubmissionProvider,
   AuditProvider,
   FeaturesProvider,
+  // After the features: it places its permission in their section.
+  CompanyTypeProvider,
   TableSettingsProvider,
   OrganizationProvider,
   DocumentsProvider,
@@ -55,6 +61,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   AccountingProvider,
   CatalogsProvider,
   PurchasingProvider,
+  SalesProvider,
   // The invoices name customers, items and suppliers, so they come after the catalogs and purchasing.
   InvoicesProvider,
   // The payment entry names the invoices, so it comes right after them.
@@ -71,8 +78,12 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   PurchasingQuotesProvider,
   // The stock core (K1a): the ledger, valuation, closing and the repost job; after the posting path it writes to.
   StockProvider,
+  // K57a: ten or more new variants, and a template's change that reaches over thirty, run as a job.
+  StockVariantsProvider,
   // The order and the receipt: a receipt writes the stock ledger.
   PurchasingDocumentsProvider,
+  // Sản xuất (dot 0): after the catalogs, the accounts and the stock it names; its switch `manufacturing` closes it.
+  ManufacturingProvider,
   // The fixed assets: the card and the movement name items, locations and categories declared above (B20-1).
   AssetsProvider,
   // The bank transactions match the vouchers above and the bank accounts of the accounting catalogs (B15).

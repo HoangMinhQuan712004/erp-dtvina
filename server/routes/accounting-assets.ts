@@ -20,6 +20,7 @@ import {
   readCategory,
 } from '../accounting/asset-rules.js';
 import { ASSET } from '../accounting/asset-types.js';
+import { booksOff } from '../features/company-access.js';
 import { readCompany } from '../accounting/company.js';
 import { companyToday } from '../accounting/company-today.js';
 import { numberOf } from '../accounting/posting-math.js';
@@ -68,7 +69,7 @@ export const accountingAssetRoutes: AppApiRouteContribution<Application> =
     const documents = () => app.container.resolve(documentServiceToken);
 
     router.get(
-      '/accounting/assetDefaults',
+      '/assets/defaults',
       auth.required(),
       authz.middleware(),
       describeRoute({
@@ -114,7 +115,8 @@ export const accountingAssetRoutes: AppApiRouteContribution<Application> =
             message: 'The item is not a fixed asset item with an asset category.',
           });
         const company = await readCompany(db);
-        const books = category.nonDepreciableCategory
+        const books =
+          category.nonDepreciableCategory || (await booksOff(app))
           ? []
           : defaultBooks(category, numberOf(query.netPurchaseAmount), companyToday());
         return context.json({

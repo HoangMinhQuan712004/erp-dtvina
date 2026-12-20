@@ -49,6 +49,7 @@ export function useRateDateNote({
   forType,
   side,
   buying = false,
+  selling = false,
 }: {
   readonly from: string | undefined;
   readonly to: string;
@@ -58,12 +59,14 @@ export function useRateDateNote({
   readonly side?: 'forBuying' | 'forSelling';
   /** Ask Mua hàng's route (buying side, no document type): a purchase form closed to the accounting one. */
   readonly buying?: boolean;
+  /** The same for Bán hàng (selling side): a sales form closed to the accounting route. */
+  readonly selling?: boolean;
 }): string | undefined {
   const api = useApiClient();
   const { t } = useTranslation();
   const key =
     from && from !== to && date
-      ? `${from}:${to}:${date}:${side}:${buying}`
+      ? `${from}:${to}:${date}:${side}:${buying}:${selling}`
       : '';
   const [found, setFound] = useState<{
     key: string;
@@ -75,12 +78,16 @@ export function useRateDateNote({
     let live = true;
     void api
       .request<{ data: { rate: number; rateDate?: string | null } }>({
-        path: buying ? 'purchasing/exchangeRate' : 'accounting/exchangeRate',
+        path: buying
+          ? 'purchasing/exchangeRate'
+          : selling
+            ? 'sales/exchangeRate'
+            : 'accounting/exchangeRate',
         query: {
           from: from!,
           to,
           date: date!,
-          ...(buying ? {} : { forType, ...(side ? { side } : {}) }),
+          ...(buying || selling ? {} : { forType, ...(side ? { side } : {}) }),
         },
       })
       .then((answer) => {
@@ -95,7 +102,7 @@ export function useRateDateNote({
     return () => {
       live = false;
     };
-  }, [api, key, from, to, date, forType, side, buying]);
+  }, [api, key, from, to, date, forType, side, buying, selling]);
   if (!key || found?.key !== key || !found.rateDate) return undefined;
   if (found.rateDate === date || Number(value) !== found.rate) return undefined;
   return t('accounting.invoiceFx.rateOfDay', { date: dayText(found.rateDate) });

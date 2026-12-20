@@ -81,6 +81,8 @@ export async function ensureStockEntryTypeDefaults(
         purpose: type.purpose,
         addToTransit: false,
         isStandard: false,
+        // The loss within the norm throws the goods away (K57b).
+        isDisposal: type.id === 'stock-entry-type-loss',
         expenseAccount: account,
         active: true,
         searchText: `|${normal(type.name)}|${normal(type.name)}|`,

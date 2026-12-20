@@ -56,6 +56,7 @@ import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import {
   dateText,
   flag,
+  outputVatAccount,
   readAccount,
   text,
   type AccountRow,
@@ -427,6 +428,10 @@ export async function checkInvoice(
     set('contactEmail', party.email);
     set('territory', party.territory);
     set('companyTaxId', company.taxId);
+    // Bán hàng dot 0: how the invoice writes tax is taken when it is made, from the company's VAT method, and never changes after
+    // (`direct` writes no tax line). A copy starts empty (`noCopy`) and is taken again.
+    if (!text(header.taxMode))
+      set('taxMode', company.vatMethod === 'direct' ? 'plain' : 'vat');
   } else {
     set('companyTaxId', company.taxId);
   }
@@ -792,7 +797,11 @@ export async function checkInvoice(
       const from =
         template?.rows.find((one) => one.description === row.description) ??
         template?.rows[index];
-      row.accountHead = from?.accountHead ?? company.importVatDeductibleAccount;
+      row.accountHead =
+        from?.accountHead ??
+        (spec.kind === 'sales'
+          ? await outputVatAccount(tx)
+          : company.importVatDeductibleAccount);
       // Not the account's name, which the fallback below would copy: nobody here reads an account.
       if (!text(row.description)) row.description = 'Thuế GTGT';
     }

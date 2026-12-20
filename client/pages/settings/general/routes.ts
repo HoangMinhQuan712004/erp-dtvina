@@ -1,4 +1,4 @@
-import { Boxes, Settings2, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { Boxes, Factory, Settings2, ShoppingBag, ShoppingCart } from 'lucide-react';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -8,13 +8,14 @@ import {
 import type { Tone } from '#components/tone';
 import { withTone } from '#lib/module-tone';
 
-// Kho's, Mua hàng's and the number settings have a permission item of their own (server/routes/erp-settings.ts); Bán
-// hàng's is the books' (it needs Kế toán).
+// Kho's, Mua hàng's, Bán hàng's and the number settings have a permission item of their own (server/routes/erp-settings.ts),
+// so they stay with Kế toán off.
 const ITEMS = {
   system: 'erp.systemSettings',
-  selling: 'accounting.settings',
+  selling: 'sales.settings',
   buying: 'purchasing.settings',
   stock: 'stock.settings',
+  manufacturing: 'manufacturing.settings',
 } as const;
 
 /**
@@ -29,7 +30,7 @@ const ITEMS = {
  */
 const page = (
   name: string,
-  group: 'system' | 'selling' | 'buying' | 'stock',
+  group: 'system' | 'selling' | 'buying' | 'stock' | 'manufacturing',
   parent: string,
   icon: typeof Settings2,
   tone: Tone,
@@ -92,6 +93,16 @@ const generalSettingsRoutes: AppClientRouteContribution =
         'teal',
       ),
       componentLoader: () => import('./stock.js'),
+    },
+    {
+      ...page(
+        'generalManufacturingSettings',
+        'manufacturing',
+        'settingsBusiness',
+        Factory,
+        'amber',
+      ),
+      componentLoader: () => import('./manufacturing.js'),
     },
   ]);
 

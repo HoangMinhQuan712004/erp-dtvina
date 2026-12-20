@@ -389,7 +389,7 @@ for (const phone of [false, true]) {
       page,
     }) => {
       const card = await makeCard(page);
-      await page.goto(`${applicationUrl}/accounting/assets/${card.id}`, {
+      await page.goto(`${applicationUrl}/fixed-assets/assets/${card.id}`, {
         waitUntil: 'networkidle',
       });
       await press(tabOf(page, /Lịch khấu hao/u), phone);
@@ -594,7 +594,7 @@ for (const phone of [false, true]) {
         approvedCard.status,
         JSON.stringify(approvedCard.body).slice(0, 300),
       ).toBeLessThan(300);
-      await page.goto(`${applicationUrl}/accounting/assets/${soldCard!.id}`, {
+      await page.goto(`${applicationUrl}/fixed-assets/assets/${soldCard!.id}`, {
         waitUntil: 'networkidle',
       });
       dlg = drawer(page);
@@ -703,7 +703,7 @@ for (const phone of [false, true]) {
 
       // ---- the other card: approved, scrapped, restored
       await step(page, 'asset', keptCard!.id, 'submit');
-      await page.goto(`${applicationUrl}/accounting/assets/${keptCard!.id}`, {
+      await page.goto(`${applicationUrl}/fixed-assets/assets/${keptCard!.id}`, {
         waitUntil: 'networkidle',
       });
       dlg = drawer(page);
@@ -757,7 +757,7 @@ for (const phone of [false, true]) {
         .not.toBe('scrapped');
       // The asset-category form (the switch fix), opened from the list.
       await page.goto(
-        `${applicationUrl}/accounting/asset-categories/${setup.category}`,
+        `${applicationUrl}/fixed-assets/asset-categories/${setup.category}`,
         { waitUntil: 'networkidle' },
       );
       await page.waitForTimeout(1200);

@@ -112,8 +112,7 @@ export const purchasingLanded = {
     toStock: 'Vào hàng còn trong kho',
     toIssued: 'Vào giá vốn hàng đã xuất',
     after: 'Giá nhập mới',
-    up: 'tăng {{amount}}',
-    upUnit: 'tăng {{amount}} một {{unit}}',
+    rise: 'Giá tăng',
     partialNote:
       'Hàng của phiếu này đã xuất bớt. Phần chi phí của hàng đã xuất tính vào giá vốn, không dồn lên hàng còn trong kho.',
     failed: 'Chưa tính được giá mới. Kiểm tra lại các khoản chi.',

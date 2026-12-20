@@ -836,7 +836,11 @@ async function itemHistory(
       historyUnion(knex, input, (query) => {
         void query
           .whereIn('u.item_code', part)
-          .whereRaw(`u.day < (case u.item_code ${cases} end)`, bindings)
+          // Compared as text: the case gives the bound day as text, and PostgreSQL has no `date < text` (SQLite keeps days as text).
+          .whereRaw(
+            `cast(u.day as char(10)) < (case u.item_code ${cases} end)`,
+            bindings,
+          )
           .groupBy('u.item_code');
       }).select('u.item_code', knex.raw('MAX(u.day) as prior_day')),
     );

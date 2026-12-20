@@ -324,6 +324,8 @@ function entryForm(
   regime: Regime,
   form: '01-VT' | '02-VT',
   values?: Record<string, string>,
+  /** A delivery note that prints no money: columns 3 and 4, the "Cộng" amount and the amount in words stay empty. */
+  unpriced = false,
 ): Promise<Buffer> {
   const circular = fixture[regime];
   const words = circular.forms[form];
@@ -331,8 +333,10 @@ function entryForm(
   const c = { ...spec.columns, ...words.columns };
   const size = 24;
   const small = 22;
+  const money = (tag: string): string => (unpriced ? '' : tag);
   const width = contentWidth(A4);
-  const w = [560, 3000, 900, 800, 900, 900, 1130, width - 8190];
+  // The code column is wide enough for "MH004/71" on one line (coordinator 2026-12-20); the name gives up the room.
+  const w = [560, 2100, 1900, 800, 900, 900, 1130, width - 8290];
   const head = (text: string, extra: Partial<Cell> = {}): Cell => ({
     content: text,
     align: 'center',
@@ -385,7 +389,7 @@ function entryForm(
     [
       { content: '{d.vt.rows[i].no}', align: 'center', size: small },
       { content: '{d.vt.rows[i].name}', size: small },
-      { content: '{d.vt.rows[i].code}', align: 'center', size: small },
+      { content: '{d.vt.rows[i].code}', align: 'center', size: 18 },
       { content: '{d.vt.rows[i].uom}', align: 'center', size: small },
       {
         content: '{d.vt.rows[i].documentQtyText}',
@@ -393,8 +397,8 @@ function entryForm(
         size: small,
       },
       { content: '{d.vt.rows[i].qtyText}', align: 'right', size: small },
-      { content: '{d.vt.rows[i].rateText}', align: 'right', size: small },
-      { content: '{d.vt.rows[i].amountText}', align: 'right', size: small },
+      { content: money('{d.vt.rows[i].rateText}'), align: 'right', size: small },
+      { content: money('{d.vt.rows[i].amountText}'), align: 'right', size: small },
     ],
     [
       { content: '{d.vt.rows[i+1].no}', size: small },
@@ -415,7 +419,7 @@ function entryForm(
       x('2'),
       x('3'),
       {
-        content: '{d.vt.totalText}',
+        content: money('{d.vt.totalText}'),
         align: 'right',
         b: true,
         size: small,
@@ -488,7 +492,7 @@ function entryForm(
     para('', { after: 80 }),
     table({ widths: w, grid: true, header: 3, rows }),
     dotsLine(
-      [{ label: common.totalLines[0]!, value: '{d.vt.totalWords}' }],
+      [{ label: common.totalLines[0]!, value: money('{d.vt.totalWords}') }],
       [width],
       size,
       '',
@@ -931,6 +935,11 @@ async function main(): Promise<void> {
       '02-VT',
       RETURN_VALUES,
     ),
+    // The delivery note (Bán hàng, dot 2): the same 02 - VT with the customer as the receiver, with and without the money.
+    'phieu-xuat-giao-hang-02-vt.docx': await entryForm('tt99', '02-VT', RETURN_VALUES),
+    'phieu-xuat-giao-hang-02-vt-133.docx': await entryForm('tt133', '02-VT', RETURN_VALUES),
+    'phieu-xuat-giao-hang-khong-gia-02-vt.docx': await entryForm('tt99', '02-VT', RETURN_VALUES, true),
+    'phieu-xuat-giao-hang-khong-gia-02-vt-133.docx': await entryForm('tt133', '02-VT', RETURN_VALUES, true),
   };
   // File names on the command line write only those: the zip holds a date, so writing a file again changes its bytes.
   const only = process.argv.slice(2);

@@ -19,6 +19,7 @@ import {
   type Row,
   type Session,
 } from './accounting-fx-world.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 
 /** The numbers of docs/design/mua-hang-fields/dot-1-don-va-nhan.md, sections 5.4 and 6, as the tests read them. */
 export const today = new Intl.DateTimeFormat('en-CA', {
@@ -38,6 +39,7 @@ export async function buildWorld(
   testApp: Parameters<typeof signIn>[0],
   chart: string,
 ): Promise<World> {
+  await foreignCurrencyOn(app);
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   expect(
     (await call(admin, '/accounting/charts/load', send({ template: chart })))

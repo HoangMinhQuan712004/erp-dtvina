@@ -43,6 +43,10 @@ export function ScrollRow({
         ? null
         : new ResizeObserver(measure);
     observer?.observe(el);
+    // The content widens without the box changing (a web font arrives, a label changes): the tabs are watched too, or an end that
+    // hides a tab would show no fade (rule 35).
+    for (const child of Array.from(el.children)) observer?.observe(child);
+    void document.fonts?.ready.then(measure);
     window.addEventListener('resize', measure);
     return () => {
       observer?.disconnect();

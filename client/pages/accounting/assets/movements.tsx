@@ -24,7 +24,7 @@ export interface MovementRow {
   readonly transactionDate?: string | null;
 }
 
-const MOVEMENTS_PATH = `/accounting${MOVEMENT_PATH}`;
+const MOVEMENTS_PATH = `/fixed-assets${MOVEMENT_PATH}`;
 
 /** The movements of one card, newest first, cancelled ones included (the tab shows them by their status). */
 export function useAssetMovements(assetId: string): {
@@ -42,12 +42,12 @@ export function useAssetMovements(assetId: string): {
 }
 
 /** "dd/mm/yyyy hh:mm" of a stored time in the language of the person, never the ISO text. */
-function timeText(value: string | null | undefined, language: string): string {
+function timeText(value: string | null | undefined): string {
   if (!value) return '';
   const at = new Date(value);
   return Number.isNaN(at.getTime())
     ? ''
-    : new Intl.DateTimeFormat(language, {
+    : new Intl.DateTimeFormat('en-GB', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -66,7 +66,7 @@ export function MovementsTab({
 }: {
   readonly page: RecordPageContextValue;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const search = usePageSearch();
   const id = String(page.bundle.record.id);
   const { rows, loading } = useAssetMovements(id);
@@ -105,7 +105,7 @@ export function MovementsTab({
       fit: 150,
       cell: (row) => (
         <span className='tabular-nums'>
-          {timeText(row.transactionDate, i18n.language)}
+          {timeText(row.transactionDate)}
         </span>
       ),
     },
@@ -154,7 +154,7 @@ export function MovementsTab({
             {open(row)}
             <span>{purpose(row)}</span>
             <span className='text-muted-foreground tabular-nums'>
-              {timeText(row.transactionDate, i18n.language)}
+              {timeText(row.transactionDate)}
             </span>
           </div>
         )}

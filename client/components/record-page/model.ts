@@ -476,6 +476,22 @@ export function activityLines(
         },
       ];
   }
+  if (activity.action === 'record.emailSent') {
+    // "đã gửi báo giá cho a@x, b@y": the file and the addresses are the row's details (never a field change).
+    const details = activity.changes?.details ?? {};
+    const to = typeof details.to === 'string' ? details.to : '';
+    const what = typeof details.what === 'string' ? details.what : '';
+    if (to)
+      return [
+        {
+          key: 'emailSent',
+          text: t('recordPage.activity.emailSent', {
+            what: what ? t(`recordPage.activity.emailWhat.${what}`, { defaultValue: what }) : '',
+            to,
+          }).replace(/\s{2,}/gu, ' '),
+        },
+      ];
+  }
   if (activity.action === 'record.changeOwner') {
     const owner = activity.changes?.fields?.ownerId;
     if (owner && owner !== 'hidden')

@@ -4,6 +4,7 @@ import { readCompany } from '../accounting/company.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import { APPROVED, receiptParts, rowMode } from './capture.js';
+import { awaitedByOthers, stillWaitable, waitableQty } from './order-waits.js';
 import { countedQty } from './receipt.js';
 import { readItems, type PurchasingDeps, type Row } from './shared.js';
 
@@ -82,6 +83,12 @@ export async function invoiceGoods(
       rows.flatMap((row) => text(row.purchaseOrder) ?? []),
     )),
   ]);
+  const awaitedElsewhere = await awaitedByOthers(
+    tx,
+    [...orderLines.values()],
+    id,
+  );
+  const usedOfLine = new Map<string, number>();
   const total = numberOf(header.roundedTotal) || numberOf(header.grandTotal);
   const net = numberOf(header.netTotal);
   // What a unit of net amount costs with its tax, to say what each choice leaves owed.
@@ -114,8 +121,14 @@ export async function invoiceGoods(
       received = roundTo(stock / factor, 9);
       missing = roundTo(qty - received, 9);
     } else if (mode === 'awaiting') {
-      received = 0;
-      missing = qty;
+      // What the order's receipts already brought is not on its way.
+      missing = waitableQty(
+        row,
+        orderLines.get(text(row.purchaseOrderItem) ?? ''),
+        awaitedElsewhere,
+        usedOfLine,
+      );
+      received = roundTo(qty - missing, 9);
     }
     const order = orderLines.get(text(row.purchaseOrderItem) ?? '');
     const orderRate = order
@@ -139,7 +152,16 @@ export async function invoiceGoods(
       qty,
       receivedQty: received,
       missingQty: missing,
-      awaitingQty: captured ? numberOf(row.awaitingQty) : missing,
+      awaitingQty: captured
+        ? Math.min(
+            numberOf(row.awaitingQty),
+            stillWaitable(
+              row,
+              orderLines.get(text(row.purchaseOrderItem) ?? ''),
+              awaitedElsewhere,
+            ),
+          )
+        : missing,
       missingHandling: text(row.missingHandling),
       receipt: receipt
         ? { id: String(receipt.id), number: text(receipt.number) }
@@ -276,6 +298,9 @@ export async function goodsOnTheirWay(tx: DatabaseConnection, prices: boolean) {
       'purchaseInvoiceItems.awaitingQty as awaitingQty',
       'purchaseInvoiceItems.missingQty as missingQty',
       'purchaseInvoiceItems.waitingAmount as waitingAmount',
+      'purchaseInvoiceItems.purchaseOrderItem as purchaseOrderItem',
+      'purchaseInvoiceItems.conversionFactor as conversionFactor',
+      'purchaseInvoiceItems.qty as qty',
       'purchaseInvoices.id as invoice',
       'purchaseInvoices.number as number',
       'purchaseInvoices.supplier as supplier',
@@ -299,6 +324,13 @@ export async function goodsOnTheirWay(tx: DatabaseConnection, prices: boolean) {
         .execute<Row>()
     : [];
   const places = precisionOf((await readCompany(tx)).defaultCurrency);
+  // A line of an order that was received since (a receipt made straight from it) is no longer on its way.
+  const orderLines = await byId(
+    tx,
+    'purchaseOrderItems',
+    rows.flatMap((row) => text(row.purchaseOrderItem) ?? []),
+  );
+  const elsewhere = await awaitedByOthers(tx, [...orderLines.values()], null);
   return rows.map((row) => {
     const own = entered.filter(
       (one) => String(one.invoiceItem) === String(row.id),
@@ -307,7 +339,19 @@ export async function goodsOnTheirWay(tx: DatabaseConnection, prices: boolean) {
       (sum, one) => sum + numberOf(one.qty) - numberOf(one.consumedQty),
       0,
     );
-    const awaiting = numberOf(row.awaitingQty);
+    const line = orderLines.get(text(row.purchaseOrderItem) ?? '');
+    const key = text(row.purchaseOrderItem) ?? '';
+    // `elsewhere` holds every approved invoice here, this row too: its own part is taken out.
+    const ownPart =
+      line === undefined
+        ? 0
+        : (numberOf(row.awaitingQty) * (numberOf(row.conversionFactor) || 1)) /
+          (numberOf(line.conversionFactor) || 1);
+    const awaiting = stillWaitable(
+      row,
+      line,
+      new Map([[key, Math.max((elsewhere.get(key) ?? 0) - ownPart, 0)]]),
+    );
     return {
       id: String(row.id),
       invoice: {
@@ -378,7 +422,12 @@ export async function orderSources(tx: DatabaseConnection, supplier: string) {
         itemName: text(line.itemName),
         uom: text(line.uom),
         conversionFactor: numberOf(line.conversionFactor) || 1,
-        qty: roundTo(numberOf(line.qty) - numberOf(line.invoicedQty), 9),
+        // What was received comes from the receipts (they are listed with the receipts); what is left is billed in advance.
+        qty: roundTo(
+          numberOf(line.qty) -
+            Math.max(numberOf(line.invoicedQty), numberOf(line.receivedQty)),
+          9,
+        ),
         rate: numberOf(line.netRate),
         itemTaxTemplate: text(line.itemTaxTemplate),
       }))

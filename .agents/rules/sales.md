@@ -1,0 +1,99 @@
+# Bán hàng: Báo giá và Đơn bán (đợt 1, 2026-12-19)
+
+Đặc tả: `docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md`; nền: `dot-0-nen.md`; mẫu duyệt: `docs/design/mockups/ban-hang/`. Phiếu giao (đợt 2) và hoá đơn (đợt 3) chưa nằm ở đây.
+
+## Máy chủ
+
+- Hai loại chứng từ `quotation` (BG) và `salesOrder` (DBH) khai ở `server/sales/documents.ts`; luật ở `rules.ts`; lệnh ở `commands.ts`; số trang chủ ở `home.ts`; bốn khối "Thiết lập bán hàng" ở `figures.ts`. Hai loại không ghi bút toán, nên chạy y nhau khi Kế toán tắt và khi bật (`tests/server/sales-orders-core.test.ts`).
+- Tuyến riêng `server/routes/sales-selling.ts`: `GET /api/sales/home` (mọi người đã đăng nhập, số chỉ đếm phần người đó thấy), `GET /api/sales/settingsFigures` (cần `sales.settings`), `GET /api/sales/creditStatus`, `POST /api/sales/orders/:id/updateItems` ("Sửa đơn"), `POST /api/sales/quotations/:id/markLost`.
+- Trạng thái quy trình: báo giá `approved` là Mở, `active` là Đã đặt một phần, `completed` là Đã đặt hàng; "Mất" và "Hết hạn" là cờ `isLost`, `isExpired` (việc đêm `quotationExpiry`, 00:10, tắt cùng `salesQuotes`). Đơn: `approved/active` hiện theo `progressDelivered` và `progressInvoiced` (Cần giao, Cần lập hoá đơn, ...), `paused` là Tạm dừng, `closed` cần `reason`.
+- Đơn lập từ báo giá đi qua `process.from.lines.takenFrom`: số lượng nối `qty` với `qty` (cùng ĐVT và hệ số với dòng báo giá), `orderedQty` tính theo đơn vị của dòng. Không chặn đặt quá số báo giá (ERPNext cũng không).
+- Kiểm hạn mức nợ khi xác nhận, tiếp tục và (với `preparePosting`) khi tiếp tục đơn tạm dừng: người kiểm soát hạn mức (`creditController` trong Thiết lập Kế toán) qua được, nút "Vẫn xác nhận". `server/documents/service.ts` gọi `preparePosting` cho cả `resume`.
+- Migration `202612240200_sales_quotations_orders` (bảng dòng, thuế, lịch thanh toán, lý do mất); `202612240120_sales_shell_figures` bù cột số liệu cho máy dev dựng bằng vỏ cũ.
+
+## Màn hình
+
+`client/pages/sales/selling/` (danh sách, ngăn tạo, ngăn bản ghi, hộp thoại Đóng đơn, Đánh dấu mất, Sửa đơn, hộp hạn mức nợ) và `client/pages/sales/home.tsx` (trang chủ). Chữ ở `client/locales/sales/selling-<ngôn ngữ>.ts`, gộp vào nhóm `sales` (tiêu đề trường server `sales.docs.*`, lỗi `sales.errors.SALES_*`, màn `sales.screens.*`, trang chủ `sales.home.*`). Thêm lỗi mới vào `server/sales/errors.ts` thì thêm khoá ở cả ba file.
+
+## Trang chủ, menu, bản ghi (sửa lần hai)
+
+- `server/sales/home.ts` trả thêm `receivable` (hoá đơn đã duyệt quá hạn, còn nợ) và `revenue` (tổng `baseNetTotal` hoá đơn đã duyệt theo ngày ghi sổ, tháng này và tháng trước). Thẻ số trên `home.tsx` chỉ hiện khi có dữ liệu và người xem có quyền loại chứng từ đó.
+- Sơ đồ trang chủ: làn `quoteToCash` (báo giá, đơn, hoá đơn, thu tiền, công nợ) trước làn thuê bao, ở `client/lib/module-process.ts`. Khi có Phiếu giao hàng (đợt 2) thêm nút giữa đơn và hoá đơn.
+- Thứ tự menu ở `client/lib/module-map.ts`; đổi tên hiển thị chỉ qua locale, không đổi route id hay quyền.
+- Trên trang bản ghi, khối tổng tiền đi vào ô thuộc tính (sau thân) để một cột thì Hàng hoá đứng trước (quy tắc 34); bảng dòng dùng `field-sizing: content` cho ô số lượng.
+- Chụp Kế toán tắt: `scripts/ui-audit/ban-hang-dot1-shots.mjs <thư mục> <cỡ> tat` (chặn `/api/features`). Nếu Bán hàng biến mất khỏi menu thì Vite dev đang phục vụ `server/features/manifest.ts` cũ: khởi động lại `erp2-dev`.
+
+
+## Gửi báo giá cho khách (đợt 1, 2026-12-19)
+
+Đi đúng đường "Đề nghị báo giá" của Mua hàng, không có cơ chế mới. Máy chủ: `server/sales/quotation-send.ts` (xem hộp gửi, gửi, tải PDF), `quotation-mail.ts` (loại
+thông báo `erp2.sales.quotation` trong Thiết lập hệ thống › Thông báo, lời thư), ba route ở `server/routes/sales-selling.ts`: `GET /sales/quotations/:id/mail`,
+`POST /sales/quotations/:id/send` (bắt buộc `Idempotency-Key`), `GET /sales/quotations/:id/pdf`. Màn hình: `client/pages/sales/selling/send-dialog.tsx`, nút "Gửi khách"
+(bước trạng thái ở `record-drawer.tsx`).
+
+- Quyền: xem và `submit` trên báo giá (`assertMayCorrect`, như "Đánh dấu mất"); RFQ cũng dùng `submit`. Không có quyền gửi riêng.
+- Chỉ báo giá đã xác nhận (`approved`, `active`, `completed`), chưa mất, chưa hết hạn. Lỗi: `SALES_QUOTATION_NOT_OPEN/LOST/EXPIRED`.
+- Thứ tự: kiểm hộp thư (`SALES_MAIL_NOT_CONFIGURED/SWITCHED_OFF`), kiểm trạng thái, kiểm mọi địa chỉ (`SALES_QUOTATION_NO_EMAIL`), in PDF bằng
+  `PrintService.renderRecord` (mẫu mặc định), `AccountingMailer.sendFiles`, rồi một dòng Nhật ký hành động `record.emailSent` (chỉ khi thật sự có thư mới đi; chi tiết `what` và `to`, đọc ra "đã gửi báo giá cho a@x, b@y" ở `activityLines`, `client/components/record-page/model.ts`). Yêu cầu báo giá (`server/purchasing/rfq-send.ts`) ghi cùng hành động.
+- Không gửi trùng: khoá thư `báo giá:băm(Idempotency-Key):địa chỉ`; cùng khoá bấm lại thì `sendFiles` trả `false`, đi vào `already`, và PDF đã in được dùng lại từ ổ đĩa.
+  Không có cột `emailKey` trên báo giá, nên không cần migration.
+- Email người liên hệ: cột `contactEmail` trên báo giá và đơn (migration `202612250500_sales_contact_email`, ERPNext `contact_email`), kiểm định dạng ở `build.ts` (`INVALID_VALUE` tại ô), lấy sẵn email đầu tiên của khách khi chọn khách (`use-draft.ts`; đổi khách thì xoá địa chỉ cũ), chép từ báo giá sang đơn. Hộp gửi tích sẵn địa chỉ này thành một dòng riêng; trùng email công ty khách thì chỉ một dòng.
+- Reply-To là email của người bấm gửi (bảng `user`), nếu có; chưa có thì thư đi không Reply-To. Chưa làm tài khoản email riêng từng nhân viên.
+- Người nhận: email của khách (bảng `customers.email`) và ô "Email khác" (dành cho email người liên hệ: báo giá chỉ giữ tên người liên hệ, chưa có email của họ).
+- Hộp thư chưa cấu hình hoặc đã tắt: hộp thoại báo lý do và nút chính thành "Tải PDF".
+- Test: `tests/server/sales-quotation-send.test.ts` (máy thư giả `fake-smtp.ts`, đọc `To`, `Reply-To`, tệp đính kèm).
+
+
+## Bản ghi đơn theo mock (19/12/2026, vòng duyệt ảnh)
+
+- Đầu đơn: Khách hàng, Ngày đặt, Ngày giao, Kho giao (dấu * khi Kho bật; máy chủ vẫn chỉ đòi kho cho dòng hàng tồn kho, lấy kho mặc định của mặt hàng nếu có), Số đơn của khách. Bản đọc ở 390 thêm Báo giá nguồn.
+- Cột "Tồn có thể bán" đứng trước Số lượng, chỉ khi Kho bật và đơn chưa xác nhận. `GET /api/sales/availability?items=&warehouse=&exclude=` (`server/sales/availability.ts`): tồn kho (`stock_bins`) trừ phần chưa giao của các đơn đã xác nhận khác, tính theo đơn vị kho, chia hệ số cho đơn vị dòng. Không giữ chỗ cứng. Kho giao lấy từ đầu đơn.
+- Hộp "Vượt hạn mức nợ" nằm đầu thân, trên bảng dòng, bề rộng cả thân (`credit-box.tsx`, `CreditOverBox`): Hoá đơn còn nợ, Đơn đã xác nhận chưa lập hoá đơn (liên kết số đơn), Phiếu giao chưa lập hoá đơn (chỉ hiện khi có, đợt 2), Đơn này, Cộng so với hạn mức; câu hoá đơn quá hạn, tên người giữ vai trò kiểm soát hạn mức, nút "Thu tiền <khách>" mở `/sales/receipts/new?party=<id>` (trang Thu tiền nhận `party`). Số liệu từ `creditStatus.detail` (`server/sales/credit-detail.ts`) và `controllers`. Cột phải có nhóm "Hạn mức nợ của khách" (`CreditUsage`: Đang dùng kèm thanh, Hạn mức, Còn được nợ).
+- Cột phải theo thứ tự mock: Tiến độ, Tiền, Thanh toán (Điều khoản, Đã thu trước), Hạn mức nợ của khách, Giao hàng (Địa chỉ giao, Người liên hệ, Email người liên hệ), Khác (Ngày đơn của khách, Mẫu thuế, Ghi chú), rồi nhóm Người dùng chung của mọi bản ghi (quy tắc 25 của `record-layout.md`: Người tạo, Người sửa cuối, Người phụ trách, Được giao). Thanh tiến độ dùng `bg-primary`.
+- Nút "Lấy dòng từ báo giá" cạnh "Thêm dòng hàng" (`take-quotation.tsx`): chọn báo giá còn hiệu lực của khách, thêm phần chưa đặt, mỗi dòng ghi `quotation` và `quotationItem` để "Đã đặt" của báo giá chạy theo.
+- Thẻ dòng ở 390: tên và thành tiền một hàng; số lượng kèm ĐVT và "giá một ĐVT"; tiến độ "Đã giao 8, hẹn 18/12, trễ 1 ngày" và "Hoá đơn 0", hoặc "Giao đủ", "Hoá đơn đủ". Chỉ chữ "trễ" và "đủ" mang màu trạng thái.
+- Trang chủ rỗng: khối "Bắt đầu" (Thêm khách hàng, Đặt bảng giá bán, Đặt hạn mức nợ cho khách, Nhập công nợ đầu kỳ; dòng cuối bỏ khi Kế toán tắt) ở chỗ "Cần chú ý".
+- Chụp: `ban-hang-dot1-shots.mjs <thư mục> <cỡ> bat|tat|kho` (kho: Kho tắt, cũng chặn `/api/features`).
+
+Migration `202612250510_sales_index_gaps` (Bán hàng): quan hệ danh mục `<cột>Record` và quan hệ dòng cho báo giá, đơn bán, phiếu giao; index cho cột lọc, trigram PostgreSQL cho cột chữ và `search_text`. Loại chứng từ mới của Bán hàng khai báo cột lọc thì phải kèm index trong migration của nó; `tests/server/documents-indexes.test.ts` bắt thiếu.
+
+## Phiếu giao hàng (đợt 2)
+
+Spec: `docs/design/ban-hang-fields/dot-2-giao-hang.md`. Loại `deliveryNote` (PGH-{YYYY}-{#####}), máy chủ ở `server/sales/delivery.ts`, nối vào `server/providers/sales.ts`.
+
+- Sổ kho và giá vốn đi qua `StockLedgerService` (`registerStockVoucherType`); bút toán Nợ 632 (hoặc tài khoản chi phí của dòng) / Có tài khoản kho chỉ khi Kế toán bật và không kiểm kê định kỳ. Tiến độ ghi ngược lên đơn bán qua `process.from[salesOrder].lines` (`sources` + `source` từng dòng; giá trị `againstSalesOrder` đưa thẳng không liên kết đơn).
+- Kiểm khi duyệt: khách dùng được, đơn còn mở và không giữ, giao vượt (ngưỡng `overDeliveryAllowance`, vai trò miễn), kho, lô FEFO tự chọn, sê-ri, hạn mức nợ. Lý do lỗi nằm ở `server/sales/errors.ts`.
+- Nhóm tiền "Giá và chi phí" (khoá `price`, `highRisk`) không cấp cho vai trò nào theo mặc định. Thiếu nhóm: tiền, giá trị sổ kho và tab Bút toán ẩn; mẫu in có giá bị từ chối `PRICE_GROUP_REQUIRED` (403), mẫu không giá in được.
+- In 02-VT: hai mẫu mỗi chế độ (TT99, TT133), "có giá" và "không giá" (`whenField: printWithoutAmount`). Đơn giá, thành tiền là giá vốn (`incomingRate`).
+- Kho tắt thì loại phiếu và nút biến mất (`typesNeeding: ['stock']`). Kế toán tắt: không bút toán, ẩn tài khoản chi phí, trung tâm chi phí, dự án (`server/features/manifest.ts`).
+
+### Mục "Tạo ▾" cho module khác
+
+`client/lib/create-menu.ts`: `registerCreateMenuEntry({key, from, creates, feature?, label, visible?, to})` thêm một mục vào "Tạo ▾" của bản ghi loại `from`; trả về hàm gỡ. Mỗi mục có công tắc module (`feature`, qua `useFeatures`), quyền tạo loại `creates` (`canAccess`) và điều kiện `visible(record)` riêng. Màn bản ghi lấy danh sách bằng `useCreateMenuState(from, t)` (trả `{ createItems, dialog }`; ngăn đơn bán đã dùng, vẽ `dialog` một lần trong cây); `useCreateMenu(from, t)` chỉ trả các mục có link.
+
+**Mục mở hộp thoại ngay trên đơn (ERPNext mở hộp thoại "Make" trên chính đơn).** Thay `to` bằng `dialog`: một component lazy nhận `{ orderId, recordId, record, onClose }` (kiểu `CreateMenuDialogProps`), được vẽ ngay trên ngăn bản ghi nên người dùng vẫn thấy đơn bán. Mục cũ dùng `to` vẫn chạy. Ví dụ của Sản xuất:
+
+```ts
+registerCreateMenuEntry({
+  key: 'workOrder', from: 'salesOrder', creates: 'workOrder', feature: 'manufacturing',
+  label: 'manufacturing.createFromOrder',
+  visible: (record) => ['approved', 'active'].includes(String(record.status)),
+  dialog: lazy(() => import('../manufacturing/from-order/dialogs.js').then((m) => ({ default: m.OrderMakeDialog }))),
+});
+```
+
+`OrderMakeDialog` (`client/pages/manufacturing/from-order/dialogs.tsx`) cần nhận `orderId` và `onClose` đúng kiểu trên; phiên Sản xuất tự đổi hai mục sang `dialog`. Ví dụ đang dùng: `client/pages/sales/selling/routes.ts` (đơn bán → phiếu giao hàng, `/sales/delivery-notes/new?source=salesOrder:<id>`). Sản xuất đăng ký "Lệnh sản xuất", "Yêu cầu nguyên liệu" bằng chính hàm này từ routes của họ.
+
+### Màn phiếu giao (bản ghi và danh sách)
+
+- Bản ghi (`record-drawer.tsx`, `fields.tsx`): đầu phiếu có "Giao lúc" (ngày và giờ lúc xác nhận), đơn bán (liên kết), số đơn của khách, kho xuất; thông báo vàng "Giao …, đã N ngày chưa lập hoá đơn" (`unbilled-notice.tsx`; căn cứ Nghị định 254/2026 Điều 9 khoản 1 và 3, `storage/legal-sources/mua-hang/nd254-2026.txt:182,184`) khi phiếu chờ lập hoá đơn; cột phải có nhóm "Bút toán đã ghi" (`posted-entries.tsx`, cộng theo tài khoản, chỉ khi Kế toán bật và người xem có nhóm Giá). "In không thể hiện tiền" là công tắc.
+- Danh sách: cột Đơn bán là liên kết, phiếu không theo đơn ghi "Không theo đơn"; phiếu chờ lập hoá đơn có dòng "N ngày chưa lập hoá đơn" dưới trạng thái.
+- Bảng dòng của đơn bán đã xác nhận có hai cột chỉ đọc "Đã ra lệnh" (`workOrderQty`) và "Đã sản xuất" (`producedQty`), chỉ khi Sản xuất bật (`server/features/manifest.ts` ẩn hai trường khi tắt); "Cấu hình cột" ẩn bớt. Bảng giữ mức tối thiểu của đợt 1 (Mặt hàng 14rem, ĐVT `minmax(6rem,max-content)`, cột tiến độ 5.5rem để tiêu đề tối đa hai dòng) và cuộn ngang khi rộng hơn ngăn, không bóp cột cũ. Thẻ dòng ở điện thoại thêm "Đã ra lệnh N" và "Đã sản xuất N" khi Sản xuất bật và số lớn hơn 0.
+- Phiếu nháp (vòng hai, mock `phieu-giao-nhap`, `-thieu-ton`, `-giao-quet`): từ đơn bán thì dòng tóm tắt chỉ đọc (khách, đơn bán, số đơn của khách) và hàng ô sửa là Kho xuất, Ngày giao, Giờ giao (`postingTime`, lưu `HH:MM:SS`, kèm `setPostingTime`), Ghi chú; lập tay thì Khách hàng vẫn là ô chọn. Cột dòng: Mặt hàng (chip lô "Lô …, hạn …", chip "Sê-ri 4 trên 6"), Còn phải giao, Số lượng, ĐVT (kèm "= 100 m" khi khác đơn vị kho), Tồn ở kho; Đơn giá và Thành tiền ẩn mặc định (`defaultHidden` của `DocLineColumn`, bật bằng "Cấu hình cột"). Số liệu một lần cho cả phiếu: `POST /api/sales/deliveryContext` (`server/sales/delivery-context.ts`, gọi `entryContext` của kho, thêm còn phải giao, cờ sê-ri/lô, hạn lô; hook `use-delivery-context.ts`). Thiếu tồn: ba cách xử lý (`ShortagePanel`); thiếu sê-ri: dải vàng + "Quét sê-ri" (`SerialDialog`, dùng `ScanInput` với `apply`, `delivery-serials.ts`). "Lấy dòng từ đơn bán" là `take-order.tsx`. "Bút toán khi xác nhận" cộng số lượng × `estimatedRate` của phiếu kho, chỉ khi Kế toán bật và người xem có nhóm Giá. Phiếu nháp không có khối "Tiền".
+- Danh sách phiếu: số đếm trên hai tab (tổng của chính bộ lọc, nên phạm vi dữ liệu vẫn giữ), sắp theo `progressInvoiced` tăng rồi ngày giảm, câu cuối trang qua `footnote` của `DocumentListView`.
+- Phiếu đã huỷ: khung đỏ "Đã huỷ <ngày>, <người huỷ>. <lý do nếu có> Sổ kho đã ghi ngược" (`CancelledNotice`; người, lý do đọc từ dòng `record.cancel` của nhật ký của chính phiếu). Không có "Sửa đổi" và "Tạo bản sao" (`copyable={false}`, đúng mock `da-huy`/`thao-tac`; trang bản ghi dùng chung vẫn có hai thao tác này cho đơn mua, nhận hàng). Thao tác huỷ của phiếu giao hiện không hỏi lý do.
+- "Hàng lên xe" (mock `hom-nay`, `giao-mo`, `giao-quet`, `giao-du`, chỉ điện thoại): ở dưới 48rem, tab "Giao hôm nay" của danh sách là trang `DeliveryToday` (thẻ phiếu, "Gọi", "Mở phiếu"), "Mở phiếu" đặt `?load=<id>` và danh sách đổi thành `DeliveryLoad` (tích từng dòng, quét sê-ri, "Xác nhận đã giao"). Hai màn thay cho bảng ngay trong trang danh sách nên không có route và không có quyền trang riêng. Dòng tích lưu ở cột `loaded` của dòng phiếu (migration `202612260410`), sê-ri ghi qua `POST /api/sales/deliverySerials`, tích qua `POST /api/sales/deliveryLoad`; cả hai cần quyền sửa chính phiếu và chỉ nhận phiếu nháp (400). Dòng giữ sê-ri tự tích khi đủ sê-ri. Từ 768 trở lên không có màn riêng.
+- Giờ giao dùng `TimeInput` chung (24 giờ). Danh sách phiếu giao xếp phiếu đã xác nhận trước (đã huỷ, nháp sau), chưa lập hoá đơn trước, ngày mới trước; phiếu giao trong ngày và phiếu chờ hoá đơn vì thế đứng đầu.
+- Chưa làm: "Tạo ▾" trên phiếu giao (hoá đơn bán hàng: đợt 3; trả hàng bán: đợt 4); các trạng thái đã đóng, hoàn thành, một phần hoá đơn đến cùng hoá đơn (đợt 3), vì "Đóng phiếu" cần phần thực hiện của quy trình gắn hoá đơn.
+
+`ScanCamera` (`#components/scan-camera`) có `inline` (khung camera nằm trong trang, không nút/hộp thoại, tự nêu lý do khi không có camera) và `continuous` (quét liền, bỏ mã trùng 2,5 giây); màn "Hàng lên xe" dùng cả hai. Trang tạo phiếu giao chuyển về danh sách khi người dùng không có quyền tạo, để không gọi API nháp khi thiếu quyền.

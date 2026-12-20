@@ -12,6 +12,7 @@ import { expect } from 'vitest';
 
 import { accountingServiceToken } from '../../server/accounting/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 
 /**
  * Foreign currency (B17, docs/design/accounting-fields/gd3-ngoai-te.md): the rate of the day, an invoice in dollars, a payment at another
@@ -60,9 +61,28 @@ export async function call(
 export const connectionOf = (app: Application): DatabaseConnection =>
   app.container.resolve(databaseManagerToken).connection();
 export const amount = (value: unknown) => Number(value ?? 0);
+/**
+ * An item takes no valuation method of its own any more (owner order 20/12/2026): the API answers 400, and only an older item that already
+ * has stock rows still carries one. A test that needs items valued by different methods makes the item, then gives it the method straight in
+ * the table, the way such an older item stands. `enableLegacyMethods(app)` (a `beforeEach`) tells `create` which database to write to.
+ */
+let legacyApp: Application | undefined;
+export const enableLegacyMethods = (app: Application): void => {
+  legacyApp = app;
+};
 export const create = async (admin: Session, type: string, values: Row, extra: Row = {}): Promise<string> => {
-  // Item Code naming (the default of Stock Settings, `item.py:185`): an item's code is typed, so a test that does not care gets one.
+  // An item gets a typed code ("Cho nhập tay" is on for catalogs), so its code is known to a test that does not care.
   const typed = type === 'item' && extra.code === undefined ? { code: `T-${randomUUID().slice(0, 12)}` } : {};
+  const legacy = type === 'item' && typeof values.valuationMethod === 'string' ? values.valuationMethod : undefined;
+  if (legacy !== undefined) {
+    const { valuationMethod: _own, ...rest } = values;
+    void _own;
+    if (!legacyApp) throw new Error('Call enableLegacyMethods(app) in a beforeEach to create an item with a method of its own.');
+    const id = await create(admin, type, rest, extra);
+    const knex = await connectionOf(legacyApp).client<import('knex').Knex>();
+    await knex('items').where('id', id).update({ valuation_method: legacy });
+    return id;
+  }
   const reply = await call(admin, `/documents/${type}/records`, send({ values, ...typed, ...extra }));
   if (reply.status !== 201)
     throw new Error(`${type}: ${reply.status} ${JSON.stringify(reply.body.error)}`);
@@ -118,6 +138,7 @@ export interface World {
 let built: Promise<World> | undefined;
 export function world(app: Application, testApp: Parameters<typeof signIn>[0]): Promise<World> {
   built ??= (async () => {
+    await foreignCurrencyOn(app);
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     app.container.resolve(accountingServiceToken).useChartsDirectory(FIXTURES);
     expect((await call(admin, '/accounting/charts/load', send({ template: 'mini' }))).status).toBe(200);

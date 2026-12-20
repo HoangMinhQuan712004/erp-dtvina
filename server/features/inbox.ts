@@ -11,7 +11,11 @@ import type {
 } from '@nocobase/app-plugin-notification-in-app/server';
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { REPORT_EXPORT, STOCK_REPORT_EXPORT } from '../excel/service.js';
+import {
+  ASSET_REPORT_EXPORT,
+  REPORT_EXPORT,
+  STOCK_REPORT_EXPORT,
+} from '../excel/service.js';
 import type { Closed } from './closed.js';
 
 /** What is read of a notice to tell what it is about. */
@@ -96,6 +100,7 @@ export async function openNotices<T extends NoticeRef>(
     ...closed.types,
     ...(closed.has('accounting') ? [REPORT_EXPORT] : []),
     ...(closed.has('stock') ? [STOCK_REPORT_EXPORT] : []),
+    ...(closed.has('fixedAssets') ? [ASSET_REPORT_EXPORT] : []),
   ]);
   const abouts = notices.map((notice) => aboutOf(notice));
   const gone = new Set<string>();

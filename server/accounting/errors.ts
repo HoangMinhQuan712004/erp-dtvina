@@ -20,6 +20,7 @@ import { BANK_ERRORS } from './bank-errors.js';
 import { FINANCIAL_ERRORS } from './financial-errors.js';
 import { MASTER_ERRORS } from './master-errors.js';
 import { STOCK_ERRORS } from '../stock/error-reasons.js';
+import { MANUFACTURING_ERRORS } from '../manufacturing/error-reasons.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -236,19 +237,24 @@ export const ACCOUNTING_ERRORS = {
   ...MASTER_ERRORS,
   // K1a: the stock ledger (server/stock/error-reasons.ts).
   ...STOCK_ERRORS,
+  // Sản xuất, dot 0 (server/manufacturing/error-reasons.ts).
+  ...MANUFACTURING_ERRORS,
   // The bank transaction, the reconciliation tool, the clearance date, the rules and the statement import (B15): `ACCOUNTING_BANK_*`.
   ...BANK_ERRORS,
 } as const;
 
 export type AccountingErrorReason = keyof typeof ACCOUNTING_ERRORS;
 
-/** The category an accounting reason is answered with; a reason that is not one of the list is a precondition. */
+/**
+ * The category an accounting reason is answered with; a reason that is not one of the list is a precondition. `ALREADY_EXISTS` (a 409)
+ * is for a record that would repeat one that is there (a variant with the values of another).
+ */
 export function accountingStatus(
   reason: string,
-): 'INVALID_ARGUMENT' | 'FAILED_PRECONDITION' {
-  return (ACCOUNTING_ERRORS as Readonly<Record<string, string>>)[reason] ===
-    'INVALID_ARGUMENT'
-    ? 'INVALID_ARGUMENT'
+): 'INVALID_ARGUMENT' | 'FAILED_PRECONDITION' | 'ALREADY_EXISTS' {
+  const category = (ACCOUNTING_ERRORS as Readonly<Record<string, string>>)[reason];
+  return category === 'INVALID_ARGUMENT' || category === 'ALREADY_EXISTS'
+    ? category
     : 'FAILED_PRECONDITION';
 }
 

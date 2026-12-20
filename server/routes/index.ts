@@ -8,6 +8,7 @@ import { accountingFxRoutes } from './accounting-fx.js';
 import { accountingBudgetRoutes } from './accounting-budget.js';
 import { accountingDeferredRoutes } from './accounting-deferred.js';
 import { accountingAssetRoutes } from './accounting-assets.js';
+import { assetsRoutes } from './assets.js';
 import { accountingAssetActionRoutes } from './accounting-asset-actions.js';
 import { accountingAssetAdjustRoutes } from './accounting-asset-adjust.js';
 import { accountingDepreciationRoutes } from './accounting-depreciation.js';
@@ -17,6 +18,7 @@ import { accountingDimensionRoutes } from './accounting-dimensions.js';
 import { accountingPeriodRoutes } from './accounting-periods.js';
 import { approvalRoutes } from './approval.js';
 import { featureRoutes } from './features.js';
+import { companyTypeRoutes } from './company-type.js';
 import { assignmentRoutes } from './assignment.js';
 import { auditRoutes } from './audit.js';
 import { journalEntryRoutes } from './journal-entry.js';
@@ -33,6 +35,9 @@ import { accountingBankRoutes } from './accounting-bank.js';
 import { accountingRepostRoutes } from './accounting-repost.js';
 import { stockClosingRoutes } from './stock-closing.js';
 import { stockPanelRoutes } from './stock-panels.js';
+import { stockTraceabilityRoutes } from './stock-traceability.js';
+import { stockQualityRoutes } from './stock-quality.js';
+import { stockVariantRoutes } from './stock-variants.js';
 import { stockReportRoutes } from './stock-reports.js';
 import { stockValuationRoutes } from './stock-valuation.js';
 import { stockVoucherRoutes } from './stock-vouchers.js';
@@ -81,6 +86,9 @@ import { technicalFiguresRoutes } from './technical-figures.js';
 import { settingsFiguresRoutes } from './settings-figures.js';
 import { publicBrandRoutes } from './public-brand.js';
 import { purchasingRoutes } from './purchasing.js';
+import { salesRoutes } from './sales.js';
+import { salesSellingRoutes } from './sales-selling.js';
+import { manufacturingRoutes } from './manufacturing.js';
 import { purchasingOrderRoutes } from './purchasing-orders.js';
 import { purchasingDebtRoutes } from './purchasing-debts.js';
 import { purchasingInvoiceRoutes } from './purchasing-invoices.js';
@@ -95,6 +103,7 @@ import { purchasingLandedRoutes } from './purchasing-landed.js';
 const routes: readonly AppRouteContribution<Application>[] = [
   publicBrandRoutes,
   featureRoutes,
+  companyTypeRoutes,
   dimensionSyncRoutes,
   clientErrorRoutes,
   auditRoutes,
@@ -140,6 +149,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingBudgetRoutes,
   accountingDeferredRoutes,
   accountingAssetRoutes,
+  assetsRoutes,
   accountingDepreciationRoutes,
   accountingAssetActionRoutes,
   accountingAssetAdjustRoutes,
@@ -155,6 +165,9 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingRepostRoutes,
   stockClosingRoutes,
   stockPanelRoutes,
+  stockVariantRoutes,
+  stockTraceabilityRoutes,
+  stockQualityRoutes,
   stockReportRoutes,
   stockValuationRoutes,
   stockVoucherRoutes,
@@ -173,6 +186,9 @@ const routes: readonly AppRouteContribution<Application>[] = [
   reconciliationRoutes,
   openingInvoiceRoutes,
   purchasingRoutes,
+  salesRoutes,
+  salesSellingRoutes,
+  manufacturingRoutes,
   purchasingOrderRoutes,
   purchasingDebtRoutes,
   purchasingInvoiceRoutes,

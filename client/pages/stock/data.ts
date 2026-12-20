@@ -15,8 +15,12 @@ import { settleSubmission } from '#hooks/use-submissions';
 
 export type PeriodStatus = 'Open' | 'Queued' | 'Running' | 'Closed' | 'Failed';
 
+export type PeriodKind = 'month' | 'quarter' | 'year';
+
 export interface PeriodView {
   readonly period: string;
+  /** What the label is: the kind the company closes the price by (Loại công ty, đợt 3). */
+  readonly periodKind?: PeriodKind;
   readonly startDate: string;
   readonly endDate: string;
   readonly status: PeriodStatus;
@@ -30,6 +34,34 @@ export interface PeriodView {
   readonly closedByName?: string | null;
   readonly closedAt: string | null;
   readonly errorLog: string | null;
+  /** Where the issue rows of an open quarter or year fall, by month or quarter; the server sends it on the first rows only. */
+  readonly subRows?: readonly { readonly period: string; readonly rows: number }[];
+  /** Items by costing method, for the open period's card. */
+  readonly methods?: Readonly<Record<string, number>>;
+}
+
+/** One month (of a quarter) or quarter (of a year) inside the preview: what closing changes in it. */
+export interface SubPeriodFigure {
+  readonly period: string;
+  readonly rows: number;
+  readonly provisionalValue: number;
+  readonly finalValue: number;
+  readonly delta: number;
+}
+
+/** What the period-kind choice says about the company's own figures (`stock/valuation/method-lock` → `periodFacts`). */
+export interface KindFact {
+  readonly current: { readonly period: string; readonly startDate: string; readonly endDate: string };
+  readonly ended: readonly string[];
+  readonly endedTotal: number;
+}
+
+export interface KindFacts {
+  readonly today: string;
+  readonly items: number;
+  readonly provisionalRows: number;
+  readonly provisionalSince: string | null;
+  readonly kinds: Readonly<Record<PeriodKind, KindFact>>;
 }
 
 export interface PeriodBlocker {
@@ -51,6 +83,9 @@ export interface PreviewEntry {
 
 export interface PeriodPreview {
   readonly period: string;
+  readonly periodKind?: PeriodKind;
+  readonly subKind?: 'month' | 'quarter' | null;
+  readonly subPeriods?: readonly SubPeriodFigure[];
   readonly startDate: string;
   readonly endDate: string;
   readonly status: PeriodStatus;
@@ -149,6 +184,11 @@ export interface ItemPanel {
   readonly uomName: string | null;
   readonly isStockItem: boolean;
   readonly hasBatchNo: boolean;
+  readonly hasSerialNo: boolean;
+  readonly nextBatch: string | null;
+  readonly nextSerial: string | null;
+  readonly hasExpiryDate: boolean;
+  readonly shelfLifeInDays: number | null;
   readonly valuationMethod: string | null;
   readonly effectiveMethod: string;
   readonly endOfLife: string | null;
@@ -239,6 +279,17 @@ export const METHOD_KEY: Readonly<Record<string, string>> = {
 export const SUPPORTED_METHODS: readonly string[] = METHOD_ORDER;
 
 /** Stored month `2026-11` as `11/2026`. */
+/** The kind a period label is written as: `YYYY-MM`, `YYYY-Qn` or `YYYY`, and the number it is named by (the month, the quarter or the year). */
+export function periodParts(period: string): {
+  readonly kind: PeriodKind;
+  readonly n: string;
+} {
+  if (/^\d{4}-Q\d$/u.test(period))
+    return { kind: 'quarter', n: period.slice(6) };
+  if (/^\d{4}$/u.test(period)) return { kind: 'year', n: period };
+  return { kind: 'month', n: String(Number(period.slice(5, 7))) };
+}
+
 export function monthText(period: string): string {
   const [year, month] = period.split('-');
   return `${month}/${year}`;

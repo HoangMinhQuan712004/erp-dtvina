@@ -12,6 +12,7 @@ import {
   create,
   send,
   step,
+  enableLegacyMethods,
 } from './accounting-fx-world.js';
 import {
   accountBalance,
@@ -39,6 +40,9 @@ const test = createAppTest({
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
+});
+test.beforeEach(({ app }) => {
+  enableLegacyMethods(app);
 });
 
 let built: Promise<World> | undefined;

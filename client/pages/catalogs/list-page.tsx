@@ -38,7 +38,7 @@ import { RecordLink } from '#components/record-link';
 import { dayText } from '#lib/day-text';
 import { RowActions } from '#components/row-actions';
 import { buildListPath, useListData } from '#hooks/use-list-data';
-import { useHideCode } from '#hooks/use-erp-settings';
+import { hidesCode } from '#hooks/use-erp-settings';
 import { usePageSearch } from '#hooks/use-page-search';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
@@ -212,6 +212,7 @@ function EmptyList({
   const { t } = useTranslation();
   const noun = useCatalogNoun()(config.key);
   const permissions = useCatalogPermissions(config.key);
+  const noSales = useFeatureOff('sales');
   const tone = catalogModule(place.module).tone;
   const retired = useListData<{ data: { items: readonly unknown[] } }>(
     buildListPath(`documents/${config.key}/records`, {
@@ -242,11 +243,21 @@ function EmptyList({
       title={t(`catalogs.${config.key}.emptyTitle`)}
       description={
         permissions.create
-          ? t(`catalogs.${config.key}.emptyText`)
+          ? t(
+              config.key === 'item' && noSales
+                ? 'catalogs.item.emptyTextBuying'
+                : `catalogs.${config.key}.emptyText`,
+            )
           : t('catalogs.common.noCreate', { noun })
       }
     />
   );
+}
+
+/** The words under "Mặt hàng": with Bán hàng off they are what is bought and kept, never what is sold. */
+function itemDescriptionKey(noSales: boolean, noGroups: boolean): string {
+  if (noSales) return noGroups ? 'descriptionBuyingPlain' : 'descriptionBuying';
+  return noGroups ? 'descriptionPlain' : 'description';
 }
 
 function CatalogList({
@@ -262,12 +273,13 @@ function CatalogList({
   const hiddenFields = useHiddenFields(config.key);
   const { t, i18n } = useTranslation();
   const noGroups = useFeatureOff('itemGroup');
+  const noSales = useFeatureOff('sales');
   const links = useCatalogLinks(place.module);
   const search = usePageSearch();
   const permissions = useCatalogPermissions(config.key);
   const actions = useCatalogActions(place);
   // A catalog named by its name has no code to show; a customer or supplier has one only while it is numbered by the series.
-  const hideCode = useHideCode(config);
+  const hideCode = hidesCode(config);
   const tone = catalogModule(place.module).tone;
   // A new object once names arrive, so the chips are drawn again.
   const linked = useLinkSources(config);
@@ -279,7 +291,12 @@ function CatalogList({
   const [ownerRows, setOwnerRows] =
     useState<readonly { id: string; code: string }[]>();
   const { setActive, duplicate, askDelete } = actions;
-  const { update, create, duplicate: copy, delete: remove } = permissions;
+  // A catalog the vouchers fill (Số sê-ri) is read here: no add, edit, copy or delete (`CatalogConfig.readOnly`).
+  const closed = config.readOnly === true;
+  const update = permissions.update && !closed;
+  const create = permissions.create && !closed;
+  const copy = permissions.duplicate && !closed;
+  const remove = permissions.delete && !closed;
   const changeOwner = useDocumentCan(config.key, 'changeOwner').can;
 
   /** The row's menu, the same on the table and on a phone's card; only what the viewer may do. */
@@ -439,6 +456,9 @@ function CatalogList({
         )
           return { fitWidth: 110, minWidth: 96 };
         if (name === 'phone') return { fitWidth: 120, minWidth: 104 };
+        // K57a: "Biến thể theo" holds "Thuộc tính mặt hàng"; "Biến thể của" holds the word "Biến thể" (the parent's code is on the record).
+        if (name === 'variantBasedOn') return { fitWidth: 170, minWidth: 160 };
+        if (name === 'variantOf') return { fitWidth: 110, minWidth: 96 };
         if (field?.type === 'catalog') return { fitWidth: 120, minWidth: 96 };
         if (field?.type === 'choice') return { fitWidth: 100, minWidth: 96 };
         return { fitWidth: 110, minWidth: 96 };
@@ -473,7 +493,12 @@ function CatalogList({
                 ? 'end'
                 : undefined,
           },
-          cell: own.cell ?? (({ row }) => cell(name, row.original)),
+          cell:
+            own.cell ??
+            (name === 'variantOf'
+              ? // The column holds the template's id: a variant says so in words, the parent is named on its own page.
+                ({ row }) => (row.original[name] ? t('k57.variants.isVariant') : null)
+              : ({ row }) => cell(name, row.original)),
         };
       };
       const codeLabel = t('documents.columns.code');
@@ -576,7 +601,7 @@ function CatalogList({
                 },
               ),
             ]),
-        ...(config.hidden ?? []).map((name) => column(name, true)),
+        ...(config.hidden ?? []).map((name) => column(name, true, fitOf(name))),
         {
           ...createdAt,
           cell: ({ row }) => {
@@ -674,6 +699,17 @@ function CatalogList({
                   </span>,
                 ]
               : [];
+          // A money, days or rate figure is grouped like its table column and names itself: a bare "120.000" says nothing.
+          if (
+            config.money?.includes(name) ||
+            config.days?.includes(name) ||
+            config.rates?.includes(name)
+          )
+            return [
+              <span key={name} className='max-w-full truncate tabular-nums'>
+                {`${t(field.title ?? `documents.columns.${name}`)}: ${formatAmount(value, i18n.language)}`}
+              </span>,
+            ];
           const option = field.options?.find((item) => item.value === value);
           const sourceMode = config.sourceFields?.[name];
           return [
@@ -730,7 +766,7 @@ function CatalogList({
           </div>
         );
       },
-    [t, config, recordHref, hideCode],
+    [t, i18n.language, config, recordHref, hideCode],
   );
 
   const filterFields = useCallback<DocumentListView['filterFields']>(
@@ -816,8 +852,8 @@ function CatalogList({
     <PageHeader
       title={t(`catalogs.${config.key}.title`)}
       description={t(
-        noGroups && config.key === 'item'
-          ? 'catalogs.item.descriptionPlain'
+        config.key === 'item'
+          ? `catalogs.item.${itemDescriptionKey(noSales, noGroups)}`
           : `catalogs.${config.key}.description`,
       )}
       icon={config.icon}

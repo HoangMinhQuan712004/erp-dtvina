@@ -1,0 +1,834 @@
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ClipboardList,
+  FileText,
+  Mail,
+  PencilLine,
+  ThumbsDown,
+  Truck,
+  type LucideIcon,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+
+import type { DocMetaItem } from '#components/document-form';
+import type { DocumentTypeDescription } from '#components/document-list';
+import { DRAWER_WIDTH } from '#components/drawer-widths';
+import type { RecordPageContextValue } from '#components/record-page/context';
+import {
+  recordPath,
+  withoutRecordTab,
+  type RecordPageBundle,
+} from '#components/record-page/model';
+import { LedgerTab } from '#components/accounting-document/ledger-tab';
+import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import type { RecordStep } from '#components/record-page/record-page';
+import { StatusBadge } from '#components/status-badge';
+import { Skeleton } from '#components/ui/skeleton';
+import {
+  useSubmitStep,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
+import { announceDataChange } from '#hooks/use-data-changes';
+import { useIsMobile } from '#hooks/use-mobile';
+import { useListData } from '#hooks/use-list-data';
+import { usePageSearch } from '#hooks/use-page-search';
+import { settleSubmission } from '#hooks/use-submissions';
+import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
+import { useVisibleDescription } from '#lib/visible-type';
+
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import {
+  focusFirstInvalid,
+  invalidForm,
+  useFormProblems,
+} from '../../catalogs/errors.js';
+import {
+  changesOf,
+  draftOf,
+  formFields,
+  textOf,
+  type CatalogDraft,
+} from '../../catalogs/form-model.js';
+import {
+  editedCells,
+  numberOf,
+  relatedDocuments,
+} from '../../purchasing/model.js';
+import { useMoney } from '../../purchasing/shared-hooks.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { today } from '../../accounting/invoices/draft.js';
+import { CancelledNotice, UnbilledNotice } from './unbilled-notice.js';
+import { StockLedgerTab } from '../../stock/ledger-tab.js';
+import { useCreateMenuState } from '#lib/create-menu';
+import { SellingChip } from './chips.js';
+import {
+  DELIVERY_KEY,
+  DELIVERY_PATH,
+  FROM_QUOTATION_PARAM,
+  ORDER_KEY,
+  ORDER_PATH,
+  QUOTATION_KEY,
+  QUOTATION_PATH,
+} from './config.js';
+import { goesOver, useCreditStatus } from './credit-status.js';
+import { useSalesDefaults } from './defaults.js';
+import {
+  CloseOrderDialog,
+  LostDialog,
+  UpdateItemsDialog,
+  type CloseLine,
+} from './dialogs.js';
+import { SellingFields } from './fields.js';
+import { SendQuotationDialog } from './send-dialog.js';
+import { deliveryShown, orderShown, quotationShown } from './model.js';
+
+type Kind = 'quotation' | 'order' | 'delivery';
+
+interface Edits {
+  readonly stamp: string;
+  readonly base: CatalogDraft;
+  readonly draft: CatalogDraft;
+}
+
+const SPEC = {
+  quotation: {
+    key: QUOTATION_KEY,
+    path: QUOTATION_PATH,
+    icon: FileText as LucideIcon,
+    prefix: 'quotation',
+  },
+  order: {
+    key: ORDER_KEY,
+    path: ORDER_PATH,
+    icon: ClipboardList as LucideIcon,
+    prefix: 'sales-order',
+  },
+  delivery: {
+    key: DELIVERY_KEY,
+    path: DELIVERY_PATH,
+    icon: Truck as LucideIcon,
+    prefix: 'delivery-note',
+  },
+} as const;
+
+/** Where the related documents open. */
+const PATHS: Readonly<Record<string, string>> = {
+  quotation: QUOTATION_PATH,
+  salesOrder: ORDER_PATH,
+  deliveryNote: DELIVERY_PATH,
+  salesInvoice: '/sales/sales-invoices',
+};
+
+function LinksTab({ bundle }: { readonly bundle: RecordPageBundle }): ReactElement {
+  const { t } = useTranslation();
+  const related = relatedDocuments(bundle);
+  if (!related.length)
+    return (
+      <p className='py-6 text-center text-13 text-muted-foreground'>
+        {t('sales.screens.links.empty')}
+      </p>
+    );
+  return (
+    <dl className='divide-y' data-slot='selling-links'>
+      {related.map((item) => {
+        const path = item.forbidden ? undefined : PATHS[item.type];
+        return (
+          <div
+            key={`${item.type}:${item.id}`}
+            className='flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-13'
+          >
+            <dt className='text-muted-foreground'>
+              {t(item.typeTitle, { defaultValue: item.typeTitle })}
+            </dt>
+            {path && item.id ? (
+              <dd>
+                <Link
+                  to={`${path}/${encodeURIComponent(item.id)}`}
+                  className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+                >
+                  {item.number ?? ''}
+                </Link>
+              </dd>
+            ) : (
+              <dd className='font-medium'>{item.number ?? ''}</dd>
+            )}
+            {item.status ? (
+              <dd className='ml-auto'>
+                <StatusBadge size='sm'>
+                  {t(`docs.statuses.${item.status}`, { defaultValue: item.status })}
+                </StatusBadge>
+              </dd>
+            ) : null}
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+function InfoTab({
+  kind,
+  page,
+  gate,
+  description,
+  edits,
+  onEdit,
+  recordId,
+}: {
+  readonly kind: Kind;
+  readonly page: RecordPageContextValue;
+  readonly gate: SubmitGate;
+  readonly description: DocumentTypeDescription | undefined;
+  readonly edits: Edits | undefined;
+  readonly onEdit: (edits: Edits | undefined) => void;
+  readonly recordId: string;
+}): ReactElement {
+  const phone = useIsMobile();
+  const spec = SPEC[kind];
+  const step = useSubmitStep({
+    type: spec.key,
+    recordId,
+    gate,
+    onChanged: page.reload,
+  });
+  const { t } = useTranslation();
+  const accountingOff = useFeatureOff('accounting');
+  const stockOff = useFeatureOff('stock');
+  const defaults = useSalesDefaults();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const errors = page.errors;
+  const seenRef = useRef(errors);
+  useEffect(() => {
+    const before = seenRef.current;
+    seenRef.current = errors;
+    const fields = Object.keys(errors);
+    if (fields.length && fields.length >= Object.keys(before).length)
+      focusFirstInvalid(rootRef.current);
+  }, [errors]);
+  const record = page.bundle.record;
+  const status = textOf(record.status);
+  const stamp = textOf(record.updatedAt);
+  const stored = description ? draftOf(description, record) : undefined;
+  const kept =
+    description && stored && edits &&
+    (edits.stamp === stamp ||
+      changesOf(description, edits.base, edits.draft) !== undefined)
+      ? edits
+      : undefined;
+  const draft = kept?.draft ?? stored;
+  const credit = useCreditStatus(
+    textOf(record.customer),
+    recordId,
+    kind === 'order' && ['draft', 'review', 'returned'].includes(status),
+  );
+  if (!description || !stored || !draft) return <Skeleton className='h-40 w-full' />;
+  const edit = (next: CatalogDraft): void => {
+    onEdit({ stamp: kept?.stamp ?? stamp, base: kept?.base ?? stored, draft: next });
+    if (Object.keys(page.errors).length) page.replaceErrors({});
+  };
+  const editable =
+    page.editable ||
+    (page.bundle.permissions.updateAfterApproval === true &&
+      (status === 'approved' || status === 'active'));
+  const customerId = textOf(record.customer);
+  const quotationOf = relatedDocuments(page.bundle).find(
+    (item) => item.type === 'quotation' && !item.forbidden && item.id,
+  );
+  const orderOf = relatedDocuments(page.bundle).find(
+    (item) => item.type === 'salesOrder' && !item.forbidden && item.id,
+  );
+  const facts: DocMetaItem[] = [
+    {
+      key: 'customer',
+      label: t('sales.screens.customer'),
+      value: (
+        <Link
+          to={`/sales/customers/${encodeURIComponent(customerId)}`}
+          className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
+        >
+          {textOf(
+            page.bundle.refs?.catalogs?.customer?.[customerId]?.name ??
+              record.customerName ??
+              '',
+          )}
+        </Link>
+      ),
+      strong: true,
+    },
+    {
+      key: 'date',
+      label: t(`sales.screens.${kind}.dateOn`),
+      // A confirmed delivery note carries the hour it left (mock: "Giao lúc 03/12/2026 13:00").
+      value:
+        kind === 'delivery'
+          ? `${dayText(textOf(record.postingDate))}${
+              status !== 'draft' && textOf(record.postingTime)
+                ? ` ${textOf(record.postingTime).slice(0, 5)}`
+                : ''
+            }`
+          : dayText(textOf(record.transactionDate)),
+    },
+    ...(kind === 'quotation' && record.validTill
+      ? [
+          {
+            key: 'validTill',
+            label: t('sales.screens.quotation.validTill'),
+            value: dayText(textOf(record.validTill)),
+          },
+        ]
+      : []),
+    ...(kind === 'order' && record.deliveryDate
+      ? [
+          {
+            key: 'delivery',
+            label: t('sales.screens.order.deliveryDate'),
+            value: dayText(textOf(record.deliveryDate)),
+          },
+        ]
+      : []),
+    // A delivery note's head (phieu-giao-chi-tiet-kt-1440): the order, the customer's own number and the warehouse the goods leave.
+    ...(kind === 'delivery'
+      ? [
+          ...(orderOf
+            ? [
+                {
+                  key: 'order',
+                  label: t('sales.screens.delivery.order'),
+                  value: (
+                    <Link
+                      to={`${ORDER_PATH}/${encodeURIComponent(orderOf.id ?? '')}`}
+                      className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
+                    >
+                      {String(orderOf.number ?? '')}
+                    </Link>
+                  ),
+                },
+              ]
+            : []),
+          ...(record.poNo
+            ? [
+                {
+                  key: 'poNo',
+                  label: t('sales.screens.order.poNo'),
+                  value: textOf(record.poNo),
+                },
+              ]
+            : []),
+          ...(record.setWarehouse
+            ? [
+                {
+                  key: 'warehouse',
+                  label: t('sales.screens.delivery.warehouse'),
+                  value: textOf(
+                    page.bundle.refs?.catalogs?.warehouse?.[textOf(record.setWarehouse)]
+                      ?.name ?? record.setWarehouse,
+                  ),
+                },
+              ]
+            : []),
+        ]
+      : []),
+    // The order's head as in the mock: the quotation it came from, the customer's own number and the delivering warehouse.
+    ...(kind === 'order'
+      ? [
+          ...(quotationOf
+            ? [
+                {
+                  key: 'quotation',
+                  label: t('sales.screens.order.quotation'),
+                  value: (
+                    <Link
+                      to={`${QUOTATION_PATH}/${encodeURIComponent(quotationOf.id ?? '')}`}
+                      className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
+                    >
+                      {String(quotationOf.number ?? '')}
+                    </Link>
+                  ),
+                },
+              ]
+            : []),
+          ...(record.poNo
+            ? [
+                {
+                  key: 'poNo',
+                  label: t('sales.screens.order.poNo'),
+                  value: textOf(record.poNo),
+                },
+              ]
+            : []),
+          ...(record.setWarehouse
+            ? [
+                {
+                  key: 'warehouse',
+                  label: t('sales.screens.order.warehouse'),
+                  value: textOf(
+                    page.bundle.refs?.catalogs?.warehouse?.[textOf(record.setWarehouse)]
+                      ?.name ?? record.setWarehouse,
+                  ),
+                },
+              ]
+            : []),
+        ]
+      : []),
+  ];
+  return (
+    <div ref={rootRef} data-slot={`${spec.prefix}-info-tab`}>
+      <SellingFields
+        kind={kind}
+        description={description}
+        draft={draft}
+        onChange={editable ? edit : undefined}
+        problems={page.errors}
+        refs={page.bundle.refs?.catalogs}
+        idPrefix={spec.prefix}
+        status={status}
+        record={record}
+        facts={facts}
+        companyCurrency={defaults.companyCurrency}
+        roundingMethod={defaults.roundingMethod}
+        credit={credit}
+        note={
+          kind === 'delivery' && status === 'cancelled' && textOf(record.statusChangedAt) ? (
+            <CancelledNotice
+              date={textOf(record.statusChangedAt).slice(0, 10)}
+              stock={!stockOff}
+              type={DELIVERY_KEY}
+              recordId={recordId}
+            />
+          ) : kind === 'delivery' &&
+            ['toBill', 'partlyBilled'].includes(deliveryShown(record)) &&
+            textOf(record.postingDate) ? (
+            <UnbilledNotice date={textOf(record.postingDate)} today={today()} />
+          ) : undefined
+        }
+        {...(kind === 'delivery' && !accountingOff &&
+        description.lines
+          .find((line) => line.key === 'items')
+          ?.fields.some((field) => field.name === 'rate')
+          ? { posted: { type: DELIVERY_KEY, id: recordId, version: page.refreshKey } }
+          : {})}
+        bar={
+          // The bar stands after the first change; a phone keeps it for the one step the head no longer holds.
+          editable &&
+          (kept ||
+            (status === 'draft' &&
+              (editedCells(stored, draft) > 0 ||
+                Object.keys(page.errors).length > 0 ||
+                (phone && step?.canSubmit))))
+            ? {
+                onSave: () => void page.save(),
+                busy: page.saving,
+                edited: editedCells(kept?.base ?? stored, draft),
+                pageSaves: true,
+                send:
+                  phone && step?.canSubmit
+                    ? { label: step.label, disabled: step.busy, onSelect: step.send }
+                    : undefined,
+                onDiscard: () => {
+                  onEdit(undefined);
+                  page.replaceErrors({});
+                },
+              }
+            : undefined
+        }
+      />
+    </div>
+  );
+}
+
+function BundleReport({
+  bundle,
+  onBundle,
+}: {
+  readonly bundle: RecordPageBundle;
+  readonly onBundle: (bundle: RecordPageBundle) => void;
+}): null {
+  useEffect(() => onBundle(bundle), [bundle, onBundle]);
+  return null;
+}
+
+function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string }): ReactElement {
+  const spec = SPEC[kind];
+  const Icon = spec.icon;
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const navigate = useNavigate();
+  const search = usePageSearch();
+  const described = useListData<{ data: DocumentTypeDescription }>(
+    `documents/${spec.key}`,
+  );
+  const description = useVisibleDescription(spec.key, described.data?.data);
+  const listTo = `${spec.path}${withoutRecordTab(search)}`;
+  const problems = useFormProblems(description);
+  const submission = useSubmission();
+  const canOrder = useDocumentCan(ORDER_KEY, 'create').can;
+  const canSubmit = useDocumentCan(spec.key, 'submit').can;
+  const orderingOff = useFeatureOff('salesOrdering');
+  const stockOff = useFeatureOff('stock');
+  const defaults = useSalesDefaults();
+  const uoms = useCatalogRows('uom');
+  const [edits, setEdits] = useState<Edits>();
+  const [bundle, setBundle] = useState<RecordPageBundle>();
+  const [closing, setClosing] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [losing, setLosing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const pageRef = useRef<RecordPageContextValue>(undefined);
+  // "Tạo ▾" of an order: what other modules register (`#lib/create-menu`), the delivery note first.
+  const { createItems: orderCreateItems, dialog: createDialog } = useCreateMenuState(ORDER_KEY, t);
+  const noAccounting = useFeatureOff('accounting');
+  const dirty =
+    description !== undefined &&
+    edits !== undefined &&
+    changesOf(description, edits.base, edits.draft) !== undefined;
+  const money = useMoney(textOf(bundle?.record.currency), defaults.companyCurrency);
+  const credit = useCreditStatus(
+    textOf(bundle?.record.customer),
+    id,
+    kind === 'order' && Boolean(bundle),
+  );
+
+  const save = useCallback(async () => {
+    if (!description || !edits) return;
+    const body = changesOf(description, edits.base, edits.draft);
+    if (!body) return;
+    const path = recordPath(spec.key, id);
+    try {
+      const saved = await submission.run({ path, body }, (key, signal) =>
+        api
+          .request({
+            path,
+            method: 'PATCH',
+            json: body,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!saved) return;
+    } catch (error) {
+      settleSubmission(submission, error);
+      const failed = problems.server(error, edits.draft);
+      throw Object.keys(failed).length ? invalidForm(failed, error) : error;
+    }
+    setEdits({ ...edits, base: edits.draft });
+    announceDataChange({ scopes: [`documents/${spec.key}`] });
+  }, [api, description, edits, id, problems, spec.key, submission]);
+
+  const record = bundle?.record;
+  const status = textOf(record?.status);
+  // Over the limit: the button of the credit controller reads "Vẫn xác nhận", as a choice not recommended.
+  const grand = numberOf(record?.baseGrandTotal);
+  const over =
+    kind === 'order' &&
+    credit?.controller === true &&
+    goesOver(credit, grand * ((100 - numberOf(record?.progressInvoiced)) / 100));
+
+  /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
+  const gate: SubmitGate = {
+    before: (go) => {
+      void (async () => {
+        if (dirty) {
+          try {
+            await save();
+          } catch {
+            toaster.show({ type: 'error', title: t('sales.screens.saveFirstFailed') });
+            return;
+          }
+        }
+        void go();
+      })();
+    },
+    onError: (error) => {
+      const page = pageRef.current;
+      if (!page || !description || !bundle) return false;
+      const draft = edits?.draft ?? draftOf(description, bundle.record);
+      const shown = problems.server(error, draft);
+      if (!Object.keys(shown).length) return false;
+      page.replaceErrors(shown);
+      return true;
+    },
+    ...(over ? { warningLabel: t('sales.screens.order.confirmAnyway') } : {}),
+  };
+
+  const storedLines = (
+    (record?.lines as Record<string, Record<string, unknown>[]> | undefined)?.items ?? []
+  ).map((line): CloseLine => ({
+    key: textOf(line.id),
+    name: textOf(
+      bundle?.refs?.catalogs?.item?.[textOf(line.itemCode)]?.name ?? line.itemName ?? '',
+    ),
+    unit: uoms.name(line.uom),
+    qty: line.qty,
+    deliveredQty: line.deliveredQty,
+    invoicedQty: line.invoicedQty,
+    rate: line.rate,
+  }));
+  const prices = Boolean(
+    description?.lines
+      .find((line) => line.key === 'items')
+      ?.fields.some((field) => field.name === 'rate'),
+  );
+
+  return (
+    <>
+      <DocumentRecordDrawer
+        type={spec.key}
+        recordId={id}
+        width={DRAWER_WIDTH.invoice}
+        propertyColumn
+        saveInHeader={false}
+        // The mock of a cancelled note has no "Sửa đổi" and the menu no "Tạo bản sao": a note is made from its order again.
+        copyable={kind !== 'delivery'}
+        icon={Icon}
+        tone='blue'
+        list={{ label: t(`sales.screens.${kind}.title`), to: listTo }}
+        recordHref={(other) => `${spec.path}/${encodeURIComponent(other)}${search}`}
+        title={(current) => textOf(current.record.number)}
+        badges={(current) => (
+          <>
+            <BundleReport bundle={current} onBundle={setBundle} />
+            <SellingChip
+              kind={kind}
+              shown={
+                kind === 'quotation'
+                  ? quotationShown(current.record)
+                  : kind === 'delivery'
+                    ? deliveryShown(current.record)
+                    : orderShown(current.record)
+              }
+            />
+          </>
+        )}
+        singleStatus={() => true}
+        blocks={['quickActions', 'approval', 'assignments', 'owner', 'attachments']}
+        comments
+        createItems={kind === 'order' ? orderCreateItems : () => []}
+        fieldLabel={(name) => {
+          const field = description
+            ? formFields(description).find((item) => item.name === name)
+            : undefined;
+          return field && !field.common
+            ? t(field.title)
+            : t(`documents.columns.${name}`, { defaultValue: name });
+        }}
+        takeStep={(name) => {
+          if (kind !== 'order' || name !== 'close') return false;
+          setClosing(true);
+          return true;
+        }}
+        menuItems={(current) => {
+          const status = textOf(current.record.status);
+          if (!canSubmit || kind === 'delivery') return [];
+          if (kind === 'order')
+            return ['approved', 'active', 'paused', 'completed'].includes(status)
+              ? [
+                  {
+                    key: 'updateItems',
+                    label: t('sales.screens.order.update.menu'),
+                    icon: PencilLine,
+                    onSelect: () => setUpdating(true),
+                  },
+                ]
+              : [];
+          // "Đánh dấu mất": an open quotation nobody has ordered from.
+          return status === 'approved' && current.record.isLost !== true
+            ? [
+                {
+                  key: 'markLost',
+                  label: t('sales.screens.quotation.lost.menu'),
+                  icon: ThumbsDown,
+                  onSelect: () => setLosing(true),
+                },
+              ]
+            : [];
+        }}
+        tabs={[
+          {
+            value: 'info',
+            label: t('sales.screens.lines'),
+            count:
+              edits?.draft.lines.items?.length ??
+              (bundle ? storedLines.length : undefined),
+            fields: [
+              ...(description ? formFields(description).map((field) => field.name) : []),
+              'lines',
+            ],
+            content: (page) => {
+              pageRef.current = page;
+              return (
+                <InfoTab
+                  kind={kind}
+                  page={page}
+                  gate={gate}
+                  description={description}
+                  edits={edits}
+                  onEdit={setEdits}
+                  recordId={id}
+                />
+              );
+            },
+          },
+          ...(kind === 'delivery'
+            ? [
+                {
+                  value: 'stockLedger',
+                  label: t('stockScreens.ledger.tab'),
+                  content: (page: RecordPageContextValue) =>
+                    textOf(page.bundle.record.status) === 'draft' ? (
+                      <p className='py-6 text-center text-13 text-muted-foreground'>
+                        {t('sales.screens.delivery.ledgerAfter')}
+                      </p>
+                    ) : (
+                      <StockLedgerTab
+                        kind='deliveries'
+                        recordId={id}
+                        status={textOf(page.bundle.record.status)}
+                        version={page.refreshKey}
+                      />
+                    ),
+                },
+                {
+                  value: 'ledger',
+                  label: t('accountingDocument.ledger.tab'),
+                  hidden: noAccounting || !prices,
+                  content: (page: RecordPageContextValue) => (
+                    <LedgerTab
+                      type={DELIVERY_KEY}
+                      recordId={id}
+                      status={textOf(page.bundle.record.status)}
+                      version={page.refreshKey}
+                      dirty={dirty}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          {
+            value: 'links',
+            label: t('sales.screens.links.tab'),
+            count: bundle ? relatedDocuments(bundle).length : undefined,
+            content: (page) => <LinksTab bundle={page.bundle} />,
+          },
+        ]}
+        stateSteps={(page) => {
+          const current = page.bundle.record;
+          const status = textOf(current.status);
+          const steps: RecordStep[] = [];
+          // "Đặt đơn bán": the order is made from what remains of the quotation (the same button as ERPNext's "Create ▸ Sales Order").
+          if (
+            kind === 'quotation' &&
+            canOrder &&
+            !orderingOff &&
+            (status === 'approved' || status === 'active') &&
+            current.isLost !== true
+          )
+            steps.push({
+              key: 'order',
+              label: t('sales.screens.quotation.makeOrder'),
+              icon: ClipboardList,
+              onSelect: () =>
+                void navigate({
+                  pathname: `${ORDER_PATH}/new`,
+                  search: `?${FROM_QUOTATION_PARAM}=${encodeURIComponent(id)}`,
+                }),
+            });
+          // "Gửi khách": an approved quotation, not lost and not expired, goes to the customer by email with its PDF
+          // (docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md, mục 10). Who may submit it may send it, as on the request for quotation.
+          if (
+            kind === 'quotation' &&
+            canSubmit &&
+            ['approved', 'active', 'completed'].includes(status) &&
+            current.isLost !== true &&
+            current.isExpired !== true
+          )
+            steps.push({
+              key: 'send',
+              label: t('sales.screens.quotation.send.button'),
+              icon: Mail,
+              onSelect: () => setSending(true),
+            });
+          return steps;
+        }}
+        submitGate={gate}
+        submitInBarOnPhone
+        stateActionsLast
+        fillActionsOnPhone
+        frame='document'
+        {...(kind === 'delivery' && !noAccounting && prices ? { ledgerType: DELIVERY_KEY } : {})}
+        {...(kind === 'delivery' && status !== 'draft' && status !== 'cancelled' ? { headerPrintLabel: t('sales.screens.delivery.print') } : {})}
+        dirtyCount={description && edits ? editedCells(edits.base, edits.draft) : 0}
+        dirty={dirty}
+        onSave={save}
+        onDiscard={() => setEdits(undefined)}
+        watch={[`documents/${spec.key}`, `documents/${ORDER_KEY}`, `documents/${QUOTATION_KEY}`]}
+      />
+      {createDialog}
+      {closing && bundle ? (
+        <CloseOrderDialog
+          recordId={id}
+          number={textOf(bundle.record.number)}
+          version={bundle.process?.version}
+          lines={storedLines}
+          prices={prices}
+          money={money}
+          stockOff={stockOff}
+          onClose={() => setClosing(false)}
+          onDone={() => setClosing(false)}
+        />
+      ) : null}
+      {updating && bundle && description ? (
+        <UpdateItemsDialog
+          recordId={id}
+          number={textOf(bundle.record.number)}
+          record={bundle.record}
+          description={description}
+          refs={bundle.refs?.catalogs}
+          prices={prices}
+          onClose={() => setUpdating(false)}
+        />
+      ) : null}
+      {sending && bundle ? (
+        <SendQuotationDialog
+          recordId={id}
+          number={textOf(bundle.record.number)}
+          onClose={() => setSending(false)}
+          onDone={() => setSending(false)}
+        />
+      ) : null}
+      {losing && bundle ? (
+        <LostDialog
+          recordId={id}
+          number={textOf(bundle.record.number)}
+          onClose={() => setLosing(false)}
+          onDone={() => setLosing(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function QuotationRecordPage(): ReactElement {
+  const { id = '' } = useParams();
+  return <SellingRecord key={id} kind='quotation' id={id} />;
+}
+
+export function OrderRecordPage(): ReactElement {
+  const { id = '' } = useParams();
+  return <SellingRecord key={id} kind='order' id={id} />;
+}
+
+export function DeliveryRecordPage(): ReactElement {
+  const { id = '' } = useParams();
+  return <SellingRecord key={id} kind='delivery' id={id} />;
+}

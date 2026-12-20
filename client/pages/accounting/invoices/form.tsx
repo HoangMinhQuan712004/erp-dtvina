@@ -36,10 +36,15 @@ import {
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
-import { useBuyingReads } from '#hooks/use-buying-reads';
+import { useBuyingReads, useSellingReads } from '#hooks/use-buying-reads';
 import { useRateDateNote } from '#hooks/use-exchange-rate';
 
 import { useFeatureOff } from '#lib/features';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { QUALITY_KEY } from '../../stock/quality/config.js';
+import { useVoucherQuality } from '../../stock/quality/voucher-hook.js';
+import { QualityBanner, QualityCell } from '../../stock/quality/voucher-quality.js';
+
 import { useIsMobile } from '#hooks/use-mobile';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import {
@@ -161,6 +166,8 @@ export interface InvoiceFormProps {
     };
     readonly busy?: boolean;
     readonly edited: number;
+    /** A saved draft shows the bar after the first change only (a phone's send step or an error keeps it). */
+    readonly afterFirstEdit?: boolean;
     readonly onDiscard?: () => void;
     /** The page already binds Ctrl S (a record page does): the bar only writes the key. */
     readonly pageSaves?: boolean;
@@ -234,7 +241,7 @@ function useColumnWidth(): {
     if (!node) return;
     const measure = (): void => setWidth(node.clientWidth);
     // A measurement of the DOM node, which is what an effect is for: the first read must land before paint.
-    // eslint-disable-next-line @eslint-react/set-state-in-effect
+
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
@@ -364,7 +371,9 @@ export function InvoiceForm({
   const { settings, company } = useInvoiceSettings(kind);
   const booksOff = useFeatureOff('accounting');
   const buyingReads = useBuyingReads();
+  const sellingReads = useSellingReads();
   const viaBuying = kind.key === 'purchase' && buyingReads === 'purchasing';
+  const viaSales = kind.key === 'sales' && sellingReads === 'sales';
   const engine = useInvoiceEngine({ kind, draft, onChange, settings, company });
   const controls = useAccountingControls();
   const values = draft.values;
@@ -395,10 +404,12 @@ export function InvoiceForm({
   const rateDate = useRateDateNote({
     // Nothing is asked until the person's right to the accounting routes is known.
     from:
-      kind.key === 'purchase' && buyingReads === 'pending'
+      (kind.key === 'purchase' && buyingReads === 'pending') ||
+      (kind.key === 'sales' && sellingReads === 'pending')
         ? undefined
         : values.currency,
     buying: viaBuying,
+    selling: viaSales,
     to: COMPANY_CURRENCY,
     date: values.postingDate,
     value: values.conversionRate,
@@ -424,6 +435,9 @@ export function InvoiceForm({
   const itemRows = useMemo(() => draft.lines.items ?? [], [draft.lines.items]);
   const taxRows = draft.lines.taxes ?? [];
   const goods = useInvoiceGoods(purchase ? recordId : undefined);
+  // K57c: the quality inspection of the rows of a purchase invoice that brings goods in (none while the switch is off).
+  const quality = useVoucherQuality('purchaseInvoice', purchase ? recordId : undefined);
+  const mayInspect = useDocumentCan(QUALITY_KEY, 'create').can;
   // The tax row's panel is headed by its tax account, also one just picked on a draft (not in the form's refs yet).
   const taxTitle = useLinkTitles(
     refs,
@@ -614,11 +628,17 @@ export function InvoiceForm({
         header: t('accountingInvoice.doc.columns.qty'),
         // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
         role: 'rate',
-        // The quantity and its unit share the cell. The column is as wide as its unit needs (a usual unit, "[smoke] Cái", on one
-        // line: owner 2026-12-06) and the column is capped at 11.5rem (a track of max-content would take the whole text of a long unit); a longer
-        // unit wraps inside that box and never takes room from the item's name or crosses a column line.
-        // The number box and a unit of at least 5.5rem (a usual unit and the picker arrow), so a unit never breaks inside a word.
-        width: 'minmax(10rem,14rem)',
+        // The number only in a table (owner 2026-12-19, record-layout rule 22b); the unit is the next column. A card has no
+        // columns, so there the unit still follows the number in this cell.
+        width: '6rem',
+      },
+      {
+        key: 'uom',
+        header: t('accountingInvoice.doc.columns.uom'),
+        role: 'text',
+        // A usual unit and the picker arrow on one line; a longer unit wraps inside 9rem, never inside a word.
+        width: 'minmax(5.5rem,9rem)',
+        cardHidden: true,
       },
       {
         key: 'rate',
@@ -648,9 +668,23 @@ export function InvoiceForm({
     itemRows.some((row) => amountOf(row.values.discountPercentage));
   const shownColumns = useMemo<DocLineColumn[]>(() => {
     const extra = goodsColumns(goods, t);
-    const own = discounted
+    const plain = discounted
       ? itemColumns
       : itemColumns.filter((column) => column.key !== 'percent');
+    // K57c: "Kiểm chất lượng" stands right after the item's name.
+    const own: DocLineColumn[] = quality
+      ? [
+          plain[0],
+          {
+            key: 'quality',
+            header: t('stockQuality.voucher.column'),
+            role: 'text',
+            width: '11rem',
+            card: 'full',
+          },
+          ...plain.slice(1),
+        ]
+      : plain;
     if (!extra.length) return own;
     const [first, ...rest] = own;
     // What came and what did not stand after what the invoice says (mock): "Hoá đơn ghi", "Đã nhận", "Chưa về".
@@ -661,14 +695,12 @@ export function InvoiceForm({
       first,
       ...extra.filter((column) => !after.includes(column)),
       ...rest.flatMap((column) =>
-        column.key === 'qty'
-          ? [{ ...column, width: '10rem' }, ...after]
-          : [column],
+        column.key === 'uom' ? [column, ...after] : [column],
       ),
     ];
     nameBilledColumn(columns, extra, t);
     return columns;
-  }, [goods, itemColumns, discounted, t]);
+  }, [goods, itemColumns, discounted, t, quality]);
   const itemHolds = (row: LineDraft, name: string): boolean => {
     const rule = rules.items?.depends?.[name];
     return !rule || kitHolds(rule, row.values, parent);
@@ -704,10 +736,20 @@ export function InvoiceForm({
 
   /** The cells of an item row's panel, typed ones first, as the rules let them show. */
   const itemDetails = (row: LineDraft, index: number): DocDetail[] => {
+    // K57b: where the goods go, the serials and the dates of the batch they make, in a group of their own that stands after the
+    // accounts and tax group; the switches Số sê-ri and Hạn dùng hide the last three while off.
+    const lotNames =
+      values.updateStock === 'true'
+        ? [
+            'warehouse',
+            'batchNo',
+            ...(kind.key === 'purchase'
+              ? ['serialNo', 'manufacturingDate', 'expiryDate']
+              : []),
+          ]
+        : [];
     const typed = [
       ...(discounted ? [] : ['discountPercentage']),
-      // Only goods the invoice takes into stock itself name where they go.
-      ...(values.updateStock === 'true' ? ['warehouse', 'batchNo'] : []),
       'conversionFactor',
       'discountAmount',
       kind.itemAccount,
@@ -718,6 +760,7 @@ export function InvoiceForm({
       ...(kind.key === 'sales' && settings.enableDiscountAccounting
         ? ['discountAccount']
         : []),
+      ...lotNames,
     ].filter((name) => itemHolds(row, name));
     // B20-3: where the card of a purchase row will stand and its category; the card a sale row sells.
     const assetNames = (
@@ -753,10 +796,16 @@ export function InvoiceForm({
     const group = (key: string): string =>
       t(`accountingInvoice.doc.rowGroups.${key}`);
     const found: (DocDetail | null)[] = [
-      kit.detail('items', row, 'description', index),
+      kit.detail('items', row, 'description', index, { wide: true }),
       ...typed.map((name) =>
         kit.detail('items', row, name, index, {
-          group: group('accountsTax'),
+          group: group(
+            lotNames.includes(
+              name,
+            )
+              ? 'lots'
+              : 'accountsTax',
+          ),
         }),
       ),
       ...assetNames.map((name) =>
@@ -788,7 +837,7 @@ export function InvoiceForm({
     try {
       const { data } = await api.request<{ data: Advance[] }>({
         path: booksOff
-          ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
+          ? `${kind.key === 'sales' ? 'sales' : 'purchasing'}/invoices/${encodeURIComponent(recordId)}/advances`
           : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`,
       });
       const taken = new Set(
@@ -1084,6 +1133,41 @@ export function InvoiceForm({
           <DocShortcuts />
         </div>
       )}
+      {purchase ? (
+        <ScanInput
+          rows={itemRows}
+          onRows={(next) =>
+            engine.change({
+              ...draft,
+              lines: { ...draft.lines, items: next },
+            })
+          }
+          fields={{
+            item: 'itemCode',
+            qty: 'qty',
+            uom: 'uom',
+            stockUom: 'stockUom',
+            conversionFactor: 'conversionFactor',
+            barcode: 'barcode',
+            scanned: 'hasItemScanned',
+          }}
+        />
+      ) : null}
+      {quality ? (
+        <QualityBanner
+          quality={quality}
+          names={(index) => itemRows[index]?.values.itemName ?? ''}
+          onDrop={(index) =>
+            engine.change({
+              ...draft,
+              lines: {
+                ...draft.lines,
+                items: itemRows.filter((_, at) => at !== index),
+              },
+            })
+          }
+        />
+      ) : null}
       <DocLines<LineDraft & { readonly id: string }>
         layout={layoutFor(740)}
         mode='edit'
@@ -1121,15 +1205,38 @@ export function InvoiceForm({
           const last = index === itemRows.length - 1;
           const chain = goodsCell(goods, column.key, row.key, language, t);
           if (chain !== undefined) return chain;
+          if (column.key === 'quality')
+            return quality ? (
+              <QualityCell quality={quality} index={index} canCreate={mayInspect} />
+            ) : null;
           if (column.key === 'item')
             // A line whose item is chosen shows its name as text (click to change it); only a new line shows the framed picker
             // (owner 2026-12-05, third review; record-layout.md rule 23).
-            return kit.cell('items', row, 'itemCode', index, {
-              bare: layoutFor(740) === 'table' && Boolean(row.values.itemCode),
-              // Three lines at most in a table: the name of the item is never cut to one line (rule 22, 2026-12-06); the rest is whole in
-              // its tooltip, and the cells of the row start on its first line (rule 30).
-              ...(layoutFor(740) === 'table' ? { clamp: 3 as const } : {}),
-            });
+            return (
+              <span className='flex min-w-0 flex-col'>
+                {kit.cell('items', row, 'itemCode', index, {
+                  bare:
+                    layoutFor(740) === 'table' && Boolean(row.values.itemCode),
+                  // Three lines at most in a table: the name of the item is never cut to one line (rule 22, 2026-12-06); the rest is whole in
+                  // its tooltip, and the cells of the row start on its first line (rule 30).
+                  ...(layoutFor(740) === 'table' ? { clamp: 3 as const } : {}),
+                })}
+                <BarcodeTag code={row.values.barcode} />
+              </span>
+            );
+          if (column.key === 'uom')
+            return (
+              // `break-normal`: a unit never breaks inside a word ("[smo ke] Cái"; coordinator 2026-12-08).
+              <span className='block w-full min-w-0 [&_*]:[overflow-wrap:normal]! [&_*]:break-normal!'>
+                {kit.cell('items', row, 'uom', index, {
+                  bare: true,
+                  // A unit wraps in its box, it is not cut with "…" (rule 22).
+                  clamp: 3,
+                })}
+              </span>
+            );
+          if (column.key === 'qty' && layoutFor(740) === 'table')
+            return kit.cell('items', row, 'qty', index);
           if (column.key === 'qty')
             return (
               <span className='flex w-full min-w-0 items-center gap-1.5'>
@@ -1202,6 +1309,7 @@ export function InvoiceForm({
           goods,
           discounted,
           values.updateStock,
+          quality,
         ]}
         rowDep={rowDep}
       />
@@ -2131,7 +2239,7 @@ export function InvoiceForm({
             path={
               recordId && values.isReturn !== 'true' && values.isPaid !== 'true'
                 ? booksOff
-                  ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
+                  ? `${(kind.key as string) === 'sales' ? 'sales' : 'purchasing'}/invoices/${encodeURIComponent(recordId)}/advances`
                   : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`
                 : ''
             }
@@ -2247,7 +2355,7 @@ export function InvoiceForm({
           ) : (
             <>
               {termsGroup}
-              {accountingGroup}
+              {booksOff ? null : accountingGroup}
               {printGroup}
               {otherGroup}
               {contactGroup}
@@ -2255,37 +2363,42 @@ export function InvoiceForm({
           )
         }
         bar={
-          <DocBar
-            total={{
-              label: t(`accountingInvoice.doc.totalHead.${totals.head}`),
-              value: inCurrency(money(totals.total)),
-              onClick: () =>
-                document
-                  .getElementById('doc-totals')
-                  ?.scrollIntoView({ block: 'center' }),
-            }}
-            summary={
-              <span className='hidden text-sm text-muted-foreground @min-[40rem]/doc:inline'>
-                {t('accountingInvoice.doc.bar.summary', {
-                  count: itemRows.length,
-                })}
-              </span>
-            }
-            edited={save.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusFirst(first);
-            }}
-            onDiscard={save.onDiscard}
-            shortcuts={!save.pageSaves}
-            discardOnPhone={purchase}
-            send={save.send}
-            primary={
-              lock.locked ? { ...save.primary, disabled: true } : save.primary
-            }
-            busy={save.busy}
-          />
+          save.afterFirstEdit &&
+          save.edited === 0 &&
+          errors.length === 0 &&
+          !save.send ? undefined : (
+            <DocBar
+              total={{
+                label: t(`accountingInvoice.doc.totalHead.${totals.head}`),
+                value: inCurrency(money(totals.total)),
+                onClick: () =>
+                  document
+                    .getElementById('doc-totals')
+                    ?.scrollIntoView({ block: 'center' }),
+              }}
+              summary={
+                <span className='hidden text-sm text-muted-foreground @min-[40rem]/doc:inline'>
+                  {t('accountingInvoice.doc.bar.summary', {
+                    count: itemRows.length,
+                  })}
+                </span>
+              }
+              edited={save.edited}
+              errors={errors.length}
+              onNextError={() => {
+                const first = errors[0];
+                if (first) focusFirst(first);
+              }}
+              onDiscard={save.onDiscard}
+              shortcuts={!save.pageSaves}
+              discardOnPhone={purchase}
+              send={save.send}
+              primary={
+                lock.locked ? { ...save.primary, disabled: true } : save.primary
+              }
+              busy={save.busy}
+            />
+          )
         }
       />
     </DocCurrencyProvider>
@@ -2293,6 +2406,8 @@ export function InvoiceForm({
 }
 
 import { focusDocField, type DocDetail } from '#components/document-form';
+import { BarcodeTag } from '#components/barcode-tag';
+import { ScanInput } from '#components/scan-input';
 import { itemDiffShown, plainDiffShown, type LineTable } from './row-rules.js';
 import { holds, type Rule } from '../../catalogs/conditions.js';
 

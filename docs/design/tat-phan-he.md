@@ -25,6 +25,15 @@ Hai cấp:
 Mỗi mục tắt được khai báo ở một danh sách duy nhất trong code, kèm ba thứ: mục đó là gì, nó được dùng ở đâu, tắt thì
 những chỗ đó lùi về đâu. Không khai báo thì không tắt được.
 
+### Mặc định tắt
+
+Một mục có thể khai `startsOff`: tắt cho tới khi quản trị bật, cả ở bản cài mới lẫn bản đang chạy (chủ chốt 18/12/2026). Bảng
+`featureToggles` thêm cột `enabled` (danh sách các mục `startsOff` đã bật); `disabled` giữ nguyên nghĩa cho mọi mục khác. Một
+mục đang đóng khi nó nằm trong trần, trong `disabled`, hoặc là `startsOff` mà không nằm trong `enabled`; sau đó `needs` kéo
+theo như cũ. Không có dòng nào trong bảng thì mọi mục `startsOff` đều tắt. Màn "Phân hệ và tính năng" vẽ mục này như mọi mục
+tắt khác, bật được và tắt lại được. Mỗi migration thêm một mục `startsOff` phải ghi `enabled` cho bản đang dùng nó. Mục đầu
+tiên: `foreignCurrency` (migration `202612220140`).
+
 ## Tắt nghĩa là gì
 
 Phân hệ đã tắt biến mất ở mọi lối vào: menu, flyout, Ctrl+K, trang chủ phân hệ, tìm kiếm trong Cài đặt, bảng phân quyền

@@ -128,8 +128,10 @@ export async function writeDefaultMethod(
 }
 
 /**
- * The method an item is valued by: its own, else the company's, else the one of Stock Settings (`get_valuation_method`, utils.py 524).
- * The choice is made once at setup and locks with the first ledger row (owner decision 18/12/2026), so the day does not matter.
+ * The method an item is valued by: the company's (else the one of Stock Settings), the same for every item (owner order 20/12/2026: the
+ * method is chosen once at setup and no item has an exception). The only item with a method of its own is an older one that already has
+ * stock ledger rows: it keeps that method so the prices already written are not recomputed (migration `202612260200_items_follow_company_method`
+ * cleared every other item's), hence the item's own value is still read first. The day does not matter (owner decision 18/12/2026).
  */
 export function methodOfItem(
   item: { readonly id?: string; readonly valuationMethod: string | null },

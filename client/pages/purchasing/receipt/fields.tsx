@@ -1,4 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
+import { BarcodeTag } from '#components/barcode-tag';
+import { ScanInput } from '#components/scan-input';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useEffect,
@@ -57,8 +59,15 @@ import {
 import { fieldId } from '../../catalogs/noun.js';
 import { useRoleNames, useTitle } from '../../settings/permissions/data.js';
 import { BatchCell } from '../../stock/batch-cell.js';
+import { SerialCell } from '../../stock/trace/serial-cell.js';
+import { useSerialTracked } from '../../stock/use-serial-tracked.js';
 import { useBatchTracked } from '../../stock/use-batch-tracked.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
+import {
+  QualityBanner,
+  QualityCell,
+} from '../../stock/quality/voucher-quality.js';
+import type { VoucherQuality } from '../../stock/quality/voucher-hook.js';
 import { ORDER_PATH, RECEIPT_KEY } from '../config.js';
 import { newLineKey, numberOf, round } from '../model.js';
 import {
@@ -74,6 +83,9 @@ const PHONE_PAIRS =
   '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:[&>[data-doc-field=supplier]]:col-span-2 @max-[30rem]/band:[&>[data-doc-field=postingDate]]:col-span-2';
 
 export interface ReceiptFieldsProps {
+  /** K57c: what the quality inspection says of each row; absent with the switch off or when nothing here is inspected. */
+  readonly quality?: VoucherQuality;
+  readonly canMakeInspection?: boolean;
   readonly description: DocumentTypeDescription;
   readonly draft: CatalogDraft;
   readonly onChange?: (draft: CatalogDraft) => void;
@@ -169,6 +181,8 @@ export function ReceiptFields({
   facts,
   onReturn,
   returned,
+  quality,
+  canMakeInspection = false,
   below,
   charges,
   bar,
@@ -212,6 +226,13 @@ export function ReceiptFields({
   );
   const showBatch =
     batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo));
+  const serialItems = useSerialTracked(
+    items.map((row) => row.values.itemCode ?? ''),
+  );
+  const showSerial =
+    serialItems.size > 0 || items.some((row) => Boolean(row.values.serialNo));
+  const expiryOff = useFeatureOff('batchExpiry');
+  const showDates = showBatch && !expiryOff;
 
   const byName = useMemo(
     () => new Map(description.fields.map((field) => [field.name, field])),
@@ -410,8 +431,14 @@ export function ReceiptFields({
   const itemCell = (row: LineDraft, index: number, id: string): ReactNode => {
     const field = lineField('itemCode');
     if (!live || row.values.purchaseOrderItem || !field)
-      return <span className='break-words'>{itemName(row)}</span>;
+      return (
+        <span className='flex min-w-0 flex-col'>
+          <span className='break-words'>{itemName(row)}</span>
+          <BarcodeTag code={row.values.barcode} />
+        </span>
+      );
     return (
+      <span className='flex min-w-0 flex-col'>
       <DocControl
         docType={RECEIPT_KEY}
         field={field}
@@ -427,6 +454,8 @@ export function ReceiptFields({
         bare
         placeholder={t('purchasingScreens.pickItem')}
       />
+      <BarcodeTag code={row.values.barcode} />
+      </span>
     );
   };
 
@@ -467,6 +496,14 @@ export function ReceiptFields({
     switch (column.key) {
       case 'item':
         return itemCell(row, index, id);
+      case 'quality':
+        return quality ? (
+          <QualityCell
+            quality={quality}
+            index={index}
+            canCreate={canMakeInspection}
+          />
+        ) : null;
       case 'batch': {
         const code = row.values.itemCode ?? '';
         if (!code || !batchItems.has(code))
@@ -492,6 +529,60 @@ export function ReceiptFields({
           />
         );
       }
+      case 'serial': {
+        const code = row.values.itemCode ?? '';
+        if (!code || !serialItems.has(code))
+          return <span className='text-muted-foreground'>-</span>;
+        return (
+          <SerialCell
+            itemCode={code}
+            warehouse={row.values.warehouse || values.setWarehouse || ''}
+            qty={Number(row.values.qty ?? 0)}
+            value={row.values.serialNo ?? ''}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, serialNo: next }))
+            }
+            receives
+            invalid={Boolean(errorOf(index, 'serialNo'))}
+            editable={live}
+          />
+        );
+      }
+      case 'dates': {
+        const code = row.values.itemCode ?? '';
+        if (!code || !batchItems.has(code))
+          return <span className='text-muted-foreground'>-</span>;
+        if (!live)
+          return (
+            <span>
+              {[row.values.manufacturingDate, row.values.expiryDate]
+                .filter(Boolean)
+                .join(' - ')}
+            </span>
+          );
+        return (
+          <span className='flex flex-col gap-1'>
+            <DatePicker
+              id={`${id}-mfg`}
+              label={t('k57b.lots.manufacturing')}
+              placeholder={t('k57b.lots.manufacturing')}
+              value={row.values.manufacturingDate ?? ''}
+              onChange={(next) =>
+                patchRow(row.key, (held) => ({ ...held, manufacturingDate: next }))
+              }
+            />
+            <DatePicker
+              id={`${id}-exp`}
+              label={t('k57b.lots.expiry')}
+              placeholder={t('k57b.lots.expiry')}
+              value={row.values.expiryDate ?? ''}
+              onChange={(next) =>
+                patchRow(row.key, (held) => ({ ...held, expiryDate: next }))
+              }
+            />
+          </span>
+        );
+      }
       case 'uom':
         return live ? (
           <ItemUnitSelect
@@ -509,22 +600,22 @@ export function ReceiptFields({
             className='w-full gap-1 px-2 pointer-coarse:h-11'
           />
         ) : (
-          <span>{unitName(row)}</span>
+          <span className='flex flex-col leading-tight'>
+            <span className='text-muted-foreground'>{unitName(row)}</span>
+            {converted(row) ? (
+              <span className='text-12 text-muted-foreground tabular-nums'>
+                {figure(inStock(row, numberOf(row.values.qty)))}{' '}
+                {stockUnit(row)}
+              </span>
+            ) : null}
+          </span>
         );
       case 'remaining': {
         const left = remainingOf(items, row);
         if (left === undefined) return null;
         return (
           <span className='flex flex-col items-end leading-tight tabular-nums'>
-            <span>
-              {figure(left)}{' '}
-              <span className='text-muted-foreground'>{unitName(row)}</span>
-            </span>
-            {converted(row) ? (
-              <span className='text-12 text-muted-foreground'>
-                {figure(inStock(row, left))} {stockUnit(row)}
-              </span>
-            ) : null}
+            <span>{figure(left)}</span>
           </span>
         );
       }
@@ -534,36 +625,18 @@ export function ReceiptFields({
         return live ? (
           quantity(row, index, 'qty', id, column.header)
         ) : (
-          <span className='flex flex-col items-end leading-tight tabular-nums'>
-            <span className='font-semibold'>
-              {figure(row.values.qty ?? 0)}{' '}
-              <span className='font-normal text-muted-foreground'>
-                {unitName(row)}
-              </span>
-            </span>
-            {converted(row) ? (
-              <span className='text-12 text-muted-foreground'>
-                {figure(inStock(row, numberOf(row.values.qty)))}{' '}
-                {stockUnit(row)}
-              </span>
-            ) : null}
+          <span className='font-semibold tabular-nums'>
+            {figure(row.values.qty ?? 0)}
           </span>
         );
       case 'rejectedQty':
         if (live) return quantity(row, index, 'rejectedQty', id, column.header);
         return numberOf(row.values.rejectedQty) > 0 ? (
-          <span className='flex flex-col items-end leading-tight'>
-            <span className='font-medium text-destructive tabular-nums'>
-              {figure(row.values.rejectedQty ?? 0)} {unitName(row)}
-            </span>
-            <span className='text-12 text-muted-foreground'>
-              {row.values.rejectedReason}
-            </span>
+          <span className='font-medium tabular-nums'>
+            {figure(row.values.rejectedQty ?? 0)}
           </span>
         ) : (
-          <span className='text-muted-foreground'>
-            {t('purchasingScreens.receipt.noReject')}
-          </span>
+          <span className='text-muted-foreground'>—</span>
         );
       case 'reason':
         return live && numberOf(row.values.rejectedQty) > 0 ? (
@@ -606,16 +679,7 @@ export function ReceiptFields({
             />
           );
         return (
-          <span className='flex flex-col items-end leading-tight tabular-nums'>
-            <span>{figure(row.values.rate ?? 0)}</span>
-            {!live ? (
-              <span className='text-12 text-muted-foreground'>
-                {t('purchasingScreens.receipt.perUnit', {
-                  unit: unitName(row),
-                })}
-              </span>
-            ) : null}
-          </span>
+          <span className='tabular-nums'>{figure(row.values.rate ?? 0)}</span>
         );
       case 'amount':
         return (
@@ -650,17 +714,48 @@ export function ReceiptFields({
           },
         ]
       : []),
-    ...(live
+    ...(showDates
       ? [
           {
-            key: 'uom',
-            header: t('purchasingScreens.receipt.unit'),
+            key: 'dates',
+            header: t('k57b.lots.dates'),
             role: 'text' as const,
-            width: '6rem',
-            card: 'pair' as const,
+            width: '9rem',
+            card: 'full' as const,
           },
         ]
       : []),
+    ...(showSerial
+      ? [
+          {
+            key: 'serial',
+            header: t('k57b.serialCell.header'),
+            role: 'text' as const,
+            width: '8rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
+    ...(quality
+      ? [
+          {
+            key: 'quality',
+            header: t('stockQuality.voucher.column'),
+            role: 'text' as const,
+            width: '11rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
+    // Owner 2026-12-19 (record-layout.md 22b): the unit is its own column in the read view too.
+    {
+      key: 'uom',
+      header: t('purchasingScreens.receipt.unit'),
+      role: 'text' as const,
+      // Read view: at least 8rem, and as wide as the longest unit name (rule 22, no cut text): the same minmax(least, max-content) track as the accounting line tables.
+      width: 'minmax(8rem,max-content)',
+      card: 'pair' as const,
+    },
     ...(live && fromOrder
       ? [
           {
@@ -744,48 +839,69 @@ export function ReceiptFields({
       : []),
   ];
 
-  /** A read line on a phone: accepted, price, and what was turned away with its reason (mock, 390). */
+  /** One fact of a read line: label at the start, value at the end of the same line (components.md, "Thẻ dòng"). */
+  const fact = (key: string, label: string, value: ReactNode): ReactNode => (
+    <div
+      key={key}
+      data-doc-cell
+      data-card-role='text'
+      className='flex min-w-0 items-baseline justify-between gap-3'
+    >
+      <span className='shrink-0 text-xs text-muted-foreground'>{label}</span>
+      <span className='min-w-0 text-right text-sm tabular-nums break-words'>
+        {value}
+      </span>
+    </div>
+  );
+
+  /** What a read line says it took in, with its unit (and the stock unit when they differ). */
+  const acceptedText = (row: LineDraft): string =>
+    `${figure(row.values.qty ?? 0)}${unitName(row) ? ` ${unitName(row)}` : ''}${
+      converted(row)
+        ? ` (${figure(inStock(row, numberOf(row.values.qty)))} ${stockUnit(row)})`
+        : ''
+    }`;
+
+  /**
+   * A read line on a phone, as every read card is: the name in bold and the main figure at its end (the Thành tiền with prices,
+   * else what was accepted), then one line per fact, label at the start and value at the end. What was turned away is a
+   * line of its own with its reason; no figure is coloured.
+   */
+  const cardMain = (row: LineDraft): ReactNode =>
+    prices ? figure(row.values.amount ?? 0) : acceptedText(row);
   const cardLines = (row: LineDraft): ReactNode => {
     const unit = unitName(row);
     const rejected = numberOf(row.values.rejectedQty);
-    return (
-      <span className='mt-1 flex flex-col gap-0.5 text-muted-foreground tabular-nums'>
-        <span className='flex flex-wrap items-baseline justify-between gap-x-3'>
-          <span className='text-foreground'>
-            {t('purchasingScreens.receipt.card.accepted', {
-              qty: `${figure(row.values.qty ?? 0)} ${unit}`,
-            })}
-            {converted(row)
-              ? ` (${figure(inStock(row, numberOf(row.values.qty)))} ${stockUnit(row)})`
-              : ''}
-          </span>
-          {prices ? (
-            <span className='ml-auto font-semibold text-foreground'>
-              {figure(row.values.amount ?? 0)}
-            </span>
-          ) : null}
-        </span>
-        <span className='flex flex-wrap items-baseline justify-between gap-x-3'>
-          <span className='text-destructive'>
-            {rejected > 0
-              ? [
-                  t('purchasingScreens.receipt.card.rejected', {
-                    qty: `${figure(rejected)} ${unit}`,
-                  }),
-                  row.values.rejectedReason,
-                ]
-                  .filter(Boolean)
-                  .join(', ')
-              : null}
-          </span>
-          {prices ? (
-            <span className='ml-auto'>
-              {figure(row.values.rate ?? 0)}{' '}
-              {t('purchasingScreens.receipt.perUnit', { unit })}
-            </span>
-          ) : null}
-        </span>
-      </span>
+    const facts = [
+      prices
+        ? fact('accepted', t('purchasingScreens.receipt.accepted'), acceptedText(row))
+        : null,
+      prices
+        ? fact(
+            'rate',
+            t('purchasingScreens.order.rate'),
+            // "1.200.000 / Cái", or the figure alone when the line has no unit.
+            `${figure(row.values.rate ?? 0)}${unit ? ` / ${unit}` : ''}`,
+          )
+        : null,
+      rejected > 0
+        ? fact(
+            'rejected',
+            t('purchasingScreens.receipt.rejected'),
+            `${figure(rejected)}${unit ? ` ${unit}` : ''}`,
+          )
+        : null,
+      rejected > 0 && row.values.rejectedReason
+        ? fact('reason', t('purchasingScreens.receipt.reason'), row.values.rejectedReason)
+        : null,
+    ].filter((node) => node !== null);
+    // An empty fragment, not null: null would give the line the ordinary card (every column as a fact) in place of this one.
+    return facts.length ? (
+      <div data-slot='doc-card-facts' className='grid gap-1.5'>
+        {facts}
+      </div>
+    ) : (
+      <></>
     );
   };
 
@@ -801,7 +917,7 @@ export function ReceiptFields({
         {node}
       </div>
     ) : (
-      <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>
+      <div className='flex min-h-8 w-full items-center justify-end in-data-[card-role]:justify-start pointer-coarse:min-h-11'>
         {node}
       </div>
     );
@@ -1181,6 +1297,26 @@ export function ReceiptFields({
         }))
         .filter((row) => row.qty > 0);
 
+  // Mock ma-vach.html, "Nhận hàng": how many order lines this receipt already covers in full (a draft taken against an order).
+  const linkedLines = items.filter((row) => row.values.purchaseOrderItem);
+  const coveredLines = linkedLines.filter((row) => {
+    const left = remainingOf(items, row);
+    return left !== undefined && numberOf(row.values.qty) >= left - 1e-9;
+  });
+  const covered =
+    live && linkedLines.length ? (
+      <PropertyGroup title={t('k57.receipt.covered.title')}>
+        <ReadRow label={t('k57.receipt.covered.label')}>
+          <span className='tabular-nums'>
+            {t('k57.receipt.covered.value', {
+              done: coveredLines.length,
+              all: linkedLines.length,
+            })}
+          </span>
+        </ReadRow>
+      </PropertyGroup>
+    ) : null;
+
   const totals = !live ? (
     <>
       {prices ? (
@@ -1204,8 +1340,16 @@ export function ReceiptFields({
         <PropertyGroup title={t('purchasingScreens.receipt.held')}>
           {held.map((row) => (
             <ReadRow key={row.key} label={row.name}>
-              <span className='font-medium text-destructive tabular-nums'>
-                {figure(row.qty)} {row.unit}
+              <span className='flex items-baseline gap-2'>
+                <span className='font-medium tabular-nums'>
+                  {figure(row.qty)} {row.unit}
+                </span>
+                <span
+                  data-slot='held-state'
+                  className='text-12 font-medium text-destructive'
+                >
+                  {t('purchasingScreens.receipt.heldState')}
+                </span>
               </span>
             </ReadRow>
           ))}
@@ -1224,7 +1368,9 @@ export function ReceiptFields({
         </PropertyGroup>
       ) : null}
     </>
-  ) : undefined;
+  ) : (
+    covered ?? undefined
+  );
 
   const delivery =
     !live && (values.supplierDeliveryNote || values.deliveredBy) ? (
@@ -1244,6 +1390,55 @@ export function ReceiptFields({
     <>
       <div data-slot='purchase-receipt-lines' className='grid min-w-0 gap-3'>
         {notices}
+        {live ? (
+          <ScanInput
+            rows={items}
+            onRows={setRows}
+            after={(rows, line) => {
+              const row = rows[line - 1];
+              const left = row ? remainingOf(rows, row) : undefined;
+              if (left === undefined) return undefined;
+              const short = round(left - numberOf(row.values.qty));
+              return short > 0
+                ? t('k57.receipt.scanShort', {
+                    count: figure(short),
+                  })
+                : t('k57.receipt.scanEnough');
+            }}
+            fields={{
+              item: 'itemCode',
+              qty: 'qty',
+              uom: 'uom',
+              stockUom: 'stockUom',
+              conversionFactor: 'conversionFactor',
+              warehouse: 'warehouse',
+              batch: 'batchNo',
+              barcode: 'barcode',
+              scanned: 'hasItemScanned',
+            }}
+            warehouse={
+              values.setWarehouse
+                ? {
+                    id: values.setWarehouse,
+                    name: warehouses.name(values.setWarehouse),
+                  }
+                : undefined
+            }
+            onWarehouse={(id) => setValue('setWarehouse', id)}
+          />
+        ) : null}
+        {quality ? (
+          <QualityBanner
+            quality={quality}
+            names={(index) => items[index]?.values.itemName ?? ''}
+            onDrop={
+              live
+                ? (index) =>
+                    setRows(items.filter((_, position) => position !== index))
+                : undefined
+            }
+          />
+        ) : null}
         <DocLines<LineDraft & { readonly id: string }>
           mode={live ? 'edit' : 'view'}
           rows={items.map((row) => ({ ...row, id: row.key }))}
@@ -1275,6 +1470,7 @@ export function ReceiptFields({
           cardBody={(row, index) =>
             live ? editCard(row, index) : cardLines(row)
           }
+          cardMain={(row) => (live ? null : cardMain(row))}
           renderDetails={(row, index) => details(row, index)}
           cellDeps={[
             t,
@@ -1289,6 +1485,7 @@ export function ReceiptFields({
             warehouses.rows,
             uoms.rows,
             values.setWarehouse,
+            quality,
           ]}
           addLabel={
             live && !fromOrder ? t('purchasingScreens.addLine') : undefined

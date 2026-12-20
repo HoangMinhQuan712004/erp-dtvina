@@ -175,7 +175,7 @@ const assetPages = ownedPages(moduleByKey('fixedAssets'));
 describe('a subsystem overview', () => {
   it('draws the flow and what changed last: no reports, no create buttons, no copy of the menu', () => {
     renderPage(<SubsystemHomePage />);
-    expect(hrefs(diagram()!)).toContain('/accounting/asset-capitalizations');
+    expect(hrefs(diagram()!)).toContain('/fixed-assets/asset-capitalizations');
     expect(
       document.querySelector('[data-slot="catalog-home-recent"]'),
     ).toHaveAttribute('data-types', expect.stringContaining('asset,'));

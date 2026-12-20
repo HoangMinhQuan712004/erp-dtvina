@@ -1,16 +1,20 @@
 import {
   CalendarDays,
   CalendarX2,
+  ListChecks,
   Mail,
   PackageOpen,
+  ScanBarcode,
+  SlidersHorizontal,
   Percent,
   Scale,
   Tags,
   Users,
   Wallet,
 } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 
+import { ValueUsage } from '../stock/variants/attribute-usage.js';
 import { ItemUnitName, ItemUnitSelect } from '#components/item-unit-select';
 
 import type { CatalogKey } from './config.js';
@@ -382,6 +386,79 @@ export const ITEM_REORDERS_SPEC: LinesSpec = {
     { fields: ['fromWarehouse'], main: true },
     { fields: ['warehouseGroup'] },
   ],
+};
+
+/** The barcodes of an item (item_barcode.json, K57a): the code printed on the item, its type, and the unit the code stands for. */
+export const ITEM_BARCODES_SPEC: LinesSpec = {
+  tableFrom: 560,
+  quickRemove: true,
+  enterField: 'barcode',
+  // Mock ma-vach.html: a last row "Quét hoặc gõ mã" and the sentence about the check digit beside "Thêm mã vạch".
+  copy: 'k57.barcodeLines',
+  ownCopy: ['add'],
+  blankRow: 'k57.barcodes.blankRow',
+  addHint: 'k57.barcodes.addHint',
+  emptyIcon: ScanBarcode,
+  cells: [
+    { fields: ['barcode'], width: 'minmax(0,1fr)', main: true },
+    { fields: ['barcodeType'], width: '11rem', need: 11, main: true },
+    { fields: ['uom'], width: '12rem', need: 12, main: true },
+  ],
+};
+
+/**
+ * What an item template varies by (the attribute) or a variant's value of each (item_variant_attribute.json, K57a). A variant's rows are
+ * made with it; the server refuses a row the template does not have.
+ */
+export const ITEM_VARIANT_ATTRIBUTES_SPEC: LinesSpec = {
+  tableFrom: 480,
+  quickRemove: true,
+  enterField: 'attributeValue',
+  emptyIcon: SlidersHorizontal,
+  cells: [
+    { fields: ['attribute'], width: 'minmax(0,1fr)', main: true },
+    { fields: ['attributeValue'], width: '14rem', need: 14, main: true },
+  ],
+};
+
+/**
+ * The parameters of an inspection template with the standard of each (quality_inspection_template.json `item_quality_inspection_parameter`,
+ * K57c; mock chat-luong.html `mau`): the parameter, how it is judged (a number between two limits, a formula or a word) and its limits.
+ * The limits and the formula show only for the kind that needs them (`lineRules` of the catalog).
+ */
+export const QUALITY_TEMPLATE_PARAMETERS_SPEC: LinesSpec = {
+  tableFrom: 560,
+  quickRemove: true,
+  enterField: 'minValue',
+  emptyIcon: ListChecks,
+  cells: [
+    { fields: ['specification'], width: 'minmax(11rem,1fr)', need: 11, main: true },
+    { fields: ['numeric'], width: '7.5rem', need: 7.5, main: true },
+    { fields: ['formulaBasedCriteria'], width: '8rem', need: 8, main: true },
+    { fields: ['minValue'], width: '6rem', need: 6, main: true, half: true },
+    { fields: ['maxValue'], width: '6rem', need: 6, main: true, half: true },
+    { fields: ['value'], width: '8rem', need: 8 },
+    { fields: ['acceptanceFormula'], width: '12rem', need: 12 },
+  ],
+};
+
+/** The values of a list attribute with the short form of each (item_attribute_value.json, K57a). */
+export const ITEM_ATTRIBUTE_VALUES_SPEC: LinesSpec = {
+  tableFrom: 480,
+  quickRemove: true,
+  enterField: 'abbr',
+  emptyIcon: SlidersHorizontal,
+  cells: [
+    { fields: ['attributeValue'], width: 'minmax(0,1fr)', main: true },
+    { fields: ['abbr'], width: '10rem', need: 10, main: true },
+  ],
+  // Mock bien-the.html "tt": the variants that carry each value (a value in use is not deleted).
+  tail: {
+    heading: 'k57.attribute.usedBy',
+    width: '8rem',
+    render: (row) => createElement(ValueUsage, { row }),
+  },
+  addHint: 'k57.attribute.addHint',
 };
 
 /** The units an item is also counted in: what one of each is worth in the stock unit (item.json "uoms"). */

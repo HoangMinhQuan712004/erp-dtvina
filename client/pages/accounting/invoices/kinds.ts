@@ -1094,8 +1094,20 @@ export const HEAD_SURFACE = {
     'otherChargesCalculation',
     // The language of the print is the party's, shown read-only (customer.language, supplier.language).
     'language',
+    // The buying list (bảng kê thu mua, `.agents/rules/purchasing-buying-list.md`): the kind, the seller taken on the day, the place and
+    // the two signers are cells of the purchase form when its kind is a list.
+    'purchaseKind',
+    'sellerName',
+    'sellerAddress',
+    'sellerIdNumber',
+    'sellerPhone',
+    'buyingPlace',
+    'buyerName',
+    'signerName',
   ],
   kept: [
+    // The cash-over-5-million warning is the server's, never typed or copied; the buying list's screens read it from the preview.
+    'cashWarning',
     'cashConfirmed',
     'progressReceived',
     'awaitingAdjustment',
@@ -1141,6 +1153,10 @@ export const ITEM_SURFACE = {
   form: [
     'warehouse',
     'batchNo',
+    // K57b: the serial numbers and the dates of the batch a purchase that updates stock makes.
+    'serialNo',
+    'manufacturingDate',
+    'expiryDate',
     'itemCode',
     'itemName',
     'description',
@@ -1195,6 +1211,11 @@ export const ITEM_SURFACE = {
     'distributedDiscountAmount',
   ],
   kept: [
+    // The note a line of a buying list carries: stored with the line, no cell of the invoice form edits it.
+    'lineNote',
+    // K57a: the code the scanner read on the line and the mark that it was scanned (the scan box fills them).
+    'barcode',
+    'hasItemScanned',
     'purchaseOrder',
     'purchaseOrderItem',
     'purchaseReceipt',

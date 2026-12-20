@@ -76,7 +76,7 @@ export function RecordTabStrip({
       scroller.scrollLeft = start - FADE;
     else if (end - scroller.scrollLeft > box.width - FADE)
       scroller.scrollLeft = end - box.width + FADE;
-  }, [value]);
+  }, [value, tabs.length]); // a tab that shows late (permission answer) moves the selected one, so scroll again
   // The fade is a mask on the scroller itself, so it follows the background whatever it is (no painted gradient).
   const mask = `linear-gradient(to right, ${
     fade.left ? 'transparent, #000 48px' : '#000, #000'

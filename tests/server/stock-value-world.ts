@@ -30,6 +30,7 @@ import {
   call,
   connectionOf,
   create,
+  enableLegacyMethods,
   send,
   type Session,
 } from './accounting-fx-world.js';
@@ -40,6 +41,9 @@ export const test = createAppTest({
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
+});
+test.beforeEach(({ app }) => {
+  enableLegacyMethods(app);
 });
 
 export const day = (n: number): string =>

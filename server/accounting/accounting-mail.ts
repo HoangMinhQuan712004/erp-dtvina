@@ -206,7 +206,8 @@ export class AccountingMailer {
 
   /**
    * One email with files to one address, for a notice of another subsystem (a request for quotation to a supplier).
-   * The same `key` sends once, also when two processes ask at the same moment. Call {@link canSend} first.
+   * The same `key` sends once, also when two processes ask at the same moment: the answer is false when it was already sent.
+   * Call {@link canSend} first.
    */
   async sendFiles(
     scenarioId: string,
@@ -216,9 +217,11 @@ export class AccountingMailer {
       readonly to: string;
       readonly subject: string;
       readonly text: string;
+      /** The address an answer goes to (the person who sends), when it is not the mailbox's own. */
+      readonly replyTo?: string;
       readonly attachments: readonly AccountingMailAttachment[];
     },
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await this.deps.notifications()!.send({
         idempotencyKey: `${scenarioId}:${input.key}:${digest(input.to)}`,
@@ -228,12 +231,15 @@ export class AccountingMailer {
             to: input.to,
             subject: input.subject,
             text: input.text,
+            ...(input.replyTo ? { replyTo: input.replyTo } : {}),
             attachments: input.attachments,
           },
         },
       });
+      return true;
     } catch (error) {
       if (!isIdempotencyConflict(error)) throw error;
+      return false;
     }
   }
 

@@ -8,6 +8,7 @@ import { flag, text } from '../accounting/records.js';
 import type { InvoiceLines } from '../accounting/invoice-store.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { APPROVED, invoiceRowsOf } from './capture.js';
+import { spreadOverReceipts } from './order-receipts.js';
 import { countedQty, payableAccount } from './receipt.js';
 import {
   lineField,
@@ -109,6 +110,8 @@ export async function fillGoods(
     set[name] = value;
   };
   const closed = await deps.closed(tx);
+  // An invoice of the order for goods its receipts brought is joined to those receipts (ERPNext spreads it over them).
+  await spreadOverReceipts(tx, header, lines, null, !closed.has('stock'));
   const rows = lines.items;
   for (const row of rows) {
     for (const name of SERVER_ROW) delete row[name];

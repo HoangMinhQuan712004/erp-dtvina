@@ -10,6 +10,7 @@ import type {
   PostingLine,
 } from '../accounting/posting-types.js';
 import { dateText, flag, text } from '../accounting/records.js';
+import { parseSerials } from '../stock/serials.js';
 import { factorOf } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
 import { DocumentError } from '../documents/values.js';
@@ -100,9 +101,32 @@ export async function givesGoodsBack(
   const head = await headOf(tx, originalId);
   if (!head || !flag(head.goodsCaptured) || flag(head.isReturn)) return false;
   if (flag(head.updateStock)) return true;
-  return (await rowsOf(tx, originalId)).some(
-    (row) => text(row.purchaseReceiptItem) || numberOf(row.awaitingQty) > 0,
-  );
+  const rows = await rowsOf(tx, originalId);
+  if (
+    rows.some(
+      (row) => text(row.purchaseReceiptItem) || numberOf(row.awaitingQty) > 0,
+    )
+  )
+    return true;
+  // Goods that arrived after the invoice, all of them: nothing waits any more, but their receipts name the rows.
+  const arrived = rows.length
+    ? await tx.query
+        .selectFrom('purchaseReceiptItems')
+        .innerJoin(
+          'purchaseReceipts',
+          'purchaseReceipts.id',
+          'purchaseReceiptItems.documentId',
+        )
+        .select(['purchaseReceiptItems.id as id'])
+        .where(
+          'purchaseReceiptItems.purchaseInvoiceItem',
+          'in',
+          rows.map((row) => String(row.id)),
+        )
+        .where('purchaseReceipts.status', 'in', APPROVED_STATUSES)
+        .executeTakeFirst<Row>()
+    : undefined;
+  return Boolean(arrived);
 }
 
 export async function returnableInvoiceLines(
@@ -779,7 +803,11 @@ export async function captureReturn(
         voucherDetailNo: String(one.row.id),
         project: text(one.row.project) ?? text(header.project),
         batchNo: one.source.batchNo,
+        serialNos: parseSerials(one.row.serialNo),
       })),
+      // A return to the supplier uses the goods up: a batch past its expiry date is refused (owner's rule 18/12/2026).
+      expired: 'block',
+      serialLineTable: 'purchaseInvoiceItems',
     });
     const knex = await tx.client<Knex>();
     const written: Row[] = await knex(LEDGER_TABLE)

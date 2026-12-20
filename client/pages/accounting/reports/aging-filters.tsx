@@ -35,6 +35,7 @@ import { Input } from '#components/ui/input';
 
 import { foldedCount, parseRanges, type AgingFilters } from './aging-model.js';
 import { PARTY_SOURCE } from './model.js';
+import { pathUnder, useReportsBase } from './reports-base.js';
 import type { AgingPatch } from './use-aging-screen.js';
 
 /** "30, 60, 90, 120" as typed, applied on Enter and when the box is left; a text that is not whole days says so. */
@@ -123,6 +124,9 @@ export function AgingFilterBar({
   readonly onModeChange: (mode: AgingFilters['mode']) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const base = useReportsBase();
+  const sales = base === 'sales';
+  const src = (path: string): string => pathUnder(base, path);
   const receivable = filters.kind === 'receivable';
   const partyType = receivable ? 'customer' : 'supplier';
   const bases = [
@@ -161,7 +165,7 @@ export function AgingFilterBar({
     <ChipPicker
       label={t('accountingReports.filters.costCenters')}
       noun={t('accountingReports.filters.costCenterNoun')}
-      source='accounting/options/costCenter'
+      source={src('accounting/options/costCenter')}
       ids={filters.costCenters}
       onChange={(ids) => onChange({ costCenters: ids })}
       icon={Landmark}
@@ -177,7 +181,9 @@ export function AgingFilterBar({
           ? 'accountingReports.aging.filters.customerGroupNoun'
           : 'accountingReports.aging.filters.supplierGroupNoun',
       )}
-      source={`accounting/options/${receivable ? 'customerGroup' : 'supplierGroup'}`}
+      source={src(
+        `accounting/options/${receivable ? 'customerGroup' : 'supplierGroup'}`,
+      )}
       value={filters.group}
       className='sm:w-full'
       onChange={(next) => onChange({ group: next })}
@@ -189,7 +195,7 @@ export function AgingFilterBar({
     <PickField
       label={t('accountingReports.aging.filters.territory')}
       noun={t('accountingReports.aging.filters.territoryNoun')}
-      source='accounting/options/territory'
+      source={src('accounting/options/territory')}
       value={filters.territory}
       className='sm:w-full'
       onChange={(next) => onChange({ territory: next })}
@@ -201,7 +207,7 @@ export function AgingFilterBar({
     <PickField
       label={t('accountingReports.aging.filters.terms')}
       noun={t('accountingReports.aging.filters.termsNoun')}
-      source='accounting/options/paymentTermsTemplate'
+      source={src('accounting/options/paymentTermsTemplate')}
       value={filters.paymentTermsTemplate}
       className='sm:w-full'
       onChange={(next) => onChange({ paymentTermsTemplate: next })}
@@ -213,7 +219,7 @@ export function AgingFilterBar({
     <PickField
       label={accountLabel}
       noun={t('accountingReports.filters.accountNoun')}
-      source='accounting/options/account'
+      source={src('accounting/options/account')}
       query={{ accountType: receivable ? 'receivable' : 'payable' }}
       value={filters.partyAccount}
       className='sm:w-full'
@@ -279,7 +285,7 @@ export function AgingFilterBar({
               ? 'accountingReports.filters.customerNoun'
               : 'accountingReports.filters.supplierNoun',
           )}
-          source={PARTY_SOURCE[partyType]}
+          source={src(PARTY_SOURCE[partyType])}
           ids={filters.parties}
           onChange={(parties) => onChange({ parties })}
           icon={UsersIcon}
@@ -296,7 +302,7 @@ export function AgingFilterBar({
         <ChipList
           label={t('accountingReports.filters.parties')}
           named
-          source={PARTY_SOURCE[partyType]}
+          source={src(PARTY_SOURCE[partyType])}
           ids={filters.parties}
           onChange={(parties) => onChange({ parties })}
           className='contents'
@@ -358,7 +364,7 @@ export function AgingFilterBar({
         <ChipList
           label={t('accountingReports.filters.costCenters')}
           named
-          source='accounting/options/costCenter'
+          source={src('accounting/options/costCenter')}
           ids={filters.costCenters}
           onChange={(ids) => onChange({ costCenters: ids })}
           className='contents'
@@ -368,7 +374,9 @@ export function AgingFilterBar({
     pickFilter(
       'group',
       groupLabel,
-      `accounting/options/${receivable ? 'customerGroup' : 'supplierGroup'}`,
+      src(
+        `accounting/options/${receivable ? 'customerGroup' : 'supplierGroup'}`,
+      ),
       filters.group,
       group,
       { group: '' },
@@ -378,7 +386,7 @@ export function AgingFilterBar({
           pickFilter(
             'territory',
             t('accountingReports.aging.filters.territory'),
-            'accounting/options/territory',
+            src('accounting/options/territory'),
             filters.territory,
             territory,
             { territory: '' },
@@ -388,7 +396,7 @@ export function AgingFilterBar({
     pickFilter(
       'terms',
       t('accountingReports.aging.filters.terms'),
-      'accounting/options/paymentTermsTemplate',
+      src('accounting/options/paymentTermsTemplate'),
       filters.paymentTermsTemplate,
       terms,
       { paymentTermsTemplate: '' },
@@ -396,7 +404,7 @@ export function AgingFilterBar({
     pickFilter(
       'account',
       accountLabel,
-      'accounting/options/account',
+      src('accounting/options/account'),
       filters.partyAccount,
       account,
       { partyAccount: '' },
@@ -496,6 +504,22 @@ export function AgingFilterBar({
   ];
   const costAt = secondary.findIndex((item) => item.key === 'costCenters');
   secondary.splice(costAt + 1, 0, ...dimensionFilters, ...bookFilters);
+  // Bán hàng's own screen (`/api/sales/…`) has no account, cost centre, dimension or book to filter by.
+  const BOOKS = new Set([
+    'costCenters',
+    'account',
+    'ignoreAccounts',
+    'forRevaluationJournals',
+    'showGlBalance',
+  ]);
+  const shown = sales
+    ? secondary.filter(
+        (item) =>
+          !BOOKS.has(item.key) &&
+          !dimensionFilters.includes(item) &&
+          !bookFilters.includes(item),
+      )
+    : secondary;
   // What is applied counts as a filter only when it is not its first value.
   const filtered =
     foldedCount(filters) > 0 ||
@@ -530,7 +554,7 @@ export function AgingFilterBar({
           ) : null}
         </>
       }
-      filters={secondary}
+      filters={shown}
       options={options}
       filtered={filtered}
       onClear={onClear}

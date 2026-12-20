@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Số sê-ri</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+  </head>
+  <body>
+    <script>
+      // Phần 3: số sê-ri (k5-k6 mục 4). Cờ và chuỗi đặt số trên mặt hàng; chọn hoặc sinh sê-ri trên dòng nhập, dòng xuất (hộp chi
+      // tiết dòng theo line-details.md); danh sách và màn một sê-ri. Công tắc serialNumbers, mặc định tắt. Hôm nay 18/12/2026.
+      const { listBg, drawer, fact, field, pg, pr, sw, draftBar, saveBar, scan, scanOk, scanBad, linePopup, tick, chip, money, qty, I } = K57;
+      const { shell, page } = K;
+
+      // [số, trạng thái, kho, ngày nhập, chứng từ nhập, nhà cung cấp, giá mua]
+      const SER = [
+        ['MX-00121', 'ok', 'Cửa hàng Lê Lợi', '05/10/2026', 'PNH-2026-00021', 'Công ty CP Thiết bị Pha chế Sài Gòn', 18200000],
+        ['MX-00122', 'ok', 'Cửa hàng Lê Lợi', '05/10/2026', 'PNH-2026-00021', 'Công ty CP Thiết bị Pha chế Sài Gòn', 18200000],
+        ['MX-00123', 'slate', 'Kho tổng Thủ Đức', '05/10/2026', 'PNH-2026-00021', 'Công ty CP Thiết bị Pha chế Sài Gòn', 18200000],
+        ['MX-00124', 'ok', 'Kho tổng Thủ Đức', '02/12/2026', 'PNH-2026-00029', 'Công ty CP Thiết bị Pha chế Sài Gòn', 18500000],
+        ['MX-00125', 'ok', 'Kho tổng Thủ Đức', '02/12/2026', 'PNH-2026-00029', 'Công ty CP Thiết bị Pha chế Sài Gòn', 18500000],
+        ['MX-00126', 'ok', 'Kho tổng Thủ Đức', '02/12/2026', 'PNH-2026-00029', 'Công ty CP Thiết bị Pha chế Sài Gòn', 18500000],
+        ['MX-00127', 'ok', 'Kho tổng Thủ Đức', '02/12/2026', 'PNH-2026-00029', 'Công ty CP Thiết bị Pha chế Sài Gòn', 18500000],
+        ['MX-00128', 'ok', 'Kho tổng Thủ Đức', '10/12/2026', 'PNK-2026-00119', '', 18500000],
+        ['MX-00118', 'appr', '', '12/08/2026', 'PNH-2026-00012', 'Công ty CP Thiết bị Pha chế Sài Gòn', 17900000],
+        ['MX-00119', 'appr', '', '12/08/2026', 'PNH-2026-00012', 'Công ty CP Thiết bị Pha chế Sài Gòn', 17900000],
+      ];
+      const ST = { ok: 'Đang có', slate: 'Ngưng hoạt động', appr: 'Đã xuất dùng' };
+
+      // ---------- Mặt hàng ----------
+      function itemDrawer(s) {
+        const on = s !== 'mh-tat';
+        const head = { tile: 'g', icon: 'package', kind: 'Mặt hàng', code: 'Máy xay cà phê F64E', chips: chip('ok', 'Đang dùng'), acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn out hide-n">${I('book-open', 's14')}Xem sổ kho</button>` };
+        const facts = fact('Nhóm hàng', 'Hàng hoá') + fact('Đơn vị tính', 'cái') + fact('Tồn', '7 cái ở 2 kho');
+        const inStock = SER.filter((r) => r[1] === 'ok');
+        const left = on
+          ? `<div class="shead" style="margin-top:0">Số sê-ri đang có <span class="n">${inStock.length}</span><span class="sp"></span><a class="link t13">Mở danh sách số sê-ri ${I('chevron-right', 's14')}</a></div>
+            <div class="tw desk"><table class="tbl"><thead><tr><th>Số sê-ri</th><th>Kho</th><th>Ngày nhập</th><th>Chứng từ nhập</th></tr></thead><tbody>
+            ${inStock.map((r) => `<tr><td class="b5"><a class="link">${r[0]}</a></td><td>${r[2]}</td><td>${r[3]}</td><td><a class="link">${r[4]}</a></td></tr>`).join('')}</tbody></table></div>
+            <div class="phone pcards">${inStock.map((r) => `<div class="pcard"><div class="l1"><a class="link b6" style="flex:1">${r[0]}</a><span class="mut t12">${r[3]}</span></div><div class="t12 mut">${r[2]}</div></div>`).join('')}</div>
+            <div class="pnote" style="margin-top:8px">Sổ kho có 7 cái, khớp 7 số sê-ri đang có. MX-00123 ngưng hoạt động sau phiếu nhập bị huỷ.</div>`
+          : `<div class="shead" style="margin-top:0">Tồn theo kho <span class="n">2 kho</span></div><div class="tw"><table class="tbl"><thead><tr><th>Kho</th><th class="r">Tồn</th><th class="r">Giá trị</th></tr></thead><tbody>
+             <tr><td>Kho tổng Thủ Đức</td><td class="r">5 cái</td><td class="r">92.500.000</td></tr><tr><td>Cửa hàng Lê Lợi</td><td class="r">2 cái</td><td class="r">36.400.000</td></tr></tbody></table></div>`;
+        const serial = on ? pg('Số sê-ri',
+          pr('Có số sê-ri', sw(true, true)) + '<div class="pnote" style="margin-top:-4px">Đã có chứng từ kho nên không tắt được.</div>' +
+          `<div class="pr stack"><span>Chuỗi đặt số sê-ri</span><div class="in">MX-.#####</div><div class="pnote">Số tiếp theo: MX-00129. Để trống thì mỗi lần nhập phải gõ hoặc quét đủ số.</div></div>` +
+          pr('Số ngày bảo hành', '<div class="in r" style="min-width:100px">365</div>') +
+          `<div class="pr stack"><span>Tính giá theo từng sê-ri</span><span class="t13">Không. Giá theo Bình quân sau mỗi lần nhập; sê-ri chỉ để theo dõi.</span><div class="pnote">Chỉ tính theo từng sê-ri khi cách tính giá là Đích danh.</div></div>`) : '';
+        const props = pg('Tồn kho', pr('Tồn', '7 cái') + pr('Giá trị tồn', '128.900.000')) + serial +
+          pg('Kho', `<div class="pr stack"><span>Cách tính giá</span><div class="in lock">${I('lock', 's14')}<span class="v">Bình quân sau mỗi lần nhập</span></div><div class="pnote">Đã có số liệu kho nên không đổi được</div></div>`) +
+          pg('Người', pr('Người tạo', 'Trần Thu Hà'));
+        const tl = on ? [['tt', 'Thông tin'], ['sr', 'Số sê-ri', inStock.length], ['tk', 'Tồn kho', 2], ['sk', 'Sổ kho', 14], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 3]]
+          : [['tt', 'Thông tin'], ['tk', 'Tồn kho', 2], ['sk', 'Sổ kho', 14], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 3]];
+        return drawer({ head, purpose: 'MX-F64E, hàng hoá tính bằng cái', facts, tabsList: tl, tabOn: on ? 'sr' : 'tk', left, props });
+      }
+
+      // ---------- Phiếu kho có dòng sê-ri ----------
+      function entry(kind, s) {
+        const nhap = kind === 'nhap';
+        const L = nhap
+          ? [{ n: 'Máy xay cà phê F64E', u: 'cái', sl: 5, g: 18500000, ser: s === 'nhap-trong' ? 'auto' : 'part' }, { n: 'Siro caramel 700ml', u: 'chai', sl: 12, g: 168000 }]
+          : [{ n: 'Máy xay cà phê F64E', u: 'cái', sl: 2, g: 18500000, ser: s === 'xuat-loi' ? 'part1' : 'full' }, { n: 'Cà phê rang xay Mộc 500g', u: 'gói', sl: 40, g: 215120 }];
+        const serCell = (r) => {
+          if (!r.ser) return '<span class="mut">Không theo sê-ri</span>';
+          if (r.ser === 'auto') return '<span class="mut">Máy sinh 5 số khi xác nhận</span>';
+          if (r.ser === 'part') return '<span class="amb b5">3 trên 5</span>';
+          if (r.ser === 'part1') return '<span class="amb b5">1 trên 2</span>';
+          return '<span class="grn b5">Đủ 2</span>';
+        };
+        const head = { tile: 'a', icon: nhap ? 'arrow-down-to-line' : 'arrow-up-from-line', kind: 'Phiếu kho', code: nhap ? 'PNK-2026-00123' : 'PXK-2026-00045', chips: chip('draft', 'Nháp'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>` };
+        const band = field('Loại phiếu', `<div class="in sel">${nhap ? 'Nhập kho' : 'Xuất dùng nội bộ'}</div>`, { req: true }) +
+          field(nhap ? 'Kho nhập' : 'Kho xuất', '<div class="in sel">Kho tổng Thủ Đức</div>', { req: true }) + field('Ngày hạch toán', '<div class="in sel">18/12/2026</div>', { req: true }) +
+          field('Diễn giải', `<div class="in grow">${nhap ? 'Nhập máy xay đợt 3' : 'Đưa 2 máy xay ra quầy pha chế cửa hàng mới'}</div>`, { wide: true });
+        const sel = s === 'xuat' || s === 'xuat-loi' || s === 'nhap' ? 0 : -1;
+        const desk = `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th>Số sê-ri</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th class="bin"></th></tr></thead><tbody>
+          ${L.map((r, i) => `<tr class="${sel === i ? 'selrow' : ''}"><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${r.n}</td><td>${serCell(r)}</td>
+            <td style="width:150px"><div style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><div class="in r" style="width:72px">${qty(r.sl)}</div><span class="mut" style="width:30px">${r.u}</span></div></td>
+            <td class="r">${money(r.g)}</td><td class="r b6">${money(r.sl * r.g)}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}</tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button></div></div>
+          <div class="phone pcards">${L.map((r, i) => `<div class="pcard ${sel === i ? 'sel' : ''}"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b>${I('chevron-right', 's14')}</div>
+            <div class="l2"><span class="mut">Số sê-ri</span>${serCell(r)}</div><div class="l2"><span class="mut">${money(r.g)} x ${qty(r.sl)} ${r.u}</span><b>${money(r.sl * r.g)}</b></div></div>`).join('')}</div>`;
+        const left = `<div class="shead" style="margin-top:0">Dòng hàng <span class="n">2</span></div>${scan({ wh: 'Kho tổng Thủ Đức' })}${desk}`;
+        const total = L.reduce((a, r) => a + r.sl * r.g, 0);
+        const props = `<div class="summary">${pg('Giá trị', `<div class="pr big"><span>Giá trị ${nhap ? 'nhập' : 'xuất'}</span><span class="num">${money(total)} đ</span></div>`)}</div>` + pg('Người', pr('Người lập', 'Nguyễn Văn Bình'));
+        let pop = '';
+        if (s === 'nhap') {
+          pop = linePopup({ pos: 'Dòng 1 của 2', title: 'Máy xay cà phê F64E', sub: 'MX-F64E, nhập 5 cái vào Kho tổng Thủ Đức', body:
+            `<div class="fl"><label>Số sê-ri <span class="cntt" style="font-weight:400">3 trên 5</span></label>
+              <div class="ta focus">MX-00129<br>MX-00130<br>MX-00131<br><span class="ph">Quét hoặc gõ, mỗi dòng một số</span></div>
+              <div class="hint">Còn thiếu 2 số. Để trống cả ô thì khi xác nhận máy sinh đủ 5 số theo chuỗi MX-.#####, từ MX-00129 đến MX-00133. Không phân biệt chữ hoa, chữ thường.</div></div>
+             <div class="pg"><div class="gt">Thông tin</div>${pr('Chuỗi đặt số của mặt hàng', 'MX-.#####')}${pr('Số tiếp theo', 'MX-00129')}</div>`,
+            foot: '<button class="btn gh">Xoá hết, để máy sinh</button>' });
+        }
+        if (s === 'xuat' || s === 'xuat-loi') {
+          const avail = SER.filter((r) => r[1] === 'ok' && r[2] === 'Kho tổng Thủ Đức');
+          const chosen = s === 'xuat' ? ['MX-00124', 'MX-00125'] : ['MX-00124'];
+          pop = linePopup({ pos: 'Dòng 1 của 2', title: 'Máy xay cà phê F64E', sub: 'Xuất 2 cái từ Kho tổng Thủ Đức', body:
+            `${scan({ value: s === 'xuat-loi' ? 'MX-00121' : '', state: s === 'xuat-loi' ? 'err' : 'focus', hint: 'Enter' })}
+             ${s === 'xuat-loi' ? scanBad('MX-00121 đang ở Cửa hàng Lê Lợi, không xuất được từ Kho tổng Thủ Đức.') : scanOk('Đã chọn MX-00125.')}
+             <div class="pick"><div class="ph2"><span style="flex:1">${avail.length} số đang ở Kho tổng Thủ Đức, nhập sớm trước</span><span class="${chosen.length === 2 ? 'grn' : 'amb'} b5">Đã chọn ${chosen.length} trên 2</span></div>
+              ${avail.map((r) => `<div class="o ${chosen.includes(r[0]) ? 'on' : ''}">${tick(chosen.includes(r[0]))}<span class="m b5">${r[0]}<span class="s">Nhập ${r[3]}, <span class="nw">${r[4]}</span></span></span><span class="r mut">${money(r[6])}</span></div>`).join('')}</div>
+             <div class="pnote">MX-00123 ngưng hoạt động nên không có trong danh sách.</div>`,
+            foot: '<span class="t12 mut">Giá xuất theo Bình quân sau mỗi lần nhập, không theo giá từng số.</span>' });
+        }
+        return drawer({ head, band, above: pg('Giá trị', `<div class="pr big"><span>Giá trị</span><span class="num">${money(total)} đ</span></div>`),
+          tabsList: [['l', 'Dòng hàng', 2], ['sk', 'Sổ kho', 0], ['bt', 'Bút toán', 0], ['lk', 'Liên kết', 0], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 1]], tabOn: 'l', left, props, bar: draftBar('2 dòng hàng') }) + pop;
+      }
+
+      // ---------- Danh sách số sê-ri ----------
+      function listPage(s) {
+        const head = `<div class="ph"><div class="tile g">${I('hash')}</div><h1>Số sê-ri</h1></div>`;
+        if (s === 'ds-rong') return head + `<section class="card" style="max-width:640px;margin:32px auto"><div class="empty"><div class="ic">${I('hash', 's20')}</div><div class="t15 b6">Chưa có số sê-ri nào</div>
+          <div class="t13 mut">Bật "Có số sê-ri" ở mặt hàng, rồi nhập hàng qua phiếu kho, phiếu nhận hàng hoặc hoá đơn mua có nhập kho. Số sê-ri do máy tạo khi phiếu được xác nhận, không lập tay ở đây.</div>
+          <button class="btn out" style="margin-top:4px">${I('package', 's14')}Mở Mặt hàng</button></div></section>`;
+        const counts = { ok: 7, appr: 2, slate: 1 };
+        const desk = `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Số sê-ri</th><th>Mặt hàng</th><th>Trạng thái</th><th>Kho</th><th>Ngày nhập</th><th>Chứng từ nhập</th><th>Nhà cung cấp</th><th class="r">Giá mua</th></tr></thead><tbody>
+          ${SER.map((r) => `<tr><td class="b6 nw">${r[0]}</td><td>Máy xay cà phê F64E</td><td>${chip(r[1], ST[r[1]])}</td><td class="${r[2] ? '' : 'mut'}">${r[2] || 'Không ở kho nào'}</td><td>${r[3]}</td><td><a class="link nw">${r[4]}</a></td><td>${r[5] || '<span class="mut">Nhập không qua mua hàng</span>'}</td><td class="r">${money(r[6])}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${SER.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r[0]}</b>${chip(r[1], ST[r[1]])}</div><div class="l2"><span class="mut">Máy xay cà phê F64E</span><span class="mut">${r[3]}</span></div><div class="t12 mut">${r[2] || 'Không ở kho nào'}</div></div>`).join('')}</div>`;
+        return head + `<nav class="qtabs"><a class="on">Tất cả <span class="mut">10</span></a><a>Đang có <span class="mut">${counts.ok}</span></a><a>Đã xuất dùng <span class="mut">${counts.appr}</span></a><a>Ngưng hoạt động <span class="mut">${counts.slate}</span></a></nav>
+          <div class="tools"><div class="search">${I('search', 's14')}Số sê-ri, mặt hàng</div><button class="btn sec">${I('list-filter', 's14')}Lọc</button><div style="flex:1" class="desk-l"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>${desk}
+          <div class="t12 mut desk-l" style="margin-top:8px">10 số sê-ri của 1 mặt hàng. Không có nút tạo: số sê-ri sinh ra khi phiếu nhập được xác nhận.</div>`;
+      }
+
+      // ---------- Một số sê-ri ----------
+      function oneSerial() {
+        const H = [
+          ['02/12/2026 09:40', 'PNH-2026-00029', 'Phiếu nhận hàng', '', 'Kho tổng Thủ Đức', 'ok', 'Nhập từ Công ty CP Thiết bị Pha chế Sài Gòn'],
+          ['09/12/2026 15:10', 'PCK-2026-00008', 'Chuyển kho', 'Kho tổng Thủ Đức', 'Cửa hàng Thảo Điền', 'ok', 'Trưng bày thử'],
+          ['16/12/2026 10:05', 'PCK-2026-00012', 'Chuyển kho', 'Cửa hàng Thảo Điền', 'Kho tổng Thủ Đức', 'ok', 'Trả về kho sau trưng bày'],
+        ];
+        const head = { tile: 'g', icon: 'hash', kind: 'Số sê-ri', code: 'MX-00125', chips: chip('ok', 'Đang có'), acts: `<button class="ib bd">${I('ellipsis')}</button>` };
+        const facts = fact('Mặt hàng', '<a class="link">Máy xay cà phê F64E</a>') + fact('Đang ở', 'Kho tổng Thủ Đức') + fact('Nhập', '02/12/2026, <a class="link">PNH-2026-00029</a>');
+        const desk = `<div class="tw desk"><table class="tbl"><thead><tr><th>Thời điểm</th><th>Chứng từ</th><th>Từ kho</th><th>Đến kho</th><th>Ghi chú</th></tr></thead><tbody>
+          ${H.map((h) => `<tr><td class="nw">${h[0]}</td><td><a class="link nw">${h[1]}</a><span class="sub">${h[2]}</span></td><td class="${h[3] ? '' : 'mut'}">${h[3] || 'Nhà cung cấp'}</td><td>${h[4]}</td><td>${h[6]}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${H.map((h) => `<div class="pcard"><div class="l1"><a class="link b6" style="flex:1">${h[1]}</a><span class="t12 mut">${h[0].slice(0, 10)}</span></div><div class="t13">${h[3] || 'Nhà cung cấp'} ${I('arrow-right', 's12')} ${h[4]}</div><div class="t12 mut">${h[2]}. ${h[6]}</div></div>`).join('')}</div>
+          <div class="pnote" style="margin-top:8px">Chặng bán cho khách sẽ hiện ở đây khi dùng Bán hàng.</div>`;
+        const props = pg('Giá', pr('Giá mua', '18.500.000') + '<div class="pnote">Giá xuất theo cách tính giá của mặt hàng (Bình quân sau mỗi lần nhập).</div>') +
+          pg('Bảo hành', pr('Số ngày bảo hành', '365')) + pg('Người', pr('Được giao', '<span class="dash">Giao cho</span>'));
+        return drawer({ head, facts, tabsList: [['ls', 'Lịch sử', 3], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 1]], tabOn: 'ls', left: desk, props });
+      }
+
+      page({
+        states: [['mh', 'Mặt hàng có sê-ri'], ['mh-tat', 'Công tắc tắt'], ['nhap', 'Nhập: gõ sê-ri'], ['nhap-trong', 'Nhập: để máy sinh'], ['xuat', 'Xuất: chọn sê-ri'],
+          ['xuat-loi', 'Xuất: sê-ri ở kho khác'], ['ds', 'Danh sách'], ['ds-rong', 'Danh sách rỗng'], ['mot', 'Một số sê-ri']],
+        render: (s) => {
+          if (s.startsWith('mh')) return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: listBg('Mặt hàng', 'package', 'g'), overlay: itemDrawer(s) });
+          if (s.startsWith('nhap')) return shell({ active: 'phieu-kho', crumb: ['Kho', 'Phiếu kho'], body: listBg('Phiếu kho', 'arrow-left-right', 'a'), overlay: entry('nhap', s) });
+          if (s.startsWith('xuat')) return shell({ active: 'phieu-kho', crumb: ['Kho', 'Phiếu kho'], body: listBg('Phiếu kho', 'arrow-left-right', 'a'), overlay: entry('xuat', s) });
+          if (s === 'mot') return shell({ active: 'mat-hang', crumb: ['Kho', 'Số sê-ri'], body: listPage('ds'), overlay: oneSerial() });
+          return shell({ active: 'mat-hang', crumb: ['Kho', 'Số sê-ri'], body: listPage(s) });
+        },
+      });
+    </script>
+  </body>
+</html>

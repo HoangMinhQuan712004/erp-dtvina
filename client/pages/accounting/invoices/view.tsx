@@ -69,6 +69,11 @@ import { invoiceTotals, shownValue } from './totals.js';
 import { goodsCost, IMPORT_HEAD_FIELDS, isImportTaxed } from './import-form.js';
 import { ImportTaxSection, StateTaxGroup } from './import-sections.js';
 import { useFeatureOff } from '#lib/features';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { QUALITY_KEY } from '../../stock/quality/config.js';
+import { useVoucherQuality } from '../../stock/quality/voucher-hook.js';
+import { QualityBanner, QualityCell } from '../../stock/quality/voucher-quality.js';
+
 
 /**
  * An approved or cancelled invoice read on the document frame (docs/design/accounting-ui.md "Làm lại 2"): the meta of a paper
@@ -135,6 +140,11 @@ export function InvoiceView({
   const goods = useInvoiceGoods(
     kind.key === 'purchase' ? String(record.id) : undefined,
   );
+  const quality = useVoucherQuality(
+    'purchaseInvoice',
+    kind.key === 'purchase' ? String(record.id) : undefined,
+  );
+  const mayInspect = useDocumentCan(QUALITY_KEY, 'create').can;
   const sources = usePaySources(
     kind.key === 'purchase' && values.isPaid === 'true',
   );
@@ -466,6 +476,14 @@ export function InvoiceView({
       role: 'quantity',
       width: '6rem',
     },
+    // The unit has its own column (owner 2026-12-19, record-layout rule 22b); a card says it after the number.
+    {
+      key: 'uom',
+      header: t('accountingInvoice.doc.columns.uom'),
+      role: 'text',
+      width: 'minmax(4rem,9rem)',
+      cardHidden: true,
+    },
     {
       key: 'rate',
       header: t('accountingInvoice.doc.columns.rate'),
@@ -498,13 +516,21 @@ export function InvoiceView({
   const arrived = chainColumns.filter(
     (column) => column.key === 'received' || column.key === 'missing',
   );
-  columns.splice(2, 0, ...arrived);
+  columns.splice(3, 0, ...arrived);
   columns.splice(
     1,
     0,
     ...chainColumns.filter((column) => !arrived.includes(column)),
   );
   nameBilledColumn(columns, chainColumns, t);
+  if (quality)
+    columns.splice(1, 0, {
+      key: 'quality',
+      header: t('stockQuality.voucher.column'),
+      role: 'text',
+      width: '11rem',
+      card: 'full',
+    });
   const cellText = (
     table: 'items' | 'taxes' | 'paymentSchedule' | 'advances',
     row: LineDraft,
@@ -589,6 +615,12 @@ export function InvoiceView({
 
   const linesSection = (
     <div data-slot='doc-section' className='grid min-w-0 gap-2'>
+      {quality ? (
+        <QualityBanner
+          quality={quality}
+          names={(index) => itemRows[index]?.values.itemName ?? ''}
+        />
+      ) : null}
       <DocLines<LineDraft & { readonly id: string }>
         mode='view'
         rows={itemRows.map((row) => ({ ...row, id: row.key }))}
@@ -600,7 +632,11 @@ export function InvoiceView({
           cellText('items', row, 'itemName') ||
           cellText('items', row, 'itemCode')
         }
-        renderCell={(row, column, _index, surface) => {
+        renderCell={(row, column, index, surface) => {
+          if (column.key === 'quality')
+            return quality ? (
+              <QualityCell quality={quality} index={index} canCreate={mayInspect} />
+            ) : null;
           const chain = goodsCell(goods, column.key, row.id, language, t);
           // On the row's first line, beside the arrow and the figures written as plain text.
           if (chain !== undefined)
@@ -623,6 +659,9 @@ export function InvoiceView({
                   cellText('items', row, 'itemCode')}
               </span>
             );
+          if (column.key === 'uom') return cellText('items', row, 'uom');
+          if (column.key === 'qty' && surface === 'table')
+            return cellText('items', row, 'qty');
           if (column.key === 'qty')
             return [
               cellText('items', row, 'qty'),
@@ -987,7 +1026,7 @@ export function InvoiceView({
           onDiscardRow={(row) => allow?.discardRow('taxes', row.id)}
           detailsLocked={Boolean(allow) && !allow?.canUpdate}
         />
-        {wise.length ? (
+        {wise.length && !booksOff ? (
           <DocLines<LineDraft & { readonly id: string }>
             mode='view'
             rows={wise.map((row) => ({ ...row, id: row.key }))}
@@ -1165,6 +1204,7 @@ export function InvoiceView({
         <AllowRow
           key={item.key}
           name={item.key}
+          hideEmpty={booksOff}
           label={
             kind.key === 'purchase' && item.key === 'costCenter'
               ? t('purchasingScreens.invoice.side.costCenter')
@@ -1303,7 +1343,7 @@ export function InvoiceView({
       <PropertyGroup
         title={t('accountingInvoice.accountingTitle')}
         empty={
-          (purchase && booksOff) ||
+          booksOff ||
           (!accountingItems.length &&
             !accountingAllow.length &&
             !draft.values.project &&

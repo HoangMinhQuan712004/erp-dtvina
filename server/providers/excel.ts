@@ -1,3 +1,4 @@
+import type { Knex } from 'knex';
 import { booksOff } from '../features/company-access.js';
 import { featuresServiceToken } from '../features/service.js';
 import { withSizedStreams } from '../shared/sized-stream-disk.js';
@@ -30,6 +31,7 @@ import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
 import { NoteService } from '../accounting/notes/note-service.js';
 import { statutoryFor } from '../accounting/financial/statutory.js';
+import { assetReportWorkbook } from '../assets/reports-excel.js';
 import { stockReportWorkbook } from '../stock/reports-excel.js';
 import { payablesWorkbook } from '../purchasing/payables-export.js';
 import { purchaseReportWorkbook } from '../purchasing/buying-reports-export.js';
@@ -187,6 +189,16 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             },
             request.language,
             await booksOff(this.app),
+          ),
+        assetReport: async (request) =>
+          assetReportWorkbook(
+            await container
+              .resolve(databaseManagerToken)
+              .connection()
+              .client<Knex>(),
+            request.report,
+            request.filters,
+            request.language,
           ),
         reports: () =>
           container.has(accountingReportServiceToken) &&

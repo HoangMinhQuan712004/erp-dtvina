@@ -26,7 +26,7 @@ export interface Refusal {
 
 /** The rows of a voucher's stock ledger (or its draft's preview): one read, shared by the tab and its count. */
 export function useStockLedgerRows(
-  kind: 'entries' | 'reconciliations' | 'receipts' | 'landed',
+  kind: 'entries' | 'reconciliations' | 'receipts' | 'landed' | 'deliveries',
   recordId: string,
   status: string,
   version: number,
@@ -44,7 +44,9 @@ export function useStockLedgerRows(
   const base =
     kind === 'receipts'
       ? 'purchasing/receipts'
-      : kind === 'landed'
+      : kind === 'deliveries'
+        ? 'sales/deliveryNotes'
+        : kind === 'landed'
         ? 'purchasing/landedCosts'
         : `stock/${kind}`;
   const path = `${base}/${encodeURIComponent(recordId)}/${status === 'draft' ? 'preview' : 'ledger'}?v=${version}`;
@@ -52,7 +54,7 @@ export function useStockLedgerRows(
     data: { rows: readonly LedgerRow[]; refused?: Refusal };
   }>(path, {
     scopes: [
-      `documents/${kind === 'entries' ? 'stockEntry' : kind === 'receipts' ? 'purchaseReceipt' : kind === 'landed' ? 'landedCostVoucher' : 'stockReconciliation'}`,
+      `documents/${kind === 'entries' ? 'stockEntry' : kind === 'receipts' ? 'purchaseReceipt' : kind === 'deliveries' ? 'deliveryNote' : kind === 'landed' ? 'landedCostVoucher' : 'stockReconciliation'}`,
     ],
     active,
   });

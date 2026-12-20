@@ -2,7 +2,12 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState } from 'react';
 
-import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
+import { useFeatureOff } from '#lib/features';
+
+import {
+  FilterChip,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
 import {
   SelectField,
   SwitchFilter,
@@ -69,7 +74,10 @@ export function writeFinanceBook(
 }
 
 /** The names a screen's `update` must treat as a finance book setting (not as a plain string filter). */
-export const FINANCE_BOOK_NAMES = ['financeBook', 'includeDefaultBookEntries'] as const;
+export const FINANCE_BOOK_NAMES = [
+  'financeBook',
+  'includeDefaultBookEntries',
+] as const;
 
 interface Book {
   readonly id: string;
@@ -80,7 +88,10 @@ interface Book {
 function useBooks(): readonly Book[] {
   const api = useApiClient();
   const [books, setBooks] = useState<readonly Book[]>([]);
+  // The books are Kế toán's: with it off the catalog is closed (404), so nothing is asked.
+  const booksOff = useFeatureOff('accounting');
   useEffect(() => {
+    if (booksOff) return undefined;
     let live = true;
     void api
       .request<{ data: { items: readonly Record<string, unknown>[] } }>({
@@ -99,7 +110,7 @@ function useBooks(): readonly Book[] {
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api, booksOff]);
   return books;
 }
 
@@ -149,28 +160,30 @@ export function useFinanceBookFilters(
     ...(!withDefaultSwitch
       ? []
       : [
-    {
-      key: 'includeDefaultBookEntries',
-      kind: 'switch' as const,
-      label: t('accountingReports.filters.includeDefaultBook'),
-      control: (
-        <SwitchFilter
-          label={t('accountingReports.filters.includeDefaultBook')}
-          checked={filters.includeDefaultBookEntries}
-          onChange={(includeDefaultBookEntries) =>
-            onChange({ includeDefaultBookEntries })
-          }
-        />
-      ),
-      on: Boolean(filters.financeBook) && !filters.includeDefaultBookEntries,
-      chips: (
-        <FilterChip
-          label=''
-          text={t('accountingReports.filters.defaultBookOff')}
-          onRemove={() => onChange({ includeDefaultBookEntries: true })}
-        />
-      ),
-    },
-      ]),
+          {
+            key: 'includeDefaultBookEntries',
+            kind: 'switch' as const,
+            label: t('accountingReports.filters.includeDefaultBook'),
+            control: (
+              <SwitchFilter
+                label={t('accountingReports.filters.includeDefaultBook')}
+                checked={filters.includeDefaultBookEntries}
+                onChange={(includeDefaultBookEntries) =>
+                  onChange({ includeDefaultBookEntries })
+                }
+              />
+            ),
+            on:
+              Boolean(filters.financeBook) &&
+              !filters.includeDefaultBookEntries,
+            chips: (
+              <FilterChip
+                label=''
+                text={t('accountingReports.filters.defaultBookOff')}
+                onRemove={() => onChange({ includeDefaultBookEntries: true })}
+              />
+            ),
+          },
+        ]),
   ];
 }

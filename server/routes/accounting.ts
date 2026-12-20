@@ -130,6 +130,8 @@ const CompanyInput = z
     defaultFinanceBook: account,
     // K2u-b: the stock accounts and warehouses of the company (Thiết lập kho); the inventory method is chosen once at setup: it saves until the stock ledger has a row, then 400 ACCOUNTING_STOCK_METHOD_LOCKED.
     inventoryAccountingMethod: z.enum(['perpetual', 'periodic']),
+    // Loại công ty, đợt 3: the period the average price is closed over; chosen once, 400 ACCOUNTING_STOCK_PERIOD_KIND_LOCKED after the first close.
+    valuationPeriodKind: z.enum(['month', 'quarter', 'year']),
     defaultInventoryAccount: account,
     stockAdjustmentAccount: account,
     enableItemWiseInventoryAccount: z.boolean(),

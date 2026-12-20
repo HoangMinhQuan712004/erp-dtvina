@@ -155,7 +155,7 @@ test('the card needs maintenance, a team and a maintenance with two tasks are ma
   if (flagBefore) await send(page, 'patch', `documents/asset/records/${cardId}`, { values: { maintenanceRequired: false } });
 
   // 1: the switch on the approved card
-  await page.goto(`${applicationUrl}/accounting/assets/${cardId}`, { waitUntil: 'networkidle' });
+  await page.goto(`${applicationUrl}/fixed-assets/assets/${cardId}`, { waitUntil: 'networkidle' });
   const menu = page.locator('[data-action="asset-actions"]');
   await expect(menu).toBeVisible();
   await tap(menu);
@@ -228,7 +228,7 @@ test('the card needs maintenance, a team and a maintenance with two tasks are ma
   logIds.push(...logs.map((log) => log.id as string));
 
   // the record page of the maintenance, with its tasks
-  await page.goto(`${applicationUrl}/accounting/asset-maintenances/${maintenanceId}`, { waitUntil: 'networkidle' });
+  await page.goto(`${applicationUrl}/fixed-assets/asset-maintenances/${maintenanceId}`, { waitUntil: 'networkidle' });
   await expect(page.getByText('[e2e] Tra dầu').first()).toBeVisible();
   await expect(page.getByText('[e2e] Hiệu chuẩn').first()).toBeVisible();
   await shot(page, 'baotri-ban-ghi');
@@ -240,7 +240,7 @@ test('the card needs maintenance, a team and a maintenance with two tasks are ma
   await page.keyboard.press('Escape');
 
   // the team's page
-  await page.goto(`${applicationUrl}/accounting/maintenance-teams/${teamId}`, { waitUntil: 'networkidle' });
+  await page.goto(`${applicationUrl}/fixed-assets/maintenance-teams/${teamId}`, { waitUntil: 'networkidle' });
   await expect(page.getByText(TEAM_NAME).first()).toBeVisible();
   await shot(page, 'baotri-doi');
 
@@ -262,7 +262,7 @@ test('a log is completed and approved in the screen; the task moves; the actions
   const log = logs.find((item) => item.taskName === '[e2e] Tra dầu')!;
 
   // the list
-  await page.goto(`${applicationUrl}/accounting/maintenance-logs`, { waitUntil: 'networkidle' });
+  await page.goto(`${applicationUrl}/fixed-assets/maintenance-logs`, { waitUntil: 'networkidle' });
   await expect(page.getByText('[e2e] Tra dầu').first()).toBeVisible();
   await shot(page, 'baotri-nhat-ky-danh-sach');
 
@@ -271,7 +271,7 @@ test('a log is completed and approved in the screen; the task moves; the actions
   expect(refused.status).toBeGreaterThanOrEqual(400);
 
   // the log's page: the status Completed and today's date, saved, then approved
-  await page.goto(`${applicationUrl}/accounting/maintenance-logs/${log.id}`, { waitUntil: 'networkidle' });
+  await page.goto(`${applicationUrl}/fixed-assets/maintenance-logs/${log.id}`, { waitUntil: 'networkidle' });
   await shot(page, 'baotri-nhat-ky-nhap');
   const status = page.getByRole('combobox', { name: /Trạng thái bảo trì/u });
   await tap(status);

@@ -130,6 +130,8 @@ export function createAssetRepairType(
         default: 'pending',
         filterable: true,
       }),
+      // Who repaired it (the owner's list, tai-san-khong-ke-toan.md 4.3); ERPNext has no such field.
+      repairedBy: rf('repairedBy', { type: 'string', maxLength: 64, ref: 'user' }),
       description: rf('description', { type: 'text' }),
       actionsPerformed: rf('actionsPerformed', { type: 'text' }),
       downtime: rf('downtime', { type: 'decimal', digits: MONEY }),

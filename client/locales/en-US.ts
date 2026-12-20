@@ -1,15 +1,23 @@
+import { manufacturingEn } from './manufacturing/en-US.js';
+import { mergeLocale } from './manufacturing/merge.js';
 import permissionAdmin from './permission-admin/en-US.js';
 import permissionMatrix from './permission-matrix/en-US.js';
 import luongDuyet from './luong-duyet/en-US.js';
 import luotChay from './luot-chay/en-US.js';
 import orgChart from './org-chart/en-US.js';
 import homeSetupWords from './home-setup/en-US.js';
+import { companySetup } from './company-type/en-US.js';
 import homeDashboardWords from './home-daily/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as stockCore from './stock-core/en-US.js';
+import * as stockK57a from './stock-k57a/en-US.js';
+import * as stockK57b from './stock-k57b/en-US.js';
+import * as stockK57c from './stock-k57c/en-US.js';
 import { features } from './features/en-US.js';
 import { purchasing } from './purchasing/en-US.js';
+import { sales, invoiceFields as salesInvoiceFields, invoiceOptions as salesInvoiceOptions } from './sales/en-US.js';
+import { assetsOwn } from './assets-own/en-US.js';
 import * as purchasingDocuments from './purchasing-documents/en-US.js';
 import * as purchasingInvoices from './purchasing-invoices/en-US.js';
 import { stockUi } from './stock-ui/en-US.js';
@@ -104,6 +112,8 @@ import systemEnUS from './system/en-US.js';
 const enUS = {
   features,
   purchasing,
+  sales,
+  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, maintenanceGroup: assetsOwn.maintenanceGroup },
   purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
@@ -621,7 +631,10 @@ const enUS = {
         settingsUpdate: 'Change Excel settings',
       },
       jobs: { retry: 'Retry a failed background job' },
-      features: { update: 'Change modules and features' },
+      features: {
+        update: 'Change modules and features',
+        companyTypeUpdate: 'Change the company type',
+      },
       accounting: {
         autoEmailReportCreate: 'Create an automatic e-mail report',
         autoEmailReportDelete: 'Delete an automatic e-mail report',
@@ -739,6 +752,7 @@ const enUS = {
         view: 'View',
         cancel: 'Cancel',
         changeOwner: 'Change owner',
+        emailSent: 'Send email',
         create: 'Create',
         update: 'Update',
         delete: 'Delete',
@@ -928,7 +942,7 @@ const enUS = {
   accountingPayment: accountingPayment.messages,
   catalogForm: {
     ...catalogForm.messages,
-    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups },
+    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups, ...stockK57a.formGroups, ...stockK57b.formGroups },
     image: catalogMasters.formImage,
   },
   accountingJournal: accountingJournal.messages,
@@ -989,6 +1003,21 @@ const enUS = {
       irreversible: 'It cannot be edited once submitted',
       action: 'Submit',
       warnings: 'Cautions, they do not block submitting',
+    },
+    // Purchase invoice: the same words as the purchase order and the receipt (the button, the question and the notice).
+    confirmPurchase: {
+      eyebrow: 'Confirm',
+      title: 'Confirm {{number}}?',
+      irreversible: 'It cannot be edited once confirmed',
+      action: 'Confirm',
+      warnings: 'Cautions, they do not block confirming',
+    },
+    sendPurchase: {
+      eyebrow: 'Send for approval',
+      title: 'Send {{number}} for approval?',
+      irreversible: 'It cannot be edited while it waits for approval',
+      action: 'Send for approval',
+      warnings: 'Cautions, they do not block sending',
     },
     posting: {
       pending: 'Posting',
@@ -1076,8 +1105,14 @@ const enUS = {
   numberingRedo,
   numberingV2,
   printRedo,
+  k57: stockK57a.k57,
+  k57b: stockK57b.k57b,
+  stockQuality: stockK57c.stockQuality,
   catalogs: {
     ...stockCore.unitCatalogs,
+    ...stockK57a.catalogs,
+    ...stockK57b.catalogs,
+    ...stockK57c.catalogs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1185,6 +1220,12 @@ const enUS = {
       newTitle: 'New item',
       emptyTitle: 'No items yet',
       emptyText: 'Add an item to put it on a price list.',
+      // With Bán hàng off: what is bought and kept, nothing about selling.
+      descriptionBuying:
+        'Goods and services you buy; each item has one group and one unit.',
+      descriptionBuyingPlain:
+        'The goods and services you buy, each with one unit of measure.',
+      emptyTextBuying: 'Add an item to use it on purchase orders.',
       imageSet: 'The picture is the newest image among the attached files.',
       imageNone:
         'No picture yet. Add an image in the Attachments block to use it as the picture.',
@@ -1353,13 +1394,15 @@ const enUS = {
         'Load a chart of accounts to get the VAT templates, or add one.',
     },
     common: {
+      ...stockK57a.common,
+      ...stockK57b.common,
+      ...stockK57c.common,
       pickDate: 'Pick a day',
       ownerShort: 'Owner',
       inactive: 'Retired',
       active: 'In use',
       unset: 'Not set',
-      codeHint: 'Numbered by the {{noun}} pattern.',
-      codeTyped: 'Type the item code; it cannot repeat another.',
+      codeHint: 'Leave empty to take the next {{noun}} number.',
       codeLocked: 'A code cannot change once given.',
       codePlaceholder: 'Leave empty to number it',
       currency: 'VND',
@@ -1687,6 +1730,9 @@ const enUS = {
       priceListsCount: '{{count}} price lists',
     },
     types: {
+      ...stockK57a.types,
+      ...stockK57b.types,
+      ...stockK57c.types,
       accountingPeriod: accountingPeriod.catalogType,
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
@@ -1723,6 +1769,9 @@ const enUS = {
       itemTaxTemplate: 'Item tax template',
     },
     fields: {
+      ...stockK57a.fields,
+      ...stockK57b.fields,
+      ...stockK57c.fields,
       ...purchasingDocuments.catalogFields,
       ...accountingPeriod.catalogFields,
       ...stockCore.catalogFields,
@@ -1801,6 +1850,7 @@ const enUS = {
       account: 'Receivable or payable account',
       advanceAccount: 'Advance account',
       overdueBillingThreshold: 'Overdue limit',
+      bypassCreditLimitCheck: 'Skip the limit check at the order',
       buying: 'Used for buying',
       selling: 'Used for selling',
       supplierType: 'Supplier type',
@@ -1873,6 +1923,8 @@ const enUS = {
       minimumNetRate: 'Minimum net rate',
     },
     lines: {
+      ...stockK57a.lines,
+      ...stockK57c.lines,
       uoms: 'Unit conversions',
       ...purchasingDocuments.catalogLines,
       ...accountingPeriod.catalogLines,
@@ -1893,6 +1945,8 @@ const enUS = {
       itemGroupTaxes: 'Item group taxes',
     },
     options: {
+      ...stockK57a.options,
+      ...stockK57b.options,
       ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
@@ -1900,6 +1954,11 @@ const enUS = {
       ...accountingNotes.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
+      // Two catalogs name a state `status`: the projects' words and the serial numbers' (K57b).
+      status: {
+        ...accountingDimension.catalogOptions.status,
+        ...stockK57b.options.status,
+      },
       statementBasis: {
         goingConcern: 'Going concern',
         notGoingConcern: 'Not a going concern',
@@ -2355,7 +2414,12 @@ const enUS = {
         'You are not allowed to unreconcile.',
       ...accountingControls.errors,
       ...stockCore.errors,
+      ...stockK57a.errors,
+      ...stockK57b.errors,
+      ...stockK57c.errors,
       ...purchasing.errors,
+      ...sales.errors,
+      ...assetsOwn.errors,
       ...purchasingDocuments.errors,
       ...purchasingInvoices.errors,
       ...accountingPeriod.errors,
@@ -3660,6 +3724,7 @@ const enUS = {
         itemRow: 'Item row',
         itemTaxRate: 'Item tax rate',
         itemTaxTemplate: 'Item tax template',
+        itemAttribute: 'Item attribute',
         marginRateOrAmount: 'Margin rate or amount',
         marginType: 'Margin type',
         modeOfPayment: 'Mode of payment',
@@ -3696,6 +3761,7 @@ const enUS = {
         returnAgainst: 'Return against',
         ...accountingB14.invoiceFields,
         ...catalogMasters.invoiceFields,
+        ...salesInvoiceFields,
         ...purchasingInvoices.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
@@ -3735,6 +3801,7 @@ const enUS = {
       },
       options: {
         ...purchasingInvoices.invoiceOptions,
+        ...salesInvoiceOptions,
         applyDiscountOn: {
           grandTotal: 'Grand total',
           netTotal: 'Net total',
@@ -5912,6 +5979,7 @@ const enUS = {
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
   homeSetup: homeSetupWords,
+  companySetup,
   homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
@@ -6755,6 +6823,8 @@ const enUS = {
       changedHidden: 'changed {{field}}',
       moved: 'moved the status from {{from}} to {{to}}',
       ownerChanged: 'changed the owner from {{from}} to {{to}}',
+      emailSent: 'sent the {{what}} to {{to}}',
+      emailWhat: { quotation: 'quotation', requestForQuotation: 'request for quotation' },
       invoiceHold: 'held the invoice from payment',
       invoiceHoldUntil: 'held the invoice from payment until {{date}}',
       invoiceHoldReason: 'held the invoice from payment, reason: {{reason}}',
@@ -7428,4 +7498,5 @@ const enUS = {
  */
 export type AppResource = LocaleResource<typeof enUS>;
 
-export default rebrand(enUS);
+// Sản xuất: its words are merged in at the paths they name (`./manufacturing/merge.ts`).
+export default rebrand(mergeLocale(enUS, manufacturingEn));

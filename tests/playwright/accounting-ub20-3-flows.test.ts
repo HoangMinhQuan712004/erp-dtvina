@@ -298,7 +298,7 @@ async function openActions(page: Page, action: string, touch: boolean) {
 }
 
 async function scheduleText(page: Page, id: string): Promise<string> {
-  await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+  await page.goto(`${applicationUrl}/fixed-assets/assets/${id}`, {
     waitUntil: 'networkidle',
   });
   await page
@@ -328,7 +328,7 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     const scheduleBefore = await scheduleText(page, id);
 
     // 1: a value adjustment from the card's menu
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/assets/${id}`, {
       waitUntil: 'networkidle',
     });
     await openActions(page, 'asset-adjust', false);
@@ -373,7 +373,7 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
 
     // 2: cancel it
     await page.goto(
-      `${applicationUrl}/accounting/asset-value-adjustments/${adjustmentId}`,
+      `${applicationUrl}/fixed-assets/asset-value-adjustments/${adjustmentId}`,
       { waitUntil: 'networkidle' },
     );
     await cancelInUi(page);
@@ -385,7 +385,7 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     await page.screenshot({ path: `${SHOTS}/flow-2-cancelled.png` });
 
     // 3: a pending repair
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/assets/${id}`, {
       waitUntil: 'networkidle',
     });
     await openActions(page, 'asset-repair', false);
@@ -399,7 +399,7 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     made.push({ type: 'assetRepair', id: repairId });
     await page.waitForLoadState('networkidle');
     expect((await cardNow(page, id)).assetStatus).toBe('outOfOrder');
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/assets/${id}`, {
       waitUntil: 'networkidle',
     });
     await expect(
@@ -408,7 +408,7 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     await page.screenshot({ path: `${SHOTS}/flow-3-out-of-order.png` });
 
     // 4: completed, with a purchase invoice, added to the asset cost, approved
-    await page.goto(`${applicationUrl}/accounting/asset-repairs/${repairId}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/asset-repairs/${repairId}`, {
       waitUntil: 'networkidle',
     });
     await page.getByText('Hoàn thành', { exact: true }).first().click();
@@ -479,7 +479,7 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     await page.screenshot({ path: `${SHOTS}/flow-4-approved.png` });
 
     // 5: cancel it
-    await page.goto(`${applicationUrl}/accounting/asset-repairs/${repairId}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/asset-repairs/${repairId}`, {
       waitUntil: 'networkidle',
     });
     await cancelInUi(page);
@@ -500,7 +500,7 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
       page,
       'documents/asset/options/location?search=',
     )) as unknown as Row[];
-    await page.goto(`${applicationUrl}/accounting/assets/new`, {
+    await page.goto(`${applicationUrl}/fixed-assets/assets/new`, {
       waitUntil: 'networkidle',
     });
     await page.getByRole('combobox', { name: /Mặt hàng/ }).click();
@@ -596,14 +596,14 @@ test('a card is adjusted, repaired and capitalised, each approved and cancelled 
     expect(Number(consumed.valueAfterDepreciation)).toBeLessThanOrEqual(
       Number(before.valueAfterDepreciation),
     );
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/assets/${id}`, {
       waitUntil: 'networkidle',
     });
     await page.screenshot({ path: `${SHOTS}/flow-6-consumed-card.png` });
 
     // 7: cancel it
     await page.goto(
-      `${applicationUrl}/accounting/asset-capitalizations/${capitalizationId}`,
+      `${applicationUrl}/fixed-assets/asset-capitalizations/${capitalizationId}`,
       { waitUntil: 'networkidle' },
     );
     await cancelInUi(page);
@@ -654,7 +654,7 @@ test('the adjustment and the repair are typed by touch (390)', async ({
     const current = Number(before.valueAfterDepreciation);
 
     // 1 by touch
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/assets/${id}`, {
       waitUntil: 'networkidle',
     });
     await openActions(page, 'asset-adjust', true);
@@ -699,7 +699,7 @@ test('the adjustment and the repair are typed by touch (390)', async ({
     }).toPass({ timeout: 20_000 });
 
     // 3 by touch
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/assets/${id}`, {
       waitUntil: 'networkidle',
     });
     await openActions(page, 'asset-repair', true);
@@ -712,7 +712,7 @@ test('the adjustment and the repair are typed by touch (390)', async ({
     await page.waitForURL(/asset-repairs\/[0-9a-f-]{36}/, { timeout: 30_000 });
     repairId = page.url().match(/asset-repairs\/([0-9a-f-]{36})/)![1]!;
     await page.waitForLoadState('networkidle');
-    await page.goto(`${applicationUrl}/accounting/assets/${id}`, {
+    await page.goto(`${applicationUrl}/fixed-assets/assets/${id}`, {
       waitUntil: 'networkidle',
     });
     await expect(

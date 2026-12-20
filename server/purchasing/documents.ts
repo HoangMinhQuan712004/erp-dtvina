@@ -430,7 +430,11 @@ const purchaseReceipt = (): DocumentTypeDefinition => ({
       collection: PURCHASE_RECEIPT_ITEMS_COLLECTION,
       title: 'purchasingDocs.receipt.lines.items',
       fields: {
-        itemCode: ri.cat('itemCode', 'item'),
+        // K57a: a template with variants holds no stock; the picker offers its variants and plain items only.
+        itemCode: {
+          ...ri.cat('itemCode', 'item'),
+          pickWhere: { hasVariants: false },
+        },
         itemName: ri.str('itemName'),
         description: ri.txt('description'),
         itemGroup: ri.str('itemGroup'),
@@ -449,6 +453,15 @@ const purchaseReceipt = (): DocumentTypeDefinition => ({
         surplusStockQty: ri.num('surplusStockQty'),
         warehouse: ri.cat('warehouse', 'warehouse'),
         batchNo: ri.str('batchNo', 140, { filterable: true }),
+        // K57b: the serial numbers of the line and the dates of the batch it makes.
+        serialNo: ri.txt('serialNo'),
+        // K57c (purchase_receipt_item.json `quality_inspection`): the inspection of the row; the inspection writes it, not the person.
+        qualityInspection: ri.str('qualityInspection', 64),
+        manufacturingDate: ri.date('manufacturingDate'),
+        expiryDate: ri.date('expiryDate'),
+        // K57a (purchase_receipt_item.json `barcode`, `has_item_scanned`); hidden while `itemBarcodes` is off.
+        barcode: ri.str('barcode', 140),
+        hasItemScanned: ri.flag('hasItemScanned'),
         priceListRate: ri.num('priceListRate'),
         discountPercentage: ri.pct('discountPercentage'),
         discountAmount: ri.num('discountAmount'),

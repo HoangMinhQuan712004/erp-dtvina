@@ -144,11 +144,10 @@ describe('stock valuation pages', () => {
   it('shows the carry-over card for a periodic company: the preview, the split and the button to make the closing', async () => {
     method = 'periodic';
     await renderPage(<PeriodClosePage />);
-    expect(await screen.findByText('Period-end carry-over')).toBeTruthy();
+    expect(await screen.findByText('Stock count and carry-over')).toBeTruthy();
     await waitFor(() => expect(called('stock/period-closings/preview')).toBe(true));
-    expect(await screen.findByText('152 Nguyên liệu')).toBeTruthy();
-    expect(screen.getByText(/Articles 60, 61 and 62/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Create carry-over' })).toBeTruthy();
+    expect(await screen.findAllByText(/642 Chi phí quản lý/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Carry over/ })).toBeTruthy();
     expect(called('stock/valuation/periods/2026-11/preview')).toBe(false);
   });
 
@@ -157,14 +156,14 @@ describe('stock valuation pages', () => {
     carry = false;
     await renderPage(<PeriodClosePage />);
     await waitFor(() => expect(called('accounting/company')).toBe(true));
-    expect(screen.queryByText('Period-end carry-over')).toBeNull();
+    expect(screen.queryByText('Stock count and carry-over')).toBeNull();
     expect(called('stock/period-closings/preview')).toBe(false);
   });
 
   it('shows no carry-over card for a perpetual company', async () => {
     await renderPage(<PeriodClosePage />);
     await waitFor(() => expect(called('stock/valuation/periods/2026-11/preview')).toBe(true));
-    expect(screen.queryByText('Period-end carry-over')).toBeNull();
+    expect(screen.queryByText('Stock count and carry-over')).toBeNull();
     expect(called('stock/period-closings/preview')).toBe(false);
   });
 

@@ -337,7 +337,7 @@ export function CatalogPicker({
     emptyText ??
     (bare
       ? (cellText ?? t('catalogs.common.choosePlaceholder'))
-      : t('catalogs.picker.placeholder', { noun }));
+      : (cellText ?? t('catalogs.picker.placeholder', { noun })));
   const hasClear = clearable && value !== null && !disabled;
   // The number and the name are two columns of a grid aligned on the first line: when the name takes a second line,
   // the number stays beside its first one (docs/design/accounting-ui.md, "Ô chọn liên kết"). A name is never cut.

@@ -970,6 +970,18 @@ label[data-focus-visible],
    icon buttons to 44px square. Checkboxes, radios and switches keep their drawn size and widen the invisible hit area
    their primitives already draw with ::after. The docked sidebar's 16px edge handle is hidden: the header button
    does the same. */
+/* The compact preset tightens `--spacing` to 0.225rem, and Tailwind's size utilities are multiples of it: `size-11`,
+   `min-h-11`, `h-11` and `min-w-11` (about 800 `pointer-coarse:` uses in client/) drew 39.6px instead of 44px, `size-4`
+   (the checkbox) 14.4px, so a finger target built from them, or from a checkbox's `::after`, fell short (UI audit
+   2026-12-19-ts2: 84 touch errors on every page, none under the default preset). Under a finger the compact preset
+   takes the default preset's 0.25rem scale, so each of those classes is the 44px its name says; a mouse keeps the
+   compact density untouched. Doubled `:root` so the rule wins over `compact.css` whatever the order the files load in. */
+@media (pointer: coarse) {
+  :root:root[data-theme='compact'] {
+    --spacing: 0.25rem;
+  }
+}
+
 @media (pointer: coarse) {
   .app-rail-item {
     width: 2.75rem;
@@ -1191,6 +1203,8 @@ label[data-focus-visible],
   background: var(--muted);
   color: var(--muted-foreground);
   font-size: var(--text-sm);
+  /* 16px, not the 20px of text-sm: a plain heading (a raw table's, not a DataTable's measured one) gave a 34px head (audit 20/12/2026). */
+  line-height: 16px;
   font-weight: 500;
 }
 /* The filler cell of a table with a fixed layout carries its own data-slot, so the rule above does not reach it: give
@@ -1890,6 +1904,16 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     padding-inline-end: calc(var(--spacing) * 14);
   }
 }
+/* A right-aligned last column: its head keeps room for the gear (above), so its cells keep the same, and the heading stands over the
+   figures instead of 30px to their left (owner 2026-12-20, "Cỡ mẫu" of the item's Phiếu kiểm tab). */
+[data-slot='data-table'] [data-slot='table-cell'][data-gear-end] {
+  padding-inline-end: calc(var(--spacing) * 10);
+}
+@media (pointer: coarse) {
+  [data-slot='data-table'] [data-slot='table-cell'][data-gear-end] {
+    padding-inline-end: calc(var(--spacing) * 14);
+  }
+}
 [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-row'] {
   height: 32px;
 }
@@ -1957,7 +1981,8 @@ html[data-phone-picker] [data-doc-detail-sheet] {
 
 /* A price or an amount typed in a line table is shown whole: its box is as wide as the figure in it (rule 22: an amount is never
    cut), the column's track being `minmax(<least>, max-content)`. A browser without `field-sizing` keeps the fixed box. */
-[data-slot='doc-lines'] [data-doc-role='rate'] input {
+[data-slot='doc-lines'] [data-doc-role='rate'] input,
+[data-slot='doc-lines'] [data-doc-role='quantity'] input {
   field-sizing: content;
 }
 

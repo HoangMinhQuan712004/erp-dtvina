@@ -21,7 +21,10 @@ export function AllowRow({
   name,
   read,
   label: given,
+  hideEmpty = false,
 }: {
+  /** An empty field is not drawn at all (the screen has no use for the dashed box, e.g. Bán hàng without Kế toán). */
+  readonly hideEmpty?: boolean;
   /** The row's name when the screen calls the field otherwise. */
   readonly label?: string;
   readonly name: string;
@@ -67,6 +70,7 @@ export function AllowRow({
   // A switch that is off is empty too: it is not drawn as a switch while reading (rule 18), the dashed box opens it (rule 15).
   const empty = !value;
   const shown = read();
+  if (hideEmpty && empty && !open) return null;
   if (!allow.canUpdate) {
     return shown ? (
       <ReadRow name={name} label={label}>

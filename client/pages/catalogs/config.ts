@@ -1,6 +1,9 @@
 import {
   ArrowLeftRight,
   ChartPie,
+  Cog,
+  Waypoints,
+  Workflow,
   Factory,
   Globe,
   Heading,
@@ -22,7 +25,10 @@ import {
   HardHat,
   FolderKanban,
   Boxes,
+  Hash,
   Layers,
+  ListChecks,
+  FlaskConical,
   LayoutTemplate,
   ListFilter,
   CreditCard,
@@ -39,6 +45,7 @@ import {
   Package,
   Repeat,
   Ruler,
+  SlidersHorizontal,
   Scale,
   Shapes,
   Tags,
@@ -60,6 +67,7 @@ import { CATEGORY_LINE_RULES } from '../accounting/assets/book-rules.js';
 export type CatalogKey =
   | 'uom'
   | 'itemGroup'
+  | 'itemAttribute'
   | 'warehouse'
   | 'customerGroup'
   | 'territory'
@@ -112,11 +120,23 @@ export type CatalogKey =
   | 'industryType'
   | 'uomCategory'
   | 'batch'
+  | 'serialNo'
+  | 'qualityInspectionParameterGroup'
+  | 'qualityInspectionParameter'
+  | 'qualityInspectionTemplate'
   | 'letterHead'
   | 'printHeading'
-  | 'termsAndConditions';
+  | 'termsAndConditions'
+  | 'operation'
+  | 'routing'
+  | 'workstation';
 
-export type CatalogModuleKey = 'sales' | 'stock' | 'accounting' | 'purchasing';
+export type CatalogModuleKey =
+  | 'sales'
+  | 'stock'
+  | 'accounting'
+  | 'purchasing'
+  | 'manufacturing';
 
 /** A column after "Mã"; "Cập nhật" always follows the shown ones. */
 export interface CatalogColumn {
@@ -215,6 +235,8 @@ export interface CatalogConfig {
    * after it (`accounting_dimension.js` `document_type`). See `source-field.tsx`.
    */
   readonly sourceFields?: Readonly<Record<string, 'dimension' | 'filter'>>;
+  /** The vouchers fill this catalog and a person only reads it (Số sê-ri): the list offers no add, edit, copy or delete. */
+  readonly readOnly?: boolean;
   /** A translation key for the search box's placeholder where it names more than code and name. */
   readonly searchHint?: string;
   /** Catalog-link fields with their own box on the toolbar, beside the Filter button; the box and its chip agree. */
@@ -279,6 +301,13 @@ export interface CatalogConfig {
    * its count (record-layout.md rule 5, wave 6a), instead of "Thông tin". `tab` is a translation key.
    */
   readonly mainLines?: { readonly line: string; readonly tab: string };
+  /**
+   * A line table with a tab of its own (an item's barcodes, mock ma-vach.html), by the table's key: the tab's value and its
+   * name (a translation key). It is left out of "Thông tin"; the tab shows only while the record's description holds the table.
+   */
+  readonly lineTabs?: Readonly<
+    Record<string, { readonly value: string; readonly tab: string }>
+  >;
 }
 
 /**
@@ -333,6 +362,36 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     form: [{ rows: ['code', 'name', 'parentItemGroup', 'isGroup'] }],
     // Eleven fields and a table: a drawer (docs/design/accounting-ui.md, "Làm lại 4", "Từng danh mục").
     createAs: 'drawer',
+  }),
+  // item_attribute.json (K57a): a name and, for a numeric attribute, the range and step; the values of a list are its table.
+  itemAttribute: simple('itemAttribute', SlidersHorizontal, {
+    columns: [{ field: 'name' }, { field: 'numericValues' }],
+    card: ['numericValues'],
+    form: [
+      {
+        rows: [
+          'code',
+          'name',
+          'numericValues',
+          'fromRange',
+          'increment',
+          'toRange',
+        ],
+      },
+    ],
+    // The range and step belong to a numeric attribute alone; its values are then the steps of the range.
+    depends: {
+      fromRange: { field: 'numericValues', filled: true },
+      increment: { field: 'numericValues', filled: true },
+      toRange: { field: 'numericValues', filled: true },
+    },
+    mandatory: {
+      fromRange: { field: 'numericValues', filled: true },
+      increment: { field: 'numericValues', filled: true },
+      toRange: { field: 'numericValues', filled: true },
+    },
+    createAs: 'drawer',
+    drawer: 'record',
   }),
   // warehouse.json (add-e4): a tree of places, "Tất cả kho" at the root; a group holds warehouses, a leaf holds the goods.
   warehouse: simple('warehouse', MapPinHouse, {
@@ -397,6 +456,9 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   item: {
     key: 'item',
     icon: Package,
+    lineTabs: {
+      barcodes: { value: 'barcodes', tab: 'k57.barcodes.tab' },
+    },
     inherits: { group: 'itemGroup' },
     columns: [
       { field: 'name' },
@@ -404,7 +466,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'uom' },
       { field: 'itemType' },
     ],
-    hidden: ['maxDiscount', 'defaultWarehouse', 'description', 'note'],
+    hidden: ['maxDiscount', 'defaultWarehouse', 'description', 'note', 'variantOf', 'variantBasedOn'],
     filters: ['itemGroup', 'uom', 'itemType'],
     card: ['itemGroup', 'uom', 'itemType'],
     // Reading order only; the form lays the boxes out by their kind (field-layout.ts): name and code, type and group, then the
@@ -426,6 +488,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'description',
         ],
       },
+      // item.json (K57a): "Has Variants" makes the item a template; its variants carry `variantOf` and the template's own switch stays off.
+      { title: 'catalogForm.groups.variants', fold: true, rows: ['hasVariants'] },
       // item.json (B19): "Deferred Revenue" and "Deferred Expense" sections; the months show only while their switch is on.
       {
         title: 'catalogForm.groups.deferred',
@@ -451,8 +515,21 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'assetNamingSeries',
         ],
       },
+      // K57c (mock chat-luong.html `mh`): closed with the `qualityInspection` switch (server/features/manifest.ts hiddenFields).
+      {
+        title: 'stockQuality.groups.itemForm',
+        // A group with a title needs `fold` to be drawn as a section: without it its fields ran on under "Tài sản cố định" (owner 2026-12-20).
+        fold: true,
+        rows: [
+          'inspectionRequiredBeforePurchase',
+          'inspectionRequiredBeforeDelivery',
+          'qualityInspectionTemplate',
+        ],
+      },
       { title: 'catalogForm.groups.notes', fold: true, rows: ['note'] },
     ],
+    // Their words are long ("Kiểm chất lượng trước khi nhập"): half a row each, so the label stays on one line at 1165.
+    span: { inspectionRequiredBeforePurchase: 2, inspectionRequiredBeforeDelivery: 2 },
     showWhen: {
       noOfMonths: 'enableDeferredRevenue',
       noOfMonthsExp: 'enableDeferredExpense',
@@ -478,7 +555,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         depends: { fromWarehouse: { field: 'purpose', oneOf: ['transfer'] } },
       },
     },
-    readOnlyWhen: { isFixedAsset: { field: 'itemType', oneOf: ['goods'] } },
+    readOnlyWhen: {
+      isFixedAsset: { field: 'itemType', oneOf: ['goods'] },
+      // A variant is made from its template and is not a template itself (item.py).
+      hasVariants: { field: 'variantOf', filled: true },
+    },
     money: ['standardPrice'],
     // item.json 279: shown only while the item is new, and only for a sales item (`eval:doc.__islocal && doc.is_sales_item`).
     createOnly: ['standardPrice'],
@@ -1544,6 +1625,78 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     textareas: { timeZones: { rows: 3 } },
   }),
   marketSegment: simple('marketSegment', ChartPie, { noOwner: true }),
+  // Sản xuất, dot 0 (docs/design/san-xuat-fields/dot-0-nen.md; mock `thiet-lap`, states `cong-doan` and `tram`). The parts of the hourly cost,
+  // the normal capacity and the cost account are hidden by the server with Kế toán off, so the form and the table follow it.
+  workstation: simple('workstation', Cog, {
+    columns: [
+      { field: 'name' },
+      { field: 'hourRate', keep: true },
+      { field: 'warehouseId' },
+    ],
+    card: ['hourRate', 'warehouseId'],
+    form: [
+      { rows: ['code', 'name', 'warehouseId', 'description'] },
+      {
+        title: 'catalogForm.groups.workstationCost',
+        rows: [
+          'hourRate',
+          'hourRateLabour',
+          'hourRateElectricity',
+          'hourRateRent',
+          'hourRateConsumable',
+        ],
+      },
+      {
+        title: 'catalogForm.groups.workstationBooks',
+        rows: ['normalCapacityHours', 'operatingComponentAccountId'],
+      },
+    ],
+    money: [
+      'hourRate',
+      'hourRateLabour',
+      'hourRateElectricity',
+      'hourRateRent',
+      'hourRateConsumable',
+    ],
+    fieldHints: {
+      hourRate: 'catalogs.hints.workstationHourRate',
+      normalCapacityHours: 'catalogs.hints.workstationCapacity',
+      operatingComponentAccountId: 'catalogs.hints.workstationAccount',
+    },
+    // The total is the sum of the parts once one is given (workstation.py `set_hour_rate`): then it is read only (form-derive.ts keeps it).
+    readOnlyWhen: {
+      hourRate: [
+        { field: 'hourRateLabour', filled: true },
+        { field: 'hourRateElectricity', filled: true },
+        { field: 'hourRateRent', filled: true },
+        { field: 'hourRateConsumable', filled: true },
+      ],
+    },
+    span: { normalCapacityHours: 2 },
+    textareas: { description: { rows: 3 } },
+    createAs: 'drawer',
+    drawer: 'record',
+    noOwner: true,
+  }),
+  operation: simple('operation', Workflow, {
+    columns: [{ field: 'name' }, { field: 'defaultWorkstationId' }],
+    card: ['defaultWorkstationId'],
+    form: [{ rows: ['code', 'name', 'defaultWorkstationId', 'description'] }],
+    textareas: { description: { rows: 3 } },
+    noOwner: true,
+  }),
+  // Sản xuất, dot 1: the routing, a named set of operations a BOM takes (docs/design/san-xuat-fields/dot-1-bom.md 2.7). Its table is the
+  // first tab, drawn by `manufacturing/routing-lines.tsx` with the same component as a BOM's operations.
+  routing: simple('routing', Waypoints, {
+    columns: [{ field: 'name' }, { field: 'operationCount', keep: true }],
+    card: ['operationCount'],
+    form: [{ rows: ['code', 'name', 'description'] }],
+    textareas: { description: { rows: 3 } },
+    createAs: 'drawer',
+    drawer: 'record',
+    noOwner: true,
+    mainLines: { line: 'operations', tab: 'catalogs.routing.operationsTab' },
+  }),
   industryType: simple('industryType', Factory, { noOwner: true }),
   uomCategory: simple('uomCategory', Ruler, { noOwner: true }),
   // K1c: the batches an item is kept in; the receipts make them, so the list is read first (item, cost, receipt) and the form is small.
@@ -1554,14 +1707,105 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'itemCode' },
       { field: 'unitCost' },
       { field: 'receiptVoucherNo' },
+      // K57b: shown only while Lô và hạn dùng is on (the server drops the fields when it is off).
+      { field: 'manufacturingDate' },
+      { field: 'expiryDate' },
     ],
-    card: ['itemCode', 'unitCost'],
+    card: ['itemCode', 'unitCost', 'expiryDate'],
     money: ['unitCost'],
     // The batch number is its name; the receipt that made it is its owner, so neither a code nor a person column.
     hideCode: true,
     noOwner: true,
-    form: [{ rows: ['name', 'itemCode', 'unitCost', 'receiptVoucherNo'] }],
-    filters: ['itemCode'],
+    form: [
+      {
+        rows: [
+          'name',
+          'itemCode',
+          'unitCost',
+          'receiptVoucherNo',
+          'manufacturingDate',
+          'expiryDate',
+          'supplier',
+        ],
+      },
+    ],
+    filters: ['itemCode', 'expiryDate'],
+    createAs: 'drawer',
+  }),
+  // K57c (quality_inspection_parameter_group.json): a heading under which the parameters are listed.
+  qualityInspectionParameterGroup: simple('qualityInspectionParameterGroup', Layers, {
+    form: [{ rows: ['name'] }],
+    columns: [{ field: 'name' }],
+  }),
+  // K57c (quality_inspection_parameter.json): what is measured or looked at, with the group it is listed under.
+  qualityInspectionParameter: simple('qualityInspectionParameter', ListChecks, {
+    form: [{ rows: ['name', 'parameterGroup', 'description'] }],
+    columns: [{ field: 'name' }, { field: 'parameterGroup' }],
+    card: ['parameterGroup'],
+    filters: ['parameterGroup'],
+    createAs: 'drawer',
+    drawer: 'record',
+  }),
+  // K57c (quality_inspection_template.json): the parameters an item is inspected by, with the standard of each.
+  qualityInspectionTemplate: simple('qualityInspectionTemplate', FlaskConical, {
+    form: [{ rows: ['name'] }],
+    columns: [{ field: 'name' }],
+    // A number is judged between two limits, a word against its standard value, and either by a formula when that is chosen.
+    lineRules: {
+      parameters: {
+        depends: {
+          minValue: {
+            allOf: [
+              { field: 'numeric', oneOf: ['true'] },
+              { field: 'formulaBasedCriteria', oneOf: ['false'] },
+            ],
+          },
+          maxValue: {
+            allOf: [
+              { field: 'numeric', oneOf: ['true'] },
+              { field: 'formulaBasedCriteria', oneOf: ['false'] },
+            ],
+          },
+          value: { field: 'numeric', oneOf: ['false'] },
+          acceptanceFormula: { field: 'formulaBasedCriteria', oneOf: ['true'] },
+        },
+      },
+    },
+    createAs: 'drawer',
+    drawer: 'record',
+  }),
+  // K57b: serial numbers are made and moved by the vouchers; the list is read only (docs/design/kho-ui-k57.md, mục 3).
+  serialNo: simple('serialNo', Hash, {
+    defaultSort: 'name',
+    columns: [
+      { field: 'name' },
+      { field: 'itemCode' },
+      { field: 'warehouse' },
+      { field: 'batchNo' },
+      { field: 'status' },
+      { field: 'warrantyExpiryDate' },
+    ],
+    card: ['itemCode', 'warehouse', 'status'],
+    hideCode: true,
+    noOwner: true,
+    form: [
+      {
+        rows: [
+          'name',
+          'itemCode',
+          'warehouse',
+          'batchNo',
+          'status',
+          'purchaseRate',
+          'referenceNo',
+          'postingDate',
+          'warrantyPeriod',
+          'warrantyExpiryDate',
+        ],
+      },
+    ],
+    filters: ['itemCode', 'warehouse', 'status'],
+    readOnly: true,
     createAs: 'drawer',
   }),
   printHeading: simple('printHeading', Heading, {
@@ -1971,13 +2215,14 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
 /** Each catalog's icon, also for those not switched on yet (a picker or a usage may name them). */
 /**
  * The catalogs ERPNext names by a field of its own (`autoname: field:…`, the owner's order of 2026-11-30): the record's code is that
- * name (`server/documents/naming.ts`), so no "Mã" column, no code box and no code line above the name. A customer and a supplier follow
- * Selling and Buying Settings (`useHideCode`); an item keeps its code.
+ * name (`server/documents/naming.ts`), so no "Mã" column, no code box and no code line above the name. A customer, a supplier and an
+ * item take their code from the numbering page and keep it.
  */
 const NAMED_BY_NAME: readonly CatalogKey[] = [
   'buyingPlace',
   'uom',
   'itemGroup',
+  'itemAttribute',
   'warehouse',
   'territory',
   'priceList',
@@ -2009,6 +2254,10 @@ const NAMED_BY_NAME: readonly CatalogKey[] = [
   'marketSegment',
   'industryType',
   'uomCategory',
+  'serialNo',
+  'qualityInspectionParameterGroup',
+  'qualityInspectionParameter',
+  'qualityInspectionTemplate',
   'letterHead',
   'printHeading',
   'termsAndConditions',
@@ -2050,6 +2299,10 @@ const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'marketSegment',
   'industryType',
   'uomCategory',
+  'serialNo',
+  'qualityInspectionParameterGroup',
+  'qualityInspectionParameter',
+  'qualityInspectionTemplate',
   'printHeading',
 ]);
 export const canDisableCatalog = (key: string): boolean =>
@@ -2058,6 +2311,7 @@ export const canDisableCatalog = (key: string): boolean =>
 export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   uom: Ruler,
   itemGroup: Shapes,
+  itemAttribute: SlidersHorizontal,
   warehouse: MapPinHouse,
   customerGroup: UsersRound,
   territory: MapPinned,
@@ -2110,9 +2364,16 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   industryType: Factory,
   uomCategory: Ruler,
   batch: Boxes,
+  serialNo: Hash,
+  qualityInspectionParameterGroup: Layers,
+  qualityInspectionParameter: ListChecks,
+  qualityInspectionTemplate: FlaskConical,
   letterHead: Stamp,
   printHeading: Heading,
   termsAndConditions: ScrollText,
+  operation: Workflow,
+  routing: Waypoints,
+  workstation: Cog,
 };
 
 /** The subsystem a catalog's data belongs to (server/catalogs/types.ts). */
@@ -2120,6 +2381,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
   {
     uom: 'stock',
     itemGroup: 'stock',
+    itemAttribute: 'stock',
     warehouse: 'stock',
     item: 'stock',
     customerGroup: 'sales',
@@ -2172,7 +2434,14 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     industryType: 'sales',
     uomCategory: 'stock',
     batch: 'stock',
+    serialNo: 'stock',
+    qualityInspectionParameterGroup: 'stock',
+    qualityInspectionParameter: 'stock',
+    qualityInspectionTemplate: 'stock',
     letterHead: 'accounting',
     printHeading: 'accounting',
     termsAndConditions: 'accounting',
+    operation: 'manufacturing',
+    routing: 'manufacturing',
+    workstation: 'manufacturing',
   };

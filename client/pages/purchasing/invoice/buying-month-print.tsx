@@ -39,7 +39,7 @@ export function BuyingMonthPrint(): ReactElement | null {
         type='button'
         variant='outline'
         data-slot='buying-month-print'
-        className='pointer-coarse:min-h-11'
+        className='pointer-coarse:min-h-11 pointer-coarse:min-w-11'
         onClick={() => setOpen(true)}
       >
         <Printer aria-hidden />

@@ -60,7 +60,7 @@ export function InvoicePaymentsTab({
                 {linkTo ? (
                   <Link
                     to={linkTo(item.type, item.id ?? '', item.number)}
-                    className='font-medium text-primary underline-offset-4 hover:underline'
+                    className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
                   >
                     {item.number ?? item.id}
                   </Link>

@@ -28,10 +28,18 @@ import {
   type DocumentCaller,
 } from '../documents/service.js';
 import { purchasingDeps } from '../purchasing/deps.js';
+import {
+  takeAdvancesBeforeApproval,
+  takeAdvancesBeforeFlowApproval,
+} from '../purchasing/invoice-advances.js';
 import { goodsHooks } from '../purchasing/invoice-hooks.js';
 import { enteredByReturn } from '../purchasing/invoice-return.js';
 import { settleReturnedOrders } from '../purchasing/return-orders.js';
 import { runTransit } from '../purchasing/transit.js';
+import {
+  joinWaitsBeforeApproval,
+  joinWaitsBeforeFlowApproval,
+} from '../purchasing/order-arrivals.js';
 import {
   NUMBERING_TIME_ZONE,
   numberingServiceToken,
@@ -203,7 +211,29 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
           refuseInvoiceCancel(tx, String(invoice.id)),
       }),
     );
+    const receiptWaitDeps = {
+      database: () => container.resolve(databaseManagerToken).connection(),
+      documents: () => documents,
+      registry: () => registry,
+    };
     this.releases.push(
+      // The invoice of an order takes what was paid ahead for it when it is confirmed (ERPNext's `validate` on submit).
+      documents.useBeforeApproval(
+        'purchaseInvoice',
+        takeAdvancesBeforeApproval({
+          database: () => container.resolve(databaseManagerToken).connection(),
+          documents: () => documents,
+          registry: () => registry,
+        }),
+      ),
+      documents.useBeforeFlowApproval(
+        'purchaseInvoice',
+        takeAdvancesBeforeFlowApproval({
+          database: () => container.resolve(databaseManagerToken).connection(),
+          documents: () => documents,
+          registry: () => registry,
+        }),
+      ),
       documents.useRules(
         PURCHASE_ORDER,
         orderRules(deps, (context, id) =>
@@ -211,6 +241,15 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
         ),
       ),
       documents.useRules(PURCHASE_RECEIPT, receiptRules(deps, canPay)),
+      // A receipt of an order takes the goods an invoice approved since then waits for (`order-arrivals.ts`).
+      documents.useBeforeApproval(
+        PURCHASE_RECEIPT,
+        joinWaitsBeforeApproval(receiptWaitDeps),
+      ),
+      documents.useBeforeFlowApproval(
+        PURCHASE_RECEIPT,
+        joinWaitsBeforeFlowApproval(receiptWaitDeps),
+      ),
       useStockGlComposer(PURCHASE_RECEIPT, receiptComposer()),
       useStockGlComposer('purchaseInvoice', {
         ownEntries: true,

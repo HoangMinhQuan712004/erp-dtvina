@@ -21,10 +21,22 @@ import {
   PURCHASE_LANDED_ROUTE,
   PURCHASE_RETURN_ROUTE,
 } from '../purchasing/routes.js';
+import { BOM_ROUTE, WORK_ORDER_ROUTE } from '../manufacturing/routes.js';
 import { QUOTATION_ROUTE, RFQ_ROUTE } from '../purchasing/quote/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
+import {
+  STOCK_QUALITY_REPORT_ROUTE,
+  STOCK_QUALITY_ROUTE,
+} from '../stock/quality/routes.js';
 import { STOCK_REPORT_ROUTES } from '../stock/reports/routes.js';
 import { PURCHASE_REPORT_ROUTES } from '../purchasing/reports/routes.js';
+import { SALES_RECEIPTS_ROUTE } from '../sales/receipts-routes.js';
+import {
+  SALES_DELIVERY_ROUTE,
+  SALES_ORDER_ROUTE,
+  SALES_QUOTATION_ROUTE,
+} from '../sales/selling/routes.js';
+import { SALES_REPORT_ROUTES } from '../sales/reports-routes.js';
 import {
   STOCK_PERIODS_ROUTE,
   STOCK_MARGINS_ROUTE,
@@ -67,6 +79,8 @@ import {
   REPAIR_ROUTE,
   VALUE_ADJUSTMENT_ROUTE,
 } from '../accounting/assets/adjust-routes.js';
+import { ASSET_REPORT_GROUP } from '../accounting/asset-reports/routes.js';
+import { ASSETS_OWN_REPORT_GROUP } from '../assets/reports/routes.js';
 import { MAINTENANCE_LOG_ROUTE } from '../accounting/maintenance/routes.js';
 import { REVALUATION_ROUTE } from '../accounting/revaluation/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
@@ -80,6 +94,7 @@ import {
   ASSET_MAINTENANCE_PLACE,
   AUTO_REPEAT_PLACE,
   CATALOG_MODULES,
+  catalogModule,
   MAINTENANCE_TEAM_PLACE,
   SUBSCRIPTION_PLACE,
   FINANCIAL_NOTE_PLACE,
@@ -180,13 +195,16 @@ function withFinancialNotes(
 
 /** A module: its home page, and its catalogs grouped under headings that need no grant of their own. */
 function catalogMenu(module: CatalogModule): AppClientRouteDefinition[] {
-  const pages = module.groups.flatMap((group) =>
-    group.places.flatMap((place) => {
-      const config = CATALOG_CONFIGS[place.key];
-      // A `pending` catalog has no page yet (see `CatalogConfig.pending`).
-      return config && !config.pending ? [catalogRoutes(place, config)] : [];
-    }),
-  );
+  const pages = module.groups
+    // The catalogs of the assets are pages of Tài sản now (`FIXED_ASSET_CHILDREN`), whatever the Kế toán switch says.
+    .filter((group) => group.name !== 'accountingAssets')
+    .flatMap((group) =>
+      group.places.flatMap((place) => {
+        const config = CATALOG_CONFIGS[place.key];
+        // A `pending` catalog has no page yet (see `CatalogConfig.pending`).
+        return config && !config.pending ? [catalogRoutes(place, config)] : [];
+      }),
+    );
   if (!pages.length) return [];
   if (module.key === 'stock') return pages;
   return [
@@ -201,6 +219,42 @@ function catalogMenu(module: CatalogModule): AppClientRouteDefinition[] {
     },
   ];
 }
+
+/**
+ * Application change (docs/design/tai-san-khong-ke-toan.md, 3.1): the pages of Tài sản are children of its own route
+ * `/fixed-assets` (`subsystem-home/routes.ts`), not of `/accounting`, whose home is replaced by a redirect when Kế toán is
+ * off. Route names are unchanged, so the page grants stored under them still apply.
+ */
+export const FIXED_ASSET_CHILDREN: readonly AppClientRouteDefinition[] = [
+  {
+    name: 'accountingFixedAssets',
+    navigation: { title: 'catalogs.groups.accountingAssets' },
+    children: [
+      ASSET_ROUTE,
+      MOVEMENT_ROUTE,
+      // U-B20-3: the value adjustment, the repair and the capitalisation of a card (each also opens from the card's menu).
+      VALUE_ADJUSTMENT_ROUTE,
+      REPAIR_ROUTE,
+      CAPITALIZATION_ROUTE,
+      // U-B20-2: the shift allocation.
+      SHIFT_ROUTE,
+      // F100: the team, the maintenance of a card and its log (ERPNext's Maintenance card).
+      catalogRoutes(MAINTENANCE_TEAM_PLACE, CATALOG_CONFIGS.maintenanceTeam!),
+      catalogRoutes(ASSET_MAINTENANCE_PLACE, CATALOG_CONFIGS.assetMaintenance!),
+      MAINTENANCE_LOG_ROUTE,
+    ],
+  },
+  ASSET_REPORT_GROUP,
+  ASSETS_OWN_REPORT_GROUP,
+  ...catalogModule('accounting')
+    .groups.filter((group) => group.name === 'accountingAssets')
+    .flatMap((group) =>
+      group.places.flatMap((place) => {
+        const config = CATALOG_CONFIGS[place.key];
+        return config && !config.pending ? [catalogRoutes(place, config)] : [];
+      }),
+    ),
+];
 
 function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
   const title = `catalogs.modules.${module.key}.title`;
@@ -285,32 +339,6 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
               navigation: { title: 'catalogs.groups.accountingBudgeting' },
               children: [BUDGET_ROUTE, BUDGET_VARIANCE_ROUTE],
             },
-            // ERPNext has a workspace of its own for the assets; here the same cards are one group of the Kế toán module (the app has one
-            // sidebar per module and the assets are accounting: .agents/rules/shell.md, "Nhóm Tài sản"). Never named `...Documents`.
-            {
-              name: 'accountingFixedAssets',
-              navigation: { title: 'catalogs.groups.accountingAssets' },
-              children: [
-                ASSET_ROUTE,
-                MOVEMENT_ROUTE,
-                // U-B20-3: the value adjustment, the repair and the capitalisation of a card (each also opens from the card's menu).
-                VALUE_ADJUSTMENT_ROUTE,
-                REPAIR_ROUTE,
-                CAPITALIZATION_ROUTE,
-                // U-B20-2: the shift allocation.
-                SHIFT_ROUTE,
-                // F100: the team, the maintenance of a card and its log (ERPNext's Maintenance card).
-                catalogRoutes(
-                  MAINTENANCE_TEAM_PLACE,
-                  CATALOG_CONFIGS.maintenanceTeam!,
-                ),
-                catalogRoutes(
-                  ASSET_MAINTENANCE_PLACE,
-                  CATALOG_CONFIGS.assetMaintenance!,
-                ),
-                MAINTENANCE_LOG_ROUTE,
-              ],
-            },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
             ...ACCOUNTING_REPORT_GROUPS.map(withFinancialNotes),
           ]
@@ -320,7 +348,9 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
         ? [
             STOCK_ENTRY_ROUTE,
             STOCK_COUNT_ROUTE,
+            STOCK_QUALITY_ROUTE,
             ...STOCK_REPORT_ROUTES,
+            STOCK_QUALITY_REPORT_ROUTE,
             STOCK_PERIODS_ROUTE,
             STOCK_MARGINS_ROUTE,
           ]
@@ -331,9 +361,23 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
             {
               name: 'salesDocuments',
               navigation: { title: 'catalogs.groups.salesDocuments' },
-              children: [SALES_INVOICE_ROUTE],
+              // Báo giá, Đơn bán, then the delivery note and what follows.
+              children: [
+                SALES_QUOTATION_ROUTE,
+                SALES_ORDER_ROUTE,
+                SALES_DELIVERY_ROUTE,
+                SALES_INVOICE_ROUTE,
+                SALES_RECEIPTS_ROUTE,
+              ],
             },
+            // The receivable reports of Bán hàng, open with Kế toán off (`sales.reports`).
+            ...SALES_REPORT_ROUTES,
           ]
+        : []),
+      // Sản xuất, dot 1: the documents of the module; each dot adds its own when the screen is real.
+      ...(module.key === 'manufacturing'
+        ? // Flat entries as in the mock (san-xuat-mau): the documents stand in the menu beside Lệnh, Phiếu công đoạn…
+          [WORK_ORDER_ROUTE, BOM_ROUTE]
         : []),
       ...(module.key === 'purchasing'
         ? [

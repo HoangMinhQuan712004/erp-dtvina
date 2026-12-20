@@ -5,13 +5,9 @@ import {
   type DocumentTypeDefinition,
   type PickValue,
 } from '../documents/registry.js';
-import {
-  customerNaming,
-  itemNaming,
-  namedByName,
-  type DocumentNaming,
-} from '../documents/naming.js';
+import { namedByName, type DocumentNaming } from '../documents/naming.js';
 import type { DocumentTone } from '../documents/tone.js';
+import { BARCODE_TYPES } from './barcode-types.js';
 
 /**
  * The catalogs of the Sales and Stock modules (docs/design/catalogs.md). Their tables are
@@ -168,6 +164,15 @@ export const creditLimitLines = (
         min: 0,
         digits: [18, 2],
       }),
+      // Bán hàng dot 0 (docs/design/ban-hang-fields/dot-0-nen.md 5): `bypass_credit_limit_check` is on the customer's own rows only.
+      ...(collection === 'customerCreditLimits'
+        ? {
+            bypassCreditLimitCheck: field('bypassCreditLimitCheck', {
+              type: 'boolean',
+              default: false,
+            }),
+          }
+        : {}),
     },
   },
 ];
@@ -578,6 +583,83 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     undefined,
     treeOf('territory'),
   ),
+  // K57c (quality_inspection_parameter_group.json, quality_inspection_parameter.json, quality_inspection_template.json): the parameters
+  // an inspection reads and the template that lists them for an item. Each is named by its own name (`autoname: field:…`). Closed with
+  // the `qualityInspection` switch. The item names a template, so they come before the item.
+  catalog('qualityInspectionParameterGroup', 'qualityInspectionParameterGroups', 'stock', null),
+  catalog('qualityInspectionParameter', 'qualityInspectionParameters', 'stock', null, {
+    description: field('description', { type: 'text' }),
+    parameterGroup: link('qualityInspectionParameterGroup', { key: 'parameterGroup' }),
+  }),
+  catalog(
+    'qualityInspectionTemplate',
+    'qualityInspectionTemplates',
+    'stock',
+    null,
+    {},
+    [
+      {
+        key: 'parameters',
+        collection: 'qualityInspectionTemplateParameters',
+        title: 'catalogs.lines.templateParameters',
+        fields: {
+          specification: link('qualityInspectionParameter', { key: 'specification', required: true }),
+          value: field('value', { type: 'string', maxLength: 140 }),
+          numeric: field('numeric', { type: 'boolean', default: true }),
+          formulaBasedCriteria: field('formulaBasedCriteria', { type: 'boolean', default: false }),
+          minValue: field('minValue', { type: 'decimal', digits: [21, 9] }),
+          maxValue: field('maxValue', { type: 'decimal', digits: [21, 9] }),
+          acceptanceFormula: field('acceptanceFormula', { type: 'text' }),
+        },
+      },
+    ],
+  ),
+  // K57a (item_attribute.json): a property an item template varies by, a list of values with their abbreviations or a numeric range.
+  // Named by its own name (`autoname: field:attribute_name`); the rules are `itemAttributeRules` (server/stock/variants.ts).
+  catalog(
+    'itemAttribute',
+    'itemAttributes',
+    'stock',
+    null,
+    {
+      numericValues: field('numericValues', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+      fromRange: field('fromRange', {
+        type: 'decimal',
+        digits: [21, 9],
+      }),
+      increment: field('increment', {
+        type: 'decimal',
+        digits: [21, 9],
+      }),
+      toRange: field('toRange', {
+        type: 'decimal',
+        digits: [21, 9],
+      }),
+    },
+    [
+      {
+        key: 'values',
+        collection: 'itemAttributeValues',
+        title: 'catalogs.lines.attributeValues',
+        fields: {
+          attributeValue: field('attributeValue', {
+            type: 'string',
+            required: true,
+            maxLength: 140,
+          }),
+          abbr: field('abbr', {
+            type: 'string',
+            required: true,
+            maxLength: 140,
+          }),
+        },
+      },
+    ],
+  ),
   catalog(
     'item',
     'items',
@@ -616,9 +698,12 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         filterable: true,
       }),
       // A name such as "Moving Average" is no identifier a choice field takes, so it is text; `checkStockItem` holds it to the regime's list.
+      // Owner 2026-12-20: an item has no method of its own; only an older item with ledger rows keeps one. A copy or a variant of
+      // such an item must not carry it (`checkStockItem` would refuse it), so the field is `no_copy`.
       valuationMethod: field('valuationMethod', {
         type: 'string',
         maxLength: 64,
+        noCopy: true,
       }),
       valuationRate: field('valuationRate', {
         type: 'decimal',
@@ -636,6 +721,27 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         default: false,
         filterable: true,
       }),
+      // K57b (item.json `has_serial_no`, `warranty_period`): every unit of the item has a number. `hasSerialNo` cannot
+      // change once the ledger has rows (stock/item-rules.ts). Hidden while `serialNumbers` is off.
+      hasSerialNo: field('hasSerialNo', { type: 'boolean', default: false, filterable: true }),
+      warrantyPeriod: field('warrantyPeriod', { type: 'integer', min: 0 }),
+      // K57b (item.json `create_new_batch`, `has_expiry_date`, `shelf_life_in_days`): hidden while `batchExpiry` is off.
+      createNewBatch: field('createNewBatch', { type: 'boolean', default: false }),
+      hasExpiryDate: field('hasExpiryDate', { type: 'boolean', default: false, filterable: true }),
+      shelfLifeInDays: field('shelfLifeInDays', { type: 'integer', min: 0 }),
+      // K57c (item.json `inspection_required_before_purchase`, `inspection_required_before_delivery`, `quality_inspection_template`): hidden
+      // while `qualityInspection` is off.
+      inspectionRequiredBeforePurchase: field('inspectionRequiredBeforePurchase', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+      inspectionRequiredBeforeDelivery: field('inspectionRequiredBeforeDelivery', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+      qualityInspectionTemplate: link('qualityInspectionTemplate', { key: 'qualityInspectionTemplate' }),
       // item.json `is_purchase_item` and `is_sales_item` (both start on). `is_stock_item` is `itemType` here: goods are kept in
       // stock, a service is not, so no second column says the same.
       isPurchaseItem: field('isPurchaseItem', {
@@ -681,6 +787,20 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       }),
       // Days from ordering to arrival: the needed day of a reorder (item.json `lead_time_days`).
       leadTimeDays: field('leadTimeDays', { type: 'integer', min: 0 }),
+      // K57a (item.json `has_variants`, `variant_of`, `variant_based_on`): a template varies by attributes and holds no stock; a
+      // variant names its template. Only "by attribute" is made (the maker catalog is not in the app). All three are hidden while the
+      // `itemVariants` switch is off (server/features/manifest.ts).
+      hasVariants: field('hasVariants', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
+      variantOf: field('variantOf', {
+        type: 'string',
+        maxLength: 64,
+        filterable: true,
+      }),
+      variantBasedOn: optionalChoice('variantBasedOn', ['itemAttribute']),
     },
     [
       // MH0a (`UOM Conversion Detail`): 1 `uom` = `conversionFactor` × the stock unit. First table of the item.
@@ -700,6 +820,38 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       },
       ...itemDefaultLines('itemDefaults', 'itemDefaultRows'),
       ...itemTaxLines('itemTaxRows', 'catalogs.lines.itemTaxes'),
+      // K57a (`Item Barcode`): the codes printed on the item, each for the unit it is printed on. A code names one item (unique).
+      {
+        key: 'barcodes',
+        collection: 'itemBarcodes',
+        title: 'catalogs.lines.barcodes',
+        // A code names one item, so a copy of the item does not carry it (item.json `barcodes`, `no_copy`).
+        noCopy: true,
+        fields: {
+          barcode: field('barcode', {
+            type: 'string',
+            required: true,
+            maxLength: 140,
+          }),
+          barcodeType: optionalChoice('barcodeType', BARCODE_TYPES),
+          uom: link('uom', { key: 'uom' }),
+        },
+      },
+      // K57a (`Item Variant Attribute`): what a template varies by, or the value a variant has of each.
+      {
+        key: 'variantAttributes',
+        collection: 'itemVariantAttributes',
+        title: 'catalogs.lines.variantAttributes',
+        // Carried into a copy (item.json `attributes` has no `no_copy`): a copy of a template with variants needs them, and a
+        // template that has no attribute is refused. The variants made from a template give their own rows in their place.
+        fields: {
+          attribute: link('itemAttribute', { key: 'attribute', required: true }),
+          attributeValue: field('attributeValue', {
+            type: 'string',
+            maxLength: 140,
+          }),
+        },
+      },
       // Đặt lại (dot-3 2.1): at or below `reorderLevel` of the warehouse (or of the group's total), ask for `reorderQty`.
       {
         key: 'itemReorders',
@@ -733,9 +885,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         },
       },
     ],
-    undefined,
-    // Item Naming By: the item code typed by hand, or the series (stock_settings.json `item_naming_by`).
-    itemNaming,
+    // The code comes from the numbering page (owner, 2026-12-18): typed while "Cho nhập tay" is on, else the series.
   ),
   catalog(
     'priceList',
@@ -880,9 +1030,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       ...partyAccountLines('customerAccounts', 'receivable'),
       ...creditLimitLines('customerCreditLimits'),
     ],
-    undefined,
-    // Customer Naming By: the customer's name, or the series (selling_settings.json `cust_master_name`).
-    customerNaming,
+    // The code comes from the numbering page (owner, 2026-12-18): typed while "Cho nhập tay" is on, else the series.
   ),
   // K1c: the batch of an item (ERPNext `Batch`). The batches are made by the stock receipts that name them; the list and the page of one
   // batch show its item, its one cost and the receipt that brought it. `name` is the batch number the vouchers and the ledger carry.
@@ -897,5 +1045,23 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       type: 'string',
       maxLength: 64,
     }),
+    // K57b (batch.json `manufacturing_date`, `expiry_date`, `supplier`): hidden while `batchExpiry` is off.
+    manufacturingDate: field('manufacturingDate', { type: 'date' }),
+    expiryDate: field('expiryDate', { type: 'date', filterable: true }),
+    supplier: link('supplier', { key: 'supplier', late: true }),
+  }),
+  // K57b: the serial numbers of an item (ERPNext `Serial No`). The vouchers make them and move them; a person reads them, so every column
+  // but the number is the system's (stock/serials.ts `SerialNoRules`). Closed with the `serialNumbers` switch.
+  catalog('serialNo', 'serialNos', 'stock', 'SR', {
+    itemCode: link('item', { key: 'itemCode', required: true }),
+    warehouse: link('warehouse', { key: 'warehouse' }),
+    batchNo: field('batchNo', { type: 'string', maxLength: 140 }),
+    purchaseRate: field('purchaseRate', { type: 'decimal', min: 0, digits: [21, 9] }),
+    status: choice('status', ['Active', 'Inactive', 'Consumed', 'Delivered'], { default: 'Active' }),
+    referenceType: field('referenceType', { type: 'string', maxLength: 64 }),
+    referenceNo: field('referenceNo', { type: 'string', maxLength: 64 }),
+    postingDate: field('postingDate', { type: 'date', filterable: true }),
+    warrantyPeriod: field('warrantyPeriod', { type: 'integer', min: 0 }),
+    warrantyExpiryDate: field('warrantyExpiryDate', { type: 'date' }),
   }),
 ].map(defineDocumentType);

@@ -339,15 +339,18 @@ async function main() {
           if (match && request.method() === 'PUT') savedTables.add(match[1]);
         });
         // Dark theme is chosen by the app's own preference key as well as the colour scheme: set it before any page script runs.
-        await context.addInitScript((theme) => {
+        await context.addInitScript(({ theme, preset }) => {
           try {
             for (const k of Object.keys(localStorage))
               if (k.endsWith(':theme:color-scheme')) localStorage.removeItem(k);
             localStorage.setItem('nocobase:main:theme:color-scheme', theme);
+            // `--preset compact|default`: which density preset the page opens with (the server's defaultTheme otherwise).
+            if (preset)
+              localStorage.setItem('nocobase:main:theme:preset', preset);
           } catch (error) {
             void error;
           }
-        }, pass.theme);
+        }, { theme: pass.theme, preset: opt('preset') ?? '' });
         // AUDIT_EXTRA_CSS: CSS added to every page before measuring. The density "before" figures were taken this way
         // (`:root:root { --text-base: 1.0625rem }` puts back the old 17px body text) on the already changed app.
         if (process.env.AUDIT_EXTRA_CSS)

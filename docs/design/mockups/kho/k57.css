@@ -1,0 +1,107 @@
+/* Bổ sung dùng chung cho các mẫu K5–K7 (mã vạch, sê-ri, lô và hạn dùng, truy vết, biến thể, kiểm tra chất lượng, kho cho tài sản,
+   công tắc). Chỉ thêm, không đổi kho.css. Luật màu (điều phối 18/12/2026): số chênh lệch giữ dấu, màu chữ thường; đỏ chỉ cho lỗi. */
+body.shot .rail, body.shot .mmenu { position: static; height: auto; }
+body.shot .sbar { position: static; }
+.cchip { height: auto; min-height: 28px; flex-wrap: wrap; padding-top: 3px; padding-bottom: 3px; }
+.shead { flex-wrap: wrap; row-gap: 2px; }
+
+/* ô quét mã: đầu bảng dòng, cao 40px, biểu tượng quét bên trái, phím gợi ý bên phải */
+.scan { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+.scan .sbox { flex: 1 1 14rem; max-width: 34rem; height: 36px; border: 1px solid var(--input); border-radius: 8px; background: var(--card); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--mut); }
+.scan .sbox.focus { border-color: var(--pri); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pri) 25%, transparent); color: var(--fg); }
+.scan .sbox.err { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); color: var(--fg); }
+.scan .sbox .v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scan .sbox .k { font-size: 12px; color: var(--mut); white-space: nowrap; }
+.scan .wh { font-size: 13px; color: var(--mut); display: inline-flex; gap: 6px; align-items: center; }
+.scan .wh b { color: var(--fg); font-weight: 500; }
+.scanmsg { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: -4px 0 10px; }
+.scanmsg svg { margin-top: 2px; }
+.scanmsg.ok svg { color: var(--green); }
+.scanmsg.bad { color: var(--red); }
+@media (pointer: coarse) { .scan .sbox { height: 44px; } }
+.tbl tr.flash td { background: color-mix(in srgb, var(--c-ok) 10%, var(--card)); }
+.pcard.flash { background: color-mix(in srgb, var(--c-ok) 10%, var(--card)); border-color: color-mix(in srgb, var(--c-ok) 45%, var(--card)); }
+.phscan { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 8px 0 4px; }
+
+/* dòng trong cột thuộc tính có công tắc */
+.pr .swv { display: inline-flex; gap: 6px; align-items: center; }
+.pr .in.r { justify-content: flex-end; }
+.lnote { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 16px; color: var(--mut); }
+.lnote svg { margin-top: 1px; flex: none; }
+
+/* danh sách chọn có ô tích vuông (không viên thuốc) */
+.tick { width: 16px; height: 16px; border: 1px solid var(--input); border-radius: 4px; display: inline-grid; place-items: center; background: var(--card); flex: none; color: var(--pri-fg); }
+.tick.on { background: var(--pri); border-color: var(--pri); }
+.tick.on svg { width: 12px; height: 12px; }
+.pick { border: 1px solid var(--b); border-radius: 8px; overflow: hidden; }
+.pick .ph2 { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--th); border-bottom: 1px solid var(--b); font-size: 12px; color: var(--mut); }
+.pick .o { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-size: 13px; min-height: 36px; }
+.pick .o + .o { border-top: 1px solid var(--bl); }
+.pick .o.on { background: var(--acc); }
+.pick .o .m { flex: 1; min-width: 0; }
+.pick .o .s { display: block; font-size: 12px; line-height: 16px; color: var(--mut); }
+.pick .o .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pick .o.off { color: var(--mut); }
+@media (pointer: coarse) { .pick .o { min-height: 44px; } }
+
+/* hộp gợi ý dựa trên dữ liệu: khung bốn cạnh màu nhấn nhạt */
+.sug { border: 1px solid color-mix(in srgb, var(--pri) 35%, var(--card)); background: color-mix(in srgb, var(--pri) 5%, var(--card)); border-radius: 8px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.sug > svg { color: var(--pri); margin-top: 2px; }
+.sug .nb { flex: 1; min-width: 0; }
+.sug .nt { font-weight: 600; }
+.sug .acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+/* chip ngày còn lại của lô */
+.days { font-size: 12px; font-weight: 500; white-space: nowrap; }
+
+/* trạng thái trống */
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 32px 16px; }
+.empty .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--bl); color: var(--mut); }
+
+/* thanh lọc báo cáo (như report-bar.tsx) */
+.rbar2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 14px 0 12px; }
+.rbar2 .fl { min-width: 11rem; }
+.rbar2 .fl.w { min-width: 16rem; }
+.rbar2 .fl > label { font-size: 12px; font-weight: 500; color: var(--mut); line-height: 16px; }
+@media (max-width: 767px) { .rbar2 .fl, .rbar2 .fl.w { flex: 1 1 100%; } }
+
+/* chuỗi truy vết: các chặng nối bằng mũi tên, xuống dòng khi hẹp */
+.chain { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; row-gap: 10px; }
+.chain .st { border: 1px solid var(--b); border-radius: 10px; background: var(--card); padding: 10px 12px; min-width: 11rem; max-width: 15rem; flex: 1 1 11rem; display: flex; flex-direction: column; gap: 2px; }
+.chain .st .k { font-size: 12px; color: var(--mut); display: flex; gap: 6px; align-items: center; }
+.chain .st .t { font-weight: 600; font-size: 13px; }
+.chain .st.wait { border-style: dashed; background: var(--th); }
+.chain .ar { display: grid; place-items: center; width: 28px; color: var(--mut); flex: none; }
+@media (max-width: 767px) { .chain { flex-direction: column; } .chain .st { max-width: none; flex: none; } .chain .ar { width: auto; height: 20px; transform: rotate(90deg); } }
+
+/* thanh lưu sau thay đổi đầu tiên trên trang không phải ngăn */
+.sbar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 10px 16px; margin: 16px 0 0; border: 1px solid var(--b); border-radius: 12px; background: var(--card); box-shadow: 0 -4px 16px rgb(15 23 42 / 0.08); }
+.sbar .sp { flex: 1; }
+
+/* ô thay đổi chưa lưu */
+.in.chg { border-color: var(--c-transit); box-shadow: 0 0 0 1px var(--c-transit); }
+
+/* biểu đồ tròn nhỏ (báo cáo chất lượng) */
+.donut { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.donut > div { width: 76px; height: 76px; border-radius: 50%; background: var(--card); display: grid; place-items: center; text-align: center; }
+.legend { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.legend .d { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 6px; vertical-align: -1px; }
+
+/* ô văn bản nhiều dòng (danh sách sê-ri) */
+.ta { border: 1px solid var(--input); border-radius: 6px; background: var(--card); padding: 6px 10px; font-size: 13px; line-height: 22px; font-variant-numeric: tabular-nums; min-height: 32px; }
+.ta.focus { border-color: var(--pri); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pri) 25%, transparent); }
+.ta .ph { color: var(--mut); }
+.ta .bad { color: var(--red); text-decoration: underline wavy var(--red); text-underline-offset: 3px; }
+.cntt { font-size: 12px; color: var(--mut); }
+@media (max-width: 639px) { .dlg { width: 100% !important; } }
+
+/* Dòng phụ trong ô bảng giữ màu khi là lỗi hoặc cảnh báo. */
+.tbl .sub.red { color: var(--red); }
+.tbl .sub.amb { color: var(--amber); }
+
+/* Nút chọn một trong vài giá trị (Thiết lập, trạng thái sửa chữa). */
+.seg2 { display: inline-flex; border: 1px solid var(--b); border-radius: 8px; overflow: hidden; height: 34px; flex: none; }
+.seg2 a { white-space: nowrap; padding: 0 10px; display: grid; place-items: center; font-size: 13px; border-left: 1px solid var(--b); }
+.seg2 a:first-child { border-left: 0; }
+.seg2 a.on { background: color-mix(in srgb, var(--pri) 10%, transparent); color: var(--pri); font-weight: 500; }
+.swv { display: inline-flex; gap: 6px; align-items: center; }

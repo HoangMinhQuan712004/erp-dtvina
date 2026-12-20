@@ -20,3 +20,12 @@ export function useBuyingReads(): 'purchasing' | 'accounting' | 'pending' {
   if (books.isPending) return 'pending';
   return books.can ? 'accounting' : 'purchasing';
 }
+
+/**
+ * The same question for a sales form: Bán hàng's own routes (`/api/sales/…`) while Kế toán is off, and for a person who may not
+ * read the accounting settings; the accounting routes otherwise.
+ */
+export function useSellingReads(): 'sales' | 'accounting' | 'pending' {
+  const reads = useBuyingReads();
+  return reads === 'purchasing' ? 'sales' : reads;
+}

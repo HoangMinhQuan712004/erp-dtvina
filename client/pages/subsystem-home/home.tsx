@@ -1,3 +1,4 @@
+import { useFeatureOff } from '#lib/features';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowLeftRight,
@@ -38,6 +39,8 @@ const ICONS = {
 export function SubsystemHomePage(): ReactElement {
   const { t } = useTranslation();
   const { icon, tone, title } = moduleOf('fixedAssets');
+  // Kế toán off: no word of depreciation (docs/design/tai-san-khong-ke-toan.md, 4.9).
+  const booksOff = useFeatureOff('accounting');
   const { loading } = useRouteAccess();
   const item = useSubsystemMenu()('fixedAssets');
   const links = useCatalogLinks('accounting');
@@ -46,7 +49,11 @@ export function SubsystemHomePage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t(title)}
-        description={t('moduleMap.descriptions.fixedAssets')}
+        description={t(
+          booksOff
+            ? 'assetsOwn.homeText'
+            : 'moduleMap.descriptions.fixedAssets',
+        )}
         icon={icon}
         tone={tone}
       />

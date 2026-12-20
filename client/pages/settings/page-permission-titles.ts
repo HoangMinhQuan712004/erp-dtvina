@@ -17,6 +17,8 @@ export const pagePermissionTitles: PagePermissionTitles = {
   stockEntriesRecord: 'stockScreens.entry.title',
   stockCountsNew: 'stockScreens.count.title',
   stockCountsRecord: 'stockScreens.count.title',
+  stockQualityInspectionsNew: 'stockQuality.screens.title',
+  stockQualityInspectionsRecord: 'stockQuality.screens.title',
   // A journal entry's add form and drawer share their list's grant.
   accountingJournalEntriesNew: 'accountingDocument.journal.title',
   accountingJournalEntriesRecord: 'accountingDocument.journal.title',
@@ -78,6 +80,8 @@ export const pagePermissionTitles: PagePermissionTitles = {
   // A payment entry's add form and drawer share their list's grant.
   accountingPaymentEntriesNew: 'accountingPayment.title',
   accountingPaymentEntriesRecord: 'accountingPayment.title',
+  salesReceiptsNew: 'accountingPayment.title',
+  salesReceiptsRecord: 'accountingPayment.title',
   // The invoices the opening tool made open as drawers over it and share its grant (`accounting.openingInvoices`).
   accountingOpeningInvoicesSalesInvoice: 'accountingOpening.title',
   accountingOpeningInvoicesPurchaseInvoice: 'accountingOpening.title',
@@ -85,10 +89,20 @@ export const pagePermissionTitles: PagePermissionTitles = {
   salesInvoicesRecord: 'accountingInvoice.sales.title',
   materialRequestsNew: 'purchasingScreens.request.title',
   materialRequestsRecord: 'purchasingScreens.request.title',
+  manufacturingBomsNew: 'manufacturingScreens.bom.title',
+  manufacturingBomsRecord: 'manufacturingScreens.bom.title',
+  manufacturingWorkOrdersNew: 'manufacturingScreens.workOrder.title',
+  manufacturingWorkOrdersRecord: 'manufacturingScreens.workOrder.title',
   purchasingRfqsNew: 'purchasingQuotes.rfq.title',
   purchasingRfqsRecord: 'purchasingQuotes.rfq.title',
   purchasingQuotationsNew: 'purchasingQuotes.quotation.title',
   purchasingQuotationsRecord: 'purchasingQuotes.quotation.title',
+  salesQuotationsNew: 'sales.screens.quotation.title',
+  salesQuotationsRecord: 'sales.screens.quotation.title',
+  salesOrdersNew: 'sales.screens.order.title',
+  salesOrdersRecord: 'sales.screens.order.title',
+  salesDeliveryNotesNew: 'sales.screens.delivery.title',
+  salesDeliveryNotesRecord: 'sales.screens.delivery.title',
   purchaseOrdersNew: 'purchasingScreens.order.title',
   purchaseOrdersRecord: 'purchasingScreens.order.title',
   purchaseReceiptsNew: 'purchasingScreens.receipt.title',
@@ -104,6 +118,9 @@ export const pagePermissionTitles: PagePermissionTitles = {
       ['accountingPartyLedger', 'accountingReports.partyLedger.title'],
       ['accountingAgingReceivable', 'accountingReports.agingReceivable.title'],
       ['accountingAgingPayable', 'accountingReports.agingPayable.title'],
+      ['salesAgingReceivable', 'accountingReports.agingReceivable.title'],
+      ['salesPartyLedger', 'accountingReports.partyLedger.title'],
+      ['salesPartySummary', 'analysis.partySummary.menu'],
       ['accountingTaxStatement', 'accountingReports.taxStatement.title'],
       ['accountingVatReturn', 'vatReturn.menu'],
       ['accountingDayBook', 'auditBooks.dayBook.menu'],
@@ -122,6 +139,7 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingAssetDepreciationLedgerAsset: 'assetReports.ledger.title',
   accountingAssetDepreciationLedgerJournalEntry: 'assetReports.ledger.title',
   accountingAssetBalancesAsset: 'assetReports.balances.title',
+  // The equipment reports (TS0) have no drawer of their own: their rows link to the card page.
   // A saved report run's drawer shares the list's grant (`accounting.reports`).
   accountingReportRunsRecord: 'financial.runs.title',
   // A catalog's add form and record drawer share their list's grant.

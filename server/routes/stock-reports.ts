@@ -146,7 +146,16 @@ const OptionsQuery = z
   .strict();
 const ExportBody = z
   .object({
-    report: z.enum(['ledger', 'balance', 'book', 'summary', 'comparison']),
+    report: z.enum([
+      'ledger',
+      'balance',
+      'book',
+      'summary',
+      'comparison',
+      'variants',
+      'batchBalance',
+      'quality',
+    ]),
     filters: z.record(z.string(), z.string().max(200)).default({}),
     language: z.enum(['vi', 'en', 'zh']).default('vi'),
   })
@@ -411,6 +420,29 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', ExportBody),
       async (context) => {
         const body = context.req.valid('json');
+        // The variant details belong to the part "Biến thể": with it off the file does not exist, like its screen (K57a).
+        if (
+          body.report === 'variants' &&
+          (await app.container.resolve(featuresServiceToken).closed()).has(
+            'itemVariants',
+          )
+        )
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'FEATURE_OFF',
+            domain: 'features',
+            message: 'There is nothing here: this part is switched off.',
+          });
+        // K57c: the quality summary is a screen of the part "Kiểm tra chất lượng" and of the check's own view.
+        if (body.report === 'quality') {
+          if ((await app.container.resolve(featuresServiceToken).closed()).has('qualityInspection'))
+            throw new ApiError({
+              status: 'NOT_FOUND',
+              reason: 'FEATURE_OFF',
+              domain: 'features',
+              message: 'There is nothing here: this part is switched off.',
+            });
+        }
         const actor = actorOf(context);
         const reach = await reachOf(context);
         const receipt = operationReceipt(context, app.appName, actor.userId);

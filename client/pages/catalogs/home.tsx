@@ -25,6 +25,7 @@ import { textOf } from './form-model.js';
 import { AccountingHome } from '../accounting/home/index.js';
 import { StockHome } from '../stock/reports/home-page.js';
 import { PurchasingHome } from '../purchasing/home.js';
+import { SalesHome } from '../sales/home.js';
 import { INVOICE_KINDS } from '../accounting/invoices/kinds.js';
 import {
   PAYMENT_ICON,
@@ -317,6 +318,7 @@ export function CatalogModulePage({
   // The Kế toán module has a home of its own (figures of the books, documents, tools, reports): `accounting/home`.
   if (module === 'stock') return <StockHome module={catalogModule(module)} />;
   if (module === 'purchasing') return <PurchasingHome />;
+  if (module === 'sales') return <SalesHome />;
   return module === 'accounting' ? (
     <AccountingHome module={catalogModule(module)} />
   ) : (

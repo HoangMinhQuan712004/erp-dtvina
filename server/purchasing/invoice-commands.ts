@@ -11,6 +11,7 @@ import { draftingAdjustment } from './invoice-chain.js';
 import { APPROVED } from './capture.js';
 import { parseList, type TaxShare } from './invoice-goods.js';
 import { writeInvoiceReceived } from './invoiced.js';
+import { awaitedByOthers, stillWaitable } from './order-waits.js';
 import { readItems, refuse, today, type Row } from './shared.js';
 import { createTransit, lastMonthEnd, monthEndOf } from './transit.js';
 
@@ -231,9 +232,28 @@ export async function createArrivalReceipt(
   setWarehouse?: string,
 ): Promise<string> {
   const invoice = await head(connection, id);
-  const rows = (await rowsOf(connection, id)).filter(
-    (row) => numberOf(row.awaitingQty) > 0,
-  );
+  // Goods of an order line that was received since are not waited for: no second receipt of them.
+  const named = await rowsOf(connection, id);
+  const lineIds = named.flatMap((row) => text(row.purchaseOrderItem) ?? []);
+  const orderLines = lineIds.length
+    ? await connection.query
+        .selectFrom('purchaseOrderItems')
+        .selectAll()
+        .where('id', 'in', lineIds)
+        .execute<Row>()
+    : [];
+  const byLine = new Map(orderLines.map((line) => [String(line.id), line]));
+  const elsewhere = await awaitedByOthers(connection, orderLines, id);
+  const rows = named
+    .map((row): Row => ({
+      ...row,
+      awaitingQty: stillWaitable(
+        row,
+        byLine.get(text(row.purchaseOrderItem) ?? ''),
+        elsewhere,
+      ),
+    }))
+    .filter((row) => numberOf(row.awaitingQty) > 0);
   if (!rows.length)
     refuse('PURCHASING_PR_NOT_AWAITED', 'No invoice waits for these goods.');
   const items = await readItems(

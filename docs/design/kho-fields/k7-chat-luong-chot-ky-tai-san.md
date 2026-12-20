@@ -122,6 +122,8 @@ Chưa có: mọi thứ còn lại, tức loại chứng từ QI, ba danh mục (
 
 Phiếu giao hàng và hoá đơn bán có `updateStock` dùng chung bộ chặn A4.8 với `inspectionType = Outgoing` và cờ `inspectionRequiredBeforeDelivery`; cột `qualityInspection` trên dòng của chúng. Phiếu kiểm đã cho `referenceType` chỗ chứa hai loại này. Chưa làm gì thêm ở đợt này.
 
+**Trạng thái (19/12/2026):** K57c đã làm phần nhận hàng (phiếu nhận, hoá đơn mua có cập nhật kho, phiếu kho). Phiếu giao hàng (Bán hàng đợt 2) và hoá đơn bán có cập nhật kho (Bán hàng đợt 3) làm trong các đợt đó: gọi `qualityGate` của `server/stock/quality-gate.ts` với `inspectionType = Outgoing` và cờ `inspectionRequiredBeforeDelivery`, thêm cột `qualityInspection` vào dòng, dùng `useVoucherQuality` và `QualityBanner` của `client/pages/stock/quality/` như phiếu nhận. Công tắc "Kiểm tra chất lượng" tắt thì cổng mở.
+
 ---
 
 ## B. Chốt giá bình quân cuối kỳ theo quý và theo năm

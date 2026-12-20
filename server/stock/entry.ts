@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- raw knex rows, narrowed by text() and numberOf() */
-import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { companyToday } from '../accounting/company-today.js';
+import { dateText } from '../accounting/records.js';
 import { factorOf, toStock } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
@@ -20,6 +20,9 @@ import {
   type EntryPurpose,
 } from './documents.js';
 import { stockError } from './errors.js';
+import { issueLotNumber } from './lot-numbering.js';
+import { readLotSettings } from './lot-settings.js';
+import { parseSerials } from './serials.js';
 import { InventoryAccounts, type StockGlComposer } from './gl.js';
 import type { SleRow, StockEntryDraft, StockVoucher } from './ledger.js';
 import {
@@ -661,9 +664,8 @@ export function stockEntryRules(
 
 /** The entry as the ledger takes it. Refreshes the posting date and time of an entry that does not fix them (`validate_posting_time`). */
 /**
- * A receipt line of a batch item that names no batch: the batch is named as ERPNext does (`batch.py` `get_name_from_hash`, the default when
- * "Use Naming Series" is off): seven upper-case hexadecimal characters, drawn again while the item already has one of that name.
- * Null for an item not kept by batch.
+ * A receipt line of a batch item that names no batch: the batch is numbered by the numbering page (type `batch`) while Thiết lập kho lets
+ * the system make lots. Null for an item not kept by batch, or when lots must be named.
  */
 export async function nameNewBatch(
   tx: DatabaseConnection,
@@ -680,13 +682,17 @@ export async function nameNewBatch(
       item.has_batch_no === '1')
   ))
     return null;
-  for (;;) {
-    const name = randomUUID().replaceAll('-', '').slice(0, 7).toUpperCase();
-    if (
-      !(await knex('batches').where({ item_code: itemCode, name }).first('id'))
-    )
-      return name;
-  }
+  // Thiết lập kho, "Tự tạo lô mới khi nhập" (cong-tac.html): off, the line must name its batch. On, the number comes from the numbering
+  // page (type `batch`, pattern LO by default), past a name the item already holds by hand.
+  const settings = await readLotSettings(knex);
+  if (!settings.autoCreateBatch) return null;
+  return issueLotNumber(
+    tx,
+    'batch',
+    itemCode,
+    async (name) =>
+      (await knex('batches').where({ item_code: itemCode, name }).first('id')) !== undefined,
+  );
 }
 
 export async function entryVoucher(
@@ -719,9 +725,24 @@ export async function entryVoucher(
       .execute();
   }
   const purpose = asPurpose(header.purpose);
+  // K57b: a batch past its expiry date may be moved and thrown away, not used (stock_entry `Material Issue`/`Material Transfer`; the
+  // owner's rule 18/12/2026): an issue of the type that disposes of goods and every transfer let it through, any other issue does not.
+  const typeRow = await tx.query
+    .selectFrom('stockEntryTypes')
+    .select(['isDisposal'])
+    .where('id', '=', String(header.stockEntryType))
+    .executeTakeFirst<Row>();
+  const expired: 'allow' | 'block' =
+    purpose === 'materialTransfer' ||
+    (purpose === 'materialIssue' && flag(typeRow?.isDisposal))
+      ? 'allow'
+      : 'block';
   const entries: StockEntryDraft[] = [];
   for (const row of items) {
     const qty = numberOf(row.transferQty) || numberOf(row.qty);
+    const serialNos = parseSerials(row.serialNo);
+    const manufacturingDate = dateText(row.manufacturingDate);
+    const expiryDate = dateText(row.expiryDate);
     const detail = String(row.id);
     const project = text(row.project) ?? text(header.project);
     let batchNo = text(row.batchNo);
@@ -747,6 +768,9 @@ export async function entryVoucher(
         voucherDetailNo: detail,
         project,
         batchNo,
+        manufacturingDate,
+        expiryDate,
+        serialNos,
       });
     else if (purpose === 'materialIssue')
       entries.push({
@@ -756,6 +780,7 @@ export async function entryVoucher(
         voucherDetailNo: detail,
         project,
         batchNo,
+        serialNos,
       });
     else {
       const issueAt = entries.length;
@@ -766,6 +791,7 @@ export async function entryVoucher(
         voucherDetailNo: detail,
         project,
         batchNo,
+        serialNos,
       });
       entries.push({
         itemCode: String(row.itemCode),
@@ -786,6 +812,8 @@ export async function entryVoucher(
     postingTime,
     entries,
     allowZeroRate: items.some((row) => flag(row.allowZeroValuationRate)),
+    expired,
+    serialLineTable: STOCK_ENTRY_ITEMS_COLLECTION,
   };
 }
 

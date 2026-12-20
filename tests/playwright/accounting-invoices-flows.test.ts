@@ -261,7 +261,7 @@ test('flow A: a sales draft of two lines, saved, previewed, approved, cancelled'
 }) => {
   await page.goto(`${applicationUrl}/sales/sales-invoices`);
   await expect(
-    page.getByRole('heading', { name: 'Hoá đơn bán', exact: true }),
+    page.getByRole('heading', { name: 'Hoá đơn bán hàng', exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Lập hoá đơn bán' }).first().click();
   await expect(drawer(page)).toBeVisible();

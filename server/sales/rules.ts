@@ -1,0 +1,459 @@
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { checkCreditLimit, bypassesOrderCheck } from '../accounting/credit-limit.js';
+import { numberOf } from '../accounting/posting-math.js';
+import { dateText, flag, text } from '../accounting/records.js';
+import type { PostingPlan } from '../accounting/posting-types.js';
+import { readSettings } from '../accounting/settings.js';
+import { docKey } from '../documents/registry.js';
+import type { DocumentRules } from '../documents/rules.js';
+import { DocumentError } from '../documents/values.js';
+import type { ProcessEngine } from '../process/engine.js';
+import { lockEntries } from '../process/progress.js';
+import { readSettingsGroup } from '../settings/erp-settings.js';
+import {
+  buildSalesDocument,
+  storedLines,
+  withoutKeys,
+  type SalesKind,
+  type SalesRights,
+} from './build.js';
+import { QUOTATION } from './documents.js';
+import { quotationsOfOrder, writeOrdered } from './ordered.js';
+import {
+  assertCustomerUsable,
+  readCustomer,
+  refuse,
+  today,
+  type Row,
+  type SalesDeps,
+} from './shared.js';
+
+/** The rules of the quotation and the sales order (docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md, mục 1 đến 3). */
+
+interface Prepared extends SalesRights {
+  /** Holds the role of Accounts Settings `credit_controller`. */
+  readonly creditController: boolean;
+}
+
+/** The states an order is confirmed in: a document is "approved" from `approved` on. */
+const CONFIRMED = ['approved', 'active', 'paused', 'completed', 'closed'];
+
+/** What a person holds that the rules read before the write transaction opens (roles are read through the organisation snapshot). */
+export async function rightsOf(
+  deps: SalesDeps,
+  userId: string,
+): Promise<Prepared> {
+  const connection = deps.connection();
+  const selling = await readSettingsGroup(connection, 'selling');
+  const accounting = await readSettings(connection);
+  const holds = async (role: unknown): Promise<boolean> => {
+    const key = text(role);
+    return key ? deps.holdsRole(userId, key) : false;
+  };
+  return {
+    overrideRate: await holds(selling.overrideRateRole),
+    creditController: await holds(accounting.creditController),
+  };
+}
+
+/** Header fields whose change moves the money or the lines' defaults. */
+const RECOMPUTE = [
+  'customer',
+  'transactionDate',
+  'postingDate',
+  'deliveryDate',
+  'setWarehouse',
+  'currency',
+  'conversionRate',
+  'sellingPriceList',
+  'taxesAndCharges',
+  'applyDiscountOn',
+  'additionalDiscountPercentage',
+  'discountAmount',
+  'paymentTermsTemplate',
+  'tcName',
+];
+
+export const DRAFT_LIKE = ['draft', 'returned'];
+
+/** What of the built head a delivery note keeps (it has no payment terms, and its day is `postingDate`). */
+const DELIVERY_HEAD = [
+  'customerName',
+  'customerAddress',
+  'contactPerson',
+  'postingDate',
+  'currency',
+  'conversionRate',
+  'partyAccountCurrency',
+  'sellingPriceList',
+  'priceListCurrency',
+  'plcConversionRate',
+  'taxCategory',
+  'taxesAndCharges',
+  'terms',
+  'totalQty',
+  'total',
+  'baseTotal',
+  'netTotal',
+  'baseNetTotal',
+  'totalTaxesAndCharges',
+  'baseTotalTaxesAndCharges',
+  'grandTotal',
+  'baseGrandTotal',
+  'roundingAdjustment',
+  'baseRoundingAdjustment',
+  'roundedTotal',
+  'baseRoundedTotal',
+  'inWords',
+  'baseInWords',
+];
+
+export function linesRule(kind: SalesKind, deps: SalesDeps): DocumentRules['lines'] {
+  return async (
+    { tx, prepared },
+    { id, before, values, lines, replaceLines },
+  ) => {
+    // An approved document keeps its lines: its head fields change through the allow-on-submit list and its lines through "Sửa đơn".
+    if (before && !DRAFT_LIKE.includes(String(before.status))) return;
+    if (before && !lines && !RECOMPUTE.some((name) => name in values)) return;
+    const header: Row = { ...before, ...values };
+    // A change of what a default was taken from takes it again.
+    if (before && 'customer' in values && values.customer !== before.customer)
+      for (const name of [
+        'currency',
+        'conversionRate',
+        'sellingPriceList',
+        'paymentTermsTemplate',
+        'taxCategory',
+        'taxesAndCharges',
+        'customerAddress',
+        'contactPerson',
+        'contactEmail',
+      ])
+        if (!(name in values)) header[name] = null;
+    if (
+      before &&
+      !('conversionRate' in values) &&
+      (values.currency ?? before.currency) !== before.currency
+    )
+      header.conversionRate = null;
+    const stored =
+      id !== undefined ? await storedLines(tx, kind, id) : undefined;
+    const items = lines?.items ?? stored?.items ?? [];
+    // Tax rows follow the template unless the person sends their own.
+    const retaken =
+      'taxesAndCharges' in values &&
+      values.taxesAndCharges !== before?.taxesAndCharges;
+    const taxes = lines?.taxes ?? (retaken ? [] : (stored?.taxes ?? []));
+    const rights = (prepared as Prepared | undefined) ?? {
+      overrideRate: false,
+      creditController: false,
+    };
+    const built = await buildSalesDocument(
+      tx,
+      deps,
+      kind,
+      header,
+      items,
+      taxes,
+      rights,
+    );
+    if (kind === 'order') {
+      await assertPoFree(
+        tx,
+        text(header.customer),
+        text(header.poNo),
+        id ?? null,
+      );
+      if (id === undefined) await assertOrderable(tx, built.items);
+      if (!('bypassCreditLimitCheck' in values) && !before) {
+        const customer = text(header.customer);
+        values.bypassCreditLimitCheck = customer
+          ? await bypassesOrderCheck(tx, customer)
+          : false;
+      }
+    }
+    if (kind === 'delivery') {
+      for (const name of DELIVERY_HEAD)
+        if (name in built.header) values[name] = built.header[name];
+      // The order the goods belong to, for the credit limit and the lists: the first one the lines name.
+      values.salesOrder =
+        built.items.map((row) => text(row.againstSalesOrder)).find(Boolean) ??
+        null;
+      // The number the lists show (the column above holds an id).
+      values.salesOrderNumber = values.salesOrder
+        ? text(
+            (
+              await tx.query
+                .selectFrom('salesOrders')
+                .select(['number'])
+                .where('id', '=', text(values.salesOrder) ?? '')
+                .executeTakeFirst<Row>()
+            )?.number,
+          )
+        : null;
+    } else Object.assign(values, built.header);
+    replaceLines('items', built.items.map(withoutKeys));
+    replaceLines('taxes', built.taxes.map(withoutKeys));
+    if (kind !== 'delivery')
+      replaceLines('paymentSchedule', built.paymentSchedule.map(withoutKeys));
+    replaceLines(
+      'itemWiseTaxDetails',
+      built.itemWiseTaxDetails.map(withoutKeys),
+    );
+  };
+}
+
+/**
+ * sales_order.py `validate_po` (:306): the customer's own order number is used once, unless `allowAgainstMultiplePo` is on. ERPNext
+ * counts the orders already submitted, so two drafts with one number are told at approval (`orderStep`).
+ */
+export async function assertPoFree(
+  tx: DatabaseConnection,
+  customerId: string | null,
+  poNo: string | null,
+  exceptId: string | null,
+): Promise<void> {
+  if (!customerId || !poNo) return;
+  const settings = await readSettingsGroup(tx, 'selling');
+  if (settings.allowAgainstMultiplePo === true) return;
+  const found = await tx.query
+    .selectFrom('salesOrders')
+    .select(['id', 'number'])
+    .where('customer', '=', customerId)
+    .where('poNo', '=', poNo)
+    .where('status', 'in', CONFIRMED)
+    .execute<Row>();
+  const other = found.find((row) => String(row.id) !== exceptId);
+  if (other)
+    refuse(
+      'SALES_PO_DUPLICATE',
+      `The customer's order number ${poNo} is already on ${text(other.number) ?? 'another order'}.`,
+      'poNo',
+      { poNo, number: text(other.number) ?? '' },
+    );
+}
+
+/**
+ * quotation.py `validate_quotation_expiry` (:403): an order is not made from a quotation that is lost, or past its last day unless
+ * the setting says so.
+ */
+async function assertOrderable(
+  tx: DatabaseConnection,
+  items: readonly Row[],
+): Promise<void> {
+  const ids = [...new Set(items.flatMap((row) => text(row.quotation) ?? []))];
+  if (!ids.length) return;
+  const allowed =
+    (await readSettingsGroup(tx, 'selling')).allowOrderFromExpiredQuotation ===
+    true;
+  const rows = await tx.query
+    .selectFrom('quotations')
+    .select(['id', 'number', 'isLost', 'isExpired', 'validTill'])
+    .where('id', 'in', ids)
+    .execute<Row>();
+  for (const row of rows) {
+    const number = text(row.number) ?? '';
+    if (flag(row.isLost))
+      refuse(
+        'SALES_QUOTATION_LOST',
+        `The quotation ${number} is lost.`,
+        'lines',
+        { number },
+      );
+    const last = dateText(row.validTill);
+    if (!allowed && (flag(row.isExpired) || (last !== null && last < today())))
+      refuse(
+        'SALES_QUOTATION_EXPIRED',
+        `The quotation ${number} has expired.`,
+        'lines',
+        { number },
+      );
+  }
+}
+
+export function quotationRules(deps: SalesDeps): DocumentRules {
+  return {
+    prepare: (caller) => rightsOf(deps, caller.userId),
+    lines: linesRule('quotation', deps),
+    beforeCreate: (_context, values) => {
+      values.transactionDate ??= today();
+      return Promise.resolve();
+    },
+    beforeUpdate: (_context, { before, values }) => {
+      const last = dateText(values.validTill);
+      const date = dateText(values.transactionDate ?? before.transactionDate);
+      if (last && date && last < date)
+        refuse(
+          'SALES_VALID_TILL',
+          'The last day of the quotation is before its date.',
+          'validTill',
+        );
+      return Promise.resolve();
+    },
+    // Moving the last day forward brings an expired quotation back into force (quotation.py `set_expired_status` runs on what is open).
+    afterUpdate: async ({ tx }, { id, before, values }) => {
+      const last = dateText(values.validTill);
+      if (!last || !flag(before.isExpired) || last < today()) return;
+      await tx.query
+        .updateTable('quotations')
+        .set({ isExpired: false })
+        .where('id', '=', id)
+        .execute();
+    },
+  };
+}
+
+export function orderRules(deps: SalesDeps): DocumentRules {
+  return {
+    prepare: (caller) => rightsOf(deps, caller.userId),
+    lines: linesRule('order', deps),
+    beforeCreate: (_context, values) => {
+      values.transactionDate ??= today();
+      return Promise.resolve();
+    },
+    // Only the credit controller sets or clears "Bỏ kiểm hạn mức nợ" (dot-1 2.1).
+    beforeUpdate: ({ prepared }, { before, values }) => {
+      if (
+        'bypassCreditLimitCheck' in values &&
+        flag(values.bypassCreditLimitCheck) !== flag(before.bypassCreditLimitCheck) &&
+        !(prepared as Prepared | undefined)?.creditController
+      )
+        throw new DocumentError('ACTION_DENIED', 'You may not do this.');
+      return Promise.resolve();
+    },
+  };
+}
+
+interface Step {
+  readonly id: string;
+  readonly transition: string;
+  readonly from: string | null;
+  readonly to: string;
+}
+
+/**
+ * What a step of an order checks or undoes, in the step's transaction (the posting path's step handler, which also gives the plan that
+ * says whether the person holds `credit_controller`). Confirming, and opening again an order that was held or closed, check the
+ * customer's credit limit (sales_order.py `check_credit_limit`:548); cancelling is refused while a document stands below it.
+ */
+export async function orderStep(
+  tx: DatabaseConnection,
+  engine: ProcessEngine | null,
+  step: Step,
+  plan: PostingPlan | undefined,
+): Promise<void> {
+  const record = await tx.query
+    .selectFrom('salesOrders')
+    .selectAll()
+    .where('id', '=', step.id)
+    .executeTakeFirst<Row>();
+  if (!record) return;
+  const confirming =
+    (step.transition === 'submit' || step.transition === 'approve') &&
+    CONFIRMED.includes(step.to);
+  const opening = step.transition === 'resume';
+  if (confirming || opening) {
+    const customerId = String(record.customer);
+    assertCustomerUsable(await readCustomer(tx, customerId));
+    const lines = await storedLines(tx, 'order', step.id);
+    if (!lines.items.length)
+      refuse('SALES_NO_ITEMS', 'The order has no item line.', 'lines');
+    await lockEntries(tx, [docKey('customer', customerId)]);
+    await assertPoFreeAt(tx, record);
+    const bypass = plan?.bypassCredit === true;
+    // The order's own share is not counted against itself: it is added once, in what it still owes.
+    await checkCreditLimit(
+      tx,
+      customerId,
+      flag(record.bypassCreditLimitCheck) || (await bypassesOrderCheck(tx, customerId))
+        ? 0
+        : (numberOf(record.baseGrandTotal) *
+            (100 - numberOf(record.progressInvoiced))) /
+            100,
+      {
+        isCreditController: bypass,
+        exclude: { type: 'salesOrder', id: step.id },
+      },
+    );
+  }
+  if (step.transition === 'cancel') {
+    if (step.from === 'closed')
+      refuse(
+        'SALES_ORDER_CLOSED',
+        'A closed order cannot be cancelled. Open it again first.',
+        undefined,
+        { number: text(record.number) ?? '' },
+      );
+    const below = await documentsBelow(tx, 'salesOrder', step.id);
+    if (below.length) {
+      const list = below.join(', ');
+      refuse(
+        'SALES_HAS_NEXT_DOC',
+        `The order already has ${list}. Cancel these first.`,
+        undefined,
+        { list },
+      );
+    }
+  }
+  // The quotations the lines name are read again after any step that moves what the order has taken.
+  await writeOrdered(tx, engine, await quotationsOfOrder(tx, step.id));
+}
+
+async function assertPoFreeAt(
+  tx: DatabaseConnection,
+  record: Row,
+): Promise<void> {
+  await assertPoFree(
+    tx,
+    text(record.customer),
+    text(record.poNo),
+    String(record.id),
+  );
+}
+
+/**
+ * The documents made from a document that are not cancelled, drafts included (sales_order.py `check_nextdoc_docstatus`:552): the
+ * numbers, or the id of one that has none yet.
+ */
+export async function documentsBelow(
+  tx: DatabaseConnection,
+  type: string,
+  id: string,
+): Promise<string[]> {
+  const rows = await tx.query
+    .selectFrom('docLinks')
+    .innerJoin('docRegistry', 'docRegistry.key', 'docLinks.targetKey')
+    .select([
+      'docRegistry.recordId as recordId',
+      'docRegistry.number as number',
+      'docRegistry.status as status',
+    ])
+    .where('docLinks.sourceKey', '=', docKey(type, id))
+    .where('docLinks.sourceLineId', 'is', null)
+    .execute<Row>();
+  return rows
+    .filter((row) => String(row.status) !== 'cancelled')
+    .map((row) => text(row.number) ?? String(row.recordId));
+}
+
+/** What a step of a quotation checks: it is not cancelled while an order stands on it. */
+export async function quotationStep(
+  tx: DatabaseConnection,
+  step: Step,
+): Promise<void> {
+  if (step.transition !== 'cancel') return;
+  await lockEntries(tx, [docKey(QUOTATION, step.id)]);
+  const below = await documentsBelow(tx, QUOTATION, step.id);
+  if (below.length) {
+    const list = below.join(', ');
+    refuse(
+      'SALES_HAS_NEXT_DOC',
+      `The quotation already has ${list}. Cancel these first.`,
+      undefined,
+      { list },
+    );
+  }
+}
+

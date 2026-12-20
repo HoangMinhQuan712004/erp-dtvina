@@ -155,6 +155,9 @@ export function HomeTodo({
         <PlaceholderCards />
       </section>
     );
+  // The only work there is sits in the card "làm trước" of the greeting strip: the cards below would say "1 việc" with a
+  // full bar over a line that says there is none.
+  if (arranged.groups.length === 0 && arranged.focus) return null;
   return (
     <section data-slot='home-todo' aria-label={title} className='min-w-0'>
       <Heading arranged={arranged} />

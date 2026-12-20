@@ -162,7 +162,7 @@ export function ModuleAttention({
               >
                 <span
                   className={cn(
-                    'flex h-9 min-w-10 shrink-0 items-center justify-center rounded-lg px-1.5 text-lg font-bold tabular-nums',
+                    'flex h-9 min-w-10 shrink-0 items-center justify-center rounded-lg px-1.5 text-xl font-bold tabular-nums',
                     TONE_CLASSES[ATTENTION[key].tone].soft,
                   )}
                 >

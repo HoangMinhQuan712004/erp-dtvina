@@ -17,9 +17,10 @@ import {
 } from '#components/ui/table';
 import { dayText } from '#lib/day-text';
 
+import { blockerText } from './period-blockers.js';
 import {
   isRefusal,
-  monthText,
+  periodParts,
   numberText,
   signedText,
   useStockWrite,
@@ -40,18 +41,9 @@ export interface PeriodCloseDialogProps {
   readonly onDone: () => void;
 }
 
+/** The change: ordinary text colour with its sign (owner rule: red is for errors only). */
 const delta = (value: number, language: string): ReactElement => (
-  <span
-    className={
-      value > 0
-        ? 'text-destructive'
-        : value < 0
-          ? 'text-(--status-success)'
-          : undefined
-    }
-  >
-    {signedText(value, language)}
-  </span>
+  <span>{signedText(value, language)}</span>
 );
 
 export function PeriodCloseDialog({
@@ -76,12 +68,44 @@ export function PeriodCloseDialog({
   }): string =>
     row.stockAccountNumber && !noAccounting
       ? t('stockUi.period.dialog.itemLine', {
-          code: row.itemNumber ?? row.itemCode,
           account: row.stockAccountNumber,
         })
       : (row.itemNumber ?? row.itemCode);
-  const month = preview ? monthText(preview.period) : '';
-  const short = preview ? month.split('/')[0].replace(/^0/u, '') : '';
+  // The period as the sentence names it ("tháng 7", "quý 3", "năm 2026").
+  const parts = preview ? periodParts(preview.period) : undefined;
+  const year = preview?.period.slice(0, 4) ?? '';
+  const names = parts
+    ? {
+        period: t(`stockUi.period.names.${parts.kind}`, { n: parts.n }),
+        periodCap: t(`stockUi.period.namesCap.${parts.kind}`, { n: parts.n }),
+        periodYear: t(`stockUi.period.namesYear.${parts.kind}`, {
+          n: parts.n,
+          year,
+        }),
+      }
+    : { period: '', periodCap: '', periodYear: '' };
+  const unit = parts ? t(`stockUi.period.units.${parts.kind}`) : '';
+  const from = preview ? dayText(preview.startDate).slice(0, 5) : '';
+  const to = preview ? dayText(preview.endDate) : '';
+  const subs = preview?.subPeriods ?? [];
+  // What the lock sentence names: "tháng 7, 8, 9" for a quarter, "tháng 11" for a month, the whole year for a year.
+  const what =
+    parts?.kind === 'quarter'
+      ? t('stockUi.period.dialog.monthsOf', {
+          list:
+            subs.map((part) => Number(part.period.slice(5))).join(', ') ||
+            [1, 2, 3].map((k) => (Number(parts.n) - 1) * 3 + k).join(', '),
+        })
+      : parts?.kind === 'year'
+        ? t('stockUi.period.dialog.yearOf', { year })
+        : names.period;
+  const subName = (label: string): string =>
+    label.includes('Q')
+      ? t('stockUi.period.namesCap.quarter', { n: label.slice(-1) })
+      : t('stockUi.period.dialog.monthName', {
+          n: Number(label.slice(5)),
+          year: label.slice(0, 4),
+        });
   const blocked = (preview?.blockers.length ?? 0) > 0;
   const submit = async (): Promise<void> => {
     if (!preview) return;
@@ -112,18 +136,26 @@ export function PeriodCloseDialog({
     <FormDialog
       open={open}
       onClose={onClose}
-      size='lg'
+      size='xl'
+      initialFocus={false}
       busy={busy}
       header={
         <OverlayHeader
           eyebrow={t('stockUi.period.title')}
-          title={t('stockUi.period.dialog.title', { month })}
+          title={
+            <>
+              {t('stockUi.period.dialog.title', { period: names.periodYear })}
+              <span className='block text-[12.5px] leading-4 font-normal text-muted-foreground'>
+                {t('stockUi.period.dialog.range', { from, to })}
+              </span>
+            </>
+          }
         />
       }
       footer={
         <OverlayFooter
           primary={{
-            label: t('stockUi.period.close', { month: short }),
+            label: t('stockUi.period.close', names),
             onClick: () => void submit(),
             disabled: !preview || blocked || preview.itemCount === 0,
             busy,
@@ -164,17 +196,111 @@ export function PeriodCloseDialog({
           {preview.blockers.length > 0 ? (
             <ul className='flex flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive'>
               {preview.blockers.map((blocker) => (
-                <li key={blocker.reason}>{blocker.message}</li>
+                <li key={blocker.reason}>{blockerText(t, blocker)}</li>
               ))}
             </ul>
+          ) : null}
+
+          {subs.length > 0 ? (
+            <section className='flex flex-col gap-2'>
+              <h3 className='flex items-baseline gap-2 text-sm font-semibold'>
+                {t('stockUi.period.dialog.byMonth')}
+                <span className='text-xs font-normal text-muted-foreground'>
+                  {noAccounting ? '' : t('stockUi.period.dialog.byMonthNote')}
+                </span>
+              </h3>
+              <div className='hidden rounded-lg border sm:block'>
+                <Table data-column-lines>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>
+                        {t('stockUi.period.dialog.monthCol')}
+                      </TableHead>
+                      <TableHead className='text-right'>
+                        {t('stockUi.period.dialog.rowsCol')}
+                      </TableHead>
+                      <TableHead className='text-right'>
+                        {t('stockUi.period.dialog.provCol')}
+                      </TableHead>
+                      <TableHead className='text-right'>
+                        {t('stockUi.period.dialog.afterCol')}
+                      </TableHead>
+                      <TableHead className='text-right'>
+                        {t('stockUi.period.dialog.changeCol')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {subs.map((part) => (
+                      <TableRow key={part.period}>
+                        <TableCell>{subName(part.period)}</TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {num(part.rows)}
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {num(part.provisionalValue)}
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {num(part.finalValue)}
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {delta(part.delta, language)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell className='font-medium'>
+                        {t('stockUi.period.dialog.sumRow', {
+                          period: names.period,
+                        })}
+                      </TableCell>
+                      <TableCell className='text-right font-medium tabular-nums'>
+                        {num(preview.rowCount)}
+                      </TableCell>
+                      <TableCell className='text-right font-medium tabular-nums'>
+                        {num(preview.provisionalValue)}
+                      </TableCell>
+                      <TableCell className='text-right font-medium tabular-nums'>
+                        {num(preview.finalValue)}
+                      </TableCell>
+                      <TableCell className='text-right font-medium tabular-nums'>
+                        {delta(preview.delta, language)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+              <ul className='flex flex-col gap-2 sm:hidden'>
+                {subs.map((part) => (
+                  <li
+                    key={part.period}
+                    className='rounded-lg border p-3 text-sm'
+                  >
+                    <div className='flex justify-between gap-3 font-medium'>
+                      <span>{subName(part.period)}</span>
+                      <span className='tabular-nums'>
+                        {delta(part.delta, language)}
+                      </span>
+                    </div>
+                    <p className='text-xs text-muted-foreground'>
+                      {t('stockUi.period.dialog.rowsFrom', {
+                        count: part.rows,
+                      })}
+                      {', '}
+                      {num(part.provisionalValue)} {'→'} {num(part.finalValue)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
 
           {noAccounting ? null : (
             <section className='flex flex-col gap-2'>
               <h3 className='text-sm font-semibold'>
-                {t('stockUi.period.dialog.entries', {
-                  day: dayText(preview.endDate),
-                })}
+                {t('stockUi.period.dialog.entries')}
               </h3>
               <div className='hidden rounded-lg border sm:block'>
                 <Table data-column-lines>
@@ -268,7 +394,7 @@ export function PeriodCloseDialog({
                 {t('stockUi.period.dialog.top')}
                 <span className='text-xs font-normal text-muted-foreground'>
                   {t('stockUi.period.dialog.topOf', {
-                    shown: preview.topChanges.length,
+                    shown: Math.min(5, preview.topChanges.length),
                     total: preview.itemCount,
                   })}
                 </span>
@@ -282,7 +408,7 @@ export function PeriodCloseDialog({
                         {t('stockUi.period.dialog.provisionalRate')}
                       </TableHead>
                       <TableHead className='text-right'>
-                        {t('stockUi.period.dialog.finalRate')}
+                        {t('stockUi.period.dialog.finalRate', { unit })}
                       </TableHead>
                       <TableHead className='text-right'>
                         {t('stockUi.period.dialog.change')}
@@ -290,7 +416,7 @@ export function PeriodCloseDialog({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {preview.topChanges.map((row) => (
+                    {preview.topChanges.slice(0, 5).map((row) => (
                       <TableRow key={`${row.itemCode}-${row.method}`}>
                         <TableCell className='whitespace-normal'>
                           <div className='font-medium'>
@@ -315,7 +441,7 @@ export function PeriodCloseDialog({
                 </Table>
               </div>
               <ul className='flex flex-col gap-2 sm:hidden'>
-                {preview.topChanges.map((row) => (
+                {preview.topChanges.slice(0, 5).map((row) => (
                   <li
                     key={`${row.itemCode}-${row.method}`}
                     className='rounded-lg border p-3 text-sm'
@@ -345,6 +471,7 @@ export function PeriodCloseDialog({
                 <span className='text-xs font-normal text-muted-foreground'>
                   {t('stockUi.period.dialog.factorItems', {
                     count: preview.factors.length,
+                    unit,
                   })}
                 </span>
               </h3>
@@ -354,10 +481,10 @@ export function PeriodCloseDialog({
                     <TableRow>
                       <TableHead>{t('stockUi.period.dialog.item')}</TableHead>
                       <TableHead className='text-right'>
-                        {t('stockUi.period.dialog.bookValue')}
+                        {t('stockUi.period.dialog.bookValue', { unit })}
                       </TableHead>
                       <TableHead className='text-right'>
-                        {t('stockUi.period.dialog.actualValue')}
+                        {t('stockUi.period.dialog.actualValue', { unit })}
                       </TableHead>
                       <TableHead className='text-right'>
                         {t('stockUi.period.dialog.factor')}
@@ -410,9 +537,6 @@ export function PeriodCloseDialog({
                   </li>
                 ))}
               </ul>
-              <p className='text-xs text-muted-foreground'>
-                {t('stockUi.period.dialog.factorHint')}
-              </p>
             </section>
           ) : null}
 
@@ -433,14 +557,19 @@ export function PeriodCloseDialog({
             />
             <p>
               <strong className='font-semibold'>
-                {t('stockUi.period.dialog.locks', { month: short })}
-              </strong>
+                {t('stockUi.period.dialog.locks', {
+                  ...names,
+                  from: dayText(preview.startDate).slice(0, 5),
+                  to,
+                })}
+              </strong>{' '}
+              {t('stockUi.period.dialog.affects', { what, unit })}
               {drafts > 0 ? (
                 <>
                   {' '}
                   {t('stockUi.period.dialog.drafts', {
                     count: drafts,
-                    month: short,
+                    ...names,
                   })}{' '}
                   <Link
                     className='font-medium underline'

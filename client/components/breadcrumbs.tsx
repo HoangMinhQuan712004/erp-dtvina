@@ -208,9 +208,9 @@ export function Breadcrumbs({
           if (depth === 0 && regionLevel) return [regionLevel];
           const first = depth === 0 && subsystemLevel ? [subsystemLevel] : [];
           if (first.length && entry.route.name !== ALL_REPORTS_ROUTE)
-            // The purchasing home names itself: "Mua hàng > Tổng quan", as the approved design (trang-chu) draws it.
+            // The purchasing and sales homes name themselves: "Mua hàng > Tổng quan", "Bán hàng > Tổng quan", as the approved designs (trang-chu) draw them.
             // The menu's groups share the home's path and follow it in the trail; they are not pages.
-            return entry.route.name === 'purchasing' &&
+            return (entry.route.name === 'purchasing' || entry.route.name === 'sales') &&
               trail.slice(1).every((next) => !next.route.componentLoader)
               ? [...first, { label: t('moduleMap.overview') }]
               : first;

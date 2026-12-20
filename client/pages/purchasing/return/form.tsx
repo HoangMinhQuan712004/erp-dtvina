@@ -39,6 +39,8 @@ import {
   type ReturnSource,
   type SourceLine,
 } from './model.js';
+import { useSerialTracked } from '../../stock/use-serial-tracked.js';
+import { SerialCell } from '../../stock/trace/serial-cell.js';
 import { returnFacts } from './facts.js';
 
 export interface ReturnBar {
@@ -123,7 +125,7 @@ function DraftMoney({
     </span>
   );
   const show = (value: number | undefined, sign = ''): ReactNode =>
-    refused || value === undefined ? wait : `${sign}${figure(value)}`;
+    refused || value === undefined ? wait : value === 0 ? figure(0) : `${sign}${figure(value)}`;
   const big = (value: number | undefined): ReactNode =>
     refused || value === undefined ? wait : withUnit(value);
   if (source.paid)
@@ -298,8 +300,32 @@ export function ReturnForm({
     };
   });
 
+  // K57b: an item kept by serial names which numbers go back (they come out of the warehouse like an issue).
+  const serialItems = useSerialTracked(items.map((row) => row.values.itemCode ?? ''));
+  const serialCell = (row: LineDraft): ReactNode => {
+    const code = row.values.itemCode ?? '';
+    if (!serialItems.has(code) || !(numberOf(row.values.qty) > 0))
+      return <span className='text-muted-foreground'>-</span>;
+    return (
+      <SerialCell
+        itemCode={code}
+        warehouse={sourceOf(row).warehouse ?? ''}
+        qty={numberOf(row.values.qty)}
+        value={row.values.serialNo ?? ''}
+        onChange={(next) => setCell(row.key, 'serialNo', next)}
+        receives={false}
+        invalid={Boolean(rowErrors[row.key])}
+        editable={Boolean(onChange)}
+      />
+    );
+  };
+
   const columns: DocLineColumn[] = [
-    { key: 'item', header: t('purchasingReturns.form.item'), role: 'name' },
+    {
+      key: 'item',
+      header: t('purchasingReturns.form.item'),
+      role: 'name',
+    },
     {
       key: 'returnable',
       header: t('purchasingReturns.form.returnable'),
@@ -310,9 +336,10 @@ export function ReturnForm({
       key: 'qty',
       header: t('purchasingReturns.form.qty'),
       role: 'quantity',
-      width: '7.5rem',
+      width: '6rem',
       required: true,
     },
+    { key: 'uom', header: t('k57b.unitColumn'), role: 'text', width: '4.5rem' },
     {
       key: 'returnReason',
       header: t('purchasingReturns.form.reason'),
@@ -321,6 +348,16 @@ export function ReturnForm({
       width: '9rem',
       required: true,
     },
+    ...(serialItems.size
+      ? [
+          {
+            key: 'serial',
+            header: t('k57b.serialCell.header'),
+            role: 'rate' as const,
+            width: '8rem',
+          },
+        ]
+      : []),
     // Without an order behind the source nothing can be short of it.
     ...(source.orders.length
       ? [
@@ -335,11 +372,11 @@ export function ReturnForm({
       : []),
   ];
 
-  const qtyCell = (row: LineDraft): ReactNode => {
+  const qtyCell = (row: LineDraft, inCard = false): ReactNode => {
     const label = `${t('purchasingReturns.form.qty')}: ${sourceOf(row).itemName ?? ''}`;
     return (
       <div
-        className='flex w-full items-center justify-end gap-1.5'
+        className='flex w-full items-center justify-end gap-1.5 in-data-[card-role]:justify-start'
         data-doc-field={row.key}
       >
         <NumberCell
@@ -353,9 +390,12 @@ export function ReturnForm({
           invalid={refusedRow?.key === row.key || Boolean(rowErrors[row.key])}
           className='w-20 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
         />
-        <span className='shrink-0 text-13 text-muted-foreground'>
-          {unitName(row)}
-        </span>
+        {/* Owner 2026-12-19 (record-layout.md 22b): a table has the unit in its own column; only a phone card keeps it after the number. */}
+        {inCard ? (
+          <span className='shrink-0 text-13 text-muted-foreground'>
+            {unitName(row)}
+          </span>
+        ) : null}
       </div>
     );
   };
@@ -399,17 +439,18 @@ export function ReturnForm({
         );
       case 'returnable':
         return (
-          <span className='flex flex-col items-end tabular-nums'>
-            <span>{returnableText(row)}</span>
-            <span className='text-12 text-muted-foreground'>
-              {receivedText(row)}
-            </span>
+          <span className='tabular-nums' title={receivedText(row)}>
+            {figure(sourceOf(row).returnable)}
           </span>
         );
       case 'qty':
         return qtyCell(row);
+      case 'uom':
+        return <span className='text-muted-foreground'>{unitName(row)}</span>;
       case 'returnReason':
         return reasonCell(row);
+      case 'serial':
+        return serialCell(row);
       default:
         return afterCell(row);
     }
@@ -432,7 +473,7 @@ export function ReturnForm({
             <div className='mb-1 text-12 text-muted-foreground'>
               {t('purchasingReturns.form.qty')}
             </div>
-            {qtyCell(row)}
+            {qtyCell(row, true)}
           </div>
           {numberOf(row.values.qty) > 0 ? (
             <div className='min-w-0'>
@@ -443,6 +484,14 @@ export function ReturnForm({
             </div>
           ) : null}
         </div>
+        {serialItems.has(row.values.itemCode ?? '') && numberOf(row.values.qty) > 0 ? (
+          <div className='min-w-0'>
+            <div className='mb-1 text-12 text-muted-foreground'>
+              {t('k57b.serialCell.header')}
+            </div>
+            {serialCell(row)}
+          </div>
+        ) : null}
         {line?.orderShortAfter && refusedRow?.key !== row.key ? (
           <div className='flex justify-between gap-x-3'>
             <span className='text-muted-foreground'>
@@ -720,7 +769,6 @@ export function ReturnForm({
               label: t('purchasingScreens.saveDraft'),
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
-              variant: 'outline',
             }}
           />
         ) : undefined

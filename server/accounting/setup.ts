@@ -41,6 +41,8 @@ export const TT99_FIRST_DAY = '2026-01-01';
 export interface SetupDeclaration {
   readonly companyName: string;
   readonly taxId?: string | null;
+  /** The address the prints put under the company's name (the setup of Loại công ty asks it). */
+  readonly address?: string | null;
   /** The chart to load; not read when a chart is already loaded. */
   readonly chart?: string | null;
   /** The first day of the first fiscal year; not read when a fiscal year exists. */
@@ -223,6 +225,9 @@ export class SetupService {
       await this.deps.accounting.updateCompany(caller.userId, {
         companyName,
         taxId: input.taxId?.trim() || null,
+        ...(input.address !== undefined
+          ? { address: input.address?.trim() || null }
+          : {}),
         ...(input.vatMethod ? { vatMethod: input.vatMethod } : {}),
       });
       // The default masters ERPNext installs with a company (warehouses, price lists, modes of payment, departments) and the

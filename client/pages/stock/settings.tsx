@@ -2,16 +2,23 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowLeftRight,
   Calculator,
+  Hash,
+  ShieldCheck,
+  Hourglass,
+  Info,
+  Layers,
   Lock,
   Package,
   RefreshCw,
   Warehouse,
 } from 'lucide-react';
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { CatalogPicker } from '#components/catalog-picker';
 import { PickedValue } from '#components/picked-value';
 import {
+  ChoiceSettingRow,
   ReadOnlyValue,
   SettingRow,
   SettingsGroup,
@@ -44,7 +51,7 @@ import { useGeneralRows } from '../settings/general/rows.js';
 import { SETTING_GROUPS } from '../settings/general/groups.js';
 import { SettingsModulePage } from '../settings/settings-module-page.js';
 
-import { METHOD_KEY } from './data.js';
+import { METHOD_KEY, numberText, type KindFacts } from './data.js';
 import { defaultChoices } from './methods.js';
 import { useFeatureOff, useHiddenSettings } from '#lib/features';
 
@@ -52,6 +59,7 @@ import { useFeatureOff, useHiddenSettings } from '#lib/features';
 const COMPANY_FIELDS = [
   'framework',
   'inventoryAccountingMethod',
+  'valuationPeriodKind',
   'enableItemWiseInventoryAccount',
   'defaultInventoryAccount',
   'defaultInTransitWarehouse',
@@ -64,6 +72,7 @@ const LIST_CLASS =
 /** The group each field belongs to, for the save bar's "Đã sửa 2 ô của nhóm Giá vốn". */
 const GROUP_OF: Readonly<Record<string, string>> = {
   valuationMethod: 'cost',
+  valuationPeriodKind: 'cost',
   allowNegativeStock: 'cost',
   enableItemWiseInventoryAccount: 'cost',
   defaultInventoryAccount: 'cost',
@@ -78,11 +87,37 @@ const GROUP_OF: Readonly<Record<string, string>> = {
   reorderNotifyRole: 'reorder',
   validateMaterialTransferWarehouses: 'transfer',
   defaultInTransitWarehouse: 'transfer',
-  itemNamingBy: 'items',
+  autoCreateBatch: 'lots',
+  pickBatchBy: 'expiry',
+  batchExpiryAlertDays: 'expiry',
+  pickSerialBy: 'serials',
+  actionIfQualityInspectionIsNotSubmitted: 'quality',
+  actionIfQualityInspectionIsRejected: 'quality',
+  allowToMakeQualityInspectionAfterPurchaseOrDelivery: 'quality',
   itemGroup: 'items',
   stockUom: 'items',
   defaultWarehouse: 'items',
 };
+
+/** The day after a stored day (`yyyy-mm-dd`): the first day a period can be closed. */
+const NEXT_DAY = (end: string): string => {
+  const next = new Date(`${end}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+};
+
+/** A sentence with `<strong>…</strong>` parts (the locale text marks what to stress) as React nodes. */
+function richText(text: string): ReactNode {
+  return text.split(/(<strong>.*?<\/strong>)/u).map((part, index) =>
+    part.startsWith('<strong>') ? (
+      <strong key={index} className='font-medium text-foreground'>
+        {part.slice(8, -9)}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
 
 /** A box that shows its value and a padlock: what the rule keeps from changing here (the mock's `lock` input). */
 function LockedValue({
@@ -140,7 +175,7 @@ function LockNote({
  * choices a ledger locks (the inventory accounting method, the default valuation method) show a padlock and, a short line "Đã có số liệu kho nên không đổi được" (`stockUi.lockedOnce`), and the choices are free before the first ledger row.
  */
 export function StockSettingsPage(): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const form = useAccountingForm('settings/stock', (draft) => draft, {
     tab: t('generalSettings.stock.tab'),
     groupOf: (field) => {
@@ -160,8 +195,18 @@ export function StockSettingsPage(): ReactElement {
   const noItemGroups = useFeatureOff('itemGroup');
   const hiddenSettings = useHiddenSettings('stock');
   const generalRow = useGeneralRows(form, 'stock');
+  const next = useListData<{ data: { batch: string | null; serialNo: string | null } }>('stock/lots/next', {
+    scopes: ['stock/lots'],
+  });
   // The ledger locks the valuation choices once it has a row: they are made once at setup (owner decision 18/12/2026).
-  const lock = useListData<{ data: { locked: boolean } }>(
+  const lock = useListData<{
+    data: {
+      locked: boolean;
+      periodKindLocked?: boolean;
+      periodItems?: boolean;
+      periodFacts?: KindFacts;
+    };
+  }>(
     'stock/valuation/method-lock',
     { scopes: ['stock/ledger'] },
   );
@@ -176,6 +221,86 @@ export function StockSettingsPage(): ReactElement {
   }));
   const periodic = inventory === 'periodic';
   const hasLedger = lock.data?.data.locked === true;
+  // The period of the average price locks with the first close; it is asked only of a company that has something it applies to (Loại công ty, đợt 3).
+  const periodKind = (asText(value('valuationPeriodKind')) || 'month') as
+    | 'month'
+    | 'quarter'
+    | 'year';
+  const kindLocked = lock.data?.data.periodKindLocked === true;
+  const showKind =
+    lock.data?.data.periodItems === true || kindLocked || periodKind !== 'month';
+  // What each choice means for this company's own figures, from the server's `periodFacts`.
+  const facts = lock.data?.data.periodFacts;
+  const kindLine = (kind: 'month' | 'quarter' | 'year'): ReactNode => {
+    const fallback = t(`stockUi.settings.valuationPeriodKind.${kind}.line`);
+    const fact = facts?.kinds[kind];
+    if (!fact) return fallback;
+    const day = dayText(NEXT_DAY(fact.current.endDate));
+    const key = (name: string): string =>
+      `stockUi.settings.valuationPeriodKind.facts.${name}`;
+    if (kind === 'month') {
+      const ended = fact.ended.slice(-2);
+      if (ended.length === 0)
+        return t(key('monthGoing'), {
+          period: t('stockUi.period.namesCap.month', {
+            n: Number(fact.current.period.slice(5)),
+          }),
+          day,
+        });
+      const names = ended.map((period, index) =>
+        index === ended.length - 1
+          ? t('stockUi.period.namesYear.month', {
+              n: Number(period.slice(5)),
+              year: period.slice(0, 4),
+            })
+          : t('stockUi.period.names.month', { n: Number(period.slice(5)) }),
+      );
+      const list = new Intl.ListFormat(i18n.language, {
+        type: 'conjunction',
+      }).format(names);
+      return richText(
+        t(key('monthEnded'), {
+          list: list.charAt(0).toUpperCase() + list.slice(1),
+        }),
+      );
+    }
+    const period = t(`stockUi.period.namesYear.${kind}`, {
+      n: kind === 'quarter' ? fact.current.period.slice(-1) : fact.current.period,
+      year: fact.current.period.slice(0, 4),
+    });
+    const months: number[] = [];
+    for (
+      let at = Number(fact.current.startDate.slice(5, 7));
+      at <= Number(fact.current.endDate.slice(5, 7)) && months.length < 3;
+      at += 1
+    )
+      months.push(at);
+    return t(key(kind), {
+      period: period.charAt(0).toUpperCase() + period.slice(1),
+      day,
+      months: months.join(', '),
+    });
+  };
+  const kindInfo =
+    facts && facts.items > 0 ? (
+      <span
+        data-slot='period-kind-info'
+        className='flex items-start gap-1.5 text-xs text-muted-foreground'
+      >
+        <Info className='mt-0.5 size-3.5 shrink-0' aria-hidden />
+        <span>
+          {t('stockUi.settings.valuationPeriodKind.info', {
+            items: numberText(facts.items, i18n.language),
+          })}
+          {facts.provisionalRows > 0 && facts.provisionalSince
+            ? ` ${t('stockUi.settings.valuationPeriodKind.infoRows', {
+                rows: numberText(facts.provisionalRows, i18n.language),
+                since: dayText(facts.provisionalSince),
+              })}`
+            : ''}
+        </span>
+      </span>
+    ) : undefined;
   const choices = defaultChoices(framework, inventory).filter(
     (method) =>
       !(noAccounting && method === 'Book Rate') &&
@@ -203,7 +328,14 @@ export function StockSettingsPage(): ReactElement {
       label={t(`stockUi.settings.${name}.label`)}
       {...(extra.hint === false
         ? {}
-        : { hint: t(`stockUi.settings.${name}.hint`) })}
+        : {
+            hint:
+              name === 'stockFrozenUpto' && periodKind !== 'month' && showKind
+                ? `${t(`stockUi.settings.${name}.hint`)} ${t(
+                    'stockUi.settings.valuationPeriodKind.freezeKindNote',
+                  )}`
+                : t(`stockUi.settings.${name}.hint`),
+          })}
       changed={form.changed(name)}
       error={error(name)}
       {...(extra.note ? { note: extra.note } : {})}
@@ -254,6 +386,35 @@ export function StockSettingsPage(): ReactElement {
       )}
       error={error(name)}
       onChange={(next) => set(name, next)}
+    />
+  );
+  /** K57b: the number the next lot or serial gets, read from the numbering page, with the way to change its pattern (no box of its own). */
+  const nextNumber = (type: 'batch' | 'serialNo'): ReactElement => (
+    <p className='px-5 pb-3 text-xs leading-snug text-muted-foreground' data-slot={`stock-next-${type}`}>
+      {next.data?.data[type] ? `${t(`stockUi.settings.next.${type}`, { number: next.data.data[type] })}. ` : ''}
+      <Link to={`/settings/numbering?type=${type}`} className='text-primary underline-offset-4 hover:underline'>
+        {t('stockUi.settings.next.change')}
+      </Link>
+    </p>
+  );
+  /** K57b: two choices side by side, each with its sentence. */
+  const pickRow = (name: string, options: readonly string[]): ReactElement => (
+    <ChoiceSettingRow<string>
+      key={name}
+      id={name}
+      controlId={`stock-${name}`}
+      label={t(`stockUi.settings.${name}.label`)}
+      hint={t(`stockUi.settings.${name}.hint`)}
+      value={asText(value(name)) || options[0]}
+      readOnly={!canUpdate}
+      changed={form.changed(name)}
+      error={error(name)}
+      onChange={(next) => set(name, next)}
+      choices={options.map((option) => ({
+        value: option,
+        label: t(`stockUi.settings.${name}.options.${option}.label`),
+        description: t(`stockUi.settings.${name}.options.${option}.description`),
+      }))}
     />
   );
   const warehouseRow = (
@@ -426,6 +587,50 @@ export function StockSettingsPage(): ReactElement {
                   ) : undefined,
                 },
               )}
+              {showKind && kindLocked ? (
+                <SettingRow
+                  id='valuationPeriodKind'
+                  controlId='stock-valuationPeriodKind'
+                  label={t('stockUi.settings.valuationPeriodKind.label')}
+                  hint={t('stockUi.settings.valuationPeriodKind.hintLocked')}
+                  control={
+                    <div className='flex flex-col gap-1.5'>
+                      {canUpdate ? (
+                        <LockedValue id='stock-valuationPeriodKind'>
+                          {t(`stockUi.settings.valuationPeriodKind.${periodKind}.label`)}
+                        </LockedValue>
+                      ) : (
+                        <ReadOnlyValue>
+                          {t(`stockUi.settings.valuationPeriodKind.${periodKind}.label`)}
+                        </ReadOnlyValue>
+                      )}
+                      <LockNote>
+                        {t('stockUi.settings.valuationPeriodKind.locked')}
+                      </LockNote>
+                    </div>
+                  }
+                />
+              ) : showKind ? (
+                <ChoiceSettingRow<'month' | 'quarter' | 'year'>
+                  id='valuationPeriodKind'
+                  controlId='stock-valuationPeriodKind'
+                  label={t('stockUi.settings.valuationPeriodKind.label')}
+                  hint={t('stockUi.settings.valuationPeriodKind.hint')}
+                  {...(kindInfo ? { note: kindInfo } : {})}
+                  value={periodKind}
+                  readOnly={!canUpdate}
+                  changed={form.changed('valuationPeriodKind')}
+                  error={error('valuationPeriodKind')}
+                  onChange={(next) => set('valuationPeriodKind', next)}
+                  choices={(['month', 'quarter', 'year'] as const).map(
+                    (kind) => ({
+                      value: kind,
+                      label: t(`stockUi.settings.valuationPeriodKind.${kind}.label`),
+                      description: kindLine(kind),
+                    }),
+                  )}
+                />
+              ) : null}
               {switchRow('allowNegativeStock')}
               {noAccounting || noItemGroups
                 ? null
@@ -545,6 +750,92 @@ export function StockSettingsPage(): ReactElement {
               {switchRow('validateMaterialTransferWarehouses')}
               {warehouseRow('defaultInTransitWarehouse')}
             </SettingsGroup>
+
+            {/* K57b (cong-tac.html, `thiet-lap` and `thiet-lap-tat`): the lot is the core of Kho; expiry and serials come with their switches. */}
+            <SettingsGroup
+              id='stock-lots'
+              tone='amber'
+              icon={Layers}
+              title={t('stockUi.settings.groups.lots.title')}
+              description={t('stockUi.settings.groups.lots.description')}
+            >
+              {switchRow('autoCreateBatch')}
+              {nextNumber('batch')}
+            </SettingsGroup>
+
+            {hiddenSettings.has('pickBatchBy') ? null : (
+              <SettingsGroup
+                id='stock-expiry'
+                tone='orange'
+                icon={Hourglass}
+                title={t('stockUi.settings.groups.expiry.title')}
+                description={t('stockUi.settings.groups.expiry.description')}
+              >
+                {pickRow('pickBatchBy', ['expiry', 'fifo'])}
+                {fieldRow(
+                  'batchExpiryAlertDays',
+                  canUpdate ? (
+                    <div className='flex items-center gap-2'>
+                      <Input
+                        id='stock-batchExpiryAlertDays'
+                        inputMode='numeric'
+                        className='max-w-24 text-right pointer-coarse:min-h-11'
+                        aria-label={t('stockUi.settings.batchExpiryAlertDays.label')}
+                        value={asText(value('batchExpiryAlertDays'))}
+                        onChange={(event) => {
+                          const digits = event.target.value.replace(/\D/gu, '');
+                          set('batchExpiryAlertDays', digits === '' ? null : Number(digits));
+                        }}
+                      />
+                      <span className='text-sm text-muted-foreground'>
+                        {t('stockUi.settings.batchExpiryAlertDays.unit')}
+                      </span>
+                    </div>
+                  ) : (
+                    <ReadOnlyValue>
+                      {t('stockUi.settings.batchExpiryAlertDays.shown', { count: Number(current.batchExpiryAlertDays) })}
+                    </ReadOnlyValue>
+                  ),
+                )}
+              </SettingsGroup>
+            )}
+
+            {hiddenSettings.has('pickSerialBy') ? null : (
+              <SettingsGroup
+                id='stock-serials'
+                tone='blue'
+                icon={Hash}
+                title={t('stockUi.settings.groups.serials.title')}
+                description={t('stockUi.settings.groups.serials.description')}
+              >
+                {pickRow('pickSerialBy', ['fifo', 'none'])}
+                {nextNumber('serialNo')}
+              </SettingsGroup>
+            )}
+
+            {hiddenSettings.has('actionIfQualityInspectionIsNotSubmitted') ? null : (
+              <SettingsGroup
+                id='stock-quality'
+                tone='green'
+                icon={ShieldCheck}
+                title={t('stockUi.settings.groups.quality.title')}
+                description={t('stockUi.settings.groups.quality.description')}
+              >
+                {pickRow('actionIfQualityInspectionIsNotSubmitted', ['Stop', 'Warn'])}
+                {pickRow('actionIfQualityInspectionIsRejected', ['Stop', 'Warn'])}
+                {switchRow('allowToMakeQualityInspectionAfterPurchaseOrDelivery')}
+              </SettingsGroup>
+            )}
+
+            {hiddenSettings.has('pickBatchBy') || hiddenSettings.has('pickSerialBy') ? (
+              <p className='rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground' data-slot='stock-settings-off-note'>
+                {t('stockUi.settings.offNote.before')}{' '}
+                <Link className='font-medium text-primary underline-offset-2 hover:underline' to='/settings/features'>
+                  {t('stockUi.settings.offNote.link')}
+                </Link>
+                {t('stockUi.settings.offNote.after')}
+              </p>
+            ) : null}
 
             <SettingsGroup
               id='stock-items'

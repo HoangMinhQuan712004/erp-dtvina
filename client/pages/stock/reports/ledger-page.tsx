@@ -5,7 +5,7 @@ import type {
   PaginationState,
   Row as TableRow,
 } from '@tanstack/react-table';
-import { BookOpen, TriangleAlert } from 'lucide-react';
+import { BookOpen, Info, TriangleAlert } from 'lucide-react';
 import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cn } from 'cn';
@@ -13,9 +13,11 @@ import { cn } from 'cn';
 import { DataTable, type DataTableLine } from '#components/data-table';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
+import { useListData } from '#hooks/use-list-data';
+import { companyToday } from '#lib/company-day';
 import { dayText } from '#lib/day-text';
 
-import { METHOD_KEY } from '../data.js';
+import { METHOD_KEY, periodParts, type PeriodView } from '../data.js';
 import { PrintButton } from './print-button.js';
 import {
   ReportCard,
@@ -118,6 +120,11 @@ export function StockLedgerPage(): ReactElement {
   const { params, set } = useReportParams(defaults);
   const size = Number(params.size) || 50;
   const page = Math.max(1, Number(params.page) || 1);
+  // Which periods of the company's costing period are closed, open or waiting: said in the note over the rows with a provisional price.
+  const periods = useListData<{ data: readonly PeriodView[] }>(
+    'stock/valuation/periods',
+    { scopes: ['stock/valuation'] },
+  );
   const report = useStockReport<Ledger>('ledger', {
     from: params.from,
     to: params.to,
@@ -296,15 +303,15 @@ export function StockLedgerPage(): ReactElement {
         },
         cell: ({ row }) => (
           <span className='flex items-center justify-end gap-1.5 tabular-nums'>
+            {figure(row.original.rate, language)}
             {row.original.provisional ? (
               <span
-                className='rounded-sm bg-(--status-warning-background) px-1 text-xs text-(--status-warning)'
+                className='text-xs text-(--status-warning)'
                 title={t('stockReports.common.provisionalHint')}
               >
                 {t('stockReports.common.provisional')}
               </span>
             ) : null}
-            {figure(row.original.rate, language)}
           </span>
         ),
       },
@@ -441,6 +448,43 @@ export function StockLedgerPage(): ReactElement {
   );
 
   const kinds = ['', 'entry', 'count', 'invoice'] as const;
+  const periodNote = ((): string | undefined => {
+    const rows = periods.data?.data ?? [];
+    const kind = rows[0]?.periodKind;
+    if (!kind || kind === 'month') return undefined;
+    const todayText = companyToday();
+    const name = (period: string): string => {
+      const part = periodParts(period);
+      return t(`stockUi.period.names.${part.kind}`, { n: part.n });
+    };
+    const waiting = rows.filter(
+      (row) => row.status !== 'Closed' && row.endDate < todayText,
+    );
+    const going = rows.find(
+      (row) => row.status !== 'Closed' && row.endDate >= todayText,
+    );
+    const unclosed = [...waiting.reverse(), ...(going ? [going] : [])];
+    if (unclosed.length === 0) return undefined;
+    const parts = [
+      ...waiting.map((row) =>
+        t('stockReports.ledger.periodWaiting', { period: name(row.period) }),
+      ),
+      ...(going
+        ? [t('stockReports.ledger.periodGoing', { period: name(going.period) })]
+        : []),
+    ];
+    const closed = rows.find((row) => row.status === 'Closed');
+    return t('stockReports.ledger.periodNote', {
+      unit: t(`stockUi.period.units.${kind}`),
+      parts: parts.join(', '),
+      from: dayText(unclosed[0]?.startDate ?? ''),
+      closed: closed
+        ? t('stockReports.ledger.periodClosed', {
+            period: name(closed.period).replace(/^./u, (c) => c.toUpperCase()),
+          })
+        : '',
+    });
+  })();
   const facts_ = data?.card;
   const method = facts_?.item.valuationMethod;
   return (
@@ -562,7 +606,23 @@ export function StockLedgerPage(): ReactElement {
         error={report.error}
         retry={report.retry}
       >
-        {data && data.provisional.count > 0 ? (
+        {data && data.provisional.count > 0 && periodNote ? (
+          <Alert data-slot='stock-ledger-provisional'>
+            <Info />
+            <AlertDescription className='flex flex-wrap items-center justify-between gap-3'>
+              <span>{periodNote}</span>
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                nativeButton={false}
+                render={<Link to='/stock/periods' />}
+              >
+                {t('stockReports.ledger.provisionalAction')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : data && data.provisional.count > 0 ? (
           <Alert data-slot='stock-ledger-provisional'>
             <TriangleAlert />
             <AlertTitle>

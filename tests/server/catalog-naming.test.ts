@@ -14,10 +14,20 @@ import {
 
 /**
  * The owner's order of 2026-11-30 ("Bám theo erpnext á"), G18, G45 and G46 of the audit: a catalog ERPNext names by a field is named
- * by it and the name is unique; a customer, a supplier and an item are named by the setting of Selling, Buying and Stock Settings;
+ * by it and the name is unique; a customer, a supplier and an item take their code from the numbering page (owner, 2026-12-18);
  * a doctype with no `disabled` box cannot be turned off. Sources: `warehouse.py:55-62`, `customer.py:130-160`, `supplier.py:116-123`,
  * `item.py:173-186`, `tax_rule.json`.
  */
+
+const setting = (admin: Parameters<typeof call>[0], group: string, body: Record<string, unknown>) =>
+  call(admin, `/settings/${group}`, send(body, 'PUT'));
+
+/** A new item with no code typed: the series numbers it. */
+const plainItem = async (admin: Parameters<typeof call>[0], values: Record<string, unknown>) => {
+  const reply = await call(admin, '/documents/item/records', send({ values }));
+  expect(reply.status).toBe(201);
+  return reply.body.data!.id as string;
+};
 
 const reason = async (
   admin: Parameters<typeof call>[0],
@@ -27,9 +37,6 @@ const reason = async (
   const reply = await call(admin, `/documents/${type}/records`, send({ values }));
   return { status: reply.status, reason: reply.body.error?.reason, field: reply.body.error?.fieldViolations?.[0]?.field };
 };
-
-const setting = (admin: Parameters<typeof call>[0], group: string, body: Record<string, unknown>) =>
-  call(admin, `/settings/${group}`, send(body, 'PUT'));
 
 test('a unit, a warehouse and a bank are named by their name, and the name is unique', async ({
   app,
@@ -68,50 +75,29 @@ test('a unit, a warehouse and a bank are named by their name, and the name is un
   expect(clash.body.error?.reason).toMatch(/NAME_TAKEN$/u);
 });
 
-test('a customer is named by its name or by the series, as Selling Settings says; a repeat takes - N', async ({
+test('a customer, a supplier and an item take the series when no code is typed (the numbering page sets every code)', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
   const mark = Date.now().toString(36);
   const one = await create(w.admin, 'customer', { name: `Khách ${mark}` });
-  expect((await rowOf(app, 'customers', one)).code).toBe(`Khách ${mark}`);
-  // customer.py:144-160: a taken name is not refused, the customer is renamed "name - 1".
+  expect((await rowOf(app, 'customers', one)).code).toMatch(/^KH\d+/u);
+  // The same name twice is two customers with two numbers; the name is not made unique.
   const two = await create(w.admin, 'customer', { name: `Khách ${mark}` });
   const second = await rowOf(app, 'customers', two);
-  expect(second.code).toBe(`Khách ${mark} - 1`);
-  expect(second.name).toBe(`Khách ${mark} - 1`);
-  const three = await create(w.admin, 'customer', { name: `Khách ${mark}` });
-  expect((await rowOf(app, 'customers', three)).code).toBe(`Khách ${mark} - 2`);
-
-  // Naming By "Naming Series": the series numbers it.
-  expect((await setting(w.admin, 'selling', { custMasterName: 'series' })).status).toBe(200);
-  try {
-    const numbered = await create(w.admin, 'customer', { name: `Khách ${mark}` });
-    expect((await rowOf(app, 'customers', numbered)).code).toMatch(/^KH\d+/u);
-  } finally {
-    await setting(w.admin, 'selling', { custMasterName: 'name' });
-  }
+  expect(second.code).toMatch(/^KH\d+/u);
+  expect(second.code).not.toBe((await rowOf(app, 'customers', one)).code);
+  expect(second.name).toBe(`Khách ${mark}`);
+  const supplier = await create(w.admin, 'supplier', { name: `Nhà ${mark}` });
+  expect((await rowOf(app, 'suppliers', supplier)).code).toMatch(/^NCC\d+/u);
+  const uom = await create(w.admin, 'uom', { name: `Cái ${mark}` });
+  const itemGroup = await create(w.admin, 'itemGroup', { name: `Nhóm ${mark}` });
+  const item = await plainItem(w.admin, { name: 'Bút', uom, itemGroup });
+  expect((await rowOf(app, 'items', item)).code).toMatch(/^MH\d+/u);
 });
 
-test('a supplier repeating a name is refused; Naming Series numbers it', async ({ app, testApp }) => {
-  const w = await world(app, testApp);
-  const mark = Date.now().toString(36);
-  const id = await create(w.admin, 'supplier', { name: `Nhà ${mark}` });
-  expect((await rowOf(app, 'suppliers', id)).code).toBe(`Nhà ${mark}`);
-  expect(await reason(w.admin, 'supplier', { name: `Nhà ${mark}` })).toMatchObject({
-    reason: 'NAME_TAKEN',
-  });
-  await setting(w.admin, 'buying', { suppMasterName: 'series' });
-  try {
-    const numbered = await create(w.admin, 'supplier', { name: `Nhà ${mark}` });
-    expect((await rowOf(app, 'suppliers', numbered)).code).toMatch(/^NCC\d+/u);
-  } finally {
-    await setting(w.admin, 'buying', { suppMasterName: 'name' });
-  }
-});
-
-test('an item takes the code typed by hand, and the series when Stock Settings says so', async ({
+test('a typed item code is taken while "Cho nhập tay" is on and refused when it is off; the form reads the switch', async ({
   app,
   testApp,
 }) => {
@@ -119,13 +105,11 @@ test('an item takes the code typed by hand, and the series when Stock Settings s
   const mark = Date.now().toString(36);
   const uom = await create(w.admin, 'uom', { name: `Cái ${mark}` });
   const itemGroup = await create(w.admin, 'itemGroup', { name: `Nhóm ${mark}` });
-  // Item Code: the code is required (item.py:185) and unique.
-  const missing = await call(
-    w.admin,
-    '/documents/item/records',
-    send({ values: { name: 'Bút', uom, itemGroup } }),
-  );
-  expect(missing.status).toBe(400);
+  const manual = async (type: string) =>
+    (await call(w.admin, `/documents/${type}/numbering`)).body.data?.manualNumber;
+  // On by default for a catalog; a catalog named by its name never takes a number.
+  expect(await manual('item')).toBe(true);
+  expect(await manual('uom')).toBe(false);
   const typed = await create(w.admin, 'item', { name: 'Bút', uom, itemGroup }, { code: `BUT-${mark}` });
   expect((await rowOf(app, 'items', typed)).code).toBe(`BUT-${mark}`);
   const again = await call(
@@ -134,18 +118,36 @@ test('an item takes the code typed by hand, and the series when Stock Settings s
     send({ values: { name: 'Bút 2', uom, itemGroup }, code: `BUT-${mark}` }),
   );
   expect(again.body.error?.reason).toBe('NUMBER_TAKEN');
-  await setting(w.admin, 'stock', { itemNamingBy: 'series' });
+  const off = await call(w.admin, '/numbering/types/item/settings', send({ manualNumber: false }, 'PUT'));
+  expect(off.status).toBe(204);
   try {
-    const reply = await call(
+    expect(await manual('item')).toBe(false);
+    const refused = await call(
       w.admin,
       '/documents/item/records',
-      send({ values: { name: 'Bút 3', uom, itemGroup } }),
+      send({ values: { name: 'Bút 3', uom, itemGroup }, code: `BUT3-${mark}` }),
     );
-    expect(reply.status).toBe(201);
-    expect((await rowOf(app, 'items', reply.body.data!.id)).code).toMatch(/^MH\d+/u);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error?.reason).toBe('MANUAL_NUMBER_DISABLED');
+    const numbered = await plainItem(w.admin, { name: 'Bút 3', uom, itemGroup });
+    expect((await rowOf(app, 'items', numbered)).code).toMatch(/^MH\d+/u);
   } finally {
-    await setting(w.admin, 'stock', { itemNamingBy: 'code' });
+    await call(w.admin, '/numbering/types/item/settings', send({ manualNumber: null }, 'PUT'));
   }
+});
+
+test('the numbering page lists the catalogs that take a number and leaves out those named by their name', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const types = (await call(w.admin, '/numbering/types')).body.data as { type: string }[];
+  const keys = new Set(types.map((one) => one.type));
+  for (const key of ['item', 'customer', 'supplier']) expect(keys.has(key)).toBe(true);
+  for (const key of ['uom', 'warehouse', 'itemGroup', 'language', 'country']) expect(keys.has(key)).toBe(false);
+  const overview = (await call(w.admin, '/numbering/overview')).body.data as { type: string }[];
+  expect(overview.some((one) => one.type === 'uom')).toBe(false);
+  expect(overview.some((one) => one.type === 'item')).toBe(true);
 });
 
 test('only a doctype with a disabled or enabled box can be turned off; a tax rule is compared with every rule', async ({

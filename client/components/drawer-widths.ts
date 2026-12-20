@@ -71,6 +71,13 @@ const BY_ROUTE: Readonly<Record<string, string>> = {
   purchaseReceiptsNew: DRAWER_WIDTH.invoice,
   purchasingLandedRecord: DRAWER_WIDTH.invoice,
   purchasingLandedNew: DRAWER_WIDTH.invoice,
+  // The workstation's drawer will carry the job card table beside the side column (san-xuat-mau.md).
+  manufacturingWorkstationsRecord: DRAWER_WIDTH.invoice,
+  manufacturingWorkstationsNew: DRAWER_WIDTH.invoice,
+  manufacturingBomsRecord: DRAWER_WIDTH.invoice,
+  manufacturingBomsNew: DRAWER_WIDTH.invoice,
+  manufacturingWorkOrdersRecord: DRAWER_WIDTH.invoice,
+  manufacturingWorkOrdersNew: DRAWER_WIDTH.invoice,
 };
 
 /** Widths pages configured in this session, for routes not listed above, such as a document type's record drawer. */

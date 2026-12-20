@@ -463,7 +463,7 @@ test('the defaults of a new card and who may ask: anonymous 401, a person with n
 }) => {
   const w = await world(app, testApp);
   const a = await setup(w, app);
-  const url = `/accounting/assetDefaults?itemCode=${a.item}&netPurchaseAmount=50000000`;
+  const url = `/assets/defaults?itemCode=${a.item}&netPurchaseAmount=50000000`;
   expect((await anonymous(testApp, url)).status).toBe(401);
   expect((await call(w.stranger, url)).status).toBe(403);
   const reply = await call(w.admin, url);
@@ -478,8 +478,8 @@ test('the defaults of a new card and who may ask: anonymous 401, a person with n
   expect(books).toHaveLength(1);
   expect(Number(books[0]!.expectedValueAfterUsefulLife)).toBe(5_000_000);
   // An item that is not a fixed asset is refused; so is one that does not exist.
-  expect((await call(w.admin, `/accounting/assetDefaults?itemCode=${w.item}`)).status).toBe(400);
-  expect((await call(w.admin, '/accounting/assetDefaults?itemCode=none')).status).toBe(404);
+  expect((await call(w.admin, `/assets/defaults?itemCode=${w.item}`)).status).toBe(400);
+  expect((await call(w.admin, '/assets/defaults?itemCode=none')).status).toBe(404);
   // The documents are read and written through the document routes: anonymous and no role are refused there too.
   expect((await anonymous(testApp, '/documents/asset/records')).status).toBe(401);
   expect((await call(w.stranger, '/documents/asset/records', send(cardBody(a)))).status).toBe(403);

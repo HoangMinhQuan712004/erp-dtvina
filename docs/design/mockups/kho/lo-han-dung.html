@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lô và hạn dùng</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+  </head>
+  <body>
+    <script>
+      // Phần 4: lô và hạn dùng (k5-k6 mục 5). Hạn dùng, ngày sản xuất, số ngày dùng được; lô sắp hết hạn; chặn xuất lô hết hạn trừ phiếu
+      // xuất huỷ; đề xuất lô theo hạn hoặc nhập trước để người dùng xác nhận (không áp cho hàng đích danh). Công tắc batchExpiry, mặc
+      // định tắt; phần lô của K1c không tắt theo. Hôm nay 18/12/2026.
+      const { listBg, drawer, fact, field, pg, pr, sw, draftBar, saveBar, scan, linePopup, tick, daysLeft, chip, money, qty, I } = K57;
+      const { shell, page } = K;
+
+      // [lô, kho, tồn, ngày sản xuất, hạn dùng, còn ngày, chứng từ nhập, nhà cung cấp]
+      const LOTS = [
+        ['SD-26-0032', 'Cửa hàng Lê Lợi', 24, '30/11/2025', '30/11/2026', -18, 'PNH-2026-00003', 'Thực phẩm Miền Nam'],
+        ['SD-26-0041', 'Kho tổng Thủ Đức', 44, '05/01/2026', '05/01/2027', 18, 'PNH-2026-00007', 'Thực phẩm Miền Nam'],
+        ['SD-26-0047', 'Kho tổng Thủ Đức', 120, '20/03/2026', '20/03/2027', 92, 'PNH-2026-00015', 'Thực phẩm Miền Nam'],
+        ['SD-26-0053', 'Kho tổng Thủ Đức', 124, '14/06/2026', '14/06/2027', 178, 'PNH-2026-00027', 'Thực phẩm Miền Nam'],
+      ];
+
+      // ---------- Mặt hàng ----------
+      function itemDrawer(s) {
+        const on = s !== 'mh-tat';
+        const head = { tile: 'g', icon: 'package', kind: 'Mặt hàng', code: 'Sữa đặc có đường 380g', chips: chip('ok', 'Đang dùng'), acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn out hide-n">${I('book-open', 's14')}Xem sổ kho</button>` };
+        const facts = fact('Nhóm hàng', 'Hàng hoá') + fact('Đơn vị tính', 'lon') + fact('Tồn', '312 lon trong 4 lô');
+        const desk = `<div class="tw desk"><table class="tbl"><thead><tr><th>Lô</th><th>Kho</th><th class="r">Tồn</th>${on ? '<th>Ngày sản xuất</th><th>Hạn dùng</th><th>Còn</th>' : ''}<th>Chứng từ nhập</th></tr></thead><tbody>
+          ${LOTS.map((l) => `<tr><td class="b6 nw">${l[0]}</td><td>${l[1]}</td><td class="r nw">${qty(l[2])} lon</td>${on ? `<td>${l[3]}</td><td>${l[4]}</td><td>${daysLeft(l[5])}</td>` : ''}<td><a class="link nw">${l[6]}</a></td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${LOTS.map((l) => `<div class="pcard"><div class="l1"><b style="flex:1">${l[0]}</b><b class="num">${qty(l[2])} lon</b></div><div class="l2"><span class="mut">${l[1]}</span>${on ? daysLeft(l[5]) : ''}</div>${on ? `<div class="t12 mut">Sản xuất ${l[3]}, hạn ${l[4]}</div>` : ''}</div>`).join('')}</div>`;
+        const sug = on ? `<div class="note err" style="margin-top:12px">${I('circle-alert')}<div class="nb"><span class="nt">Lô SD-26-0032 hết hạn từ 30/11/2026, còn 24 lon ở Cửa hàng Lê Lợi.</span> Lô hết hạn không xuất bán hay dùng được; chỉ xuất bằng phiếu xuất huỷ hàng hỏng.</div><button class="btn sec sm">Lập phiếu xuất huỷ</button></div>
+            <div class="note warn" style="margin-top:8px">${I('triangle-alert')}<div class="nb"><span class="nt">Lô SD-26-0041 còn 18 ngày, 44 lon ở Kho tổng Thủ Đức.</span> 30 ngày qua kho này xuất bình quân 3 lon mỗi ngày, nên khoảng 54 lon nữa mới hết: nên chuyển bớt ra cửa hàng hoặc xuất lô này trước.</div></div>` : '';
+        const left = `<div class="shead" style="margin-top:0">Lô còn tồn <span class="n">4</span><span class="sp"></span><a class="link t13">Mở báo cáo tồn theo lô ${I('chevron-right', 's14')}</a></div>${desk}${sug}`;
+        const lot = pg('Lô và hạn dùng',
+          pr('Có số lô', sw(true, true)) + '<div class="pnote" style="margin-top:-4px">Đã có chứng từ kho nên không tắt được.</div>' +
+          pr('Tự tạo lô mới', sw(true)) +
+          `<div class="pr stack"><span>Chuỗi đặt số lô</span><div class="in">SD-.YY.-.####</div><div class="pnote">Lô tiếp theo: SD-26-0054.</div></div>` +
+          (on ? pr('Có hạn dùng', sw(true)) + pr('Số ngày dùng được <span class="red">*</span>', '<div class="in r" style="min-width:100px">365</div>') +
+            '<div class="pnote" style="margin-top:-4px">Hạn dùng của lô mới = ngày sản xuất cộng 365 ngày, sửa được trên dòng nhập.</div>' : ''));
+        const props = pg('Tồn kho', pr('Tồn', '312 lon') + pr('Giá trị tồn', '6.708.000')) + lot + pg('Người', pr('Người tạo', 'Trần Thu Hà'));
+        return drawer({ head, purpose: 'HH-SUA-380, hàng hoá tính bằng lon', facts, tabsList: [['tt', 'Thông tin'], ['lo', 'Lô', 4], ['tk', 'Tồn kho', 2], ['sk', 'Sổ kho', 96], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 4]], tabOn: 'lo', left, props });
+      }
+
+      const head = (code, icon, kindLabel) => ({ tile: 'a', icon, kind: 'Phiếu kho', code, chips: chip('draft', 'Nháp'), acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>` });
+      const tabsL = (n) => [['l', 'Dòng hàng', n], ['sk', 'Sổ kho', 0], ['bt', 'Bút toán', 0], ['lk', 'Liên kết', 0], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 1]];
+      const band = (loai, kho, dien) => field('Loại phiếu', `<div class="in sel">${loai}</div>`, { req: true }) + field(loai === 'Nhập kho' ? 'Kho nhập' : 'Kho xuất', `<div class="in sel">${kho}</div>`, { req: true }) +
+        field('Ngày hạch toán', '<div class="in sel">18/12/2026</div>', { req: true }) + field('Diễn giải', `<div class="in grow">${dien}</div>`, { wide: true });
+      const qtyCell = (n, u, err) => `<td style="width:124px"><div style="display:flex;gap:6px;align-items:center;justify-content:flex-end"><div class="in r ${err ? 'err' : ''}" style="width:64px">${qty(n)}</div><span class="mut" style="width:28px">${u}</span></div></td>`;
+
+      // ---------- Nhập: lô, ngày sản xuất, hạn dùng ----------
+      function receipt() {
+        const desk = `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th>Lô</th><th>Ngày sản xuất</th><th>Hạn dùng</th><th class="r">Số lượng</th><th class="bin"></th></tr></thead><tbody>
+          <tr><td class="no">1</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Sữa đặc có đường 380g</td><td style="width:120px"><div class="in ph">Để máy đặt</div><span class="sub nw">SD-26-0054</span></td>
+            <td style="width:112px"><div class="in">10/12/2026</div></td><td style="width:124px"><div class="in ph">10/12/2027</div><span class="sub">Tự tính, 365 ngày</span></td>${qtyCell(240, 'lon')}<td class="bin">${I('trash-2', 's14')}</td></tr>
+          <tr><td class="no">2</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Bột matcha Uji 500g</td><td><div class="in">MT2612A</div></td>
+            <td><div class="in">01/12/2026</div></td><td><div class="in err">20/11/2026</div><span class="sub red">Hạn dùng trước ngày sản xuất</span></td>${qtyCell(20, 'gói')}<td class="bin">${I('trash-2', 's14')}</td></tr>
+          <tr><td class="no">3</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Ly giấy 12oz in logo</td><td class="mut">Không theo lô</td><td></td><td></td>${qtyCell(2000, 'cái')}<td class="bin">${I('trash-2', 's14')}</td></tr></tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button><span class="t12 mut">Để trống lô thì máy đặt số theo chuỗi của mặt hàng; để trống hạn dùng thì tính từ ngày sản xuất.</span></div></div>
+          <div class="phone pcards"><div class="pcard"><div class="l1"><span class="mut">1</span><b style="flex:1">Sữa đặc có đường 380g</b>${I('chevron-right', 's14')}</div><div class="l2"><span class="mut">Lô</span><span class="mut">Máy đặt SD-26-0054</span></div><div class="l2"><span class="mut">Sản xuất, hạn</span><span>10/12/2026, 10/12/2027</span></div><div class="l2"><span class="mut">Số lượng</span><b>240 lon</b></div></div>
+            <div class="pcard"><div class="l1"><span class="mut">2</span><b style="flex:1">Bột matcha Uji 500g</b>${I('chevron-right', 's14')}</div><div class="l2"><span class="mut">Lô</span><span>MT2612A</span></div><div class="t12 red">Hạn dùng 20/11/2026 trước ngày sản xuất 01/12/2026</div><div class="l2"><span class="mut">Số lượng</span><b>20 gói</b></div></div>
+            <div class="pcard"><div class="l1"><span class="mut">3</span><b style="flex:1">Ly giấy 12oz in logo</b></div><div class="l2"><span class="mut">Số lượng</span><b>2.000 cái</b></div></div></div>`;
+        const left = `<div class="note err">${I('circle-alert')}<div class="nb"><span class="nt">Chưa xác nhận được: dòng 2 có hạn dùng trước ngày sản xuất.</span></div><button class="btn sec sm">Đến dòng 2</button></div>
+          <div class="shead">Dòng hàng <span class="n">3</span></div>${desk}`;
+        return drawer({ head: head('PNK-2026-00124', 'arrow-down-to-line'), band: band('Nhập kho', 'Kho tổng Thủ Đức', 'Nhập sữa và matcha đợt cuối năm'), tabsList: tabsL(3), tabOn: 'l', left,
+          props: pg('Người', pr('Người lập', 'Nguyễn Văn Bình')), bar: draftBar('3 dòng hàng') });
+      }
+
+      // ---------- Xuất: đề xuất lô, chọn lô, chặn lô hết hạn ----------
+      function issue(s) {
+        const done = s === 'xuat-da-dung';
+        const err = s === 'xuat-het-han';
+        let rows;
+        if (done) {
+          rows = `<tr class="flash"><td class="no">1</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Sữa đặc có đường 380g</td><td><div class="in sel"><span class="v">SD-26-0041</span></div><span class="sub amb">Hạn 05/01/2027, còn 18 ngày</span></td><td class="r">44</td>${qtyCell(44, 'lon')}<td class="bin">${I('trash-2', 's14')}</td></tr>
+            <tr class="flash"><td class="no">2</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Sữa đặc có đường 380g</td><td><div class="in sel"><span class="v">SD-26-0047</span></div><span class="sub">Hạn 20/03/2027, còn 92 ngày</span></td><td class="r">120</td>${qtyCell(16, 'lon')}<td class="bin">${I('trash-2', 's14')}</td></tr>`;
+        } else if (err) {
+          rows = `<tr><td class="no">1</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Sữa đặc có đường 380g</td><td><div class="in sel"><span class="v">SD-26-0047</span></div></td><td class="r">120</td>${qtyCell(40, 'lon')}<td class="bin">${I('trash-2', 's14')}</td></tr>
+            <tr class="selrow"><td class="no">2</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Sữa đặc có đường 380g</td><td><div class="in sel err"><span class="v">SD-26-0032</span></div><span class="sub red">Hết hạn 30/11/2026</span></td><td class="r">24</td>${qtyCell(20, 'lon')}<td class="bin">${I('trash-2', 's14')}</td></tr>`;
+        } else {
+          rows = `<tr class="selrow"><td class="no">1</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Sữa đặc có đường 380g</td><td class="rel"><div class="in sel ${s === 'xuat-chon' ? 'focus' : ''}"><span class="v mut">Chọn lô</span></div>${s === 'xuat-chon' ? lotMenu() : ''}</td><td class="r mut">Theo lô</td>${qtyCell(60, 'lon')}<td class="bin">${I('trash-2', 's14')}</td></tr>`;
+        }
+        rows += `<tr><td class="no">${done ? 3 : err ? 3 : 2}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Cà phê nhân Geisha Panama<div style="padding-left:22px"><span class="gchip">Đích danh</span></div></td><td><div class="in sel"><span class="v">PNK-2026-00113</span></div></td><td class="r">8</td>${qtyCell(2, 'kg')}<td class="bin">${I('trash-2', 's14')}</td></tr>`;
+        const desk = `<div class="tw desk" ${s === 'xuat-chon' ? 'style="overflow:visible"' : ''}><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th>Lô</th><th class="r">Còn của lô</th><th class="r">Số lượng</th><th class="bin"></th></tr></thead><tbody>${rows}</tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button><span class="t12 mut">Một dòng một lô. Cần lấy nhiều lô thì thêm dòng.</span></div></div>`;
+        const suggest = s === 'xuat' ? `<div class="sug" style="margin-bottom:12px">${I('sparkles')}<div class="nb"><span class="nt">Đề xuất lô cho dòng 1, hạn dùng sớm trước:</span>
+            SD-26-0041 lấy 44 lon (hạn 05/01/2027, còn 18 ngày) và SD-26-0047 lấy 16 lon (hạn 20/03/2027). Dùng đề xuất thì dòng 1 tách thành hai dòng, mỗi dòng một lô; bạn vẫn sửa được.
+            <div class="acts"><button class="btn pri sm">Dùng đề xuất</button><button class="btn gh sm">Tự chọn lô</button></div>
+            <div class="t12 mut" style="margin-top:6px">Cách đề xuất theo Thiết lập kho: hạn dùng sớm trước. Dòng 2 tính giá đích danh nên không đề xuất: chọn đúng lô thực xuất.</div></div></div>` : '';
+        const note = err ? `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa xác nhận được: dòng 2 lấy lô SD-26-0032 đã hết hạn ngày 30/11/2026.</span> Phiếu xuất dùng nội bộ không xuất được lô hết hạn. Đổi lô cho dòng 2, hoặc lập phiếu loại "Xuất huỷ hàng hỏng" cho lô này.</div><button class="btn sec sm">Đến dòng 2</button></div>` : '';
+        const phone = `<div class="phone pcards">${done
+          ? `<div class="pcard flash"><div class="l1"><span class="mut">1</span><b style="flex:1">Sữa đặc có đường 380g</b></div><div class="l2"><span>Lô SD-26-0041</span><b>44 lon</b></div><div class="t12 amb">Hạn 05/01/2027, còn 18 ngày</div></div>
+             <div class="pcard flash"><div class="l1"><span class="mut">2</span><b style="flex:1">Sữa đặc có đường 380g</b></div><div class="l2"><span>Lô SD-26-0047</span><b>16 lon</b></div><div class="t12 mut">Hạn 20/03/2027, còn 92 ngày</div></div>`
+          : `<div class="pcard sel"><div class="l1"><span class="mut">1</span><b style="flex:1">Sữa đặc có đường 380g</b>${I('chevron-right', 's14')}</div><div class="l2"><span class="mut">Lô</span><span class="mut">Chưa chọn</span></div><div class="l2"><span class="mut">Số lượng</span><b>60 lon</b></div></div>`}
+          <div class="pcard"><div class="l1"><span class="mut">${done ? 3 : 2}</span><b style="flex:1">Cà phê nhân Geisha Panama</b>${I('chevron-right', 's14')}</div><div class="l2"><span class="mut">Lô, đích danh</span><span>PNK-2026-00113</span></div><div class="l2"><span class="mut">Số lượng</span><b>2 kg</b></div></div></div>`;
+        const left = `${note}${suggest}<div class="shead" style="margin-top:0">Dòng hàng <span class="n">${done || err ? 3 : 2}</span></div>${desk}${phone}`;
+        return drawer({ head: head('PXK-2026-00046', 'arrow-up-from-line'), band: band('Xuất dùng nội bộ', 'Kho tổng Thủ Đức', 'Xuất sữa cho quầy pha chế tuần 52'), tabsList: tabsL(done || err ? 3 : 2), tabOn: 'l', left,
+          props: pg('Kế toán', `<div class="pr stack"><span>Tài khoản đối ứng</span><div class="in sel"><span class="v">642 Chi phí quản lý doanh nghiệp</span></div></div>`) + pg('Người', pr('Người lập', 'Nguyễn Văn Bình')), bar: draftBar(done ? '3 dòng hàng, vừa tách dòng 1 theo đề xuất' : '2 dòng hàng') });
+      }
+      function lotMenu() {
+        const opts = LOTS.slice(1).map((l) => `<div class="o"><span class="ck"></span><span style="flex:1">${l[0]}<span class="s">Hạn ${l[4]}, còn ${qty(l[2])} lon</span></span>${daysLeft(l[5])}</div>`).join('');
+        return `<div class="menu" style="min-width:22rem;right:auto"><div class="o off"><span class="ck"></span><span style="flex:1">SD-26-0032<span class="s">Ở Cửa hàng Lê Lợi, không ở kho xuất</span></span></div>${opts}
+          <div class="ft">Lô ở kho xuất, hạn dùng sớm trước. Lô hết hạn chỉ chọn được trên phiếu xuất huỷ hàng hỏng.</div></div>`;
+      }
+
+      // ---------- Phiếu xuất huỷ: lấy lô hết hạn ----------
+      function scrap(s) {
+        const got = s === 'huy-da-lay';
+        const L = [
+          ['Sữa đặc có đường 380g', 'SD-26-0032', '30/11/2026', -18, 24, 'lon', 21500],
+          ['Bột matcha Uji 500g', 'MT2611C', '16/12/2026', -2, 3, 'gói', 412000],
+        ];
+        const desk = got ? `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th>Lô</th><th>Hạn dùng</th><th class="r">Số lượng</th><th class="r">Đơn giá vốn</th><th class="r">Thành tiền</th><th class="bin"></th></tr></thead><tbody>
+            ${L.map((l, i) => `<tr class="flash"><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${l[0]}</td><td class="b5 nw">${l[1]}</td><td>${l[2]}<span class="sub">${daysLeft(l[3])}</span></td>${qtyCell(l[4], l[5])}<td class="r">${money(l[6])}</td><td class="r b6">${money(l[4] * l[6])}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}</tbody></table></div>
+            <div class="phone pcards">${L.map((l, i) => `<div class="pcard flash"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${l[0]}</b>${I('chevron-right', 's14')}</div><div class="l2"><span>Lô ${l[1]}</span>${daysLeft(l[3])}</div><div class="l2"><span class="mut">${qty(l[4])} ${l[5]} x ${money(l[6])}</span><b>${money(l[4] * l[6])}</b></div></div>`).join('')}</div>
+            <div class="pnote" style="margin-top:8px">Đã lấy 2 lô hết hạn còn tồn ở Cửa hàng Lê Lợi. Bớt dòng nếu chưa huỷ lô đó.</div>`
+          : `<div class="tw"><div class="empty" style="padding:24px 16px"><div class="t13 mut">Chưa có dòng nào. Lấy các lô đã hết hạn còn tồn ở Cửa hàng Lê Lợi, hoặc thêm dòng tay.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn sec">${I('calendar-x', 's14')}Lấy lô hết hạn</button><button class="btn gh">${I('plus', 's14')}Thêm dòng hàng</button></div></div></div>`;
+        const left = `<div class="shead" style="margin-top:0">Dòng hàng <span class="n">${got ? 2 : 0}</span></div>${desk}`;
+        const total = L.reduce((a, l) => a + l[4] * l[6], 0);
+        return drawer({ head: head('PXK-2026-00047', 'arrow-up-from-line'), band: band('Xuất huỷ hàng hỏng', 'Cửa hàng Lê Lợi', 'Huỷ hàng hết hạn tháng 12'), tabsList: tabsL(got ? 2 : 0), tabOn: 'l', left,
+          props: (got ? `<div class="summary">${pg('Giá trị', `<div class="pr big"><span>Giá trị xuất</span><span class="num">${money(total)} đ</span></div>`)}</div>` : '') +
+            pg('Kế toán', `<div class="pr stack"><span>Tài khoản đối ứng</span><div class="in sel"><span class="v">632 Giá vốn hàng bán</span></div></div>`) + pg('Người', pr('Người lập', 'Lê Minh Châu')), bar: draftBar(got ? '2 dòng hàng' : 'Chưa có dòng') });
+      }
+
+      // ---------- Danh sách lô ----------
+      function lotList() {
+        const ALL = LOTS.map((l) => [l[0], 'Sữa đặc có đường 380g', ...l.slice(1)]).concat([
+          ['MT2611C', 'Bột matcha Uji 500g', 'Cửa hàng Lê Lợi', 3, '16/06/2026', '16/12/2026', -2, 'PNH-2026-00019', 'Trà Nhật Bản Uji'],
+          ['MT2612A', 'Bột matcha Uji 500g', 'Kho tổng Thủ Đức', 26, '01/09/2026', '01/03/2027', 73, 'PNH-2026-00031', 'Trà Nhật Bản Uji'],
+          ['PNK-2026-00113', 'Cà phê nhân Geisha Panama', 'Kho xưởng rang Bình Dương', 8, '', '', null, 'PNK-2026-00113', ''],
+        ]);
+        const desk = `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Số lô</th><th>Mặt hàng</th><th>Kho</th><th class="r">Tồn</th><th>Ngày sản xuất</th><th>Hạn dùng</th><th>Còn</th><th>Nhà cung cấp</th></tr></thead><tbody>
+          ${ALL.map((l) => `<tr><td class="b6 nw">${l[0]}</td><td>${l[1]}</td><td>${l[2]}</td><td class="r">${qty(l[3])}</td><td class="${l[4] ? '' : 'mut'}">${l[4] || 'Không có'}</td><td class="${l[5] ? '' : 'mut'}">${l[5] || 'Không có'}</td><td>${l[6] === null ? '' : daysLeft(l[6])}</td><td class="${l[8] ? '' : 'mut'}">${l[8] || 'Nhập không qua mua hàng'}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${ALL.map((l) => `<div class="pcard"><div class="l1"><b style="flex:1">${l[0]}</b>${l[6] === null ? '' : daysLeft(l[6])}</div><div class="l2"><span class="mut">${l[1]}</span><span>${qty(l[3])}</span></div><div class="t12 mut">${l[2]}${l[5] ? `, hạn ${l[5]}` : ''}</div></div>`).join('')}</div>`;
+        return `<div class="ph"><div class="tile g">${I('layers')}</div><h1>Lô</h1></div>
+          <nav class="qtabs"><a class="on">Còn tồn <span class="mut">7</span></a><a>Hết hạn còn tồn <span class="mut">2</span></a><a>Hết hạn trong 30 ngày <span class="mut">1</span></a><a>Ngưng dùng <span class="mut">0</span></a><a>Tất cả <span class="mut">23</span></a></nav>
+          <div class="tools"><div class="search">${I('search', 's14')}Số lô, mặt hàng</div><button class="btn sec">${I('list-filter', 's14')}Lọc</button><div style="flex:1" class="desk-l"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>${desk}`;
+      }
+
+      page({
+        states: [['mh', 'Mặt hàng: tab Lô'], ['mh-tat', 'Công tắc tắt'], ['nhap', 'Nhập: hạn dùng'], ['xuat', 'Xuất: đề xuất lô'], ['xuat-chon', 'Xuất: chọn lô'], ['xuat-da-dung', 'Đã dùng đề xuất'],
+          ['xuat-het-han', 'Chặn lô hết hạn'], ['huy', 'Phiếu huỷ trống'], ['huy-da-lay', 'Đã lấy lô hết hạn'], ['ds', 'Danh sách lô']],
+        render: (s) => {
+          if (s.startsWith('mh')) return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: listBg('Mặt hàng', 'package', 'g'), overlay: itemDrawer(s) });
+          if (s === 'ds') return shell({ active: 'mat-hang', crumb: ['Kho', 'Lô'], body: lotList() });
+          const bg = listBg('Phiếu kho', 'arrow-left-right', 'a');
+          if (s === 'nhap') return shell({ active: 'phieu-kho', crumb: ['Kho', 'Phiếu kho'], body: bg, overlay: receipt() });
+          if (s.startsWith('huy')) return shell({ active: 'phieu-kho', crumb: ['Kho', 'Phiếu kho'], body: bg, overlay: scrap(s) });
+          return shell({ active: 'phieu-kho', crumb: ['Kho', 'Phiếu kho'], body: bg, overlay: issue(s) });
+        },
+      });
+    </script>
+  </body>
+</html>

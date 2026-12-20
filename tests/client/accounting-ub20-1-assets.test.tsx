@@ -33,7 +33,7 @@ const description = assetDescription as unknown as DocumentTypeDescription;
 const api = vi.fn(({ path }: ApiCall) => {
   if (path === 'authorization/permissions')
     return { data: { unrestricted: true, permissions: [] } };
-  if (path === 'accounting/assetDefaults')
+  if (path === 'assets/defaults')
     return {
       data: {
         itemName: 'Máy cắt',
@@ -156,7 +156,7 @@ describe('the asset card', () => {
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
         expect.objectContaining({
-          path: 'accounting/assetDefaults',
+          path: 'assets/defaults',
           query: expect.objectContaining({ itemCode: 'item-1' }),
         }),
       ),
@@ -176,7 +176,7 @@ describe('the asset card', () => {
       />,
     );
     expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ path: 'accounting/assetDefaults' }),
+      expect.objectContaining({ path: 'assets/defaults' }),
     );
   });
 });

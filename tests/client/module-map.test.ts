@@ -132,9 +132,10 @@ describe('the subsystem map', () => {
       subsystems.map((item) => [item.subsystem, item.children.length + 1]),
     ).toEqual([
       ['accounting', 12],
-      ['purchasing', 14],
-      ['sales', 10],
-      ['stock', 8],
+      ['purchasing', 15],
+      ['sales', 13],
+      ['stock', 11],
+      ['manufacturing', 4],
       ['fixedAssets', 8],
     ]);
   });
@@ -164,7 +165,7 @@ describe('the subsystem map', () => {
       buildRouteNavigation(runtime.routes, deny(assets))
         .map((item) => item.subsystem)
         .filter(Boolean),
-    ).toEqual(['accounting', 'purchasing', 'sales', 'stock']);
+    ).toEqual(['accounting', 'purchasing', 'sales', 'stock', 'manufacturing']);
     const accounting = buildRouteNavigation(
       runtime.routes,
       deny(['accountingBudgets', 'accountingCostCenterAllocations']),
@@ -182,11 +183,6 @@ describe('the subsystem map', () => {
     expect(row('sales', 'moduleMap.entries.salesReturns').route.path).toContain(
       '?filter=',
     );
-    const collections = row('sales', 'moduleMap.entries.collections');
-    expect(collections.route.path).toContain('tab=receive');
-    expect(
-      new URLSearchParams(collections.route.path.split('?')[1]).get('filter'),
-    ).toContain('customer');
     expect(
       row('purchasing', 'moduleMap.entries.supplierLedger').route.path,
     ).toContain('partyType=supplier');

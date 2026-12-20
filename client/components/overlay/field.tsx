@@ -90,6 +90,7 @@ export function FormField({
   label,
   optional = false,
   markOptional = true,
+  labelHidden = false,
   required = false,
   span,
   fieldName,
@@ -103,6 +104,8 @@ export function FormField({
   readonly optional?: boolean;
   /** Whether `optional` writes its words (default). Off, an optional field says nothing. */
   readonly markOptional?: boolean;
+  /** The label is read by assistive technology and not drawn: a group title above the field already says it. */
+  readonly labelHidden?: boolean;
   /** A red star after the label. */
   readonly required?: boolean;
   readonly span?: FieldSpan;
@@ -124,7 +127,10 @@ export function FormField({
         className,
       )}
     >
-      <Label htmlFor={id} className='text-[13px] leading-5'>
+      <Label
+        htmlFor={id}
+        className={cn('text-[13px] leading-5', labelHidden && 'sr-only')}
+      >
         {label}
         {required ? (
           <span

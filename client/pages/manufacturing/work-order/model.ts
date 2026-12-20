@@ -1,0 +1,64 @@
+/**
+ * Lệnh sản xuất on the client (docs/design/san-xuat-fields/dot-2-lenh-san-xuat.md). Figures come from the documents API
+ * (`GET /api/documents/workOrder/records/:id`); this file names them and decides what the list and the record say about progress.
+ */
+import { textOf } from '../../catalogs/form-model.js';
+
+export const WORK_ORDER_KEY = 'workOrder';
+export const WORK_ORDER_PATH = '/manufacturing/work-orders';
+
+/** The statuses of an order that is still to be done: ERPNext "Not Started", "In Process" and "Stopped". */
+export const OPEN_STATUSES = ['approved', 'active', 'paused'] as const;
+
+/** Today as `yyyy-mm-dd` in the business time zone (the dates of an order are days, not moments). */
+export function todayKey(): string {
+  return new Date().toLocaleDateString('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+}
+
+/** An open order whose expected end day is before today ("Trễ hạn"). */
+export function isLate(source: object, today = todayKey()): boolean {
+  const record = source as {
+    readonly status?: unknown;
+    readonly expectedEndDate?: unknown;
+  };
+  const end = textOf(record.expectedEndDate).slice(0, 10);
+  return (
+    end !== '' &&
+    end < today &&
+    (OPEN_STATUSES as readonly string[]).includes(textOf(record.status))
+  );
+}
+
+/** How many whole days an open order is past its expected end day. */
+export function daysLate(source: object, today = todayKey()): number {
+  const end = textOf(
+    (source as { expectedEndDate?: unknown }).expectedEndDate,
+  ).slice(0, 10);
+  if (!end) return 0;
+  return Math.max(
+    0,
+    Math.round((Date.parse(today) - Date.parse(end)) / 86_400_000),
+  );
+}
+
+/** A draft or an order in approval has made nothing yet: the "Đã nhập kho" cell stays empty. */
+export function hasStarted(source: object): boolean {
+  const status = textOf((source as { status?: unknown }).status);
+  return !['draft', 'review', 'returned'].includes(status);
+}
+
+/** A stored day (`yyyy-mm-dd`, or a moment) as the reader's date; the day is read as written, with no time-zone shift. */
+export function dayText(value: unknown, language: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(textOf(value));
+  if (!match) return '';
+  return new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  ).toLocaleDateString(language, {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}

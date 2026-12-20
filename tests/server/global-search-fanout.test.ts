@@ -23,7 +23,7 @@ const types = Array.from({ length: TYPES }, (_, index) => ({
   globalSearch: true,
 }));
 
-function fixture(readMs: number) {
+function fixture(readMs: number, closed: ReadonlySet<string> = new Set()) {
   let inFlight = 0;
   let peak = 0;
   const database = {
@@ -45,6 +45,9 @@ function fixture(readMs: number) {
       return { items: [], total: 0, totalCapped: false };
     },
     findByNumber: async () => [],
+    // A type switched off or out of the caller's roles has no view scope.
+    viewScope: async (_caller: unknown, type: { key: string }) =>
+      closed.has(type.key) ? false : {},
   };
   const search = new GlobalSearch(
     database as never,
@@ -84,5 +87,17 @@ describe('global search fan-out', () => {
     expect(states.length).toBeGreaterThan(0);
     expect(states.every((state) => state === 'timeout')).toBe(true);
     expect(result.groups.length).toBeLessThanOrEqual(TYPES);
+  }, 30_000);
+
+  it('never names a type the caller may not open, even when it did not answer', async () => {
+    // Accounting off on PostgreSQL: the closed types timed out and came back as "not loaded" with their names.
+    const closed = new Set(types.filter((_, i) => i % 2 === 0).map((t) => t.key));
+    const { search } = fixture(300, closed);
+    const result = await search.search(
+      { userId: 'u', authz: {} } as never,
+      'abc',
+    );
+    expect(result.groups.length).toBeGreaterThan(0);
+    expect(result.groups.some((group) => closed.has(group.type))).toBe(false);
   }, 30_000);
 });

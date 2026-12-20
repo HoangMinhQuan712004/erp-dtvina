@@ -111,8 +111,7 @@ export const purchasingLanded = {
     toStock: '计入库存货物',
     toIssued: '计入已发货成本',
     after: '新进价',
-    up: '上升 {{amount}}',
-    upUnit: '每{{unit}}上升 {{amount}}',
+    rise: '价格上升',
     partialNote:
       '这批货已部分发出。已发出部分的费用计入销货成本，不加到库内剩余货物上。',
     failed: '暂时算不出新进价，请检查费用。',

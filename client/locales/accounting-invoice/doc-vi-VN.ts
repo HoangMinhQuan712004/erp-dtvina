@@ -22,6 +22,7 @@ export const doc = {
   columns: {
     item: 'Mặt hàng',
     qty: 'Số lượng',
+    uom: 'ĐVT',
     rate: 'Đơn giá',
     percent: 'CK %',
     amount: 'Thành tiền',
@@ -57,6 +58,7 @@ export const doc = {
   referenceRow: 'Dòng {{row}} của chứng từ gốc',
   rowGroups: {
     accountsTax: 'Tài khoản và thuế',
+    lots: 'Lô và sê-ri',
     asset: 'Tài sản',
     deferredRevenue: 'Doanh thu hoãn',
     deferredExpense: 'Chi phí hoãn',

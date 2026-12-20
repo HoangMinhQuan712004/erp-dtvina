@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
+import { useFeatureOff } from '#lib/features';
 import { DocField, type DocError } from '#components/document-form';
 
 import type { LineDraft } from '../../catalogs/form-model.js';
@@ -14,13 +15,14 @@ import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { CARD_BOOK_RULES } from './book-rules.js';
 import { CARD_BOOKS_SPEC } from './books.js';
+import { AssetImageField } from './asset-image-field.js';
 import { AfterApprovalField } from '../maintenance/after-approval.js';
 import { CapitalizeNotice } from './capitalize-notice.js';
 import { ASSET_BOOKS, ASSET_KEY } from './model.js';
 import { PersonCell, UnitCell } from './people.js';
 import { RecordPicker } from './record-picker.js';
 
-/** What `GET /api/accounting/assetDefaults` answers (the rows are the category's, as a new card takes them). */
+/** What `GET /api/assets/defaults` answers (the rows are the category's, as a new card takes them). */
 interface Defaults {
   readonly itemName: string;
   readonly assetCategory: string;
@@ -62,6 +64,7 @@ const isFilled = (value: string | undefined): boolean =>
  */
 export function AssetFields(props: ScreenFieldsProps): ReactElement {
   const { t } = useTranslation();
+  const booksOff = useFeatureOff('accounting');
   const api = useApiClient();
   const {
     description,
@@ -135,7 +138,7 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
   ): Promise<void> => {
     try {
       const { data } = await api.request<{ data: Defaults }>({
-        path: 'accounting/assetDefaults',
+        path: 'assets/defaults',
         query: { itemCode: item, netPurchaseAmount: net || '0' },
       });
       const now = latest.current.values;
@@ -344,7 +347,8 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
           ? [{ name: 'assetName', options: { required: true } }]
           : []),
         { name: 'location', options: { required: true } },
-        ...(editing || values.assetType
+        // The kind of card (new, existing, composite) is the books' (hidden while Kế toán is off).
+        ...(!booksOff && (editing || values.assetType)
           ? [
               own(
                 'assetType',
@@ -417,7 +421,8 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
         },
         {
           key: 'accounting',
-          title: group('accounting'),
+          // With Kế toán off the group holds the category alone: it is not "Kế toán".
+          title: booksOff ? t('assetsOwn.classGroup') : group('accounting'),
           fields: [
             'costCenter',
             ...(values.assetCategory
@@ -432,7 +437,9 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
         },
         {
           key: 'depreciation',
-          title: t('accounting.assetUi.depreciation'),
+          title: booksOff
+            ? t('assetsOwn.maintenanceGroup')
+            : t('accounting.assetUi.depreciation'),
           fields: [
             {
               name: 'calculateDepreciation',
@@ -477,6 +484,34 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
           fields: [
             own('custodian', person, values.custodian),
             own('department', department, values.department),
+            'serialNumber',
+            'manufacturer',
+            ...(cells.field('image')
+              ? [
+                  own(
+                    'image',
+                    <DocField
+                      name='image'
+                      label={cells.label('image')}
+                      view={!editing}
+                      htmlFor={`${idPrefix}-image`}
+                      error={problems.image}
+                    >
+                      <AssetImageField
+                        id={`${idPrefix}-image`}
+                        label={cells.label('image')}
+                        value={values.image ?? ''}
+                        onChange={
+                          editing || documentStatus === 'submitted'
+                            ? (next) => apply({ image: next })
+                            : undefined
+                        }
+                      />
+                    </DocField>,
+                    values.image,
+                  ),
+                ]
+              : []),
           ],
         },
         {

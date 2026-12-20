@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Công tắc phần K5 đến K7</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+    <style>
+      .fcard { border: 1px solid var(--b); border-radius: 12px; background: var(--card); margin-bottom: 12px; }
+      .fhead { display: flex; gap: 12px; align-items: center; padding: 14px 16px; }
+      .fhead .tile { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+      .fhead .nm { font-weight: 600; font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .fhead .ds { font-size: 13px; color: var(--mut); }
+      .fhead .cnt { width: 9rem; font-size: 13px; font-weight: 600; flex: none; }
+      .fhead .cnt span { display: block; font-weight: 400; font-size: 12px; color: var(--mut); }
+      .need { font-size: 12px; color: var(--mut); font-weight: 400; display: inline-flex; gap: 4px; align-items: center; }
+      .swl { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--mut); flex: none; }
+      .subs { border-top: 1px solid var(--b); padding: 10px 16px 6px 68px; }
+      .subs .st { font-size: 12px; font-weight: 600; color: var(--mut); margin-bottom: 4px; }
+      .srow { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--b); }
+      .srow:first-of-type { border-top: 0; }
+      .srow .nm { font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .srow .ds { font-size: 12px; color: var(--mut); }
+      .srow.dis { opacity: .55; }
+      .sum { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 4px 0 16px; }
+      .stabs { display: flex; gap: 20px; border-bottom: 1px solid var(--b); margin-bottom: 16px; font-size: 14px; }
+      .stabs a { padding: 8px 0; color: var(--mut); }
+      .stabs a.on { color: var(--fg); border-bottom: 2px solid var(--fg); font-weight: 500; }
+      .setcol { max-width: 50rem; }
+      .setg { border: 1px solid var(--b); border-radius: 12px; padding: 4px 16px 8px; margin-bottom: 12px; background: var(--card); }
+      .setg .gh { display: flex; gap: 8px; align-items: center; padding: 10px 0 4px; font-weight: 600; font-size: 14px; }
+      .setg .row { display: flex; gap: 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--b); }
+      .setg .row:first-of-type { border-top: 0; }
+      .setg .row .l { flex: 1 1 14rem; min-width: 0; }
+      .setg .row .l b { font-weight: 500; font-size: 13px; display: block; }
+      .setg .row .l span { font-size: 12px; color: var(--mut); }
+      .ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 22px; }
+      @media (max-width: 767px) {
+        .fhead { flex-wrap: wrap; } .fhead > div:nth-child(2) { flex: 1 1 calc(100% - 60px) !important; } .fhead .cnt { width: auto; order: 3; margin-left: 52px; flex: 1; } .fhead > .swl { order: 4; } .subs { padding-left: 16px; }
+        .setg .row { flex-wrap: wrap; }
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Phần 9: công tắc K5–K7 trên trang "Phân hệ và tính năng" và các nhóm mới trong Thiết lập kho khi bật.
+      // Mọi công tắc mới mặc định tắt. Lô là lõi kho (K1c) nên không có công tắc. Kỳ tính bình quân không phải công tắc. Hôm nay 18/12/2026.
+      const { dialog, sw, chip, I } = K57;
+      const { shell, page } = K;
+
+      const SMENU = [['cty', 'building-2', 'Công ty'], ['pt', 'layout-grid', 'Phân hệ và tính năng'], ['tc', 'folder-tree', 'Tổ chức'], ['nd', 'shield-check', 'Người dùng'], ['vt', 'shield-check', 'Vai trò'], '-', ['qd', 'git-branch', 'Quy trình duyệt'], ['ds', 'list-checks', 'Đánh số chứng từ'], ['in', 'printer', 'In ấn'], ['tb', 'bell', 'Thông báo'], ['nk', 'history', 'Nhật ký']];
+      const sShell = (crumb, body, overlay = '') => shell({ active: 'x', crumb, body, overlay })
+        .replace(/<nav class="mmenu">[\s\S]*?<\/nav>/, `<nav class="mmenu"><div class="mt">Cài đặt hệ thống</div>${SMENU.map((m) => (m === '-' ? '<hr>' : `<a class="mi ${m[0] === 'pt' ? 'on' : ''}">${I(m[1])}${m[2]}</a>`)).join('')}</nav>`)
+        .replace('<div class="ri on">', '<div class="ri">');
+      const kShell = (crumb, body) => shell({ active: 'thiet-lap', crumb, body });
+
+      const swl = (on, lock) => `<span class="swl">${on ? 'Đang dùng' : 'Đang tắt'}${sw(on, lock)}</span>`;
+      const need = (t) => `<span class="need">${I('link', 's12')}${t}</span>`;
+      const card = (tile, icon, name, needs, desc, cnt, on, subs = '') => `<div class="fcard"><div class="fhead"><div class="tile ${tile}">${I(icon)}</div><div style="flex:1;min-width:0"><div class="nm">${name}${needs}</div><div class="ds">${desc}</div></div><div class="cnt">${cnt}</div>${swl(on)}</div>${subs}</div>`;
+      const srow = (name, desc, on, { needs = '', dis = false, lock = false, data = '' } = {}) => `<div class="srow ${dis ? 'dis' : ''}"><div style="flex:1;min-width:0"><div class="nm">${name}${needs}</div><div class="ds">${desc}</div>${data ? `<div class="ds" style="color:var(--fg)">${data}</div>` : ''}</div>${swl(on, lock)}</div>`;
+
+      function features(s) {
+        const acctOff = s === 'ke-toan-tat';
+        const bar = s === 'bat-xong';
+        const kSubs = `<div class="subs"><div class="st">Mục trong Kho</div>
+          ${srow('Nhóm hàng', '6 nhóm cho 41 mặt hàng', true)}
+          ${srow('Mã vạch', 'Bảng mã vạch trên mặt hàng, ô quét trên phiếu kho, phiếu nhận hàng và kiểm kê.', false)}
+          ${srow('Số sê-ri', 'Theo từng máy: số sê-ri khi nhập, chọn sê-ri khi xuất, danh sách sê-ri, sổ sê-ri.', s === 'tat-chan', { data: s === 'tat-chan' ? '7 số sê-ri đang có trong kho.' : '' })}
+          ${srow('Hạn dùng', 'Ngày sản xuất, hạn dùng của lô; đề xuất lô khi xuất; chặn xuất lô hết hạn; báo cáo lô sắp hết hạn.', bar, { data: bar ? 'Vừa bật: 14 lô đang có tồn chưa có hạn dùng, nhập hạn ở tab Lô của mặt hàng.' : '14 mặt hàng đang theo lô, 9 thuộc nhóm Thực phẩm.' })}
+          ${srow('Truy vết', 'Báo cáo truy vết lô và sê-ri từ nhà cung cấp tới nơi dùng.', false)}
+          ${srow('Biến thể', 'Mặt hàng mẫu, thuộc tính, tạo biến thể theo tổ hợp, báo cáo chi tiết biến thể.', false)}
+          ${srow('Kiểm tra chất lượng', 'Mẫu kiểm, chỉ tiêu, phiếu kiểm trên dòng phiếu nhận và phiếu kho; chặn hoặc cảnh báo khi không đạt.', false)}
+          <div class="pnote" style="padding:6px 0 4px">Lô hàng là phần lõi của Kho nên luôn có. Cách tính giá và kỳ tính bình quân chọn một lần ở Thiết lập kho.</div></div>`;
+        const tSubs = acctOff ? '' : `<div class="subs"><div class="st">Mục trong Tài sản</div>${srow('Kho cho tài sản', 'Vật tư kho trên phiếu sửa chữa và phiếu vốn hoá tài sản; nhận tài sản cố định bằng phiếu nhận hàng.', false, { needs: need('Cần Kho và Kế toán') })}</div>`;
+        const body = `<div class="ph" style="margin-bottom:4px"><h1>Phân hệ và tính năng</h1></div>
+          <div class="sum">${I('circle-check', 's16')}${acctOff ? 'Đang dùng 3 trên 5 phân hệ. Kế toán tắt nên Tài sản tắt theo.' : bar || s === 'tat-chan' ? 'Đang dùng cả 5 phân hệ, tắt 6 mục.' : 'Đang dùng cả 5 phân hệ, tắt 7 mục.'}</div>
+          <nav class="stabs"><a class="on">Bật tắt</a><a>Nhật ký <span class="mut">${bar ? 4 : 3}</span></a></nav>
+          ${bar ? `<div class="note info" style="margin-bottom:12px">${I('circle-check')}<div class="nb"><span class="nt">Đã bật Hạn dùng.</span> Người dùng thấy các ô mới sau khi tải lại trang. Nhóm "Lô và hạn dùng" đã có trong Thiết lập kho.</div><button class="btn sec sm">Mở Thiết lập kho</button></div>` : ''}
+          ${card('b', 'calculator', 'Kế toán', '', 'Hệ thống tài khoản, Phiếu kế toán, Ngân hàng, Thuế, Ngân sách, Báo cáo tài chính', acctOff ? '0 chứng từ' : '128 chứng từ<span>gần nhất hôm nay</span>', !acctOff)}
+          ${card('g', 'shopping-basket', 'Mua hàng', '', 'Nhà cung cấp, Đơn mua, Phiếu nhận hàng, Hoá đơn mua, Trả hàng mua, Công nợ phải trả', '57 chứng từ<span>gần nhất hôm nay</span>', true)}
+          ${card('t', 'warehouse', 'Kho', '', 'Phiếu kho, Kiểm kê, Mặt hàng, Kho, Sổ kho, Tồn kho, Lô', '214 chứng từ<span>gần nhất hôm nay</span>', true, kSubs)}
+          ${card('v', 'landmark', 'Tài sản', need('Cần Kế toán'), 'Tài sản, Điều chuyển, Khấu hao, Sửa chữa, Bảo trì', acctOff ? 'Tắt theo Kế toán' : '23 chứng từ', !acctOff, tSubs)}`;
+        let overlay = '';
+        if (s === 'bat') overlay = dialog({ eyebrow: 'Mục trong Kho', title: 'Bật Hạn dùng', width: '34rem', body: `<div class="t13">Sau khi bật, người dùng có quyền Kho sẽ thấy:</div>
+          <ul class="ul"><li>Mặt hàng: ô Có hạn dùng và Số ngày dùng được; cột hạn ở tab Lô.</li><li>Phiếu nhập: cột Ngày sản xuất, Hạn dùng (tự tính từ số ngày dùng được).</li><li>Phiếu xuất: đề xuất lô theo hạn dùng, bạn xác nhận trước khi dùng.</li><li>Chặn xuất lô hết hạn, trừ phiếu Xuất huỷ hàng hỏng.</li><li>Báo cáo Lô sắp hết hạn; nhóm Lô và hạn dùng trong Thiết lập kho.</li></ul>
+          <div class="sug" style="margin-top:12px">${I('lightbulb')}<div class="nb"><span class="nt">14 lô đang có tồn sẽ chưa có hạn dùng.</span> Hệ thống không tự điền; lô không có hạn dùng không bị chặn, không vào báo cáo lô sắp hết hạn.</div></div>`,
+          foot: '<button class="btn gh">Huỷ</button><button class="btn pri">Bật Hạn dùng</button>' });
+        if (s === 'tat-chan') overlay = dialog({ eyebrow: 'Mục trong Kho', title: 'Chưa tắt được Số sê-ri', role: 'alertdialog', width: '34rem', body: `<div class="note err">${I('circle-alert')}<div class="nb"><span class="nt">Số sê-ri đang có dữ liệu.</span> Tắt lúc này sẽ giấu số sê-ri của hàng đang tồn và của phiếu đang nháp.</div></div>
+          <div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr><th>Đang dùng</th><th class="r">Số lượng</th><th></th></tr></thead><tbody>
+            <tr><td>Số sê-ri đang có trong kho</td><td class="r">7</td><td><a class="link t13">Xem</a></td></tr>
+            <tr><td>Phiếu nháp có dòng chọn sê-ri</td><td class="r">2</td><td><a class="link t13">PNK-2026-00123, PXK-2026-00045</a></td></tr>
+            <tr><td>Mặt hàng bật Có số sê-ri</td><td class="r">1</td><td><a class="link t13">Máy xay cà phê F64E</a></td></tr></tbody></table></div>
+          <div class="t13 mut" style="margin-top:10px">Xử lý hai phiếu nháp và xuất hết 7 máy, hoặc giữ tính năng này. Sổ sê-ri của các phiếu đã xác nhận vẫn giữ nguyên.</div>`,
+          foot: '<button class="btn pri">Đã hiểu</button>' });
+        return sShell(['Cài đặt hệ thống', 'Phân hệ và tính năng'], body, overlay);
+      }
+
+      // ---------- Thiết lập kho ----------
+      function settings(s) {
+        const on = s === 'thiet-lap';
+        const row = (l, d, ctl) => `<div class="row"><div class="l"><b>${l}</b>${d ? `<span>${d}</span>` : ''}</div>${ctl}</div>`;
+        const seg = (opts, i) => `<div class="seg2">${opts.map((o, j) => `<a class="${i === j ? 'on' : ''}">${o}</a>`).join('')}</div>`;
+        const grp = (icon, t, tag, rows) => `<div class="setg"><div class="gh">${I(icon, 's16')}${t}${tag ? `<span class="need" style="margin-left:auto">${tag}</span>` : ''}</div>${rows}</div>`;
+        const core = grp('calculator', 'Tính giá', '', row('Cách tính giá', 'Đã có số liệu kho nên không đổi được.', `<span class="swv">${I('lock', 's14')}Bình quân cuối kỳ</span>`) + row('Kỳ tính bình quân', 'Đã chốt quý 1/2026 nên không đổi được.', `<span class="swv">${I('lock', 's14')}Quý</span>`) + row('Cho xuất âm kho', '', sw(false)));
+        const lot = grp('layers', 'Lô', '', row('Tự tạo lô mới khi nhập', 'Mặt hàng theo lô mà dòng nhập để trống lô.', sw(true)) + row('Chuỗi đặt số lô mặc định', 'Dùng khi mặt hàng không có chuỗi riêng.', '<div class="in" style="width:10rem">LO-.YY.-.#####</div>'));
+        const extra = on ? grp('scan-barcode', 'Mã vạch', 'Theo tính năng Mã vạch', row('Hiện ô quét trên phiếu', 'Phiếu kho, phiếu nhận hàng, kiểm kê.', sw(true)) + row('Quét trùng mặt hàng thì cộng vào dòng có sẵn', 'Tắt thì mỗi lần quét thêm một dòng.', sw(true))) +
+          grp('hourglass', 'Lô và hạn dùng', 'Theo tính năng Hạn dùng', row('Đề xuất lô khi xuất theo', 'Bạn vẫn xác nhận trước khi dùng. Không áp cho hàng tính giá đích danh.', seg(['Hạn dùng sớm trước', 'Nhập trước xuất trước'], 0)) + row('Báo lô sắp hết hạn trước', 'Mặc định của báo cáo Lô sắp hết hạn.', '<div style="display:flex;gap:6px;align-items:center"><div class="in r" style="width:64px">30</div><span class="mut t13">ngày</span></div>')) +
+          grp('hash', 'Số sê-ri', 'Theo tính năng Số sê-ri', row('Đề xuất sê-ri khi xuất theo', '', seg(['Nhập trước xuất trước', 'Không đề xuất'], 0)) + row('Chuỗi đặt số sê-ri mặc định', 'Dùng khi mặt hàng không có chuỗi riêng.', '<div class="in" style="width:10rem">SR-.#####</div>')) +
+          grp('git-branch', 'Biến thể', 'Theo tính năng Biến thể', row('Sửa mẫu thì cập nhật các biến thể', 'Trên 30 biến thể thì chạy nền.', sw(true)) + row('Cho biến thể có đơn vị tính khác mẫu', '', sw(false)) + row('Cho đổi tên giá trị thuộc tính đã dùng', '', sw(false))) +
+          grp('flask-conical', 'Kiểm tra chất lượng', 'Theo tính năng Kiểm tra chất lượng', row('Phiếu kiểm chưa duyệt khi xác nhận phiếu', '', seg(['Chặn', 'Cảnh báo'], 0)) + row('Phiếu kiểm không đạt khi xác nhận phiếu', 'Số lượng bị loại ghi trên dòng phiếu nhận, không vào kho.', seg(['Chặn', 'Cảnh báo'], 0)) + row('Cho lập phiếu kiểm sau khi xác nhận phiếu', 'Bật thì bỏ hết kiểm tra lúc xác nhận.', sw(false)))
+          : `<div class="pnote">Các nhóm Mã vạch, Lô và hạn dùng, Số sê-ri, Biến thể, Kiểm tra chất lượng chỉ hiện khi bật tính năng tương ứng ở <a class="link">Phân hệ và tính năng</a>.</div>`;
+        const body = `<div class="ph"><div class="tile t">${I('settings-2')}</div><h1>Thiết lập kho</h1></div><div class="setcol">${core}${lot}${extra}</div>`;
+        return kShell(['Kho', 'Thiết lập', 'Thiết lập kho'], body);
+      }
+
+      page({
+        states: [['tat-ca', 'Mặc định: tất cả tắt'], ['bat', 'Bật Hạn dùng'], ['bat-xong', 'Đã bật Hạn dùng'], ['tat-chan', 'Không tắt được Sê-ri'], ['ke-toan-tat', 'Kế toán tắt'], ['thiet-lap', 'Thiết lập kho khi bật'], ['thiet-lap-tat', 'Thiết lập kho khi tắt']],
+        render: (s) => (s.startsWith('thiet-lap') ? settings(s) : features(s)),
+      });
+    </script>
+  </body>
+</html>

@@ -18,7 +18,10 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
-import { documentRegistryToken } from '../documents/registry.js';
+import {
+  documentRegistryToken,
+  type DocumentType,
+} from '../documents/registry.js';
 import { featuresServiceToken } from '../features/service.js';
 import {
   NumberingError,
@@ -58,6 +61,13 @@ async function translate<T>(work: () => Promise<T> | T): Promise<T> {
     throw error;
   }
 }
+
+/**
+ * A type the numbering page lists: every document, and every catalog numbered by its series. A catalog named by its own fields
+ * (`naming`: languages, countries, units, warehouses…) never takes a number, so a pattern for it would change nothing.
+ */
+const numbered = (type: DocumentType): boolean =>
+  !(type.kind === 'catalog' && type.naming);
 
 const typeKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/u);
 const TypeParams = z.object({ type: typeKey }).strict();
@@ -183,6 +193,7 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
           data: app.container
             .resolve(documentRegistryToken)
             .list()
+            .filter(numbered)
             .map((type) => ({
               type: type.key,
               kind: type.kind,
@@ -237,6 +248,7 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
         const keys = app.container
           .resolve(documentRegistryToken)
           .list()
+          .filter(numbered)
           .map((type) => type.key)
           .filter((key) => !off.types.has(key));
         // A few types at a time: each one reads its counters, and the page asks for all of them at once.

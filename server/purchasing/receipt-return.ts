@@ -9,6 +9,7 @@ import { docKey } from '../documents/registry.js';
 import { DocumentError } from '../documents/values.js';
 import { lockEntries } from '../process/progress.js';
 import { instantOf, type StockVoucher } from '../stock/ledger.js';
+import { parseSerials } from '../stock/serials.js';
 import {
   countedAfterReturns,
   EPSILON,
@@ -622,8 +623,10 @@ export async function returnReceiptVoucher(
       voucherDetailNo: String(row.id),
       project: text(row.project) ?? text(record.project),
       batchNo: text(row.batchNo),
+      serialNos: parseSerials(row.serialNo),
     });
   }
+  // A return to the supplier uses the goods up: a batch past its expiry date is refused (owner's rule 18/12/2026).
   return {
     voucherType: 'purchaseReceipt',
     voucherId: id,
@@ -632,6 +635,8 @@ export async function returnReceiptVoucher(
     postingTime,
     actorId: null,
     entries,
+    expired: 'block',
+    serialLineTable: 'purchaseReceiptItems',
   };
 }
 

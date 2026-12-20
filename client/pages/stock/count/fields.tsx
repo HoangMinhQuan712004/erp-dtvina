@@ -1,4 +1,7 @@
 import { useFeatureOff } from '#lib/features';
+import { BarcodeTag } from '#components/barcode-tag';
+import { ScanInput } from '#components/scan-input';
+import { Switch } from '#components/ui/switch';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert, ClipboardList, Search } from 'lucide-react';
@@ -64,6 +67,9 @@ import {
 import { fieldId } from '../../catalogs/noun.js';
 import { BatchCell } from '../batch-cell.js';
 import { useBatchTracked } from '../use-batch-tracked.js';
+import { useSerialTracked } from '../use-serial-tracked.js';
+import { SerialCell } from '../trace/serial-cell.js';
+import { serialList } from '../trace/serial-list.js';
 import { useCatalogRows } from '../catalog-rows.js';
 import { COUNT_KEY, ENTRY_PATH } from '../voucher-config.js';
 import { FetchDialog, type FetchAnswer } from './fetch-dialog.js';
@@ -153,6 +159,9 @@ export function CountFields({
   const values = draft.values;
   const rows = useMemo(() => draft.lines.items ?? [], [draft.lines]);
   const live = Boolean(onChange) && status === 'draft';
+  // K57a: in scan mode the book figure is worked out when the count is confirmed, not shown (mock ma-vach.html, kiem-ke).
+  const scanOff = useFeatureOff('itemBarcodes');
+  const scanMode = !scanOff && values.scanMode === 'true';
   const opening = values.purpose === 'openingStock';
   const warehouses = useCatalogRows('warehouse');
   const batchItems = useBatchTracked(
@@ -160,6 +169,12 @@ export function CountFields({
   );
   const showBatch =
     batchItems.size > 0 || rows.some((row) => Boolean(row.values.batchNo));
+  // K57b: a serial item is counted by the numbers that are missing or in surplus (server/stock/count.ts), so the cell names as many as the difference.
+  const serialItems = useSerialTracked(
+    rows.map((row) => row.values.itemCode ?? ''),
+  );
+  const showSerial =
+    serialItems.size > 0 || rows.some((row) => Boolean(row.values.serialNo));
   const uoms = useCatalogRows('uom');
   const openRow = useOpenRowControl();
   const draftNow = useLatest(draft);
@@ -370,7 +385,7 @@ export function CountFields({
     key === 'item' ? (
       <div className='min-w-0 pt-1.5 pointer-coarse:pt-3'>{node}</div>
     ) : (
-      <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>
+      <div className='flex min-h-8 w-full items-center justify-end in-data-[card-role]:justify-start pointer-coarse:min-h-11'>
         {node}
       </div>
     );
@@ -387,7 +402,9 @@ export function CountFields({
     switch (column.key) {
       case 'item': {
         const field = openingField('itemCode');
-        return opening && live && field ? (
+        // A scanned row names its item itself: the picker would show nothing for an item its option list has not loaded.
+        const picked =
+          opening && live && field && !(row.values.barcode && nameOf(row)) ? (
           <DocControl
             docType={COUNT_KEY}
             field={field}
@@ -405,6 +422,14 @@ export function CountFields({
           />
         ) : (
           <span className='break-words'>{nameOf(row)}</span>
+        );
+        return row.values.barcode ? (
+          <span className='flex min-w-0 flex-col'>
+            {picked}
+            <BarcodeTag code={row.values.barcode} />
+          </span>
+        ) : (
+          picked
         );
       }
       case 'batch': {
@@ -430,6 +455,31 @@ export function CountFields({
           <span className='block w-full text-left'>
             {row.values.batchNo ?? ''}
           </span>
+        );
+      }
+      case 'serial': {
+        const code = row.values.itemCode ?? '';
+        if (!code || !serialItems.has(code))
+          return row.values.serialNo ? (
+            <span className='tabular-nums'>{serialList(row.values.serialNo).length}</span>
+          ) : (
+            <span className='text-muted-foreground'>-</span>
+          );
+        const surplus = opening || figures.diffQty > 0;
+        const asked = opening
+          ? Number(row.values.qty ?? 0)
+          : Math.abs(figures.diffQty);
+        return (
+          <SerialCell
+            itemCode={code}
+            warehouse={row.values.warehouse || values.setWarehouse || ''}
+            qty={asked}
+            value={row.values.serialNo ?? ''}
+            onChange={(next) => patchRow(row.key, 'serialNo', next)}
+            receives={surplus}
+            invalid={Boolean(problems[`lines.items.${at}.serialNo`])}
+            editable={live && asked > 0}
+          />
         );
       }
       case 'openWarehouse': {
@@ -467,14 +517,15 @@ export function CountFields({
               invalid={Boolean(problems[`lines.items.${at}.qty`])}
               className='pointer-coarse:h-11'
             />
-            <span className='text-muted-foreground'>{unitOf(row)}</span>
           </span>
         ) : (
           <span className='tabular-nums'>
-            {money(numberOf(row.values.qty), language)}{' '}
-            <span className='text-muted-foreground'>{unitOf(row)}</span>
+            {money(numberOf(row.values.qty), language)}
           </span>
         );
+      // Owner 2026-12-19 (record-layout.md 22b): the unit is a column of its own, never inside a quantity.
+      case 'uom':
+        return <span className='text-muted-foreground'>{unitOf(row)}</span>;
       case 'openRate':
         return live ? (
           <NumberCell
@@ -501,10 +552,13 @@ export function CountFields({
           </span>
         );
       case 'book':
-        return (
+        return scanMode ? (
+          <span className='text-muted-foreground'>
+            {t('k57.scan.bookOnConfirm')}
+          </span>
+        ) : (
           <span className='tabular-nums'>
-            {money(figures.book, language)}{' '}
-            <span className='text-muted-foreground'>{unitOf(row)}</span>
+            {money(figures.book, language)}
           </span>
         );
       case 'counted':
@@ -529,23 +583,20 @@ export function CountFields({
           </span>
         );
       case 'diff':
-        return figures.state === 'uncounted' ? (
+        return scanMode ? (
+          <span className='text-muted-foreground'>
+            {t('k57.scan.notCalculated')}
+          </span>
+        ) : figures.state === 'uncounted' ? (
           <span className='text-muted-foreground'>
             {t('stockScreens.count.lines.keep')}
           </span>
         ) : figures.state === 'match' ? (
-          <span className='font-medium text-tone-green-foreground'>
+          <span className='text-muted-foreground'>
             {t('stockScreens.count.lines.match')}
           </span>
         ) : (
-          <span
-            className={cn(
-              'font-medium tabular-nums',
-              figures.diffQty < 0 || figures.diffValue < 0
-                ? 'text-destructive'
-                : 'text-tone-green-foreground',
-            )}
-          >
+          <span className='font-medium tabular-nums'>
             {signed(figures.diffQty, language)}
           </span>
         );
@@ -558,14 +609,7 @@ export function CountFields({
       case 'diffValue':
         return figures.state === 'uncounted' ||
           figures.diffValue === 0 ? null : (
-          <span
-            className={cn(
-              'font-medium tabular-nums',
-              figures.diffValue < 0
-                ? 'text-destructive'
-                : 'text-tone-green-foreground',
-            )}
-          >
+          <span className='font-medium tabular-nums'>
             {signedCash(figures.diffValue, language)}
           </span>
         );
@@ -592,6 +636,17 @@ export function CountFields({
           },
         ]
       : []),
+    ...(showSerial
+      ? [
+          {
+            key: 'serial',
+            header: t('k57b.serialCell.header'),
+            role: 'text' as const,
+            width: '9rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
     {
       key: 'openWarehouse',
       header: t('stockScreens.count.lines.openWarehouse'),
@@ -604,10 +659,11 @@ export function CountFields({
       key: 'openQty',
       header: t('stockScreens.count.lines.openQty'),
       role: 'quantity',
-      width: '6.5rem',
+      width: '5.5rem',
       required: true,
       card: 'pair',
     },
+    { key: 'uom', header: t('k57b.unitColumn'), role: 'text', width: '4.5rem', card: 'pair' },
     {
       key: 'openRate',
       header: t('stockScreens.count.lines.openRate'),
@@ -619,7 +675,7 @@ export function CountFields({
     {
       key: 'openAmount',
       header: t('stockScreens.count.lines.openAmount'),
-      role: 'amount',
+      role: 'rate',
       width: '6.5rem',
       card: 'pair',
     },
@@ -629,8 +685,8 @@ export function CountFields({
       key: 'item',
       header: t('stockScreens.entry.lines.item'),
       role: 'name',
-      width: 'minmax(11rem,1fr)',
-      keepFloor: true,
+      // The name keeps its room (owner 2026-12-19, rule 22); a table too wide for the drawer scrolls sideways.
+      width: 'minmax(13rem,1fr)',
     },
     ...(showBatch
       ? [
@@ -638,23 +694,35 @@ export function CountFields({
             key: 'batch',
             header: t('stockScreens.entry.batch.label'),
             role: 'text' as const,
-            width: '9rem',
+            width: '6.75rem',
             card: 'full' as const,
           },
         ]
       : []),
+    ...(showSerial
+      ? [
+          {
+            key: 'serial',
+            header: t('k57b.serialCell.header'),
+            role: 'text' as const,
+            width: '6.75rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
+    { key: 'uom', header: t('k57b.unitColumn'), role: 'text', width: '4rem', card: 'pair' },
     {
       key: 'book',
       header: t('stockScreens.count.lines.book'),
       role: 'quantity',
-      width: '5.5rem',
+      width: '5rem',
       card: 'pair',
     },
     {
       key: 'counted',
       header: t('stockScreens.count.lines.counted'),
       role: 'quantity',
-      width: '6.25rem',
+      width: '5.5rem',
       required: true,
       card: 'pair',
     },
@@ -662,22 +730,21 @@ export function CountFields({
       key: 'diff',
       header: t('stockScreens.count.lines.diff'),
       role: 'quantity',
-      width: '5.5rem',
+      width: '5rem',
       card: 'pair',
     },
     {
       key: 'rate',
       header: t('stockScreens.count.lines.rate'),
       role: 'rate',
-      width: '5.5rem',
+      width: '6.5rem',
       card: 'pair',
     },
     {
       key: 'diffValue',
       header: t('stockScreens.count.lines.diffValue'),
       role: 'amount',
-      width: '8rem',
-      wrapHeader: true,
+      width: '9rem',
       card: 'pair',
     },
   ];
@@ -774,7 +841,8 @@ export function CountFields({
         label={label(name)}
         required={options.required}
         error={problems[name]}
-        hint={options.hint}
+        // The band is one row (rule 37): what the field means is the label's "i", not a line under it.
+        info={options.hint}
         htmlFor={id}
       >
         <div className='min-w-0 [&>*]:max-w-full'>
@@ -829,7 +897,7 @@ export function CountFields({
       label={t('stockScreens.count.fields.countedAt')}
       required
       error={problems.postingDate}
-      hint={t('stockScreens.count.fields.countedAtHint')}
+      info={t('stockScreens.count.fields.countedAtHint')}
       htmlFor={fieldId(idPrefix, 'postingDate')}
     >
       {/* One field: the day and the hour in one frame ("30/11/2026 23:59"), the hour in 24 hours. */}
@@ -954,6 +1022,45 @@ export function CountFields({
       {t(`stockScreens.count.filters.${value}`)} {count}
     </button>
   );
+  // K57a: "Chế độ quét" counts by scanning: the lines are not loaded with the book figure and each scan adds one (kho-ui-k57.md, mục 2c).
+  const scanBox =
+    live && !opening && !scanOff ? (
+      <div className='flex flex-col gap-2'>
+        <label className='flex items-center gap-2 text-sm'>
+          <Switch
+            checked={scanMode}
+            onCheckedChange={(on) => set('scanMode', on ? 'true' : 'false')}
+          />
+          {t('k57.scan.mode')}
+        </label>
+        <ScanInput
+          rows={rows}
+          onRows={setRows}
+          inStockUnit
+          fields={{
+            item: 'itemCode',
+            qty: 'qty',
+            uom: 'stockUom',
+            stockUom: 'stockUom',
+            warehouse: 'warehouse',
+            batch: 'batchNo',
+            barcode: 'barcode',
+            scanned: 'hasItemScanned',
+          }}
+          warehouse={
+            warehouse
+              ? { id: warehouse, name: warehouses.name(warehouse) }
+              : undefined
+          }
+          onWarehouse={(id) => set('setWarehouse', id)}
+          // The row names its item, so it reads right before the picker has loaded that item.
+          newLine={(match): Record<string, string> =>
+            match.itemName ? { itemName: match.itemName } : {}
+          }
+          note={scanMode ? t('k57.scan.modeNote') : undefined}
+        />
+      </div>
+    ) : null;
   const toolbar =
     live && !opening ? (
       <div
@@ -984,16 +1091,18 @@ export function CountFields({
               className='w-56 pl-8 pointer-coarse:h-11'
             />
           </div>
-          <Button
-            type='button'
-            variant='secondary'
-            size='sm'
-            className='pointer-coarse:h-11'
-            onClick={() => setFetching(true)}
-          >
-            <ClipboardList data-icon='inline-start' />
-            {t('stockScreens.count.fetch.button')}
-          </Button>
+          {scanMode ? null : (
+            <Button
+              type='button'
+              variant='secondary'
+              size='sm'
+              className='pointer-coarse:h-11'
+              onClick={() => setFetching(true)}
+            >
+              <ClipboardList data-icon='inline-start' />
+              {t('stockScreens.count.fetch.button')}
+            </Button>
+          )}
         </div>
       </div>
     ) : null;
@@ -1028,12 +1137,14 @@ export function CountFields({
               {pasteNote}
             </p>
           ) : null}
+          {scanBox}
           {toolbar}
           {droppedNote}
           <DocLines<LineDraft & { readonly id: string }>
             mode={live ? 'edit' : 'view'}
             rows={shownForView.map((row) => ({ ...row, id: row.key }))}
             columns={columns}
+            cardMainKey='diff'
             renderCell={(row, column) =>
               cellBox(column.key, renderCell(row, column))
             }
@@ -1121,9 +1232,7 @@ export function CountFields({
               count: totals.over.lines,
             })}
             value={
-              <span className='text-tone-green-foreground'>
-                {signedCash(totals.over.value, language)}
-              </span>
+              <span>{signedCash(totals.over.value, language)}</span>
             }
           />
           <FigureRow
@@ -1131,30 +1240,40 @@ export function CountFields({
             label={t('stockScreens.count.difference.short', {
               count: totals.short.lines,
             })}
-            value={
-              <span className='text-destructive'>
-                {signedCash(-totals.short.value, language)}
-              </span>
-            }
+            value={<span>{signedCash(-totals.short.value, language)}</span>}
           />
           <FigureRow
             big
             name='net'
-            label={t('stockScreens.count.difference.net')}
+            // The figure keeps the plain colour (components.md, the ui-audit's coloured-number check); the shortage or surplus is a
+            // coloured word beside the label.
+            label={
+              <>
+                {t('stockScreens.count.difference.net')}
+                {totals.net !== 0 ? (
+                  <span
+                    data-slot='count-net-state'
+                    className={cn(
+                      'ml-2 text-xs font-semibold',
+                      totals.net < 0
+                        ? 'text-destructive'
+                        : 'text-tone-amber-foreground',
+                    )}
+                  >
+                    {t(
+                      totals.net < 0
+                        ? 'stockScreens.count.difference.statusShort'
+                        : 'stockScreens.count.difference.statusOver',
+                    )}
+                  </span>
+                ) : null}
+              </>
+            }
             value={
-              <span
-                className={
-                  totals.net < 0
-                    ? 'text-destructive'
-                    : totals.net > 0
-                      ? 'text-tone-green-foreground'
-                      : undefined
-                }
-              >
+              <span>
                 {signedCash(totals.net, language)} {t('stockScreens.currency')}
               </span>
             }
-            tone={totals.net < 0 ? 'danger' : undefined}
           />
         </>
       )}

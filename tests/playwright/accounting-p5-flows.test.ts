@@ -176,7 +176,7 @@ test('the dimension on a card: saved from the form, shown again, carried by the 
   made.push({ type: 'asset', id: card.id as string });
 
   // ---- 1  the value is typed on the form and saved
-  await page.goto(`${applicationUrl}/accounting/assets/${card.id}`, { waitUntil: 'networkidle' });
+  await page.goto(`${applicationUrl}/fixed-assets/assets/${card.id}`, { waitUntil: 'networkidle' });
   const dlg = drawer(page);
   await expect(dlg).toBeVisible({ timeout: 45_000 });
   await shot(page, 'p5-card-draft');
@@ -200,7 +200,7 @@ test('the dimension on a card: saved from the form, shown again, carried by the 
     .toBe(chosen.id);
 
   // ---- open the card again: the value shows
-  await page.goto(`${applicationUrl}/accounting/assets/${card.id}`, { waitUntil: 'networkidle' });
+  await page.goto(`${applicationUrl}/fixed-assets/assets/${card.id}`, { waitUntil: 'networkidle' });
   await expect(drawer(page)).toBeVisible({ timeout: 45_000 });
   await expect(drawer(page).getByText(String(chosen.name ?? chosen.code)).first()).toBeVisible({ timeout: 15_000 });
   await shot(page, 'p5-card-reopened');

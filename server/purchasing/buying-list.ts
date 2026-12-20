@@ -9,7 +9,6 @@ import type { InvoiceLines } from '../accounting/invoice-store.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import { normalizeSearch, searchTextOf } from '../documents/search.js';
-import { readNaming } from '../documents/naming.js';
 import { CASH_LIMIT, purchasesOf, sellerDays } from './cash-rule.js';
 import { PURCHASING_TYPES } from './types.js';
 import { readItems, refuse, type PurchasingDeps, type Row } from './shared.js';
@@ -41,24 +40,21 @@ const supplierView = async (
     .where('id', '=', id)
     .executeTakeFirst<Row>();
 
-/** The code of a new supplier: its name (a taken one gets ` - N`) or the next of its series. */
+/** The code of a new supplier: the next of its series; its name (a taken one gets ` - N`) only when numbering is not running. */
 async function supplierCode(
   tx: DatabaseConnection,
   deps: PurchasingDeps,
   values: Row,
 ): Promise<{ code: string; name: string }> {
   const name = String(values.name);
-  const settings = await readNaming(tx);
-  if (settings.suppMasterName === 'series') {
-    const numbering = deps.numbering?.();
-    if (numbering) {
-      const plan = await numbering.plan(
-        'supplier',
-        { ...values, unitId: null, referenceNo: null },
-        tx,
-      );
-      return { code: (await numbering.issue(tx, plan)).number, name };
-    }
+  const numbering = deps.numbering?.();
+  if (numbering) {
+    const plan = await numbering.plan(
+      'supplier',
+      { ...values, unitId: null, referenceNo: null },
+      tx,
+    );
+    return { code: (await numbering.issue(tx, plan)).number, name };
   }
   const taken = async (code: string): Promise<boolean> =>
     (
@@ -247,7 +243,8 @@ export async function prepareBuyingList(
   const sellerAddress = text(header.sellerAddress) ?? text(known?.address);
   const sellerId = typedId ?? text(known?.idNumber);
   const sellerPhone = text(header.sellerPhone) ?? text(known?.phone);
-  if (!sellerName) refuse('PURCHASING_BL_NAME', 'Enter the seller’s name.', 'sellerName');
+  if (!sellerName)
+    refuse('PURCHASING_BL_NAME', 'Enter the seller’s name.', 'sellerName');
   if (!sellerAddress || !sellerId)
     refuse(
       'PURCHASING_BL_SELLER',
@@ -255,7 +252,8 @@ export async function prepareBuyingList(
       !sellerAddress ? 'sellerAddress' : 'sellerIdNumber',
     );
   const place = text(header.buyingPlace) ?? text(known?.buyingPlace);
-  if (!place) refuse('PURCHASING_BL_PLACE', 'Choose the place of buying.', 'buyingPlace');
+  if (!place)
+    refuse('PURCHASING_BL_PLACE', 'Choose the place of buying.', 'buyingPlace');
   if (!supplier) {
     supplier = await createSeller(tx, deps, userId, {
       name: sellerName,
@@ -269,7 +267,10 @@ export async function prepareBuyingList(
     // What was corrected on the sheet goes back to the supplier; older sheets keep what they were made with.
     const changes: Row = {};
     const supplierType = PURCHASING_TYPES.find((one) => one.key === 'supplier');
-    if (input.typed.has('sellerAddress') && sellerAddress !== text(known.address))
+    if (
+      input.typed.has('sellerAddress') &&
+      sellerAddress !== text(known.address)
+    )
       changes.address = sellerAddress;
     if (input.typed.has('sellerIdNumber') && sellerId !== text(known.idNumber))
       changes.idNumber = sellerId;
@@ -283,7 +284,12 @@ export async function prepareBuyingList(
         .set({
           ...changes,
           ...(supplierType
-            ? { searchText: searchTextOf(supplierType, { ...known, ...changes }) }
+            ? {
+                searchText: searchTextOf(supplierType, {
+                  ...known,
+                  ...changes,
+                }),
+              }
             : {}),
           updatedAt: new Date(),
           updatedById: userId || null,
@@ -297,7 +303,11 @@ export async function prepareBuyingList(
         objectId: supplier,
         objectLabel: text(known.code) ?? text(known.name) ?? undefined,
         changes: {
-          fields: diffFields(known, { ...known, ...changes }, Object.keys(changes)),
+          fields: diffFields(
+            known,
+            { ...known, ...changes },
+            Object.keys(changes),
+          ),
           details: { source: BUYING_LIST },
         },
       });

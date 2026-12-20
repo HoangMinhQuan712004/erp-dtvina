@@ -7,6 +7,8 @@ import { checkReorderLevels } from '../purchasing/reorder-levels.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { AccountingError } from './errors.js';
 import { checkStockItem } from '../stock/item-rules.js';
+import { checkItemBarcodes, unitsOf } from '../stock/barcodes.js';
+import { checkVariantItem, updateVariants } from '../stock/variants.js';
 import { flag, readCompanyRow, rowOf, text } from './records.js';
 
 /**
@@ -212,12 +214,20 @@ export function itemRules(): DocumentRules {
       if (values.itemType === 'service') values.isStockItem = false;
       await checkFixedAsset(context.tx, undefined, values);
       await checkStockItem(context.tx, undefined, values);
+      // K57a: a template or a variant is "by attribute" (the only kind made).
+      if (values.hasVariants || values.variantOf)
+        values.variantBasedOn = 'itemAttribute';
     },
     beforeUpdate: async (context, change) => {
       const merged = { ...change.before, ...change.values };
       await checkFixedAsset(context.tx, change.id, merged);
       await checkStockItem(context.tx, change.id, merged, change.before);
+      if (merged.hasVariants || merged.variantOf)
+        change.values.variantBasedOn = 'itemAttribute';
     },
+    // K57a "Sửa mẫu → cập nhật biến thể": what the template's own fields changed to goes to its variants.
+    afterUpdate: ({ tx }, { id, before, values }) =>
+      updateVariants(tx, id, before, values),
     lines: async (context, { id, before, values, lines }) => {
       const merged = { ...(before ?? {}), ...values };
       // The units are checked when the table, the stock unit or the purchase unit are written.
@@ -232,6 +242,35 @@ export function itemRules(): DocumentRules {
       if (lines?.taxes) checkNetRateRange(lines.taxes);
       if (lines?.itemReorders)
         await checkReorderLevels(context.tx, lines.itemReorders);
+      // K57a: the barcodes (their units are the stock unit and the conversion table) and the variant rules.
+      if (lines?.barcodes?.length || 'uom' in values) {
+        const conversions =
+          lines?.uoms ?? (id ? await storedUoms(context.tx, id) : []);
+        const barcodes =
+          lines?.barcodes ??
+          (id
+            ? await context.tx.query
+                .selectFrom('itemBarcodes')
+                .select(['barcode', 'barcodeType', 'uom'])
+                .where('documentId', '=', id)
+                .orderBy('sort')
+                .execute<Record<string, unknown>>()
+            : []);
+        if (barcodes.length)
+          await checkItemBarcodes(
+            context.tx,
+            id,
+            barcodes,
+            unitsOf(merged.uom, conversions),
+          );
+      }
+      await checkVariantItem(
+        context.tx,
+        id,
+        merged,
+        before,
+        lines?.variantAttributes,
+      );
     },
   };
 }

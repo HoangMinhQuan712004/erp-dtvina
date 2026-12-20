@@ -12,7 +12,9 @@ import { checkStockItem } from '../../server/stock/item-rules.js';
 import { fetchForCount } from '../../server/stock/voucher-figures.js';
 import { stockLedgerServiceToken } from '../../server/stock/ledger.js';
 import { RepostService } from '../../server/stock/repost.js';
-import { call, connectionOf, create, send, type Session } from './accounting-fx-world.js';
+import { call, connectionOf, create, send, type Session,
+  enableLegacyMethods,
+} from './accounting-fx-world.js';
 
 /**
  * K1c, Specific Identification by batch (k1-phuong-phap.md 3.1; TT99 khoản 9a, TT133 Điều 22 khoản 8a): an issue leaves at the cost of the batch it
@@ -22,6 +24,9 @@ import { call, connectionOf, create, send, type Session } from './accounting-fx-
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: { app: { publicOrigin: 'http://localhost' }, auth: { secret: 'test-auth-secret-at-least-32-characters' } },
+});
+test.beforeEach(({ app }) => {
+  enableLegacyMethods(app);
 });
 
 interface World {
@@ -173,13 +178,15 @@ test('a transfer carries the batch and the cost of its issue to the other wareho
   expect(Number(there.valuation_rate)).toBeCloseTo(3, 6);
 });
 
-test('Specific Identification is refused for an item that is not kept by batch', async ({ app, testApp }) => {
+test('Specific Identification is refused for an item that is not kept by batch (an older item that holds it), and no new item takes a method', async ({ app, testApp }) => {
   await world(testApp);
+  const older = { valuationMethod: 'Specific Identification', hasBatchNo: false };
   await expect(
-    connectionOf(app).transaction((tx) =>
-      checkStockItem(tx, undefined, { valuationMethod: 'Specific Identification', hasBatchNo: false }),
-    ),
+    connectionOf(app).transaction((tx) => checkStockItem(tx, undefined, older, older)),
   ).rejects.toMatchObject({ reason: 'ACCOUNTING_STOCK_BATCH_NOT_TRACKED' });
+  await expect(
+    connectionOf(app).transaction((tx) => checkStockItem(tx, undefined, { valuationMethod: 'Specific Identification', hasBatchNo: true })),
+  ).rejects.toMatchObject({ reason: 'ACCOUNTING_STOCK_METHOD_PER_COMPANY' });
 });
 
 test('"Lấy hàng từ kho" brings an item kept by batch one row per batch, with the batch quantity and cost (ERPNext get_items)', async ({ app, testApp }) => {
@@ -245,7 +252,7 @@ test('the book figure of a count line of a batch is the batch, not the pair', as
   expect(Number(after.amount_difference)).toBeCloseTo(-8, 2);
 });
 
-test('a receipt line that names no batch gets one named like ERPNext does: seven upper-case characters, kept on the line', async ({ testApp, app }) => {
+test('a receipt line that names no batch gets the next number of the lot pattern in Đánh số chứng từ (LO and five digits), kept on the line', async ({ testApp, app }) => {
   const w = await world(testApp);
   const made = await call(
     w.admin,
@@ -260,7 +267,8 @@ test('a receipt line that names no batch gets one named like ERPNext does: seven
   expect(submitted.status).toBe(200);
   const knex = await connectionOf(app).client<Knex>();
   const line = await knex('stock_entry_items').where({ document_id: made.body.data!.id }).first();
-  expect(String(line.batch_no)).toMatch(/^[0-9A-F]{7}$/u);
+  // Since K57b the lot number comes from the numbering page (type `batch`, prefix LO), not from ERPNext's random seven characters.
+  expect(String(line.batch_no)).toMatch(/^LO\d{5}$/u);
   const lot = await knex('batches').where({ item_code: w.item, name: line.batch_no }).first();
   expect(Number(lot.unit_cost)).toBeCloseTo(7, 6);
   // The batch keeps the number people read on the receipt, not the id of its row.

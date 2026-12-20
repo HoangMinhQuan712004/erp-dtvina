@@ -13,6 +13,7 @@ import { cn } from 'cn';
 import { ToolbarOverlay } from '#components/list-toolbar';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+import { useFeatureOff } from '#lib/features';
 
 /** A report saved from a report (ERPNext Custom Report): its name and the filters it keeps, as the query of the screen. */
 export interface CustomReport {
@@ -31,6 +32,8 @@ function useCustomReports(reportKey: string): {
   readonly save: (name: string, filters: string) => Promise<boolean | null>;
 } {
   const api = useApiClient();
+  // `/api/accounting/customReports` is closed with Kế toán: nothing is asked while it is off (the equipment reports keep no saved views).
+  const booksOff = useFeatureOff('accounting');
   const [reports, setReports] = useState<readonly CustomReport[]>([]);
   const read = useCallback(async (): Promise<void> => {
     try {
@@ -44,10 +47,26 @@ function useCustomReports(reportKey: string): {
     }
   }, [api, reportKey]);
   useEffect(() => {
-    void read();
-  }, [read]);
+    if (booksOff) return;
+    let live = true;
+    api
+      .request<{ data: CustomReport[] }>({
+        path: 'accounting/customReports',
+        query: { report: reportKey },
+      })
+      .then(({ data }) => {
+        if (live) setReports(data);
+      })
+      .catch(() => {
+        if (live) setReports([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, reportKey, booksOff]);
   const save = useCallback(
     async (name: string, filters: string): Promise<boolean | null> => {
+      if (booksOff) return null;
       try {
         const { data } = await api.request<{ data: { created: boolean } }>({
           path: 'accounting/customReports',
@@ -60,7 +79,7 @@ function useCustomReports(reportKey: string): {
         return null;
       }
     },
-    [api, reportKey, read],
+    [api, reportKey, read, booksOff],
   );
   return { reports, save };
 }

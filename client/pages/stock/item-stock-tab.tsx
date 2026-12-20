@@ -1,4 +1,5 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { VariantSiblings } from './variants/siblings.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Plus, Warehouse } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
@@ -150,7 +151,7 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
                         {link ? (
                           <Link
                             to={link}
-                            className='font-medium text-primary hover:underline'
+                            className='font-medium text-primary hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
                           >
                             {row.lastVoucherNumber}
                           </Link>
@@ -221,7 +222,7 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
                 </span>
                 {row.lastVoucherNumber ? (
                   link ? (
-                    <Link to={link} className='text-primary'>
+                    <Link to={link} className='text-primary pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'>
                       {row.lastVoucherNumber}
                     </Link>
                   ) : (
@@ -331,7 +332,7 @@ function Layers({
                   <div className='flex flex-col'>
                     <Link
                       to={`${row.voucherType === 'stockCount' ? COUNT_PATH : ENTRY_PATH}/${row.voucherNo}`}
-                      className='font-medium text-primary hover:underline'
+                      className='font-medium text-primary hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
                     >
                       {row.voucherNumber ?? row.voucherNo}
                     </Link>
@@ -592,9 +593,14 @@ export function ItemStockTab({
   const panel = read.data?.data;
   if (!panel) return null;
   const method = panel.effectiveMethod;
+  const parentId =
+    typeof page.bundle.record.variantOf === 'string'
+      ? page.bundle.record.variantOf
+      : '';
   return (
     <div className='flex flex-col gap-6 p-4 sm:p-6'>
       <Balances panel={panel} />
+      <VariantSiblings id={id} parentId={parentId} />
       {method === 'FIFO' ? <Layers panel={panel} id={id} /> : null}
       {method === 'Book Rate' ? (
         <Rates panel={panel} id={id} kind='book' canEdit={page.editable} />

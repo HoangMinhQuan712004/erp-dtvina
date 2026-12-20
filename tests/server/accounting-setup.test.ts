@@ -19,6 +19,7 @@ import {
   type LedgerProbe,
 } from '../../server/accounting/ledger.js';
 import { accountingServiceToken } from '../../server/accounting/service.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { withItemCode } from './item-code';
 
@@ -61,6 +62,7 @@ interface World {
 let built: Promise<World> | undefined;
 function world(app: Application, testApp: Parameters<typeof signIn>[0]) {
   built ??= (async () => {
+    await foreignCurrencyOn(app);
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     const authz = app.container.resolve(authorizationToken);
     await authz.permissionSets.create({

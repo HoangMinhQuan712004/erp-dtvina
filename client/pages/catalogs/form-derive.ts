@@ -25,6 +25,25 @@ export function afterSet(
     context.title
   )
     return { ...draft, values: { ...draft.values, name: context.title } };
+  // The hour rate of a workstation is the sum of its parts while it has one (workstation.py `set_hour_rate`).
+  if (
+    config.key === 'workstation' &&
+    [
+      'hourRateLabour',
+      'hourRateElectricity',
+      'hourRateRent',
+      'hourRateConsumable',
+    ].includes(name)
+  ) {
+    const sum = [
+      'hourRateLabour',
+      'hourRateElectricity',
+      'hourRateRent',
+      'hourRateConsumable',
+    ].reduce((total, key) => total + (Number(draft.values[key]) || 0), 0);
+    if (sum > 0)
+      return { ...draft, values: { ...draft.values, hourRate: String(sum) } };
+  }
   if (config.key === 'accountingDimensionFilter') {
     // Another dimension: the values of the old one mean nothing (`accounting_dimension` clears the table).
     if (name === 'accountingDimension')

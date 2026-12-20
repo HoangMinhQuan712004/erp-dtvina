@@ -253,6 +253,7 @@ function InfoTab({
             },
             busy: page.saving,
             edited,
+            afterFirstEdit: true,
             pageSaves: true,
             send:
               kind.key === 'purchase' && phone && step?.canSubmit
@@ -519,7 +520,9 @@ function InvoiceRecord({
   const number = bundle ? textOf(bundle.record.number) : '';
 
   // The credit limit, said while the invoice is still a draft (previewMode of the accounting settings).
-  const watched = kind.key === 'sales' && isDraft && Boolean(bundle) && !dirty;
+  // The limits are per company account of the customer: with Kế toán off there are none, and the route is closed.
+  const watched =
+    !booksOff && kind.key === 'sales' && isDraft && Boolean(bundle) && !dirty;
   const warned = useListData<{ data: { warnings: CreditWarning[] } }>(
     `accounting/invoices/${kind.type}/${encodeURIComponent(id)}/warnings`,
     { active: watched, scopes: [`documents/${kind.type}`] },
@@ -1018,8 +1021,9 @@ function InvoiceRecord({
             canPay &&
             owed > 0 &&
             record.onHold !== true;
+          // A customer pays on the payment form with Kế toán on or off (the form shows a cash or bank source while it is off).
           const showRecord =
-            !booksOff &&
+            (!booksOff || kind.key === 'sales') &&
             canPay &&
             owed !== 0 &&
             (kind.key !== 'purchase' || owed < 0) &&
@@ -1051,7 +1055,7 @@ function InvoiceRecord({
                   className='pointer-coarse:min-h-11'
                   onClick={() =>
                     void navigate(
-                      `/accounting${PAYMENT_PATH}/new?fromInvoice=${kind.type}:${encodeURIComponent(id)}&back=${encodeURIComponent(`${listPath}/${encodeURIComponent(id)}`)}`,
+                      `${booksOff ? '/sales/receipts' : `/accounting${PAYMENT_PATH}`}/new?fromInvoice=${kind.type}:${encodeURIComponent(id)}&back=${encodeURIComponent(`${listPath}/${encodeURIComponent(id)}`)}`,
                     )
                   }
                 >
@@ -1110,6 +1114,13 @@ function InvoiceRecord({
       <PostingConfirm
         ref={postingRef}
         number={number}
+        wording={
+          kind.key !== 'purchase'
+            ? 'books'
+            : bundle?.process?.submitLabel === 'submit'
+              ? 'purchaseSend'
+              : 'purchase'
+        }
         warnings={creditOnly.map(creditText)}
       />
       <HoldDialog

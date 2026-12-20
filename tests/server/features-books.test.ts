@@ -21,6 +21,7 @@ import {
   type Row,
   type Session,
 } from './accounting-fx-world.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 
 /**
  * Switching parts off, stage 2b (docs/design/tat-phan-he.md): a new installation whose project has neither Kế toán nor
@@ -136,6 +137,7 @@ async function scenario(
   testApp: Parameters<typeof signIn>[0],
   regime: 'TT99' | 'TT133',
 ) {
+  await foreignCurrencyOn(app);
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
 
   // The company: name and tax code only.
@@ -552,10 +554,10 @@ async function buying(
   // A year nobody opened: the invoice makes it.
   await invoiceOf(`${lastYear}-12-20`);
 
-  // Money to or from a supplier only.
+  // Money to or from a supplier or a customer only (a customer pays Bán hàng).
   for (const values of [
     { paymentType: 'internalTransfer', paidAmount: 10 },
-    { paymentType: 'pay', partyType: 'customer', paidAmount: 10 },
+    { paymentType: 'pay', paidAmount: 10 },
   ]) {
     const refused = await ask(
       '/documents/paymentEntry/records',

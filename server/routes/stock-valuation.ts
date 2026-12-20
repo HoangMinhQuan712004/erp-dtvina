@@ -31,6 +31,7 @@ import {
   stockPeriodServiceToken,
   stockRatesServiceToken,
 } from '../stock/services.js';
+import { periodKindLocked } from '../stock/period-calendar.js';
 import { translate } from './documents.js';
 
 /**
@@ -469,7 +470,31 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
           .connection()
           .client<Knex>();
         const used: unknown = await knex('stock_ledger_entries').first('id');
-        return context.json({ data: { locked: used !== undefined } });
+        // Loại công ty, đợt 3: the period of the average price locks with the first close, not with the first row; `periodItems` says whether
+        // the company has anything it applies to (a default or an item valued by the period, or a company that counts at the end of it).
+        const company = await knex<{
+          valuation_method?: string;
+          inventory_accounting_method?: string;
+        }>('companies')
+          .where('id', 'main')
+          .first('valuation_method', 'inventory_accounting_method');
+        const byPeriod: unknown =
+          company?.valuation_method === 'Weighted Average (Period)'
+            ? true
+            : await knex('items')
+                .where('valuation_method', 'Weighted Average (Period)')
+                .first('id');
+        return context.json({
+          data: {
+            locked: used !== undefined,
+            periodKindLocked: await periodKindLocked(knex),
+            // What each period would mean for this company today, for the lines under the three choices.
+            periodFacts: await translate(() => periods().kindFacts()),
+            periodItems:
+              company?.inventory_accounting_method === 'periodic' ||
+              Boolean(byPeriod),
+          },
+        });
       },
     );
 

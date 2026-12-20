@@ -22,6 +22,7 @@ export const doc = {
   columns: {
     item: 'Item',
     qty: 'Qty',
+    uom: 'UoM',
     rate: 'Rate',
     percent: 'Disc. %',
     amount: 'Amount',
@@ -57,6 +58,7 @@ export const doc = {
   referenceRow: 'Row {{row}} of the source document',
   rowGroups: {
     accountsTax: 'Accounts and tax',
+    lots: 'Batches and serials',
     asset: 'Asset',
     deferredRevenue: 'Deferred revenue',
     deferredExpense: 'Deferred expense',

@@ -181,6 +181,13 @@ export const purchasingPay = {
   },
   supplierPage: {
     contact: 'Liên hệ',
+    docsTitle: 'Đã lập',
+    docs: {
+      purchaseOrder: 'Đơn mua',
+      purchaseReceipt: 'Phiếu nhận hàng',
+      purchaseInvoice: 'Hoá đơn mua',
+      paymentEntry: 'Phiếu trả tiền',
+    },
     tabDebts: 'Công nợ',
     tabGoods: 'Hàng mua',
     tabDocuments: 'Chứng từ',

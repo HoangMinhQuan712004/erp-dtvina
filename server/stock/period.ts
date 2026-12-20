@@ -12,6 +12,16 @@ import { dateText } from '../accounting/records.js';
 import type { AuditService } from '../audit/service.js';
 import type { OperationReceipt } from '../shared/operation-receipt.js';
 import { readStockContext, type StockContext } from './context.js';
+import {
+  periodBounds,
+  periodOf,
+  previousPeriod,
+  kindOfPeriod,
+  readPeriodSetup,
+  type PeriodBounds,
+  type PeriodKind,
+  type PeriodSetup,
+} from './period-calendar.js';
 import { stockError } from './errors.js';
 import type { StockErrorReason } from './error-reasons.js';
 import { InventoryAccounts, stockGlAccounts } from './gl.js';
@@ -36,7 +46,7 @@ import { flt } from './strategy.js';
 /**
  * Closing the price of a period (docs/design/kho-fields/k1-phuong-phap.md 3.3, 3.6, 3.7, 4.7 last paragraph) for a company that keeps stock
  * by `perpetual`. Three methods leave an issue at a price the close replaces: `Weighted Average (Period)`, `Standard Cost` and `Book Rate`.
- * In the period they are provisional; the close of the month gives each issue its final price and writes the entries of the vouchers again:
+ * In the period they are provisional; the close of the period (a month, a quarter or a year of the company: `period-calendar.ts`) gives each issue its final price and writes the entries of the vouchers again:
  *
  * - `Weighted Average (Period)`: one price for the item over all warehouses, `(opening value + receipts value) / (opening quantity +
  *   receipts quantity)`. Receipts are what comes from outside (a purchase, a production receipt, a count that finds more, a return of sale
@@ -67,40 +77,19 @@ export const PERIOD_STATUSES = [
 ] as const;
 export type PeriodStatus = (typeof PERIOD_STATUSES)[number];
 
-const PERIOD_FORMAT = /^\d{4}-(0[1-9]|1[0-2])$/u;
-
-export interface PeriodBounds {
-  readonly period: string;
-  readonly start: string;
-  readonly end: string;
-  readonly nextStart: string;
-}
-
-export function periodBounds(period: string): PeriodBounds {
-  if (!PERIOD_FORMAT.test(period))
-    throw stockError(
-      'ACCOUNTING_STOCK_PERIOD_INVALID',
-      'A period is a month, YYYY-MM.',
-      'period',
-    );
-  const [year, month] = period.split('-').map(Number);
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const next = new Date(Date.UTC(year, month, 1));
-  const end = new Date(next.getTime() - 86_400_000);
-  const day = (value: Date): string => value.toISOString().slice(0, 10);
-  return { period, start: day(start), end: day(end), nextStart: day(next) };
-}
-
-export const monthOf = (day: string): string => day.slice(0, 7);
-
-export function previousPeriod(period: string): string {
-  const [year, month] = period.split('-').map(Number);
-  const before = new Date(Date.UTC(year, month - 2, 1));
-  return before.toISOString().slice(0, 7);
-}
+export {
+  periodBounds,
+  monthOf,
+  previousPeriod,
+  periodOf,
+  type PeriodBounds,
+  type PeriodKind,
+} from './period-calendar.js';
 
 export interface PeriodView {
   readonly period: string;
+  /** `month`, `quarter` or `year`: what the label is, the kind the company closes by. */
+  readonly periodKind: PeriodKind;
   readonly startDate: string;
   readonly endDate: string;
   readonly status: PeriodStatus;
@@ -114,6 +103,15 @@ export interface PeriodView {
   readonly closedById: string | null;
   readonly closedAt: string | null;
   readonly errorLog: string | null;
+  /**
+   * A period that is not closed yet, of a company that closes by the quarter or the year: the issue rows still at a provisional price by
+   * the part of the period (the months of a quarter, the quarters of a year), and the items by method (`stock/valuation/periods`).
+   */
+  readonly subRows?: readonly {
+    readonly period: string;
+    readonly rows: number;
+  }[];
+  readonly methods?: Readonly<Record<string, number>>;
 }
 
 export interface Blocker {
@@ -388,8 +386,41 @@ export interface PreviewEntry {
   readonly rows: number;
 }
 
+/** One part of a period (a month of a quarter, a quarter of a year): what closing the whole period changes in it. */
+export interface SubPeriodFigure {
+  readonly period: string;
+  readonly rows: number;
+  readonly provisionalValue: number;
+  readonly finalValue: number;
+  readonly delta: number;
+}
+
+export interface KindFact {
+  readonly current: {
+    readonly period: string;
+    readonly startDate: string;
+    readonly endDate: string;
+  };
+  /** The periods of this kind that have ended since the first provisional issue, oldest first (at most 24). */
+  readonly ended: readonly string[];
+  readonly endedTotal: number;
+}
+export interface KindFacts {
+  readonly today: string;
+  /** The items a period close prices (valued by a period method). */
+  readonly items: number;
+  readonly provisionalRows: number;
+  readonly provisionalSince: string | null;
+  readonly kinds: Record<PeriodKind, KindFact>;
+}
+
 export interface PeriodPreview {
   readonly period: string;
+  readonly periodKind: PeriodKind;
+  /** `month` for a quarter, `quarter` for a year, `null` for a month. */
+  readonly subKind: 'month' | 'quarter' | null;
+  /** The entries are written on the day of each issue, so every month of a quarter changes: this is where, oldest first. */
+  readonly subPeriods: readonly SubPeriodFigure[];
   readonly startDate: string;
   readonly endDate: string;
   readonly status: PeriodStatus;
@@ -478,6 +509,7 @@ const viewOf = (row: Record<string, unknown>): PeriodView => {
   const closedAt = row.closed_at;
   return {
     period: String(row.period),
+    periodKind: kindOfPeriod(String(row.period)) ?? 'month',
     startDate: dateText(row.start_date) ?? '',
     endDate: dateText(row.end_date) ?? '',
     status: String(row.status) as PeriodStatus,
@@ -502,6 +534,24 @@ export class StockPeriodService {
 
   private get connection(): DatabaseConnection {
     return this.deps.database();
+  }
+
+  /** The kind of the period of the company and its fiscal years (Loại công ty, đợt 3). */
+  private async setupOf(knex?: Knex): Promise<PeriodSetup> {
+    return readPeriodSetup(knex ?? (await this.connection.client<Knex>()));
+  }
+
+  /** The bounds of a period of the kind the company closes by; any other label is refused. */
+  private async boundsOf(period: string, knex?: Knex): Promise<PeriodBounds> {
+    const setup = await this.setupOf(knex);
+    if (kindOfPeriod(period) !== setup.kind)
+      throw stockError(
+        'ACCOUNTING_STOCK_PERIOD_INVALID',
+        `The company closes the price by the ${setup.kind}: a period is written ${setup.kind === 'month' ? 'YYYY-MM' : setup.kind === 'quarter' ? 'YYYY-Qn' : 'YYYY'}.`,
+        'period',
+        { period, kind: setup.kind },
+      );
+    return periodBounds(period, setup.calendar);
   }
 
   // ------------------------------------------------------------------------------------------ reading
@@ -565,18 +615,21 @@ export class StockPeriodService {
       .first();
     const firstDay = dateText(first?.day);
     const today = companyToday(this.now());
+    const setup = await this.setupOf(knex);
     const months: string[] = [];
     if (firstDay) {
+      const oldest = periodOf(setup.kind, firstDay, setup.calendar);
       for (
-        let month = monthOf(today);
-        month >= monthOf(firstDay) && months.length < limit;
-        month = previousPeriod(month)
+        let month = periodOf(setup.kind, today, setup.calendar);
+        periodBounds(month, setup.calendar).start >=
+          periodBounds(oldest, setup.calendar).start && months.length < limit;
+        month = previousPeriod(month, setup.calendar)
       )
         months.push(month);
     }
     const out: PeriodView[] = [];
     for (const month of months) {
-      const bounds = periodBounds(month);
+      const bounds = periodBounds(month, setup.calendar);
       const stored = await this.rowOf(knex, month);
       if (
         stored &&
@@ -589,8 +642,18 @@ export class StockPeriodService {
       }
       const counts = await this.issueRowCount(knex, bounds);
       const items = await this.itemsOf(knex, bounds);
+      const methods: Record<string, number> = {};
+      for (const item of items)
+        methods[item.method] = (methods[item.method] ?? 0) + 1;
+      const subRows =
+        setup.kind === 'month' || out.length >= 4
+          ? undefined
+          : await this.subRowsOf(knex, bounds, setup);
       out.push({
+        ...(subRows ? { subRows } : {}),
+        methods,
         period: month,
+        periodKind: setup.kind,
         startDate: bounds.start,
         endDate: bounds.end,
         status: (stored?.status as PeriodStatus | undefined) ?? 'Open',
@@ -608,14 +671,106 @@ export class StockPeriodService {
     return out;
   }
 
-  async get(period: string): Promise<PeriodView> {
-    const bounds = periodBounds(period);
+  /**
+   * What each of the three periods would mean for this company today (Thiết lập kho, the choice before the first close): the periods
+   * that have ended since the first issue still at a provisional price, the period going, and how much stands at a provisional price.
+   */
+  async kindFacts(): Promise<KindFacts> {
     const knex = await this.connection.client<Knex>();
+    const setup = await this.setupOf(knex);
+    const today = companyToday(this.now());
+    const base = () =>
+      knex(LEDGER_TABLE)
+        .where('is_cancelled', false)
+        .whereIn('valuation_method', PERIOD_METHODS as unknown as string[]);
+    const items = (await base().countDistinct({ n: 'item_code' }).first()) as
+      { n: unknown } | undefined;
+    const provisional = (await knex(LEDGER_TABLE)
+      .where('is_cancelled', false)
+      .where('actual_qty', '<', 0)
+      .where('outgoing_rate', '<=', 0)
+      .whereIn('valuation_method', PERIOD_METHODS as unknown as string[])
+      .min({ day: 'posting_date' })
+      .count({ n: 'id' })
+      .first()) as { day: unknown; n: unknown } | undefined;
+    const since = dateText(provisional?.day);
+    const kinds = {} as Record<PeriodKind, KindFact>;
+    for (const kind of ['month', 'quarter', 'year'] as const) {
+      const current = periodBounds(
+        periodOf(kind, today, setup.calendar),
+        setup.calendar,
+      );
+      const ended: string[] = [];
+      let total = 0;
+      if (since) {
+        let label = periodOf(kind, since, setup.calendar);
+        for (let guard = 0; guard < 400; guard += 1) {
+          const bounds = periodBounds(label, setup.calendar);
+          if (bounds.end >= today) break;
+          total += 1;
+          if (ended.length < 24) ended.push(label);
+          label = periodOf(kind, bounds.nextStart, setup.calendar);
+        }
+      }
+      kinds[kind] = {
+        current: {
+          period: current.period,
+          startDate: current.start,
+          endDate: current.end,
+        },
+        ended,
+        endedTotal: total,
+      };
+    }
+    return {
+      today,
+      items: numberOf(items?.n),
+      provisionalRows: numberOf(provisional?.n),
+      provisionalSince: since,
+      kinds,
+    };
+  }
+
+  /** The issue rows at a provisional price, counted by the part of the period they fall in. */
+  private async subRowsOf(
+    knex: Knex,
+    bounds: PeriodBounds,
+    setup: PeriodSetup,
+  ): Promise<{ period: string; rows: number }[]> {
+    const sub = setup.kind === 'quarter' ? 'month' : 'quarter';
+    const found: { posting_date: unknown; n: unknown }[] = await knex(
+      LEDGER_TABLE,
+    )
+      .where('is_cancelled', false)
+      .where('actual_qty', '<', 0)
+      .where('outgoing_rate', '<=', 0)
+      .where('posting_datetime', '>=', instantOf(bounds.start, '00:00:00'))
+      .where('posting_datetime', '<', instantOf(bounds.nextStart, '00:00:00'))
+      .whereIn('valuation_method', PERIOD_METHODS as unknown as string[])
+      .groupBy('posting_date')
+      .select('posting_date')
+      .count({ n: 'id' });
+    const counts = new Map<string, number>();
+    for (const row of found) {
+      const day = dateText(row.posting_date);
+      if (!day) continue;
+      const key = periodOf(sub, day, setup.calendar);
+      counts.set(key, (counts.get(key) ?? 0) + numberOf(row.n));
+    }
+    return [...counts.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([period, rows]) => ({ period, rows }));
+  }
+
+  async get(period: string): Promise<PeriodView> {
+    const knex = await this.connection.client<Knex>();
+    const bounds = await this.boundsOf(period, knex);
     const stored = await this.rowOf(knex, period);
     if (stored) return viewOf(stored);
     const counts = await this.issueRowCount(knex, bounds);
     return {
       period,
+      periodKind: kindOfPeriod(period) ?? 'month',
       startDate: bounds.start,
       endDate: bounds.end,
       status: 'Open',
@@ -635,8 +790,9 @@ export class StockPeriodService {
 
   /** What stops a month from being closed now (an empty list means it can). */
   async blockers(period: string): Promise<Blocker[]> {
-    const bounds = periodBounds(period);
     const knex = await this.connection.client<Knex>();
+    const setup = await this.setupOf(knex);
+    const bounds = await this.boundsOf(period, knex);
     const out: Blocker[] = [];
     const stored = await this.rowOf(knex, period);
     if (
@@ -667,12 +823,12 @@ export class StockPeriodService {
       .first();
     const firstDay = dateText(first?.day);
     if (firstDay && firstDay < bounds.start) {
-      const before = previousPeriod(period);
+      const before = previousPeriod(period, setup.calendar);
       const prior = await this.rowOf(knex, before);
       if (!prior || prior.status !== 'Closed')
         out.push({
           reason: 'ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN',
-          message: `Close ${before} first: the months are closed one after the other.`,
+          message: `Close ${before} first: the periods are closed one after the other.`,
           metadata: { period: before },
         });
     }
@@ -681,13 +837,24 @@ export class StockPeriodService {
       .where('posting_date', '<=', bounds.end)
       .count({ n: 'id' })
       .first();
-    if (numberOf(waiting?.n) > 0)
+    if (numberOf(waiting?.n) > 0) {
+      // The oldest order waiting: the screen names the voucher and its day ("1 phiếu sửa sau, PNK-2026-00093, ngày 14/08/2026").
+      const oldest = await knex(REPOST_TABLE)
+        .whereIn('status', ['Queued', 'In Progress'])
+        .where('posting_date', '<=', bounds.end)
+        .orderBy('created_at', 'asc')
+        .first('voucher_no', 'posting_date');
       out.push({
         reason: 'ACCOUNTING_STOCK_REPOST_PENDING',
         message:
-          'Stock is being valued again for days up to the end of the month; try again when it is done.',
-        metadata: { orders: numberOf(waiting?.n) },
+          'Stock is being valued again for days up to the end of the period; try again when it is done.',
+        metadata: {
+          orders: numberOf(waiting?.n),
+          voucherNo: oldest?.voucher_no ? String(oldest.voucher_no) : null,
+          postingDate: dateText(oldest?.posting_date) || null,
+        },
       });
+    }
     return out;
   }
 
@@ -695,8 +862,8 @@ export class StockPeriodService {
 
   /** What closing a month would do, worked out from the ledger; writes nothing. */
   async preview(period: string): Promise<PeriodPreview> {
-    const bounds = periodBounds(period);
     const knex = await this.connection.client<Knex>();
+    const bounds = await this.boundsOf(period, knex);
     const context = await readStockContext(this.connection);
     const stored = await this.rowOf(knex, period);
     const items = await this.itemsOf(knex, bounds);
@@ -746,6 +913,17 @@ export class StockPeriodService {
     let rowCount = 0;
     let provisionalValue = 0;
     let finalValue = 0;
+    const setup = await this.setupOf(knex);
+    const subKind =
+      setup.kind === 'quarter'
+        ? 'month'
+        : setup.kind === 'year'
+          ? 'quarter'
+          : null;
+    const subs = new Map<
+      string,
+      { rows: number; provisional: number; final: number }
+    >();
     for (const item of items) {
       const plan = await planItem(
         knex,
@@ -805,6 +983,17 @@ export class StockPeriodService {
           actualValue: plan.openingValue + plan.receiptValue,
           factor: plan.factor,
         });
+      if (subKind)
+        for (const row of plan.issues) {
+          const key = periodOf(subKind, row.postingDate, setup.calendar);
+          const slot = subs.get(key) ?? { rows: 0, provisional: 0, final: 0 };
+          slot.rows += 1;
+          slot.provisional += Math.abs(row.stockValueDifference);
+          slot.final +=
+            plan.finals.get(row.id)?.value ??
+            Math.abs(row.stockValueDifference);
+          subs.set(key, slot);
+        }
       for (const row of plan.issues) {
         const delta =
           (plan.finals.get(row.id)?.value ?? 0) -
@@ -855,6 +1044,17 @@ export class StockPeriodService {
       .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
     return {
       period,
+      periodKind: setup.kind,
+      subKind,
+      subPeriods: [...subs.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, slot]) => ({
+          period: key,
+          rows: slot.rows,
+          provisionalValue: slot.provisional,
+          finalValue: slot.final,
+          delta: slot.final - slot.provisional,
+        })),
       startDate: bounds.start,
       endDate: bounds.end,
       status: (stored?.status as PeriodStatus | undefined) ?? 'Open',
@@ -883,7 +1083,7 @@ export class StockPeriodService {
     actorId: string | null,
     receipt?: OperationReceipt,
   ): Promise<PeriodView> {
-    periodBounds(period);
+    await this.boundsOf(period);
     // The conditions are read on the root connection, before the transaction opens (on SQLite a read through it inside one waits forever).
     const check = async (): Promise<void> => {
       const [first] = await this.blockers(period);
@@ -896,8 +1096,9 @@ export class StockPeriodService {
       `stock.periodClose:${period}`,
       {},
       async (tx) => {
-        const bounds = periodBounds(period);
         const knex = await tx.client<Knex>();
+        const setup = await this.setupOf(knex);
+        const bounds = periodBounds(period, setup.calendar);
         const now = this.now();
         const stored = await this.rowOf(knex, period);
         if (stored)
@@ -917,6 +1118,7 @@ export class StockPeriodService {
             id: randomUUID(),
             company: 'main',
             period,
+            period_kind: setup.kind,
             start_date: bounds.start,
             end_date: bounds.end,
             status: 'Queued',
@@ -952,7 +1154,7 @@ export class StockPeriodService {
     actorId: string | null,
     receipt?: OperationReceipt,
   ): Promise<PeriodView> {
-    const bounds = periodBounds(period);
+    const bounds = await this.boundsOf(period);
     return receipted(
       this.connection,
       receipt,
@@ -972,14 +1174,14 @@ export class StockPeriodService {
             },
           );
         const later = await knex(PERIOD_TABLE)
-          .where('period', '>', period)
+          .where('start_date', '>', bounds.start)
           .whereIn('status', ['Queued', 'Running', 'Closed'])
-          .orderBy('period')
+          .orderBy('start_date')
           .first('period');
         if (later)
           throw stockError(
             'ACCOUNTING_STOCK_PERIOD_STATE',
-            `${String(later.period)} is closed: open the later month first.`,
+            `${String(later.period)} is closed: open the later period first.`,
             'period',
             { period: later.period },
           );
@@ -1079,8 +1281,8 @@ export class StockPeriodService {
 
   /** Runs a claimed month to the end: the items in clusters, then the month is `Closed`; a failed item leaves it `Failed`. */
   async run(period: string): Promise<void> {
-    const bounds = periodBounds(period);
     const knex = await this.connection.client<Knex>();
+    const bounds = await this.boundsOf(period, knex);
     try {
       const context = await readStockContext(this.connection);
       const items = await this.itemsOf(knex, bounds);
@@ -1224,7 +1426,7 @@ export class StockPeriodService {
 
   /** What the close worked out for each item of a closed month. */
   async items(period: string): Promise<Record<string, unknown>[]> {
-    periodBounds(period);
+    await this.boundsOf(period);
     const knex = await this.connection.client<Knex>();
     const rows = (await knex(PERIOD_ITEMS_TABLE)
       .where({ period })

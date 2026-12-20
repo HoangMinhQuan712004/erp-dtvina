@@ -78,6 +78,11 @@ export const stockReports = {
     provisionalTitle: '{{count}} issues use a provisional price',
     provisionalText:
       'The cost of these rows is worked out again when the period price is closed; the balances and values of the rows after them change with it.',
+    periodNote:
+      'A rate marked "provisional" belongs to an item on period-average cost. The period is the {{unit}}: {{parts}}, so cost of sales from {{from}} will change when it is closed.{{closed}}',
+    periodWaiting: '{{period}} not closed',
+    periodGoing: '{{period}} open',
+    periodClosed: ' {{period}} is closed.',
     provisionalAction: 'Open the stock period close',
     saved: 'Saved reports',
   },

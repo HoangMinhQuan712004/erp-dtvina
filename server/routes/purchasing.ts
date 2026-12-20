@@ -279,7 +279,7 @@ const clean = <T extends Record<string, unknown>>(value: T): T =>
   ) as T;
 
 /** What a report or the tool names of the books: left out of every answer while Kế toán is off. */
-const BOOK_KEYS: ReadonlySet<string> = new Set([
+export const BOOK_KEYS: ReadonlySet<string> = new Set([
   'account',
   'accountNumber',
   'accountName',
@@ -292,7 +292,7 @@ const BOOK_KEYS: ReadonlySet<string> = new Set([
   'difference',
 ]);
 
-function withoutBooks<T>(value: T): T {
+export function withoutBooks<T>(value: T): T {
   if (Array.isArray(value)) return value.map(withoutBooks) as T;
   if (!value || typeof value !== 'object' || value instanceof Date)
     return value;

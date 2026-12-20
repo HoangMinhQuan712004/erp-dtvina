@@ -7,6 +7,7 @@ import { numberOf } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
 import { methodOfItem, readStockContext } from './context.js';
 import { kindOfItem } from './item-rules.js';
+import { peekLotNumber } from './lot-numbering.js';
 import { allowedMethods, type ValuationMethod } from './methods.js';
 
 /**
@@ -260,6 +261,12 @@ export interface ItemPanel {
   readonly uomName: string | null;
   readonly isStockItem: boolean;
   readonly hasBatchNo: boolean;
+  readonly hasSerialNo: boolean;
+  /** The number the next new batch gets from the numbering page. */
+  readonly nextBatch: string | null;
+  readonly nextSerial: string | null;
+  readonly hasExpiryDate: boolean;
+  readonly shelfLifeInDays: number | null;
   readonly valuationMethod: string | null;
   readonly effectiveMethod: string;
   readonly endOfLife: string | null;
@@ -351,6 +358,11 @@ export async function itemPanel(
       item.has_batch_no === true ||
       item.has_batch_no === 1 ||
       item.has_batch_no === '1',
+    hasSerialNo: item.has_serial_no === true || item.has_serial_no === 1 || item.has_serial_no === '1',
+    nextBatch: await peekLotNumber('batch'),
+    nextSerial: await peekLotNumber('serialNo'),
+    hasExpiryDate: item.has_expiry_date === true || item.has_expiry_date === 1 || item.has_expiry_date === '1',
+    shelfLifeInDays: item.shelf_life_in_days === null || item.shelf_life_in_days === undefined ? null : Number(item.shelf_life_in_days),
     valuationMethod: (item.valuation_method as string | null) ?? null,
     effectiveMethod: methodOfItem(
       {

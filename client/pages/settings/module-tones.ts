@@ -27,6 +27,7 @@ export const SETTINGS_MODULE_TONES: Readonly<Record<string, Tone>> = {
   generalSellingSettings: 'orange',
   generalBuyingSettings: 'blue',
   generalStockSettings: 'teal',
+  generalManufacturingSettings: 'amber',
   // The Công ty card of System settings, a shortcut to a tab of Kế toán.
   accountingCompany: 'green',
   // System settings → Mẫu in (.agents/rules/print.md).

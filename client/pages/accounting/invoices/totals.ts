@@ -70,10 +70,12 @@ export function invoiceTotals(
   );
   for (const row of taxRows) {
     const sign = row.values.addDeductTax === 'deduct' ? -1 : 1;
+    const named = row.values.description || row.values.accountHead || '';
     lines.push({
       key: `tax-${row.key}`,
-      label: row.values.description || row.values.accountHead || '',
-      text: true,
+      // With Kế toán off the row has neither a description nor an account to read: it is "Thuế và phí" then.
+      label: named || 'taxes',
+      text: Boolean(named),
       value: sign * amountOf(row.values.taxAmount),
     });
   }

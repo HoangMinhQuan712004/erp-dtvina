@@ -1,4 +1,10 @@
-import type { ColumnDef, OnChangeFn, PaginationState, Row } from '@tanstack/react-table';
+import type {
+  ColumnDef,
+  OnChangeFn,
+  PaginationState,
+  Row,
+} from '@tanstack/react-table';
+import { useReportsBase } from '../../pages/accounting/reports/reports-base.js';
 import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
@@ -61,7 +67,9 @@ export function ReportTable<Item>({
   readonly rows: readonly Item[];
   readonly rowKey: (row: Item, index: number) => string;
   /** `data-*` attributes of a row, for tests and styling. */
-  readonly rowData?: (row: Item) => Readonly<Record<string, string | undefined>>;
+  readonly rowData?: (
+    row: Item,
+  ) => Readonly<Record<string, string | undefined>>;
   readonly totalLabel?: ReactNode;
   readonly hasTotal?: boolean;
   /** A row's cell that has nothing to say is left out of its card. */
@@ -71,16 +79,26 @@ export function ReportTable<Item>({
     readonly page: number;
     readonly pageSize: number;
     readonly count: number;
-    readonly onChange: (next: { readonly page?: number; readonly pageSize?: number }) => void;
+    readonly onChange: (next: {
+      readonly page?: number;
+      readonly pageSize?: number;
+    }) => void;
   };
 }): ReactElement {
+  const sellerReports = useReportsBase() === 'sales';
   const shown = useMemo(
-    () => columns.filter((column) => !column.empty || rows.some((row) => !column.empty?.(row))),
+    () =>
+      columns.filter(
+        (column) => !column.empty || rows.some((row) => !column.empty?.(row)),
+      ),
     [columns, rows],
   );
   const titleColumn = shown.find((column) => column.title) ?? shown[0];
   const total = hasTotal ?? shown.some((column) => column.total !== undefined);
-  const indexOf = useMemo(() => new Map(rows.map((row, index) => [row, index] as const)), [rows]);
+  const indexOf = useMemo(
+    () => new Map(rows.map((row, index) => [row, index] as const)),
+    [rows],
+  );
 
   const defs = useMemo<ColumnDef<Item>[]>(
     () =>
@@ -90,25 +108,43 @@ export function ReportTable<Item>({
           id: column.key,
           accessorFn: (row) => column.sort?.(row) ?? null,
           // A heading wraps to its second line, never runs out of its cell (rule 22; an empty column is as wide as its heading on two lines).
-          header: () => <span className='block whitespace-normal'>{column.header}</span>,
+          header: () => (
+            <span className='block whitespace-normal'>{column.header}</span>
+          ),
           enableSorting: sortable,
           meta: {
             label: column.header,
-            ...(column.align === 'end' ? { align: 'end' as const } : { wrap: true }),
+            ...(column.align === 'end'
+              ? { align: 'end' as const }
+              : { wrap: true }),
             plain: true,
             ...(column.pinned ? { defaultPinned: true } : {}),
-            ...(column.hideRank !== undefined ? { autoHide: column.hideRank } : {}),
+            ...(column.hideRank !== undefined
+              ? { autoHide: column.hideRank }
+              : {}),
             // A heading is as wide as its words on one line (12px, medium: about 7px a letter, 24px of padding and the sort mark),
             // never wider than 260px, then it wraps to its second line (rule 22: a head never overflows its cell).
-            fitWidth: column.fit ?? Math.max(column.align === 'end' ? 140 : 220, headWidth(column.header)),
-            minWidth: column.min ?? Math.max(column.align === 'end' ? 110 : 140, Math.min(headWidth(column.header), 180)),
+            fitWidth:
+              column.fit ??
+              Math.max(
+                column.align === 'end' ? 140 : 220,
+                headWidth(column.header),
+              ),
+            minWidth:
+              column.min ??
+              Math.max(
+                column.align === 'end' ? 110 : 140,
+                Math.min(headWidth(column.header), 180),
+              ),
           },
           cell: ({ row }) => {
             const content = column.cell(row.original, row.index);
             return column.align === 'end' ? (
               <span className='whitespace-nowrap tabular-nums'>{content}</span>
             ) : (
-              <span className='min-w-0 break-words whitespace-normal'>{content}</span>
+              <span className='min-w-0 break-words whitespace-normal'>
+                {content}
+              </span>
             );
           },
         };
@@ -125,19 +161,35 @@ export function ReportTable<Item>({
         label: totalLabel ?? titleColumn.total,
         cells: Object.fromEntries(
           shown
-            .filter((column) => column !== titleColumn && column.total !== undefined)
+            .filter(
+              (column) => column !== titleColumn && column.total !== undefined,
+            )
             .map((column) => [column.key, column.total]),
         ),
         data: { line: 'total' },
         card: (
           <span className='flex flex-col gap-1.5 font-semibold'>
-            <span className='min-w-0 break-words'>{totalLabel ?? titleColumn.total}</span>
+            <span className='min-w-0 break-words'>
+              {totalLabel ?? titleColumn.total}
+            </span>
             {shown
-              .filter((column) => column !== titleColumn && column.total !== undefined && !column.cardHidden)
+              .filter(
+                (column) =>
+                  column !== titleColumn &&
+                  column.total !== undefined &&
+                  !column.cardHidden,
+              )
               .map((column) => (
-                <span key={column.key} className='flex items-baseline justify-between gap-3 text-sm'>
-                  <span className='text-xs font-normal text-muted-foreground'>{column.header}</span>
-                  <span className='text-end tabular-nums whitespace-nowrap'>{column.total}</span>
+                <span
+                  key={column.key}
+                  className='flex items-baseline justify-between gap-3 text-sm'
+                >
+                  <span className='text-xs font-normal text-muted-foreground'>
+                    {column.header}
+                  </span>
+                  <span className='text-end tabular-nums whitespace-nowrap'>
+                    {column.total}
+                  </span>
                 </span>
               ))}
           </span>
@@ -154,19 +206,38 @@ export function ReportTable<Item>({
       return (
         <div
           data-slot='report-card'
-          {...Object.fromEntries(Object.entries(data).map(([name, value]) => [`data-${name}`, value]))}
+          {...Object.fromEntries(
+            Object.entries(data).map(([name, value]) => [
+              `data-${name}`,
+              value,
+            ]),
+          )}
           className='flex flex-col gap-1.5 rounded-lg border bg-card p-3 text-sm'
         >
-          <div className='min-w-0 font-medium break-words'>{titleColumn?.cell(row, index)}</div>
+          <div className='min-w-0 font-medium break-words'>
+            {titleColumn?.cell(row, index)}
+          </div>
           {shown
-            .filter((column) => column !== titleColumn && !column.cardHidden && !cardSkip?.(row, column))
+            .filter(
+              (column) =>
+                column !== titleColumn &&
+                !column.cardHidden &&
+                !cardSkip?.(row, column),
+            )
             .map((column) => (
-              <div key={column.key} className='flex items-baseline justify-between gap-3'>
-                <span className='text-xs text-muted-foreground'>{column.header}</span>
+              <div
+                key={column.key}
+                className='flex items-baseline justify-between gap-3'
+              >
+                <span className='text-xs text-muted-foreground'>
+                  {column.header}
+                </span>
                 <span
                   className={cn(
                     'min-w-0',
-                    column.align === 'end' ? 'text-end tabular-nums whitespace-nowrap' : 'break-words',
+                    column.align === 'end'
+                      ? 'text-end tabular-nums whitespace-nowrap'
+                      : 'break-words',
                   )}
                 >
                   {column.cell(row, index)}
@@ -185,8 +256,10 @@ export function ReportTable<Item>({
   const onPaginationChange = useCallback<OnChangeFn<PaginationState>>(
     (updater) => {
       if (!paging || !paginationState) return;
-      const next = typeof updater === 'function' ? updater(paginationState) : updater;
-      if (next.pageSize !== paging.pageSize) paging.onChange({ pageSize: next.pageSize });
+      const next =
+        typeof updater === 'function' ? updater(paginationState) : updater;
+      if (next.pageSize !== paging.pageSize)
+        paging.onChange({ pageSize: next.pageSize });
       else paging.onChange({ page: next.pageIndex + 1 });
     },
     // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- `paginationState` is built from `paging`
@@ -207,11 +280,15 @@ export function ReportTable<Item>({
             onPaginationChange,
             pageSizeOptions: REPORT_PAGE_SIZES,
             showSelectedCount: false,
-            pageBounds: { hasPrevious: paging.page > 1, hasNext: paging.page * paging.pageSize < paging.count },
+            pageBounds: {
+              hasPrevious: paging.page > 1,
+              hasNext: paging.page * paging.pageSize < paging.count,
+            },
           }
         : { pagination: false })}
       getRowId={(row, index) => rowKey(row, index)}
       getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
+      noPhoneSort={sellerReports}
       bottomLines={bottomLines}
       renderCard={renderCard}
       actionsColumnId={null}

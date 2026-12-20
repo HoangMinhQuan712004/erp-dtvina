@@ -398,6 +398,42 @@
    "title": "Tài sản"
   },
   {
+   "path": "/fixed-assets/asset-capitalizations",
+   "title": "Vốn hoá tài sản"
+  },
+  {
+   "path": "/fixed-assets/asset-maintenances",
+   "title": "Bảo trì tài sản"
+  },
+  {
+   "path": "/fixed-assets/asset-movements",
+   "title": "Điều chuyển tài sản"
+  },
+  {
+   "path": "/fixed-assets/asset-repairs",
+   "title": "Sửa chữa tài sản"
+  },
+  {
+   "path": "/fixed-assets/asset-shifts",
+   "title": "Phân ca khấu hao"
+  },
+  {
+   "path": "/fixed-assets/asset-value-adjustments",
+   "title": "Đánh giá lại tài sản"
+  },
+  {
+   "path": "/fixed-assets/assets",
+   "title": "Tài sản cố định"
+  },
+  {
+   "path": "/fixed-assets/maintenance-logs",
+   "title": "Nhật ký bảo trì"
+  },
+  {
+   "path": "/fixed-assets/reports/asset-register",
+   "title": "Sổ tài sản cố định"
+  },
+  {
    "path": "/inbox",
    "title": "Cần làm0Không có việc chờ bạn"
   },
@@ -542,12 +578,36 @@
    "title": "Kho"
   },
   {
+   "path": "/stock/balance",
+   "title": "Tồn kho"
+  },
+  {
+   "path": "/stock/comparison",
+   "title": "1Giá trị kho lệch sổ cáiTK 156 lệch đến 19/12670.275.000"
+  },
+  {
+   "path": "/stock/counts",
+   "title": "Kiểm kê"
+  },
+  {
+   "path": "/stock/entries",
+   "title": "Phiếu kho"
+  },
+  {
    "path": "/stock/item-groups",
    "title": "Nhóm hàng"
   },
   {
    "path": "/stock/items",
    "title": "Mặt hàng"
+  },
+  {
+   "path": "/stock/ledger",
+   "title": "Sổ kho"
+  },
+  {
+   "path": "/stock/periods",
+   "title": "Cuối kỳ kho"
   },
   {
    "path": "/stock/uom-categories",
@@ -688,31 +748,31 @@
    "fields": 8
   },
   "location": {
-   "path": "/accounting/locations",
+   "path": "/fixed-assets/locations",
    "records": 3,
    "kind": "catalog",
    "fields": 13
   },
   "assetShiftFactor": {
-   "path": "/accounting/asset-shift-factors",
+   "path": "/fixed-assets/asset-shift-factors",
    "records": 1,
    "kind": "catalog",
    "fields": 10
   },
   "assetCategory": {
-   "path": "/accounting/asset-categories",
+   "path": "/fixed-assets/asset-categories",
    "records": 112,
    "kind": "catalog",
    "fields": 10
   },
   "maintenanceTeam": {
-   "path": "/accounting/maintenance-teams",
+   "path": "/fixed-assets/maintenance-teams",
    "records": 1,
    "kind": "catalog",
    "fields": 9
   },
   "assetMaintenance": {
-   "path": "/accounting/asset-maintenances",
+   "path": "/fixed-assets/asset-maintenances",
    "records": 3,
    "kind": "catalog",
    "fields": 15
@@ -761,7 +821,7 @@
   },
   "processSubscription": {
    "path": "/search",
-   "records": 19,
+   "records": 20,
    "kind": "document",
    "fields": 12
   },
@@ -868,44 +928,44 @@
    "fields": 12
   },
   "uom": {
-   "path": "/stock/uoms/default-uom-yen",
-   "records": 63,
+   "path": "/stock/uoms",
+   "records": 113,
    "kind": "catalog",
    "fields": 13
   },
   "itemGroup": {
-   "path": "/stock/item-groups/default-itemgroup-san-pham",
-   "records": 31,
+   "path": "/stock/item-groups",
+   "records": 50,
    "kind": "catalog",
    "fields": 10
   },
   "warehouse": {
    "path": "/stock/warehouses",
-   "records": 32,
+   "records": 34,
    "kind": "catalog",
    "fields": 21
   },
   "territory": {
-   "path": "/sales/territories/default-territory-vinh-long",
-   "records": 44,
+   "path": "/sales/territories",
+   "records": 45,
    "kind": "catalog",
    "fields": 10
   },
   "item": {
    "path": "/stock/items",
-   "records": 304,
+   "records": 327,
    "kind": "catalog",
-   "fields": 35
+   "fields": 38
   },
   "priceList": {
    "path": "/sales/price-lists",
-   "records": 6,
+   "records": 7,
    "kind": "catalog",
    "fields": 10
   },
   "customerGroup": {
-   "path": "/sales/customer-groups/default-customergroup-thuong-mai",
-   "records": 16,
+   "path": "/sales/customer-groups",
+   "records": 17,
    "kind": "catalog",
    "fields": 12
   },
@@ -923,7 +983,7 @@
   },
   "supplier": {
    "path": "/purchasing/suppliers",
-   "records": 68,
+   "records": 73,
    "kind": "catalog",
    "fields": 31
   },
@@ -935,13 +995,13 @@
   },
   "purchaseInvoice": {
    "path": "/purchasing/purchase-invoices",
-   "records": 74,
+   "records": 82,
    "kind": "document",
    "fields": 139
   },
   "paymentEntry": {
    "path": "/search",
-   "records": 28,
+   "records": 27,
    "kind": "document",
    "fields": 77
   },
@@ -988,16 +1048,16 @@
    "fields": 13
   },
   "assetMovement": {
-   "path": "/accounting/asset-movements",
+   "path": "/fixed-assets/asset-movements",
    "records": 29,
    "kind": "document",
    "fields": 14
   },
   "asset": {
-   "path": "/accounting/assets",
+   "path": "/fixed-assets/assets",
    "records": 30,
    "kind": "document",
-   "fields": 63
+   "fields": 66
   },
   "assetCapitalization": {
    "path": "/accounting/asset-capitalizations",
@@ -1012,7 +1072,7 @@
    "fields": 25
   },
   "assetValueAdjustment": {
-   "path": "/accounting/asset-value-adjustments",
+   "path": "/fixed-assets/asset-value-adjustments",
    "records": 1,
    "kind": "document",
    "fields": 20
@@ -1069,7 +1129,7 @@
    "path": "/stock/counts",
    "records": 8,
    "kind": "document",
-   "fields": 21
+   "fields": 22
   },
   "batch": {
    "path": "/stock/batches",
@@ -1078,8 +1138,8 @@
    "fields": 12
   },
   "buyingPlace": {
-   "path": null,
-   "records": 0,
+   "path": "/purchasing/buying-places",
+   "records": 3,
    "kind": "catalog",
    "fields": 9
   },
@@ -1109,13 +1169,13 @@
   },
   "purchaseOrder": {
    "path": "/purchasing/purchase-orders",
-   "records": 39,
+   "records": 40,
    "kind": "document",
    "fields": 55
   },
   "purchaseReceipt": {
    "path": "/purchasing/purchase-receipts",
-   "records": 42,
+   "records": 43,
    "kind": "document",
    "fields": 50
   },
@@ -1124,6 +1184,28 @@
    "records": 9,
    "kind": "document",
    "fields": 21
+  },
+  "itemAttribute": {
+   "path": "/stock/item-attributes",
+   "records": 73,
+   "kind": "catalog",
+   "fields": 12
+  },
+  "quotation": {
+   "path": "/sales/quotations",
+   "records": 1
+  },
+  "salesOrder": {
+   "path": "/sales/orders",
+   "records": 1
+  },
+  "bom": {
+   "path": "/manufacturing/boms",
+   "records": 1
+  },
+  "workOrder": {
+   "path": "/manufacturing/work-orders",
+   "records": 1
   }
  }
 }

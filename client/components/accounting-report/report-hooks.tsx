@@ -1,5 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  pathUnder,
+  useReportsBase,
+} from '../../pages/accounting/reports/reports-base.js';
+import {
   BookmarkIcon,
   EllipsisIcon,
   FileDownIcon,
@@ -98,6 +102,7 @@ export function useReportExport(
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [autoEmail, setAutoEmail] = useState(false);
+  const reportsBase = useReportsBase();
   const locale = LOCALES.find((item) => item === i18n.language);
   const base = {
     report,
@@ -110,7 +115,7 @@ export function useReportExport(
   const run = (choices: ExportChoices): void => {
     setExporting(false);
     void exporter.start(
-      'accounting/reports/export',
+      pathUnder(reportsBase, 'accounting/reports/export'),
       {
         ...base,
         format: choices.format,
@@ -242,14 +247,16 @@ export function useReportExport(
               {t('accountingReports.output.printTemplate')}
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem
-            data-slot='report-menu-auto-email'
-            className='pointer-coarse:min-h-11'
-            onClick={() => setAutoEmail(true)}
-          >
-            <MailIcon aria-hidden />
-            {t('accounting.autoEmail.setup')}
-          </DropdownMenuItem>
+          {reportsBase === 'sales' ? null : (
+            <DropdownMenuItem
+              data-slot='report-menu-auto-email'
+              className='pointer-coarse:min-h-11'
+              onClick={() => setAutoEmail(true)}
+            >
+              <MailIcon aria-hidden />
+              {t('accounting.autoEmail.setup')}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             data-slot='report-menu-export'
             className='pointer-coarse:min-h-11'

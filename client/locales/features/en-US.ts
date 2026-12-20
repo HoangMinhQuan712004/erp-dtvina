@@ -29,6 +29,8 @@ export const features = {
   },
   items: {
     purchaseOrdering: 'Order before receiving',
+    salesQuotes: 'Quotations',
+    salesOrdering: 'Order before delivering',
     materialRequests: 'Material requests and reordering',
     quotations: 'Quotes and price comparison',
     purchaseReturns: 'Returns to suppliers',
@@ -36,8 +38,20 @@ export const features = {
     buyingLists: 'Buying lists',
     foreignCurrency: 'Buys and sells in foreign currencies',
     itemGroup: 'Item groups',
+    itemBarcodes: 'Barcodes and scanning',
+    itemVariants: 'Item variants',
+    serialNumbers: 'Serial numbers',
+    batchExpiry: 'Batches and expiry',
+    traceability: 'Batch and serial tracing',
+    qualityInspection: 'Quality inspection',
   },
   parts: {
+    itemBarcodes: 'Barcodes on items, the scan box on vouchers',
+    itemVariants: 'Attributes, variants of a template item, variant report',
+    serialNumbers: 'Serial numbers on items and vouchers, Serial numbers list, serial ledger',
+    batchExpiry: 'Manufacturing and expiry dates, expired batches, first-expiry-first-out suggestion',
+    traceability: 'Trace one batch or serial through vouchers',
+    qualityInspection: 'Inspections, templates, parameters, approval blocked until a voucher passes, the summary report',
     foreignCurrency:
       'Currency and rate fields, revaluation, foreign currency books',
     accounting:
@@ -102,6 +116,42 @@ export const features = {
     close: 'Close',
   },
   blockers: {
+    SERIALS_IN_STOCK: {
+      title_one: '{{count}} serial numbers still in stock',
+      title_other: '{{count}} serial numbers still in stock',
+      text: 'Issue them or cancel the vouchers first',
+      open: 'Open Serial numbers',
+    },
+    SERIAL_DRAFTS: {
+      title_one: '{{count}} draft vouchers with serial numbers',
+      title_other: '{{count}} draft vouchers with serial numbers',
+      text: 'Post or delete the drafts first',
+      open: 'Open Stock vouchers',
+    },
+    SERIAL_ITEMS: {
+      title_one: '{{count}} items tracked by serial number',
+      title_other: '{{count}} items tracked by serial number',
+      text: 'Untick serial tracking on the items',
+      open: 'Open Items',
+    },
+    EXPIRY_LOTS: {
+      title_one: '{{count}} batches with an expiry date',
+      title_other: '{{count}} batches with an expiry date',
+      text: 'Clear the dates or issue the batches',
+      open: 'Open Batches',
+    },
+    EXPIRY_ITEMS: {
+      title_one: '{{count}} items tracked by expiry',
+      title_other: '{{count}} items tracked by expiry',
+      text: 'Untick expiry on the items',
+      open: 'Open Items',
+    },
+    VARIANTS_IN_USE: {
+      title_one: '{{count}} template items still have variants',
+      title_other: '{{count}} template items still have variants',
+      text: 'Delete or merge the variants before switching off',
+      open: 'Open Items',
+    },
     FOREIGN_ACCOUNTS: {
       title_one: '{{count}} accounts kept in another currency',
       title_other: '{{count}} accounts kept in another currency',
@@ -192,6 +242,7 @@ export const features = {
     section: 'Subsystems and settings',
     item: 'Subsystems and features',
     systemSettings: 'System settings (rounding, number format)',
+    companyType: 'Company type',
     actions: { read: 'View', update: 'Change' },
   },
 };

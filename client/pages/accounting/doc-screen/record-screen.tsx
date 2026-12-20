@@ -12,6 +12,7 @@ import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
@@ -198,8 +199,10 @@ function ScreenRecord({
         : undefined;
     return kept?.draft ?? stored;
   };
+  const booksOff = useFeatureOff('accounting');
   const tabContext: ScreenTabContext = {
     t,
+    booksOff,
     description,
     draftOf,
     mayEdit: (page) =>
@@ -276,7 +279,11 @@ function ScreenRecord({
       tabs={[
         {
           value: 'info',
-          label: t(config.text.infoTab),
+          label: t(
+            booksOff && config.text.infoTabBooksOff
+              ? config.text.infoTabBooksOff
+              : config.text.infoTab,
+          ),
           count: mainRows,
           fields: description
             ? formFields(description).map((field) => field.name)
@@ -294,7 +301,7 @@ function ScreenRecord({
           ),
         },
         ...(config.extraTabs?.(tabContext) ?? []),
-        ...(config.ledger
+        ...(config.ledger && !booksOff
           ? [
               {
                 value: 'ledger',

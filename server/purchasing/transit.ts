@@ -316,6 +316,7 @@ export async function createTransit(
     taxes: TaxShare[];
   }[] = [];
   for (const row of rows) {
+    // Goods received from the order after the invoice joined to it (`order-arrivals.ts`) already took their quantity off.
     const waiting = numberOf(row.awaitingQty);
     const missing = numberOf(row.missingQty);
     if (!(waiting > EPSILON) || !(missing > 0)) continue;

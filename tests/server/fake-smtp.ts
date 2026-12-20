@@ -3,6 +3,9 @@ import { createServer, type Server } from 'node:net';
 /** What a test reads of a received message. */
 export interface ParsedMail {
   subject: string;
+  /** The `To` and `Reply-To` headers, as written. */
+  to: string;
+  replyTo: string;
   html: string | false;
   text: string | false;
   attachments: { filename: string; contentType: string; content: Buffer }[];
@@ -52,12 +55,16 @@ function bodyOf(body: string, encoding: string): Buffer {
 
 /** Just enough MIME for what nodemailer writes: nested multipart, base64 and quoted-printable parts. */
 export function parseMail(raw: Buffer): ParsedMail {
-  const mail: ParsedMail = { subject: '', html: false, text: false, attachments: [] };
+  const mail: ParsedMail = { subject: '', to: '', replyTo: '', html: false, text: false, attachments: [] };
   const walk = (text: string, top: boolean): void => {
     const split = text.indexOf('\r\n\r\n');
     const headers = headersOf(text.slice(0, split));
     const body = text.slice(split + 4);
-    if (top) mail.subject = decodeWords(headers.get('subject') ?? '');
+    if (top) {
+      mail.subject = decodeWords(headers.get('subject') ?? '');
+      mail.to = headers.get('to') ?? '';
+      mail.replyTo = headers.get('reply-to') ?? '';
+    }
     const type = headers.get('content-type') ?? 'text/plain';
     const boundary = /boundary="?([^";]+)"?/iu.exec(type)?.[1];
     if (boundary) {

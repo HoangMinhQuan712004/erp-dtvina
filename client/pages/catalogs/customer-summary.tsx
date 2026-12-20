@@ -34,9 +34,13 @@ function useForeignDebt(id: string): readonly RecordSummaryItem[] {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const off = useFeatureOff('foreignCurrency');
-  const allowed = useRoutePaths(['accountingAgingReceivable']).has(
+  // With Kế toán off the same figure comes from Bán hàng's own aging (`sales.reports`).
+  const paths = useRoutePaths([
     'accountingAgingReceivable',
-  );
+    'salesAgingReceivable',
+  ]);
+  const viaSales = !paths.has('accountingAgingReceivable');
+  const allowed = !viaSales || paths.has('salesAgingReceivable');
   const [read, setRead] = useState<{ id: string; rows: readonly Debt[] }>();
   const asked = allowed && !off ? id : '';
   useEffect(() => {
@@ -44,7 +48,7 @@ function useForeignDebt(id: string): readonly RecordSummaryItem[] {
     const controller = new AbortController();
     void api
       .request<{ data: { rows: readonly Debt[] } }>({
-        path: 'accounting/reports/aging',
+        path: viaSales ? 'sales/reports/aging' : 'accounting/reports/aging',
         query: {
           mode: 'summary',
           accountType: 'receivable',
@@ -59,7 +63,7 @@ function useForeignDebt(id: string): readonly RecordSummaryItem[] {
         () => undefined,
       );
     return () => controller.abort();
-  }, [api, asked]);
+  }, [api, asked, viaSales]);
   if (!asked || read?.id !== asked) return [];
   const originals = read.rows.flatMap((row) => row.originals ?? []);
   if (!originals.length) return [];

@@ -27,6 +27,7 @@ export const stockVouchers = {
       valueDifference: '价值差异',
       totalAdditionalCosts: '附加费用合计',
       isOpening: '期初单',
+      inspectionRequired: '需要质检',
       project: '项目',
       remarks: '备注',
       perTransferred: '已接收（%）',

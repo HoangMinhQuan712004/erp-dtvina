@@ -92,6 +92,9 @@ export function readViewInputs(h: H, ctx: CheckContext): Finding[] {
   if (ctx.kind !== 'record' || ctx.mode !== 'view') return out;
   if (/:draft/.test(ctx.screen ?? '')) return out;
   if (h.scope.querySelector('[data-slot=doc-bar]')) return out;
+  // A catalog record that edits live (no "Sửa" gate, owner rule 12-13) draws its controls on purpose.
+  if (h.scope.querySelector('[data-slot=catalog-record][data-mode=edit]'))
+    return out;
   const body =
     h.scope.querySelector<HTMLElement>(
       '[data-slot=record-main], [data-slot=document-main]',
@@ -223,6 +226,70 @@ export function rowAlign(h: H, _ctx: CheckContext): Finding[] {
           worst.cell,
         ),
       );
+  }
+  return h.collapse(out);
+}
+
+/**
+ * A line card that is read (`DocLines` at 390): each fact is "label at the start, value at the end of the same line"; a label with
+ * no value, or a value that sits under its label, is the card the owner rejected on 2026-12-20 (components.md, "Thẻ dòng").
+ * A card being edited holds inputs and is left out.
+ */
+export function cardFacts(h: H, _ctx: CheckContext): Finding[] {
+  const out: Finding[] = [];
+  for (const cell of h.all2('[data-doc-row] [data-doc-cell][data-card-role]')) {
+    if (!h.inPage(cell) || !h.visible(cell)) continue;
+    if (cell.querySelector('input, select, textarea, button, [role=combobox], [role=switch]')) continue;
+    const parts = Array.from(cell.children) as HTMLElement[];
+    const label = parts.find((el) => el.classList.contains('text-xs'));
+    const value = parts.find((el) => el !== label);
+    if (!label || !value) continue;
+    const text = (value.textContent ?? '').trim();
+    const hasIcon = value.querySelector('svg, img, button');
+    if (!text && !hasIcon) {
+      out.push(
+        h.make('card', 'cardFacts', `Nhãn "${(label.textContent ?? '').trim()}" của thẻ không có giá trị`, cell),
+      );
+      continue;
+    }
+    const l = label.getBoundingClientRect();
+    const v = value.getBoundingClientRect();
+    if (v.top >= l.bottom - 2 && l.width > 0 && v.height > 0)
+      out.push(
+        h.make('card', 'cardFacts', `Giá trị nằm dưới nhãn "${(label.textContent ?? '').trim()}" thay vì cùng dòng ở bên phải`, cell),
+      );
+  }
+  // The main figure of a read card (`data-card-main`, beside the name): never glued to the name (12px at least, 11 measured, between the name's
+  // last text and the figure) and never wrapped on a second line.
+  for (const main of h.all2('[data-doc-row] [data-card-main]')) {
+    if (!h.inPage(main) || !h.visible(main)) continue;
+    const name = main.closest('[data-doc-row]')?.querySelector('[data-doc-name]');
+    if (!name) continue;
+    // The gap is measured between the text of the name and the text of the figure (the boxes have padding of their own).
+    const textRects = (box: Element): DOMRect[] => {
+      const rects: DOMRect[] = [];
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!(node.textContent ?? '').trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0));
+      }
+      return rects;
+    };
+    const figure = textRects(main);
+    if (!figure.length) continue;
+    const m = main.getBoundingClientRect();
+    const figureLeft = Math.min(...figure.map((r) => r.left));
+    const near = textRects(name).filter((r) => r.bottom > m.top && r.top < m.bottom);
+    const gap = near.length ? figureLeft - Math.max(...near.map((r) => r.right)) : 99;
+    if (gap < 11)
+      out.push(
+        h.make('card', 'cardFacts', `Số chính của thẻ cách tên chỉ ${Math.round(gap)}px (cần từ 12px)`, main),
+      );
+    const fontSize = parseFloat(getComputedStyle(main).fontSize) || 14;
+    if (m.height > fontSize * 1.9)
+      out.push(h.make('card', 'cardFacts', 'Số chính của thẻ bị xuống dòng', main));
   }
   return h.collapse(out);
 }

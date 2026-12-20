@@ -10,8 +10,15 @@ import {
   ChevronRight,
   CircleAlert,
   ClipboardList,
+  MessageSquareQuote,
   ClipboardPen,
   Coins,
+  Layers,
+  ScanBarcode,
+  CalendarClock,
+  GitBranch,
+  ShieldCheck,
+  Hash,
   Database,
   EyeOff,
   LockKeyhole,
@@ -77,11 +84,19 @@ const partOf = (view: FeatureView, key: FeatureKey): FeatureItem | undefined =>
 function iconOf(key: FeatureKey): ComponentType<{ className?: string }> {
   if (key === 'itemGroup') return Shapes;
   if (key === 'foreignCurrency') return Coins;
+  if (key === 'itemBarcodes') return ScanBarcode;
+  if (key === 'itemVariants') return Layers;
+  if (key === 'serialNumbers') return Hash;
+  if (key === 'batchExpiry') return CalendarClock;
+  if (key === 'traceability') return GitBranch;
+  if (key === 'qualityInspection') return ShieldCheck;
   if (key === 'materialRequests') return ClipboardPen;
   if (key === 'quotations') return Scale;
   if (key === 'purchaseReturns') return Undo2;
   if (key === 'landedCosts') return Truck;
   if (key === 'buyingLists') return ReceiptText;
+  if (key === 'salesQuotes') return MessageSquareQuote;
+  if (key === 'salesOrdering') return ClipboardList;
   return key === 'purchaseOrdering' ? ClipboardList : moduleByKey(key).icon;
 }
 
@@ -275,6 +290,12 @@ const PLACE: Readonly<
   FOREIGN_ACCOUNTS: ['accountingAccounts', Coins],
   FOREIGN_ENTRIES: ['accountingGeneralLedger', BookOpenCheck],
   FOREIGN_DOCUMENTS: ['purchaseInvoices', Coins],
+  VARIANTS_IN_USE: ['stockItems', Layers],
+  SERIALS_IN_STOCK: ['stockSerialNos', Hash],
+  SERIAL_DRAFTS: ['stockEntries', Hash],
+  SERIAL_ITEMS: ['stockItems', Hash],
+  EXPIRY_LOTS: ['stockBatches', CalendarClock],
+  EXPIRY_ITEMS: ['stockItems', CalendarClock],
 };
 
 export function BlockedDialog({

@@ -28,6 +28,7 @@ import { organizationServiceToken } from '../organization/service.js';
 import { processEngineToken } from '../process/engine.js';
 import { userDirectoryToken } from '../users/directory.js';
 import { appText } from './audit.js';
+import { useLotNumbering } from '../stock/lot-numbering.js';
 
 /** The System settings item of document numbering; reading lists patterns, updating changes any of them. */
 export const NUMBERING_SETTINGS = {
@@ -121,6 +122,8 @@ export default class DocumentsProvider extends ServiceProvider<Application> {
   override async boot(): Promise<void> {
     const container = this.app.container;
     const registry = container.resolve(documentRegistryToken);
+    // The numbers of lots and serials the stock code makes come from the numbering page (stock/lot-numbering.ts).
+    useLotNumbering(container.resolve(numberingServiceToken));
     const audit = container.has(auditServiceToken)
       ? container.resolve(auditServiceToken)
       : undefined;

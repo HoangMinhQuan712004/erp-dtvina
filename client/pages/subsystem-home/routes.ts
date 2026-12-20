@@ -7,6 +7,8 @@ import { createElement } from 'react';
 import { Navigate } from 'react-router';
 
 import { ALL_REPORTS_ROUTE, moduleByKey } from '#lib/module-map';
+
+import { FIXED_ASSET_CHILDREN } from '../catalogs/routes.js';
 import { withTone } from '#lib/module-tone';
 
 /**
@@ -23,6 +25,25 @@ const RETIRED: readonly (readonly [string, string])[] = [
   ['catalogsHome', '/catalogs'],
 ];
 
+/** Pages of Tài sản that stood under `/accounting`: the old path and the new one (the part after the prefix). */
+const MOVED_PAGES: readonly (readonly [string, string])[] = [
+  'assets',
+  'asset-movements',
+  'asset-shifts',
+  'asset-value-adjustments',
+  'asset-capitalizations',
+  'asset-repairs',
+  'asset-categories',
+  'locations',
+  'asset-shift-factors',
+  'maintenance-teams',
+  'asset-maintenances',
+  'maintenance-logs',
+  'reports/asset-register',
+  'reports/asset-depreciation-ledger',
+  'reports/asset-balances',
+].map((path) => [path, path] as const);
+
 /** Both pages show only what the viewer's roles open. */
 const subsystemHomeRoutes: AppClientRouteContribution = defineAppRoutes([
   {
@@ -36,11 +57,26 @@ const subsystemHomeRoutes: AppClientRouteContribution = defineAppRoutes([
       tone: fixedAssets.tone,
     }),
     breadcrumb: { title: fixedAssets.title },
+    // The home at its own address, a child page below it (docs/design/tai-san-khong-ke-toan.md, 3.1).
     componentLoader: async () => {
-      const { SubsystemHomePage } = await import('./home.js');
-      return { default: SubsystemHomePage };
+      const { FixedAssetsPage } = await import('./fixed-assets-page.js');
+      return { default: FixedAssetsPage };
     },
+    children: FIXED_ASSET_CHILDREN,
   },
+  // The old addresses of the pages that moved under `/fixed-assets`: a saved link or a notice still lands on its page.
+  ...MOVED_PAGES.flatMap(([from]) =>
+    ['', '/:id'].map((tail) => ({
+      name: `moved${from.replace(/[^a-z]/giu, '')}${tail ? 'Record' : ''}`,
+      path: `/accounting/${from}${tail}`,
+      auth: 'required' as const,
+      authz: 'skip' as const,
+      componentLoader: async () => {
+        const { MovedPage } = await import('./moved-page.js');
+        return { default: MovedPage };
+      },
+    })),
+  ),
   {
     name: ALL_REPORTS_ROUTE,
     path: '/reports',

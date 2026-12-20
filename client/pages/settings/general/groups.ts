@@ -1,12 +1,21 @@
 import {
   Boxes,
   Calculator,
+  Download,
+  Factory,
+  MessageSquareQuote,
   PackageCheck,
+  Printer,
+  ShieldAlert,
   ShoppingBasket,
   Store,
   Tags,
   ShoppingBag,
   ShoppingCart,
+  Truck,
+  Upload,
+  Users,
+  Warehouse,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -45,9 +54,16 @@ export interface SettingRowDefinition {
   readonly tone?: Tone;
   /** Its label (and its options) already say it all: no line under the label. */
   readonly plain?: boolean;
+  /** It belongs to the row above (a choice that matters once that one is on): indented under it. */
+  readonly sub?: boolean;
 }
 
-export type SettingGroupKey = 'system' | 'selling' | 'buying' | 'stock';
+export type SettingGroupKey =
+  | 'system'
+  | 'selling'
+  | 'buying'
+  | 'stock'
+  | 'manufacturing';
 
 export interface SettingGroupDefinition {
   readonly key: SettingGroupKey;
@@ -106,23 +122,102 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
     icon: ShoppingBag,
     tone: 'orange',
     companyRow: 'defaultSellingTerms',
+    // The groups of docs/design/mockups/ban-hang/thiet-lap.html; the server hides the rows of a part that is switched off.
+    sections: [
+      {
+        key: 'required',
+        icon: ShoppingCart,
+        tone: 'blue',
+        rows: [
+          'soRequired',
+          'dnRequired',
+          'skipDeliveryNoteForServiceItems',
+          'allowMultipleItems',
+          'allowAgainstMultiplePo',
+        ],
+      },
+      {
+        key: 'price',
+        icon: Tags,
+        tone: 'amber',
+        rows: [
+          'sellingPriceList',
+          'fallbackToDefaultPriceList',
+          'maintainSameRate',
+          'maintainSameRateAction',
+          'overrideRateRole',
+          'validateSellingPrice',
+          'allowNegativeRates',
+        ],
+      },
+      {
+        key: 'quote',
+        icon: MessageSquareQuote,
+        tone: 'violet',
+        rows: ['allowOrderFromExpiredQuotation'],
+      },
+      {
+        key: 'over',
+        icon: Truck,
+        tone: 'green',
+        rows: ['overDeliveryAllowance', 'overBillingAllowance', 'overDeliveryRole'],
+      },
+      {
+        key: 'credit',
+        icon: ShieldAlert,
+        tone: 'violet',
+        rows: ['creditController'],
+      },
+      {
+        key: 'customer',
+        icon: Users,
+        tone: 'teal',
+        rows: ['customerGroup', 'territory'],
+      },
+      { key: 'print', icon: Printer, tone: 'blue', rows: ['hideTaxId'] },
+    ],
     rows: [
-      { name: 'custMasterName', kind: 'choice', options: ['name', 'series'] },
+      { name: 'soRequired', kind: 'switch' },
+      { name: 'dnRequired', kind: 'switch' },
+      { name: 'skipDeliveryNoteForServiceItems', kind: 'switch' },
+      { name: 'allowMultipleItems', kind: 'switch', plain: true },
+      { name: 'allowAgainstMultiplePo', kind: 'switch' },
+      {
+        name: 'sellingPriceList',
+        kind: 'link',
+        source: 'documents/customer/options/defaultPriceList',
+        plain: true,
+      },
+      { name: 'fallbackToDefaultPriceList', kind: 'switch', plain: true },
+      { name: 'maintainSameRate', kind: 'switch' },
+      {
+        name: 'maintainSameRateAction',
+        kind: 'segmented',
+        options: ['warn', 'block'],
+        plain: true,
+        sub: true,
+      },
+      { name: 'overrideRateRole', kind: 'role', plain: true, sub: true },
+      { name: 'validateSellingPrice', kind: 'switch' },
+      { name: 'allowNegativeRates', kind: 'switch', plain: true },
+      { name: 'allowOrderFromExpiredQuotation', kind: 'switch' },
+      { name: 'overDeliveryAllowance', kind: 'percent' },
+      { name: 'overBillingAllowance', kind: 'percent' },
+      { name: 'overDeliveryRole', kind: 'role', plain: true },
+      { name: 'creditController', kind: 'role' },
       {
         name: 'customerGroup',
         kind: 'link',
         source: 'documents/customer/options/customerGroup',
+        plain: true,
       },
       {
         name: 'territory',
         kind: 'link',
         source: 'documents/customer/options/territory',
+        plain: true,
       },
-      {
-        name: 'sellingPriceList',
-        kind: 'link',
-        source: 'documents/customer/options/defaultPriceList',
-      },
+      { name: 'hideTaxId', kind: 'switch' },
     ],
   },
   {
@@ -163,7 +258,7 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
         key: 'supplier',
         icon: Store,
         tone: 'violet',
-        rows: ['suppMasterName', 'supplierGroup'],
+        rows: ['supplierGroup'],
       },
     ],
     rows: [
@@ -184,12 +279,6 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
       { name: 'overBillingAllowance', kind: 'percent', plain: true },
       { name: 'allowMultipleItems', kind: 'switch', plain: true },
       {
-        name: 'suppMasterName',
-        kind: 'segmented',
-        options: ['name', 'series'],
-        plain: true,
-      },
-      {
         name: 'supplierGroup',
         kind: 'link',
         source: 'documents/supplier/options/supplierGroup',
@@ -203,12 +292,6 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
     tone: 'teal',
     rows: [
       {
-        name: 'itemNamingBy',
-        kind: 'choice',
-        options: ['code', 'series'],
-        plain: true,
-      },
-      {
         name: 'itemGroup',
         kind: 'link',
         source: 'documents/item/options/itemGroup',
@@ -219,6 +302,78 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
         kind: 'link',
         source: 'documents/item/options/uom',
         plain: true,
+      },
+      // K57a: the scan box and the variants' three boxes; the server hides them with their switches (`hiddenSettings`).
+      { name: 'showBarcodeField', kind: 'switch' },
+      { name: 'doNotUpdateVariants', kind: 'switch' },
+      { name: 'allowRenameAttributeValue', kind: 'switch' },
+      { name: 'allowDifferentUom', kind: 'switch' },
+    ],
+  },
+  // Thiết lập Sản xuất (docs/design/mockups/san-xuat/thiet-lap.html, `form`): the rows of ERPNext's Manufacturing Settings that the dots read.
+  // The server hides `defaultOperatingCostAccountId` with Kế toán off, and the page then draws no card for the "Kế toán" section.
+  {
+    key: 'manufacturing',
+    icon: Factory,
+    tone: 'amber',
+    sections: [
+      {
+        key: 'issue',
+        icon: Upload,
+        tone: 'blue',
+        rows: [
+          'enableOperationsAndJobCards',
+          'transferExtraMaterialsPercentage',
+          'backflushRawMaterialsBasedOn',
+          'materialConsumption',
+          'validateComponentsQuantitiesPerBom',
+        ],
+      },
+      {
+        key: 'receive',
+        icon: Download,
+        tone: 'green',
+        rows: ['overproductionPercentageForWorkOrder'],
+      },
+      {
+        key: 'warehouses',
+        icon: Warehouse,
+        tone: 'teal',
+        rows: ['defaultWipWarehouseId', 'defaultFgWarehouseId'],
+      },
+      {
+        key: 'books',
+        icon: Calculator,
+        tone: 'violet',
+        rows: ['defaultOperatingCostAccountId'],
+      },
+    ],
+    rows: [
+      { name: 'enableOperationsAndJobCards', kind: 'switch' },
+      { name: 'transferExtraMaterialsPercentage', kind: 'percent' },
+      {
+        name: 'backflushRawMaterialsBasedOn',
+        kind: 'segmented',
+        options: ['bom', 'transferred'],
+      },
+      { name: 'materialConsumption', kind: 'switch' },
+      { name: 'validateComponentsQuantitiesPerBom', kind: 'switch' },
+      { name: 'overproductionPercentageForWorkOrder', kind: 'percent' },
+      {
+        name: 'defaultWipWarehouseId',
+        kind: 'link',
+        source: 'documents/workstation/options/warehouseId',
+      },
+      {
+        name: 'defaultFgWarehouseId',
+        kind: 'link',
+        source: 'documents/workstation/options/warehouseId',
+        plain: true,
+      },
+      {
+        name: 'defaultOperatingCostAccountId',
+        kind: 'link',
+        source: 'documents/workstation/options/operatingComponentAccountId',
       },
     ],
   },

@@ -79,6 +79,8 @@ export interface DocLineColumn {
   readonly keepFloor?: boolean;
   /** A header too long for its narrow column takes two lines instead of widening it. */
   readonly wrapHeader?: boolean;
+  /** Hidden until a person shows it with the column settings (the price columns of a delivery note, mock phieu-giao-nhap). */
+  readonly defaultHidden?: boolean;
 }
 
 export interface DocLineRow {
@@ -104,6 +106,128 @@ const CARD_CELL: Record<DocLineRole, string> = {
   amount: 'grow basis-[11.5rem]',
   text: 'grow basis-[8rem]',
 };
+
+/** A cell with nothing to say: no label is drawn for it. */
+const isBlank = (content: ReactNode): boolean =>
+  content === null ||
+  content === undefined ||
+  content === false ||
+  (typeof content === 'string' && ['', '-', '—'].includes(content.trim()));
+
+/** A text column that holds a unit (`uom`, `unit`): the card joins it to the first quantity instead of giving it a line. */
+const isUnitColumn = (column: DocLineColumn): boolean =>
+  column.role === 'text' && /(^|\.)(uom|unit|stockUom)$/i.test(column.key);
+
+/**
+ * One fact of a read card: label at the start, value at the end of the same line. A page's cell may draw an element that shows
+ * nothing (an empty note); the line then hides itself, so no label is left without a value (components.md, "Thẻ dòng").
+ */
+function CardFact({
+  role,
+  header,
+  children,
+}: {
+  readonly role: DocLineRole;
+  readonly header: string;
+  readonly children: ReactNode;
+}): ReactNode {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const line = ref.current;
+    const value = line?.lastElementChild;
+    if (!line || !value) return;
+    const text = (value.textContent ?? '').trim();
+    const shows =
+      text !== '' && text !== '-' && text !== '—'
+        ? true
+        : Boolean(value.querySelector('svg, img, button, input'));
+    line.style.display = shows ? '' : 'none';
+  });
+  return (
+    <div
+      ref={ref}
+      data-doc-cell
+      data-card-role={role}
+      className='flex min-w-0 items-baseline justify-between gap-3'
+    >
+      <span className='shrink-0 text-xs text-muted-foreground'>{header}</span>
+      {/* Pages draw their read cells with the height of an input and start-aligned in a card; a fact line needs neither. */}
+      <span className='min-w-0 text-right text-sm tabular-nums break-words [&_.text-left]:text-right [&_div]:min-h-0! [&_span]:min-h-0! [&_div]:justify-end! [&_div]:w-auto!'>
+        {children}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * A cell of a card being edited. A box to type in keeps its label above it; a cell that only shows a figure or a word (the book
+ * quantity, the difference, the unit) is a fact line like those of a read card, label at the start and value at the end, and an
+ * empty one leaves no label behind (components.md, "Thẻ dòng"; seen 20/12/2026 on the stock count).
+ */
+function EditCardCell({
+  role,
+  header,
+  className,
+  children,
+}: {
+  readonly role: DocLineRole;
+  readonly header: string;
+  readonly className: string;
+  readonly children: ReactNode;
+}): ReactNode {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const valueRef = useRef<HTMLDivElement | null>(null);
+  const [plain, setPlain] = useState(false);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    const value = valueRef.current;
+    if (!box || !value) return;
+    const hasControl = Boolean(
+      value.querySelector(
+        'input, select, textarea, button, [role=combobox], [role=switch], [role=checkbox]',
+      ),
+    );
+    const text = (value.textContent ?? '').trim();
+    const empty =
+      !hasControl &&
+      !value.querySelector('svg, img') &&
+      (text === '' || text === '-' || text === '—');
+    box.style.display = empty ? 'none' : '';
+    setPlain((was) => (was === !hasControl ? was : !hasControl));
+  });
+  return (
+    <div
+      ref={ref}
+      data-doc-cell
+      data-card-role={role}
+      className={cn(
+        'min-w-0',
+        plain
+          ? 'flex basis-full items-baseline justify-between gap-3 text-sm tabular-nums'
+          : className,
+      )}
+    >
+      <div
+        className={cn(
+          'text-xs text-muted-foreground',
+          plain ? 'shrink-0' : 'mb-1',
+        )}
+      >
+        {header}
+      </div>
+      <div
+        ref={valueRef}
+        className={cn(
+          'text-sm tabular-nums',
+          plain &&
+            'min-w-0 text-right [&_.text-left]:text-right [&_div]:min-h-0! [&_span]:min-h-0! [&_div]:justify-end! [&_div]:w-auto!',
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 
 const ALIGN: Record<DocLineRole, string> = {
   name: 'text-left',
@@ -235,6 +359,13 @@ export interface DocLinesProps<Row extends DocLineRow> {
    * keeps the ordinary card.
    */
   readonly cardBody?: (row: Row, index: number) => ReactNode;
+  /**
+   * With `cardBody` on a card that is read: the main figure at the end of the first line (the Thành tiền, else the quantity with
+   * its unit), as the ordinary card draws it. Without it that card has none.
+   */
+  readonly cardMain?: (row: Row, index: number) => ReactNode;
+  /** A card being edited: the column that stands as the main figure at the end of the name's row (and not again below). */
+  readonly cardMainKey?: string;
 }
 
 const NO_COLUMNS: readonly DocLineColumn[] = [];
@@ -299,6 +430,8 @@ export function DocLines<Row extends DocLineRow>({
   className,
   cellDeps,
   cardBody,
+  cardMain,
+  cardMainKey,
   rowDep,
   footer,
 }: DocLinesProps<Row>): ReactElement {
@@ -1016,18 +1149,84 @@ export function DocLines<Row extends DocLineRow>({
 
   function cardRow(row: Row, index: number): ReactNode {
     const name = columns.find((column) => column.role === 'name');
-    const amount = columns.find((column) => column.role === 'amount');
+    const body = cardBody?.(row, index) ?? null;
+    // A card that is read takes the LAST amount column as its Thành tiền (a page may put another amount, the order's price, before it);
+    // an edited card keeps the first one for its bottom bar.
+    const amount =
+      mode === 'view' && !body
+        ? columns.findLast(
+            (column) => column.role === 'amount' && !column.cardHidden,
+          )
+        : columns.find((column) => column.role === 'amount');
     const amountContent = amount
       ? renderCell(row, amount, index, 'card')
       : null;
     const others = columns.filter(
-      (column) => column !== name && column !== amount && !column.cardHidden,
+      (column) =>
+        column !== name &&
+        column !== amount &&
+        !column.cardHidden &&
+        !(mode !== 'view' && cardMainKey && column.key === cardMainKey),
     );
+    const editMain =
+      mode !== 'view' && cardMainKey
+        ? columns.find((column) => column.key === cardMainKey)
+        : undefined;
     const plan = planOf(row, index);
     const selected = open === row.id && plan.panel;
-    const body = cardBody?.(row, index) ?? null;
+    // A card that is read has no bottom bar: its main figure stands at the end of the first line, beside the name (the Thành tiền
+    // when the line has money the viewer may see, else the first quantity with its unit), and is not repeated below.
+    const reading = mode === 'view' && !body;
+    const amountShown = Boolean(
+      amount && amountContent !== false && !isBlank(amountContent),
+    );
+    const unitOf = others.find(isUnitColumn);
+    const quantityOf = others.find((other) => other.role === 'quantity');
+    const unitAfter = (column: DocLineColumn | undefined) =>
+      unitOf && column ? others[others.indexOf(unitOf) - 1] === column : false;
+    const mainQuantity =
+      reading && !amountShown
+        ? (others.find(
+            (other) => other.role === 'quantity' && unitAfter(other),
+          ) ?? quantityOf)
+        : undefined;
+    const mainUnit =
+      mainQuantity &&
+      unitOf &&
+      (unitAfter(mainQuantity) || mainQuantity === quantityOf)
+        ? unitOf
+        : undefined;
+    const mainContent: ReactNode = editMain
+      ? renderCell(row, editMain, index, 'card')
+      : cardMain && (body || mode !== 'view')
+        ? (cardMain(row, index) ?? null)
+        : !reading
+          ? null
+          : amountShown
+            ? amountContent
+            : mainQuantity
+              ? (() => {
+                  const figure = renderCell(row, mainQuantity, index, 'card');
+                  if (isBlank(figure)) return null;
+                  const unit = mainUnit
+                    ? renderCell(row, mainUnit, index, 'card')
+                    : null;
+                  return isBlank(unit) ? (
+                    figure
+                  ) : (
+                    <span className='flex items-baseline justify-end gap-x-1 [&>*]:w-auto!'>
+                      {figure}
+                      {unit}
+                    </span>
+                  );
+                })()
+              : null;
     const hasAmount = Boolean(
-      !body && amount && amountContent !== null && amountContent !== false,
+      !body &&
+      !reading &&
+      amount &&
+      amountContent !== null &&
+      amountContent !== false,
     );
     return (
       <div
@@ -1046,23 +1245,30 @@ export function DocLines<Row extends DocLineRow>({
           {/* Number, ▸ and name stand on one line, 8px apart (rule 22: ▸ right before the name; the name wraps under itself). Each of
               the first two is one control high (32px, 44px under a finger) and centred in it, as the item's box is, so the number, the
               arrow and the first line of the name share a middle. */}
-          <div className='flex items-start gap-1'>
-            <span className='flex h-8 w-5 shrink-0 items-center justify-center text-xs text-muted-foreground tabular-nums pointer-coarse:h-11'>
-              {index + 1}
+          <div
+            className={cn(
+              'flex gap-1',
+              mode === 'view' ? 'items-baseline' : 'items-start',
+            )}
+          >
+            {/* The number is small plain text in both modes ("1."), the same first row as a read card (owner 2026-12-20). */}
+            <span
+              className={cn(
+                'shrink-0 text-xs text-muted-foreground tabular-nums',
+                mode !== 'view' && 'flex h-8 items-center pointer-coarse:h-11',
+              )}
+            >
+              {index + 1}.
             </span>
-            {plan.panel && !body ? (
-              <span className='flex h-8 shrink-0 items-center justify-center pointer-coarse:h-11'>
-                {expander(row, index, plan)}
-              </span>
-            ) : null}
             <div
               data-doc-cell
               data-doc-first
               data-doc-name
               className={cn(
                 'min-w-0 flex-1 text-sm',
-                // A name read as text (no picker box around it) starts at the middle of that control height.
-                mode === 'view' && 'pt-1.5 pointer-coarse:pt-3',
+                // A name that is read is the card's title: bold, on the same baseline as the number and the main figure.
+                // An edit card too: its name is text, and a box inside it keeps the normal weight.
+                'font-semibold [&_input]:font-normal [&_select]:font-normal [&_textarea]:font-normal',
               )}
             >
               {name ? renderCell(row, name, index, 'card') : null}
@@ -1071,55 +1277,95 @@ export function DocLines<Row extends DocLineRow>({
             {/* The way into the panel sits in the first row, beside the number: a bar of its own would be an empty row. A card with
                 no amount has no bottom bar at all (owner 2026-12-05 sweep: a bar holding only the bin is a tall empty strip), so
                 its bin stands here too. */}
+            {mainContent && !isBlank(mainContent) ? (
+              <span
+                data-doc-cell
+                data-card-main
+                // 12px of its own before it, so a long name wraps and never touches it; the figure itself never wraps.
+                className={cn(
+                  'ml-auto shrink-0 pl-3 text-right text-sm font-semibold whitespace-nowrap tabular-nums [&_.text-left]:text-right [&_div]:min-h-0! [&_span]:min-h-0! [&_div]:justify-end! [&_div]:w-auto!',
+                  // One control high like the number and the ▸, so the three share a middle in a card being edited.
+                  mode !== 'view' &&
+                    'flex h-8 items-center pointer-coarse:h-11',
+                )}
+              >
+                {mainContent}
+              </span>
+            ) : null}
             {!hasAmount ? remover(row, index) : null}
-            {plan.panel && body ? (
+            {plan.panel ? (
               <span className='flex h-8 shrink-0 items-center justify-center pointer-coarse:h-11'>
                 {expander(row, index, plan)}
               </span>
             ) : null}
           </div>
           {body}
-          {others.length && !body ? (
-            <div
-              className={cn(
-                // A card that is read keeps its short pairs (quantity, price, percent) on one row while the row has room: a grid
-                // that fills itself, so a pair goes down only when the row really has no more (owner 2026-12-06). A card being
-                // edited keeps the wrapping row, where each box asks for the room of its input.
-                mode === 'view'
-                  ? 'grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-2 gap-y-2'
-                  : 'flex flex-wrap gap-x-2 gap-y-2',
-              )}
-            >
+          {others.length && !body && mode === 'view' ? (
+            // A card that is read: each fact is a line, its label at the start and its value at the end of the same line, like a
+            // record's side column; a fact with nothing leaves no label; the unit joins its quantity ("2.000 Cái"). Owner
+            // 2026-12-20: the old two-column grid put labels on top and values far from them.
+            <div data-slot='doc-card-facts' className='grid gap-1.5'>
+              {others.map((column) => {
+                const unitColumn = others.find(isUnitColumn);
+                // The main figure (and its unit) is in the first line already.
+                if (column === mainQuantity || column === mainUnit) return null;
+                // The unit joins the figure just before it (the quantity), else the first quantity of the card.
+                const owner = unitColumn
+                  ? (others[others.indexOf(unitColumn) - 1] ??
+                    others.find((other) => other.role === 'quantity'))
+                  : undefined;
+                if (unitColumn && column === unitColumn && owner) return null;
+                let content = renderCell(row, column, index, 'card');
+                if (isBlank(content)) return null;
+                const unit =
+                  unitColumn && column === owner
+                    ? renderCell(row, unitColumn, index, 'card')
+                    : null;
+                if (!isBlank(unit))
+                  content = (
+                    // Both cells may draw a block: a flex row keeps the figure and its unit on one line.
+                    <span className='flex items-baseline justify-end gap-x-1 [&>*]:w-auto!'>
+                      {content}
+                      {unit}
+                    </span>
+                  );
+                return (
+                  <CardFact
+                    key={column.key}
+                    role={column.role}
+                    header={column.header}
+                  >
+                    {content}
+                  </CardFact>
+                );
+              })}
+            </div>
+          ) : null}
+          {others.length && !body && mode !== 'view' ? (
+            // A card being edited keeps the wrapping row, where each box asks for the room of its input (a read card is above).
+            <div className='flex flex-wrap gap-x-2 gap-y-2'>
               {others.map((column) => {
                 const content = renderCell(row, column, index, 'card');
                 // A cell that has nothing for this row (a party on a cash line) leaves no empty label behind.
                 if (content === null || content === false) return null;
                 return (
-                  <div
+                  <EditCardCell
                     key={column.key}
-                    data-doc-cell
-                    data-card-role={column.role}
+                    role={column.role}
+                    header={column.header}
                     className={cn(
-                      'min-w-0',
-                      mode === 'view'
-                        ? column.card === 'full'
-                          ? 'col-span-full'
-                          : null
-                        : column.card === 'pair'
-                          ? 'grow basis-[9rem]'
-                          : column.card === 'full'
-                            ? 'basis-full'
-                            : column.wrapHeader
-                              ? // Wide enough for its long header on one line, so its box stays level with the others.
-                                'grow basis-[7.5rem]'
-                              : CARD_CELL[column.role],
+                      column.card === 'pair'
+                        ? 'grow basis-[9rem]'
+                        : column.card === 'full'
+                          ? 'basis-full'
+                          : column.wrapHeader
+                            ? // Wide enough for its long header on one line, so its box stays level with the others.
+                              'grow basis-[7.5rem]'
+                            : CARD_CELL[column.role],
                     )}
                   >
-                    <div className='mb-1 text-xs text-muted-foreground'>
-                      {column.header}
-                    </div>
-                    <div className='text-sm tabular-nums'>{content}</div>
-                  </div>
+                    {content}
+                  </EditCardCell>
                 );
               })}
             </div>

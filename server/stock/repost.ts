@@ -512,6 +512,11 @@ export class RepostService {
       uom: (row?.uom as string | null) ?? null,
       itemGroup: (row?.item_group as string | null) ?? null,
       hasBatchNo: row?.has_batch_no === true || row?.has_batch_no === 1,
+      hasVariants: row?.has_variants === true || row?.has_variants === 1,
+      hasSerialNo: row?.has_serial_no === true || row?.has_serial_no === 1,
+      warrantyPeriod: null,
+      hasExpiryDate: row?.has_expiry_date === true || row?.has_expiry_date === 1,
+      shelfLifeInDays: null,
     };
   }
 

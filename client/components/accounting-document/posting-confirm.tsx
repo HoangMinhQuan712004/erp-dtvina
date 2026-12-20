@@ -1,6 +1,14 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookCheck, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement, type ReactNode, type Ref, useImperativeHandle } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  useImperativeHandle,
+} from 'react';
 
 import {
   FormDialog,
@@ -21,6 +29,8 @@ export interface PostingConfirmProps {
   /** Sends the step; resolves when it is done, throws nothing (a refusal is shown by the page). */
   readonly onConfirm: () => Promise<void>;
   readonly onClose: () => void;
+  /** `purchase` says "Xác nhận" where the books say "Duyệt": the purchase chain (order, receipt, invoice) has one set of words. */
+  readonly wording?: 'books' | 'purchase' | 'purchaseSend';
 }
 
 /**
@@ -35,8 +45,15 @@ export function PostingConfirmDialog({
   warnings = [],
   onConfirm,
   onClose,
+  wording = 'books',
 }: PostingConfirmProps): ReactElement {
   const { t } = useTranslation();
+  const words =
+    wording === 'purchase'
+      ? 'confirmPurchase'
+      : wording === 'purchaseSend'
+        ? 'sendPurchase'
+        : 'confirm';
   const [busy, setBusy] = useState(false);
   async function confirm(): Promise<void> {
     setBusy(true);
@@ -56,52 +73,54 @@ export function PostingConfirmDialog({
       header={
         <OverlayHeader
           lead={<TileLead icon={BookCheck} tone='green' />}
-          eyebrow={t('accountingDocument.confirm.eyebrow')}
-          title={t('accountingDocument.confirm.title', { number })}
+          eyebrow={t(`accountingDocument.${words}.eyebrow`)}
+          title={t(`accountingDocument.${words}.title`, { number })}
         />
       }
       footer={
         <OverlayFooter
-          cleanText={t('accountingDocument.confirm.irreversible')}
+          cleanText={t(`accountingDocument.${words}.irreversible`)}
           primary={{
-            label: t('accountingDocument.confirm.action'),
+            label: t(`accountingDocument.${words}.action`),
             busy,
             onClick: () => void confirm(),
           }}
         />
       }
     >
-      <FormSection>
-        {warnings === null ? (
-          <div aria-busy='true' className='flex flex-col gap-2'>
-            <Skeleton className='h-5 w-full' />
-            <Skeleton className='h-5 w-2/3' />
-          </div>
-        ) : warnings.length ? (
-          <div
-            role='status'
-            data-slot='posting-warnings'
-            className='flex flex-col gap-2 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) p-3 text-sm'
-          >
-            <p className='flex items-center gap-2 font-medium'>
-              <TriangleAlert aria-hidden className='size-4 shrink-0' />
-              {t('accountingDocument.confirm.warnings')}
-            </p>
-            <ul className='flex flex-col gap-1 pl-6 [&>li]:list-disc'>
-              {warnings.map((warning, index) => (
-                <li
-                  // The warnings are plain sentences that can repeat and have no id; the list never reorders.
-                  // eslint-disable-next-line @eslint-react/no-array-index-key
-                  key={index}
-                  className='break-words'
-                >
-                  {warning}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </FormSection>
+      {warnings !== null && !warnings.length ? null : (
+        <FormSection>
+          {warnings === null ? (
+            <div aria-busy='true' className='flex flex-col gap-2'>
+              <Skeleton className='h-5 w-full' />
+              <Skeleton className='h-5 w-2/3' />
+            </div>
+          ) : warnings.length ? (
+            <div
+              role='status'
+              data-slot='posting-warnings'
+              className='flex flex-col gap-2 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) p-3 text-sm'
+            >
+              <p className='flex items-center gap-2 font-medium'>
+                <TriangleAlert aria-hidden className='size-4 shrink-0' />
+                {t(`accountingDocument.${words}.warnings`)}
+              </p>
+              <ul className='flex flex-col gap-1 pl-6 [&>li]:list-disc'>
+                {warnings.map((warning, index) => (
+                  <li
+                    // The warnings are plain sentences that can repeat and have no id; the list never reorders.
+                    // eslint-disable-next-line @eslint-react/no-array-index-key
+                    key={index}
+                    className='break-words'
+                  >
+                    {warning}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </FormSection>
+      )}
     </FormDialog>
   );
 }
@@ -124,12 +143,14 @@ export function PostingConfirm<W = never>({
   warnings,
   load,
   format,
+  wording,
 }: {
   readonly ref: Ref<PostingConfirmHandle>;
   readonly number: string;
   readonly warnings?: readonly ReactNode[];
   readonly load?: () => Promise<readonly W[]>;
   readonly format?: (warning: W) => ReactNode;
+  readonly wording?: 'books' | 'purchase' | 'purchaseSend';
 }): ReactElement {
   const [confirm, setConfirm] = useState<{
     readonly go: () => Promise<void>;
@@ -154,6 +175,7 @@ export function PostingConfirm<W = never>({
     <PostingConfirmDialog
       open={confirm !== undefined}
       number={number}
+      wording={wording}
       warnings={
         load
           ? loaded === null

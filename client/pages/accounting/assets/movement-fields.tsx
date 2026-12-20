@@ -304,7 +304,7 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
           onPick={(asset) => pick(row, asset)}
         />
       ) : value ? (
-        <RecordLink to={`/accounting/assets/${encodeURIComponent(value)}`}>
+        <RecordLink to={`/fixed-assets/assets/${encodeURIComponent(value)}`}>
           <span className='inline-flex min-w-0 items-center gap-1.5 break-words'>
             <Factory
               aria-hidden

@@ -178,6 +178,12 @@ const stockEntryType = (): DocumentTypeDefinition => {
         default: false,
         filterable: true,
       }),
+      // K57b: an issue of this type throws goods away, so it may take a batch past its expiry date.
+      isDisposal: f('isDisposal', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
       expenseAccount: f('expenseAccount', {
         type: 'catalog',
         catalog: 'account',
@@ -249,6 +255,12 @@ const stockEntry = (): DocumentTypeDefinition => ({
       default: false,
     }),
     costCenter: entryLink('costCenter', 'costCenter'),
+    // K57c (stock_entry.json `inspection_required`): the rows are held for a quality inspection before the entry is approved. Hidden while
+    // `qualityInspection` is off.
+    inspectionRequired: entryField('inspectionRequired', {
+      type: 'boolean',
+      default: false,
+    }),
   },
   lines: [
     {
@@ -258,7 +270,13 @@ const stockEntry = (): DocumentTypeDefinition => ({
       fields: {
         sWarehouse: lineLink('sWarehouse', 'warehouse'),
         tWarehouse: lineLink('tWarehouse', 'warehouse'),
-        itemCode: lineLink('itemCode', 'item'),
+        // K57a: a template with variants holds no stock; the picker offers its variants and plain items only.
+        itemCode: lineField('itemCode', {
+          type: 'catalog',
+          catalog: 'item',
+          filterable: true,
+          pickWhere: { hasVariants: false },
+        }),
         itemName: lineField('itemName', { type: 'string', maxLength: 255 }),
         description: lineField('description', { type: 'text' }),
         qty: lineMoney('qty'),
@@ -290,6 +308,19 @@ const stockEntry = (): DocumentTypeDefinition => ({
           type: 'string',
           maxLength: 140,
           filterable: true,
+        }),
+        // K57b: the serial numbers of the row (one per line of text) and the dates of the batch it makes; hidden with `serialNumbers` and
+        // `batchExpiry`.
+        serialNo: lineField('serialNo', { type: 'text' }),
+        // K57c (stock_entry_detail.json `quality_inspection`): the inspection of the row; the inspection writes it, not the person.
+        qualityInspection: lineField('qualityInspection', { type: 'string', maxLength: 64 }),
+        manufacturingDate: lineField('manufacturingDate', { type: 'date' }),
+        expiryDate: lineField('expiryDate', { type: 'date' }),
+        // K57a (stock_entry_detail.json `barcode`, `has_item_scanned`): the code the row was scanned with; hidden while `itemBarcodes` is off.
+        barcode: lineField('barcode', { type: 'string', maxLength: 140 }),
+        hasItemScanned: lineField('hasItemScanned', {
+          type: 'boolean',
+          default: false,
         }),
         project: lineLink('project', 'project'),
         // The request line this row was made from (dot-3 1.3).
@@ -405,6 +436,8 @@ const stockReconciliation = (): DocumentTypeDefinition => ({
       filterable: true,
     }),
     differenceAmount: reconMoney('differenceAmount'),
+    // K57a (stock_reconciliation.json `scan_mode`): the count is made by scanning, so the book quantity is not fetched into the rows.
+    scanMode: reconField('scanMode', { type: 'boolean', default: false }),
     remarks: reconField('remarks', { type: 'text', searchable: true }),
   },
   lines: [
@@ -417,6 +450,7 @@ const stockReconciliation = (): DocumentTypeDefinition => ({
           type: 'catalog',
           catalog: 'item',
           filterable: true,
+          pickWhere: { hasVariants: false },
         }),
         itemName: reconLineField('itemName', {
           type: 'string',
@@ -451,6 +485,14 @@ const stockReconciliation = (): DocumentTypeDefinition => ({
           type: 'string',
           maxLength: 140,
           filterable: true,
+        }),
+        // K57b: the serial numbers the count puts in or takes out (the surplus or the shortage of the line).
+        serialNo: reconLineField('serialNo', { type: 'text' }),
+        // K57a (stock_reconciliation_item.json `barcode`, `has_item_scanned`).
+        barcode: reconLineField('barcode', { type: 'string', maxLength: 140 }),
+        hasItemScanned: reconLineField('hasItemScanned', {
+          type: 'boolean',
+          default: false,
         }),
       },
     },

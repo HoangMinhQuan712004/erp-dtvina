@@ -853,10 +853,12 @@ export async function checkPayment(
         text(header.paidFromBankAccount),
         text(header.paidToBankAccount),
       ));
-    if (transfer ? !conversion : text(header.partyType) !== 'supplier')
+    // Money of a supplier (Mua hàng) or of a customer (Bán hàng); a party of a part that is off is refused by the link itself.
+    const party = text(header.partyType);
+    if (transfer ? !conversion : party !== 'supplier' && party !== 'customer')
       throw new DocumentError(
         'PURCHASING_PAYMENT_KIND',
-        'Only money paid to or received from a supplier is recorded here.',
+        'Only money paid to or received from a supplier or a customer is recorded here.',
         transfer ? 'paymentType' : 'partyType',
       );
     await ctx.openYear?.(tx, postingDate);

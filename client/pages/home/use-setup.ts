@@ -25,8 +25,23 @@ export interface SetupGuideData {
   readonly steps: readonly SetupStep[] | null;
 }
 
+/** The parts of the setup of Loại công ty and where each stands (server/company-type/apply.ts). */
+export interface SetupProgress {
+  /** `none`: no type yet; `pending`: begun and not every part is applied; `applied`: over. */
+  readonly state: 'none' | 'pending' | 'applied';
+  /** Another request is applying the parts right now. */
+  readonly busy: boolean;
+  readonly regime: string | null;
+  readonly parts: readonly {
+    readonly key: string;
+    readonly state: 'done' | 'waiting' | 'failed';
+    readonly error?: { readonly code: string; readonly message: string };
+  }[];
+}
+
 /** `GET /api/erp/setup`. */
 export interface SetupStatus {
+  readonly setup?: SetupProgress;
   readonly declared: boolean;
   readonly company: { readonly name: string; readonly taxId: string | null };
   readonly chart: { readonly loaded: boolean; readonly key: string | null };
@@ -35,6 +50,10 @@ export interface SetupStatus {
 }
 
 export const SETUP_PATH = 'erp/setup';
+
+/** Whether the three steps of the setup are what the page shows: nothing is declared, or a setup that stopped waits to go on. */
+export const needsSetup = (status: SetupStatus): boolean =>
+  !status.declared || status.setup?.state === 'pending';
 
 /**
  * The first setup, for whoever may do it; nobody else asks the server. `waiting` is true until it is known what the home

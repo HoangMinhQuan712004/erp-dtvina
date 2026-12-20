@@ -19,6 +19,7 @@ import {
   type StockContext,
 } from './context.js';
 import { stockError } from './errors.js';
+import { cancelSerialMoves, serialText, writeSerialMoves } from './serials.js';
 import { isValuationMethod } from './methods.js';
 import { PricingReader } from './pricing.js';
 import {
@@ -201,6 +202,14 @@ export interface StockEntryDraft {
   readonly returnAgainstDetailNo?: string | null;
   /** K1c: the batch of the row. An item kept by batch needs it; a receipt into a batch that does not exist makes it. */
   readonly batchNo?: string | null;
+  /** K57b: the dates a receipt gives the batch it makes (batch.py `manufacturing_date`, `expiry_date`); ignored for a batch that exists. */
+  readonly manufacturingDate?: string | null;
+  readonly expiryDate?: string | null;
+  readonly supplier?: string | null;
+  /** K57b: the serial numbers the row moves, one per unit (a whole quantity). A receipt that names none takes them from the series of the item. */
+  readonly serialNos?: readonly string[];
+  /** K57b: the receiving leg of a transfer takes the serials of this leg of the same voucher. */
+  readonly serialsFromIndex?: number;
 }
 
 export interface StockVoucher {
@@ -215,6 +224,14 @@ export interface StockVoucher {
   readonly entries: readonly StockEntryDraft[];
   readonly allowNegativeStock?: boolean;
   readonly allowZeroRate?: boolean;
+  /**
+   * K57b: what the voucher does with a batch past its expiry date. `block` (the default) refuses it, as ERPNext does for a delivery, an
+   * issue for own use and a return to a supplier (`validate_batch_is_usable`); `allow` lets it through, for a transfer and a disposal
+   * (stock_entry `Material Issue`/`Material Transfer`). A batch that is switched off is refused either way.
+   */
+  readonly expired?: 'block' | 'allow';
+  /** K57b: the table of the voucher's lines; a serial list the system made is written back to `serialNo` of the line named by `voucherDetailNo`. */
+  readonly serialLineTable?: string;
 }
 
 /** What `postValueAdjustment` writes: per row, the amount added to the value of the stock (negative takes it off). */
@@ -260,6 +277,13 @@ export interface ItemInfo {
   readonly itemGroup: string | null;
   /** K1c: kept by batch (`items.hasBatchNo`). */
   readonly hasBatchNo: boolean;
+  /** K57a: a template (`items.hasVariants`) holds no stock (stock_ledger_entry.py `ItemTemplateCannotHaveStock`). */
+  readonly hasVariants: boolean;
+  /** K57b: every unit has a serial number (`items.hasSerialNo`); the days of its warranty, and its batches' expiry (`hasExpiryDate`). */
+  readonly hasSerialNo: boolean;
+  readonly warrantyPeriod: number | null;
+  readonly hasExpiryDate: boolean;
+  readonly shelfLifeInDays: number | null;
 }
 
 /** Where a row belongs in its pair: after every row with a smaller `(postingDatetime, seq)`. */
@@ -635,6 +659,9 @@ export async function valueRows(
               short: -row.actualQty - batchState.qty,
             },
           );
+        // K57b (k5-k6 điều phối đã chốt 2): "giá theo sê-ri chỉ bật khi đích danh". Hàng đích danh bắt buộc theo lô và một lô một giá
+        // (`ACCOUNTING_STOCK_BATCH_RATE`), nên giá nhập của mỗi sê-ri chính là giá lô của nó: giá lô đã là giá sê-ri, kể cả sau khi lô
+        // được điều chỉnh giá trị (chi phí mua hàng). Không cần đọc `serialNoMoves` để định giá.
         if (strategy.name === 'Specific Identification')
           input.batchRate = batchState.qty
             ? batchState.value / batchState.qty
@@ -912,6 +939,11 @@ export class StockLedgerService {
           'uom',
           'item_group',
           'has_batch_no',
+          'has_variants',
+          'has_serial_no',
+          'warranty_period',
+          'has_expiry_date',
+          'shelf_life_in_days',
         );
       for (const row of rows)
         found.set(String(row.id), {
@@ -927,9 +959,50 @@ export class StockLedgerService {
           uom: (row.uom as string | null) ?? null,
           itemGroup: (row.item_group as string | null) ?? null,
           hasBatchNo: row.has_batch_no === true || row.has_batch_no === 1,
+          hasVariants: row.has_variants === true || row.has_variants === 1,
+          hasSerialNo: row.has_serial_no === true || row.has_serial_no === 1,
+          warrantyPeriod:
+            row.warranty_period === null || row.warranty_period === undefined
+              ? null
+              : numberOf(row.warranty_period),
+          hasExpiryDate:
+            row.has_expiry_date === true || row.has_expiry_date === 1,
+          shelfLifeInDays:
+            row.shelf_life_in_days === null || row.shelf_life_in_days === undefined
+              ? null
+              : numberOf(row.shelf_life_in_days),
         });
     }
     return found;
+  }
+
+  /**
+   * A batch that is switched off is refused on every voucher; one past its expiry date (the day after it) only where the voucher does not
+   * say `expired: 'allow'` (stock_entry_detail.py `validate_batch`; serial_batch_bundle_service.py `validate_batch_is_usable`). The
+   * expiry day itself is still usable.
+   */
+  private assertBatchUsable(
+    voucher: StockVoucher,
+    item: ItemInfo,
+    name: string,
+    batch: Record<string, unknown>,
+    field: string,
+  ): void {
+    if (batch.active === false || batch.active === 0)
+      throw stockError(
+        'ACCOUNTING_STOCK_BATCH_DISABLED',
+        `Batch ${name} of ${item.id} is switched off.`,
+        field,
+        { itemCode: item.id, batchNo: name },
+      );
+    const expiry = dateText(batch.expiry_date);
+    if (expiry && expiry < voucher.postingDate && voucher.expired !== 'allow')
+      throw stockError(
+        'ACCOUNTING_STOCK_BATCH_EXPIRED',
+        `Batch ${name} of ${item.id} expired on ${expiry}.`,
+        field,
+        { itemCode: item.id, batchNo: name, expiryDate: expiry },
+      );
   }
 
   /**
@@ -960,7 +1033,9 @@ export class StockLedgerService {
         );
       const found = await knex(BATCH_TABLE)
         .where({ item_code: item.id, name })
-        .first('id', 'unit_cost');
+        .first('id', 'unit_cost', 'active', 'expiry_date');
+      if (found)
+        this.assertBatchUsable(voucher, item, name, found as Record<string, unknown>, field);
       if (entry.actualQty < 0 || entry.incomingRateFromIndex !== undefined) {
         if (!found)
           throw stockError(
@@ -976,10 +1051,42 @@ export class StockLedgerService {
       }
       if (!found) {
         const now = this.now();
+        // K57b (batch.py `set_batchwise_expiry`): the expiry is given, or the date of manufacture plus the shelf life of the item.
+        const manufacturing = entry.manufacturingDate ?? voucher.postingDate;
+        let expiry = entry.expiryDate ?? null;
+        if (!expiry && item.hasExpiryDate && item.shelfLifeInDays) {
+          const day = new Date(`${manufacturing}T00:00:00.000Z`);
+          day.setUTCDate(day.getUTCDate() + item.shelfLifeInDays);
+          expiry = day.toISOString().slice(0, 10);
+        }
+        if (item.hasExpiryDate && !expiry)
+          throw stockError(
+            'ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED',
+            `${item.id} has an expiry date: the row gives no expiry and the item has no shelf life to count it from.`,
+            `entries.${index}.expiryDate`,
+            { itemCode: item.id },
+          );
+        if (expiry && expiry < manufacturing)
+          throw stockError(
+            'ACCOUNTING_STOCK_BATCH_DATES',
+            'The expiry date is before the date of manufacture.',
+            `entries.${index}.expiryDate`,
+            { manufacturingDate: manufacturing, expiryDate: expiry },
+          );
+        if (expiry && expiry < voucher.postingDate && voucher.expired !== 'allow')
+          throw stockError(
+            'ACCOUNTING_STOCK_BATCH_EXPIRED',
+            `Batch ${name} of ${item.id} expired on ${expiry}.`,
+            `entries.${index}.expiryDate`,
+            { itemCode: item.id, batchNo: name, expiryDate: expiry },
+          );
         await knex(BATCH_TABLE).insert({
           id: randomUUID(),
           name,
           item_code: item.id,
+          manufacturing_date: entry.manufacturingDate ?? (expiry ? manufacturing : null),
+          expiry_date: expiry,
+          supplier: entry.supplier ?? null,
           unit_cost: entry.incomingRate ?? 0,
           receipt_voucher_type: voucher.voucherType,
           // The number people read (PNK-…), not the row's id: the list and the page of a batch show it as it is.
@@ -1010,6 +1117,54 @@ export class StockLedgerService {
     }
   }
 
+  /**
+   * K57b: the serial numbers of the rows (serials.ts). The numbers the system made for a receipt are written back to the line, so the page
+   * says what the ledger holds.
+   */
+  private async registerSerials(
+    tx: DatabaseConnection,
+    knex: Knex,
+    voucher: StockVoucher,
+    items: ReadonlyMap<string, ItemInfo>,
+  ): Promise<void> {
+    if (![...items.values()].some((item) => item.hasSerialNo)) return;
+    const resolved = await writeSerialMoves(
+      tx,
+      knex,
+      {
+        voucherType: voucher.voucherType,
+        voucherId: voucher.voucherId,
+        voucherNumber: voucher.voucherNumber ?? null,
+        postingDate: voucher.postingDate,
+        datetime: instantOf(voucher.postingDate, voucher.postingTime),
+        actorId: voucher.actorId ?? null,
+      },
+      voucher.entries.map((entry, index) => ({
+        index,
+        itemCode: entry.itemCode,
+        warehouse: entry.warehouse,
+        actualQty: entry.actualQty,
+        incomingRate: entry.incomingRate,
+        batchNo: entry.batchNo,
+        voucherDetailNo: entry.voucherDetailNo,
+        serialNos: entry.serialNos,
+        serialsFromIndex: entry.serialsFromIndex ?? entry.incomingRateFromIndex,
+      })),
+      items,
+    );
+    if (!voucher.serialLineTable) return;
+    for (const [index, names] of resolved) {
+      const entry = voucher.entries[index];
+      if (entry.serialNos?.length || !entry.voucherDetailNo) continue;
+      if (entry.incomingRateFromIndex !== undefined) continue;
+      await tx.query
+        .updateTable(voucher.serialLineTable)
+        .set({ serialNo: serialText(names) })
+        .where('id', '=', entry.voucherDetailNo)
+        .execute();
+    }
+  }
+
   private async warehousesOf(
     knex: Knex,
     ids: readonly string[],
@@ -1035,9 +1190,9 @@ export class StockLedgerService {
    */
   async post(
     tx: DatabaseConnection,
-    voucher: StockVoucher,
+    given: StockVoucher,
   ): Promise<WrittenRow[]> {
-    if (!voucher.entries.length)
+    if (!given.entries.length)
       throw stockError(
         'ACCOUNTING_STOCK_EMPTY',
         'A stock voucher has no entries.',
@@ -1045,9 +1200,10 @@ export class StockLedgerService {
       );
     const knex = await tx.client<Knex>();
     const context = await readStockContext(tx);
-    await this.assertOpen(knex, context, voucher);
-    const codes = [...new Set(voucher.entries.map((entry) => entry.itemCode))];
+    const codes = [...new Set(given.entries.map((entry) => entry.itemCode))];
     const items = await this.itemsOf(knex, codes);
+    const voucher = given;
+    await this.assertOpen(knex, context, voucher);
     const warehouses = await this.warehousesOf(knex, [
       ...new Set(voucher.entries.map((entry) => entry.warehouse)),
     ]);
@@ -1064,6 +1220,12 @@ export class StockLedgerService {
         throw stockError(
           'ACCOUNTING_STOCK_NOT_STOCK_ITEM',
           `Item ${entry.itemCode} is not kept in stock.`,
+          `${field}.itemCode`,
+        );
+      if (item.hasVariants)
+        throw stockError(
+          'ACCOUNTING_STOCK_ITEM_TEMPLATE',
+          `Item ${entry.itemCode} is a template with variants and cannot have stock.`,
           `${field}.itemCode`,
         );
       if (item.endOfLife && item.endOfLife < voucher.postingDate)
@@ -1103,6 +1265,7 @@ export class StockLedgerService {
     });
 
     await this.registerBatches(knex, context, voucher, items);
+    await this.registerSerials(tx, knex, voucher, items);
 
     const datetime = instantOf(voucher.postingDate, voucher.postingTime);
     const time =
@@ -1570,6 +1733,7 @@ export class StockLedgerService {
     }
     if (shortages.length) throw shortageError(shortages);
     await this.moveBatchCosts(knex, context, rows, -1);
+    await cancelSerialMoves(knex, ref);
     return rows.length;
   }
 

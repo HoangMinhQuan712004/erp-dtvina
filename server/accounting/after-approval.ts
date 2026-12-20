@@ -206,6 +206,16 @@ export const AFTER_APPROVAL = {
       'letterHead',
       'groupSameItems',
       'selectPrintHeading',
+      // Bán hàng dot 0: the electronic invoice is typed after the invoice is approved; none of it posts. `taxMode` is not here.
+      'einvoiceStatus',
+      'einvoiceKind',
+      'einvoiceTemplateCode',
+      'einvoiceSeries',
+      'einvoiceNumber',
+      'einvoiceTaxCode',
+      'einvoiceIssuedAt',
+      'einvoiceSignedAt',
+      'einvoiceProvider',
       ...CELLS,
     ],
     lines: {

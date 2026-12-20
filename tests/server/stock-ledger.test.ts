@@ -21,6 +21,7 @@ import {
   create,
   send,
   type Session,
+  enableLegacyMethods,
 } from './accounting-fx-world.js';
 
 /**
@@ -33,6 +34,9 @@ const test = createAppTest({
     app: { publicOrigin: 'http://localhost' },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
+});
+test.beforeEach(({ app }) => {
+  enableLegacyMethods(app);
 });
 
 interface World {
@@ -257,7 +261,7 @@ test('the entries of a receipt debit the stock account and credit the adjustment
   await knex('companies').where({ id: 'main' }).update({ inventory_accounting_method: 'perpetual' });
 });
 
-test('the method gate and the lock of an item that has stock rows', async ({
+test('an item takes no valuation method of its own: the API refuses it, an older item with stock rows keeps its own', async ({
   app,
   testApp,
 }) => {
@@ -276,22 +280,36 @@ test('the method gate and the lock of an item that has stock rows', async ({
         code: `T-${randomUUID().slice(0, 12)}`,
       }),
     );
-  const lifo = await attempt('LIFO');
-  expect(lifo.status).toBe(400);
-  expect(JSON.stringify(lifo.body)).toContain('ACCOUNTING_STOCK_METHOD_INVALID');
-  // K1c: Specific Identification is supported, but only for an item kept by batch.
-  const later = await attempt('Specific Identification');
-  expect(later.status).toBe(400);
-  expect(JSON.stringify(later.body)).toContain('ACCOUNTING_STOCK_BATCH_NOT_TRACKED');
-  // An item that has rows in the ledger keeps its method.
+  // Owner order 20/12/2026: an item takes no method of its own, whatever the method named.
+  for (const named of ['LIFO', 'FIFO', 'Specific Identification']) {
+    const refused = await attempt(named);
+    expect([named, refused.status]).toEqual([named, 400]);
+    expect(JSON.stringify(refused.body)).toContain('ACCOUNTING_STOCK_METHOD_PER_COMPANY');
+  }
+  // An item made without one follows the company's method.
+  const plain = await create(w.admin, 'item', {
+    name: `Theo công ty ${randomUUID().slice(0, 6)}`,
+    uom: w.uom,
+    itemGroup: w.itemGroup,
+  });
+  const knex = await connectionOf(app).client<Knex>();
+  expect((await knex('items').where('id', plain).first('valuation_method')).valuation_method).toBeNull();
+  // An older item that has rows in the ledger keeps its method, and nothing changes it.
   await post(app, w, 'm1', day(6), w.item, 1, 5);
   const change = await call(
     w.admin,
     `/documents/item/records/${w.item}`,
     send({ values: { valuationMethod: 'FIFO' } }, 'PATCH'),
   );
-  expect(change.status).toBeGreaterThanOrEqual(400);
-  expect(JSON.stringify(change.body)).toContain('ACCOUNTING_STOCK_METHOD_LOCKED');
+  expect(change.status).toBe(400);
+  expect(JSON.stringify(change.body)).toContain('ACCOUNTING_STOCK_METHOD_PER_COMPANY');
+  // Saved unchanged, the item is still accepted.
+  const same = await call(
+    w.admin,
+    `/documents/item/records/${w.item}`,
+    send({ values: { valuationMethod: 'Moving Average', description: 'ghi chú' } }, 'PATCH'),
+  );
+  expect(same.status).toBe(200);
 });
 
 test('Stock Settings: a frozen day is closed to a person without the role', async ({

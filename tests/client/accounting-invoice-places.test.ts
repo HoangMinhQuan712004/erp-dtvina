@@ -53,7 +53,8 @@ describe('the invoice head places every field once', () => {
     expect(sales).toHaveLength(66);
     // Imported goods (nhap-khau.md): the five cells of the customs declaration.
     // Buying: how it is paid at once, and receiving the goods with the invoice (two cells).
-    expect(purchase).toHaveLength(83);
+    // Plus the eight cells of the buying list (kind, the seller's name, address, identity number and phone, the place, the two signers).
+    expect(purchase).toHaveLength(91);
     expect(unique(sales)).toBe(true);
     expect(unique(purchase)).toBe(true);
   });

@@ -193,8 +193,15 @@ export function QuotationFields({
       key: 'qty',
       header: t('purchasingScreens.order.qty'),
       role: 'quantity',
-      width: live ? '9.5rem' : '6rem',
+      width: live ? '6rem' : '5.5rem',
       required: true,
+      card: 'pair',
+    },
+    {
+      key: 'uom',
+      header: t('purchasingScreens.unitColumn'),
+      role: 'text',
+      width: live ? '6.5rem' : 'minmax(3.5rem,7rem)',
       card: 'pair',
     },
     ...(prices
@@ -266,46 +273,45 @@ export function QuotationFields({
           </div>
         );
       }
+      // The quantity holds only its number; the unit is the next column (owner 2026-12-19, record-layout rule 22b).
       case 'qty':
         return live ? (
-          <span className='flex w-full items-center justify-end gap-1.5'>
-            <NumberCell
-              id={id}
-              value={row.values.qty ?? ''}
-              onChange={(next) =>
-                patchRow(row.key, (held) => ({ ...held, qty: next }))
-              }
-              unit='number'
-              label={t('purchasingScreens.order.qty')}
-              invalid={Boolean(errorOf(index, 'qty'))}
-              className='w-20 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
-            />
-            <ItemUnitSelect
-              id={`${id}-unit`}
-              itemId={row.values.itemCode || undefined}
-              value={row.values.uom ?? ''}
-              label={t('catalogs.fields.uom')}
-              onChange={(next, factor) =>
-                patchRow(row.key, (held) => ({
-                  ...held,
-                  uom: next,
-                  conversionFactor: String(factor ?? 1),
-                  rate: '',
-                  priceListRate: '',
-                }))
-              }
-              className='w-16 shrink-0 gap-1 px-2 text-left pointer-coarse:h-11'
-            />
-          </span>
+          <NumberCell
+            id={id}
+            value={row.values.qty ?? ''}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, qty: next }))
+            }
+            unit='number'
+            label={t('purchasingScreens.order.qty')}
+            invalid={Boolean(errorOf(index, 'qty'))}
+            className='w-full min-w-0 pointer-coarse:h-11'
+          />
         ) : (
-          read(
-            <>
-              {figure(row.values.qty ?? 0)}
-              <span className='text-muted-foreground'>
-                {uoms.name(row.values.uom)}
-              </span>
-            </>,
-          )
+          read(<>{figure(row.values.qty ?? 0)}</>)
+        );
+      case 'uom':
+        return live ? (
+          <ItemUnitSelect
+            id={`${id}-unit`}
+            itemId={row.values.itemCode || undefined}
+            value={row.values.uom ?? ''}
+            label={t('catalogs.fields.uom')}
+            onChange={(next, factor) =>
+              patchRow(row.key, (held) => ({
+                ...held,
+                uom: next,
+                conversionFactor: String(factor ?? 1),
+                rate: '',
+                priceListRate: '',
+              }))
+            }
+            className='w-full min-w-0 gap-1 px-2 text-left pointer-coarse:h-11'
+          />
+        ) : (
+          <span className='flex min-h-8 items-center'>
+            {uoms.name(row.values.uom)}
+          </span>
         );
       case 'rate':
         return live ? (

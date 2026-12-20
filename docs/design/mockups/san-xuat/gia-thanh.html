@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Giá thành kỳ</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="../ban-hang/ban.css" />
+    <link rel="stylesheet" href="sx.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="../ban-hang/ban-icons.js"></script>
+    <script src="sx-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="sx.js"></script>
+  </head>
+  <body>
+    <script>
+      // Giá thành kỳ 12/2026, chạy ngày 31/12/2026 (giả định không phát sinh thêm sau 19/12). Chỉ có khi bật Kế toán.
+      // &tt=133 công ty theo TT133 (dồn 154, thẻ S18-DNN, sổ S17-DNN); mặc định TT99 (621, 622, 627 kết chuyển 154; S36-DN, S37-DN).
+      const { I, chip, money, qty, page } = K;
+      const { fl, date, facts, pr, pg, nav, more, drawer, seg } = M;
+      const { KT, TT133, n, sum, IT, OPS, L45, opCost, people } = SX;
+      const D = TT133;
+      const T = D ? { nvl: '154 NVL', nc: '154 nhân công', sxc: '154 SXC', the: 'S18-DNN', so: 'S17-DNN' } : { nvl: '621', nc: '622', sxc: '627', the: 'S37-DN', so: 'S36-DN' };
+
+      // chi phí kỳ đọc từ sổ: nhân công 6.200.000; SXC 8.100.000 (cố định 3.000.000, biến đổi 5.100.000); công suất bình thường 40 giờ trên các trạm
+      const NC = 6200000, SXCF = 3000000, SXCV = 5100000, CAP = 40 * 60;
+      // các lệnh có phát sinh trong kỳ: phút công đoạn thực tế, NVL đã dùng (giá trị), phần NVL vượt định mức, số nhập kho, giá tạm tính đã nhập,
+      // dở dang cuối kỳ [số lượng, phần trăm hoàn thành] theo biên bản kiểm kê
+      const NVL45 = 1300 * 6800 + 12 * 285000 + 7.5 * 62000 + 3.6 * 48000;
+      const L = [
+        { lenh: 'LSX-2026-00045', item: 'hqt', min: 1175, nvl: NVL45, over: 0, done: 4880, tam: NVL45 + sum(L45.ops, opCost), dd: null },
+        { lenh: 'LSX-2026-00047', item: 'hbp', min: 444, nvl: 360 * 6800 + 2.52 * 285000 + 1.8 * 62000 + 0.9 * 48000, over: 0, done: 1800, tam: 3321000 + Math.round(sum(SX.L47.ops, opCost) * 0.6), dd: [1200, 57] },
+        { lenh: 'LSX-2026-00048', item: 'hqt', min: 102, nvl: 0, over: 0, done: 0, tam: 0, dd: [3000, 0] },
+        { lenh: 'LSX-2026-00046', item: 'tr', min: 0, nvl: 6120 * 1250 + 3.6 * 285000, over: 0, done: 12000, tam: 6120 * 1250 + 3.6 * 285000, dd: [8000, 0], noOps: 1 },
+        { lenh: 'LSX-2026-00041', item: 'hqt', min: 118, nvl: 110 * 6800 + 1.01 * 285000 + 0.63 * 62000 + 0.34 * 48000, over: 6202, done: 420, tam: 1091230 + 495333, dd: null },
+      ];
+      const MIN = sum(L, (l) => l.min);
+      const unabsorbed = Math.round(SXCF * Math.max(0, 1 - MIN / CAP));
+      const SXC = SXCF + SXCV - unabsorbed;
+      // phân bổ theo giờ công đoạn thực tế; dòng cuối có phút nhận phần lẻ
+      let accNC = 0, accSX = 0;
+      const withMin = L.filter((l) => l.min);
+      L.forEach((l) => {
+        const last = l === withMin[withMin.length - 1];
+        l.nc = l.min ? (last ? NC - accNC : Math.round((NC * l.min) / MIN)) : 0;
+        l.sxc = l.min ? (last ? SXC - accSX : Math.round((SXC * l.min) / MIN)) : 0;
+        accNC += l.nc; accSX += l.sxc;
+        l.dk = 0;
+        // dở dang: NVL của phần dở còn ở kho xưởng (152), nên dở dang cuối kỳ chỉ gồm nhân công và SXC theo sản lượng tương đương
+        const eq = l.dd ? (l.dd[0] * l.dd[1]) / 100 : 0;
+        l.ck = l.dd ? (l.done ? Math.round(((l.nc + l.sxc) * eq) / (l.done + eq)) : l.nc + l.sxc) : 0;
+        l.gt = l.dk + l.nvl - l.over + l.nc + l.sxc - l.ck;
+        l.unit = l.done ? l.gt / l.done : 0;
+        l.tamU = l.done ? l.tam / l.done : 0;
+      });
+      const tot = (f) => sum(L, f);
+
+      function lines(mode) {
+        const miss = mode === 'thieu';
+        const head = `<th>Lệnh sản xuất</th><th class="r">Đầu kỳ</th><th class="r">NVL<span class="tka">${T.nvl}</span></th><th class="r">Nhân công<span class="tka">${T.nc}</span></th><th class="r">SXC<span class="tka">${T.sxc}</span></th><th class="r">Dở dang cuối kỳ</th><th class="r">Giá thành thực tế</th><th class="r">Nhập kho</th><th class="u">ĐVT</th><th class="r">Chênh so với tạm tính</th>`;
+        const ck = (l) => (l.dd ? (miss && l.min ? `<span class="amb b5">Chưa nhập</span>` : money(l.ck)) + `<span class="sub">${qty(l.dd[0])} ${IT[l.item].u}, ${l.dd[1]}&nbsp;%</span>` : '<span class="mut">Không có</span>');
+        const ch = (l) => (l.done ? `<span>${l.unit > l.tamU ? '+' : ''}${money((l.unit - l.tamU) * l.done)}</span><span class="sub">tạm tính ${money(l.tamU)}/${IT[l.item].u}</span>` : '<span class="mut">Chưa nhập</span>');
+        const row = (l, i) => `<tr class="${mode === 'dd' && i === 1 ? 'selrow' : ''}"><td class="nw"><span class="op">${I('chevron-right', 's14')}</span><a class="link">${l.lenh}</a><span class="sub">${IT[l.item].n}${l.noOps ? ', không công đoạn' : ''}</span></td><td class="r">${l.dk ? money(l.dk) : '<span class="mut">0</span>'}</td><td class="r nw">${money(l.nvl - l.over)}${l.over ? `<span class="sub"><span class="red b5">vượt mức</span> ${money(l.over)}</span>` : ''}</td><td class="r nw">${l.nc ? money(l.nc) : '<span class="mut">0</span>'}${l.noOps ? '<span class="sub">không có giờ</span>' : ''}</td><td class="r">${l.sxc ? money(l.sxc) : '<span class="mut">0</span>'}</td><td class="r nw">${ck(l)}</td><td class="r nw"><b>${l.done ? money(l.gt) : '<span class="mut">0</span>'}</b>${l.done ? `<span class="sub">${money(l.unit)}/${IT[l.item].u}</span>` : ''}</td><td class="r">${qty(l.done)}</td><td class="u">${IT[l.item].u}</td><td class="r nw">${ch(l)}</td></tr>`;
+        return `<div class="tw desk"><table class="tbl gt nar"><thead><tr>${head}</tr></thead><tbody>${L.map(row).join('')}
+          <tr class="tot"><td>Cộng</td><td class="r">0</td><td class="r">${money(tot((l) => l.nvl - l.over))}</td><td class="r">${money(tot((l) => l.nc))}</td><td class="r">${money(tot((l) => l.sxc))}</td><td class="r">${money(tot((l) => l.ck))}</td><td class="r">${money(tot((l) => (l.done ? l.gt : 0)))}</td><td></td><td></td><td class="r">${money(tot((l) => (l.done ? (l.unit - l.tamU) * l.done : 0)))}</td></tr></tbody></table></div>
+          <div class="phone pcards">${L.map((l) => `<div class="pcard"><div class="l1"><a class="link">${l.lenh}</a><span class="sp"></span>${I('chevron-right', 's14')}</div><div class="mut t12">${IT[l.item].n}</div>
+            <div class="l2"><span class="mut">Giá thành thực tế</span><b class="num">${money(l.done ? l.gt : 0)}</b></div><div class="l2"><span class="mut">Chênh so với tạm tính</span><span class="nw">${ch(l).split('<span class="sub">')[0]}</span></div>${l.dd ? `<div class="l2"><span class="mut">Dở dang</span><span>${miss && l.min ? '<span class="amb b5">Chưa nhập</span>' : money(l.ck)}</span></div>` : ''}</div>`).join('')}</div>`;
+      }
+
+      // thẻ tính giá thành theo sản phẩm: dòng 1 dở dang đầu kỳ, 2 phát sinh, 3 giá thành, 4 dở dang cuối kỳ (C:651-653)
+      function the() {
+        const ls = L.filter((l) => l.item === 'hqt');
+        const k = (f) => sum(ls, f);
+        const ckNC = k((l) => (l.ck && l.nc + l.sxc ? Math.round((l.ck * l.nc) / (l.nc + l.sxc)) : 0));
+        const ckSX = k((l) => l.ck) - ckNC;
+        const rows = [
+          ['1. Chi phí sản xuất dở dang đầu kỳ', 0, 0, 0],
+          ['2. Chi phí phát sinh trong kỳ', k((l) => l.nvl - l.over), k((l) => l.nc), k((l) => l.sxc)],
+          ['3. Giá thành sản phẩm trong kỳ', k((l) => l.nvl - l.over), k((l) => l.nc) - ckNC, k((l) => l.sxc) - ckSX],
+          ['4. Chi phí sản xuất dở dang cuối kỳ', 0, ckNC, ckSX],
+        ];
+        const qd = k((l) => l.done);
+        return `<div class="seghead shead" style="margin-top:0"><span>Thẻ tính giá thành sản phẩm ${T.the}</span><span class="sp"></span>${seg(['Hộp quà Tết', 'Hộp bánh pía', 'Tờ rơi A5'], 0)}</div>
+          <div class="t13 mut" style="margin:-2px 0 10px">${IT.hqt.n}, tháng 12/2026. Gồm LSX-2026-00041, LSX-2026-00045, LSX-2026-00048. Nhập kho ${qty(qd)} cái.</div>
+          <div class="tw"><table class="tbl nwa"><thead><tr><th>Chỉ tiêu</th><th class="r">Tổng số tiền</th><th class="r">Nguyên liệu, vật liệu</th><th class="r">Nhân công</th><th class="r">Sản xuất chung</th></tr></thead><tbody>
+          ${rows.map((r, i) => `<tr class="${i === 2 ? 'hl' : ''}"><td class="${i === 2 ? 'b6' : ''}">${r[0]}</td><td class="r b6">${money(r[1] + r[2] + r[3])}</td><td class="r">${money(r[1])}</td><td class="r">${money(r[2])}</td><td class="r">${money(r[3])}</td></tr>`).join('')}
+          <tr class="tot"><td>Giá thành một cái</td><td class="r">${money((rows[2][1] + rows[2][2] + rows[2][3]) / qd)}</td><td class="r">${money(rows[2][1] / qd)}</td><td class="r">${money(rows[2][2] / qd)}</td><td class="r">${money(rows[2][3] / qd)}</td></tr></tbody></table></div>
+          <div class="t12 mut" style="margin-top:8px">Dòng 3 = dòng 1 + dòng 2 trừ dòng 4. Dở dang cuối kỳ theo biên bản kiểm kê ngày 31/12/2026.</div>`;
+      }
+      function so() {
+        const r = [
+          ['17/12/2026', 'NTP-2026-00038', 'Nguyên liệu dùng cho LSX-2026-00045', '152', 6200160],
+          ['18/12/2026', 'NTP-2026-00040', 'Nguyên liệu dùng cho LSX-2026-00045', '152', NVL45 - 6200160],
+          ['18/12/2026', 'NTP-2026-00039', 'Nguyên liệu dùng cho LSX-2026-00047', '152', L[1].nvl],
+          ['18/12/2026', 'NTP-2026-00037', 'Nguyên liệu dùng cho LSX-2026-00046', '152', L[3].nvl],
+          ['10/12/2026', 'NTP-2026-00033', 'Nguyên liệu dùng cho LSX-2026-00041', '152', L[4].nvl],
+          ['31/12/2026', 'GT-2026-00012', `Kết chuyển sang 154`, '154', -tot((l) => l.nvl - l.over)],
+          ['31/12/2026', 'GT-2026-00012', 'Phần vượt mức bình thường', '632', -tot((l) => l.over)],
+        ];
+        return `<div class="seghead shead" style="margin-top:0"><span>Sổ chi phí sản xuất, kinh doanh ${T.so}</span><span class="sp"></span>${seg(D ? ['154 NVL', '154 nhân công', '154 SXC'] : ['621', '622', '627', '154'], 0)}</div>
+          <div class="tw"><table class="tbl nwa"><thead><tr><th>Ngày ghi sổ</th><th>Chứng từ</th><th>Diễn giải</th><th>TK đối ứng</th><th class="r">Ghi Nợ</th><th class="r">Ghi Có</th></tr></thead><tbody>
+          ${r.map((x) => `<tr><td class="nw">${x[0]}</td><td class="nw"><a class="link">${x[1]}</a></td><td>${x[2]}</td><td>${x[3]}</td><td class="r">${x[4] > 0 ? money(x[4]) : ''}</td><td class="r">${x[4] < 0 ? money(-x[4]) : ''}</td></tr>`).join('')}
+          <tr class="tot"><td>Cộng phát sinh</td><td></td><td></td><td></td><td class="r">${money(tot((l) => l.nvl))}</td><td class="r">${money(tot((l) => l.nvl))}</td></tr></tbody></table></div>`;
+      }
+      function but(dinhKy) {
+        const gt = tot((l) => (l.done ? l.gt : 0)), tam = tot((l) => l.tam), ck = tot((l) => l.ck);
+        const r = dinhKy
+          ? [['Nợ 631', 'Có 154', 'Dở dang đầu kỳ', 0], ['Nợ 631', 'Có 611', 'Nguyên liệu dùng trong kỳ', tot((l) => l.nvl)], ['Nợ 631', 'Có 154', 'Nhân công và SXC trong kỳ', tot((l) => l.nc + l.sxc)], ['Nợ 154', 'Có 631', 'Dở dang cuối kỳ', ck], ['Nợ 632', 'Có 631', 'Giá thành sản phẩm hoàn thành', gt + tot((l) => l.over)]]
+          : D
+            ? [['Nợ 632', 'Có 154', 'Nguyên liệu vượt mức bình thường', tot((l) => l.over)], ['Nợ 632', 'Có 154', 'SXC cố định không phân bổ (công suất thấp)', unabsorbed], ['Nợ 155', 'Có 154', 'Chênh giá thành thực tế và giá tạm tính đã nhập', gt - tam]]
+            : [['Nợ 154', 'Có 621', 'Nguyên liệu trong mức bình thường', tot((l) => l.nvl - l.over)], ['Nợ 632', 'Có 621', 'Nguyên liệu vượt mức bình thường', tot((l) => l.over)], ['Nợ 154', 'Có 622', 'Nhân công', NC], ['Nợ 154', 'Có 627', 'SXC phân bổ', SXC], ['Nợ 632', 'Có 627', 'SXC cố định không phân bổ (công suất thấp)', unabsorbed], ['Nợ 155', 'Có 154', 'Chênh giá thành thực tế và giá tạm tính đã nhập', gt - tam]];
+        return `${dinhKy ? `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb">Kiểm kê định kỳ (TT133 Điều 61): trong kỳ không có bút toán kho, cuối kỳ qua TK 631.</div></div>` : ''}<div class="tw"><table class="tbl nwa"><thead><tr><th>Nợ</th><th>Có</th><th>Diễn giải</th><th class="r">Số tiền</th></tr></thead><tbody>${r.map((x) => `<tr><td class="nw">${x[0]}</td><td class="nw">${x[1]}</td><td>${x[2]}</td><td class="r">${money(x[3])}</td></tr>`).join('')}</tbody></table></div>`;
+      }
+
+      // Dải số trên bảng: thân một cột để bảng 13 cột có đủ chỗ (record-layout 27: cột phải chỉ còn nhóm Người thì bỏ cột phải).
+      function strip(state) {
+        const gt = tot((l) => (l.done ? l.gt : 0)), adj = tot((l) => (l.done ? l.gt - l.tam : 0));
+        const k = (t, v, s) => `<div class="kpi"><div class="k">${t}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+        return `<div class="kpis" style="margin:0 0 14px">${[
+          k('Chi phí kỳ đọc từ sổ', money(NC + SXCF + SXCV), `Nhân công ${money(NC)} (${D ? '154' : '622'}), SXC ${money(SXCF + SXCV)} (${D ? '154' : '627'}), trong đó cố định ${money(SXCF)}`),
+          k('Công suất', `${n(MIN / 60, 2)} giờ`, `<div class="bar part" style="margin:2px 0 4px"><i style="width:${(MIN / CAP) * 100}%"></i></div>Trên 40 giờ bình thường. SXC cố định không phân bổ ${money(unabsorbed)} vào 632`),
+          state === 'nhap' ? k('Giá tạm tính đã nhập', money(tot((l) => l.tam)), '5 phiếu nhập thành phẩm trong kỳ') : k('Giá thành thực tế', money(gt), `Giá tạm tính đã nhập ${money(tot((l) => l.tam))}`),
+          state === 'nhap' ? k('Lệnh còn dở', '3 lệnh', 'Cần số dở dang theo biên bản kiểm kê') : k('Điều chỉnh vào thành phẩm', `+${money(adj)}`, `Dở dang cuối kỳ ${money(tot((l) => l.ck))}`),
+        ].join('')}</div>`;
+      }
+      function doc(state) {
+        const posted = state === 'ghi-so';
+        const st = state === 'nhap' ? ['draft', 'Nháp'] : posted ? ['ok', 'Đã ghi sổ'] : ['appr', 'Đã chạy'];
+        const tab = state === 'the' ? 'the' : state === 'so' ? 'so' : posted || state === 'dinh-ky' ? 'bt' : 'l';
+        const acts = state === 'nhap' ? `${more}<button class="btn pri">${I('play', 's14')}Chạy giá thành</button>` : posted ? `${nav()}${more}<button class="btn out not-ph">${I('printer', 's14')}In thẻ ${T.the}</button>` : `${more}<button class="btn out not-ph">${I('refresh-cw', 's14')}Chạy lại</button><button class="btn pri">${I('send', 's14')}Ghi sổ</button>`;
+        const notes = {
+          nhap: `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb"><span class="nt">Kỳ có 5 lệnh phát sinh chi phí,</span> 5 phiếu nhập thành phẩm với giá tạm tính ${money(tot((l) => l.tam))} đ. Ba lệnh còn dở cuối kỳ: nhập số dở dang theo biên bản kiểm kê trước khi chạy.</div></div>`,
+          thieu: `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><span class="nt">2 lệnh còn dở chưa có số dở dang cuối kỳ:</span> LSX-2026-00047 (1.200 cái chưa dán) và LSX-2026-00048 (đang in). Chưa nhập thì dở dang tính bằng 0 và cả chi phí của chúng vào thành phẩm. Bấm dòng để nhập theo biên bản kiểm kê.</div></div>`,
+          'ghi-so': `<div class="note info" style="margin-bottom:12px">${I('lock')}<div class="nb">Ghi sổ 31/12/2026 17:20, Ngô Thanh Bình. Phần điều chỉnh vào thành phẩm chia theo số còn tồn và số đã bán.</div></div>`,
+        };
+        const left = state === 'nhap' ? notes.nhap + `<div class="empty" style="margin-top:0"><div class="ic">${I('calculator', 's24')}</div><div class="t">Chưa chạy</div><div class="s">Chạy giá thành đọc chi phí kỳ trên ${D ? '154' : '621, 622, 627'}, phân bổ cho từng lệnh theo giờ công đoạn, trừ dở dang cuối kỳ.</div></div>`
+          : tab === 'the' ? the() : tab === 'so' ? so() : tab === 'bt' ? (notes[state] || '') + (state === 'dinh-ky' && !D ? `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><span class="nt">TT99 không có TK 631 và 611.</span> Công ty kiểm kê định kỳ theo TT99 chạy giá thành như kê khai thường xuyên (điều phối 19/12, điểm 2; luật cần xác minh).</div></div>` : '') + but(state === 'dinh-ky' && D) : (notes[state] || '') + lines(state);
+        return drawer({
+          head: { tile: 'v', icon: 'calculator', kind: 'Giá thành kỳ', code: 'GT-2026-00012', chips: chip(...st), logs: posted ? 4 : 2, acts },
+          above: state === 'nhap' ? `<div class="band b4">${date('Từ ngày', '01/12/2026', { req: 1 })}${date('Đến ngày', '31/12/2026', { req: 1 })}${fl('Nơi sản xuất', 'Xưởng in', { sel: 1 })}${fl('Phương pháp kho', D && state === 'dinh-ky' ? 'Kiểm kê định kỳ' : 'Kê khai thường xuyên', { cls: 'lock' })}</div>`
+            : facts([['Kỳ', '01/12/2026 đến 31/12/2026'], ['Nơi sản xuất', 'Xưởng in'], ['Chế độ', D ? 'TT133' : 'TT99'], ...(state === 'dinh-ky' ? [['Kho', 'Kiểm kê định kỳ']] : [])]),
+          tabs: [['l', 'Theo lệnh', 5], ['the', `Thẻ giá thành ${T.the}`, 3], ['so', `Sổ chi phí ${T.so}`], ...(posted || state === 'dinh-ky' ? [['bt', 'Bút toán', state === 'dinh-ky' ? 5 : D ? 3 : 6]] : [])],
+          on: tab, left: (state === 'nhap' || tab === 'l' ? strip(state) : '') + left + `<div class="foot-people">${pr('Người lập', 'Ngô Thanh Bình')}${pr('Được giao', '<span class="dash">Giao cho…</span>')}</div>`, props: '',
+          bar: state === 'nhap' ? `<span class="mut cnt">Kỳ tháng 12/2026</span><span class="sp not-ph"></span><button class="btn sec grow">Lưu nháp <span class="kbd">Ctrl S</span></button>` : '',
+        });
+      }
+      // hộp nổi nhập dở dang của một dòng
+      function dd() {
+        const st = [['In offset', 120, 1], ['Cán màng', 80, 1], ['Bế', 100, 1], ['Dán hộp', 225, 0]];
+        const tot2 = sum(st, (s) => s[1]), done = sum(st, (s) => (s[2] ? s[1] : 0));
+        return doc('thieu') + `<div class="scrim2"></div><div class="dlg" role="dialog"><div class="dh"><div style="flex:1"><div class="t12 mut">Dòng 2 của 5</div><div class="t16 b6">LSX-2026-00047 Hộp bánh pía 12x12x5 cm</div></div><button class="ib bd">${I('chevron-up', 's14')}</button><button class="ib bd">${I('chevron-down', 's14')}</button><button class="ib">${I('x')}</button></div>
+          <div class="db"><div class="g2"><div class="bq" style="grid-template-columns:minmax(0,1fr) 3rem"><div><label>Số lượng dở dang</label><div class="in r focus" style="height:32px;font-size:13px;font-weight:500">1.200</div></div><div class="uc" style="height:32px">cái</div></div>${fl('Biên bản kiểm kê', 'BBKK-2026-12-01', { hint: 'Ngày 31/12/2026' })}</div>
+            <div><div class="shead" style="margin-top:0">Đã qua công đoạn <span class="n">theo thời gian định mức</span></div>
+            <div class="tw"><table class="tbl"><thead><tr><th>Công đoạn</th><th class="r">Phút định mức</th><th>Đã qua</th></tr></thead><tbody>${st.map((s) => `<tr><td>${s[0]}</td><td class="r">${s[1]}</td><td>${M.tick(s[2])}</td></tr>`).join('')}<tr class="tot"><td>Mức hoàn thành</td><td class="r">${done} trên ${tot2}</td><td>${Math.round((done / tot2) * 100)}&nbsp;%</td></tr></tbody></table></div></div>
+            <div class="formula"><span>Quy ra thành phẩm tương đương</span><span>1.200 x 57&nbsp;% = 684 cái</span><span>Nhân công và SXC của lệnh</span><span>${money(L[1].nc + L[1].sxc)}</span><span class="t">Dở dang cuối kỳ, phần 684 trên 2.484 cái</span><span class="t">${money(L[1].ck)}</span></div>
+            <div class="mut">Nguyên liệu của 1.200 cái dở còn ghi ở Kho xưởng in (152) nên không vào dở dang 154.</div></div>
+          <div class="df"><span class="sp"></span><button class="btn pri">Xong <span class="kbd">Enter</span></button></div></div>`;
+      }
+      const S = { nhap: () => doc('nhap'), 'da-chay': () => doc('da-chay'), thieu: () => doc('thieu'), dd, 'ghi-so': () => doc('ghi-so'), the: () => doc('the'), so: () => doc('so'), 'dinh-ky': () => doc('dinh-ky') };
+      const off = `<div class="empty">${I('eye-off', 's24')}<div class="t">Giá thành kỳ chỉ có khi bật Kế toán</div></div>`;
+      page({
+        states: [['nhap', 'Nháp'], ['da-chay', 'Đã chạy'], ['thieu', 'Thiếu dở dang (cảnh báo)'], ['dd', 'Nhập dở dang'], ['ghi-so', 'Đã ghi sổ'], ['the', 'Thẻ giá thành'], ['so', 'Sổ chi phí'], ['dinh-ky', 'Kiểm kê định kỳ (TT133)']],
+        render: (s) => (KT ? SX.shell({ active: 'gia-thanh', crumb: ['Sản xuất', 'Giá thành kỳ'], body: `${M.listHead({ tile: 'v', icon: 'calculator', title: 'Giá thành kỳ', btn: 'Tạo kỳ' })}`, overlay: S[s](), who: 'NB' }) : SX.shell({ active: 'lenh', crumb: ['Sản xuất'], body: off })),
+      });
+    </script>
+  </body>
+</html>

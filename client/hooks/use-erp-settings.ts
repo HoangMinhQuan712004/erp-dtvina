@@ -6,7 +6,12 @@ import { useEffect, useState } from 'react';
  * half a minute. A form reads them for what ERPNext reads them for: the group a new customer starts in, whether a customer's code is
  * its name, the digits of an amount.
  */
-export type SettingGroup = 'system' | 'selling' | 'buying' | 'stock';
+export type SettingGroup =
+  | 'system'
+  | 'selling'
+  | 'buying'
+  | 'stock'
+  | 'manufacturing';
 export type SettingsValues = Readonly<
   Record<string, string | number | boolean | null>
 >;
@@ -58,17 +63,57 @@ export function useErpSettings(group: SettingGroup): SettingsValues | undefined 
 
 /**
  * Whether a catalog shows no code: it is named by its name, so the code is that name (docs/design/catalogs.md, "Đặt tên"). `hideCode`
- * of the config says so for the catalogs ERPNext names by a field; a customer or a supplier is named by its name while Selling or
- * Buying Settings says so. An item shows its code (typed, or numbered).
+ * of the config says so for the catalogs ERPNext names by a field; a customer, a supplier and an item take their code from the
+ * numbering page (owner, 2026-12-18) and show it.
  */
-export function useHideCode(config: {
+export function hidesCode(config: {
   readonly key: string;
   readonly hideCode?: boolean;
 }): boolean {
-  const selling = useErpSettings(config.key === 'customer' ? 'selling' : 'system');
-  const buying = useErpSettings(config.key === 'supplier' ? 'buying' : 'system');
-  if (config.hideCode) return true;
-  if (config.key === 'customer') return selling?.custMasterName !== 'series';
-  if (config.key === 'supplier') return buying?.suppMasterName !== 'series';
-  return false;
+  return Boolean(config.hideCode);
+}
+
+const MANUAL_TTL = 30_000;
+const manualCache = new Map<string, { at: number; promise: Promise<boolean> }>();
+
+/** Forget what was read of "Cho nhập tay" (the numbering page changed it). */
+export function forgetManualNumber(): void {
+  manualCache.clear();
+}
+
+/**
+ * Whether a new record of the type may take a code typed by hand: the "Cho nhập tay" switch of the numbering page
+ * (`GET /api/documents/:type/numbering`), `undefined` until it is read or while `active` is false.
+ */
+export function useManualNumber(
+  typeKey: string,
+  active: boolean,
+): boolean | undefined {
+  const api = useApiClient();
+  const [value, setValue] = useState<{ key: string; manual: boolean }>();
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    let held = manualCache.get(typeKey);
+    if (!held || Date.now() - held.at >= MANUAL_TTL) {
+      const promise = api
+        .request<{ data: { manualNumber: boolean } }>({
+          path: `documents/${encodeURIComponent(typeKey)}/numbering`,
+        })
+        .then(({ data }) => data.manualNumber)
+        .catch(() => {
+          manualCache.delete(typeKey);
+          return false;
+        });
+      held = { at: Date.now(), promise };
+      manualCache.set(typeKey, held);
+    }
+    void held.promise.then((manual) => {
+      if (live) setValue({ key: typeKey, manual });
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, typeKey, active]);
+  return active && value?.key === typeKey ? value.manual : undefined;
 }

@@ -13,6 +13,12 @@ pure, `service.ts` the `NumberingService` behind `numberingServiceToken`) and `s
 - A document table has `number` and `numberingSeriesId`; a catalog table has `code` with a **unique index**
   (`c.unique(['code'], { name: 'uq_<table>_code' })`), which also serves the `code` filter. The registry's unique
   `(type, number)` guards documents. Never drop these: they are the last guard against a repeated number.
+- **One numbering for the whole application** (owner 2026-12-18 "Đánh số chứng từ là cái mã cho cả module", repeated
+  2026-12-19 on K57b). Every number or code a person reads (documents, catalog codes, lot numbers, serial numbers and
+  anything a later module adds) comes from the patterns of the numbering page. No module keeps its own series field
+  (ERPNext's `naming_series`, `batch_number_series`, `serial_no_series` and the like are not offered), its own pattern
+  syntax or its own counter, on an item, in a module's settings or anywhere else. A screen that previews "the next
+  number" reads it from the numbering service.
 - Numbers are issued only by `DocumentService.create`. Anything else that creates records of a type (import, copy) goes
   through it; never write `number` or `code` yourself. A number never changes after it is issued.
 
@@ -74,7 +80,7 @@ the last issued number). The pattern dialog sends the key from `useSubmission`. 
 
 ## Records named by their own field (danhmuc, 2026-11-30)
 
-A catalog whose ERPNext doctype is named by a field (`autoname: field:…`) has no series: its definition carries `naming` (`server/documents/naming.ts`) instead of `numbering`, and `code` equals the name (`number - name` for accounts and cost centres). Customer, supplier and item follow Selling, Buying and Stock Settings (`cust_master_name`, `supp_master_name`, `item_naming_by`); only on `series` do they take a number from the series. Item Code (the default) means the code is typed and required. A taken name is refused with `NAME_TAKEN`; a customer repeating a name takes `name - N`. Never issue a number for a record `naming.key` names.
+A catalog whose ERPNext doctype is named by a field (`autoname: field:…`) has no series: its definition carries `naming` (`server/documents/naming.ts`) instead of `numbering`, and `code` equals the name (`number - name` for accounts and cost centres). Customer, supplier and item have no `naming`: the numbering page sets their code like every other numbered type (owner, 2026-12-18: "Đánh số chứng từ là cái mã cho cả module"). ERPNext's `cust_master_name`, `supp_master_name` and `item_naming_by` are not offered (their columns stay unused in the settings tables). While the type's "Cho nhập tay" is on the create form shows the code box, optional, and an empty box takes the series; off, the form has no code box and a typed code is refused `MANUAL_NUMBER_DISABLED`. The form reads the switch from `GET /documents/:type/numbering` (`useManualNumber`, forgotten when the numbering page changes it). A taken name is refused with `NAME_TAKEN`. Never issue a number for a record `naming.key` names, and never list such a catalog on the numbering page (`numbered` in `server/routes/numbering.ts`): a pattern for it would change nothing.
 
 ## Làm lại trang Đánh số (2026-12-12, docs/design/lam-lai-5-module.md)
 

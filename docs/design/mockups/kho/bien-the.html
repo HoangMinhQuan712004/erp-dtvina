@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Biến thể mặt hàng</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+    <style>
+      .mx td, .mx th { vertical-align: top; }
+      .mx td.c { min-width: 9.5rem; }
+      .mx .code { font-weight: 600; font-size: 13px; }
+      .mx .miss { color: var(--mut); font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+      .vchips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .vchip { border: 1px solid var(--b); border-radius: 8px; padding: 4px 10px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+      .vchip.on { border-color: var(--pri); background: color-mix(in srgb, var(--pri) 8%, transparent); color: var(--pri); font-weight: 500; }
+      .vchip .tick { width: 14px; height: 14px; }
+      .agrp { margin-bottom: 14px; }
+      .agrp .al { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; gap: 8px; }
+      .codes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      .codes span { font-size: 12px; border-radius: 6px; padding: 2px 8px; background: var(--th); }
+      .codes span.new { background: color-mix(in srgb, var(--pri) 10%, transparent); color: var(--pri); font-weight: 600; }
+      .tree td.t0 { font-weight: 600; background: var(--th); }
+      .tree td.t1 { padding-left: 28px; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Phần 6: biến thể mặt hàng (k5-k6 mục 7). Chỉ "theo thuộc tính" (câu chốt 5). Mặt hàng mẫu không có tồn, không lên chứng từ.
+      // Công tắc itemVariants, mặc định tắt. Hôm nay 18/12/2026.
+      const { listBg, drawer, fact, field, pg, pr, sw, saveBar, draftBar, dialog, tick, chip, money, qty, I } = K57;
+      const { shell, page } = K;
+
+      const W = [250, 500, 1000];
+      const G = [['NH', 'Nguyên hạt'], ['PH', 'Xay pha phin'], ['ES', 'Xay espresso']];
+      // tồn theo biến thể; null = chưa tạo
+      const STOCK = { '250-NH': 40, '250-PH': 36, '500-NH': 28, '500-PH': 12, '500-ES': 20, '1000-NH': 8 };
+      const OUT30 = { '250-NH': 30, '250-PH': 42, '500-NH': 18, '500-PH': 64, '500-ES': 15, '1000-NH': 4 };
+      const PRICE = { 250: 68000, 500: 129000, 1000: 245000 };
+
+      function matrix() {
+        const head = `<tr><th>Trọng lượng gói</th>${G.map((g) => `<th>${g[1]} <span class="mut">${g[0]}</span></th>`).join('')}</tr>`;
+        const rows = W.map((w) => `<tr><td class="b6">${w} g</td>${G.map(([a]) => {
+          const k = `${w}-${a}`;
+          return STOCK[k] != null
+            ? `<td class="c"><a class="link code">CF-MOC-${k}</a><div class="t12">${STOCK[k]} gói</div><div class="t12 mut">Xuất 30 ngày: ${OUT30[k]}</div></td>`
+            : `<td class="c"><div class="miss"><span>Chưa tạo</span><a class="link t12">${I('plus', 's12')} Tạo CF-MOC-${k}</a></div></td>`;
+        }).join('')}</tr>`).join('');
+        return `<div class="tw desk"><table class="tbl mx">${head}${rows}</table></div>
+          <div class="phone pcards">${W.map((w) => G.map(([a, n]) => { const k = `${w}-${a}`; return STOCK[k] != null
+            ? `<div class="pcard"><div class="l1"><b style="flex:1">CF-MOC-${k}</b><b>${STOCK[k]} gói</b></div><div class="l2"><span class="mut">${w} g, ${n}</span><span class="mut">Xuất 30 ngày: ${OUT30[k]}</span></div></div>`
+            : `<div class="pcard"><div class="l1"><span class="mut" style="flex:1">${w} g, ${n}</span><a class="link t13">Tạo</a></div></div>`; }).join('')).join('')}</div>`;
+      }
+
+      // ---------- Mặt hàng mẫu ----------
+      function template(s) {
+        const head = { tile: 'g', icon: 'package', kind: 'Mặt hàng mẫu', code: 'Cà phê rang xay Mộc', chips: chip('ok', 'Đang dùng'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('git-branch', 's14')}Tạo biến thể</button>` };
+        const facts = fact('Nhóm hàng', 'Hàng hoá') + fact('Đơn vị tính', 'gói') + fact('Biến thể', '6 trên 9 tổ hợp') + fact('Tồn các biến thể', '144 gói');
+        const sug = `<div class="sug" style="margin-top:12px">${I('lightbulb')}<div class="nb"><span class="nt">CF-MOC-500-PH còn 12 gói, 30 ngày qua xuất 64 gói:</span> khoảng 6 ngày nữa hết, là biến thể bán chạy nhất của mẫu này. <div class="acts"><button class="btn sec sm">Lập yêu cầu mua hàng</button></div></div></div>`;
+        const left = `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb">Mặt hàng mẫu không có tồn và không chọn được trên chứng từ. Nhập, xuất, kiểm kê theo từng biến thể.</div></div>
+          <div class="shead" style="margin-top:0">Biến thể theo thuộc tính <span class="n">6</span><span class="sp"></span><a class="link t13">Báo cáo chi tiết biến thể ${I('chevron-right', 's14')}</a></div>${matrix()}${sug}`;
+        const props = pg('Biến thể', pr('Có biến thể', sw(true, true)) + '<div class="pnote" style="margin-top:-4px">Đã có biến thể nên không tắt được.</div>' + pr('Biến thể theo', 'Thuộc tính') +
+            `<div class="pr stack"><span>Thuộc tính</span><div class="t13"><b>Trọng lượng gói</b>, số từ 250 đến 1000, bước 250</div><div class="t13"><b>Kiểu xay</b>, 3 giá trị</div></div>`) +
+          pg('Mã', pr('Mã mẫu', 'CF-MOC') + '<div class="pnote">Mã biến thể = mã mẫu, rồi viết tắt từng giá trị. Ví dụ CF-MOC-500-PH.</div>') + pg('Người', pr('Người tạo', 'Trần Thu Hà'));
+        let overlay = '';
+        if (s === 'mau-menu') overlay = '';
+        return drawer({ head, purpose: 'CF-MOC, cà phê rang xay đóng gói, bán theo trọng lượng và kiểu xay', facts,
+          tabsList: [['tt', 'Thông tin'], ['bt', 'Biến thể', 6], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 2], ['log', 'Nhật ký', 7]], tabOn: 'bt', left, props });
+      }
+
+      // ---------- Tạo nhiều biến thể ----------
+      function bulk(s) {
+        const over = s === 'tao-qua';
+        const wv = over ? Array.from({ length: 12 }, (_, i) => 250 + i * 250) : W.concat([750]);
+        const wOn = over ? wv : [250, 500, 1000];
+        const body = `<div class="t13 mut" style="margin-bottom:12px">Chọn các giá trị cần; máy tạo mọi tổ hợp còn thiếu. Tổ hợp đã có thì bỏ qua.</div>
+          <div class="agrp"><div class="al">Trọng lượng gói <span class="mut" style="font-weight:400">số, bước 250</span></div><div class="vchips">${wv.map((w) => `<span class="vchip ${wOn.includes(w) ? 'on' : ''}">${tick(wOn.includes(w))}${w} g</span>`).join('')}</div></div>
+          <div class="agrp"><div class="al">Kiểu xay</div><div class="vchips">${G.map(([a, n]) => `<span class="vchip on">${tick(true)}${n} <span class="mut">${a}</span></span>`).concat(over ? [`<span class="vchip on">${tick(true)}Xay pha máy lạnh <span class="mut">CB</span></span>`, `<span class="vchip on">${tick(true)}Xay thô <span class="mut">TH</span></span>`] : []).join('')}</div></div>
+          ${over ? `<div class="agrp"><div class="al">Màu túi</div><div class="vchips">${['Nâu', 'Đen', 'Trắng', 'Kem', 'Xanh rêu', 'Đỏ đô', 'Vàng', 'Cam', 'Xám', 'Hồng'].map((m) => `<span class="vchip on">${tick(true)}${m}</span>`).join('')}</div></div>` : `<div class="agrp"><div class="al">Thêm thuộc tính khác</div><div class="t13 mut">Mẫu chỉ có hai thuộc tính trên. Thêm thuộc tính ở cột phải của mẫu.</div></div>`}
+          ${over
+            ? `<div class="note err">${I('circle-alert')}<div class="nb"><span class="nt">12 x 5 x 10 = 600 tổ hợp, quá 500 mặt hàng một lần.</span> Bỏ bớt giá trị rồi tạo làm nhiều đợt, ví dụ mỗi lần một màu túi.</div></div>`
+            : `<div class="sumline t13"><b>Sẽ tạo 3 biến thể mới</b>, 6 tổ hợp đã có được bỏ qua.</div>
+               <div class="codes">${W.map((w) => G.map(([a]) => { const k = `${w}-${a}`; return `<span class="${STOCK[k] == null ? 'new' : ''}">CF-MOC-${k}</span>`; }).join('')).join('')}</div>
+               <div class="pnote" style="margin-top:10px">Biến thể mới chép từ mẫu: nhóm hàng, đơn vị tính, cách tính giá, tài khoản. Không chép mã vạch, giá vốn và tồn đầu kỳ.</div>`}`;
+        const foot = `<button class="btn gh">Huỷ</button><button class="btn pri" ${over ? 'disabled style="opacity:.5"' : ''}>${over ? 'Tạo biến thể' : 'Tạo 3 biến thể'}</button>`;
+        return dialog({ eyebrow: over ? 'Cà phê rang xay Mộc, sau khi thêm Màu túi và nới Trọng lượng gói tới 3000 g' : 'Cà phê rang xay Mộc', title: 'Tạo nhiều biến thể', body, foot, width: '40rem' });
+      }
+
+      // ---------- Tạo một biến thể: trùng ----------
+      function single() {
+        const body = `${field('Trọng lượng gói', '<div class="in sel"><span class="v">500 g</span></div>', { req: true })}
+          ${field('Kiểu xay', '<div class="in sel"><span class="v">Xay pha phin</span></div>', { req: true })}
+          <div class="note warn" style="margin-top:12px">${I('triangle-alert')}<div class="nb"><span class="nt">Đã có biến thể CF-MOC-500-PH với đúng hai giá trị này.</span> Còn 12 gói.</div><button class="btn sec sm">Mở CF-MOC-500-PH</button></div>`;
+        return dialog({ eyebrow: 'Cà phê rang xay Mộc', title: 'Tạo một biến thể', body: `<div style="display:grid;gap:12px">${body}</div>`, foot: `<button class="btn gh">Huỷ</button><button class="btn pri" disabled style="opacity:.5">Tạo biến thể</button>`, width: '32rem' });
+      }
+
+      // ---------- Một biến thể ----------
+      function variant() {
+        const head = { tile: 'g', icon: 'package', kind: 'Mặt hàng', code: 'Cà phê rang xay Mộc 500g, xay pha phin', chips: chip('ok', 'Đang dùng'), acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn out hide-n">${I('book-open', 's14')}Xem sổ kho</button>` };
+        const facts = fact('Biến thể của', '<a class="link">Cà phê rang xay Mộc</a>') + fact('Tồn', '12 gói') + fact('Xuất 30 ngày', '64 gói');
+        const sib = `<div class="shead">Biến thể cùng mẫu <span class="n">6</span></div><div class="vchips">${W.map((w) => G.map(([a]) => { const k = `${w}-${a}`; return STOCK[k] == null ? '' : `<span class="vchip ${k === '500-PH' ? 'on' : ''}">CF-MOC-${k}<span class="mut">${STOCK[k]}</span></span>`; }).join('')).join('')}</div>`;
+        const stock = `<div class="shead" style="margin-top:0">Tồn theo kho <span class="n">2</span></div><div class="tw"><table class="tbl"><thead><tr><th>Kho</th><th class="r">Tồn</th><th class="r">Giá trị</th></tr></thead><tbody>
+          <tr><td>Kho tổng Thủ Đức</td><td class="r">8 gói</td><td class="r">${money(8 * 129000)}</td></tr><tr><td>Cửa hàng Lê Lợi</td><td class="r">4 gói</td><td class="r">${money(4 * 129000)}</td></tr></tbody></table></div>`;
+        const props = pg('Thuộc tính', pr('Trọng lượng gói', `<span class="swv">${I('lock', 's14')}500 g</span>`) + pr('Kiểu xay', `<span class="swv">${I('lock', 's14')}Xay pha phin</span>`) + '<div class="pnote">Đã có chứng từ kho nên không đổi thuộc tính được.</div>') +
+          pg('Từ mẫu', pr('Nhóm hàng', 'Hàng hoá') + pr('Đơn vị tính', 'gói') + pr('Cách tính giá', 'Bình quân cuối kỳ') + '<div class="pnote">Sửa ở mẫu thì các biến thể đổi theo.</div>');
+        return drawer({ head, purpose: 'CF-MOC-500-PH', facts, tabsList: [['tt', 'Thông tin'], ['tk', 'Tồn kho', 2], ['sk', 'Sổ kho', 31], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 2]], tabOn: 'tk', left: stock + sib, props });
+      }
+
+      // ---------- Thuộc tính ----------
+      function attribute(s) {
+        const err = s === 'tt-loi';
+        const V = [['Nguyên hạt', 'NH'], ['Xay pha phin', 'PH'], ['Xay espresso', 'ES'], ...(err ? [['Xay pha máy', 'PH']] : [])];
+        const head = { tile: 'v', icon: 'tags', kind: 'Thuộc tính mặt hàng', code: 'Kiểu xay', chips: chip('ok', 'Đang dùng'), acts: `<button class="ib bd">${I('ellipsis')}</button>` };
+        const tbl = `<div class="tw"><table class="tbl"><thead><tr><th class="no">#</th><th>Giá trị</th><th>Viết tắt</th><th class="r">Biến thể dùng</th><th class="bin"></th></tr></thead><tbody>
+          ${V.map((v, i) => `<tr class="${err && i === 3 ? 'selrow' : ''}"><td class="no">${i + 1}</td><td><div class="in">${v[0]}</div></td><td style="width:120px"><div class="in ${err && i === 3 ? 'err' : ''}">${v[1]}</div>${err && i === 3 ? '<span class="sub red">Trùng với dòng 2</span>' : ''}</td><td class="r">${[3, 2, 1, 0][i]}</td><td class="bin">${i < 3 ? '' : I('trash-2', 's14')}</td></tr>`).join('')}</tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm giá trị</button><span class="t12 mut">Viết tắt đi vào mã biến thể, không trùng nhau. Giá trị đã có biến thể dùng thì không xoá được.</span></div></div>`;
+        const left = (err ? `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa lưu được: viết tắt PH dùng hai lần.</span></div></div>` : '') + `<div class="shead" style="margin-top:0">Giá trị <span class="n">${V.length}</span></div>` + tbl;
+        const props = pg('Kiểu giá trị', pr('Giá trị số', sw(false, true)) + '<div class="pnote" style="margin-top:-4px">Đã dùng ở mẫu nên không đổi được.</div>') + pg('Dùng ở', pr('Mặt hàng mẫu', '<a class="link">Cà phê rang xay Mộc</a>') + pr('Biến thể', '6'));
+        return drawer({ head, facts: fact('Giá trị', V.length) + fact('Dùng ở', '1 mẫu, 6 biến thể'), tabsList: [['tt', 'Thông tin'], ['log', 'Nhật ký', 3]], tabOn: 'tt', left, props, bar: err ? saveBar('Đã đổi 1 dòng') : '' });
+      }
+
+      // ---------- Chọn mặt hàng trên phiếu ----------
+      function pick() {
+        const opts = `<div class="o off"><span class="ck"></span><span style="flex:1"><b>Cà phê rang xay Mộc</b><span class="s">Mặt hàng mẫu, chọn một biến thể bên dưới</span></span></div>
+          ${W.map((w) => G.map(([a, n]) => { const k = `${w}-${a}`; return STOCK[k] == null ? '' : `<div class="o" style="padding-left:28px"><span class="ck"></span><span style="flex:1">CF-MOC-${k}<span class="s">${w} g, ${n}</span></span><span class="mut t12">${STOCK[k]} gói</span></div>`; }).join('')).join('')}`;
+        const row = `<tr class="selrow"><td class="no">1</td><td class="rel" style="width:340px"><div class="in focus">Mộc</div><div class="menu" style="min-width:24rem;right:auto">${opts}<div class="ft">Số bên phải là tồn ở mọi kho. Gõ thêm 500 hoặc phin để lọc biến thể.</div></div></td><td></td><td></td><td class="bin"></td></tr>`;
+        const left = `<div class="shead" style="margin-top:0">Dòng hàng <span class="n">1</span></div><div class="tw desk" style="overflow:visible"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Số lượng</th><th>Đơn vị</th><th class="bin"></th></tr></thead><tbody>${row}</tbody></table></div>
+          <div class="phone"><div class="in focus">Mộc</div><div class="pick" style="margin-top:8px">${opts.replace(/class="o/g, 'class="o pcard').replace(/padding-left:28px/g, '')}</div></div>`;
+        const head = { tile: 'a', icon: 'arrow-up-from-line', kind: 'Phiếu kho', code: 'PXK-2026-00048', chips: chip('draft', 'Nháp'), acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>` };
+        const band = field('Loại phiếu', '<div class="in sel">Xuất dùng nội bộ</div>', { req: true }) + field('Kho xuất', '<div class="in sel">Cửa hàng Lê Lợi</div>', { req: true }) + field('Ngày hạch toán', '<div class="in sel">18/12/2026</div>', { req: true });
+        return drawer({ head, band, tabsList: [['l', 'Dòng hàng', 1], ['sk', 'Sổ kho', 0], ['f', 'Tệp đính kèm', 0], ['log', 'Nhật ký', 0]], tabOn: 'l', left, bar: draftBar('1 dòng hàng') });
+      }
+
+      // ---------- Báo cáo chi tiết biến thể ----------
+      function report() {
+        const rows = W.map((w) => G.map(([a, n]) => { const k = `${w}-${a}`; return STOCK[k] == null ? '' : `<tr><td class="t1 b5 nw">CF-MOC-${k}</td><td>${w} g</td><td>${n}</td><td class="r">${STOCK[k]}</td><td class="r">${OUT30[k]}</td><td class="r">${Math.round(STOCK[k] / (OUT30[k] / 30))} ngày</td><td class="r">${money(PRICE[w])}</td></tr>`; }).join('')).join('');
+        return `<div class="ph"><div class="tile t">${I('git-branch')}</div><h1>Báo cáo chi tiết biến thể</h1><div style="flex:1"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>
+          <div class="rbar2"><div class="fl w"><label>Mặt hàng mẫu</label><div class="in sel"><span class="v">Cà phê rang xay Mộc</span></div></div><div class="fl"><label>Kho</label><div class="in sel"><span class="v mut">Mọi kho</span></div></div></div>
+          <div class="tw desk-l"><table class="tbl tree"><thead><tr><th>Mặt hàng</th><th>Trọng lượng gói</th><th>Kiểu xay</th><th class="r">Tồn</th><th class="r">Xuất 30 ngày</th><th class="r">Đủ bán</th><th class="r">Giá mua bình quân</th></tr></thead><tbody>
+          <tr><td class="t0" colspan="3">Cà phê rang xay Mộc</td><td class="t0 r">144</td><td class="t0 r">173</td><td class="t0"></td><td class="t0"></td></tr>${rows}</tbody></table></div>
+          <div class="pcards phone-l">${W.map((w) => G.map(([a, n]) => { const k = `${w}-${a}`; return STOCK[k] == null ? '' : `<div class="pcard"><div class="l1"><b style="flex:1">CF-MOC-${k}</b><b>${STOCK[k]} gói</b></div><div class="l2"><span class="mut">${w} g, ${n}</span><span class="mut">đủ ${Math.round(STOCK[k] / (OUT30[k] / 30))} ngày</span></div></div>`; }).join('')).join('')}</div>
+          <div class="pnote" style="margin-top:8px">Đủ bán = tồn chia mức xuất bình quân một ngày trong 30 ngày qua. Cột "đơn bán đang mở" thêm khi dùng Bán hàng.</div>`;
+      }
+
+      // ---------- Mặt hàng khi tắt ----------
+      function itemOff() {
+        const head = { tile: 'g', icon: 'package', kind: 'Mặt hàng', code: 'Cà phê rang xay Mộc 500g', chips: chip('ok', 'Đang dùng'), acts: `<button class="ib bd">${I('ellipsis')}</button>` };
+        return drawer({ head, purpose: 'CF-MOC-500', facts: fact('Nhóm hàng', 'Hàng hoá') + fact('Đơn vị tính', 'gói') + fact('Tồn', '60 gói'),
+          tabsList: [['tt', 'Thông tin'], ['tk', 'Tồn kho', 2], ['sk', 'Sổ kho', 44], ['f', 'Tệp đính kèm', 0], ['log', 'Nhật ký', 3]], tabOn: 'tt',
+          left: `<div class="props" style="border:0;padding:0">${pg('Chung', pr('Tên', 'Cà phê rang xay Mộc 500g') + pr('Mã', 'CF-MOC-500') + pr('Nhóm hàng', 'Hàng hoá') + pr('Đơn vị tính', 'gói'))}${pg('Kho', pr('Cách tính giá', 'Bình quân cuối kỳ') + pr('Có số lô', sw(false)))}</div>
+            <div class="pnote">Khi tính năng Biến thể tắt: không có ô "Có biến thể", không có tab Biến thể, không có danh mục Thuộc tính và báo cáo biến thể.</div>`, props: '' });
+      }
+
+      page({
+        states: [['mau', 'Mặt hàng mẫu'], ['tao-nhieu', 'Tạo nhiều biến thể'], ['tao-qua', 'Quá 500 tổ hợp'], ['tao-trung', 'Tổ hợp đã có'], ['bien-the', 'Một biến thể'], ['tt', 'Thuộc tính'], ['tt-loi', 'Thuộc tính lỗi'], ['phieu', 'Chọn trên phiếu'], ['bao-cao', 'Báo cáo biến thể'], ['tat', 'Công tắc tắt']],
+        render: (s) => {
+          const bg = listBg('Mặt hàng', 'package', 'g');
+          if (s === 'mau') return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: bg, overlay: template(s) });
+          if (s === 'tao-nhieu' || s === 'tao-qua') return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: bg, overlay: template(s) + bulk(s) });
+          if (s === 'tao-trung') return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: bg, overlay: template(s) + single() });
+          if (s === 'bien-the') return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: bg, overlay: variant() });
+          if (s.startsWith('tt')) return shell({ active: 'thiet-lap', crumb: ['Kho', 'Thiết lập', 'Thuộc tính mặt hàng'], body: listBg('Thuộc tính mặt hàng', 'tags', 'v'), overlay: attribute(s) });
+          if (s === 'phieu') return shell({ active: 'phieu-kho', crumb: ['Kho', 'Phiếu kho'], body: listBg('Phiếu kho', 'arrow-left-right', 'a'), overlay: pick() });
+          if (s === 'bao-cao') return shell({ active: 'bao-cao', crumb: ['Kho', 'Báo cáo', 'Chi tiết biến thể'], body: report() });
+          return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: bg, overlay: itemOff() });
+        },
+      });
+    </script>
+  </body>
+</html>

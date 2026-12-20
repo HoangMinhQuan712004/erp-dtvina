@@ -28,9 +28,11 @@ import { DocumentError } from '../documents/values.js';
 import { lockEntries } from '../process/progress.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { nameNewBatch } from '../stock/entry.js';
+import { parseSerials } from '../stock/serials.js';
 import { readStockContext } from '../stock/context.js';
 import { buildStockGl, type StockGlComposer } from '../stock/gl.js';
 import type { StockVoucher } from '../stock/ledger.js';
+import { spreadOverInvoiceWaits } from './order-arrivals.js';
 import {
   afterArrival,
   arrivalParts,
@@ -538,6 +540,7 @@ export function receiptRules(
       const stored = !rows && id !== undefined;
       if (stored) rows = await storedReceiptItems(tx, id);
       let built: Row;
+      let joined = false;
       if (flag(header.isReturn)) {
         if ((await deps.closed(tx)).has('purchaseReturns'))
           refuse('PURCHASING_RETURN_OFF', 'Returns are switched off.');
@@ -548,6 +551,8 @@ export function receiptRules(
           row.returnReason = null;
           row.returnedQty = 0;
         }
+        // Rows of the order alone, for goods an approved invoice waits for, are joined to that invoice first.
+        joined = await spreadOverInvoiceWaits(tx, header, rows ?? []);
         built = await buildReceipt(
           tx,
           deps,
@@ -572,7 +577,7 @@ export function receiptRules(
         );
       replaceLines('charges', charges);
       // Lines the write did not send are read and written back as they were, with their money worked out again.
-      if (stored && rows)
+      if (rows && (stored || joined))
         replaceLines(
           'items',
           rows.map((row) => {
@@ -868,6 +873,11 @@ export async function receiptVoucher(
       voucherDetailNo: String(row.id),
       project: text(row.project) ?? text(record.project),
       batchNo,
+      // K57b: the dates the batch is made with, its supplier and the serial numbers of the line.
+      manufacturingDate: dateText(row.manufacturingDate),
+      expiryDate: dateText(row.expiryDate),
+      supplier: text(record.supplier),
+      serialNos: parseSerials(row.serialNo),
     });
   }
   return {
@@ -878,6 +888,7 @@ export async function receiptVoucher(
     postingTime,
     actorId: null,
     entries,
+    serialLineTable: 'purchaseReceiptItems',
   };
 }
 

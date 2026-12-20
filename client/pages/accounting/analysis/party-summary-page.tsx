@@ -30,6 +30,7 @@ import { DateRangeField } from '#components/date-range-panel';
 import { useFinancialRead } from '../financial/use-financial.js';
 import { useFinanceBookFilters } from '../reports/finance-book-filters.js';
 import { PARTY_SOURCE } from '../reports/model.js';
+import { pathUnder, useReportsBase } from '../reports/reports-base.js';
 import { useReportPaging } from '../reports/use-report-paging.js';
 
 import { thisMonth } from '../audit/audit-model.js';
@@ -68,10 +69,12 @@ export function PartySummaryPage(): ReactElement {
   const format = useReportFormat();
   const noForeign = useFeatureOff('foreignCurrency');
   const url = useUrlParams();
+  const base = useReportsBase();
+  const sales = base === 'sales';
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const month = thisMonth();
   const partyType =
-    url.text('partyType') === 'supplier' ? 'supplier' : 'customer';
+    !sales && url.text('partyType') === 'supplier' ? 'supplier' : 'customer';
   const from = DAY.test(url.text('from')) ? url.text('from') : month.from;
   const to = DAY.test(url.text('to')) ? url.text('to') : month.to;
   const parties = url.list('parties');
@@ -109,11 +112,11 @@ export function PartySummaryPage(): ReactElement {
     ],
   );
   const read = useFinancialRead<Result>(
-    'accounting/reports/partySummary',
+    pathUnder(base, 'accounting/reports/partySummary'),
     body,
   );
   const result = read.data;
-  const source = PARTY_SOURCE[partyType];
+  const source = pathUnder(base, PARTY_SOURCE[partyType]);
   const partyNoun = t(`analysis.partySummary.party.${partyType}`);
 
   const columns: ReportColumn<Row>[] = [
@@ -144,32 +147,36 @@ export function PartySummaryPage(): ReactElement {
         'credit',
         'closing',
       ] as const
-    ).map((key): ReportColumn<Row> => ({
-      key,
-      header: t(`analysis.partySummary.col.${key}`),
-      align: 'end',
-      // The closing balance stays; the opening, the debit and the credit go last, the invoiced, paid and returned first.
-      ...(key === 'closing'
-        ? {}
-        : {
-            hideRank: {
-              opening: 1,
-              debit: 2,
-              credit: 3,
-              invoiced: 4,
-              paid: 5,
-              returned: 6,
-            }[key],
-          }),
-      sort: (row) => row[key],
-      total: result ? format.money(result.total[key]) : '',
-      cell: (row) =>
-        key === 'closing' ? (
-          <span className='font-semibold'>{format.money(row[key])}</span>
-        ) : (
-          format.money(row[key])
-        ),
-    })),
+    )
+      // Under Bán hàng the debit and the credit only repeat the invoiced + returned and the paid: the accountants' words, left out
+      // there (ERPNext's receivable summary has no such columns either).
+      .filter((key) => !(sales && (key === 'debit' || key === 'credit')))
+      .map((key): ReportColumn<Row> => ({
+        key,
+        header: t(`analysis.partySummary.col.${key}`),
+        align: 'end',
+        // The closing balance stays; the opening, the debit and the credit go last, the invoiced, paid and returned first.
+        ...(key === 'closing'
+          ? {}
+          : {
+              hideRank: {
+                opening: 1,
+                debit: 2,
+                credit: 3,
+                invoiced: 4,
+                paid: 5,
+                returned: 6,
+              }[key],
+            }),
+        sort: (row) => row[key],
+        total: result ? format.money(result.total[key]) : '',
+        cell: (row) =>
+          key === 'closing' ? (
+            <span className='font-semibold'>{format.money(row[key])}</span>
+          ) : (
+            format.money(row[key])
+          ),
+      })),
   ];
   // "Nguyên tệ" beside the closing balance, only where a party of the page owes in another currency.
   if (!noForeign && result?.rows.some((row) => row.originals))
@@ -238,7 +245,7 @@ export function PartySummaryPage(): ReactElement {
         <ChipPicker
           label={t('analysis.dimension.costCenter')}
           noun={t('analysis.dimension.costCenter').toLocaleLowerCase()}
-          source='accounting/options/costCenter'
+          source={pathUnder(base, 'accounting/options/costCenter')}
           ids={costCenters}
           onChange={(ids) => url.set({ costCenters: ids, page: '' })}
           icon={UsersRoundIcon}
@@ -253,7 +260,7 @@ export function PartySummaryPage(): ReactElement {
         <ChipList
           label={t('analysis.dimension.costCenter')}
           named
-          source='accounting/options/costCenter'
+          source={pathUnder(base, 'accounting/options/costCenter')}
           ids={costCenters}
           onChange={(ids) => url.set({ costCenters: ids, page: '' })}
           className='contents'
@@ -295,12 +302,20 @@ export function PartySummaryPage(): ReactElement {
     read.status === 'ready'
       ? { ...body, page: undefined, limit: undefined }
       : null,
-    t('analysis.partySummary.title'),
+    t(
+      sales
+        ? 'analysis.partySummary.titleSales'
+        : 'analysis.partySummary.title',
+    ),
     { refresh: read.retry },
   );
   return (
     <ReportPage
-      title={t('analysis.partySummary.title')}
+      title={t(
+        sales
+          ? 'analysis.partySummary.titleSales'
+          : 'analysis.partySummary.title',
+      )}
       icon={UsersRoundIcon}
       exporting={exporter.button}
       filterBar={
@@ -308,27 +323,29 @@ export function PartySummaryPage(): ReactElement {
           reportKey='accounting.reports.partySummary'
           main={
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
-              <Segmented
-                label={t('analysis.partySummary.partyType')}
-                value={partyType}
-                options={[
-                  {
-                    value: 'customer',
-                    label: t('analysis.partySummary.party.customer'),
-                  },
-                  {
-                    value: 'supplier',
-                    label: t('analysis.partySummary.party.supplier'),
-                  },
-                ]}
-                onChange={(value) =>
-                  url.set({
-                    partyType: value === 'customer' ? '' : value,
-                    parties: [],
-                    page: '',
-                  })
-                }
-              />
+              {sales ? null : (
+                <Segmented
+                  label={t('analysis.partySummary.partyType')}
+                  value={partyType}
+                  options={[
+                    {
+                      value: 'customer',
+                      label: t('analysis.partySummary.party.customer'),
+                    },
+                    {
+                      value: 'supplier',
+                      label: t('analysis.partySummary.party.supplier'),
+                    },
+                  ]}
+                  onChange={(value) =>
+                    url.set({
+                      partyType: value === 'customer' ? '' : value,
+                      parties: [],
+                      page: '',
+                    })
+                  }
+                />
+              )}
               <DateRangeField
                 className='w-full sm:w-72 max-sm:[&_button>svg:first-child]:hidden'
                 label={t('accountingReports.filters.range')}
@@ -341,7 +358,13 @@ export function PartySummaryPage(): ReactElement {
               />
             </div>
           }
-          filters={secondary}
+          filters={
+            sales
+              ? secondary.filter((item) =>
+                  ['parties', 'hideZero', 'original'].includes(item.key),
+                )
+              : secondary
+          }
           filtered={
             partyType !== 'customer' ||
             from !== month.from ||

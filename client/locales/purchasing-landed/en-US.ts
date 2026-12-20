@@ -112,8 +112,7 @@ export const purchasingLanded = {
     toStock: 'Into goods in stock',
     toIssued: 'Into cost of goods issued',
     after: 'New price',
-    up: 'up {{amount}}',
-    upUnit: 'up {{amount}} per {{unit}}',
+    rise: 'Price rise',
     partialNote:
       'Some of these goods were already issued. Their share of the cost goes to the cost of goods sold, not onto the goods still in stock.',
     failed: 'The new price could not be worked out. Check the charges.',

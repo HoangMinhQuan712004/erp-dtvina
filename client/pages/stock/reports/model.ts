@@ -97,6 +97,8 @@ export function voucherPath(type: string, id: string): string | undefined {
     return `/sales/sales-invoices/${encodeURIComponent(id)}`;
   if (type === 'purchaseInvoice')
     return `/purchasing/purchase-invoices/${encodeURIComponent(id)}`;
+  if (type === 'purchaseReceipt')
+    return `/purchasing/purchase-receipts/${encodeURIComponent(id)}`;
   return undefined;
 }
 
@@ -105,7 +107,15 @@ export function voucherPath(type: string, id: string): string | undefined {
  * follows the task and the file downloads when it is ready. Returns what to call and the dialog to render once on the page.
  */
 export function useStockExport(
-  report: 'ledger' | 'balance' | 'book' | 'summary' | 'comparison',
+  report:
+    | 'ledger'
+    | 'balance'
+    | 'book'
+    | 'summary'
+    | 'comparison'
+    | 'variants'
+    | 'batchBalance'
+    | 'quality',
   filters: Params,
   label: string,
 ) {

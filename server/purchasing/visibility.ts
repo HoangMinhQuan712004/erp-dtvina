@@ -72,7 +72,9 @@ export async function reportAccess(
       ? (levels.get('price') ?? 'edit') !== 'hidden'
       : true;
   }
-  if (!registry.get('purchaseInvoice')?.fieldGroups.some((g) => g.key === 'price'))
+  if (
+    !registry.get('purchaseInvoice')?.fieldGroups.some((g) => g.key === 'price')
+  )
     prices.purchaseInvoice = prices.purchaseReceipt;
   return { visible, prices };
 }

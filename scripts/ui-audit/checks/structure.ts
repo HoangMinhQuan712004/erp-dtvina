@@ -357,7 +357,11 @@ export function headAndDuplicates(h: H, ctx: CheckContext): Finding[] {
     }
   }
   // A switch that is off on a read view means nothing in this state (its depends_on is false).
-  if (ctx.mode === 'view') {
+  // A catalog record that edits live draws its switches on purpose, off included (no "Sửa" gate, owner rule 12-13).
+  if (
+    ctx.mode === 'view' &&
+    !h.scope.querySelector('[data-slot=catalog-record][data-mode=edit]')
+  ) {
     for (const sw of h.all2(
       '[role=switch][aria-checked=false], [role=switch][data-state=unchecked]',
     )) {

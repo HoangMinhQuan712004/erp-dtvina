@@ -34,6 +34,8 @@ export const LOCATION = 'location';
 export const LOCATION_COLLECTION = 'locations';
 export const ASSET_SHIFT_FACTOR = 'assetShiftFactor';
 export const ASSET_SHIFT_FACTOR_COLLECTION = 'assetShiftFactors';
+/** The picture of a card is a small image kept in the row, as the company's logo is (about 100 KB as an image). */
+export const ASSET_IMAGE_MAX_CHARS = 150_000;
 export const ASSET = 'asset';
 export const ASSET_COLLECTION = 'assets';
 export const ASSET_FINANCE_BOOKS = 'financeBooks';
@@ -352,6 +354,10 @@ export function createAssetType(
       }),
       itemName: am('itemName', { type: 'string', maxLength: 255 }),
       assetCategory: link(A, 'assetCategory', ASSET_CATEGORY),
+      // Asked for by the owner (tai-san-khong-ke-toan.md, 4.2a): ERPNext's asset has neither; `image` is its Attach Image.
+      serialNumber: am('serialNumber', { type: 'string', maxLength: 64, searchable: true }),
+      manufacturer: am('manufacturer', { type: 'string', maxLength: 140 }),
+      image: am('image', { type: 'text', maxLength: ASSET_IMAGE_MAX_CHARS }),
       assetType: choice(A, 'assetType', ASSET_TYPES, { filterable: true }),
       location: link(A, 'location', LOCATION, { required: true }),
       custodian: am('custodian', {
@@ -469,6 +475,8 @@ export function createAssetType(
 export const ASSET_AFTER_APPROVAL_FIELDS: readonly string[] = [
   'assetName',
   'maintenanceRequired',
+  // asset.json: `image` is `allow_on_submit` too.
+  'image',
 ];
 
 // -------------------------------------------------------------------------------------------------------------------- movement

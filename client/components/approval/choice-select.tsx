@@ -198,7 +198,7 @@ function SearchableChoice({
             type='button'
             variant='outline'
             className={cn(
-              'h-auto min-h-8 w-full min-w-0 justify-between py-1 font-normal whitespace-normal pointer-coarse:min-h-11',
+              'h-auto data-[size=default]:h-auto min-h-8 w-full min-w-0 justify-between py-1 font-normal whitespace-normal pointer-coarse:min-h-11',
               className,
             )}
           />

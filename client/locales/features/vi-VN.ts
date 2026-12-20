@@ -29,6 +29,8 @@ export const features = {
   },
   items: {
     purchaseOrdering: 'Đặt hàng trước khi nhận',
+    salesQuotes: 'Báo giá',
+    salesOrdering: 'Đặt hàng trước khi giao',
     foreignCurrency: 'Có mua bán bằng ngoại tệ',
     materialRequests: 'Yêu cầu vật tư và nhắc đặt lại',
     quotations: 'Hỏi và so sánh giá',
@@ -36,8 +38,20 @@ export const features = {
     landedCosts: 'Chi phí mua hàng',
     buyingLists: 'Bảng kê thu mua',
     itemGroup: 'Nhóm hàng',
+    itemBarcodes: 'Mã vạch và quét mã',
+    itemVariants: 'Biến thể mặt hàng',
+    serialNumbers: 'Số sê-ri',
+    batchExpiry: 'Lô và hạn dùng',
+    traceability: 'Truy vết lô và sê-ri',
+    qualityInspection: 'Kiểm tra chất lượng',
   },
   parts: {
+    itemBarcodes: 'Mã vạch trên mặt hàng, ô quét trên phiếu',
+    itemVariants: 'Thuộc tính, biến thể của mẫu hàng, báo cáo biến thể',
+    serialNumbers: 'Số sê-ri trên mặt hàng và phiếu, danh sách Số sê-ri, sổ sê-ri',
+    batchExpiry: 'Ngày sản xuất, hạn dùng, lô hết hạn, gợi ý lô dùng trước',
+    traceability: 'Báo cáo truy vết một lô hoặc một sê-ri qua các phiếu',
+    qualityInspection: 'Phiếu kiểm, mẫu kiểm, chỉ tiêu kiểm, chặn duyệt phiếu khi chưa kiểm hoặc không đạt, báo cáo tóm tắt',
     foreignCurrency: 'Ô tiền tệ, tỷ giá, đánh giá lại, sổ ngoại tệ',
     accounting:
       'Hệ thống tài khoản, Phiếu kế toán, Ngân hàng, Thuế, Ngân sách, Báo cáo tài chính',
@@ -95,6 +109,42 @@ export const features = {
     close: 'Đóng',
   },
   blockers: {
+    SERIALS_IN_STOCK: {
+      title_one: '{{count}} số sê-ri còn trong kho',
+      title_other: '{{count}} số sê-ri còn trong kho',
+      text: 'Xuất hết hoặc huỷ phiếu trước khi tắt',
+      open: 'Mở Số sê-ri',
+    },
+    SERIAL_DRAFTS: {
+      title_one: '{{count}} phiếu nháp có số sê-ri',
+      title_other: '{{count}} phiếu nháp có số sê-ri',
+      text: 'Ghi sổ hoặc xoá phiếu nháp trước khi tắt',
+      open: 'Mở Phiếu kho',
+    },
+    SERIAL_ITEMS: {
+      title_one: '{{count}} mặt hàng đang quản lý theo sê-ri',
+      title_other: '{{count}} mặt hàng đang quản lý theo sê-ri',
+      text: 'Bỏ chọn quản lý sê-ri ở mặt hàng',
+      open: 'Mở Mặt hàng',
+    },
+    EXPIRY_LOTS: {
+      title_one: '{{count}} lô còn ngày hạn dùng',
+      title_other: '{{count}} lô còn ngày hạn dùng',
+      text: 'Xoá ngày hạn của lô hoặc xuất hết lô',
+      open: 'Mở Lô',
+    },
+    EXPIRY_ITEMS: {
+      title_one: '{{count}} mặt hàng quản lý hạn dùng',
+      title_other: '{{count}} mặt hàng quản lý hạn dùng',
+      text: 'Bỏ chọn hạn dùng ở mặt hàng',
+      open: 'Mở Mặt hàng',
+    },
+    VARIANTS_IN_USE: {
+      title_one: '{{count}} mẫu hàng còn biến thể',
+      title_other: '{{count}} mẫu hàng còn biến thể',
+      text: 'Xoá hoặc gộp biến thể trước khi tắt',
+      open: 'Mở Mặt hàng',
+    },
     FOREIGN_ACCOUNTS: {
       title_one: '{{count}} tài khoản ghi bằng ngoại tệ',
       title_other: '{{count}} tài khoản ghi bằng ngoại tệ',
@@ -185,6 +235,7 @@ export const features = {
     section: 'Phân hệ và thiết lập chung',
     item: 'Phân hệ và tính năng',
     systemSettings: 'Thiết lập hệ thống (làm tròn, định dạng số)',
+    companyType: 'Loại công ty',
     actions: { read: 'Xem', update: 'Sửa' },
   },
 };

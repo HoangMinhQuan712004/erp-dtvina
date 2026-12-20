@@ -148,12 +148,10 @@ Standard Cost) |  |  | is_stock_item | lưu | K1 | trống = lấy của công t
 | `uoms` | `uoms` | Table(UOM Conversion Detail) |  |  |  | lưu | K5 | bảng quy đổi đơn vị |
 | `has_batch_no` | `hasBatchNo` | Check |  | 0 | eval:doc.is_stock_item | lưu | K6 | không đổi được sau khi có giao dịch kho |
 | `create_new_batch` | `createNewBatch` | Check |  | 0 | has_batch_no | lưu | K6 |  |
-| `batch_number_series` | `batchNumberSeries` | Data |  |  | eval:doc.has_batch_no==1 && doc.create_new_batch==1 | lưu | K6 |  |
 | `has_expiry_date` | `hasExpiryDate` | Check |  | 0 | has_batch_no | lưu | K6 |  |
 | `retain_sample` | `retainSample` | Check |  | 0 | has_batch_no | lưu | K6 |  |
 | `sample_quantity` | `sampleQuantity` | Int |  |  | eval: (doc.retain_sample && doc.has_batch_no) | lưu | K6 |  |
 | `has_serial_no` | `hasSerialNo` | Check |  | 0 | eval:doc.is_stock_item | lưu | K6 | không đổi được sau khi có giao dịch kho |
-| `serial_no_series` | `serialNoSeries` | Data |  |  | has_serial_no | lưu | K6 |  |
 | `use_serial_no_wise_valuation` | `useSerialNoWiseValuation` | Check |  | 1 | eval:doc.is_stock_item && doc.has_serial_no | lưu | K6 |  |
 | `has_variants` | `hasVariants` | Check |  | 0 | eval:!doc.variant_of | lưu | K7 |  |
 | `variant_based_on` | `variantBasedOn` | Select(Item Attribute

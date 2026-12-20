@@ -172,6 +172,13 @@ export const purchasingPay = {
   },
   supplierPage: {
     contact: '联系方式',
+    docsTitle: '已建',
+    docs: {
+      purchaseOrder: '采购订单',
+      purchaseReceipt: '收货单',
+      purchaseInvoice: '采购发票',
+      paymentEntry: '付款单',
+    },
     tabDebts: '欠款',
     tabGoods: '采购物料',
     tabDocuments: '单据',

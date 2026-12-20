@@ -1,15 +1,23 @@
+import { manufacturingVi } from './manufacturing/vi-VN.js';
+import { mergeLocale } from './manufacturing/merge.js';
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
 import luongDuyet from './luong-duyet/vi-VN.js';
 import luotChay from './luot-chay/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
 import homeSetupWords from './home-setup/vi-VN.js';
+import { companySetup } from './company-type/vi-VN.js';
 import homeDashboardWords from './home-daily/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as stockCore from './stock-core/vi-VN.js';
+import * as stockK57a from './stock-k57a/vi-VN.js';
+import * as stockK57b from './stock-k57b/vi-VN.js';
+import * as stockK57c from './stock-k57c/vi-VN.js';
 import { features } from './features/vi-VN.js';
 import { purchasing } from './purchasing/vi-VN.js';
+import { sales, invoiceFields as salesInvoiceFields, invoiceOptions as salesInvoiceOptions } from './sales/vi-VN.js';
+import { assetsOwn } from './assets-own/vi-VN.js';
 import * as purchasingDocuments from './purchasing-documents/vi-VN.js';
 import * as purchasingInvoices from './purchasing-invoices/vi-VN.js';
 import { stockUi } from './stock-ui/vi-VN.js';
@@ -107,6 +115,8 @@ import * as pluginsVi from './plugins-vi.js';
 const viVN: AppResource = {
   features,
   purchasing,
+  sales,
+  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, maintenanceGroup: assetsOwn.maintenanceGroup },
   purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy; see `./en-US.ts`.
   ...systemViVN,
@@ -567,7 +577,10 @@ const viVN: AppResource = {
         settingsUpdate: 'Đổi cài đặt nhập và xuất Excel',
       },
       jobs: { retry: 'Chạy lại việc nền bị hỏng' },
-      features: { update: 'Đổi phân hệ và tính năng' },
+      features: {
+        update: 'Đổi phân hệ và tính năng',
+        companyTypeUpdate: 'Đổi loại công ty',
+      },
       accounting: {
         autoEmailReportCreate: 'Tạo báo cáo gửi tự động',
         autoEmailReportDelete: 'Xoá báo cáo gửi tự động',
@@ -685,6 +698,7 @@ const viVN: AppResource = {
         view: 'Xem',
         cancel: 'Huỷ',
         changeOwner: 'Đổi người phụ trách',
+        emailSent: 'Gửi email',
         create: 'Tạo',
         update: 'Sửa',
         delete: 'Xoá',
@@ -875,7 +889,7 @@ const viVN: AppResource = {
   accountingPayment: accountingPayment.messages,
   catalogForm: {
     ...catalogForm.messages,
-    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups },
+    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups, ...stockK57a.formGroups, ...stockK57b.formGroups },
     image: catalogMasters.formImage,
   },
   accountingJournal: accountingJournal.messages,
@@ -935,6 +949,22 @@ const viVN: AppResource = {
       irreversible: 'Không sửa được sau khi duyệt',
       action: 'Duyệt',
       warnings: 'Lưu ý, không chặn việc duyệt',
+    },
+    // Hoá đơn mua: cùng bộ từ với đơn mua và phiếu nhận ("Xác nhận" ở nút, hộp hỏi và câu báo).
+    confirmPurchase: {
+      eyebrow: 'Xác nhận',
+      title: 'Xác nhận {{number}}?',
+      irreversible: 'Không sửa được sau khi xác nhận',
+      action: 'Xác nhận',
+      warnings: 'Lưu ý, không chặn việc xác nhận',
+    },
+    // The invoice goes to an approval flow: the button says "Gửi duyệt", so the question does.
+    sendPurchase: {
+      eyebrow: 'Gửi duyệt',
+      title: 'Gửi duyệt {{number}}?',
+      irreversible: 'Không sửa được trong lúc chờ duyệt',
+      action: 'Gửi duyệt',
+      warnings: 'Lưu ý, không chặn việc gửi duyệt',
     },
     posting: {
       pending: 'Đang ghi sổ',
@@ -1022,8 +1052,14 @@ const viVN: AppResource = {
   numberingRedo,
   numberingV2,
   printRedo,
+  k57: stockK57a.k57,
+  k57b: stockK57b.k57b,
+  stockQuality: stockK57c.stockQuality,
   catalogs: {
     ...stockCore.unitCatalogs,
+    ...stockK57a.catalogs,
+    ...stockK57b.catalogs,
+    ...stockK57c.catalogs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1130,6 +1166,12 @@ const viVN: AppResource = {
       newTitle: 'Mặt hàng mới',
       emptyTitle: 'Chưa có mặt hàng nào',
       emptyText: 'Thêm mặt hàng để đưa vào bảng giá.',
+      // Bán hàng tắt: mặt hàng là thứ đem mua và giữ, không nói chuyện bán.
+      descriptionBuying:
+        'Hàng hoá và dịch vụ bạn mua; mỗi mặt hàng một nhóm và một đơn vị tính.',
+      descriptionBuyingPlain:
+        'Hàng hoá và dịch vụ bạn mua, mỗi mặt hàng một đơn vị tính.',
+      emptyTextBuying: 'Thêm mặt hàng để dùng trên đơn mua.',
       imageSet: 'Ảnh đại diện là ảnh mới nhất trong Tệp đính kèm.',
       imageNone:
         'Chưa có ảnh. Thêm một ảnh ở khối Tệp đính kèm để làm ảnh đại diện.',
@@ -1291,13 +1333,15 @@ const viVN: AppResource = {
         'Nạp sơ đồ tài khoản để có sẵn các mẫu thuế GTGT, hoặc thêm mẫu.',
     },
     common: {
+      ...stockK57a.common,
+      ...stockK57b.common,
+      ...stockK57c.common,
       pickDate: 'Chọn ngày',
       ownerShort: 'Phụ trách',
       inactive: 'Ngừng dùng',
       active: 'Đang dùng',
       unset: 'Chưa đặt',
-      codeHint: 'Hệ thống cấp theo mẫu số của {{noun}}.',
-      codeTyped: 'Gõ mã mặt hàng; không được trùng với mã khác.',
+      codeHint: 'Để trống thì hệ thống cấp theo mẫu số của {{noun}}.',
       codeLocked: 'Mã không đổi được sau khi đã cấp.',
       codePlaceholder: 'Để trống để tự cấp',
       currency: 'VND',
@@ -1620,6 +1664,9 @@ const viVN: AppResource = {
       priceListsCount: '{{count}} bảng giá',
     },
     types: {
+      ...stockK57a.types,
+      ...stockK57b.types,
+      ...stockK57c.types,
       accountingPeriod: accountingPeriod.catalogType,
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
@@ -1656,6 +1703,9 @@ const viVN: AppResource = {
       itemTaxTemplate: 'Mẫu thuế theo mặt hàng',
     },
     fields: {
+      ...stockK57a.fields,
+      ...stockK57b.fields,
+      ...stockK57c.fields,
       ...purchasingDocuments.catalogFields,
       ...accountingPeriod.catalogFields,
       ...stockCore.catalogFields,
@@ -1734,6 +1784,7 @@ const viVN: AppResource = {
       account: 'Tài khoản phải thu, phải trả',
       advanceAccount: 'Tài khoản trả trước',
       overdueBillingThreshold: 'Hạn mức nợ quá hạn',
+      bypassCreditLimitCheck: 'Không kiểm hạn mức khi đặt đơn',
       buying: 'Dùng cho mua',
       selling: 'Dùng cho bán',
       supplierType: 'Loại nhà cung cấp',
@@ -1807,6 +1858,8 @@ const viVN: AppResource = {
       minimumNetRate: 'Đơn giá thuần tối thiểu',
     },
     lines: {
+      ...stockK57a.lines,
+      ...stockK57c.lines,
       uoms: 'Quy đổi đơn vị',
       ...purchasingDocuments.catalogLines,
       ...accountingPeriod.catalogLines,
@@ -1827,6 +1880,8 @@ const viVN: AppResource = {
       itemGroupTaxes: 'Thuế theo nhóm hàng',
     },
     options: {
+      ...stockK57a.options,
+      ...stockK57b.options,
       ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
@@ -1834,6 +1889,11 @@ const viVN: AppResource = {
       ...accountingNotes.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
+      // Two catalogs name a state `status`: the projects' words and the serial numbers' (K57b).
+      status: {
+        ...accountingDimension.catalogOptions.status,
+        ...stockK57b.options.status,
+      },
       statementBasis: {
         goingConcern: 'Hoạt động liên tục',
         notGoingConcern: 'Không còn hoạt động liên tục',
@@ -2288,7 +2348,12 @@ const viVN: AppResource = {
         'Bạn không có quyền bỏ đối chiếu.',
       ...accountingControls.errors,
       ...stockCore.errors,
+      ...stockK57a.errors,
+      ...stockK57b.errors,
+      ...stockK57c.errors,
       ...purchasing.errors,
+      ...sales.errors,
+      ...assetsOwn.errors,
       ...purchasingDocuments.errors,
       ...purchasingInvoices.errors,
       ...accountingPeriod.errors,
@@ -3586,6 +3651,7 @@ const viVN: AppResource = {
         itemRow: 'Dòng hàng',
         itemTaxRate: 'Thuế suất mặt hàng',
         itemTaxTemplate: 'Mẫu thuế mặt hàng',
+        itemAttribute: 'Thuộc tính mặt hàng',
         marginRateOrAmount: 'Biên lợi nhuận',
         marginType: 'Loại biên lợi nhuận',
         modeOfPayment: 'Hình thức thanh toán',
@@ -3622,6 +3688,7 @@ const viVN: AppResource = {
         returnAgainst: 'Trả hàng cho hoá đơn',
         ...accountingB14.invoiceFields,
         ...catalogMasters.invoiceFields,
+        ...salesInvoiceFields,
         ...purchasingInvoices.invoiceFields,
         ...accountingB17.invoiceFields,
         ...accountingB19.invoiceFields,
@@ -3661,6 +3728,7 @@ const viVN: AppResource = {
       },
       options: {
         ...purchasingInvoices.invoiceOptions,
+        ...salesInvoiceOptions,
         applyDiscountOn: {
           grandTotal: 'Tổng cộng',
           netTotal: 'Tổng trước thuế',
@@ -5810,6 +5878,7 @@ const viVN: AppResource = {
   },
   // Làm lại giao diện A1: ô số và trang, chứng từ vừa mở trên Trang chủ (`client/pages/home/dashboard.tsx`).
   homeSetup: homeSetupWords,
+  companySetup,
   homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): bảng lệnh và trang kết quả tìm kiếm.
   // Visual redo A2: the explanations of the Database explorer's empty states.
@@ -6699,6 +6768,8 @@ const viVN: AppResource = {
       changedHidden: 'đã đổi {{field}}',
       moved: 'đã chuyển trạng thái từ {{from}} sang {{to}}',
       ownerChanged: 'đã đổi người phụ trách từ {{from}} sang {{to}}',
+      emailSent: 'đã gửi {{what}} cho {{to}}',
+      emailWhat: { quotation: 'báo giá', requestForQuotation: 'yêu cầu báo giá' },
       invoiceHold: 'đã giữ thanh toán hoá đơn',
       invoiceHoldUntil: 'đã giữ thanh toán hoá đơn tới ngày {{date}}',
       invoiceHoldReason: 'đã giữ thanh toán hoá đơn, lý do: {{reason}}',
@@ -7349,4 +7420,5 @@ const viVN: AppResource = {
   },
 };
 
-export default rebrand(viVN);
+// Sản xuất: its words are merged in at the paths they name (`./manufacturing/merge.ts`).
+export default rebrand(mergeLocale(viVN, manufacturingVi));

@@ -2,6 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { AccountingError } from './errors.js';
+import { DocumentError } from '../documents/values.js';
 import { GL_TABLE } from './ledger-sql.js';
 import { numberOf, roundTo } from './posting-math.js';
 import { readCompany } from './company.js';
@@ -13,9 +14,10 @@ import { dateText, flag, text } from './records.js';
  *
  * - `get_credit_limit` (981-1013): the limit is the customer's own row, else the customer group's row, else the company's
  *   `credit_limit`; 0 is no limit. erp2 has one company, so a customer or a group has at most one row.
- * - `get_customer_outstanding` (830-857): Σ debit − Σ credit of the live general ledger entries of the customer. ERPNext adds the
- *   sales orders not yet billed and the delivery notes not yet billed (:858): erp2 has neither in stage 1, so that part is left out
- *   (the column `bypass_credit_limit_check`, which only concerns the sales order, is not made either).
+ * - `get_customer_outstanding` (customer.py `get_customer_outstanding`): Σ debit − Σ credit of the live general ledger entries of the
+ *   customer, plus the approved sales orders not yet billed and the delivery notes not made from an order and not yet billed
+ *   (Bán hàng dot 0, docs/design/ban-hang-fields/dot-0-nen.md 5). `bypass_credit_limit_check` of the credit limit row counts only
+ *   what an order has delivered and not billed (`get_sales_order_outstanding(delivered_only=True)`).
  * - `check_credit_limit` (624-685): over the limit is refused, unless the person holds Accounts Settings `credit_controller`.
  *   ERPNext lets the controller through; with no controller set it asks the person to contact an administrator, which is the same
  *   refusal here.
@@ -98,8 +100,8 @@ export async function overdueThresholdOf(
   );
 }
 
-/** `get_customer_outstanding` without the sales orders and delivery notes erp2 does not have yet. */
-export async function customerOutstanding(
+/** What the general ledger says the customer owes: Σ debit − Σ credit of the live entries of the customer. */
+export async function ledgerOutstanding(
   tx: DatabaseConnection,
   customerId: string,
 ): Promise<number> {
@@ -109,6 +111,154 @@ export async function customerOutstanding(
     .sum({ debit: 'debit', credit: 'credit' })
     .first();
   return numberOf(row?.debit) - numberOf(row?.credit);
+}
+
+/** An order or a delivery note counts from Đã duyệt on and not once it is closed (docstatus 1 and status not Closed). */
+const OUTSTANDING_STATUSES = ['approved', 'active', 'paused', 'completed'];
+
+/**
+ * `bypass_credit_limit_check` of the customer's own credit limit row: the box is on the customer's rows only (dot-0-nen.md 5), so a
+ * limit taken from the group never bypasses.
+ */
+export async function bypassesOrderCheck(
+  tx: DatabaseConnection,
+  customerId: string,
+): Promise<boolean> {
+  const own = await tx.query
+    .selectFrom(CUSTOMER_LIMITS)
+    .select(['creditLimit', 'bypassCreditLimitCheck'])
+    .where('documentId', '=', customerId)
+    .executeTakeFirst<Record<string, unknown>>();
+  return !!own && numberOf(own.creditLimit) > 0 && flag(own.bypassCreditLimitCheck);
+}
+
+/** The document being approved: its own share is not counted against itself. */
+export interface OutstandingExclusion {
+  readonly type: 'salesOrder' | 'deliveryNote';
+  readonly id: string;
+}
+
+/**
+ * `get_sales_order_outstanding`: the approved orders not closed and not fully billed owe `grandTotal × (100 − billed) ÷ 100`; with the
+ * bypass only what they delivered beyond what they billed (`delivered_only`: the share billed ahead of delivery is already in the
+ * ledger). The share is read from the order's own two percentages, weighed by money as the order weighs them; ERPNext clips each line at
+ * zero, which needs the lines of the order (Bán hàng dot 1).
+ */
+async function orderOutstanding(
+  tx: DatabaseConnection,
+  customerId: string,
+  deliveredOnly: boolean,
+  exclude: OutstandingExclusion | undefined,
+): Promise<number> {
+  const rows = await tx.query
+    .selectFrom('salesOrders')
+    .select(['id', 'baseGrandTotal', 'progressDelivered', 'progressInvoiced'])
+    .where('customer', '=', customerId)
+    .where('status', 'in', OUTSTANDING_STATUSES)
+    .where('progressInvoiced', '<', 100)
+    .execute<Record<string, unknown>>();
+  let total = 0;
+  for (const row of rows) {
+    if (exclude?.type === 'salesOrder' && exclude.id === String(row.id)) continue;
+    const grand = numberOf(row.baseGrandTotal);
+    const billed = numberOf(row.progressInvoiced);
+    const share = deliveredOnly
+      ? Math.max(numberOf(row.progressDelivered) - billed, 0)
+      : 100 - billed;
+    total += (grand * share) / 100;
+  }
+  return total;
+}
+
+/**
+ * The delivery notes made from no order that are not billed yet (customer.py: `against_sales_order` empty): `grandTotal × (100 −
+ * billed) ÷ 100`. A return is not one (it lowers what the ledger says when it is billed back).
+ */
+async function deliveryOutstanding(
+  tx: DatabaseConnection,
+  customerId: string,
+  exclude: OutstandingExclusion | undefined,
+): Promise<number> {
+  const rows = await tx.query
+    .selectFrom('deliveryNotes')
+    .select(['id', 'baseGrandTotal', 'progressInvoiced', 'salesOrder', 'isReturn'])
+    .where('customer', '=', customerId)
+    .where('status', 'in', OUTSTANDING_STATUSES)
+    .where('progressInvoiced', '<', 100)
+    .execute<Record<string, unknown>>();
+  let total = 0;
+  for (const row of rows) {
+    if (flag(row.isReturn) || text(row.salesOrder)) continue;
+    if (exclude?.type === 'deliveryNote' && exclude.id === String(row.id)) continue;
+    total += (numberOf(row.baseGrandTotal) * (100 - numberOf(row.progressInvoiced))) / 100;
+  }
+  return total;
+}
+
+/**
+ * `get_customer_outstanding`: the ledger, plus the orders not billed, plus the deliveries not billed and not made from an order. With
+ * Kế toán off the ledger is still written underneath, so the receivables report of Bán hàng reads the same number.
+ */
+export async function customerOutstanding(
+  tx: DatabaseConnection,
+  customerId: string,
+  options: { readonly exclude?: OutstandingExclusion } = {},
+): Promise<number> {
+  const ledger = await ledgerOutstanding(tx, customerId);
+  const orders = await orderOutstanding(
+    tx,
+    customerId,
+    await bypassesOrderCheck(tx, customerId),
+    options.exclude,
+  );
+  const deliveries = await deliveryOutstanding(tx, customerId, options.exclude);
+  return ledger + orders + deliveries;
+}
+
+/**
+ * `check_credit_limit` for a document that adds `addAmount` to what the customer owes (an order, a delivery note): over the limit is
+ * refused with `SALES_CREDIT_LIMIT_EXCEEDED` (409) unless the person holds the role of Accounts Settings `credit_controller`
+ * (`isCreditController`). No limit, or 0, is no limit. Bán hàng dot 1 to 3 call it when they approve; dot 0 only has the figures.
+ */
+export async function checkCreditLimit(
+  tx: DatabaseConnection,
+  customerId: string,
+  addAmount: number,
+  options: {
+    readonly isCreditController: boolean;
+    readonly exclude?: OutstandingExclusion;
+    readonly precision?: number;
+  },
+): Promise<void> {
+  const limit = await creditLimitOf(tx, customerId);
+  if (!limit || options.isCreditController) return;
+  const outstanding = roundTo(
+    (await customerOutstanding(
+      tx,
+      customerId,
+      options.exclude ? { exclude: options.exclude } : {},
+    )) + addAmount,
+    options.precision ?? 2,
+  );
+  if (outstanding > limit) {
+    const name =
+      text(
+        (
+          await tx.query
+            .selectFrom('customers')
+            .select(['name'])
+            .where('id', '=', customerId)
+            .executeTakeFirst<Record<string, unknown>>()
+        )?.name,
+      ) ?? customerId;
+    throw new DocumentError(
+      'SALES_CREDIT_LIMIT_EXCEEDED',
+      `Credit limit has been crossed for customer ${name} (${outstanding}/${limit}).`,
+      'customer',
+      undefined,
+      { customer: customerId, customerName: name, outstanding, limit },
+    );
+  }
 }
 
 /**

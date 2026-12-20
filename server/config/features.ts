@@ -5,6 +5,10 @@ import {
   type AppConfigFactory,
 } from '@nocobase/app-server/config';
 
+import {
+  typeFromPreset,
+  type CompanyTypePreset,
+} from '../company-type/preset-config.js';
 import { FEATURE_KEYS } from '../features/manifest.js';
 
 /**
@@ -16,10 +20,16 @@ export interface FeaturesConfig {
   readonly disabled: readonly string[];
   /** The regime the hidden ledger follows when Kế toán is off. */
   readonly accountingRegime: 'TT99' | 'TT133';
+  /**
+   * The answers of the three setup steps, set in advance by a project that is its own product: the person then never sees them and
+   * the type is stored with `source = 'preset'` (docs/design/loai-cong-ty-plan.md, đợt 2). Null leaves the steps to the person.
+   * `accountingRegime` above stays the value a project sets for the hidden ledger; the stored type wins once there is one.
+   */
+  readonly preset: CompanyTypePreset | null;
 }
 
 const features: AppConfigFactory<FeaturesConfig> = defineAppConfig({
-  defaults: { disabled: [], accountingRegime: 'TT133' },
+  defaults: { disabled: [], accountingRegime: 'TT133', preset: null },
   env: {
     FEATURES_DISABLED: envStrings('disabled', ',', {
       description: `Parts this project does not have, comma separated: ${FEATURE_KEYS.join(', ')}.`,
@@ -42,6 +52,14 @@ const features: AppConfigFactory<FeaturesConfig> = defineAppConfig({
           );
     if (!['TT99', 'TT133'].includes(config.accountingRegime))
       context.error('accountingRegime', 'Must be TT99 or TT133.');
+    if (config.preset) {
+      const today = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }).format(new Date());
+      const checked = typeFromPreset(config.preset, today);
+      for (const issue of checked.issues)
+        context.error('preset', `The preset is not valid: ${issue}.`);
+    }
   },
 });
 

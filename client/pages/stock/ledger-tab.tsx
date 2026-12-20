@@ -23,7 +23,7 @@ export function StockLedgerTab({
   version,
   dirty = false,
 }: {
-  readonly kind: 'entries' | 'reconciliations' | 'receipts' | 'landed';
+  readonly kind: 'entries' | 'reconciliations' | 'receipts' | 'landed' | 'deliveries';
   readonly recordId: string;
   readonly status: string;
   readonly version: number;
@@ -65,7 +65,6 @@ export function StockLedgerTab({
             className={cn(
               'block text-right tabular-nums',
               dim(row.original),
-              options.sign && number < 0 && 'text-destructive',
             )}
           >
             {options.sign && number > 0 ? `+${money(number)}` : money(number)}

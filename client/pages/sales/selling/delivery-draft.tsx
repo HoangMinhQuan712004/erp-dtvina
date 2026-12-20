@@ -1,0 +1,234 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { Keyboard, PackageX, ScanLine } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
+import { cn } from 'cn';
+
+import {
+  FormDialog,
+  FormSection,
+  OverlayFooter,
+  OverlayHeader,
+  TileLead,
+} from '#components/overlay';
+import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
+import { ScanInput } from '#components/scan-input';
+
+import type { LineDraft } from '../../catalogs/form-model.js';
+import {
+  applySerialScan,
+  DELIVERY_SCAN_FIELDS,
+  serialsNeeded,
+  serialsOf,
+  withSerial,
+  type MissingSerial,
+  type ShortRow,
+} from './delivery-serials.js';
+
+/** The amber strip over the lines: which item lacks serials and the button that scans them. */
+export function SerialBanner({
+  missing,
+  onScan,
+}: {
+  readonly missing: readonly MissingSerial[];
+  readonly onScan: (key: string) => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const first = missing[0];
+  if (!first) return null;
+  const left = first.need - first.have;
+  return (
+    <div
+      data-slot='serial-banner'
+      className='flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-tone-amber-border bg-tone-amber-surface px-4 py-3 text-13 text-tone-amber-foreground'
+    >
+      <ScanLine aria-hidden className='size-4 shrink-0' />
+      <p className='min-w-0 flex-1 basis-64'>
+        <span className='font-semibold'>
+          {t('sales.screens.delivery.draft.serialMissing', { name: first.name, count: left })}
+        </span>{' '}
+        {t('sales.screens.delivery.draft.serialHint', { count: first.need })}
+        {missing.length > 1
+          ? ` ${t('sales.screens.delivery.draft.serialOthers', { count: missing.length - 1 })}`
+          : ''}
+      </p>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        className='bg-background text-foreground pointer-coarse:min-h-11'
+        onClick={() => onScan(first.key)}
+      >
+        <ScanLine aria-hidden />
+        {t('sales.screens.delivery.draft.scan')}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * "Quét sê-ri" of one line (mocks phieu-giao-giao-quet, -giao-mo): the scan box of the stock vouchers, the serials taken so far, and a
+ * box to type the ones that will not scan. The serials are written into the line as they come.
+ */
+export function SerialDialog({
+  row,
+  rows,
+  name,
+  onRows,
+  onClose,
+}: {
+  readonly row: LineDraft;
+  readonly rows: readonly LineDraft[];
+  readonly name: string;
+  readonly onRows: (rows: readonly LineDraft[]) => void;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState('');
+  const current = rows.find((one) => one.key === row.key) ?? row;
+  const held = serialsOf(current.values.serialNo);
+  const need = serialsNeeded(current);
+  const add = (): void => {
+    const text = typed.trim();
+    if (!text) return;
+    onRows(rows.map((one) => (one.key === row.key ? withSerial(one, text) : one)));
+    setTyped('');
+  };
+  return (
+    <FormDialog
+      open
+      onClose={onClose}
+      size='md'
+      header={
+        <OverlayHeader
+          lead={<TileLead icon={ScanLine} tone='blue' />}
+          eyebrow={t('sales.screens.delivery.draft.scan')}
+          title={name}
+        />
+      }
+      footer={<OverlayFooter primary={{ label: t('sales.screens.delivery.draft.done'), onClick: onClose }} />}
+    >
+      <FormSection>
+        <ScanInput
+          rows={rows}
+          onRows={onRows}
+          fields={DELIVERY_SCAN_FIELDS}
+          apply={(all, match) => applySerialScan(all, match, row.key)}
+          after={() => t('sales.screens.delivery.draft.serialLeft', { count: Math.max(need - held.length, 0) })}
+        />
+        <div className='flex flex-wrap items-baseline gap-2 pt-2'>
+          <span className='font-semibold'>{t('sales.screens.delivery.draft.scanned')}</span>
+          <span className='text-13 text-muted-foreground tabular-nums'>
+            {t('sales.screens.delivery.draft.serialOf', { have: held.length, need })}
+          </span>
+        </div>
+        <div className='flex flex-wrap gap-1.5 rounded-lg border px-3 py-2'>
+          {held.map((serial) => (
+            <span key={serial} className='rounded bg-muted px-1.5 py-0.5 font-mono text-12'>
+              {serial}
+            </span>
+          ))}
+          {need > held.length ? (
+            <span className='rounded border border-dashed px-1.5 py-0.5 font-mono text-12 text-muted-foreground'>
+              {t('sales.screens.delivery.draft.serialLeft', { count: need - held.length })}
+            </span>
+          ) : null}
+        </div>
+        <div className='relative'>
+          <Keyboard
+            aria-hidden
+            className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
+          />
+          <Input
+            value={typed}
+            aria-label={t('sales.screens.delivery.draft.serialType')}
+            placeholder={t('sales.screens.delivery.draft.serialType')}
+            className='pl-9 pointer-coarse:h-11'
+            onChange={(event) => setTyped(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              add();
+            }}
+          />
+        </div>
+      </FormSection>
+    </FormDialog>
+  );
+}
+
+/**
+ * The first row whose warehouse holds less than it takes, and the three ways out of it (mock phieu-giao-thieu-ton): deliver what is here
+ * and the rest later, take the rest from another warehouse (the row splits in two), or take it all from the other warehouse.
+ */
+export function ShortagePanel({
+  row,
+  figure,
+  onLater,
+  onSplit,
+  onMove,
+}: {
+  readonly row: ShortRow | undefined;
+  readonly figure: (value: number) => string;
+  readonly onLater: (row: ShortRow) => void;
+  readonly onSplit: (row: ShortRow) => void;
+  readonly onMove: (row: ShortRow) => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!row) return null;
+  const covers = row.other && row.other.qty >= row.short;
+  const words = (key: string, extra: Record<string, unknown> = {}): string =>
+    t(`sales.screens.delivery.draft.short.${key}`, {
+      name: row.name,
+      from: row.warehouseName,
+      unit: row.unit,
+      short: figure(row.short),
+      here: figure(row.onHand),
+      qty: figure(row.qty),
+      other: row.other?.name ?? '',
+      otherQty: figure(row.other?.qty ?? 0),
+      ...extra,
+    });
+  const option = (
+    key: string,
+    title: string,
+    detail: string,
+    run: () => void,
+  ): ReactElement => (
+    <button
+      key={key}
+      type='button'
+      className={cn(
+        'flex min-h-11 min-w-0 flex-col items-start gap-0.5 rounded-lg border bg-card px-3 py-2 text-left text-13',
+        'hover:border-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary',
+      )}
+      onClick={run}
+    >
+      <span className='flex items-start gap-2 font-semibold'>
+        <span aria-hidden className='mt-0.5 size-4 shrink-0 rounded-full border-2 border-muted-foreground/60' />
+        {title}
+      </span>
+      <span className='pl-6 text-muted-foreground'>{detail}</span>
+    </button>
+  );
+  return (
+    <div
+      data-slot='shortage-panel'
+      className='grid gap-3 rounded-lg border border-tone-rose-border bg-tone-rose-surface px-4 py-3 text-13'
+    >
+      <p className='flex items-start gap-2 font-semibold text-tone-rose-foreground'>
+        <PackageX aria-hidden className='mt-0.5 size-4 shrink-0' />
+        {row.other ? words('head', {}) : words('headNone')}
+      </p>
+      <div className='grid gap-2 @min-[40rem]:grid-cols-3'>
+        {option('later', words('later'), words('laterDetail'), () => onLater(row))}
+        {covers
+          ? option('split', words('split'), words('splitDetail'), () => onSplit(row))
+          : null}
+        {covers
+          ? option('move', words('move'), words('moveDetail'), () => onMove(row))
+          : null}
+      </div>
+    </div>
+  );
+}

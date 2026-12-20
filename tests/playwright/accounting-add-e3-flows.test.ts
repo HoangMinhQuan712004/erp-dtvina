@@ -255,7 +255,7 @@ for (const profile of profiles) {
       page.on('pageerror', (error) => pageErrors.push(String(error)));
       await signIn(page);
       const { plainCard } = await prepare(page);
-      await page.goto(`${applicationUrl}/accounting/assets/${plainCard}`, { waitUntil: 'networkidle' });
+      await page.goto(`${applicationUrl}/fixed-assets/assets/${plainCard}`, { waitUntil: 'networkidle' });
       await expect(drawer(page)).toBeVisible({ timeout: 45_000 });
       await drawer(page).locator('[data-action=asset-actions]').first().click();
       await expect(page.locator('[data-action=asset-entry]')).toBeVisible();
@@ -286,7 +286,7 @@ for (const profile of profiles) {
       test.setTimeout(240_000);
       await signIn(page);
       const { cwipCard } = await prepare(page);
-      await page.goto(`${applicationUrl}/accounting/assets/${cwipCard}`, { waitUntil: 'networkidle' });
+      await page.goto(`${applicationUrl}/fixed-assets/assets/${cwipCard}`, { waitUntil: 'networkidle' });
       await expect(drawer(page)).toBeVisible({ timeout: 45_000 });
       await drawer(page).locator('[data-action=asset-actions]').first().click();
       await expect(page.locator('[data-action=asset-ledger]')).toBeVisible();

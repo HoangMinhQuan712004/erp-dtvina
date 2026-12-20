@@ -15,6 +15,7 @@ import {
   send,
   step,
 } from './accounting-fx-world.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 
 /** Kế toán off: a dollar debt paid at another rate. The difference journal is the machine's, not the approver's. */
 const test = createAppTest({
@@ -33,6 +34,7 @@ test('a payment with an exchange difference is approved with Kế toán off', as
   app,
   testApp,
 }) => {
+  await foreignCurrencyOn(app);
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   expect(
     (

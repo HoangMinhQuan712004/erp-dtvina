@@ -18,6 +18,7 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
+import { useFeatureOff } from '#lib/features';
 import { resolveDocumentLinks } from '#lib/document-links';
 
 import {
@@ -44,10 +45,10 @@ import {
 } from './model.js';
 import { newMovementTo } from './movements.js';
 
-type Dialog = 'scrap' | 'split' | 'sell' | 'restore';
+type Dialog = 'scrap' | 'split' | 'sell' | 'restore' | 'declare';
 
 /** The add form of the asset maintenance (a catalog page of the group "Tài sản cố định"). */
-const MAINTENANCE_NEW_PATH = '/accounting/asset-maintenances/new';
+const MAINTENANCE_NEW_PATH = '/fixed-assets/asset-maintenances/new';
 
 /** The address of the "new" page of a document type, when the person may open it. */
 function useCreatePath(): (type: string) => string | undefined {
@@ -113,6 +114,9 @@ export function AssetActions({
   const id = String(record.id);
   const approved = record.status === 'approved';
   const assetStatus = textOf(record.assetStatus);
+  // Kế toán off: only the equipment's own buttons stay (the move, the repair, the maintenance); the value, the depreciation, the
+  // scrap, the split and the sale are the books' (docs/design/tai-san-khong-ke-toan.md, 4.2).
+  const booksOff = useFeatureOff('accounting');
   const canScrap = useDocumentCan(ASSET_KEY, 'scrap').can;
   const canRestore = useDocumentCan(ASSET_KEY, 'restore').can;
   const canUpdate = useDocumentCan(ASSET_KEY, 'update').can;
@@ -143,14 +147,14 @@ export function AssetActions({
   const buttons = adjustButtons({
     approved,
     assetStatus,
-    canAdjust: canAdjust && Boolean(adjustPath),
+    canAdjust: !booksOff && canAdjust && Boolean(adjustPath),
     canRepair: canRepair && Boolean(repairPath),
   });
   const entry = showsDepreciationEntry({
     approved,
     assetStatus,
     calculateDepreciation: record.calculateDepreciation,
-    canCreateEntry: canEntry && Boolean(journalPath),
+    canCreateEntry: !booksOff && canEntry && Boolean(journalPath),
   });
   const ledger = showsAccountingLedger({
     approved,
@@ -158,7 +162,7 @@ export function AssetActions({
     assetType: textOf(record.assetType),
     hasPurchaseInvoice: Boolean(textOf(record.purchaseInvoice)),
     enableCwipAccounting: category.data?.data.enableCwipAccounting === true,
-    canOpenLedger: Boolean(ledgerPath),
+    canOpenLedger: !booksOff && Boolean(ledgerPath),
   });
   const items = [
     ...(buttons.adjust
@@ -175,20 +179,29 @@ export function AssetActions({
           },
         ]
       : []),
-    ...(live && canUpdate
+    ...(live && canUpdate && !booksOff
       ? [{ key: 'split' as const, label: t('accounting.assetActions.split') }]
       : []),
     // asset.js:141 `maintain_asset`: a card that needs maintenance opens a new Asset Maintenance for itself.
     ...(live && canMaintain && record.maintenanceRequired === true
       ? [{ key: 'maintain' as const, label: t('accounting.assetActions.maintain') }]
       : []),
+    // TS0: a card made while Kế toán was off, or without a cost, is given its cost once (ERPNext "existing asset").
+    ...(!booksOff &&
+    approved &&
+    canUpdate &&
+    assetStatus === 'submitted' &&
+    !textOf(record.purchaseInvoice) &&
+    Number(textOf(record.netPurchaseAmount) || 0) === 0
+      ? [{ key: 'declare' as const, label: t('assetsOwn.declare.action') }]
+      : []),
     ...(live && canMove
       ? [{ key: 'move' as const, label: t('accounting.assetActions.move') }]
       : []),
-    ...(live && canScrap
+    ...(live && canScrap && !booksOff
       ? [{ key: 'scrap' as const, label: t('accounting.assetActions.scrap') }]
       : []),
-    ...(live && canSell && salesPath
+    ...(live && canSell && salesPath && !booksOff
       ? [{ key: 'sell' as const, label: t('accounting.assetActions.sell') }]
       : []),
     ...(ledger
@@ -233,6 +246,9 @@ export function AssetActions({
       ) : null}
       {dialog === 'restore' ? (
         <RestoreDialog page={page} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === 'declare' ? (
+        <DeclareCostDialog page={page} onClose={() => setDialog(null)} />
       ) : null}
       {dialog === 'split' ? (
         <SplitDialog page={page} onClose={() => setDialog(null)} />
@@ -332,6 +348,119 @@ function MenuOfActions({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * "Khai nguyên giá" (docs/design/tai-san-khong-ke-toan.md, 7): the cost, the depreciation already booked and the first day of
+ * depreciation, as ERPNext enters an existing asset. Nothing is booked and no earlier period is depreciated.
+ */
+function DeclareCostDialog({
+  page,
+  onClose,
+}: {
+  readonly page: RecordPageContextValue;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const writes = useAssetWrites();
+  const reasonText = useReasonText();
+  const [cost, setCost] = useState('');
+  const [accumulated, setAccumulated] = useState('0');
+  const [booked, setBooked] = useState('0');
+  const [start, setStart] = useState('');
+  const [calculate, setCalculate] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const num = (value: string): number => Number(value.replaceAll(/[\s,.]/gu, ''));
+  async function run(): Promise<void> {
+    if (!(num(cost) > 0)) {
+      setProblem(t('assetsOwn.declare.costRequired'));
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      await writes.declareCost(String(page.bundle.record.id), {
+        netPurchaseAmount: num(cost),
+        openingAccumulatedDepreciation: num(accumulated),
+        openingNumberOfBookedDepreciations: num(booked),
+        calculateDepreciation: calculate,
+        ...(start ? { depreciationStartDate: start } : {}),
+      });
+      toaster.show({ type: 'success', title: t('assetsOwn.declare.done') });
+      page.reload();
+      onClose();
+    } catch (error) {
+      setProblem(reasonText(error, t('assetsOwn.declare.failed')));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const field = (id: string, label: string, value: string, set: (next: string) => void) => (
+    <div className='grid gap-1.5'>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        inputMode='numeric'
+        className='h-10 pointer-coarse:h-11'
+        value={value}
+        onChange={(event) => set(event.target.value)}
+      />
+    </div>
+  );
+  return (
+    <DocDialog
+      open
+      onClose={onClose}
+      size='sm'
+      busy={busy}
+      kind={t('accounting.asset.title')}
+      title={t('assetsOwn.declare.action')}
+      primary={{
+        label: t('assetsOwn.declare.confirm'),
+        disabled: busy,
+        onSelect: () => void run(),
+      }}
+    >
+      <div className='grid gap-3 p-4 sm:px-(--overlay-pad)' data-slot='asset-declare-dialog'>
+        {/* A long note does not fit the dialog's one-row foot (it squeezed to a column): it is the first line of the body. */}
+        <p className='text-sm text-muted-foreground'>
+          {t('assetsOwn.declare.note')}
+        </p>
+        {field('asset-declare-cost', t('assetsOwn.declare.cost'), cost, setCost)}
+        <label className='flex items-center gap-2 text-sm'>
+          <input
+            type='checkbox'
+            checked={calculate}
+            onChange={(event) => setCalculate(event.target.checked)}
+          />
+          {t('assetsOwn.declare.calculate')}
+        </label>
+        {calculate ? (
+          <>
+            {field('asset-declare-accumulated', t('assetsOwn.declare.accumulated'), accumulated, setAccumulated)}
+            {field('asset-declare-booked', t('assetsOwn.declare.booked'), booked, setBooked)}
+            <div className='grid gap-1.5'>
+              <Label htmlFor='asset-declare-start'>{t('assetsOwn.declare.start')}</Label>
+              <DatePicker
+                id='asset-declare-start'
+                label={t('assetsOwn.declare.start')}
+                value={start}
+                clearable
+                onChange={setStart}
+              />
+            </div>
+          </>
+        ) : null}
+        {problem ? (
+          <Alert variant='destructive' role='alert'>
+            <AlertDescription>{problem}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+    </DocDialog>
   );
 }
 

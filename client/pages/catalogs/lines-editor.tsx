@@ -1,3 +1,4 @@
+import { dayText } from '#lib/day-text';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
@@ -264,6 +265,19 @@ export interface LinesSpec {
    * "Lấy chứng từ còn nợ"), and the person only changes or removes them.
    */
   readonly noAdd?: boolean;
+  /**
+   * A last, read-only column of the wide table that is no field of the line (the variants that use an attribute value): `heading` is
+   * a locale key, `width` its grid track, `render` draws the cell of a line.
+   */
+  readonly tail?: {
+    readonly heading: string;
+    readonly width: string;
+    readonly render: (row: LineDraft) => ReactNode;
+  };
+  /** A sentence beside "Thêm dòng" saying what the lines are for (a locale key). */
+  readonly addHint?: string;
+  /** A dummy last row of the wide table, in the first cell's column: a tap on it adds a line and moves into it (a locale key). */
+  readonly blankRow?: string;
   /** The search box over the lines appears from this many; it looks at the label of this catalog field. */
   readonly search?: { readonly from: number; readonly field: string };
   readonly addMany?: {
@@ -985,23 +999,10 @@ export function LinesEditor({
       return t(
         value === 'true' ? 'dataTable.filter.yes' : 'dataTable.filter.no',
       );
-    // A day reads as the viewer's language writes it (the pickers do the same), never as the stored yyyy-mm-dd.
+    // A day is written dd/mm/yyyy in every language, through `dayText` (components.md, "Ngày luôn qua dayText()"), never as the
+    // stored yyyy-mm-dd and never as the language of the viewer would write it (09/29/2026 in English).
     if (field.type === 'date' && /^\d{4}-\d{2}-\d{2}$/u.test(value))
-      return (
-        <span className='tabular-nums'>
-          {new Intl.DateTimeFormat(i18n.language, {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          }).format(
-            new Date(
-              Number(value.slice(0, 4)),
-              Number(value.slice(5, 7)) - 1,
-              Number(value.slice(8, 10)),
-            ),
-          )}
-        </span>
-      );
+      return <span className='tabular-nums'>{dayText(value)}</span>;
     if (field.type === 'decimal' || field.type === 'integer') {
       const named = (item: LineCell) => item.fields.includes(field.name);
       // In the reading table the view's own column decides the unit (its heading already says "VND"); a cell in the details
@@ -1498,7 +1499,7 @@ export function LinesEditor({
         ? `minmax(${cell.need}rem,1fr)`
         : cell.width;
   const gridColumns = (extra: string) =>
-    `2.5rem ${tableCells.map(track).join(' ')} ${extra}`;
+    `2.5rem ${tableCells.map(track).join(' ')} ${wide && spec.tail ? spec.tail.width : ''} ${extra}`;
   const actionsWidth = reading
     ? '2.75rem'
     : `${(spec.quickRemove ? 2.75 : 0) + (detailCells.length ? 2.75 : 0) + 2.75}rem`;
@@ -1835,7 +1836,7 @@ export function LinesEditor({
           <>
             <span
               data-part={cellField(cell, entry.line.values)}
-              className='line-clamp-3 min-w-0 break-words whitespace-normal'
+              className='line-clamp-3 pointer-coarse:line-clamp-none min-w-0 break-words whitespace-normal'
             >
               {cellBody(entry.line, entry.index, cell, true)}
             </span>
@@ -1977,6 +1978,11 @@ export function LinesEditor({
                   ) : null}
                 </span>
               ))}
+              {spec.tail ? (
+                <span className='min-w-0 px-2.5 text-right whitespace-nowrap'>
+                  {t(spec.tail.heading)}
+                </span>
+              ) : null}
               {/* The column settings stand at the head's right corner, as in a list (DataTable): same icon, size and style. */}
               <span className='flex items-center justify-center'>
                 {editable ? (
@@ -2122,6 +2128,11 @@ export function LinesEditor({
                           </div>
                         );
                       })}
+                      {spec.tail ? (
+                        <div className='flex min-h-8 items-center justify-end px-2.5 text-sm tabular-nums'>
+                          {spec.tail.render(row)}
+                        </div>
+                      ) : null}
                       {editable ? (
                         <div className='flex items-center justify-end'>
                           {spec.quickRemove ? (
@@ -2313,6 +2324,25 @@ export function LinesEditor({
               );
             })}
           </ul>
+          {wide && editable && !spec.noAdd && spec.blankRow ? (
+            <div
+              data-slot='lines-blank-row'
+              data-column-grid='actions'
+              className='grid items-center gap-2 border-t py-1.5 pr-1'
+              style={{ gridTemplateColumns: gridColumns(actionsWidth) }}
+            >
+              <span className='text-center text-sm text-muted-foreground'>
+                {rows.length + 1}
+              </span>
+              <input
+                readOnly
+                aria-label={t(spec.blankRow)}
+                placeholder={t(spec.blankRow)}
+                className='h-8 min-w-0 rounded-lg border bg-background px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11'
+                onFocus={() => addLine()}
+              />
+            </div>
+          ) : null}
           {searching && !visible.length ? (
             <p className='px-3 py-4 text-center text-sm break-words text-muted-foreground'>
               {w('noMatch', { q: query.trim() })}
@@ -2343,19 +2373,26 @@ export function LinesEditor({
         </p>
       ) : null}
       {editable && !spec.noAdd ? (
-        <Button
-          type='button'
-          variant='ghost'
-          data-part='add'
-          className={cn(
-            'pointer-coarse:min-h-11',
-            wide ? 'self-start' : 'self-stretch border-border',
-          )}
-          onClick={() => addLine()}
-        >
-          <Plus aria-hidden />
-          {w('add')}
-        </Button>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+          <Button
+            type='button'
+            variant='ghost'
+            data-part='add'
+            className={cn(
+              'pointer-coarse:min-h-11',
+              wide ? 'self-start' : 'self-stretch border-border',
+            )}
+            onClick={() => addLine()}
+          >
+            <Plus aria-hidden />
+            {w('add')}
+          </Button>
+          {spec.addHint ? (
+            <span className='min-w-0 text-13 text-muted-foreground'>
+              {t(spec.addHint)}
+            </span>
+          ) : null}
+        </div>
       ) : null}
     </>
   );

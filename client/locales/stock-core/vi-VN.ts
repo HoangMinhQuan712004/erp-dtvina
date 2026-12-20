@@ -37,6 +37,8 @@ export const errors = {
     'Phương pháp tính giá này chưa được hỗ trợ.',
   ACCOUNTING_STOCK_METHOD_LOCKED:
     'Đã có số liệu kho nên không đổi được',
+  ACCOUNTING_STOCK_METHOD_PER_COMPANY:
+    'Cách tính giá chọn một lần cho cả công ty lúc thiết lập; mặt hàng không có cách riêng.',
   ACCOUNTING_STOCK_ITEM_LOCKED:
     'Mặt hàng đã có phát sinh kho thì không đổi được trường này.',
   ACCOUNTING_STOCK_REPOST_PENDING:
@@ -57,6 +59,8 @@ export const errors = {
   ACCOUNTING_STOCK_PERIOD_STATE: 'Kỳ đang ở trạng thái không cho làm việc này.',
   ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN: 'Kỳ trước chưa chốt giá.',
   ACCOUNTING_STOCK_PERIOD_RATE: 'Không tính được giá của kỳ.',
+  ACCOUNTING_STOCK_PERIOD_KIND_LOCKED:
+    'Đã chốt kỳ nên không đổi được kỳ tính giá bình quân.',
   ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
     'Chỉ chốt giá cuối kỳ cho doanh nghiệp hạch toán hàng tồn kho theo kê khai thường xuyên.',
   ACCOUNTING_STOCK_ENTRY_TYPE:

@@ -233,9 +233,19 @@ export function ScreenFrame({
         empty={!filled}
       >
         {group.node ??
-          (group.fields ?? []).map((field) => (
-            <Fragment key={nameOf(field)}>{cellOf(cells, field)}</Fragment>
-          ))}
+          (group.fields ?? [])
+            // A read view draws no field with nothing in it (rule 18): a cell the screen draws itself (`node`) has no value to
+            // test in the cells, so its `text` says (a holder or department that is not set shows no bare label).
+            .filter(
+              (field) =>
+                editing ||
+                typeof field === 'string' ||
+                field.node === undefined ||
+                hasValue(cells, field),
+            )
+            .map((field) => (
+              <Fragment key={nameOf(field)}>{cellOf(cells, field)}</Fragment>
+            ))}
       </PropertyGroup>
     );
   };

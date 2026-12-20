@@ -27,6 +27,7 @@ import {
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { CustomReportsMenu } from './custom-reports.js';
+import { useFeatureOff } from '#lib/features';
 import { PanelContext, type PanelControl } from './filter-chip.js';
 import { setToolbarActions, useMenuHost } from './toolbar-actions.js';
 import type { ReportFilter } from './filter-bar.js';
@@ -113,6 +114,7 @@ export function ReportToolbar({
 }): ReactElement {
   const { t } = useTranslation();
   const narrow = useNarrow();
+  const booksOff = useFeatureOff('accounting');
   const [open, setOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const current = useReportFilters();
@@ -219,7 +221,8 @@ export function ReportToolbar({
   );
   const hasPanel =
     fields.length > 0 || switches.length > 0 || (narrow && options.length > 0);
-  const saved = reportKey ? (
+  // Saved reports are the books' (`/api/accounting/customReports` is closed with Kế toán): no menu while it is off.
+  const saved = reportKey && !booksOff ? (
     <CustomReportsMenu
       reportKey={reportKey}
       query={current.query}

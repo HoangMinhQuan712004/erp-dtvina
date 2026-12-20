@@ -105,6 +105,31 @@ Spec `docs/design/mua-hang-fields/dot-2-hoa-don-va-tra-tien.md` (the coordinator
 - Company `vatMethod` `direct`: input VAT is part of the goods or the cost, 133 has no entry.
 - Opening supplier debt with Kế toán off: `POST /api/purchasing/openingDebts` (`purchasing.settings` update).
 - Mẫu số 03 - VT is a second template of the goods receipt (`scripts/print/build-stock-templates.ts`).
+- Goods an invoice waits for (`awaitingQty`, 2026-12-19, after the trial run of a new company): an invoice made from an order
+  stays allowed when the order line already received goods, as in ERPNext (`make_purchase_invoice`; the invoice row carries
+  `po_detail` only, and `update_billed_amount_based_on_po` / `get_billed_amount_against_po` spread its amount over the order
+  line's receipts in posting-date order). Here `spreadOverReceipts` (`server/purchasing/order-receipts.ts`, called by `fillGoods`
+  in `invoice-chain.ts` when the draft is saved) splits such an order-only row FIFO over the approved receipts of the line: each
+  piece gets `purchaseReceipt` and `purchaseReceiptItem` (so it is matched, not on its way), and the rest stays an order-only row
+  that waits. No second receipt and no 151 for received goods. `stillWaitable` (`order-waits.ts`) caps what an approved row shows
+  as on its way at what the order line has left; it feeds "Nhận hàng" (`createArrivalReceipt`).
+- Goods billed before they come, then received from the order (2026-12-19; TT200/TT99 and TT133 account 151): the month end enters
+  Nợ 151 / Có 331 (`createTransit`, in the invoice row's quantity: the stored `awaitingQty`, never a share). A receipt made
+  straight from the order is joined to the invoice when it is saved and again before it is approved (`spreadOverInvoiceWaits`,
+  `server/purchasing/order-arrivals.ts`; `joinWaitsBeforeApproval` / `joinWaitsBeforeFlowApproval`): each row of the order alone
+  is split, oldest invoice first, into rows that name the invoice row for what it still waits for (rows with a rejected or surplus
+  quantity are left alone). Those rows follow the receipt-from-invoice rules of `arrival.ts`: valued at the invoice's price,
+  Nợ 156 / Có 151 for what was on 151 (`consumeTransit`), no second Có 331 or Stock Received But Not Billed, `awaitingQty` comes
+  down by exactly the quantity. Cancelling the receipt gives the goods back to 151 and to `awaitingQty`. Returning goods that came
+  this way goes through the invoice return (`givesGoodsBack` also reads the receipts that name the invoice's rows, since nothing
+  waits any more). Tests: `purchasing-transit-arrival-tt99|tt133.test.ts` (cases in `purchasing-transit-cases.ts`).
+- Money paid ahead (2026-12-18): `allocateAdvancesAutomatically` was applied only when the draft was saved, so a payment made
+  between the draft and the approval stayed unallocated. `takeAdvancesBeforeApproval` (`server/purchasing/invoice-advances.ts`,
+  `useBeforeApproval` in `purchasing-documents.ts`) re-saves the draft first, as ERPNext `validate` runs `set_advances` again on
+  submit (`allocate_advances_automatically`). An invoice that goes through an approval flow gets the same at the last approval:
+  `ApprovalService` calls `beforeApproved` → `DocumentService.runBeforeFlowApproval` → `takeAdvancesBeforeFlowApproval`
+  (`useBeforeFlowApproval`; the status is set to `returned` for the re-save inside the same transaction and put back). A payment
+  made after the invoice is approved stays an advance (shown as prepaid in the supplier debts, as in ERPNext `get_advance_entries`).
 
 ## Trả tiền, công nợ phải trả, nhà cung cấp, trang chủ (server)
 

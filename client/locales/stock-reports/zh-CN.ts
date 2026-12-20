@@ -76,6 +76,11 @@ export const stockReports = {
     provisionalTitle: '{{count}} 行出库使用暂定价',
     provisionalText:
       '期末结价时将重新计算这些行的成本，其后各行的结存和价值也会随之变化。',
+    periodNote:
+      '带“暂定”字样的单价属于按期末平均价计价的物料。计价期间为{{unit}}：{{parts}}，所以 {{from}} 起的成本将在结账时调整。{{closed}}',
+    periodWaiting: '{{period}}未结账',
+    periodGoing: '{{period}}进行中',
+    periodClosed: ' {{period}}已结账。',
     provisionalAction: '打开期末库存结价',
     saved: '已保存的报表',
   },

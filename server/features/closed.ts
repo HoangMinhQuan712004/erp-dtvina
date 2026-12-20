@@ -4,6 +4,7 @@ import {
   FEATURE_KEYS,
   FEATURES,
   SHARED_TYPES,
+  STARTS_OFF,
   TYPE_PATHS,
   type FeatureKey,
   type HiddenFields,
@@ -31,18 +32,45 @@ export function isFeatureKey(value: string): value is FeatureKey {
   return (FEATURE_KEYS as readonly string[]).includes(value);
 }
 
+/**
+ * What the table says is off: `disabled` and every key that starts off and is not in `enabled` (`FeatureDefinition.startsOff`).
+ * No row at all is `([], [])`, which leaves every key that starts off closed. The ceiling and the requirements come after
+ * (`withRequirements`).
+ */
+export function storedOff(
+  disabled: readonly FeatureKey[],
+  enabled: readonly FeatureKey[],
+  startsOff: readonly FeatureKey[] = STARTS_OFF,
+): FeatureKey[] {
+  const off = new Set(disabled);
+  for (const key of startsOff) if (!enabled.includes(key)) off.add(key);
+  // In the order of the manifest; a key it does not declare (a test's) follows.
+  return [
+    ...FEATURE_KEYS.filter((key) => off.has(key)),
+    ...[...off].filter((key) => !FEATURE_KEYS.includes(key)),
+  ];
+}
+
 /** `disabled` and everything that needs one of them, however far. */
-export function withRequirements(disabled: Iterable<FeatureKey>): FeatureKey[] {
+export function withRequirements(
+  disabled: Iterable<FeatureKey>,
+  features: readonly Pick<
+    (typeof FEATURES)[number],
+    'key' | 'needs'
+  >[] = FEATURES,
+): FeatureKey[] {
   const off = new Set(disabled);
   for (let grown = true; grown;) {
     grown = false;
-    for (const feature of FEATURES)
+    for (const feature of features)
       if (!off.has(feature.key) && feature.needs.some((key) => off.has(key))) {
         off.add(feature.key);
         grown = true;
       }
   }
-  return FEATURE_KEYS.filter((key) => off.has(key));
+  return [...new Set([...FEATURE_KEYS, ...features.map((f) => f.key)])].filter(
+    (key) => off.has(key),
+  );
 }
 
 function hiddenBy(

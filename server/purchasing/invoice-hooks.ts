@@ -3,6 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { InvoicePostingHooks } from '../accounting/invoice-build.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
+import { parseSerials } from '../stock/serials.js';
 import type { PostingService } from '../accounting/posting.js';
 import type { ProcessEngine } from '../process/engine.js';
 import { captureGoods, type GoodsDeps } from './capture.js';
@@ -54,6 +55,10 @@ async function receiveWithInvoice(
         voucherDetailNo: String(row.id),
         project: text(row.project) ?? text(invoice.project),
         batchNo: text(row.batchNo),
+        manufacturingDate: dateText(row.manufacturingDate),
+        expiryDate: dateText(row.expiryDate),
+        supplier: text(invoice.supplier),
+        serialNos: parseSerials(row.serialNo),
       },
     ];
   });
@@ -66,6 +71,7 @@ async function receiveWithInvoice(
     postingTime: text(invoice.postingTime) ?? timeNow(),
     actorId,
     entries,
+    serialLineTable: 'purchaseInvoiceItems',
   });
 }
 

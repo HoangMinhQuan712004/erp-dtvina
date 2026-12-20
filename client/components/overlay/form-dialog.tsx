@@ -41,6 +41,8 @@ export interface FormDialogProps {
   /** Called when the dialog should go away: after Cancel, Esc, ×, the backdrop, and a confirmed discard. */
   readonly onClose: () => void;
   readonly size?: OverlaySize;
+  /** `false` keeps focus where it is when the body is long and its first control is far down (the close dialog of a stock period). */
+  readonly initialFocus?: boolean;
   /** An `OverlayHeader`; it holds the dialog's accessible name. */
   readonly header: ReactNode;
   /** An `OverlayFooter`. */
@@ -78,6 +80,7 @@ export function FormDialog({
   role = 'dialog',
   className,
   bodyClassName,
+  initialFocus,
 }: FormDialogProps): ReactElement {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
@@ -101,10 +104,16 @@ export function FormDialog({
             data-slot='dialog-content'
             data-form='identity'
             role={role}
+            {...(initialFocus === undefined ? {} : { initialFocus })}
             className={cn(IDENTITY_PANEL, OVERLAY_SIZE[size], className)}
           >
             {header}
-            <OverlayBody className={bodyClassName}>{children}</OverlayBody>
+            {/* A dialog with nothing to put in the body (a plain question) draws no empty band between head and foot. */}
+            {children === undefined ||
+            children === null ||
+            children === false ? null : (
+              <OverlayBody className={bodyClassName}>{children}</OverlayBody>
+            )}
             {footer}
             <DialogClose
               render={

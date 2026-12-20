@@ -44,6 +44,7 @@ const ROUTES = vi.hoisted(() => {
     route('salesInvoices', '/sales/invoices'),
     route('salesInvoicesRecord', '/sales/invoices/:id'),
     route('salesInvoicesNew', '/sales/invoices/new'),
+    route('stockItems', '/stock/items'),
     route('accountingPaymentEntriesNew', '/accounting/payments/new'),
     route('purchaseInvoices', '/purchasing/invoices'),
     route('accountingPaymentEntries', '/accounting/payments'),

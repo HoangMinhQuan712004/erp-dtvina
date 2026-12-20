@@ -3,8 +3,13 @@ import { useEffect, useState } from 'react';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
+import { useFeatureOff } from '#lib/features';
 
-import { draftOf, type CatalogDraft, type LineDraft } from '../../catalogs/form-model.js';
+import {
+  draftOf,
+  type CatalogDraft,
+  type LineDraft,
+} from '../../catalogs/form-model.js';
 import { today } from '../invoices/draft.js';
 import {
   amountOf,
@@ -61,6 +66,7 @@ export function usePrefill({
   readonly failed: boolean;
 } {
   const api = useApiClient();
+  const booksOff = useFeatureOff('accounting');
   const [state, setState] = useState<{
     draft?: CatalogDraft;
     number: string;
@@ -109,6 +115,8 @@ export function usePrefill({
         };
         if (side.party) values[side.party] = row.account;
         if (money && bank) values[money] = bank;
+        // No account is named with Kế toán off: the money comes in or goes out of the cash box until a source is chosen.
+        if (booksOff) values.paymentSource = 'cash';
         const accounts = (['paidFrom', 'paidTo'] as const).filter(
           (name) => values[name],
         );
@@ -137,12 +145,12 @@ export function usePrefill({
           }
           const got = await api
             .request<{ data: { rate: number | string } }>({
-              path: 'accounting/exchangeRate',
+              path: booksOff ? 'sales/exchangeRate' : 'accounting/exchangeRate',
               query: {
                 from: code,
                 to: COMPANY_CURRENCY,
                 date: values.postingDate,
-                forType: 'paymentEntry',
+                ...(booksOff ? {} : { forType: 'paymentEntry' }),
               },
             })
             .then((answer) => Number(answer.data.rate) || 0)
@@ -177,14 +185,15 @@ export function usePrefill({
     return () => {
       live = false;
     };
-  }, [api, from, description, ready, method, company]);
+  }, [api, booksOff, from, description, ready, method, company]);
   return state;
 }
 
 /** `get_payment_entry` of a dunning and `make_payment_entry` of a payment request: the server makes the values and rows. */
 export function serverPrefillPath(params: URLSearchParams): string | undefined {
   const dunning = params.get('fromDunning');
-  if (dunning) return `accounting/dunnings/${encodeURIComponent(dunning)}/paymentEntry`;
+  if (dunning)
+    return `accounting/dunnings/${encodeURIComponent(dunning)}/paymentEntry`;
   const request = params.get('fromRequest');
   if (request)
     return `accounting/paymentRequests/${encodeURIComponent(request)}/paymentEntry`;
@@ -210,9 +219,11 @@ export function useServerPrefill({
   readonly ready: boolean;
 }): { readonly draft?: CatalogDraft; readonly failed: boolean } {
   const api = useApiClient();
-  const [state, setState] = useState<{ draft?: CatalogDraft; failed: boolean }>({
-    failed: false,
-  });
+  const [state, setState] = useState<{ draft?: CatalogDraft; failed: boolean }>(
+    {
+      failed: false,
+    },
+  );
   const method = settings.roundingMethod;
   useEffect(() => {
     if (!path || !description || !ready) return;
@@ -234,10 +245,19 @@ export function useServerPrefill({
         const rows = answer.data.lines.references ?? [];
         const cuts = answer.data.lines.deductions ?? [];
         const receive = values.paymentType !== 'pay';
-        if (!values[receive ? 'paidTo' : 'paidFrom'] && text(company.defaultBankAccount))
-          values[receive ? 'paidTo' : 'paidFrom'] = text(company.defaultBankAccount);
+        if (
+          !values[receive ? 'paidTo' : 'paidFrom'] &&
+          text(company.defaultBankAccount)
+        )
+          values[receive ? 'paidTo' : 'paidFrom'] = text(
+            company.defaultBankAccount,
+          );
         const first = rows[0];
-        if (!values[receive ? 'paidFrom' : 'paidTo'] && first && text(first.referenceName)) {
+        if (
+          !values[receive ? 'paidFrom' : 'paidTo'] &&
+          first &&
+          text(first.referenceName)
+        ) {
           try {
             const bill = await api.request<{ data: Record<string, unknown> }>({
               path: `documents/${text(first.referenceDoctype)}/records/${encodeURIComponent(text(first.referenceName))}`,
@@ -249,8 +269,14 @@ export function useServerPrefill({
           }
         }
         if (!values.paidAmount) {
-          const asked = rows.reduce((sum, row) => sum + Number(text(row.allocatedAmount) || '0'), 0);
-          const cut = cuts.reduce((sum, row) => sum + Number(text(row.amount) || '0'), 0);
+          const asked = rows.reduce(
+            (sum, row) => sum + Number(text(row.allocatedAmount) || '0'),
+            0,
+          );
+          const cut = cuts.reduce(
+            (sum, row) => sum + Number(text(row.amount) || '0'),
+            0,
+          );
           values.paidAmount = plain(asked - cut);
         }
         for (const name of ['paidFrom', 'paidTo'] as const) {

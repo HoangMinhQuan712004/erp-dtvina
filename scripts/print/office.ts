@@ -120,6 +120,11 @@ export interface TableOptions {
   /** The first row repeats on every page; a number repeats that many rows (a head of several rows). */
   readonly header?: boolean | number;
   readonly rowHeight?: number;
+  /**
+   * Moves the table right by this much (twips). A table starts left of the text by its cell margin (70), so a grid that should line up
+   * with the text sets 70 here and takes 140 off its widths.
+   */
+  readonly indent?: number;
 }
 
 export function table(options: TableOptions): string {
@@ -181,7 +186,7 @@ export function table(options: TableOptions): string {
     })
     .join('');
   return (
-    `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/><w:tblBorders>${border}</w:tblBorders>` +
+    `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/>${options.indent ? `<w:tblInd w:w="${options.indent}" w:type="dxa"/>` : ''}<w:tblBorders>${border}</w:tblBorders>` +
     `<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
     `<w:tblGrid>${grid}</w:tblGrid>${rows}</w:tbl>`
   );

@@ -1,3 +1,4 @@
+import type { BooksSwitch } from '../features/books.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
@@ -202,7 +203,7 @@ const dateBefore = (a: string | null, b: string | null): boolean =>
  * one hook because they read the finance book rows the write sends, and rewrite them. Not here: the purchase documents of the card
  * (B20-3, so `purchase_amount` is the net amount), the schedule and `validate_expected_value_after_useful_life` (B20-2).
  */
-export function assetRules(): DocumentRules {
+export function assetRules(books?: BooksSwitch): DocumentRules {
   return {
     // on_update (:249) `create_asset_depreciation_schedule`: the draft schedules follow the card on every save of a draft.
     afterUpdate: async (context, change) => {
@@ -221,6 +222,13 @@ export function assetRules(): DocumentRules {
       const company = await readCompany(tx);
       const precision = precisionOf(company.defaultCurrency);
       const today = companyToday();
+      const picture = text(header.image);
+      if (picture && !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/u.test(picture))
+        refuse(
+          'ACCOUNTING_ASSET_IMAGE_INVALID',
+          'The picture is a PNG, JPEG, WebP or GIF image.',
+          'image',
+        );
       const type = text(header.assetType);
       const composite = type === 'compositeAsset';
       const component = type === 'compositeComponent';
@@ -265,6 +273,28 @@ export function assetRules(): DocumentRules {
           `Item ${item.name} has no asset category.`,
           'itemCode',
         );
+      // Kế toán off (docs/design/tai-san-khong-ke-toan.md, 6): the card is a record of the equipment, with no value and no
+      // depreciation. Every figure is zero, the books' rows are empty and none of the accounting checks below applies.
+      if (await books?.booksOff(tx)) {
+        set('assetType', null);
+        set('calculateDepreciation', false);
+        set('isFullyDepreciated', false);
+        for (const name of [
+          'netPurchaseAmount',
+          'purchaseAmount',
+          'additionalAssetCost',
+          'totalAssetCost',
+          'valueAfterDepreciation',
+          'openingAccumulatedDepreciation',
+          'openingNumberOfBookedDepreciations',
+        ])
+          set(name, 0);
+        set('assetQuantity', 1);
+        set('assetStatus', 'draft');
+        Object.assign(change.values, derived);
+        change.replaceLines(ASSET_FINANCE_BOOKS, []);
+        return;
+      }
       if (!text(header.defaultFinanceBook) && company.defaultFinanceBook)
         set('defaultFinanceBook', company.defaultFinanceBook);
       if (header.assetQuantity === null || header.assetQuantity === undefined)

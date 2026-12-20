@@ -234,6 +234,7 @@ export const analysis = {
   partySummary: {
     menu: '往来汇总',
     title: '按往来单位汇总',
+    titleSales: '按客户汇总应收',
     partyType: '往来类型',
     party: { customer: '客户', supplier: '供应商' },
     addParty: '添加{{name}}',

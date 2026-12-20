@@ -20,6 +20,7 @@ import type { SpreadPart, TaxShare } from './invoice-goods.js';
 import { checkChain } from './invoice-chain.js';
 import { captureReturn, givesGoodsBack } from './invoice-return.js';
 import { computeMoney } from './money.js';
+import { awaitedByOthers, waitableQty } from './order-waits.js';
 import { countedQty, ledgerQty, payableAccount } from './receipt.js';
 import {
   countedAfterReturns,
@@ -375,6 +376,12 @@ export async function captureGoods(
     account: string;
   }[] = [];
   let awaitingAdjustment = false;
+  const awaitedElsewhere = await awaitedByOthers(
+    tx,
+    [...orderLines.values()],
+    id,
+  );
+  const usedOfLine = new Map<string, number>();
 
   for (const [index, row] of rows.entries()) {
     const mode = modes[index];
@@ -481,8 +488,14 @@ export async function captureGoods(
         row.missingHandling = null;
       }
     } else if (mode === 'awaiting') {
-      row.missingQty = qty;
-      row.missingHandling = 'await';
+      // The part of an order line its receipts already brought is not waited for again (`received_qty` of the order row).
+      row.missingQty = waitableQty(
+        row,
+        orderLine,
+        awaitedElsewhere,
+        usedOfLine,
+      );
+      row.missingHandling = numberOf(row.missingQty) > 0 ? 'await' : null;
     } else {
       row.missingHandling = null;
     }

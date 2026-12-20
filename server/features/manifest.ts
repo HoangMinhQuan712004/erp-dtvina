@@ -12,10 +12,19 @@ export const FEATURE_KEYS = [
   'landedCosts',
   'buyingLists',
   'sales',
+  'salesQuotes',
+  'salesOrdering',
   'stock',
   'fixedAssets',
   'itemGroup',
   'foreignCurrency',
+  'itemBarcodes',
+  'itemVariants',
+  'serialNumbers',
+  'batchExpiry',
+  'traceability',
+  'qualityInspection',
+  'manufacturing',
 ] as const;
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
@@ -33,6 +42,12 @@ export interface FeatureDefinition {
   readonly parent?: FeatureKey;
   /** Switched off when any of these is off. */
   readonly needs: readonly FeatureKey[];
+  /**
+   * "Mặc định tắt" (docs/design/loai-cong-ty-plan.md, đợt 1): off until an administrator switches it on, on a new installation
+   * and on a running one alike. The keys switched on are kept in `featureToggles.enabled`; every other key is kept in
+   * `disabled` when it is off. A migration that adds such a key writes `enabled` for an installation that already uses it.
+   */
+  readonly startsOff?: true;
   /** Document types and catalogs only this one uses. A type several subsystems use is in {@link SHARED_TYPES}. */
   readonly types: readonly string[];
   /**
@@ -85,7 +100,6 @@ const ACCOUNTING_TYPES = [
   'bankTransaction',
   'bankTransactionRule',
   'bankGuarantee',
-  'salesTaxesAndChargesTemplate',
   'taxRule',
   'exchangeRateRevaluation',
   'budget',
@@ -128,6 +142,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'bank',
       'revaluation',
       'deferred',
+      'assetBooks',
     ],
     aiTools: ['accounting.reports'],
     printReports: [''],
@@ -138,9 +153,59 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'noOfMonths',
           'enableDeferredExpense',
           'noOfMonthsExp',
+          // Only the purchase invoice makes a card by itself (the fixed-asset flag and the category stay: the card asks for them).
+          'assetNamingSeries',
+          'autoCreateAssets',
+          'isGroupedAsset',
         ],
         // Every column of a default row is an account, a cost centre, or a price list or supplier that is closed too.
         lines: { itemDefaults: '*', taxes: '*' },
+      },
+      // The assets without the books (docs/design/tai-san-khong-ke-toan.md, 4.2 to 4.7): what carries a value, a depreciation
+      // or an account. A card keeps its name, place, holder, dates, maintenance and insurance.
+      asset: {
+        fields: [
+          'assetType',
+          'costCenter',
+          'disposalDate',
+          'journalEntryForScrap',
+          'calculateDepreciation',
+          'isFullyDepreciated',
+          'netPurchaseAmount',
+          'purchaseAmount',
+          'additionalAssetCost',
+          'totalAssetCost',
+          'valueAdjustmentAmount',
+          'valueAfterDepreciation',
+          'openingAccumulatedDepreciation',
+          'openingNumberOfBookedDepreciations',
+          'depreciationMethod',
+          'totalNumberOfDepreciations',
+          'frequencyOfDepreciation',
+          'nextDepreciationDate',
+          'defaultFinanceBook',
+          'deprEntryPostingStatus',
+          'bookedFixedAsset',
+          'purchaseInvoice',
+          'purchaseInvoiceItem',
+          'splitFrom',
+          'assetQuantity',
+        ],
+        lines: { financeBooks: '*' },
+      },
+      assetCategory: {
+        fields: ['enableCwipAccounting', 'nonDepreciableCategory'],
+        lines: { financeBooks: '*', accounts: '*' },
+      },
+      assetRepair: {
+        fields: [
+          'capitalizeRepairCost',
+          'increaseInAssetLife',
+          'assetValueUpdated',
+          'costCenter',
+          'project',
+        ],
+        lines: { invoices: '*' },
       },
       itemGroup: { lines: { itemGroupDefaults: '*', taxes: '*' } },
       warehouse: { fields: ['account'] },
@@ -151,6 +216,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
           items: ['expenseAccount', 'costCenter', 'project'],
           additionalCosts: ['expenseAccount', 'costCenter', 'project'],
         },
+      },
+      // The delivery note's cost account, centre and project are the books' words (docs/design/ban-hang-fields/dot-2-giao-hang.md 9).
+      deliveryNote: {
+        lines: { items: ['expenseAccount', 'costCenter', 'project'] },
       },
       stockReconciliation: {
         fields: [
@@ -253,11 +322,92 @@ export const FEATURES: readonly FeatureDefinition[] = [
       itemTaxTemplate: { lines: { taxes: ['taxType'] } },
       supplier: { lines: { accounts: '*' } },
       supplierGroup: { lines: { accounts: '*' } },
+      customer: { lines: { accounts: '*' } },
+      customerGroup: { lines: { accounts: '*' } },
+      salesTaxesAndChargesTemplate: {
+        lines: { taxes: ['accountHead', 'costCenter', 'project'] },
+      },
+      // Bán hàng without the books (docs/design/ban-hang-tron-ven.md): the machine fills every account.
+      salesInvoice: {
+        fields: [
+          'debitTo',
+          'partyAccountCurrency',
+          'costCenter',
+          'isOpening',
+          'againstIncomeAccount',
+          'additionalDiscountAccount',
+          'useCompanyRoundoffCostCenter',
+        ],
+        lines: {
+          items: [
+            'incomeAccount',
+            'costCenter',
+            'financeBook',
+            'discountAccount',
+            'enableDeferredRevenue',
+            'deferredRevenueAccount',
+            'serviceStartDate',
+            'serviceEndDate',
+            'serviceStopDate',
+            'isFixedAsset',
+            'asset',
+            'assetGrossValue',
+            'assetValueAfterDepreciation',
+          ],
+          // The row's description is the machine's too ("Thuế GTGT", invoice-rules.ts): no account is named to be described by.
+          taxes: [
+            'accountHead',
+            'costCenter',
+            'accountCurrency',
+            'description',
+          ],
+        },
+      },
       bankAccount: { fields: ['companyAccount'] },
       modeOfPayment: { lines: { accounts: '*' } },
+      // Sản xuất dot 0 (dot-0-nen.md): the parts of a station's hourly cost split by account, its normal capacity and its cost account.
+      workstation: {
+        fields: [
+          'hourRateElectricity',
+          'hourRateConsumable',
+          'hourRateRent',
+          'hourRateLabour',
+          'operatingComponentAccountId',
+          'normalCapacityHours',
+        ],
+      },
+      // Sản xuất dot 1 (dot-1-bom.md, decision 7): money of a BOM. Still computed and stored; only read and client writes are cut.
+      // The routing's rows carry a station's hourly rate and the cost made from it: money, hidden with the books.
+      routing: { lines: { operations: ['hourRate', 'operatingCost'] } },
+      bom: {
+        fields: [
+          'currency',
+          'rawMaterialCost',
+          'operatingCost',
+          'totalCost',
+        ],
+        lines: {
+          items: ['rate', 'amount'],
+          operations: ['hourRate', 'operatingCost'],
+        },
+      },
+      // Sản xuất dot 2 (dot-2-lenh-san-xuat.md): the costs of a work order and the rate and hour rate of its rows.
+      workOrder: {
+        fields: [
+          'plannedOperatingCost',
+          'actualOperatingCost',
+          'additionalOperatingCost',
+          'totalOperatingCost',
+        ],
+        lines: {
+          items: ['rate'],
+          operations: ['hourRate', 'plannedOperatingCost', 'actualOperatingCost'],
+        },
+      },
     },
     hiddenSettings: {
       stock: ['stockCountShortageAccount', 'stockCountSurplusAccount'],
+      manufacturing: ['defaultOperatingCostAccountId'],
     },
   },
   {
@@ -395,7 +545,11 @@ export const FEATURES: readonly FeatureDefinition[] = [
     needs: ['purchasing'],
     types: [],
     apiPaths: ['purchasing/landedCosts'],
-    routes: ['purchasingLanded', 'purchasingLandedNew', 'purchasingLandedRecord'],
+    routes: [
+      'purchasingLanded',
+      'purchasingLandedNew',
+      'purchasingLandedRecord',
+    ],
     permissions: [],
     settingsGroups: [],
     jobs: [],
@@ -486,13 +640,17 @@ export const FEATURES: readonly FeatureDefinition[] = [
   {
     key: 'sales',
     kind: 'subsystem',
-    needs: ['accounting'],
+    // The books post underneath when Kế toán is off (docs/design/ban-hang-tron-ven.md, "Đã hẹn với chủ"), as Mua hàng does.
+    needs: [],
     types: [
       'customer',
       'customerGroup',
       'territory',
       'marketSegment',
       'industryType',
+      'quotation',
+      'salesOrder',
+      'deliveryNote',
       'salesInvoice',
       'dunning',
       'dunningType',
@@ -500,9 +658,35 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'subscriptionPlan',
       'processSubscription',
     ],
-    apiPaths: ['accounting/dunnings', 'accounting/subscriptions'],
+    // Dunning letters and subscriptions post and mail through the books: they close with Kế toán too. The quotation and the
+    // order close with their own switches, and the delivery note moves stock (docs/design/ban-hang-fields/dot-0-nen.md 1).
+    typesNeeding: {
+      quotation: ['salesQuotes'],
+      salesOrder: ['salesOrdering'],
+      deliveryNote: ['stock'],
+      dunning: ['accounting'],
+      dunningType: ['accounting'],
+      subscription: ['accounting'],
+      subscriptionPlan: ['accounting'],
+      processSubscription: ['accounting'],
+    },
+    // `accounting/*` closes with Kế toán; dunnings and subscriptions close with Bán hàng as well.
+    apiPaths: [
+      'sales',
+      'sales/quotations',
+      'sales/orders',
+      'sales/deliveries',
+      'sales/invoices',
+      'sales/returns',
+      'accounting/dunnings',
+      'accounting/subscriptions',
+    ],
     // The margin off a selling price, which values stock by the Retail method.
-    permissions: ['stock.retailMargins'],
+    permissions: [
+      'stock.retailMargins',
+      'sales.reports',
+      'sales.settings',
+    ],
     settingsGroups: ['selling'],
     jobs: ['subscription'],
     aiTools: [],
@@ -510,6 +694,45 @@ export const FEATURES: readonly FeatureDefinition[] = [
     // The selling price becomes a line of a selling price list as the item is added, and those lists close too.
     hiddenFields: {
       item: { fields: ['isSalesItem', 'standardPrice', 'maxDiscount'] },
+    },
+  },
+  // "Báo giá": off, an order (or a delivery, or an invoice) is made without one. Quotations are the first step of the chain
+  // (docs/design/ban-hang.md 2); the key is not `quotations`, which is the buying side's request for quotation.
+  {
+    key: 'salesQuotes',
+    kind: 'item',
+    parent: 'sales',
+    needs: ['sales'],
+    types: [],
+    apiPaths: ['sales/quotations'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: ['quotationExpiry'],
+    aiTools: [],
+    printReports: [],
+    // Only the setting that speaks of a quotation.
+    hiddenSettings: { selling: ['allowOrderFromExpiredQuotation'] },
+  },
+  // "Đặt hàng trước khi giao": off, goods are delivered and invoiced without an order.
+  {
+    key: 'salesOrdering',
+    kind: 'item',
+    parent: 'sales',
+    needs: ['sales'],
+    types: [],
+    apiPaths: ['sales/orders'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    // Settings that only compare with an order.
+    hiddenSettings: {
+      selling: [
+        'soRequired',
+        'skipDeliveryNoteForServiceItems',
+        'allowAgainstMultiplePo',
+      ],
     },
   },
   {
@@ -524,7 +747,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'stockReconciliation',
       'stockPeriodClosing',
     ],
-    apiPaths: ['stock'],
+    // The delivery note of Bán hàng moves stock.
+    apiPaths: ['stock', 'sales/deliveries'],
     permissions: [
       'stock.ledger',
       'stock.comparison',
@@ -563,40 +787,57 @@ export const FEATURES: readonly FeatureDefinition[] = [
     // Both speak of the goods receipt, which needs Kho.
     hiddenSettings: {
       buying: ['prRequired', 'overReceiptAllowance', 'overReceiptRole'],
+      // The delivery note is the stock side of selling.
+      selling: [
+        'dnRequired',
+        'skipDeliveryNoteForServiceItems',
+        'overDeliveryAllowance',
+        'overDeliveryRole',
+      ],
       stock: ['autoReorder', 'reorderTime', 'reorderNotifyRole'],
     },
   },
   {
     key: 'fixedAssets',
     kind: 'subsystem',
-    needs: ['accounting'],
+    // Equipment is looked after without the books (docs/design/tai-san-khong-ke-toan.md): cards, movements, maintenance and
+    // repairs stay; what carries a value, a depreciation or an account closes with `accounting` (`typesNeeding`, the
+    // accounting entry's `hiddenFields`, `routes` and `jobs`).
+    needs: [],
     types: [
       'asset',
       'assetCategory',
       'location',
       'assetMovement',
-      'assetShiftFactor',
-      'assetShiftAllocation',
-      'assetValueAdjustment',
-      'assetCapitalization',
       'maintenanceTeam',
       'assetMaintenance',
       'assetMaintenanceLog',
       'assetRepair',
     ],
+    typesNeeding: {
+      assetShiftFactor: ['accounting'],
+      assetShiftAllocation: ['accounting'],
+      assetValueAdjustment: ['accounting'],
+      assetCapitalization: ['accounting'],
+    },
+    // `assets` holds the cards' own endpoints; the ones that book, value or depreciate stay under `accounting/…`, which closes
+    // as a whole, and are listed here too so they close with Tài sản when Kế toán is on.
     apiPaths: [
+      'assets',
       'accounting/assets',
       'accounting/assetCapitalizations',
       'accounting/assetRepairs',
-      'accounting/assetDefaults',
       'accounting/assetSchedule',
       'accounting/reports/assets',
     ],
+    // `assets.reports` stays open without Kế toán, so it is not listed here.
     permissions: [],
     settingsGroups: [],
+    // The maintenance job; the depreciation job is `assetBooks`, in the accounting entry.
     jobs: ['assets'],
     aiTools: [],
     printReports: [],
+    // Only a fixed-asset item is looked at by Tài sản (the card asks for one); the rest of its columns act in the purchase invoice.
     hiddenFields: {
       item: {
         fields: [
@@ -634,6 +875,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
   {
     key: 'foreignCurrency',
     kind: 'item',
+    startsOff: true,
     needs: [],
     types: [],
     // Both are declared elsewhere. `currency` stays readable (every amount asks for the company's own), its page closes by
@@ -727,6 +969,239 @@ export const FEATURES: readonly FeatureDefinition[] = [
       bankAccount: { fields: ['currency'] },
     },
   },
+  // K57a "Mã vạch" (docs/design/kho-fields/k5-k6-ma-vach-se-ri-bien-the.md part 1): the codes of an item and the scan box of the four
+  // vouchers. It starts off. Switching it off hides; the codes stay in the data (owner, 2026-12-18, answer 2 of kho-ui-k57.md).
+  {
+    key: 'itemBarcodes',
+    kind: 'item',
+    parent: 'stock',
+    startsOff: true,
+    needs: ['stock'],
+    types: [],
+    apiPaths: ['stock/scan'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      item: { lines: { barcodes: '*' } },
+      stockEntry: { lines: { items: ['barcode', 'hasItemScanned'] } },
+      stockReconciliation: {
+        fields: ['scanMode'],
+        lines: { items: ['barcode', 'hasItemScanned'] },
+      },
+      purchaseReceipt: { lines: { items: ['barcode', 'hasItemScanned'] } },
+      purchaseInvoice: { lines: { items: ['barcode', 'hasItemScanned'] } },
+    },
+    hiddenSettings: { stock: ['showBarcodeField'] },
+  },
+  // K57a "Biến thể" (part 5): templates, attributes and the variants made from them, by attribute only. It starts off and cannot be
+  // switched off while a template still has variants (`VARIANTS_IN_USE`, FeaturesService.blockers).
+  {
+    key: 'itemVariants',
+    kind: 'item',
+    parent: 'stock',
+    startsOff: true,
+    needs: ['stock'],
+    types: ['itemAttribute'],
+    apiPaths: ['stock/variants'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    routes: ['stockItemVariantReport'],
+    hiddenFields: {
+      item: {
+        fields: ['hasVariants', 'variantOf', 'variantBasedOn'],
+        lines: { variantAttributes: '*' },
+      },
+    },
+    hiddenSettings: {
+      stock: [
+        'doNotUpdateVariants',
+        'allowRenameAttributeValue',
+        'allowDifferentUom',
+      ],
+    },
+  },
+  // K57b "Số sê-ri" (part 2): the serial numbers of an item, the line field that carries them and the Sổ sê-ri report. It starts off and
+  // cannot be switched off while serials are in stock or a draft voucher names them (`SERIALS_IN_USE`, FeaturesService.blockers).
+  {
+    key: 'serialNumbers',
+    kind: 'item',
+    parent: 'stock',
+    startsOff: true,
+    needs: ['stock'],
+    types: ['serialNo'],
+    apiPaths: ['stock/serials', 'stock/trace/serial-ledger'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    routes: [
+      'stockSerialLedgerReport',
+      'stockSerialNos',
+      'stockSerialNosNew',
+      'stockSerialNosRecord',
+    ],
+    hiddenSettings: { stock: ['pickSerialBy'] },
+    hiddenFields: {
+      item: { fields: ['hasSerialNo', 'warrantyPeriod'] },
+      stockEntry: { lines: { items: ['serialNo'] } },
+      stockReconciliation: { lines: { items: ['serialNo'] } },
+      purchaseReceipt: { lines: { items: ['serialNo'] } },
+      purchaseInvoice: { lines: { items: ['serialNo'] } },
+    },
+  },
+  // K57b "Hạn dùng" (part 3): the dates of a batch, the shelf life of an item, the suggestion of the batch that expires first and the
+  // refusal of an expired batch. The batch itself is the core of Kho and stays. It starts off and cannot be switched off while a batch
+  // with an expiry date still holds stock (`EXPIRY_IN_USE`).
+  {
+    key: 'batchExpiry',
+    kind: 'item',
+    parent: 'stock',
+    startsOff: true,
+    needs: ['stock'],
+    types: [],
+    apiPaths: ['stock/batch-expiry', 'stock/trace/expiry'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    routes: [
+      'stockBatchExpiryReport',
+      'stockBatches',
+      'stockBatchesNew',
+      'stockBatchesRecord',
+    ],
+    hiddenSettings: { stock: ['pickBatchBy', 'batchExpiryAlertDays'] },
+    hiddenFields: {
+      item: {
+        fields: [
+          'hasExpiryDate',
+          'shelfLifeInDays',
+          'createNewBatch',
+        ],
+      },
+      batch: { fields: ['manufacturingDate', 'expiryDate', 'supplier'] },
+      stockEntry: { lines: { items: ['manufacturingDate', 'expiryDate'] } },
+      purchaseReceipt: {
+        lines: { items: ['manufacturingDate', 'expiryDate'] },
+      },
+      purchaseInvoice: {
+        lines: { items: ['manufacturingDate', 'expiryDate'] },
+      },
+    },
+  },
+  // K57b "Truy vết" (part 4): the trace of a batch or a serial through the vouchers that moved it. Its report needs serials or batches;
+  // the batches are always there, so it needs only Kho (`needs` has no "or"; k5-k6 "Điều phối đã chốt" 4).
+  {
+    key: 'traceability',
+    kind: 'item',
+    parent: 'stock',
+    startsOff: true,
+    needs: ['stock'],
+    types: [],
+    apiPaths: ['stock/trace/trace'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    routes: ['stockTraceReport'],
+  },
+  // K57c "Kiểm tra chất lượng" (docs/design/kho-fields/k7-chat-luong-chot-ky-tai-san.md, part A): the inspection, the parameters and
+  // templates it reads, the report, the flags of an item, the column on the rows of a receipt, an invoice and a stock entry, and the gate
+  // that holds a voucher until its rows are inspected. It starts off and posts nothing, so it needs neither Kế toán nor anything beyond
+  // Kho. Switched off, the data stays and the gate is open.
+  {
+    key: 'qualityInspection',
+    kind: 'item',
+    parent: 'stock',
+    startsOff: true,
+    needs: ['stock'],
+    types: [
+      'qualityInspection',
+      'qualityInspectionParameterGroup',
+      'qualityInspectionParameter',
+      'qualityInspectionTemplate',
+    ],
+    apiPaths: ['stock/quality'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    routes: [
+      'stockQualityInspections',
+      'stockQualityInspectionsNew',
+      'stockQualityInspectionsRecord',
+      'stockQualityInspectionTemplates',
+      'stockQualityInspectionTemplatesNew',
+      'stockQualityInspectionTemplatesRecord',
+      'stockQualityInspectionParameters',
+      'stockQualityInspectionParametersNew',
+      'stockQualityInspectionParametersRecord',
+      'stockQualityInspectionParameterGroups',
+      'stockQualityInspectionParameterGroupsNew',
+      'stockQualityInspectionParameterGroupsRecord',
+      'stockQualityReport',
+    ],
+    hiddenSettings: {
+      stock: [
+        'actionIfQualityInspectionIsNotSubmitted',
+        'actionIfQualityInspectionIsRejected',
+        'allowToMakeQualityInspectionAfterPurchaseOrDelivery',
+      ],
+    },
+    hiddenFields: {
+      item: {
+        fields: [
+          'inspectionRequiredBeforePurchase',
+          'inspectionRequiredBeforeDelivery',
+          'qualityInspectionTemplate',
+        ],
+      },
+      stockEntry: { fields: ['inspectionRequired'], lines: { items: ['qualityInspection'] } },
+      purchaseReceipt: { lines: { items: ['qualityInspection'] } },
+      purchaseInvoice: { lines: { items: ['qualityInspection'] } },
+    },
+  },
+  // Sản xuất (docs/design/san-xuat.md, 6): off until an administrator switches it on, and off with Kho (it moves stock). It runs
+  // without Kế toán: the cost of the finished goods is made as the books post underneath; only the costing of a period needs the books.
+  {
+    key: 'manufacturing',
+    kind: 'subsystem',
+    startsOff: true,
+    needs: ['stock'],
+    types: [
+      'operation',
+      'workstation',
+      'routing',
+      'bom',
+      'workOrder',
+      'jobCard',
+      'manufactureTransfer',
+      'manufactureEntry',
+      'manufactureConsumption',
+      'productionCosting',
+    ],
+    typesNeeding: { productionCosting: ['accounting'] },
+    // The two read-only quantities Sản xuất writes on the lines of a sales order (dot 2): gone with the switch.
+    hiddenFields: {
+      salesOrder: { lines: { items: ['workOrderQty', 'producedQty'] } },
+    },
+    apiPaths: ['manufacturing'],
+    permissions: ['manufacturing.settings'],
+    settingsGroups: ['manufacturing'],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+  },
 ];
 
 /**
@@ -751,8 +1226,8 @@ export function isLent(asking: string, target: string): boolean {
 }
 
 /**
- * Payments, terms, banks, purchase tax templates and currencies: Kế toán and Mua hàng both use them, so they close only
- * when both are off.
+ * Payments, terms, banks, tax templates and currencies: Kế toán, Mua hàng and Bán hàng use them, so they close only when
+ * all three are off.
  */
 const MONEY_TYPES: readonly string[] = [
   'paymentEntry',
@@ -765,6 +1240,8 @@ const MONEY_TYPES: readonly string[] = [
   'bankAccountType',
   'bankAccountSubtype',
   'purchaseTaxesAndChargesTemplate',
+  // Bán hàng needs the sales template for the tax of its invoice; its account heads are hidden with Kế toán off.
+  'salesTaxesAndChargesTemplate',
   'itemTaxTemplate',
   'taxCategory',
   'currency',
@@ -780,7 +1257,7 @@ export const SHARED_TYPES: Readonly<Record<string, readonly FeatureKey[]>> = {
   ...Object.fromEntries(
     MONEY_TYPES.map((key): [string, readonly FeatureKey[]] => [
       key,
-      ['accounting', 'purchasing'],
+      ['accounting', 'purchasing', 'sales'],
     ]),
   ),
 };
@@ -823,3 +1300,8 @@ export const TYPE_PATHS: readonly string[] = [
   'accounting/ledger/preview/:type',
   'accounting/dimensions/sources/:type',
 ];
+
+/** The keys that start off (`FeatureDefinition.startsOff`). */
+export const STARTS_OFF: readonly FeatureKey[] = FEATURES.filter(
+  (feature) => feature.startsOff,
+).map((feature) => feature.key);

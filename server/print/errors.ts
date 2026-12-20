@@ -29,7 +29,8 @@ export type PrintErrorReason =
   | 'MERGE_MISSING'
   | 'RUN_NOT_FOUND'
   | 'RUN_NOT_READY'
-  | 'REPORT_TOO_LARGE';
+  | 'REPORT_TOO_LARGE'
+  | 'PRICE_GROUP_REQUIRED';
 
 export class PrintError extends Error {
   constructor(

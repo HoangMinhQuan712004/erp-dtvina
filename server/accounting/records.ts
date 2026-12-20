@@ -1,6 +1,9 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { requestTelemetryStore, memoizePerRequest } from '../telemetry/request-store.js';
+import {
+  requestTelemetryStore,
+  memoizePerRequest,
+} from '../telemetry/request-store.js';
 import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
 
 /** A boolean column as the three dialects return it. */
@@ -181,4 +184,21 @@ export async function companyFieldsNaming(
 ): Promise<string[]> {
   const company = await readCompanyRow(tx);
   return COMPANY_ACCOUNT_FIELDS.filter((field) => company[field] === accountId);
+}
+
+/** The account the VAT of a sale is owed on: 33311, else 3331 (TT99 and TT133 charts), the first single account found. */
+export async function outputVatAccount(
+  tx: DatabaseConnection,
+): Promise<string | null> {
+  for (const number of ['33311', '3331']) {
+    const row = await tx.query
+      .selectFrom('accounts')
+      .select(['id'])
+      .where('accountNumber', '=', number)
+      .where('isGroup', '=', false)
+      .limit(1)
+      .executeTakeFirst<{ id: string }>();
+    if (row) return row.id;
+  }
+  return null;
 }

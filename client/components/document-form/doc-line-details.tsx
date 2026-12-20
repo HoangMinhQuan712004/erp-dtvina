@@ -68,6 +68,8 @@ export interface DocDetail {
   readonly value?: ReactNode;
   /** `edit`: the group it stands in ("Tài khoản và thuế"); without it the group is "Sửa được". */
   readonly group?: string;
+  /** `edit`: a long text that takes the whole row of its group, not half. */
+  readonly wide?: boolean;
   /** `afterSubmit`: typed and not yet saved; the line shows "Đã sửa". */
   readonly changed?: boolean;
 }
@@ -669,7 +671,13 @@ function PanelBody({
             </legend>
             <div className='grid grid-cols-1 gap-x-4 gap-y-3.5 @min-[36rem]/popup:grid-cols-2'>
               {group.items.map((item) => (
-                <div key={item.key} className='min-w-0'>
+                <div
+                  key={item.key}
+                  className={cn(
+                    'min-w-0',
+                    item.wide && '@min-[36rem]/popup:col-span-2',
+                  )}
+                >
                   {item.node}
                 </div>
               ))}

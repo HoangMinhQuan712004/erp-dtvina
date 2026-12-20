@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { useReportsBase } from './reports-base.js';
 import type {
   ColumnDef,
   OnChangeFn,
@@ -379,6 +380,7 @@ export function AgingDetail({
   readonly rows: readonly AgingRow[];
   readonly props: AgingViewProps;
 }): ReactElement {
+  const sellerReports = useReportsBase() === 'sales';
   const { t } = useTranslation();
   const format = useReportFormat();
   const noForeign = useFeatureOff('foreignCurrency');
@@ -781,6 +783,7 @@ export function AgingDetail({
           `${row.voucherType}:${row.voucherNo}:${row.account}:${row.party}:${index}`
         }
         getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
+        noPhoneSort={sellerReports}
         bottomLines={bottom}
         groups={groups}
         renderCard={renderCard}
@@ -834,6 +837,7 @@ export function AgingSummary({
   readonly props: AgingViewProps;
   readonly onOpen: (party: string) => void;
 }): ReactElement {
+  const sellerReports = useReportsBase() === 'sales';
   const { t } = useTranslation();
   const format = useReportFormat();
   const noForeign = useFeatureOff('foreignCurrency');
@@ -1156,6 +1160,7 @@ export function AgingSummary({
         {...pagingProps(props.paging)}
         getRowId={(row) => `${row.partyType}:${row.party}:${row.currency}`}
         getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
+        noPhoneSort={sellerReports}
         bottomLines={bottom}
         renderCard={renderCard}
         actionsColumnId={null}

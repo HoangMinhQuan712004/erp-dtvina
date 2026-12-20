@@ -25,3 +25,20 @@ describe('density tokens', () => {
     expect(theme('default')).toMatch(/--spacing:\s*0\.25rem;/);
   });
 });
+
+// Touch sizes (.agents/rules/components.md "Touch sizes survive the compact preset"): the compact preset's tighter --spacing
+// made `min-h-11`, `size-11` and `h-11` draw 39.6px under a finger. Under `pointer: coarse` it must take the default scale.
+describe('touch spacing of the compact preset', () => {
+  const styles = readFileSync(
+    resolve(import.meta.dirname, '../../client/styles.css'),
+    'utf8',
+  );
+  it('compact tightens --spacing for a mouse', () => {
+    expect(theme('compact')).toMatch(/--spacing:\s*0\.225rem;/);
+  });
+  it('a coarse pointer puts the default 0.25rem scale back on the compact preset', () => {
+    expect(styles).toMatch(
+      /@media \(pointer: coarse\) \{\s*:root:root\[data-theme='compact'\] \{\s*--spacing:\s*0\.25rem;\s*\}\s*\}/,
+    );
+  });
+});

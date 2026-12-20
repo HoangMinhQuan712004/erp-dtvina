@@ -15,6 +15,6 @@ export const purchasing = {
   errors: {
     PURCHASING_SETUP_INCOMPLETE: '采购尚未设置完成。请管理员检查公司设置。',
     PURCHASING_ITEM_TAX_ONE_RATE: '物料税模板只能有一行税率。',
-    PURCHASING_PAYMENT_KIND: '此处只能向供应商付款或收取供应商退款。',
+    PURCHASING_PAYMENT_KIND: '此处只能记录供应商和客户的收付款。',
   },
 };

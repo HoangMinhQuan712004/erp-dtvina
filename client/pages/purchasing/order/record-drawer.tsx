@@ -271,7 +271,13 @@ function InfoTab({
           ) : null
         }
         bar={
-          editable && (status === 'draft' || kept)
+          // The bar stands after the first change; a phone keeps it for the one step the head no longer holds.
+          editable &&
+          (kept ||
+            (status === 'draft' &&
+              (editedCells(stored, draft) > 0 ||
+                Object.keys(page.errors).length > 0 ||
+                (phone && step?.canSubmit))))
             ? {
                 onSave: () => void page.save(),
                 busy: page.saving,

@@ -220,6 +220,8 @@ export interface DocumentListContext {
  * filter fields, phone card and empty bodies. The query, URL state, paging, export and row opening stay here.
  */
 export interface DocumentListView {
+  /** A sentence under the table: how many of how many are shown and what stands first (the delivery list). */
+  readonly footnote?: (counts: { readonly shown: number; readonly total: number | undefined }) => ReactNode;
   /** Where column settings are kept; by default `documents.<key>`. */
   readonly tableId: string;
   readonly header: ReactNode;
@@ -783,7 +785,12 @@ export function DocumentListPage({
     ): { fitWidth: number; minWidth: number; wrap?: boolean } =>
       field.name === 'number'
         ? { fitWidth: 150, minWidth: 140 }
-        : field.name === 'status'
+        : // TS0: an equipment name ("Máy cắt CNC (mặt hàng)") takes one line in the equipment list.
+          field.name === 'assetName'
+          ? { fitWidth: 240, minWidth: 200 }
+          : field.name === 'asset'
+            ? { fitWidth: 150, minWidth: 140 }
+          : field.name === 'status'
           ? { fitWidth: 130, minWidth: 120 }
           : field.type === 'decimal' || field.type === 'integer'
             ? { fitWidth: 140, minWidth: 124 }
@@ -1345,6 +1352,11 @@ export function DocumentListPage({
               ))
             }
           />
+          {view?.footnote && current ? (
+            <p data-slot='list-footnote' className='text-13 text-muted-foreground'>
+              {view.footnote({ shown: rows.length, total: shownCount?.total })}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {excel.dialog}

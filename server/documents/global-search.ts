@@ -165,9 +165,14 @@ export class GlobalSearch {
     };
     // The clock starts when a place is free, not when the request began; a place freed after the request's own limit
     // is not used.
+    // A type that did not answer is still named to the caller, so it must be one they may open: a type switched off or
+    // out of their roles never shows up as "did not answer" (features.test.ts, accounting off on PostgreSQL).
+    const unanswered = async () =>
+      (await this.documents().viewScope(caller, type)) !== false;
     const release = await slots.acquire();
     if (Date.now() > deadlineAt) {
       release();
+      if (!(await unanswered())) return undefined;
       return {
         ...base,
         state: 'timeout',
@@ -213,6 +218,7 @@ export class GlobalSearch {
         error instanceof Timeout ||
         // PostgreSQL: "canceling statement due to statement timeout".
         (error as { code?: string } | undefined)?.code === '57014';
+      if (!(await unanswered().catch(() => false))) return undefined;
       return {
         ...base,
         state: timedOut ? 'timeout' : 'error',

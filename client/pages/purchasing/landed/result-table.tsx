@@ -54,8 +54,14 @@ export function ResultTable({
           {
             key: 'qty',
             header: t('purchasingLanded.result.qty'),
-            role: 'amount' as const,
+            role: 'quantity' as const,
             width: '7.5rem',
+          },
+          {
+            key: 'uom',
+            header: t('purchasingScreens.unitColumn'),
+            role: 'text' as const,
+            width: 'minmax(3.5rem,7rem)',
           },
         ]
       : []),
@@ -117,6 +123,12 @@ export function ResultTable({
             role: 'amount' as const,
             width: '8rem',
           },
+          {
+            key: 'rise',
+            header: t('purchasingLanded.result.rise'),
+            role: 'amount' as const,
+            width: '6.5rem',
+          },
         ]
       : []),
   ];
@@ -144,11 +156,11 @@ export function ResultTable({
         );
       case 'qty':
         return (
-          <span className='tabular-nums'>
-            {figure(item.lineQty)}{' '}
-            <span className='text-muted-foreground'>{unit(item)}</span>
-          </span>
+          <span className='tabular-nums'>{figure(item.lineQty)}</span>
         );
+      // The unit has its own column (owner 2026-12-19, record-layout rule 22b).
+      case 'uom':
+        return <span>{unit(item)}</span>;
       case 'left':
         return (
           <span className='tabular-nums'>
@@ -181,25 +193,21 @@ export function ResultTable({
         return (
           <span className='tabular-nums'>{figure(item.toIssued ?? 0)}</span>
         );
-      default: {
-        const up = (item.rateAfter ?? 0) - (item.rateBefore ?? 0);
+      case 'rise':
         return (
-          <span className='flex flex-col items-end tabular-nums'>
-            <span className='font-semibold'>{price(item.rateAfter ?? 0)}</span>
-            <span className='text-12 font-normal text-muted-foreground'>
-              {t(
-                partial
-                  ? 'purchasingLanded.result.upUnit'
-                  : 'purchasingLanded.result.up',
-                {
-                  amount: figure(Math.round(up * 100) / 100),
-                  unit: unit(item),
-                },
-              )}
-            </span>
+          <span className='tabular-nums'>
+            {figure(
+              Math.round(((item.rateAfter ?? 0) - (item.rateBefore ?? 0)) * 100) /
+                100,
+            )}
           </span>
         );
-      }
+      default:
+        return (
+          <span className='font-semibold tabular-nums'>
+            {price(item.rateAfter ?? 0)}
+          </span>
+        );
     }
   };
 

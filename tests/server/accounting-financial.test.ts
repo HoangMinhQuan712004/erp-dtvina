@@ -20,6 +20,7 @@ import { seedTt99 } from '../../server/accounting/financial/template.js';
 import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
 import { validateRows } from '../../server/accounting/financial/validate.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 
 /**
  * B16 part 1 (gd2-bao-cao.md): the Balance Sheet, Profit and Loss and Cash Flow by the account tree, the report template engine and the
@@ -159,6 +160,7 @@ function world(
   testApp: Parameters<typeof signIn>[0],
 ): Promise<World> {
   built ??= (async () => {
+    await foreignCurrencyOn(app);
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     expect(
       (

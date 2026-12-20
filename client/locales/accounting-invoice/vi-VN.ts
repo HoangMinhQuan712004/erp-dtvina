@@ -4,7 +4,7 @@ import { doc } from './doc-vi-VN.js';
 export const messages = {
   doc,
   sales: {
-    title: 'Hoá đơn bán',
+    title: 'Hoá đơn bán hàng',
     description: 'Lập, duyệt (ghi sổ) và theo dõi tiền khách còn nợ.',
     new: 'Lập hoá đơn bán',
     newTitle: {

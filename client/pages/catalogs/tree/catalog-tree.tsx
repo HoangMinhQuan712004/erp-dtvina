@@ -32,7 +32,7 @@ import { StatusBadge } from '#components/status-badge';
 import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import { useHideCode } from '#hooks/use-erp-settings';
+import { hidesCode } from '#hooks/use-erp-settings';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
@@ -456,7 +456,7 @@ export function CatalogTreeView({
     },
     [t, description],
   );
-  const hideCode = useHideCode(config);
+  const hideCode = hidesCode(config);
 
   const columns = useMemo<ColumnDef<TreeTableRow>[]>(
     () => [

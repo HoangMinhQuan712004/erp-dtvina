@@ -1,6 +1,7 @@
 /** Purchase order and receipt screens (client/pages/purchasing). */
 export const purchasingScreens = {
   item: 'Item',
+  unitColumn: 'UoM',
   supplier: 'Supplier',
   warehouse: 'Warehouse',
   lines: 'Items',
@@ -215,6 +216,7 @@ export const purchasingScreens = {
     onHand: 'Stock then',
     level: 'reorder level {{qty}}',
     from: 'Take from',
+    state: 'Status',
     issueWarehouse: 'Issue from',
     taken: {
       purchase: 'Ordered',
@@ -345,7 +347,6 @@ export const purchasingScreens = {
     none: 'None yet',
     full: 'Complete',
     late: '{{count}} days late',
-    notDue: 'not due yet',
     notAwaited: 'No longer awaited',
     net: 'Goods value',
     total: 'Total',
@@ -434,8 +435,6 @@ export const purchasingScreens = {
     rejected: 'Rejected',
     reason: 'Reason',
     after: 'After this',
-    noReject: 'None',
-    perUnit: 'per {{unit}}',
     surplus: '{{qty}} {{unit}} over',
     stillShort: '{{qty}} {{unit}} left',
     shortage:
@@ -445,6 +444,7 @@ export const purchasingScreens = {
     provisionalFromOrder: 'At the order prices, before tax.',
     provisionalNote: 'Before tax.',
     held: 'Held for the supplier',
+    heldState: 'Awaiting return',
     delivery: 'Delivery',
     fromOrderFailed: 'Could not read the order lines.',
     over: {

@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { XIcon } from 'lucide-react';
 import { createContext, useContext, type ReactElement } from 'react';
 
 /**
@@ -37,7 +38,7 @@ export function FilterChip({
         type='button'
         title={full}
         aria-label={full}
-        className='min-w-0 truncate rounded-sm pr-1 pl-2 text-left focus-visible:outline-2 focus-visible:outline-ring'
+        className='min-w-0 truncate rounded-sm pr-1 pl-2 text-left focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:h-11'
         onClick={() => panel?.open()}
       >
         {label ? (
@@ -48,28 +49,11 @@ export function FilterChip({
       <button
         type='button'
         aria-label={t('accountingReports.filters.remove', { name: full })}
-        className='relative inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-[""]'
+        className='relative inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:h-11 pointer-coarse:w-11'
         onClick={onRemove}
       >
-        <XMark />
+        <XIcon aria-hidden className='size-3.5' />
       </button>
     </span>
   );
 }
-
-function XMark(): ReactElement {
-  return (
-    <svg
-      viewBox='0 0 24 24'
-      className='size-3.5'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='2'
-      strokeLinecap='round'
-      aria-hidden
-    >
-      <path d='M18 6 6 18M6 6l12 12' />
-    </svg>
-  );
-}
-

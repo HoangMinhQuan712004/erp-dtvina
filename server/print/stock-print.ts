@@ -20,6 +20,8 @@ export const STOCK_PRINT_TYPES: ReadonlySet<string> = new Set([
   'stockReconciliation',
   // A goods receipt of Mua hàng is printed on Mẫu số 01 - VT too.
   'purchaseReceipt',
+  // A delivery note of Bán hàng leaves on 02 - VT too, with or without the money.
+  'deliveryNote',
 ]);
 
 type Row = Record<string, unknown>;
@@ -489,6 +491,70 @@ export async function returnPrint(
   };
 }
 
+/**
+ * A delivery note on Mẫu số 02 - VT (docs/design/ban-hang-fields/dot-2-giao-hang.md 7): the goods that leave for the customer. The
+ * price and amount places carry the cost the stock ledger valued the goods at (`incomingRate`), the way 02 - VT is an issue slip;
+ * a person without the "Giá" group is not sent those fields, so the places stay empty and `priced` is false.
+ */
+export async function deliveryPrint(
+  connection: DatabaseConnection,
+  typeKey: string,
+  record: DocumentRecord,
+  refs: DocumentRefs,
+  language: PrintLanguage,
+): Promise<Record<string, unknown>> {
+  const rows = lines(record).filter((row) => num(row.qty) > 0);
+  const ids = unique(rows.map((row) => text(row.warehouse)));
+  const places = await addresses(connection, ids);
+  const accounts = await voucherAccounts(connection, typeKey, text(record.id));
+  const priced = rows.every((row) => row.incomingRate !== undefined);
+  const costed = priced && text(record.status) !== 'draft';
+  let total = 0;
+  const printed = rows.map((row, index) => {
+    const qty = num(row.qty) * (num(row.conversionFactor) || 1);
+    const stockQty = num(row.stockQty) || qty;
+    const rate = num(row.incomingRate);
+    const amount = round(rate * stockQty);
+    total += amount;
+    const item = label(refs, 'item', row.itemCode);
+    return {
+      no: index + 1,
+      code: item.code,
+      name: text(row.itemName) || item.name,
+      uom: label(refs, 'uom', row.uom || row.stockUom).name,
+      documentQtyText: qtyText(num(row.qty)),
+      qtyText: qtyText(num(row.qty)),
+      rateText: costed && rate > 0 ? rateText(num(row.incomingRate) * stockQty / (num(row.qty) || 1)) : '',
+      amountText: costed && rate > 0 ? moneyText(amount) : '',
+    };
+  });
+  total = round(total);
+  return {
+    priced,
+    debit: accounts.debit.join(', '),
+    credit: accounts.credit.join(', '),
+    receiver: text(record.contactPerson),
+    // "Địa chỉ (bộ phận)": the customer and the address it is delivered to.
+    receiverPlace: [
+      text(record.customerName) || label(refs, 'customer', record.customer).name,
+      text(record.shippingAddress),
+    ]
+      .filter(Boolean)
+      .join(', '),
+    warehouse: unique(
+      rows.map((row) => label(refs, 'warehouse', row.warehouse).name),
+    ).join(', '),
+    warehouseAddress: ids
+      .map((id) => places.get(id) ?? '')
+      .filter(Boolean)
+      .join('; '),
+    reason: 'Xuất kho giao hàng cho khách',
+    rows: printed,
+    totalText: costed && total > 0 ? moneyText(total) : '',
+    totalWords: costed && total > 0 ? wordsText(total, 'VND', language) : '',
+  };
+}
+
 export async function stockPrint(
   connection: DatabaseConnection,
   typeKey: string,
@@ -498,7 +564,9 @@ export async function stockPrint(
 ): Promise<Record<string, unknown>> {
   return {
     vt:
-      typeKey === 'purchaseReceipt' && isReturn(record)
+      typeKey === 'deliveryNote'
+        ? await deliveryPrint(connection, typeKey, record, refs, language)
+        : typeKey === 'purchaseReceipt' && isReturn(record)
         ? await returnPrint(connection, typeKey, record, refs, language)
         : typeKey === 'purchaseReceipt'
           ? {
@@ -541,7 +609,8 @@ export function stockTags(typeKey: string) {
   if (
     typeKey === 'stockEntry' ||
     typeKey === 'purchaseReceipt' ||
-    typeKey === 'purchaseInvoice'
+    typeKey === 'purchaseInvoice' ||
+    typeKey === 'deliveryNote'
   )
     return [
       // 03 - VT, the record of inspection of a goods receipt.
@@ -617,4 +686,17 @@ export function stockTags(typeKey: string) {
     row('qtyText', '125'),
     row('amountText', '1.250.000'),
   ];
+}
+
+/**
+ * The Ministry's forms keep their "Nợ" and "Có" with nothing written while Kế toán is off (Q3): the accounts of the voucher are blanked in
+ * the figures a stock print is made from. Nothing changes while Kế toán is on, or for a form that has no such line.
+ */
+export function blankAccountsWhenClosed(
+  figures: { readonly vt?: unknown },
+  closed: { has(key: string): boolean } | undefined,
+): void {
+  if (!closed?.has('accounting')) return;
+  const vt = figures.vt as Record<string, unknown> | undefined;
+  if (vt && 'debit' in vt) Object.assign(vt, { debit: '', credit: '' });
 }

@@ -16,6 +16,11 @@ import {
   PURCHASE_INVOICE_STATUSES,
   SALES_INVOICE_STATUSES,
 } from './invoice-types.js';
+import {
+  EINVOICE_KINDS,
+  EINVOICE_STATUSES,
+  TAX_MODES,
+} from '../sales/einvoice.js';
 
 /**
  * The fields of the two invoices: every stage-1 field of docs/design/accounting-fields/hoa-don.md, tables 1.1 to 1.10, and every
@@ -160,6 +165,70 @@ export const SALES_HEADER_FIELDS: Readonly<
   groupSameItems: flag('groupSameItems'),
   selectPrintHeading: cat('selectPrintHeading', 'printHeading'),
   language: cat('language', 'language'),
+  // Bán hàng dot 0 (docs/design/ban-hang-fields/dot-0-nen.md 4): the electronic invoice the seller issues by hand (nothing is
+  // connected to a provider yet) and the way the invoice writes tax. A copy of an invoice starts without any of them.
+  einvoiceStatus: field('einvoiceStatus', {
+    type: 'choice',
+    options: EINVOICE_STATUSES.map((value): DocumentFieldOption => ({
+      value,
+      title: `${T}.options.einvoiceStatus.${value}`,
+    })),
+    filterable: true,
+    default: 'none',
+    noCopy: true,
+  }),
+  einvoiceKind: field('einvoiceKind', {
+    type: 'choice',
+    options: EINVOICE_KINDS.map((value): DocumentFieldOption => ({
+      value,
+      title: `${T}.options.einvoiceKind.${value}`,
+    })),
+    noCopy: true,
+  }),
+  einvoiceTemplateCode: field('einvoiceTemplateCode', {
+    type: 'string',
+    maxLength: 20,
+    noCopy: true,
+  }),
+  einvoiceSeries: field('einvoiceSeries', {
+    type: 'string',
+    maxLength: 20,
+    noCopy: true,
+    searchable: true,
+  }),
+  einvoiceNumber: field('einvoiceNumber', {
+    type: 'string',
+    maxLength: 20,
+    noCopy: true,
+    searchable: true,
+  }),
+  einvoiceTaxCode: field('einvoiceTaxCode', {
+    type: 'string',
+    maxLength: 64,
+    noCopy: true,
+  }),
+  einvoiceIssuedAt: field('einvoiceIssuedAt', {
+    type: 'datetime',
+    noCopy: true,
+  }),
+  einvoiceSignedAt: field('einvoiceSignedAt', {
+    type: 'datetime',
+    noCopy: true,
+  }),
+  einvoiceProvider: field('einvoiceProvider', {
+    type: 'string',
+    maxLength: 64,
+    noCopy: true,
+  }),
+  taxMode: field('taxMode', {
+    type: 'choice',
+    options: TAX_MODES.map((value): DocumentFieldOption => ({
+      value,
+      title: `${T}.options.taxMode.${value}`,
+    })),
+    filterable: true,
+    noCopy: true,
+  }),
 };
 
 export const SALES_ITEM_FIELDS: Readonly<
@@ -446,7 +515,8 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
 export const PURCHASE_ITEM_FIELDS: Readonly<
   Record<string, DocumentFieldDefinition>
 > = {
-  itemCode: cat('itemCode', 'item'),
+  // K57a: a template with variants holds no stock; the picker offers its variants and plain items only.
+  itemCode: { ...cat('itemCode', 'item'), pickWhere: { hasVariants: false } },
   itemName: str('itemName', 255),
   description: txt('description'),
   qty: num('qty'),
@@ -508,6 +578,15 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   purchaseReceiptItem: str('purchaseReceiptItem', 64),
   warehouse: cat('warehouse', 'warehouse'),
   batchNo: str('batchNo', 140),
+  // K57b: the serial numbers of the line and the dates of the batch it makes.
+  serialNo: txt('serialNo'),
+  // K57c (purchase_invoice_item.json `quality_inspection`): the inspection of the row; the inspection writes it, not the person.
+  qualityInspection: str('qualityInspection', 64),
+  manufacturingDate: date('manufacturingDate'),
+  expiryDate: date('expiryDate'),
+  // K57a (purchase_invoice_item.json `barcode`, `has_item_scanned`); hidden while `itemBarcodes` is off.
+  barcode: str('barcode', 140),
+  hasItemScanned: flag('hasItemScanned', { default: false }),
   documentQty: num('documentQty'),
   rejectedQty: num('rejectedQty'),
   rejectedReason: str('rejectedReason', 500),

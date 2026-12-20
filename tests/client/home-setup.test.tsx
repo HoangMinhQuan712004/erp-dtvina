@@ -88,6 +88,7 @@ vi.mock('../../client/pages/home/setup-add.js', () => ({
 }));
 
 const copy = enUS.homeSetup;
+const copy_ = enUS.companySetup;
 const admin: AuthorizationSnapshot = { unrestricted: true, permissions: [] };
 const nobody: AuthorizationSnapshot = { unrestricted: false, permissions: [] };
 
@@ -97,6 +98,21 @@ const blank: SetupStatus = {
   chart: { loaded: false, key: null },
   fiscalYear: null,
   guide: null,
+  setup: { state: 'none', busy: false, regime: null, parts: [] },
+};
+const PARTS = ['declare', 'features', 'masters', 'choices', 'location'] as const;
+const partsOf = (failed?: (typeof PARTS)[number]) => {
+  let broken = false;
+  return PARTS.map((key) => {
+    if (key === failed) broken = true;
+    return {
+      key,
+      state: key === failed ? ('failed' as const) : broken ? ('waiting' as const) : ('done' as const),
+      ...(key === failed
+        ? { error: { code: 'SETUP_PART_FAILED', message: 'offline' } }
+        : {}),
+    };
+  });
 };
 const step = (
   key: SetupStepKey,
@@ -248,48 +264,46 @@ const line = (name: SetupStepKey | 'company') =>
   ).getAllByRole('button')[0]!;
 
 describe('the first setup on the home page', () => {
-  it('asks the four things of a new installation, refuses an early year for Circular 99 and sends them', async () => {
+  it('covers the shell with the three steps for a new installation and shows the guide once the setup is applied', async () => {
     const user = userEvent.setup();
-    const { calls, rendered } = renderHome(blank);
+    const applied: SetupStatus = {
+      ...twoDone,
+      setup: { state: 'applied', busy: false, regime: 'tt133', parts: partsOf() },
+    };
+    const { calls, rendered } = renderHome(blank, admin, () => ({
+      data: applied,
+    }));
     await rendered;
     expect(
-      await screen.findByRole('heading', { name: copy.form.title }),
+      await screen.findByRole('heading', { name: copy_.industry.heading }),
     ).toBeVisible();
     expect(figures()).not.toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: copy.form.submit });
-    // The sketch opens with Circular 99 chosen.
-    expect(
-      screen.getByRole('radio', { name: new RegExp(copy.form.tt99Title, 'u') }),
-    ).toBeChecked();
-    expect(
-      screen.getByRole('radio', {
-        name: new RegExp(copy.form.tt133Title, 'u'),
-      }),
-    ).not.toBeChecked();
-
-    await user.click(submit);
-    expect(
-      screen.getByText(enUS.docs.errors.ACCOUNTING_SETUP_COMPANY_NAME),
-    ).toBeVisible();
+    // Only the industries whose modules are all built are offered.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    await user.click(screen.getByRole('checkbox', { name: /Trading/u }));
+    await user.click(screen.getByRole('button', { name: copy_.nav.next }));
+    await user.click(
+      await screen.findByRole('radio', { name: copy_.scale.over10 }),
+    );
+    await user.click(screen.getByRole('button', { name: copy_.nav.next }));
+    await user.click(screen.getByRole('button', { name: copy_.nav.finish }));
+    // The name is asked before anything is sent.
+    expect(screen.getByText(copy_.company.nameRequired)).toBeVisible();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
-
     await user.type(
       screen.getByRole('textbox', { name: /Company name/u }),
       'Acme',
     );
-    await user.click(
-      screen.getByRole('radio', { name: new RegExp(copy.form.tt99Title, 'u') }),
-    );
-    await user.click(submit);
+    await user.click(screen.getByRole('button', { name: copy_.nav.finish }));
     await waitFor(() =>
-      expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      expect(calls.find((call) => call.method === 'POST')?.body).toMatchObject({
         companyName: 'Acme',
-        taxId: null,
-        chart: 'vn_tt99_2025',
-        fiscalYearStart: `${new Date().getFullYear()}-01-01`,
-        // The two choices that are hard to change later, the first answer of each chosen for you.
+        industries: ['trade'],
+        employeesBand: 'over10',
+        regime: 'tt133',
         valuationMethod: 'FIFO',
         vatMethod: 'deduction',
+        enable: ['purchasing', 'stock', 'sales', 'accounting', 'purchaseOrdering'],
       }),
     );
     expect(
@@ -297,27 +311,43 @@ describe('the first setup on the home page', () => {
     ).toBeVisible();
   });
 
-  it('keeps what was typed when the server fails, and locks the chart it had already loaded', async () => {
+  it('waits for "Continue loading" when a setup stopped half way, and goes on with the stored one', async () => {
     const user = userEvent.setup();
-    const status = { ...blank };
-    const { rendered } = renderHome(status, admin, () => {
-      Object.assign(status, {
-        chart: { loaded: true, key: 'vn_tt133_2016' },
-      });
-      return new Response(null, { status: 500 });
-    });
+    const stopped: SetupStatus = {
+      ...blank,
+      company: { name: 'Acme', taxId: null },
+      setup: {
+        state: 'pending',
+        busy: false,
+        regime: 'tt133',
+        parts: partsOf('features'),
+      },
+    };
+    const applied: SetupStatus = {
+      ...twoDone,
+      setup: { state: 'applied', busy: false, regime: 'tt133', parts: partsOf() },
+    };
+    const { calls, rendered } = renderHome(stopped, admin, () => ({
+      data: applied,
+    }));
     await rendered;
-    const name = await screen.findByRole('textbox', { name: /Company name/u });
-    await user.type(name, 'Acme');
+    expect(
+      await screen.findByRole('heading', {
+        name: /not loaded yet/u,
+      }),
+    ).toBeVisible();
+    expect(screen.getByText('offline')).toBeVisible();
     await user.click(
-      screen.getByRole('radio', {
-        name: new RegExp(copy.form.tt133Title, 'u'),
+      screen.getByRole('button', { name: copy_.loading.retry }),
+    );
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+        resume: true,
       }),
     );
-    await user.click(screen.getByRole('button', { name: copy.form.submit }));
-    expect(await screen.findByText(copy.form.failed)).toBeVisible();
-    expect(name).toHaveValue('Acme');
-    expect(await screen.findByText(copy.form.chartLocked)).toBeVisible();
+    expect(
+      await screen.findByRole('region', { name: copy.guide.title }),
+    ).toBeVisible();
   });
 
   it('opens on the first step still to do, in place of the figures, and shows whichever step is clicked', async () => {
@@ -511,7 +541,7 @@ describe('the first setup on the home page', () => {
     await rendered;
     await waitFor(() => expect(figures()).toBeInTheDocument());
     expect(
-      screen.queryByRole('heading', { name: copy.form.title }),
+      screen.queryByRole('heading', { name: copy_.industry.heading }),
     ).not.toBeInTheDocument();
     expect(calls.map((call) => call.path)).not.toContain('erp/setup');
   });

@@ -29,7 +29,8 @@ export function purchasingDeps(
       for (const key of ['purchaseInvoice', 'supplier']) {
         const type = registry.get(key);
         if (!type) continue;
-        const level = (await documents.groupLevels(caller, type)).get('identity') ?? 'edit';
+        const level =
+          (await documents.groupLevels(caller, type)).get('identity') ?? 'edit';
         least = Math.min(least, order.indexOf(level));
       }
       return order[least] ?? 'hidden';

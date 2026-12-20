@@ -1,0 +1,360 @@
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { Factory } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+import { useParams } from 'react-router';
+
+import type { DocumentTypeDescription } from '#components/document-list';
+import type { DocumentStatus } from '#components/document-status';
+import { DRAWER_WIDTH } from '#components/drawer-widths';
+import type { RecordPageContextValue } from '#components/record-page/context';
+import {
+  recordPath,
+  withoutRecordTab,
+  type RecordPageBundle,
+} from '#components/record-page/model';
+import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { Skeleton } from '#components/ui/skeleton';
+import {
+  useSubmitStep,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
+import { announceDataChange } from '#hooks/use-data-changes';
+import { useIsMobile } from '#hooks/use-mobile';
+import { useListData } from '#hooks/use-list-data';
+import { usePageSearch } from '#hooks/use-page-search';
+import { settleSubmission } from '#hooks/use-submissions';
+import { useVisibleDescription } from '#lib/visible-type';
+
+import {
+  focusFirstInvalid,
+  invalidForm,
+  useFormProblems,
+} from '../../catalogs/errors.js';
+import {
+  changesOf,
+  draftOf,
+  formFields,
+  textOf,
+  type CatalogDraft,
+} from '../../catalogs/form-model.js';
+import { editedCells } from '../../purchasing/model.js';
+import { WorkOrderFields, type WorkOrderPart } from './fields.js';
+import { WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
+import { WorkOrderChip } from './status.js';
+
+const EDITABLE = new Set(['draft', 'returned', 'review']);
+
+interface Edits {
+  readonly stamp: string;
+  readonly base: CatalogDraft;
+  readonly draft: CatalogDraft;
+}
+
+function BundleReport({
+  bundle,
+  onBundle,
+}: {
+  readonly bundle: RecordPageBundle;
+  readonly onBundle: (bundle: RecordPageBundle) => void;
+}): null {
+  useEffect(() => onBundle(bundle), [bundle, onBundle]);
+  return null;
+}
+
+function WorkOrderTab({
+  part,
+  page,
+  gate,
+  description,
+  edits,
+  onEdit,
+}: {
+  readonly part: WorkOrderPart;
+  readonly page: RecordPageContextValue;
+  readonly gate: SubmitGate;
+  readonly description: DocumentTypeDescription | undefined;
+  readonly edits: Edits | undefined;
+  readonly onEdit: (edits: Edits | undefined) => void;
+}): ReactElement {
+  const phone = useIsMobile();
+  const step = useSubmitStep({
+    type: WORK_ORDER_KEY,
+    recordId: textOf(page.bundle.record.id),
+    gate,
+    onChanged: page.reload,
+  });
+  const rootRef = useRef<HTMLDivElement>(null);
+  const errors = page.errors;
+  const seenRef = useRef(errors);
+  useEffect(() => {
+    const before = seenRef.current;
+    seenRef.current = errors;
+    const fields = Object.keys(errors);
+    if (fields.length && fields.length >= Object.keys(before).length)
+      focusFirstInvalid(rootRef.current);
+  }, [errors]);
+  const record = page.bundle.record;
+  const status = textOf(record.status);
+  if (!description) return <Skeleton className='h-40 w-full' />;
+
+  const stamp = textOf(record.updatedAt);
+  const stored = draftOf(description, record);
+  const kept =
+    edits &&
+    (edits.stamp === stamp ||
+      changesOf(description, edits.base, edits.draft) !== undefined)
+      ? edits
+      : undefined;
+  const draft = kept?.draft ?? stored;
+  const edit = (next: CatalogDraft): void => {
+    onEdit({
+      stamp: kept?.stamp ?? stamp,
+      base: kept?.base ?? stored,
+      draft: next,
+    });
+    if (Object.keys(page.errors).length) page.replaceErrors({});
+  };
+  const editable = page.editable && EDITABLE.has(status);
+  return (
+    <div ref={rootRef} data-slot='work-order-tab'>
+      <WorkOrderFields
+        description={description}
+        draft={draft}
+        onChange={editable ? edit : undefined}
+        problems={page.errors}
+        refs={page.bundle.refs?.catalogs}
+        idPrefix={`work-order-${part}`}
+        part={part}
+        record={record}
+        bar={
+          editable &&
+          (kept ||
+            (status === 'draft' &&
+              (editedCells(stored, draft) > 0 ||
+                Object.keys(page.errors).length > 0 ||
+                (phone && step?.canSubmit))))
+            ? {
+                onSave: () => void page.save(),
+                busy: page.saving,
+                edited: editedCells(kept?.base ?? stored, draft),
+                pageSaves: true,
+                send:
+                  phone && step?.canSubmit
+                    ? {
+                        label: step.label,
+                        disabled: step.busy,
+                        onSelect: step.send,
+                      }
+                    : undefined,
+                onDiscard: () => {
+                  onEdit(undefined);
+                  page.replaceErrors({});
+                },
+              }
+            : undefined
+        }
+      />
+    </div>
+  );
+}
+
+function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const search = usePageSearch();
+  const described = useListData<{ data: DocumentTypeDescription }>(
+    `documents/${WORK_ORDER_KEY}`,
+  );
+  const description = useVisibleDescription(
+    WORK_ORDER_KEY,
+    described.data?.data,
+  );
+  const listTo = `${WORK_ORDER_PATH}${withoutRecordTab(search)}`;
+  const problems = useFormProblems(description);
+  const submission = useSubmission();
+  const [edits, setEdits] = useState<Edits>();
+  const [bundle, setBundle] = useState<RecordPageBundle>();
+  const pageRef = useRef<RecordPageContextValue>(undefined);
+  const dirty =
+    description !== undefined &&
+    edits !== undefined &&
+    changesOf(description, edits.base, edits.draft) !== undefined;
+
+  const save = useCallback(async () => {
+    if (!description || !edits) return;
+    const body = changesOf(description, edits.base, edits.draft);
+    if (!body) return;
+    const path = recordPath(WORK_ORDER_KEY, id);
+    try {
+      const saved = await submission.run({ path, body }, (key, signal) =>
+        api
+          .request({
+            path,
+            method: 'PATCH',
+            json: body,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!saved) return;
+    } catch (error) {
+      settleSubmission(submission, error);
+      const failed = problems.server(error, edits.draft);
+      throw Object.keys(failed).length ? invalidForm(failed, error) : error;
+    }
+    setEdits({ ...edits, base: edits.draft });
+    announceDataChange({ scopes: [`documents/${WORK_ORDER_KEY}`] });
+  }, [api, description, edits, id, problems, submission]);
+
+  /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
+  const gate: SubmitGate = {
+    before: (go) => {
+      void (async () => {
+        if (dirty) {
+          try {
+            await save();
+          } catch {
+            toaster.show({
+              type: 'error',
+              title: t('manufacturingScreens.workOrder.saveFirstFailed'),
+            });
+            return;
+          }
+        }
+        void go();
+      })();
+    },
+    onError: (error) => {
+      const page = pageRef.current;
+      if (!page || !description || !bundle) return false;
+      const draft = edits?.draft ?? draftOf(description, bundle.record);
+      const shown = problems.server(error, draft);
+      if (!Object.keys(shown).length) return false;
+      page.replaceErrors(shown);
+      return true;
+    },
+  };
+
+  const held = bundle?.record.lines as
+    Record<string, readonly unknown[]> | undefined;
+  const countOf = (rows: unknown): number | undefined =>
+    Array.isArray(rows) ? rows.length : undefined;
+  const withOperations = bundle?.record.withOperations === true;
+
+  return (
+    <DocumentRecordDrawer
+      type={WORK_ORDER_KEY}
+      recordId={id}
+      width={DRAWER_WIDTH.invoice}
+      propertyColumn
+      saveInHeader={false}
+      icon={Factory}
+      tone='amber'
+      list={{ label: t('manufacturingScreens.workOrder.title'), to: listTo }}
+      recordHref={(other) =>
+        `${WORK_ORDER_PATH}/${encodeURIComponent(other)}${search}`
+      }
+      title={(current) => textOf(current.record.number)}
+      badges={(current) => (
+        <>
+          <BundleReport bundle={current} onBundle={setBundle} />
+          <WorkOrderChip
+            status={
+              (textOf(current.record.status) || 'draft') as DocumentStatus
+            }
+          />
+        </>
+      )}
+      singleStatus={() => true}
+      blocks={[
+        'quickActions',
+        'approval',
+        'assignments',
+        'owner',
+        'attachments',
+      ]}
+      comments
+      // The papers made from an order (issue, receipt, job cards) come with the later dots; no "Tạo ▾" until they have a screen.
+      createItems={() => []}
+      fieldLabel={(name) => {
+        const field = description
+          ? formFields(description).find((item) => item.name === name)
+          : undefined;
+        return field && !field.common
+          ? t(field.title)
+          : t(`documents.columns.${name}`, { defaultValue: name });
+      }}
+      tabs={[
+        {
+          value: 'materials',
+          label: t('manufacturingScreens.workOrder.parts.materials'),
+          count: countOf(held?.items),
+          fields: [
+            ...(description
+              ? formFields(description).map((field) => field.name)
+              : []),
+            'lines.items',
+          ],
+          content: (page) => {
+            pageRef.current = page;
+            return (
+              <WorkOrderTab
+                part='materials'
+                page={page}
+                gate={gate}
+                description={description}
+                edits={edits}
+                onEdit={setEdits}
+              />
+            );
+          },
+        },
+        {
+          value: 'operations',
+          label: t('manufacturingScreens.workOrder.parts.operations'),
+          count: countOf(held?.operations),
+          // Operations are a tab only for an order that has them (mock "Không có công đoạn").
+          hidden: !withOperations,
+          fields: ['lines.operations'],
+          content: (page) => (
+            <WorkOrderTab
+              part='operations'
+              page={page}
+              gate={gate}
+              description={description}
+              edits={edits}
+              onEdit={setEdits}
+            />
+          ),
+        },
+      ]}
+      submitGate={gate}
+      submitInBarOnPhone
+      stateActionsLast
+      fillActionsOnPhone
+      frame='document'
+      dirtyCount={
+        description && edits ? editedCells(edits.base, edits.draft) : 0
+      }
+      dirty={dirty}
+      onSave={save}
+      onDiscard={() => setEdits(undefined)}
+      watch={[`documents/${WORK_ORDER_KEY}`]}
+    />
+  );
+}
+
+/** A work order's drawer over its list. */
+export function WorkOrderRecordPage(): ReactElement {
+  const { id = '' } = useParams();
+  return <WorkOrderRecord key={id} id={id} />;
+}

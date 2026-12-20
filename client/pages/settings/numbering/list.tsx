@@ -33,6 +33,7 @@ import {
   PopoverTrigger,
 } from '#components/ui/popover';
 import { Switch } from '#components/ui/switch';
+import { forgetManualNumber } from '#hooks/use-erp-settings';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { matchesSearch } from '#lib/search-text';
 
@@ -592,12 +593,15 @@ export function NumberingTable({
   };
   const setManual = (state: NumberingTypeState, on: boolean) =>
     void change.run(
-      () =>
-        api.request({
+      async () => {
+        await api.request({
           path: `${typePath(state.type)}/settings`,
           method: 'PUT',
           json: { manualNumber: on },
-        }),
+        });
+        // The create forms of this tab read the switch again (`useManualNumber`).
+        forgetManualNumber();
+      },
       t('numbering.admin.saved'),
     );
 

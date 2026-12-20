@@ -39,6 +39,8 @@ export const errors = {
     'This valuation method is not supported yet.',
   ACCOUNTING_STOCK_METHOD_LOCKED:
     'Stock figures exist, so this cannot be changed.',
+  ACCOUNTING_STOCK_METHOD_PER_COMPANY:
+    'The valuation method is chosen once for the company at setup; an item has no method of its own.',
   ACCOUNTING_STOCK_ITEM_LOCKED:
     'This field of an item that has stock entries cannot be changed.',
   ACCOUNTING_STOCK_REPOST_PENDING:
@@ -62,6 +64,8 @@ export const errors = {
     'The previous period has not been closed.',
   ACCOUNTING_STOCK_PERIOD_RATE:
     'A price of the period could not be worked out.',
+  ACCOUNTING_STOCK_PERIOD_KIND_LOCKED:
+    'A period has been closed, so the period of the average price cannot be changed.',
   ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
     'The period price is closed only for a company that keeps stock continuously (perpetual).',
   ACCOUNTING_STOCK_ENTRY_TYPE:

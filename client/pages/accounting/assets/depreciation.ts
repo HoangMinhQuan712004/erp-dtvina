@@ -126,6 +126,17 @@ export function useAssetWrites(): {
   ) => Promise<ScheduleView>;
   readonly scrap: (assetId: string, date: string) => Promise<void>;
   readonly restore: (assetId: string) => Promise<void>;
+  /** "Khai nguyên giá" (TS0): the cost of a card that has none, once; nothing is booked. */
+  readonly declareCost: (
+    assetId: string,
+    body: {
+      netPurchaseAmount: number;
+      openingAccumulatedDepreciation: number;
+      openingNumberOfBookedDepreciations: number;
+      calculateDepreciation: boolean;
+      depreciationStartDate?: string;
+    },
+  ) => Promise<void>;
   readonly split: (
     assetId: string,
     quantity: number,
@@ -182,6 +193,10 @@ export function useAssetWrites(): {
         'POST',
         { date },
       );
+      changed();
+    },
+    declareCost: async (assetId, body) => {
+      await send(`assets/${encodeURIComponent(assetId)}/declareCost`, 'POST', body);
       changed();
     },
     restore: async (assetId) => {

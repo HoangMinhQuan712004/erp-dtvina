@@ -235,6 +235,7 @@ describe('System settings navigation', () => {
           ['generalBuyingSettings', '/settings/general/buying'],
           ['generalSellingSettings', '/settings/general/selling'],
           ['generalStockSettings', '/settings/general/stock'],
+          ['generalManufacturingSettings', '/settings/general/manufacturing'],
         ],
       ],
       [
@@ -256,6 +257,7 @@ describe('System settings navigation', () => {
       'purchasing',
       'sales',
       'stock',
+      'manufacturing',
       'fixedAssetsHome',
       'settingsHome',
     ]);
@@ -336,6 +338,7 @@ describe('the four groups of System settings', () => {
           'generalBuyingSettings',
           'generalSellingSettings',
           'generalStockSettings',
+          'generalManufacturingSettings',
         ],
       ],
       [
@@ -362,7 +365,8 @@ describe('the four groups of System settings', () => {
     const { routes } = await resolveAppRuntime(appRuntime);
     for (const [group, id] of [
       ['system', 'erp.systemSettings'],
-      ['selling', 'accounting.settings'],
+      // Bán hàng's own item since the split from Kế toán.
+      ['selling', 'sales.settings'],
       // Mua hàng's own item since edc7119b.
       ['buying', 'purchasing.settings'],
       ['stock', 'stock.settings'],

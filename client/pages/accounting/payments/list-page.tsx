@@ -21,16 +21,16 @@ import { usePageSearch } from '#hooks/use-page-search';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
-import { PAYMENT_ICON, PAYMENT_PATH, PAYMENT_TYPE } from './kinds.js';
+import { SALES_RECEIPTS, usePaymentsBase } from './base.js';
+import { PAYMENT_ICON, PAYMENT_TYPE } from './kinds.js';
 
+type QuickTab = NonNullable<DocumentListView['quickTabs']>['tabs'][number];
 type BadgeStatus = ComponentProps<typeof StatusBadge>['status'];
 
 /**
  * The payment entries (docs/design/accounting-ui.md 6): number, status, kind (Thu, Chi, Chuyển nội bộ), date, party, amount, what
  * is not yet allocated and the bank's reference. Quick tabs read the list by kind and by what is left to allocate; the "Đã huỷ" chip shows the cancelled ones.
  */
-
-const LIST_PATH = `/accounting${PAYMENT_PATH}`;
 
 function useDate(): (value: string) => string {
   const { i18n } = useTranslation();
@@ -49,11 +49,14 @@ function useDate(): (value: string) => string {
 export function PaymentListPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const search = usePageSearch();
+  const listPath = usePaymentsBase();
+  // Under Bán hàng (Kế toán off) the page is the money from customers: its own words, no pay or transfer tabs.
+  const receipts = listPath === SALES_RECEIPTS;
   const date = useDate();
   const create = useDocumentCan(PAYMENT_TYPE, 'create').can;
   const recordHref = useCallback(
-    (record: DocumentRecord) => `${LIST_PATH}/${encodeURIComponent(record.id)}`,
-    [],
+    (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
+    [listPath],
   );
 
   const columns = useCallback(
@@ -154,7 +157,11 @@ export function PaymentListPage(): ReactElement {
         ),
         head(
           'partyName',
-          t('accountingPayment.columns.party'),
+          t(
+            receipts
+              ? 'sales.payment.party'
+              : 'accountingPayment.columns.party',
+          ),
           ({ row }) => (
             // The name wraps whole (rule 22: a name in a table's name column is never cut, even with a tooltip).
             <span className='block max-w-72 min-w-0 break-words whitespace-normal [overflow-wrap:anywhere]'>
@@ -175,7 +182,7 @@ export function PaymentListPage(): ReactElement {
         ),
       ];
     },
-    [t, i18n.language, recordHref, date],
+    [t, i18n.language, recordHref, date, receipts],
   );
 
   const renderCard = useCallback(
@@ -237,19 +244,65 @@ export function PaymentListPage(): ReactElement {
     [t, i18n.language, recordHref, date],
   );
 
-  const addTo = { pathname: `${LIST_PATH}/new`, search };
+  const quickTabs: QuickTab[] = [
+    { value: 'all', label: t('accountingPayment.tabs.all') },
+    ...(receipts
+      ? []
+      : [
+          {
+            value: 'receive',
+            label: t('accountingPayment.kinds.receive'),
+            conditions: [
+              { field: 'paymentType', op: 'in' as const, value: ['receive'] },
+            ],
+          },
+          {
+            value: 'pay',
+            label: t('accountingPayment.kinds.pay'),
+            conditions: [
+              { field: 'paymentType', op: 'in' as const, value: ['pay'] },
+            ],
+          },
+          {
+            value: 'internalTransfer',
+            label: t('accountingPayment.kinds.internalTransfer'),
+            conditions: [
+              {
+                field: 'paymentType',
+                op: 'in' as const,
+                value: ['internalTransfer'],
+              },
+            ],
+          },
+        ]),
+    {
+      value: 'unallocated',
+      label: t('accountingPayment.tabs.unallocated'),
+      title: t('accountingPayment.tabs.unallocatedTitle'),
+      conditions: [
+        { field: 'status', op: 'in' as const, value: ['approved'] },
+        { field: 'unallocatedAmount', op: 'gt' as const, value: '0' },
+      ],
+    },
+  ];
+
+  const addTo = { pathname: `${listPath}/new`, search };
   const view: DocumentListView = {
     tableId: `accounting.${PAYMENT_TYPE}`,
     header: (
       <PageHeader
-        title={t('accountingPayment.title')}
+        title={t(
+          receipts ? 'sales.payment.listTitle' : 'accountingPayment.title',
+        )}
         compact
         icon={PAYMENT_ICON}
         tone='green'
         primaryAction={
           create
             ? {
-                label: t('accountingPayment.new'),
+                label: t(
+                  receipts ? 'sales.payment.new' : 'accountingPayment.new',
+                ),
                 icon: Plus,
                 render: <Link to={addTo} />,
               }
@@ -257,40 +310,16 @@ export function PaymentListPage(): ReactElement {
         }
       />
     ),
-    searchPlaceholder: t('accountingPayment.searchPlaceholder'),
+    searchPlaceholder: t(
+      receipts
+        ? 'sales.payment.searchPlaceholder'
+        : 'accountingPayment.searchPlaceholder',
+    ),
     defaultSorting: [{ id: 'postingDate', desc: true }],
     // Quick tabs: delete this declaration to turn them off (components.md, "client/components/list-toolbar/").
     quickTabs: {
       label: t('listToolbar.tabsLabel'),
-      tabs: [
-        { value: 'all', label: t('accountingPayment.tabs.all') },
-        {
-          value: 'receive',
-          label: t('accountingPayment.kinds.receive'),
-          conditions: [{ field: 'paymentType', op: 'in', value: ['receive'] }],
-        },
-        {
-          value: 'pay',
-          label: t('accountingPayment.kinds.pay'),
-          conditions: [{ field: 'paymentType', op: 'in', value: ['pay'] }],
-        },
-        {
-          value: 'internalTransfer',
-          label: t('accountingPayment.kinds.internalTransfer'),
-          conditions: [
-            { field: 'paymentType', op: 'in', value: ['internalTransfer'] },
-          ],
-        },
-        {
-          value: 'unallocated',
-          label: t('accountingPayment.tabs.unallocated'),
-          title: t('accountingPayment.tabs.unallocatedTitle'),
-          conditions: [
-            { field: 'status', op: 'in', value: ['approved'] },
-            { field: 'unallocatedAmount', op: 'gt', value: '0' },
-          ],
-        },
-      ],
+      tabs: quickTabs,
     },
     hideByDefault: 'cancelled',
     savedViews: true,
@@ -339,17 +368,37 @@ export function PaymentListPage(): ReactElement {
           })),
         };
       }),
-    serverConditions: (conditions) => conditions,
+    // Bán hàng lists the money of customers only (what a supplier is paid is Mua hàng's page).
+    serverConditions: (conditions) =>
+      receipts
+        ? [
+            ...conditions,
+            { field: 'paymentType', op: 'in', value: ['receive'] },
+            { field: 'partyType', op: 'in', value: ['customer'] },
+          ]
+        : conditions,
     renderCard,
     emptyState: () => (
       <EmptyState
         icon={PAYMENT_ICON}
         tone='green'
-        title={t('accountingPayment.emptyTitle')}
+        title={t(
+          receipts
+            ? 'sales.payment.emptyTitle'
+            : 'accountingPayment.emptyTitle',
+        )}
         description={
           create
-            ? t('accountingPayment.emptyText')
-            : t('accountingPayment.noCreate')
+            ? t(
+                receipts
+                  ? 'sales.payment.emptyText'
+                  : 'accountingPayment.emptyText',
+              )
+            : t(
+                receipts
+                  ? 'sales.payment.noCreate'
+                  : 'accountingPayment.noCreate',
+              )
         }
         action={
           create ? (
@@ -359,7 +408,7 @@ export function PaymentListPage(): ReactElement {
               className='pointer-coarse:min-h-11'
             >
               <Plus aria-hidden />
-              {t('accountingPayment.new')}
+              {t(receipts ? 'sales.payment.new' : 'accountingPayment.new')}
             </Button>
           ) : undefined
         }

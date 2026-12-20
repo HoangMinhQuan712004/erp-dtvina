@@ -76,6 +76,8 @@ const OWN_ITEM: Readonly<Record<string, string>> = {
   'settings/stock': 'stock.settings',
   'settings/system': 'erp.systemSettings',
   'settings/buying': 'purchasing.settings',
+  'settings/selling': 'sales.settings',
+  'settings/manufacturing': 'manufacturing.settings',
 };
 const LOG_PATH = '/settings/audit/events?module=accounting';
 

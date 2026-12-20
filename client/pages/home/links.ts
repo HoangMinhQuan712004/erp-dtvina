@@ -15,9 +15,10 @@ const ROUTES = [
   {
     type: 'paymentEntry',
     title: 'accountingPayment.title',
-    list: 'accountingPaymentEntries',
-    create: 'accountingPaymentEntriesNew',
-    record: 'accountingPaymentEntriesRecord',
+    // With Kế toán off the payments are Mua hàng's own pages.
+    list: ['accountingPaymentEntries', 'purchasingPayments'],
+    create: ['accountingPaymentEntriesNew', 'purchasingPaymentsNew'],
+    record: ['accountingPaymentEntriesRecord', 'purchasingPaymentsRecord'],
   },
   // "Báo cáo" of the money block opens the trial balance.
   { type: 'reports', title: '', list: 'accountingTrialBalance' },

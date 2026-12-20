@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Phiếu công đoạn</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="../ban-hang/ban.css" />
+    <link rel="stylesheet" href="sx.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="../ban-hang/ban-icons.js"></script>
+    <script src="sx-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="sx.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, qty, page } = K;
+      const { facts, pr, pg, nav, more, drawer } = M;
+      const { KT, hm, IT, OPS, L45, people } = SX;
+      const JST = { mo: ['appr', 'Mở'], dang: ['transit', 'Đang làm'], dung: ['slate', 'Tạm dừng'], xong: ['ok', 'Hoàn thành'], cho: ['slate', 'Chờ công đoạn trước'] };
+
+      // ---------- danh sách của tôi (Lê Văn Tài: Máy in Heidelberg 4 màu, Máy cán màng nhiệt) ----------
+      // số, công đoạn, lệnh, mặt hàng, cần, đã đạt, trạng thái, câu phụ
+      const MINE = [
+        ['CD-2026-00191', 'in', 'LSX-2026-00048', 'hqt', 3000, 0, 'dang', 'Lượt chạy từ 07:30'],
+        ['CD-2026-00192', 'can', 'LSX-2026-00048', 'hqt', 3000, 0, 'cho', 'Chờ In offset có số đạt'],
+        ['CD-2026-00195', 'in', 'LSX-2026-00049', 'hbp', 2000, 0, 'mo', 'Lệnh bắt đầu 21/12, chưa xuất nguyên liệu'],
+      ];
+      const DONE = [['CD-2026-00180', 'can', 'LSX-2026-00047', 'hbp', 3000, 2970, 'xong', 'Xong 16/12, hao hụt 10']];
+      const card = (r) => `<div class="jc ${r[6] === 'dang' ? 'run' : r[6] === 'cho' ? 'lock' : ''}"><div class="l1"><b>${OPS[r[1]].n}</b>${chip(...JST[r[6]])}</div>
+        <div class="l2">${r[2]} ${IT[r[3]].n}</div>
+        <div class="nums"><span>Cần <b>${qty(r[4])}</b> ${IT[r[3]].u}</span><span>Đã đạt <b>${qty(r[5])}</b></span></div>
+        <div class="t13 ${r[6] === 'dang' ? 'amb b5' : 'mut'}">${r[6] === 'cho' ? `${I('lock', 's12')} ` : ''}${r[7]}</div></div>`;
+      function ds(mode) {
+        const head = `<div class="ph"><div class="tile a">${I('clipboard-pen-line')}</div><div style="flex:1;min-width:0"><h1>Phiếu công đoạn</h1><div class="mut t13">Thứ Bảy 19/12/2026, Lê Văn Tài</div></div></div>
+          <nav class="qtabs"><a class="on">Của tôi</a><a>Tất cả</a></nav>`;
+        if (mode === 'trong') return `<div class="shop">${head}<div class="empty"><div class="ic">${I('clipboard-pen-line', 's24')}</div><div class="t">Hôm nay không có phiếu nào của bạn</div><div class="s">Của tôi gồm phiếu bạn đã ghi lượt hoặc được giao. Phiếu khác của xưởng xem ở Tất cả.</div></div></div>`;
+        if (mode === 'tai') return `<div class="shop">${head}<div class="jcs">${[1, 2, 3].map(() => `<div class="jc skel"><div class="sk" style="width:45%;height:16px"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:60%"></div></div>`).join('')}</div></div>`;
+        return `<div class="shop">${head}<div class="jcs">${MINE.map(card).join('')}<div class="grp-t">Xong gần đây</div>${DONE.map(card).join('')}</div></div>`;
+      }
+
+      // ---------- một phiếu toàn màn ----------
+      const jtop = (code, st) => `<div class="ph"><button class="ib bd">${I('chevron-left', 's14')}</button><div style="flex:1;min-width:0"><div class="mut t12">Phiếu công đoạn ${code}</div><h1 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">In offset ${chip(...JST[st])}</h1></div></div>`;
+      const jh = (o) => `<div class="jh"><div class="meta"><span>Trạm <b>${o.ws}</b></span><span>Lệnh <b>${o.lenh}</b></span></div><div class="t14 b5">${o.item}</div>
+        <div class="big3"><div><span>Cần</span><b>${qty(o.can)}<span class="u">cái</span></b></div><div><span>Đã đạt</span><b>${qty(o.dat)}</b></div><div><span>Còn</span><b>${qty(o.con)}</b></div></div>${o.extra || ''}</div>`;
+      const H191 = { ws: OPS.in.ws, lenh: 'LSX-2026-00048', item: 'Hộp quà Tết 25x18x8 cm', can: 3000, dat: 0, con: 3000, extra: `<div class="t13 mut">Kế hoạch 3 giờ. Giấy 780 tờ và mực 7,2 kg đã ở Kho xưởng in.</div>` };
+      const fbar = (btns) => `<div class="fbar">${btns}</div>`;
+      function chuaBatDau() {
+        return `<div class="shop">${jtop('CD-2026-00191', 'mo')}${jh(H191)}<div class="shead">Lượt đã ghi <span class="n">0</span></div><div class="mut t13">Bấm Bắt đầu khi máy chạy. Giờ bắt đầu tự ghi.</div>
+          ${fbar(`<button class="btn pri">${I('play')}Bắt đầu</button>`)}</div>`;
+      }
+      function dangChay() {
+        return `<div class="shop">${jtop('CD-2026-00191', 'dang')}${jh(H191)}
+          <div class="clock">${I('timer', 's24')}<div style="flex:1"><div class="tm">1 giờ 42 phút</div><div class="s">Lượt 1 từ 07:30, Lê Văn Tài</div></div></div>
+          <div class="shead">Lượt đã ghi <span class="n">0</span></div><div class="mut t13">Kết thúc lượt để ghi số đạt và hao hụt. Tạm dừng khi máy nghỉ, giờ nghỉ không tính.</div>
+          ${fbar(`<button class="btn sec">${I('pause')}Tạm dừng</button><button class="btn pri">${I('circle-stop')}Kết thúc lượt</button>`)}</div>`;
+      }
+      const keypad = `<div class="kpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'Xoá'].map((k) => `<span class="${k === ',' || k === 'Xoá' ? 'f' : ''}">${k}</span>`).join('')}</div>`;
+      function ketThuc(offline) {
+        const err = offline ? `<div class="note err">${I('wifi-off')}<div class="nb"><span class="nt">Mất mạng, lượt chưa ghi.</span> Số đã nhập vẫn giữ trên máy này. Có mạng lại thì bấm Thử lại.</div></div>` : '';
+        return dangChay() + `<div class="scrim2"></div><div class="sheet" role="dialog"><div class="sh"><div class="t16 b6">Kết thúc lượt 1</div><div class="mut t13">07:30 đến 09:12, 1 giờ 42 phút</div></div>
+          <div class="sb">${err}
+            <div class="bq"><div><label>Số đạt</label><div class="in r focus">1.150</div></div><div class="uc">cái</div></div>
+            <div class="bq"><div><label>Hao hụt</label><div class="in r">12</div></div><div class="uc">cái</div><div class="hint">Sau lượt này còn <b>1.838</b> trên 3.000 cái</div></div></div>
+          <div class="sf">${offline ? `<button class="btn sec">Để sau</button><button class="btn pri">${I('refresh-cw')}Thử lại</button>` : `<button class="btn sec">Huỷ</button><button class="btn pri">${I('check')}Ghi lượt</button>`}</div>${offline ? '' : keypad}</div>`;
+      }
+      function khoa() {
+        return `<div class="shop"><div class="ph"><button class="ib bd">${I('chevron-left', 's14')}</button><div style="flex:1;min-width:0"><div class="mut t12">Phiếu công đoạn CD-2026-00192</div><h1 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">Cán màng ${chip(...JST.cho)}</h1></div></div>
+          ${jh({ ws: OPS.can.ws, lenh: 'LSX-2026-00048', item: 'Hộp quà Tết 25x18x8 cm', can: 3000, dat: 0, con: 3000 })}
+          <div class="note warn" style="margin-top:12px">${I('lock')}<div class="nb"><span class="nt">Chưa ghi được: công đoạn 1 In offset chưa có số đạt.</span> <a class="link">CD-2026-00191</a> đang in từ 07:30 (Lê Văn Tài). Khi In offset ghi lượt đầu, phiếu này mở.</div></div>
+          ${fbar(`<button class="btn pri" disabled>${I('lock')}Bắt đầu</button>`)}</div>`;
+      }
+
+      // ---------- máy tính và máy bảng: đọc một phiếu đã xong ----------
+      function chiTiet() {
+        const o = L45.ops[3];
+        const logs = [['Nguyễn Thị Hoa', '17/12/2026 08:00', '17/12/2026 11:00', 180, 2400], ['Nguyễn Thị Hoa', '18/12/2026 13:30', '18/12/2026 15:10', 100, 1300], ['Nguyễn Thị Hoa', '18/12/2026 15:20', '18/12/2026 17:20', 120, 1180]];
+        const left = `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Người làm</th><th>Từ</th><th>Đến</th><th class="r">Thời gian</th><th class="r">Đạt</th><th class="u">ĐVT</th></tr></thead><tbody>
+          ${logs.map((l, i) => `<tr><td class="no">${i + 1}</td><td class="nw">${l[0]}</td><td class="nw">${l[1]}</td><td class="nw">${l[2]}</td><td class="r nw">${hm(l[3])}</td><td class="r">${qty(l[4])}</td><td class="u">cái</td></tr>`).join('')}
+          <tr class="tot"><td></td><td>Cộng</td><td></td><td></td><td class="r nw">${hm(400)}</td><td class="r">4.880</td><td class="u">cái</td></tr></tbody></table></div>
+          <div class="phone pcards">${logs.map((l) => `<div class="pcard"><div class="l1"><b style="flex:1">${l[1].slice(0, 5)} ${l[1].slice(11)} đến ${l[2].slice(11)}</b><b class="num">${qty(l[4])} cái</b></div><div class="l2"><span class="mut">${l[0]}</span><span class="mut">${hm(l[3])}</span></div></div>`).join('')}</div>`;
+        return drawer({
+          head: { tile: 'a', icon: 'clipboard-pen-line', kind: 'Phiếu công đoạn', code: o.cd, chips: chip('ok', 'Hoàn thành'), logs: 5, acts: `${nav()}${more}` },
+          above: facts([['Công đoạn', 'Dán hộp'], ['Trạm', OPS.dan.ws], ['Lệnh sản xuất', '<a class="link">LSX-2026-00045</a>'], ['Mặt hàng', IT.hqt.n]]),
+          tabs: [['l', 'Lượt ghi', 3]], left,
+          props: pg('Sản lượng', pr('Cần', '5.000 cái'), pr('Đầu vào từ Bế', '4.910 cái'), pr('Hao hụt', '30 cái')) +
+            pg('Thời gian', pr('Kế hoạch', hm(375)), pr('So với kế hoạch', 'hơn 25 phút')) +
+            (KT ? pg('Chi phí', pr('Giá giờ của trạm', money(OPS.dan.rate)), pr('Chi phí thực tế', money(1000000)), `<div class="pnote">Giờ thực tế nhân giá giờ, vào chi phí chế biến của lệnh.</div>`) : '') +
+            people('Phạm Quốc Huy', [['Người làm', 'Nguyễn Thị Hoa']]),
+        });
+      }
+
+      const PH = { ds: () => ds(), 'ds-trong': () => ds('trong'), 'ds-tai': () => ds('tai'), 'chua-bat-dau': chuaBatDau, 'dang-chay': dangChay, 'ket-thuc': () => ketThuc(0), khoa, 'mat-mang': () => ketThuc(1) };
+      page({
+        states: [['ds', 'Danh sách của tôi'], ['ds-trong', 'Danh sách trống'], ['ds-tai', 'Đang tải'], ['chua-bat-dau', 'Chưa bắt đầu'], ['dang-chay', 'Đang chạy lượt'], ['ket-thuc', 'Kết thúc lượt, nhập số'], ['khoa', 'Khoá do công đoạn trước'], ['mat-mang', 'Mất mạng khi ghi'], ['chi-tiet', 'Máy tính: phiếu đã xong']],
+        render: (s) =>
+          s === 'chi-tiet'
+            ? SX.shell({ active: 'cong-doan', crumb: ['Sản xuất', 'Phiếu công đoạn'], body: ds(), overlay: chiTiet(), who: 'QH' })
+            : SX.shell({ active: 'cong-doan', crumb: ['Sản xuất', 'Phiếu công đoạn'], body: PH[s](), who: 'LT' }),
+      });
+    </script>
+  </body>
+</html>

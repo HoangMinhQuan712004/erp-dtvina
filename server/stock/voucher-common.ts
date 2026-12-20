@@ -3,12 +3,12 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
-import { flag, text } from '../accounting/records.js';
+import { dateText, flag, text } from '../accounting/records.js';
 import { stockError } from './errors.js';
 
 export type Row = Record<string, unknown>;
 
-export { flag, text, numberOf, roundTo };
+export { dateText, flag, text, numberOf, roundTo };
 
 /** The stored form of a time of day `HH:mm:ss` in the company's calendar (`Asia/Ho_Chi_Minh`). */
 export const timeNow = (now: Date = new Date()): string =>
@@ -44,6 +44,8 @@ export interface VoucherItem {
   readonly valuationMethod: string | null;
   /** K1c: kept by batch. */
   readonly hasBatchNo: boolean;
+  /** K57b: kept by serial number. */
+  readonly hasSerialNo: boolean;
 }
 
 export async function readItems(
@@ -68,6 +70,7 @@ export async function readItems(
         'items.valuation_rate as valuation_rate',
         'items.valuation_method as valuation_method',
         'items.has_batch_no as has_batch_no',
+        'items.has_serial_no as has_serial_no',
       ));
     for (const row of rows)
       found.set(String(row.id), {
@@ -81,6 +84,7 @@ export async function readItems(
         valuationRate: numberOf(row.valuation_rate),
         valuationMethod: text(row.valuation_method),
         hasBatchNo: flag(row.has_batch_no),
+        hasSerialNo: flag(row.has_serial_no),
       });
   }
   return found;

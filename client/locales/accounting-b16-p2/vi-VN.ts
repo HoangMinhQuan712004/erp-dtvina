@@ -244,6 +244,7 @@ export const analysis = {
   partySummary: {
     menu: 'Tổng hợp công nợ',
     title: 'Tổng hợp công nợ theo đối tượng',
+    titleSales: 'Phải thu theo khách hàng',
     partyType: 'Loại đối tượng',
     party: { customer: 'Khách hàng', supplier: 'Nhà cung cấp' },
     addParty: 'Thêm {{name}}',

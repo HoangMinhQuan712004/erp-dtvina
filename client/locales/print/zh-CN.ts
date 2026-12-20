@@ -80,6 +80,10 @@ export const print = {
     rfqNeededBy: '要求到货日期',
     rfqDeliverTo: '交货地点',
     rfqSigner: '询价人',
+    quotationTitle: '报价单',
+    quotationValidTill: '有效期至',
+    quotationSigner: '报价人',
+    discount: '折扣',
   },
   dialog: {
     titleFor: '打印 {{name}}',
@@ -188,6 +192,7 @@ export const print = {
     RUN_NOT_FOUND: '找不到该次打印。',
     RUN_NOT_READY: '打印件尚未完成。',
     REPORT_TOO_LARGE: '报表过大，无法立即打印，已转为后台运行。',
+    PRICE_GROUP_REQUIRED: '您无权查看价格，只能打印不显示金额的模板。',
   },
   permissions: {
     section: '打印模板',

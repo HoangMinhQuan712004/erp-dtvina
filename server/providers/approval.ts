@@ -32,6 +32,7 @@ import { ApprovalService, approvalServiceToken } from '../approval/service.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
+import { documentServiceToken } from '../documents/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { notificationSettingsToken } from '../notification-settings/service.js';
 import { approvalGateToken } from '../process/approval.js';
@@ -134,6 +135,10 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
             ? container.resolve(auditServiceToken)
             : undefined,
         engine: () => container.resolve(processEngineToken),
+        beforeApproved: (tx, type, id, submitterId) =>
+          container
+            .resolve(documentServiceToken)
+            .runBeforeFlowApproval(tx, type, id, submitterId),
         notifier,
         outbox: container.resolve(noticeOutboxToken),
       });

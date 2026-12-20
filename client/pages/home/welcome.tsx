@@ -25,6 +25,7 @@ import type { Welcome } from './model.js';
 import { useFeatures } from '#lib/features';
 
 import { closedBy } from '../../../server/features/closed.js';
+import type { FeatureKey } from '../../../server/features/manifest.js';
 
 /** An icon for each page `WELCOME_PAGES` (server/accounting/home-people.ts) can list; anything else is a sheet. */
 const PAGE_ICON: Readonly<Record<string, LucideIcon>> = {
@@ -44,6 +45,48 @@ const PAGE_ICON: Readonly<Record<string, LucideIcon>> = {
   asset: BoxesIcon,
 };
 
+/** The modules a catalog that stays open is moved to when its own is switched off, in the order they are tried. */
+const SHARED_HOMES: readonly FeatureKey[] = [
+  'purchasing',
+  'stock',
+  'sales',
+  'accounting',
+];
+
+/**
+ * A catalog shared by several modules (Bảng giá, Chứng từ thanh toán, Tài khoản ngân hàng) stands under a module that is
+ * on: with Kế toán and Bán hàng off it is Mua hàng's, never a group named after a part the person cannot open. A line
+ * with no page to open is left out, so every line that is shown can be pressed.
+ */
+function sharedUnderOpenModule(
+  modules: Welcome['modules'],
+  isClosed: (key: FeatureKey) => boolean,
+  opens: (type: string) => boolean,
+): Welcome['modules'] {
+  const target = SHARED_HOMES.find((key) => !isClosed(key));
+  const kept = modules.map((entry) => ({
+    ...entry,
+    pages:
+      target && isClosed(entry.module as FeatureKey) ? [] : entry.pages,
+  }));
+  const moved = modules
+    .filter((entry) => target && isClosed(entry.module as FeatureKey))
+    .flatMap((entry) => entry.pages);
+  const out = kept.map((entry) =>
+    entry.module === target
+      ? { ...entry, pages: [...entry.pages, ...moved] }
+      : entry,
+  );
+  if (target && moved.length && !out.some((entry) => entry.module === target))
+    out.push({ module: target as Welcome['modules'][number]['module'], pages: moved });
+  return out
+    .map((entry) => ({
+      ...entry,
+      pages: entry.pages.filter((page) => opens(page.type)),
+    }))
+    .filter((entry) => entry.pages.length > 0);
+}
+
 /** The read of `accounting/homeWelcome`. */
 export interface WelcomeRead {
   readonly data: { readonly data: Welcome } | undefined;
@@ -53,8 +96,9 @@ export interface WelcomeRead {
 
 /**
  * "Phân hệ của bạn" (a person with no work yet): each module the person may open, with up to four pages and how many
- * records they can see on each (what their role and record scope open, nothing more). A page the person may not open as a
- * list is a line without a link. No report is listed here that the application does not have.
+ * records they can see on each (what their role and record scope open, nothing more). A page the person has no list to open
+ * (not allowed, or its module is off) is not listed: every line shown is a link. No report is listed here that the
+ * application does not have.
  */
 export function HomeWelcome({
   read,
@@ -68,16 +112,21 @@ export function HomeWelcome({
   const links = useHomeLinks();
   // A page of a switched-off part is left out, and a module with nothing left with it.
   const { answer } = useFeatures();
-  const closed = closedBy(new Set(answer.disabled)).types;
+  const shut = closedBy(new Set(answer.disabled));
+  const closed = shut.types;
   const formats = useFormats();
   const failedAt = useFailedAt(Boolean(read.error) && !read.data);
   const title = t('homeDashboard.welcome.title');
-  const modules = read.data?.data.modules
-    .map((entry) => ({
-      ...entry,
-      pages: entry.pages.filter((page) => !closed.has(page.type)),
-    }))
-    .filter((entry) => entry.pages.length > 0);
+  const modules = read.data
+    ? sharedUnderOpenModule(
+        read.data.data.modules.map((entry) => ({
+          ...entry,
+          pages: entry.pages.filter((page) => !closed.has(page.type)),
+        })),
+        (key) => shut.has(key),
+        (type) => Boolean(links.listPath(type)),
+      )
+    : undefined;
   if (!modules)
     return read.error ? (
       <BlockError

@@ -57,14 +57,9 @@ import { plain } from './calc.js';
 import { editedCells } from './allocation.js';
 import { PaymentFields } from './form.js';
 import { overAllocated } from './allocation.js';
-import {
-  checkConfig,
-  PAYMENT_ICON,
-  PAYMENT_PATH,
-  PAYMENT_TYPE,
-} from './kinds.js';
-
-const LIST_PATH = `/accounting${PAYMENT_PATH}`;
+import { checkConfig, PAYMENT_ICON, PAYMENT_TYPE } from './kinds.js';
+import { useFeatureOff } from '#lib/features';
+import { usePaymentsBase } from './base.js';
 
 /** A form being edited, and the version of the record it started from. */
 interface Edits {
@@ -211,12 +206,14 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const toaster = useToaster();
   const navigate = useNavigate();
   const search = usePageSearch();
+  const booksOff = useFeatureOff('accounting');
   const [params, setSearchParams] = useSearchParams();
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${PAYMENT_TYPE}`,
   );
   const description = described.data?.data;
-  const listTo = `${LIST_PATH}${withoutRecordTab(search)}`;
+  const listPath = usePaymentsBase();
+  const listTo = `${listPath}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const mayUnreconcile = useRouteCan({
@@ -376,7 +373,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         icon={PAYMENT_ICON}
         list={{ label: t('accountingPayment.title'), to: listTo }}
         recordHref={(other) =>
-          `${LIST_PATH}/${encodeURIComponent(other)}${search}`
+          `${listPath}/${encodeURIComponent(other)}${search}`
         }
         title={({ record }) => textOf(record.number) || textOf(record.title)}
         badges={(current) => (
@@ -449,6 +446,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           {
             value: 'ledger',
             label: t('accountingDocument.ledger.tab'),
+            // The entries are Kế toán's: with it off the tab is not there.
+            hidden: booksOff,
             content: (page) => {
               pageRef.current = page;
               return (
@@ -481,7 +480,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         ]}
         submitGate={gate}
         frame='document'
-        ledgerType={PAYMENT_TYPE}
+        ledgerType={booksOff ? undefined : PAYMENT_TYPE}
         dirtyCount={
           description && edits ? editedCells(edits.base, edits.draft) : 0
         }

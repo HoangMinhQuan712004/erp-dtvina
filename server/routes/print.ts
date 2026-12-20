@@ -79,6 +79,7 @@ const STATUS: Record<PrintErrorReason, Status> = {
   RUN_NOT_FOUND: 'NOT_FOUND',
   RUN_NOT_READY: 'FAILED_PRECONDITION',
   REPORT_TOO_LARGE: 'INVALID_ARGUMENT',
+  PRICE_GROUP_REQUIRED: 'PERMISSION_DENIED',
 };
 
 /** A file or a run too large for one answer is 413, so the client can ask again as a background run. */

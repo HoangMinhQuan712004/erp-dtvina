@@ -6,6 +6,7 @@ import {
   DOCUMENT_SEEDS,
   SHIPPED_DOCUMENT_TEMPLATES,
 } from './document-seeds.js';
+import { QUOTATION_SEEDS, SHIPPED_QUOTATION_TEMPLATES } from './quotation-template.js';
 import { RFQ_SEEDS, SHIPPED_RFQ_TEMPLATES } from './rfq-template.js';
 import { SHIPPED_TEMPLATES } from './shipped-templates.js';
 
@@ -49,6 +50,11 @@ export const REGIME_SEEDS: Readonly<Record<string, 'tt99' | 'tt133'>> = {
   'purchaseReceipt.return.tt133': 'tt133',
   'purchaseInvoice.return': 'tt99',
   'purchaseInvoice.return.tt133': 'tt133',
+  // The delivery note on 02 - VT, with and without the money.
+  'deliveryNote.issue': 'tt99',
+  'deliveryNote.issue.tt133': 'tt133',
+  'deliveryNote.issue.unpriced': 'tt99',
+  'deliveryNote.issue.unpriced.tt133': 'tt133',
   'purchaseInvoice.buyingList.vt': 'tt99',
   'purchaseInvoice.buyingList.vt.tt133': 'tt133',
 };
@@ -202,6 +208,52 @@ const HAND_MADE: readonly SeedTemplate[] = [
       'Phiếu xuất kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu kho mục đích Xuất kho và Chuyển kho của doanh nghiệp theo chế độ kế toán 133.',
     file: 'phieu-xuat-kho-02-vt-133.docx',
     format: 'docx',
+  },
+  // Phiếu giao hàng (Bán hàng, dot 2): 02 - VT in both regimes, with the cost and without any money. A note with
+  // `printWithoutAmount` (or read by someone without the "Giá" group) takes the second.
+  {
+    seedKey: 'deliveryNote.issue',
+    targetKind: 'document',
+    targetKey: 'deliveryNote',
+    name: 'Phiếu xuất kho (có giá) (Mẫu số 02 - VT)',
+    description:
+      'Phiếu xuất kho theo Thông tư 99/2025/TT-BTC, dùng cho phiếu giao hàng, có đơn giá và thành tiền.',
+    file: 'phieu-xuat-giao-hang-02-vt.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'deliveryNote.issue.tt133',
+    targetKind: 'document',
+    targetKey: 'deliveryNote',
+    name: 'Phiếu xuất kho (có giá) (Mẫu số 02 - VT, Thông tư 133)',
+    description:
+      'Phiếu xuất kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu giao hàng, có đơn giá và thành tiền.',
+    file: 'phieu-xuat-giao-hang-02-vt-133.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'deliveryNote.issue.unpriced',
+    targetKind: 'document',
+    targetKey: 'deliveryNote',
+    name: 'Phiếu xuất kho (không giá) (Mẫu số 02 - VT)',
+    description:
+      'Phiếu xuất kho theo Thông tư 99/2025/TT-BTC, dùng cho phiếu giao hàng, không thể hiện đơn giá và thành tiền.',
+    file: 'phieu-xuat-giao-hang-khong-gia-02-vt.docx',
+    format: 'docx',
+    whenField: 'printWithoutAmount',
+    whenValue: 'true',
+  },
+  {
+    seedKey: 'deliveryNote.issue.unpriced.tt133',
+    targetKind: 'document',
+    targetKey: 'deliveryNote',
+    name: 'Phiếu xuất kho (không giá) (Mẫu số 02 - VT, Thông tư 133)',
+    description:
+      'Phiếu xuất kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu giao hàng, không thể hiện đơn giá và thành tiền.',
+    file: 'phieu-xuat-giao-hang-khong-gia-02-vt-133.docx',
+    format: 'docx',
+    whenField: 'printWithoutAmount',
+    whenValue: 'true',
   },
   {
     seedKey: 'purchaseReceipt.return',
@@ -815,6 +867,7 @@ export const SEED_TEMPLATES: readonly SeedTemplate[] = [
   ...HAND_MADE,
   ...DOCUMENT_SEEDS,
   ...RFQ_SEEDS,
+  ...QUOTATION_SEEDS,
 ];
 
 /** The bytes of a shipped template (`shipped-templates.ts`, written with the `.docx` files by `build-templates.ts`). */
@@ -822,7 +875,8 @@ export function shippedTemplate(file: string): Buffer {
   const encoded =
     SHIPPED_TEMPLATES[file] ??
     SHIPPED_DOCUMENT_TEMPLATES[file] ??
-    SHIPPED_RFQ_TEMPLATES[file];
+    SHIPPED_RFQ_TEMPLATES[file] ??
+    SHIPPED_QUOTATION_TEMPLATES[file];
   if (encoded === undefined)
     throw new Error(
       `No shipped print template ${file}; run scripts/print/build-templates.ts.`,

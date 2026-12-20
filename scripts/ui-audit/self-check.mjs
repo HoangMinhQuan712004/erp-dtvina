@@ -161,6 +161,42 @@ try {
     console.log(`  BÁO NHẦM: [${f.id}] ${f.msg} @ ${f.selector}`);
     failed += 1;
   }
+  // The checks of the defects that came back again and again (checks/repeat.ts, cardFacts): one fixture with each defect, one right.
+  const REPEAT = [
+    ['placeholderCut', 'Chữ gợi ý', 'chữ gợi ý "Chọn đơn vị tính…" bị cắt trong ô chọn'],
+    ['paneOverflow', 'vượt mép phải', 'phần tử vượt mép phải của ngăn bản ghi'],
+    ['numberColour', 'khác màu chữ thường', 'số có màu xanh'],
+    ['numberText', 'Ô số chứa chữ', 'ô số chứa chữ "Không có"'],
+    ['switchGap', 'chỉ chiếm', 'nhóm công tắc có hàng chỉ chiếm một phần tư'],
+    ['cardFacts', 'không có giá trị', 'thẻ có nhãn không có giá trị'],
+    ['cardFacts', 'nằm dưới nhãn', 'thẻ có giá trị nằm dưới nhãn'],
+    ['cardFacts', 'cách tên chỉ', 'số chính của thẻ dính sát tên'],
+    ['cardFacts', 'bị xuống dòng', 'số chính của thẻ bị xuống dòng'],
+  ];
+  await page.goto(pathToFileURL(path.join(dir, 'fixture-repeat-bad.html')).href);
+  await page.waitForTimeout(300);
+  const repeatBad = await measure(page, ctx);
+  for (const [id, , e] of repeatBad.filter(([, , err]) => err))
+    fail(`phép đo ${id} lỗi khi chạy: ${e}`);
+  const repeatAll = repeatBad.flatMap(([id, findings]) => findings.map((f) => ({ ...f, id })));
+  console.log(`fixture-repeat-bad: ${repeatAll.filter((f) => REPEAT.some(([id]) => id === f.id)).length} lỗi của các phép lặp`);
+  for (const [id, piece, what] of REPEAT) {
+    const hit = repeatAll.some((f) => f.id === id && f.msg.includes(piece));
+    console.log(`  ${hit ? 'bắt được' : 'KHÔNG BẮT'}: ${what} (${id})`);
+    if (!hit) failed += 1;
+  }
+  await page.goto(pathToFileURL(path.join(dir, 'fixture-repeat-clean.html')).href);
+  await page.waitForTimeout(300);
+  const repeatClean = await measure(page, ctx);
+  const repeatNoise = repeatClean.flatMap(([id, findings, e]) => [
+    ...(e ? [{ id, msg: `lỗi chạy: ${e}`, selector: '-' }] : []),
+    ...findings.filter(() => REPEAT.some(([rid]) => rid === id)).map((f) => ({ ...f, id })),
+  ]);
+  console.log(`fixture-repeat-clean: ${repeatNoise.length} lỗi được báo (phải là 0)`);
+  for (const f of repeatNoise) {
+    console.log(`  BÁO NHẦM: [${f.id}] ${f.msg} @ ${f.selector}`);
+    failed += 1;
+  }
 } finally {
   await browser.close();
 }

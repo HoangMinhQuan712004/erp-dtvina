@@ -29,11 +29,13 @@ const optional = (value: unknown): number | undefined =>
 export async function templateTaxes(
   tx: DatabaseConnection,
   template: string | null,
+  /** Bán hàng reads the sales taxes template with the same arithmetic (docs/design/ban-hang-fields/dot-1). */
+  kind: 'purchase' | 'sales' = 'purchase',
 ): Promise<Row[]> {
   if (!template) return [];
   const found = await readTaxTemplate(
     tx,
-    { kind: 'purchase' } as Parameters<typeof readTaxTemplate>[1],
+    { kind } as Parameters<typeof readTaxTemplate>[1],
     template,
   );
   if (!found || !found.active)
@@ -74,6 +76,8 @@ export interface MoneyResult {
 export async function computeMoney(
   tx: DatabaseConnection,
   input: {
+    /** `sales` for the quotation and the sales order; the default is the purchase side. */
+    readonly kind?: 'purchase' | 'sales';
     readonly currency: string;
     readonly conversionRate: number;
     readonly items: readonly Row[];
@@ -96,7 +100,7 @@ export async function computeMoney(
   try {
     calc = calculateInvoice(
       {
-        kind: 'purchase',
+        kind: input.kind ?? 'purchase',
         items: input.items.map((row, index) => ({
           key: String(index + 1),
           qty: numberOf(row.qty),
@@ -115,7 +119,10 @@ export async function computeMoney(
               ? null
               : Number(row.rowId),
           accountHead:
-            text(row.accountHead) ?? company.importVatDeductibleAccount ?? '',
+            text(row.accountHead) ??
+            (input.kind === 'sales'
+              ? ''
+              : (company.importVatDeductibleAccount ?? '')),
           description: text(row.description) ?? undefined,
           includedInPrintRate: row.includedInPrintRate === true,
           rate: optional(row.rate),

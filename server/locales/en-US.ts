@@ -249,6 +249,23 @@ const enUS = {
   accounting: { notices: accountingNotices },
   systemStatus,
   meNotices,
+  salesDocs: {
+    quotationMail: {
+      subject: 'Quotation {{number}}',
+      body: 'Dear {{customer}},\nPlease find quotation {{number}} attached. Reply to this email if you need anything more.\n{{company}}',
+    },
+    quotationMailTemplates: {
+      category: 'Sales',
+      name: 'Quotation',
+      trigger: 'A person sends an open quotation to the customer',
+      recipients: 'The addresses chosen in the send box',
+      variables: {
+        number: 'Quotation number',
+        company: 'Company name',
+        customer: 'Customer name',
+      },
+    },
+  },
   purchasingDocs: {
     reorderNotices: purchasingDocs.reorderNotices,
     reorderTemplates: purchasingDocs.reorderTemplates,

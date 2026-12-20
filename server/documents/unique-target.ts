@@ -5,9 +5,10 @@ import { isUniqueConstraintViolation } from '@nocobase/db';
  * - `number`: the unique `(type, number)` of the registry (`uq_doc_registry_number`), a catalog's `code` (`uq_<table>_code`), or the
  *   one amendment of a document (`uq_doc_registry_amended_from`, two people amending the same document together);
  * - `name`: the unique `name` of a named catalog (`uq_<table>_name`);
+ * - `einvoice`: the unique (template, series, number) of the electronic invoice of a sales invoice (`uq_sales_invoices_einvoice_number`);
  * - `other`: any other unique key, such as the id of an audit row or of a line. That is a fault of the server, not a number taken.
  */
-export type UniqueTarget = 'number' | 'name' | 'other';
+export type UniqueTarget = 'number' | 'name' | 'einvoice' | 'other';
 
 /** Everything the driver says about the key: PostgreSQL's `constraint`, SQLite's `UNIQUE constraint failed: table.column, …`. */
 function evidenceOf(error: unknown): string[] {
@@ -33,6 +34,8 @@ export function uniqueTargetOf(error: unknown): UniqueTarget | undefined {
   const evidence = evidenceOf(error);
   const is = (constraint: RegExp, column: RegExp): boolean =>
     evidence.some((item) => constraint.test(item) || column.test(item));
+  if (is(/^uq_sales_invoices_einvoice_number$/u, /^[\w]+\.einvoice_number$/u))
+    return 'einvoice';
   if (is(/^uq_.*_name$/u, /^[\w]+\.name$/u)) return 'name';
   if (
     is(

@@ -27,6 +27,7 @@ export const stockVouchers = {
       valueDifference: 'Chênh lệch giá trị',
       totalAdditionalCosts: 'Tổng chi phí thêm',
       isOpening: 'Phiếu mở đầu kỳ',
+      inspectionRequired: 'Cần kiểm chất lượng',
       project: 'Dự án',
       remarks: 'Diễn giải',
       perTransferred: 'Đã nhận (%)',

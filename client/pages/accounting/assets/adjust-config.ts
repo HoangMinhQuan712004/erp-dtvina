@@ -43,7 +43,10 @@ export const REPAIR_STATIC: ScreenStatic = {
   path: REPAIR_PATH,
   routeName: 'accountingAssetRepairs',
   titleKey: 'accounting.assetRepair.title',
-  text: words('assetRepairScreen'),
+  text: {
+    ...words('assetRepairScreen'),
+    infoTabBooksOff: 'assetsOwn.repair.infoTab',
+  },
 };
 export const REPAIR_COLUMNS = [
   'number',

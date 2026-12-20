@@ -229,7 +229,7 @@ export function ShiftFields(props: ScreenFieldsProps): ReactElement {
                 />
               ) : asset ? (
                 <RecordLink
-                  to={`/accounting/assets/${encodeURIComponent(asset)}`}
+                  to={`/fixed-assets/assets/${encodeURIComponent(asset)}`}
                 >
                   <span className='inline-flex min-w-0 items-center gap-1.5 break-words'>
                     <Factory

@@ -13,7 +13,7 @@ flock /tmp/erp2-heavy.lock node scripts/ui-audit/run.mjs               # whole a
 
 Run the same `run.mjs` command again to continue: every unit (pass × screen) is saved in `storage/ui-workflow/ui-audit/<date>/units/` and skipped when it already exists (`--fresh` redoes them). The report (`report.json`, `report.md`, `shots/`) is rebuilt from all saved units at the end of each chunk (`--report-only` rebuilds it alone). The folder is git-ignored; commit the report and the annotated images with `git add -f`.
 
-Options: `--drawer-width <px>` (drag a record's drawer to this width before measuring, for example 480 or 768; the drawer's narrowest is 30rem), `--screens id,id` (ids as in `--list-screens`), `--widths 1440,390`, `--modes view,edit`, `--themes light,dark`, `--budget <minutes>`, `--date YYYY-MM-DD`, `--base <url>`.
+Options: `--preset compact|default` (the density preset the page opens with; without it the server's `defaultTheme`; the touch sizes of the compact preset were broken once, so run both), `--drawer-width <px>` (drag a record's drawer to this width before measuring, for example 480 or 768; the drawer's narrowest is 30rem), `--screens id,id` (ids as in `--list-screens`), `--widths 1440,390`, `--modes view,edit`, `--themes light,dark`, `--budget <minutes>`, `--date YYYY-MM-DD`, `--base <url>`.
 
 Defaults: widths 1780 (drawer expanded), 1440, 1024 and 768, 390 by touch, view and edit, the main tab at every width and the other tabs at 1440 and 390 only. The 31 catalogs share one frame: four with the most fields run at every width, the rest at 1440 and 390. The dark theme runs the main tab at 1440 and 390 for a chosen set of screens (`dark: true` in `screens.ts`).
 

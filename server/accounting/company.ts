@@ -10,6 +10,7 @@ import { REVALUATION_FREQUENCIES } from './fx-types.js';
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
 import { kindOfItem } from '../stock/item-rules.js';
+import { isPeriodKind, periodKindLocked } from '../stock/period-calendar.js';
 import {
   allowedMethods,
   INVENTORY_METHODS,
@@ -95,6 +96,12 @@ export interface CompanyView {
    * at setup: it is written with the form until the stock ledger has a row and never after (owner decision 18/12/2026; `checkInventoryMethod`).
    */
   inventoryAccountingMethod: string;
+  /**
+   * The period the price is averaged over: `month` (default), `quarter` or `year`; the fiscal year of the company sets the bounds. Chosen once
+   * like the method: it saves until a price period or a closing of the period is queued or done, then 400 `ACCOUNTING_STOCK_PERIOD_KIND_LOCKED`
+   * (Loại công ty, đợt 3).
+   */
+  valuationPeriodKind: 'month' | 'quarter' | 'year';
   enableItemWiseInventoryAccount: boolean;
   defaultInTransitWarehouse: string | null;
   defaultWarehouse: string | null;
@@ -168,6 +175,7 @@ export const COMPANY_FIELDS = [
   ...COMPANY_ACCOUNT_FIELDS,
   'defaultFinanceBook',
   'inventoryAccountingMethod',
+  'valuationPeriodKind',
   'enableItemWiseInventoryAccount',
   'defaultInTransitWarehouse',
   'defaultWarehouse',
@@ -230,6 +238,9 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     defaultFinanceBook: text(row.defaultFinanceBook),
     inventoryAccountingMethod:
       row.inventoryAccountingMethod === 'periodic' ? 'periodic' : 'perpetual',
+    valuationPeriodKind: isPeriodKind(row.valuationPeriodKind)
+      ? row.valuationPeriodKind
+      : 'month',
     enableItemWiseInventoryAccount: flag(row.enableItemWiseInventoryAccount),
     defaultInTransitWarehouse: text(row.defaultInTransitWarehouse),
     defaultWarehouse: text(row.defaultWarehouse),
@@ -358,6 +369,25 @@ async function checkInventoryMethod(
     );
 }
 
+/** The period of the average price is chosen once (owner decision 18/12/2026): it changes until the first close, never after. */
+async function checkPeriodKind(
+  tx: DatabaseConnection,
+  next: CompanyView,
+): Promise<void> {
+  if (!isPeriodKind(next.valuationPeriodKind))
+    throw new AccountingError(
+      'ACCOUNTING_STOCK_PERIOD_INVALID',
+      'The price is closed by the month, the quarter or the year.',
+      'valuationPeriodKind',
+    );
+  if (await periodKindLocked(await tx.client<import('knex').Knex>()))
+    throw new AccountingError(
+      'ACCOUNTING_STOCK_PERIOD_KIND_LOCKED',
+      'The period of the price cannot change: a period has been closed.',
+      'valuationPeriodKind',
+    );
+}
+
 async function stockColumnsOfCompany(knex: import('knex').Knex): Promise<{
   valuationMethod: string | null;
   defaultInventoryAccount: string | null;
@@ -402,6 +432,8 @@ async function check(
     );
   if (next.inventoryAccountingMethod !== before.inventoryAccountingMethod)
     await checkInventoryMethod(tx, next);
+  if (next.valuationPeriodKind !== before.valuationPeriodKind)
+    await checkPeriodKind(tx, next);
   if (next.chartOfAccounts && !context.charts.has(next.chartOfAccounts))
     throw new AccountingError(
       'ACCOUNTING_COMPANY_CHART_SOURCE',

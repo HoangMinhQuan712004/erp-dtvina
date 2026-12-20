@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kho cho tài sản</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+    <style>
+      .seg2 { display: inline-flex; border: 1px solid var(--b); border-radius: 8px; overflow: hidden; height: 34px; }
+      .seg2 a { white-space: nowrap; padding: 0 10px; display: grid; place-items: center; font-size: 13px; border-left: 1px solid var(--b); }
+      .seg2 a:first-child { border-left: 0; }
+      .seg2 a.on { background: color-mix(in srgb, var(--pri) 10%, transparent); color: var(--pri); font-weight: 500; }
+      .gl td.dr { color: var(--fg); }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Phần 8: kho cho tài sản cố định (k7 mục C). Công tắc assetStock, mặc định tắt, chỉ có khi bật Kho, Tài sản và Kế toán.
+      // Công ty mẫu theo TT133: vật tư sửa chữa vốn hoá ghi Nợ 2413 (TT99 thì 2414). Phiếu nhận tài sản ghi Có 331 tạm. Hôm nay 18/12/2026.
+      const { drawer, fact, field, pg, pr, sw, saveBar, draftBar, linePopup, chip, money, qty, I } = K57;
+      const { shell, page } = K;
+
+      const AMENU = [['ts', 'landmark', 'Tài sản cố định'], ['dc', 'arrow-left-right', 'Điều chuyển tài sản'], ['dg', 'chart-column', 'Đánh giá lại tài sản'], ['sc', 'wrench', 'Sửa chữa tài sản'], ['vh', 'layers', 'Vốn hoá tài sản'], ['bt', 'calendar-check', 'Bảo trì tài sản']];
+      const asShell = (active, crumb, body, overlay) => shell({ active: 'x', crumb, body, overlay })
+        .replace(/<nav class="mmenu">[\s\S]*?<\/nav>/, `<nav class="mmenu"><div class="mt">Tài sản</div>${AMENU.map((m) => `<a class="mi ${m[0] === active ? 'on' : ''}">${I(m[1])}${m[2]}</a>`).join('')}</nav>`)
+        .split('<div class="ri ').map((c, i) => (i === 0 ? c : (c.includes('<span>Tài sản</span>') ? 'on' : '') + c.replace(/^on/, ''))).join('<div class="ri ');
+      const bgList = (t, ic) => `<div class="ph"><div class="tile v">${I(ic)}</div><h1>${t}</h1></div><div class="tools"><div class="search">${I('search', 's14')}Tìm</div></div>`;
+
+      // ---------- Sửa chữa tài sản ----------
+      const M = [['Dây curoa máy rang B-52', 'Kho vật tư xưởng', 2, 'cái', 380000, 5], ['Cảm biến nhiệt K-type', 'Kho vật tư xưởng', 1, 'cái', 1450000, 3], ['Béc đốt gas Giesen', 'Kho vật tư xưởng', 1, 'cái', 3970000, 1]];
+      function repair(s) {
+        const noCap = s === 'sc-chi-phi';
+        const short = s === 'sc-thieu';
+        const done = s === 'sc-duyet' || s === 'sc-but-toan';
+        const off = s === 'tat';
+        const acc = (i) => noCap ? (i === 0 ? `<div class="in sel focus"><span class="v mut">Chọn tài khoản</span></div>${s === 'sc-chi-phi' ? accMenu() : ''}` : `<div class="in sel err"><span class="v mut">Chọn tài khoản</span></div>`)
+          : `<span class="swv">${done ? '' : I('lock', 's14')}2413 Sửa chữa lớn TSCĐ</span>`;
+        const rows = M.map((m, i) => `<tr class="${short && i === 0 ? 'selrow' : ''}"><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${m[0]}<span class="sub" style="padding-left:22px">${m[1]}</span></td>
+          <td class="r nw">${done ? `${m[2]} ${m[3]}` : `<div style="display:flex;gap:6px;justify-content:flex-end;align-items:center"><div class="in r ${short && i === 0 ? 'err' : ''}" style="width:56px">${m[2]}</div><span class="mut">${m[3]}</span></div>`}${short && i === 0 ? '<span class="sub red">Kho còn 1</span>' : `<span class="sub">Tồn ${m[5]}</span>`}</td>
+          <td class="r">${money(m[4])}</td><td class="r b6">${money(m[2] * m[4])}</td><td class="rel" style="width:220px">${acc(i)}</td>${done ? '' : `<td class="bin">${I('trash-2', 's14')}</td>`}</tr>`).join('');
+        const mat = M.reduce((a, m) => a + m[2] * m[4], 0);
+        const desk = `<div class="tw desk" ${noCap ? 'style="overflow:visible"' : ''}><table class="tbl"><thead><tr><th class="no">#</th><th>Vật tư</th><th class="r">Số lượng</th><th class="r">Giá vốn</th><th class="r">Thành tiền</th><th>Tài khoản ghi Nợ</th>${done ? '' : '<th class="bin"></th>'}</tr></thead><tbody>${rows}
+          <tr class="tot"><td></td><td colspan="3">Cộng vật tư</td><td class="r">${money(mat)}</td><td colspan="${done ? 1 : 2}"></td></tr></tbody></table>
+          ${done ? '' : `<div class="addrow"><button class="btn">${I('plus', 's14')}Thêm vật tư</button><span class="t12 mut">Giá vốn tạm theo giá đang có; số chính thức lấy từ sổ kho khi duyệt.</span></div>`}</div>
+          <div class="phone pcards">${M.map((m, i) => `<div class="pcard ${short && i === 0 ? 'sel' : ''}"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${m[0]}</b>${I('chevron-right', 's14')}</div><div class="l2"><span class="mut">${m[2]} ${m[3]} x ${money(m[4])}</span><b>${money(m[2] * m[4])}</b></div>${short && i === 0 ? '<div class="t12 red">Kho vật tư xưởng còn 1 cái</div>' : ''}<div class="t12 mut">${noCap ? 'Chưa chọn tài khoản' : 'Nợ 2413 Sửa chữa lớn TSCĐ'}</div></div>`).join('')}</div>`;
+        let note = '';
+        if (short) note = `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa duyệt được: dòng 1 cần 2 dây curoa, Kho vật tư xưởng còn 1.</span> Kho tổng Thủ Đức còn 4 cái.</div><button class="btn sec sm">Lập phiếu chuyển kho 1 cái</button></div>`;
+        if (noCap) note = `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><span class="nt">Không vốn hoá: chọn tài khoản chi phí cho cả 3 dòng vật tư.</span> Sửa chữa thường xuyên ghi vào chi phí trong kỳ (ví dụ 627 cho máy ở xưởng). Muốn phân bổ nhiều kỳ thì chọn 242.</div></div>`;
+        if (done) note = `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb"><span class="nt">Vật tư đã xuất bằng phiếu PXK-2026-00049 do hệ thống lập.</span> Phiếu này chỉ huỷ được bằng cách huỷ phiếu sửa chữa.</div><button class="btn sec sm">Mở phiếu xuất</button></div>`;
+        const left = s === 'sc-but-toan' ? glTab() : off ? invoiceTab() : `${note}<div class="shead" style="margin-top:0">Vật tư đã dùng <span class="n">3</span></div>${desk}`;
+        const head = { tile: 'v', icon: 'wrench', kind: 'Sửa chữa tài sản', code: 'SC-2026-00041', chips: done ? chip('appr', 'Đã duyệt') : chip('draft', 'Nháp'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button>${done ? '' : `<button class="btn pri">${I('send', 's14')}Duyệt</button>`}` };
+        const band = done ? '' : field('Tài sản', '<div class="in sel"><span class="v">TS-2026-00012 Máy rang cà phê Giesen W6A</span></div>', { req: true }) +
+          field('Trạng thái sửa chữa', '<div class="seg2"><a>Đang chờ</a><a class="on">Hoàn thành</a><a>Đã huỷ</a></div>', { req: true }) + field('Ngày hoàn thành', '<div class="in sel">17/12/2026</div>', { req: true });
+        const facts = done ? fact('Tài sản', '<a class="link">TS-2026-00012 Máy rang cà phê Giesen W6A</a>') + fact('Hoàn thành', '17/12/2026') : '';
+        const total = 4500000 + (off ? 0 : mat);
+        const props = `<div class="summary">${pg('Tiền', pr('Chi phí theo hoá đơn', money(4500000)) + (off ? '' : pr('Vật tư kho', money(mat))) + `<div class="pr big"><span>Tổng chi phí</span><span class="num">${money(total)} đ</span></div>`)}</div>` +
+          pg('Tính vào nguyên giá', pr('Vốn hoá chi phí sửa chữa', sw(!noCap, done)) + `<div class="pnote">${noCap ? 'Tắt: vật tư ghi vào tài khoản chi phí bạn chọn trên từng dòng.' : 'Bật: vật tư ghi Nợ 2413 Sửa chữa lớn TSCĐ (chế độ TT133), rồi ghi tăng nguyên giá khi duyệt.'}</div>`) +
+          pg('Người', pr('Người lập', 'Phạm Quốc Dũng'));
+        const tabs = off ? [['hd', 'Hoá đơn sửa chữa', 1], ['bt', 'Bút toán', 0], ['f', 'Tệp đính kèm', 2], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 3]]
+          : [['hd', 'Hoá đơn sửa chữa', 1], ['vt', 'Vật tư đã dùng', 3], ['bt', 'Bút toán', done ? 5 : 0], ['f', 'Tệp đính kèm', 2], ['c', 'Bình luận', 0], ['log', 'Nhật ký', done ? 5 : 3]];
+        return drawer({ head, facts, band, tabsList: tabs, tabOn: off ? 'hd' : s === 'sc-but-toan' ? 'bt' : 'vt', left, props, bar: done ? '' : saveBar(noCap ? 'Đã đổi 1 ô' : '3 dòng vật tư') });
+      }
+      function accMenu() {
+        return `<div class="menu" style="min-width:20rem;right:0;left:auto">${[['627', 'Chi phí sản xuất chung'], ['641', 'Chi phí bán hàng'], ['642', 'Chi phí quản lý doanh nghiệp'], ['242', 'Chi phí trả trước'], ['2413', 'Sửa chữa lớn TSCĐ']].map((a) => `<div class="o"><span class="ck"></span><span style="flex:1"><b>${a[0]}</b> ${a[1]}</span></div>`).join('')}
+          <div class="ft">Máy thuộc xưởng rang nên lần trước chọn 627.</div></div>`;
+      }
+      function invoiceTab() {
+        return `<div class="shead" style="margin-top:0">Hoá đơn sửa chữa <span class="n">1</span></div><div class="tw"><table class="tbl"><thead><tr><th class="no">#</th><th>Hoá đơn mua</th><th>Tài khoản chi phí</th><th class="r">Chi phí của dòng</th></tr></thead><tbody>
+          <tr><td class="no">1</td><td><a class="link">HĐM-2026-00088</a><span class="sub">Công ty TNHH Kỹ thuật Nhiệt Phương Nam</span></td><td>2413 Sửa chữa lớn TSCĐ</td><td class="r">${money(4500000)}</td></tr></tbody></table></div>
+          <div class="pnote" style="margin-top:8px">Khi tính năng Kho cho tài sản tắt: không có tab Vật tư đã dùng, tổng chi phí chỉ gồm hoá đơn.</div>`;
+      }
+      function glTab() {
+        const R = [['2413', 'Sửa chữa lớn TSCĐ', 760000, 0, 'PXK-2026-00049, dây curoa'], ['2413', 'Sửa chữa lớn TSCĐ', 5420000, 0, 'PXK-2026-00049, cảm biến và béc đốt'], ['152', 'Nguyên liệu, vật liệu', 0, 6180000, 'PXK-2026-00049'], ['211', 'Tài sản cố định hữu hình', 10680000, 0, 'Tăng nguyên giá TS-2026-00012'], ['2413', 'Sửa chữa lớn TSCĐ', 0, 10680000, 'Kết chuyển vào nguyên giá']];
+        return `<div class="shead" style="margin-top:0">Bút toán <span class="n">${R.length}</span></div><div class="tw desk"><table class="tbl gl"><thead><tr><th>Tài khoản</th><th>Diễn giải</th><th class="r">Nợ</th><th class="r">Có</th></tr></thead><tbody>
+          ${R.map((r) => `<tr><td class="nw"><b>${r[0]}</b> ${r[1]}</td><td>${r[4]}</td><td class="r">${r[2] ? money(r[2]) : ''}</td><td class="r">${r[3] ? money(r[3]) : ''}</td></tr>`).join('')}
+          <tr class="tot"><td colspan="2">Cộng</td><td class="r">${money(16860000)}</td><td class="r">${money(16860000)}</td></tr></tbody></table></div>
+          <div class="phone pcards">${R.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r[0]} ${r[1]}</b></div><div class="l2"><span class="mut">${r[4]}</span><b>${r[2] ? 'Nợ ' + money(r[2]) : 'Có ' + money(r[3])}</b></div></div>`).join('')}</div>
+          <div class="pnote" style="margin-top:8px">Hoá đơn HĐM-2026-00088 (4.500.000) đã ghi Nợ 2413 ở bút toán của hoá đơn; khoản tăng nguyên giá 10.680.000 gồm cả phần đó.</div>`;
+      }
+
+      // ---------- Vốn hoá tài sản ----------
+      function capitalization() {
+        const S = [['Băng tải inox 2m', 'Kho vật tư xưởng', 2, 'cái', 6800000], ['Cân định lượng 4 đầu', 'Kho vật tư xưởng', 1, 'cái', 38500000], ['Tủ điện điều khiển', 'Kho vật tư xưởng', 1, 'cái', 12400000]];
+        const st = S.reduce((a, s) => a + s[2] * s[4], 0);
+        const head = { tile: 'v', icon: 'layers', kind: 'Vốn hoá tài sản', code: 'VH-2026-00007', chips: chip('draft', 'Nháp'), acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Duyệt</button>` };
+        const band = field('Tài sản đích', '<div class="in sel"><span class="v">TS-2026-00031 Dây chuyền đóng gói cà phê</span></div>', { req: true, wide: true }) + field('Ngày hạch toán', '<div class="in sel">18/12/2026</div>', { req: true });
+        const left = `<div class="shead" style="margin-top:0">Vật tư kho <span class="n">3</span></div><div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th>Kho</th><th class="r">Số lượng</th><th class="r">Giá vốn</th><th class="r">Thành tiền</th><th class="bin"></th></tr></thead><tbody>
+          ${S.map((s, i) => `<tr><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${s[0]}</td><td>${s[1]}</td><td class="r nw">${s[2]} ${s[3]}</td><td class="r">${money(s[4])}</td><td class="r b6">${money(s[2] * s[4])}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}</tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm vật tư kho</button></div></div>
+          <div class="phone pcards">${S.map((s, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${s[0]}</b></div><div class="l2"><span class="mut">${s[2]} ${s[3]} x ${money(s[4])}</span><b>${money(s[2] * s[4])}</b></div></div>`).join('')}</div>
+          <div class="shead">Dịch vụ <span class="n">1</span></div><div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Dịch vụ</th><th>Tài khoản chi phí</th><th class="r">Thành tiền</th></tr></thead><tbody><tr><td class="no">1</td><td>Lắp đặt và chạy thử dây chuyền</td><td>2412 Xây dựng cơ bản</td><td class="r">${money(8000000)}</td></tr></tbody></table></div>
+          <div class="phone pcards"><div class="pcard"><div class="l1"><b style="flex:1">Lắp đặt và chạy thử dây chuyền</b><b>${money(8000000)}</b></div><div class="t12 mut">2412 Xây dựng cơ bản</div></div></div>
+          <div class="shead">Tài sản gộp vào <span class="n">1</span></div><div class="phone pcards"><div class="pcard"><div class="l1"><a class="link" style="flex:1">TS-2026-00018</a><b>${money(21600000)}</b></div><div class="t12 mut">Máy hàn miệng túi liên tục, giá trị còn lại</div></div></div><div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Tài sản</th><th class="r">Giá trị còn lại</th></tr></thead><tbody><tr><td class="no">1</td><td><a class="link">TS-2026-00018</a> Máy hàn miệng túi liên tục</td><td class="r">${money(21600000)}</td></tr></tbody></table></div>`;
+        const tot = st + 8000000 + 21600000;
+        const props = `<div class="summary">${pg('Giá trị', pr('Vật tư kho', money(st)) + pr('Dịch vụ', money(8000000)) + pr('Tài sản gộp vào', money(21600000)) + `<div class="pr big"><span>Nguyên giá đích</span><span class="num">${money(tot)} đ</span></div>`)}</div>` +
+          pg('Bút toán khi duyệt', '<div class="t13" style="display:grid;gap:4px"><span>Nợ 211 / Có 152: ' + money(st) + '</span><span>Nợ 211 / Có 2412: ' + money(8000000) + '</span><span>Gộp TS-2026-00018 theo giá trị còn lại</span></div>') + pg('Người', pr('Người lập', 'Phạm Quốc Dũng'));
+        return drawer({ head, band, tabsList: [['ng', 'Nguồn', 5], ['bt', 'Bút toán', 0], ['f', 'Tệp đính kèm', 1], ['log', 'Nhật ký', 1]], tabOn: 'ng', left, props, bar: draftBar('5 dòng nguồn') });
+      }
+
+      // ---------- Phiếu nhận hàng có dòng tài sản ----------
+      function receipt(s) {
+        const err = s === 'nhan-ts-loi';
+        const head = { tile: 'b', icon: 'package-check', kind: 'Phiếu nhận hàng', code: 'PNH-2026-00036', chips: chip('draft', 'Nháp'), acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>` };
+        const facts = fact('Nhà cung cấp', 'Công ty CP Thiết bị Pha chế Sài Gòn') + fact('Đơn mua', '<a class="link">DMH-2026-00058</a>') + fact('Kho nhận', 'Kho tổng Thủ Đức');
+        const desk = `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Số lượng</th><th>Nhóm tài sản</th><th>Vị trí</th><th>Thẻ tài sản</th><th class="bin"></th></tr></thead><tbody>
+          <tr class="${err ? 'selrow' : ''}"><td class="no">1</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Máy xay công nghiệp EK43<div style="padding-left:22px"><span class="gchip">Tài sản cố định</span></div></td><td class="r">2 cái</td>
+            <td style="width:170px"><div class="in sel"><span class="v">Máy móc thiết bị</span></div></td><td style="width:170px"><div class="in sel ${err ? 'err' : ''}"><span class="v ${err ? 'mut' : ''}">${err ? 'Chọn vị trí' : 'Cửa hàng Lê Lợi'}</span></div>${err ? '<span class="sub red">Cần vị trí để lập thẻ</span>' : ''}</td><td class="t12 mut nw">2 thẻ nháp<span class="sub">lập khi xác nhận</span></td><td class="bin">${I('trash-2', 's14')}</td></tr>
+          <tr><td class="no">2</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>Lưỡi xay thay thế EK43</td><td class="r">4 bộ</td><td class="mut" colspan="2">Hàng kho, vào Kho tổng Thủ Đức</td><td></td><td class="bin">${I('trash-2', 's14')}</td></tr></tbody></table></div>
+          <div class="phone pcards"><div class="pcard ${err ? 'sel' : ''}"><div class="l1"><span class="mut">1</span><b style="flex:1">Máy xay công nghiệp EK43</b>${I('chevron-right', 's14')}</div><div><span class="gchip">Tài sản cố định</span></div><div class="l2"><span class="mut">Số lượng</span><b>2 cái</b></div><div class="t12 ${err ? 'red' : 'mut'}">${err ? 'Cần vị trí để lập thẻ' : 'Máy móc thiết bị, Cửa hàng Lê Lợi'}</div></div>
+            <div class="pcard"><div class="l1"><span class="mut">2</span><b style="flex:1">Lưỡi xay thay thế EK43</b>${I('chevron-right', 's14')}</div><div class="l2"><span class="mut">Hàng kho</span><b>4 bộ</b></div></div></div>`;
+        const note = err ? `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa xác nhận được: dòng 1 là tài sản cố định nhưng chưa có vị trí.</span> Mỗi máy thành một thẻ tài sản nháp, thẻ cần nhóm và vị trí.</div><button class="btn sec sm">Đến dòng 1</button></div>`
+          : `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb"><span class="nt">Dòng 1 không vào sổ kho.</span> Khi xác nhận: lập 2 thẻ tài sản nháp (mỗi máy một thẻ) và ghi Nợ 211 / Có 331 tạm 2 x 64.500.000. Hoá đơn mua sau đó nối vào phiếu này, không lập thẻ lần hai.</div></div>`;
+        const props = `<div class="summary">${pg('Giá trị', pr('Tài sản cố định', money(129000000)) + pr('Hàng kho', money(4 * 1850000)) + `<div class="pr big"><span>Tổng</span><span class="num">${money(129000000 + 7400000)} đ</span></div>`)}</div>` + pg('Người', pr('Người lập', 'Phạm Quốc Dũng'));
+        return drawer({ head, facts, tabsList: [['l', 'Dòng hàng', 2], ['sk', 'Sổ kho', 0], ['bt', 'Bút toán', 0], ['lk', 'Liên kết', 1], ['log', 'Nhật ký', 1]], tabOn: 'l', left: note + `<div class="shead" style="margin-top:0">Dòng hàng <span class="n">2</span></div>` + desk, props, bar: draftBar('2 dòng hàng') });
+      }
+
+      page({
+        states: [['sc', 'Sửa chữa: vật tư, vốn hoá'], ['sc-chi-phi', 'Không vốn hoá: chọn tài khoản'], ['sc-thieu', 'Thiếu tồn'], ['sc-duyet', 'Đã duyệt'], ['sc-but-toan', 'Bút toán'], ['vh', 'Vốn hoá tài sản'], ['nhan-ts', 'Phiếu nhận có tài sản'], ['nhan-ts-loi', 'Thiếu vị trí'], ['tat', 'Công tắc tắt']],
+        render: (s) => {
+          if (s === 'vh') return asShell('vh', ['Tài sản', 'Vốn hoá tài sản'], bgList('Vốn hoá tài sản', 'layers'), capitalization());
+          if (s.startsWith('nhan')) return shell({ active: 'phieu-kho', crumb: ['Mua hàng', 'Phiếu nhận hàng'], body: bgList('Phiếu nhận hàng', 'package-check'), overlay: receipt(s) });
+          return asShell('sc', ['Tài sản', 'Sửa chữa tài sản'], bgList('Sửa chữa tài sản', 'wrench'), repair(s));
+        },
+      });
+    </script>
+  </body>
+</html>

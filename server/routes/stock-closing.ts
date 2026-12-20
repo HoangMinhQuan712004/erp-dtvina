@@ -20,6 +20,8 @@ import { markReplayed, operationReceipt, RECEIPT_NOTE } from '../shared/operatio
 import { stockPeriodClosingServiceToken } from '../stock/services.js';
 import { dateText } from '../accounting/records.js';
 import { translate } from './documents.js';
+import { countCoverage } from '../stock/closing-coverage.js';
+import { userDirectoryToken } from '../users/directory.js';
 
 /**
  * `/api/stock/period-closings`: the closing of the period of a company that counts stock at the end of it (docs/design/kho-fields/k1-phuong-phap.md
@@ -39,6 +41,12 @@ const actorOf = (context: Context): string => authzOf(context).identity.principa
 const Any = z.record(z.string(), z.unknown());
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
 const PreviewBody = z.object({ periodKind: z.enum(['month', 'quarter', 'year']), startDate: Day, endDate: Day }).strict();
+const CoverageBody = z
+  .object({
+    periodKind: z.enum(['month', 'quarter', 'year']),
+    periods: z.array(z.object({ startDate: Day, endDate: Day }).strict()).min(1).max(40),
+  })
+  .strict();
 const IdParams = z.object({ id: z.string().min(1).max(64) }).strict();
 const BatchQuery = z
   .object({ itemCode: z.string().min(1).max(64), warehouse: z.string().min(1).max(64).optional(), withStock: z.enum(['0', '1']).optional() })
@@ -118,9 +126,14 @@ export const stockClosingRoutes: AppApiRouteContribution<Application> = defineAp
       if (accountIds.length)
         for (const row of await knexAccounts('accounts').whereIn('id', accountIds).select('id', 'account_number', 'name'))
           accounts[String(row.id)] = { number: String(row.account_number ?? ''), name: String(row.name ?? '') };
+      const knexCount = await app.container.resolve(databaseManagerToken).connection().client<Knex>();
+      const coverage = await countCoverage(knexCount, body.endDate);
       return context.json({
         data: {
           framework: result.context.framework,
+          warehouses: coverage.warehouses,
+          countVouchers: coverage.countVouchers,
+          pairCount: pairs.length,
           accounts,
           totals: {
             openingValue: pairs.reduce((all, pair) => all + pair.openingValue, 0),
@@ -135,6 +148,41 @@ export const stockClosingRoutes: AppApiRouteContribution<Application> = defineAp
           missingCount: missing.length,
         },
       });
+    },
+  );
+
+  router.post(
+    '/stock/period-closings/coverage',
+    allowed('read'),
+    describeRoute({
+      tags,
+      summary: 'What each period has counted, and who carried it over',
+      description:
+        'For each period asked (at most 40): the warehouses the ledger holds up to its last day and how many of them have a posted count dated that day, the number of such counts, and, when the period is carried over, who did it and when. Writes nothing.',
+      operationId: 'stockPeriodClosingCoverage',
+      responses: { '200': dataResponse(Any), ...errors },
+    }),
+    apiValidator('json', CoverageBody),
+    async (context) => {
+      const body = context.req.valid('json');
+      const knex = await app.container.resolve(databaseManagerToken).connection().client<Knex>();
+      const people = app.container.has(userDirectoryToken) ? await app.container.resolve(userDirectoryToken).people() : [];
+      const names = new Map(people.map((person) => [person.id, person.name]));
+      const data = [];
+      for (const period of body.periods) {
+        const coverage = await countCoverage(knex, period.endDate);
+        const posted = await knex('stock_period_closings')
+          .where({ status: 'approved', period_kind: body.periodKind, start_date: period.startDate, end_date: period.endDate })
+          .first('updated_by_id', 'requested_by_id', 'status_changed_at');
+        const by = posted ? String(posted.updated_by_id ?? posted.requested_by_id ?? '') : '';
+        data.push({
+          startDate: period.startDate,
+          ...coverage,
+          closedByName: by ? (names.get(by) ?? null) : null,
+          closedAt: posted?.status_changed_at ? dateText(posted.status_changed_at) : null,
+        });
+      }
+      return context.json({ data });
     },
   );
 

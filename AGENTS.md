@@ -6,11 +6,11 @@ Build application-specific features directly in the application by default. Use 
 
 ## Default template scope
 
-This application has grown past the template's clean starting point (generated from `@nocobase/app-template-default`, now 2.0.0-beta.11): it owns business routes, migrations and seeds, and registers the user and role administration. It carries no `app-plugin-*-example` plugins or sample APIs. Existing installations retain their own executed migration sources when upgrading; see the [upgrade migration rules](.agents/skills/nocobase-app-upgrade/references/edge-cases.md#migrations).
+This application has grown past the template's clean starting point (generated from `@nocobase/app-template-default`, now 2.0.0-beta.11): it owns business routes, migrations and seeds, and registers the user and role administration. Existing installations retain their own executed migration sources when upgrading; see the [upgrade migration rules](.agents/skills/nocobase-app-upgrade/references/edge-cases.md#migrations).
 
 ## Keeping this file small
 
-This file stays at most 32 KB and must not grow without bound, because every agent loads it on every start. It holds only the rules that apply everywhere and an index of where the detail lives.
+This file stays at most 32 KB because every agent loads it on every start. It holds only the rules that apply everywhere and an index of where the detail lives.
 
 - Application-specific guidance, shell and structure changes included, goes in `.agents/rules/<topic>.md`. Update the relevant file, or add one, and add or update its entry in the [index](#index) below rather than writing the detail here.
 - Framework-wide guidance lives in the synchronized Skills under `.agents/skills/`. Link to it, never copy it here; when it is wrong for every application, correct it upstream in `@nocobase/app-skills`.
@@ -168,8 +168,9 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/database.md](.agents/rules/database.md)                   | The patched `@nocobase/db` (shared Collection resolutions), raw DDL, or upgrading `@nocobase/db`                       |
 | [.agents/rules/print.md](.agents/rules/print.md)                         | Printing on Word/Excel templates: template store, tags, PDF conversion, the Print button, permissions, admin module    |
 | [.agents/rules/accounting.md](.agents/rules/accounting.md)               | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader and its build |
-| [.agents/rules/features.md](.agents/rules/features.md)                   | Adding a type, `/accounting` path or job; switching subsystems or items off                                            |
+| [.agents/rules/features.md](.agents/rules/features.md)                   | Adding a type, `/accounting` path or job; switching subsystems or items off; [báo giá, đơn bán](.agents/rules/sales.md) |
 | [.agents/rules/stock.md](.agents/rules/stock.md)                         | The stock core: ledger, bins, valuation methods, repost job, stock closing, stock entries, the method gate             |
+| [.agents/rules/manufacturing.md](.agents/rules/manufacturing.md) | Sản xuất: trạm, công đoạn, thiết lập, chứng từ |
 | [.agents/rules/purchasing.md](.agents/rules/purchasing.md)               | Mua hàng without Kế toán: API, permissions, fields, books; [bảng kê, reports](.agents/rules/purchasing-buying-list.md) |
 | [.agents/rules/i18n-vi.md](.agents/rules/i18n-vi.md)                     | Vietnamese text: the words that may stay English, the Vietnamese name of each business term, the scans                 |
 | [.agents/rules/record-layout.md](.agents/rules/record-layout.md)         | Any screen or table of one record or its lines (read FIRST, wins over older rules): head, tabs, no folds, keep-list    |

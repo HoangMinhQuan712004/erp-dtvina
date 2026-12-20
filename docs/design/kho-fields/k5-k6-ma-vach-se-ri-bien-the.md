@@ -99,7 +99,6 @@ Công tắc: `serialNumbers`.
 | fieldname | cột | Việt | kiểu | bắt buộc | mặc định | ghi chú |
 |---|---|---|---|---|---|---|
 | `has_serial_no` | `hasSerialNo` | Có số sê-ri | bit | không | 0 | chỉ cho mặt hàng tồn kho (item.py 543–548); không đổi được sau khi có chứng từ nộp (1248–1291, `cant_change`) |
-| `serial_no_series` | `serialNoSeries` | Chuỗi đặt số sê-ri | văn bản | không | rỗng | hiện khi `hasSerialNo`; xoá khi tắt cờ; chuỗi có `#` thì phải có `.` (550) |
 | `use_serial_no_wise_valuation` | `useSerialNoWiseValuation` | Tính giá theo từng sê-ri | bit | không | xem câu chốt 2 | item.py 1293–1334 |
 | `warranty_period` | `warrantyPeriod` | Số ngày bảo hành | số nguyên | không | rỗng | dùng khi giao hàng (chỗ nối khi làm Bán hàng) |
 
@@ -158,7 +157,10 @@ Trường trên dòng chứng từ:
 
 Cài đặt kho (K6, `stock_settings.json`): `use_serial_batch_fields` (mặc định 1), `disable_serial_no_and_batch_selector`, `pick_serial_and_batch_based_on` (FIFO, LIFO, Expiry; erp2 bỏ LIFO), `auto_create_serial_and_batch_bundle_for_outward` (xem câu chốt 1), `allow_existing_serial_no`, `do_not_update_serial_batch_on_creation_of_auto_bundle`, `use_naming_series`, `naming_series_prefix`, `set_serial_and_batch_bundle_naming_based_on_naming_series`, `enable_serial_and_batch_no_for_item`, `use_inline_serial_batch_editor`, `do_not_use_batchwise_valuation`, `allow_negative_stock_for_batch`. 13 cài đặt; `enable_serial_and_batch_no_for_item` kiểm ở item.py 1427–1441.
 
-### 4.4 Chuỗi đặt số tự động
+### 4.4 Số tự động (SỬA 19/12/2026, chủ dự án)
+
+Không có ô chuỗi đặt số riêng: số lô và số sê-ri máy tự đặt lấy từ trang Đánh số chứng từ (loại `batch`, mẫu mặc định LO; loại `serialNo`, mẫu SR), qua NumberingService (`plan` + `issueReserved`). Mặt hàng và Thiết lập kho chỉ hiện dòng "Lô tiếp theo: …" kèm link "Đổi mẫu số ở Đánh số chứng từ". Đoạn dưới đây là bản cũ của ERPNext, không làm theo.
+
 
 `serial_no_series` (ví dụ `SN-.#####`). Nhập hàng có số lượng mà không khai sê-ri thì hệ thống sinh theo chuỗi (`stock/serial_batch_bundle.py` `SerialBatchCreation` 1393–1404 và 1504–1584 `get_auto_created_serial_nos`). Không có chuỗi và mặt hàng có sê-ri → lỗi buộc nhập tay (`SerialBatchBundle.validate_item` 239–266).
 
@@ -197,7 +199,6 @@ Công tắc: `batchExpiry`. Phần K1c giữ nguyên, chỉ mở rộng.
 |---|---|---|---|---|---|---|
 | `has_batch_no` | `hasBatchNo` | Có số lô | bit | không | 0 | đã có |
 | `create_new_batch` | `createNewBatch` | Tự tạo lô mới | bit | không | 0 | hiện khi `hasBatchNo` |
-| `batch_number_series` | `batchNumberSeries` | Chuỗi đặt số lô | văn bản | không | rỗng | hiện khi `hasBatchNo` và `createNewBatch` |
 | `has_expiry_date` | `hasExpiryDate` | Có hạn dùng | bit | không | 0 | hiện khi `hasBatchNo` |
 | `shelf_life_in_days` | `shelfLifeInDays` | Số ngày dùng được | số nguyên | có khi `hasBatchNo` và `hasExpiryDate` | 0 | item.py 462–473: `hasBatchNo`, `hasExpiryDate`, `createNewBatch` thì phải > 0 |
 
@@ -368,8 +369,8 @@ Theo `.agents/rules/features.md`, thêm năm mục nhỏ vào `FEATURE_KEYS` tro
 | Khoá | Tên hiện | needs | Ẩn khi tắt |
 |---|---|---|---|
 | `itemBarcodes` | Mã vạch | `stock` | `items.barcodes`; trường quét và `barcode`, `hasItemScanned`, `scanMode` ở phiếu kho, kiểm kê, nhận hàng, hoá đơn mua; cài đặt `showBarcodeField` |
-| `serialNumbers` | Số sê-ri | `stock` | `items.hasSerialNo, serialNoSeries, useSerialNoWiseValuation, warrantyPeriod`; `serialNo` và các trường gói ở bốn chứng từ trên; menu và API sê-ri; cài đặt K6 nêu ở 4.3 |
-| `batchExpiry` | Hạn dùng | `stock` | `items.hasExpiryDate, shelfLifeInDays, createNewBatch, batchNumberSeries`; cột ngày sản xuất, hạn dùng, ngưng dùng ở bảng lô; cột hạn dùng ở dòng chứng từ; lỗi chặn lô hết hạn; nút "Lô hết hạn" |
+| `serialNumbers` | Số sê-ri | `stock` | `items.hasSerialNo, useSerialNoWiseValuation, warrantyPeriod`; `serialNo` và các trường gói ở bốn chứng từ trên; menu và API sê-ri; cài đặt K6 nêu ở 4.3 |
+| `batchExpiry` | Hạn dùng | `stock` | `items.hasExpiryDate, shelfLifeInDays, createNewBatch`; cột ngày sản xuất, hạn dùng, ngưng dùng ở bảng lô; cột hạn dùng ở dòng chứng từ; lỗi chặn lô hết hạn; nút "Lô hết hạn" |
 | `traceability` | Truy vết | `stock` | mục "Lô và sê-ri" trong Báo cáo kho; từng báo cáo chỉ hiện khi phần nó dựa vào đang bật (sê-ri hoặc lô) |
 | `itemVariants` | Biến thể | `stock` | `items.hasVariants, variantOf, variantBasedOn, attributes`; thuộc tính; nút tạo biến thể; báo cáo biến thể |
 

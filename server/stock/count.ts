@@ -13,6 +13,7 @@ import {
   type ReconciliationPurpose,
 } from './documents.js';
 import { stockError } from './errors.js';
+import { parseSerials } from './serials.js';
 import type { StockGlComposer } from './gl.js';
 import {
   LEDGER_TABLE,
@@ -28,6 +29,7 @@ import {
   accountIdOfNumber,
   assertCounterAccount,
   cell,
+  dateText,
   flag,
   numberOf,
   readItems,
@@ -301,7 +303,7 @@ export async function reconciliationVoucher(
             itemName: info.get(item)?.name ?? item,
             warehouse,
             warehouseName: text(named?.name) ?? warehouse,
-            since: text(first?.posting_date),
+            since: dateText(first?.posting_date),
           },
         );
       }
@@ -316,13 +318,15 @@ export async function reconciliationVoucher(
         incomingRate: openingRate,
         voucherDetailNo: String(row.id),
         batchNo: text(row.batchNo),
+        serialNos: parseSerials(row.serialNo),
       });
       continue;
     }
     const newQty = qty ?? curQty;
     const rated = rate !== null && rate > 0;
     const detail = String(row.id);
-    if (rated && curQty > 0 && Math.abs(rate - curRate) > 1e-9) {
+    // K57b: serials are counted by the numbers that are missing or in surplus, so a count of serial items does not revalue.
+    if (rated && curQty > 0 && Math.abs(rate - curRate) > 1e-9 && !info.get(item)?.hasSerialNo) {
       entries.push({ itemCode: item, warehouse, actualQty: -curQty, voucherDetailNo: detail, batchNo });
       if (newQty > 0)
         entries.push({ itemCode: item, warehouse, actualQty: newQty, incomingRate: rate, voucherDetailNo: detail, batchNo });
@@ -338,6 +342,7 @@ export async function reconciliationVoucher(
         incomingRate: incoming,
         voucherDetailNo: detail,
         batchNo,
+        serialNos: parseSerials(row.serialNo),
       });
     } else if (newQty < curQty) {
       entries.push({
@@ -346,6 +351,7 @@ export async function reconciliationVoucher(
         actualQty: -roundTo(curQty - newQty, 9),
         voucherDetailNo: detail,
         batchNo,
+        serialNos: parseSerials(row.serialNo),
       });
     }
   }
@@ -364,6 +370,9 @@ export async function reconciliationVoucher(
     entries,
     allowZeroRate: items.some((row) => flag(row.allowZeroValuationRate)),
     allowNegativeStock: false,
+    // A count sets the book right; it does not use the goods, so an expired batch may be counted (K57b).
+    expired: 'allow',
+    serialLineTable: STOCK_RECONCILIATION_ITEMS,
   };
 }
 

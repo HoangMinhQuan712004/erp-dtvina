@@ -399,5 +399,17 @@ export function documentTags(type: DocumentType): TagInfo[] {
   // A buying list's print reads `d.bl` (buying-list-print.ts).
   const sheet: TagInfo[] =
     type.key === 'purchaseInvoice' ? [...buyingListTags()] : [];
-  return [...standard, ...invoice, ...stock, ...sheet, ...header, ...lines];
+  // A repair of an asset prints the number of the card it is about, not the card's id (`d.assetNumber`).
+  const card: TagInfo[] =
+    type.key === 'assetRepair'
+      ? [
+          {
+            tag: '{d.assetNumber}',
+            kind: 'text',
+            titleKey: 'accounting.asset.title',
+            example: 'TS-2026-00001',
+          },
+        ]
+      : [];
+  return [...standard, ...invoice, ...stock, ...sheet, ...card, ...header, ...lines];
 }

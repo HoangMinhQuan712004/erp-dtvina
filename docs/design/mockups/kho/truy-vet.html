@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Truy vết lô và sê-ri</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+    <style>
+      .rpanel { position: fixed; left: 278px; top: 236px; z-index: 30; background: var(--card); border: 1px solid var(--b); border-radius: 12px; box-shadow: 0 12px 32px rgb(15 23 42 / 0.16); padding: 14px 16px; display: flex; gap: 24px; }
+      .rpanel .col { min-width: 13rem; display: flex; flex-direction: column; gap: 2px; }
+      .rpanel .ch { font-size: 12px; font-weight: 600; color: var(--mut); padding: 4px 8px; }
+      .rpanel a { padding: 6px 8px; border-radius: 6px; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+      .rpanel a:hover, .rpanel a.on { background: var(--th); }
+      .rpanel .new { font-size: 11px; color: var(--pri); font-weight: 600; }
+      body.shot .rpanel { position: absolute; }
+      @media (max-width: 767px) { .rpanel { display: none; } .seg { display: flex; } .seg a { flex: 1; padding: 0 6px; } }
+      .seg { display: inline-flex; border: 1px solid var(--b); border-radius: 8px; overflow: hidden; height: 36px; }
+      .seg a { padding: 0 12px; display: grid; place-items: center; font-size: 13px; border-left: 1px solid var(--b); }
+      .seg a:first-child { border-left: 0; }
+      .seg a.on { background: var(--pri); color: #fff; }
+      .tsum { font-size: 14px; line-height: 22px; margin: 4px 0 14px; }
+      .branch { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 0 0; padding-left: 0; }
+      .blabel { font-size: 12px; color: var(--mut); font-weight: 600; margin: 16px 0 4px; }
+      .grp td { background: var(--th); font-weight: 600; }
+      .tot td { font-weight: 600; border-top: 1px solid var(--b); }
+      .kpis { display: flex; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+      .kpi { border: 1px solid var(--b); border-radius: 10px; padding: 10px 14px; min-width: 13rem; flex: 1 1 13rem; }
+      .kpi .k { font-size: 12px; color: var(--mut); }
+      .kpi .v { font-size: 20px; font-weight: 600; margin-top: 2px; }
+      .kpi .s { font-size: 12px; color: var(--mut); }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Phần 5: báo cáo lô và sê-ri (k5-k6 mục 6). Cần phân hệ Kho; mỗi báo cáo hiện theo công tắc của phần nó dựa vào:
+      // Truy vết cần Truy vết; Sổ sê-ri cần Số sê-ri; Lô sắp hết hạn cần Hạn dùng; Tồn theo lô luôn có vì lô thuộc lõi kho.
+      const { chip, money, qty, I, daysLeft } = K57;
+      const { shell, page } = K;
+
+      const panel = (on) => `<div class="rpanel">
+        <div class="col"><div class="ch">Sổ và bảng kê</div><a>Sổ kho</a><a>Sổ chi tiết vật liệu, hàng hoá</a><a>Thẻ kho</a><a>Bảng tổng hợp nhập xuất tồn</a></div>
+        <div class="col"><div class="ch">Tồn và giá</div><a>Tồn kho</a><a>Tồn theo lô</a><a>Đối chiếu sổ cái</a><a>Phiếu xuất giá tạm</a></div>
+        ${on ? `<div class="col"><div class="ch">Lô và sê-ri</div><a class="on">${I('route', 's14')}Truy vết lô và sê-ri</a><a>${I('hourglass', 's14')}Lô sắp hết hạn</a><a>${I('hash', 's14')}Sổ sê-ri</a></div>` : ''}</div>`;
+
+      const fl = (label, ctl, w) => `<div class="fl ${w ? 'w' : ''}"><label>${label}</label>${ctl}</div>`;
+      const title = (icon, t, right = '') => `<div class="ph"><div class="tile t">${I(icon)}</div><h1>${t}</h1><div style="flex:1"></div>${right}</div>`;
+      const xls = `<button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button>`;
+      const step = (k, icon, t, sub, wait) => `<div class="st ${wait ? 'wait' : ''}"><span class="k">${I(icon, 's14')}${k}</span><span class="t">${t}</span>${sub ? `<span class="t12 mut">${sub}</span>` : ''}</div>`;
+      const arr = `<div class="ar">${I('arrow-right', 's16')}</div>`;
+
+      // ---------- Truy vết ----------
+      function trace(s) {
+        const bar = `<div class="rbar2">
+          ${fl('Lô hoặc số sê-ri', `<div class="in ${s === 'tv-rong' ? 'ph focus' : ''}">${s === 'tv-rong' ? 'Gõ số lô, số sê-ri hoặc quét mã' : s === 'tv-loi' ? '' : 'SD-26-0041'}</div>`, true)}
+          ${fl('Hoặc mặt hàng', `<div class="in sel"><span class="v ${s === 'tv-loi' ? '' : 'mut'}">${s === 'tv-loi' ? 'Sữa đặc có đường 380g' : 'Mọi mặt hàng'}</span></div>`, true)}
+          ${fl('Chiều', `<div class="seg"><a>Về nguồn</a><a>Tới nơi dùng</a><a class="on">Cả hai</a></div>`)}
+          <button class="btn pri">${I('route', 's14')}Truy vết</button></div>`;
+        if (s === 'tv-rong')
+          return title('route', 'Truy vết lô và sê-ri') + bar + `<div class="tw"><div class="empty"><div class="ic">${I('route')}</div><b>Chọn một lô, một số sê-ri hoặc một mặt hàng để truy vết</b>
+            <div class="t13 mut" style="max-width:34rem">Truy vết đi từ nhà cung cấp tới từng phiếu nhập, chuyển kho, xuất dùng của lô hoặc sê-ri đó. Lô gần đây có hàng hết hạn: <a class="link">SD-26-0032</a>, <a class="link">MT2611C</a>.</div></div></div>`;
+        if (s === 'tv-loi')
+          return title('route', 'Truy vết lô và sê-ri') + bar + `<div class="note err">${I('circle-alert')}<div class="nb"><span class="nt">Quá nhiều để vẽ: Sữa đặc có đường 380g có 23 lô và 2.814 chứng từ, giới hạn là 500 chứng từ một lần.</span> Chọn một lô, hoặc thu hẹp theo kho hay khoảng ngày.</div></div>
+            <div class="blabel">Lô của mặt hàng này, đang còn tồn</div><div style="display:flex;gap:8px;flex-wrap:wrap">${['SD-26-0032', 'SD-26-0041', 'SD-26-0047', 'SD-26-0053'].map((l) => `<button class="btn sec sm">${l}</button>`).join('')}</div>`;
+        const head = `<div class="tsum"><b>Lô SD-26-0041, Sữa đặc có đường 380g.</b> Nhập 240 lon ngày 08/01/2026 từ Thực phẩm Miền Nam; đã chuyển 120 lon ra Cửa hàng Lê Lợi, xuất dùng 76 lon; còn 44 lon ở Kho tổng Thủ Đức, hạn 05/01/2027 ${daysLeft(18)}.</div>`;
+        const back = `<div class="blabel">Ngược về nguồn</div><div class="chain">${step('Nhà cung cấp', 'building-2', 'Thực phẩm Miền Nam', 'Đơn mua DMH-2026-00004')}${arr}${step('Phiếu nhận hàng', 'package-check', '<a class="link">PNH-2026-00007</a>', '08/01/2026, 240 lon')}${arr}${step('Kho', 'warehouse', 'Kho tổng Thủ Đức', 'Nhận 240, còn 44 lon')}</div>`;
+        const fwd = `<div class="blabel">Xuôi tới nơi dùng, từ Kho tổng Thủ Đức</div><div class="branch">
+          <div class="chain">${step('Chuyển kho', 'arrow-left-right', '<a class="link">PCK-2026-00009</a>', '14/03/2026, 120 lon')}${arr}${step('Kho', 'warehouse', 'Cửa hàng Lê Lợi', 'Nhận 120, còn 0')}${arr}${step('Xuất dùng nội bộ', 'arrow-up-from-line', '6 phiếu xuất', '120 lon cho quầy pha chế')}</div>
+          <div class="chain">${step('Xuất dùng nội bộ', 'arrow-up-from-line', '4 phiếu xuất', '76 lon, từ 02/02 đến 11/12/2026')}${arr}${step('Bán cho khách', 'shopping-cart', 'Chưa dùng Bán hàng', 'Hiện ở đây khi bật Bán hàng', true)}</div></div>`;
+        const docs = [
+          ['08/01/2026', 'PNH-2026-00007', 'Phiếu nhận hàng', '', 'Kho tổng Thủ Đức', 240, 0, 240],
+          ['02/02/2026', 'PXK-2026-00006', 'Xuất dùng nội bộ', 'Kho tổng Thủ Đức', '', 0, 24, 216],
+          ['14/03/2026', 'PCK-2026-00009', 'Chuyển kho', 'Kho tổng Thủ Đức', 'Cửa hàng Lê Lợi', 0, 120, 96],
+          ['19/06/2026', 'PXK-2026-00018', 'Xuất dùng nội bộ', 'Kho tổng Thủ Đức', '', 0, 20, 76],
+          ['03/11/2026', 'PXK-2026-00037', 'Xuất dùng nội bộ', 'Kho tổng Thủ Đức', '', 0, 6, 70],
+          ['11/12/2026', 'PXK-2026-00044', 'Xuất dùng nội bộ', 'Kho tổng Thủ Đức', '', 0, 26, 44],
+        ];
+        const tbl = `<div class="shead">Chứng từ của lô ở Kho tổng Thủ Đức <span class="n">6</span><span class="sp"></span><a class="link t13">Xem cả Cửa hàng Lê Lợi</a></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Ngày</th><th>Chứng từ</th><th>Loại</th><th>Từ kho</th><th>Đến kho</th><th class="r">Nhập</th><th class="r">Xuất</th><th class="r">Còn lại</th></tr></thead><tbody>
+          ${docs.map((d) => `<tr><td>${d[0]}</td><td><a class="link nw">${d[1]}</a></td><td>${d[2]}</td><td>${d[3]}</td><td>${d[4]}</td><td class="r">${d[5] ? qty(d[5]) : ''}</td><td class="r">${d[6] ? qty(d[6]) : ''}</td><td class="r b6">${qty(d[7])}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${docs.map((d) => `<div class="pcard"><div class="l1"><a class="link" style="flex:1">${d[1]}</a><span class="mut">${d[0]}</span></div><div class="l2"><span class="mut">${d[2]}</span><b>${d[5] ? '+' + qty(d[5]) : '−' + qty(d[6])} lon</b></div><div class="t12 mut">Còn lại ${qty(d[7])} lon</div></div>`).join('')}</div>`;
+        return title('route', 'Truy vết lô và sê-ri', xls) + bar + head + back + fwd + tbl;
+      }
+
+      // ---------- Tồn theo lô ----------
+      function byLot() {
+        const G = [
+          ['Sữa đặc có đường 380g', 'lon', [['SD-26-0032', 'Cửa hàng Lê Lợi', '30/11/2026', -18, 24, 0, 0], ['SD-26-0041', 'Kho tổng Thủ Đức', '05/01/2027', 18, 70, 0, 26], ['SD-26-0047', 'Kho tổng Thủ Đức', '20/03/2027', 92, 120, 0, 0], ['SD-26-0053', 'Kho tổng Thủ Đức', '14/06/2027', 178, 124, 0, 0]]],
+          ['Bột matcha Uji 500g', 'gói', [['MT2611C', 'Cửa hàng Lê Lợi', '16/12/2026', -2, 5, 0, 2], ['MT2612A', 'Kho tổng Thủ Đức', '01/03/2027', 73, 0, 26, 0]]],
+        ];
+        const rows = G.map(([n, u, L]) => {
+          const t = L.reduce((a, l) => [a[0] + l[4], a[1] + l[5], a[2] + l[6]], [0, 0, 0]);
+          return `<tr class="grp"><td colspan="4">${n}</td><td class="r">${qty(t[0])}</td><td class="r">${qty(t[1])}</td><td class="r">${qty(t[2])}</td><td class="r">${qty(t[0] + t[1] - t[2])} ${u}</td></tr>` +
+            L.map((l) => `<tr><td class="b5 nw" style="padding-left:24px">${l[0]}</td><td>${l[1]}</td><td>${l[2]}</td><td>${daysLeft(l[3])}</td><td class="r">${qty(l[4])}</td><td class="r">${l[5] ? qty(l[5]) : ''}</td><td class="r">${l[6] ? qty(l[6]) : ''}</td><td class="r b6">${qty(l[4] + l[5] - l[6])}</td></tr>`).join('');
+        }).join('');
+        const cards = G.map(([n, u, L]) => `<div class="shead">${n}</div>` + L.map((l) => `<div class="pcard"><div class="l1"><b style="flex:1">${l[0]}</b><b>${qty(l[4] + l[5] - l[6])} ${u}</b></div><div class="l2"><span class="mut">${l[1]}</span>${daysLeft(l[3])}</div><div class="t12 mut">Đầu kỳ ${qty(l[4])}, nhập ${qty(l[5])}, xuất ${qty(l[6])}</div></div>`).join('')).join('');
+        return title('layers', 'Tồn theo lô', xls) + `<div class="rbar2">${fl('Khoảng ngày', `<div class="in sel"><span class="v">01/12/2026 – 18/12/2026</span></div>`, true)}${fl('Kho', `<div class="in sel"><span class="v mut">Mọi kho</span></div>`)}${fl('Mặt hàng', `<div class="in sel"><span class="v mut">Mọi mặt hàng theo lô</span></div>`)}
+          <label class="t13" style="display:flex;gap:6px;align-items:center;height:36px"><span class="tick on">${I('check', 's12')}</span>Ẩn lô hết hàng</label></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Lô</th><th>Kho</th><th>Hạn dùng</th><th>Còn</th><th class="r">Đầu kỳ</th><th class="r">Nhập</th><th class="r">Xuất</th><th class="r">Cuối kỳ</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <div class="pcards phone-l">${cards}</div>
+          <div class="pnote" style="margin-top:8px">Cột Hạn dùng và Còn chỉ hiện khi bật tính năng Hạn dùng. Số lượng theo đơn vị tính của mặt hàng.</div>`;
+      }
+
+      // ---------- Lô sắp hết hạn ----------
+      function expiring() {
+        const R = [
+          ['SD-26-0032', 'Sữa đặc có đường 380g', 'Cửa hàng Lê Lợi', 24, 'lon', '30/11/2026', -18, 516000, 'Lập phiếu xuất huỷ', 'Đã hết hạn, không xuất bán hay dùng được.'],
+          ['MT2611C', 'Bột matcha Uji 500g', 'Cửa hàng Lê Lợi', 3, 'gói', '16/12/2026', -2, 1236000, 'Lập phiếu xuất huỷ', 'Đã hết hạn, không xuất bán hay dùng được.'],
+          ['SD-26-0041', 'Sữa đặc có đường 380g', 'Kho tổng Thủ Đức', 44, 'lon', '05/01/2027', 18, 946000, '', 'Xuất bình quân 3 lon mỗi ngày, hết sau khoảng 15 ngày: kịp trước hạn nếu xuất lô này trước.'],
+        ];
+        const kpi = `<div class="kpis"><div class="kpi"><div class="k">Đã hết hạn còn tồn</div><div class="v">2 lô</div><div class="s">Giá trị 1.752.000, cùng ở Cửa hàng Lê Lợi</div></div>
+          <div class="kpi"><div class="k">Hết hạn trong 30 ngày tới</div><div class="v">1 lô</div><div class="s">Giá trị 946.000</div></div>
+          <div class="kpi"><div class="k">Hết hạn trong 31 đến 90 ngày</div><div class="v">1 lô</div><div class="s">MT2612A, giá trị 10.712.000, chưa cần làm gì</div></div></div>`;
+        return title('hourglass', 'Lô sắp hết hạn', xls) + `<div class="rbar2">${fl('Hết hạn đến ngày', `<div class="in sel"><span class="v">17/01/2027</span></div>`)}${fl('Kho', `<div class="in sel"><span class="v mut">Mọi kho</span></div>`)}${fl('Nhóm hàng', `<div class="in sel"><span class="v mut">Mọi nhóm</span></div>`)}
+          <span class="t12 mut" style="height:36px;display:flex;align-items:center">Mặc định hôm nay cộng 30 ngày, đổi trong Thiết lập kho.</span></div>${kpi}
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Lô</th><th>Mặt hàng</th><th>Kho</th><th class="r">Tồn</th><th>Hạn dùng</th><th>Còn</th><th class="r">Giá trị tồn</th><th>Nên làm</th></tr></thead><tbody>
+          ${R.map((r) => `<tr><td class="b6 nw">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="r nw">${qty(r[3])} ${r[4]}</td><td>${r[5]}</td><td>${daysLeft(r[6])}</td><td class="r">${money(r[7])}</td><td style="width:17rem">${r[8] ? `<button class="btn sec sm">${r[8]}</button>` : `<span class="t12">${r[9]}</span>`}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${R.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r[0]}</b>${daysLeft(r[6])}</div><div class="l2"><span class="mut">${r[1]}</span><span>${qty(r[3])} ${r[4]}</span></div><div class="t12 mut">${r[2]}, hạn ${r[5]}, giá trị ${money(r[7])}</div>${r[8] ? `<button class="btn sec sm" style="align-self:flex-start">${r[8]}</button>` : `<div class="t12">${r[9]}</div>`}</div>`).join('')}</div>`;
+      }
+
+      // ---------- Sổ sê-ri ----------
+      function serialBook() {
+        const R = [
+          ['12/08/2026', 'PNH-2026-00012', 'Phiếu nhận hàng', 'MX-00118, MX-00119', 'Kho tổng Thủ Đức', 2, 0, 17900000],
+          ['28/08/2026', 'PXK-2026-00025', 'Xuất dùng nội bộ', 'MX-00118, MX-00119', 'Kho tổng Thủ Đức', 0, 2, 17900000],
+          ['05/10/2026', 'PNH-2026-00021', 'Phiếu nhận hàng', 'MX-00121 đến MX-00123', 'Kho tổng Thủ Đức', 3, 0, 18200000],
+          ['12/10/2026', 'PCK-2026-00004', 'Chuyển kho đi', 'MX-00121, MX-00122', 'Kho tổng Thủ Đức', 0, 2, 18200000],
+          ['12/10/2026', 'PCK-2026-00004', 'Chuyển kho đến', 'MX-00121, MX-00122', 'Cửa hàng Lê Lợi', 2, 0, 18200000],
+          ['02/12/2026', 'PNH-2026-00029', 'Phiếu nhận hàng', 'MX-00124 đến MX-00127', 'Kho tổng Thủ Đức', 4, 0, 18500000],
+          ['09/12/2026', 'PCK-2026-00008', 'Chuyển kho đi', 'MX-00125', 'Kho tổng Thủ Đức', 0, 1, 18500000],
+          ['10/12/2026', 'PNK-2026-00119', 'Nhập kho', 'MX-00128', 'Kho tổng Thủ Đức', 1, 0, 18500000],
+          ['16/12/2026', 'PCK-2026-00012', 'Chuyển kho đến', 'MX-00125', 'Kho tổng Thủ Đức', 1, 0, 18500000],
+        ];
+        return title('hash', 'Sổ sê-ri', xls) + `<div class="rbar2">${fl('Mặt hàng', `<div class="in sel"><span class="v">Máy xay cà phê F64E</span></div>`, true)}${fl('Số sê-ri', `<div class="in ph">Mọi số sê-ri</div>`)}${fl('Khoảng ngày', `<div class="in sel"><span class="v">01/01/2026 – 18/12/2026</span></div>`)}${fl('Kho', `<div class="in sel"><span class="v mut">Mọi kho</span></div>`)}</div>
+          <div class="tsum">Máy xay cà phê F64E: nhập 10 máy, xuất dùng 2, ngưng hoạt động 1 (MX-00123). Đang có 7 máy: 5 ở Kho tổng Thủ Đức, 2 ở Cửa hàng Lê Lợi.</div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Ngày</th><th>Chứng từ</th><th>Loại</th><th>Số sê-ri</th><th>Kho</th><th class="r">Vào</th><th class="r">Ra</th><th class="r">Giá vốn một máy</th></tr></thead><tbody>
+          ${R.map((r) => `<tr><td>${r[0]}</td><td><a class="link nw">${r[1]}</a></td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td class="r">${r[5] || ''}</td><td class="r">${r[6] || ''}</td><td class="r">${money(r[7])}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${R.map((r) => `<div class="pcard"><div class="l1"><a class="link" style="flex:1">${r[1]}</a><span class="mut">${r[0]}</span></div><div class="l2"><span class="mut">${r[2]}</span><b>${r[5] ? '+' + r[5] : '−' + r[6]}</b></div><div class="t12">${r[3]}</div><div class="t12 mut">${r[4]}</div></div>`).join('')}</div>`;
+      }
+
+      page({
+        states: [['menu', 'Trình đơn Báo cáo'], ['menu-tat', 'Trình đơn khi tắt'], ['tv', 'Truy vết một lô'], ['tv-rong', 'Truy vết trống'], ['tv-loi', 'Quá nhiều chứng từ'], ['ton-lo', 'Tồn theo lô'], ['sap-het', 'Lô sắp hết hạn'], ['so-seri', 'Sổ sê-ri']],
+        render: (s) => {
+          const crumb = (t) => ['Kho', 'Báo cáo', t];
+          if (s === 'menu' || s === 'menu-tat') return shell({ active: 'bao-cao', crumb: crumb('Tồn theo lô'), body: byLot(), overlay: panel(s === 'menu') });
+          if (s.startsWith('tv')) return shell({ active: 'bao-cao', crumb: crumb('Truy vết lô và sê-ri'), body: trace(s) });
+          if (s === 'ton-lo') return shell({ active: 'bao-cao', crumb: crumb('Tồn theo lô'), body: byLot() });
+          if (s === 'sap-het') return shell({ active: 'bao-cao', crumb: crumb('Lô sắp hết hạn'), body: expiring() });
+          return shell({ active: 'bao-cao', crumb: crumb('Sổ sê-ri'), body: serialBook() });
+        },
+      });
+    </script>
+  </body>
+</html>

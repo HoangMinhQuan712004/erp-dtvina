@@ -244,6 +244,23 @@ const viVN: AppServerResource = {
   accounting: { notices: accountingNotices },
   systemStatus,
   meNotices,
+  salesDocs: {
+    quotationMail: {
+      subject: 'Báo giá {{number}}',
+      body: 'Kính gửi {{customer}},\nChúng tôi gửi kèm báo giá {{number}}. Vui lòng xem tệp đính kèm và liên hệ lại nếu cần thêm thông tin.\n{{company}}',
+    },
+    quotationMailTemplates: {
+      category: 'Bán hàng',
+      name: 'Báo giá',
+      trigger: 'Một người gửi báo giá đang mở cho khách',
+      recipients: 'Các địa chỉ email chọn trong hộp gửi',
+      variables: {
+        number: 'Số báo giá',
+        company: 'Tên công ty',
+        customer: 'Tên khách hàng',
+      },
+    },
+  },
   purchasingDocs: {
     reorderNotices: purchasingDocs.reorderNotices,
     reorderTemplates: purchasingDocs.reorderTemplates,

@@ -62,6 +62,8 @@ export interface ScreenConfig {
     readonly created: string;
     readonly createFailed: string;
     readonly infoTab: string;
+    /** The tab's label while Kế toán is off (the repair's invoices tab is not a tab of invoices then). */
+    readonly infoTabBooksOff?: string;
   };
   /** A document is approved before it works; a catalog type is not. */
   readonly approvable: boolean;
@@ -142,6 +144,8 @@ export interface ScreenTabContext {
   /** Words for the tab's label (the tab list is built outside the render of its content). */
   readonly t: (key: string) => string;
   readonly description: DocumentTypeDescription | undefined;
+  /** Kế toán is off: the tabs that show money, depreciation or entries are left out. */
+  readonly booksOff: boolean;
   /** The draft of the page now: the saved record, or what the person has changed of it. */
   readonly draftOf: (page: RecordPageContextValue) => CatalogDraft | undefined;
   /** Whether the person may change the draft (a draft document they may update). */

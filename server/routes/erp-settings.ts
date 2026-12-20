@@ -24,7 +24,9 @@ import { ROUNDING_METHODS } from '../accounting/settings.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
 import { SYSTEM_SETTINGS } from '../providers/features.js';
 import { featuresServiceToken } from '../features/service.js';
+import { MANUFACTURING_SETTINGS } from '../manufacturing/access.js';
 import { PURCHASING_SETTINGS } from '../purchasing/access.js';
+import { SALES_SETTINGS } from '../sales/access.js';
 import {
   isSettingGroup,
   NUMBER_FORMATS,
@@ -38,6 +40,8 @@ const OWN_ITEM: Partial<Record<SettingGroup, string>> = {
   system: SYSTEM_SETTINGS.id,
   stock: 'stock.settings',
   buying: PURCHASING_SETTINGS.id,
+  selling: SALES_SETTINGS.id,
+  manufacturing: MANUFACTURING_SETTINGS.id,
 };
 const tags = ['Settings'];
 const errors = {
@@ -63,16 +67,32 @@ const INPUTS: Readonly<Record<SettingGroup, z.ZodType>> = {
     .strict(),
   selling: z
     .object({
-      custMasterName: z.enum(['name', 'series']),
       customerGroup: id,
       territory: id,
       sellingPriceList: id,
+      // Dot 0 of Bán hàng (server/settings/erp-settings.ts).
+      soRequired: z.boolean(),
+      dnRequired: z.boolean(),
+      skipDeliveryNoteForServiceItems: z.boolean(),
+      maintainSameRate: z.boolean(),
+      maintainSameRateAction: z.enum(['block', 'warn']),
+      overrideRateRole: z.string().max(64).nullable(),
+      allowMultipleItems: z.boolean(),
+      allowAgainstMultiplePo: z.boolean(),
+      validateSellingPrice: z.boolean(),
+      allowOrderFromExpiredQuotation: z.boolean(),
+      overDeliveryAllowance: z.number().min(0).max(100),
+      overBillingAllowance: z.number().min(0).max(100),
+      overDeliveryRole: z.string().max(64).nullable(),
+      allowNegativeRates: z.boolean(),
+      fallbackToDefaultPriceList: z.boolean(),
+      hideTaxId: z.boolean(),
+      creditController: z.string().max(64).nullable(),
     })
     .partial()
     .strict(),
   buying: z
     .object({
-      suppMasterName: z.enum(['name', 'series']),
       supplierGroup: id,
       buyingPriceList: id,
       poRequired: z.boolean(),
@@ -92,7 +112,6 @@ const INPUTS: Readonly<Record<SettingGroup, z.ZodType>> = {
     .strict(),
   stock: z
     .object({
-      itemNamingBy: z.enum(['code', 'series']),
       itemGroup: id,
       stockUom: id,
       // K1a and K2s fields (server/settings/erp-settings.ts): the page sends them, so the body names them; the service checks each one
@@ -112,6 +131,35 @@ const INPUTS: Readonly<Record<SettingGroup, z.ZodType>> = {
       reorderNotifyRole: z.string().max(64).nullable(),
       stockCountShortageAccount: id,
       stockCountSurplusAccount: id,
+      // K57a: the scan box and the boxes of variants (the strict body refused them, so Thiết lập kho could not save them).
+      showBarcodeField: z.boolean(),
+      doNotUpdateVariants: z.boolean(),
+      allowRenameAttributeValue: z.boolean(),
+      allowDifferentUom: z.boolean(),
+      // K57b (cong-tac.html, `thiet-lap`): lots and serial numbers.
+      autoCreateBatch: z.boolean(),
+      pickBatchBy: z.enum(['expiry', 'fifo']),
+      batchExpiryAlertDays: z.number().int().min(1).max(3650),
+      pickSerialBy: z.enum(['fifo', 'none']),
+      // K57c: quality inspection.
+      actionIfQualityInspectionIsNotSubmitted: z.enum(['Stop', 'Warn']),
+      actionIfQualityInspectionIsRejected: z.enum(['Stop', 'Warn']),
+      allowToMakeQualityInspectionAfterPurchaseOrDelivery: z.boolean(),
+    })
+    .partial()
+    .strict(),
+  // Thiết lập Sản xuất (docs/design/san-xuat-fields/dot-0-nen.md).
+  manufacturing: z
+    .object({
+      overproductionPercentageForWorkOrder: z.number().min(0).max(100),
+      transferExtraMaterialsPercentage: z.number().min(0).max(100),
+      backflushRawMaterialsBasedOn: z.enum(['bom', 'transferred']),
+      materialConsumption: z.boolean(),
+      validateComponentsQuantitiesPerBom: z.boolean(),
+      enableOperationsAndJobCards: z.boolean(),
+      defaultWipWarehouseId: id,
+      defaultFgWarehouseId: id,
+      defaultOperatingCostAccountId: id,
     })
     .partial()
     .strict(),
@@ -178,7 +226,7 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'System, Selling, Buying or Stock Settings',
         description:
-          '`group` is `system`, `selling`, `buying` or `stock`. Any signed-in person may read it. `system` also carries the read-only `companyCurrency`.',
+          '`group` is `system`, `selling`, `buying`, `stock` or `manufacturing`. Any signed-in person may read it. `system` also carries the read-only `companyCurrency`.',
         operationId: 'getErpSettings',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),
@@ -229,7 +277,7 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Save System, Selling, Buying or Stock Settings',
         description:
-          'The fields sent change, the rest stay. A choice must be one of its options and a link must name a record that is on (400 `ACCOUNTING_ERP_SETTINGS_*`). Written to the audit trail. Needs `accounting.settings` update; `system` also takes `erp.systemSettings` update, `stock` also `stock.settings` update, `buying` also `purchasing.settings` update.',
+          'The fields sent change, the rest stay. A choice must be one of its options and a link must name a record that is on (400 `ACCOUNTING_ERP_SETTINGS_*`). Written to the audit trail. Needs `accounting.settings` update; `system` also takes `erp.systemSettings` update, `stock` also `stock.settings` update, `buying` also `purchasing.settings` update, `selling` also `sales.settings` update, `manufacturing` also `manufacturing.settings` update.',
         operationId: 'updateErpSettings',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),

@@ -11,11 +11,12 @@ import {
   STOCK_RECONCILIATION_COLLECTION,
   STOCK_RECONCILIATION_ITEMS_COLLECTION,
 } from './documents.js';
+import { methodOfItem, readStockContext } from './context.js';
 import { entryVoucher } from './entry.js';
 import { stockError } from './errors.js';
 import { buildStockGl } from './gl.js';
 import type { StockLedgerService, WrittenRow } from './ledger.js';
-import { numberOf, roundTo, text, type Row } from './voucher-common.js';
+import { dateText, numberOf, roundTo, text, type Row } from './voucher-common.js';
 
 /**
  * The figures the screens of the vouchers read, one call per voucher (performance.md): what the source warehouse holds and what the other
@@ -65,7 +66,14 @@ export async function entryContext(
     .whereIn('id', codes)
     .select('id', 'valuation_rate', 'valuation_method'));
   const itemRate = new Map(items.map((row) => [String(row.id), numberOf(row.valuation_rate)]));
-  const method = new Map(items.map((row) => [String(row.id), text(row.valuation_method)]));
+  // Every item follows the method of the company (owner order 20/12/2026); an older item may carry its own.
+  const stockContext = await readStockContext(connection);
+  const method = new Map(
+    items.map((row) => [
+      String(row.id),
+      methodOfItem({ valuationMethod: text(row.valuation_method) }, stockContext),
+    ]),
+  );
   // The drafts of entries and counts that touch the same item and warehouse, other than the one being edited.
   const warehouses = [
     ...new Set(input.lines.map((line) => line.warehouse).filter((id): id is string => !!id)),
@@ -119,7 +127,7 @@ export async function entryContext(
       const estimated = binRate > 0 ? binRate : (itemRate.get(line.itemCode) ?? 0);
       // The estimate is firm only for a running average; FIFO and the period methods settle it at posting.
       const provisional =
-        !(binRate > 0) || (method.get(line.itemCode) ?? 'movingAverage') !== 'movingAverage';
+        !(binRate > 0) || (method.get(line.itemCode) ?? 'Moving Average') !== 'Moving Average';
       const qty = line.qty ?? 0;
       return {
         itemCode: line.itemCode,
@@ -262,7 +270,7 @@ export async function resolveOpeningRows(
       .groupBy('item_code', 'warehouse')
       .select('item_code', 'warehouse')
       .min('posting_date as since'));
-    for (const row of firsts) moved.set(`${String(row.item_code)}\u0000${String(row.warehouse)}`, String(text(row.since) ?? ''));
+    for (const row of firsts) moved.set(`${String(row.item_code)}\u0000${String(row.warehouse)}`, dateText(row.since) ?? '');
   }
   return {
     rows: placed.map((row) => ({
@@ -471,6 +479,9 @@ export async function receiveDraft(connection: DatabaseConnection, outgoingId: s
         stockUom: text(line.stockUom),
         againstStockEntry: outgoingId,
         steDetail: String(line.id),
+        // The lot and the serial numbers go on with the goods (K57b).
+        batchNo: text(line.batchNo),
+        serialNo: text(line.serialNo),
       }))
       .filter((line) => line.qty > 0),
   };

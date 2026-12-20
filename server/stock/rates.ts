@@ -139,13 +139,17 @@ export class StockRatesService {
   }> {
     const knex = await this.connection.client<Knex>();
     const reader = new PricingReader(knex);
-    const counted = await knex('items')
-      .where('valuation_method', 'Retail')
-      .count({ n: 'id' })
-      .first();
+    // Every item follows the company's method (owner order 20/12/2026); only an item that kept an older method of its own differs.
+    const companyRow = await knex('companies').where('id', 'main').first('valuation_method');
+    const byRetail = (query: Knex.QueryBuilder): Knex.QueryBuilder =>
+      companyRow?.valuation_method === 'Retail'
+        ? query.where((inner) => {
+            inner.where('valuation_method', 'Retail').orWhereNull('valuation_method');
+          })
+        : query.where('valuation_method', 'Retail');
+    const counted = await byRetail(knex('items')).count({ n: 'id' }).first();
     const retailItems = numberOf(counted?.n);
-    const items = await knex('items')
-      .where('valuation_method', 'Retail')
+    const items = await byRetail(knex('items'))
       .orderBy('id')
       .limit(30)
       .select('id', 'name', 'item_group', 'standard_price');

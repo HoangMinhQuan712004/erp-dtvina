@@ -24,6 +24,7 @@ import {
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
 
+import { pathUnder, useReportsBase } from './reports-base.js';
 import type { LedgerPatch, LedgerScreenKind } from './use-ledger-screen.js';
 import {
   PARTY_SOURCE,
@@ -57,6 +58,9 @@ export function LedgerFilterBar({
   const dimensionFilters = useDimensionFilters(filters, onChange);
   const bookFilters = useFinanceBookFilters(filters, onChange, bookError);
   const { active: dimensionsInUse } = useDimensions();
+  const base = useReportsBase();
+  const sales = base === 'sales';
+  const src = (path: string): string => pathUnder(base, path);
   const party = filters.partyType || (kind === 'partyLedger' ? 'customer' : '');
   const partyNoun =
     party === 'supplier'
@@ -67,7 +71,7 @@ export function LedgerFilterBar({
       <ChipPicker
         label={t('accountingReports.filters.parties')}
         noun={partyNoun}
-        source={PARTY_SOURCE[party]}
+        source={src(PARTY_SOURCE[party])}
         ids={filters.parties}
         onChange={(parties) => onChange({ parties })}
         icon={UsersIcon}
@@ -91,7 +95,7 @@ export function LedgerFilterBar({
         <ChipPicker
           label={t('accountingReports.filters.accounts')}
           noun={t('accountingReports.filters.accountNoun')}
-          source='accounting/options/account'
+          source={src('accounting/options/account')}
           ids={filters.accounts}
           onChange={(accounts) => onChange({ accounts })}
           icon={BookOpenTextIcon}
@@ -104,7 +108,7 @@ export function LedgerFilterBar({
         <ChipList
           label={t('accountingReports.filters.accounts')}
           named
-          source='accounting/options/account'
+          source={src('accounting/options/account')}
           ids={filters.accounts}
           onChange={(accounts) => onChange({ accounts })}
           className='contents'
@@ -121,7 +125,7 @@ export function LedgerFilterBar({
         <ChipList
           label={t('accountingReports.filters.parties')}
           named
-          source={PARTY_SOURCE[party || 'customer']}
+          source={src(PARTY_SOURCE[party || 'customer'])}
           ids={filters.parties}
           onChange={(parties) => onChange({ parties })}
           className='contents'
@@ -140,8 +144,14 @@ export function LedgerFilterBar({
             className='sm:w-full'
             options={[
               { value: 'any', label: t('accountingReports.filters.partyAny') },
-              { value: 'customer', label: t('accountingReports.filters.customer') },
-              { value: 'supplier', label: t('accountingReports.filters.supplier') },
+              {
+                value: 'customer',
+                label: t('accountingReports.filters.customer'),
+              },
+              {
+                value: 'supplier',
+                label: t('accountingReports.filters.supplier'),
+              },
             ]}
             onChange={(value) =>
               onChange({
@@ -168,7 +178,7 @@ export function LedgerFilterBar({
           <ChipList
             label={t('accountingReports.filters.party')}
             named
-            source={party ? PARTY_SOURCE[party] : ''}
+            source={party ? src(PARTY_SOURCE[party]) : ''}
             ids={filters.parties}
             onChange={(parties) => onChange({ parties })}
             className='contents'
@@ -227,7 +237,7 @@ export function LedgerFilterBar({
         <ChipPicker
           label={t('accountingReports.filters.costCenters')}
           noun={t('accountingReports.filters.costCenterNoun')}
-          source='accounting/options/costCenter'
+          source={src('accounting/options/costCenter')}
           ids={filters.costCenters}
           onChange={(ids) => onChange({ costCenters: ids })}
           icon={Landmark}
@@ -240,7 +250,7 @@ export function LedgerFilterBar({
         <ChipList
           label={t('accountingReports.filters.costCenters')}
           named
-          source='accounting/options/costCenter'
+          source={src('accounting/options/costCenter')}
           ids={filters.costCenters}
           onChange={(ids) => onChange({ costCenters: ids })}
           className='contents'
@@ -378,7 +388,7 @@ export function LedgerFilterBar({
       ),
     });
   const options: ReportOption[] = [];
-  if (kind === 'partyLedger')
+  if (kind === 'partyLedger' && !sales)
     options.push({
       key: 'partyType',
       label: t('accountingReports.filters.partyType'),
@@ -387,8 +397,14 @@ export function LedgerFilterBar({
           label={t('accountingReports.filters.partyType')}
           value={party}
           options={[
-            { value: 'customer', label: t('accountingReports.filters.receivable') },
-            { value: 'supplier', label: t('accountingReports.filters.payable') },
+            {
+              value: 'customer',
+              label: t('accountingReports.filters.receivable'),
+            },
+            {
+              value: 'supplier',
+              label: t('accountingReports.filters.payable'),
+            },
           ]}
           onChange={(value) =>
             onChange({ partyType: value as PartyType, parties: [] })
@@ -415,9 +431,18 @@ export function LedgerFilterBar({
           className='sm:w-auto sm:min-w-36'
           options={[
             { value: 'none', label: t('accountingReports.filters.groupNone') },
-            { value: 'account', label: t('accountingReports.filters.groupAccount') },
-            { value: 'party', label: t('accountingReports.filters.groupParty') },
-            { value: 'voucher', label: t('accountingReports.filters.groupVoucher') },
+            {
+              value: 'account',
+              label: t('accountingReports.filters.groupAccount'),
+            },
+            {
+              value: 'party',
+              label: t('accountingReports.filters.groupParty'),
+            },
+            {
+              value: 'voucher',
+              label: t('accountingReports.filters.groupVoucher'),
+            },
           ]}
           onChange={(value) => onChange({ groupBy: value as GroupBy })}
         />
@@ -428,16 +453,33 @@ export function LedgerFilterBar({
           label=''
           text={t(
             `accountingReports.filters.group${
-              { account: 'Account', party: 'Party', voucher: 'Voucher', none: 'None' }[filters.groupBy]
+              {
+                account: 'Account',
+                party: 'Party',
+                voucher: 'Voucher',
+                none: 'None',
+              }[filters.groupBy]
             }`,
           )}
           onRemove={() => onChange({ groupBy: 'none' })}
         />
       ),
     });
+  // Bán hàng's ledger has no account, cost centre, dimension, finance book or party type to choose.
+  const BOOKS_ONLY = new Set([
+    'accounts',
+    'party',
+    'costCenters',
+    'partyType',
+    'includeDimensions',
+    ...dimensionFilters.map((item) => item.key),
+    ...bookFilters.map((item) => item.key),
+  ]);
+  const shown = sales
+    ? secondary.filter((item) => !BOOKS_ONLY.has(item.key))
+    : secondary;
   const filtered =
-    secondary.some((item) => item.on) ||
-    options.some((option) => option.on);
+    shown.some((item) => item.on) || options.some((option) => option.on);
   return (
     <ReportToolbar
       reportKey={`accounting.reports.${kind}`}
@@ -451,7 +493,7 @@ export function LedgerFilterBar({
           onChange={(from, to) => onChange({ from, to })}
         />
       }
-      filters={secondary}
+      filters={shown}
       options={options}
       filtered={filtered}
       onClear={onClear}

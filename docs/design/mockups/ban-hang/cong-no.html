@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Công nợ phải thu</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="ban.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="ban-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="ban.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, money, chip, page } = K;
+      const { KT, C, sum, NO } = B;
+      // Hôm nay thứ Bảy 19/12/2026. "Đến hết tuần này" gồm cả quá hạn (như Công nợ phải trả), tuần sau là đến 27/12.
+      // khách, quá hạn, tuần này, tuần sau, sau đó, hoá đơn trả, đơn và phiếu giao chưa lập hoá đơn, hạn mức, câu về hạn
+      const R = [
+        { n: C.AK, qua: 58300000, tuan: 0, toi: 0, sau: 64800000, tra: 0, chua: 138456000, lim: 300000000, c: 'quá hạn 58.300.000, lâu nhất 19 ngày', red: 1, hd: 3 },
+        { n: C.TL, qua: 0, tuan: 22680000, toi: 0, sau: 14904000, tra: 0, chua: 74130000, lim: 150000000, c: 'hạn ngày mai', hd: 2 },
+        { n: C.TG, qua: 12960000, tuan: 0, toi: 0, sau: 0, tra: 0, chua: 0, lim: 60000000, c: 'quá hạn 5 ngày', red: 1, hd: 1 },
+        { n: C.MC, qua: 8640000, tuan: 0, toi: 0, sau: 51840000, tra: 0, chua: 0, lim: 200000000, c: 'quá hạn 21 ngày', red: 1, hd: 2 },
+        { n: C.BT, qua: 0, tuan: 0, toi: 30780000, sau: 0, tra: 0, chua: 57240000, lim: 120000000, hd: 1 },
+        { n: C.PL, qua: 0, tuan: 0, toi: 0, sau: 9504000, tra: -5724000, chua: 38610000, lim: 80000000, hd: 2 },
+      ];
+      const now = (r) => r.qua + r.tuan, tong = (r) => now(r) + r.toi + r.sau + r.tra, con = (r) => r.lim - tong(r) - r.chua;
+      const z = (v) => (v ? money(v) : '');
+      const due = R.filter((r) => now(r)), rest = R.filter((r) => !now(r));
+      const t = (f) => money(sum(R, f));
+      const quaHan = sum(R, (r) => r.qua);
+
+      const head = (on) => `<div class="ph"><div class="tile g">${I('hand-coins')}</div><h1>Công nợ phải thu</h1><div class="sp"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>
+        <div class="lead"><div><div class="mut">Phải thu đến hết tuần này, Chủ nhật 20/12</div><div class="t28 num">${money(sum(R, now))} đ</div></div>
+          <div><div class="mut">Trong đó quá hạn</div><div class="t16 b6 num red">${money(quaHan)} đ</div><div class="t12 mut">4 hoá đơn của 3 khách</div></div>
+          <div><div class="mut">Đã giao hoặc đã đặt, chưa lập hoá đơn</div><div class="t16 b6 num">${t((r) => r.chua)} đ</div><div class="t12 mut">Tính vào hạn mức nợ</div></div>
+          <span class="sp"></span><span class="seg"><button class="${on ? '' : 'on'}">Theo khách hàng</button><button class="${on ? 'on' : ''}">Theo từng hoá đơn</button></span></div>
+        ${KT ? '<div class="t12 mut" style="margin:-4px 0 10px">Số liệu là số dư TK 131 theo từng hoá đơn.</div>' : ''}`;
+
+      // ---------- theo khách: dòng đầu mở ra các hoá đơn ----------
+      function byCustomer() {
+        const limCell = (r) => { const c = con(r); return c < 0 ? `<span class="red b6">vượt ${money(-c)}</span>` : c < r.lim * 0.15 ? `<span class="amb b5">${money(c)}</span>` : money(c); };
+        const row = (r, i) => `<tr class="${i ? '' : 'hl'}"><td class="nm" style="min-width:170px"><span class="op">${I(i ? 'chevron-right' : 'chevron-down', 's14')}</span><b class="b6">${r.n}</b></td>
+          <td class="r nw">${now(r) ? `<b class="b6 t14">${money(now(r))}</b><span class="sub ${r.red ? 'red' : 'amb'}">${r.c}</span>` : ''}</td><td class="r">${z(r.toi)}</td><td class="r">${z(r.sau)}</td><td class="r">${z(r.tra)}</td><td class="r b5">${money(tong(r))}</td><td class="r m-hide">${z(r.chua)}</td><td class="r nw">${limCell(r)}</td>
+          <td style="width:96px">${now(r) ? `<a class="lnk">${I('banknote', 's14')}Thu tiền</a>` : ''}</td></tr>
+          ${i ? '' : NO[C.AK].map((h) => `<tr class="kid"><td style="padding-left:34px" class="nw"><a class="link">${h[0]}</a> <span class="mut">hạn ${h[2]}</span></td><td class="r ${h[5] === 'qua' ? 'red' : ''}">${h[5] === 'sau' ? '' : money(h[3])}</td><td></td><td class="r">${h[5] === 'sau' ? money(h[3]) : ''}</td><td></td><td></td><td class="m-hide"></td><td></td><td></td></tr>`).join('')}`;
+        return head(0) + `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Khách hàng</th><th class="r">Đến hết tuần này</th><th class="r">Tuần sau</th><th class="r">Sau 27/12</th><th class="r w">Hoá đơn trả</th><th class="r w">Tổng phải thu</th><th class="r w m-hide">Chưa lập hoá đơn</th><th class="r w">Hạn mức còn</th><th></th></tr></thead><tbody>
+            ${due.map(row).join('')}<tr class="sep"><td colspan="9">Chưa có khoản nào tới hạn tuần này</td></tr>${rest.map((r) => row(r, 1)).join('')}
+            <tr class="tot"><td>Cộng</td><td class="r">${t(now)}</td><td class="r">${t((r) => r.toi)}</td><td class="r">${t((r) => r.sau)}</td><td class="r">${t((r) => r.tra)}</td><td class="r">${t(tong)}</td><td class="r m-hide">${t((r) => r.chua)}</td><td></td><td></td></tr></tbody></table></div>
+          <div class="t12 mut desk-l" style="margin-top:8px">Hạn mức còn = hạn mức trừ tổng phải thu trừ phần chưa lập hoá đơn. Bấm tên khách để xem từng hoá đơn.</div>
+          <div class="pcards phone-l">${due.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1;font-size:14px">${r.n}</b><b class="num t16">${money(now(r))}</b></div><div class="l2" style="align-items:center"><span class="${r.red ? 'red' : 'amb'} b5">${r.c}</span><button class="btn out">${I('banknote', 's14')}Thu tiền</button></div><div class="l2"><span class="mut">Tổng phải thu ${money(tong(r))}</span><span class="${con(r) < r.lim * 0.15 ? 'amb b5' : 'mut'}">Hạn mức còn ${money(con(r))}</span></div></div>`).join('')}
+            <div class="shead" style="margin:8px 0 0">Chưa có khoản nào tới hạn tuần này</div>${rest.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b><span class="num">${money(tong(r))}</span></div>${r.tra ? `<div class="mut">Có hoá đơn trả ${money(r.tra)} chưa hoàn tiền</div>` : ''}</div>`).join('')}</div>`;
+      }
+
+      // ---------- theo từng hoá đơn, nhóm theo hạn ----------
+      function byInvoice() {
+        const all = Object.entries(NO).flatMap(([n, l]) => l.map((h) => ({ n, so: h[0], ngay: h[1], han: h[2], no: h[3], cau: h[4], g: h[5], tong: h[6], hd: h[7] })));
+        all.push({ n: C.PL, so: 'HDB-2026-00082', ngay: '17/12/2026', han: '', no: -5724000, cau: '', g: 'tra', tong: -5724000, hd: '00000393' });
+        const key = (d) => (d ? d.slice(6) + d.slice(3, 5) + d.slice(0, 2) : '9');
+        const G = [['qua', 'Quá hạn'], ['tuan', 'Đến hết tuần này'], ['toi', 'Tuần sau'], ['sau', 'Sau 27/12'], ['tra', 'Hoá đơn trả chưa hoàn tiền']];
+        const tone = (r) => (r.g === 'qua' ? 'red' : r.g === 'tuan' ? 'amb' : '');
+        const tr = (r) => `<tr class="${r.g === 'tra' ? 'ret' : ''}"><td class="b6 nw"><a class="link">${r.so}</a></td><td class="nw">${r.hd || '<span class="mut">Chưa có</span>'}</td><td class="nw">${r.n}</td><td class="nw m-hide">${r.ngay}</td><td class="nw">${r.han ? (r.cau ? `<span class="${tone(r)} b5">${r.han}</span><span class="sub ${tone(r)}">${r.cau}</span>` : r.han) : '<span class="mut">Trừ vào lần thu</span>'}</td><td class="r nw">${money(r.tong)}</td><td class="r nw b6">${money(r.no)}</td><td style="width:96px"><a class="lnk">${I('banknote', 's14')}${r.g === 'tra' ? 'Hoàn tiền' : 'Thu tiền'}</a></td></tr>`;
+        const body = G.map(([g, t]) => { const l = all.filter((r) => r.g === g).sort((a, b) => key(a.han).localeCompare(key(b.han))); return l.length ? `<tr class="sep"><td colspan="8">${t}, ${l.length} hoá đơn, ${money(sum(l, (r) => r.no))}</td></tr>${l.map(tr).join('')}` : ''; }).join('');
+        const cards = G.map(([g, t]) => { const l = all.filter((r) => r.g === g); return l.length ? `<div class="shead" style="margin:8px 0 0">${t}<span class="n">${money(sum(l, (r) => r.no))}</span></div>${l.map((r) => `<div class="pcard"><div class="l1"><b>${r.so}</b><b class="num">${money(r.no)}</b></div><div class="l2"><span>${r.n}</span><span class="${tone(r) ? tone(r) + ' b5' : 'mut'}">${r.han ? `Hạn ${r.han.slice(0, 5)}${r.cau ? `, ${r.cau}` : ''}` : 'Hoá đơn trả'}</span></div></div>`).join('')}` : ''; }).join('');
+        return head(1) + `<div class="tools"><div class="search">${I('search', 's14')}<span class="ph-t">Số chứng từ, số hoá đơn, khách hàng</span></div><button class="btn sec">${I('list-filter', 's14')}Lọc</button><button class="tchip">Nhóm khách: Tất cả</button></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Chứng từ</th><th>Số hoá đơn</th><th>Khách hàng</th><th class="m-hide">Ngày hoá đơn</th><th>Hạn thu</th><th class="r">Tổng hoá đơn</th><th class="r">Còn nợ</th><th></th></tr></thead><tbody>${body}
+            <tr class="tot"><td>Cộng</td><td></td><td></td><td class="m-hide"></td><td></td><td></td><td class="r">${money(sum(all, (r) => r.no))}</td><td></td></tr></tbody></table></div>
+          <div class="pcards phone-l">${cards}</div>`;
+      }
+
+      page({ states: [['list', 'Theo khách hàng'], ['hoa-don', 'Theo từng hoá đơn']], render: (s) => B.shell({ active: 'cong-no', crumb: ['Bán hàng', 'Công nợ phải thu'], body: s === 'hoa-don' ? byInvoice() : byCustomer(), who: 'NL' }) });
+    </script>
+  </body>
+</html>

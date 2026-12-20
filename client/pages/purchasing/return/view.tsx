@@ -38,8 +38,9 @@ export function ReturnDetails({
       key: 'qty',
       header: t('purchasingReturns.view.qty'),
       role: 'quantity',
-      width: '6rem',
+      width: '5.5rem',
     },
+    { key: 'uom', header: t('k57b.unitColumn'), role: 'text', width: '4.5rem' },
     ...(prices
       ? [
           {
@@ -93,7 +94,9 @@ export function ReturnDetails({
           </span>
         );
       case 'qty':
-        return <span className='tabular-nums'>{qtyText(line)}</span>;
+        return <span className='tabular-nums'>{figure(line.qty)}</span>;
+      case 'uom':
+        return <span className='text-muted-foreground'>{line.uomName ?? ''}</span>;
       case 'rate':
         return (
           <span className='tabular-nums'>

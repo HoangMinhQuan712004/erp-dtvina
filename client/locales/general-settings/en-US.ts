@@ -79,20 +79,82 @@ export const generalSettings = {
     tab: 'Selling',
     title: 'Selling settings',
     description:
-      'How a customer is named and what a new customer and a sale start with.',
-    custMasterName: {
-      label: 'Customer naming by',
-      hint: 'By name, the customer is called by its name; a second one with the same name becomes "name - 1". By series, a number is issued.',
+      'Documents needed first, selling prices, going over the order, credit limit and new customers.',
+    sections: {
+      required: 'Documents needed first',
+      price: 'Selling price',
+      quote: 'Quotation',
+      over: 'Delivering and invoicing over the order',
+      credit: 'Credit limit',
+      customer: 'New customers',
+      print: 'Printing',
+    },
+    soRequired: {
+      label: 'Require a sales order',
+      hint: 'Stops a delivery note or an invoice that is not made from a sales order.',
+    },
+    dnRequired: {
+      label: 'Require a delivery note before the invoice',
+      hint: 'Stops an invoice of stock items that is not made from a delivery note. An invoice that also issues the stock, and service lines, are not stopped.',
+    },
+    skipDeliveryNoteForServiceItems: {
+      label: 'Service lines need no delivery note',
+      hint: 'An order of services only counts as delivered and goes straight to the invoice.',
+    },
+    allowMultipleItems: {
+      label: 'Allow one item on several lines',
+    },
+    allowAgainstMultiplePo: {
+      label: 'Allow one customer order number on several sales orders',
+      hint: 'Off: a customer order number (PO) that repeats is stopped.',
+    },
+    sellingPriceList: {
+      label: 'Default selling price list',
+      hint: 'The list that takes the standard selling price of a new item when neither the item nor its group names one.',
+      noun: 'price list',
+    },
+    fallbackToDefaultPriceList: {
+      label: 'No price in the customer\'s price list: use the default list',
+    },
+    maintainSameRate: {
+      label: 'Keep the price from quotation to invoice',
+      hint: 'The price on the order, the delivery note and the invoice must equal the one on the document before.',
+    },
+    maintainSameRateAction: {
+      label: 'When the price differs',
       options: {
-        name: {
-          label: 'Customer name',
-          description: "The name is the customer's code.",
-        },
-        series: {
-          label: 'Naming series',
-          description: 'A number such as KH00001 is issued.',
-        },
+        warn: { label: 'Warn' },
+        block: { label: 'Stop' },
       },
+    },
+    overrideRateRole: {
+      label: 'Role that may go on when stopped',
+    },
+    validateSellingPrice: {
+      label: 'Do not sell below cost',
+      hint: 'Compared with the cost in the stock ledger or the last buying price. Off: only a warning on the quotation and the order.',
+    },
+    allowNegativeRates: {
+      label: 'Allow negative prices',
+    },
+    allowOrderFromExpiredQuotation: {
+      label: 'Allow an order from an expired quotation',
+      hint: 'Off: change the validity date before the sales order is made.',
+    },
+    overDeliveryAllowance: {
+      label: 'Allow delivering over',
+      hint: 'Against the quantity of each line of the sales order. 0 allows none.',
+    },
+    overBillingAllowance: {
+      label: 'Allow invoicing over',
+      hint: 'Against what was ordered or delivered.',
+    },
+    overDeliveryRole: {
+      label: 'Role that may deliver over the allowance',
+    },
+    creditController: {
+      label: 'Role that may confirm over the credit limit',
+      hint: 'The debt counts open invoices, confirmed orders not yet invoiced and delivery notes not yet invoiced. The limit is set on each customer.',
     },
     customerGroup: {
       label: 'Default customer group',
@@ -104,10 +166,9 @@ export const generalSettings = {
       hint: 'A new customer starts in this territory.',
       noun: 'territory',
     },
-    sellingPriceList: {
-      label: 'Default selling price list',
-      hint: "The price list a new item's standard price is written to when the item and its group name none.",
-      noun: 'price list',
+    hideTaxId: {
+      label: 'Hide the customer\'s tax number on printed quotations and orders',
+      hint: 'Invoices always print the tax number.',
     },
   },
   buying: {
@@ -159,20 +220,6 @@ export const generalSettings = {
     allowMultipleItems: {
       label: 'Allow one item on several lines',
     },
-    suppMasterName: {
-      label: 'Supplier naming by',
-      hint: 'By name, the supplier is called by its name and a second one with the same name is refused. By series, a number is issued.',
-      options: {
-        name: {
-          label: 'Supplier name',
-          description: "The name is the supplier's code.",
-        },
-        series: {
-          label: 'Naming series',
-          description: 'A number such as NCC00001 is issued.',
-        },
-      },
-    },
     supplierGroup: {
       label: 'Default supplier group',
       hint: 'A new supplier starts in this group.',
@@ -187,21 +234,7 @@ export const generalSettings = {
   stock: {
     tab: 'Stock',
     title: 'Stock settings',
-    description: 'How an item is named and what a new item starts with.',
-    itemNamingBy: {
-      label: 'Item naming by',
-      options: {
-        code: {
-          label: 'Item code',
-          description:
-            'The code is typed when the item is made and cannot repeat.',
-        },
-        series: {
-          label: 'Naming series',
-          description: 'A number such as MH00001 is issued.',
-        },
-      },
-    },
+    description: 'What a new item starts with.',
     itemGroup: {
       label: 'Default item group',
       noun: 'item group',
@@ -209,6 +242,22 @@ export const generalSettings = {
     stockUom: {
       label: 'Default unit of measure',
       noun: 'unit of measure',
+    },
+    showBarcodeField: {
+      label: 'Show the barcode scan box on vouchers',
+      hint: 'Off: stock entries, counts, receipts and purchase invoices have no scan box; the barcodes of items are kept.',
+    },
+    doNotUpdateVariants: {
+      label: 'Do not update variants when the template changes',
+      hint: 'On: editing a template leaves its variants as they are.',
+    },
+    allowRenameAttributeValue: {
+      label: 'Allow renaming a used attribute value',
+      hint: 'Renaming changes every variant that uses the value.',
+    },
+    allowDifferentUom: {
+      label: 'A variant may use another unit than its template',
+      hint: 'Off: a variant always counts in the unit of its template.',
     },
   },
 } as const;

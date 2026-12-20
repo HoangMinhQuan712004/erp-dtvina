@@ -40,7 +40,8 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
   const wholeRows = screen.sliceTotals.length
     ? screen.sliceTotals.reduce((max, tab) => Math.max(max, tab.rows), 0)
     : screen.all;
-  const empty = read.status === 'ready' && screen.all === 0 && filters.slice === null;
+  const empty =
+    read.status === 'ready' && screen.all === 0 && filters.slice === null;
   const sliceLabel = (slice: 'notDue' | number): string =>
     slice === 'notDue'
       ? t('accountingReports.aging.notDue')
@@ -83,17 +84,19 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
               ? t('docs.errors.ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT')
               : undefined
           }
-          {...(filters.via === 'summary' ? { onBack: screen.backToSummary } : {})}
+          {...(filters.via === 'summary'
+            ? { onBack: screen.backToSummary }
+            : {})}
         />
       }
     >
       <div data-slot='aging-body' className='flex min-w-0 flex-col gap-4'>
         <ReportState
-  report={read}
-  showing={read.pages.length > 0}
-  empty={empty}
-  emptyTitle={t('accountingReports.aging.emptyTitle')}
->
+          report={read}
+          showing={read.pages.length > 0}
+          empty={empty}
+          emptyTitle={t('accountingReports.aging.emptyTitle')}
+        >
           {first && !mixed ? (
             <AgeTabs
               title={t('accountingReports.aging.barTitle')}
@@ -104,7 +107,11 @@ function AgingScreen({ kind }: { readonly kind: AgingKind }): ReactElement {
               onPress={(next) =>
                 screen.update({
                   slice:
-                    next === null ? null : next === 'notDue' ? 'notDue' : Number(next),
+                    next === null
+                      ? null
+                      : next === 'notDue'
+                        ? 'notDue'
+                        : Number(next),
                 })
               }
               tabs={screen.sliceTotals.map((slice) => ({

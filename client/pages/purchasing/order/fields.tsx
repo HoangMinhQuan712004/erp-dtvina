@@ -366,43 +366,45 @@ export function OrderFields({
     );
   };
 
+  // The quantity holds only its number; the unit is the next column (owner 2026-12-19, record-layout rule 22b).
   const qtyCell = (row: LineDraft, index: number, id: string): ReactNode =>
     live ? (
-      <span className='flex items-center justify-end gap-1.5'>
-        <NumberCell
-          id={id}
-          value={row.values.qty ?? ''}
-          onChange={(next) =>
-            patchRow(row.key, (held) => ({ ...held, qty: next }))
-          }
-          unit='number'
-          label={t('purchasingScreens.order.qty')}
-          invalid={Boolean(errorOf(index, 'qty'))}
-          className='w-14 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
-        />
-        <ItemUnitSelect
-          id={`${id}-unit`}
-          itemId={row.values.itemCode || undefined}
-          value={row.values.uom ?? ''}
-          label={t('catalogs.fields.uom')}
-          onChange={(next, factor) =>
-            patchRow(row.key, (held) => ({
-              ...held,
-              uom: next,
-              conversionFactor: String(factor ?? 1),
-              // A price per tonne means nothing per bag: the server and the estimate work it out again.
-              rate: '',
-              priceListRate: '',
-            }))
-          }
-          className='w-16 shrink-0 gap-1 px-2 text-left pointer-coarse:h-11'
-        />
-      </span>
+      <NumberCell
+        id={id}
+        value={row.values.qty ?? ''}
+        onChange={(next) =>
+          patchRow(row.key, (held) => ({ ...held, qty: next }))
+        }
+        unit='number'
+        label={t('purchasingScreens.order.qty')}
+        invalid={Boolean(errorOf(index, 'qty'))}
+        className='w-full min-w-0 pointer-coarse:h-11'
+      />
     ) : (
-      <span className='tabular-nums'>
-        {figure(row.values.qty ?? 0)}{' '}
-        <span className='text-muted-foreground'>{unitName(row)}</span>
-      </span>
+      <span className='tabular-nums'>{figure(row.values.qty ?? 0)}</span>
+    );
+
+  const uomCell = (row: LineDraft, id: string): ReactNode =>
+    live ? (
+      <ItemUnitSelect
+        id={`${id}-unit`}
+        itemId={row.values.itemCode || undefined}
+        value={row.values.uom ?? ''}
+        label={t('catalogs.fields.uom')}
+        onChange={(next, factor) =>
+          patchRow(row.key, (held) => ({
+            ...held,
+            uom: next,
+            conversionFactor: String(factor ?? 1),
+            // A price per tonne means nothing per bag: the server and the estimate work it out again.
+            rate: '',
+            priceListRate: '',
+          }))
+        }
+        className='w-full min-w-0 gap-1 px-2 text-left pointer-coarse:h-11'
+      />
+    ) : (
+      <span>{unitName(row)}</span>
     );
 
   const rateCell = (row: LineDraft, index: number, id: string): ReactNode => {
@@ -433,55 +435,45 @@ export function OrderFields({
     return found?.amount ?? 0;
   };
 
+  // A figure column holds a figure and nothing else (rule 22b): the state of the line ("Đủ", "trễ 3 ngày") stands in the "Ngày cần" column.
   const receivedCell = (row: LineDraft): ReactNode => {
     const got = numberOf(row.values.receivedQty);
     return got > 0 ? (
-      <span className='tabular-nums'>
-        {figure(got)}{' '}
-        <span className='text-muted-foreground'>{unitName(row)}</span>
-      </span>
+      <span className='tabular-nums'>{figure(got)}</span>
     ) : (
-      <span className='text-muted-foreground'>
-        {t('purchasingScreens.order.none')}
-      </span>
+      <span className='text-muted-foreground'>—</span>
     );
   };
 
   const leftCell = (row: LineDraft): ReactNode => {
     const left = remainingQty(row.values.qty, row.values.receivedQty);
-    if (!left)
-      return (
-        <span className='font-medium text-tone-green-foreground'>
-          {t('purchasingScreens.order.full')}
-        </span>
-      );
-    if (status === 'closed')
-      return (
-        <span className='text-muted-foreground'>
-          {t('purchasingScreens.order.notAwaited')}
-        </span>
-      );
+    return left ? (
+      <span className='tabular-nums'>{figure(left)}</span>
+    ) : (
+      <span className='text-muted-foreground'>—</span>
+    );
+  };
+
+  const neededCell = (row: LineDraft): ReactNode => {
+    const left = remainingQty(row.values.qty, row.values.receivedQty);
     const days = late(row);
+    const state = !left
+      ? { text: t('purchasingScreens.order.full'), tone: 'text-tone-green-foreground' }
+      : status === 'closed'
+        ? { text: t('purchasingScreens.order.notAwaited'), tone: 'text-muted-foreground' }
+        : days > 0
+          ? { text: t('purchasingScreens.order.late', { count: days }), tone: 'text-destructive' }
+          : null;
     return (
-      <span className='flex flex-col items-end leading-tight'>
-        <span
-          className={cn(
-            'tabular-nums',
-            days > 0 && 'font-semibold text-destructive',
-          )}
-        >
-          {figure(left)} {unitName(row)}
+      <span className='flex flex-col leading-tight'>
+        <span className='tabular-nums'>
+          {dayText(row.values.scheduleDate || values.scheduleDate || '')}
         </span>
-        <span
-          className={cn(
-            'text-12',
-            days > 0 ? 'text-destructive' : 'text-muted-foreground',
-          )}
-        >
-          {days > 0
-            ? t('purchasingScreens.order.late', { count: days })
-            : t('purchasingScreens.order.notDue')}
-        </span>
+        {state ? (
+          <span className={cn('text-12 font-medium', state.tone)}>
+            {state.text}
+          </span>
+        ) : null}
       </span>
     );
   };
@@ -497,7 +489,9 @@ export function OrderFields({
       key: 'item',
       header: t('purchasingScreens.item'),
       role: 'name',
-      width: 'minmax(10rem,1fr)',
+      // 7rem, not 10rem: the unit took a column of its own (rule 22b) and a read line (nine columns with the progress ones) still has
+      // to fit the 784 px of a 1440 screen with the side column, or the last figures are cut (seen 20/12/2026 on DMH-2026-00060).
+      width: live ? 'minmax(10rem,1fr)' : 'minmax(7rem,1fr)',
       keepFloor: true,
     },
     ...(hasStock
@@ -517,8 +511,15 @@ export function OrderFields({
         ? t('purchasingScreens.order.ordered')
         : t('purchasingScreens.order.qty'),
       role: 'quantity',
-      width: live ? '8.75rem' : '5.5rem',
+      width: live ? '6rem' : '4.5rem',
       required: true,
+      card: 'pair',
+    },
+    {
+      key: 'uom',
+      header: t('purchasingScreens.unitColumn'),
+      role: 'text',
+      width: 'minmax(4.5rem,max-content)',
       card: 'pair',
     },
     ...(running
@@ -534,7 +535,7 @@ export function OrderFields({
             key: 'left',
             header: t('purchasingScreens.order.left'),
             role: 'quantity' as const,
-            width: '5.5rem',
+            width: '4.75rem',
             card: 'pair' as const,
           },
           {
@@ -592,16 +593,14 @@ export function OrderFields({
         return stockCell(row);
       case 'qty':
         return qtyCell(row, index, id);
+      case 'uom':
+        return uomCell(row, id);
       case 'received':
         return receivedCell(row);
       case 'left':
         return leftCell(row);
       case 'needed':
-        return (
-          <span className='tabular-nums'>
-            {dayText(row.values.scheduleDate || values.scheduleDate || '')}
-          </span>
-        );
+        return neededCell(row);
       case 'last':
         return lastCell(row);
       case 'rate':

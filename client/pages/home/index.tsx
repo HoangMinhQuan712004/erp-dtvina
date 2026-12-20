@@ -1,23 +1,19 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
-import { cn } from 'cn';
 
 import { useCommandPalette } from '#components/command-palette';
 import { Loading } from '#components/loading';
-import { useMediaQuery } from '#components/list-detail/layout';
 import { PageContainer } from '#components/page-container';
 import { openState } from '#lib/subsystem';
 
 import { railTarget } from '../../layouts/module-navigation.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { buildRouteNavigation } from '../../routing/route-navigation.js';
-import { HeroArt } from './art.js';
 import { HomeDashboard } from './dashboard.js';
-import { SetupForm } from './setup-form.js';
+import { CompanySetup } from '../company-type/setup/index.js';
 import { SetupGuide, SetupStrip } from './setup-guide.js';
-import { useSetup } from './use-setup.js';
-import { useFeatureOff } from '#lib/features';
+import { needsSetup, useSetup } from './use-setup.js';
 
 /**
  * The landing page: "Trang chủ" and today's date on one line, then, inside the signed-in shell, the everyday part
@@ -34,6 +30,10 @@ import { useFeatureOff } from '#lib/features';
  * Application change (2026-12-11, .agents/rules/accounting.md, "Thiết lập ban đầu"): for whoever may change the accounting
  * settings, a new installation shows the declaration form here, then the "Thiết lập ban đầu" block: open, it takes the
  * place of the everyday part; put off, it is one strip above it; finished, it is gone.
+ *
+ * Application change (docs/design/loai-cong-ty-plan.md, đợt 7 and 8): the declaration form is the three-step setup of
+ * `client/pages/company-type/setup/`, which covers the shell. It shows while nothing is declared and while a setup that stopped
+ * half way waits for "Nạp tiếp".
  */
 export default function HomeRoute(): ReactElement {
   const routes = useRouteTree();
@@ -78,12 +78,8 @@ function DeclareFirst({
 }): ReactNode {
   const setup = useSetup();
   if (setup.waiting) return <Loading />;
-  if (setup.status && !setup.status.declared)
-    return (
-      <PageContainer className='mx-auto max-w-6xl'>
-        <FirstSetup status={setup.status} onDone={setup.take} />
-      </PageContainer>
-    );
+  if (setup.status && needsSetup(setup.status))
+    return <CompanySetup status={setup.status} onDone={setup.take} />;
   return children;
 }
 
@@ -101,12 +97,8 @@ function ShellHome({
   const { t } = useTranslation();
   const setup = useSetup();
   const { status } = setup;
-  if (status && !status.declared)
-    return (
-      <PageContainer className='mx-auto max-w-6xl'>
-        <FirstSetup status={status} onDone={setup.take} />
-      </PageContainer>
-    );
+  if (status && needsSetup(status))
+    return <CompanySetup status={status} onDone={setup.take} />;
   const guide = status?.guide;
   const steps = guide && guide.state !== 'finished' ? guide.steps : null;
   const open = Boolean(steps) && guide?.state === 'open';
@@ -143,87 +135,6 @@ function ShellHome({
         />
       )}
     </HomeFrame>
-  );
-}
-
-/**
- * The declaration of the company, step 1 of 7: the form on the left, and on the right (from 768px, with the picture) what
- * the other six steps are, which can be done in any order or later.
- */
-function FirstSetup({
-  status,
-  onDone,
-}: {
-  readonly status: NonNullable<ReturnType<typeof useSetup>['status']>;
-  readonly onDone: (next: typeof status) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const wide = useMediaQuery('(min-width: 768px)');
-  // Kế toán off: nothing follows the declaration, so no list of steps and the form stands alone.
-  const noAccounting = useFeatureOff('accounting');
-  const rest = (status.guide?.steps ?? []).map((step) => step.key);
-  const names = rest.length
-    ? rest
-    : ([
-        'bank',
-        'customers',
-        'suppliers',
-        'stock',
-        'opening',
-        'users',
-      ] as const);
-  return (
-    <div
-      className={cn(
-        'grid overflow-hidden rounded-xl border bg-card',
-        noAccounting ? 'mx-auto w-full max-w-xl' : 'md:grid-cols-[1.08fr_1fr]',
-      )}
-    >
-      <SetupForm status={status} onDone={onDone} framed={false} />
-      {wide && !noAccounting ? (
-        <aside
-          data-slot='home-setup-aside'
-          className='relative flex flex-col gap-3 border-l bg-muted/60 px-8 py-6'
-        >
-          <div className='relative h-60 text-primary'>
-            <HeroArt
-              name='finance'
-              className='inset-0 right-0 w-full lg:w-full'
-            />
-          </div>
-          <h2 className='font-heading text-16 font-semibold'>
-            {t('homeSetup.first.after', { count: names.length })}
-          </h2>
-          <p className='text-sm text-muted-foreground'>
-            {t('homeSetup.first.any')}
-          </p>
-          <ol className='grid grid-cols-2 gap-x-6 gap-y-2 text-sm'>
-            {(['company', ...names] as const).map((name, index) => (
-              <li
-                key={name}
-                aria-current={index === 0 ? 'step' : undefined}
-                className={cn(
-                  'flex items-center gap-2',
-                  index === 0 && 'font-semibold',
-                )}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'flex size-5 items-center justify-center rounded-full border text-[0.6875rem] font-semibold tabular-nums',
-                    index === 0 &&
-                      'border-primary bg-primary text-primary-foreground',
-                  )}
-                >
-                  {index + 1}
-                </span>
-                {t(`homeSetup.steps.${name}.title`)}
-              </li>
-            ))}
-          </ol>
-        </aside>
-      ) : null}
-    </div>
   );
 }
 
