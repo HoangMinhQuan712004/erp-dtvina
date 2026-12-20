@@ -2053,3 +2053,15 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     height: 2.75rem;
   }
 }
+
+/* iPhone/iPad Safari zooms the page in when a field under 16px takes focus and leaves it zoomed and panned sideways (owner's
+   iPhone, 2026-12-20: "Phiếu giao mới" opened half off screen). The theme's body text is 14px (13px compact), so on Safari's
+   touch devices alone every field writes at 16px; other browsers keep the density. `-webkit-touch-callout` exists only there. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select,
+  [contenteditable='true'] {
+    font-size: 16px;
+  }
+}

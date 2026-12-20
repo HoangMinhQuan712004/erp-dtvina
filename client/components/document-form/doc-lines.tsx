@@ -963,7 +963,9 @@ export function DocLines<Row extends DocLineRow>({
         data-slot='doc-line-add'
         className={cn(
           cards
-            ? 'flex min-h-10 items-center gap-3 pointer-coarse:min-h-11'
+            ? // Cards (phone): the add button fills the row and any extra action ("Lấy dòng từ đơn bán") wraps under it; on one
+              // unwrapped line the extra button pushed the drawer wider than an iPhone screen (owner, 2026-12-20).
+              'flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:min-h-11'
             : 'border-t [grid-column:1/-1]',
         )}
       >

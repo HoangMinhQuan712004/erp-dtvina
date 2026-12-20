@@ -758,7 +758,7 @@ errorCount, note, cleanText, onCancel, cancelLabel, hideCancel, extra })`. The s
 - `FormDialog({ open, onClose, size: 'sm' | 'md' | 'lg' | 'xl', header, footer, children, dirty, busy, role })`: a
   centred dialog (a bottom sheet below 640px). With `dirty`, Esc, the close button and Cancel ask first ("Bỏ thay đổi" or
   "Tiếp tục sửa"); nothing closes while `busy`. `DangerDialog({ title, eyebrow, meta, consequences, options, onConfirm,
-  Without `children` it draws no body at all (no empty band between head and footer), e.g. the posting confirm with no warnings.
+Without `children` it draws no body at all (no empty band between head and footer), e.g. the posting confirm with no warnings.
 tone, ... })` lists the consequences, preselects the first (safer) option and asks for the typed word only for an option
   with `confirmText`; it is an `alertdialog`. `MoveDialog({ subjects, preview, target, footer, ... })` names the people
   moved, then the target field, then the from → to chips with their sentence on a row below.
@@ -1966,3 +1966,12 @@ Năm phép đo mới ở `scripts/ui-audit/checks/repeat.ts`, cộng `cardFacts`
 - `cardFacts` và `keepList`: thẻ có nhãn không giá trị hoặc nhãn nằm trên giá trị; bảng thiếu nút "Cấu hình cột" (dòng 4, 5).
 
 Tự kiểm bộ đo: `node scripts/ui-audit/self-check.mjs`. Mỗi phép có một trang sai (`tests/playwright/ui-audit/fixture-repeat-bad.html`) phải bắt được và một trang đúng (`fixture-repeat-clean.html`) không được báo nhầm. Thêm phép mới thì thêm cả hai trang và một dòng `REPEAT` trong `self-check.mjs`.
+
+## On a real iPhone: no zoom on focus, nothing wider than the drawer (owner, 2026-12-20)
+
+The owner opened "Phiếu giao mới" on an iPhone and the drawer came up half off the screen. There were two causes:
+
+1. Safari zooms the page in when a field under 16px takes focus. The theme's body text is 14px. `client/styles.css` (end of the file) now gives every field 16px on Safari's touch devices only. Never set a field's font size under that rule, and never add `maximum-scale` to the viewport (it would stop pinch zoom on Android).
+2. A row of buttons in a card did not wrap. In `doc-lines.tsx`, "Thêm dòng" with "Lấy dòng từ đơn bán" beside it pushed the drawer wider than the phone. Any row of actions on a phone wraps (`flex-wrap`) or stacks.
+
+Chromium screenshots miss both: the zoom happens only in Safari, and the empty form (opened without a source record) was never shot. Every new form is shot empty at 390 and 375, scrolled down to its last action row, and checked for `document.documentElement.scrollWidth` equal to the window width.
