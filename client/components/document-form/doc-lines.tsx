@@ -46,6 +46,7 @@ import {
   RESIZE_BIG_STEP_PX,
   RESIZE_STEP_PX,
 } from './doc-lines-columns.js';
+import { opensLineDetails } from './open-line.js';
 import {
   DocDetailsHost,
   DocSubline,
@@ -554,6 +555,8 @@ export function DocLines<Row extends DocLineRow>({
       );
     };
     measure();
+    // A page without ResizeObserver (the tests' DOM) keeps the first measure.
+    if (typeof ResizeObserver !== 'function') return;
     const watcher = new ResizeObserver(measure);
     watcher.observe(root);
     return () => watcher.disconnect();
@@ -917,12 +920,7 @@ export function DocLines<Row extends DocLineRow>({
     plan: DocDetailsPlan,
   ): void => {
     if (!plan.panel) return;
-    if (
-      (event.target as HTMLElement).closest(
-        'input,select,textarea,button,a,label,[role="combobox"],[role="option"],[role="switch"],[role="checkbox"],[data-doc-noopen]',
-      )
-    )
-      return;
+    if (!opensLineDetails(event.currentTarget, event.target)) return;
     setOpen(row.id);
   };
 
