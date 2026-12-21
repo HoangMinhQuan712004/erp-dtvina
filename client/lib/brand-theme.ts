@@ -14,6 +14,8 @@ export interface BrandState {
   readonly companyName: string;
   readonly hasLogo: boolean;
   readonly version: string;
+  /** Whether the installation has Kế toán: the sign-in page talks of the books only then (neutral until the server says so). */
+  readonly books: boolean;
   /** Whether the logo is a wide wordmark (measured once when it loads, then remembered so the layout does not jump). */
   readonly wide: boolean;
 }
@@ -30,6 +32,7 @@ const EMPTY: BrandState = {
   companyName: '',
   hasLogo: false,
   version: '',
+  books: false,
   wide: false,
 };
 
@@ -71,6 +74,7 @@ let state: BrandState = (() => {
         companyName: cached.companyName,
         hasLogo: cached.hasLogo,
         version: cached.version,
+        books: cached.books === true,
         wide: cached.wide,
       }
     : EMPTY;
@@ -120,6 +124,7 @@ export async function refreshBrand(): Promise<void> {
       companyName: data.companyName,
       hasLogo: data.hasLogo,
       version: data.version,
+      books: data.books === true,
       wide: data.version === state.version ? state.wide : false,
     });
   } catch {

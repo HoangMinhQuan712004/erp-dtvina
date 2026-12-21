@@ -55,7 +55,7 @@ const fieldsOf = (ns: string) => {
     str: (name: string, maxLength = 255, options: Options = {}) =>
       field(name, { type: 'string', maxLength, ...options }),
     txt: (name: string) => field(name, { type: 'text' }),
-    num: (name: string, options: Options = {}) =>
+    num: (name: string, options: Options & { readonly default?: number } = {}) =>
       field(name, { type: 'decimal', digits: MONEY, ...options }),
     pct: (name: string) =>
       field(name, { type: 'decimal', digits: [9, 4] as const }),
@@ -370,8 +370,8 @@ const salesOrder = (stock: StockSwitch): DocumentTypeDefinition => ({
         invoicedQty: { ...oi.num('invoicedQty'), noCopy: true },
         returnedQty: { ...oi.num('returnedQty'), noCopy: true },
         // Written by Sản xuất (server/manufacturing/work-order-steps.ts) from the work orders of the line; read only here.
-        workOrderQty: { ...oi.num('workOrderQty'), noCopy: true },
-        producedQty: { ...oi.num('producedQty'), noCopy: true },
+        workOrderQty: { ...oi.num('workOrderQty', { default: 0 }), noCopy: true },
+        producedQty: { ...oi.num('producedQty', { default: 0 }), noCopy: true },
       },
     },
     ...(tailLines('salesOrder') ?? []),

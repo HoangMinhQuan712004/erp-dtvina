@@ -446,7 +446,9 @@ export function CatalogFields({
           })
         : name === 'parentAccount'
           ? accountLine
-          : ((focused === name && !value ? inherited.texts[name] : undefined) ??
+          : lockedByRule && config.lockedHints?.[name]
+            ? t(config.lockedHints[name])
+            : ((focused === name && !value ? inherited.texts[name] : undefined) ??
             (config.fieldHints?.[name]
               ? t(config.fieldHints[name])
               : undefined));

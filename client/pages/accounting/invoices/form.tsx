@@ -40,7 +40,7 @@ import { useListData } from '#hooks/use-list-data';
 import { useBuyingReads, useSellingReads } from '#hooks/use-buying-reads';
 import { useRateDateNote } from '#hooks/use-exchange-rate';
 
-import { useFeatureOff } from '#lib/features';
+import { useFeatureOff, useTypeClosed } from '#lib/features';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { QUALITY_KEY } from '../../stock/quality/config.js';
 import { useVoucherQuality } from '../../stock/quality/voucher-hook.js';
@@ -414,10 +414,12 @@ export function InvoiceForm({
     ],
   );
   // Bán hàng dot 6: how many places the company sells from (one place needs no question on the invoice).
+  // With the switch "Địa điểm kinh doanh" off the type is closed and its path answers 404: it is not asked.
+  const locationsClosed = useTypeClosed('businessLocation');
   const locations =
     useListData<{ data: { total?: number } }>(
       'documents/businessLocation/records?limit=1',
-      { active: kind.key === 'sales' },
+      { active: kind.key === 'sales' && !locationsClosed },
     ).data?.data.total ?? 0;
   // Bán hàng dot 6: a saved invoice says it (`taxMode`); a new one follows the company's method (the server sets `taxMode` from it on save).
   const plainTax =

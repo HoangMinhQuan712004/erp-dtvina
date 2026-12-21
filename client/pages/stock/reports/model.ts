@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 
 import { useExcelExport } from '#components/excel/use-excel-export';
 import { useListData } from '#hooks/use-list-data';
+import { companyToday } from '#lib/company-day';
 
 import { COUNT_PATH, ENTRY_PATH } from '../voucher-config.js';
 
@@ -150,8 +151,8 @@ export interface Account {
   readonly name: string | null;
 }
 
-const toDay = (date: Date): string => date.toISOString().slice(0, 10);
-export const today = (): string => toDay(new Date());
+/** The company's day (UTC+7), never the UTC day: from 00:00 to 07:00 in Vietnam the UTC day is still yesterday (client/lib/company-day.ts). */
+export const today = (now: Date = new Date()): string => companyToday(now);
 export const monthStart = (): string => `${today().slice(0, 7)}-01`;
 export const yearStart = (): string => `${today().slice(0, 4)}-01-01`;
 

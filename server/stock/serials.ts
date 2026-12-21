@@ -10,6 +10,7 @@ import { dateText } from '../accounting/records.js';
 import { stockError } from './errors.js';
 import { issueLotNumber } from './lot-numbering.js';
 import { readLotSettings } from './lot-settings.js';
+import { wallClock } from './wall-clock.js';
 
 /**
  * The serial numbers of an item (docs/design/kho-fields/k5-k6-ma-vach-se-ri-bien-the.md part 2; ERPNext `Serial No`,
@@ -74,7 +75,7 @@ export interface SerialItemInfo {
   readonly warrantyPeriod: number | null;
 }
 
-const isoNow = (): string => new Date().toISOString().slice(0, 23);
+const isoNow = (): string => wallClock();
 
 const wholeQty = (leg: SerialLeg, field: string): number => {
   const qty = Math.abs(leg.actualQty);

@@ -122,6 +122,9 @@ export const messages: DocMessages = {
     edit: 'Sửa ngày giờ hạch toán',
     relock: 'Về hôm nay',
     time: 'Giờ hạch toán',
+    // Without Kế toán (nothing is posted to books): the same switch, in words of a plain date (ERPNext: "Edit Posting Date and Time").
+    editPlain: 'Sửa ngày giờ',
+    timePlain: 'Giờ',
   },
   dialog: {
     cancel: 'Huỷ',

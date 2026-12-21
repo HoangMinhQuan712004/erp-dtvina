@@ -117,6 +117,8 @@ export const messages = {
     schedulePaid: 'Paid (VND)',
     taxRate: 'Tax rate',
     postingDate: 'Posting date',
+    // Without Accounting the invoice's day is just its date.
+    postingDatePlain: 'Invoice date',
     dueDate: 'Due date',
     billNo: 'Supplier bill no.',
     grandTotal: 'Grand total',

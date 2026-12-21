@@ -3,10 +3,13 @@ import { Boxes, Calculator, Inbox, type LucideIcon } from 'lucide-react';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
   type ReactElement,
 } from 'react';
+
+import { useBrand } from '#lib/brand-theme';
 
 // Each picture is its own lazy chunk, read as text and drawn inline: the one accent colour in it is `currentColor`, so
 // it takes the theme's `--primary` (a customer's colour) and the rest stays neutral grey, skin and black. An `<img>`
@@ -43,6 +46,14 @@ const SLIDES: readonly Slide[] = [
     height: 406,
   },
 ];
+
+/**
+ * The slides an installation shows: the one about the books only when it has Kế toán (`books`), and the words of the others that
+ * would name vouchers of the books are their plain version otherwise (the sign-in page is shown before the sign-in, so the only
+ * thing it can know of the edition is the public `books` flag of `/public/brand`).
+ */
+const slidesFor = (books: boolean): readonly Slide[] =>
+  books ? SLIDES : SLIDES.filter((slide) => slide.id !== 'finance');
 
 /** One picture. The box has a fixed height in CSS, so the markup arriving moves nothing (CLS 0). */
 function Picture({ slide }: { readonly slide: Slide }): ReactElement {
@@ -110,6 +121,17 @@ export interface LoginArtProps {
  */
 export function LoginArt({ paused }: LoginArtProps): ReactElement {
   const { t } = useTranslation();
+  const { books } = useBrand();
+  const slides = useMemo(() => slidesFor(books), [books]);
+  // Words of a slide: the plain version when the installation has no books and the slide has one.
+  const word = (slide: Slide, field: 'tag' | 'title' | 'body'): string => {
+    const base = `loginPage.slides.${slide.id}.${field}`;
+    // Only these have a plain version (the locale files): a key that is not there would be a missing translation.
+    const plain =
+      (slide.id === 'approve' && field === 'body') ||
+      slide.id === 'logistics';
+    return books || !plain ? t(base) : t(`${base}Plain`);
+  };
   const wide = useMatch('(min-width: 600px)');
   const still = useMatch('(prefers-reduced-motion: reduce)');
   const [index, setIndex] = useState(0);
@@ -124,16 +146,16 @@ export function LoginArt({ paused }: LoginArtProps): ReactElement {
     return () => document.removeEventListener('visibilitychange', onChange);
   }, []);
 
-  const loaded = wide && idle ? SLIDES.length : 1;
+  const loaded = wide && idle ? slides.length : 1;
   const turning = wide && idle && !still && !paused && !hover && !hidden;
   useEffect(() => {
     if (!turning) return undefined;
     const timer = window.setInterval(
-      () => setIndex((value) => (value + 1) % SLIDES.length),
+      () => setIndex((value) => (value + 1) % slides.length),
       TURN_MS,
     );
     return () => window.clearInterval(timer);
-  }, [turning, index]);
+  }, [turning, index, slides.length]);
 
   const current = wide ? index : 0;
 
@@ -145,16 +167,16 @@ export function LoginArt({ paused }: LoginArtProps): ReactElement {
       onMouseLeave={() => setHover(false)}
     >
       <div className='login-art-slides'>
-        {SLIDES.slice(0, loaded).map((slide, position) => {
+        {slides.slice(0, loaded).map((slide, position) => {
           const Icon = slide.icon;
           const on = position === current;
-          const tag = t(`loginPage.slides.${slide.id}.tag`);
+          const tag = word(slide, 'tag');
           return (
             <figure
               aria-hidden={on ? undefined : true}
               aria-label={t('loginPage.slideOf', {
                 n: position + 1,
-                total: SLIDES.length,
+                total: slides.length,
               })}
               aria-roledescription='slide'
               className='login-art-slide'
@@ -170,8 +192,8 @@ export function LoginArt({ paused }: LoginArtProps): ReactElement {
                   <Icon aria-hidden='true' />
                   {tag}
                 </span>
-                <strong>{t(`loginPage.slides.${slide.id}.title`)}</strong>
-                <span>{t(`loginPage.slides.${slide.id}.body`)}</span>
+                <strong>{word(slide, 'title')}</strong>
+                <span>{word(slide, 'body')}</span>
               </figcaption>
             </figure>
           );
@@ -183,11 +205,11 @@ export function LoginArt({ paused }: LoginArtProps): ReactElement {
           className='login-art-dots'
           role='group'
         >
-          {SLIDES.slice(0, loaded > 1 ? loaded : 0).map((slide, position) => (
+          {slides.slice(0, loaded > 1 ? loaded : 0).map((slide, position) => (
             <button
               aria-current={position === current ? 'true' : undefined}
               aria-label={t('loginPage.dotLabel', {
-                tag: t(`loginPage.slides.${slide.id}.tag`),
+                tag: word(slide, 'tag'),
               })}
               data-on={position === current ? '' : undefined}
               key={slide.id}

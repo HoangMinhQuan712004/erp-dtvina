@@ -67,8 +67,12 @@ export function useAccountingStatements(): AccountingStatements | undefined {
   }>();
   // Kế toán off (.agents/rules/features.md, "Phần client"): there are no statements and the path is closed; nothing is
   // asked before the answer about the switches is known.
-  const { status, answer } = useFeatures();
-  const skip = status === 'pending' || answer.disabled.includes('accounting');
+  // Nor before the person is signed in: the closed path answers 404 FEATURE_OFF even to a stranger, once per page load.
+  const { status, answer, signedIn } = useFeatures();
+  const skip =
+    status === 'pending' ||
+    signedIn === false ||
+    answer.disabled.includes('accounting');
   useEffect(() => {
     if (skip) return;
     let active = true;

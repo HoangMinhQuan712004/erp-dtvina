@@ -64,6 +64,7 @@ export function FeaturesProvider({
             : 'pending',
       answer: read.answer ?? NOTHING_OFF,
       reload,
+      signedIn,
     }),
     [signedIn, read, reload],
   );

@@ -206,6 +206,8 @@ const zhCN: AppResource = {
         tag: '单据审批',
         title: '等你审批的事项都在收件箱',
         body: '付款申请、付款单、发票：打开查看，一次批准多张。',
+        // 安装不含会计时显示（`/public/brand` 的 `books` 为 false）：不提账簿。
+        bodyPlain: '待你处理的订单、单据和申请：打开查看，一次批准多张。',
       },
       finance: {
         tag: '会计',
@@ -216,6 +218,9 @@ const zhCN: AppResource = {
         tag: '库存与销售',
         title: '库存和销售共用一套目录',
         body: '商品、客户、仓库只需设置一次，销售订单和出入库单共同使用。',
+        tagPlain: '销售、采购、库存、生产',
+        titlePlain: '销售、采购、库存和生产共用一套目录',
+        bodyPlain: '商品、客户、供应商、仓库只需设置一次，销售订单、出入库单和生产工单共同使用。',
       },
     },
   },

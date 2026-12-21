@@ -11,6 +11,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { featuresServiceToken } from '../features/service.js';
 import {
   etagMatches,
   readBrandLogo,
@@ -24,12 +25,16 @@ const PublicBrandSchema = z
     version: z.string().meta({
       description: 'Changes when the name or the logo does; a cache key.',
     }),
+    books: z.boolean().meta({
+      description:
+        'Whether the installation has Kế toán (not left out by its project nor switched off): the sign-in page only talks of the books then.',
+    }),
   })
   .meta({ ref: 'PublicBrand' });
 
 /**
  * The company's brand for people who have not signed in (the sign-in page, the loading screen). PUBLIC on purpose: no
- * `auth.required()`. It answers three fields and never a row: see `server/brand/public-brand.ts`.
+ * `auth.required()`. It answers four fields and never a row: see `server/brand/public-brand.ts`.
  */
 export const publicBrandRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -52,8 +57,13 @@ export const publicBrandRoutes: AppApiRouteContribution<Application> =
       }),
       async (context) => {
         const brand = await readPublicBrand(connection());
+        const off = await app.container
+          .resolve(featuresServiceToken)
+          .closed();
         context.header('Cache-Control', 'public, no-cache');
-        return context.json({ data: brand });
+        return context.json({
+          data: { ...brand, books: !off.keys.includes('accounting') },
+        });
       },
     );
 

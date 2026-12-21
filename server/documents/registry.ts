@@ -153,10 +153,11 @@ export interface DocumentFieldDefinition {
   /** Only for `choice` fields, and required there. */
   readonly options?: readonly DocumentFieldOption[];
   /**
-   * Only for `choice` and `boolean` fields: the value a new record or line takes when the field is left out (a choice's
-   * value, or true/false).
+   * Only for `choice`, `boolean`, `integer` and `decimal` fields: the value a new record or line takes when the field is
+   * left out or sent as null (a choice's value, true/false, or a number). A number default is for a NOT NULL column with
+   * a database default that a form or a copy may still send as null (`salesOrderItems.workOrderQty`).
    */
-  readonly default?: string | boolean;
+  readonly default?: string | boolean | number;
   /** Only for `integer` and `decimal` fields: the smallest value taken. */
   readonly min?: number;
   /** Only for `integer` and `decimal` fields: the largest value taken. */
@@ -598,6 +599,14 @@ export function defineDocumentType(
         fail(
           `${where}${name}: the default of a boolean field is true or false`,
         );
+    } else if (field.type === 'integer' || field.type === 'decimal') {
+      if (field.options !== undefined)
+        fail(`${where}${name}: only a choice field has options`);
+      if (
+        field.default !== undefined &&
+        (typeof field.default !== 'number' || !Number.isFinite(field.default))
+      )
+        fail(`${where}${name}: the default of a number field is a number`);
     } else if (field.options !== undefined || field.default !== undefined)
       fail(`${where}${name}: only a choice field has options and a default`);
     if (

@@ -166,6 +166,8 @@ const viVN: AppResource = {
         tag: 'Duyệt chứng từ',
         title: 'Mọi thứ chờ bạn duyệt nằm ở Hộp thư',
         body: 'Đề nghị thanh toán, phiếu chi, hoá đơn: mở ra xem, duyệt một lần cho nhiều phiếu.',
+        // Shown when the installation has no Kế toán (`/public/brand` `books` is false): no words of the books.
+        bodyPlain: 'Đơn hàng, phiếu và đề nghị chờ duyệt: mở ra xem, duyệt một lần cho nhiều phiếu.',
       },
       finance: {
         tag: 'Kế toán',
@@ -176,6 +178,9 @@ const viVN: AppResource = {
         tag: 'Kho và bán hàng',
         title: 'Kho và bán hàng dùng chung danh mục',
         body: 'Hàng hoá, khách hàng, kho bãi khai một lần, đơn bán và phiếu kho cùng dùng.',
+        tagPlain: 'Bán, mua, kho, sản xuất',
+        titlePlain: 'Bán, mua, kho và sản xuất dùng chung danh mục',
+        bodyPlain: 'Hàng hoá, khách hàng, nhà cung cấp, kho bãi khai một lần; đơn bán, phiếu kho và lệnh sản xuất cùng dùng.',
       },
     },
   },

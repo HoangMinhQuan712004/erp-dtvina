@@ -33,6 +33,7 @@ import {
   type PairState,
   type QueueLayer,
 } from './strategy.js';
+import { wallClock } from './wall-clock.js';
 
 /**
  * The stock ledger (`stockLedgerEntries`) and the balance of every pair (item, warehouse) in `stockBins`: ERPNext's `make_sl_entries`,
@@ -1095,8 +1096,8 @@ export class StockLedgerService {
           search_text: name,
           created_by_id: voucher.actorId ?? null,
           // Text like the document layer writes it, so the catalog of batches reads and sorts the same column.
-          created_at: now.toISOString().slice(0, 23),
-          updated_at: now.toISOString().slice(0, 23),
+          created_at: wallClock(now),
+          updated_at: wallClock(now),
         });
       } else if (
         methodOfItem(item, context, voucher.postingDate) ===

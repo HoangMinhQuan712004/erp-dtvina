@@ -41,10 +41,13 @@ import {
 import { fieldId } from '../../catalogs/noun.js';
 import { newLineKey, numberOf } from '../../purchasing/model.js';
 import { useRecordReader } from '../../purchasing/shared-hooks.js';
+import { BatchCell } from '../../stock/batch-cell.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { useBatchTracked } from '../../stock/use-batch-tracked.js';
 import { useNoMoney } from '../price-group.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
 import { ENTRY_KEY, TRANSFER_KEY, type PaperType } from './model.js';
+import { paperProblems } from './problems.js';
 
 /** A line's name on a phone card: bold, and without the picker's own arrow beside the card's. */
 const CARD_NAME =
@@ -110,7 +113,11 @@ function usePaperDraft(
       commit((held) => ({ ...held, values: { ...held.values, ...patch } })),
     patchRow,
     pickItem: (key: string, id: string): void => {
-      patchRow(key, { itemId: id, ...(id ? {} : { uomId: '' }) });
+      patchRow(key, {
+        itemId: id,
+        batchNo: '',
+        ...(id ? {} : { uomId: '' }),
+      });
       if (!id) return;
       void record('item', id).then((found) => {
         if (!found) return;
@@ -139,7 +146,7 @@ export function PaperFields({
   description,
   draft,
   onChange,
-  problems,
+  problems: reported,
   refs,
   idPrefix,
   orderNumber,
@@ -166,6 +173,17 @@ export function PaperFields({
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
   const costs = useMemo(() => draft.lines.costs ?? [], [draft.lines]);
   const isEntry = type === ENTRY_KEY;
+  const problems = useMemo(
+    () => paperProblems(reported, type, items.length),
+    [reported, type, items.length],
+  );
+  // The lots: a row of an item kept by batch picks one of the lots that exist; the finished good of an entry names the lot it makes.
+  const batchItems = useBatchTracked(items.map((row) => row.values.itemId ?? ''));
+  const showBatch =
+    batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo));
+  const fgTracked = useBatchTracked([isEntry ? (values.itemId ?? '') : '']);
+  const fgLot = isEntry && fgTracked.has(values.itemId ?? '');
+  const expiryOff = useFeatureOff('batchExpiry');
   const figure = (value: number | string): string =>
     formatAmount(
       String(Math.round(numberOf(value) * 1e6) / 1e6),
@@ -310,6 +328,21 @@ export function PaperFields({
           ? [
               number('fgCompletedQty', text('head.made')),
               number('processLossQty', text('head.loss')),
+              <DocField
+                key='fgQty'
+                name='fgQty'
+                label={text('head.received')}
+              >
+                <span className='flex min-h-9 items-center text-sm font-medium tabular-nums pointer-coarse:min-h-11'>
+                  {figure(
+                    Math.max(
+                      numberOf(values.fgCompletedQty) -
+                        numberOf(values.processLossQty),
+                      0,
+                    ),
+                  )}
+                </span>
+              </DocField>,
             ]
           : null}
       </div>
@@ -342,6 +375,76 @@ export function PaperFields({
       )}
     </PropertyGroup>
   );
+  const lot = fgLot ? (
+    <PropertyGroup title={text('groups.lot')}>
+      {live ? (
+        <>
+          <DocField
+            name='batchNo'
+            label={text('head.lot')}
+            error={problems.batchNo}
+            htmlFor={fieldId(idPrefix, 'batchNo')}
+          >
+            <BatchCell
+              id={fieldId(idPrefix, 'batchNo')}
+              itemCode={values.itemId ?? ''}
+              warehouse={values.toWarehouseId ?? ''}
+              value={values.batchNo ?? ''}
+              onChange={(next) => setValues({ batchNo: next })}
+              canCreate
+              invalid={Boolean(problems.batchNo)}
+              label={text('head.lot')}
+            />
+          </DocField>
+          {expiryOff ? null : (
+            <>
+              <DocField
+                name='manufacturingDate'
+                label={text('head.manufacturingDate')}
+                htmlFor={fieldId(idPrefix, 'manufacturingDate')}
+              >
+                <DatePicker
+                  id={fieldId(idPrefix, 'manufacturingDate')}
+                  label={text('head.manufacturingDate')}
+                  value={values.manufacturingDate ?? ''}
+                  onChange={(next) => setValues({ manufacturingDate: next })}
+                  className='w-full min-w-0'
+                />
+              </DocField>
+              <DocField
+                name='expiryDate'
+                label={text('head.expiryDate')}
+                error={problems.expiryDate}
+                htmlFor={fieldId(idPrefix, 'expiryDate')}
+              >
+                <DatePicker
+                  id={fieldId(idPrefix, 'expiryDate')}
+                  label={text('head.expiryDate')}
+                  value={values.expiryDate ?? ''}
+                  onChange={(next) => setValues({ expiryDate: next })}
+                  className='w-full min-w-0'
+                />
+              </DocField>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <ReadRow label={text('head.lot')}>{values.batchNo ?? ''}</ReadRow>
+          {!expiryOff && values.manufacturingDate ? (
+            <ReadRow label={text('head.manufacturingDate')}>
+              {dayText(values.manufacturingDate)}
+            </ReadRow>
+          ) : null}
+          {!expiryOff && values.expiryDate ? (
+            <ReadRow label={text('head.expiryDate')}>
+              {dayText(values.expiryDate)}
+            </ReadRow>
+          ) : null}
+        </>
+      )}
+    </PropertyGroup>
+  ) : null;
   const other =
     live || values.remarks ? (
       <PropertyGroup title={text('groups.other')}>
@@ -394,6 +497,7 @@ export function PaperFields({
   const totals = (
     <>
       {warehouses}
+      {lot}
       {other}
       {cost}
     </>
@@ -416,6 +520,17 @@ export function PaperFields({
       required: true,
       card: 'pair',
     },
+    ...(showBatch
+      ? [
+          {
+            key: 'batch',
+            header: text('columns.batch'),
+            role: 'text' as const,
+            width: live ? 'minmax(9rem,12rem)' : 'minmax(6rem,10rem)',
+            card: 'pair' as const,
+          },
+        ]
+      : []),
     {
       key: 'uom',
       header: text('columns.uom'),
@@ -539,6 +654,29 @@ export function PaperFields({
           </span>
         );
       }
+      case 'batch': {
+        const code = row.values.itemId ?? '';
+        if (!code || !batchItems.has(code))
+          return (
+            <span className='text-muted-foreground'>
+              {row.values.batchNo || '-'}
+            </span>
+          );
+        if (!live) return <span>{row.values.batchNo ?? ''}</span>;
+        return (
+          <BatchCell
+            id={id}
+            itemCode={code}
+            warehouse={row.values.sourceWarehouseId || values.fromWarehouseId || ''}
+            value={row.values.batchNo ?? ''}
+            onChange={(next) => patchRow(row.key, { batchNo: next })}
+            canCreate={false}
+            invalid={Boolean(errorOf(index, 'batchNo'))}
+            label={text('columns.batch')}
+            unit={uoms.name(row.values.uomId ?? '')}
+          />
+        );
+      }
       case 'rate':
         return (
           <span className='tabular-nums'>{money(row.values.rate ?? 0)}</span>
@@ -601,7 +739,7 @@ export function PaperFields({
             </div>
           )
         }
-        cellDeps={[t, i18n.language, refs, live, problems, uoms.rows, needs, noMoney]}
+        cellDeps={[t, i18n.language, refs, live, problems, uoms.rows, needs, noMoney, batchItems, values.fromWarehouseId]}
         addLabel={live ? text('addRow') : undefined}
         onAdd={live ? addRow : undefined}
         onRemove={live ? (row) => removeRow(row.id) : undefined}

@@ -86,7 +86,8 @@ import {
   useRouteCan,
 } from '../../../routing/document-view-access.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
-import { PAYMENT_PATH, PAYMENT_TYPE } from '../payments/kinds.js';
+import { PAYMENT_TYPE } from '../payments/kinds.js';
+import { paymentNewPath } from './payment-link.js';
 import { usePaymentRequestFlow } from '../payment-request/request-flow.js';
 import { today, withPseudo } from './draft.js';
 import { CreditStrip, DueDateStrip } from './notices.js';
@@ -1070,7 +1071,13 @@ function InvoiceRecord({
                   className='pointer-coarse:min-h-11'
                   onClick={() =>
                     void navigate(
-                      `${booksOff ? '/sales/receipts' : `/accounting${PAYMENT_PATH}`}/new?fromInvoice=${kind.type}:${encodeURIComponent(id)}&back=${encodeURIComponent(`${listPath}/${encodeURIComponent(id)}`)}`,
+                      `${paymentNewPath({
+                        booksOff,
+                        refund,
+                        type: kind.type,
+                        id,
+                        customer: textOf(record.customer),
+                      })}&back=${encodeURIComponent(`${listPath}/${encodeURIComponent(id)}`)}`,
                     )
                   }
                 >

@@ -163,6 +163,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  itemFixedAssetLocked:
+    'A fixed asset is not kept in stock. To use it, set the type to Service and pick an asset category.',
   financialNoteForm:
     'Leave empty for the annual notes. Pick B09a-DN for the interim notes of a quarter.',
   fiscalYearBasis:

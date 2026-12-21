@@ -1224,6 +1224,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       },
       batch: { fields: ['manufacturingDate', 'expiryDate', 'supplier'] },
       stockEntry: { lines: { items: ['manufacturingDate', 'expiryDate'] } },
+      manufactureEntry: { fields: ['manufacturingDate', 'expiryDate'] },
       purchaseReceipt: {
         lines: { items: ['manufacturingDate', 'expiryDate'] },
       },

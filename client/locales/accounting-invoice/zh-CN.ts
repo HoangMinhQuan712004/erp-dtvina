@@ -109,6 +109,8 @@ export const messages = {
     schedulePaid: '已付 (VND)',
     taxRate: '税率',
     postingDate: '记账日期',
+    // 不含会计时，发票的日期就是普通日期。
+    postingDatePlain: '发票日期',
     dueDate: '到期日',
     billNo: '供应商发票号',
     grandTotal: '价税合计',
