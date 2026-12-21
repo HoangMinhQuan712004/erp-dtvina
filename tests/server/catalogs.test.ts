@@ -512,13 +512,12 @@ test('the fields of the second round are stored, bounded and checked like the ol
     'wholeNumber',
   );
 
-  // An item: a standard price, a discount of 0 to 100 percent with two decimals, a default warehouse, a description.
+  // An item: a standard price, a default warehouse, a description. Its discount ceiling is gone (owner 2026-12-21).
   const warehouse = await create(admin, 'warehouse', { name: `Kho ${mark}` });
   const values = { name: `Bút ${mark}`, uom, itemGroup };
   const created = await post(admin, 'item', {
     ...values,
     standardPrice: '1500000.50',
-    maxDiscount: 12.5,
     defaultWarehouse: warehouse,
     description: 'Bút bi\nmực xanh',
   });
@@ -528,22 +527,6 @@ test('the fields of the second round are stored, bounded and checked like the ol
     defaultWarehouse: warehouse,
     description: 'Bút bi\nmực xanh',
   });
-  for (const maxDiscount of [0, 100, '100'])
-    expect(
-      (await patch(admin, 'item', id, { values: { maxDiscount } })).status,
-    ).toBe(200);
-  // Past 100 or below 0 is refused at the field and nothing else; so is a value the column would round.
-  for (const maxDiscount of [100.01, 101, 150, -0.01, -1, '100.5', 12.345])
-    refused(
-      await post(admin, 'item', { ...values, maxDiscount }),
-      'INVALID_VALUE',
-      'maxDiscount',
-    );
-  refused(
-    await patch(admin, 'item', id, { values: { maxDiscount: 101 } }),
-    'INVALID_VALUE',
-    'maxDiscount',
-  );
   refused(
     await post(admin, 'item', { ...values, standardPrice: -1 }),
     'INVALID_VALUE',
@@ -640,8 +623,11 @@ test('the fields of the second round are stored, bounded and checked like the ol
   const described = (await call(admin, '/documents/item')).body
     .data as unknown as { fields: Record<string, unknown>[] };
   expect(
+    described.fields.find((field) => field.name === 'standardPrice'),
+  ).toMatchObject({ type: 'decimal', min: 0 });
+  expect(
     described.fields.find((field) => field.name === 'maxDiscount'),
-  ).toMatchObject({ type: 'decimal', min: 0, max: 100 });
+  ).toBeUndefined();
   const customerType = (await call(admin, '/documents/customer')).body
     .data as unknown as { fields: Record<string, unknown>[] };
   expect(

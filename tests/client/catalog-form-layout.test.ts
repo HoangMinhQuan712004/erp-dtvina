@@ -83,7 +83,6 @@ const BEFORE: Record<string, string[]> = {
     'itemGroup',
     'itemType',
     'leadTimeDays',
-    'maxDiscount',
     'name',
     'noOfMonths',
     'noOfMonthsExp',
@@ -91,6 +90,8 @@ const BEFORE: Record<string, string[]> = {
     'purchaseUom',
     'qualityInspectionTemplate',
     'standardPrice',
+    // Bán hàng đợt 6: the tax-industry group of the item (Điều 12.2 Luật GTGT), after the item group.
+    'taxIndustryGroup',
     'uom',
   ],
   priceList: ['code', 'name'],
@@ -321,7 +322,6 @@ describe('a field takes its width from its kind', () => {
       spanOf(field('uom', 'catalog', { catalog: 'uom' }), item, true),
     ).toBe(1);
     expect(spanOf(field('standardPrice', 'decimal'), item, true)).toBe(2);
-    expect(spanOf(field('maxDiscount', 'decimal'), item, true)).toBe(1);
     expect(spanOf(field('isSalesItem', 'boolean'), item, true)).toBe(1);
     expect(spanOf(field('description', 'text'), item, true)).toBe(4);
   });

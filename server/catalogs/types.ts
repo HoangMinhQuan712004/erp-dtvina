@@ -676,13 +676,6 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         min: 0,
         digits: [18, 2],
       }),
-      // The most the item may be discounted, in percent of its price.
-      maxDiscount: field('maxDiscount', {
-        type: 'decimal',
-        min: 0,
-        max: 100,
-        digits: [5, 2],
-      }),
       // item.js: the default warehouse is a warehouse that holds stock, never a group.
       defaultWarehouse: link('warehouse', {
         key: 'defaultWarehouse',

@@ -1735,7 +1735,6 @@ const zhCN: AppResource = {
       creditDays: '账期天数',
       wholeNumber: '必须为整数',
       standardPrice: '标准售价',
-      maxDiscount: '最大折扣（%）',
       defaultWarehouse: '默认仓库',
       description: '说明',
       defaultPriceList: '默认价目表',
@@ -2358,7 +2357,6 @@ const zhCN: AppResource = {
       ACCOUNTING_SI_ROUND_OFF_ACCOUNT_REQUIRED: '请在会计设置中设置舍入科目。',
       ACCOUNTING_SI_ROUND_OFF_OPENING_REQUIRED:
         '请在会计设置中设置期初分录的舍入科目。',
-      ACCOUNTING_SI_DISCOUNT_ABOVE_MAX: '折扣超过该物料允许的最高值。',
       ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED:
         '现金折扣或非贸易折扣需要记账的折扣科目。',
       ACCOUNTING_PI_PARTY_REQUIRED: '请选择供应商。',

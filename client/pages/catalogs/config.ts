@@ -281,6 +281,11 @@ export interface CatalogConfig {
   readonly inherits?: { readonly group?: string };
   /** A field's share of the four-part row where its kind does not decide it well (`field-layout.ts`). */
   readonly span?: Readonly<Record<string, 1 | 2 | 3 | 4>>;
+  /**
+   * The fields of the short Add dialog opened from a picker (quick-create.tsx), besides every required one; its "Nhập đầy đủ"
+   * shows the whole form. Left out, the dialog shows the whole form at once.
+   */
+  readonly quick?: readonly string[];
   /** How "Thêm" opens (dialogs.md, "Khi nào dùng hộp, ngăn"). */
   readonly createAs: 'dialog' | 'drawer';
   /** What a new record starts with where the type declares no default of its own. */
@@ -466,28 +471,25 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'uom' },
       { field: 'itemType' },
     ],
-    hidden: ['maxDiscount', 'defaultWarehouse', 'description', 'note', 'variantOf', 'variantBasedOn'],
+    hidden: ['defaultWarehouse', 'description', 'note', 'variantOf', 'variantBasedOn'],
     filters: ['itemGroup', 'uom', 'itemType'],
     card: ['itemGroup', 'uom', 'itemType'],
-    // Reading order only; the form lays the boxes out by their kind (field-layout.ts): name and code, type and group, then the
-    // unit, price and discount on one row, the warehouse and the two switches on the next.
+    // What the item is first (name, kind, group, unit), then one titled part per side of the business that uses it: selling,
+    // buying, stock. A part's switch heads it and the fields under it show only while it is on (owner 2026-12-21: the old form
+    // ran every box into one grid, the warehouse beside the switches and the unit alone on its row).
     form: [
-      { rows: ['code', 'name'] },
+      { rows: ['code', 'name', 'itemGroup', 'itemType', 'uom', 'description'] },
       {
-        rows: [
-          'itemType',
-          'itemGroup',
-          'uom',
-          'standardPrice',
-          'maxDiscount',
-          'defaultWarehouse',
-          'isSalesItem',
-          'isPurchaseItem',
-          'purchaseUom',
-          'leadTimeDays',
-          'description',
-        ],
+        title: 'catalogForm.groups.selling',
+        fold: true,
+        rows: ['isSalesItem', 'standardPrice', 'taxIndustryGroup'],
       },
+      {
+        title: 'catalogForm.groups.buying',
+        fold: true,
+        rows: ['isPurchaseItem', 'purchaseUom', 'leadTimeDays'],
+      },
+      { title: 'catalogForm.groups.stock', fold: true, rows: ['defaultWarehouse'] },
       // item.json (K57a): "Has Variants" makes the item a template; its variants carry `variantOf` and the template's own switch stays off.
       { title: 'catalogForm.groups.variants', fold: true, rows: ['hasVariants'] },
       // item.json (B19): "Deferred Revenue" and "Deferred Expense" sections; the months show only while their switch is on.
@@ -529,7 +531,18 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { title: 'catalogForm.groups.notes', fold: true, rows: ['note'] },
     ],
     // Their words are long ("Kiểm chất lượng trước khi nhập"): half a row each, so the label stays on one line at 1165.
-    span: { inspectionRequiredBeforePurchase: 2, inspectionRequiredBeforeDelivery: 2 },
+    span: {
+      inspectionRequiredBeforePurchase: 2,
+      inspectionRequiredBeforeDelivery: 2,
+      // One row: the group, the kind (two words), the unit. The group leads: a half-row box after a lone quarter would jump to
+      // the third part and push the unit to a row of its own (placeCells).
+      itemGroup: 2,
+      itemType: 1,
+      purchaseUom: 2,
+      leadTimeDays: 2,
+    },
+    // The short Add dialog opened from a picker (quick-create.tsx): what an item cannot be saved without; the rest is one click away.
+    quick: ['code', 'name', 'itemGroup', 'itemType', 'uom'],
     showWhen: {
       noOfMonths: 'enableDeferredRevenue',
       noOfMonthsExp: 'enableDeferredExpense',
@@ -538,6 +551,10 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       standardPrice: { field: 'isSalesItem', filled: true },
       purchaseUom: { field: 'isPurchaseItem', filled: true },
       leadTimeDays: { field: 'isPurchaseItem', filled: true },
+      // Its VAT share of turnover (Luật GTGT, direct method) is a selling matter.
+      taxIndustryGroup: { field: 'isSalesItem', filled: true },
+      // A service is never in a warehouse.
+      defaultWarehouse: { field: 'itemType', oneOf: ['goods'] },
       assetCategory: { field: 'isFixedAsset', filled: true },
       autoCreateAssets: { field: 'isFixedAsset', filled: true },
       assetNamingSeries: { field: 'isFixedAsset', filled: true },
@@ -563,7 +580,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     money: ['standardPrice'],
     // item.json 279: shown only while the item is new, and only for a sales item (`eval:doc.__islocal && doc.is_sales_item`).
     createOnly: ['standardPrice'],
-    percent: ['maxDiscount'],
     createAs: 'drawer',
     keepOnCreateMore: ['itemGroup', 'uom', 'itemType'],
     drawer: 'record',

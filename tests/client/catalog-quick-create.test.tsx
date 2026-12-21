@@ -60,6 +60,7 @@ const item = describe_('item', [
   }),
   field('itemGroup', 'catalog', { required: true, catalog: 'itemGroup' }),
   field('uom', 'catalog', { required: true, catalog: 'uom' }),
+  field('description', 'text'),
 ]);
 
 const group = { id: 'g1', code: 'NH-1', name: 'Pro tools', active: true };
@@ -321,6 +322,32 @@ describe('a catalog with more required fields', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(field_('Product').textContent).toContain('Drill');
     expect(screen.getByLabelText('Note')).toHaveValue('kept');
+  });
+
+  it('asks only what the item needs, and shows the whole form on "Fill in everything"', async () => {
+    const user = await renderForm(<ItemForm />);
+    await user.click(field_('Product'));
+    await user.type(await search(), 'Drill');
+    await user.click(
+      await screen.findByRole('option', { name: 'Create item “Drill”' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: /Drill/u });
+    expect(within(dialog).getByLabelText(/^Name/u)).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('combobox', { name: /^Item group/u }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/^Description/u)).toBeNull();
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: enUS.catalogForm.quickMore,
+      }),
+    );
+    expect(within(dialog).getByLabelText(/^Description/u)).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', {
+        name: enUS.catalogForm.quickMore,
+      }),
+    ).toBeNull();
   });
 
   it('returns to the form untouched when the dialog is cancelled', async () => {

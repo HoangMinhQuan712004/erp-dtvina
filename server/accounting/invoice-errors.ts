@@ -75,7 +75,6 @@ const COMMON = {
 
 /** The sales invoice only. */
 const SALES_ONLY = {
-  DISCOUNT_ABOVE_MAX: 'INVALID_ARGUMENT',
   DISCOUNT_ACCOUNT_REQUIRED: 'INVALID_ARGUMENT',
 } as const satisfies Record<string, Category>;
 

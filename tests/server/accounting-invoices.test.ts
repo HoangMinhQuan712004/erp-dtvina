@@ -1123,33 +1123,6 @@ test('the checks of an invoice refuse with their own reason and name the cell', 
     'ACCOUNTING_SI_DUE_DATE_BEFORE_POSTING',
     'dueDate',
   );
-  const limited = await create(w.admin, 'item', {
-    name: `Hàng giới hạn ${randomUUID().slice(0, 4)}`,
-    uom: (
-      await connectionOf(app)
-        .query.selectFrom('items')
-        .select(['uom'])
-        .where('id', '=', w.itemA)
-        .executeTakeFirstOrThrow<Row>()
-    ).uom,
-    itemGroup: (
-      await connectionOf(app)
-        .query.selectFrom('items')
-        .select(['itemGroup'])
-        .where('id', '=', w.itemA)
-        .executeTakeFirstOrThrow<Row>()
-    ).itemGroup,
-    maxDiscount: 10,
-  });
-  await refused(
-    await save(w, 'salesInvoice', {}, [
-      itemRow(limited, 1, 1_000, { discountPercentage: 20 }),
-    ]),
-    'ACCOUNTING_SI_DISCOUNT_ABOVE_MAX',
-    'discountPercentage',
-    'items',
-    1,
-  );
   const blocked = await create(w.admin, 'customer', {
     name: 'Khách bị giữ',
     onHold: true,

@@ -744,18 +744,7 @@ export async function checkInvoice(
       );
     row.itemTaxTemplate = template;
     if (template) await loadItemTemplate(template, index);
-    // The most the item may be discounted (selling_controller.py:364).
-    if (spec.kind === 'sales' && !isReturn && !isDebitNote && item) {
-      const max = numberOf(item.maxDiscount);
-      const discount = numberOf(row.discountPercentage);
-      if (max > 0 && discount > max)
-        refuse(
-          ctx,
-          'DISCOUNT_ABOVE_MAX',
-          `Row ${index + 1}: the discount is above the ${max} % the item allows.`,
-          cell('items', index, 'discountPercentage'),
-        );
-    }
+    // No ceiling on a line's discount: the owner dropped the item's "Chiết khấu tối đa" (selling_controller.py:364) on 2026-12-21.
     // B19, 3.1: the deferred part of the row (the flag, the holding account and the service dates).
     await applyDeferredRow({
       tx,

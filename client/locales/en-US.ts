@@ -1803,7 +1803,6 @@ const enUS = {
       creditDays: 'Credit days',
       wholeNumber: 'Whole numbers only',
       standardPrice: 'Standard selling price',
-      maxDiscount: 'Maximum discount (%)',
       defaultWarehouse: 'Default warehouse',
       description: 'Description',
       defaultPriceList: 'Default price list',
@@ -2541,8 +2540,6 @@ const enUS = {
         'Set the round-off account in Accounts Settings.',
       ACCOUNTING_SI_ROUND_OFF_OPENING_REQUIRED:
         'Set the round-off account for opening entries in Accounts Settings.',
-      ACCOUNTING_SI_DISCOUNT_ABOVE_MAX:
-        'The discount is above the highest this item allows.',
       ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED:
         'A cash or non-trade discount needs the account the discount is booked to.',
       ACCOUNTING_PI_PARTY_REQUIRED: 'Choose the supplier.',

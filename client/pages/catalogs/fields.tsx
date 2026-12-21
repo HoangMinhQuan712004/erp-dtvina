@@ -112,6 +112,8 @@ export interface CatalogFieldsProps {
   readonly linesOnly?: readonly string[];
   /** These line tables are left out here: they are drawn in a tab of their own. */
   readonly linesExcept?: readonly string[];
+  /** Only these fields are drawn, and no line table: the short Add dialog (`CatalogConfig.quick`). */
+  readonly only?: readonly string[];
 }
 
 /** The shared field grid with tighter rows: a customer's edit page has to stay near one screen (design table, "Làm lại 4"). */
@@ -151,6 +153,7 @@ export function CatalogFields({
   pickQuery,
   linesOnly,
   linesExcept,
+  only,
 }: CatalogFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const outerUnit = useMoneyUnit();
@@ -855,7 +858,10 @@ export function CatalogFields({
   const namesOf = (group: CatalogConfig['form'][number]): string[] =>
     [...readingOrder(group.rows.flat())].filter(
       (name) =>
-        byName.has(name) && shown(name) && !(name === 'code' && !codeShown),
+        byName.has(name) &&
+        shown(name) &&
+        !(name === 'code' && !codeShown) &&
+        (!only || only.includes(name)),
     );
 
   // Open groups run together in one four-part grid; a fold (docs/design/accounting-ui.md, "Làm lại 4") closes its fields
@@ -932,7 +938,7 @@ export function CatalogFields({
       className='@container/overlay flex min-w-0 flex-col gap-3'
     >
       {linesOnly ? null : blocks}
-      {Lines
+      {Lines && !only
         ? description.lines
             .filter(
               (line) =>

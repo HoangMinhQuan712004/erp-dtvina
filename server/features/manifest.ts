@@ -720,7 +720,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     printReports: [],
     // The selling price becomes a line of a selling price list as the item is added, and those lists close too.
     hiddenFields: {
-      item: { fields: ['isSalesItem', 'standardPrice', 'maxDiscount'] },
+      item: { fields: ['isSalesItem', 'standardPrice'] },
     },
   },
   // "Báo giá": off, an order (or a delivery, or an invoice) is made without one. Quotations are the first step of the chain

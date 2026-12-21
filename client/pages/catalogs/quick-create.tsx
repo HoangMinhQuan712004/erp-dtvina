@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert } from 'lucide-react';
+import { ChevronDown, CircleAlert } from 'lucide-react';
 import {
   useRef,
   useState,
@@ -19,6 +19,7 @@ import {
   TileLead,
 } from '#components/overlay';
 import { Alert, AlertTitle } from '#components/ui/alert';
+import { Button } from '#components/ui/button';
 import { announceDataChange } from '#hooks/use-data-changes';
 import {
   isPendingSubmission,
@@ -87,6 +88,19 @@ export default function QuickCreateDialog({
   const [problems, setProblems] = useState<Record<string, ReactNode>>({});
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // A catalog with a short list (`config.quick`) opens on it plus every required field; "Nhập đầy đủ" shows the whole form
+  // (owner 2026-12-21: adding an item from a quotation asked for twelve boxes and three tables).
+  const [full, setFull] = useState(!config.quick);
+  const only = full
+    ? undefined
+    : [
+        ...new Set([
+          ...(config.quick ?? []),
+          ...formFields(description)
+            .filter((field) => field.required)
+            .map((field) => field.name),
+        ]),
+      ];
 
   const touch = useMediaQuery('(pointer: coarse)');
   // The name is filled in already, so the cursor goes to the first required field still empty.
@@ -112,6 +126,9 @@ export default function QuickCreateDialog({
       problemsOf(description, draft, (field) => t(field.title), config),
     );
     setProblems(found);
+    // A problem in a field the short list leaves out opens the whole form, so the field it names is there to fix.
+    if (only && Object.keys(found).some((path) => !only.includes(path)))
+      setFull(true);
     if (Object.keys(found).length) {
       focusFirstInvalid(rootRef.current);
       return;
@@ -153,6 +170,8 @@ export default function QuickCreateDialog({
           ? { code: t('catalogs.errors.codeExists', { code: body.code ?? '' }) }
           : problemsText.server(error, draft);
       setProblems(fields);
+      if (only && Object.keys(fields).some((path) => !only.includes(path)))
+        setFull(true);
       if (!Object.keys(fields).length)
         setFailure(
           isPendingSubmission(error)
@@ -188,7 +207,8 @@ export default function QuickCreateDialog({
     <FormDialog
       open
       onClose={onClose}
-      size='md'
+      // Wide enough for the four-part grid (36rem of its own): name and code on one row, group, kind and unit on the next.
+      size='lg'
       dirty={changed.length > 0}
       busy={busy}
       header={
@@ -242,7 +262,21 @@ export default function QuickCreateDialog({
           mode='create'
           idPrefix={`catalog-quick-${target}`}
           autoFocus={touch ? undefined : firstEmpty}
+          only={only}
         />
+        {only ? (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            data-slot='quick-create-more'
+            className='-ml-2.5 self-start text-primary'
+            onClick={() => setFull(true)}
+          >
+            <ChevronDown />
+            {t('catalogForm.quickMore')}
+          </Button>
+        ) : null}
       </fieldset>
     </FormDialog>
   );

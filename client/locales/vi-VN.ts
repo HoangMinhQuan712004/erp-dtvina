@@ -1737,7 +1737,6 @@ const viVN: AppResource = {
       creditDays: 'Số ngày được nợ',
       wholeNumber: 'Phải là số nguyên',
       standardPrice: 'Giá bán chuẩn',
-      maxDiscount: 'Chiết khấu tối đa (%)',
       defaultWarehouse: 'Kho mặc định',
       description: 'Mô tả',
       defaultPriceList: 'Bảng giá mặc định',
@@ -2476,8 +2475,6 @@ const viVN: AppResource = {
         'Hãy đặt tài khoản làm tròn trong Cài đặt kế toán.',
       ACCOUNTING_SI_ROUND_OFF_OPENING_REQUIRED:
         'Hãy đặt tài khoản làm tròn cho bút toán đầu kỳ trong Cài đặt kế toán.',
-      ACCOUNTING_SI_DISCOUNT_ABOVE_MAX:
-        'Chiết khấu vượt mức cao nhất mặt hàng này cho phép.',
       ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED:
         'Chiết khấu thanh toán / ngoài thương mại cần tài khoản để ghi chiết khấu.',
       ACCOUNTING_PI_PARTY_REQUIRED: 'Hãy chọn nhà cung cấp.',

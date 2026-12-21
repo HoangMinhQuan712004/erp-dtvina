@@ -17,7 +17,6 @@ import { CatalogFields } from '../../client/pages/catalogs/fields.js';
 import {
   createBody,
   draftOf,
-  problemsOf,
   changesOf,
   type CatalogDraft,
 } from '../../client/pages/catalogs/form-model.js';
@@ -106,7 +105,6 @@ const item: DocumentTypeDescription = {
     common('code'),
     field('name', 'string', { required: true }),
     field('standardPrice', 'decimal', { min: 0 }),
-    field('maxDiscount', 'decimal', { min: 0, max: 100 }),
   ],
   lines: [],
 };
@@ -188,34 +186,6 @@ describe('the customer form', () => {
     const off = { ...on, values: { ...on.values, onHold: 'false' } };
     expect(createBody(customer, off).values).toMatchObject({ onHold: false });
     expect(changesOf(customer, off, on)).toEqual({ values: { onHold: true } });
-  });
-});
-
-describe('the item discount', () => {
-  it('refuses more than 100 and less than 0 before asking the server, naming the largest', () => {
-    const label = (field: DescribedField) => field.name;
-    const problems = (maxDiscount: string) =>
-      problemsOf(
-        item,
-        { values: { name: 'A', maxDiscount }, lines: {} },
-        label,
-      );
-    expect(problems('100')).toEqual({});
-    expect(problems('12.5')).toEqual({});
-    expect(problems('100.5').maxDiscount).toEqual({
-      key: 'catalogs.errors.tooHigh',
-      values: { max: 100 },
-    });
-    expect(problems('-1').maxDiscount?.key).toBe('catalogs.errors.negative');
-  });
-
-  it('is typed with a comma or a point and kept as a plain number', async () => {
-    const user = await render('item', draftOf(item));
-    const box = screen.getByRole('textbox', {
-      name: /^Maximum discount/u,
-    });
-    await user.type(box, '12,5');
-    expect(held.values.maxDiscount).toBe('12.5');
   });
 });
 
