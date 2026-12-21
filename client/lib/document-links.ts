@@ -62,6 +62,33 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
     create: 'stockQualityInspectionsNew',
     record: 'stockQualityInspectionsRecord',
   },
+  // Sản xuất: the home page's card of the module lists these four (`WELCOME_PAGES.manufacturing`), and a row with no list link is
+  // dropped, so a module whose types are missing here shows no card. They have a list and a record, and no `create`: a new one is
+  // made on its own page (a work order, a card) or from an order (an entry), not from the shared "Tạo" menu.
+  {
+    type: 'workOrder',
+    title: 'manufacturingScreens.workOrder.newTitle',
+    list: 'manufacturingWorkOrders',
+    record: 'manufacturingWorkOrdersRecord',
+  },
+  {
+    type: 'jobCard',
+    title: 'manufacturingScreens.jobCard.create.title',
+    list: 'manufacturingJobCards',
+    record: 'manufacturingJobCardsRecord',
+  },
+  {
+    type: 'bom',
+    title: 'manufacturingScreens.bom.newTitle',
+    list: 'manufacturingBoms',
+    record: 'manufacturingBomsRecord',
+  },
+  {
+    type: 'manufactureEntry',
+    title: 'manufacturingScreens.paper.new.entry',
+    list: 'manufacturingEntries',
+    record: 'manufacturingEntriesRecord',
+  },
   // The accounting documents (docs/design/accounting-ui.md 4): a type adds its entry here.
   {
     type: 'journalEntry',

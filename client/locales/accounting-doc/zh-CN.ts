@@ -122,6 +122,9 @@ export const messages: DocMessages = {
     edit: '修改记账日期和时间',
     relock: '恢复为今天',
     time: '记账时间',
+    // 不含会计时（不记账）：同一开关，用普通日期的措辞。
+    editPlain: '修改日期和时间',
+    timePlain: '时间',
   },
   dialog: {
     cancel: '取消',

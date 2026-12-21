@@ -4,6 +4,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { companyToday } from '#lib/company-day';
+
 import { useExcelExport } from '#components/excel/use-excel-export';
 import { useListData } from '#hooks/use-list-data';
 
@@ -53,8 +55,8 @@ export interface ReportData {
 /** Rows a page of a report holds; "Xem thêm" reads the next ones by the server's cursor. */
 export const PAGE = 100;
 
-const toDay = (date: Date): string => date.toISOString().slice(0, 10);
-export const today = (): string => toDay(new Date());
+/** The company's day (UTC+7), never the UTC day: from 00:00 to 07:00 in Vietnam the UTC day is still yesterday (client/lib/company-day.ts). */
+export const today = (now: Date = new Date()): string => companyToday(now);
 export const monthStart = (): string => `${today().slice(0, 7)}-01`;
 export const yearStart = (): string => `${today().slice(0, 4)}-01-01`;
 

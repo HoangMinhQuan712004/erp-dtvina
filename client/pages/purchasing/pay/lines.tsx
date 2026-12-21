@@ -54,8 +54,10 @@ export interface PayLinesProps {
 
 function Due({ row }: { readonly row: PayLine }): ReactElement {
   const { t } = useTranslation();
-  const late = row.overdueDays ?? 0;
-  const soon = row.daysLeft;
+  // A line with nothing left to pay (a saved receipt of a debt paid in full) says nothing about a due day (qt-mold, item 15).
+  const open = Math.abs(row.left ?? row.figure) > 0;
+  const late = open ? (row.overdueDays ?? 0) : 0;
+  const soon = open ? row.daysLeft : undefined;
   return (
     <span className='grid'>
       <span className='tabular-nums'>
@@ -80,8 +82,10 @@ function Due({ row }: { readonly row: PayLine }): ReactElement {
 function DueLine({ row }: { readonly row: PayLine }): ReactElement | null {
   const { t } = useTranslation();
   if (!row.dueDate) return null;
-  const late = row.overdueDays ?? 0;
-  const soon = row.daysLeft;
+  // A line with nothing left to pay (a saved receipt of a debt paid in full) says nothing about a due day (qt-mold, item 15).
+  const open = Math.abs(row.left ?? row.figure) > 0;
+  const late = open ? (row.overdueDays ?? 0) : 0;
+  const soon = open ? row.daysLeft : undefined;
   const tail =
     late > 0
       ? t('purchasingPay.overdueDays', { count: late })

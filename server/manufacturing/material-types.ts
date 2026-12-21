@@ -238,6 +238,9 @@ export function manufactureEntryType(): DocumentType {
       processLossQty: num('processLossQty', { min: 0 }),
       fgQty: num('fgQty', { min: 0, noCopy: true }),
       batchNo: f('batchNo', { type: 'string', maxLength: 140 }),
+      // The dates of the batch this entry makes for a finished good kept by batch (ignored for a batch that exists).
+      manufacturingDate: f('manufacturingDate', { type: 'date' }),
+      expiryDate: f('expiryDate', { type: 'date' }),
       rate: num('rate', { min: 0, noCopy: true }),
       totalOutgoingValue: num('totalOutgoingValue', {
         min: 0,

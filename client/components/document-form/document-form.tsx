@@ -14,6 +14,7 @@ import { DatePicker } from '#components/date-picker';
 import { FieldError, FieldHint } from '#components/overlay';
 import { TimeInput } from '#components/time-input';
 import { Switch } from '#components/ui/switch';
+import { useFeatureOff } from '#lib/features';
 import {
   Tooltip,
   TooltipContent,
@@ -544,6 +545,9 @@ export function LockedDate({
   readonly id?: string;
 }): ReactElement {
   const { t } = useTranslation();
+  // Without Kế toán nothing is posted: the switch keeps working (the server takes today unless it is on, so hiding it would stop
+  // a back-dated document) but its words do not name the books.
+  const plain = useFeatureOff('accounting');
   return (
     <div data-slot='locked-date' className='flex min-w-0 gap-2'>
       <DatePicker
@@ -556,13 +560,13 @@ export function LockedDate({
         lockable
         locked={!unlocked}
         onLockedChange={(locked) => onUnlockedChange(!locked)}
-        unlockLabel={t('doc.lock.edit')}
+        unlockLabel={t(plain ? 'doc.lock.editPlain' : 'doc.lock.edit')}
         relockLabel={t('doc.lock.relock')}
         className={cn('min-w-0 flex-1', invalid && DOC_INVALID_CLASS)}
       />
       {unlocked ? (
         <TimeInput
-          label={t('doc.lock.time')}
+          label={t(plain ? 'doc.lock.timePlain' : 'doc.lock.time')}
           value={time ?? ''}
           disabled={disabled}
           onChange={(next) => onTimeChange?.(next)}

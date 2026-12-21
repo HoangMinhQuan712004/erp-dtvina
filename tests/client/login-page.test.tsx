@@ -37,6 +37,18 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
   }),
 }));
 const locale = vi.hoisted(() => ({ change: vi.fn() }));
+// What the sign-in page knows of the edition before signing in (`/public/brand` `books`): the tests below run with the books.
+const brand = vi.hoisted(() => ({ books: true }));
+vi.mock('../../client/lib/brand-theme.ts', async (original) => ({
+  ...(await original<object>()),
+  useBrand: () => ({
+    companyName: '',
+    hasLogo: false,
+    version: '',
+    wide: false,
+    books: brand.books,
+  }),
+}));
 vi.mock('@nocobase/app-plugin-i18n/client', () => ({
   useAppLocale: () => ({
     locale: 'en-US',
@@ -333,6 +345,35 @@ describe('the picture panel', () => {
     expect(turned()).toBe(0);
     act(() => vi.advanceTimersByTime(6500));
     expect(turned()).toBe(1);
+  });
+
+  // Chạy thử qt-mold mục 5: with Kế toán outside the edition the panel must not talk of the books.
+  it('without the books shows two slides in plain words (no accounting, no payment vouchers) in every language', () => {
+    brand.books = false;
+    try {
+      vi.useFakeTimers();
+      mountArt();
+      act(() => vi.advanceTimersByTime(1600));
+      expect(document.querySelectorAll('.login-art-slide')).toHaveLength(2);
+      expect(document.querySelectorAll('.login-art-dots button')).toHaveLength(
+        2,
+      );
+      const words = /accounting|ledger|invoice|kế toán|sổ sách|phiếu chi|hoá đơn|会计|账簿|发票|付款单/iu;
+      for (const copy of [enUS, viVN, zhCN]) {
+        for (const slide of [copy.loginPage.slides.approve, copy.loginPage.slides.logistics]) {
+          const plain = slide as Record<string, string>;
+          for (const field of ['tag', 'title', 'body'])
+            expect(plain[`${field}Plain`] ?? plain[field]).not.toMatch(words);
+        }
+      }
+      expect(
+        [...document.querySelectorAll('.login-art-slide')]
+          .map((el) => el.textContent)
+          .join(' '),
+      ).not.toMatch(words);
+    } finally {
+      brand.books = true;
+    }
   });
 
   it('runs no timer when the person asked for less motion', () => {

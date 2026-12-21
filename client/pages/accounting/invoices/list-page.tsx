@@ -180,7 +180,11 @@ export function InvoiceListPage({
         ),
         head(
           'postingDate',
-          t('accountingInvoice.columns.postingDate'),
+          t(
+            booksOff
+              ? 'accountingInvoice.columns.postingDatePlain'
+              : 'accountingInvoice.columns.postingDate',
+          ),
           ({ row }) => (
             <span className='tabular-nums'>
               {date(textOf(row.original.postingDate))}
@@ -291,7 +295,7 @@ export function InvoiceListPage({
         'outstandingAmount',
       ].flatMap((id) => byId.get(id) ?? []);
     },
-    [t, i18n.language, kind, recordHref, date, purchase],
+    [t, i18n.language, kind, recordHref, date, purchase, booksOff],
   );
 
   const renderCard = useCallback(

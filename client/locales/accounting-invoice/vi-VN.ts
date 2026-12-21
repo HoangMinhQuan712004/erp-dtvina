@@ -118,6 +118,8 @@ export const messages = {
     schedulePaid: 'Đã trả (VND)',
     taxRate: 'Thuế suất',
     postingDate: 'Ngày hạch toán',
+    // Without Kế toán the invoice's day is just its date.
+    postingDatePlain: 'Ngày hoá đơn',
     dueDate: 'Hạn thanh toán',
     billNo: 'Số hoá đơn NCC',
     grandTotal: 'Tổng thanh toán',

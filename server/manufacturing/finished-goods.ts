@@ -53,6 +53,47 @@ export const remainingQty = (order: Order): number =>
     9,
   );
 
+/**
+ * The loss the operations of the order booked before its finished goods (ERPNext `mapper.get_upstream_process_loss`:514-540): per
+ * sequence, the loss of its rows, each capped at what the previous sequence left less what this one completed; a sequence
+ * leaves the least completed quantity of its rows.
+ */
+export function upstreamLossOf(order: Order): number {
+  if (!order.head.withOperations) return 0;
+  const bySequence = new Map<number, Row[]>();
+  for (const operation of order.operations) {
+    const key = numberOf(operation.sequence);
+    bySequence.set(key, [...(bySequence.get(key) ?? []), operation]);
+  }
+  let loss = 0;
+  let available: number | null = null;
+  for (const key of [...bySequence.keys()].sort((a, b) => a - b)) {
+    const rows = bySequence.get(key)!;
+    loss += Math.max(
+      ...rows.map((row) =>
+        available === null
+          ? numberOf(row.processLossQty)
+          : Math.min(
+              numberOf(row.processLossQty),
+              Math.max(available - numberOf(row.completedQty), 0),
+            ),
+      ),
+    );
+    available = Math.min(...rows.map((row) => numberOf(row.completedQty)));
+  }
+  return roundTo(loss, 9);
+}
+
+/**
+ * The loss a new entry carries by default: what the operations lost and no entry has booked yet (ERPNext
+ * `stock_entry.get_pending_process_loss_qty`:2290-2299). With it the entry already says "made 300, lost 10, 290 arrive".
+ */
+export const pendingLossQty = (order: Order): number =>
+  Math.max(
+    roundTo(upstreamLossOf(order) - numberOf(order.head.processLossQty), 9),
+    0,
+  );
+
 const targetOf = (row: Row, order: Order): Row | undefined =>
   order.items.find((item) => item.id === text(row.workOrderItemId)) ??
   order.items.find((item) => item.itemId === text(row.itemId));
@@ -356,6 +397,8 @@ export async function entryVoucher(
     incomingRate: fgQty > 0 ? total / fgQty : 0,
     voucherDetailNo: id,
     batchNo: text(head.batchNo),
+    manufacturingDate: dateText(head.manufacturingDate),
+    expiryDate: dateText(head.expiryDate),
   });
   return {
     voucherType: MANUFACTURE_ENTRY,
@@ -495,7 +538,12 @@ export async function fillEntry(
   head.fromWarehouseId ??= takeFrom(undefined, order);
   head.toWarehouseId ??= text(order.head.fgWarehouseId);
   if (!numberOf(head.fgCompletedQty)) head.fgCompletedQty = remainingQty(order);
-  head.processLossQty = numberOf(head.processLossQty);
+  // A loss the person did not give is the loss of the operations not yet booked (`reset_process_loss_to_pending_qty`).
+  if (head.processLossQty === undefined || head.processLossQty === null) {
+    const pending = pendingLossQty(order);
+    head.processLossQty =
+      pending < numberOf(head.fgCompletedQty) ? pending : 0;
+  } else head.processLossQty = numberOf(head.processLossQty);
   head.fgQty = roundTo(
     numberOf(head.fgCompletedQty) - numberOf(head.processLossQty),
     9,

@@ -158,6 +158,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  itemFixedAssetLocked:
+    '固定资产不按库存管理。要使用，请把类型改为服务并选择资产类别。',
   financialNoteForm:
     '留空则编制年度附注。编制某一季度的中期附注时，请选择 B09a-DN。',
   fiscalYearBasis:

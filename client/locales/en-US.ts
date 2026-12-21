@@ -217,6 +217,8 @@ const enUS = {
         tag: 'Approvals',
         title: 'Everything waiting for you is in the Inbox',
         body: 'Payment requests, vouchers, invoices: open them, approve many at once.',
+        // Shown when the installation has no Accounting (`/public/brand` `books` is false): no words of the books.
+        bodyPlain: 'Orders, vouchers and requests waiting for you: open them, approve many at once.',
       },
       finance: {
         tag: 'Accounting',
@@ -227,6 +229,9 @@ const enUS = {
         tag: 'Stock and sales',
         title: 'Stock and sales share one catalogue',
         body: 'Set up goods, customers and warehouses once; sales orders and stock vouchers use them.',
+        tagPlain: 'Sales, purchasing, stock, production',
+        titlePlain: 'Sales, purchasing, stock and production share one catalogue',
+        bodyPlain: 'Set up goods, customers, suppliers and warehouses once; sales orders, stock vouchers and work orders use them.',
       },
     },
   },

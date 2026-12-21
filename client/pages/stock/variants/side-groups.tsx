@@ -136,7 +136,9 @@ export function VariantSideGroups({
         {panel.uomName ?? t('stockUi.unset')}
       </ReadRow>
       <ReadRow label={t('k57.variants.side.method')}>
-        {t(METHOD_KEY[panel.effectiveMethod] ?? panel.effectiveMethod)}
+        {t(
+          `stockUi.methods.${METHOD_KEY[panel.effectiveMethod] ?? panel.effectiveMethod}.label`,
+        )}
       </ReadRow>
       <Note>{t('k57.variants.side.followTemplate')}</Note>
     </div>

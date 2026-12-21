@@ -468,7 +468,7 @@ export function PaymentFields({
           // Locked again: the date is today.
           if (isLocked) set('postingDate', today());
         }}
-        unlockLabel={t('doc.lock.edit')}
+        unlockLabel={t(booksOff ? 'doc.lock.editPlain' : 'doc.lock.edit')}
         relockLabel={t('doc.lock.relock')}
         className={cn(error && 'border-destructive ring-3 ring-destructive/20')}
       />

@@ -283,7 +283,10 @@ export function ScreenFrame({
       totals={summary.some(Boolean) ? <>{summary}</> : undefined}
       after={rest.some(Boolean) ? <>{rest}</> : undefined}
       lines={
-        lines ?? (
+        lines ??
+        // qt-mold trial run, item 15: a card whose facts all stand in the property groups (an asset) is not "without detail
+        // lines": the note only says so when the groups have nothing either.
+        (summary.some(Boolean) || rest.some(Boolean) ? undefined : (
           // A body with nothing in it says so (UI review 2026-12-07, point 4) instead of leaving an empty tab.
           <p
             data-slot='doc-empty-body'
@@ -291,7 +294,7 @@ export function ScreenFrame({
           >
             {t('doc.frame.emptyBody')}
           </p>
-        )
+        ))
       }
       bar={
         bar ? (

@@ -68,10 +68,13 @@ test('public brand: four fields only, logo with ETag and 304, 404 without a logo
     data: Record<string, unknown>;
   };
   expect(Object.keys(data).sort()).toEqual([
+    'books',
     'companyName',
     'hasLogo',
     'version',
   ]);
+  // Kế toán is in this test's installation.
+  expect(data.books).toBe(true);
   expect(data.hasLogo).toBe(true);
   expect(JSON.stringify(data)).not.toContain('#6d28d9');
   expect(JSON.stringify(data)).not.toContain('secret street');

@@ -28,6 +28,12 @@ export interface FeaturesState {
   readonly answer: FeaturesAnswer;
   /** Reads again; a failed read keeps the last answer. */
   readonly reload: () => Promise<void>;
+  /**
+   * False before anyone has signed in (the sign-in page): the answer is then "nothing is off" only because nothing was
+   * asked. A hook that calls a route of a part that may be off waits for true, or the closed route answers 404 for nothing
+   * (the part-off paths are refused before the sign-in check). Left out, it is true.
+   */
+  readonly signedIn?: boolean;
 }
 
 export const NOTHING_OFF: FeaturesAnswer = { disabled: [] };

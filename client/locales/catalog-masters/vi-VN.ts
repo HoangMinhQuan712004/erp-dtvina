@@ -162,6 +162,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  itemFixedAssetLocked:
+    'Tài sản cố định không quản lý tồn kho. Muốn dùng, đổi Loại thành Dịch vụ rồi chọn nhóm tài sản.',
   financialNoteForm:
     'Để trống để lập thuyết minh năm. Chọn B09a-DN để lập thuyết minh giữa niên độ của một quý.',
   fiscalYearBasis:

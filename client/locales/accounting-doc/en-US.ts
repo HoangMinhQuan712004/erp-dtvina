@@ -121,6 +121,9 @@ export const messages = {
     edit: 'Edit posting date and time',
     relock: 'Back to today',
     time: 'Posting time',
+    // Without Accounting (nothing is posted to books): the same switch, in words of a plain date.
+    editPlain: 'Edit date and time',
+    timePlain: 'Time',
   },
   dialog: {
     cancel: 'Cancel',

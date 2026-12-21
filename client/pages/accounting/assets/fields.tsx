@@ -283,8 +283,14 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
       />
     </DocField>
   );
+  // The picker is drawn by hand, so it follows the features' hidden fields itself: without Kế toán `asset.purchaseInvoice` is hidden
+  // (features/manifest.ts, "Tài sản không kế toán", docs/design/tai-san-khong-ke-toan.md 4.2 to 4.7) and its field is missing from the
+  // description. Drawn anyway it had no title (the raw name "purchaseInvoice") and picked an invoice the card then refused.
   const purchaseInvoice =
-    !composite && !existing && (editing || values.purchaseInvoice) ? (
+    cells.field('purchaseInvoice') &&
+    !composite &&
+    !existing &&
+    (editing || values.purchaseInvoice) ? (
       <DocField
         name='purchaseInvoice'
         label={cells.label('purchaseInvoice')}

@@ -45,6 +45,8 @@ const ROUTES = vi.hoisted(() => {
     route('salesInvoicesRecord', '/sales/invoices/:id'),
     route('salesInvoicesNew', '/sales/invoices/new'),
     route('stockItems', '/stock/items'),
+    route('manufacturingWorkOrders', '/manufacturing/work-orders'),
+    route('manufacturingWorkOrdersRecord', '/manufacturing/work-orders/:id'),
     route('accountingPaymentEntriesNew', '/accounting/payments/new'),
     route('purchaseInvoices', '/purchasing/invoices'),
     route('accountingPaymentEntries', '/accounting/payments'),
@@ -642,6 +644,45 @@ describe('home dashboard, state 7: a person with nothing waiting', () => {
       screen.queryByRole('region', { name: copy.todo.title }),
     ).not.toBeInTheDocument();
     expect(calls).toContain('accounting/homeWelcome');
+  });
+
+  // Chạy thử qt-mold mục 4: the server counted Sản xuất's four types, but `DOCUMENT_TYPE_ROUTES` had none of them, so a row with no
+  // list link was dropped and the module's card never showed.
+  it('draws the card of Sản xuất with its work orders, opening their list', async () => {
+    const welcome = welcomeOf(false);
+    const { rendered } = renderDashboard({
+      permissions: seller,
+      summary: {
+        currency: 'VND',
+        order: [],
+        groups: { overdue: [], waiting: [], open: [] },
+        focus: null,
+      },
+      welcome: {
+        ...welcome,
+        modules: [
+          ...welcome.modules,
+          {
+            module: 'manufacturing',
+            pages: [
+              {
+                type: 'workOrder',
+                title: 'manufacturingScreens.workOrder.newTitle',
+                count: 12,
+                capped: false,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    await rendered;
+    await screen.findByRole('region', { name: copy.welcome.title });
+    const modules = region(copy.welcome.title);
+    expect(await modules.findByText('12')).toBeVisible();
+    expect(
+      modules.getByRole('link', { name: /12/u }),
+    ).toHaveAttribute('href', '/manufacturing/work-orders');
   });
 
   it('does not ask for the modules while there is work', async () => {

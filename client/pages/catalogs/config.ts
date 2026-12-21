@@ -265,6 +265,8 @@ export interface CatalogConfig {
   /** Asked for by the field table but filled by the server before it refuses (`LineRules.expected`): drawn as required only. */
   readonly expected?: Readonly<Record<string, Rule>>;
   readonly readOnlyWhen?: Readonly<Record<string, Rule>>;
+  /** Why a field of `readOnlyWhen` is locked: a translation key, written under the field while the lock holds. */
+  readonly lockedHints?: Readonly<Record<string, string>>;
   /** Fields that cannot be changed once the record exists (`set_only_once`, `read_only_depends_on: !__islocal`). */
   readonly lockedOnEdit?: readonly string[];
   /**
@@ -579,6 +581,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       // A variant is made from its template and is not a template itself (item.py).
       hasVariants: { field: 'variantOf', filled: true },
     },
+    // item.py: a fixed asset is not kept in stock, so goods (which are) cannot be one: the switch says how to get there.
+    lockedHints: { isFixedAsset: 'catalogs.hints.itemFixedAssetLocked' },
     money: ['standardPrice'],
     // item.json 279: shown only while the item is new, and only for a sales item (`eval:doc.__islocal && doc.is_sales_item`).
     createOnly: ['standardPrice'],

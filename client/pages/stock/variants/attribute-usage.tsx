@@ -1,11 +1,11 @@
 /* eslint-disable react-refresh/only-export-components -- the cell, the head and the side of an attribute page are read together by parts.ts */
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { useContext, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { ReadRow } from './side-groups.js';
-import { useRecordPage } from '#components/record-page/context';
+import { RecordPageContext } from '#components/record-page/context';
 import type { RecordSummaryItem } from '#components/record-page/context';
 import type { RecordPageBundle } from '#components/record-page/model';
 import { StatusBadge } from '#components/status-badge';
@@ -34,8 +34,10 @@ function useAttributeUsage(id: string): Usage | undefined {
 
 /** The cell "Biến thể dùng" of a value's line: how many variants carry this value (nothing before the line is saved). */
 export function ValueUsage({ row }: { readonly row: LineDraft }): ReactElement {
-  const page = useRecordPage();
-  const usage = useAttributeUsage(String(page.bundle.record.id));
+  // The form of a new attribute has no record page yet: no variant carries any value of it, so the cell stays empty
+  // (`useRecordPage()` throws outside a page, which took the whole form down when a value line was added).
+  const page = useContext(RecordPageContext);
+  const usage = useAttributeUsage(page ? String(page.bundle.record.id) : '');
   const value = row.values.attributeValue ?? '';
   return <span>{value ? (usage?.values[value] ?? 0) : ''}</span>;
 }

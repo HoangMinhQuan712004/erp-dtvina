@@ -9,6 +9,7 @@ import { EmptyState } from '#components/empty-state';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
+import { companyDate } from '#lib/company-day';
 import { dayText } from '#lib/day-text';
 
 import { UserPicker } from '../../settings/organization/user-picker.js';
@@ -43,7 +44,9 @@ interface Summary {
   readonly names: Readonly<Record<string, string>>;
 }
 
-const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
+/** `YYYY-MM-DD` of a `Date` read by its local fields (`companyDate()` is the company's day at local midnight; `toISOString()` would shift it). */
+const isoDay = (date: Date): string =>
+  `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 /**
  * Tóm tắt kiểm tra chất lượng (mock chat-luong.html `bc`, `bc-rong`; ERPNext `Quality Inspection Summary`): the approved checks of a
@@ -54,7 +57,7 @@ export function StockQualityReportPage(): ReactElement {
   useStockBreadcrumb('stockQuality.report.title');
   // The month up to today; read once, so the address of the page does not change under a person who keeps it open past midnight.
   const [defaults] = useState(() => {
-    const today = new Date();
+    const today = companyDate();
     return {
       from: isoDay(new Date(today.getFullYear(), today.getMonth() - 1, today.getDate() + 1)),
       to: isoDay(today),

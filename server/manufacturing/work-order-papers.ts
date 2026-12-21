@@ -1,7 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
-import { defaultEntryRows } from './finished-goods.js';
+import { defaultEntryRows, pendingLossQty } from './finished-goods.js';
 import { readOrder, text, type Row } from './material-common.js';
 import { pendingTransferRows, returnableRows } from './material-issue.js';
 import { readManufacturingSettings } from './settings.js';
@@ -145,6 +145,8 @@ export async function paperDefaults(
       fromWarehouseId: wip,
       toWarehouseId: text(order.head.fgWarehouseId),
       fgCompletedQty: make,
+      // What the operations lost and no entry booked: the finished goods that arrive are `make - loss`.
+      processLossQty: pendingLossQty(order) < make ? pendingLossQty(order) : 0,
     },
     rows: await defaultEntryRows(tx, orderId, make),
   };
