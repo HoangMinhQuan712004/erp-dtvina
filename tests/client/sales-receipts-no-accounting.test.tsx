@@ -153,6 +153,8 @@ const receipts = {
   ],
 };
 
+let answerOf = receivables;
+
 const api = vi.fn(({ method, path }: ApiCall) => {
   if (path === 'sales/formSettings')
     return {
@@ -166,7 +168,7 @@ const api = vi.fn(({ method, path }: ApiCall) => {
     return {
       data: [{ key: 'paymentEntry', actions: ['view', 'create', 'update'] }],
     };
-  if (path.startsWith('sales/receivables')) return { data: receivables };
+  if (path.startsWith('sales/receivables')) return { data: answerOf };
   if (path.startsWith('documents/customerGroup/records'))
     return { data: { items: [{ id: 'g1', name: 'Công trình' }] } };
   if (path.startsWith('sales/receipts')) return { data: receipts };
@@ -237,6 +239,7 @@ const expectNoAccountingTrace = (): void => {
 
 describe('Bán hàng round 5 with Kế toán off', () => {
   beforeEach(() => {
+    answerOf = receivables;
     api.mockClear();
   });
 
@@ -295,5 +298,34 @@ describe('Bán hàng round 5 with Kế toán off', () => {
       ).length,
     ).toBeGreaterThan(0);
     expectNoAccountingTrace();
+  });
+
+  it('Công nợ phải thu paints the overdue figure red only when something is overdue', async () => {
+    await show('/receivables', '/receivables', <ReceivablesPage />);
+    await screen.findAllByText('Xây dựng An Khang');
+    const slot = await waitFor(() => {
+      const found = document.querySelector('[data-slot=lead-overdue]');
+      expect(found).toBeTruthy();
+      return found as Element;
+    });
+    const figure = slot.querySelector('p.text-20') as Element;
+    expect(figure.className).toContain('text-destructive');
+  });
+
+  it('Công nợ phải thu leaves a zero overdue figure in the ordinary colour', async () => {
+    answerOf = {
+      ...receivables,
+      totals: { ...receivables.totals, overdue: 0, overdueInvoices: 0 },
+    };
+    await show('/receivables', '/receivables', <ReceivablesPage />);
+    await screen.findAllByText('Xây dựng An Khang');
+    const slot = await waitFor(() => {
+      const found = document.querySelector('[data-slot=lead-overdue]');
+      expect(found).toBeTruthy();
+      return found as Element;
+    });
+    const figure = slot.querySelector('p.text-20') as Element;
+    expect(figure.textContent).toMatch(/^0\s/u);
+    expect(figure.className).not.toContain('text-destructive');
   });
 });

@@ -1079,7 +1079,14 @@ export default function ReceivablesPage(): ReactElement {
                     <p className='text-13 text-muted-foreground'>
                       {t('salesCollect.payables.ofWhichOverdue')}
                     </p>
-                    <p className='text-20 font-semibold whitespace-nowrap text-destructive tabular-nums'>
+                    <p
+                      // Red says something is late: a zero is an ordinary figure.
+                      className={`text-20 font-semibold whitespace-nowrap tabular-nums ${
+                        plainNumber(data.totals.overdue) > 0
+                          ? 'text-destructive'
+                          : ''
+                      }`}
+                    >
                       {formatAmount(
                         plainNumber(data.totals.overdue),
                         i18n.language,
