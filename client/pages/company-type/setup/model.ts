@@ -68,18 +68,25 @@ export const emptyDraft = (today: Date = new Date()): Draft => ({
 /** The industries step 1 offers: every one whose modules are all built (`MODULES_BUILT`). */
 export const offeredIndustries = (): readonly Industry[] => readyIndustries();
 
-export type ModuleKey = 'accounting' | 'purchasing' | 'stock' | 'sales';
+export type ModuleKey =
+  | 'accounting'
+  | 'purchasing'
+  | 'stock'
+  | 'sales'
+  | 'manufacturing';
 /** The order the modules are listed in, and their identity tones. */
 export const MODULE_ORDER: readonly ModuleKey[] = [
   'purchasing',
   'stock',
   'sales',
+  'manufacturing',
   'accounting',
 ];
 export const MODULE_TONE: Readonly<Record<ModuleKey, Tone>> = {
   purchasing: 'blue',
   stock: 'teal',
   sales: 'orange',
+  manufacturing: 'amber',
   accounting: 'green',
 };
 
@@ -220,6 +227,8 @@ export function choicesOf(draft: Draft, result: ScaleResult): Choices {
         : true;
     on[key] = draft.parts[key] ?? preferred;
   }
+  // Sản xuất needs Kho (the manifest's `needs: ['stock']`): with Kho off it is off too.
+  if (on.stock === false && 'manufacturing' in on) on.manufacturing = false;
   for (const key of EXTRA_ITEMS) {
     const parent = MODULE_OF_ITEM[key];
     const preferred =

@@ -513,10 +513,12 @@ describe('the law by date', () => {
 
 describe('the presets', () => {
   test('only the industries whose modules are built are offered', () => {
-    expect(readyIndustries()).toEqual(['trade']);
+    // Sản xuất is built (coordinator 2026-12-21): trade and manufacturing are offered.
+    expect(readyIndustries()).toEqual(['trade', 'manufacturing']);
     expect(readyIndustries([...MODULES_BUILT, 'projects'])).toEqual([
       'trade',
       'service',
+      'manufacturing',
     ]);
     expect(
       readyIndustries([
@@ -608,12 +610,15 @@ describe('the presets', () => {
   });
 
   test('industries that are not built yet add no module and no order step for services', () => {
+    // Sản xuất is built (2026-12-21): its preset switches it on; Dự án (service) is not, so it adds nothing.
     expect(presetFor(['manufacturing'], 'company').modules).toEqual([
       'accounting',
       'purchasing',
       'stock',
       'sales',
+      'manufacturing',
     ]);
+    expect(presetFor(['service'], 'company').modules).not.toContain('projects');
     expect(presetFor(['service'], 'company').items.purchaseOrdering).toBe(
       false,
     );

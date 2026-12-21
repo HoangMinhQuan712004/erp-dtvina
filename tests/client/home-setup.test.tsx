@@ -279,7 +279,7 @@ describe('the first setup on the home page', () => {
     ).toBeVisible();
     expect(figures()).not.toBeInTheDocument();
     // Only the industries whose modules are all built are offered.
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
     await user.click(screen.getByRole('checkbox', { name: /Trading/u }));
     await user.click(screen.getByRole('button', { name: copy_.nav.next }));
     await user.click(

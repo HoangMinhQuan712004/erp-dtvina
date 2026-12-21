@@ -41,6 +41,7 @@ export const companySetup = {
     purchasing: 'Buying',
     stock: 'Stock',
     sales: 'Selling',
+    manufacturing: 'Manufacturing',
   },
   scale: {
     heading: 'How big is your company?',

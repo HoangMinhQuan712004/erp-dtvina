@@ -273,7 +273,11 @@ export function CompanyStep({
           <ul
             className={cn(
               'grid divide-y divide-border sm:grid-cols-2 sm:divide-y-0',
-              choices.modules.length > 3 ? 'lg:grid-cols-4' : 'lg:grid-cols-3',
+              choices.modules.length > 4
+                ? 'lg:grid-cols-5'
+                : choices.modules.length > 3
+                  ? 'lg:grid-cols-4'
+                  : 'lg:grid-cols-3',
             )}
           >
             {choices.modules.map((key) => (

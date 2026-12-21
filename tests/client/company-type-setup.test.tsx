@@ -109,14 +109,17 @@ async function toScale(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('the first setup of the company', () => {
-  it('offers only the industry that is built and asks for one before going on', async () => {
+  it('offers only the industries that are built (Thương mại, Sản xuất) and asks for one before going on', async () => {
     const user = userEvent.setup();
     const { rendered } = renderSetup(blank);
     await rendered;
     expect(
       await screen.findByRole('heading', { name: t.industry.heading }),
     ).toBeVisible();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    expect(
+      screen.getByRole('checkbox', { name: /Manufacturing/u }),
+    ).toBeVisible();
     expect(next()).toBeDisabled();
     await user.click(screen.getByRole('checkbox', { name: /Trading/u }));
     expect(next()).toBeEnabled();

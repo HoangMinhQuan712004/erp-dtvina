@@ -480,6 +480,9 @@ export const MODULES_BUILT: readonly string[] = [
   'purchasing',
   'stock',
   'sales',
+  // The manufacturing core (rounds 0–6: BOM, work orders, materials, job cards, finished goods, period costing) is built
+  // (coordinator 2026-12-21), so step 1 offers "Sản xuất".
+  'manufacturing',
 ];
 
 /** The industries whose every module is built, in the order of {@link INDUSTRIES}. */

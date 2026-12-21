@@ -41,6 +41,7 @@ export const companySetup = {
     purchasing: '采购',
     stock: '库存',
     sales: '销售',
+    manufacturing: '生产',
   },
   scale: {
     heading: '贵公司规模多大？',

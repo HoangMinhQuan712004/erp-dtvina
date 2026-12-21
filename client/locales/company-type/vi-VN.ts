@@ -65,6 +65,7 @@ export const companySetup = {
     purchasing: 'Mua hàng',
     stock: 'Kho',
     sales: 'Bán hàng',
+    manufacturing: 'Sản xuất',
   },
   scale: {
     heading: 'Công ty bạn cỡ nào?',
