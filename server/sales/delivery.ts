@@ -12,7 +12,12 @@ import { readSettings } from '../accounting/settings.js';
 import { docKey, type DocumentTypeDefinition } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
-import { writeDeliveredWithInvoices } from './invoice-progress.js';
+import { writeDeliveredWithInvoices, writeNotesInvoiced } from './invoice-progress.js';
+import {
+  assertReturnable,
+  returnNoteVoucher,
+  writeReturnedOfNotes,
+} from './return-note.js';
 import type { BeforeApprovalHook } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import type { ProcessEngine } from '../process/engine.js';
@@ -32,6 +37,7 @@ import { suggestBatches } from '../stock/traceability.js';
 import { timeNow } from '../stock/voucher-common.js';
 import { voucherLedger } from '../stock/voucher-figures.js';
 import { DELIVERY_NOTE, SALES_ORDER } from './documents.js';
+import { headLocation } from './locations.js';
 import { documentsBelow, linesRule, rightsOf } from './rules.js';
 import {
   assertCustomerUsable,
@@ -146,9 +152,53 @@ export function deliveryRules(deps: SalesDeps): DocumentRules {
   return {
     prepare: (caller) => rightsOf(deps, caller.userId),
     lines: linesRule('delivery', deps),
-    beforeCreate: (_context, values) => {
+    beforeCreate: async ({ tx }, values) => {
       values.postingDate ??= companyToday();
       values.postingTime ??= timeNow();
+      if (!flag(values.isReturn)) {
+        values.isReturn = false;
+        values.returnAgainst = null;
+        values.returnReason = null;
+      }
+      // Bán hàng dot 6: a note made with no place is made from the head office.
+      if (!text(values.businessLocation)) {
+        const head = await headLocation(tx);
+        if (head) values.businessLocation = head;
+      }
+    },
+    // A return takes the number of the note it returns with a suffix: PGH-2026-00137-TH1, -TH2 (dot-4-tra-hang.md 1).
+    fixedNumber: {
+      applies: (values) =>
+        flag(values.isReturn) && Boolean(text(values.returnAgainst)),
+      next: async (tx, values) => {
+        const sourceId = String(values.returnAgainst);
+        // Two returns of one note made together take one after the other.
+        await lockEntries(tx, [docKey(DELIVERY_NOTE, sourceId)]);
+        const source = await headerOf(tx, sourceId);
+        const base = text(source?.number);
+        if (!source || !base)
+          return refuse(
+            'SALES_RETURN_SOURCE',
+            'Choose the delivery note the goods came from.',
+            'returnAgainst',
+          );
+        const made = await tx.query
+          .selectFrom('deliveryNotes')
+          .select(['number'])
+          .where('returnAgainst', '=', sourceId)
+          .where('isReturn', '=', true)
+          .execute<Row>();
+        const last = made.reduce((max, row) => {
+          const found = /-TH(\d+)$/u.exec(text(row.number) ?? '');
+          return found ? Math.max(max, Number(found[1])) : max;
+        }, 0);
+        return `${base}-TH${last + 1}`;
+      },
+    },
+    // What a note is does not change once it is made: a delivery never turns into a return, a return never names another note.
+    beforeUpdate: (_context, { values }) => {
+      delete values.isReturn;
+      delete values.returnAgainst;
       return Promise.resolve();
     },
   };
@@ -163,7 +213,12 @@ export function deliveryApproval(deps: SalesDeps): BeforeApprovalHook {
   return async (caller, { id }) => {
     const tx = deps.connection();
     const record = await headerOf(tx, id);
-    if (!record || flag(record.isReturn)) return;
+    if (!record) return;
+    // A return takes goods back: what it may take is read again under the locks (return-note.ts), nothing of a delivery applies.
+    if (flag(record.isReturn)) {
+      await assertReturnable(tx, record, await itemsOf(tx, id));
+      return;
+    }
     const customerId = String(record.customer);
     assertCustomerUsable(await readCustomer(tx, customerId));
     const items = await itemsOf(tx, id);
@@ -310,6 +365,8 @@ export async function deliveryVoucher(
       'The delivery note does not exist.',
     );
   const items = await itemsOf(tx, id);
+  // A return puts the goods back at the cost they left at (dot-4-tra-hang.md 5.1).
+  if (flag(record.isReturn)) return returnNoteVoucher(tx, record, items);
   let postingDate = text(record.postingDate)?.slice(0, 10) ?? companyToday();
   let postingTime = text(record.postingTime) ?? timeNow();
   // The day of the stock ledger is the day the goods left: now, unless the person set the day and time on purpose.
@@ -422,7 +479,7 @@ export async function writeDelivered(
   for (const orderId of ids) {
     const lines = await tx.query
       .selectFrom('salesOrderItems')
-      .select(['id', 'deliveredQty'])
+      .select(['id', 'deliveredQty', 'returnedQty'])
       .where('documentId', '=', orderId)
       .execute<Row>();
     const rows = await tx.query
@@ -435,22 +492,33 @@ export async function writeDelivered(
       .select([
         'deliveryNoteItems.soDetail as soDetail',
         'deliveryNoteItems.qty as qty',
+        'deliveryNotes.isReturn as isReturn',
       ])
       .where('deliveryNoteItems.againstSalesOrder', '=', orderId)
-      .where('deliveryNotes.isReturn', '=', false)
       .where('deliveryNotes.status', 'in', COUNTED)
       .execute<Row>();
+    // A return holds its quantity negative: what it gives back lowers what the order has delivered, and is kept as "Đã trả"
+    // (status_updater.py: the return counts with its own sign; `returnedQty` of the order line).
     const sums = new Map<string, number>();
+    const back = new Map<string, number>();
     for (const row of rows) {
       const key = text(row.soDetail);
-      if (key) sums.set(key, (sums.get(key) ?? 0) + numberOf(row.qty));
+      if (!key) continue;
+      sums.set(key, (sums.get(key) ?? 0) + numberOf(row.qty));
+      if (flag(row.isReturn))
+        back.set(key, (back.get(key) ?? 0) - numberOf(row.qty));
     }
     for (const line of lines) {
       const next = roundTo(sums.get(String(line.id)) ?? 0, 9);
-      if (Math.abs(next - numberOf(line.deliveredQty)) < 1e-9) continue;
+      const returned = roundTo(back.get(String(line.id)) ?? 0, 9);
+      if (
+        Math.abs(next - numberOf(line.deliveredQty)) < 1e-9 &&
+        Math.abs(returned - numberOf(line.returnedQty)) < 1e-9
+      )
+        continue;
       await tx.query
         .updateTable('salesOrderItems')
-        .set({ deliveredQty: next })
+        .set({ deliveredQty: next, returnedQty: returned })
         .where('id', '=', String(line.id))
         .execute();
     }
@@ -503,6 +571,13 @@ export async function afterDeliveryStep(
       .set({ costOfGoods: roundTo(total, places) })
       .where('id', '=', step.id)
       .execute();
+  }
+  // What came back: "Đã trả" and the share returned of the note it returns, and what is left of it to bill.
+  const against = text(record?.returnAgainst);
+  if (record && flag(record.isReturn) && against) {
+    await lockEntries(tx, [docKey(DELIVERY_NOTE, against)]);
+    await writeReturnedOfNotes(tx, [against]);
+    await writeNotesInvoiced(tx, [against]);
   }
   const orders = ordersOf(items);
   if (!orders.length) return;

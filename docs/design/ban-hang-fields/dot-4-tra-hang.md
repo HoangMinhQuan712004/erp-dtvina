@@ -90,3 +90,26 @@ Phiếu giao 10 cái hàng A (giá vốn 120.000, giá bán 200.000), lập hoá
 
 1. Hoàn tiền cho khách trả hàng: để đợt 5 (phiếu chi hoàn tiền); đã giả định.
 2. Ghi TK giảm trừ theo chế độ kế toán của công ty (TT99: 521; TT133: 511); khi Kế toán tắt, mặc định TT133. Chủ xác nhận.
+
+## 10. Máy chủ đã làm (21/12/2026)
+
+Migration `202612280100_sales_returns`. Phiếu giao trả: `returnReason` (chữ tự do, gợi ý ở máy khách, không dựng danh mục), số `<số phiếu gốc>-TH<n>`, kho nhận lại ở giá vốn dòng gốc, `progressInvoiced = 100`. Hoá đơn trả: `returnKind` (`goods` | `discount`), `einvoiceRef*` lấy từ hoá đơn gốc, `progressReturned`, `returnedQty` trên dòng. Dòng giảm giá không hàng dùng `qty = -1`, `rate = +số tiền` (quy ước trả của ERPNext) thay vì "qty 1, giá âm". Bút toán: TT99 `131 C / 33311 D / 521 D`; TT133 ghi thẳng TK doanh thu của dòng (5111) vì không có 521; trả kèm nhập kho thêm `156 D / 632 C`. Hoàn tiền còn nợ khách = `max(-outstandingAmount, 0)` của hoá đơn trả. Đường đọc cho màn hình: `GET /api/sales/returns/source`, `GET /api/sales/returns`, `GET /api/sales/returns/:type/:id`. Test: `sales-return-{note,invoice,invoice-tt133,routes,migrations}.test.ts`.
+
+## 11. Màn hình: mock với bản dựng (21/12/2026)
+
+Ảnh ghép mock | build ở `/tmp/claude-0/-root-jobs-erp2/97c3db74-e0cf-4220-8f4b-926baf2be250/scratchpad/ghep/` (3 màn x 6 độ rộng x bật/tắt Kế toán; mock `-kt` là bản có Kế toán). Mock chỉ có 4 độ rộng: 1165 so với 1440, 1140 so với 1024.
+
+| Trạng thái | Mock | Bản dựng | Lý do lệch |
+| --- | --- | --- | --- |
+| Phiếu trả, đầu | Khách, Trả theo phiếu, Kho, Giao lúc | Giống: Kho (kho các dòng đưa hàng về, lưu ở đầu phiếu khi mọi dòng cùng kho) | |
+| Phiếu trả, banner | "Khách trả hàng của X. Phiếu gốc đã lập hoá đơn Y nên kèm hoá đơn trả Z." | Giống; phiếu gốc chưa lập hoá đơn thì nói không cần hoá đơn trả | Đọc từ `GET /sales/returns/summary` |
+| Phiếu trả, dòng | "Không cần", số âm | Giống | |
+| Phiếu trả, cột phải | Tiền hàng trả lại, Người | "Tiền hàng trả lại", Bút toán, Khác, Người; Vận chuyển, Giao đến, In chỉ hiện khi có giá trị | |
+| Phiếu gốc đã trả | Chip "Đã trả hàng", banner "Khách trả … ở phiếu trả X ngày …, lý do …. Hàng đã về kho, hoá đơn trả Y trừ … vào nợ của khách", cột hoá đơn "Đã trả n" | Giống; trả một phần thì dòng hiện cả "n đã lập" và "Đã trả n" | |
+| Hoá đơn trả, chip | Hoá đơn trả | Hoá đơn trả | |
+| Hoá đơn trả, đầu | Khách, Ngày, Trả cho hoá đơn (liên kết xanh), Phiếu trả hàng | Giống; không có phiếu trả thì không hiện Phiếu giao | |
+| Hoá đơn trả, cột phải | Tiền hàng, Thuế, "Trừ vào nợ"; nhóm "Hoàn hay trừ" kèm gợi ý | Giống: "Trừ vào nợ" hoặc "Hoàn lại", nhóm "Hoàn hay trừ" (Trừ vào lần thu tới / Đã hoàn / Đã trừ vào nợ hoá đơn gốc); không còn "Còn phải thu" âm | |
+| Hoá đơn trả, banner | "Hoá đơn trả cho X: khách trả … theo phiếu Y. Chưa hoàn tiền nên trừ vào lần thu tới. A còn nợ hoá đơn B …, trừ xong còn …" | Giống; câu nợ chỉ hiện khi khách còn hoá đơn khác chưa thu | Đọc từ `GET /sales/returns/summary` |
+| Hoá đơn trả, bút toán | Nợ trước, Có sau; TT133: Nợ 5111, 33311, Có 131 | Giống (TT99: Nợ 521); sắp Nợ trước Có cho mọi hoá đơn bán | |
+| Màn lập phiếu | Theo màn trả hàng mua | Chọn cách trả (hàng / giảm giá), nhóm "Hoàn tiền hay trừ công nợ", số lượng mặc định 0 | |
+| Điện thoại 390 | Thẻ dòng | Thẻ dòng ("Hoá đơn đủ" còn hiện trên thẻ phiếu trả) | Chưa sửa |

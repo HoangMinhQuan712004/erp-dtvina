@@ -35,7 +35,10 @@ function rowsOf(lines: readonly LedgerLineView[]): {
       else rows.set(key, { side, account, amount });
     }
   }
-  return [...rows].map(([key, row]) => ({ key, ...row }));
+  // Debit lines first, then credit, as an entry is written (Map keeps the order within a side).
+  return [...rows]
+    .map(([key, row]) => ({ key, ...row }))
+    .sort((a, b) => Number(a.side === 'credit') - Number(b.side === 'credit'));
 }
 
 /**
@@ -71,6 +74,13 @@ export function JournalPreview({
     posted ? data.lines.filter((line) => !line.reversal) : data.lines,
   );
   if (posted && !rows.length) return null;
+  // A sales invoice that DEBITS a 511 account is a return or a discount booked straight against revenue: TT133 has no TK 521, its 511
+  // takes "các khoản giảm trừ doanh thu" on the debit side (storage/legal-sources/tt133/tt133full.txt:4156-4159). Under TT99 the same
+  // goes to 521 (tt99/congbao/59646-1-20251573-157499.txt:1263-1272), so the note never shows there.
+  const contra = posted
+    ? rows.find((row) => row.side === 'debit' && /^511/u.test(row.account))
+        ?.account.split(' ')[0]
+    : undefined;
   const issues = 'issues' in data ? data.issues : [];
   const balanced =
     Math.abs(data.totalDebit - data.totalCredit) < 0.5 && !issues.length;
@@ -96,6 +106,11 @@ export function JournalPreview({
             <span className='shrink-0 tabular-nums'>{money(row.amount)}</span>
           </div>
         ))}
+        {contra ? (
+          <p className='text-12 text-muted-foreground'>
+            {t('sales.screens.invoice.journal.noContra', { account: contra })}
+          </p>
+        ) : null}
         {rows.length ? null : (
           <p className='text-12 text-muted-foreground'>
             {t('sales.screens.invoice.journal.none')}

@@ -45,6 +45,7 @@ import {
   fillSalesChain,
   SERVER_HEAD as SALES_SERVER_HEAD,
 } from '../sales/invoice-chain.js';
+import { fillTaxAndLocation } from '../sales/tax-location.js';
 import type { SalesDeps } from '../sales/shared.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import {
@@ -328,6 +329,11 @@ export function invoiceRules(
           lines.items,
         );
         for (const [name, value] of Object.entries(filled))
+          change.values[name] = value;
+        // Bán hàng dot 6: the head office when no location is chosen, the item's tax industry group on a line that has none.
+        for (const [name, value] of Object.entries(
+          await fillTaxAndLocation(context.tx, header, lines.items),
+        ))
           change.values[name] = value;
       }
       const before: Row | undefined = change.before;

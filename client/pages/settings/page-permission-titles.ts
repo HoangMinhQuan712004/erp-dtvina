@@ -113,6 +113,7 @@ export const pagePermissionTitles: PagePermissionTitles = {
   salesOrdersRecord: 'sales.screens.order.title',
   salesDeliveryNotesNew: 'sales.screens.delivery.title',
   salesDeliveryNotesRecord: 'sales.screens.delivery.title',
+  salesReturnsNew: 'sales.returns.newTitle',
   purchaseOrdersNew: 'purchasingScreens.order.title',
   purchaseOrdersRecord: 'purchasingScreens.order.title',
   purchaseReceiptsNew: 'purchasingScreens.receipt.title',

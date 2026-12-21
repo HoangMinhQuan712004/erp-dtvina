@@ -130,7 +130,7 @@ async function writeOrders(
   }
 }
 
-async function writeNotes(
+export async function writeNotesInvoiced(
   tx: DatabaseConnection,
   noteIds: readonly string[],
 ): Promise<void> {
@@ -244,7 +244,7 @@ export async function writeSalesInvoiced(
     ...noteIds.map((id) => docKey(DELIVERY_NOTE, id)),
   ]);
   await writeOrders(tx, orderIds);
-  await writeNotes(tx, noteIds);
+  await writeNotesInvoiced(tx, noteIds);
   await writeDeliveredWithInvoices(tx, orderIds);
   if (engine && orderIds.length)
     await engine.settle(

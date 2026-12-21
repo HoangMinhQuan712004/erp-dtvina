@@ -519,6 +519,19 @@ export function activityLines(
         },
       ];
   }
+  if (activity.action === 'print.render') {
+    // "đã in theo mẫu Báo giá": the template is the row's details; it read "đã làm: In" (owner 2026-12-21).
+    const template = activity.changes?.details?.template;
+    return [
+      {
+        key: 'printed',
+        text:
+          typeof template === 'string' && template
+            ? t('recordPage.activity.printedWith', { template })
+            : t('recordPage.activity.printed'),
+      },
+    ];
+  }
   if (activity.action === 'record.emailSent') {
     // "đã gửi báo giá cho a@x, b@y": the file and the addresses are the row's details (never a field change).
     const details = activity.changes?.details ?? {};

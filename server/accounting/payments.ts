@@ -129,7 +129,7 @@ export async function advanceEntries(
     readonly onlyAllocated?: boolean;
     /** The currency of the debt: an advance in another one does not pay it. */
     readonly currency?: string | null;
-    /** The purchase orders the invoice's rows come from: what was paid ahead against them is offered too. */
+    /** The orders (purchase, or sales for a sales invoice) the invoice's rows come from: what was paid ahead against them is offered too. */
     readonly orders?: readonly string[];
   } = {},
 ): Promise<AdvanceEntry[]> {
@@ -178,12 +178,13 @@ export async function advanceEntries(
     remarks: text(row.remarks),
     unallocatedAmount: numberOf(row.unallocatedAmount),
   }));
-  if (options.orders?.length && spec.kind === 'purchase') {
+  if (options.orders?.length) {
+    const sales = spec.kind === 'sales';
     // `get_advance_payment_entries` with `order_list`: the rows of payments that name these orders, one entry a row.
     const paid = await tx.query
       .selectFrom(PAYMENT_LINE_TABLES.references)
       .select(['id', 'documentId', 'allocatedAmount'])
-      .where('referenceDoctype', '=', 'purchaseOrder')
+      .where('referenceDoctype', '=', sales ? 'salesOrder' : 'purchaseOrder')
       .where('referenceName', 'in', [...options.orders])
       .execute<Row>();
     const owners = paid.length
@@ -194,7 +195,7 @@ export async function advanceEntries(
             'number',
             'postingDate',
             'remarks',
-            'paidToAccountCurrency',
+            sales ? 'paidFromAccountCurrency' : 'paidToAccountCurrency',
           ])
           .where('id', 'in', [
             ...new Set(paid.map((row) => String(row.documentId))),
@@ -203,8 +204,8 @@ export async function advanceEntries(
           .where('postingStatus', '=', 'posted')
           .where('partyType', '=', spec.party)
           .where('party', '=', party)
-          .where('paymentType', '=', 'pay')
-          .where('paidTo', 'in', accounts)
+          .where('paymentType', '=', sales ? 'receive' : 'pay')
+          .where(sales ? 'paidFrom' : 'paidTo', 'in', accounts)
           .orderBy('postingDate')
           .execute<Row>()
       : [];
@@ -214,7 +215,11 @@ export async function advanceEntries(
         .filter(
           (owner) =>
             !options.currency ||
-            text(owner.paidToAccountCurrency) === options.currency,
+            text(
+              sales
+                ? owner.paidFromAccountCurrency
+                : owner.paidToAccountCurrency,
+            ) === options.currency,
         )
         .flatMap((owner) =>
           paid
@@ -669,7 +674,7 @@ export async function takeAdvances(
     .sort((a, b) =>
       String(a.referenceName).localeCompare(String(b.referenceName)),
     );
-  const orders = new Set<string>();
+  const orders = new Map<string, 'salesOrder' | 'purchaseOrder'>();
   if (!wanted.length) return { payments: [], advances, moves };
   // The rate of the reference row: the advance's own where the invoice was booked at it, so no exchange difference comes of it
   // (`advance-rate.ts`); else the invoice's rate, in the currency of its account.
@@ -783,10 +788,10 @@ export async function takeAdvances(
       });
   }
   // The order no longer has that money paid ahead: its figure is read again from the advance ledger just rebuilt.
-  for (const id of orders)
+  for (const [id, type] of orders)
     await tx.query
-      .updateTable('purchaseOrders')
-      .set({ advancePaid: await advancePaidOf(tx, 'purchaseOrder', id) })
+      .updateTable(type === 'salesOrder' ? 'salesOrders' : 'purchaseOrders')
+      .set({ advancePaid: await advancePaidOf(tx, type, id) })
       .where('id', '=', id)
       .execute();
   return { payments: [...differing], advances, moves };
@@ -796,7 +801,7 @@ export async function takeAdvances(
 async function orderOfRow(
   tx: DatabaseConnection,
   rowId: string | null,
-  orders: Set<string>,
+  orders: Map<string, 'salesOrder' | 'purchaseOrder'>,
 ): Promise<string | null> {
   if (!rowId) return null;
   const row = await tx.query
@@ -804,8 +809,9 @@ async function orderOfRow(
     .select(['referenceDoctype', 'referenceName'])
     .where('id', '=', rowId)
     .executeTakeFirst<Row>();
-  if (row?.referenceDoctype !== 'purchaseOrder') return null;
-  orders.add(String(row.referenceName));
+  const type = row?.referenceDoctype;
+  if (!row || (type !== 'purchaseOrder' && type !== 'salesOrder')) return null;
+  orders.set(String(row.referenceName), type);
   return rowId;
 }
 

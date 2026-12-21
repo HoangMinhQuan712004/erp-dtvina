@@ -1,6 +1,7 @@
 import type { UomErrorReason } from '../catalogs/uom-errors.js';
 import type { PurchasingErrorReason } from '../purchasing/errors.js';
 import type { SalesErrorReason } from '../sales/errors.js';
+import type { SalesReceiptReason } from '../sales/receipt-errors.js';
 import type { SalesInvoiceErrorReason } from '../sales/invoice-errors.js';
 import type { DocumentFieldDefinition } from './registry.js';
 
@@ -19,6 +20,7 @@ export type DocumentErrorReason =
   | PurchasingErrorReason
   | SalesErrorReason
   | SalesInvoiceErrorReason
+  | SalesReceiptReason
   | 'PURCHASING_SETUP_INCOMPLETE'
   | 'SALES_SETUP_INCOMPLETE'
   | 'EINVOICE_NUMBER_TAKEN'

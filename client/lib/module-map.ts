@@ -19,7 +19,6 @@ import {
   Wrench,
   ShoppingBasket,
   ShoppingCart,
-  Undo2,
   Warehouse,
 } from 'lucide-react';
 
@@ -211,10 +210,6 @@ function allReports(module: ModuleKey, category?: string): PageRow {
   };
 }
 
-/** A filter of a document list, as the list reads it from its address. */
-const filter = (field: string, op: string, value: unknown): string =>
-  JSON.stringify([{ field, op, value }]);
-
 export const MODULE_MAP: readonly ModuleDefinition[] = [
   {
     key: 'accounting',
@@ -380,13 +375,11 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
       page('salesOrders'),
       page('salesDeliveryNotes'),
       page('salesInvoices'),
-      view(
-        'salesReturns',
-        'salesInvoices',
-        { filter: filter('isReturn', 'eq', true) },
-        Undo2,
-      ),
+      // Dot 4: the returns have their own list (notes and invoices together), not the invoices narrowed.
+      page('salesReturns'),
       page('salesReceipts', 'moduleMap.entries.collections'),
+      // Dot 5: what customers owe, by week and by how late (mock cong-no).
+      page('salesReceivables'),
       page('salesCustomers'),
       page('accountingDunnings'),
       group('items', pages(words('salesItems salesPriceLists'))),
@@ -406,7 +399,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         heading('catalogs'),
         ...pages(
           words(
-            'salesCustomerGroups salesItemGroups salesTerritories salesMarketSegments salesIndustryTypes accountingDunningTypes',
+            'salesCustomerGroups salesItemGroups salesTerritories salesMarketSegments salesIndustryTypes salesTaxIndustryGroups salesBusinessLocations accountingDunningTypes',
           ),
         ),
       ]),

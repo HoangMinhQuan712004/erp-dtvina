@@ -26,6 +26,7 @@ import {
   type Row,
   type Session,
 } from './accounting-fx-world.js';
+import { foreignCurrencyOn } from './foreign-currency-on.js';
 
 /**
  * A foreign currency invoice that takes money paid in advance (TT99, TT133; docs/design/nhap-khau.md 9.1): the part paid in
@@ -54,6 +55,8 @@ function world(
 ): Promise<World> {
   built ??= (async () => {
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    // Foreign currency starts off: the accounts in dollars below need it on.
+    await foreignCurrencyOn(app);
     expect(
       (
         await call(
@@ -443,10 +446,15 @@ test('sales with VAT and two advances: the revenue takes the difference, the tax
     },
   });
   // It comes off the debt at the invoice's rate (56 100 000); the 900 000 between the two is an exchange loss.
+  // Under TT99 the revenue of returned goods is debited to 521, not 511: TK 521 "Các khoản giảm trừ doanh thu" covers "hàng bán bị
+  // trả lại" (storage/legal-sources/tt99/congbao/59646-1-20251573-157499.txt:1166-1168), its debit side takes "Doanh thu của hàng bán
+  // bị trả lại … tính trừ vào khoản phải thu khách hàng" (:1237-1239) and the entry is Nợ 521, Nợ 33311, Có 111/112/131 (:1269-1272;
+  // the same in 59637-1-20251567-156899.txt:928-931). TT133 has no 521: its 511 takes the deductions on the debit side
+  // (storage/legal-sources/tt133/tt133full.txt:4158-4159), so the same return there goes to 5111 (sales-return-invoice-tt133.test.ts).
   expect(await ledger(app, w, returned)).toEqual({
     '131U': [0, 56_100_000],
     '33311': [5_100_000, 0],
-    '511': [50_100_000, 0],
+    '521': [50_100_000, 0],
     '635': [900_000, 0],
   });
 });

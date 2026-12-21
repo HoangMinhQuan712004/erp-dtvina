@@ -33,6 +33,18 @@ export interface DocumentRules {
     values: Readonly<Record<string, unknown>>,
   ) => Promise<Readonly<Record<string, unknown>>>;
   /**
+   * A number the rules give a new document in place of the series' (the delivery note that returns goods is `<number of the note it
+   * returns>-TH<n>`, dot 4 of Bán hàng). `applies` is read with the values sent, before the transaction; `next` inside it, where it may
+   * lock what it counts. The number must still be free, else the write is refused `NUMBER_TAKEN`. A number typed by hand wins.
+   */
+  readonly fixedNumber?: {
+    readonly applies: (values: Readonly<Record<string, unknown>>) => boolean;
+    readonly next: (
+      tx: DatabaseConnection,
+      values: Readonly<Record<string, unknown>>,
+    ) => Promise<string>;
+  };
+  /**
    * The values a `choice` field of the head offers now, by field name, when the company's settings narrow them (the forms of its
    * accounting circular): the type's description lists only these. The rules still check what is written.
    */

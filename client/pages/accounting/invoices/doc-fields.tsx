@@ -161,6 +161,8 @@ export interface FieldKit {
       readonly clamp?: 1 | 2 | 3;
       /** A text box one line high (it grows with what is typed), like the inputs beside it. */
       readonly oneLine?: boolean;
+      /** The closed box's own text for a link, when the catalog's full name would be cut ("Chọn địa điểm" for "địa điểm kinh doanh"). */
+      readonly emptyText?: string;
     },
   ) => ReactNode;
   /** A yes/no head field as a switch in a cell. */
@@ -431,6 +433,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           id={id}
           label={label}
           noun={noun(target)}
+          emptyText={options2.emptyText}
           source={source}
           noCreate={noCreate}
           value={value || null}
@@ -572,6 +575,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     named?: string,
     clamp?: 1 | 2 | 3,
     oneLine?: boolean,
+    emptyText?: string,
   ): ReactNode => {
     const field = byName.get(name);
     if (!field) return null;
@@ -599,6 +603,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       describedBy: problems[name] ? `${id}-error` : undefined,
       ...(clamp ? { clamp } : {}),
       ...(oneLine ? { compact: true } : {}),
+      ...(emptyText ? { emptyText } : {}),
     });
   };
 
@@ -633,7 +638,14 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           trailing={extra.trailing}
           error={problems[name] ?? extra.error}
         >
-          {headControl(name, id, extra.label, extra.clamp, extra.oneLine)}
+          {headControl(
+            name,
+            id,
+            extra.label,
+            extra.clamp,
+            extra.oneLine,
+            extra.emptyText,
+          )}
         </DocField>
       );
     },

@@ -44,6 +44,12 @@ import {
   salesInvoiceComposer,
   salesStockHooks,
 } from '../sales/invoice-stock.js';
+import { journalReferencesToken } from '../accounting/journal-references.js';
+import {
+  SALES_ORDER_TYPE,
+  salesOrderReference,
+  writeSalesAdvancePaid,
+} from '../sales/advance.js';
 import { appText } from './audit.js';
 
 /**
@@ -142,6 +148,21 @@ export default class SalesProvider extends ServiceProvider<Application> {
       // Every step of an order: the credit limit needs `plan.bypassCredit`, which only the posting path reads before the transaction.
       posting.useStepHandler(SALES_ORDER, (tx, step, plan) =>
         orderStep(tx, engine(), step, plan),
+      ),
+    );
+    // Money paid ahead against an order (dot 5): a receipt may name the order, and its `advancePaid` follows the receipts.
+    if (container.has(journalReferencesToken))
+      this.releases.push(
+        container
+          .resolve(journalReferencesToken)
+          .register(SALES_ORDER_TYPE, salesOrderReference),
+      );
+    this.releases.push(
+      posting.usePostListener((tx, voucher) =>
+        writeSalesAdvancePaid(tx, voucher),
+      ),
+      posting.useCancelListener((tx, voucher) =>
+        writeSalesAdvancePaid(tx, voucher),
       ),
     );
     // The boxes of the electronic invoice a person types on a sales invoice (dot 0): the template code, series and number have a form.

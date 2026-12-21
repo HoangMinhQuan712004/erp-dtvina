@@ -22,6 +22,7 @@ import {
   type SalesRights,
 } from './build.js';
 import { QUOTATION } from './documents.js';
+import { buildReturnNote } from './return-note.js';
 import { quotationsOfOrder, writeOrdered } from './ordered.js';
 import {
   assertCustomerUsable,
@@ -156,15 +157,11 @@ export function linesRule(
       overrideRate: false,
       creditController: false,
     };
-    const built = await buildSalesDocument(
-      tx,
-      deps,
-      kind,
-      header,
-      items,
-      taxes,
-      rights,
-    );
+    // A delivery note that takes goods back is worked out from the note it returns (dot 4, return-note.ts).
+    const returning = kind === 'delivery' && flag(header.isReturn);
+    const built = returning
+      ? await buildReturnNote(tx, deps, header, items, taxes, rights, id ?? null)
+      : await buildSalesDocument(tx, deps, kind, header, items, taxes, rights);
     if (kind === 'order') {
       await assertPoFree(
         tx,
@@ -181,6 +178,13 @@ export function linesRule(
       }
     }
     if (kind === 'delivery') {
+      // ERPNext: a return is "billed" at once (delivery_note.py `validate`: `per_billed = 100` for a return), so no list waits for its invoice.
+      if (returning) {
+        values.progressInvoiced = 100;
+        // The head names the warehouse the goods go back to (return-note.ts worked it out from the rows).
+        if (text(built.header.setWarehouse))
+          values.setWarehouse = built.header.setWarehouse;
+      }
       for (const name of DELIVERY_HEAD)
         if (name in built.header) values[name] = built.header[name];
       // The order the goods belong to, for the credit limit and the lists: the first one the lines name.
@@ -452,6 +456,18 @@ export async function documentsBelow(
         ? 'deliveryNote'
         : null;
   if (!column) return below;
+  // The returns that stand on a note (dot 4): a note with an approved or drafted return is not cancelled before it.
+  if (type === 'deliveryNote') {
+    const returns = await tx.query
+      .selectFrom('deliveryNotes')
+      .select(['id', 'number', 'status'])
+      .where('returnAgainst', '=', id)
+      .where('isReturn', '=', true)
+      .execute<Row>();
+    for (const row of returns)
+      if (String(row.status) !== 'cancelled')
+        below.push(text(row.number) ?? String(row.id));
+  }
   const invoices = await tx.query
     .selectFrom('salesInvoiceItems')
     .innerJoin(

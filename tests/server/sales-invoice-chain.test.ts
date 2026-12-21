@@ -245,14 +245,17 @@ test('"an order is required" and "a delivery note is required" are asked of ever
   const taxes = [{ accountHead: vat.id, rate: 8 }];
   expect(await reason(check({ taxMode: 'plain' }, lines, taxes))).toBe('SALES_TAX_NOT_ALLOWED');
   expect(await reason(check({ taxMode: 'vat' }, lines, taxes))).toBeNull();
-  expect(await reason(check({ taxMode: 'plain' }, lines, []))).toBeNull();
+  // Bán hàng dot 6: a plain invoice needs a tax industry group on every line.
+  expect(await reason(check({ taxMode: 'plain' }, lines, []))).toBe('SALES_TAX_GROUP_REQUIRED');
+  const grouped = lines.map((line) => ({ ...line, taxIndustryGroup: 'tax-industry-g1' }));
+  expect(await reason(check({ taxMode: 'plain' }, grouped, []))).toBeNull();
   // A tax that is not VAT stays.
   const other = (await knex('accounts')
     .where({ account_number: '3332' })
     .first('id')) as { id: string } | undefined;
   if (other)
     expect(
-      await reason(check({ taxMode: 'plain' }, lines, [{ accountHead: other.id, rate: 5 }])),
+      await reason(check({ taxMode: 'plain' }, grouped, [{ accountHead: other.id, rate: 5 }])),
     ).toBeNull();
 });
 

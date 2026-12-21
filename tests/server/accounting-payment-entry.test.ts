@@ -794,7 +794,7 @@ test('cancelling a payment reverses both ledgers and reopens the invoice', async
   expect((await row(app, 'paymentEntries', id)).postingStatus).toBe('reversed');
 });
 
-test('the order references are not available yet, and an unknown payment type is refused', async ({
+test('a sales order reference is looked up (Bán hàng đợt 5), and an unknown payment type is refused', async ({
   app,
   testApp,
 }) => {
@@ -804,7 +804,7 @@ test('the order references are not available yet, and an unknown payment type is
     amount: 10_000,
     refs: [{ referenceDoctype: 'salesOrder', referenceName: 'x', allocatedAmount: 10_000 }],
   });
-  expect(reasonOf(order)).toBe('ACCOUNTING_PE_REFERENCE_UNAVAILABLE');
+  expect(reasonOf(order)).toBe('ACCOUNTING_PE_REFERENCE_NOT_FOUND');
   const wrong = await savePayment(w, {
     paymentType: 'receive',
     amount: 10_000,

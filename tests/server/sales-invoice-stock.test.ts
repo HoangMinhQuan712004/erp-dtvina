@@ -7,12 +7,10 @@ import {
   beforeSalesInvoiceCancel,
   ensureStockPosted,
   salesCostLines,
-  salesInvoiceComposer,
   salesStockHooks,
   writeInvoiceCost,
   type SalesStockDeps,
 } from '../../server/sales/invoice-stock.js';
-import { useStockGlComposer } from '../../server/stock/gl.js';
 import { stockLedgerServiceToken } from '../../server/stock/ledger.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { connectionOf, rowOf } from './accounting-fx-world.js';
@@ -147,7 +145,6 @@ test('under periodic inventory the stock moves and no cost is entered in the per
   testApp,
 }) => {
   const w = await worldOf(app, testApp);
-  const connection = connectionOf(app);
   const customer = await customerOf(w);
   const item = await stocked(app, w, 10);
   await periodic(app, true);
@@ -178,11 +175,20 @@ test('an invoice that does not take goods out, and a return, write no stock rows
   await ensureStockPosted(stockDeps(app), connection, invoice, null);
   expect(await stockRows(app, invoice)).toEqual([]);
   const knex = await connection.client<Knex>();
+  // A return that does not take the goods back writes no stock row either: the goods come back on a return delivery note.
+  await knex('sales_invoices')
+    .where({ id: invoice })
+    .update({ update_stock: false, is_return: true });
+  await ensureStockPosted(stockDeps(app), connection, invoice, null);
+  expect(await stockRows(app, invoice)).toEqual([]);
+  // Bán hàng dot 4 (dot-4-tra-hang.md 2.2): a return that DOES take the goods back (`updateStock`) puts them into the warehouse, as
+  // ERPNext's sales invoice with update_stock does for a return (positive quantity, at the cost of the row it returns). This row
+  // names no source row, so it comes back at no cost; the cost of a real source row is held in sales-return-invoice.test.ts.
   await knex('sales_invoices')
     .where({ id: invoice })
     .update({ update_stock: true, is_return: true });
   await ensureStockPosted(stockDeps(app), connection, invoice, null);
-  expect(await stockRows(app, invoice)).toEqual([]);
+  expect(await stockRows(app, invoice)).toEqual(['1 x 0']);
 });
 
 test('an invoice with a return standing on it is not cancelled before the return', async ({

@@ -85,4 +85,17 @@ describe('the values of a change in the trail', () => {
     );
     expect(taxId?.text).toContain('3600123456');
   });
+
+  it('reads a print as "đã in theo mẫu …", not "đã làm: In"', () => {
+    const [line] = activityLines(
+      {
+        action: 'print.render',
+        actor: { type: 'user', name: 'Lan' },
+        changes: { details: { template: 'Báo giá' } },
+      } as unknown as RecordActivity,
+      translate,
+      (name) => name,
+    );
+    expect(line?.text).toBe('đã in theo mẫu Báo giá');
+  });
 });

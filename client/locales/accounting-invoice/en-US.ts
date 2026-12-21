@@ -65,7 +65,7 @@ export const messages = {
       unpaid: 'Not collected',
       partlyPaid: 'Partly collected',
       paid: 'Collected',
-      return: 'Return',
+      return: 'Return invoice',
       creditNoteIssued: 'Credit note issued',
       debitNoteIssued: 'Debit note issued',
     },

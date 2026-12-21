@@ -12,6 +12,7 @@ import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as stockCore from './stock-core/zh-CN.js';
 import * as stockK57a from './stock-k57a/zh-CN.js';
+import * as salesTaxGroups from './sales-tax-groups/zh-CN.js';
 import * as stockK57b from './stock-k57b/zh-CN.js';
 import * as stockK57c from './stock-k57c/zh-CN.js';
 import { features } from './features/zh-CN.js';
@@ -24,6 +25,7 @@ import { stockUi } from './stock-ui/zh-CN.js';
 import { stockVouchers } from './stock-vouchers/zh-CN.js';
 import { stockReports } from './stock-reports/zh-CN.js';
 import { purchasingPay } from './purchasing-pay/zh-CN.js';
+import { salesCollect } from './sales/collect-zh-CN.js';
 import { purchasingLanded } from './purchasing-landed/zh-CN.js';
 import { purchasingReports } from './purchasing-reports/zh-CN.js';
 import { purchasingReturns } from './purchasing-returns/zh-CN.js';
@@ -289,6 +291,7 @@ const zhCN: AppResource = {
   stockVouchers,
   stockReports,
   purchasingPay,
+  salesCollect,
   purchasingLanded,
   common: { loading: '加载中…' },
   purchasingReports,
@@ -1088,6 +1091,7 @@ const zhCN: AppResource = {
   catalogs: {
     ...stockCore.unitCatalogs,
     ...stockK57a.catalogs,
+    ...salesTaxGroups.catalogs,
     ...stockK57b.catalogs,
     ...stockK57c.catalogs,
     ...catalogWords,
@@ -1123,6 +1127,7 @@ const zhCN: AppResource = {
     groups: {
       salesGoods: '商品与价格',
       salesCustomers: '客户',
+      ...salesTaxGroups.groups,
       stockGoods: '商品',
       stockSetup: '设置',
       accountingChart: '科目表',
@@ -1341,6 +1346,7 @@ const zhCN: AppResource = {
     },
     common: {
       ...stockK57a.common,
+      ...salesTaxGroups.common,
       ...stockK57b.common,
       ...stockK57c.common,
       pickDate: '选择日期',
@@ -1664,6 +1670,7 @@ const zhCN: AppResource = {
     },
     types: {
       ...stockK57a.types,
+      ...salesTaxGroups.types,
       ...stockK57b.types,
       ...stockK57c.types,
       accountingPeriod: accountingPeriod.catalogType,
@@ -1703,6 +1710,7 @@ const zhCN: AppResource = {
     },
     fields: {
       ...stockK57a.fields,
+      ...salesTaxGroups.fields,
       ...stockK57b.fields,
       ...stockK57c.fields,
       ...purchasingDocuments.catalogFields,
@@ -1858,6 +1866,7 @@ const zhCN: AppResource = {
     },
     lines: {
       ...stockK57a.lines,
+      ...salesTaxGroups.lines,
       ...stockK57c.lines,
       uoms: '单位换算',
       ...purchasingDocuments.catalogLines,
@@ -1880,6 +1889,7 @@ const zhCN: AppResource = {
     },
     options: {
       ...stockK57a.options,
+      ...salesTaxGroups.options,
       ...stockK57b.options,
       ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
@@ -2265,6 +2275,7 @@ const zhCN: AppResource = {
       ...accountingControls.errors,
       ...stockCore.errors,
       ...stockK57a.errors,
+      ...salesTaxGroups.errors,
       ...stockK57b.errors,
       ...stockK57c.errors,
       ...purchasing.errors,
@@ -6370,6 +6381,8 @@ const zhCN: AppResource = {
       moved: '将状态从 {{from}} 改为 {{to}}',
       ownerChanged: '将负责人从 {{from}} 改为 {{to}}',
       emailSent: '已将{{what}}发送给 {{to}}',
+      printed: '已打印',
+      printedWith: '已按模板 {{template}} 打印',
       emailWhat: { quotation: '报价单', requestForQuotation: '询价单' },
       invoiceHold: '暂缓支付该发票',
       invoiceHoldUntil: '暂缓支付该发票至 {{date}}',

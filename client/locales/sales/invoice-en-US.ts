@@ -5,6 +5,8 @@ export const invoice = {
       fields: {
         updateStock: 'Take stock out',
         setWarehouse: 'Warehouse',
+        businessLocation: 'Business location',
+        taxIndustryGroup: 'Tax industry group',
         salesOrder: 'Sales order',
         deliveryNote: 'Delivery note',
         updateOrderInvoiced: 'Deduct from order',
@@ -17,10 +19,40 @@ export const invoice = {
         incomingRate: 'Cost rate',
         deliveredQty: 'Delivered',
         expenseAccount: 'Cost of goods account',
+        returnKind: 'Kind of return',
+        einvoiceRefNumber: 'Adjusted invoice number',
+        einvoiceRefSeries: 'Adjusted invoice series',
+        einvoiceRefDate: 'Adjusted invoice date',
+        progressReturned: 'Returned (%)',
+        returnedQty: 'Returned',
+      },
+      options: {
+        returnKind: { goods: 'Goods returned', discount: 'Price reduction' },
       },
     },
   },
   errors: {
+    SALES_RETURN_QTY_EXCEEDS:
+      '{{item}}: only {{remaining}} can still be returned ({{delivered}} sold or delivered).',
+    SALES_RETURN_RATE_EXCEEDS:
+      '{{item}}: the price of a return cannot be higher than the selling price {{rate}}.',
+    SALES_RETURN_NEEDS_WAREHOUSE:
+      '{{item}}: choose the warehouse that takes the goods back.',
+    SALES_RETURN_AGAINST_CANCELLED:
+      'Document {{number}} is cancelled: nothing can be returned against it.',
+    SALES_RETURN_NEGATIVE_ONLY:
+      '{{item}}: the quantity of a return is negative.',
+    SALES_RETURN_SOURCE:
+      'Document {{number}} is not confirmed, is cancelled or is a return itself: nothing can be returned against it.',
+    SALES_RETURN_REASON: 'Enter the reason for the return.',
+    SALES_RETURN_DATE:
+      'The return cannot be dated before the document it returns.',
+    SALES_RETURN_SERIALS:
+      '{{item}}: name {{qty}} serial numbers among the ones delivered.',
+    SALES_RETURN_DISCOUNT_EXCEEDS:
+      '{{item}}: the reduction cannot be more than what the row is still worth ({{remaining}}).',
+    SALES_RETURN_STOCK_OFF:
+      'The original invoice did not take stock out: return the goods with a return delivery note.',
     SALES_DELIVERY_REQUIRED:
       'A delivery note is required for {{item}}: bill from a delivery note, or take the stock out with the invoice.',
     SALES_UPDATE_STOCK_WITH_DN:
@@ -80,6 +112,9 @@ export const invoice = {
         notePlaceholder: 'Typed for the customer',
         taxMode: 'Tax method',
         taxModeHint: 'Set by the company, cannot be changed',
+        businessLocation: 'Place of sale',
+        businessLocationHint: 'Empty takes the head office',
+        businessLocationEmpty: 'Choose a place',
         takesStock: 'Also issue stock',
         warehouse: 'Warehouse',
       },
@@ -104,14 +139,18 @@ export const invoice = {
         debit: 'Dr',
         credit: 'Cr',
         none: 'No item line yet to make an entry from.',
-        unbalanced: 'The entry is not balanced yet: Dr {{debit}}, Cr {{credit}}.',
+        noContra:
+          'TT133 has no account 521, so the reduction is booked straight to {{account}}.',
+        unbalanced:
+          'The entry is not balanced yet: Dr {{debit}}, Cr {{credit}}.',
       },
       paymentNotice: {
         paid: 'Paid in full on {{day}}.',
         early: '{{days}} days before the due day.',
         late: '{{days}} days after the due day.',
         overdueHead: '{{days}} days past due.',
-        overdueBody: '{{customer}} has {{count}} invoices past due, {{total}} in all.',
+        overdueBody:
+          '{{customer}} has {{count}} invoices past due, {{total}} in all.',
       },
       groups: { payment: 'Payment' },
       taxModePlain: 'No VAT split',

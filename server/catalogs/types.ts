@@ -583,6 +583,51 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     undefined,
     treeOf('territory'),
   ),
+  // Bán hàng đợt 6 (docs/design/ban-hang-fields/dot-6-nganh-thue-dia-diem.md). The four groups of Điều 12 khoản 2 Luật GTGT and the rate of
+  // each by the day it applies from (the table `rates`, `server/sales/tax-industry.ts`). Not an ERPNext doctype: the law is Vietnamese.
+  // The code is `G1`..`G4` for the four of the law (the seed), `G{#####}` for one a person adds.
+  catalog(
+    'taxIndustryGroup',
+    'taxIndustryGroups',
+    'sales',
+    'G',
+    { description: field('description', { type: 'text', maxLength: 5000 }) },
+    [
+      {
+        key: 'rates',
+        collection: 'taxIndustryRates',
+        title: 'catalogs.lines.taxRates',
+        fields: {
+          kind: choice('taxKind', ['vat', 'pit'], { default: 'vat' }),
+          rate: field('taxIndustryRate', {
+            type: 'decimal',
+            digits: [7, 4],
+            min: 0,
+            max: 100,
+            required: true,
+          }),
+          effectiveFrom: field('effectiveFrom', {
+            type: 'date',
+            required: true,
+          }),
+        },
+      },
+    ],
+  ),
+  // The places a sale is made from (`salesInvoices.businessLocation`). One is the head office; `tcEinvoiceCode` is the code of the place
+  // on the e-invoice, which no article of NĐ254/2026 gives a form to, so it is free text (docs/design/ban-hang-fields/dot-6, 1.3).
+  catalog('businessLocation', 'businessLocations', 'sales', 'DD', {
+    address: field('address', { type: 'text', maxLength: 1000 }),
+    province: link('territory', { key: 'province' }),
+    isHead: field('isHead', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
+    tcEinvoiceCode: field('tcEinvoiceCode', { type: 'string', maxLength: 20 }),
+    openedOn: field('openedOn', { type: 'date' }),
+    closedOn: field('closedOn', { type: 'date' }),
+  }),
   // K57c (quality_inspection_parameter_group.json, quality_inspection_parameter.json, quality_inspection_template.json): the parameters
   // an inspection reads and the template that lists them for an item. Each is named by its own name (`autoname: field:…`). Closed with
   // the `qualityInspection` switch. The item names a template, so they come before the item.
@@ -667,6 +712,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     'MH',
     {
       itemGroup: link('itemGroup', { required: true }),
+      // Bán hàng đợt 6: the group a sale of this item is taxed by on an invoice that does not split tax; the invoice line may change it.
+      taxIndustryGroup: link('taxIndustryGroup', { key: 'taxIndustryGroup' }),
       uom: link('uom', { required: true }),
       itemType: choice('itemType', ['goods', 'service'], { default: 'goods' }),
       // MH0a (item.json `purchase_uom`): the unit a purchase is written in; empty is the stock unit.

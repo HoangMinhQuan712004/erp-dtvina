@@ -675,6 +675,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'territory',
       'marketSegment',
       'industryType',
+      'taxIndustryGroup',
+      'businessLocation',
       'quotation',
       'salesOrder',
       'deliveryNote',

@@ -28,6 +28,7 @@ import { DocumentError } from '../documents/values.js';
 import { SALES_INVOICE } from './documents.js';
 import { refuseInvoice } from './invoice-errors.js';
 import { writeSalesInvoiced } from './invoice-progress.js';
+import { writeReturnedOfInvoices } from './return-invoice.js';
 import { readItems, type Row, type SalesDeps } from './shared.js';
 
 /**
@@ -147,8 +148,8 @@ export function salesInvoiceComposer(): StockGlComposer {
 /**
  * The stock rows an invoice asks of the ledger: every line of an item kept in stock issues its stock quantity from its warehouse, as a
  * delivery note does. An item kept by batch that names none takes the lots that expire first; one kept by serial number names its
- * serials. A service line is no stock row. A return takes the goods back at the cost they left at: that is dot 4's, so a return writes
- * no row here.
+ * serials. A service line is no stock row. A return that takes the goods back puts them into the warehouse at the cost they left at
+ * (`returnInvoiceVoucher`).
  */
 export async function salesInvoiceVoucher(
   tx: DatabaseConnection,
@@ -168,8 +169,8 @@ export async function salesInvoiceVoucher(
     expired: 'block' as const,
     serialLineTable: 'salesInvoiceItems',
   };
-  if (!flag(head.updateStock) || flag(head.isReturn))
-    return { ...base, entries: [] };
+  if (!flag(head.updateStock)) return { ...base, entries: [] };
+  if (flag(head.isReturn)) return returnInvoiceVoucher(tx, head, items, base);
   const goods = await readItems(
     tx,
     items.map((row) => String(row.itemCode)),
@@ -225,6 +226,68 @@ export async function salesInvoiceVoucher(
     });
   }
   return { ...base, entries };
+}
+
+/**
+ * The stock rows of a return invoice that takes the goods back (dot-4-tra-hang.md 2.2 `updateStock`): every row of an item kept in stock
+ * goes back into its warehouse at the cost the row it returns took it out at (`incomingRate` of that row, written by `writeInvoiceCost`).
+ */
+async function returnInvoiceVoucher(
+  tx: DatabaseConnection,
+  head: Row,
+  items: readonly Row[],
+  base: Omit<StockVoucher, 'entries' | 'expired'>,
+): Promise<StockVoucher> {
+  const goods = await readItems(
+    tx,
+    items.map((row) => String(row.itemCode)),
+  );
+  const sources = items.flatMap((row) => text(row.salesInvoiceItem) ?? []);
+  const from = new Map(
+    sources.length
+      ? (
+          await tx.query
+            .selectFrom('salesInvoiceItems')
+            .select(['id', 'incomingRate'])
+            .where('id', 'in', sources)
+            .execute<Row>()
+        ).map((row) => [String(row.id), row])
+      : [],
+  );
+  const entries: StockEntryDraft[] = [];
+  let free = false;
+  for (const row of items) {
+    if (!goods.get(String(row.itemCode))?.isStockItem || flag(row.isFixedAsset))
+      continue;
+    const qty = roundTo(
+      Math.abs(
+        numberOf(row.stockQty) ||
+          numberOf(row.qty) * (numberOf(row.conversionFactor) || 1),
+      ),
+      9,
+    );
+    if (!(qty > 0) || !text(row.warehouse)) continue;
+    const rate = numberOf(from.get(text(row.salesInvoiceItem) ?? '')?.incomingRate);
+    if (!(rate > 0)) free = true;
+    entries.push({
+      itemCode: String(row.itemCode),
+      warehouse: String(row.warehouse),
+      actualQty: qty,
+      incomingRate: rate,
+      voucherDetailNo: String(row.id),
+      returnAgainstDetailNo: text(row.salesInvoiceItem),
+      project: text(row.project) ?? text(head.project),
+      batchNo: text(row.batchNo),
+      serialNos: parseSerials(row.serialNo),
+    });
+  }
+  // The goods come back: a batch past its expiry date is taken back all the same.
+  return {
+    ...base,
+    expired: 'allow',
+    entries,
+    ...(free ? { allowZeroRate: true } : {}),
+  };
 }
 
 async function batchItems(
@@ -377,13 +440,11 @@ export interface SalesStockHooks {
   ): Promise<void>;
 }
 
+/** An invoice that moves the stock: takes the goods out, or (a return) back in. */
 const takesGoods = (
   record: Readonly<Record<string, unknown>>,
   spec: { readonly type: string },
-): boolean =>
-  spec.type === SALES_INVOICE &&
-  flag(record.updateStock) &&
-  !flag(record.isReturn);
+): boolean => spec.type === SALES_INVOICE && flag(record.updateStock);
 
 export function salesStockHooks(
   deps: SalesStockDeps,
@@ -409,6 +470,12 @@ export function salesStockHooks(
       await writeSalesInvoiced(tx, String(invoice.id), engine(), {
         number: text(invoice.number),
       });
+      // A return: "Đã trả" of the invoice it returns (dot 4).
+      const against = text(invoice.returnAgainst);
+      if (flag(invoice.isReturn) && against)
+        await writeReturnedOfInvoices(tx, against, {
+          include: String(invoice.id),
+        });
     },
     afterCancel: async (tx, invoice, spec, step) => {
       if (spec.type !== SALES_INVOICE) return;
@@ -423,6 +490,9 @@ export function salesStockHooks(
       await writeSalesInvoiced(tx, id, engine(), {
         number: text(invoice.number),
       });
+      const against = text(invoice.returnAgainst);
+      if (flag(invoice.isReturn) && against)
+        await writeReturnedOfInvoices(tx, against, { exclude: id });
     },
   };
 }

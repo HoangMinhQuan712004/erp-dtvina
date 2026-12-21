@@ -54,6 +54,7 @@ import { openJournalLines } from './journal-advances.js';
 import { advanceEntries, unallocatedOf } from './payments.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import {
+  accountNumbered,
   dateText,
   flag,
   outputVatAccount,
@@ -620,6 +621,12 @@ export async function checkInvoice(
   const storedDeferred = await readStoredDeferredRows(tx, deferredSide, ctx.id);
   const itemAccounts = new Set<string>();
   const accountNames = new Set<string>();
+  // Bán hàng dot 4 (dot-4-tra-hang.md 5.2): under Circular 99 what a return or a reduction of price takes off the revenue is TK 521 "Các
+  // khoản giảm trừ doanh thu" (TT99 TK 521 b, 59646-1-20251573-157499.txt:1265-1270); Circular 133 has no 521 and takes it off 511.
+  const deductionAccount =
+    spec.kind === 'sales' && isReturn && company.framework === 'tt99'
+      ? await salesDeductionAccount(tx)
+      : null;
   for (const [index, sent] of sentItems.entries()) {
     const row: Row = { ...sent };
     const itemId = text(row.itemCode);
@@ -698,6 +705,7 @@ export async function checkInvoice(
         `Row ${index + 1}: the ${spec.kind === 'sales' ? 'income' : 'expense'} account is required.`,
         cell('items', index, spec.itemAccountField),
       );
+    if (deductionAccount && !flag(row.isFixedAsset)) accountId = deductionAccount;
     const account = await memo.account(accountId);
     if (!account || account.isGroup || !account.active)
       refuse(
@@ -989,7 +997,12 @@ export async function checkInvoice(
         currency: text(header.partyAccountCurrency),
         orders: [
           ...new Set(
-            sentItems.flatMap((item) => text(item.purchaseOrder) ?? []),
+            sentItems.flatMap(
+              (item) =>
+                text(
+                  spec.kind === 'sales' ? item.salesOrder : item.purchaseOrder,
+                ) ?? [],
+            ),
           ),
         ],
       },
@@ -1066,7 +1079,11 @@ export async function checkInvoice(
                 .select(['allocatedAmount'])
                 .where('id', '=', orderRow)
                 .where('documentId', '=', name)
-                .where('referenceDoctype', '=', 'purchaseOrder')
+                .where(
+                  'referenceDoctype',
+                  '=',
+                  spec.kind === 'sales' ? 'salesOrder' : 'purchaseOrder',
+                )
                 .executeTakeFirst<Row>()
             )?.allocatedAmount,
           )
@@ -1599,7 +1616,12 @@ async function checkReturn(
     .orderBy('sort')
     .execute<Row>();
   const returned = new Map<string, number>();
+  // Bán hàng dot 4: a return of kind `discount` lowers the price and brings no goods back, so it counts no quantity and is held to what
+  // the row is worth instead (`checkSalesReturn`, sales/invoice-chain.ts).
+  const discountOnly =
+    spec.kind === 'sales' && text(header.returnKind) === 'discount';
   for (const earlier of await approvedReturns(tx, spec, againstId, ctx.id)) {
+    if (text(earlier.returnKind) === 'discount') continue;
     const rows = await tx.query
       .selectFrom(spec.lineTables.items)
       .select(['itemCode', spec.sourceItemField, 'qty'])
@@ -1628,6 +1650,7 @@ async function checkReturn(
       );
     source = String(match.id);
     row[spec.sourceItemField] = source;
+    if (discountOnly) continue;
     const total = (now.get(source) ?? 0) + numberOf(row.qty);
     now.set(source, total);
     const sold = numberOf(match.qty);
@@ -1858,3 +1881,9 @@ function scheduleRowOf(row: CalculatedScheduleRow): Row {
 }
 
 export { INVOICE_LINE_KEYS };
+
+/** TK 521 of the chart, when it is a ledger account in use (a company that deleted or disabled it books to the row's income account). */
+async function salesDeductionAccount(tx: DatabaseConnection): Promise<string | null> {
+  const found = await accountNumbered(tx, '521');
+  return found && !found.isGroup && found.active ? found.id : null;
+}

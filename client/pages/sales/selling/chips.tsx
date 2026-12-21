@@ -24,6 +24,7 @@ const TONED: Partial<
   toBill: 'amber',
   partlyBilled: 'cyan',
   return: 'rose',
+  goodsReturned: 'slate',
   open: 'violet',
   partlyOrdered: 'cyan',
   ordered: 'green',

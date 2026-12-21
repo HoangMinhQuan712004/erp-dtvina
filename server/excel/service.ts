@@ -23,6 +23,10 @@ import {
   type PayablesExportRequest,
 } from '../purchasing/payables-export.js';
 import {
+  receivablesTitle,
+  type ReceivablesExportRequest,
+} from '../sales/receivables-export.js';
+import {
   purchaseReportTitle,
   type PurchaseReportExportRequest,
 } from '../purchasing/buying-reports-export.js';
@@ -138,6 +142,8 @@ export interface AssetExportRequest {
 }
 /** The `typeKey` of the payables of Mua hàng (`server/purchasing/payables-export.ts`). */
 export const PAYABLES_EXPORT = '@payables';
+/** The `typeKey` of the receivables of Bán hàng (`server/sales/receivables-export.ts`). */
+export const RECEIVABLES_EXPORT = '@receivables';
 /** The `typeKey` of the returns of Mua hàng (`server/purchasing/return-export.ts`). */
 export const RETURNS_EXPORT = '@purchaseReturns';
 /** The `typeKey` of the reports of Mua hàng (`server/purchasing/buying-reports-export.ts`). */
@@ -401,6 +407,11 @@ export interface ExcelDependencies {
   /** Writes the payables of Mua hàng as `caller` sees them. */
   readonly payables?: (
     request: PayablesExportRequest,
+    caller: DocumentCaller,
+  ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
+  /** Writes the receivables of Bán hàng as `caller` sees them. */
+  readonly receivables?: (
+    request: ReceivablesExportRequest,
     caller: DocumentCaller,
   ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
   /** Writes the returns of Mua hàng as `caller` sees them. */
@@ -1241,6 +1252,41 @@ export class ExcelService {
     );
   }
 
+  /** "Xuất Excel" of the receivables, in the background like every export. */
+  async startReceivablesExport(
+    actor: ExcelActor,
+    request: ReceivablesExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'sales.reports' },
+      action: 'view',
+    });
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${RECEIVABLES_EXPORT}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const title = receivablesTitle(request.language);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        RECEIVABLES_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(title)}-${stamp(new Date())}.xlsx`,
+          options: { mode: 'all', forEdit: false, typeTitle: title, request },
+        },
+        connection,
+      ),
+    );
+  }
+
   /** "Xuất Excel" of the returns of Mua hàng, in the background like every export. */
   async startReturnsExport(
     actor: ExcelActor,
@@ -1540,6 +1586,15 @@ export class ExcelService {
         id,
         actor,
         request as unknown as PayablesExportRequest,
+      );
+      return;
+    }
+    if (row.typeKey === RECEIVABLES_EXPORT) {
+      await this.runReceivables(
+        row,
+        id,
+        actor,
+        request as unknown as ReceivablesExportRequest,
       );
       return;
     }
@@ -2260,6 +2315,54 @@ export class ExcelService {
         category: 'export',
         action: 'excel.export',
         objectType: 'purchasing.reports',
+        objectId: id,
+        objectLabel: textOf(row.fileName),
+        changes: { details: { rows, filters: { ...request } } },
+      });
+    await this.notifyFinished(id);
+  }
+
+  private async runReceivables(
+    row: Record<string, unknown>,
+    id: string,
+    actor: ExcelActor,
+    request: ReceivablesExportRequest,
+  ): Promise<void> {
+    await this.patch(id, {
+      status: 'running',
+      startedAt: new Date(),
+      processed: 0,
+    });
+    const build = this.deps.receivables;
+    if (!build) throw new Error('The receivables export is not available.');
+    await actor.authz.require({
+      resource: { type: 'settings', id: 'sales.reports' },
+      action: 'view',
+    });
+    const key = `excel/exports/${id}.xlsx`;
+    let rows: number;
+    try {
+      const file = await build(request, this.caller(actor));
+      rows = file.rows;
+      await this.deps.disk().put(key, file.bytes);
+    } catch (error) {
+      await this.removeFiles([key]);
+      throw error;
+    }
+    await this.patch(id, {
+      status: 'completed',
+      fileKey: key,
+      processed: rows,
+      total: rows,
+      counts: { rows },
+      finishedAt: new Date(),
+    });
+    const audit = this.deps.audit();
+    if (audit)
+      await audit.recordStandalone({
+        category: 'export',
+        action: 'excel.export',
+        objectType: 'sales.reports',
         objectId: id,
         objectLabel: textOf(row.fileName),
         changes: { details: { rows, filters: { ...request } } },

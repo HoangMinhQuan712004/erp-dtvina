@@ -57,7 +57,7 @@ export const messages = {
       unpaid: '未收款',
       partlyPaid: '部分收款',
       paid: '已收款',
-      return: '退货',
+      return: '退货发票',
       creditNoteIssued: '已有贷项通知',
       debitNoteIssued: '已有借项通知',
     },

@@ -291,6 +291,8 @@ export const salesRoutes: AppApiRouteContribution<Application> =
             company: {
               defaultCurrency: company.defaultCurrency,
               defaultWarehouse: company.defaultWarehouse,
+              // Bán hàng dot 6: a company on the direct method states tax plainly, so a new invoice asks each row for its tax-industry group.
+              vatMethod: company.vatMethod,
               ...(off
                 ? {}
                 : {

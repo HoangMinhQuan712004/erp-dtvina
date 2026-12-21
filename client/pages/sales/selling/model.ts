@@ -71,6 +71,7 @@ export type DeliveryShown =
   | 'returned'
   | 'cancelled'
   | 'return'
+  | 'goodsReturned'
   | 'toBill'
   | 'partlyBilled'
   | 'completed';
@@ -80,11 +81,14 @@ export function deliveryShown(source: object): DeliveryShown {
     readonly status?: unknown;
     readonly isReturn?: unknown;
     readonly progressInvoiced?: unknown;
+    readonly progressReturned?: unknown;
   };
   const status = textOf(record.status ?? 'draft');
   if (status !== 'approved' && status !== 'active' && status !== 'completed')
     return status as DeliveryShown;
   if (record.isReturn === true) return 'return';
+  // Every row came back (Bán hàng dot 4): the source note is "Đã trả hàng", whatever its invoice says.
+  if (numberOf(record.progressReturned) >= 100) return 'goodsReturned';
   const billed = numberOf(record.progressInvoiced);
   if (status === 'completed' || billed >= 100) return 'completed';
   return billed > 0 ? 'partlyBilled' : 'toBill';

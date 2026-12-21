@@ -504,6 +504,8 @@ export function useInvoiceEngine({
         values.stockUom = text(found.uom);
         values.uomDiffers = '';
         values.itemGroup = text(found.itemGroup);
+        // Bán hàng dot 6: the tax-industry group of the item, which the row may change while the invoice states its tax plainly.
+        if (kind.key === 'sales') values.taxIndustryGroup = text(found.taxIndustryGroup);
         values.qty = values.qty || '1';
         values.conversionFactor = '1';
         values.priceListRate = listed ?? '';

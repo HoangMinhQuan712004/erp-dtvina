@@ -413,6 +413,17 @@ export function InvoiceForm({
       settings.enableDiscountAccounting,
     ],
   );
+  // Bán hàng dot 6: how many places the company sells from (one place needs no question on the invoice).
+  const locations =
+    useListData<{ data: { total?: number } }>(
+      'documents/businessLocation/records?limit=1',
+      { active: kind.key === 'sales' },
+    ).data?.data.total ?? 0;
+  // Bán hàng dot 6: a saved invoice says it (`taxMode`); a new one follows the company's method (the server sets `taxMode` from it on save).
+  const plainTax =
+    kind.key === 'sales' &&
+    (values.taxMode === 'plain' ||
+      (!values.taxMode && company.vatMethod === 'direct'));
   const kit = useFieldKit({
     kind,
     description,
@@ -838,6 +849,8 @@ export function InvoiceForm({
       ...(kind.key === 'sales' && settings.enableDiscountAccounting
         ? ['discountAccount']
         : []),
+      // Bán hàng dot 6: an invoice that states its tax plainly taxes each row by the group of its item's trade (Điều 12 khoản 2).
+      ...(plainTax ? ['taxIndustryGroup'] : []),
       ...lotNames,
     ].filter((name) => itemHolds(row, name));
     // B20-3: where the card of a purchase row will stand and its category; the card a sale row sells.
@@ -1229,6 +1242,18 @@ export function InvoiceForm({
                     {t('sales.screens.invoice.taxModePlain')}
                   </div>
                 </DocField>
+              </div>
+            ) : null}
+            {/* Bán hàng dot 6: only a company with two or more places is asked where the sale is made; an empty cell takes the head office. */}
+            {kit.field('businessLocation') &&
+            (locations > 1 || values.businessLocation) ? (
+              <div data-slot='business-location'>
+                {kit.head('businessLocation', {
+                  label: t('sales.screens.invoice.head.businessLocation'),
+                  hint: t('sales.screens.invoice.head.businessLocationHint'),
+                  // The full noun ("Chọn địa điểm kinh doanh") is cut at 768 (rule 22).
+                  emptyText: t('sales.screens.invoice.head.businessLocationEmpty'),
+                })}
               </div>
             ) : null}
             <div>

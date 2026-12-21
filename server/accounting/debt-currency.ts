@@ -133,9 +133,9 @@ export async function orderMoney(
   id: string,
   companyCurrency: string,
 ): Promise<{ currency: string; total: number } | null> {
-  if (type !== 'purchaseOrder') return null;
+  if (type !== 'purchaseOrder' && type !== 'salesOrder') return null;
   const order = await tx.query
-    .selectFrom('purchaseOrders')
+    .selectFrom(type === 'salesOrder' ? 'salesOrders' : 'purchaseOrders')
     .select(['currency', 'grandTotal', 'baseGrandTotal'])
     .where('id', '=', id)
     .executeTakeFirst<Record<string, unknown>>();

@@ -13,7 +13,7 @@ Luật: bốn nhóm ngành tính thuế của Điều 12.2 Luật GTGT với t�
 | `code` | Mã nhóm | string 20 | ✓ duy nhất | `G1`..`G4` |
 | `name` | Tên nhóm | string 255 | ✓ | phân phối, cung cấp hàng hoá / dịch vụ, xây dựng không thầu nguyên vật liệu / sản xuất, vận tải, dịch vụ có gắn hàng hoá / hoạt động kinh doanh khác (đúng thứ tự và tên theo nguồn) |
 | `description` | Ghi chú | text | | |
-| `active` | Đang dùng | boolean | | |
+| `active` | Đang dùng | boolean | | cờ chung của danh mục (nhóm cũng có) |
 
 Hạt giống bốn nhóm; sửa tên không đổi mã.
 
@@ -21,12 +21,12 @@ Hạt giống bốn nhóm; sửa tên không đổi mã.
 
 | cột | nhãn | kiểu | ghi chú |
 | --- | --- | --- | --- |
-| `group` | Nhóm | link | |
+| `documentId` | Nhóm | link | cột nối của bảng con danh mục (kèm `sort`), không phải `group` |
 | `kind` | Loại thuế | `vat`/`pit` | GTGT, thu nhập cá nhân |
 | `rate` | Tỷ lệ % | decimal(7,4) | |
-| `effectiveFrom` | Áp dụng từ | date | khoá duy nhất `(group, kind, effectiveFrom)` |
+| `effectiveFrom` | Áp dụng từ | date | khoá duy nhất `(documentId, kind, effectiveFrom)` |
 
-Tra tỷ lệ theo `effectiveFrom ≤ ngày hoá đơn`. Hạt giống: tỷ lệ hiện hành theo nguồn; **chủ phải kiểm lại số liệu** trước khi chạy thật.
+Tra tỷ lệ theo `effectiveFrom ≤ ngày hoá đơn`. Hạt giống: tỷ lệ GTGT theo Điều 12 khoản 2, đã kiểm từng dòng (§6).
 
 ### 1.3 `businessLocations`
 
@@ -35,10 +35,10 @@ Tra tỷ lệ theo `effectiveFrom ≤ ngày hoá đơn`. Hạt giống: tỷ l�
 | `code` | Mã | string 20 | ✓ duy nhất | |
 | `name` | Tên | string 255 | ✓ | |
 | `address`, `province` | Địa chỉ, Tỉnh | | | `province` link tỉnh/thành có sẵn |
-| `isHead` | Trụ sở chính | boolean | | **đúng một** địa điểm `isHead` mỗi công ty |
-| `tcEinvoiceCode` | Mã địa điểm trên hoá đơn điện tử | string 20 | | |
+| `isHead` | Là trụ sở chính | boolean | | **đúng một** địa điểm `isHead` (một app một công ty, nên không có cột công ty). Đánh dấu địa điểm khác là trụ sở thì dấu chuyển sang: địa điểm cũ mất dấu trong cùng giao dịch. Bỏ dấu của trụ sở duy nhất, tắt hoặc xoá trụ sở đang giữ dấu: 409 `SALES_LOCATION_ONE_HEAD` |
+| `tcEinvoiceCode` | Mã địa điểm trên hoá đơn điện tử | string 20 | | **chưa có nguồn**: NĐ 254/2026 chỉ nhắc "địa điểm kinh doanh" một lần (`nd254-2026.txt:582`), không quy định dạng mã. Ô tự do, màn hình ghi chú "chưa có văn bản quy định dạng mã này"; không hạt giống, không kiểm dạng |
 | `openedOn`, `closedOn` | Ngày mở, Ngày đóng | date | | |
-| `active` | Đang dùng | boolean | | |
+| `active` | Đang dùng | boolean | | cờ chung của danh mục (nhóm cũng có) |
 
 ### 1.4 Cột thêm
 
@@ -55,10 +55,11 @@ Tra tỷ lệ theo `effectiveFrom ≤ ngày hoá đơn`. Hạt giống: tỷ l�
 
 | Mã | HTTP | Khi nào |
 | --- | --- | --- |
-| `SALES_LOCATION_ONE_HEAD` | 409 | hai trụ sở hoặc xoá trụ sở duy nhất |
+| `SALES_LOCATION_ONE_HEAD` | 409 | bỏ dấu trụ sở duy nhất, hoặc tắt/xoá trụ sở đang giữ dấu (đánh dấu địa điểm khác thì dấu chuyển, không lỗi) |
+| `SALES_TAX_RATE_DUPLICATE` | 409 | hai tỷ lệ cùng loại thuế cùng ngày áp dụng trong một nhóm |
 | `SALES_LOCATION_CLOSED` | 400 | hoá đơn lập sau `closedOn` hoặc trước `openedOn` |
 | `SALES_TAX_GROUP_REQUIRED` | 400 | `taxMode = plain` mà dòng thiếu nhóm ngành (không tính được thuế trực tiếp) |
-| `ALREADY_EXISTS` | 409 | trùng `code` |
+| `ALREADY_EXISTS` / `NAME_TAKEN` | 409 | trùng mã / trùng tên (danh mục có đánh số nay trả `NAME_TAKEN` khi trùng tên, không còn `NUMBER_TAKEN`) |
 
 ## 3. Màn hình
 
@@ -66,7 +67,11 @@ Hai màn nhỏ trong Thiết lập bán hàng: "Nhóm ngành tính thuế" (bả
 
 ## 4. Migration
 
-`202612240700_sales_tax_groups_locations.ts` (up/down): ba bảng mới, cột §1.4, hạt giống bốn nhóm, tỷ lệ, một địa điểm trụ sở từ thông tin công ty. Duy nhất `code`; chỉ mục `businessLocations (company, isHead)` duy nhất có điều kiện.
+Hai migration vì dev DB đã chạy bản đầu của 800 (sửa nó làm các quyền đã lưu nhắc cột chưa có, server không lên):
+
+- `202612270800_sales_tax_groups_locations.ts`: bảng `taxIndustryGroups`, `taxIndustryRates` (bảng con: `documentId`, `sort`, duy nhất `(documentId, kind, effectiveFrom)`), `businessLocations` và chỉ mục duy nhất có điều kiện `uq_business_locations_head` trên `is_head` khi `is_head = true`. `down` xoá chỉ mục rồi ba bảng.
+- `202612270801_sales_tax_group_links.ts`: bốn cột liên kết của §1.4 (string 64, rỗng được, có chỉ mục), và trên PostgreSQL các chỉ mục trigram cho `name`, `search_text` của hai bảng mới (`documents-indexes` đòi). `down` xoá ngược lại.
+- Hạt giống `202612270810_sales_tax_industry_groups.ts`: bốn nhóm (G1..G4) và tỷ lệ GTGT từ 01/07/2025 kèm file:dòng luật, một địa điểm "Trụ sở chính" (mã `TS`, địa chỉ lấy từ thông tin công ty nếu có). Chỉ GTGT, không hạt giống thuế TNCN vì chưa kiểm nguyên văn.
 
 ## 5. Test
 
@@ -75,7 +80,7 @@ Hai màn nhỏ trong Thiết lập bán hàng: "Nhóm ngành tính thuế" (bả
 - `plain` thiếu nhóm ngành.
 - Migration up/down.
 
-## 6. Cần điều phối quyết
+## 6. Đã chốt
 
-1. Số liệu bốn nhóm và tỷ lệ: cần xác minh nguyên văn Luật GTGT trước khi hạt giống (chưa kiểm ở đây).
-2. Điều khoản về "địa điểm kinh doanh" trên hoá đơn: chưa tìm được nguyên văn.
+1. Số liệu bốn nhóm và tỷ lệ đã kiểm từng dòng với `vbhn114-luat-gtgt.txt` (Điều 12 khoản 2): dòng 156, 162 đến 166; hiệu lực 01/07/2025 ở dòng 7, 241, 242. Bảng đối chiếu nằm ở báo cáo của đợt và ở chú thích hạt giống.
+2. Điều khoản về "địa điểm kinh doanh" trên hoá đơn: chỉ có `nd254-2026.txt:582`, không có dạng mã. Mã trên hoá đơn điện tử là ô tự do (xem §1.3).

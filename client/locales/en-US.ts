@@ -12,6 +12,7 @@ import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as stockCore from './stock-core/en-US.js';
 import * as stockK57a from './stock-k57a/en-US.js';
+import * as salesTaxGroups from './sales-tax-groups/en-US.js';
 import * as stockK57b from './stock-k57b/en-US.js';
 import * as stockK57c from './stock-k57c/en-US.js';
 import { features } from './features/en-US.js';
@@ -24,6 +25,7 @@ import { stockUi } from './stock-ui/en-US.js';
 import { stockVouchers } from './stock-vouchers/en-US.js';
 import { stockReports } from './stock-reports/en-US.js';
 import { purchasingPay } from './purchasing-pay/en-US.js';
+import { salesCollect } from './sales/collect-en-US.js';
 import { purchasingLanded } from './purchasing-landed/en-US.js';
 import { purchasingReports } from './purchasing-reports/en-US.js';
 import { purchasingReturns } from './purchasing-returns/en-US.js';
@@ -304,6 +306,7 @@ const enUS = {
   stockVouchers,
   stockReports,
   purchasingPay,
+  salesCollect,
   purchasingLanded,
   common: { loading: 'Loading…' },
   purchasingReports,
@@ -1112,6 +1115,7 @@ const enUS = {
   catalogs: {
     ...stockCore.unitCatalogs,
     ...stockK57a.catalogs,
+    ...salesTaxGroups.catalogs,
     ...stockK57b.catalogs,
     ...stockK57c.catalogs,
     ...catalogWords,
@@ -1148,6 +1152,7 @@ const enUS = {
     groups: {
       salesGoods: 'Goods and prices',
       salesCustomers: 'Customers',
+      ...salesTaxGroups.groups,
       stockGoods: 'Goods',
       stockSetup: 'Setup',
       accountingChart: 'Chart',
@@ -1396,6 +1401,7 @@ const enUS = {
     },
     common: {
       ...stockK57a.common,
+      ...salesTaxGroups.common,
       ...stockK57b.common,
       ...stockK57c.common,
       pickDate: 'Pick a day',
@@ -1732,6 +1738,7 @@ const enUS = {
     },
     types: {
       ...stockK57a.types,
+      ...salesTaxGroups.types,
       ...stockK57b.types,
       ...stockK57c.types,
       accountingPeriod: accountingPeriod.catalogType,
@@ -1771,6 +1778,7 @@ const enUS = {
     },
     fields: {
       ...stockK57a.fields,
+      ...salesTaxGroups.fields,
       ...stockK57b.fields,
       ...stockK57c.fields,
       ...purchasingDocuments.catalogFields,
@@ -1926,6 +1934,7 @@ const enUS = {
     },
     lines: {
       ...stockK57a.lines,
+      ...salesTaxGroups.lines,
       ...stockK57c.lines,
       uoms: 'Unit conversions',
       ...purchasingDocuments.catalogLines,
@@ -1948,6 +1957,7 @@ const enUS = {
     },
     options: {
       ...stockK57a.options,
+      ...salesTaxGroups.options,
       ...stockK57b.options,
       ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
@@ -2417,6 +2427,7 @@ const enUS = {
       ...accountingControls.errors,
       ...stockCore.errors,
       ...stockK57a.errors,
+      ...salesTaxGroups.errors,
       ...stockK57b.errors,
       ...stockK57c.errors,
       ...purchasing.errors,
@@ -6829,6 +6840,8 @@ const enUS = {
       moved: 'moved the status from {{from}} to {{to}}',
       ownerChanged: 'changed the owner from {{from}} to {{to}}',
       emailSent: 'sent the {{what}} to {{to}}',
+      printed: 'printed it',
+      printedWith: 'printed it with the {{template}} template',
       emailWhat: { quotation: 'quotation', requestForQuotation: 'request for quotation' },
       invoiceHold: 'held the invoice from payment',
       invoiceHoldUntil: 'held the invoice from payment until {{date}}',

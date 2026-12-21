@@ -697,8 +697,15 @@ export function SellingFields({
           {
             key: 'invoicedQty',
             header: t('sales.screens.order.invoicedColumn'),
-            role: 'quantity' as const,
-            width: '4.75rem',
+            // Words ("Không cần", "Đã trả 2") stand in this column of a return and of a note that was returned, so it is a text
+            // column there (rule 22b keeps the figure columns to figures).
+            role:
+              record?.isReturn === true ||
+              items.some((row) => numberOf(row.values.returnedQty) > 0)
+                ? ('text' as const)
+                : ('quantity' as const),
+            width: '5.5rem',
+            wrapHeader: true,
             card: 'pair' as const,
           },
         ]
@@ -750,6 +757,31 @@ export function SellingFields({
       case 'deliveredQty':
         return progressCell(row.values.deliveredQty);
       case 'invoicedQty':
+        // A return note is never invoiced (Bán hàng dot 4): its invoice is the return invoice, so the cell says so.
+        if (record?.isReturn === true)
+          return (
+            <span className='block text-right text-muted-foreground'>
+              {t('sales.returns.notBilled')}
+            </span>
+          );
+        // A source row says how much of it came back ("Đã trả 2", phieu-giao-da-tra); all of it back leaves only that.
+        if (numberOf(row.values.returnedQty) > 0) {
+          const back = (
+            <span className='block text-right text-muted-foreground'>
+              {t('sales.returns.returnedCell', {
+                qty: numberOf(row.values.returnedQty),
+              })}
+            </span>
+          );
+          return numberOf(row.values.returnedQty) >= numberOf(row.values.qty) ? (
+            back
+          ) : (
+            <span className='block text-right'>
+              {progressCell(row.values.invoicedQty)}
+              {back}
+            </span>
+          );
+        }
         return progressCell(row.values.invoicedQty);
       case 'workOrderQty':
         return progressCell(row.values.workOrderQty);
@@ -846,7 +878,17 @@ export function SellingFields({
               <span />
             )}
             {showInvoice ? (
-              invoiced >= qty ? (
+              record?.isReturn === true ? (
+                <span className='text-muted-foreground'>
+                  {t('sales.returns.notBilled')}
+                </span>
+              ) : numberOf(row.values.returnedQty) > 0 ? (
+                <span className='text-muted-foreground'>
+                  {t('sales.returns.returnedCell', {
+                    qty: numberOf(row.values.returnedQty),
+                  })}
+                </span>
+              ) : invoiced >= qty ? (
                 <span className='font-medium text-tone-green-foreground'>
                   {t('sales.screens.order.lineInvoicedAll')}
                 </span>
@@ -1313,7 +1355,7 @@ export function SellingFields({
   // The progress stands first: above the tabs on one column (the mock, 390) and first in the right column wide.
   const progressGroup = (
     <>
-      {running ? (
+      {running && record?.isReturn !== true ? (
         <PropertyGroup title={t('sales.screens.groups.progress')}>
           {kind === 'quotation' ? (
             progress('ordered', numberOf(record?.progressOrdered))
@@ -1358,8 +1400,10 @@ export function SellingFields({
             big
             name='total'
             label={t(
-              kind === 'delivery'
-                ? 'sales.screens.delivery.goodsTotal'
+              kind === 'delivery' && record?.isReturn === true
+                ? 'sales.returns.goodsReturned'
+                : kind === 'delivery'
+                  ? 'sales.screens.delivery.goodsTotal'
                 : 'sales.screens.total',
             )}
             value={money(grand)}
@@ -1429,6 +1473,9 @@ export function SellingFields({
   ): ReactElement | null => {
     const present = names.filter((name) => byName.has(name));
     if (!present.length) return null;
+    // A return note shows these groups only when it has something in them (phieu-giao-phieu-tra: no empty Vận chuyển / Giao đến).
+    if (record?.isReturn === true && !present.some((name) => values[name]))
+      return null;
     return (
       <PropertyGroup
         title={title}
@@ -1452,6 +1499,7 @@ export function SellingFields({
   const shipTo =
     kind === 'delivery'
       ? groupOf(t('sales.screens.groups.shipTo'), [
+          'businessLocation',
           'shippingAddress',
           'contactPerson',
         ])
@@ -1489,7 +1537,10 @@ export function SellingFields({
       </PropertyGroup>
     ) : null;
   const printing =
-    kind === 'delivery' && prices && byName.has('printWithoutAmount') ? (
+    kind === 'delivery' &&
+    prices &&
+    record?.isReturn !== true &&
+    byName.has('printWithoutAmount') ? (
       <PropertyGroup title={t('sales.screens.groups.print')}>
         {live || after ? (
           <div className='flex items-center justify-between gap-3 py-1'>

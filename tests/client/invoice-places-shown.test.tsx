@@ -194,10 +194,14 @@ describe.each([
       // which the page puts first; the frame test draws it alone).
       // A purchase has no "Terms" group: its deadline is in the band and its terms under "Thanh toán"; what is rarely
       // typed, printing included, is a row of "Other".
+      // A sale since 53cf13e94 (Bán hàng dot 3, 2026-12-21): "Payment" first (its terms and cash on the spot), "Print and terms" (the
+      // terms text moved in with the print rows), and no "Accounting" group: the accountant's rows (debitTo = receivable account, cost
+      // centre, againstIncomeAccount = revenue account, dimensions) stand in "Other" while Kế toán is on (form.tsx, "a sale has no
+      // Kế toán group"). The test above holds that every place of the kind is still drawn.
       const order =
         kind === 'purchase'
           ? ['Accounting', 'Other']
-          : ['Terms', 'Accounting', 'Print', 'Other'];
+          : ['Payment', 'Print', 'Other'];
       const at = order.map((word) =>
         titles.findIndex((title) =>
           title.toLowerCase().includes(word.toLowerCase()),

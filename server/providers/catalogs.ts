@@ -11,6 +11,8 @@ import {
   letterHeadRules,
   termsRules,
 } from '../catalogs/master-rules.js';
+import { businessLocationRules } from '../sales/locations.js';
+import { taxIndustryGroupRules } from '../sales/tax-industry.js';
 
 /**
  * Registers the catalogs of the Sales and Stock modules (docs/design/catalogs.md). Roles grant them like any type; no
@@ -36,6 +38,9 @@ export default class CatalogsProvider extends ServiceProvider<Application> {
       documents.useRules('country', countryRules()),
       documents.useRules('letterHead', letterHeadRules()),
       documents.useRules('termsAndConditions', termsRules()),
+      // Bán hàng đợt 6: one rate a day for each kind of tax; exactly one head office.
+      documents.useRules('taxIndustryGroup', taxIndustryGroupRules()),
+      documents.useRules('businessLocation', businessLocationRules()),
     );
   }
 

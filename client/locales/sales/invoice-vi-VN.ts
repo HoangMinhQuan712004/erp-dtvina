@@ -5,6 +5,8 @@ export const invoice = {
       fields: {
         updateStock: 'Xuất kho luôn',
         setWarehouse: 'Kho xuất',
+        businessLocation: 'Địa điểm kinh doanh',
+        taxIndustryGroup: 'Nhóm ngành tính thuế',
         salesOrder: 'Đơn bán',
         deliveryNote: 'Phiếu giao hàng',
         updateOrderInvoiced: 'Trừ vào đơn bán',
@@ -17,10 +19,38 @@ export const invoice = {
         incomingRate: 'Giá vốn',
         deliveredQty: 'Đã giao',
         expenseAccount: 'Tài khoản giá vốn',
+        returnKind: 'Cách trả',
+        einvoiceRefNumber: 'Số hoá đơn bị điều chỉnh',
+        einvoiceRefSeries: 'Ký hiệu hoá đơn bị điều chỉnh',
+        einvoiceRefDate: 'Ngày hoá đơn bị điều chỉnh',
+        progressReturned: 'Đã trả lại (%)',
+        returnedQty: 'Đã trả',
+      },
+      options: {
+        returnKind: { goods: 'Trả hàng', discount: 'Giảm giá' },
       },
     },
   },
   errors: {
+    SALES_RETURN_QTY_EXCEEDS:
+      '{{item}}: chỉ còn trả được {{remaining}} (đã bán hoặc giao {{delivered}}).',
+    SALES_RETURN_RATE_EXCEEDS:
+      '{{item}}: đơn giá trả không được cao hơn giá bán {{rate}}.',
+    SALES_RETURN_NEEDS_WAREHOUSE: '{{item}}: chọn kho nhận hàng trả lại.',
+    SALES_RETURN_AGAINST_CANCELLED:
+      'Chứng từ {{number}} đã huỷ, không trả hàng được.',
+    SALES_RETURN_NEGATIVE_ONLY:
+      '{{item}}: số lượng của phiếu trả phải là số âm.',
+    SALES_RETURN_SOURCE:
+      'Chứng từ {{number}} chưa xác nhận, đã huỷ hoặc là phiếu trả, không trả hàng từ đó được.',
+    SALES_RETURN_REASON: 'Nhập lý do trả hàng.',
+    SALES_RETURN_DATE: 'Ngày trả không được trước ngày của chứng từ gốc.',
+    SALES_RETURN_SERIALS:
+      '{{item}}: chọn {{qty}} số sê-ri trong các số đã giao.',
+    SALES_RETURN_DISCOUNT_EXCEEDS:
+      '{{item}}: giảm giá không được quá phần giá trị còn lại của dòng ({{remaining}}).',
+    SALES_RETURN_STOCK_OFF:
+      'Hoá đơn gốc không xuất kho: trả hàng bằng phiếu giao hàng trả lại.',
     SALES_DELIVERY_REQUIRED:
       'Cần có phiếu giao hàng cho {{item}}: lập hoá đơn từ phiếu giao, hoặc chọn xuất kho luôn.',
     SALES_UPDATE_STOCK_WITH_DN:
@@ -79,6 +109,9 @@ export const invoice = {
         notePlaceholder: 'Gõ cho khách',
         taxMode: 'Cách ghi thuế',
         taxModeHint: 'Theo công ty, không đổi được',
+        businessLocation: 'Địa điểm bán',
+        businessLocationHint: 'Để trống: lấy trụ sở chính',
+        businessLocationEmpty: 'Chọn địa điểm',
         takesStock: 'Kiêm xuất kho',
         warehouse: 'Kho xuất',
       },
@@ -103,6 +136,7 @@ export const invoice = {
         debit: 'Nợ',
         credit: 'Có',
         none: 'Chưa có dòng hàng để lập bút toán.',
+        noContra: 'TT133 không có TK 521 nên ghi giảm thẳng {{account}}.',
         unbalanced: 'Bút toán chưa cân: Nợ {{debit}}, Có {{credit}}.',
       },
       paymentNotice: {
@@ -110,7 +144,8 @@ export const invoice = {
         early: 'Sớm {{days}} ngày so với hạn.',
         late: 'Trễ {{days}} ngày so với hạn.',
         overdueHead: 'Quá hạn thu {{days}} ngày.',
-        overdueBody: '{{customer}} còn {{count}} hoá đơn quá hạn, cộng {{total}} đ.',
+        overdueBody:
+          '{{customer}} còn {{count}} hoá đơn quá hạn, cộng {{total}} đ.',
       },
       groups: { payment: 'Thanh toán' },
       taxModePlain: 'Không tách thuế',

@@ -248,6 +248,12 @@ export const SALES_HEADER_FIELDS: Readonly<
   }),
   // The goods an invoice takes out itself, and where it came from (dot-3 1.1). The server fills `salesOrder`, `deliveryNote` and
   // `costOfGoods` (`sales/invoice-chain.ts`); the rest is the person's. Nothing is copied to a new invoice but the choice to take goods out.
+  // Bán hàng dot 6 (dot-6-nganh-thue-dia-diem.md 1.4): where the sale is made from; the head office when none is chosen.
+  businessLocation: sales('businessLocation', {
+    type: 'catalog',
+    catalog: 'businessLocation',
+    filterable: true,
+  }),
   updateStock: sales('updateStock', { type: 'boolean', default: false }),
   setWarehouse: {
     ...sales('setWarehouse', {
@@ -272,6 +278,33 @@ export const SALES_HEADER_FIELDS: Readonly<
     type: 'boolean',
     default: true,
   }),
+  // Bán hàng dot 4 (dot-4-tra-hang.md 2.2): `goods` takes goods back, `discount` only lowers the price; the electronic invoice an adjustment
+  // invoice adjusts; how much of the invoice came back (server).
+  returnKind: field('returnKind', {
+    type: 'choice',
+    options: ['goods', 'discount'].map((value): DocumentFieldOption => ({
+      value,
+      title: `sales.docs.salesInvoice.options.returnKind.${value}`,
+    })),
+    filterable: true,
+    noCopy: true,
+  }),
+  einvoiceRefNumber: {
+    ...sales('einvoiceRefNumber', { type: 'string', maxLength: 20 }),
+    noCopy: true,
+  },
+  einvoiceRefSeries: {
+    ...sales('einvoiceRefSeries', { type: 'string', maxLength: 20 }),
+    noCopy: true,
+  },
+  einvoiceRefDate: {
+    ...sales('einvoiceRefDate', { type: 'date' }),
+    noCopy: true,
+  },
+  progressReturned: {
+    ...sales('progressReturned', { type: 'decimal', digits: MONEY }),
+    noCopy: true,
+  },
   costOfGoods: {
     ...sales('costOfGoods', { type: 'decimal', digits: MONEY }),
     noCopy: true,
@@ -310,6 +343,12 @@ export const SALES_ITEM_FIELDS: Readonly<
   costCenter: cat('costCenter', 'costCenter'),
   financeBook: cat('financeBook', 'financeBook'),
   itemGroup: cat('itemGroup', 'itemGroup'),
+  // Bán hàng dot 6: the tax industry group of the line, from the item when it is made; what a plain invoice taxes by.
+  taxIndustryGroup: sales('taxIndustryGroup', {
+    type: 'catalog',
+    catalog: 'taxIndustryGroup',
+    filterable: true,
+  }),
   itemTaxRate: txt('itemTaxRate'),
   salesInvoiceItem: str('salesInvoiceItem', 64),
   stockUomRate: num('stockUomRate'),
@@ -341,6 +380,11 @@ export const SALES_ITEM_FIELDS: Readonly<
   },
   dnDetail: {
     ...sales('dnDetail', { type: 'string', maxLength: 64 }),
+    noCopy: true,
+  },
+  // How much of the row came back, in the unit of the row (server, from the approved returns).
+  returnedQty: {
+    ...sales('returnedQty', { type: 'decimal', digits: MONEY }),
     noCopy: true,
   },
   warehouse: sales('warehouse', {

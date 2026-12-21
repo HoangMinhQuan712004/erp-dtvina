@@ -38,7 +38,11 @@ import {
 } from '../stock/quality/routes.js';
 import { STOCK_REPORT_ROUTES } from '../stock/reports/routes.js';
 import { PURCHASE_REPORT_ROUTES } from '../purchasing/reports/routes.js';
-import { SALES_RECEIPTS_ROUTE } from '../sales/receipts-routes.js';
+import {
+  SALES_RECEIPTS_ROUTE,
+  SALES_RECEIVABLES_ROUTE,
+} from '../sales/receipts-routes.js';
+import { SALES_RETURN_ROUTE } from '../sales/return/routes.js';
 import {
   SALES_DELIVERY_ROUTE,
   SALES_ORDER_ROUTE,
@@ -375,7 +379,9 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 SALES_ORDER_ROUTE,
                 SALES_DELIVERY_ROUTE,
                 SALES_INVOICE_ROUTE,
+                SALES_RETURN_ROUTE,
                 SALES_RECEIPTS_ROUTE,
+                SALES_RECEIVABLES_ROUTE,
               ],
             },
             // The receivable reports of Bán hàng, open with Kế toán off (`sales.reports`).

@@ -86,6 +86,25 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
           place('sales', 'industryType', 'IndustryTypes', 'industry-types'),
         ],
       },
+      // Bán hàng đợt 6: the groups the law rates a direct-method sale by, and the places a sale is made from.
+      {
+        name: 'salesSetup',
+        title: 'catalogs.groups.salesSetup',
+        places: [
+          place(
+            'sales',
+            'taxIndustryGroup',
+            'TaxIndustryGroups',
+            'tax-industry-groups',
+          ),
+          place(
+            'sales',
+            'businessLocation',
+            'BusinessLocations',
+            'business-locations',
+          ),
+        ],
+      },
     ],
   },
   {

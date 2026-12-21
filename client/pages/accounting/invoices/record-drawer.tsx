@@ -113,6 +113,7 @@ import {
   returnPath,
 } from '../../purchasing/return/model.js';
 import { useLandedMenuItems } from '../../purchasing/landed/entry.js';
+import { newReturnPath as newSalesReturnPath } from '../../sales/return/model.js';
 import { StatusBadge } from '#components/status-badge';
 
 /** A form being edited, and the version of the record it started from. */
@@ -933,12 +934,23 @@ function InvoiceRecord({
             record.isReturn !== true &&
             !(kind.key === 'purchase' && touchesStock(goods))
           )
-            items.push({
-              key: 'return',
-              label: t('accountingInvoice.menu.return'),
-              icon: Undo2,
-              onSelect: () => void goNew('return'),
-            });
+            items.push(
+              kind.key === 'sales'
+                ? {
+                    // Bán hàng dot 4: a sales return has its own screen (goods back, or a price reduction, with the refund choice).
+                    key: 'return',
+                    label: t('sales.returns.makeInvoice'),
+                    icon: Undo2,
+                    onSelect: () =>
+                      void navigate(newSalesReturnPath('salesInvoice', id)),
+                  }
+                : {
+                    key: 'return',
+                    label: t('accountingInvoice.menu.return'),
+                    icon: Undo2,
+                    onSelect: () => void goNew('return'),
+                  },
+            );
           if (
             kind.key === 'purchase' &&
             canHold &&

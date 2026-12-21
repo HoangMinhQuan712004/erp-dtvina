@@ -1,5 +1,7 @@
 import { delivery } from './delivery-zh-CN.js';
 import { invoice } from './invoice-zh-CN.js';
+import { returns } from './returns-zh-CN.js';
+import { salesCollectErrors } from './collect-zh-CN.js';
 import { selling } from './selling-zh-CN.js';
 
 export const sales = {
@@ -31,6 +33,7 @@ export const sales = {
     groupMoney: '资金来源',
     cash: '现金',
   },
+  returns,
   docs: {
     ...selling.docs,
     ...delivery.docs,
@@ -39,12 +42,11 @@ export const sales = {
   errors: {
     ...selling.errors,
     ...invoice.errors,
+    ...salesCollectErrors,
     SALES_CREDIT_LIMIT_EXCEEDED:
       '客户 {{customerName}} 超出信用额度（{{outstanding}}/{{limit}}）。需信用控制人确认。',
-    EINVOICE_NUMBER_TAKEN:
-      '该电子发票号码已用于相同的模板和符号。',
-    SALES_SETUP_INCOMPLETE:
-      '销售尚未设置完成。请管理员检查公司设置。',
+    EINVOICE_NUMBER_TAKEN: '该电子发票号码已用于相同的模板和符号。',
+    SALES_SETUP_INCOMPLETE: '销售尚未设置完成。请管理员检查公司设置。',
   },
   screens: {
     ...selling.screens,

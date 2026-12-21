@@ -8,6 +8,8 @@ import { COUNTED_STATUSES } from '../process/declaration.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { refuseInvoice, type SalesInvoiceWarning } from './invoice-errors.js';
 import { invoiceRowsOf, stockQtyOf } from './invoice-progress.js';
+import { checkSalesReturn, fillSalesReturn } from './return-invoice.js';
+import { checkTaxAndLocation } from './tax-location.js';
 import { lineField, readItems, type Row, type SalesDeps } from './shared.js';
 
 /**
@@ -85,6 +87,12 @@ export async function fillSalesChain(
   };
   const closed = await deps.closed(tx);
   for (const row of rows) for (const name of SERVER_ROW) delete row[name];
+  // A return names the row it returns first: the order and the note of that row go onto its row (dot 4, return-invoice.ts).
+  if (flag(header.isReturn))
+    for (const [name, value] of Object.entries(
+      await fillSalesReturn(tx, header, rows),
+    ))
+      set[name] = value;
 
   const noteLines = await byId(
     tx,
@@ -202,7 +210,8 @@ export async function fillSalesChain(
     put('updateStock', false);
   if (flag(header.updateStock) && closed.has('stock'))
     put('updateStock', false);
-  const stocking = flag(header.updateStock) && !flag(header.isReturn);
+  // A return takes the goods back into the warehouse when it says so (the rows then carry a negative delivered quantity).
+  const stocking = flag(header.updateStock);
   const items = await readItems(
     tx,
     rows.map((row) => text(row.itemCode) ?? ''),
@@ -271,6 +280,12 @@ export async function checkSalesChain(
         'This invoice does not show VAT: remove the VAT line.',
         `lines.taxes.${vat[0]}.accountHead`,
       );
+  }
+  // Bán hàng dot 6: the location is open on the invoice day; a plain invoice has a tax industry group on every line.
+  await checkTaxAndLocation(tx, header, rows);
+  if (flag(header.isReturn)) {
+    await checkSalesReturn(tx, { header, rows, id: input.id });
+    return warnings;
   }
   if (!isChained(header)) return warnings;
 

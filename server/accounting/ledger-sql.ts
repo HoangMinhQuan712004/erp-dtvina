@@ -67,6 +67,8 @@ export const insertPle = async (
  * figures shown are still summed from the ledger.
  */
 export const OPEN_ITEMS_TABLE = 'payable_open_items';
+/** The customers' twin of {@link OPEN_ITEMS_TABLE} (migration 202612280300): what is left on each voucher a customer owes on. */
+export const RECEIVABLE_OPEN_ITEMS_TABLE = 'receivable_open_items';
 
 /** Call before or after live rows of the payment ledger are delinked or deleted, with those rows. */
 export const releaseOpenItems = async (
@@ -79,10 +81,19 @@ async function moveOpenItems(
   rows: readonly PleRow[],
   sign: 1 | -1,
 ): Promise<void> {
-  const sums = new Map<string, Record<string, unknown>>();
+  // One map for each table: the suppliers' and the customers' vouchers (a party id is never both).
+  const tables = new Map<string, Map<string, Record<string, unknown>>>([
+    [OPEN_ITEMS_TABLE, new Map()],
+    [RECEIVABLE_OPEN_ITEMS_TABLE, new Map()],
+  ]);
   for (const row of rows) {
-    if (row.party_type !== 'supplier' || row.account_type !== 'payable')
-      continue;
+    const sums =
+      row.party_type === 'supplier' && row.account_type === 'payable'
+        ? tables.get(OPEN_ITEMS_TABLE)
+        : row.party_type === 'customer' && row.account_type === 'receivable'
+          ? tables.get(RECEIVABLE_OPEN_ITEMS_TABLE)
+          : undefined;
+    if (!sums) continue;
     // Rows written already delinked (the reversal of a cancel) never counted; rows read to be released are live.
     if (sign === 1 && row.delinked && row.delinked !== '0') continue;
     const key = {
@@ -98,34 +109,36 @@ async function moveOpenItems(
     sum.base = numberOf(sum.base) + sign * numberOf(row.amount);
     sums.set(id, sum);
   }
-  if (!sums.size) return;
   const knex = await tx.client<Knex>();
-  // In key order, so two postings that share vouchers take their rows in the same order.
-  const moved = [...sums]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, sum]) => ({
-      ...sum,
-      is_open: stillOpen(numberOf(sum.doc), numberOf(sum.base)),
-    }));
-  const total = (column: 'doc' | 'base') =>
-    knex.raw('?? + excluded.??', [`${OPEN_ITEMS_TABLE}.${column}`, column]);
-  for (let at = 0; at < moved.length; at += IN_BATCH)
-    await knex(OPEN_ITEMS_TABLE)
-      .insert(moved.slice(at, at + IN_BATCH))
-      .onConflict([
-        'party',
-        'account_currency',
-        'against_voucher_type',
-        'against_voucher_no',
-      ])
-      .merge({
-        doc: total('doc'),
-        base: total('base'),
-        is_open: knex.raw('(ABS(??) > 0.004 OR ABS(??) > 0.004)', [
-          total('doc'),
-          total('base'),
-        ]),
-      });
+  for (const [table, sums] of tables) {
+    if (!sums.size) continue;
+    // In key order, so two postings that share vouchers take their rows in the same order.
+    const moved = [...sums]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, sum]) => ({
+        ...sum,
+        is_open: stillOpen(numberOf(sum.doc), numberOf(sum.base)),
+      }));
+    const total = (column: 'doc' | 'base') =>
+      knex.raw('?? + excluded.??', [`${table}.${column}`, column]);
+    for (let at = 0; at < moved.length; at += IN_BATCH)
+      await knex(table)
+        .insert(moved.slice(at, at + IN_BATCH))
+        .onConflict([
+          'party',
+          'account_currency',
+          'against_voucher_type',
+          'against_voucher_no',
+        ])
+        .merge({
+          doc: total('doc'),
+          base: total('base'),
+          is_open: knex.raw('(ABS(??) > 0.004 OR ABS(??) > 0.004)', [
+            total('doc'),
+            total('base'),
+          ]),
+        });
+  }
 }
 
 const stillOpen = (doc: number, base: number): boolean =>

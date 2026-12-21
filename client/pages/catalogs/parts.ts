@@ -69,6 +69,7 @@ import {
   ITEM_BARCODES_SPEC,
   ITEM_VARIANT_ATTRIBUTES_SPEC,
   ITEM_ATTRIBUTE_VALUES_SPEC,
+  TAX_INDUSTRY_RATES_SPEC,
   QUALITY_TEMPLATE_PARAMETERS_SPEC,
   ITEM_TAX_SPEC,
   ITEM_TAXES_SPEC,
@@ -306,6 +307,11 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     useHead: useAttributeHead,
     useSummary: (bundle) => useAttributeSummary(bundle),
     Lines: linesFor('itemAttribute', { values: ITEM_ATTRIBUTE_VALUES_SPEC }),
+  },
+  // Bán hàng đợt 6: the rates of a tax industry group by the day they apply from; no "Sửa" gate (owner rule 12-13).
+  taxIndustryGroup: {
+    liveEdit: true,
+    Lines: linesFor('taxIndustryGroup', { rates: TAX_INDUSTRY_RATES_SPEC }),
   },
   qualityInspectionTemplate: {
     Lines: linesFor('qualityInspectionTemplate', {

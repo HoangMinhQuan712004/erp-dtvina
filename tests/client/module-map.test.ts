@@ -133,7 +133,7 @@ describe('the subsystem map', () => {
     ).toEqual([
       ['accounting', 12],
       ['purchasing', 15],
-      ['sales', 13],
+      ['sales', 14],
       ['stock', 11],
       ['manufacturing', 9],
       ['fixedAssets', 8],
@@ -180,22 +180,20 @@ describe('the subsystem map', () => {
   });
 
   it('opens a narrowed entry with its filter in the address', () => {
-    expect(row('sales', 'moduleMap.entries.salesReturns').route.path).toContain(
-      '?filter=',
-    );
     expect(
       row('purchasing', 'moduleMap.entries.supplierLedger').route.path,
     ).toContain('partyType=supplier');
   });
 
   it('marks the narrowed row the address matches, else the plain one', () => {
-    const returns = row('sales', 'moduleMap.entries.salesReturns');
-    const search = returns.route.path.slice(returns.route.path.indexOf('?'));
-    expect(selectedRow(column('sales'), 'salesInvoices', search)).toBe(returns);
-    expect(selectedRow(column('sales'), 'salesInvoices', '')?.route.name).toBe(
-      'salesInvoices',
-    );
-    expect(selectedRow(column('sales'), 'salesInvoices', '')).not.toBe(returns);
+    const ledger = row('purchasing', 'moduleMap.entries.supplierLedger');
+    const search = ledger.route.path.slice(ledger.route.path.indexOf('?'));
+    expect(
+      selectedRow(column('purchasing'), 'accountingPartyLedger', search),
+    ).toBe(ledger);
+    expect(
+      selectedRow(column('purchasing'), 'accountingPartyLedger', ''),
+    ).not.toBe(ledger);
   });
 });
 

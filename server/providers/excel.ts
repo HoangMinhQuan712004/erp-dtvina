@@ -35,6 +35,10 @@ import { assetReportWorkbook } from '../assets/reports-excel.js';
 import { stockReportWorkbook } from '../stock/reports-excel.js';
 import { payablesWorkbook } from '../purchasing/payables-export.js';
 import { purchaseReportWorkbook } from '../purchasing/buying-reports-export.js';
+import {
+  receivablesWorkbook,
+  receivableVisibility,
+} from '../sales/receivables-export.js';
 import { returnsWorkbook } from '../purchasing/return-export.js';
 import { payableAccess, reportAccess } from '../purchasing/visibility.js';
 import { AccountingReportExporter } from '../accounting/reports/export.js';
@@ -145,6 +149,16 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             container.resolve(databaseManagerToken).connection(),
             request,
             await payableAccess(
+              container.resolve(documentServiceToken),
+              container.resolve(documentRegistryToken),
+              caller,
+            ),
+          ),
+        receivables: async (request, caller) =>
+          receivablesWorkbook(
+            container.resolve(databaseManagerToken).connection(),
+            request,
+            await receivableVisibility(
               container.resolve(documentServiceToken),
               container.resolve(documentRegistryToken),
               caller,

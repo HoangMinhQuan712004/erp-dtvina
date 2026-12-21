@@ -12,6 +12,7 @@ import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as stockCore from './stock-core/vi-VN.js';
 import * as stockK57a from './stock-k57a/vi-VN.js';
+import * as salesTaxGroups from './sales-tax-groups/vi-VN.js';
 import * as stockK57b from './stock-k57b/vi-VN.js';
 import * as stockK57c from './stock-k57c/vi-VN.js';
 import { features } from './features/vi-VN.js';
@@ -24,6 +25,7 @@ import { stockUi } from './stock-ui/vi-VN.js';
 import { stockVouchers } from './stock-vouchers/vi-VN.js';
 import { stockReports } from './stock-reports/vi-VN.js';
 import { purchasingPay } from './purchasing-pay/vi-VN.js';
+import { salesCollect } from './sales/collect-vi-VN.js';
 import { purchasingLanded } from './purchasing-landed/vi-VN.js';
 import { purchasingReports } from './purchasing-reports/vi-VN.js';
 import { purchasingReturns } from './purchasing-returns/vi-VN.js';
@@ -250,6 +252,7 @@ const viVN: AppResource = {
   stockVouchers,
   stockReports,
   purchasingPay,
+  salesCollect,
   purchasingLanded,
   common: { loading: 'Đang tải…' },
   purchasingReports,
@@ -1059,6 +1062,7 @@ const viVN: AppResource = {
   catalogs: {
     ...stockCore.unitCatalogs,
     ...stockK57a.catalogs,
+    ...salesTaxGroups.catalogs,
     ...stockK57b.catalogs,
     ...stockK57c.catalogs,
     ...catalogWords,
@@ -1095,6 +1099,7 @@ const viVN: AppResource = {
     groups: {
       salesGoods: 'Hàng hoá và giá',
       salesCustomers: 'Khách hàng',
+      ...salesTaxGroups.groups,
       stockGoods: 'Hàng hoá',
       stockSetup: 'Thiết lập',
       accountingChart: 'Sơ đồ tài khoản',
@@ -1335,6 +1340,7 @@ const viVN: AppResource = {
     },
     common: {
       ...stockK57a.common,
+      ...salesTaxGroups.common,
       ...stockK57b.common,
       ...stockK57c.common,
       pickDate: 'Chọn ngày',
@@ -1666,6 +1672,7 @@ const viVN: AppResource = {
     },
     types: {
       ...stockK57a.types,
+      ...salesTaxGroups.types,
       ...stockK57b.types,
       ...stockK57c.types,
       accountingPeriod: accountingPeriod.catalogType,
@@ -1705,6 +1712,7 @@ const viVN: AppResource = {
     },
     fields: {
       ...stockK57a.fields,
+      ...salesTaxGroups.fields,
       ...stockK57b.fields,
       ...stockK57c.fields,
       ...purchasingDocuments.catalogFields,
@@ -1861,6 +1869,7 @@ const viVN: AppResource = {
     },
     lines: {
       ...stockK57a.lines,
+      ...salesTaxGroups.lines,
       ...stockK57c.lines,
       uoms: 'Quy đổi đơn vị',
       ...purchasingDocuments.catalogLines,
@@ -1883,6 +1892,7 @@ const viVN: AppResource = {
     },
     options: {
       ...stockK57a.options,
+      ...salesTaxGroups.options,
       ...stockK57b.options,
       ...purchasingDocuments.catalogOptions,
       ...accountingDimension.catalogOptions,
@@ -2351,6 +2361,7 @@ const viVN: AppResource = {
       ...accountingControls.errors,
       ...stockCore.errors,
       ...stockK57a.errors,
+      ...salesTaxGroups.errors,
       ...stockK57b.errors,
       ...stockK57c.errors,
       ...purchasing.errors,
@@ -6774,6 +6785,8 @@ const viVN: AppResource = {
       moved: 'đã chuyển trạng thái từ {{from}} sang {{to}}',
       ownerChanged: 'đã đổi người phụ trách từ {{from}} sang {{to}}',
       emailSent: 'đã gửi {{what}} cho {{to}}',
+      printed: 'đã in',
+      printedWith: 'đã in theo mẫu {{template}}',
       emailWhat: { quotation: 'báo giá', requestForQuotation: 'yêu cầu báo giá' },
       invoiceHold: 'đã giữ thanh toán hoá đơn',
       invoiceHoldUntil: 'đã giữ thanh toán hoá đơn tới ngày {{date}}',

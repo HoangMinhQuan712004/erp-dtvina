@@ -1,5 +1,7 @@
 import { delivery } from './delivery-vi-VN.js';
 import { invoice } from './invoice-vi-VN.js';
+import { returns } from './returns-vi-VN.js';
+import { salesCollectErrors } from './collect-vi-VN.js';
 import { selling } from './selling-vi-VN.js';
 
 /** Từ của riêng Bán hàng (server/sales/access.ts). */
@@ -32,6 +34,7 @@ export const sales = {
     groupMoney: 'Nguồn tiền',
     cash: 'Tiền mặt',
   },
+  returns,
   docs: {
     ...selling.docs,
     ...delivery.docs,
@@ -40,6 +43,7 @@ export const sales = {
   errors: {
     ...selling.errors,
     ...invoice.errors,
+    ...salesCollectErrors,
     SALES_CREDIT_LIMIT_EXCEEDED:
       'Khách hàng {{customerName}} vượt hạn mức nợ ({{outstanding}}/{{limit}}). Nhờ người kiểm soát hạn mức nợ xác nhận.',
     EINVOICE_NUMBER_TAKEN:

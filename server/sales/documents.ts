@@ -511,6 +511,7 @@ const deliveryNote = (): DocumentTypeDefinition => {
       postingTime: d.str('postingTime', 8),
       setPostingTime: d.flag('setPostingTime'),
       setWarehouse: d.cat('setWarehouse', 'warehouse'),
+      businessLocation: d.cat('businessLocation', 'businessLocation'),
       salesOrder: { ...d.str('salesOrder', 64), noCopy: true },
       salesOrderNumber: { ...d.str('salesOrderNumber', 64, { searchable: true }), noCopy: true },
       poNo: d.str('poNo', 140, { searchable: true }),
@@ -543,6 +544,8 @@ const deliveryNote = (): DocumentTypeDefinition => {
       printWithoutAmount: d.flag('printWithoutAmount'),
       isReturn: d.flag('isReturn', { filterable: true, noCopy: true }),
       returnAgainst: { ...d.str('returnAgainst', 64), noCopy: true },
+      // Why the goods came back (dot-4-tra-hang.md 2.1).
+      returnReason: { ...d.str('returnReason', 255, { searchable: true }), noCopy: true },
       progressInvoiced: d.num('progressInvoiced', { filterable: true, noCopy: true }),
       progressReturned: d.num('progressReturned', { noCopy: true }),
       isConsignment: d.flag('isConsignment', { noCopy: true }),

@@ -1546,6 +1546,7 @@ const NUMBERED_REFERENCES: Readonly<Record<string, string>> = {
   salesInvoice: 'salesInvoices',
   purchaseInvoice: 'purchaseInvoices',
   purchaseOrder: 'purchaseOrders',
+  salesOrder: 'salesOrders',
   journalEntry: 'journalEntries',
   buyingCharge: CHARGE_DEBT_VOUCHERS.buyingCharge.collection,
   landedCostVoucher: CHARGE_DEBT_VOUCHERS.landedCostVoucher.collection,

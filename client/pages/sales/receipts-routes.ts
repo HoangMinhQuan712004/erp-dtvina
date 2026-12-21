@@ -1,12 +1,14 @@
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
+import { HandCoins } from 'lucide-react';
 
 import { PAYMENT_ROUTE } from '../accounting/payments/routes.js';
 
 /**
- * The money from customers under Bán hàng ("Thu tiền"): the very pages of Kế toán's payment entries (list, add form, the entry's
- * drawer) at `/sales/receipts`, because the route under the Kế toán module closes with it. The pages read their own list path from
- * the address they were opened at (`client/pages/accounting/payments/base.ts`). They open for whoever may view the payment
- * entry, as the original does, and the server checks every request.
+ * The money from customers under Bán hàng ("Thu tiền", docs/design/ban-hang-fields/dot-5-cong-no-thu-tien.md): the list, the
+ * add drawer and the receipt's drawer of `client/pages/sales/receipts/`, in the seller's words. They read `/api/sales/receipts`
+ * and `/api/sales/collect/…` and write Kế toán's payment entry, so they open with Kế toán off too. The route names and the page
+ * grants are those of the page this one replaces (`salesReceipts`, `salesReceiptsNew`, `salesReceiptsRecord`). They open for
+ * whoever may view the payment entry, and the server checks every request.
  */
 const NAME = 'salesReceipts';
 
@@ -14,24 +16,47 @@ export const SALES_RECEIPTS_ROUTE: AppClientRouteDefinition = {
   ...PAYMENT_ROUTE,
   name: NAME,
   path: 'receipts',
-  // Said in the seller's words (one name, "Thu tiền", for the menu, the breadcrumb and the list).
   navigation: {
     ...PAYMENT_ROUTE.navigation!,
     title: 'sales.payment.listTitle',
   },
   breadcrumb: { title: 'sales.payment.listTitle' },
-  children: (PAYMENT_ROUTE.children ?? []).map((child) => ({
-    ...child,
-    ...(child.presentation
-      ? {
-          presentation: {
-            ...child.presentation,
-            title: String(child.name).endsWith('New')
-              ? 'sales.payment.newTitle'
-              : 'sales.payment.listTitle',
-          },
-        }
-      : {}),
-    name: `${NAME}${String(child.name).replace(String(PAYMENT_ROUTE.name), '')}`,
-  })) as readonly AppClientRouteDefinition[],
+  componentLoader: () =>
+    import('./receipts/list-page.js').then((page) => ({
+      default: page.PaymentListPage,
+    })),
+  children: [
+    {
+      name: `${NAME}New`,
+      path: 'new',
+      presentation: { kind: 'drawer', title: 'sales.payment.newTitle' },
+      componentLoader: () => import('./receipts/create.js'),
+    },
+    {
+      name: `${NAME}Record`,
+      path: ':id',
+      presentation: { kind: 'drawer', title: 'sales.payment.listTitle' },
+      componentLoader: () =>
+        import('./receipts/record-drawer.js').then((page) => ({
+          default: page.PaymentRecordPage,
+        })),
+    },
+  ],
+};
+
+/**
+ * "Công nợ phải thu": what customers owe, by week and by how late (mock cong-no). Under `sales.reports`, the item the server
+ * checks, and open with Kế toán off.
+ */
+export const SALES_RECEIVABLES_ROUTE: AppClientRouteDefinition = {
+  name: 'salesReceivables',
+  path: 'receivables',
+  auth: 'required',
+  authz: {
+    resource: { type: 'settings', id: 'sales.reports' },
+    action: 'view',
+  },
+  navigation: { title: 'salesCollect.payables.title', icon: HandCoins },
+  breadcrumb: { title: 'salesCollect.payables.title' },
+  componentLoader: () => import('./receivables/page.js'),
 };

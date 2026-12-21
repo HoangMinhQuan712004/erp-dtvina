@@ -10,6 +10,7 @@ import {
 import { invoiceWord } from '#components/accounting-document/invoice-words';
 import { JournalPreview } from '../../sales/invoice/journal-preview.js';
 import { PaymentNotice } from '../../sales/invoice/notices.js';
+import { ReturnedNotice, ReturnOfNotice } from '../../sales/return/notice.js';
 import { StatusBadge } from '#components/status-badge';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -294,6 +295,15 @@ export function InvoiceView({
     'salesOrder',
     kind.key === 'sales' ? (values.salesOrder ?? '') : '',
   );
+  const returnSummary = useListData<{
+    data: { notes?: readonly { id: string; number: string | null }[] };
+  }>(
+    `sales/returns/summary?type=salesInvoice&id=${encodeURIComponent(String(record.id ?? ''))}`,
+    {
+      active:
+        kind.key === 'sales' && record.isReturn === true && Boolean(record.id),
+    },
+  );
   const saleNoteHead = useChainHead(
     'deliveryNote',
     kind.key === 'sales' ? (values.deliveryNote ?? '') : '',
@@ -412,7 +422,7 @@ export function InvoiceView({
           <Link
             to={againstPath}
             // Under a finger the hit area grows to 44px without moving the text.
-            className='relative underline underline-offset-4 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-4'
+            className='relative text-primary underline-offset-4 hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-4'
           >
             {original.data.data.number}
           </Link>
@@ -490,8 +500,18 @@ export function InvoiceView({
   // Mock hoa-don-da-thu: a sale made from an order or a delivery note says so among the facts, with the day the goods left.
   const saleOrder = kind.key === 'sales' ? (values.salesOrder ?? '') : '';
   const saleNote = kind.key === 'sales' ? (values.deliveryNote ?? '') : '';
+  // A return invoice points to the return note that brings the goods back, not to the note it returns (mock: "Phiếu trả hàng").
+  const returnNote = returnSummary.data?.data.notes?.[0];
   const saleChain: DocMetaItem[] = [
-    ...(saleNote
+    ...(kind.key === 'sales' && record.isReturn === true && returnNote
+      ? ([
+          {
+            key: 'saleReturnNote',
+            label: t('sales.returns.handling.returnNote'),
+            value: link(CHAIN_PATHS.note, returnNote.id, returnNote.number ?? ''),
+          },
+        ] satisfies DocMetaItem[])
+      : saleNote && !(kind.key === 'sales' && record.isReturn === true)
       ? ([
           {
             key: 'saleNote',
@@ -832,6 +852,16 @@ export function InvoiceView({
   // A bảng kê (list of goods bought from people with no invoice) has one figure: what is paid to the seller.
   const isBuyingList =
     kind.key === 'purchase' && values.purchaseKind === 'buyingList';
+  // A return invoice of a sale (Bán hàng dot 4): the credit is taken off a debt or paid back, so its figure is not "Còn phải thu"
+  // (mock hoa-don-hoa-don-tra: "Trừ vào nợ" / "Hoàn lại", and a group "Hoàn hay trừ" that says which).
+  const saleReturn = kind.key === 'sales' && record.isReturn === true;
+  const offsetOriginal = saleReturn && record.updateOutstandingForSelf === false;
+  const refunded = saleReturn && !offsetOriginal && approved && outstandingNow >= 0;
+  const returnHandling = offsetOriginal
+    ? 'offset'
+    : refunded
+      ? 'refunded'
+      : 'next';
   const totalsCard = (
     <div id='doc-totals' data-slot='doc-totals'>
       <>
@@ -896,8 +926,12 @@ export function InvoiceView({
               label={t(
                 imported
                   ? 'accountingInvoice.import.payable'
-                  : kind.key === 'sales' && view.head === 'payable'
-                    ? 'sales.screens.invoice.totals.receivable'
+                  : saleReturn
+                    ? refunded
+                      ? 'sales.returns.handling.headRefund'
+                      : 'sales.returns.handling.headDeduct'
+                    : kind.key === 'sales' && view.head === 'payable'
+                      ? 'sales.screens.invoice.totals.receivable'
                     : `accountingInvoice.doc.totalHead.${view.head}`,
               )}
               value={inCurrency(money(printed))}
@@ -918,6 +952,18 @@ export function InvoiceView({
           )}
         </PropertyGroup>
       </>
+      {saleReturn && approved ? (
+        <PropertyGroup title={t('sales.returns.handling.title')}>
+          <ReadRow name='returnHandling' label={t('sales.returns.handling.how')}>
+            {t(`sales.returns.handling.${returnHandling}`)}
+          </ReadRow>
+          {returnHandling === 'next' ? (
+            <p className='text-12 text-muted-foreground'>
+              {t('sales.returns.handling.hint')}
+            </p>
+          ) : null}
+        </PropertyGroup>
+      ) : null}
       {imported ? (
         <StateTaxGroup draft={draft}>
           {['importVatPaidDate', 'importTaxReceiptNo'].map((name) =>
@@ -938,10 +984,11 @@ export function InvoiceView({
       <PropertyGroup
         title={t('accountingInvoice.groupPaid')}
         empty={
-          !paymentLines.length &&
-          !paidFrom.length &&
-          view.outstanding === undefined &&
-          !(dueDate && outstandingNow > 0)
+          saleReturn ||
+          (!paymentLines.length &&
+            !paidFrom.length &&
+            view.outstanding === undefined &&
+            !(dueDate && outstandingNow > 0))
         }
       >
         {paymentLines.map((line) => (
@@ -1571,6 +1618,20 @@ export function InvoiceView({
       }
       lines={
         <>
+          {/* Bán hàng dot 4: what the return returns, or what came back of this invoice. */}
+          {purchase ? null : record.isReturn === true && record.returnAgainst ? (
+            <ReturnOfNotice
+              type='salesInvoice'
+              id={String(record.id)}
+              record={record}
+            />
+          ) : Number(record.progressReturned) > 0 ? (
+            <ReturnedNotice
+              type='salesInvoice'
+              id={String(record.id)}
+              percent={Number(record.progressReturned)}
+            />
+          ) : null}
           {purchase || cancelled ? null : (
             <div className='mb-4 empty:hidden'>
               <PaymentNotice

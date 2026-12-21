@@ -1,5 +1,7 @@
 import { delivery } from './delivery-en-US.js';
 import { invoice } from './invoice-en-US.js';
+import { returns } from './returns-en-US.js';
+import { salesCollectErrors } from './collect-en-US.js';
 import { selling } from './selling-en-US.js';
 
 /** Bán hàng's own words (server/sales/access.ts). */
@@ -32,6 +34,7 @@ export const sales = {
     groupMoney: 'Money',
     cash: 'Cash',
   },
+  returns,
   docs: {
     ...selling.docs,
     ...delivery.docs,
@@ -40,6 +43,7 @@ export const sales = {
   errors: {
     ...selling.errors,
     ...invoice.errors,
+    ...salesCollectErrors,
     SALES_CREDIT_LIMIT_EXCEEDED:
       'Customer {{customerName}} is over the credit limit ({{outstanding}}/{{limit}}). A credit controller has to confirm.',
     EINVOICE_NUMBER_TAKEN:

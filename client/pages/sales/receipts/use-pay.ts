@@ -1,0 +1,227 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useEffect, useRef, useState } from 'react';
+
+import { useListData } from '#hooks/use-list-data';
+
+import { useSettled } from '../../purchasing/shared-hooks.js';
+import {
+  allocationsOf,
+  amountOfRows,
+  creditsTotal,
+  plainNumber,
+  toNumber,
+  type PayForm,
+  type PayOpen,
+  type PayPreview,
+} from './model.js';
+
+export type Choice = 'overdue' | 'week' | 'all' | '';
+
+/** What the form of a payment starts as before a customer is chosen. */
+export function emptyForm(date: string): PayForm {
+  return {
+    customer: '',
+    source: '',
+    date,
+    amount: '',
+    currency: '',
+    exchangeRate: '',
+    invoices: {},
+    orders: {},
+    credits: {},
+    referenceNo: '',
+    referenceDate: '',
+    payerName: '',
+    mode: 'invoices',
+  };
+}
+
+export interface PayData {
+  readonly open: PayOpen | undefined;
+  readonly preview: PayPreview | undefined;
+  readonly failed: unknown;
+  /** The currency of the debts being paid. */
+  readonly currency: string;
+  /** The currency the money leaves in. */
+  readonly sourceCurrency: string;
+  readonly foreign: boolean;
+  /** Which of "Quá hạn", "Đến hết tuần này", "Tất cả" the ticks came from; '' after a hand edit. */
+  readonly choice: Choice;
+  readonly choose: (choice: Choice) => void;
+  readonly tick: (
+    kind: 'invoices' | 'orders' | 'credits',
+    id: string,
+    amount: string | undefined,
+  ) => void;
+  readonly typeAmount: (amount: string) => void;
+}
+
+/**
+ * The server's side of the payment form: what there is to pay, and what the ticks on screen would settle. Nothing owed or
+ * lost is worked out here.
+ */
+export function usePayData(
+  form: PayForm,
+  onChange: (form: PayForm) => void,
+  options: {
+    readonly companyCurrency: string;
+    readonly active: boolean;
+    /** Takes what the screen fills by itself (the day's rate), which is no edit of the person. */
+    readonly onFill?: (form: PayForm) => void;
+  },
+): PayData {
+  const { companyCurrency, active, onFill } = options;
+  const api = useApiClient();
+  const read = useListData<{ data: PayOpen }>(
+    `sales/collect/open?customer=${encodeURIComponent(form.customer)}`,
+    // Remembered, so the voucher just made opens with its sources and debts in hand.
+    { active: active && Boolean(form.customer), remember: true },
+  );
+  const open = form.customer ? read.data?.data : undefined;
+  const currency = form.currency || open?.currencies[0] || companyCurrency;
+  const sourceCurrency =
+    open?.sources.find((source) => source.id === form.source)?.currency ??
+    companyCurrency;
+  const latest = useRef(form);
+  useEffect(() => {
+    latest.current = form;
+  });
+  const [choice, setChoice] = useState<Choice>('week');
+  // A debt in another currency than the money: the day's rate fills the box until the person types one.
+  const needRate = Boolean(open) && currency !== sourceCurrency;
+  const rateMissing = needRate && !form.exchangeRate;
+  useEffect(() => {
+    if (!active || !rateMissing) return;
+    const request = new AbortController();
+    void api
+      .request<{ data: { rate: number } }>({
+        path: `purchasing/exchangeRate?${new URLSearchParams({
+          from: currency,
+          to: sourceCurrency,
+          ...(latest.current.date ? { date: latest.current.date } : {}),
+        }).toString()}`,
+        signal: request.signal,
+      })
+      .then((answer) => {
+        if (!answer.data.rate || latest.current.exchangeRate) return;
+        const next = {
+          ...latest.current,
+          exchangeRate: String(answer.data.rate),
+        };
+        // The screen's own filling, not an edit of the person.
+        (onFill ?? onChange)({ ...next, amount: amountOfRows(next) });
+      })
+      .catch(() => undefined);
+    return () => request.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- asked once per pair of currencies; `onChange` is new on every render
+  }, [api, active, rateMissing, currency, sourceCurrency]);
+
+  const body = useSettled(
+    JSON.stringify(
+      active && form.customer && open
+        ? {
+            customer: form.customer,
+            currency,
+            allocations: allocationsOf(form),
+            ...(form.source ? { source: form.source } : {}),
+            ...(form.date ? { date: form.date } : {}),
+          }
+        : null,
+    ),
+  );
+  const [preview, setPreview] = useState<{
+    body: string;
+    data?: PayPreview;
+    error?: unknown;
+  }>({ body: 'null' });
+  useEffect(() => {
+    if (body === 'null') return;
+    const request = new AbortController();
+    void api
+      .request<{ data: PayPreview }>({
+        path: 'sales/collect/preview',
+        method: 'POST',
+        json: JSON.parse(body),
+        signal: request.signal,
+      })
+      .then((answer) => setPreview({ body, data: answer.data }))
+      .catch((error: unknown) => {
+        if (!request.signal.aborted) setPreview({ body, error });
+      });
+    return () => request.abort();
+  }, [api, body]);
+
+  const asked = useRef(0);
+  /** Lets the server spread a choice or an amount over the invoices, and ticks what it answers. */
+  const spread = (
+    ask: Record<string, unknown>,
+    apply: (result: PayPreview, held: PayForm) => PayForm,
+  ): void => {
+    const turn = (asked.current += 1);
+    void api
+      .request<{ data: PayPreview }>({
+        path: 'sales/collect/preview',
+        method: 'POST',
+        json: { customer: latest.current.customer, currency, ...ask },
+      })
+      .then((answer) => {
+        if (turn === asked.current)
+          onChange(apply(answer.data, latest.current));
+      })
+      .catch((error: unknown) => setPreview({ body, error }));
+  };
+  const invoicesOf = (result: PayPreview): Record<string, string> =>
+    Object.fromEntries(
+      result.allocations
+        .filter((one) => one.type !== 'salesOrder')
+        .map((one) => [one.id, plainNumber(one.amount)]),
+    );
+
+  return {
+    open,
+    preview: body === 'null' ? undefined : preview.data,
+    failed: read.error ?? preview.error,
+    currency,
+    sourceCurrency,
+    foreign: currency !== companyCurrency,
+    choice,
+    choose: (next) => {
+      setChoice(next);
+      if (!next) return;
+      spread({ select: next }, (result, held) => {
+        const filled = {
+          ...held,
+          invoices: invoicesOf(result),
+        };
+        return { ...filled, amount: amountOfRows(filled) };
+      });
+    },
+    tick: (kind, id, amount) => {
+      asked.current += 1;
+      setChoice('');
+      const rows = { ...latest.current[kind] };
+      if (amount === undefined) delete rows[id];
+      else rows[id] = amount;
+      const next = { ...latest.current, [kind]: rows };
+      onChange({ ...next, amount: amountOfRows(next) });
+    },
+    typeAmount: (amount) => {
+      asked.current += 1;
+      setChoice('');
+      const held = latest.current;
+      const next = { ...held, amount };
+      onChange(next);
+      latest.current = next;
+      // Money ahead for orders is typed per order; an amount spreads over invoices only.
+      if (held.mode !== 'invoices' || toNumber(amount) <= 0) return;
+      const rate = held.exchangeRate ? toNumber(held.exchangeRate) : 0;
+      const owed =
+        (rate > 0 ? toNumber(amount) / rate : toNumber(amount)) +
+        creditsTotal(held);
+      spread({ amount: Math.round(owed * 100) / 100 }, (result, now) => ({
+        ...now,
+        invoices: invoicesOf(result),
+      }));
+    },
+  };
+}

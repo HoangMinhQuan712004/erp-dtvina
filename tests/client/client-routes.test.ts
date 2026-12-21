@@ -127,6 +127,7 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'salesReceipts', authorizedAs: 'composite:doc.paymentEntry' },
   { name: 'salesReceiptsNew', authorizedAs: 'composite:doc.paymentEntry' },
   { name: 'salesReceiptsRecord', authorizedAs: 'composite:doc.paymentEntry' },
+  { name: 'salesReceivables', authorizedAs: 'settings:sales.reports' },
   { name: 'salesAgingReceivable', authorizedAs: 'settings:sales.reports' },
   {
     name: 'salesAgingReceivableJournalEntry',
@@ -182,6 +183,8 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'salesCustomersNew', authorizedAs: 'composite:doc.customer' },
   { name: 'salesCustomersRecord', authorizedAs: 'composite:doc.customer' },
   { name: 'salesDeliveryNotes', authorizedAs: 'composite:doc.deliveryNote' },
+  { name: 'salesReturns', authorizedAs: 'composite:doc.deliveryNote' },
+  { name: 'salesReturnsNew', authorizedAs: 'composite:doc.deliveryNote' },
   { name: 'salesDeliveryNotesNew', authorizedAs: 'composite:doc.deliveryNote' },
   {
     name: 'salesDeliveryNotesRecord',
@@ -209,6 +212,12 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     authorizedAs: 'composite:doc.marketSegment',
   },
   { name: 'salesIndustryTypes', authorizedAs: 'composite:doc.industryType' },
+  { name: 'salesTaxIndustryGroups', authorizedAs: 'composite:doc.taxIndustryGroup' },
+  { name: 'salesTaxIndustryGroupsNew', authorizedAs: 'composite:doc.taxIndustryGroup' },
+  { name: 'salesTaxIndustryGroupsRecord', authorizedAs: 'composite:doc.taxIndustryGroup' },
+  { name: 'salesBusinessLocations', authorizedAs: 'composite:doc.businessLocation' },
+  { name: 'salesBusinessLocationsNew', authorizedAs: 'composite:doc.businessLocation' },
+  { name: 'salesBusinessLocationsRecord', authorizedAs: 'composite:doc.businessLocation' },
   { name: 'salesIndustryTypesNew', authorizedAs: 'composite:doc.industryType' },
   {
     name: 'salesIndustryTypesRecord',

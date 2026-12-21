@@ -66,7 +66,7 @@ export const messages = {
       unpaid: 'Chưa thu',
       partlyPaid: 'Thu một phần',
       paid: 'Đã thu',
-      return: 'Trả hàng',
+      return: 'Hoá đơn trả',
       creditNoteIssued: 'Đã có phiếu giảm',
       debitNoteIssued: 'Đã có phiếu tăng',
     },

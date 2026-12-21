@@ -47,6 +47,8 @@ export const SALES_PLACES: Readonly<
     ['updateStock', 'f'],
     ['setWarehouse', 'f'],
     ['taxMode', 'r'],
+    // Bán hàng dot 6: the place the sale is made from; empty takes the head office.
+    ['businessLocation', 'f'],
   ],
   // Bán hàng dot 3, "Thu tiền luôn": drawn by `sales/invoice/pay-now.tsx` in the "Thanh toán" group of the form, not by the places; the view says
   // what was paid in its own figures ("Đã thu").
@@ -289,6 +291,8 @@ export const ROW_PLACES: Readonly<{
       ['itemTaxTemplate', 'f'],
       ['costCenter', 'f'],
       ['discountAccount', 'f'],
+      // Bán hàng dot 6: the group the row is taxed by, only while the invoice states its tax plainly (taxMode = plain).
+      ['taxIndustryGroup', 'f'],
       // B19 (sales_invoice_item.json "Deferred Revenue", collapsed): the switch, then what it needs.
       ['enableDeferredRevenue', 'f'],
       ['deferredRevenueAccount', 'f'],
@@ -508,6 +512,16 @@ export const CARRIED: readonly string[] = [
   'partyAccountCurrency',
   'accountCurrency',
   'paymentStatus',
+  // Bán hàng dot 4: the return invoice. Its kind (goods or price) and how much of the invoice came back are drawn by the return screen
+  // (`sales/return/`) and its banner, not by a cell of this form; the e-invoice reference of a return (the invoice it replaces)
+  // is kept for the e-invoice issuing and has no cell yet; `returnedQty` is the row's count of goods returned, drawn in the
+  // note's line column and the invoice's return banner.
+  'returnKind',
+  'einvoiceRefNumber',
+  'einvoiceRefSeries',
+  'einvoiceRefDate',
+  'progressReturned',
+  'returnedQty',
   // Set by the subscription that makes the invoice (U11-B14) and read from the record; no cell of the form edits them.
   'subscription',
   'fromDate',

@@ -89,6 +89,8 @@ import { purchasingRoutes } from './purchasing.js';
 import { salesRoutes } from './sales.js';
 import { salesInvoiceRoutes } from './sales-invoices.js';
 import { salesSellingRoutes } from './sales-selling.js';
+import { salesCollectRoutes } from './sales-collect.js';
+import { salesReceivableRoutes } from './sales-receivables.js';
 import { manufacturingRoutes } from './manufacturing.js';
 import { manufacturingProductionRoutes } from './manufacturing-production.js';
 import { purchasingOrderRoutes } from './purchasing-orders.js';
@@ -101,6 +103,7 @@ import { purchasingBuyingListRoutes } from './purchasing-buying-lists.js';
 import { purchasingBuyingReportRoutes } from './purchasing-buying-reports.js';
 import { purchasingReturnRoutes } from './purchasing-returns.js';
 import { purchasingLandedRoutes } from './purchasing-landed.js';
+import { salesReturnRoutes } from './sales-returns.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   publicBrandRoutes,
@@ -191,6 +194,8 @@ const routes: readonly AppRouteContribution<Application>[] = [
   salesRoutes,
   salesSellingRoutes,
   salesInvoiceRoutes,
+  salesCollectRoutes,
+  salesReceivableRoutes,
   manufacturingRoutes,
   manufacturingProductionRoutes,
   purchasingOrderRoutes,
@@ -203,6 +208,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   purchasingBuyingReportRoutes,
   purchasingReturnRoutes,
   purchasingLandedRoutes,
+  salesReturnRoutes,
 ];
 
 export default routes;

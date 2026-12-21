@@ -117,6 +117,8 @@ export type CatalogKey =
   | 'language'
   | 'country'
   | 'marketSegment'
+  | 'taxIndustryGroup'
+  | 'businessLocation'
   | 'industryType'
   | 'uomCategory'
   | 'batch'
@@ -1646,6 +1648,41 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     textareas: { timeZones: { rows: 3 } },
   }),
   marketSegment: simple('marketSegment', ChartPie, { noOwner: true }),
+  // Bán hàng đợt 6: the four tax industry groups of Điều 12.2 Luật GTGT with a rate by the day it applies from (the table is the line
+  // `rates`), and the places a sale is made from. The name of a group is the law's own words, so it is long: the list shows it whole.
+  taxIndustryGroup: simple('taxIndustryGroup', Percent, {
+    noOwner: true,
+    defaultSort: 'code',
+    columns: [{ field: 'name' }],
+    form: [{ rows: ['code', 'name', 'description'] }],
+    createAs: 'drawer',
+    drawer: 'record',
+  }),
+  businessLocation: simple('businessLocation', MapPin, {
+    noOwner: true,
+    // Named by its name on the phone card and the table; the code ("TS") stays in the form.
+    hideCode: true,
+    defaultSort: '-isHead',
+    columns: [{ field: 'name', sub: 'address' }, { field: 'province' }, { field: 'isHead' }],
+    card: ['province', 'isHead'],
+    form: [
+      {
+        rows: [
+          'code',
+          'name',
+          'isHead',
+          'address',
+          'province',
+          'tcEinvoiceCode',
+          'openedOn',
+          'closedOn',
+        ],
+      },
+    ],
+    fieldHints: { tcEinvoiceCode: 'catalogs.businessLocation.codeHint' },
+    createAs: 'drawer',
+    drawer: 'record',
+  }),
   // Sản xuất, dot 0 (docs/design/san-xuat-fields/dot-0-nen.md; mock `thiet-lap`, states `cong-doan` and `tram`). The parts of the hourly cost,
   // the normal capacity and the cost account are hidden by the server with Kế toán off, so the form and the table follow it.
   workstation: simple('workstation', Cog, {
@@ -2382,6 +2419,8 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   language: Languages,
   country: Globe,
   marketSegment: ChartPie,
+  taxIndustryGroup: Percent,
+  businessLocation: MapPin,
   industryType: Factory,
   uomCategory: Ruler,
   batch: Boxes,
@@ -2452,6 +2491,8 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     language: 'accounting',
     country: 'accounting',
     marketSegment: 'sales',
+    taxIndustryGroup: 'sales',
+    businessLocation: 'sales',
     industryType: 'sales',
     uomCategory: 'stock',
     batch: 'stock',

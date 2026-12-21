@@ -66,6 +66,7 @@ import {
 import { useMoney } from '../../purchasing/shared-hooks.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { today } from '../../accounting/invoices/draft.js';
+import { ReturnedNotice, ReturnOfNotice, ReturnSourceLink } from '../return/notice.js';
 import { CancelledNotice, UnbilledNotice } from './unbilled-notice.js';
 import { StockLedgerTab } from '../../stock/ledger-tab.js';
 import { useCreateMenuState } from '#lib/create-menu';
@@ -277,6 +278,16 @@ function InfoTab({
             }`
           : dayText(textOf(record.transactionDate)),
     },
+    // A return note names the note it returns (phieu-giao-phieu-tra-1440: "Trả theo phiếu").
+    ...(kind === 'delivery' && record.isReturn === true && textOf(record.returnAgainst)
+      ? [
+          {
+            key: 'returnAgainst',
+            label: t('sales.returns.from.deliveryNote'),
+            value: <ReturnSourceLink type={DELIVERY_KEY} id={textOf(record.returnAgainst)} />,
+          },
+        ]
+      : []),
     ...(kind === 'quotation' && record.validTill
       ? [
           {
@@ -327,7 +338,12 @@ function InfoTab({
             ? [
                 {
                   key: 'warehouse',
-                  label: t('sales.screens.delivery.warehouse'),
+                  // "Kho Kho Thủ Đức" on a return (the goods go back there), "Kho xuất" on a delivery.
+                  label: t(
+                    record.isReturn === true
+                      ? 'sales.returns.warehouse'
+                      : 'sales.screens.delivery.warehouse',
+                  ),
                   value: textOf(
                     page.bundle.refs?.catalogs?.warehouse?.[textOf(record.setWarehouse)]
                       ?.name ?? record.setWarehouse,
@@ -404,6 +420,10 @@ function InfoTab({
               type={DELIVERY_KEY}
               recordId={recordId}
             />
+          ) : kind === 'delivery' && record.isReturn === true && textOf(record.returnAgainst) ? (
+            <ReturnOfNotice type={DELIVERY_KEY} id={recordId} record={record} />
+          ) : kind === 'delivery' && numberOf(record.progressReturned) > 0 ? (
+            <ReturnedNotice type={DELIVERY_KEY} id={recordId} percent={numberOf(record.progressReturned)} />
           ) : kind === 'delivery' &&
             ['toBill', 'partlyBilled'].includes(deliveryShown(record)) &&
             textOf(record.postingDate) ? (

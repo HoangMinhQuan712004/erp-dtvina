@@ -442,6 +442,19 @@ export const QUALITY_TEMPLATE_PARAMETERS_SPEC: LinesSpec = {
   ],
 };
 
+/** The rate of each kind of tax a tax industry group has, by the day it applies from (Bán hàng đợt 6): the latest day not after an invoice's applies. */
+export const TAX_INDUSTRY_RATES_SPEC: LinesSpec = {
+  tableFrom: 480,
+  quickRemove: true,
+  enterField: 'rate',
+  emptyIcon: Percent,
+  cells: [
+    { fields: ['effectiveFrom'], width: '12rem', need: 12, main: true },
+    { fields: ['kind'], width: 'minmax(0,1fr)', main: true },
+    { fields: ['rate'], width: '9rem', need: 9, main: true },
+  ],
+};
+
 /** The values of a list attribute with the short form of each (item_attribute_value.json, K57a). */
 export const ITEM_ATTRIBUTE_VALUES_SPEC: LinesSpec = {
   tableFrom: 480,

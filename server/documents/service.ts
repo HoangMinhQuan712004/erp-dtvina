@@ -3321,6 +3321,9 @@ export class DocumentService {
         `${numberField} is too long.`,
         numberField,
       );
+    // A number the type's rules give instead of the series' (`DocumentRules.fixedNumber`), unless one was typed.
+    const fixedRule = !typed ? this.rules.get(type.key)?.fixedNumber : undefined;
+    const fixedNumber = fixedRule?.applies(values) ? fixedRule : undefined;
     const plan =
       numbering && keyed === null
         ? typed
@@ -3328,7 +3331,9 @@ export class DocumentService {
               ? undefined
               : await numbering.assertManualAllowed(type.key, numberField),
             undefined)
-          : await numbering.plan(type.key, {
+          : fixedNumber
+            ? undefined
+            : await numbering.plan(type.key, {
               ...values,
               ...((await this.rules.get(type.key)?.forNumbering?.(values)) ??
                 {}),
@@ -3500,7 +3505,11 @@ export class DocumentService {
           await numbering.assertFree(tx, type.key, typed, numberField);
         else if (numbering && typed)
           await numbering.useManual(tx, type.key, typed, numberField);
-        else if (numbering && plan) issued = await numbering.issue(tx, plan);
+        else if (numbering && fixedNumber) {
+          const next = await fixedNumber.next(tx, values);
+          await numbering.assertFree(tx, type.key, next, numberField);
+          issued = { number: next, seriesId: null };
+        } else if (numbering && plan) issued = await numbering.issue(tx, plan);
         let record: DocumentRecord;
         if (type.kind === 'document') {
           record = {
@@ -3646,7 +3655,8 @@ export class DocumentService {
         );
       if (target === 'number' || target === 'name') {
         numbering?.invalidate(type.key);
-        if (keyed !== null)
+        // A numbered catalog (a group, a location) has a unique name too: a taken name is told as a name, not as its code.
+        if (keyed !== null || target === 'name')
           throw new DocumentError(
             'NAME_TAKEN',
             `The name is already used by another ${type.key}.`,

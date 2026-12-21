@@ -51,7 +51,8 @@ describe('the invoice head places every field once', () => {
     // Plus the six print cells of ERPNext's "Print Settings" and "Terms and Conditions" sections (`letter_head`, `select_print_heading`,
     // `language`, `group_same_items`, `tc_name`, `terms`).
     // Plus Bán hàng dot 3: `updateStock`, `setWarehouse` and `taxMode`, the nine boxes of the electronic invoice, and the five of "Thu tiền luôn".
-    expect(sales).toHaveLength(83);
+    // Plus Bán hàng dot 6: `businessLocation` (84).
+    expect(sales).toHaveLength(84);
     // Imported goods (nhap-khau.md): the five cells of the customs declaration.
     // Buying: how it is paid at once, and receiving the goods with the invoice (two cells).
     // Plus the eight cells of the buying list (kind, the seller's name, address, identity number and phone, the place, the two signers).
@@ -95,8 +96,8 @@ describe('the line tables place every column once', () => {
     // 27 and 26 of the stage-1 design, plus `finance_book` that B17 added to both item tables (ERPNext's `depends_on: asset`; erp2 has
     // no assets, so the column is a system one, carried and never drawn), plus the five cells of B19's deferred section on each.
     // U-B20-2 adds the sale row's `asset` and its two values and the flag (4), the purchase row's location, category and the flag (3); P5 adds the purchase row's `wipCompositeAsset` (1).
-    // Plus the four cells of an invoice that takes the goods out (warehouse, batch, serials, cost account).
-    expect(columns(ROW_PLACES.salesItems)).toHaveLength(41);
+    // Plus the four cells of an invoice that takes the goods out (warehouse, batch, serials, cost account), and Bán hàng dot 6's `taxIndustryGroup`.
+    expect(columns(ROW_PLACES.salesItems)).toHaveLength(42);
     // Imported goods add the nine cells of the import tax table.
     // The warehouse and the batch of goods the invoice receives itself.
     // K57b adds the serial numbers and the two dates of the batch the invoice receives itself (3), as the stock entry's rows have them.
