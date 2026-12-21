@@ -13,6 +13,7 @@ import { LoadingStep, type PartView } from './loading-step.js';
 import {
   choicesOf,
   emptyDraft,
+  type Availability,
   readScale,
   scaleDone,
   toBody,
@@ -41,6 +42,24 @@ export function CompanySetup({
   const features = useFeatures();
   // "Chốt giá theo kỳ" off: the preset offers no method that waits for the close of a period.
   const closingOn = !useFeatureOff('periodValuation');
+  // What this installation does not have: not asked, not listed, not sent (docs/design/tat-phan-he.md).
+  const booksHidden = useFeatureOff('accounting');
+  const foreignOff = useFeatureOff('foreignCurrency');
+  const taxGroupsOff = useFeatureOff('salesTaxLocations');
+  const fixedAssetsOff = useFeatureOff('fixedAssets');
+  const available = useMemo<Availability>(
+    () => ({
+      booksHidden,
+      foreignOff,
+      taxGroupsOff,
+      off: new Set([
+        ...(booksHidden ? ['accounting'] : []),
+        ...(foreignOff ? ['foreignCurrency'] : []),
+        ...(fixedAssetsOff ? ['fixedAssets'] : []),
+      ]),
+    }),
+    [booksHidden, foreignOff, taxGroupsOff, fixedAssetsOff],
+  );
   const resumed = status.setup?.state === 'pending';
   const [step, setStep] = useState<Step>(resumed ? 'loading' : 'industry');
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -142,9 +161,17 @@ export function CompanySetup({
       <LoadingStep
         parts={progress}
         sending={sending}
-        regime={regime}
+        regime={booksHidden ? null : regime}
+        booksHidden={booksHidden}
         notice={notice}
         onRetry={() => void send({ resume: true })}
+        // The way out of a setup that stopped on one of the answers: back to the last step with them still there (or to the first
+        // when the page was opened again and they are gone). What was already loaded is kept, the choices are written again.
+        onEdit={() => {
+          setNotice(undefined);
+          setFailure(undefined);
+          setStep(draft.industries.length ? 'company' : 'industry');
+        }}
       />
     );
   if (step === 'industry' || !draft.industries.length)
@@ -163,17 +190,19 @@ export function CompanySetup({
       <ScaleStep
         draft={draft}
         result={result}
+        booksHidden={booksHidden}
         onChange={patch}
         onBack={() => setStep('industry')}
         onNext={() => setStep('company')}
       />
     );
-  const choices = choicesOf(draft, result, closingOn);
+  const choices = choicesOf(draft, result, closingOn, available);
   return (
     <CompanyStep
       draft={draft}
       result={result}
       choices={choices}
+      available={available}
       busy={sending}
       failure={failure}
       onChange={patch}

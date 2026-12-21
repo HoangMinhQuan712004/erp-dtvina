@@ -109,6 +109,7 @@ export const stockUi = {
     next: { batch: 'Next batch: {{number}}', serialNo: 'Next serial: {{number}}', change: 'Change the pattern in Document numbering' },
     offNote: {
       before: 'The groups Batches and expiry, Serial numbers show only when the matching feature is on in',
+      beforeBatch: 'The group Batches and expiry shows only when the matching feature is on in',
       link: 'Modules and features',
       after: '.',
     },

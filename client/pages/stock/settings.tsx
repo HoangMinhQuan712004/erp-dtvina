@@ -839,9 +839,14 @@ export function StockSettingsPage(): ReactElement {
               </SettingsGroup>
             )}
 
-            {hiddenSettings.has('pickBatchBy') || hiddenSettings.has('pickSerialBy') ? (
+            {/* Serial numbers alone off is how a project that does not have them looks: no word of them here. */}
+            {hiddenSettings.has('pickBatchBy') ? (
               <p className='rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground' data-slot='stock-settings-off-note'>
-                {t('stockUi.settings.offNote.before')}{' '}
+                {t(
+                  hiddenSettings.has('pickSerialBy')
+                    ? 'stockUi.settings.offNote.before'
+                    : 'stockUi.settings.offNote.beforeBatch',
+                )}{' '}
                 <Link className='font-medium text-primary underline-offset-2 hover:underline' to='/settings/features'>
                   {t('stockUi.settings.offNote.link')}
                 </Link>

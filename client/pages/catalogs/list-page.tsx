@@ -213,6 +213,8 @@ function EmptyList({
   const noun = useCatalogNoun()(config.key);
   const permissions = useCatalogPermissions(config.key);
   const noSales = useFeatureOff('sales');
+  // Kế toán off: the asset categories hold no accounts and no depreciation books, so the words about them go.
+  const noBooks = useFeatureOff('accounting');
   const tone = catalogModule(place.module).tone;
   const retired = useListData<{ data: { items: readonly unknown[] } }>(
     buildListPath(`documents/${config.key}/records`, {
@@ -246,7 +248,9 @@ function EmptyList({
           ? t(
               config.key === 'item' && noSales
                 ? 'catalogs.item.emptyTextBuying'
-                : `catalogs.${config.key}.emptyText`,
+                : config.key === 'assetCategory' && noBooks
+                  ? 'catalogs.assetCategory.emptyTextNoBooks'
+                  : `catalogs.${config.key}.emptyText`,
             )
           : t('catalogs.common.noCreate', { noun })
       }
@@ -274,6 +278,7 @@ function CatalogList({
   const { t, i18n } = useTranslation();
   const noGroups = useFeatureOff('itemGroup');
   const noSales = useFeatureOff('sales');
+  const noBooks = useFeatureOff('accounting');
   const links = useCatalogLinks(place.module);
   const search = usePageSearch();
   const permissions = useCatalogPermissions(config.key);
@@ -858,7 +863,9 @@ function CatalogList({
       description={t(
         config.key === 'item'
           ? `catalogs.item.${itemDescriptionKey(noSales, noGroups)}`
-          : `catalogs.${config.key}.description`,
+          : config.key === 'assetCategory' && noBooks
+            ? 'catalogs.assetCategory.descriptionNoBooks'
+            : `catalogs.${config.key}.description`,
       )}
       icon={config.icon}
       tone={tone}

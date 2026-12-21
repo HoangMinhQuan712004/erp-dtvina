@@ -236,6 +236,11 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
             ),
           ),
         forget: () => app.container.resolve(postingServiceToken).forget(),
+        // Read only while the project's ceiling closes Kế toán: the books are then kept underneath with this regime.
+        hiddenRegime:
+          app.config.get<FeaturesConfig>('features')?.accountingRegime === 'TT99'
+            ? 'tt99'
+            : 'tt133',
       });
     /** The status with the progress of the setup of Loại công ty beside it. */
     const withProgress = async (apply: SetupApply) => {

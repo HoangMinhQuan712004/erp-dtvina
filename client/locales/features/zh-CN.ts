@@ -68,6 +68,8 @@ export const features = {
     sales: '客户、销售发票、收款、催款、应收账款',
     stock: '库存单据、盘点、物料、仓库、库存账、库存余额',
     fixedAssets: '资产、调拨、折旧、维修、保养',
+    fixedAssetsNoBooks: '资产、调拨、维修、保养',
+    fixedAssetsPlain: '资产、调拨',
   },
   off: {
     currencyHidden: '所有页面不再显示币种和汇率',

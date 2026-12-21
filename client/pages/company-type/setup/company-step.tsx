@@ -23,8 +23,10 @@ import { OnlyOption, OptionCards, Question, Segmented, ModuleTile } from './cont
 import { WizardFrame } from './frame.js';
 import { MODULE_ICON } from './module-icons.js';
 import {
+  EVERYTHING,
   EXTRA_ITEMS,
   MODULE_TONE,
+  type Availability,
   dayBefore,
   dayText,
   type Choices,
@@ -38,6 +40,7 @@ export function CompanyStep({
   draft,
   result,
   choices,
+  available = EVERYTHING,
   busy,
   failure,
   onChange,
@@ -47,6 +50,7 @@ export function CompanyStep({
   readonly draft: Draft;
   readonly result: ScaleResult;
   readonly choices: Choices;
+  readonly available?: Availability;
   readonly busy: boolean;
   readonly failure: string | undefined;
   readonly onChange: (patch: Partial<Draft>) => void;
@@ -61,7 +65,10 @@ export function CompanyStep({
     shown && !draft.companyName.trim()
       ? t('companySetup.company.nameRequired')
       : undefined;
-  const startProblem = !draft.start
+  // The first day of the first fiscal year belongs to the books: with them hidden it is not asked.
+  const startProblem = available.booksHidden
+    ? undefined
+    : !draft.start
     ? shown
       ? t('companySetup.company.startRequired')
       : undefined
@@ -71,11 +78,16 @@ export function CompanyStep({
   const methods: readonly ValuationMethod[] = choices.preset.valuationMethods;
   const single = methods.length === 1;
   const average = choices.valuation === 'Weighted Average (Period)';
+  // Direct VAT works by tax industry group: without the groups a small business takes deduction (it may, of its own accord) and a
+  // household, which has no other way, cannot finish the setup here.
   const directAllowed =
-    result.scale === 'household' || draft.revenue === 'under1';
+    !available.taxGroupsOff &&
+    (result.scale === 'household' || draft.revenue === 'under1');
+  const householdStuck = available.taxGroupsOff && result.scale === 'household';
   const finish = (): void => {
     setShown(true);
-    if (!draft.companyName.trim() || !draft.start || startProblem) return;
+    if (!draft.companyName.trim() || householdStuck) return;
+    if (!available.booksHidden && (!draft.start || startProblem)) return;
     onFinish();
   };
   const setPart = (key: string, on: boolean): void =>
@@ -103,6 +115,7 @@ export function CompanyStep({
             busy={busy}
             pendingLabel={t('companySetup.loading.running')}
             onClick={finish}
+            disabled={householdStuck}
             className='order-first w-full sm:order-none sm:w-auto'
           >
             {t('companySetup.nav.finish')}
@@ -159,26 +172,28 @@ export function CompanyStep({
               onChange={(event) => onChange({ address: event.target.value })}
             />
           </FormField>
-          <FormField
-            id='setup-start'
-            label={t('companySetup.company.start')}
-            required
-            error={startProblem}
-            hint={
-              day
-                ? t('companySetup.company.startHint', { day: dayText(day) })
-                : undefined
-            }
-          >
-            <DatePicker
+          {available.booksHidden ? null : (
+            <FormField
               id='setup-start'
               label={t('companySetup.company.start')}
-              value={draft.start}
-              clearable={false}
-              className='w-full'
-              onChange={(value) => onChange({ start: value })}
-            />
-          </FormField>
+              required
+              error={startProblem}
+              hint={
+                day
+                  ? t('companySetup.company.startHint', { day: dayText(day) })
+                  : undefined
+              }
+            >
+              <DatePicker
+                id='setup-start'
+                label={t('companySetup.company.start')}
+                value={draft.start}
+                clearable={false}
+                className='w-full'
+                onChange={(value) => onChange({ start: value })}
+              />
+            </FormField>
+          )}
         </div>
         <div className='grid gap-6'>
           {stockOn ? (
@@ -231,11 +246,22 @@ export function CompanyStep({
           ) : null}
           <Question id='setup-vat' label={t('companySetup.company.vat')}>
             {result.scale === 'household' ? (
-              <OnlyOption
-                title={t('companySetup.company.vatOptions.direct.0')}
-                sub={t('companySetup.company.onlyMethod')}
-              />
+              <>
+                <OnlyOption
+                  title={t('companySetup.company.vatOptions.direct.0')}
+                  sub={t('companySetup.company.onlyMethod')}
+                />
+                {householdStuck ? (
+                  <Alert variant='destructive' className='mt-3'>
+                    <CircleAlertIcon />
+                    <AlertDescription>
+                      {t('companySetup.company.vatUnavailable')}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+              </>
             ) : (
+              <>
               <OptionCards
                 id='setup-vat-options'
                 label={t('companySetup.company.vat')}
@@ -249,20 +275,30 @@ export function CompanyStep({
                 }))}
                 onChange={(value) => onChange({ vat: value as VatMethod })}
               />
+              {available.taxGroupsOff && draft.revenue === 'under1' ? (
+                <p className='mt-2 text-xs text-muted-foreground'>
+                  {t('companySetup.company.vatDeductionNote')}
+                </p>
+              ) : null}
+              </>
             )}
           </Question>
-          <Question id='setup-currency' label={t('companySetup.company.currency')}>
-            <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-13'>
-              <span>{t('companySetup.company.vnd')}</span>
-              <label className='flex cursor-pointer items-center gap-2'>
-                <Checkbox
-                  checked={draft.foreign}
-                  onCheckedChange={(checked) => onChange({ foreign: checked })}
-                />
-                {t('companySetup.company.foreign')}
-              </label>
-            </div>
-          </Question>
+          {available.booksHidden && available.foreignOff ? null : (
+            <Question id='setup-currency' label={t('companySetup.company.currency')}>
+              <div className='flex flex-wrap items-center gap-x-6 gap-y-2 text-13'>
+                <span>{t('companySetup.company.vnd')}</span>
+                {available.foreignOff ? null : (
+                  <label className='flex cursor-pointer items-center gap-2'>
+                    <Checkbox
+                      checked={draft.foreign}
+                      onCheckedChange={(checked) => onChange({ foreign: checked })}
+                    />
+                    {t('companySetup.company.foreign')}
+                  </label>
+                )}
+              </div>
+            </Question>
+          )}
         </div>
       </div>
       <section aria-labelledby='setup-parts' className='mt-8 grid gap-3'>
@@ -298,11 +334,13 @@ export function CompanyStep({
             ))}
           </ul>
           <ul className='grid divide-y divide-border border-t border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0'>
-            {EXTRA_ITEMS.map((key) => (
+            {EXTRA_ITEMS.filter((key) => !choices.off.has(key)).map((key) => (
               <PartRow
                 key={key}
                 title={t(`companySetup.company.items.${key}.0`)}
-                sub={t(`companySetup.company.items.${key}.1`)}
+                sub={t(
+                  `companySetup.company.items.${key === 'fixedAssets' && available.booksHidden ? 'fixedAssetsNoBooks' : key}.1`,
+                )}
                 checked={Boolean(choices.on[key])}
                 disabled={key === 'purchaseOrdering' && !choices.on.purchasing}
                 onChange={(checked) => setPart(key, checked)}

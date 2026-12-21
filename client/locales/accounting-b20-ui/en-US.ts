@@ -6,11 +6,13 @@ export const catalogWords = {
     title: 'Asset categories',
     description:
       'Each category holds its accounts and the depreciation books a new asset card takes.',
+    descriptionNoBooks: 'Categories that sort the equipment cards by kind.',
     new: 'Add asset category',
     newTitle: 'New asset category',
     emptyTitle: 'No asset categories yet',
     emptyText:
       'Add a category so fixed asset items have accounts and a depreciation method.',
+    emptyTextNoBooks: 'Add a category to sort equipment by kind.',
   },
   location: {
     title: 'Locations',

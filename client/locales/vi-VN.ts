@@ -118,7 +118,7 @@ const viVN: AppResource = {
   features,
   purchasing,
   sales,
-  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, maintenanceGroup: assetsOwn.maintenanceGroup },
+  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, homeTextNoCare: assetsOwn.homeTextNoCare, maintenanceGroup: assetsOwn.maintenanceGroup },
   purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy; see `./en-US.ts`.
   ...systemViVN,

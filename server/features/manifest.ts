@@ -333,9 +333,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
         },
       },
       itemTaxTemplate: { lines: { taxes: ['taxType'] } },
-      supplier: { lines: { accounts: '*' } },
+      // The company bank account a payment from the party starts with is the books' own; the payment form names its source itself.
+      supplier: { fields: ['defaultBankAccount'], lines: { accounts: '*' } },
       supplierGroup: { lines: { accounts: '*' } },
-      customer: { lines: { accounts: '*' } },
+      customer: { fields: ['defaultBankAccount'], lines: { accounts: '*' } },
       customerGroup: { lines: { accounts: '*' } },
       salesTaxesAndChargesTemplate: {
         lines: { taxes: ['accountHead', 'costCenter', 'project'] },

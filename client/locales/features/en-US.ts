@@ -71,6 +71,8 @@ export const features = {
     stock:
       'Stock entries, Stock counts, Items, Warehouses, Stock ledger, Balances',
     fixedAssets: 'Assets, Movements, Depreciation, Repairs, Maintenance',
+    fixedAssetsNoBooks: 'Assets, Movements, Repairs, Maintenance',
+    fixedAssetsPlain: 'Assets, Movements',
   },
   off: {
     currencyHidden: 'Currency and rate fields leave every screen',

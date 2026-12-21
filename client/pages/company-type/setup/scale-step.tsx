@@ -14,18 +14,22 @@ import { questionsOf, scaleDone, type Draft } from './model.js';
 export function ScaleStep({
   draft,
   result,
+  booksHidden = false,
   onChange,
   onBack,
   onNext,
 }: {
   readonly draft: Draft;
   readonly result: ScaleResult | null;
+  /** Kế toán is off: nobody is asked who keeps the books or which regime, and no book is listed in the result. */
+  readonly booksHidden?: boolean;
   readonly onChange: (patch: Partial<Draft>) => void;
   readonly onBack: () => void;
   readonly onNext: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const ask = questionsOf(draft, result);
+  const asked = questionsOf(draft, result);
+  const ask = booksHidden ? { ...asked, books: false, regime: false } : asked;
   return (
     <WizardFrame
       at={1}
@@ -55,9 +59,19 @@ export function ScaleStep({
         {t('companySetup.scale.heading')}
       </h1>
       <p className='mt-1 text-sm text-muted-foreground'>
-        {t('companySetup.scale.intro')}
+        {t(
+          booksHidden
+            ? 'companySetup.scale.introNoBooks'
+            : 'companySetup.scale.intro',
+        )}
       </p>
-      <div className='mt-6 grid items-start gap-6 lg:grid-cols-[1fr_21.75rem]'>
+      <div
+        className={
+          booksHidden
+            ? 'mt-6 grid items-start gap-6'
+            : 'mt-6 grid items-start gap-6 lg:grid-cols-[1fr_21.75rem]'
+        }
+      >
         <div className='grid gap-6'>
           {ask.primary ? (
             <Question
@@ -205,7 +219,7 @@ export function ScaleStep({
             </Question>
           ) : null}
         </div>
-        <ResultPanel draft={draft} result={result} />
+        {booksHidden ? null : <ResultPanel draft={draft} result={result} />}
       </div>
     </WizardFrame>
   );

@@ -311,14 +311,20 @@ export function openProcess<T>(
   lanes: readonly ProcessLane[],
   pageOf: (route: string) => T | undefined,
 ): OpenLane<T>[] {
+  // Pages an earlier lane already draws: a lane left with nothing else (the subscription lane once Kế toán closes its own steps,
+  // leaving the invoice and the receipt of the first lane) is not drawn twice.
+  const drawn = new Set<string>();
   const open = lanes.flatMap((definition): OpenLane<T>[] => {
     let edges = [...definition.edges];
     const found: OpenStep<T>[] = [];
+    const names: string[] = [];
     let title = definition.title;
     for (const [id, node] of Object.entries(definition.nodes)) {
       let page: T | undefined;
+      let named = '';
       for (const name of [node.route].flat()) {
         page = pageOf(name);
+        named = name;
         if (page !== undefined) break;
       }
       if (page === undefined) {
@@ -333,6 +339,7 @@ export function openProcess<T>(
               edges.push([from, to]);
         continue;
       }
+      names.push(named);
       found.push({
         id,
         label: node.label,
@@ -345,6 +352,8 @@ export function openProcess<T>(
       });
     }
     if (!found.length || (found.length === 1 && !found[0].alone)) return [];
+    if (names.every((name) => drawn.has(name))) return [];
+    for (const name of names) drawn.add(name);
     const used = (values: number[]) =>
       [...new Set(values)].sort((a, b) => a - b);
     const columns = used(found.map((item) => item.col));

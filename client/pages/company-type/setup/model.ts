@@ -189,6 +189,27 @@ export function questionsOf(
 export const scaleDone = (result: ScaleResult | null): boolean =>
   Boolean(result?.complete && result.scale && result.regime);
 
+/**
+ * What this installation does not have at all (the keys the screen reads off `GET /api/features`; at the first setup nothing is
+ * switched off by a toggle, so what is off is what the project's ceiling leaves out). A part that is off is not asked about, not
+ * listed, and not sent.
+ */
+export interface Availability {
+  /** Kế toán is off: the books are kept underneath and the person is not asked about them. */
+  readonly booksHidden: boolean;
+  readonly foreignOff: boolean;
+  readonly taxGroupsOff: boolean;
+  /** Keys the setup lists that are off, whatever the reason. */
+  readonly off: ReadonlySet<string>;
+}
+
+export const EVERYTHING: Availability = {
+  booksHidden: false,
+  foreignOff: false,
+  taxGroupsOff: false,
+  off: new Set(),
+};
+
 export interface Choices {
   readonly preset: Preset;
   readonly valuation: ValuationMethod | null;
@@ -197,6 +218,8 @@ export interface Choices {
   /** The modules listed in "Phần sẽ bật", the small items, and whether each is on. */
   readonly modules: readonly ModuleKey[];
   readonly on: Readonly<Record<string, boolean>>;
+  /** The keys that are off in this installation, so they are neither shown nor sent. */
+  readonly off: ReadonlySet<string>;
 }
 
 /** The small items of "Phần sẽ bật" that exist (the server's `SETUP_ITEMS` less the box of foreign currency). */
@@ -212,17 +235,24 @@ export function choicesOf(
   draft: Draft,
   result: ScaleResult,
   periodValuation = true,
+  available: Availability = EVERYTHING,
 ): Choices {
   const scale = result.scale ?? 'company';
+  // Without the tax industry groups the direct method of VAT cannot be kept; a business under the revenue threshold pays by
+  // deduction of its own accord (VAT law, Article 11 clause 2 point b). A household has no other way and is stopped on screen.
+  const vatDefault: VatMethod | null =
+    available.taxGroupsOff && scale !== 'household' ? 'deduction' : result.vatMethod;
   const preset = presetFor(draft.industries, scale, {
-    foreignCurrency: draft.foreign,
-    vatMethod: draft.vat ?? result.vatMethod,
+    foreignCurrency: draft.foreign && !available.foreignOff,
+    vatMethod: draft.vat ?? vatDefault,
     selfBooked: result.selfBooked,
     valuationMethod: draft.valuation,
     periodValuation,
   });
   const modules = MODULE_ORDER.filter(
-    (key) => key === 'accounting' || preset.modules.includes(key),
+    (key) =>
+      !available.off.has(key) &&
+      (key === 'accounting' || preset.modules.includes(key)),
   );
   const on: Record<string, boolean> = {};
   for (const key of modules) {
@@ -250,9 +280,13 @@ export function choicesOf(
         ? valuationMethod
         : (preset.valuationMethods[0] ?? null),
     period: draft.period ?? preset.valuationPeriodKind,
-    vat: draft.vat ?? preset.vatMethod,
+    vat:
+      available.taxGroupsOff && scale !== 'household' && (draft.vat ?? preset.vatMethod) === 'direct'
+        ? 'deduction'
+        : (draft.vat ?? preset.vatMethod),
     modules,
     on,
+    off: available.off,
   };
 }
 
@@ -264,8 +298,8 @@ export function toBody(
 ): Record<string, unknown> {
   const enable = [
     ...choices.modules.filter((key) => choices.on[key]),
-    ...EXTRA_ITEMS.filter((key) => choices.on[key]),
-    ...(draft.foreign ? ['foreignCurrency'] : []),
+    ...EXTRA_ITEMS.filter((key) => choices.on[key] && !choices.off.has(key)),
+    ...(draft.foreign && !choices.off.has('foreignCurrency') ? ['foreignCurrency'] : []),
   ];
   const average = choices.valuation === 'Weighted Average (Period)';
   return {

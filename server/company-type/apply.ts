@@ -117,7 +117,8 @@ export class SetupApplyError extends Error {
     readonly code:
       | 'SETUP_INVALID'
       | 'SETUP_NOTHING_TO_RESUME'
-      | 'SETUP_PART_FAILED',
+      | 'SETUP_PART_FAILED'
+      | 'SETUP_VAT_DIRECT_UNAVAILABLE',
     message: string,
     readonly details?: Record<string, unknown>,
   ) {
@@ -161,6 +162,18 @@ export interface SetupApplyDeps {
   }) => SetupService;
   /** Drops what the posting service holds of the company, after the method of valuation was written. */
   readonly forget: () => void;
+  /**
+   * The regime the project's configuration names for the hidden books (`FEATURES_ACCOUNTING_REGIME`). Read only while the
+   * project's ceiling closes Kế toán: nobody is asked about the regime then (docs/design/tat-phan-he.md, "Kế toán chạy ngầm").
+   */
+  readonly hiddenRegime?: 'tt99' | 'tt133';
+}
+
+/** What the project's ceiling and the toggles close, as the setup needs to read it. */
+interface Closing {
+  /** The keys the project's configuration leaves out (and what needs them): nobody switches them on. */
+  readonly ceiling: ReadonlySet<string>;
+  readonly taxLocationsOff: boolean;
 }
 
 /** `execute()` answers one result per statement; its count is `numUpdatedRows` or `numAffectedRows`. */
@@ -247,40 +260,69 @@ export class SetupApply {
       if (claimed) return this.progress();
       const fresh = !extras || (extras.applied.length === 0 && !extras.appliedAt);
       let plan = extras?.plan ?? null;
-      if (input && fresh) {
+      // Answers sent while some parts are applied are not lost: they replace the choices of the parts that can still be redone
+      // (what is switched on, how stock is valued, how VAT is paid), and those parts run again. The company's own details, its
+      // type and its books stay as the first request wrote them. This is the way out of a setup that stopped on a choice.
+      const edit = Boolean(input && !fresh && extras?.plan && !extras.appliedAt);
+      if (input && (fresh || edit)) {
+        const closing = await this.closing();
+        const answers = await this.normalised(input, closing);
         this.checkInput(
-          input,
+          answers,
           !(await this.deps.features().closed()).has('periodValuation'),
+          closing,
         );
-        const type = this.typeOf(input);
-        try {
-          await this.deps.types.save(caller.userId, {
-            ...type,
-            version: view.version,
-          });
-        } catch (error) {
-          // Two first saves, or the type was saved meanwhile: read again and go on from what is stored.
-          if (
-            error instanceof CompanyTypeError &&
-            error.code === 'COMPANY_TYPE_STALE'
-          )
-            continue;
-          throw error;
+        if (fresh) {
+          const type = this.typeOf(answers);
+          try {
+            await this.deps.types.save(caller.userId, {
+              ...type,
+              version: view.version,
+            });
+          } catch (error) {
+            // Two first saves, or the type was saved meanwhile: read again and go on from what is stored.
+            if (
+              error instanceof CompanyTypeError &&
+              error.code === 'COMPANY_TYPE_STALE'
+            )
+              continue;
+            throw error;
+          }
+          plan = {
+            companyName: answers.companyName.trim(),
+            taxId: answers.taxId?.trim() || null,
+            address: answers.address?.trim() || null,
+            fiscalYearStart: answers.fiscalYearStart,
+            valuationMethod: answers.valuationMethod,
+            valuationPeriodKind: answers.valuationPeriodKind,
+            vatMethod: answers.vatMethod,
+            enable: [...new Set(answers.enable)],
+          };
+        } else if (plan) {
+          plan = {
+            ...plan,
+            valuationMethod: answers.valuationMethod,
+            valuationPeriodKind: answers.valuationPeriodKind,
+            vatMethod: answers.vatMethod,
+            enable: [...new Set(answers.enable)],
+          };
         }
-        plan = {
-          companyName: input.companyName.trim(),
-          taxId: input.taxId?.trim() || null,
-          address: input.address?.trim() || null,
-          fiscalYearStart: input.fiscalYearStart,
-          valuationMethod: input.valuationMethod,
-          valuationPeriodKind: input.valuationPeriodKind,
-          vatMethod: input.vatMethod,
-          enable: [...new Set(input.enable)],
-        };
         // Not while another request holds the lease: its parts run against the plan it read.
         const written = await this.connection.query
           .updateTable('companyTypes')
-          .set({ plan: JSON.stringify(plan), failure: null })
+          .set({
+            plan: JSON.stringify(plan),
+            failure: null,
+            ...(edit
+              ? {
+                  applied: JSON.stringify(
+                    (extras?.applied ?? []).filter(
+                      (key) => key !== 'features' && key !== 'choices',
+                    ),
+                  ),
+                }
+              : {}),
+          })
           .where('id', '=', 'main')
           .where((eb) =>
             eb.or([
@@ -307,9 +349,77 @@ export class SetupApply {
     return this.progress();
   }
 
+  // ---- what the project leaves out -----------------------------------------------------------------------------------------
+
+  private async closing(): Promise<Closing> {
+    const features = this.deps.features();
+    const view = await features.settings();
+    return {
+      ceiling: new Set(
+        view.items.filter((item) => item.lockedByCeiling).map((item) => item.key),
+      ),
+      taxLocationsOff: (await features.closed()).has('salesTaxLocations'),
+    };
+  }
+
+  /**
+   * The answers as this installation can take them. A key the project's ceiling closes is never switched on (a setup that asked for
+   * Kế toán when the books are hidden would run the declaration as if somebody keeps them, and stop at the fiscal year). With the
+   * books closed the regime is the configured one, not an answer. A business under the revenue threshold that would pay VAT by the
+   * direct method pays it by deduction when the tax industry groups are off: a business may choose deduction of its own accord
+   * (VAT law consolidated text 114, Article 11, clause 2, point b; Article 12, clause 2, point a1).
+   */
+  private async normalised(
+    input: SetupInput,
+    closing: Closing,
+  ): Promise<SetupInput> {
+    let next: SetupInput = {
+      ...input,
+      enable: input.enable.filter((key) => !closing.ceiling.has(key)),
+    };
+    // The first fiscal year of hidden books is opened for today by the server; the day the person typed (if any) is not read.
+    if (closing.ceiling.has('accounting'))
+      next = { ...next, fiscalYearStart: `${today().slice(0, 4)}-01-01` };
+    if (closing.ceiling.has('accounting') && this.deps.hiddenRegime) {
+      if (this.deps.hiddenRegime === 'tt99') {
+        try {
+          this.typeOf({ ...next, regime: 'tt99' });
+          next = { ...next, regime: 'tt99' };
+        } catch {
+          next = { ...next, regime: null };
+        }
+      } else next = { ...next, regime: null };
+    }
+    if (next.vatMethod === 'direct' && closing.taxLocationsOff) {
+      try {
+        if (this.typeOf(next).scale !== 'household')
+          next = { ...next, vatMethod: 'deduction' };
+      } catch {
+        // The answers are not valid: `checkInput` says so.
+      }
+    }
+    return next;
+  }
+
+  /** The stored plan as it is applied now: the same rules, for a plan stored before the ceiling was read or by an older release. */
+  private async effective(plan: SetupPlan): Promise<SetupPlan> {
+    const closing = await this.closing();
+    const enable = plan.enable.filter((key) => !closing.ceiling.has(key));
+    let vatMethod = plan.vatMethod;
+    if (vatMethod === 'direct' && closing.taxLocationsOff) {
+      const type = (await this.deps.types.read()).type;
+      if (type && type.scale !== 'household') vatMethod = 'deduction';
+    }
+    return { ...plan, enable, vatMethod };
+  }
+
   // ---- checks -------------------------------------------------------------------------------------------------------------
 
-  private checkInput(input: SetupInput, periodValuation: boolean): void {
+  private checkInput(
+    input: SetupInput,
+    periodValuation: boolean,
+    closing: Closing,
+  ): void {
     const issues: { field: string; code: string }[] = [];
     const fail = (field: string, code: string) => issues.push({ field, code });
     if (!input.companyName.trim()) fail('companyName', 'COMPANY_NAME_REQUIRED');
@@ -356,6 +466,13 @@ export class SetupApply {
         fail('vatMethod', 'VAT_DIRECT_NOT_ALLOWED');
       if (type.scale === 'household' && input.vatMethod !== 'direct')
         fail('vatMethod', 'VAT_DIRECT_ONLY');
+      // A household must pay VAT by the direct method (VAT law, Article 12, clause 2), which works by tax industry group.
+      if (
+        type.scale === 'household' &&
+        input.vatMethod === 'direct' &&
+        closing.taxLocationsOff
+      )
+        fail('vatMethod', 'VAT_DIRECT_UNAVAILABLE');
     }
     if (
       input.valuationPeriodKind &&
@@ -515,7 +632,11 @@ export class SetupApply {
   // ---- the parts ---------------------------------------------------------------------------------------------------------------
 
   /** Runs the parts that are not applied, in order, and stops at the first that fails. */
-  private async apply(caller: DocumentCaller, plan: SetupPlan): Promise<void> {
+  private async apply(
+    caller: DocumentCaller,
+    stored: SetupPlan,
+  ): Promise<void> {
+    const plan = await this.effective(stored);
     const extras = await this.extras(this.connection);
     const done = new Set(extras?.applied ?? []);
     const regime = extras?.regime ?? 'tt133';
@@ -597,6 +718,14 @@ export class SetupApply {
   private async choices(actorId: string, plan: SetupPlan): Promise<void> {
     const stockOn = plan.enable.includes('stock');
     const average = plan.valuationMethod === 'Weighted Average (Period)';
+    if (
+      plan.vatMethod === 'direct' &&
+      (await this.deps.features().closed()).has('salesTaxLocations')
+    )
+      throw new SetupApplyError(
+        'SETUP_VAT_DIRECT_UNAVAILABLE',
+        'The direct method of VAT needs the tax industry groups, which this installation does not have.',
+      );
     await this.deps.accounting().updateCompany(actorId, {
       vatMethod: plan.vatMethod,
       ...(stockOn && average && plan.valuationPeriodKind

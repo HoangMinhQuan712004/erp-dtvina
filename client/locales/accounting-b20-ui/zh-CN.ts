@@ -4,10 +4,12 @@ export const catalogWords = {
   assetCategory: {
     title: '资产类别',
     description: '每个类别设有科目，以及新资产卡片采用的折旧账簿。',
+    descriptionNoBooks: '按种类整理设备卡片的类别。',
     new: '添加资产类别',
     newTitle: '新资产类别',
     emptyTitle: '还没有资产类别',
     emptyText: '添加类别，固定资产商品才有科目和折旧方法。',
+    emptyTextNoBooks: '添加类别，按种类整理设备。',
   },
   location: {
     title: '位置',

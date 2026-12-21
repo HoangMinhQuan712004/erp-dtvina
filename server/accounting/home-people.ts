@@ -109,6 +109,8 @@ export const WELCOME_PAGES: Readonly<Record<HomeModule, readonly string[]>> = {
   accounting: ['account', 'paymentEntry', 'journalEntry', 'bankAccount'],
   stock: ['item', 'warehouse', 'itemGroup', 'uom'],
   fixedAssets: ['asset', 'assetMovement', 'assetRepair', 'assetMaintenanceLog'],
+  // Sản xuất has its own card (a module that is on and has nothing listed was missing from "Phân hệ của bạn").
+  manufacturing: ['workOrder', 'jobCard', 'bom', 'manufactureEntry'],
 };
 
 export interface WelcomeUnit {

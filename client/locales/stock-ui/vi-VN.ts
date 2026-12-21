@@ -107,6 +107,7 @@ export const stockUi = {
     next: { batch: 'Lô tiếp theo: {{number}}', serialNo: 'Số sê-ri tiếp theo: {{number}}', change: 'Đổi mẫu số ở Đánh số chứng từ' },
     offNote: {
       before: 'Các nhóm Lô và hạn dùng, Số sê-ri chỉ hiện khi bật tính năng tương ứng ở',
+      beforeBatch: 'Nhóm Lô và hạn dùng chỉ hiện khi bật tính năng tương ứng ở',
       link: 'Phân hệ và tính năng',
       after: '.',
     },

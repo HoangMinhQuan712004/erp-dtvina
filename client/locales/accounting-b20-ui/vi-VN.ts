@@ -6,11 +6,13 @@ export const catalogWords = {
     title: 'Nhóm tài sản',
     description:
       'Mỗi nhóm có các tài khoản của nhóm và sổ khấu hao mà thẻ tài sản mới sẽ lấy.',
+    descriptionNoBooks: 'Nhóm để xếp các thẻ thiết bị theo loại.',
     new: 'Thêm nhóm tài sản',
     newTitle: 'Nhóm tài sản mới',
     emptyTitle: 'Chưa có nhóm tài sản nào',
     emptyText:
       'Thêm nhóm để mặt hàng tài sản cố định có tài khoản và cách khấu hao.',
+    emptyTextNoBooks: 'Thêm nhóm để xếp thiết bị theo loại.',
   },
   location: {
     title: 'Vị trí',

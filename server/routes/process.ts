@@ -22,6 +22,7 @@ import { isGraph, type FlowGraph } from '@erp2/approval-graph';
 import { z } from 'zod';
 
 import { featuresServiceToken } from '../features/service.js';
+import { shownSubsystem } from '../features/subsystem.js';
 import { draftFlow, rolesOf } from '../approval/ai-flow.js';
 import {
   decodeLogCursor,
@@ -350,7 +351,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
             return {
               type: type.key,
               title: type.title,
-              subsystem: type.subsystem,
+              subsystem: shownSubsystem(type.key, type.subsystem, off),
               processVersion: type.processModel.version,
               hasExecution: type.processModel.hasExecution,
               parts: type.processModel.parts.map((part) => ({

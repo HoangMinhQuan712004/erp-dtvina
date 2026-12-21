@@ -70,6 +70,7 @@ export const companySetup = {
   scale: {
     heading: 'Công ty bạn cỡ nào?',
     intro: 'Trả lời vài câu, app chọn kiểu sổ sách đúng quy định cho bạn.',
+    introNoBooks: 'Trả lời vài câu để app biết quy mô công ty.',
     primary: 'Ngành chính trên giấy đăng ký',
     primaryHint: 'Bạn chọn nhiều ngành, mức doanh thu tính theo ngành chính',
     employees: 'Số người đóng bảo hiểm xã hội',
@@ -186,7 +187,12 @@ export const companySetup = {
     items: {
       purchaseOrdering: ['Đặt hàng trước khi nhận', 'Đơn mua, hàng về nhiều lần'],
       fixedAssets: ['Tài sản cố định', 'Khấu hao xe, máy, thiết bị'],
+      fixedAssetsNoBooks: ['Tài sản cố định', 'Thẻ xe, máy, thiết bị'],
     },
+    vatUnavailable:
+      'Hộ kinh doanh phải nộp thuế GTGT theo cách trực tiếp trên doanh thu, nhưng bản cài này chưa có nhóm ngành tính thuế nên chưa thiết lập được. Liên hệ người quản trị hệ thống.',
+    vatDeductionNote:
+      'Doanh nghiệp dưới 1 tỷ đồng được tự chọn nộp theo cách khấu trừ (Luật GTGT, Điều 11 khoản 2).',
   },
   loading: {
     running: 'Đang chuẩn bị app cho công ty',
@@ -195,9 +201,11 @@ export const companySetup = {
     failed_other: 'Còn {{count}} phần chưa nạp xong',
     failedHint: 'Những phần đã xong được giữ nguyên.',
     retry: 'Nạp tiếp',
+    edit: 'Sửa câu trả lời',
     busy: 'Một người quản trị khác đang nạp. Vài giây nữa bấm Nạp tiếp.',
     parts: {
       declare: 'Thông tin công ty, hệ thống tài khoản và năm tài chính',
+      declareNoBooks: 'Thông tin công ty',
       features: 'Phân hệ sẽ bật',
       masters: 'Đơn vị tính, ngân hàng, tỉnh thành và danh mục mặc định',
       choices: 'Giá xuất kho và thuế GTGT',
@@ -205,6 +213,12 @@ export const companySetup = {
     waiting: 'Chờ',
     connection: 'Không kết nối được máy chủ. Bấm Nạp tiếp để thử lại.',
     regimes: { tt133: 'doanh nghiệp nhỏ và vừa', tt99: 'doanh nghiệp' },
+    errorCodes: {
+      ACCOUNTING_COMPANY_VAT_DIRECT_NEEDS_TAX_GROUPS:
+        'Cách nộp thuế GTGT trực tiếp cần nhóm ngành tính thuế, bản cài này chưa có. Bấm Sửa câu trả lời và chọn khấu trừ.',
+      SETUP_VAT_DIRECT_UNAVAILABLE:
+        'Cách nộp thuế GTGT trực tiếp cần nhóm ngành tính thuế, bản cài này chưa có. Bấm Sửa câu trả lời và chọn khấu trừ.',
+    },
   },
   errors: {
     SETUP_INVALID: 'Các câu trả lời chưa hợp lệ. Quay lại kiểm tra.',

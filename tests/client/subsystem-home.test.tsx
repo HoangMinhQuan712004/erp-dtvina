@@ -102,6 +102,9 @@ describe('the process diagrams', () => {
       stock: ['stockEntries'],
       // So sánh báo giá is a page of one request: its step opens the list of requests.
       purchasing: ['purchasingRfqs'],
+      // The subscription lane ends in the invoice and the receipt of the first lane; with Kế toán closed it is not drawn
+      // (`openProcess` drops a lane whose pages an earlier lane already draws).
+      sales: ['salesInvoices', 'salesReceipts'],
     };
     const pageOf = (node: { route: string | readonly string[] }) =>
       [node.route].flat()[0];
@@ -158,6 +161,31 @@ describe('the process diagrams', () => {
   it('go when one step is left', () => {
     expect(open(['b'])).toEqual([]);
     expect(open(['lock'])).toEqual([]);
+  });
+
+  it('leave out a lane whose open pages an earlier lane already draws', () => {
+    const sales = MODULE_PROCESSES.sales!;
+    const withoutBooks = [
+      'salesQuotations',
+      'salesOrders',
+      'salesDeliveryNotes',
+      'salesInvoices',
+      'salesReceipts',
+      'salesAgingReceivable',
+    ];
+    const pageOf = (names: string[]) => (name: string) =>
+      names.includes(name) ? name : undefined;
+    expect(openProcess(sales, pageOf(withoutBooks))).toHaveLength(1);
+    expect(
+      openProcess(
+        sales,
+        pageOf([
+          ...withoutBooks,
+          'accountingSubscriptions',
+          'accountingProcessSubscriptions',
+        ]),
+      ),
+    ).toHaveLength(2);
   });
 
   it('draw no arrow to a step that has none in the definition', () => {
