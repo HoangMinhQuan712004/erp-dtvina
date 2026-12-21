@@ -1082,7 +1082,7 @@ export default function ReceivablesPage(): ReactElement {
                     <p
                       // Red says something is late: a zero is an ordinary figure.
                       className={`text-20 font-semibold whitespace-nowrap tabular-nums ${
-                        plainNumber(data.totals.overdue) > 0
+                        data.totals.overdue > 0
                           ? 'text-destructive'
                           : ''
                       }`}
