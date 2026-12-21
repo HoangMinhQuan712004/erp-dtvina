@@ -10,6 +10,7 @@ import {
   type CompanyTypePreset,
 } from '../company-type/preset-config.js';
 import { FEATURE_KEYS } from '../features/manifest.js';
+import { activeCeiling } from '../features/project.js';
 
 /**
  * The ceiling of one project (docs/design/tat-phan-he.md): what this installation does not have at all. The administrator
@@ -29,7 +30,8 @@ export interface FeaturesConfig {
 }
 
 const features: AppConfigFactory<FeaturesConfig> = defineAppConfig({
-  defaults: { disabled: [], accountingRegime: 'TT133', preset: null },
+  // Project edition: the ceiling of this repository is the default (features/project.ts; empty in the core's tests).
+  defaults: { disabled: [...activeCeiling()], accountingRegime: 'TT133', preset: null },
   env: {
     FEATURES_DISABLED: envStrings('disabled', ',', {
       description: `Parts this project does not have, comma separated: ${FEATURE_KEYS.join(', ')}.`,
@@ -49,6 +51,14 @@ const features: AppConfigFactory<FeaturesConfig> = defineAppConfig({
           context.error(
             'disabled',
             `Unknown key "${String(key)}". The keys are ${known.join(', ')}.`,
+          );
+    // Project edition: a configuration or FEATURES_DISABLED may add keys, never drop one of the project's.
+    if (Array.isArray(config.disabled))
+      for (const key of activeCeiling())
+        if (!config.disabled.includes(key))
+          context.error(
+            'disabled',
+            `This project does not have "${key}": it must stay in the list (features/project.ts).`,
           );
     if (!['TT99', 'TT133'].includes(config.accountingRegime))
       context.error('accountingRegime', 'Must be TT99 or TT133.');

@@ -2,6 +2,8 @@
  * The one list of what a project can switch off (docs/design/tat-phan-he.md, .agents/rules/features.md). A subsystem or
  * small item that is not declared here cannot be switched off. Pure data: no import of services.
  */
+import { activeSwitchedOn } from './project.js';
+
 export const FEATURE_KEYS = [
   'accounting',
   'purchasing',
@@ -1459,7 +1461,14 @@ export const TYPE_PATHS: readonly string[] = [
   'accounting/dimensions/sources/:type',
 ];
 
-/** The keys that start off (`FeatureDefinition.startsOff`). */
-export const STARTS_OFF: readonly FeatureKey[] = FEATURES.filter(
-  (feature) => feature.startsOff,
-).map((feature) => feature.key);
+/** The keys that start off (`FeatureDefinition.startsOff`), less those a project starts on (features/project.ts; none in the core). */
+export const startsOffWithout = (
+  switchedOn: readonly FeatureKey[],
+): readonly FeatureKey[] =>
+  FEATURES.filter(
+    (feature) => feature.startsOff && !switchedOn.includes(feature.key),
+  ).map((feature) => feature.key);
+
+export const STARTS_OFF: readonly FeatureKey[] = startsOffWithout(
+  activeSwitchedOn(),
+);

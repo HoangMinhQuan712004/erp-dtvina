@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 
 import type { QueryAdapter } from '@nocobase/db';
 
+import { underTest } from '../../features/project.js';
+import { installProjectMasters } from '../../project/masters.js';
 import { BANKS, PROVINCES, UNIT_CONVERSIONS, UNITS, UOM_CATEGORY_NAMES } from './data.js';
 
 /**
@@ -405,6 +407,8 @@ export async function installCommonMasters(
       .execute();
     count.paymentTermsTemplates += 1;
   }
+  // Project edition: this repository's own masters (server/project/masters.ts); the core's tests count the core's rows alone.
+  if (!underTest) await installProjectMasters(query);
   return count;
 }
 

@@ -1,5 +1,10 @@
 import { LEGAL_SEED } from '../../../../server/company-type/legal-data.js';
 import {
+  activeCeiling,
+  activeIndustries,
+  activeSetupParts,
+} from '../../../../server/features/project.js';
+import {
   INDUSTRY_NEEDS,
   MODULES_BUILT,
   ScaleAnswerError,
@@ -47,12 +52,15 @@ export interface Draft {
 }
 
 export const emptyDraft = (today: Date = new Date()): Draft => ({
-  industries: [],
+  // Project edition: the industry this repository selects in advance (features/project.ts; none in the core).
+  industries: activeIndustries() as readonly Industry[],
   primary: null,
   employees: null,
   revenue: null,
   capitalOver3: null,
-  bookkeeper: 'app',
+  // Project edition: with Kế toán out of the ceiling, 'app' would ask the hidden books to open the first year and the setup stops (
+  // 'You may not create fiscalYear'); 'elsewhere' takes the unattended path (features/project.ts).
+  bookkeeper: activeCeiling().includes('accounting') ? 'elsewhere' : 'app',
   regime: 'tt133',
   companyName: '',
   taxId: '',
@@ -62,7 +70,8 @@ export const emptyDraft = (today: Date = new Date()): Draft => ({
   period: null,
   vat: null,
   foreign: false,
-  parts: {},
+  // Project edition: Tài sản starts ticked (features/project.ts; none in the core).
+  parts: { ...activeSetupParts() },
 });
 
 /** The industries step 1 offers: every one whose modules are all built (`MODULES_BUILT`). */
