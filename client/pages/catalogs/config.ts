@@ -672,6 +672,9 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
     span: { phone: 2 },
     showWhen: { holdReason: 'onHold', releaseDate: 'onHold' },
+    // The short Add dialog of a picker (owner 2026-12-21): who the customer is, the tax code an invoice prints and a phone;
+    // "Nhập đầy đủ" shows the rest (customer_quick_entry.js asks a like handful).
+    quick: ['code', 'name', 'customerType', 'customerGroup', 'taxId', 'phone'],
     createAs: 'drawer',
     // The add drawer has no "Thêm tiếp"; these fill a new customer from a list filtered to one value.
     keepOnCreateMore: ['customerType', 'customerGroup', 'territory'],
@@ -758,6 +761,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     showWhen: { holdType: 'onHold', releaseDate: 'onHold' },
     depends: { idNumber: { field: 'supplierType', oneOf: ['individual'] } },
     span: { phone: 2 },
+    // The short Add dialog of a picker (owner 2026-12-21), as the customer's.
+    quick: ['code', 'name', 'supplierType', 'supplierGroup', 'taxId', 'phone'],
     createAs: 'drawer',
     keepOnCreateMore: ['supplierType', 'supplierGroup'],
     drawer: 'record',

@@ -885,7 +885,8 @@ export function CatalogFields({
   config.form.forEach((group, at) => {
     const names = namesOf(group);
     if (!names.length) return;
-    if (!group.fold || !group.title) {
+    // The short Add dialog draws its few fields as one grid: a section title over one box there reads like a stray heading.
+    if (!group.fold || !group.title || only) {
       run.push(...names);
       return;
     }
