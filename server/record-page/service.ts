@@ -432,10 +432,20 @@ export class RecordPageService {
       for (const item of documentsIn(row)) name(item.type, item.id);
     }
     const open = new Set<string>([`${typeKey}:${id}`]);
+    // The number of every document the page names, so a cause stored without one (an automatic step of an older row) still shows
+    // "LSX-2026-00190", never the id (owner, 2026-12-21: no raw codes where a name belongs).
+    const numbers = new Map<string, string | null>();
     for (const [type, ids] of named) {
-      if (!this.deps.registry().get(type)) continue;
-      for (const item of await documents.viewable(caller, type, [...ids]))
+      const registered = this.deps.registry().get(type);
+      if (!registered) continue;
+      for (const [item, number] of await documents.viewableNumbers(
+        caller,
+        registered,
+        [...ids],
+      )) {
         open.add(`${type}:${item}`);
+        numbers.set(`${type}:${item}`, number);
+      }
     }
     const reference = (
       type: string,
@@ -443,7 +453,12 @@ export class RecordPageService {
       number: string | null,
     ): ActivityDocument =>
       open.has(`${type}:${recordId}`)
-        ? { type, id: recordId, number, forbidden: false }
+        ? {
+            type,
+            id: recordId,
+            number: number ?? numbers.get(`${type}:${recordId}`) ?? null,
+            forbidden: false,
+          }
         : { type, id: null, number: null, forbidden: true };
     const items: Activity[] = [];
     for (const row of page.data) {

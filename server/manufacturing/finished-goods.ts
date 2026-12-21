@@ -26,6 +26,7 @@ import {
   type Row,
 } from './material-common.js';
 import { materialError } from './material-errors.js';
+import { entryCostParts } from './operating-cost.js';
 import { readManufacturingSettings } from './settings.js';
 import { refreshSalesOrderLine } from './work-order-steps.js';
 
@@ -330,6 +331,9 @@ export async function entryVoucher(
   }
   const extra = costs.reduce((all, row) => all + numberOf(row.amount), 0);
   const operating = await operatingShare(tx, order, id, made);
+  // Every cost the entry adds to the finished good must have an account to be booked to, or it is not confirmed (the stock and the books
+  // would part): the accounts are resolved here, before anything moves, and again by the composer that writes the entries.
+  await entryCostParts(tx, order, { operating, costs });
   const consumption = (await readManufacturingSettings(tx)).materialConsumption
     ? await consumptionToTake(tx, order, id)
     : 0;

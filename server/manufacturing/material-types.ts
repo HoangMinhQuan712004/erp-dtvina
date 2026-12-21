@@ -114,6 +114,8 @@ export function manufactureTransferType(): DocumentType {
     title: 'manufacturing.docs.manufactureTransfer.title',
     subsystem: MANUFACTURING_SUBSYSTEM,
     sources: [WORK_ORDER],
+    // "Return Components" is offered on a completed or closed order only (work_order.js:340-352).
+    finishedSources: [WORK_ORDER],
     numbering: {
       pattern: 'XNL-{YYYY}-{#####}',
       reset: 'year',

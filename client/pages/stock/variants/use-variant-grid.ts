@@ -52,6 +52,8 @@ export interface VariantReportRow {
 }
 
 export interface VariantReport {
+  /** `false`: the caller lacks the item's group "Giá và chi phí"; `avgRate` is empty and the column is not drawn. */
+  readonly priced?: boolean;
   readonly attributes: readonly {
     readonly id: string;
     readonly name: string;

@@ -235,6 +235,8 @@ export const MAX_IN_VALUES = 100;
 const MAX_EXACT = 50;
 /** `@me` in a person condition: the caller, resolved on the server so saved filters and exports mean the same. */
 export const ME = '@me';
+/** The list's pseudo-field for "made, owned, run or assigned to me" (see `list`). */
+export const MINE_FILTER = 'mine';
 
 export interface DocumentListQuery {
   /** Conditions joined with AND. */
@@ -664,7 +666,10 @@ export class DocumentService {
   }
 
   private readonly beforeApprovals = new Map<string, BeforeApprovalHook[]>();
-  private readonly beforeFlowApprovals = new Map<string, BeforeApprovalHook[]>();
+  private readonly beforeFlowApprovals = new Map<
+    string,
+    BeforeApprovalHook[]
+  >();
   private readonly relatedHooks = new Map<string, RelatedHook[]>();
 
   /**
@@ -1449,7 +1454,8 @@ export class DocumentService {
       )
         throw error;
       this.refusedInBooks(typeKey, error);
-      const selling = setupIncompleteReason(typeKey) === 'SALES_SETUP_INCOMPLETE';
+      const selling =
+        setupIncompleteReason(typeKey) === 'SALES_SETUP_INCOMPLETE';
       throw new DocumentError(
         selling ? 'SALES_SETUP_INCOMPLETE' : 'PURCHASING_SETUP_INCOMPLETE',
         selling
@@ -1568,7 +1574,23 @@ export class DocumentService {
     const hidden = await this.hiddenOf(type);
     const visible = this.visibleFields(type, levels, hidden);
     const visibleSet = new Set(visible);
-    const conditions = query.filter ?? [];
+    // `mine` (Frappe's "Assigned To me" together with "Created by me"): one condition the list tab cannot spell, because
+    // a quick tab has no OR. A document is mine when I made it, own it, ran it (`lastWorkerId`) or was assigned it (the
+    // assignment shares it through `viewerUsers`, server/todo/service.ts). Left out of the targets: it is no column.
+    const wantsMine = (query.filter ?? []).some(
+      (item) => item.field === MINE_FILTER && item.op === 'eq',
+    );
+    const conditions = (query.filter ?? []).filter(
+      (item) => item.field !== MINE_FILTER,
+    );
+    const mineColumns =
+      wantsMine && type.kind === 'document'
+        ? [
+            'createdById',
+            'ownerId',
+            ...(type.fields.lastWorkerId ? ['lastWorkerId'] : []),
+          ]
+        : [];
     const targets = conditions.map((item) =>
       this.filterTarget(type, item.field, visibleSet, hidden),
     );
@@ -1628,6 +1650,16 @@ export class DocumentService {
           this.condition(f, targets[index], item, context),
         ),
         ...words.map((word) => f.string('searchText').includes(word)),
+        ...(wantsMine && type.kind === 'document'
+          ? [
+              f.or([
+                ...mineColumns.map((column) =>
+                  f.string(column).eq(caller.userId),
+                ),
+                f.string('viewerUsers').includes(token(caller.userId)),
+              ]),
+            ]
+          : []),
         ...(hidesCancelled ? [f.string('status').ne('cancelled')] : []),
         ...(query.ids
           ? [f.or(query.ids.slice(0, 200).map((id) => f.string('id').eq(id)))]
@@ -1656,6 +1688,7 @@ export class DocumentService {
     // The filter's and the search's columns must be readable for the repository to filter on them.
     const searchColumns = [
       ...(words.length ? ['searchText'] : []),
+      ...(mineColumns.length ? [...mineColumns, 'viewerUsers'] : []),
       ...(hidesCancelled ? ['status'] : []),
     ];
     const repository = connection
@@ -3322,7 +3355,9 @@ export class DocumentService {
         numberField,
       );
     // A number the type's rules give instead of the series' (`DocumentRules.fixedNumber`), unless one was typed.
-    const fixedRule = !typed ? this.rules.get(type.key)?.fixedNumber : undefined;
+    const fixedRule = !typed
+      ? this.rules.get(type.key)?.fixedNumber
+      : undefined;
     const fixedNumber = fixedRule?.applies(values) ? fixedRule : undefined;
     const plan =
       numbering && keyed === null
@@ -3334,13 +3369,13 @@ export class DocumentService {
           : fixedNumber
             ? undefined
             : await numbering.plan(type.key, {
-              ...values,
-              ...((await this.rules.get(type.key)?.forNumbering?.(values)) ??
-                {}),
-              unitId,
-              ownerId,
-              referenceNo: input.referenceNo ?? null,
-            })
+                ...values,
+                ...((await this.rules.get(type.key)?.forNumbering?.(values)) ??
+                  {}),
+                unitId,
+                ownerId,
+                referenceNo: input.referenceNo ?? null,
+              })
         : undefined;
     const sourceScopes = new Map<string, Scope | false>();
     for (const source of sources)
@@ -3404,7 +3439,13 @@ export class DocumentService {
             );
           const status =
             locked?.get(docKey(source.type, source.id))?.status ?? row.status;
-          if (!isStatus(status, SOURCE_STATUSES))
+          if (
+            !isStatus(status, SOURCE_STATUSES) &&
+            !(
+              type.finishedSources.includes(source.type) &&
+              isStatus(status, ['completed', 'closed'])
+            )
+          )
             throw new DocumentError(
               'SOURCE_NOT_READY',
               `Source ${source.type} ${source.id} is not approved or in progress.`,
@@ -4769,14 +4810,28 @@ export class DocumentService {
     type: DocumentType,
     ids: readonly string[],
   ): Promise<Set<string>> {
-    const found = new Set<string>();
+    return new Set((await this.viewableNumbers(caller, type, ids)).keys());
+  }
+
+  /** As {@link viewable}, with the number each record carries (`null` when it has none): one read per 200 ids. */
+  async viewableNumbers(
+    caller: DocumentCaller,
+    type: DocumentType,
+    ids: readonly string[],
+  ): Promise<Map<string, string | null>> {
+    const found = new Map<string, string | null>();
     if (!ids.length) return found;
     const scope = await this.viewScope(caller, type);
     if (scope === false) return found;
     const repository = this.database
       .connection()
       .repository(type.collection)
-      .withPolicy(this.policy(scope, ['id']));
+      .withPolicy(
+        this.policy(
+          scope,
+          type.kind === 'document' ? ['id', 'number'] : ['id'],
+        ),
+      );
     const unique = [...new Set(ids)];
     for (let at = 0; at < unique.length; at += 200) {
       const batch = unique.slice(at, at + 200);
@@ -4786,7 +4841,11 @@ export class DocumentService {
         ),
         limit: batch.length,
       })) as DocumentRecord[];
-      for (const row of rows) found.add(String(row.id));
+      for (const row of rows)
+        found.set(
+          String(row.id),
+          typeof row.number === 'string' && row.number ? row.number : null,
+        );
     }
     return found;
   }
@@ -5303,7 +5362,13 @@ export class DocumentService {
           'SOURCE_NOT_FOUND',
           `Source ${source.type} ${source.id} was not found.`,
         );
-      if (!isStatus(row.status, SOURCE_STATUSES))
+      if (
+        !isStatus(row.status, SOURCE_STATUSES) &&
+        !(
+          type.finishedSources.includes(source.type) &&
+          isStatus(row.status, ['completed', 'closed'])
+        )
+      )
         throw new DocumentError(
           'SOURCE_NOT_READY',
           `Source ${source.type} ${source.id} is not approved or in progress.`,

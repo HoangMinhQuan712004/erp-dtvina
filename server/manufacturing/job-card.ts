@@ -421,8 +421,12 @@ export async function fillJobCard(
         `Row ${index + 1}: the start must be before the end.`,
         `lines.timeLogs.${index}.toTime`,
       );
+    // ERPNext leaves `time_in_mins` empty until the run has an end (job_card.py `set_time_in_mins`); the column here is NOT NULL with a
+    // default of 0, and a run that is still open arrives from the screen with no figure (null), so it is stored as 0 until it ends.
     if (from !== null && to !== null)
       log.timeInMins = roundTo((to - from) / 60000, 6);
+    else log.timeInMins = numberOf(log.timeInMins);
+    log.completedQty = numberOf(log.completedQty);
     if (numberOf(log.completedQty) < 0)
       throw jobCardError(
         'ACCOUNTING_MFG_JOB_CARD_TIME',

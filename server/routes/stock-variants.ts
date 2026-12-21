@@ -141,7 +141,24 @@ export const stockVariantRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         await may(context, 'view');
         const query = context.req.valid('query');
-        return context.json({ data: await variantReport(database(), query) });
+        const report = await variantReport(database(), query);
+        const registered = app.container.resolve(documentRegistryToken).get('item');
+        const levels = registered
+          ? await app.container
+              .resolve(documentServiceToken)
+              .groupLevels(callerOf(context), registered)
+          : undefined;
+        // The average cost is the item's money: without its group "Giá và chi phí" the column is left out.
+        const priced = !!levels && (levels.get('price') ?? 'edit') !== 'hidden';
+        return context.json({
+          data: priced
+            ? report
+            : {
+                ...report,
+                priced: false,
+                rows: report.rows.map((row) => ({ ...row, avgRate: null })),
+              },
+        });
       },
     );
 

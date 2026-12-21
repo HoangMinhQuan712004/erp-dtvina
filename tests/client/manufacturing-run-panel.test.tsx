@@ -121,4 +121,20 @@ describe('the run buttons of a job card', () => {
       values: { isPaused: false, pendingQty: 0 },
     });
   });
+  it('a good count below what is left puts the rest in "left for another card"; the loss stays 0 unless it is typed (job_card.js complete_job_card)', async () => {
+    await show({ ...running, forQuantity: '100' });
+    await userEvent.click(await screen.findByRole('button', { name: 'End run' }));
+    const good = await screen.findByRole('textbox', { name: /^Good count/u });
+    await userEvent.clear(good);
+    await userEvent.type(good, '60');
+    await userEvent.click(await screen.findByRole('button', { name: /Write run/u }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    // The server works the loss out as for - made - pending: 100 - 60 - 40 = 0.
+    expect(sent[0]!.body).toMatchObject({ values: { pendingQty: 40 } });
+  });
+
+  it('with the whole quantity made and no run open there is no Start run button', async () => {
+    await show({ ...base, forQuantity: '50', totalCompletedQty: '50' });
+    expect(screen.queryByRole('button', { name: 'Start run' })).toBeNull();
+  });
 });

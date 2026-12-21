@@ -293,6 +293,8 @@ export interface VariantReportRow {
 }
 
 export interface VariantReport {
+  /** `false`: the caller lacks the item's group "Giá và chi phí"; every `avgRate` is null. */
+  readonly priced?: boolean;
   /** The attribute columns: every attribute any listed template varies by. */
   readonly attributes: readonly { readonly id: string; readonly name: string }[];
   readonly rows: readonly VariantReportRow[];

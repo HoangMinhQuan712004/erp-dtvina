@@ -342,6 +342,11 @@ export interface DocumentTypeDefinition {
   /** Type keys a document of this type can be created from. Documents only. */
   readonly sources?: readonly string[];
   /**
+   * Source types that may also be a source once they are completed or closed (a stock return made against a finished work order:
+   * ERPNext "Return Components" is offered only then). Every other source must be approved or in progress. Documents only.
+   */
+  readonly finishedSources?: readonly string[];
+  /**
    * The process (phase 8, `.agents/rules/process.md`): the execution part and its progress columns, the parameters,
    * how the type is created from each source and the quantity tracked, rules and follow-up actions. Documents only;
    * without it a document has the shared approval part and ends at Đã duyệt.
@@ -498,6 +503,7 @@ export interface DocumentType extends DocumentTypeDefinition {
   readonly lines: readonly DocumentLineDefinition[];
   readonly actions: readonly DocumentCustomAction[];
   readonly sources: readonly string[];
+  readonly finishedSources: readonly string[];
   /** The checked process; an empty one (no execution, no parameters) for catalogs and types that declare none. */
   readonly processModel: NormalizedProcess;
   /** Business fields outside every information group. */
@@ -765,6 +771,7 @@ export function defineDocumentType(
     lines,
     actions,
     sources,
+    finishedSources: [...new Set(definition.finishedSources ?? [])],
     processModel: process,
     baseFields: Object.keys(definition.fields).filter(
       (name) => !groupOf.has(name),

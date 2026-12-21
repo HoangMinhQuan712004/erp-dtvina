@@ -532,7 +532,11 @@ function CatalogList({
                 ),
               } satisfies ColumnDef<DocumentRecord>,
             ]),
-        ...config.columns.map((item, index) =>
+        // A column of a field the viewer's description leaves out (an information group they lack, such as the hour rate of a
+        // workstation) is not drawn: no empty column and no raw key as its title.
+        ...config.columns
+          .filter((item) => byName.has(item.field))
+          .map((item, index) =>
           column(
             item.field,
             false,

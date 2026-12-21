@@ -85,6 +85,8 @@ function Heading({
 function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
+  // A person without the group "Giá và chi phí" of the item sees the quantities only: no value or rate column, no ô trống.
+  const priced = panel.priced !== false;
   if (panel.balances.length === 0)
     return (
       <EmptyState
@@ -107,12 +109,16 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
               <TableHead className='text-right'>
                 {t('stockUi.item.columns.qty')}
               </TableHead>
-              <TableHead className='text-right'>
-                {t('stockUi.item.columns.value')}
-              </TableHead>
-              <TableHead className='text-right'>
-                {t('stockUi.item.columns.rate')}
-              </TableHead>
+              {priced ? (
+                <>
+                  <TableHead className='text-right'>
+                    {t('stockUi.item.columns.value')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('stockUi.item.columns.rate')}
+                  </TableHead>
+                </>
+              ) : null}
               <TableHead className='min-[769px]:max-[1279px]:hidden'>
                 {t('stockUi.item.columns.last')}
               </TableHead>
@@ -139,12 +145,16 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
                       language={language}
                     />
                   </TableCell>
-                  <TableCell className='text-right tabular-nums'>
-                    {numberText(row.value, language)}
-                  </TableCell>
-                  <TableCell className='text-right tabular-nums'>
-                    {numberText(row.rate, language)}
-                  </TableCell>
+                  {priced ? (
+                    <>
+                      <TableCell className='text-right tabular-nums'>
+                        {numberText(row.value, language)}
+                      </TableCell>
+                      <TableCell className='text-right tabular-nums'>
+                        {numberText(row.rate, language)}
+                      </TableCell>
+                    </>
+                  ) : null}
                   <TableCell className='min-[769px]:max-[1279px]:hidden'>
                     {row.lastVoucherNumber ? (
                       <div className='flex flex-col'>
@@ -182,14 +192,18 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
                   language={language}
                 />
               </TableCell>
-              <TableCell className='text-right font-semibold tabular-nums'>
-                {numberText(panel.totalValue, language)}
-              </TableCell>
-              <TableCell className='text-right font-semibold tabular-nums'>
-                {panel.totalQty > 0
-                  ? numberText(panel.totalValue / panel.totalQty, language)
-                  : ''}
-              </TableCell>
+              {priced ? (
+                <>
+                  <TableCell className='text-right font-semibold tabular-nums'>
+                    {numberText(panel.totalValue, language)}
+                  </TableCell>
+                  <TableCell className='text-right font-semibold tabular-nums'>
+                    {panel.totalQty > 0
+                      ? numberText(panel.totalValue / panel.totalQty, language)
+                      : ''}
+                  </TableCell>
+                </>
+              ) : null}
               <TableCell className='min-[769px]:max-[1279px]:hidden' />
             </TableRow>
           </TableFooter>
@@ -205,9 +219,11 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
             >
               <div className='flex justify-between gap-3 font-medium'>
                 <span>{row.warehouseName ?? row.warehouse}</span>
-                <span className='tabular-nums'>
-                  {numberText(row.value, language)}
-                </span>
+                {priced ? (
+                  <span className='tabular-nums'>
+                    {numberText(row.value, language)}
+                  </span>
+                ) : null}
               </div>
               <div className='flex justify-between gap-3 text-muted-foreground'>
                 <span className='tabular-nums'>
@@ -215,10 +231,12 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
                     value={row.qty}
                     unit={panel.uomName}
                     language={language}
-                  />{' '}
-                  {t('stockUi.item.atRate', {
-                    rate: numberText(row.rate, language),
-                  })}
+                  />
+                  {priced
+                    ? ` ${t('stockUi.item.atRate', {
+                        rate: numberText(row.rate, language),
+                      })}`
+                    : null}
                 </span>
                 {row.lastVoucherNumber ? (
                   link ? (
@@ -240,8 +258,8 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
               value={panel.totalQty}
               unit={panel.uomName}
               language={language}
-            />{' '}
-            {numberText(panel.totalValue, language)}
+            />
+            {priced ? ` ${numberText(panel.totalValue, language)}` : null}
           </span>
         </li>
       </ul>
@@ -601,11 +619,13 @@ export function ItemStockTab({
     <div className='flex flex-col gap-6 p-4 sm:p-6'>
       <Balances panel={panel} />
       <VariantSiblings id={id} parentId={parentId} />
-      {method === 'FIFO' ? <Layers panel={panel} id={id} /> : null}
-      {method === 'Book Rate' ? (
+      {panel.priced === false ? null : method === 'FIFO' ? (
+        <Layers panel={panel} id={id} />
+      ) : null}
+      {panel.priced === false ? null : method === 'Book Rate' ? (
         <Rates panel={panel} id={id} kind='book' canEdit={page.editable} />
       ) : null}
-      {method === 'Standard Cost' ? (
+      {panel.priced === false ? null : method === 'Standard Cost' ? (
         <Rates panel={panel} id={id} kind='standard' canEdit={page.editable} />
       ) : null}
     </div>

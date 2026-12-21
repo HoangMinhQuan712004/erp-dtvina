@@ -179,7 +179,11 @@ export async function assertTransferPostable(
         'ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS',
         `Cannot issue ${qty} of ${text(item.itemName) ?? text(item.itemId) ?? ''}: the most that can still be issued is ${Math.max(0, pending)}.`,
         'items',
-        { qty, pending },
+        {
+          qty,
+          pending: Math.max(0, pending),
+          item: text(item.itemName) ?? text(item.itemId) ?? '',
+        },
       );
   }
 }

@@ -87,6 +87,8 @@ export function WarehouseStockTab({
       />
     );
   const showWarehouse = panel.isGroup;
+  // Without the item's group "Giá và chi phí" the tab shows quantities only.
+  const priced = panel.priced !== false;
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   return (
     <section className='flex flex-col gap-3'>
@@ -121,12 +123,16 @@ export function WarehouseStockTab({
               <TableHead className='text-right'>
                 {t('stockUi.item.columns.qty')}
               </TableHead>
-              <TableHead className='text-right'>
-                {t('stockUi.item.columns.value')}
-              </TableHead>
-              <TableHead className='text-right'>
-                {t('stockUi.item.columns.rate')}
-              </TableHead>
+              {priced ? (
+                <>
+                  <TableHead className='text-right'>
+                    {t('stockUi.item.columns.value')}
+                  </TableHead>
+                  <TableHead className='text-right'>
+                    {t('stockUi.item.columns.rate')}
+                  </TableHead>
+                </>
+              ) : null}
               <TableHead className='min-[769px]:max-[1279px]:hidden'>
                 {t('stockUi.item.columns.last')}
               </TableHead>
@@ -151,12 +157,16 @@ export function WarehouseStockTab({
                 <TableCell className='text-right tabular-nums'>
                   <Qty value={row.qty} unit={row.uomName} language={language} />
                 </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {numberText(row.value, language)}
-                </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {numberText(row.rate, language)}
-                </TableCell>
+                {priced ? (
+                  <>
+                    <TableCell className='text-right tabular-nums'>
+                      {numberText(row.value, language)}
+                    </TableCell>
+                    <TableCell className='text-right tabular-nums'>
+                      {numberText(row.rate, language)}
+                    </TableCell>
+                  </>
+                ) : null}
                 <TableCell className='min-[769px]:max-[1279px]:hidden'>
                   <Last row={row} />
                 </TableCell>
@@ -171,10 +181,12 @@ export function WarehouseStockTab({
               >
                 {t('stockUi.warehouse.total')}
               </TableCell>
-              <TableCell className='text-right font-semibold tabular-nums'>
-                {numberText(total, language)}
-              </TableCell>
-              <TableCell colSpan={2} />
+              {priced ? (
+                <TableCell className='text-right font-semibold tabular-nums'>
+                  {numberText(total, language)}
+                </TableCell>
+              ) : null}
+              <TableCell colSpan={priced ? 2 : 1} />
             </TableRow>
           </TableFooter>
         </Table>
@@ -189,9 +201,11 @@ export function WarehouseStockTab({
               <span className='font-medium'>
                 {row.itemName ?? row.itemCode}
               </span>
-              <span className='font-semibold tabular-nums'>
-                {numberText(row.value, language)}
-              </span>
+              {priced ? (
+                <span className='font-semibold tabular-nums'>
+                  {numberText(row.value, language)}
+                </span>
+              ) : null}
             </div>
             <div className='flex items-baseline justify-between gap-3 text-muted-foreground'>
               <span>
@@ -207,7 +221,9 @@ export function WarehouseStockTab({
         ))}
         <li className='flex items-baseline justify-between gap-3 px-1 text-sm font-medium'>
           <span>{t('stockUi.warehouse.total')}</span>
-          <span className='tabular-nums'>{numberText(total, language)}</span>
+          {priced ? (
+            <span className='tabular-nums'>{numberText(total, language)}</span>
+          ) : null}
         </li>
       </ul>
       {panel.moreBalances > 0 ? (

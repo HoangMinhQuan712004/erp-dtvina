@@ -1,4 +1,4 @@
-import { mergeLocale } from './merge.js';
+import { mergeLocale, withDocsErrors } from './merge.js';
 import { screensLocale } from './screens.js';
 /** Manufacturing, dot 0 (docs/design/san-xuat-fields/dot-0-nen.md): the switch, two catalogs, the settings, permissions and document names. */
 const core = {
@@ -148,13 +148,14 @@ const core = {
       ACCOUNTING_MFG_PAPER_QTY: 'The quantity of each row must be above zero.',
       ACCOUNTING_MFG_PAPER_ITEM: 'The item of this row is not a material of the work order.',
       ACCOUNTING_MFG_PAPER_WAREHOUSE: 'Each row needs a warehouse.',
-      ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS: 'The quantity is more than is left to issue or consume of this material for the order.',
+      ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS: 'Cannot issue or use {{qty}} of {{item}}: the order allows at most {{pending}} more (its need plus the extra percentage, less what was issued). To issue more, raise "Extra issue (%) beyond the need of the order" in Manufacturing settings.',
       ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS: 'The extra issue is more than the extra-material percentage in Manufacturing settings allows.',
       ACCOUNTING_MFG_PAPER_RETURN_EXCESS: 'The quantity returned is more than is left in the workshop.',
       ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS: 'The finished goods entered are more than the work order asks for, with its allowance.',
       ACCOUNTING_MFG_PAPER_ENTRY_DUPLICATE: 'The entries already made cover the quantity of this work order.',
       ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE: 'An operation of the work order is not done for this quantity.',
       ACCOUNTING_MFG_PAPER_LOSS: 'The loss must be below the quantity made.',
+      ACCOUNTING_MFG_ENTRY_OPERATING_ACCOUNT: 'The operating cost of this entry has no account to be booked to. Choose the default operating cost account in Manufacturing settings (or the workstation\'s account), then confirm again.',
       ACCOUNTING_MFG_PAPER_CONSUMPTION_OFF: 'Consumption papers are made only while "Material consumption" is on.',
       ACCOUNTING_MFG_JOB_CARD_WO_MISSING: 'The job card or its work order does not exist.',
       ACCOUNTING_MFG_JOB_CARD_OPERATION: 'The operation row of the work order this card is for no longer exists.',
@@ -198,7 +199,7 @@ const core = {
         hint: 'Allows operations in a BOM. Work orders make job cards for these operations. A BOM that already has operations keeps them when this is turned off.',
       },
       transferExtraMaterialsPercentage: {
-        label: 'Allow issuing beyond the need of the order',
+        label: 'Extra issue (%) beyond the need of the order',
         hint: 'Beyond this, use Additional issue on the order. Not checked when consumption follows what was issued.',
       },
       backflushRawMaterialsBasedOn: {
@@ -601,4 +602,6 @@ const core = {
 };
 
 /** The core words, with the screens of dots 3 to 6 (`./screens.ts`) merged in. */
-export const manufacturingEn = mergeLocale(core, screensLocale('en'));
+export const manufacturingEn = withDocsErrors(
+  mergeLocale(core, screensLocale('en')),
+);

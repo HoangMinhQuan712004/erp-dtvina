@@ -337,3 +337,58 @@ test('two approvals of the same paper at once: one wins, the stock moves once', 
   expect(await binQty(app, s.materials[0]!, s.source)).toBe(96);
   expect(await binQty(app, s.materials[1]!, s.wip)).toBe(6);
 });
+
+test('return components made from a finished order through its source link: 201 while the order is completed, the rest of what was issued goes back (issue double, use the need, return the rest)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  // Twice the need may be issued (ERPNext `transfer_extra_materials_percentage`); the entry uses the need by the bill.
+  const s = await shop(app, w, { extra: 100 });
+  const [first, second] = s.materials as [string, string];
+  const transfer = await open(w, s, 'manufactureTransfer', {
+    values: { workOrderId: s.order },
+    lines: { items: rows(transferRows(s, [8, 12])) },
+  });
+  await approve(w, 'manufactureTransfer', transfer);
+  expect(await binQty(app, first, s.wip)).toBe(8);
+  const entry = await open(w, s, 'manufactureEntry', {
+    values: {
+      workOrderId: s.order,
+      itemId: s.item,
+      fromWarehouseId: s.wip,
+      toWarehouseId: s.fg,
+      fgCompletedQty: 20,
+    },
+    lines: {
+      items: rows(
+        [first, second].map((itemId, index) => ({
+          itemId,
+          qty: 4 + 2 * index,
+          sourceWarehouseId: s.wip,
+        })),
+      ),
+    },
+  });
+  // While the order is open, the return is refused by its state, never offered.
+  await approve(w, 'manufactureEntry', entry);
+  expect((await orderOf(app, s.order)).status).toBe('completed');
+  const back = await open(w, s, 'manufactureTransfer', {
+    values: { workOrderId: s.order, isReturn: true },
+    lines: {
+      items: rows(
+        [first, second].map((itemId, index) => ({
+          itemId,
+          qty: 4 + 2 * index,
+          sourceWarehouseId: s.wip,
+          targetWarehouseId: s.source,
+        })),
+      ),
+    },
+  });
+  await approve(w, 'manufactureTransfer', back);
+  expect(await binQty(app, first, s.wip)).toBe(0);
+  expect(await binQty(app, second, s.wip)).toBe(0);
+  expect(await binQty(app, first, s.source)).toBe(96);
+  expect(await binQty(app, second, s.source)).toBe(94);
+});

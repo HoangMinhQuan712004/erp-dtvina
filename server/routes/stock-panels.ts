@@ -20,7 +20,16 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { documentRegistryToken } from '../documents/registry.js';
-import { itemLayers, itemPanel, warehousePanel } from '../stock/panels.js';
+import { documentServiceToken } from '../documents/service.js';
+import {
+  itemLayers,
+  itemPanel,
+  unpricedItemPanel,
+  unpricedLayers,
+  unpricedWarehousePanel,
+  warehousePanel,
+} from '../stock/panels.js';
+import { callerOf } from './documents.js';
 
 /**
  * `/api/stock/items/:id/panel`, `/api/stock/items/:id/layers` and `/api/stock/warehouses/:id/panel`: what the Tồn kho tab of an item and of a
@@ -68,6 +77,15 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> = defineApiR
         message: `You may not view ${type}.`,
       });
   };
+  /** Whether the caller holds the group `price` of the item (valuation rates, stock values): without it no money leaves these panels. */
+  const priced = async (context: Context): Promise<boolean> => {
+    const type = app.container.resolve(documentRegistryToken).get('item');
+    if (!type) return false;
+    const levels = await app.container
+      .resolve(documentServiceToken)
+      .groupLevels(callerOf(context), type);
+    return (levels.get('price') ?? 'edit') !== 'hidden';
+  };
   const notFound = (what: string): ApiError =>
     new ApiError({
       status: 'NOT_FOUND',
@@ -96,9 +114,10 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> = defineApiR
       const panel = await itemPanel(database(), id);
       if (!panel) throw notFound('item');
       const off = (await app.container.resolve(featuresServiceToken).closed());
+      const shown = (await priced(context)) ? panel : unpricedItemPanel(panel);
       return context.json({
         data: {
-          ...(off.has('accounting') ? withoutAccounts(panel) : panel),
+          ...(off.has('accounting') ? withoutAccounts(shown) : shown),
           ...(off.has('itemGroup') ? { groupName: null } : {}),
         },
       });
@@ -120,7 +139,10 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> = defineApiR
       await mayView(context, 'item');
       const { id } = context.req.valid('param');
       const { warehouse } = context.req.valid('query');
-      return context.json({ data: await itemLayers(database(), id, warehouse) });
+      const layers = await itemLayers(database(), id, warehouse);
+      return context.json({
+        data: (await priced(context)) ? layers : unpricedLayers(layers),
+      });
     },
   );
 
@@ -141,8 +163,11 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> = defineApiR
       const panel = await warehousePanel(database(), id);
       if (!panel) throw notFound('warehouse');
       const off = (await app.container.resolve(featuresServiceToken).closed());
+      const shown = (await priced(context))
+        ? panel
+        : unpricedWarehousePanel(panel);
       return context.json({
-        data: off.has('accounting') ? withoutAccounts(panel) : panel,
+        data: off.has('accounting') ? withoutAccounts(shown) : shown,
       });
     },
   );

@@ -1,4 +1,3 @@
-import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ClipboardList } from 'lucide-react';
@@ -32,8 +31,6 @@ const named = (
 export function JobCardListPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const { session } = useAuthentication();
-  const userId = session?.user.id ?? '';
   const recordHref = useCallback(
     (record: DocumentRecord) =>
       `${JOB_CARD_PATH}/${encodeURIComponent(record.id)}`,
@@ -186,11 +183,12 @@ export function JobCardListPage(): ReactElement {
     quickTabs: {
       label: t('listToolbar.tabsLabel'),
       tabs: [
-        // The cards this person has run (`lastWorkerId`, written by the server), first as in the mock.
+        // The cards this person made, owns, has run or was assigned, first as in the mock. `mine` is one server condition
+        // because a quick tab has no OR (ERPNext's "Assigned To me" and "Created by me" together).
         {
           value: 'mine',
           label: label('tabMine'),
-          conditions: [{ field: 'lastWorkerId', op: 'eq', value: userId }],
+          conditions: [{ field: 'mine', op: 'eq', value: '@me' }],
         },
         { value: 'all', label: t('manufacturingScreens.workOrder.tabs.all') },
         {

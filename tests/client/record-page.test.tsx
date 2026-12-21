@@ -220,6 +220,11 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         document: null,
       },
     };
+  if (
+    method === 'POST' &&
+    path === 'documents/orders/records/r1/transitions/close'
+  )
+    return { data: { status: 'closed', lifecycleVersion: 2, notices: [] } };
   return new Response(null, { status: 404 });
 });
 
@@ -766,6 +771,58 @@ describe('RecordPage', () => {
         .get('POST documents/orders/records/r1/comments')
         ?.get('Idempotency-Key'),
     ).toBeTruthy();
+  });
+
+  it('closes an order from the More actions menu: asks for the reason, then sends close with it and the version', async () => {
+    bundle = bundleOf({
+      record: { ...bundleOf().record, status: 'active' },
+      process: {
+        status: 'active',
+        version: 3,
+        transitions: [
+          {
+            name: 'close',
+            permitted: true,
+            allowed: true,
+            blockers: [],
+          },
+        ],
+        history: [],
+      },
+    });
+    await renderPage();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'More actions' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Close' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const actions = dialog.querySelector<HTMLElement>(
+      '[data-slot="overlay-actions"]',
+    );
+    if (!actions) throw new Error('no footer actions');
+    const primary = within(actions).getByRole('button', { name: /^Close/ });
+    // A reason is required for close: the button stays off until one is typed.
+    expect(primary).toBeDisabled();
+    await userEvent.type(
+      within(dialog).getByRole('textbox'),
+      'Enough made this round',
+    );
+    expect(primary).toBeEnabled();
+    await userEvent.click(primary);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const post = api.mock.calls
+      .map(([call]) => call)
+      .find(
+        (call) =>
+          call.method === 'POST' &&
+          call.path === 'documents/orders/records/r1/transitions/close',
+      );
+    expect(post?.json).toEqual({
+      reason: 'Enough made this round',
+      expectVersion: 3,
+    });
   });
 
   it('says a record is not there without telling whether it exists', async () => {

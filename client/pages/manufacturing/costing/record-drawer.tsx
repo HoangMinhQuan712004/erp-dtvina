@@ -48,6 +48,9 @@ function OrdersTab({
   const api = useApiClient();
   const toaster = useToaster();
   const uoms = useCatalogRows('uom');
+  // A unit's name comes from the record's own references first: the catalog read above holds only its first 200 units of 241.
+  const uomName = (id: string): string =>
+    textOf(page.bundle.refs?.catalogs?.uom?.[id]?.name) || uoms.name(id);
   const framework = useAccountingFramework() ?? 'tt99';
   const record = page.bundle.record;
   const id = textOf(record.id);
@@ -251,7 +254,7 @@ function OrdersTab({
     switch (column.key) {
       case 'order': {
         const order = orderOf(row.workOrderId);
-        const uomName = uoms.name(textOf(row.uomId));
+        const unitName = uomName(textOf(row.uomId));
         const percent = figure(
           Math.round(
             ((numberOf(row.endingWipMaterialPercent) +
@@ -268,7 +271,7 @@ function OrdersTab({
           ? [
               text('sub.ending', {
                 qty: figure(numberOf(row.endingWipQty)),
-                uom: uomName,
+                uom: unitName,
                 percent,
               }),
               ...(noMoney
@@ -286,7 +289,7 @@ function OrdersTab({
                 value: figure(
                   Math.round(numberOf(row.actualUnitCost) * 100) / 100,
                 ),
-                uom: uomName,
+                uom: unitName,
               })
             : '';
         const endingButton = editable ? (
@@ -364,7 +367,7 @@ function OrdersTab({
       case 'made':
         return number('made', figure(numberOf(row.completedQty)));
       case 'uom':
-        return <span>{uoms.name(textOf(row.uomId))}</span>;
+        return <span>{uomName(textOf(row.uomId))}</span>;
       case 'variance':
         return number('variance', money(numberOf(row.variance)));
       default:

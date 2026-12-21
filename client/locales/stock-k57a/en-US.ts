@@ -219,6 +219,7 @@ export const k57 = {
       avgRate: 'Average purchase price',
       export: 'Export Excel',
       footnote: 'Issued in 30 days is the quantity that left stock in the last 30 days. Days of stock = stock divided by the issue rate. Average purchase price = stock value divided by stock quantity; a template row adds up its variants.',
+      footnoteNoPrice: 'Issued in 30 days is the quantity that left stock in the last 30 days. Days of stock = stock divided by the issue rate; a template row adds up its variants.',
       template: 'Template item',
       allTemplates: 'Every template',
       group: 'Item group',

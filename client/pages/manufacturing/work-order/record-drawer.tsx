@@ -277,15 +277,38 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const countOf = (rows: unknown): number | undefined =>
     Array.isArray(rows) ? rows.length : undefined;
   const withOperations = bundle?.record.withOperations === true;
+  // Material left in the workshop: moved there, less what was given back and what the manufacture used (`get_returnable_qty`).
+  const hasMaterialToReturn = (record: Record<string, unknown>): boolean => {
+    const rows = (record.lines as Record<string, unknown> | undefined)?.items;
+    return (
+      Array.isArray(rows) &&
+      rows.some((row: Record<string, unknown>) =>
+        Number(row.transferredQty ?? 0) -
+          Number(row.returnedQty ?? 0) -
+          Number(row.consumedQty ?? 0) >
+        1e-9)
+    );
+  };
   const createItems = (current: RecordPageBundle): readonly RecordCreateItem[] => {
     const status = textOf(current.record.status);
-    if (!(OPEN_STATUSES as readonly string[]).includes(status)) return [];
     const order = textOf(current.record.id);
+    // "Return Components" shows only once the order is completed or closed, and only while material is left in the workshop
+    // (work_order.js:340-352); every other paper is for an order that is still open.
+    if (['completed', 'closed'].includes(status))
+      return allowed.has(TRANSFER_KEY) && hasMaterialToReturn(current.record)
+        ? [
+            {
+              key: 'return',
+              label: t('manufacturingScreens.workOrder.create.return'),
+              to: newPaperPath('return', order),
+            },
+          ]
+        : [];
+    if (!(OPEN_STATUSES as readonly string[]).includes(status)) return [];
     const items = (
       [
         ['transfer', 'issue', TRANSFER_KEY],
         ['additional', 'additional', TRANSFER_KEY],
-        ['return', 'return', TRANSFER_KEY],
         ['entry', 'entry', ENTRY_KEY],
       ] as const
     )

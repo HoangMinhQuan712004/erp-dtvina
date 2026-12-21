@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto';
 
+import { DEFAULT_ADMIN_CREDENTIALS } from '@nocobase/app-plugin-authentication/testing';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { expect } from 'vitest';
@@ -261,9 +262,132 @@ test('a card added by hand for one operation row (the page "Thêm phiếu công 
   const mine = (await cardsOf(app, p.order)).filter(
     (card) => String(card.workOrderOperationId) === rowId,
   );
-  expect(mine.map((card) => Number(card.forQuantity)).sort((a, b) => a - b)).toEqual([8, 12]);
+  expect(
+    mine.map((card) => Number(card.forQuantity)).sort((a, b) => a - b),
+  ).toEqual([8, 12]);
   expect(mine.every((card) => card.status === 'draft')).toBe(true);
   // A third card for the same operation is past the order's quantity.
   const over = await add(1);
   expect(over.status).toBe(400);
+});
+
+test('two runs on one card: the second is open (no end, no minutes) and is written; closing it later gives its minutes (ERPNext leaves time_in_mins empty until the end)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const p = await plant(app, w, {}, true);
+  const [card] = await cardsOf(app, p.order);
+  const id = String(card!.id);
+  const patch = (logs: Record<string, unknown>[]) =>
+    call(
+      w.admin,
+      `/documents/jobCard/records/${id}`,
+      send(
+        { values: {}, lines: { timeLogs: logs.map((values) => ({ values })) } },
+        'PATCH',
+      ),
+    );
+  const first = {
+    employeeName: 'An',
+    fromTime: at(8),
+    toTime: at(9),
+    completedQty: 5,
+  };
+  expect((await patch([first])).status).toBe(200);
+  // The second run is open: it has a start and nothing else.
+  const open = await patch([first, { employeeName: 'An', fromTime: at(10) }]);
+  expect({ status: open.status, error: open.body.error }).toEqual({
+    status: 200,
+    error: undefined,
+  });
+  const logs = await connectionOf(app)
+    .query.selectFrom('jobCardTimeLogs')
+    .selectAll()
+    .where('documentId', '=', id)
+    .orderBy('sort')
+    .execute<Row>();
+  expect(logs.map((log) => Number(log.timeInMins))).toEqual([60, 0]);
+  // Closed, the open run has its minutes.
+  const closed = await patch([
+    first,
+    {
+      employeeName: 'An',
+      fromTime: at(10),
+      toTime: at(10, 30),
+      completedQty: 3,
+    },
+  ]);
+  expect(closed.status).toBe(200);
+  const after = await connectionOf(app)
+    .query.selectFrom('jobCardTimeLogs')
+    .select(['timeInMins'])
+    .where('documentId', '=', id)
+    .orderBy('sort')
+    .execute<Row>();
+  expect(after.map((log) => Number(log.timeInMins))).toEqual([60, 30]);
+});
+
+test('the list condition "mine" keeps the cards I made, own, ran or was assigned, and leaves out the others', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const p = await plant(app, w, {}, true);
+  const cards = await cardsOf(app, p.order);
+  const mine = async (): Promise<string[]> => {
+    const listed = await call(
+      w.admin,
+      `/documents/jobCard/records?limit=100&filter=${encodeURIComponent(
+        JSON.stringify([{ field: 'mine', op: 'eq', value: '@me' }]),
+      )}`,
+    );
+    expect(listed.status).toBe(200);
+    return (listed.body.data!.items as Row[]).map((row) => String(row.id));
+  };
+  const people = await call(w.admin, '/users?pageSize=100');
+  expect(people.status).toBe(200);
+  const me = String(
+    (people.body.data as Row[] | { items: Row[] }) instanceof Array
+      ? (people.body.data as Row[]).find(
+          (u) => u.username === DEFAULT_ADMIN_CREDENTIALS.username,
+        )?.id
+      : (people.body.data as { items: Row[] }).items.find(
+          (u) => u.username === DEFAULT_ADMIN_CREDENTIALS.username,
+        )?.id,
+  );
+  const [first, second] = cards.map((card) => String(card.id)) as [
+    string,
+    string,
+  ];
+  // Both cards belong to somebody else: not made, not owned, not run by me, not shared with me.
+  const strangerId = randomUUID();
+  await connectionOf(app)
+    .query.updateTable('jobCards')
+    .set({
+      createdById: strangerId,
+      ownerId: strangerId,
+      lastWorkerId: strangerId,
+      viewerUsers: '',
+    })
+    .where('workOrderId', '=', p.order)
+    .execute();
+  expect(await mine()).toEqual(expect.not.arrayContaining([first, second]));
+  // One is assigned to me through Assign To (the route shares the card with me).
+  const assigned = await call(
+    w.admin,
+    `/documents/jobCard/records/${first}/assignments`,
+    send({ assignTo: [me] }),
+  );
+  expect(assigned.status).toBeLessThan(300);
+  const after = await mine();
+  expect(after).toContain(first);
+  expect(after).not.toContain(second);
+  // One I ran myself.
+  await connectionOf(app)
+    .query.updateTable('jobCards')
+    .set({ lastWorkerId: me })
+    .where('id', '=', second)
+    .execute();
+  expect(await mine()).toEqual(expect.arrayContaining([first, second]));
 });

@@ -1,4 +1,4 @@
-import { mergeLocale } from './merge.js';
+import { mergeLocale, withDocsErrors } from './merge.js';
 import { screensLocale } from './screens.js';
 /** 生产，第 0 批 (docs/design/san-xuat-fields/dot-0-nen.md): 开关、两个目录、设置、权限和单据名称。 */
 const core = {
@@ -115,13 +115,14 @@ const core = {
       ACCOUNTING_MFG_PAPER_QTY: '每一行的数量必须大于零。',
       ACCOUNTING_MFG_PAPER_ITEM: '此行的物料不属于该工单的材料。',
       ACCOUNTING_MFG_PAPER_WAREHOUSE: '每一行都需要仓库。',
-      ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS: '数量超过该工单此材料尚可发出或消耗的数量。',
+      ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS: '无法发出或耗用 {{qty}} {{item}}：该工单最多还可 {{pending}}（工单需求加允许超发比例，减去已发）。如需更多，请在生产设置中调整“允许超发比例（%）”。',
       ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS: '额外发料超过生产设置允许的额外材料比例。',
       ACCOUNTING_MFG_PAPER_RETURN_EXCESS: '退料数量超过车间剩余数量。',
       ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS: '入库成品超过工单数量（含允许的超产）。',
       ACCOUNTING_MFG_PAPER_ENTRY_DUPLICATE: '已有的入库单已覆盖此工单的数量。',
       ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE: '工单有工序尚未完成此数量。',
       ACCOUNTING_MFG_PAPER_LOSS: '损耗必须小于已完成数量。',
+      ACCOUNTING_MFG_ENTRY_OPERATING_ACCOUNT: '该入库单的工序成本没有可记账的科目。请在生产设置中选择默认加工费用科目（或设置工位的科目），然后重新确认。',
       ACCOUNTING_MFG_PAPER_CONSUMPTION_OFF: '仅在开启“材料消耗”设置时才能建立消耗单。',
       ACCOUNTING_MFG_JOB_CARD_WO_MISSING: '找不到工序卡或其工单。',
       ACCOUNTING_MFG_JOB_CARD_OPERATION: '此卡对应的工单工序行已不存在。',
@@ -164,7 +165,7 @@ const core = {
         hint: '允许物料清单包含工序，生产工单会为这些工序生成工序卡。已含工序的清单在关闭后仍保留。',
       },
       transferExtraMaterialsPercentage: {
-        label: '允许超出工单需求发料',
+        label: '允许超发比例（%）',
         hint: '超过此比例请在工单上使用追加发料。按已发数量耗用时不检查。',
       },
       backflushRawMaterialsBasedOn: {
@@ -550,4 +551,6 @@ const core = {
 };
 
 /** The core words, with the screens of dots 3 to 6 (`./screens.ts`) merged in. */
-export const manufacturingZh = mergeLocale(core, screensLocale('zh'));
+export const manufacturingZh = withDocsErrors(
+  mergeLocale(core, screensLocale('zh')),
+);

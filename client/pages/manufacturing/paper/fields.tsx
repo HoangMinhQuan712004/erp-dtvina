@@ -24,6 +24,7 @@ import {
 } from '#components/document-form';
 import { PropertyGroup, ReadRow } from '#components/record-frame/groups';
 import { RecordRefLink } from '#components/record-ref-link';
+import { ItemUnitSelect } from '#components/item-unit-select';
 import { Input } from '#components/ui/input';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
@@ -371,9 +372,18 @@ export function PaperFields({
             <ReadRow label={label('operatingCost')}>
               {money(values.operatingCost ?? 0)}
             </ReadRow>
-            <ReadRow label={label('totalAdditionalCosts')}>
-              {money(values.totalAdditionalCosts ?? 0)}
-            </ReadRow>
+            {/* `totalAdditionalCosts` already holds the operating cost above: only the costs typed on the entry show here, or the
+                same figure would read as two charges. */}
+            {numberOf(values.totalAdditionalCosts ?? 0) -
+              numberOf(values.operatingCost ?? 0) >
+            0.005 ? (
+              <ReadRow label={text('cost.otherCosts')}>
+                {money(
+                  numberOf(values.totalAdditionalCosts ?? 0) -
+                    numberOf(values.operatingCost ?? 0),
+                )}
+              </ReadRow>
+            ) : null}
           </>
         ) : null}
         <ReadRow label={label('totalAmount')}>
@@ -492,8 +502,43 @@ export function PaperFields({
         return itemCell(row, index, id);
       case 'qty':
         return qtyCell(row, index, id);
-      case 'uom':
-        return <span>{uoms.name(row.values.uomId ?? '')}</span>;
+      case 'uom': {
+        // A row is written in any unit the item has (1 Thùng = 20 kg); the ledger takes the quantity in the stock unit
+        // (stock_entry `set_transfer_qty`). Only a draft being written picks a unit; a read paper names it.
+        if (!live || !row.values.itemId)
+          return (
+            <span>
+              {String(refs?.uom?.[row.values.uomId ?? '']?.name ?? '') ||
+                uoms.name(row.values.uomId ?? '')}
+            </span>
+          );
+        const factor = numberOf(row.values.conversionFactor) || 1;
+        return (
+          <span className='flex min-w-0 flex-col items-end gap-0.5'>
+            <ItemUnitSelect
+              id={id}
+              itemId={row.values.itemId}
+              value={row.values.uomId ?? ''}
+              label={text('columns.uom')}
+              onChange={(next, picked) =>
+                patchRow(row.key, {
+                  uomId: next,
+                  conversionFactor: String(picked ?? 1),
+                })
+              }
+              className='w-[5.5rem] shrink-0 gap-1 px-2 text-left pointer-coarse:h-11'
+            />
+            {factor !== 1 && numberOf(row.values.qty) ? (
+              <span
+                data-slot='stock-qty'
+                className='text-12 text-muted-foreground tabular-nums'
+              >
+                {`= ${String(Math.round(numberOf(row.values.qty) * factor * 10000) / 10000)}`}
+              </span>
+            ) : null}
+          </span>
+        );
+      }
       case 'rate':
         return (
           <span className='tabular-nums'>{money(row.values.rate ?? 0)}</span>

@@ -44,12 +44,14 @@ export function Figures({
   const { t, i18n } = useTranslation();
   return (
     <dl className='flex flex-col gap-1'>
-      <div className='flex items-baseline justify-between gap-3 text-sm'>
-        <dt className='font-semibold'>{t('stockUi.item.figures.value')}</dt>
-        <dd className='text-base font-semibold tabular-nums'>
-          {numberText(panel.totalValue, i18n.language)}
-        </dd>
-      </div>
+      {panel.priced === false ? null : (
+        <div className='flex items-baseline justify-between gap-3 text-sm'>
+          <dt className='font-semibold'>{t('stockUi.item.figures.value')}</dt>
+          <dd className='text-base font-semibold tabular-nums'>
+            {numberText(panel.totalValue, i18n.language)}
+          </dd>
+        </div>
+      )}
       <Row label={t('stockUi.warehouse.itemsWithStock')}>
         <span className='tabular-nums'>{panel.itemsWithStock}</span>
       </Row>

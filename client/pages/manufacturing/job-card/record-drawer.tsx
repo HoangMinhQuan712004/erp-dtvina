@@ -48,7 +48,10 @@ function LogsTab({
   const { t, i18n } = useTranslation();
   const uoms = useCatalogRows('uom');
   const record = page.bundle.record;
-  const unit = uoms.name(textOf(record.uomId));
+  // The name comes from the record's own references first: the catalog read by `useCatalogRows` holds only its first 200 units.
+  const unit =
+    textOf(page.bundle.refs?.catalogs?.uom?.[textOf(record.uomId)]?.name) ||
+    uoms.name(textOf(record.uomId));
   const text = (key: string, options?: Record<string, unknown>): string =>
     t(`manufacturingScreens.jobCard.${key}`, options);
   const figure = (value: number): string =>

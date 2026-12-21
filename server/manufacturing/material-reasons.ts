@@ -26,4 +26,6 @@ export const MATERIAL_ERRORS = {
   ACCOUNTING_MFG_PAPER_LOSS: 'INVALID_ARGUMENT',
   // A consumption paper while the setting "Tiêu hao nguyên liệu" is off.
   ACCOUNTING_MFG_PAPER_CONSUMPTION_OFF: 'FAILED_PRECONDITION',
+  // The operating or additional cost of an entry has no account to be booked to (bom/services/operations_cost.py:16).
+  ACCOUNTING_MFG_ENTRY_OPERATING_ACCOUNT: 'FAILED_PRECONDITION',
 } as const;

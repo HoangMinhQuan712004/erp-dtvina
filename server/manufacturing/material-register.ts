@@ -22,11 +22,20 @@ import {
 } from './consumption.js';
 import {
   ENTRY_COLLECTION,
+  ENTRY_COSTS_COLLECTION,
   MANUFACTURE_ENTRY,
   afterEntryStep,
   entryVoucher,
 } from './finished-goods.js';
-import { text, type Row } from './material-common.js';
+import {
+  numberOf,
+  readOrder,
+  roundTo,
+  rowsOf,
+  text,
+  type Row,
+} from './material-common.js';
+import { entryCostParts } from './operating-cost.js';
 import {
   MANUFACTURE_TRANSFER,
   TRANSFER_COLLECTION,
@@ -146,10 +155,48 @@ export function issueToCostComposer(): StockGlComposer {
   };
 }
 
+/**
+ * The entry of finished goods: the material goes out against 621 (TT99) or 154 (TT133); the finished good comes in against 154 for what the
+ * material came to, and the operating cost and each additional cost against the account of that cost (`operating-cost.ts`: ERPNext's
+ * additional cost credits its expense account, bom/services/operations_cost.py:16). The parts add up to the value of the finished good, so
+ * the stock and the books carry the same figure.
+ */
 export function entryComposer(): StockGlComposer {
   return {
     counterAccount: (tx, _voucher, row: SleRow) =>
       costAccount(tx, row.actualQty < 0),
+    async counterParts(tx, voucher, row: SleRow, amount) {
+      if (row.actualQty <= 0 || !amount) return null;
+      const head = await tx.query
+        .selectFrom(ENTRY_COLLECTION)
+        .select(['workOrderId', 'operatingCost'])
+        .where('id', '=', voucher.id)
+        .executeTakeFirst<Row>();
+      if (!head) return null;
+      const order = await readOrder(tx, text(head.workOrderId));
+      const costs = await rowsOf(tx, ENTRY_COSTS_COLLECTION, voucher.id);
+      const parts = await entryCostParts(tx, order, {
+        operating: numberOf(head.operatingCost),
+        costs,
+      });
+      const base = await costAccount(tx, false);
+      if (!parts.length || !base) return null;
+      const byAccount = new Map<string, number>();
+      for (const part of parts)
+        byAccount.set(
+          part.account,
+          roundTo((byAccount.get(part.account) ?? 0) + part.amount, 9),
+        );
+      const cost = [...byAccount.values()].reduce((all, value) => all + value, 0);
+      const rest = roundTo(amount - cost, 9);
+      // What is left after the costs is what the material came to (and the consumption papers): the 154 the entry credited before.
+      byAccount.set(base, roundTo((byAccount.get(base) ?? 0) + rest, 9));
+      return [...byAccount].map(([account, value]) => ({
+        account,
+        amount: value,
+        costCenter: null,
+      }));
+    },
   };
 }
 

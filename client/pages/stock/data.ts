@@ -177,6 +177,8 @@ export interface BalanceRow {
 }
 
 export interface ItemPanel {
+  /** `false`: the caller lacks the item's group "Giá và chi phí"; every money figure is zero and not drawn. */
+  readonly priced?: boolean;
   readonly itemCode: string;
   readonly name: string | null;
   readonly itemNumber: string | null;
@@ -224,6 +226,7 @@ export interface Layer {
 }
 
 export interface WarehousePanel {
+  readonly priced?: boolean;
   readonly id: string;
   readonly name: string | null;
   readonly isGroup: boolean;

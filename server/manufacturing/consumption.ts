@@ -104,7 +104,12 @@ export async function assertConsumptionPostable(
         'ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS',
         `Cannot consume ${qty} of ${text(item.itemName) ?? ''}: ${Math.max(0, room)} is left to consume.`,
         'items',
-        { qty, room },
+        {
+          qty,
+          room,
+          pending: Math.max(0, room),
+          item: text(item.itemName) ?? text(item.itemId) ?? '',
+        },
       );
   }
 }

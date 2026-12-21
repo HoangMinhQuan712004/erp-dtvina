@@ -308,6 +308,13 @@ export const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'printHeading',
 ]);
 
+const ITEM_PRICE_GROUP = {
+  key: 'price',
+  title: 'manufacturing.groups.price',
+  highRisk: true,
+  fields: ['standardPrice', 'valuationRate'],
+} as const;
+
 export const catalog = (
   key: string,
   collection: string,
@@ -1107,4 +1114,13 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     warrantyPeriod: field('warrantyPeriod', { type: 'integer', min: 0 }),
     warrantyExpiryDate: field('warrantyExpiryDate', { type: 'date' }),
   }),
-].map(defineDocumentType);
+]
+  // Owner 2026-12-21 (a worker must see no money in Sản xuất): the price an item is sold at and the rate it is valued at are in the
+  // one sensitive group `price` ("Giá và chi phí", the group of Sản xuất too), so a role that does not hold it neither reads nor writes
+  // them. Never given to a role by a seed. The tax rows' `maximumNetRate`/`minimumNetRate` are tax limits, not an item's price.
+  .map((type) =>
+    type.key === 'item'
+      ? { ...type, fieldGroups: [...(type.fieldGroups ?? []), ITEM_PRICE_GROUP] }
+      : type,
+  )
+  .map(defineDocumentType);

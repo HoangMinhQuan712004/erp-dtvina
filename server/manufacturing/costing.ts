@@ -588,7 +588,14 @@ export async function gather(
       ['627', overhead, true],
     ] as const)
       for (const account of await accountsStarting(knex, prefix))
-        await collect(account.id, [PRODUCTION_COSTING], into, canBeFixed);
+        // The entries of finished goods credit 622 and 627 with the operating cost they took (the stock and the books carry the same
+        // figure, operating-cost.ts): that is not a charge of the period, the charge is what the accountants booked.
+        await collect(
+          account.id,
+          [PRODUCTION_COSTING, MANUFACTURE_ENTRY],
+          into,
+          canBeFixed,
+        );
   } else {
     // TT133 has no 621, 622, 627: labour and overhead are debited as they come, to 154, or to 631 when stock is counted at the end of the
     // period (Điều 61 khoản 1.c: 631 takes the four kinds of cost). The material that the closing voucher puts on 631 is the ledger's above.
@@ -866,6 +873,33 @@ export async function runCosting(
 
 // ----------------------------------------------------------------------------------------------------------------- the books
 
+/** What the given entries of finished goods credited to the detail accounts of 622 and 627 (debit less credit, below zero), by account. */
+async function absorbedByEntries(
+  tx: DatabaseConnection,
+  entryIds: readonly string[],
+): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!entryIds.length) return out;
+  const knex = await tx.client<Knex>();
+  const accounts = [
+    ...(await accountsStarting(knex, '622')),
+    ...(await accountsStarting(knex, '627')),
+  ].map((one) => one.id);
+  if (!accounts.length) return out;
+  const rows = (await knex('gl_entries')
+    .where({ voucher_type: MANUFACTURE_ENTRY, is_cancelled: false })
+    .whereIn('voucher_no', [...entryIds])
+    .whereIn('account', accounts)
+    .groupBy('account')
+    .select('account')
+    .sum({ debit: 'debit', credit: 'credit' })) as unknown as Row[];
+  for (const row of rows) {
+    const held = roundTo(numberOf(row.credit) - numberOf(row.debit), 9);
+    if (Math.abs(held) > EPS) out.set(String(row.account), held);
+  }
+  return out;
+}
+
 export interface BookingEntry {
   readonly account: string;
   readonly costCenter: string | null;
@@ -939,14 +973,33 @@ export async function confirmCosting(
       debit(a621!, -line.material, line.id);
       debit(a632, line.unabsorbed, line.id);
     }
-    // Each account of 622 and 627 gives what it held in the period; the orders took the same total between them.
-    for (const part of [...facts.labor, ...facts.overhead])
+    // Each account of 622 and 627 gives what it held in the period; the orders took the same total between them. The entries of finished
+    // goods credited these accounts with the operating cost they put into stock (operating-cost.ts) and 154 only with the rest of the value, so
+    // the account gives back only what is still on it, and 154 is debited by that much less: the S36 ledger then shows the carry in two lines
+    // (the entries' and the costing's) that add up to the cost of the period, and 154 is left with the work in progress and nothing else.
+    const absorbed = await absorbedByEntries(
+      tx,
+      lines.flatMap((line) => line.entries.map((entry) => entry.id)),
+    );
+    const unspent = new Map(absorbed);
+    for (const part of [...facts.labor, ...facts.overhead]) {
+      const taken = unspent.get(part.account) ?? 0;
+      unspent.delete(part.account);
       booking.push({
         account: part.account,
         costCenter: part.costCenter ?? centre,
-        amount: -part.amount,
+        amount: -(part.amount - taken),
         detailNo: lines[0].id,
       });
+    }
+    // An account the entries credited and the accountants have not charged yet: the costing debits it back to nothing.
+    for (const [account, amount] of unspent)
+      debit(account, amount, lines[0].id);
+    debit(
+      a154,
+      -[...absorbed.values()].reduce((all, value) => all + value, 0),
+      lines[0].id,
+    );
   } else
     for (const line of lines) {
       // T133:1434-1438: fixed overhead not taken into the cost is cost of goods sold (Có TK 154, Nợ TK 632).

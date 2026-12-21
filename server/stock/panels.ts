@@ -254,6 +254,8 @@ export async function stockAccountFor(
 }
 
 export interface ItemPanel {
+  /** `false` when the caller does not hold the group `price` of the item: every money figure below is zero or empty and not drawn. */
+  readonly priced?: boolean;
   readonly itemCode: string;
   readonly name: string | null;
   readonly itemNumber: string | null;
@@ -497,6 +499,8 @@ export async function itemLayers(
 }
 
 export interface WarehousePanel {
+  /** `false` when the caller does not hold the group `price` of the item: the values below are zero and not drawn. */
+  readonly priced?: boolean;
   readonly id: string;
   readonly name: string | null;
   readonly isGroup: boolean;
@@ -644,3 +648,27 @@ export async function warehousePanel(
     emptyItems: zero,
   };
 }
+
+
+const unpricedBalance = (row: BalanceRow): BalanceRow => ({ ...row, value: 0, rate: 0 });
+
+/** The panel of an item for a caller who may not see money (the group `price` of the item): rates, values and factors are left out. */
+export const unpricedItemPanel = (panel: ItemPanel): ItemPanel => ({
+  ...panel,
+  priced: false,
+  valuationRate: null,
+  totalValue: 0,
+  balances: panel.balances.map(unpricedBalance),
+  factors: [],
+});
+
+export const unpricedWarehousePanel = (panel: WarehousePanel): WarehousePanel => ({
+  ...panel,
+  priced: false,
+  totalValue: 0,
+  childRows: panel.childRows.map((row) => ({ ...row, totalValue: 0 })),
+  balances: panel.balances.map(unpricedBalance),
+});
+
+export const unpricedLayers = (layers: readonly Layer[]): readonly Layer[] =>
+  layers.map((layer) => ({ ...layer, rate: 0, value: 0 }));

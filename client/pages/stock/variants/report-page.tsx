@@ -119,10 +119,12 @@ export function ItemVariantReportPage(): ReactElement {
     return out;
   }, [data?.rows, search, closed]);
 
+  // Without the item's group "Giá và chi phí" the report has no average-cost column.
+  const priced = data?.priced !== false;
   const columns = useMemo<ColumnDef<Line>[]>(() => {
     const head = (key: string): string => t(`k57.variants.report.${key}`);
     const unit = (line: Line): string => line.row.stockUomName ?? '';
-    return [
+    const all: ColumnDef<Line>[] = [
       {
         id: 'name',
         accessorFn: (line) => line.row.name,
@@ -240,7 +242,8 @@ export function ItemVariantReportPage(): ReactElement {
         ),
       },
     ];
-  }, [t, language, attributes, separate]);
+    return all.filter((column) => priced || column.id !== 'avgRate');
+  }, [t, language, attributes, separate, priced]);
 
   return (
     <PageContainer data-slot='stock-item-variant-report'>
@@ -336,7 +339,7 @@ export function ItemVariantReportPage(): ReactElement {
         />
       )}
       <p className='text-xs text-muted-foreground'>
-        {t('k57.variants.report.footnote')}
+        {t(priced ? 'k57.variants.report.footnote' : 'k57.variants.report.footnoteNoPrice')}
       </p>
       {exporter.dialog}
     </PageContainer>

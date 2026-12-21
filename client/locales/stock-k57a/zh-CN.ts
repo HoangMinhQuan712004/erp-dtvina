@@ -219,6 +219,7 @@ export const k57 = {
       avgRate: '平均采购价',
       export: '导出 Excel',
       footnote: '近30天出库为最近30天的出库数量。可售天数 = 库存除以出库速度。平均采购价 = 库存价值除以库存数量；模板行汇总其变体。',
+      footnoteNoPrice: '近30天出库为最近30天的出库数量。可售天数 = 库存除以出库速度；模板行汇总其变体。',
       template: '模板物料',
       allTemplates: '所有模板',
       group: '物料组',

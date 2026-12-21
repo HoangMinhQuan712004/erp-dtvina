@@ -148,7 +148,7 @@ export async function order(
 }
 
 /** Writes the entries of a posted paper into the books, as the posting path would (what `buildStockGl` gives). */
-async function bookPaper(
+export async function bookPaper(
   app: Application,
   type: string,
   id: string,

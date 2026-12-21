@@ -331,28 +331,30 @@ export function ItemStockFields({
               </div>
             ) : null}
 
-            <div className='flex flex-col gap-1'>
-              <div className='flex items-center justify-between gap-3'>
-                <label
-                  htmlFor='item-valuation-rate'
-                  className='text-sm text-muted-foreground'
-                >
-                  {t('stockUi.item.valuationRate')}
-                </label>
-                {/* An amount like every other: grouped by thousands while read and while typed (owner 2026-12-20: 125000 had no dot). */}
-                <div className='w-36'>
-                  <MoneyInput
-                    id='item-valuation-rate'
-                    value={draft.valuationRate}
-                    invalid={false}
-                    readOnly={!canEdit}
-                    suffixClassName='hidden'
-                    onChange={(next) => set('valuationRate', next)}
-                  />
+            {panel.priced === false ? null : (
+              <div className='flex flex-col gap-1'>
+                <div className='flex items-center justify-between gap-3'>
+                  <label
+                    htmlFor='item-valuation-rate'
+                    className='text-sm text-muted-foreground'
+                  >
+                    {t('stockUi.item.valuationRate')}
+                  </label>
+                  {/* An amount like every other: grouped by thousands while read and while typed (owner 2026-12-20: 125000 had no dot). */}
+                  <div className='w-36'>
+                    <MoneyInput
+                      id='item-valuation-rate'
+                      value={draft.valuationRate}
+                      invalid={false}
+                      readOnly={!canEdit}
+                      suffixClassName='hidden'
+                      onChange={(next) => set('valuationRate', next)}
+                    />
+                  </div>
                 </div>
+                <Hint>{t('stockUi.item.valuationRateHint')}</Hint>
               </div>
-              <Hint>{t('stockUi.item.valuationRateHint')}</Hint>
-            </div>
+            )}
           </>
         ) : null}
 
@@ -437,12 +439,14 @@ export function ItemFigures({
   const language = i18n.language;
   return (
     <dl className='flex flex-col gap-1 text-sm'>
-      <div className='flex items-baseline justify-between gap-3'>
-        <dt className='font-semibold'>{t('stockUi.item.figures.value')}</dt>
-        <dd className='text-base font-semibold tabular-nums'>
-          {numberText(panel.totalValue, language)}
-        </dd>
-      </div>
+      {panel.priced === false ? null : (
+        <div className='flex items-baseline justify-between gap-3'>
+          <dt className='font-semibold'>{t('stockUi.item.figures.value')}</dt>
+          <dd className='text-base font-semibold tabular-nums'>
+            {numberText(panel.totalValue, language)}
+          </dd>
+        </div>
+      )}
       <div className='flex items-baseline justify-between gap-3'>
         <dt className='text-muted-foreground'>
           {t('stockUi.item.columns.qty')}
@@ -455,16 +459,18 @@ export function ItemFigures({
           />
         </dd>
       </div>
-      <div className='flex items-baseline justify-between gap-3'>
-        <dt className='text-muted-foreground'>
-          {t('stockUi.item.columns.rate')}
-        </dt>
-        <dd className='tabular-nums'>
-          {panel.totalQty > 0
-            ? numberText(panel.totalValue / panel.totalQty, language)
-            : t('stockUi.item.figures.none')}
-        </dd>
-      </div>
+      {panel.priced === false ? null : (
+        <div className='flex items-baseline justify-between gap-3'>
+          <dt className='text-muted-foreground'>
+            {t('stockUi.item.columns.rate')}
+          </dt>
+          <dd className='tabular-nums'>
+            {panel.totalQty > 0
+              ? numberText(panel.totalValue / panel.totalQty, language)
+              : t('stockUi.item.figures.none')}
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }

@@ -32,6 +32,8 @@ export interface WorkOrderOverview {
     readonly uomId: string | null;
     readonly required: number;
     readonly transferred: number;
+    readonly consumed?: number;
+    readonly returned?: number;
     readonly pending: number;
     readonly onHand: number;
     readonly short: number;
@@ -78,6 +80,7 @@ export function WorkOrderOverviewTab({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const uoms = useCatalogRows('uom');
+  const canReturn = useDocumentCan(TRANSFER_KEY, 'create').can;
   const record = page.bundle.record;
   const id = textOf(record.id);
   const status = textOf(record.status);
@@ -100,12 +103,51 @@ export function WorkOrderOverviewTab({
   if (started && !view && !read.error)
     return <Skeleton className='h-40 w-full' />;
   const shortRows = (view?.materials ?? []).filter((row) => row.short > 0);
+  // A finished order with material still in the workshop: issued less what the manufacture used and what went back (`get_returnable_qty`).
+  const leftRows = ['completed', 'closed'].includes(status)
+    ? (view?.materials ?? [])
+        .map((row) => ({
+          row,
+          left:
+            Math.round(
+              (row.transferred - (row.returned ?? 0) - (row.consumed ?? 0)) * 1e6,
+            ) / 1e6,
+        }))
+        .filter((one) => one.left > 0)
+    : [];
   const open = view !== undefined && view.materials.some((row) => row.pending > 0);
   return (
     <div
       data-slot='work-order-overview'
       className='grid min-w-0 gap-5 px-3 py-4 @min-[44rem]/record:px-6'
     >
+      {leftRows.length > 0 ? (
+        <Alert data-slot='work-order-leftover'>
+          <PackageMinus />
+          <AlertTitle>{text('leftTitle')}</AlertTitle>
+          <AlertDescription>
+            <ul className='grid gap-0.5'>
+              {leftRows.map(({ row, left }) => (
+                <li key={row.id} className='break-words'>
+                  {text('leftLine', {
+                    qty: figure(left),
+                    uom: uoms.name(textOf(row.uomId)),
+                    item: textOf(row.itemName),
+                  })}
+                </li>
+              ))}
+            </ul>
+            {canReturn ? (
+              <Link
+                to={newPaperPath('return', id)}
+                className='mt-2 inline-flex font-medium underline underline-offset-4 pointer-coarse:min-h-11 pointer-coarse:items-center'
+              >
+                {t('manufacturingScreens.workOrder.create.return')}
+              </Link>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {shortRows.length > 0 ? (
         <Alert variant='destructive' data-slot='work-order-shortage'>
           <CircleAlert />

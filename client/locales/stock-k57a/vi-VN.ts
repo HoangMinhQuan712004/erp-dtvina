@@ -219,6 +219,7 @@ export const k57 = {
       avgRate: 'Giá mua bình quân',
       export: 'Xuất Excel',
       footnote: 'Xuất 30 ngày là số lượng xuất kho trong 30 ngày gần nhất. Đủ bán = tồn chia tốc độ xuất. Giá mua bình quân = giá trị tồn chia số lượng tồn; dòng mẫu cộng các biến thể.',
+      footnoteNoPrice: 'Xuất 30 ngày là số lượng xuất kho trong 30 ngày gần nhất. Đủ bán = tồn chia tốc độ xuất; dòng mẫu cộng các biến thể.',
       template: 'Mặt hàng mẫu',
       allTemplates: 'Mọi mẫu',
       group: 'Nhóm mặt hàng',

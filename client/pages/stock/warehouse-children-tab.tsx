@@ -88,9 +88,11 @@ export function WarehouseChildrenTab({
               <TableHead className='text-right'>
                 {t('stockUi.warehouse.itemsWithStock')}
               </TableHead>
-              <TableHead className='text-right'>
-                {t('stockUi.item.columns.value')}
-              </TableHead>
+              {panel.priced === false ? null : (
+                <TableHead className='text-right'>
+                  {t('stockUi.item.columns.value')}
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -115,9 +117,11 @@ export function WarehouseChildrenTab({
                 <TableCell className='text-right tabular-nums'>
                   {row.itemsWithStock}
                 </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {numberText(row.totalValue, language)}
-                </TableCell>
+                {panel.priced === false ? null : (
+                  <TableCell className='text-right tabular-nums'>
+                    {numberText(row.totalValue, language)}
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
@@ -131,9 +135,11 @@ export function WarehouseChildrenTab({
               className='flex items-baseline justify-between gap-3 font-medium text-primary'
             >
               <span>{row.name ?? row.id}</span>
-              <span className='tabular-nums text-foreground'>
-                {numberText(row.totalValue, language)}
-              </span>
+              {panel.priced === false ? null : (
+                <span className='tabular-nums text-foreground'>
+                  {numberText(row.totalValue, language)}
+                </span>
+              )}
             </Link>
             <div className='flex items-baseline justify-between gap-3 text-muted-foreground'>
               <span>{row.warehouseType ?? ''}</span>

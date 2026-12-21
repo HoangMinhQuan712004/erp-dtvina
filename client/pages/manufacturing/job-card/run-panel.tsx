@@ -64,16 +64,21 @@ export function JobCardRunPanel({
 
   const text = (key: string, options?: Record<string, unknown>): string =>
     t(`manufacturingScreens.jobCard.run.${key}`, options);
-  const unit = uoms.name(textOf(record.uomId));
+  // The name comes from the record's own references first: the catalog read by `useCatalogRows` holds only its first 200 units.
+  const unit =
+    textOf(page.bundle.refs?.catalogs?.uom?.[textOf(record.uomId)]?.name) ||
+    uoms.name(textOf(record.uomId));
   const forQty = numberOf(record.forQuantity);
   // What was made on the card counting this run; the loss and the quantity left for another card are the two halves of what is
   // neither made nor kept for this card, and each is worked out from the other (ERPNext `complete_job_card` dialog, job_card.js).
   const madeBefore = numberOf(record.totalCompletedQty);
   const rest = (goodText: string): number =>
     Math.max(0, Math.round((forQty - madeBefore - numberOf(goodText)) * 1e6) / 1e6);
+  // ERPNext `complete_job_card` (job_card.js:490-512): changing the quantity made moves what is left of the cycle into "pending" (left for
+  // another card or a later cycle); the loss stays what the person typed. Nothing is written off as loss unless it is typed.
   const changeGood = (next: string): void => {
     setGood(next);
-    setLoss(plain(Math.max(0, rest(next) - numberOf(pending))));
+    setPending(plain(Math.max(0, rest(next) - numberOf(loss))));
   };
   const changeLoss = (next: string): void => {
     setLoss(next);
@@ -166,7 +171,7 @@ export function JobCardRunPanel({
             </p>
           </div>
         </div>
-      ) : (
+      ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? null : (
         <p className='text-13 text-muted-foreground'>
           {paused ? text('pausedHint') : text('startHint')}
         </p>
@@ -190,10 +195,9 @@ export function JobCardRunPanel({
               disabled={busy}
               onClick={() => {
                 const first = plain(left);
-                const kept = numberOf(record.pendingQty);
                 setGood(first);
-                setPending(plain(kept));
-                setLoss(plain(Math.max(0, rest(first) - kept)));
+                setLoss('0');
+                setPending(plain(rest(first)));
                 setEnding(true);
               }}
             >
@@ -201,6 +205,11 @@ export function JobCardRunPanel({
               {text('end')}
             </Button>
           </>
+        ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? (
+          // Everything the card is for is made (or counted as loss or left for another card): there is nothing to start.
+          <p className='text-13 text-muted-foreground' data-slot='job-card-run-done'>
+            {text('allDone')}
+          </p>
         ) : (
           <Button
             type='button'

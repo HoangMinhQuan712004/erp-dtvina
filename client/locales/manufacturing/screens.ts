@@ -85,6 +85,7 @@ const ROWS: readonly Row[] = [
   ['manufacturingScreens.paper.head.item', 'Thành phẩm', 'Finished good', '成品'],
   ['manufacturingScreens.paper.groups.warehouse', 'Kho', 'Warehouses', '仓库'],
   ['manufacturingScreens.paper.groups.other', 'Khác', 'Other', '其他'],
+  ['manufacturingScreens.paper.cost.otherCosts', 'Chi phí thêm khác (nhập trên phiếu)', 'Other additional costs (typed on the entry)', '其他附加费用（单据录入）'],
   ['manufacturingScreens.paper.groups.cost', 'Giá và chi phí', 'Price and cost', '价格与费用'],
   ['manufacturingScreens.paper.columns.item', 'Nguyên liệu', 'Material', '物料'],
   ['manufacturingScreens.paper.columns.qty', 'Số lượng', 'Quantity', '数量'],
@@ -216,6 +217,7 @@ const ROWS: readonly Row[] = [
   ['manufacturingScreens.jobCard.run.pending', 'Còn lại cho thẻ khác', 'Left for another card', '留给其他作业卡'],
   ['manufacturingScreens.jobCard.run.afterRun', 'Sau lượt này để lại {{left}} trên {{qty}} {{uom}} cho thẻ khác', 'After this run {{left}} of {{qty}} {{uom}} are left for another card', '本次后 {{left}} / {{qty}} {{uom}} 留给其他作业卡'],
   ['manufacturingScreens.jobCard.run.record', 'Ghi lượt', 'Write run', '记录'],
+  ['manufacturingScreens.jobCard.run.allDone', 'Đã đủ số lượng của phiếu. Bấm Xác nhận để ghi vào lệnh.', 'The whole quantity of the card is done. Confirm it to write it to the order.', '工序卡数量已完成。请确认以计入工单。'],
   ['manufacturingScreens.jobCard.run.failed', 'Chưa ghi được lượt. Thử lại.', 'The run could not be written. Try again.', '无法记录，请重试。'],
 
   // Giá thành kỳ ------------------------------------------------------------------------------------------------------------
@@ -320,6 +322,8 @@ const ROWS: readonly Row[] = [
 
   // Tổng quan of a work order -----------------------------------------------------------------------------------------------
   ['manufacturingScreens.workOrder.parts.overview', 'Tổng quan', 'Overview', '概览'],
+  ['manufacturingScreens.workOrder.overview.leftTitle', 'Còn nguyên liệu thừa ở kho xưởng, chưa trả', 'Material left in the workshop, not returned yet', '车间仍有剩余材料，尚未退回'],
+  ['manufacturingScreens.workOrder.overview.leftLine', 'Còn {{qty}} {{uom}} {{item}}', '{{qty}} {{uom}} of {{item}} left', '剩余 {{qty}} {{uom}} {{item}}'],
   ['manufacturingScreens.workOrder.overview.shortTitle', 'Kho nguyên liệu thiếu so với lệnh', 'Stock is short of what the order needs', '库存不足以满足工单'],
   ['manufacturingScreens.workOrder.overview.shortLine', 'Thiếu {{short}} {{uom}} {{item}} (cần xuất {{need}}, tồn {{onHand}}).', 'Short {{short}} {{uom}} of {{item}} (to issue {{need}}, on hand {{onHand}}).', '{{item}} 缺 {{short}} {{uom}}（需发 {{need}}，库存 {{onHand}}）。'],
   ['manufacturingScreens.workOrder.overview.enough', 'Kho đủ nguyên liệu để xuất hết.', 'Stock covers every material still to issue.', '库存足够发放全部物料。'],

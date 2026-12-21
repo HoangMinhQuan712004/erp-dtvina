@@ -25,8 +25,10 @@ import { WORK_ORDER } from './work-order-types.js';
  */
 export function jobCardRules(): DocumentRules {
   return {
-    beforeCreate: (_context, values) => {
+    beforeCreate: ({ caller }, values) => {
       values.postingDate ??= companyToday();
+      // The person who makes a card has it under "Của tôi" at once (before any run is written): the tab reads this column.
+      if (caller.userId) values.lastWorkerId ??= caller.userId;
       return Promise.resolve();
     },
     lines: async ({ tx, caller }, { id, before, values, lines }) => {

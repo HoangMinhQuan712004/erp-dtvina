@@ -114,6 +114,7 @@ const VOUCHER_TEXT: Readonly<Record<string, string>> = {
   manufactureEntry: 'Nhập thành phẩm',
   manufactureTransfer: 'Xuất nguyên liệu',
   manufactureConsumption: 'Tiêu hao nguyên liệu',
+  productionCosting: 'Giá thành kỳ',
   jobCard: 'Phiếu công đoạn',
   stockEntry: 'Phiếu kho',
   journalEntry: 'Bút toán',
