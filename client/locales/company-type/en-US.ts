@@ -46,6 +46,7 @@ export const companySetup = {
   scale: {
     heading: 'How big is your company?',
     intro: 'Answer a few questions and the app picks the books the rules require.',
+    introNoBooks: 'Answer a few questions so the app knows the size of the company.',
     primary: 'Main industry on the registration',
     primaryHint: 'You chose several industries; the revenue limit follows the main one',
     employees: 'People paying social insurance',
@@ -150,7 +151,12 @@ export const companySetup = {
     items: {
       purchaseOrdering: ['Order before receiving', 'Purchase orders, goods arrive in parts'],
       fixedAssets: ['Fixed assets', 'Depreciation of vehicles, machines, equipment'],
+      fixedAssetsNoBooks: ['Fixed assets', 'Cards for vehicles, machines, equipment'],
     },
+    vatUnavailable:
+      'A household business must pay VAT directly on revenue, but this installation has no tax industry groups, so the setup cannot go on. Ask the system administrator.',
+    vatDeductionNote:
+      'A business under 1 billion dong a year may choose to pay by deduction (VAT law, Article 11, clause 2).',
   },
   loading: {
     running: 'Getting the app ready for the company',
@@ -159,9 +165,11 @@ export const companySetup = {
     failed_other: '{{count}} parts are not loaded yet',
     failedHint: 'What is done is kept.',
     retry: 'Continue loading',
+    edit: 'Edit the answers',
     busy: 'Another administrator is loading. Press Continue loading in a few seconds.',
     parts: {
       declare: 'Company details, chart of accounts and fiscal year',
+      declareNoBooks: 'Company details',
       features: 'Parts to switch on',
       masters: 'Units, banks, provinces and default lists',
       choices: 'Stock valuation and VAT',
@@ -169,6 +177,12 @@ export const companySetup = {
     waiting: 'Waiting',
     connection: 'The server cannot be reached. Press Continue loading to try again.',
     regimes: { tt133: 'small and medium', tt99: 'enterprise' },
+    errorCodes: {
+      ACCOUNTING_COMPANY_VAT_DIRECT_NEEDS_TAX_GROUPS:
+        'Direct VAT needs the tax industry groups, which this installation does not have. Press Edit the answers and choose deduction.',
+      SETUP_VAT_DIRECT_UNAVAILABLE:
+        'Direct VAT needs the tax industry groups, which this installation does not have. Press Edit the answers and choose deduction.',
+    },
   },
   errors: {
     SETUP_INVALID: 'The answers are not valid. Go back and check them.',

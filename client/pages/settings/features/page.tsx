@@ -422,6 +422,18 @@ function Control({
 }
 
 /** One subsystem as a line of the list; its small items follow it, indented under its name. */
+/**
+ * The words that list what a subsystem holds. Tài sản names depreciation only while Kế toán is on, and repairs and upkeep only while
+ * their switch is on: a project that left them out is not shown a word of them.
+ */
+function partsKey(key: string, view: FeatureView): string {
+  if (key !== 'fixedAssets') return key;
+  const on = (name: string): boolean =>
+    view.items.find((one) => one.key === name)?.enabled ?? true;
+  if (on('accounting')) return key;
+  return on('assetMaintenance') ? 'fixedAssetsNoBooks' : 'fixedAssetsPlain';
+}
+
 function Row({
   item,
   view,
@@ -447,7 +459,7 @@ function Row({
   const description =
     !item.enabled && item.key === 'accounting'
       ? t('features.page.accountingOff')
-      : t(`features.parts.${item.key}`);
+      : t(`features.parts.${partsKey(item.key, view)}`);
   return (
     <section aria-label={name} data-slot={`feature-${item.key}`}>
       <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2 lg:grid-cols-[auto_minmax(0,1fr)_14rem_8rem]'>

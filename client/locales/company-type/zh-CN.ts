@@ -46,6 +46,7 @@ export const companySetup = {
   scale: {
     heading: '贵公司规模多大？',
     intro: '回答几个问题，应用会选出符合规定的账簿。',
+    introNoBooks: '回答几个问题，让应用了解公司的规模。',
     primary: '登记证上的主营行业',
     primaryHint: '您选了多个行业，营业额门槛按主营行业计算',
     employees: '缴纳社会保险的人数',
@@ -138,7 +139,12 @@ export const companySetup = {
     items: {
       purchaseOrdering: ['先下单后收货', '采购订单，货物分批到达'],
       fixedAssets: ['固定资产', '车辆、机器、设备折旧'],
+      fixedAssetsNoBooks: ['固定资产', '车辆、机器、设备卡片'],
     },
+    vatUnavailable:
+      '个体经营户必须按营业额直接缴纳增值税,但此安装没有税务行业组,无法继续设置。请联系系统管理员。',
+    vatDeductionNote:
+      '年营业额低于10亿越南盾的企业可自愿选择抵扣法(增值税法第11条第2款)。',
   },
   loading: {
     running: '正在为公司准备应用',
@@ -147,9 +153,11 @@ export const companySetup = {
     failed_other: '还有 {{count}} 个部分未加载完成',
     failedHint: '已完成的部分会保留。',
     retry: '继续加载',
+    edit: '修改答案',
     busy: '另一位管理员正在加载。几秒后点击“继续加载”。',
     parts: {
       declare: '公司信息、会计科目表和会计年度',
+      declareNoBooks: '公司信息',
       features: '将开启的部分',
       masters: '计量单位、银行、省市和默认目录',
       choices: '出库计价和增值税',
@@ -157,6 +165,12 @@ export const companySetup = {
     waiting: '等待',
     connection: '无法连接服务器。点击“继续加载”重试。',
     regimes: { tt133: '中小企业', tt99: '企业' },
+    errorCodes: {
+      ACCOUNTING_COMPANY_VAT_DIRECT_NEEDS_TAX_GROUPS:
+        '直接法增值税需要税务行业组,此安装没有。点击“修改答案”并选择抵扣法。',
+      SETUP_VAT_DIRECT_UNAVAILABLE:
+        '直接法增值税需要税务行业组,此安装没有。点击“修改答案”并选择抵扣法。',
+    },
   },
   errors: {
     SETUP_INVALID: '答案无效，请返回检查。',

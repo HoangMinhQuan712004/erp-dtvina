@@ -115,7 +115,7 @@ const enUS = {
   features,
   purchasing,
   sales,
-  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, maintenanceGroup: assetsOwn.maintenanceGroup },
+  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, homeTextNoCare: assetsOwn.homeTextNoCare, maintenanceGroup: assetsOwn.maintenanceGroup },
   purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.

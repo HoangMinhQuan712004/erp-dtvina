@@ -5,7 +5,12 @@
  */
 
 export type HomeModule =
-  'accounting' | 'purchasing' | 'sales' | 'stock' | 'fixedAssets';
+  | 'accounting'
+  | 'purchasing'
+  | 'sales'
+  | 'stock'
+  | 'fixedAssets'
+  | 'manufacturing';
 export type HomeGroup = 'overdue' | 'waiting' | 'open';
 
 export interface Person {

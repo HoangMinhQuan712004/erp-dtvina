@@ -19,7 +19,12 @@ import { money } from './reports/shared.js';
  */
 
 export type HomeModule =
-  'accounting' | 'purchasing' | 'sales' | 'stock' | 'fixedAssets';
+  | 'accounting'
+  | 'purchasing'
+  | 'sales'
+  | 'stock'
+  | 'fixedAssets'
+  | 'manufacturing';
 export type HomeGroup = 'overdue' | 'waiting' | 'open';
 export type HomeUrgency = 'high' | 'medium' | 'low';
 

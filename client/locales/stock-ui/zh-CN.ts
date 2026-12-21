@@ -101,6 +101,7 @@ export const stockUi = {
     next: { batch: '下一个批次：{{number}}', serialNo: '下一个序列号：{{number}}', change: '在单据编号中更改模板' },
     offNote: {
       before: '“批次和有效期”“序列号”两组仅在开启相应功能后显示，请在',
+      beforeBatch: '“批次和有效期”组仅在开启相应功能后显示，请在',
       link: '模块与功能',
       after: '中开启。',
     },

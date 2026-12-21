@@ -4,12 +4,19 @@ import type { ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { PendingButton } from '#components/pending-button';
+import { Button } from '#components/ui/button';
 
 import { WizardFrame } from './frame.js';
 
 /** The parts of the setup the person sees, in the order the server applies them (the part `location` makes nothing yet). */
 const VISIBLE_PARTS = ['declare', 'features', 'masters', 'choices'] as const;
 
+
+/** The reasons a person can act on, in words of their own (`companySetup.loading.errorCodes`); any other shows the server's sentence. */
+const KNOWN_ERRORS: readonly string[] = [
+  'ACCOUNTING_COMPANY_VAT_DIRECT_NEEDS_TAX_GROUPS',
+  'SETUP_VAT_DIRECT_UNAVAILABLE',
+];
 
 export interface PartView {
   readonly key: string;
@@ -27,15 +34,21 @@ export function LoadingStep({
   parts,
   sending,
   regime,
+  booksHidden = false,
   notice,
   onRetry,
+  onEdit,
 }: {
   readonly parts: readonly PartView[];
   readonly sending: boolean;
   /** `tt133` or `tt99`: named beside the part that loads the chart. */
   readonly regime: string | null;
+  /** Kế toán is off: the first part is only the company's details. */
+  readonly booksHidden?: boolean;
   readonly notice: string | undefined;
   readonly onRetry: () => void;
+  /** Goes back to the answers to change them (a part stopped on one of them). */
+  readonly onEdit?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const byKey = new Map(parts.map((part) => [part.key, part]));
@@ -101,7 +114,9 @@ export function LoadingStep({
                 ) : null}
               </span>
               <span className={cn('flex-1', row.state === 'wait' && 'text-muted-foreground')}>
-                {t(`companySetup.loading.parts.${row.key}`)}
+                {t(
+                  `companySetup.loading.parts.${row.key === 'declare' && booksHidden ? 'declareNoBooks' : row.key}`,
+                )}
               </span>
               <span
                 className={cn(
@@ -110,7 +125,9 @@ export function LoadingStep({
                 )}
               >
                 {row.state === 'bad'
-                  ? (row.error?.message ?? '')
+                  ? row.error && KNOWN_ERRORS.includes(row.error.code)
+                    ? t(`companySetup.loading.errorCodes.${row.error.code}`)
+                    : (row.error?.message ?? '')
                   : row.state === 'ok' && row.key === 'declare' && regime
                     ? t(`companySetup.loading.regimes.${regime === 'tt99' ? 'tt99' : 'tt133'}`)
                     : ''}
@@ -124,7 +141,12 @@ export function LoadingStep({
           </p>
         ) : null}
         {failed ? (
-          <div className='flex justify-end'>
+          <div className='flex justify-end gap-2'>
+            {onEdit ? (
+              <Button type='button' variant='outline' disabled={sending} onClick={onEdit}>
+                {t('companySetup.loading.edit')}
+              </Button>
+            ) : null}
             <PendingButton
               type='button'
               busy={sending}

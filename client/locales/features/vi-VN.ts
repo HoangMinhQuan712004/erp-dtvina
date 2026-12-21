@@ -69,6 +69,8 @@ export const features = {
     sales: 'Khách hàng, Hoá đơn bán, Phiếu thu, Nhắc nợ, Công nợ phải thu',
     stock: 'Phiếu kho, Kiểm kê, Mặt hàng, Kho, Sổ kho, Tồn kho',
     fixedAssets: 'Tài sản, Điều chuyển, Khấu hao, Sửa chữa, Bảo trì',
+    fixedAssetsNoBooks: 'Tài sản, Điều chuyển, Sửa chữa, Bảo trì',
+    fixedAssetsPlain: 'Tài sản, Điều chuyển',
   },
   off: {
     currencyHidden: 'Ô tiền tệ và tỷ giá biến khỏi mọi màn',

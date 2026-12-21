@@ -22,6 +22,7 @@ import { z } from 'zod';
 
 import { isResourceClosed, visibleAdminOptions } from '../features/authz.js';
 import { featuresServiceToken } from '../features/service.js';
+import { hiddenFromRoleTable } from '../features/subsystem.js';
 import { DOCUMENT_IDENTITY_TONES } from '../documents/tone.js';
 import { ORG_SETTINGS } from '../providers/organization.js';
 import { PERMISSION_LOG_SETTINGS } from '../providers/permissions.js';
@@ -384,7 +385,10 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         return context.json({
           data: {
             ...catalog,
-            types: catalog.types.filter((type) => !off.types.has(type.key)),
+            types: catalog.types.filter(
+              (type) =>
+                !off.types.has(type.key) && !hiddenFromRoleTable(type.key, off),
+            ),
           },
         });
       },

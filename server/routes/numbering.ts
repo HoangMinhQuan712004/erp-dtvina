@@ -23,6 +23,7 @@ import {
   type DocumentType,
 } from '../documents/registry.js';
 import { featuresServiceToken } from '../features/service.js';
+import { shownSubsystem } from '../features/subsystem.js';
 import {
   NumberingError,
   numberingServiceToken,
@@ -188,19 +189,22 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
           ...errors,
         },
       }),
-      (context) =>
-        context.json({
+      async (context) => {
+        const off = await app.container.resolve(featuresServiceToken).closed();
+        return context.json({
           data: app.container
             .resolve(documentRegistryToken)
             .list()
             .filter(numbered)
+            .filter((type) => !off.types.has(type.key))
             .map((type) => ({
               type: type.key,
               kind: type.kind,
               title: type.title,
-              subsystem: type.subsystem,
+              subsystem: shownSubsystem(type.key, type.subsystem, off),
             })),
-        }),
+        });
+      },
     );
 
     router.get(
@@ -263,7 +267,12 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
                 ),
             )),
           );
-        return context.json({ data });
+        return context.json({
+          data: data.map((type) => ({
+            ...type,
+            subsystem: shownSubsystem(type.type, type.subsystem, off),
+          })),
+        });
       },
     );
 

@@ -41,6 +41,8 @@ export function SubsystemHomePage(): ReactElement {
   const { icon, tone, title } = moduleOf('fixedAssets');
   // Kế toán off: no word of depreciation (docs/design/tai-san-khong-ke-toan.md, 4.9).
   const booksOff = useFeatureOff('accounting');
+  // And none of upkeep when that switch is off as well.
+  const careOff = useFeatureOff('assetMaintenance');
   const { loading } = useRouteAccess();
   const item = useSubsystemMenu()('fixedAssets');
   const links = useCatalogLinks('accounting');
@@ -51,7 +53,9 @@ export function SubsystemHomePage(): ReactElement {
         title={t(title)}
         description={t(
           booksOff
-            ? 'assetsOwn.homeText'
+            ? careOff
+              ? 'assetsOwn.homeTextNoCare'
+              : 'assetsOwn.homeText'
             : 'moduleMap.descriptions.fixedAssets',
         )}
         icon={icon}

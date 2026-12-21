@@ -29,6 +29,7 @@ export const assetsOwn = {
   repair: { group: '维修人和费用', infoTab: '维修详情' },
   maintenanceGroup: '保养',
   homeText: '设备卡片、调拨、维修和保养。',
+  homeTextNoCare: '设备卡片、调拨和维修。',
   classGroup: '分类',
   reports: {
     excel: '导出 Excel',
