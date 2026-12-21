@@ -523,6 +523,11 @@ export interface PresetAnswers {
   /** Tick chosen for "Thực tế đích danh" is not an answer: it follows `valuationMethod`. */
   readonly valuationMethod?: ValuationMethod | null;
   readonly selfBooked?: boolean | null;
+  /**
+   * `false` when the switch "Chốt giá theo kỳ" is off: Weighted Average (Period) is not offered. A household or a micro company then takes
+   * Moving Average (the same weighted average, worked out at each receipt with no close of a period); a company, FIFO.
+   */
+  readonly periodValuation?: boolean;
 }
 
 export interface Preset {
@@ -567,9 +572,15 @@ export function presetFor(
     (scale === 'micro' && answers.selfBooked !== false);
   const accounting = !ownBooks;
   const simple = scale !== 'company';
+  const closing = answers.periodValuation !== false;
+  const asked = answers.valuationMethod;
   const valuationMethod: ValuationMethod = simple
-    ? 'Weighted Average (Period)'
-    : (answers.valuationMethod ?? 'FIFO');
+    ? closing
+      ? 'Weighted Average (Period)'
+      : 'Moving Average'
+    : asked && (closing || asked !== 'Weighted Average (Period)')
+      ? asked
+      : 'FIFO';
   const wantsOrders =
     scale !== 'household' &&
     industries.some((industry) => industry !== 'service');
@@ -583,8 +594,10 @@ export function presetFor(
     accounting,
     valuationMethod,
     valuationMethods: simple
-      ? ['Weighted Average (Period)']
-      : VALUATION_METHODS,
+      ? [valuationMethod]
+      : VALUATION_METHODS.filter(
+          (method) => closing || method !== 'Weighted Average (Period)',
+        ),
     inventoryAccountingMethod: 'perpetual',
     valuationPeriodKind: simple ? 'quarter' : 'month',
     vatMethod:

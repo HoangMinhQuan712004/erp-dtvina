@@ -27,6 +27,8 @@ export const STOCK_ERRORS = {
   ACCOUNTING_STOCK_METHOD_LOCKED: 'FAILED_PRECONDITION',
   // An item takes no valuation method of its own (owner order 20/12/2026).
   ACCOUNTING_STOCK_METHOD_PER_COMPANY: 'INVALID_ARGUMENT',
+  // `periodValuation` is off: a method that waits for the close of a period, or counting at the end of it, cannot be chosen.
+  ACCOUNTING_STOCK_PERIOD_VALUATION_OFF: 'INVALID_ARGUMENT',
   ACCOUNTING_STOCK_ITEM_LOCKED: 'FAILED_PRECONDITION',
   // Cancelling and closing.
   ACCOUNTING_STOCK_REPOST_PENDING: 'FAILED_PRECONDITION',

@@ -14,8 +14,12 @@ export const FEATURE_KEYS = [
   'sales',
   'salesQuotes',
   'salesOrdering',
+  'salesPos',
+  'salesTaxLocations',
   'stock',
+  'periodValuation',
   'fixedAssets',
+  'assetMaintenance',
   'itemGroup',
   'foreignCurrency',
   'itemBarcodes',
@@ -123,8 +127,16 @@ export const FEATURES: readonly FeatureDefinition[] = [
     needs: [],
     types: ACCOUNTING_TYPES,
     // `/accounting/*` is closed as a whole; see `ACCOUNTING_OPEN_PATHS`.
-    apiPaths: ['accounting', 'stock/reports/comparison'],
+    // The period costing of Sản xuất (giá thành kỳ 154, its books and the fixed-overhead marks) reads the books: it closes here.
+    apiPaths: [
+      'accounting',
+      'stock/reports/comparison',
+      'manufacturing/costings',
+      'manufacturing/fixedOverheads',
+    ],
+    routes: ['manufacturingFixedOverheads'],
     permissions: [
+      'manufacturing.fixedOverheads',
       // The company stays, under `erp.systemSettings` (features/company-access.ts).
       'accounting.settings',
       'accounting.reports',
@@ -675,8 +687,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'territory',
       'marketSegment',
       'industryType',
-      'taxIndustryGroup',
-      'businessLocation',
       'quotation',
       'salesOrder',
       'deliveryNote',
@@ -764,6 +774,48 @@ export const FEATURES: readonly FeatureDefinition[] = [
       ],
     },
   },
+  // "Thu tiền luôn tại quầy" (ERPNext `is_pos`): a sales invoice paid on the spot, with the source of the money. What was entered before
+  // stays in the data; the receipt of money later (`salesPaymentEntry`) is not this.
+  {
+    key: 'salesPos',
+    kind: 'item',
+    parent: 'sales',
+    needs: ['sales'],
+    types: [],
+    apiPaths: ['sales/invoicePaymentSources'],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      salesInvoice: { fields: ['isPos', 'paymentSource'] },
+    },
+  },
+  // "Nhóm ngành thuế và địa điểm kinh doanh" (Bán hàng đợt 6): the tax industry groups with their rates, the places a sale is made from,
+  // the item's and the line's group, the invoice's and the note's place. Switched off, the invoice no longer fills or checks either
+  // (`sales/tax-location.ts`, `sales/delivery.ts`). Keep it on for a company that pays VAT by the direct method (`taxMode = plain` needs a group).
+  {
+    key: 'salesTaxLocations',
+    kind: 'item',
+    parent: 'sales',
+    needs: ['sales'],
+    types: ['taxIndustryGroup', 'businessLocation'],
+    apiPaths: [],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      item: { fields: ['taxIndustryGroup'] },
+      salesInvoice: {
+        fields: ['businessLocation'],
+        lines: { items: ['taxIndustryGroup'] },
+      },
+      deliveryNote: { fields: ['businessLocation'] },
+    },
+  },
   {
     key: 'stock',
     kind: 'subsystem',
@@ -774,7 +826,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'stockEntryType',
       'stockEntry',
       'stockReconciliation',
-      'stockPeriodClosing',
     ],
     // The delivery note of Bán hàng moves stock.
     apiPaths: ['stock', 'sales/deliveries'],
@@ -840,11 +891,28 @@ export const FEATURES: readonly FeatureDefinition[] = [
       stock: ['autoReorder', 'reorderTime', 'reorderNotifyRole'],
     },
   },
+  // "Chốt giá theo kỳ": the closing of an average price by month, quarter or year (`stockValuationPeriods`, Cuối kỳ kho) and the voucher
+  // that carries the counted stock over at the end of a period (`stockPeriodClosing`, a company that keeps stock by `periodic`). Cannot be
+  // switched off while the company or an item uses a method that waits for the close (`PERIOD_METHOD_IN_USE`).
+  {
+    key: 'periodValuation',
+    kind: 'item',
+    parent: 'stock',
+    needs: ['stock'],
+    types: ['stockPeriodClosing'],
+    apiPaths: ['stock/valuation/periods', 'stock/period-closings'],
+    permissions: ['stock.valuationPeriods', 'stock.periodClosing'],
+    settingsGroups: [],
+    jobs: ['stockPeriod'],
+    aiTools: [],
+    printReports: [],
+    routes: ['stockPeriods'],
+  },
   {
     key: 'fixedAssets',
     kind: 'subsystem',
-    // Equipment is looked after without the books (docs/design/tai-san-khong-ke-toan.md): cards, movements, maintenance and
-    // repairs stay; what carries a value, a depreciation or an account closes with `accounting` (`typesNeeding`, the
+    // Equipment is looked after without the books (docs/design/tai-san-khong-ke-toan.md): cards and movements stay (maintenance and
+    // repairs are the small item `assetMaintenance`); what carries a value, a depreciation or an account closes with `accounting` (`typesNeeding`, the
     // accounting entry's `hiddenFields`, `routes` and `jobs`).
     needs: [],
     types: [
@@ -852,10 +920,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'assetCategory',
       'location',
       'assetMovement',
-      'maintenanceTeam',
-      'assetMaintenance',
-      'assetMaintenanceLog',
-      'assetRepair',
     ],
     typesNeeding: {
       assetShiftFactor: ['accounting'],
@@ -869,15 +933,14 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'assets',
       'accounting/assets',
       'accounting/assetCapitalizations',
-      'accounting/assetRepairs',
       'accounting/assetSchedule',
       'accounting/reports/assets',
     ],
     // `assets.reports` stays open without Kế toán, so it is not listed here.
     permissions: [],
     settingsGroups: [],
-    // The maintenance job; the depreciation job is `assetBooks`, in the accounting entry.
-    jobs: ['assets'],
+    // The maintenance job is `assets`, in `assetMaintenance`; the depreciation job is `assetBooks`, in the accounting entry.
+    jobs: [],
     aiTools: [],
     printReports: [],
     // Only a fixed-asset item is looked at by Tài sản (the card asks for one); the rest of its columns act in the purchase invoice.
@@ -891,6 +954,34 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'isGroupedAsset',
         ],
       },
+    },
+  },
+  // "Bảo trì và sửa chữa": maintenance teams, the schedules of a card, their logs, repairs, the due-date report and the nightly job that
+  // marks a card "in maintenance". What was entered stays in the data.
+  {
+    key: 'assetMaintenance',
+    kind: 'item',
+    parent: 'fixedAssets',
+    needs: ['fixedAssets'],
+    types: [
+      'maintenanceTeam',
+      'assetMaintenance',
+      'assetMaintenanceLog',
+      'assetRepair',
+    ],
+    apiPaths: [
+      'accounting/assetRepairs',
+      'assets/reports/maintenanceDue',
+      'assets/reports/options/maintenanceTeam',
+    ],
+    permissions: [],
+    settingsGroups: [],
+    jobs: ['assets'],
+    aiTools: [],
+    printReports: [],
+    routes: ['assetsReportMaintenanceDue'],
+    hiddenFields: {
+      asset: { fields: ['maintenanceRequired'] },
     },
   },
   {

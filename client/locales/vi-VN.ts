@@ -2161,6 +2161,8 @@ const viVN: AppResource = {
         'Tài khoản mặc định phải là tài khoản chi tiết đang dùng, cùng tiền tệ với công ty.',
       ACCOUNTING_COMPANY_CURRENCY_LOCKED:
         'Công ty đã có giao dịch nên không đổi được tiền tệ.',
+      ACCOUNTING_COMPANY_VAT_DIRECT_NEEDS_TAX_GROUPS:
+        'Tính thuế GTGT trực tiếp cần nhóm ngành thuế (Luật GTGT Điều 12 khoản 2): hãy bật "Nhóm ngành thuế và địa điểm kinh doanh" trước.',
       ACCOUNTING_COMPANY_CHART_SOURCE:
         'Sơ đồ tài khoản này không có trong ứng dụng.',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',

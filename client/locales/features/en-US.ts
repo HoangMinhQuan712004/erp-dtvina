@@ -45,6 +45,10 @@ export const features = {
     traceability: 'Batch and serial tracing',
     qualityInspection: 'Quality inspection',
     assetStock: 'Stock for assets',
+    salesPos: 'Pay at the counter',
+    salesTaxLocations: 'Tax industry groups and business locations',
+    periodValuation: 'Closing the price by period',
+    assetMaintenance: 'Asset maintenance and repairs',
   },
   parts: {
     itemBarcodes: 'Barcodes on items, the scan box on vouchers',
@@ -54,6 +58,10 @@ export const features = {
     traceability: 'Trace one batch or serial through vouchers',
     qualityInspection: 'Inspections, templates, parameters, approval blocked until a voucher passes, the summary report',
     assetStock: 'Material of a repair and of a capitalisation taken from the stock, fixed-asset items on a goods receipt',
+    salesPos: 'The "Paid at once" switch and its source of money on a sales invoice',
+    salesTaxLocations: 'Tax industry group on items and invoice lines, business location on invoices and delivery notes',
+    periodValuation: 'Stock period closing, average price closed by month, quarter or year, period closing voucher',
+    assetMaintenance: 'Maintenance teams, schedules and logs, repairs, the report of maintenance due',
     foreignCurrency:
       'Currency and rate fields, revaluation, foreign currency books',
     accounting:
@@ -147,6 +155,18 @@ export const features = {
       title_other: '{{count}} items tracked by expiry',
       text: 'Untick expiry on the items',
       open: 'Open Items',
+    },
+    PERIOD_METHOD_IN_USE: {
+      title_one: '{{count}} places use a price closed by period',
+      title_other: '{{count}} places use a price closed by period',
+      text: 'Change the valuation method in Stock settings and on the items before switching off',
+      open: 'Open Stock settings',
+    },
+    VAT_DIRECT_IN_USE: {
+      title_one: 'The company pays VAT by the direct method',
+      title_other: 'The company pays VAT by the direct method',
+      text: 'Change to the deduction method on the Company page before switching off',
+      open: 'Open Company',
     },
     VARIANTS_IN_USE: {
       title_one: '{{count}} template items still have variants',

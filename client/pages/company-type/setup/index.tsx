@@ -3,7 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
 import { forgetAccountingFramework } from '#hooks/use-accounting-framework';
-import { useFeatures } from '#lib/features';
+import { useFeatureOff, useFeatures } from '#lib/features';
 import type { Industry } from '../../../../server/company-type/presets.js';
 
 import { SETUP_PATH, type SetupStatus } from '../../home/use-setup.js';
@@ -39,6 +39,8 @@ export function CompanySetup({
   const api = useApiClient();
   const submission = useSubmission();
   const features = useFeatures();
+  // "Chốt giá theo kỳ" off: the preset offers no method that waits for the close of a period.
+  const closingOn = !useFeatureOff('periodValuation');
   const resumed = status.setup?.state === 'pending';
   const [step, setStep] = useState<Step>(resumed ? 'loading' : 'industry');
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -166,7 +168,7 @@ export function CompanySetup({
         onNext={() => setStep('company')}
       />
     );
-  const choices = choicesOf(draft, result);
+  const choices = choicesOf(draft, result, closingOn);
   return (
     <CompanyStep
       draft={draft}

@@ -10,6 +10,8 @@ import { REVALUATION_FREQUENCIES } from './fx-types.js';
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
 import { kindOfItem } from '../stock/item-rules.js';
+import { featureIsOff } from '../features/off-gate.js';
+import { assertPeriodValuationOpen } from '../stock/period-gate.js';
 import { isPeriodKind, periodKindLocked } from '../stock/period-calendar.js';
 import {
   allowedMethods,
@@ -316,6 +318,7 @@ async function checkInventoryMethod(
       `${to} is not an inventory accounting method.`,
       'inventoryAccountingMethod',
     );
+  await assertPeriodValuationOpen(tx, { inventoryMethod: to }, 'inventoryAccountingMethod');
   const used = await tx.query
     .selectFrom('stockLedgerEntries')
     .select(['id'])
@@ -670,6 +673,17 @@ export async function updateCompany(
   }
   if (!next.defaultCurrency) next.defaultCurrency = before.defaultCurrency;
   next.vatMethod ||= before.vatMethod;
+  // Direct VAT is the revenue times the rate of the tax industry group (Luật GTGT Điều 12 khoản 2): without the groups it cannot be chosen.
+  if (
+    next.vatMethod === 'direct' &&
+    before.vatMethod !== 'direct' &&
+    (await featureIsOff(tx, 'salesTaxLocations'))
+  )
+    throw new AccountingError(
+      'ACCOUNTING_COMPANY_VAT_DIRECT_NEEDS_TAX_GROUPS',
+      'The direct method of VAT needs the tax industry groups: switch them on first.',
+      'vatMethod',
+    );
   // company.py:732 `set_reporting_currency`: with no parent company the reporting currency is the company's currency.
   next.reportingCurrency = next.defaultCurrency;
   next.country = (next.country ?? '').trim();

@@ -208,13 +208,18 @@ const MODULE_OF_ITEM: Readonly<Record<string, ModuleKey | null>> = {
 };
 
 /** The answers of step 3 as they stand, the preset's choice where the person did not touch it. */
-export function choicesOf(draft: Draft, result: ScaleResult): Choices {
+export function choicesOf(
+  draft: Draft,
+  result: ScaleResult,
+  periodValuation = true,
+): Choices {
   const scale = result.scale ?? 'company';
   const preset = presetFor(draft.industries, scale, {
     foreignCurrency: draft.foreign,
     vatMethod: draft.vat ?? result.vatMethod,
     selfBooked: result.selfBooked,
     valuationMethod: draft.valuation,
+    periodValuation,
   });
   const modules = MODULE_ORDER.filter(
     (key) => key === 'accounting' || preset.modules.includes(key),

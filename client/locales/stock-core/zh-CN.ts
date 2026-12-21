@@ -31,6 +31,8 @@ export const errors = {
     '已有库存数据，无法更改。',
   ACCOUNTING_STOCK_METHOD_PER_COMPANY:
     '计价方式在设置时为全公司选定一次；物料没有自己的方式。',
+  ACCOUNTING_STOCK_PERIOD_VALUATION_OFF:
+    '“按期结价”已关闭：请选择无需期末结算的计价方式（如移动平均或先进先出）。',
   ACCOUNTING_STOCK_ITEM_LOCKED: '已有库存分录的物料不能更改此字段。',
   ACCOUNTING_STOCK_REPOST_PENDING: '正在重新计价；完成后再试。',
   ACCOUNTING_STOCK_CLOSING_DATE: '结账日期无效。',

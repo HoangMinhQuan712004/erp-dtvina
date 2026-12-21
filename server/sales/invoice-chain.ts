@@ -282,7 +282,7 @@ export async function checkSalesChain(
       );
   }
   // Bán hàng dot 6: the location is open on the invoice day; a plain invoice has a tax industry group on every line.
-  await checkTaxAndLocation(tx, header, rows);
+  await checkTaxAndLocation(tx, header, rows, await deps.closed(tx));
   if (flag(header.isReturn)) {
     await checkSalesReturn(tx, { header, rows, id: input.id });
     return warnings;

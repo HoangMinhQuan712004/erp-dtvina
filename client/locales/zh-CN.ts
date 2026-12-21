@@ -2142,6 +2142,8 @@ const zhCN: AppResource = {
       ACCOUNTING_COMPANY_ACCOUNT_INVALID:
         '默认科目必须是启用的明细科目，且币种与公司相同。',
       ACCOUNTING_COMPANY_CURRENCY_LOCKED: '公司已有交易，不能更改币种。',
+      ACCOUNTING_COMPANY_VAT_DIRECT_NEEDS_TAX_GROUPS:
+        '直接计税法需要税务行业组（增值税法第12条第2款）：请先开启“税务行业组和营业地点”。',
       ACCOUNTING_COMPANY_CHART_SOURCE: '应用中没有此科目表。',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: '该角色不存在。',
       ACCOUNTING_COMPANY_INFO_INVALID: '公司信息无效。',

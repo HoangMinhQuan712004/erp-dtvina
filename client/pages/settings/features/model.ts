@@ -20,6 +20,8 @@ export interface Blocker {
     | 'SERIAL_ITEMS'
     | 'EXPIRY_LOTS'
     | 'EXPIRY_ITEMS'
+    | 'PERIOD_METHOD_IN_USE'
+    | 'VAT_DIRECT_IN_USE'
     | 'FOREIGN_ACCOUNTS'
     | 'FOREIGN_ENTRIES'
     | 'FOREIGN_DOCUMENTS';
@@ -84,6 +86,10 @@ export const TONES_OF: Readonly<Record<FeatureKey, Tone>> = {
   purchaseOrdering: 'blue',
   salesQuotes: 'orange',
   salesOrdering: 'orange',
+  salesPos: 'orange',
+  salesTaxLocations: 'orange',
+  periodValuation: 'teal',
+  assetMaintenance: 'violet',
   materialRequests: 'blue',
   quotations: 'blue',
   purchaseReturns: 'blue',
@@ -106,6 +112,10 @@ export function titleKey(key: FeatureKey): string {
     key === 'purchaseOrdering' ||
     key === 'salesQuotes' ||
     key === 'salesOrdering' ||
+    key === 'salesPos' ||
+    key === 'salesTaxLocations' ||
+    key === 'periodValuation' ||
+    key === 'assetMaintenance' ||
     key === 'materialRequests' ||
     key === 'quotations' ||
     key === 'purchaseReturns' ||

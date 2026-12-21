@@ -1,4 +1,5 @@
 import { withoutAccounts } from '../features/stock-views.js';
+import { PERIOD_METHODS } from '../stock/methods.js';
 import { featuresServiceToken } from '../features/service.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
@@ -119,6 +120,15 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> = defineApiR
         data: {
           ...(off.has('accounting') ? withoutAccounts(shown) : shown),
           ...(off.has('itemGroup') ? { groupName: null } : {}),
+          // `periodValuation` off: the methods that wait for the close of a period are not offered, and there are no factors of closed months.
+          ...(off.has('periodValuation')
+            ? {
+                allowedMethods: shown.allowedMethods.filter(
+                  (method) => !PERIOD_METHODS.includes(method),
+                ),
+                factors: [],
+              }
+            : {}),
         },
       });
     },

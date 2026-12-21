@@ -339,7 +339,7 @@ test('the toggle API: signed out, without the permission, with it, and a stale v
     send({ version: before.version, disabled: ['sales'] }, 'PUT'),
   );
   expect(saved.status).toBe(200);
-  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering']);
+  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering', 'salesPos', 'salesTaxLocations']);
   const stale = await call(
     keeper,
     '/features/settings',
@@ -1173,14 +1173,14 @@ test('a key that starts off is closed with no row, opens by `enabled`, and goes 
 
   // Another part switched off leaves it on: it is not one of the keys the screen sends as off.
   expect((await save(w.admin, { disabled: ['sales'] })).status).toBe(200);
-  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering']);
+  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering', 'salesPos', 'salesTaxLocations']);
   expect(await item()).toMatchObject({ enabled: true });
 
   // Back off: out of `enabled`, and never written to `disabled`.
   expect(
     (await save(w.admin, { disabled: ['sales', 'foreignCurrency'] })).status,
   ).toBe(200);
-  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering', 'foreignCurrency']);
+  expect(await disabled(w.member)).toEqual(['sales', 'salesQuotes', 'salesOrdering', 'salesPos', 'salesTaxLocations', 'foreignCurrency']);
   expect(JSON.parse(String((await rows())!.enabled))).toEqual(
     STARTS_OFF.filter((key) => key !== 'foreignCurrency'),
   );

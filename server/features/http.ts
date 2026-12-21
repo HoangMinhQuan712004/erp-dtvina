@@ -36,6 +36,18 @@ async function asksForeign(context: Context, path: string): Promise<boolean> {
   );
 }
 
+/**
+ * The equipment report export names its report in the body: the one of maintenance dues closes with `assetMaintenance`
+ * (the other report, by place, stays).
+ */
+async function asksMaintenance(context: Context, path: string): Promise<boolean> {
+  if (path !== 'assets/reports/export') return false;
+  const body = await context.req
+    .json<{ report?: unknown }>()
+    .catch(() => undefined);
+  return body?.report === 'maintenanceDue';
+}
+
 export const featuresMiddleware = defineHttpMiddleware<Application>({
   name: 'erp2/features',
   register(router, app) {
@@ -44,7 +56,11 @@ export const featuresMiddleware = defineHttpMiddleware<Application>({
       const closed = await app.container.resolve(featuresServiceToken).closed();
       if (
         !isPathClosed(closed, path) &&
-        !(closed.has('foreignCurrency') && (await asksForeign(context, path)))
+        !(closed.has('foreignCurrency') && (await asksForeign(context, path))) &&
+        !(
+          closed.has('assetMaintenance') &&
+          (await asksMaintenance(context, path))
+        )
       )
         return next();
       return apiErrorHandler(

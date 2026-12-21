@@ -8,12 +8,14 @@ import { auditServiceToken } from '../audit/service.js';
 import type { FeaturesConfig } from '../config/features.js';
 import { guardAuthorization } from '../features/authz.js';
 import { guardInbox } from '../features/inbox.js';
+import { setFeatureGate } from '../features/off-gate.js';
 import {
   FeatureError,
   featuresServiceToken,
   FeaturesService,
 } from '../features/service.js';
 import { updateSettingsGroup } from '../settings/erp-settings.js';
+
 import { documentRegistryToken } from '../documents/registry.js';
 import { appText } from './audit.js';
 
@@ -77,6 +79,10 @@ export default class FeaturesProvider extends ServiceProvider<Application> {
 
   override boot(): Promise<void> {
     const container = this.app.container;
+    // The writers of the valuation method and of the VAT method ask whether a part is off (server/features/off-gate.ts).
+    setFeatureGate(async (tx, key) =>
+      (await container.resolve(featuresServiceToken).closed(tx)).has(key),
+    );
     if (container.has(inAppNotificationStoreToken))
       this.releaseInbox = guardInbox(
         container.resolve(inAppNotificationStoreToken),
@@ -117,6 +123,7 @@ export default class FeaturesProvider extends ServiceProvider<Application> {
   }
 
   override shutdown(): Promise<void> {
+    setFeatureGate(undefined);
     this.release?.();
     this.releaseInbox?.();
     return Promise.resolve();

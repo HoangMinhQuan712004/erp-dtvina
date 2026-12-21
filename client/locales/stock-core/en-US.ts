@@ -41,6 +41,8 @@ export const errors = {
     'Stock figures exist, so this cannot be changed.',
   ACCOUNTING_STOCK_METHOD_PER_COMPANY:
     'The valuation method is chosen once for the company at setup; an item has no method of its own.',
+  ACCOUNTING_STOCK_PERIOD_VALUATION_OFF:
+    'Closing the price by period is switched off: choose a method that needs no close (for example moving average or FIFO).',
   ACCOUNTING_STOCK_ITEM_LOCKED:
     'This field of an item that has stock entries cannot be changed.',
   ACCOUNTING_STOCK_REPOST_PENDING:

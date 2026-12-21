@@ -2229,6 +2229,8 @@ const enUS = {
         'A default account must be an active ledger account in the company currency.',
       ACCOUNTING_COMPANY_CURRENCY_LOCKED:
         'The company has transactions, so its currency cannot change.',
+      ACCOUNTING_COMPANY_VAT_DIRECT_NEEDS_TAX_GROUPS:
+        'The direct method of VAT needs the tax industry groups (VAT law, Article 12, clause 2): switch on "Tax industry groups and business locations" first.',
       ACCOUNTING_COMPANY_CHART_SOURCE:
         'This chart of accounts is not in the application.',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'This role does not exist.',

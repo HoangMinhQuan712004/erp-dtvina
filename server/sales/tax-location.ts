@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { dateText, flag, text } from '../accounting/records.js';
+import type { FeatureKey } from '../features/manifest.js';
 import { refuseInvoice } from './invoice-errors.js';
 import { headLocation } from './locations.js';
 import { lineField, type Row } from './shared.js';
@@ -17,8 +18,11 @@ export async function fillTaxAndLocation(
   tx: DatabaseConnection,
   header: Row,
   rows: Row[],
+  closed?: { has(key: FeatureKey): boolean },
 ): Promise<Row> {
   const set: Row = {};
+  // `salesTaxLocations` off: neither the place nor the group exists on the invoice (features.md), so nothing is filled.
+  if (closed?.has('salesTaxLocations')) return set;
   if (!text(header.businessLocation)) {
     const head = await headLocation(tx);
     if (head) {
@@ -51,7 +55,9 @@ export async function checkTaxAndLocation(
   tx: DatabaseConnection,
   header: Row,
   rows: readonly Row[],
+  closed?: { has(key: FeatureKey): boolean },
 ): Promise<void> {
+  if (closed?.has('salesTaxLocations')) return;
   const location = text(header.businessLocation);
   const day = dateText(header.postingDate);
   if (location && day) {

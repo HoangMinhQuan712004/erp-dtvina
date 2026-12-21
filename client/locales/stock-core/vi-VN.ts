@@ -39,6 +39,8 @@ export const errors = {
     'Đã có số liệu kho nên không đổi được',
   ACCOUNTING_STOCK_METHOD_PER_COMPANY:
     'Cách tính giá chọn một lần cho cả công ty lúc thiết lập; mặt hàng không có cách riêng.',
+  ACCOUNTING_STOCK_PERIOD_VALUATION_OFF:
+    'Đang tắt "Chốt giá theo kỳ": hãy chọn cách tính giá không cần chốt kỳ (ví dụ bình quân di động hoặc nhập trước xuất trước).',
   ACCOUNTING_STOCK_ITEM_LOCKED:
     'Mặt hàng đã có phát sinh kho thì không đổi được trường này.',
   ACCOUNTING_STOCK_REPOST_PENDING:

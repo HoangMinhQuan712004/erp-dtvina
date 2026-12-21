@@ -332,7 +332,12 @@ export function invoiceRules(
           change.values[name] = value;
         // Bán hàng dot 6: the head office when no location is chosen, the item's tax industry group on a line that has none.
         for (const [name, value] of Object.entries(
-          await fillTaxAndLocation(context.tx, header, lines.items),
+          await fillTaxAndLocation(
+            context.tx,
+            header,
+            lines.items,
+            await chain.closed(context.tx),
+          ),
         ))
           change.values[name] = value;
       }

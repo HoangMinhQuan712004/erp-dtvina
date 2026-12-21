@@ -7,6 +7,7 @@ import {
 } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
 import { writeDefaultMethod } from '../stock/context.js';
+import { assertPeriodValuationOpen } from '../stock/period-gate.js';
 import { stockError } from '../stock/errors.js';
 import { SUPPORTED_METHODS, VALUATION_METHODS } from '../stock/methods.js';
 import {
@@ -485,6 +486,7 @@ export async function updateSettingsGroup(
   const names = Object.keys(changed);
   if (!names.length) return { before, after: before };
   if (group === 'stock' && names.includes('valuationMethod')) {
+    await assertPeriodValuationOpen(tx, { method: after.valuationMethod as string | null }, 'valuationMethod');
     // company.py `cant_change_valuation_method`; owner decision 18/12/2026: with stock rows written the default method never changes (no change command).
     const used = await tx.query
       .selectFrom('stockLedgerEntries')

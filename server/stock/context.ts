@@ -13,6 +13,7 @@ import {
 import { companyToday } from '../accounting/company-today.js';
 import { dateText } from '../accounting/records.js';
 import { INVENTORY_METHODS, type InventoryMethod } from './methods.js';
+import { assertPeriodValuationOpen } from './period-gate.js';
 import type { Precision } from './strategy.js';
 
 /**
@@ -118,6 +119,7 @@ export async function writeDefaultMethod(
   method: string | null,
   now: Date = new Date(),
 ): Promise<void> {
+  await assertPeriodValuationOpen(tx, { method }, 'valuationMethod');
   const knex = await tx.client<Knex>();
   await knex('companies')
     .where('id', 'main')

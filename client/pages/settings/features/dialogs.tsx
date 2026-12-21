@@ -20,6 +20,10 @@ import {
   ShieldCheck,
   Hash,
   Database,
+  CalendarCheck,
+  Hammer,
+  MapPin,
+  Store,
   EyeOff,
   LockKeyhole,
   ReceiptText,
@@ -99,6 +103,10 @@ function iconOf(key: FeatureKey): ComponentType<{ className?: string }> {
   if (key === 'buyingLists') return ReceiptText;
   if (key === 'salesQuotes') return MessageSquareQuote;
   if (key === 'salesOrdering') return ClipboardList;
+  if (key === 'salesPos') return Store;
+  if (key === 'salesTaxLocations') return MapPin;
+  if (key === 'periodValuation') return CalendarCheck;
+  if (key === 'assetMaintenance') return Hammer;
   return key === 'purchaseOrdering' ? ClipboardList : moduleByKey(key).icon;
 }
 
@@ -298,6 +306,8 @@ const PLACE: Readonly<
   SERIAL_ITEMS: ['stockItems', Hash],
   EXPIRY_LOTS: ['stockBatches', CalendarClock],
   EXPIRY_ITEMS: ['stockItems', CalendarClock],
+  PERIOD_METHOD_IN_USE: ['generalStockSettings', CalendarCheck],
+  VAT_DIRECT_IN_USE: ['accountingCompany', MapPin],
 };
 
 export function BlockedDialog({

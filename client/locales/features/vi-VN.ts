@@ -45,6 +45,10 @@ export const features = {
     traceability: 'Truy vết lô và sê-ri',
     qualityInspection: 'Kiểm tra chất lượng',
     assetStock: 'Vật tư cho tài sản',
+    salesPos: 'Thu tiền luôn tại quầy',
+    salesTaxLocations: 'Nhóm ngành thuế và địa điểm kinh doanh',
+    periodValuation: 'Chốt giá theo kỳ',
+    assetMaintenance: 'Bảo trì và sửa chữa tài sản',
   },
   parts: {
     itemBarcodes: 'Mã vạch trên mặt hàng, ô quét trên phiếu',
@@ -54,6 +58,10 @@ export const features = {
     traceability: 'Báo cáo truy vết một lô hoặc một sê-ri qua các phiếu',
     qualityInspection: 'Phiếu kiểm, mẫu kiểm, chỉ tiêu kiểm, chặn duyệt phiếu khi chưa kiểm hoặc không đạt, báo cáo tóm tắt',
     assetStock: 'Vật tư lấy từ kho cho sửa chữa và vốn hoá tài sản, mặt hàng tài sản cố định trên phiếu nhập kho',
+    salesPos: 'Ô "Thu tiền luôn" và nguồn tiền trên hoá đơn bán',
+    salesTaxLocations: 'Nhóm ngành thuế của mặt hàng và dòng hoá đơn, địa điểm kinh doanh trên hoá đơn và phiếu giao',
+    periodValuation: 'Cuối kỳ kho, chốt giá bình quân theo tháng, quý, năm, phiếu kết chuyển cuối kỳ',
+    assetMaintenance: 'Đội bảo trì, lịch bảo trì, nhật ký bảo trì, sửa chữa, báo cáo bảo trì đến hạn',
     foreignCurrency: 'Ô tiền tệ, tỷ giá, đánh giá lại, sổ ngoại tệ',
     accounting:
       'Hệ thống tài khoản, Phiếu kế toán, Ngân hàng, Thuế, Ngân sách, Báo cáo tài chính',
@@ -140,6 +148,18 @@ export const features = {
       title_other: '{{count}} mặt hàng quản lý hạn dùng',
       text: 'Bỏ chọn hạn dùng ở mặt hàng',
       open: 'Mở Mặt hàng',
+    },
+    PERIOD_METHOD_IN_USE: {
+      title_one: '{{count}} chỗ đang dùng giá chốt theo kỳ',
+      title_other: '{{count}} chỗ đang dùng giá chốt theo kỳ',
+      text: 'Đổi phương pháp tính giá ở Thiết lập kho và ở các mặt hàng trước khi tắt',
+      open: 'Mở Thiết lập kho',
+    },
+    VAT_DIRECT_IN_USE: {
+      title_one: 'Công ty đang tính thuế GTGT trực tiếp',
+      title_other: 'Công ty đang tính thuế GTGT trực tiếp',
+      text: 'Đổi sang phương pháp khấu trừ ở màn Công ty trước khi tắt',
+      open: 'Mở Công ty',
     },
     VARIANTS_IN_USE: {
       title_one: '{{count}} mẫu hàng còn biến thể',

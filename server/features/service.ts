@@ -11,6 +11,7 @@ import {
 
 import type { AuditService } from '../audit/service.js';
 import type { DocumentRegistry } from '../documents/registry.js';
+import { PERIOD_METHODS } from '../stock/methods.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import {
   closedBy,
@@ -53,7 +54,11 @@ export interface FeatureBlocker {
     | 'SERIAL_ITEMS'
     /** Lots with an expiry date that still hold stock, and items that carry an expiry date (`batchExpiry`). */
     | 'EXPIRY_LOTS'
-    | 'EXPIRY_ITEMS';
+    | 'EXPIRY_ITEMS'
+    /** The company or an item takes a method that waits for the close of a period, or the company counts stock at the end of it (`periodValuation`). */
+    | 'PERIOD_METHOD_IN_USE'
+    /** The company pays VAT by the direct method, which works from the tax industry groups (`salesTaxLocations`). */
+    | 'VAT_DIRECT_IN_USE';
   readonly count?: number;
   /** The frozen date, `YYYY-MM-DD`. */
   readonly date?: string;
@@ -547,6 +552,17 @@ export class FeaturesService {
       found.push(...(await serialsInUse(connection)));
     if (keys.includes('batchExpiry'))
       found.push(...(await expiryInUse(connection)));
+    if (keys.includes('salesTaxLocations')) {
+      const direct = await connection.query
+        .selectFrom('companies')
+        .select((eb) => [eb.fn.countAll().as('count')])
+        .where('vatMethod', '=', 'direct')
+        .execute<{ count: number | string }>();
+      const used = Number(direct[0]?.count ?? 0);
+      if (used) found.push({ code: 'VAT_DIRECT_IN_USE', count: used });
+    }
+    if (keys.includes('periodValuation'))
+      found.push(...(await periodMethodInUse(connection)));
     if (keys.includes('itemGroup')) {
       const rows = await connection.query
         .selectFrom('stockSettings')
@@ -815,6 +831,32 @@ async function serialsInUse(connection: DatabaseConnection): Promise<FeatureBloc
   );
   if (items) found.push({ code: 'SERIAL_ITEMS', count: items });
   return found;
+}
+
+/**
+ * What keeps the closing of a period on: the company's own method or an item's is one that waits for the close (a price fixed at the end
+ * of the month, quarter or year), or the company counts its stock at the end of the period. Without the close such stock never gets its price.
+ */
+async function periodMethodInUse(
+  connection: DatabaseConnection,
+): Promise<FeatureBlocker[]> {
+  const count = async (
+    table: string,
+    column: string,
+    values: readonly string[],
+  ): Promise<number> => {
+    const rows = await connection.query
+      .selectFrom(table)
+      .select((eb) => [eb.fn.countAll().as('count')])
+      .where(column, 'in', values as never)
+      .execute<{ count: number | string }>();
+    return Number(rows[0]?.count ?? 0);
+  };
+  const used =
+    (await count('companies', 'inventoryAccountingMethod', ['periodic'])) +
+    (await count('companies', 'valuationMethod', PERIOD_METHODS)) +
+    (await count('items', 'valuationMethod', PERIOD_METHODS));
+  return used ? [{ code: 'PERIOD_METHOD_IN_USE', count: used }] : [];
 }
 
 /** Lots with an expiry date that still hold stock, and the items that carry an expiry date. */

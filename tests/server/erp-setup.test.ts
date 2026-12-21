@@ -526,7 +526,7 @@ test('the setup of Loại công ty for a trading company under Circular 133', as
     undefined,
   ]);
   expect(
-    await refuse({ ...TRADE, industries: ['manufacturing'], primaryIndustry: null }),
+    await refuse({ ...TRADE, industries: ['construction'], primaryIndustry: null }),
   ).toEqual([400, 'COMPANY_TYPE_INVALID', 'INDUSTRY_NOT_BUILT']);
   expect(await refuse({ resume: true })).toEqual([
     400,

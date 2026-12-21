@@ -9,6 +9,7 @@ import { postingServiceToken } from '../accounting/posting.js';
 import { accountingServiceToken } from '../accounting/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { unlessOff } from '../features/jobs.js';
 import {
   afterCountStep,
   reconciliationVoucher,
@@ -294,14 +295,15 @@ export default class StockProvider extends ServiceProvider<Application> {
       name: 'period',
       options: { cron: '* * * * *', tz: NUMBERING_TIME_ZONE },
       payload: {},
-      execute: async () => {
+      // `periodValuation` off: no period is closed any more (an order queued before stays queued until it is switched on again).
+      execute: unlessOff(container, 'stockPeriod', async () => {
         const period = container.resolve(stockPeriodServiceToken);
         await period.recoverStuck();
         await period.runPending();
         const closing = container.resolve(stockPeriodClosingServiceToken);
         await closing.recoverStuck();
         await closing.runPending();
-      },
+      }),
     });
     await this.sweep.setup();
   }

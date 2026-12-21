@@ -161,7 +161,11 @@ export function deliveryRules(deps: SalesDeps): DocumentRules {
         values.returnReason = null;
       }
       // Bán hàng dot 6: a note made with no place is made from the head office.
-      if (!text(values.businessLocation)) {
+      // (Not when `salesTaxLocations` is off: the note has no place then.)
+      if (
+        !text(values.businessLocation) &&
+        !(await deps.closed(tx)).has('salesTaxLocations')
+      ) {
         const head = await headLocation(tx);
         if (head) values.businessLocation = head;
       }

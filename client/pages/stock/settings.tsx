@@ -53,6 +53,13 @@ import { SettingsModulePage } from '../settings/settings-module-page.js';
 
 import { METHOD_KEY, numberText, type KindFacts } from './data.js';
 import { defaultChoices } from './methods.js';
+
+/** The methods that wait for the close of a period (server `PERIOD_METHODS`). */
+const PERIOD_METHOD_NAMES: readonly string[] = [
+  'Weighted Average (Period)',
+  'Standard Cost',
+  'Book Rate',
+];
 import { useFeatureOff, useHiddenSettings } from '#lib/features';
 
 /** The company's stock columns the form reads and saves with the settings (server `accounting/company`); the first two are read only. */
@@ -215,10 +222,14 @@ export function StockSettingsPage(): ReactElement {
   const { current, canUpdate, value, set, error } = form;
   const framework = asText(current?.framework) || 'tt133';
   const inventory = asText(value('inventoryAccountingMethod')) || 'perpetual';
-  const inventoryItems = (['perpetual', 'periodic'] as const).map((method) => ({
-    value: method,
-    label: t(`stockUi.inventoryMethods.${method}.label`),
-  }));
+  // "Chốt giá theo kỳ" off: counting stock at the end of the period and the methods that wait for its close are not offered.
+  const noPeriod = useFeatureOff('periodValuation');
+  const inventoryItems = (['perpetual', 'periodic'] as const)
+    .filter((method) => !noPeriod || method === 'perpetual')
+    .map((method) => ({
+      value: method,
+      label: t(`stockUi.inventoryMethods.${method}.label`),
+    }));
   const periodic = inventory === 'periodic';
   const hasLedger = lock.data?.data.locked === true;
   // The period of the average price locks with the first close; it is asked only of a company that has something it applies to (Loại công ty, đợt 3).
@@ -304,7 +315,8 @@ export function StockSettingsPage(): ReactElement {
   const choices = defaultChoices(framework, inventory).filter(
     (method) =>
       !(noAccounting && method === 'Book Rate') &&
-      !(noSales && method === 'Retail'),
+      !(noSales && method === 'Retail') &&
+      !(noPeriod && PERIOD_METHOD_NAMES.includes(method)),
   );
   const methodItems = choices.map((method) => ({
     value: method,

@@ -248,7 +248,10 @@ export class SetupApply {
       const fresh = !extras || (extras.applied.length === 0 && !extras.appliedAt);
       let plan = extras?.plan ?? null;
       if (input && fresh) {
-        this.checkInput(input);
+        this.checkInput(
+          input,
+          !(await this.deps.features().closed()).has('periodValuation'),
+        );
         const type = this.typeOf(input);
         try {
           await this.deps.types.save(caller.userId, {
@@ -306,7 +309,7 @@ export class SetupApply {
 
   // ---- checks -------------------------------------------------------------------------------------------------------------
 
-  private checkInput(input: SetupInput): void {
+  private checkInput(input: SetupInput, periodValuation: boolean): void {
     const issues: { field: string; code: string }[] = [];
     const fail = (field: string, code: string) => issues.push({ field, code });
     if (!input.companyName.trim()) fail('companyName', 'COMPANY_NAME_REQUIRED');
@@ -331,7 +334,11 @@ export class SetupApply {
       const preset = presetFor(
         input.industries,
         type.scale,
-        { vatMethod: input.vatMethod, selfBooked: type.selfBooked },
+        {
+          vatMethod: input.vatMethod,
+          selfBooked: type.selfBooked,
+          periodValuation,
+        },
       );
       if (stockOn) {
         if (
