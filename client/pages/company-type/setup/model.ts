@@ -1,6 +1,5 @@
 import { LEGAL_SEED } from '../../../../server/company-type/legal-data.js';
 import {
-  activeCeiling,
   activeIndustries,
   activeSetupParts,
 } from '../../../../server/features/project.js';
@@ -58,9 +57,7 @@ export const emptyDraft = (today: Date = new Date()): Draft => ({
   employees: null,
   revenue: null,
   capitalOver3: null,
-  // Project edition: with Kế toán out of the ceiling, 'app' would ask the hidden books to open the first year and the setup stops (
-  // 'You may not create fiscalYear'); 'elsewhere' takes the unattended path (features/project.ts).
-  bookkeeper: activeCeiling().includes('accounting') ? 'elsewhere' : 'app',
+  bookkeeper: 'app',
   regime: 'tt133',
   companyName: '',
   taxId: '',
