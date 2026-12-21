@@ -56,6 +56,7 @@ export function draftFromOriginal(
     outstandingAmount: '',
     paidAmount: '',
     isPaid: 'false',
+    isPos: 'false',
     onHold: 'false',
     releaseDate: '',
     holdComment: '',

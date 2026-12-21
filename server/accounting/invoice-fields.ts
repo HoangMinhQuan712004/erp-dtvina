@@ -82,6 +82,15 @@ const choice = (
     ...(options.default ? { default: options.default } : {}),
   });
 
+/** Bán hàng dot 3 (docs/design/ban-hang-fields/dot-3-hoa-don.md 1): the title of a field that only the sales invoice has, in the words of Bán hàng. */
+const sales = (
+  name: string,
+  definition: Omit<DocumentFieldDefinition, 'title'>,
+): DocumentFieldDefinition => ({
+  ...definition,
+  title: `sales.docs.salesInvoice.fields.${name}`,
+});
+
 export const SALES_HEADER_FIELDS: Readonly<
   Record<string, DocumentFieldDefinition>
 > = {
@@ -149,6 +158,14 @@ export const SALES_HEADER_FIELDS: Readonly<
   againstIncomeAccount: txt('againstIncomeAccount'),
   companyTaxId: str('companyTaxId', 64),
   isDebitNote: flag('isDebitNote', { filterable: true }),
+  // Thu tiền luôn (ERPNext `is_pos` and its payment row): the account the money went to follows from `paymentSource` (`cash` or a bank
+  // account), see invoice-rules.ts.
+  isPos: flag('isPos', { filterable: true }),
+  paymentSource: str('paymentSource', 64),
+  modeOfPayment: cat('modeOfPayment', 'modeOfPayment'),
+  cashBankAccount: cat('cashBankAccount', 'account'),
+  paidAmount: num('paidAmount'),
+  basePaidAmount: num('basePaidAmount'),
   disableRoundedTotal: flag('disableRoundedTotal'),
   additionalDiscountAccount: cat('additionalDiscountAccount', 'account'),
   ignoreDefaultPaymentTermsTemplate: flag('ignoreDefaultPaymentTermsTemplate'),
@@ -229,6 +246,36 @@ export const SALES_HEADER_FIELDS: Readonly<
     filterable: true,
     noCopy: true,
   }),
+  // The goods an invoice takes out itself, and where it came from (dot-3 1.1). The server fills `salesOrder`, `deliveryNote` and
+  // `costOfGoods` (`sales/invoice-chain.ts`); the rest is the person's. Nothing is copied to a new invoice but the choice to take goods out.
+  updateStock: sales('updateStock', { type: 'boolean', default: false }),
+  setWarehouse: {
+    ...sales('setWarehouse', {
+      type: 'catalog',
+      catalog: 'warehouse',
+      filterable: true,
+    }),
+  },
+  salesOrder: {
+    ...sales('salesOrder', { type: 'string', maxLength: 64, filterable: true }),
+    noCopy: true,
+  },
+  deliveryNote: {
+    ...sales('deliveryNote', {
+      type: 'string',
+      maxLength: 64,
+      filterable: true,
+    }),
+    noCopy: true,
+  },
+  updateOrderInvoiced: sales('updateOrderInvoiced', {
+    type: 'boolean',
+    default: true,
+  }),
+  costOfGoods: {
+    ...sales('costOfGoods', { type: 'decimal', digits: MONEY }),
+    noCopy: true,
+  },
 };
 
 export const SALES_ITEM_FIELDS: Readonly<
@@ -279,6 +326,43 @@ export const SALES_ITEM_FIELDS: Readonly<
   asset: str('asset', 64, { filterable: true }),
   assetGrossValue: num('assetGrossValue'),
   assetValueAfterDepreciation: num('assetValueAfterDepreciation'),
+  // Bán hàng dot 3 (dot-3 1.2): the order and note lines this row bills, and what it takes out of the warehouse.
+  salesOrder: {
+    ...sales('salesOrder', { type: 'string', maxLength: 64 }),
+    noCopy: true,
+  },
+  soDetail: {
+    ...sales('soDetail', { type: 'string', maxLength: 64 }),
+    noCopy: true,
+  },
+  deliveryNote: {
+    ...sales('deliveryNote', { type: 'string', maxLength: 64 }),
+    noCopy: true,
+  },
+  dnDetail: {
+    ...sales('dnDetail', { type: 'string', maxLength: 64 }),
+    noCopy: true,
+  },
+  warehouse: sales('warehouse', {
+    type: 'catalog',
+    catalog: 'warehouse',
+    filterable: true,
+  }),
+  batchNo: sales('batchNo', { type: 'string', maxLength: 140 }),
+  serialNo: sales('serialNo', { type: 'text' }),
+  incomingRate: {
+    ...sales('incomingRate', { type: 'decimal', digits: MONEY }),
+    noCopy: true,
+  },
+  deliveredQty: {
+    ...sales('deliveredQty', { type: 'decimal', digits: MONEY }),
+    noCopy: true,
+  },
+  expenseAccount: sales('expenseAccount', {
+    type: 'catalog',
+    catalog: 'account',
+    filterable: true,
+  }),
 };
 
 export const SALES_TAX_FIELDS: Readonly<

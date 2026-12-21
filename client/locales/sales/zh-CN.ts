@@ -1,4 +1,5 @@
 import { delivery } from './delivery-zh-CN.js';
+import { invoice } from './invoice-zh-CN.js';
 import { selling } from './selling-zh-CN.js';
 
 export const sales = {
@@ -33,9 +34,11 @@ export const sales = {
   docs: {
     ...selling.docs,
     ...delivery.docs,
+    ...invoice.docs,
   },
   errors: {
     ...selling.errors,
+    ...invoice.errors,
     SALES_CREDIT_LIMIT_EXCEEDED:
       '客户 {{customerName}} 超出信用额度（{{outstanding}}/{{limit}}）。需信用控制人确认。',
     EINVOICE_NUMBER_TAKEN:
@@ -46,9 +49,11 @@ export const sales = {
   screens: {
     ...selling.screens,
     ...delivery.screens,
+    ...invoice.screens,
     delivery: delivery.screens.delivery,
     groups: { ...selling.screens.groups, ...delivery.screens.groups },
   },
+  warnings: invoice.warnings,
   home: selling.home,
   permissions: {
     section: '销售',

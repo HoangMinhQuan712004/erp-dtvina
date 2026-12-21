@@ -545,7 +545,7 @@ export function WorkOrderFields({
           {money(values.actualOperatingCost ?? 0)}
         </OneLine>
         {/* With nothing done yet the total is the planned figure again (rule 17): it is drawn once the actual cost is known. */}
-        {numberOf(values.actualOperatingCost) > 0 ? (
+        {numberOf(values.actualOperatingCost) > 0 && numberOf(values.totalOperatingCost) !== numberOf(values.actualOperatingCost) ? (
           <OneLine label={fieldTitle('totalOperatingCost')}>
             <strong>{money(values.totalOperatingCost ?? 0)}</strong>
           </OneLine>

@@ -68,6 +68,9 @@ const fields = {
 const itemFields = {
   landedCharge: '运杂费',
   chargeShares: '各项费用份额',
+  isFixedAsset: '固定资产',
+  assetCategory: '资产类别',
+  assetLocation: '资产位置',
   itemCode: '物料',
   itemName: '物料名称',
   description: '描述',

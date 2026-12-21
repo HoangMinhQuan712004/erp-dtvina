@@ -48,6 +48,29 @@ export const messages = {
     advancesHint:
       '我们预付给供应商的款项（advance）。在此核销后，应付金额相应减少。',
   },
+  // The sale's own words (a customer pays us, a supplier is paid): the same keys as below, read first by a sales invoice.
+  sale: {
+    advancesTitle: '客户预付款',
+    takeAdvances: '提取客户预付款',
+    takeAdvancesSaveFirst: '请先保存草稿，再提取客户预付款。',
+    paymentStatus: {
+      unpaid: '未收款',
+      partlyPaid: '部分收款',
+      paid: '已收款',
+      return: '退货',
+      creditNoteIssued: '已有贷项通知',
+      debitNoteIssued: '已有借项通知',
+    },
+    recordPayment: '收款',
+    paidTitle: '已收款',
+    tabs: {
+      payments: '收款',
+      unpaid: '未收款',
+      unpaidTitle: '未收款、部分收款和已逾期',
+      paid: '已收款',
+    },
+    totals: { settled: '已收款', paid: '已即时收款' },
+  },
   paymentStatus: {
     unpaid: '未付款',
     partlyPaid: '部分付款',

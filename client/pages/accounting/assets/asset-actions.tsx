@@ -192,6 +192,7 @@ export function AssetActions({
     canUpdate &&
     assetStatus === 'submitted' &&
     !textOf(record.purchaseInvoice) &&
+    !textOf(record.purchaseReceipt) &&
     Number(textOf(record.netPurchaseAmount) || 0) === 0
       ? [{ key: 'declare' as const, label: t('assetsOwn.declare.action') }]
       : []),

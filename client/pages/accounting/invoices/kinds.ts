@@ -378,7 +378,8 @@ export const hasSchedule = (
   values: Record<string, string>,
 ): boolean =>
   values.isReturn !== 'true' &&
-  !(kind.key === 'purchase' && values.isPaid === 'true');
+  !(kind.key === 'purchase' && values.isPaid === 'true') &&
+  !(kind.key === 'sales' && values.isPos === 'true');
 
 // ---- Line tables ---------------------------------------------------------------------------------------------------------
 
@@ -1002,6 +1003,14 @@ export const ITEM_WISE_SPEC: LinesSpec = {
  */
 export const HEAD_SURFACE = {
   form: [
+    // Bán hàng dot 0: the electronic invoice boxes a person types (the number and the dates after the invoice is approved).
+    'einvoiceKind',
+    'einvoiceTemplateCode',
+    'einvoiceSeries',
+    'einvoiceNumber',
+    'einvoiceTaxCode',
+    'einvoiceIssuedAt',
+    'einvoiceSignedAt',
     'updateStock',
     'setWarehouse',
     'paymentSource',
@@ -1037,6 +1046,8 @@ export const HEAD_SURFACE = {
     'useCompanyRoundoffCostCenter',
     'updateOutstandingForSelf',
     'isPaid',
+    // A sale's "Thu tiền luôn" (sales/invoice/pay-now.tsx); its other cells are the purchase ones above.
+    'isPos',
     'modeOfPayment',
     'cashBankAccount',
     'paidAmount',
@@ -1063,6 +1074,10 @@ export const HEAD_SURFACE = {
     'terms',
   ],
   shown: [
+    'einvoiceStatus',
+    'einvoiceProvider',
+    // How tax is written (the company's choice): the sales invoice tells it, it is not typed.
+    'taxMode',
     'customerName',
     'supplierName',
     'taxId',
@@ -1106,6 +1121,11 @@ export const HEAD_SURFACE = {
     'signerName',
   ],
   kept: [
+    // Bán hàng dot 3: where a sales invoice came from, what it cost, and the return's "deduct from the order" (the screens of Bán hàng read them).
+    'salesOrder',
+    'deliveryNote',
+    'updateOrderInvoiced',
+    'costOfGoods',
     // The cash-over-5-million warning is the server's, never typed or copied; the buying list's screens read it from the preview.
     'cashWarning',
     'cashConfirmed',
@@ -1216,10 +1236,19 @@ export const ITEM_SURFACE = {
     // K57a: the code the scanner read on the line and the mark that it was scanned (the scan box fills them).
     'barcode',
     'hasItemScanned',
+    // K57c: the quality inspection of the row; the inspection writes it, no cell edits it.
+    'qualityInspection',
     'purchaseOrder',
     'purchaseOrderItem',
     'purchaseReceipt',
     'purchaseReceiptItem',
+    // Bán hàng dot 3: the order and the note lines a sales row bills, the cost read back and what the row counts as delivered.
+    'salesOrder',
+    'soDetail',
+    'deliveryNote',
+    'dnDetail',
+    'incomingRate',
+    'deliveredQty',
     'documentQty',
     'rejectedQty',
     'rejectedReason',

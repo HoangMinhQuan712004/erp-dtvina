@@ -11,10 +11,8 @@ import {
   PropertyGroup,
   ReadRow,
 } from '../../client/components/record-frame/groups.js';
-import {
-  InvoicePaymentsTab,
-  paymentsOf,
-} from '../../client/pages/accounting/invoices/payments-tab.js';
+import { InvoicePaymentsTab } from '../../client/pages/accounting/invoices/payments-tab.js';
+import { paymentsOf } from '../../client/pages/accounting/invoices/payments-of.js';
 
 const item = (
   type: string,

@@ -482,7 +482,7 @@ function CreateForm({
                   label:
                     kind.key === 'purchase'
                       ? t('purchasingScreens.saveDraft')
-                      : t(`${kind.copy}.save`),
+                      : t('sales.screens.invoice.bar.saveDraft'),
                   onSelect: () => void submit(),
                   shortcut: 'Ctrl S',
                   // The head holds the one bold button of a purchase invoice.

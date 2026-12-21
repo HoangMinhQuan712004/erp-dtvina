@@ -1,5 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
 
 import { DatePicker } from '#components/date-picker';
@@ -39,7 +45,12 @@ import { compute, NO_CONTEXT } from '../../accounting/invoices/calc.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { Switch } from '#components/ui/switch';
 import { SerialBanner, SerialDialog, ShortagePanel } from './delivery-draft.js';
-import { missingSerials, serialsNeeded, serialsOf, type ShortRow } from './delivery-serials.js';
+import {
+  missingSerials,
+  serialsNeeded,
+  serialsOf,
+  type ShortRow,
+} from './delivery-serials.js';
 import { TakeOrderLines } from './take-order.js';
 import { useDeliveryContext } from './use-delivery-context.js';
 import { PostedEntries } from './posted-entries.js';
@@ -56,7 +67,12 @@ import { numberOf, shownPercent } from '../../purchasing/model.js';
 import { OptionalRow } from '../../purchasing/optional-row.js';
 import { useMoney, useRecordReader } from '../../purchasing/shared-hooks.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
-import { DELIVERY_KEY, ORDER_KEY, ORDER_PATH, QUOTATION_KEY } from './config.js';
+import {
+  DELIVERY_KEY,
+  ORDER_KEY,
+  ORDER_PATH,
+  QUOTATION_KEY,
+} from './config.js';
 import { useRecordSlots } from '#components/record-frame/slots-context';
 import { useAvailability } from './availability.js';
 import { CreditOverBox, CreditUsage } from './credit-box.js';
@@ -85,7 +101,11 @@ export interface SellingFieldsProps {
   readonly credit?: CreditStatus;
   readonly addExtra?: ReactNode;
   /** A confirmed delivery note: the entries it posted are listed in the property column. */
-  readonly posted?: { readonly type: string; readonly id: string; readonly version: number };
+  readonly posted?: {
+    readonly type: string;
+    readonly id: string;
+    readonly version: number;
+  };
   readonly bar?: {
     readonly onSave: () => void;
     readonly busy?: boolean;
@@ -113,7 +133,13 @@ const AFTER_APPROVAL = [
   'printWithoutAmount',
 ];
 
-const RUNNING = new Set(['approved', 'active', 'paused', 'completed', 'closed']);
+const RUNNING = new Set([
+  'approved',
+  'active',
+  'paused',
+  'completed',
+  'closed',
+]);
 
 /** The progress of a document: a thin bar in the primary colour (the colours of a status are for words, not for a bar). */
 function ProgressBar({
@@ -133,7 +159,10 @@ function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      <div className='h-full rounded-full bg-primary' style={{ width: `${shown}%` }} />
+      <div
+        className='h-full rounded-full bg-primary'
+        style={{ width: `${shown}%` }}
+      />
     </div>
   );
 }
@@ -150,7 +179,11 @@ const daysPast = (day: string): number => {
   if (!match) return 0;
   const now = new Date();
   const start = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const due = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const due = Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+  );
   return Math.floor((start - due) / 86_400_000);
 };
 
@@ -184,7 +217,11 @@ export function SellingFields({
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const docKey =
-    kind === 'order' ? ORDER_KEY : kind === 'delivery' ? DELIVERY_KEY : QUOTATION_KEY;
+    kind === 'order'
+      ? ORDER_KEY
+      : kind === 'delivery'
+        ? DELIVERY_KEY
+        : QUOTATION_KEY;
   const noStock = useFeatureOff('stock');
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
@@ -202,20 +239,35 @@ export function SellingFields({
     rows: items,
     warehouse: values.setWarehouse ?? '',
     // A note that is read also asks, only for the expiry of a lot it names (the chip "Lô …, hạn …").
-    active: delivering || (kind === 'delivery' && !noStock && items.some((row) => row.values.batchNo)),
+    active:
+      delivering ||
+      (kind === 'delivery' &&
+        !noStock &&
+        items.some((row) => row.values.batchNo)),
   });
   const [scanning, setScanning] = useState<string | null>(null);
   const readRecord = useRecordReader();
   const orderId =
     values.salesOrder ||
-    (kind === 'delivery' ? (items.find((row) => row.values.againstSalesOrder)?.values.againstSalesOrder ?? '') : '');
-  const [order, setOrder] = useState<{ readonly id: string; readonly number: string; readonly poNo: string }>();
+    (kind === 'delivery'
+      ? (items.find((row) => row.values.againstSalesOrder)?.values
+          .againstSalesOrder ?? '')
+      : '');
+  const [order, setOrder] = useState<{
+    readonly id: string;
+    readonly number: string;
+    readonly poNo: string;
+  }>();
   useEffect(() => {
     if (kind !== 'delivery' || !orderId) return;
     let current = true;
     void readRecord(ORDER_KEY, orderId).then((found) => {
       if (current && found)
-        setOrder({ id: orderId, number: textOf(found.number), poNo: textOf(found.poNo) });
+        setOrder({
+          id: orderId,
+          number: textOf(found.number),
+          poNo: textOf(found.poNo),
+        });
     });
     return () => {
       current = false;
@@ -268,7 +320,10 @@ export function SellingFields({
         items: items.map((row) =>
           row.values.rate || !row.values.priceListRate
             ? row
-            : { ...row, values: { ...row.values, rate: row.values.priceListRate } },
+            : {
+                ...row,
+                values: { ...row.values, rate: row.values.priceListRate },
+              },
         ),
       },
     };
@@ -287,7 +342,9 @@ export function SellingFields({
     uoms.name(row.values.uom || row.values.stockUom);
   const itemName = (row: LineDraft): string =>
     String(
-      refs?.item?.[row.values.itemCode ?? '']?.name ?? row.values.itemName ?? '',
+      refs?.item?.[row.values.itemCode ?? '']?.name ??
+        row.values.itemName ??
+        '',
     );
   const idOf = (index: number, key: string): string =>
     fieldId(idPrefix, `items-${index}-${key}`);
@@ -299,21 +356,30 @@ export function SellingFields({
     const batch = row.values.batchNo;
     const held = serialsOf(row.values.serialNo);
     const need = serialsNeeded(row);
-    const keepsSerials = view?.hasSerialNo === true || (!view && held.length > 0);
+    const keepsSerials =
+      view?.hasSerialNo === true || (!view && held.length > 0);
     const factor = numberOf(row.values.conversionFactor) || 1;
-    const shortBy = live && view && view.warehouse && view.shortBy > 0 ? Math.ceil((view.shortBy / factor) * 1e6) / 1e6 : 0;
+    const shortBy =
+      live && view && view.warehouse && view.shortBy > 0
+        ? Math.ceil((view.shortBy / factor) * 1e6) / 1e6
+        : 0;
     if (!batch && !keepsSerials && shortBy <= 0) return null;
     return (
       <span className='mt-1 flex flex-wrap gap-1.5'>
         {shortBy > 0 ? (
           <span className='rounded bg-destructive/10 px-1.5 py-0.5 text-12 font-medium text-destructive tabular-nums'>
-            {t('sales.screens.delivery.draft.short.cell', { qty: figure(shortBy) })}
+            {t('sales.screens.delivery.draft.short.cell', {
+              qty: figure(shortBy),
+            })}
           </span>
         ) : null}
         {batch ? (
           <span className='rounded bg-muted px-1.5 py-0.5 text-12 text-muted-foreground tabular-nums'>
             {view?.batchExpiry
-              ? t('sales.screens.delivery.draft.lotExpiry', { batch, date: dayText(view.batchExpiry) })
+              ? t('sales.screens.delivery.draft.lotExpiry', {
+                  batch,
+                  date: dayText(view.batchExpiry),
+                })
               : t('sales.screens.delivery.draft.lot', { batch })}
           </span>
         ) : null}
@@ -326,7 +392,10 @@ export function SellingFields({
                 : 'bg-tone-amber-surface text-tone-amber-foreground',
             )}
           >
-            {t('sales.screens.delivery.draft.serialOf', { have: held.length, need })}
+            {t('sales.screens.delivery.draft.serialOf', {
+              have: held.length,
+              need,
+            })}
           </span>
         ) : null}
       </span>
@@ -380,7 +449,9 @@ export function SellingFields({
       <NumberCell
         id={id}
         value={row.values.qty ?? ''}
-        onChange={(next) => patchRow(row.key, (held) => ({ ...held, qty: next }))}
+        onChange={(next) =>
+          patchRow(row.key, (held) => ({ ...held, qty: next }))
+        }
         unit='number'
         label={t('sales.screens.qty')}
         invalid={Boolean(errorOf(index, 'qty'))}
@@ -401,7 +472,9 @@ export function SellingFields({
   const availableCell = (row: LineDraft): ReactNode => {
     const value = availableOf(row);
     return value === undefined ? null : (
-      <span className='tabular-nums text-muted-foreground'>{figure(value)}</span>
+      <span className='tabular-nums text-muted-foreground'>
+        {figure(value)}
+      </span>
     );
   };
 
@@ -426,7 +499,10 @@ export function SellingFields({
     const stockUnit = uoms.name(row.values.stockUom);
     return kind === 'delivery' && factor !== 1 && stockUnit ? (
       <span className='block text-12 text-muted-foreground tabular-nums'>
-        {t('sales.screens.delivery.draft.convert', { factor: figure(factor), unit: stockUnit })}
+        {t('sales.screens.delivery.draft.convert', {
+          factor: figure(factor),
+          unit: stockUnit,
+        })}
       </span>
     ) : null;
   };
@@ -465,7 +541,9 @@ export function SellingFields({
       <NumberCell
         id={id}
         value={row.values.rate || row.values.priceListRate || ''}
-        onChange={(next) => patchRow(row.key, (held) => ({ ...held, rate: next }))}
+        onChange={(next) =>
+          patchRow(row.key, (held) => ({ ...held, rate: next }))
+        }
         unit='money'
         label={t('sales.screens.rate')}
         invalid={Boolean(errorOf(index, 'rate'))}
@@ -483,7 +561,15 @@ export function SellingFields({
   const progressCell = (value: unknown): ReactNode => {
     const done = numberOf(value);
     // A figure column holds figures only: nothing yet is 0, never a word.
-    return <span className={done > 0 ? 'tabular-nums' : 'tabular-nums text-muted-foreground'}>{figure(done)}</span>;
+    return (
+      <span
+        className={
+          done > 0 ? 'tabular-nums' : 'tabular-nums text-muted-foreground'
+        }
+      >
+        {figure(done)}
+      </span>
+    );
   };
 
   // A read order that is running carries the progress columns: the item keeps the 14rem floor of dot 1 and the table scrolls sideways when it
@@ -640,7 +726,11 @@ export function SellingFields({
       : []),
   ];
 
-  const renderCell = (row: LineDraft, column: DocLineColumn, index: number): ReactNode => {
+  const renderCell = (
+    row: LineDraft,
+    column: DocLineColumn,
+    index: number,
+  ): ReactNode => {
     const id = idOf(index, column.key);
     switch (column.key) {
       case 'item':
@@ -669,7 +759,9 @@ export function SellingFields({
         return rateCell(row, index, id);
       case 'amount':
         return row.values.itemCode ? (
-          <span className='font-semibold tabular-nums'>{figure(amountOfRow(row))}</span>
+          <span className='font-semibold tabular-nums'>
+            {figure(amountOfRow(row))}
+          </span>
         ) : null;
       default:
         return null;
@@ -693,18 +785,35 @@ export function SellingFields({
     const showInvoice = running && (kind === 'order' || kind === 'delivery');
     return (
       <span className='mt-1 grid gap-0.5 tabular-nums'>
-        <span className={cn('flex flex-wrap items-baseline justify-between gap-x-3', kind === 'delivery' && !prices && 'hidden')}>
+        <span
+          className={cn(
+            'flex flex-wrap items-baseline justify-between gap-x-3',
+            kind === 'delivery' && !prices && 'hidden',
+          )}
+        >
           {kind === 'delivery' ? null : <span>{`${figure(qty)} ${unit}`}</span>}
           {prices ? (
             <span className='text-muted-foreground'>
-              {t('sales.screens.perUnit', { rate: figure(row.values.rate ?? 0), unit })}
+              {t('sales.screens.perUnit', {
+                rate: figure(row.values.rate ?? 0),
+                unit,
+              })}
             </span>
           ) : null}
         </span>
-        {kind === 'order' && running && !manufacturingOff && (workOrders > 0 || produced > 0) ? (
+        {kind === 'order' &&
+        running &&
+        !manufacturingOff &&
+        (workOrders > 0 || produced > 0) ? (
           <span className='flex flex-wrap items-baseline justify-between gap-x-3 text-muted-foreground'>
-            <span>{t('sales.screens.order.lineWorkOrder', { qty: figure(workOrders) })}</span>
-            <span>{t('sales.screens.order.lineProduced', { qty: figure(produced) })}</span>
+            <span>
+              {t('sales.screens.order.lineWorkOrder', {
+                qty: figure(workOrders),
+              })}
+            </span>
+            <span>
+              {t('sales.screens.order.lineProduced', { qty: figure(produced) })}
+            </span>
           </span>
         ) : null}
         {showDelivery || showInvoice ? (
@@ -716,8 +825,12 @@ export function SellingFields({
                 </span>
               ) : (
                 <span className='text-muted-foreground'>
-                  {t('sales.screens.order.lineDelivered', { qty: figure(delivered) })}
-                  {due ? `, ${t('sales.screens.order.lineDue', { day: shortDay(due) })}` : ''}
+                  {t('sales.screens.order.lineDelivered', {
+                    qty: figure(delivered),
+                  })}
+                  {due
+                    ? `, ${t('sales.screens.order.lineDue', { day: shortDay(due) })}`
+                    : ''}
                   {days > 0 ? (
                     <>
                       {', '}
@@ -739,7 +852,9 @@ export function SellingFields({
                 </span>
               ) : (
                 <span className='text-muted-foreground'>
-                  {t('sales.screens.order.lineInvoiced', { qty: figure(invoiced) })}
+                  {t('sales.screens.order.lineInvoiced', {
+                    qty: figure(invoiced),
+                  })}
                 </span>
               )
             ) : null}
@@ -770,7 +885,9 @@ export function SellingFields({
       </div>
       {showAvailable && availableOf(row) !== undefined ? (
         <div className='text-12 text-muted-foreground tabular-nums'>
-          {t('sales.screens.order.availableLine', { qty: figure(availableOf(row) ?? 0) })}
+          {t('sales.screens.order.availableLine', {
+            qty: figure(availableOf(row) ?? 0),
+          })}
         </div>
       ) : null}
       {prices && row.values.itemCode ? (
@@ -783,7 +900,9 @@ export function SellingFields({
 
   const cellBox = (key: string, node: ReactNode): ReactNode =>
     key === 'item' ? (
-      <div className={cn('min-w-0', !live && 'pt-1.5 pointer-coarse:pt-3')}>{node}</div>
+      <div className={cn('min-w-0', !live && 'pt-1.5 pointer-coarse:pt-3')}>
+        {node}
+      </div>
     ) : (
       <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>
         {node}
@@ -839,7 +958,10 @@ export function SellingFields({
         control('itemTaxTemplate', priceGroup);
         control('discountPercentage', priceGroup);
       }
-    } else if (kind === 'delivery' && (row.values.batchNo || row.values.serialNo)) {
+    } else if (
+      kind === 'delivery' &&
+      (row.values.batchNo || row.values.serialNo)
+    ) {
       // The lot is already the chip under the name; only the serial numbers have no other place on the read line.
       for (const name of ['serialNo'])
         if (row.values[name] && lineField(name))
@@ -921,7 +1043,10 @@ export function SellingFields({
         invalid={Boolean(error)}
         describedBy={error ? `${id}-error` : undefined}
         clearable={!options.required}
-        oneLine={name === 'remarks' || (name === 'shippingAddress' && kind !== 'delivery')}
+        oneLine={
+          name === 'remarks' ||
+          (name === 'shippingAddress' && kind !== 'delivery')
+        }
         placeholder={options.placeholder}
         clamp={1}
         className='w-full min-w-0'
@@ -929,11 +1054,16 @@ export function SellingFields({
     );
   };
 
-  const optional = (name: string, onPick?: (next: string) => void): ReactElement | null => {
+  const optional = (
+    name: string,
+    onPick?: (next: string) => void,
+  ): ReactElement | null => {
     if (!byName.has(name)) return null;
     const value = values[name] ?? '';
     const named =
-      name === 'taxesAndCharges' ? refs?.taxesAndCharges?.[value]?.name : undefined;
+      name === 'taxesAndCharges'
+        ? refs?.taxesAndCharges?.[value]?.name
+        : undefined;
     return (
       <OptionalRow
         key={name}
@@ -941,6 +1071,7 @@ export function SellingFields({
         label={label(name)}
         hint={t(`sales.screens.hints.${name}`)}
         wrap={name === 'shippingAddress'}
+        phoneField
         value={!value ? '' : textOf(named ?? value)}
         error={problems[name]}
         control={control(name, { onPick })}
@@ -1008,53 +1139,86 @@ export function SellingFields({
           id={fieldId(idPrefix, 'postingTime')}
           label={label('postingTime')}
           value={(values.postingTime ?? '').slice(0, 5)}
-          className={cn('w-full min-w-0', problems.postingTime && DOC_INVALID_CLASS)}
+          className={cn(
+            'w-full min-w-0',
+            problems.postingTime && DOC_INVALID_CLASS,
+          )}
           onChange={(clock) =>
-            setValues({ postingTime: clock ? `${clock}:00` : '', setPostingTime: 'true' })
+            setValues({
+              postingTime: clock ? `${clock}:00` : '',
+              setPostingTime: 'true',
+            })
           }
         />
       </DocField>
     ) : null;
-  const customerName = String(refs?.customer?.[values.customer ?? '']?.name ?? values.customerName ?? '');
+  const customerName = String(
+    refs?.customer?.[values.customer ?? '']?.name ?? values.customerName ?? '',
+  );
   // A note made from an order: who and which order stand in a line of facts, nothing to change; the person sets the warehouse, the
   // day, the hour and a word for the one who delivers (mock phieu-giao-nhap-kt). A note written by hand still picks its customer.
   const deliveryTop =
     kind === 'delivery' && live ? (
       <div data-slot='selling-fields' className='grid min-w-0 gap-3'>
         {orderId ? (
-          <div className='flex flex-wrap items-baseline gap-x-6 gap-y-1 text-13' data-slot='delivery-facts'>
+          <div
+            className='flex flex-wrap items-baseline gap-x-6 gap-y-1 text-13'
+            data-slot='delivery-facts'
+          >
             <span className='min-w-0'>
-              <span className='text-muted-foreground'>{label('customer')} </span>
-              <span className='text-14 font-medium break-words'>{customerName}</span>
+              <span className='text-muted-foreground'>
+                {label('customer')}{' '}
+              </span>
+              <span className='text-14 font-medium break-words'>
+                {customerName}
+              </span>
             </span>
             <span className='min-w-0'>
-              <span className='text-muted-foreground'>{t('sales.screens.delivery.order')} </span>
-              <RecordLink to={`${ORDER_PATH}/${orderId}`} className='text-primary'>
+              <span className='text-muted-foreground'>
+                {t('sales.screens.delivery.order')}{' '}
+              </span>
+              <RecordLink
+                to={`${ORDER_PATH}/${orderId}`}
+                className='text-primary'
+              >
                 {order?.number || values.salesOrderNumber || '…'}
               </RecordLink>
             </span>
             {order?.poNo || values.poNo ? (
               <span className='min-w-0'>
                 <span className='text-muted-foreground'>{label('poNo')} </span>
-                <span className='text-14 font-medium break-words'>{order?.poNo || values.poNo}</span>
+                <span className='text-14 font-medium break-words'>
+                  {order?.poNo || values.poNo}
+                </span>
               </span>
             ) : null}
           </div>
         ) : null}
         <div className={BAND_FRAME}>
-          <div className={cn(BAND_ROW, '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:[&>[data-doc-field=customer]]:col-span-2 @max-[30rem]/band:[&>[data-doc-field=setWarehouse]]:col-span-2 @max-[30rem]/band:[&>[data-doc-field=remarks]]:col-span-2')}>
-            {orderId ? null : cell('customer', { required: true, onPick: pickCustomer })}
+          <div
+            className={cn(
+              BAND_ROW,
+              '@max-[30rem]/band:grid @max-[30rem]/band:grid-cols-2 @max-[30rem]/band:[&>[data-doc-field=customer]]:col-span-2 @max-[30rem]/band:[&>[data-doc-field=setWarehouse]]:col-span-2 @max-[30rem]/band:[&>[data-doc-field=remarks]]:col-span-2',
+            )}
+          >
+            {orderId
+              ? null
+              : cell('customer', { required: true, onPick: pickCustomer })}
             {noStock ? null : cell('setWarehouse', { required: true })}
             {dateCell('postingDate', true)}
             {timeCell()}
             {orderId ? null : cell('poNo')}
             {foreign ? cell('currency') : null}
-            {cell('remarks', { placeholder: t('sales.screens.delivery.draft.remarksHint') })}
+            {cell('remarks', {
+              placeholder: t('sales.screens.delivery.draft.remarksHint'),
+            })}
           </div>
         </div>
       </div>
     ) : null;
-  const top = deliveryTop ? deliveryTop : live ? (
+  const top = deliveryTop ? (
+    deliveryTop
+  ) : live ? (
     <div data-slot='selling-fields' className={BAND_FRAME}>
       <div
         className={cn(
@@ -1096,7 +1260,10 @@ export function SellingFields({
       : numberOf(row.values.taxAmountAfterDiscountAmount),
   }));
 
-  const progress = (key: 'delivered' | 'invoiced' | 'ordered', value: number): ReactElement => (
+  const progress = (
+    key: 'delivered' | 'invoiced' | 'ordered',
+    value: number,
+  ): ReactElement => (
     <div className='grid gap-1' data-slot={`progress-${key}`}>
       <FigureRow
         name={key}
@@ -1121,7 +1288,9 @@ export function SellingFields({
           ((100 - numberOf(record?.progressInvoiced)) / 100)
       : 0;
   const creditShown =
-    kind === 'order' && credit && (live || status === 'review' || status === 'draft');
+    kind === 'order' &&
+    credit &&
+    (live || status === 'review' || status === 'draft');
   const customerId = values.customer ?? '';
   // The red box stands over the lines, the whole width of the body; the usage is a group of the property column.
   const creditOver =
@@ -1146,18 +1315,18 @@ export function SellingFields({
     <>
       {running ? (
         <PropertyGroup title={t('sales.screens.groups.progress')}>
-          {kind === 'quotation'
-            ? progress('ordered', numberOf(record?.progressOrdered))
-            : kind === 'delivery'
-              ? progress('invoiced', numberOf(record?.progressInvoiced))
-              : (
-                <>
-                  {noStock || record?.skipDeliveryNote === true
-                    ? null
-                    : progress('delivered', numberOf(record?.progressDelivered))}
-                  {progress('invoiced', numberOf(record?.progressInvoiced))}
-                </>
-              )}
+          {kind === 'quotation' ? (
+            progress('ordered', numberOf(record?.progressOrdered))
+          ) : kind === 'delivery' ? (
+            progress('invoiced', numberOf(record?.progressInvoiced))
+          ) : (
+            <>
+              {noStock || record?.skipDeliveryNote === true
+                ? null
+                : progress('delivered', numberOf(record?.progressDelivered))}
+              {progress('invoiced', numberOf(record?.progressInvoiced))}
+            </>
+          )}
         </PropertyGroup>
       ) : null}
     </>
@@ -1167,7 +1336,11 @@ export function SellingFields({
       {prices ? (
         <PropertyGroup title={t('sales.screens.groups.money')}>
           {taxRows.length > 0 || money(net) !== money(grand) ? (
-            <FigureRow name='net' label={t('sales.screens.net')} value={money(net)} />
+            <FigureRow
+              name='net'
+              label={t('sales.screens.net')}
+              value={money(net)}
+            />
           ) : null}
           {taxRows.map((tax) => (
             <FigureRow
@@ -1184,11 +1357,17 @@ export function SellingFields({
           <FigureRow
             big
             name='total'
-            label={t(kind === 'delivery' ? 'sales.screens.delivery.goodsTotal' : 'sales.screens.total')}
+            label={t(
+              kind === 'delivery'
+                ? 'sales.screens.delivery.goodsTotal'
+                : 'sales.screens.total',
+            )}
             value={money(grand)}
           />
           {kind === 'delivery' && taxRows.length === 0 ? (
-            <p className='text-12 text-muted-foreground'>{t('sales.screens.delivery.goodsHint')}</p>
+            <p className='text-12 text-muted-foreground'>
+              {t('sales.screens.delivery.goodsHint')}
+            </p>
           ) : null}
         </PropertyGroup>
       ) : null}
@@ -1208,7 +1387,9 @@ export function SellingFields({
           </ReadRow>
         ) : null}
         {advance ? (
-          <ReadRow label={label('advancePaid')}>{money(numberOf(values.advancePaid))}</ReadRow>
+          <ReadRow label={label('advancePaid')}>
+            {money(numberOf(values.advancePaid))}
+          </ReadRow>
         ) : null}
       </PropertyGroup>
     ) : null;
@@ -1242,7 +1423,10 @@ export function SellingFields({
     !live &&
     !deliveryNames.some((name) => byName.has(name) && (after || values[name]));
   // A delivery note: who carries it, where it goes, how it prints (mock phieu-giao-chi-tiet-kt-1440).
-  const groupOf = (title: string, names: readonly string[]): ReactElement | null => {
+  const groupOf = (
+    title: string,
+    names: readonly string[],
+  ): ReactElement | null => {
     const present = names.filter((name) => byName.has(name));
     if (!present.length) return null;
     return (
@@ -1267,7 +1451,10 @@ export function SellingFields({
       : null;
   const shipTo =
     kind === 'delivery'
-      ? groupOf(t('sales.screens.groups.shipTo'), ['shippingAddress', 'contactPerson'])
+      ? groupOf(t('sales.screens.groups.shipTo'), [
+          'shippingAddress',
+          'contactPerson',
+        ])
       : null;
   // "Bút toán khi xác nhận": what the issue will post, at the cost the stock voucher estimates (voucher-figures `estimatedRate`, `provisional`
   // when the ledger settles it at posting). Only with Kế toán on and for a person who holds the price group (mock phieu-giao-nhap-kt).
@@ -1276,16 +1463,29 @@ export function SellingFields({
         const view = context.get(row.key);
         if (!view) return sum;
         return (
-          sum + numberOf(row.values.qty) * (numberOf(row.values.conversionFactor) || 1) * view.estimatedRate
+          sum +
+          numberOf(row.values.qty) *
+            (numberOf(row.values.conversionFactor) || 1) *
+            view.estimatedRate
         );
       }, 0)
     : 0;
   const provisionalEntries =
     delivering && prices && !accountingOff && estimated > 0 ? (
       <PropertyGroup title={t('sales.screens.delivery.posted.draftTitle')}>
-        <FigureRow name='debit' label={t('sales.screens.delivery.posted.debitCost')} value={figure(Math.round(estimated))} />
-        <FigureRow name='credit' label={t('sales.screens.delivery.posted.creditStock')} value={figure(Math.round(estimated))} />
-        <p className='text-12 text-muted-foreground'>{t('sales.screens.delivery.posted.draftHint')}</p>
+        <FigureRow
+          name='debit'
+          label={t('sales.screens.delivery.posted.debitCost')}
+          value={figure(Math.round(estimated))}
+        />
+        <FigureRow
+          name='credit'
+          label={t('sales.screens.delivery.posted.creditStock')}
+          value={figure(Math.round(estimated))}
+        />
+        <p className='text-12 text-muted-foreground'>
+          {t('sales.screens.delivery.posted.draftHint')}
+        </p>
       </PropertyGroup>
     ) : null;
   const printing =
@@ -1318,14 +1518,21 @@ export function SellingFields({
     ) : null;
   const delivery =
     kind === 'order' ? (
-      <PropertyGroup title={t('sales.screens.groups.delivery')} empty={deliveryEmpty}>
+      <PropertyGroup
+        title={t('sales.screens.groups.delivery')}
+        empty={deliveryEmpty}
+      >
         {contactRows()}
       </PropertyGroup>
     ) : null;
 
   // What the mock has no place for is kept, after the groups it has: the customer's order date, the tax template, the notes.
   const otherNames = [
-    ...(kind === 'order' ? ['poDate'] : kind === 'delivery' ? [] : deliveryNames),
+    ...(kind === 'order'
+      ? ['poDate']
+      : kind === 'delivery'
+        ? []
+        : deliveryNames),
     ...(prices ? ['taxesAndCharges'] : []),
     'remarks',
   ];
@@ -1338,7 +1545,11 @@ export function SellingFields({
     <PropertyGroup title={t('sales.screens.groups.other')} empty={othersEmpty}>
       {live ? (
         <>
-          {kind === 'order' ? optional('poDate') : kind === 'delivery' ? null : contactRows()}
+          {kind === 'order'
+            ? optional('poDate')
+            : kind === 'delivery'
+              ? null
+              : contactRows()}
           {prices ? optional('taxesAndCharges') : null}
           {kind === 'delivery' ? null : optional('remarks')}
         </>
@@ -1389,19 +1600,31 @@ export function SellingFields({
     row: ShortRow,
     change: (held: LineDraft) => readonly LineDraft[],
   ): void =>
-    writeRows(rowsNow().flatMap((held) => (held.key === row.key ? change(held) : [held])));
+    writeRows(
+      rowsNow().flatMap((held) =>
+        held.key === row.key ? change(held) : [held],
+      ),
+    );
   const shortage = (
     <ShortagePanel
       row={shortRows[0]}
       figure={figure}
       // Deliver what is here now; the rest stays on the order for a later note.
       onLater={(row) =>
-        fixShortage(row, (held) => [{ ...held, values: { ...held.values, qty: String(Math.max(row.onHand, 0)) } }])
+        fixShortage(row, (held) => [
+          {
+            ...held,
+            values: { ...held.values, qty: String(Math.max(row.onHand, 0)) },
+          },
+        ])
       }
       // The row splits: what is here from this warehouse, the rest from the other one.
       onSplit={(row) =>
         fixShortage(row, (held) => [
-          { ...held, values: { ...held.values, qty: String(Math.max(row.onHand, 0)) } },
+          {
+            ...held,
+            values: { ...held.values, qty: String(Math.max(row.onHand, 0)) },
+          },
           {
             ...held,
             key: `${held.key}-split`,
@@ -1415,18 +1638,27 @@ export function SellingFields({
         ])
       }
       onMove={(row) =>
-        fixShortage(row, (held) => [{ ...held, values: { ...held.values, warehouse: row.other?.id ?? '' } }])
+        fixShortage(row, (held) => [
+          {
+            ...held,
+            values: { ...held.values, warehouse: row.other?.id ?? '' },
+          },
+        ])
       }
     />
   );
   const missing = delivering ? missingSerials(items, context, itemName) : [];
-  const scanTarget = scanning ? items.find((row) => row.key === scanning) : undefined;
+  const scanTarget = scanning
+    ? items.find((row) => row.key === scanning)
+    : undefined;
 
   const lines = (
     <>
       {creditOver}
       {delivering ? shortage : null}
-      {delivering ? <SerialBanner missing={missing} onScan={setScanning} /> : null}
+      {delivering ? (
+        <SerialBanner missing={missing} onScan={setScanning} />
+      ) : null}
       {scanTarget ? (
         <SerialDialog
           row={scanTarget}
@@ -1448,7 +1680,9 @@ export function SellingFields({
                 className={cn(
                   CARD_NAME,
                   row.values.itemCode && '[&_svg]:hidden',
-                  !live && prices && 'flex items-baseline justify-between gap-3',
+                  !live &&
+                    prices &&
+                    'flex items-baseline justify-between gap-3',
                 )}
               >
                 {itemCell(row, index, idOf(index, 'item'))}
@@ -1463,23 +1697,46 @@ export function SellingFields({
               cellBox(column.key, renderCell(row, column, index))
             )
           }
-          cardBody={(row, index) => (live ? editCard(row, index) : cardLines(row))}
+          cardBody={(row, index) =>
+            live ? editCard(row, index) : cardLines(row)
+          }
           cardMain={
             kind === 'delivery' && !live
-              ? (row) => <span className='tabular-nums'>{`${figure(numberOf(row.values.qty))} ${unitName(row)}`}</span>
+              ? (row) => (
+                  <span className='tabular-nums'>{`${figure(numberOf(row.values.qty))} ${unitName(row)}`}</span>
+                )
               : undefined
           }
           renderDetails={(row, index) => details(row, index)}
-          cellDeps={[t, language, refs, live, status, figures, problems, warehouses.rows, uoms.rows, values.currency]}
+          cellDeps={[
+            t,
+            language,
+            refs,
+            live,
+            status,
+            figures,
+            problems,
+            warehouses.rows,
+            uoms.rows,
+            values.currency,
+          ]}
           addLabel={live ? t('sales.screens.addLine') : undefined}
           addExtra={
             live ? (
               <>
                 {kind === 'order' && !quotesOff && onChange ? (
-                  <TakeQuotationLines draft={draft} description={description} onChange={onChange} />
+                  <TakeQuotationLines
+                    draft={draft}
+                    description={description}
+                    onChange={onChange}
+                  />
                 ) : null}
                 {kind === 'delivery' && onChange && !noStock ? (
-                  <TakeOrderLines draft={draft} description={description} onChange={onChange} />
+                  <TakeOrderLines
+                    draft={draft}
+                    description={description}
+                    onChange={onChange}
+                  />
                 ) : null}
                 {addExtra}
               </>
@@ -1488,7 +1745,9 @@ export function SellingFields({
           onAdd={live ? addRow : undefined}
           onRemove={live ? (row) => removeRow(row.id) : undefined}
           openControl={openRow}
-          rowLabel={(_row, index) => t('sales.screens.rowLabel', { number: index + 1 })}
+          rowLabel={(_row, index) =>
+            t('sales.screens.rowLabel', { number: index + 1 })
+          }
           rowTitle={(row) => itemName(row)}
         />
       </div>
@@ -1508,7 +1767,9 @@ export function SellingFields({
       send={bar.send}
       busy={bar.busy}
       summary={
-        items.length > 0 ? t('sales.screens.lineCount', { count: items.length }) : undefined
+        items.length > 0
+          ? t('sales.screens.lineCount', { count: items.length })
+          : undefined
       }
       primary={{
         label: t('sales.screens.saveDraft'),
@@ -1525,7 +1786,9 @@ export function SellingFields({
         String(refs?.customer?.[values.customer ?? '']?.name ?? ''),
         (kind === 'delivery' ? values.postingDate : values.transactionDate)
           ? dayText(
-              (kind === 'delivery' ? values.postingDate : values.transactionDate) ?? '',
+              (kind === 'delivery'
+                ? values.postingDate
+                : values.transactionDate) ?? '',
             )
           : '',
         prices && grand ? money(grand) : '',
@@ -1535,12 +1798,18 @@ export function SellingFields({
       lines={lines}
       // Rule 34 (owner 2026-12-19, again 12-19 after the picture review): the body comes first and the property column closes the
       // page, but the progress stands above the tabs (the summary slot) as in the mock; money and the rest ride in the properties slot.
-      totals={onPage ? (running ? progressGroup : undefined) : (
-        <>
-          {progressGroup}
-          {kind === 'delivery' && live ? null : totals}
-        </>
-      )}
+      totals={
+        onPage ? (
+          running ? (
+            progressGroup
+          ) : undefined
+        ) : (
+          <>
+            {progressGroup}
+            {kind === 'delivery' && live ? null : totals}
+          </>
+        )
+      }
       totalsWide
       placement='page'
       afterAside

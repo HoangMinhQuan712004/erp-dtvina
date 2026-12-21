@@ -44,6 +44,7 @@ export const features = {
     batchExpiry: 'Lô và hạn dùng',
     traceability: 'Truy vết lô và sê-ri',
     qualityInspection: 'Kiểm tra chất lượng',
+    assetStock: 'Vật tư cho tài sản',
   },
   parts: {
     itemBarcodes: 'Mã vạch trên mặt hàng, ô quét trên phiếu',
@@ -52,6 +53,7 @@ export const features = {
     batchExpiry: 'Ngày sản xuất, hạn dùng, lô hết hạn, gợi ý lô dùng trước',
     traceability: 'Báo cáo truy vết một lô hoặc một sê-ri qua các phiếu',
     qualityInspection: 'Phiếu kiểm, mẫu kiểm, chỉ tiêu kiểm, chặn duyệt phiếu khi chưa kiểm hoặc không đạt, báo cáo tóm tắt',
+    assetStock: 'Vật tư lấy từ kho cho sửa chữa và vốn hoá tài sản, mặt hàng tài sản cố định trên phiếu nhập kho',
     foreignCurrency: 'Ô tiền tệ, tỷ giá, đánh giá lại, sổ ngoại tệ',
     accounting:
       'Hệ thống tài khoản, Phiếu kế toán, Ngân hàng, Thuế, Ngân sách, Báo cáo tài chính',

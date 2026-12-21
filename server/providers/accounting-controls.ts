@@ -1,3 +1,4 @@
+import { creditLimitApplies } from '../sales/invoice-chain.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
@@ -132,7 +133,20 @@ export default class AccountingControlsProvider extends ServiceProvider<Applicat
           const name = text(invoice.customerName) ?? customer;
           const plan = step?.plan;
           const settings = plan?.settings ?? (await readSettings(tx));
-          if (!plan?.bypassCredit) {
+          // sales_invoice.py `check_credit_limit`:718-737: an invoice billed in full from orders and notes is already inside what the customer
+          // owes; the limit is checked at the invoice when a row has neither, or when the customer is let off at the order.
+          if (
+            !plan?.bypassCredit &&
+            (await creditLimitApplies(
+              tx,
+              customer,
+              await tx.query
+                .selectFrom('salesInvoiceItems')
+                .select(['salesOrder', 'deliveryNote'])
+                .where('documentId', '=', String(invoice.id))
+                .execute<Record<string, unknown>>(),
+            ))
+          ) {
             const company = await readCompany(tx);
             const crossing = await creditCrossing(
               tx,

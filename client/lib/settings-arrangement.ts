@@ -54,6 +54,7 @@ const ORDER: readonly string[] = [
   'generalSellingSettings',
   'generalStockSettings',
   'generalManufacturingSettings',
+  'manufacturingFixedOverheads',
   'agents',
   'models',
   'runtimes',
@@ -73,6 +74,7 @@ const MODULE_NAMES: Readonly<Record<string, string>> = {
   generalSellingSettings: 'generalSettings.selling.tab',
   generalStockSettings: 'generalSettings.stock.tab',
   generalManufacturingSettings: 'generalSettings.manufacturing.tab',
+  manufacturingFixedOverheads: 'manufacturingScreens.fixedOverheads.nav',
 };
 
 const rank = (module: SettingsModule): number => {

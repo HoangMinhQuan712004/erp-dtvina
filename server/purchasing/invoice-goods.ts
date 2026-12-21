@@ -127,8 +127,14 @@ export function rowGoods(
   const vatDoc = doc(vat / (money.rate || 1));
   const stocked = flag(header.updateStock) && Boolean(text(row.warehouse));
   const taxAway: SpreadPart[] = [];
+  // K57d: the VAT of a fixed asset a receipt took in goes to 1332 with the goods (`capture.ts`), so it leaves the tax lines of 1331.
+  // Also an asset row no receipt took in, when `capture.ts` put its VAT in `stockSpread` (deduction method).
+  const toAsset =
+    flag(row.isFixedAsset) &&
+    (Boolean(text(row.purchaseReceiptItem)) ||
+      (!money.vatDirect && Boolean(text(row.stockSpread))));
   for (const one of shares) {
-    const moved = money.vatDirect && one.vat ? one.amount : one.deferred;
+    const moved = (money.vatDirect || toAsset) && one.vat ? one.amount : one.deferred;
     if (moved)
       taxAway.push({
         account: one.account,
@@ -155,7 +161,13 @@ export function rowGoods(
       : [];
   // Stocked with the invoice, a service, or anything with nothing to wait for: the row's own account.
   if (stocked || (!receipt && !missing))
-    return { ...zero, goods: own(goodsAccount, net + vat + imported) };
+    return {
+      ...zero,
+      goods: [
+        ...own(goodsAccount, net + vat + imported),
+        ...(toAsset && !receipt ? parseList<SpreadPart>(row.stockSpread) : []),
+      ],
+    };
 
   const missingNet = round(net * m);
   const missingVat = round(vat * m);

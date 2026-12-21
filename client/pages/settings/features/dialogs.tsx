@@ -30,6 +30,7 @@ import {
   type LucideIcon,
   Truck,
   Undo2,
+  Wrench,
 } from 'lucide-react';
 import {
   useState,
@@ -90,6 +91,7 @@ function iconOf(key: FeatureKey): ComponentType<{ className?: string }> {
   if (key === 'batchExpiry') return CalendarClock;
   if (key === 'traceability') return GitBranch;
   if (key === 'qualityInspection') return ShieldCheck;
+  if (key === 'assetStock') return Wrench;
   if (key === 'materialRequests') return ClipboardPen;
   if (key === 'quotations') return Scale;
   if (key === 'purchaseReturns') return Undo2;

@@ -5,6 +5,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { useInvoicePostingHooks } from '../accounting/invoice-build.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { registerStockVoucherType, useStockGlComposer } from '../stock/gl.js';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
@@ -38,6 +39,11 @@ import {
   quotationStep,
 } from '../sales/rules.js';
 import { einvoiceSaveCheck } from '../sales/einvoice.js';
+import {
+  salesInvoiceApproval,
+  salesInvoiceComposer,
+  salesStockHooks,
+} from '../sales/invoice-stock.js';
 import { appText } from './audit.js';
 
 /**
@@ -70,7 +76,9 @@ export default class SalesProvider extends ServiceProvider<Application> {
       execute: async () => {
         if (
           container.has(featuresServiceToken) &&
-          (await container.resolve(featuresServiceToken).isOff('quotationExpiry'))
+          (await container
+            .resolve(featuresServiceToken)
+            .isOff('quotationExpiry'))
         )
           return;
         await expireQuotations(database.connection());
@@ -89,6 +97,8 @@ export default class SalesProvider extends ServiceProvider<Application> {
       container.has(processEngineToken)
         ? container.resolve(processEngineToken)
         : null;
+    const stock = container.resolve(stockLedgerServiceToken);
+    const invoiceDeps = { ...deps, stock: () => stock };
     // With the stock off nothing is delivered, so a line is done when it is invoiced.
     const stockOff = async (tx: Parameters<typeof deps.closed>[0]) =>
       (await deps.closed(tx)).has('stock');
@@ -107,12 +117,28 @@ export default class SalesProvider extends ServiceProvider<Application> {
       documents.useBeforeFlowApproval(DELIVERY_NOTE, deliveryApproval(deps)),
       useStockGlComposer(DELIVERY_NOTE, deliveryComposer()),
       // What leaves the warehouse is written to the stock ledger when the note is approved (Nợ 632 / Có 155, 156 with perpetual).
-      registerStockVoucherType(posting, container.resolve(stockLedgerServiceToken), {
-        type: DELIVERY_NOTE,
-        load: (tx, id) => deliveryVoucher(tx, id),
-        beforeCancel: (tx, id) => beforeDeliveryCancel(tx, id),
-        after: (tx, step) => afterDeliveryStep(tx, engine(), step),
-      }),
+      registerStockVoucherType(
+        posting,
+        container.resolve(stockLedgerServiceToken),
+        {
+          type: DELIVERY_NOTE,
+          load: (tx, id) => deliveryVoucher(tx, id),
+          beforeCancel: (tx, id) => beforeDeliveryCancel(tx, id),
+          after: (tx, step) => afterDeliveryStep(tx, engine(), step),
+        },
+      ),
+      // The sales invoice that takes the goods out itself (dot 3): the stock rows are written when it is approved, by the approver, and the
+      // cost of goods joins the invoice's own entries (`extraLines`).
+      documents.useBeforeApproval(
+        'salesInvoice',
+        salesInvoiceApproval(invoiceDeps),
+      ),
+      documents.useBeforeFlowApproval(
+        'salesInvoice',
+        salesInvoiceApproval(invoiceDeps),
+      ),
+      useStockGlComposer('salesInvoice', salesInvoiceComposer()),
+      useInvoicePostingHooks(salesStockHooks(invoiceDeps, engine)),
       // Every step of an order: the credit limit needs `plan.bypassCredit`, which only the posting path reads before the transaction.
       posting.useStepHandler(SALES_ORDER, (tx, step, plan) =>
         orderStep(tx, engine(), step, plan),

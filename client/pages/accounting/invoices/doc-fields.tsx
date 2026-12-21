@@ -159,6 +159,8 @@ export interface FieldKit {
       readonly error?: string;
       /** A link's closed box shows this many lines of its name at most (1 in the band above the tabs, rule 22). */
       readonly clamp?: 1 | 2 | 3;
+      /** A text box one line high (it grows with what is typed), like the inputs beside it. */
+      readonly oneLine?: boolean;
     },
   ) => ReactNode;
   /** A yes/no head field as a switch in a cell. */
@@ -569,6 +571,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     id = idOf(idPrefix, name),
     named?: string,
     clamp?: 1 | 2 | 3,
+    oneLine?: boolean,
   ): ReactNode => {
     const field = byName.get(name);
     if (!field) return null;
@@ -595,6 +598,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       autoFocus: autoFocus === name,
       describedBy: problems[name] ? `${id}-error` : undefined,
       ...(clamp ? { clamp } : {}),
+      ...(oneLine ? { compact: true } : {}),
     });
   };
 
@@ -629,7 +633,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           trailing={extra.trailing}
           error={problems[name] ?? extra.error}
         >
-          {headControl(name, id, extra.label, extra.clamp)}
+          {headControl(name, id, extra.label, extra.clamp, extra.oneLine)}
         </DocField>
       );
     },
@@ -688,8 +692,17 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         bare: extra.bare ?? false,
         // An item's name gets three lines (a long name such as "Laptop Dell Inspiron 15 3520" is read whole, else by the tooltip); a
         // unit is one short word, in a box with little padding at every width (a card too).
+        // In a table cell (`bare`) the name wraps whole, whatever its length: a three-line clamp still cut a 40-letter name in the narrow
+        // name column (ui-audit rule 29, 2026-12-21).
         clamp:
-          extra.clamp ?? (name === 'uom' ? 1 : name === 'itemCode' ? 3 : 2),
+          extra.clamp ??
+          (name === 'uom'
+            ? 1
+            : name === 'itemCode'
+              ? extra.bare
+                ? undefined
+                : 3
+              : 2),
         narrow: name === 'uom',
         label,
         last: extra.last,
@@ -850,7 +863,14 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       }
       const node = kit.stripCell(table, row, name, index, extra);
       return node
-        ? { key: name, label, kind: 'edit', group: extra.group, node, wide: extra.wide }
+        ? {
+            key: name,
+            label,
+            kind: 'edit',
+            group: extra.group,
+            node,
+            wide: extra.wide,
+          }
         : null;
     },
   };

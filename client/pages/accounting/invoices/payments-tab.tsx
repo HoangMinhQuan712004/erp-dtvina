@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { invoiceWord } from '#components/accounting-document/invoice-words';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -9,28 +10,19 @@ import {
 } from '#components/document-status';
 import { StatusBadge } from '#components/status-badge';
 
-/** The type key of a payment entry in the record page's chain. */
-export const PAYMENT_TYPE = 'paymentEntry';
-
-/** The payment entries below an invoice (the chain's direct descendants of that type). */
-export function paymentsOf(
-  descendants: readonly RelatedItem[],
-): readonly RelatedItem[] {
-  return descendants.filter(
-    (item) => item.type === PAYMENT_TYPE && !item.forbidden && item.id,
-  );
-}
-
 /**
  * The body of an invoice's "Thanh toán" tab (record-layout.md rule 5, wave 2): the payment schedule and the advances, which the
  * form or the view draws into `setSlot`'s box (their state stays in the tab that holds the invoice), and, once the invoice is
  * approved, "Đã thanh toán N", the payment entries recorded against it.
  */
 export function InvoicePaymentsTab({
+  sale = false,
   setSlot,
   payments,
   linkTo,
 }: {
+  /** A sales invoice names its payments "Đã thu", a purchase invoice "Đã thanh toán". */
+  readonly sale?: boolean;
   readonly setSlot: (node: HTMLDivElement | null) => void;
   readonly payments: readonly RelatedItem[];
   /** Left out, the payments are named without a link: their screen is Kế toán's, which is off. */
@@ -45,7 +37,7 @@ export function InvoicePaymentsTab({
         <section data-slot='doc-section' className='grid gap-2.5'>
           <div className='flex min-h-8 items-center gap-2'>
             <h3 className='text-sm font-semibold'>
-              {t('accountingInvoice.paidTitle')}
+              {invoiceWord(t, sale, 'paidTitle')}
             </h3>
             <span className='text-[13px] text-muted-foreground tabular-nums'>
               {payments.length}

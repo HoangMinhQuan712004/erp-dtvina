@@ -21,14 +21,95 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'manufacturingBomsNew', authorizedAs: 'composite:doc.bom' },
   { name: 'manufacturingBomsRecord', authorizedAs: 'composite:doc.bom' },
   { name: 'manufacturingOperations', authorizedAs: 'composite:doc.operation' },
-  { name: 'manufacturingOperationsNew', authorizedAs: 'composite:doc.operation' },
-  { name: 'manufacturingOperationsRecord', authorizedAs: 'composite:doc.operation' },
+  {
+    name: 'manufacturingOperationsNew',
+    authorizedAs: 'composite:doc.operation',
+  },
+  {
+    name: 'manufacturingOperationsRecord',
+    authorizedAs: 'composite:doc.operation',
+  },
   { name: 'manufacturingRoutings', authorizedAs: 'composite:doc.routing' },
   { name: 'manufacturingRoutingsNew', authorizedAs: 'composite:doc.routing' },
-  { name: 'manufacturingRoutingsRecord', authorizedAs: 'composite:doc.routing' },
-  { name: 'manufacturingWorkstations', authorizedAs: 'composite:doc.workstation' },
-  { name: 'manufacturingWorkstationsNew', authorizedAs: 'composite:doc.workstation' },
-  { name: 'manufacturingWorkstationsRecord', authorizedAs: 'composite:doc.workstation' },
+  {
+    name: 'manufacturingRoutingsRecord',
+    authorizedAs: 'composite:doc.routing',
+  },
+  {
+    name: 'manufacturingWorkstations',
+    authorizedAs: 'composite:doc.workstation',
+  },
+  {
+    name: 'manufacturingWorkstationsNew',
+    authorizedAs: 'composite:doc.workstation',
+  },
+  {
+    name: 'manufacturingWorkstationsRecord',
+    authorizedAs: 'composite:doc.workstation',
+  },
+  {
+    name: 'manufacturingCostings',
+    authorizedAs: 'composite:doc.productionCosting',
+  },
+  {
+    name: 'manufacturingCostingsNew',
+    authorizedAs: 'composite:doc.productionCosting',
+  },
+  {
+    name: 'manufacturingCostingsRecord',
+    authorizedAs: 'composite:doc.productionCosting',
+  },
+  {
+    name: 'manufacturingEntries',
+    authorizedAs: 'composite:doc.manufactureEntry',
+  },
+  {
+    name: 'manufacturingEntriesNew',
+    authorizedAs: 'composite:doc.manufactureEntry',
+  },
+  {
+    name: 'manufacturingEntriesRecord',
+    authorizedAs: 'composite:doc.manufactureEntry',
+  },
+  {
+    name: 'manufacturingConsumptions',
+    authorizedAs: 'composite:doc.manufactureConsumption',
+  },
+  {
+    name: 'manufacturingConsumptionsNew',
+    authorizedAs: 'composite:doc.manufactureConsumption',
+  },
+  {
+    name: 'manufacturingConsumptionsRecord',
+    authorizedAs: 'composite:doc.manufactureConsumption',
+  },
+  { name: 'manufacturingJobCards', authorizedAs: 'composite:doc.jobCard' },
+  { name: 'manufacturingJobCardsNew', authorizedAs: 'composite:doc.jobCard' },
+  {
+    name: 'manufacturingJobCardsRecord',
+    authorizedAs: 'composite:doc.jobCard',
+  },
+  {
+    name: 'manufacturingTransfers',
+    authorizedAs: 'composite:doc.manufactureTransfer',
+  },
+  {
+    name: 'manufacturingTransfersNew',
+    authorizedAs: 'composite:doc.manufactureTransfer',
+  },
+  {
+    name: 'manufacturingTransfersRecord',
+    authorizedAs: 'composite:doc.manufactureTransfer',
+  },
+  { name: 'manufacturingWorkOrders', authorizedAs: 'composite:doc.workOrder' },
+  {
+    name: 'manufacturingWorkOrdersNew',
+    authorizedAs: 'composite:doc.workOrder',
+  },
+  {
+    name: 'manufacturingWorkOrdersRecord',
+    authorizedAs: 'composite:doc.workOrder',
+  },
   { name: 'taxHome', authorizedAs: null },
   { name: 'todos', authorizedAs: null },
   { name: 'pushDevices', authorizedAs: null },
@@ -47,17 +128,44 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'salesReceiptsNew', authorizedAs: 'composite:doc.paymentEntry' },
   { name: 'salesReceiptsRecord', authorizedAs: 'composite:doc.paymentEntry' },
   { name: 'salesAgingReceivable', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesAgingReceivableJournalEntry', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesAgingReceivablePurchaseInvoice', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesAgingReceivableSalesInvoice', authorizedAs: 'settings:sales.reports' },
+  {
+    name: 'salesAgingReceivableJournalEntry',
+    authorizedAs: 'settings:sales.reports',
+  },
+  {
+    name: 'salesAgingReceivablePurchaseInvoice',
+    authorizedAs: 'settings:sales.reports',
+  },
+  {
+    name: 'salesAgingReceivableSalesInvoice',
+    authorizedAs: 'settings:sales.reports',
+  },
   { name: 'salesPartyLedger', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesPartyLedgerJournalEntry', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesPartyLedgerPurchaseInvoice', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesPartyLedgerSalesInvoice', authorizedAs: 'settings:sales.reports' },
+  {
+    name: 'salesPartyLedgerJournalEntry',
+    authorizedAs: 'settings:sales.reports',
+  },
+  {
+    name: 'salesPartyLedgerPurchaseInvoice',
+    authorizedAs: 'settings:sales.reports',
+  },
+  {
+    name: 'salesPartyLedgerSalesInvoice',
+    authorizedAs: 'settings:sales.reports',
+  },
   { name: 'salesPartySummary', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesPartySummaryJournalEntry', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesPartySummaryPurchaseInvoice', authorizedAs: 'settings:sales.reports' },
-  { name: 'salesPartySummarySalesInvoice', authorizedAs: 'settings:sales.reports' },
+  {
+    name: 'salesPartySummaryJournalEntry',
+    authorizedAs: 'settings:sales.reports',
+  },
+  {
+    name: 'salesPartySummaryPurchaseInvoice',
+    authorizedAs: 'settings:sales.reports',
+  },
+  {
+    name: 'salesPartySummarySalesInvoice',
+    authorizedAs: 'settings:sales.reports',
+  },
   { name: 'salesInvoices', authorizedAs: 'composite:doc.salesInvoice' },
   { name: 'salesInvoicesNew', authorizedAs: 'composite:doc.salesInvoice' },
   { name: 'salesInvoicesRecord', authorizedAs: 'composite:doc.salesInvoice' },
@@ -73,6 +181,12 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'salesCustomers', authorizedAs: 'composite:doc.customer' },
   { name: 'salesCustomersNew', authorizedAs: 'composite:doc.customer' },
   { name: 'salesCustomersRecord', authorizedAs: 'composite:doc.customer' },
+  { name: 'salesDeliveryNotes', authorizedAs: 'composite:doc.deliveryNote' },
+  { name: 'salesDeliveryNotesNew', authorizedAs: 'composite:doc.deliveryNote' },
+  {
+    name: 'salesDeliveryNotesRecord',
+    authorizedAs: 'composite:doc.deliveryNote',
+  },
   { name: 'salesCustomerGroups', authorizedAs: 'composite:doc.customerGroup' },
   {
     name: 'salesCustomerGroupsNew',
@@ -105,8 +219,14 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'stockItemsNew', authorizedAs: 'composite:doc.item' },
   { name: 'stockItemsRecord', authorizedAs: 'composite:doc.item' },
   { name: 'stockItemAttributes', authorizedAs: 'composite:doc.itemAttribute' },
-  { name: 'stockItemAttributesNew', authorizedAs: 'composite:doc.itemAttribute' },
-  { name: 'stockItemAttributesRecord', authorizedAs: 'composite:doc.itemAttribute' },
+  {
+    name: 'stockItemAttributesNew',
+    authorizedAs: 'composite:doc.itemAttribute',
+  },
+  {
+    name: 'stockItemAttributesRecord',
+    authorizedAs: 'composite:doc.itemAttribute',
+  },
   { name: 'stockItemVariantReport', authorizedAs: 'composite:doc.item' },
   { name: 'stockItemGroups', authorizedAs: 'composite:doc.itemGroup' },
   { name: 'stockItemGroupsNew', authorizedAs: 'composite:doc.itemGroup' },
@@ -130,19 +250,58 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'stockSerialNos', authorizedAs: 'composite:doc.serialNo' },
   { name: 'stockSerialNosNew', authorizedAs: 'composite:doc.serialNo' },
   { name: 'stockSerialNosRecord', authorizedAs: 'composite:doc.serialNo' },
-  { name: 'stockQualityInspections', authorizedAs: 'composite:doc.qualityInspection' },
-  { name: 'stockQualityInspectionsNew', authorizedAs: 'composite:doc.qualityInspection' },
-  { name: 'stockQualityInspectionsRecord', authorizedAs: 'composite:doc.qualityInspection' },
-  { name: 'stockQualityReport', authorizedAs: 'composite:doc.qualityInspection' },
-  { name: 'stockQualityInspectionTemplates', authorizedAs: 'composite:doc.qualityInspectionTemplate' },
-  { name: 'stockQualityInspectionTemplatesNew', authorizedAs: 'composite:doc.qualityInspectionTemplate' },
-  { name: 'stockQualityInspectionTemplatesRecord', authorizedAs: 'composite:doc.qualityInspectionTemplate' },
-  { name: 'stockQualityInspectionParameters', authorizedAs: 'composite:doc.qualityInspectionParameter' },
-  { name: 'stockQualityInspectionParametersNew', authorizedAs: 'composite:doc.qualityInspectionParameter' },
-  { name: 'stockQualityInspectionParametersRecord', authorizedAs: 'composite:doc.qualityInspectionParameter' },
-  { name: 'stockQualityInspectionParameterGroups', authorizedAs: 'composite:doc.qualityInspectionParameterGroup' },
-  { name: 'stockQualityInspectionParameterGroupsNew', authorizedAs: 'composite:doc.qualityInspectionParameterGroup' },
-  { name: 'stockQualityInspectionParameterGroupsRecord', authorizedAs: 'composite:doc.qualityInspectionParameterGroup' },
+  {
+    name: 'stockQualityInspections',
+    authorizedAs: 'composite:doc.qualityInspection',
+  },
+  {
+    name: 'stockQualityInspectionsNew',
+    authorizedAs: 'composite:doc.qualityInspection',
+  },
+  {
+    name: 'stockQualityInspectionsRecord',
+    authorizedAs: 'composite:doc.qualityInspection',
+  },
+  {
+    name: 'stockQualityReport',
+    authorizedAs: 'composite:doc.qualityInspection',
+  },
+  {
+    name: 'stockQualityInspectionTemplates',
+    authorizedAs: 'composite:doc.qualityInspectionTemplate',
+  },
+  {
+    name: 'stockQualityInspectionTemplatesNew',
+    authorizedAs: 'composite:doc.qualityInspectionTemplate',
+  },
+  {
+    name: 'stockQualityInspectionTemplatesRecord',
+    authorizedAs: 'composite:doc.qualityInspectionTemplate',
+  },
+  {
+    name: 'stockQualityInspectionParameters',
+    authorizedAs: 'composite:doc.qualityInspectionParameter',
+  },
+  {
+    name: 'stockQualityInspectionParametersNew',
+    authorizedAs: 'composite:doc.qualityInspectionParameter',
+  },
+  {
+    name: 'stockQualityInspectionParametersRecord',
+    authorizedAs: 'composite:doc.qualityInspectionParameter',
+  },
+  {
+    name: 'stockQualityInspectionParameterGroups',
+    authorizedAs: 'composite:doc.qualityInspectionParameterGroup',
+  },
+  {
+    name: 'stockQualityInspectionParameterGroupsNew',
+    authorizedAs: 'composite:doc.qualityInspectionParameterGroup',
+  },
+  {
+    name: 'stockQualityInspectionParameterGroupsRecord',
+    authorizedAs: 'composite:doc.qualityInspectionParameterGroup',
+  },
   { name: 'stockTraceReport', authorizedAs: 'settings:stock.ledger' },
   { name: 'stockSerialLedgerReport', authorizedAs: 'settings:stock.ledger' },
   { name: 'stockBatchBalance', authorizedAs: 'settings:stock.ledger' },
@@ -389,7 +548,10 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     authorizedAs: 'settings:accounting.reports',
   },
   { name: 'assetsReportByLocation', authorizedAs: 'settings:assets.reports' },
-  { name: 'assetsReportMaintenanceDue', authorizedAs: 'settings:assets.reports' },
+  {
+    name: 'assetsReportMaintenanceDue',
+    authorizedAs: 'settings:assets.reports',
+  },
   { name: 'movedassetcapitalizations', authorizedAs: null },
   { name: 'movedassetcapitalizationsRecord', authorizedAs: null },
   { name: 'movedassetcategories', authorizedAs: null },
@@ -1421,6 +1583,10 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     name: 'generalManufacturingSettings',
     authorizedAs: 'settings:manufacturing.settings',
   },
+  {
+    name: 'manufacturingFixedOverheads',
+    authorizedAs: 'settings:manufacturing.fixedOverheads',
+  },
   { name: 'auditEvents', authorizedAs: 'settings:audit.events' },
   { name: 'auditEvent', authorizedAs: 'settings:audit.events' },
   { name: 'auditRetention', authorizedAs: 'settings:audit.retention' },
@@ -1599,6 +1765,7 @@ describe('app client routes', () => {
         '/settings/general/buying',
         '/settings/general/stock',
         '/settings/general/manufacturing',
+        '/settings/manufacturing/fixedOverheads',
         '/settings/audit/events',
         '/settings/audit/events/:eventId',
         '/settings/audit/retention',

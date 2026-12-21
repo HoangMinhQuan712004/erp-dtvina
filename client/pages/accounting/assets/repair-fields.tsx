@@ -33,6 +33,7 @@ import { AdjustAssetCell, NumberLink } from './adjust-parts.js';
 import { DateTimeCell, companyNow } from './movement-fields.js';
 import { PersonCell } from './people.js';
 import { RecordPicker } from './record-picker.js';
+import { StockLines } from './stock-lines.js';
 
 /** One expense account a purchase invoice offers a repair, with what the other repairs left of it. */
 interface Offer {
@@ -55,6 +56,7 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const booksOff = useFeatureOff('accounting');
+  const stockOff = useFeatureOff('assetStock');
   const {
     description,
     draft,
@@ -385,7 +387,12 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
       />
     </DocField>
   );
-  const totalText = `${money(saved && !editing && (typeof record?.totalRepairCost === 'string' || typeof record?.totalRepairCost === 'number') ? String(record.totalRepairCost) : cost)} ${COMPANY_CURRENCY}`;
+  // The material taken from stock counts in the cost (the ledger's value once saved, the estimate the server wrote when it saved).
+  const stockCost = (draft.lines.stockItems ?? []).reduce(
+    (sum, row) => sum + Number(row.values.totalValue || 0),
+    0,
+  );
+  const totalText = `${money(saved && !editing && (typeof record?.totalRepairCost === 'string' || typeof record?.totalRepairCost === 'number') ? String(record.totalRepairCost) : cost + stockCost)} ${COMPANY_CURRENCY}`;
   const picked = (name: string) => {
     const option = cells
       .field(name)
@@ -474,9 +481,9 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
           key: 'money',
           title: t('doc.screenGroups.money'),
           summary: true,
-          filled: Boolean(cost || record?.totalRepairCost),
+          filled: Boolean(cost || stockCost || record?.totalRepairCost),
           node:
-            cost || record?.totalRepairCost ? (
+            cost || stockCost || record?.totalRepairCost ? (
               <FigureRow
                 big
                 name='total'
@@ -544,6 +551,19 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
       lines={
         <div className='grid min-w-0 gap-4' data-slot='repair-lines'>
           {booksOff ? null : invoiceTable}
+          {stockOff ? null : (
+            <StockLines
+              kind='repair'
+              description={description}
+              draft={draft}
+              onChange={onChange}
+              problems={problems}
+              refs={refs}
+              idPrefix={idPrefix}
+              editing={editing}
+              invoiceCost={cost}
+            />
+          )}
           <section className='grid gap-2'>
             <h3 className='text-sm font-semibold'>
               {t('accounting.assetRepairScreen.what')}

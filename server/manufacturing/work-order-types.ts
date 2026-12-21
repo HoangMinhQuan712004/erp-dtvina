@@ -179,6 +179,17 @@ export function workOrderType(): DocumentType {
           }),
           completedQty: num('completedQty', { min: 0, noCopy: true }),
           processLossQty: num('processLossQty', { min: 0, noCopy: true }),
+          // What the job cards report (dot 4): written by their steps, never typed.
+          pendingQty: num('pendingQty', { min: 0, noCopy: true }),
+          actualOperationTime: num('actualOperationTime', {
+            min: 0,
+            noCopy: true,
+          }),
+          actualStartTime: f('actualStartTime', {
+            type: 'datetime',
+            noCopy: true,
+          }),
+          actualEndTime: f('actualEndTime', { type: 'datetime', noCopy: true }),
           status: f('status', {
             type: 'choice',
             options: OPERATION_STATES.map((value) => ({

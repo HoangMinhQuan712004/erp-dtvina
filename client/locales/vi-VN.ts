@@ -251,6 +251,7 @@ const viVN: AppResource = {
   stockReports,
   purchasingPay,
   purchasingLanded,
+  common: { loading: 'Đang tải…' },
   purchasingReports,
   purchasingReturns,
   purchasingScreens,
@@ -1780,6 +1781,8 @@ const viVN: AppResource = {
       debtTotal: 'Còn nợ quy ra đồng',
       releaseDate: 'Tạm giữ đến ngày',
       isFrozen: 'Đóng băng',
+      soRequired: 'Cho lập hoá đơn không cần đơn bán',
+      dnRequired: 'Cho lập hoá đơn không cần phiếu giao hàng',
       relatedParty: 'Bên liên quan',
       account: 'Tài khoản phải thu, phải trả',
       advanceAccount: 'Tài khoản trả trước',
@@ -2374,6 +2377,10 @@ const viVN: AppResource = {
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'Chứng từ thanh toán không còn đủ tiền chưa phân bổ.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Hãy chọn khách hàng.',
+      ACCOUNTING_SI_PAID_ACCOUNT_REQUIRED:
+        'Hãy chọn tài khoản tiền mặt hoặc ngân hàng nhận tiền.',
+      ACCOUNTING_SI_PAID_AMOUNT_EXCEEDS:
+        'Số tiền thu luôn không được vượt tổng hoá đơn.',
       ACCOUNTING_SI_PARTY_DISABLED: 'Khách hàng này đã bị tắt.',
       ACCOUNTING_SI_PARTY_BLOCKED:
         'Khách hàng này đang bị chặn lập hoá đơn bán.',
@@ -4009,6 +4016,7 @@ const viVN: AppResource = {
     assetAdjustScreen: accountingB20Adjust.assetAdjustScreen,
     assetValueAdjustmentScreen: accountingB20Adjust.assetValueAdjustmentScreen,
     assetRepairScreen: accountingB20Adjust.assetRepairScreen,
+    assetStockLines: accountingB20Adjust.assetStockLines,
     assetCapitalizationScreen: accountingB20Adjust.assetCapitalizationScreen,
     assetAdjustActions: accountingB20Adjust.assetAdjustActions,
     assetMovement: accountingB20.assetMovement,

@@ -305,6 +305,7 @@ const enUS = {
   stockReports,
   purchasingPay,
   purchasingLanded,
+  common: { loading: 'Loading…' },
   purchasingReports,
   purchasingReturns,
   purchasingScreens,
@@ -1846,6 +1847,8 @@ const enUS = {
       debtTotal: 'Outstanding in VND',
       releaseDate: 'Held until',
       isFrozen: 'Frozen',
+      soRequired: 'Allow invoices without a sales order',
+      dnRequired: 'Allow invoices without a delivery note',
       relatedParty: 'Related party',
       account: 'Receivable or payable account',
       advanceAccount: 'Advance account',
@@ -2440,6 +2443,10 @@ const enUS = {
       ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED:
         'The payment has less unallocated than the amount taken.',
       ACCOUNTING_SI_PARTY_REQUIRED: 'Choose the customer.',
+      ACCOUNTING_SI_PAID_ACCOUNT_REQUIRED:
+        'Choose the cash or bank account the money goes to.',
+      ACCOUNTING_SI_PAID_AMOUNT_EXCEEDS:
+        'The amount taken at once cannot exceed the total of the invoice.',
       ACCOUNTING_SI_PARTY_DISABLED: 'This customer is disabled.',
       ACCOUNTING_SI_PARTY_BLOCKED:
         'This customer is blocked from sales invoices.',
@@ -4083,6 +4090,7 @@ const enUS = {
     assetAdjustScreen: accountingB20Adjust.assetAdjustScreen,
     assetValueAdjustmentScreen: accountingB20Adjust.assetValueAdjustmentScreen,
     assetRepairScreen: accountingB20Adjust.assetRepairScreen,
+    assetStockLines: accountingB20Adjust.assetStockLines,
     assetCapitalizationScreen: accountingB20Adjust.assetCapitalizationScreen,
     assetAdjustActions: accountingB20Adjust.assetAdjustActions,
     assetMovement: accountingB20.assetMovement,

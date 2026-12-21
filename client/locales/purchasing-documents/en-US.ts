@@ -68,6 +68,9 @@ const fields = {
 const itemFields = {
   landedCharge: 'Delivery cost',
   chargeShares: 'Share by charge',
+  isFixedAsset: 'Fixed asset',
+  assetCategory: 'Asset category',
+  assetLocation: 'Asset location',
   itemCode: 'Item',
   itemName: 'Item name',
   description: 'Description',

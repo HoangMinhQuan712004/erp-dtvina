@@ -160,8 +160,9 @@ describe('a unit never loses its name', () => {
     const form = source('client/pages/accounting/invoices/form.tsx');
     // Owner 2026-12-19 (rule 22b): the quantity column holds the number only (6rem) and the unit is its own column, 5.5rem to 9rem
     // (a track of max-content would take the whole text of a long unit); the item name column keeps 9rem and takes what is left.
+    // Coordinator 2026-12-21: the unit stops at 7.5rem, an idle 9rem left the name picker 69px at 1440 (ui-audit rule 29).
     expect(form).toContain("width: '6rem'");
-    expect(form).toContain("width: 'minmax(5.5rem,9rem)'");
+    expect(form).toContain("width: 'minmax(5.5rem,7.5rem)'");
     expect(form).toContain("width: 'minmax(9rem,1fr)'");
     expect(form).toContain('keepFloor: true');
     // The unit box is as wide as its text between 3rem and 11rem (no fixed width), and never takes a second line.

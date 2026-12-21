@@ -400,7 +400,39 @@ export async function checkInvoice(
       'isDebitNote',
     );
   const isOpening = flag(header.isOpening);
-  const isPaid = spec.kind === 'purchase' && flag(header.isPaid);
+  // A new sales invoice starts with the template and the series of the last invoice that has them (mock hoa-don-*: "1" and "C26TNP"
+  // filled on the draft), so the person types them once a year, not on every invoice. A box that was filled is left alone.
+  if (
+    spec.kind === 'sales' &&
+    ctx.mode === 'save' &&
+    ctx.id === null &&
+    !isReturn &&
+    !text(header.einvoiceTemplateCode) &&
+    !text(header.einvoiceSeries) &&
+    !text(header.einvoiceNumber)
+  ) {
+    const last = await tx.query
+      .selectFrom(spec.collection)
+      .select(['einvoiceTemplateCode', 'einvoiceSeries'])
+      .where('einvoiceSeries', 'is not', null)
+      .where('einvoiceTemplateCode', 'is not', null)
+      .orderBy('createdAt', 'desc')
+      .limit(1)
+      .executeTakeFirst<{
+        einvoiceTemplateCode: string | null;
+        einvoiceSeries: string | null;
+      }>();
+    if (last?.einvoiceTemplateCode && last.einvoiceSeries) {
+      set('einvoiceTemplateCode', last.einvoiceTemplateCode);
+      set('einvoiceSeries', last.einvoiceSeries);
+      if (!text(header.einvoiceKind)) set('einvoiceKind', 'original');
+    }
+  }
+  // Paying at once: a purchase's `isPaid`, a sale's `isPos` ("Thu tiền luôn"); a return takes no payment at the counter.
+  const isPaid =
+    spec.kind === 'purchase'
+      ? flag(header.isPaid)
+      : flag(header.isPos) && !isReturn;
   const postingDate = dateText(header.postingDate) ?? ctx.today;
   set('postingDate', postingDate);
   if (!text(header.postingTime)) set('postingTime', timeNow());
@@ -951,7 +983,7 @@ export async function checkInvoice(
     ctx.mode === 'save' &&
     flag(header.allocateAdvancesAutomatically) &&
     !isReturn &&
-    !(spec.kind === 'purchase' && isPaid)
+    !isPaid
   ) {
     advances.length = 0;
     advanceInputs.length = 0;
@@ -1103,7 +1135,7 @@ export async function checkInvoice(
   }
   let calc = calculate({ writeOffAmount: writeOff, paidAmount: 0 });
   let paid = 0;
-  if (spec.kind === 'purchase') {
+  if (spec.kind === 'purchase' || isPaid) {
     if (writeOff && !text(header.writeOffAccount))
       set('writeOffAccount', company.writeOffAccount);
     if (writeOff && !text(header.writeOffAccount))
@@ -1117,8 +1149,7 @@ export async function checkInvoice(
       set('writeOffCostCenter', text(header.costCenter));
     if (isPaid) {
       let cash = text(header.cashBankAccount);
-      const source =
-        spec.kind === 'purchase' ? text(header.paymentSource) : null;
+      const source = text(header.paymentSource);
       if (source === 'cash') cash = company.defaultCashAccount;
       else if (source) {
         const bank = await tx.query
@@ -1190,9 +1221,18 @@ export async function checkInvoice(
           )
         : inDong(paid),
     );
-    set('writeOffAmount', writeOff);
-    set('baseWriteOffAmount', baseWriteOff);
-    writeOff = numberOf(header.writeOffAmount);
+    if (spec.kind === 'purchase') {
+      set('writeOffAmount', writeOff);
+      set('baseWriteOffAmount', baseWriteOff);
+      writeOff = numberOf(header.writeOffAmount);
+    }
+  }
+  // A sale that is not paid at once keeps no payment row (a box switched off leaves nothing behind).
+  if (spec.kind === 'sales' && !isPaid) {
+    set('cashBankAccount', null);
+    set('paymentSource', null);
+    set('paidAmount', 0);
+    set('basePaidAmount', 0);
   }
   if (!isReturn && calc.baseGrandTotal < 0)
     refuse(

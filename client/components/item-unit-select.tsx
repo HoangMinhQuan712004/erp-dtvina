@@ -58,7 +58,12 @@ export function ItemUnitSelect({
   }, [missing]);
   if (items.length < 2)
     return (
-      <span id={id} className={cn('truncate text-muted-foreground', className)}>
+      // A long unit name wraps (it never leaves the cell or the card, rule 22) and says itself whole in the title.
+      <span
+        id={id}
+        title={items[0]?.label}
+        className={cn('min-w-0 break-words text-muted-foreground', className)}
+      >
         {items[0]?.label ?? ''}
       </span>
     );

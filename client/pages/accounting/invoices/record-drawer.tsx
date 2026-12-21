@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { invoiceWord } from '#components/accounting-document/invoice-words';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   Banknote,
@@ -96,7 +97,8 @@ import {
 } from './notice-text.js';
 import { editedCells, rebase } from './edited.js';
 import { InvoiceForm as InvoiceFormView } from './form.js';
-import { InvoicePaymentsTab, paymentsOf } from './payments-tab.js';
+import { InvoicePaymentsTab } from './payments-tab.js';
+import { paymentsOf } from './payments-of.js';
 import { InvoiceView } from './view.js';
 import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
 import {
@@ -860,12 +862,13 @@ function InvoiceRecord({
           },
           {
             value: 'payments',
-            label: t('accountingInvoice.tabs.payments'),
+            label: invoiceWord(t, kind.key === 'sales', 'tabs.payments'),
             count: paymentsOf(bundle?.related.descendants ?? []).length,
             // An error in a row of the schedule or the advances opens this tab (a line key covers `<line>.<field>`).
             fields: ['paymentSchedule', 'advances'],
             content: (page) => (
               <InvoicePaymentsTab
+                sale={kind.key === 'sales'}
                 setSlot={setPaymentsNode}
                 payments={paymentsOf(page.bundle.related.descendants)}
                 linkTo={booksOff ? undefined : page.linkTo}
@@ -1060,11 +1063,9 @@ function InvoiceRecord({
                   }
                 >
                   <Banknote aria-hidden />
-                  {t(
-                    refund
-                      ? 'accountingInvoice.refund'
-                      : 'accountingInvoice.recordPayment',
-                  )}
+                  {refund
+                    ? t('accountingInvoice.refund')
+                    : invoiceWord(t, kind.key === 'sales', 'recordPayment')}
                 </Button>
               ) : null}
             </>

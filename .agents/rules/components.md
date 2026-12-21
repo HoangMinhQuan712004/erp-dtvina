@@ -1975,3 +1975,7 @@ The owner opened "Phiếu giao mới" on an iPhone and the drawer came up half o
 2. A row of buttons in a card did not wrap. In `doc-lines.tsx`, "Thêm dòng" with "Lấy dòng từ đơn bán" beside it pushed the drawer wider than the phone. Any row of actions on a phone wraps (`flex-wrap`) or stacks.
 
 Chromium screenshots miss both: the zoom happens only in Safari, and the empty form (opened without a source record) was never shot. Every new form is shot empty at 390 and 375, scrolled down to its last action row, and checked for `document.documentElement.scrollWidth` equal to the window width.
+
+## A head field is drawn once: in the facts line or in a group, never both (owner, 2026-12-21)
+
+The owner saw a buying list (Bảng kê thu mua) show the seller's address, identity number, phone and buying place twice in the facts line under the title. In `client/pages/accounting/invoices/view.tsx` the four fields were put into the facts line by hand and then came again from the type's places (`metaOf(places.head)`), because they were not in the `taken` set that the places skip. Whenever a screen lifts a field into the facts line, a summary card or any other fixed spot, add it to the skip set of the generic place loop in the same change. Check it by reading the head of the record: every label appears once.

@@ -14,6 +14,7 @@ import type { DocumentTypeDescription } from '#components/document-list';
 import type { DocumentStatus } from '#components/document-status';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
+import type { RecordCreateItem } from '#components/record-page/record-page';
 import {
   recordPath,
   withoutRecordTab,
@@ -32,6 +33,16 @@ import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { useVisibleDescription } from '#lib/visible-type';
 
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
+import {
+  CONSUMPTION_KEY,
+  CONSUMPTION_PATH,
+  ENTRY_KEY,
+  newPaperPath,
+  TRANSFER_KEY,
+} from '../paper/model.js';
+
 import {
   focusFirstInvalid,
   invalidForm,
@@ -46,7 +57,12 @@ import {
 } from '../../catalogs/form-model.js';
 import { editedCells } from '../../purchasing/model.js';
 import { WorkOrderFields, type WorkOrderPart } from './fields.js';
-import { WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
+import {
+  IssueButton,
+  WorkOrderOverviewTab,
+  type WorkOrderOverview,
+} from './overview.js';
+import { OPEN_STATUSES, WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
 import { WorkOrderChip } from './status.js';
 
 const EDITABLE = new Set(['draft', 'returned', 'review']);
@@ -180,6 +196,18 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const listTo = `${WORK_ORDER_PATH}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
+  const allowed = new Set<string>([
+    ...(useDocumentCan(TRANSFER_KEY, 'create').can ? [TRANSFER_KEY] : []),
+    ...(useDocumentCan(ENTRY_KEY, 'create').can ? [ENTRY_KEY] : []),
+    ...(useDocumentCan(CONSUMPTION_KEY, 'create').can ? [CONSUMPTION_KEY] : []),
+    ...(useDocumentCan(JOB_CARD_KEY, 'create').can ? [JOB_CARD_KEY] : []),
+  ]);
+  // The consumption paper is offered only while the setting for it is on (the overview says so).
+  const usage = useListData<{ data: WorkOrderOverview }>(
+    `manufacturing/workOrders/${encodeURIComponent(id)}/overview`,
+    { active: id !== '' },
+  );
+  const consumes = usage.data?.data.materialConsumption === true;
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
@@ -249,6 +277,45 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const countOf = (rows: unknown): number | undefined =>
     Array.isArray(rows) ? rows.length : undefined;
   const withOperations = bundle?.record.withOperations === true;
+  const createItems = (current: RecordPageBundle): readonly RecordCreateItem[] => {
+    const status = textOf(current.record.status);
+    if (!(OPEN_STATUSES as readonly string[]).includes(status)) return [];
+    const order = textOf(current.record.id);
+    const items = (
+      [
+        ['transfer', 'issue', TRANSFER_KEY],
+        ['additional', 'additional', TRANSFER_KEY],
+        ['return', 'return', TRANSFER_KEY],
+        ['entry', 'entry', ENTRY_KEY],
+      ] as const
+    )
+      .filter(([, , type]) => allowed.has(type))
+      .map(([kind, key]) => ({
+        key,
+        label: t(`manufacturingScreens.workOrder.create.${key}`),
+        to: newPaperPath(kind, order),
+      }));
+    const more = withOperations && allowed.has(JOB_CARD_KEY)
+      ? [
+          {
+            key: 'jobCard',
+            label: t('manufacturingScreens.workOrder.create.jobCard'),
+            to: `${JOB_CARD_PATH}/new?${new URLSearchParams({ source: `workOrder:${order}` })}`,
+          },
+        ]
+      : [];
+    return consumes && allowed.has(CONSUMPTION_KEY)
+      ? [
+          ...items,
+          ...more,
+          {
+            key: 'consumption',
+            label: t('manufacturingScreens.workOrder.create.consumption'),
+            to: `${CONSUMPTION_PATH}/new?${new URLSearchParams({ source: `workOrder:${order}` })}`,
+          },
+        ]
+      : [...items, ...more];
+  };
 
   return (
     <DocumentRecordDrawer
@@ -283,8 +350,9 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         'attachments',
       ]}
       comments
-      // The papers made from an order (issue, receipt, job cards) come with the later dots; no "Tạo ▾" until they have a screen.
-      createItems={() => []}
+      // "Tạo ▾": the papers made from the order (docs/design/san-xuat-mau.md, Lệnh sản xuất). "Xuất nguyên liệu" stands beside it.
+      secondaryActions={(page) => <IssueButton page={page} />}
+      createItems={createItems}
       fieldLabel={(name) => {
         const field = description
           ? formFields(description).find((item) => item.name === name)
@@ -294,6 +362,15 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
           : t(`documents.columns.${name}`, { defaultValue: name });
       }}
       tabs={[
+        {
+          value: 'overview',
+          label: t('manufacturingScreens.workOrder.parts.overview'),
+          // The first tab of an order that has started; a draft opens on its materials.
+          hidden: ['draft', 'review', 'returned'].includes(
+            textOf(bundle?.record.status),
+          ),
+          content: (page) => <WorkOrderOverviewTab page={page} />,
+        },
         {
           value: 'materials',
           label: t('manufacturingScreens.workOrder.parts.materials'),

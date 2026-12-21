@@ -1427,13 +1427,18 @@ export class PostingService implements PostingGate {
       company,
       settings,
     };
-    const built = await def.build({
-      connection,
-      type: type.key,
-      record,
-      lines: input.lineRows,
-      company,
-      settings,
+    // A builder that refuses (no receivable account, a tax line without its account…) is one more issue of the preview: the
+    // lines it made before refusing are lost, the reason is shown instead of a 400 that hides the screen.
+    let built: Awaited<ReturnType<typeof def.build>> = [];
+    await run(async () => {
+      built = await def.build({
+        connection,
+        type: type.key,
+        record,
+        lines: input.lineRows,
+        company,
+        settings,
+      });
     });
     const defaults = {
       party: def.party?.(record) ?? null,

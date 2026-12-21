@@ -44,6 +44,7 @@ export const features = {
     batchExpiry: 'Batches and expiry',
     traceability: 'Batch and serial tracing',
     qualityInspection: 'Quality inspection',
+    assetStock: 'Stock for assets',
   },
   parts: {
     itemBarcodes: 'Barcodes on items, the scan box on vouchers',
@@ -52,6 +53,7 @@ export const features = {
     batchExpiry: 'Manufacturing and expiry dates, expired batches, first-expiry-first-out suggestion',
     traceability: 'Trace one batch or serial through vouchers',
     qualityInspection: 'Inspections, templates, parameters, approval blocked until a voucher passes, the summary report',
+    assetStock: 'Material of a repair and of a capitalisation taken from the stock, fixed-asset items on a goods receipt',
     foreignCurrency:
       'Currency and rate fields, revaluation, foreign currency books',
     accounting:

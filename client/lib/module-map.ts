@@ -462,9 +462,15 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     home: 'manufacturing',
     column: [
       page('manufacturingWorkOrders'),
+      page('manufacturingJobCards'),
+      page('manufacturingTransfers'),
+      page('manufacturingEntries'),
+      page('manufacturingConsumptions'),
+      page('manufacturingCostings'),
       page('manufacturingBoms'),
       group('setup', [
         page('generalManufacturingSettings'),
+        page('manufacturingFixedOverheads'),
         heading('catalogs'),
         ...pages(
           words(

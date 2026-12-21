@@ -1,0 +1,63 @@
+/**
+ * The three papers of a work order on the client (docs/design/san-xuat-fields/dot-3-xuat-nvl.md, dot-5-nhap-thanh-pham.md): what each
+ * is called, where its pages are, and the "kind" a create page is opened with (`?kind=`). The server decides everything else
+ * (`GET /api/manufacturing/workOrders/:id/paperDefaults?kind=`); the pages only draw what it says.
+ */
+import { textOf } from '../../catalogs/form-model.js';
+
+export const TRANSFER_KEY = 'manufactureTransfer';
+export const ENTRY_KEY = 'manufactureEntry';
+export const CONSUMPTION_KEY = 'manufactureConsumption';
+
+export const TRANSFER_PATH = '/manufacturing/transfers';
+export const ENTRY_PATH = '/manufacturing/entries';
+export const CONSUMPTION_PATH = '/manufacturing/consumptions';
+
+/** What `paperDefaults` is asked for. */
+export type PaperKind = 'transfer' | 'additional' | 'return' | 'entry';
+
+export type PaperType =
+  | typeof TRANSFER_KEY
+  | typeof ENTRY_KEY
+  | typeof CONSUMPTION_KEY;
+
+export const PAPER_PATH: Record<PaperType, string> = {
+  [TRANSFER_KEY]: TRANSFER_PATH,
+  [ENTRY_KEY]: ENTRY_PATH,
+  [CONSUMPTION_KEY]: CONSUMPTION_PATH,
+};
+
+/** The type a kind makes. */
+export const typeOfKind = (kind: PaperKind): PaperType =>
+  kind === 'entry' ? ENTRY_KEY : TRANSFER_KEY;
+
+export function kindOf(value: string | null): PaperKind {
+  return value === 'additional' || value === 'return' || value === 'entry'
+    ? value
+    : 'transfer';
+}
+
+/** The path of the page that makes a paper of `kind` for an order. */
+export function newPaperPath(kind: PaperKind, orderId: string): string {
+  const base = `${PAPER_PATH[typeOfKind(kind)]}/new`;
+  const query = new URLSearchParams({
+    source: `workOrder:${orderId}`,
+    ...(kind === 'transfer' || kind === 'entry' ? {} : { kind }),
+  });
+  return `${base}?${query}`;
+}
+
+/** Which kind a stored issue is: a return, an additional issue, or the plain one. */
+export function kindOfRecord(
+  record: Readonly<Record<string, unknown>>,
+): PaperKind {
+  if (record.isReturn === true) return 'return';
+  if (record.isAdditionalTransfer === true) return 'additional';
+  return 'transfer';
+}
+
+/** The id of the order a create page was opened for (`?source=workOrder:<id>`), or ''. */
+export function orderOfSource(source: string | null): string {
+  const [type, id] = (source ?? '').split(':');
+  return type === 'workOrder' ? textOf(id) : '';
+}

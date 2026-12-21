@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { invoiceWord } from '#components/accounting-document/invoice-words';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, type ReactElement } from 'react';
@@ -218,7 +219,9 @@ export function InvoiceListPage({
           'dueDate',
           purchase
             ? t('purchasingScreens.invoice.side.dueDate')
-            : t('accountingInvoice.columns.dueDate'),
+            : kind.key === 'sales'
+              ? t('sales.screens.invoice.head.dueDate')
+              : t('accountingInvoice.columns.dueDate'),
           ({ row }) => (
             <span
               className={cn(
@@ -238,11 +241,15 @@ export function InvoiceListPage({
           'grandTotal',
           purchase
             ? t('purchasingScreens.invoice.side.totalColumn')
-            : t('accountingInvoice.columns.grandTotal'),
+            : kind.key === 'sales'
+              ? t('sales.screens.invoice.columns.grandTotal')
+              : t('accountingInvoice.columns.grandTotal'),
         ),
         money(
           'outstandingAmount',
-          t('accountingInvoice.columns.outstandingAmount'),
+          kind.key === 'sales'
+            ? t('sales.screens.invoice.columns.outstandingAmount')
+            : t('accountingInvoice.columns.outstandingAmount'),
         ),
       ];
       if (kind.key !== 'purchase') return columns;
@@ -450,8 +457,8 @@ export function InvoiceListPage({
             },
             {
               value: 'unpaid',
-              label: t('accountingInvoice.tabs.unpaid'),
-              title: t('accountingInvoice.tabs.unpaidTitle'),
+              label: invoiceWord(t, kind.key === 'sales', 'tabs.unpaid'),
+              title: invoiceWord(t, kind.key === 'sales', 'tabs.unpaidTitle'),
               conditions: [
                 {
                   field: 'paymentStatus',
@@ -469,7 +476,7 @@ export function InvoiceListPage({
             },
             {
               value: 'paid',
-              label: t('accountingInvoice.tabs.paid'),
+              label: invoiceWord(t, kind.key === 'sales', 'tabs.paid'),
               conditions: [
                 { field: 'paymentStatus', op: 'in', value: ['paid'] },
               ],
@@ -542,9 +549,11 @@ export function InvoiceListPage({
             label:
               choice.value === 'overdue'
                 ? t('accountingInvoice.overdue')
-                : t(`accountingInvoice.paymentStatus.${choice.value}`, {
-                    defaultValue: choice.value,
-                  }),
+                : invoiceWord(
+                    t,
+                    kind.key === 'sales',
+                    `paymentStatus.${choice.value}`,
+                  ),
           })),
         };
       }),

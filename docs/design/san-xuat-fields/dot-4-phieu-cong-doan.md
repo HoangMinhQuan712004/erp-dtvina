@@ -67,6 +67,12 @@ Không làm ở bản này (ERPNext có, app chưa có nền): sản phẩm bán
 
 Chỉ file mới: `database/main/migrations/202612260500_manufacturing_job_cards.ts` (cột phiếu trên vỏ `jobCards`, bảng `jobCardTimeLogs`, bốn cột trên `workOrderOperations`: `pendingQty`, `actualOperationTime`, `actualStartTime`, `actualEndTime`); `server/manufacturing/job-card-errors.ts`, `job-card.ts` (tính tổng, kiểm tra, duyệt/huỷ ghi vào lệnh, `createJobCards`), `job-card-types.ts` (loại `jobCard`), `job-card-register.ts` (`registerJobCards(container)`: loại, luật lưu, bước duyệt/huỷ rồi `settle` của engine); tests `manufacturing-job-cards.test.ts`, `manufacturing-job-cards-migration.test.ts`.
 
+## Đã nối vào ứng dụng (20/12/2026)
+
+Điểm 1, 2, 4, 5, 7 và một phần 10 đã làm: `registerJobCards` gọi từ `ManufacturingProvider.boot`; duyệt lệnh có công đoạn thì mỗi dòng công đoạn có một phiếu nháp (`orderStepCards` trong `job-card-order.ts`, gắn vào chuỗi của lệnh bằng `sources`), huỷ lệnh thì phiếu nháp chuyển Đã huỷ, còn phiếu đã duyệt thì chặn (`ACCOUNTING_MFG_WO_HAS_ENTRIES`); mười lăm lý do `ACCOUNTING_MFG_JOB_CARD_*` vào `MANUFACTURING_ERRORS` và ba file locale; `manifest.ts` ẩn `hourRate` khi tắt Kế toán. Test qua API thật: `manufacturing-job-cards-api.test.ts` (phiếu tự tạo, điền và duyệt, lệnh chuyển Đang làm, huỷ phiếu, huỷ lệnh, 401, 404, nhóm giá, hai lần duyệt cùng lúc).
+
+Còn lại: điểm 3 (bốn trường vào dòng công đoạn của lệnh), 6 (route thêm phiếu, Tạm dừng/Tiếp tục), 8, 9 (màn hình), phần còn lại của 10. Loại `jobCard` chỉ dùng khi thiết lập "Dùng công đoạn" bật: luật đã chặn ở bước lưu lệnh có công đoạn (`work-order.ts`), nên không cần công tắc riêng.
+
 ## Nối sau commit (đợt 4)
 
 1. `server/manufacturing/types.ts`: bỏ `shell(JOB_CARD, ...)`; `JOB_CARD` đọc từ `job-card-types.ts`.

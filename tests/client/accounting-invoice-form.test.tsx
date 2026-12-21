@@ -34,10 +34,28 @@ import { authorizationServices } from './authorization-services.js';
 const salesDescription = sales as unknown as DocumentTypeDescription;
 const purchaseDescription = purchase as unknown as DocumentTypeDescription;
 
+// The item table pins its name column by default (`defaultPinned`), and a pinned column measures its widths with an observer.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  },
+);
+
 let settings: Record<string, unknown> = {};
 const api = vi.fn(({ path }: ApiCall) => {
   if (path === 'accounting/settings')
     return { data: { roundingMethod: 'bankers', ...settings } };
+  // A sale reads its settings from the sales screen's own endpoint (the books may be off), a purchase from the buying one.
+  if (path === 'sales/formSettings' || path === 'purchasing/formSettings')
+    return {
+      data: {
+        settings: { roundingMethod: 'bankers', ...settings },
+        company: { defaultReceivableAccount: 'a131' },
+      },
+    };
   if (path === 'accounting/company')
     return { data: { defaultReceivableAccount: 'a131' } };
   if (/\/options\//u.test(path)) return { data: [] };
@@ -177,9 +195,12 @@ describe('the invoice form on the document frame', () => {
         document.querySelector('[data-slot="invoice-discount"]'),
       ).not.toBeNull(),
     );
-    expect(
-      document.querySelector('[data-doc-field="additionalDiscountAccount"]'),
-    ).not.toBeNull();
+    // The settings arrive after the first paint: the cell stands in "Thuế và phí" with the rest of the discount.
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-doc-field="additionalDiscountAccount"]'),
+      ).not.toBeNull(),
+    );
     void user;
   });
 

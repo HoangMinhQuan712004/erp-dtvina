@@ -98,6 +98,30 @@ import { JOURNAL_TYPE } from '../accounting/journal-types.js';
 import { ASSETS_ITEMS } from '../assets/access.js';
 import { appText } from './audit.js';
 import { booksSwitch } from '../features/books.js';
+import { featuresServiceToken } from '../features/service.js';
+import { stockLedgerServiceToken } from '../stock/ledger.js';
+import {
+  CAPITALIZATION_ACCOUNTING,
+  REPAIR_ACCOUNTING,
+} from '../accounting/asset-adjust-posting.js';
+import {
+  buildCapitalizationWithStock,
+  registerCapitalizationStock,
+} from '../assets/capitalization-stock.js';
+import {
+  buildRepairWithStock,
+  registerRepairStock,
+} from '../assets/repair-stock.js';
+import {
+  ASSET_STOCK_FEATURE,
+} from '../assets/stock-link-names.js';
+import {
+  capitalizationBeforeWithStock,
+  capitalizationRulesWithStock,
+  repairBeforeWithStock,
+  repairRulesWithStock,
+  type AssetStockRulesDeps,
+} from '../assets/stock-rules.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { userAdminServiceToken } from '../users/admin.js';
@@ -168,6 +192,19 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       if (!type) throw new Error('The journal entry type is not registered.');
       return type;
     };
+    // K57d: the material of a repair and of a capitalisation. The rows exist only while `assetStock` is on; the entries of the ledger rows are
+    // built whatever the switch says (no rows, no entries).
+    const assetStock: AssetStockRulesDeps = {
+      database,
+      on: async (tx) =>
+        !(
+          container.has(featuresServiceToken) &&
+          (await container.resolve(featuresServiceToken).closed(tx)).has(
+            ASSET_STOCK_FEATURE,
+          )
+        ),
+      booksOff: (tx) => booksSwitch(container).booksOff(tx),
+    };
     // B20-4: the capitalisation is made first, as the card's step cancels the capitalisations of the card.
     const capitalization = createAssetCapitalizationType(
       assetCapitalizationOnStep({
@@ -175,8 +212,12 @@ export default class AssetsProvider extends ServiceProvider<Application> {
         journalType,
         assetType: () => asset,
       }),
+      { ...CAPITALIZATION_ACCOUNTING, build: buildCapitalizationWithStock },
     );
-    const repair = createAssetRepairType(assetRepairOnStep());
+    const repair = createAssetRepairType(assetRepairOnStep(), {
+      ...REPAIR_ACCOUNTING,
+      build: buildRepairWithStock,
+    });
     const adjustment = createAssetValueAdjustmentType(
       assetValueAdjustmentOnStep({
         documents: () => container.resolve(documentServiceToken),
@@ -234,8 +275,17 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       registry.add(repair),
       registry.add(adjustment),
       documents.useRules(ASSET_VALUE_ADJUSTMENT, assetValueAdjustmentRules()),
-      documents.useRules(ASSET_REPAIR, assetRepairRules({ database }, booksSwitch(container))),
-      documents.useRules(ASSET_CAPITALIZATION, assetCapitalizationRules()),
+      documents.useRules(
+        ASSET_REPAIR,
+        repairRulesWithStock(
+          assetRepairRules({ database }, booksSwitch(container)),
+          assetStock,
+        ),
+      ),
+      documents.useRules(
+        ASSET_CAPITALIZATION,
+        capitalizationRulesWithStock(assetCapitalizationRules(), assetStock),
+      ),
       // U-B20-3: the card lists the three documents, and each of them lists its card (shown only, never a reason to refuse Huỷ).
       documents.useRelated(ASSET, assetAdjustmentsRelated()),
       documents.useRelated(
@@ -250,17 +300,32 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       ),
       documents.useBeforeApproval(
         ASSET_REPAIR,
-        assetRepairBefore({ database }, booksSwitch(container)),
+        repairBeforeWithStock(
+          assetRepairBefore({ database }, booksSwitch(container)),
+          assetStock,
+        ),
       ),
       documents.useBeforeApproval(
         ASSET_CAPITALIZATION,
-        assetCapitalizationBefore({
-          database,
-          documents: () => container.resolve(documentServiceToken),
-          posting: () => container.resolve(postingServiceToken),
-          callerFor: (userId) => this.callerFor(userId),
-          log,
-        }),
+        capitalizationBeforeWithStock(
+          assetCapitalizationBefore({
+            database,
+            documents: () => container.resolve(documentServiceToken),
+            posting: () => container.resolve(postingServiceToken),
+            callerFor: (userId) => this.callerFor(userId),
+            log,
+          }),
+          assetStock,
+        ),
+      ),
+      // The ledger rows and the entries of the material are written inside the step, before the repair's own entries.
+      registerRepairStock(
+        container.resolve(postingServiceToken),
+        container.resolve(stockLedgerServiceToken),
+      ),
+      registerCapitalizationStock(
+        container.resolve(postingServiceToken),
+        container.resolve(stockLedgerServiceToken),
       ),
       documents.onRemoved(async (tx, record) => {
         if (record.type !== ASSET_REPAIR) return;

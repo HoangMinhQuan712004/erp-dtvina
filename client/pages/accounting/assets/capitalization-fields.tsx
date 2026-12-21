@@ -13,6 +13,7 @@ import {
 import { FigureRow } from '#components/record-frame/groups';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useLatest } from '#hooks/use-latest';
+import { useFeatureOff } from '#lib/features';
 
 import { CATALOG_ICONS } from '../../catalogs/config.js';
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
@@ -31,6 +32,7 @@ import {
   serviceAmount,
 } from './adjust-model.js';
 import { AdjustAssetCell, useNamed } from './adjust-parts.js';
+import { StockLines } from './stock-lines.js';
 
 /** What `GET /api/accounting/assetCapitalizations/consumedAsset` answers: what a card is worth now and the account of its cost. */
 interface Consumed {
@@ -41,6 +43,9 @@ interface Consumed {
   readonly fixedAssetAccount: string | null;
   readonly isComponent: boolean;
 }
+
+const textOf = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
 type Row = LineDraft & { readonly id: string };
 
@@ -67,6 +72,7 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
     record,
   } = props;
   const editing = Boolean(onChange);
+  const stockOff = useFeatureOff('assetStock');
   const cells = useScreenCells({
     typeKey: CAPITALIZATION_KEY,
     description,
@@ -457,6 +463,13 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
                     value={`${money(plainNumber(totals.assets))} ${COMPANY_CURRENCY}`}
                   />
                 ) : null}
+                {record?.stockItemsTotal ? (
+                  <FigureRow
+                    name='stock'
+                    label={t('accounting.assetCapitalization.fields.stockItemsTotal')}
+                    value={`${money(textOf(record.stockItemsTotal))} ${COMPANY_CURRENCY}`}
+                  />
+                ) : null}
                 {totals.services ? (
                   <FigureRow
                     name='services'
@@ -517,6 +530,18 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
               </DocGrid>
             </section>
           ) : null}
+          {stockOff ? null : (
+            <StockLines
+              kind='capitalization'
+              description={description}
+              draft={draft}
+              onChange={onChange}
+              problems={problems}
+              refs={refs}
+              idPrefix={idPrefix}
+              editing={editing}
+            />
+          )}
           {services.length || editing ? (
             <section className='grid gap-2'>
               <h3 className='text-sm font-semibold'>
@@ -544,6 +569,8 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
 function lineLabel(path: string, t: (key: string) => string): string {
   if (path.startsWith(`lines.${CAPITALIZATION_SERVICES}`))
     return t('accounting.assetCapitalization.lines.serviceItems');
+  if (path.startsWith('lines.stockItems'))
+    return t('accounting.assetStockLines.capitalizationTitle');
   if (path.startsWith(`lines.${CAPITALIZATION_ASSETS}`))
     return t('accounting.assetCapitalization.lines.assetItems');
   return path;

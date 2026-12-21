@@ -979,6 +979,9 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         default: false,
         filterable: true,
       }),
+      // customer.json `so_required` / `dn_required`: let off the order or the note that Thiết lập bán hàng asks for on every invoice.
+      soRequired: field('soRequired', { type: 'boolean', default: false }),
+      dnRequired: field('dnRequired', { type: 'boolean', default: false }),
       // Bên liên quan (TT133 B09 V.9, V.2.): the Thuyết minh splits receivables and payables with related parties.
       relatedParty: field('relatedParty', {
         type: 'boolean',

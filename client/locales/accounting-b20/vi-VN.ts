@@ -225,6 +225,18 @@ export const errors = {
     'Tài khoản chênh lệch phải là tài khoản chi tiết có thật.',
   ACCOUNTING_ASSET_ADJUST_SPLIT_AFTER:
     'Thẻ đã bị tách sau lần đánh giá lại này nên không huỷ được. Hãy đánh giá lại từng thẻ.',
+  ACCOUNTING_ASSET_STOCK_ITEM: 'Vật tư phải là mặt hàng giữ trong kho, không phải tài sản cố định và đang dùng.',
+  ACCOUNTING_ASSET_STOCK_WAREHOUSE: 'Hãy chọn kho lấy vật tư.',
+  ACCOUNTING_ASSET_STOCK_QTY: 'Số lượng phải lớn hơn 0; dòng có số sê-ri thì phải đủ số sê-ri bằng số lượng.',
+  ACCOUNTING_ASSET_STOCK_ACCOUNT: 'Hãy chọn tài khoản ghi giá trị vật tư (tài khoản chi tiết).',
+  ACCOUNTING_ASSET_STOCK_PERIODIC_CAPITALIZE: 'Công ty kiểm kê định kỳ không ghi bút toán lúc xuất vật tư nên không đưa giá trị vào nguyên giá tài sản được.',
+  ACCOUNTING_ASSET_CAPITALIZATION_NO_SOURCE: 'Hãy nêu tài sản, dịch vụ hoặc vật tư được dùng.',
+  ACCOUNTING_ASSET_RECEIPT_LOCATION: 'Mặt hàng tài sản tự tạo thẻ phải có vị trí trên dòng.',
+  ACCOUNTING_ASSET_RECEIPT_QTY: 'Mặt hàng tài sản tạo một thẻ cho mỗi đơn vị nên số lượng phải là số nguyên.',
+  ACCOUNTING_ASSET_RECEIPT_NAMING_SERIES: 'Mặt hàng tự tạo thẻ nhưng chưa có chuỗi đặt tên.',
+  ACCOUNTING_ASSET_RECEIPT_RETURN_LINKED: 'Phiếu nhập có thẻ tài sản đã duyệt gắn với nó. Hãy huỷ các thẻ trước khi trả hàng.',
+  ACCOUNTING_ASSET_RECEIPT_CANCEL_LINKED: 'Phiếu nhập này gắn với thẻ tài sản đã duyệt. Hãy huỷ thẻ trước.',
+  ACCOUNTING_ASSET_RECEIPT_PRICE_DEPRECIATING: 'Thẻ tài sản do phiếu nhập tạo đã khấu hao nên giá của hoá đơn không đổi nguyên giá ở đây được.',
   ACCOUNTING_ASSET_REPAIR_STATUS:
     'Thẻ đã bán, huỷ bỏ hoặc vốn hoá, không sửa chữa được.',
   ACCOUNTING_ASSET_REPAIR_COMPLETION_REQUIRED:
@@ -495,9 +507,20 @@ export const assetRepair = {
     purchaseInvoice: 'Hoá đơn mua',
     expenseAccount: 'Tài khoản chi phí',
     invoiceRepairCost: 'Chi phí sửa chữa của dòng',
+    consumedItemsCost: 'Giá trị vật tư đã dùng',
+    stockItemCode: 'Mặt hàng (vật tư)',
+    itemName: 'Tên mặt hàng',
+    warehouse: 'Kho',
+    consumedQuantity: 'Số lượng dùng',
+    valuationRate: 'Đơn giá xuất kho',
+    totalValue: 'Giá trị',
+    batchNo: 'Lô',
+    serialNo: 'Số sê-ri',
+    stockExpenseAccount: 'Tài khoản ghi giá trị',
   },
   lines: {
     invoices: 'Hoá đơn mua của lần sửa chữa',
+    stockItems: 'Vật tư đã dùng (lấy từ kho)',
   },
   options: {
     repairStatus: {
@@ -539,10 +562,19 @@ export const assetCapitalization = {
     uom: 'Đơn vị tính',
     rate: 'Đơn giá',
     amount: 'Thành tiền',
+    stockItemsTotal: 'Tổng giá trị vật tư',
+    stockItemCode: 'Mặt hàng (vật tư)',
+    warehouse: 'Kho',
+    stockQty: 'Số lượng',
+    valuationRate: 'Đơn giá xuất kho',
+    batchNo: 'Lô',
+    serialNo: 'Số sê-ri',
+    purchaseReceiptItem: 'Dòng phiếu nhập',
   },
   lines: {
     assetItems: 'Tài sản được dùng',
     serviceItems: 'Dịch vụ được dùng',
+    stockItems: 'Vật tư đã dùng (lấy từ kho)',
   },
 };
 

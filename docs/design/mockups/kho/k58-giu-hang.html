@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>K58: Giữ hàng</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <link rel="stylesheet" href="k58.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+    <script src="k58.js"></script>
+  </head>
+  <body>
+    <script>
+      // K58 phần 1: giữ hàng cho đơn bán (kho-fields/k58-giu-soan-dong-goi.md mục 2). Dữ liệu giả, hôm nay 21/12/2026.
+      const { KH, DON, WH1, WH2, SER, L, tbl, row, td, inp, hold, holdPhone, sn, wh, btn, more, shell58, listBg, rec, I, chip, qty, drawer, fact, pg, pr, bar, saveBar, dialog, tick, tabs } = K58;
+
+      const crumbDon = ['Bán hàng', 'Đơn bán'];
+      const sbadge = (g, sl) => (g >= sl ? chip('appr', 'Đã giữ đủ') : g > 0 ? chip('part', 'Giữ một phần') : chip('draft', 'Chưa giữ'));
+
+      // ---------- Đơn bán: tab Hàng hoá ----------
+      function orderLines(s) {
+        const off = s === 'tat';
+        const heads = off
+          ? [['Mặt hàng', 'nm'], ['Kho giao'], ['Số lượng', 'num'], ['ĐVT', 'uom'], ['Tồn có thể bán', 'num'], ['Đã giao', 'num']]
+          : [['Mặt hàng', 'nm'], ['Kho giao'], ['Số lượng', 'num'], ['ĐVT', 'uom'], ['Giữ hàng'], ['Tồn có thể giữ', 'num'], ['Đã giao', 'num']];
+        const rows = L.map((r, i) => {
+          const cells = [td(`<b class="b5">${r.n}</b>${r.lo ? `<div class="chips"><span class="gchip">Lô ${r.lo}, hạn ${r.han}</span></div>` : ''}${r.se ? '<div class="chips"><span class="gchip">Sê-ri</span></div>' : ''}`, 'nm'), td(r.kho), td(qty(r.sl), 'num'), td(r.u, 'uom')];
+          if (!off) cells.push(td(hold(r.giu, r.sl, r.u)));
+          cells.push(td(qty(off ? r.ton + r.giu : r.ton), 'num'), td('0', 'num'));
+          return row(i + 1, cells);
+        });
+        const cards = L.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b></div>
+          <div>${wh(r.kho)}${r.lo ? ` <span class="gchip">Lô ${r.lo}</span>` : ''}</div>
+          <div class="l2"><span class="mut">Số lượng</span><b>${qty(r.sl)} ${r.u}</b></div>
+          ${off ? `<div class="l2"><span class="mut">Tồn có thể bán</span><span>${qty(r.ton + r.giu)} ${r.u}</span></div>` : `<div class="t13">${holdPhone(r.giu, r.sl, r.u)}</div>
+          <div class="bar ${r.giu >= r.sl ? '' : 'part'}"><i style="width:${(r.giu / r.sl) * 100}%"></i></div>
+          <div class="l2"><span class="mut">Tồn có thể giữ ở ${r.kho}</span><span>${qty(r.ton)} ${r.u}</span></div>`}</div>`).join('');
+        return `${tbl({ heads, rows })}<div class="phone pcards">${cards}</div>`;
+      }
+
+      function orderDrawer(s) {
+        const off = s === 'tat';
+        const head = { tile: 'b', icon: 'shopping-cart', kind: 'Đơn bán', code: DON, chips: chip('appr', 'Đã xác nhận'),
+          acts: `${more}${off ? '' : `${btn('out', 'rotate-ccw', 'Huỷ giữ hàng')}${btn('pri', 'lock', 'Giữ hàng')}`}${btn('out', 'plus', 'Tạo')}` };
+        const facts = fact('Khách hàng', KH) + fact('Kho giao', WH1) + fact('Hẹn giao', '24/12/2026');
+        const sum = off ? '' : `<div class="sumbar"><div class="cell"><span class="k">Giữ đủ</span><b>2 trên 4 dòng</b></div>
+          <div class="cell"><span class="k">Còn thiếu</span><b>Đèn LED panel 20 cái, Quạt trần 2 cái</b></div><span class="sp"></span>
+          <div class="cell"><span class="k">Tự giữ khi xác nhận</span><b>Bật</b></div></div>`;
+        const left = `${sum}<div class="shead" style="margin-top:0">Hàng hoá <span class="n">4</span></div>${orderLines(s)}`;
+        const props = pg('Giao hàng', pr('Kho giao', WH1) + pr('Hẹn giao', '24/12/2026')) +
+          pg('Tiến độ', pr('Giữ hàng', off ? 'Chưa dùng' : '2 trên 4 dòng đủ') + pr('Soạn hàng', 'Chưa soạn') + pr('Đã giao', '0 trên 4 dòng')) +
+          pg('Người', pr('Người lập', 'Võ Minh Tâm'));
+        const tl = off ? [['h', 'Hàng hoá', 4], ['gh', 'Phiếu giao', 0], ['hd', 'Hoá đơn', 0], ['log', 'Nhật ký', 3]]
+          : [['h', 'Hàng hoá', 4], ['g', 'Giữ hàng', 4], ['gh', 'Phiếu giao', 0], ['hd', 'Hoá đơn', 0], ['log', 'Nhật ký', 5]];
+        return drawer({ head, facts, tabsList: tl, tabOn: 'h', left, props });
+      }
+
+      // ---------- Hộp "Giữ hàng" ----------
+      function holdDialog(blocked) {
+        const rows = [
+          { r: L[0], chua: 20, ton: 55, giu: 20 },
+          { r: L[1], chua: 60, ton: 40, giu: blocked ? 0 : 40, lack: true },
+          { r: L[2], chua: 10, ton: 34, giu: 10 },
+          { r: L[3], chua: 6, ton: 4, giu: blocked ? 0 : 4, lack: true, se: true },
+        ];
+        const body = rows.map((x, i) => {
+          const skip = blocked && x.lack;
+          return `<tr class="${skip ? 'off' : ''}"><td class="chk">${tick(!skip)}</td><td class="nm"><b class="b5">${x.r.n}</b>${x.se ? '<div class="sub">Máy tự chọn 4 sê-ri nhập trước</div>' : ''}${x.r.lo ? `<div class="sub">Lô ${x.r.lo}</div>` : ''}</td><td>${x.r.kho}</td>
+            <td class="num">${qty(x.chua)}</td><td class="num ${x.lack ? 'amb b5' : ''}">${qty(x.ton)}</td><td class="num">${skip ? '<span class="mut">Không giữ</span>' : inp(qty(x.giu))}</td><td class="uom">${x.r.u}</td>
+            <td>${skip ? `<span class="sub lack">Chỉ có ${qty(x.ton)}, chưa bật Cho giữ một phần</span>` : x.lack ? `<span class="sub lack">Giữ ${qty(x.giu)}, thiếu ${qty(x.chua - x.giu)}</span>` : '<span class="sub">Đủ</span>'}</td></tr>`;
+        }).join('');
+        const cards = rows.map((x) => `<div class="pcard"><div class="l1">${tick(!(blocked && x.lack))}<b style="flex:1">${x.r.n}</b></div><div>${wh(x.r.kho)}</div>
+          <div class="l2"><span class="mut">Chưa giữ</span><span>${qty(x.chua)} ${x.r.u}</span></div><div class="l2"><span class="mut">Tồn có thể giữ</span><span class="${x.lack ? 'amb b5' : ''}">${qty(x.ton)} ${x.r.u}</span></div>
+          <div class="l2" style="align-items:center"><span class="mut">Giữ lần này</span><div style="display:flex;gap:6px;align-items:center">${blocked && x.lack ? '<span class="mut">Không giữ</span>' : `<div class="in r" style="width:96px;height:44px">${qty(Math.min(x.chua, x.ton))}</div><span class="mut">${x.r.u}</span>`}</div></div></div>`).join('');
+        const b = `<div class="note ${blocked ? 'warn' : 'info'}">${I(blocked ? 'triangle-alert' : 'info')}<div class="nb"><span class="nt">${blocked ? 'Hai dòng thiếu hàng sẽ không được giữ.' : 'Giữ một phần: Đèn LED panel còn thiếu 20, Quạt trần còn thiếu 2.'}</span> ${blocked ? 'Thiết lập kho đang tắt "Cho giữ một phần", nên dòng nào không đủ hàng thì bỏ qua cả dòng.' : 'Phần thiếu để nguyên, giữ lại sau khi nhập hàng.'}</div></div>
+          <div class="tw desk" style="overflow-x:auto"><table class="tbl"><thead><tr><th class="sel"></th><th>Mặt hàng<i class="gp"></i></th><th>Kho<i class="gp"></i></th><th class="num">Chưa giữ<i class="gp"></i></th><th class="num">Tồn có thể giữ<i class="gp"></i></th><th class="num">Giữ lần này<i class="gp"></i></th><th class="uom">ĐVT<i class="gp"></i></th><th>Kết quả</th></tr></thead><tbody>${body}</tbody></table></div>
+          <div class="phone pcards">${cards}</div>`;
+        return dialog({ eyebrow: 'Đơn bán ' + DON, title: 'Giữ hàng', body: b, width: '58rem',
+          foot: `<span class="t12 mut">Giữ ${blocked ? '2' : '4'} trên 4 dòng</span><span style="flex:1"></span><button class="btn gh">Đóng <span class="kbd">Esc</span></button><button class="btn pri">${I('lock', 's14')}Giữ hàng</button>` }).replace('<div class="dlg"', '<div class="dlg wide"');
+      }
+
+      // ---------- Danh sách Giữ hàng ----------
+      const GH = [
+        ['GH-2026-00044', 'Quạt trần 5 cánh 56 inch', WH2, DON, KH, 4, 'cái', 0, ['part', 'Giữ một phần']],
+        ['GH-2026-00043', 'Keo silicon trung tính', WH1, DON, KH, 10, 'thùng', 0, ['appr', 'Đã giữ đủ']],
+        ['GH-2026-00042', 'Đèn LED panel 600x600', WH1, DON, KH, 40, 'cái', 0, ['part', 'Giữ một phần']],
+        ['GH-2026-00041', 'Dây điện đôi 2x2,5 mm²', WH1, DON, KH, 20, 'cuộn', 0, ['appr', 'Đã giữ đủ']],
+        ['GH-2026-00039', 'Dây điện đôi 2x2,5 mm²', WH1, 'DBH-2026-00104', 'Cơ điện Minh Châu', 30, 'cuộn', 12, ['transit', 'Đã giao một phần']],
+        ['GH-2026-00036', 'Đèn LED panel 600x600', WH1, 'DBH-2026-00101', 'Xây dựng An Khang', 24, 'cái', 24, ['ok', 'Đã giao']],
+      ];
+      function listPage() {
+        const trs = GH.map((g, i) => row(i + 1, [td(`<a class="link">${g[0]}</a>`), td(`<b class="b5">${g[1]}</b>`, 'nm'), td(g[2]), td(`<a class="link">${g[3]}</a><span class="sub">${g[4]}</span>`),
+          td(qty(g[5]), 'num'), td(g[6], 'uom'), td(qty(g[7]), 'num'), td(qty(g[5] - g[7]), 'num'), td(chip(...g[8]))]));
+        const heads = [['Số'], ['Mặt hàng', 'nm'], ['Kho'], ['Đơn bán'], ['Đã giữ', 'num'], ['ĐVT', 'uom'], ['Đã giao', 'num'], ['Còn giữ', 'num'], ['Trạng thái']];
+        const cards = GH.map((g) => `<div class="pcard"><div class="l1"><a class="link b6" style="flex:1">${g[0]}</a>${chip(...g[8])}</div><b>${g[1]}</b><div>${wh(g[2])}</div>
+          <div class="l2"><span class="mut">Đơn bán</span><span>${g[3]}</span></div><div class="l2"><span class="mut">Đã giữ ${qty(g[5])} ${g[6]}</span><span>${g[7] ? `đã giao ${qty(g[7])}, còn giữ ${qty(g[5] - g[7])}` : 'chưa giao'}</span></div></div>`).join('');
+        return `<div class="ph"><div class="tile b">${I('lock')}</div><h1>Giữ hàng</h1><span class="sp"></span><span class="mut t13 hide-n">Huỷ giữ ở trong từng phiếu hoặc ngay trên đơn bán</span></div>
+          <nav class="qtabs"><a class="on">Đang giữ <span class="cnt-pill">6</span></a><a>Đã giao <span class="cnt-pill">12</span></a><a>Đã huỷ <span class="cnt-pill">2</span></a><a>Tất cả <span class="cnt-pill">20</span></a></nav>
+          <div class="tools"><div class="search">${I('search', 's14')}Tìm số, mặt hàng, đơn bán</div><span class="cchip"><span class="k">Kho</span><b>Tất cả</b>${I('chevron-down', 's14')}</span><span class="cchip"><span class="k">Khách</span><b>Tất cả</b>${I('chevron-down', 's14')}</span></div>
+          <div class="sumbar"><div class="cell"><span class="k">Đang giữ</span><b>4 mặt hàng ở 2 kho</b></div><div class="cell"><span class="k">Đèn LED panel ở ${WH1}</span><b>Tồn 120, giữ 40, có thể giữ 80 cái</b></div></div>
+          ${tbl({ heads, rows: trs })}<div class="phone pcards">${cards}</div>`;
+      }
+
+      // ---------- Một phiếu giữ: sê-ri ----------
+      function oneDrawer() {
+        const head = { tile: 'b', icon: 'lock', kind: 'Giữ hàng', code: 'GH-2026-00044', chips: chip('part', 'Giữ một phần'), acts: `${more}${btn('out', 'rotate-ccw', 'Huỷ giữ')}` };
+        const purpose = `Đơn bán ${DON}, dòng 4: Quạt trần 5 cánh 56 inch`;
+        const facts = fact('Kho', WH2) + fact('Đã giữ', '4 cái') + fact('Số của dòng', '6 cái');
+        const rows = SER.map((s, i) => row(i + 1, [td(`<span class="mono b5">${s}</span>`), td(WH2), td('Chưa giao', 'mut')]));
+        const left = `<div class="sumbar"><div class="cell"><span class="k">Đã giữ</span><b>4 trên 6 cái</b></div><div class="cell"><span class="k">Còn thiếu</span><b class="amb">2 cái</b></div><div class="cell"><span class="k">Đã giao</span><b>0 cái</b></div></div>
+          <div class="note info" style="margin-bottom:12px">${I('lightbulb')}<div class="nb"><span class="nt">Máy chọn 4 sê-ri nhập kho sớm nhất.</span> Kho ${WH2} chỉ còn 4 sê-ri chưa giữ cho đơn khác nên đây là toàn bộ phần có thể giữ.</div></div>
+          <div class="shead" style="margin-top:0">Sê-ri đã giữ <span class="n">4</span></div>
+          ${tbl({ heads: [['Sê-ri'], ['Kho'], ['Giao hàng']], rows })}
+          <div class="phone pcards">${SER.map((s, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b class="mono" style="flex:1">${s}</b></div><div class="l2"><span class="mut">${WH2}</span><span class="mut">Chưa giao</span></div></div>`).join('')}</div>`;
+        const props = pg('Giữ cho', pr('Đơn bán', `<a class="link">${DON}</a>`) + pr('Khách hàng', KH) + pr('Dòng đơn', '4, Quạt trần 5 cánh 56 inch')) +
+          pg('Số liệu lúc giữ', pr('Tồn có thể giữ', '4 cái') + pr('Số của dòng', '6 cái') + pr('Đã giữ', '4 cái')) +
+          pg('Nguồn', pr('Giữ theo', 'Sê-ri') + pr('Cách giữ', 'Tự động lúc xác nhận đơn')) + pg('Người', pr('Người giữ', 'Võ Minh Tâm'));
+        return drawer({ head, purpose, facts, tabsList: [['ct', 'Chi tiết'], ['se', 'Sê-ri', 4], ['lk', 'Liên kết', 1], ['log', 'Nhật ký', 1]], tabOn: 'se', left, props });
+      }
+
+      // ---------- Phiếu giao nháp bị chặn vì hàng đã giữ ----------
+      function deliveryBlock() {
+        const head = { tile: 'a', icon: 'truck', kind: 'Phiếu giao hàng', code: 'PGH-2026-00151', chips: chip('draft', 'Nháp'), acts: `${more}${btn('pri', 'send', 'Xác nhận', 'Ctrl Enter')}` };
+        const facts = fact('Khách hàng', KH) + fact('Đơn bán', DON) + fact('Kho xuất', WH1);
+        const items = [
+          { n: L[1].n, sl: 20, u: 'cái', kho: WH2, msg: `Hàng của đơn ${DON} đang giữ ở ${WH1}. Chọn ${WH1} cho dòng này.` },
+          { n: 'Cáp mạng Cat6 UTP', sl: 50, u: 'cuộn', kho: WH1, msg: 'Chỉ lấy được 30, còn 20 đang giữ cho đơn DBH-2026-00112.' },
+          { n: L[2].n, sl: 10, u: 'thùng', kho: WH1, ok: 1 },
+        ];
+        const rows = items.map((r, i) => row(i + 1, [td(`<b class="b5">${r.n}</b>${r.msg ? `<span class="sub red">${r.msg}</span>` : ''}`, 'nm'), td(`<div class="in ${r.msg ? 'err' : ''} sel"><span class="v">${r.kho}</span></div>`), td(inp(qty(r.sl), { err: !!r.msg && i === 1 }), 'num'), td(r.u, 'uom')], r.msg ? 'err' : ''));
+        const left = `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa xác nhận được: 2 dòng vướng hàng đã giữ.</span> Mọi lần xuất kho đều để lại phần đã giữ cho đơn khác.</div></div>
+          <div class="shead" style="margin-top:0">Hàng giao <span class="n">3</span></div>${tbl({ heads: [['Mặt hàng', 'nm'], ['Kho xuất'], ['Số lượng', 'num'], ['ĐVT', 'uom']], rows })}
+          <div class="phone pcards">${items.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b></div><div>${wh(r.kho)}</div><div class="l2"><span class="mut">Số lượng</span><b>${qty(r.sl)} ${r.u}</b></div>${r.msg ? `<div class="t12 red">${r.msg}</div>` : ''}</div>`).join('')}</div>`;
+        return drawer({ head, facts, tabsList: [['h', 'Hàng giao', 3], ['lk', 'Liên kết', 1], ['f', 'Tệp đính kèm', 0], ['log', 'Nhật ký', 1]], tabOn: 'h', left, props: pg('Giao hàng', pr('Kho xuất', WH1) + pr('Giao lúc', '22/12/2026 08:30')) + pg('Người', pr('Người lập', 'Đặng Văn Hùng')), bar: bar('3 dòng hàng, 2 dòng lỗi', `${btn('gh', '', 'Bỏ thay đổi', 'Esc')}${btn('sec', '', 'Lưu nháp', 'Ctrl S')}`) });
+      }
+
+      // ---------- Thiết lập kho ----------
+      const swt = (on, dis) => `<span class="swv"><span class="sw ${on ? 'on' : ''}"></span></span>`;
+      const srow = (t, d, ctl, dis) => `<div class="srow ${dis ? 'dis' : ''}"><div class="tx"><b>${t}</b><div class="d">${d}</div></div><div class="ctl">${ctl}</div></div>`;
+      function settings(blocked) {
+        const sel = (v) => `<div class="in sel" style="min-width:15rem"><span class="v">${v}</span></div>`;
+        const body = `<div class="ph"><div class="tile v">${I('settings-2')}</div><h1>Thiết lập kho</h1></div>
+          ${blocked ? `<div class="note err" style="margin-top:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa tắt được Giữ hàng: còn 6 phiếu giữ chưa giao hết.</span> Huỷ giữ từng phiếu rồi tắt lại. <a class="link">Xem 6 phiếu</a></div></div>` : ''}
+          <div class="card set" style="margin-top:16px;max-width:52rem"><div class="ct">Công tắc phân hệ <span class="sp"></span></div>
+            ${srow('Giữ hàng cho đơn bán', 'Hàng đã giữ không bị đơn khác, phiếu kho khác lấy mất. Tắt thì mọi nút và cột về giữ hàng biến mất, dữ liệu vẫn còn.', swt(true))}
+            ${srow('Soạn hàng', 'Danh sách soạn hàng cho thủ kho: lấy ở kho nào, lô nào, sê-ri nào.', swt(true))}
+            ${srow('Đóng gói', 'Phiếu đóng gói trên phiếu giao nháp: số kiện và cân nặng.', swt(true))}</div>
+          <div class="card set" style="margin-top:16px;max-width:52rem"><div class="ct">Giữ hàng</div>
+            ${srow('Tự giữ hàng khi xác nhận đơn bán', 'Đơn mới có sẵn dấu giữ hàng; người lập bỏ dấu được. Dòng không phải hàng tồn kho không giữ.', swt(true))}
+            ${srow('Cho giữ một phần', 'Đơn 100 mà kho còn 90 thì giữ 90. Tắt thì dòng không đủ hàng không giữ gì.', swt(false))}
+            ${srow('Tự chọn sê-ri, lô khi giữ', 'Hàng có sê-ri hoặc lô: máy chọn theo "Chọn lô, sê-ri theo" bên dưới.', swt(true))}
+            ${srow('Nhận hàng đúng đơn bán thì giữ cho đơn đó', 'Chỉ có nghĩa khi đơn mua lập từ đơn bán. Mua hàng chưa nối đơn mua với đơn bán nên chưa dùng được.', swt(false), 1)}
+            ${srow('Không giữ lại số đơn khi khách trả hàng', 'Số chưa giao của đơn trừ cả hàng khách đã trả. Chỉ đổi con số "Tồn dự kiến", không đổi phiếu giữ.', swt(false))}</div>
+          <div class="card set" style="margin-top:16px;max-width:52rem"><div class="ct">Soạn hàng</div>
+            ${srow('Chọn lô, sê-ri theo', 'Cách máy gợi ý lô và sê-ri cho danh sách soạn và phiếu giao.', sel('Nhập trước, xuất trước'))}
+            ${srow('Cho soạn dư (%)', 'Thủ kho được lấy nhiều hơn số đặt tới mức này. Số trên phiếu giao vẫn bị chặn vượt đơn.', `<div class="in r" style="width:96px">0</div><span class="mut">%</span>`)}</div>`;
+        return shell58({ active: 'thiet-lap', crumb: ['Kho', 'Thiết lập'], body });
+      }
+
+      const SEG = { don: () => shell58({ active: '', crumb: crumbDon, body: listBg('Đơn bán', 'shopping-cart', 'b'), overlay: orderDrawer('don') }),
+        tat: () => shell58({ active: '', crumb: crumbDon, body: listBg('Đơn bán', 'shopping-cart', 'b'), overlay: orderDrawer('tat') }),
+        'hop-giu': () => shell58({ active: '', crumb: crumbDon, body: listBg('Đơn bán', 'shopping-cart', 'b'), overlay: orderDrawer('don').replace(/<div class="scrim"><\/div>/, '<div class="scrim"></div>') + holdDialog(false) }),
+        'hop-giu-chan': () => shell58({ active: '', crumb: crumbDon, body: listBg('Đơn bán', 'shopping-cart', 'b'), overlay: orderDrawer('don') + holdDialog(true) }),
+        ds: () => shell58({ active: 'giu-hang', crumb: ['Kho', 'Giữ hàng'], body: listPage() }),
+        phieu: () => shell58({ active: 'giu-hang', crumb: ['Kho', 'Giữ hàng'], body: listBg('Giữ hàng', 'lock', 'b'), overlay: oneDrawer() }),
+        'giao-chan': () => shell58({ active: '', crumb: ['Bán hàng', 'Phiếu giao hàng'], body: listBg('Phiếu giao hàng', 'truck', 'a'), overlay: deliveryBlock() }),
+        'thiet-lap': () => settings(false), 'thiet-lap-chan': () => settings(true) };
+      K.page({
+        states: [['don', 'Đơn bán: tab Hàng hoá'], ['hop-giu', 'Hộp Giữ hàng'], ['hop-giu-chan', 'Hộp: thiếu hàng, tắt giữ một phần'], ['ds', 'Danh sách Giữ hàng'], ['phieu', 'Một phiếu giữ: sê-ri'],
+          ['giao-chan', 'Phiếu giao bị chặn'], ['thiet-lap', 'Thiết lập kho'], ['thiet-lap-chan', 'Thiết lập: không tắt được'], ['tat', 'Công tắc tắt: đơn bán']],
+        render: (s) => SEG[s](),
+      });
+    </script>
+  </body>
+</html>

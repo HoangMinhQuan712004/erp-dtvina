@@ -21,7 +21,15 @@ import {
   PURCHASE_LANDED_ROUTE,
   PURCHASE_RETURN_ROUTE,
 } from '../purchasing/routes.js';
-import { BOM_ROUTE, WORK_ORDER_ROUTE } from '../manufacturing/routes.js';
+import {
+  BOM_ROUTE,
+  CONSUMPTION_ROUTE,
+  COSTING_ROUTE,
+  ENTRY_ROUTE,
+  JOB_CARD_ROUTE,
+  TRANSFER_ROUTE,
+  WORK_ORDER_ROUTE,
+} from '../manufacturing/routes.js';
 import { QUOTATION_ROUTE, RFQ_ROUTE } from '../purchasing/quote/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
 import {
@@ -377,7 +385,15 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
       // Sản xuất, dot 1: the documents of the module; each dot adds its own when the screen is real.
       ...(module.key === 'manufacturing'
         ? // Flat entries as in the mock (san-xuat-mau): the documents stand in the menu beside Lệnh, Phiếu công đoạn…
-          [WORK_ORDER_ROUTE, BOM_ROUTE]
+          [
+            WORK_ORDER_ROUTE,
+            JOB_CARD_ROUTE,
+            TRANSFER_ROUTE,
+            ENTRY_ROUTE,
+            CONSUMPTION_ROUTE,
+            COSTING_ROUTE,
+            BOM_ROUTE,
+          ]
         : []),
       ...(module.key === 'purchasing'
         ? [

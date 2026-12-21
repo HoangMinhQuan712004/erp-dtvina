@@ -87,8 +87,10 @@ import { settingsFiguresRoutes } from './settings-figures.js';
 import { publicBrandRoutes } from './public-brand.js';
 import { purchasingRoutes } from './purchasing.js';
 import { salesRoutes } from './sales.js';
+import { salesInvoiceRoutes } from './sales-invoices.js';
 import { salesSellingRoutes } from './sales-selling.js';
 import { manufacturingRoutes } from './manufacturing.js';
+import { manufacturingProductionRoutes } from './manufacturing-production.js';
 import { purchasingOrderRoutes } from './purchasing-orders.js';
 import { purchasingDebtRoutes } from './purchasing-debts.js';
 import { purchasingInvoiceRoutes } from './purchasing-invoices.js';
@@ -188,7 +190,9 @@ const routes: readonly AppRouteContribution<Application>[] = [
   purchasingRoutes,
   salesRoutes,
   salesSellingRoutes,
+  salesInvoiceRoutes,
   manufacturingRoutes,
+  manufacturingProductionRoutes,
   purchasingOrderRoutes,
   purchasingDebtRoutes,
   purchasingInvoiceRoutes,

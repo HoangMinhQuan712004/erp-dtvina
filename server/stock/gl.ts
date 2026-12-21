@@ -95,6 +95,17 @@ export interface StockGlComposer {
     voucher: { readonly type: string; readonly id: string },
     row: SleRow,
   ): Promise<boolean>;
+  /**
+   * K57d: more lines the row's value brings, in pairs of its own (a repair that is added to the cost of the card takes the value to 241 first,
+   * then moves it from 241 to the card's account). They carry the row's `voucherDetailNo`, so a repost that changes the value rewrites them
+   * with the rest. `amount` is the row's value, positive.
+   */
+  extraLines?(
+    tx: DatabaseConnection,
+    voucher: { readonly type: string; readonly id: string },
+    row: SleRow,
+    amount: number,
+  ): Promise<readonly StockGlLine[]>;
 }
 
 const composers = new Map<string, StockGlComposer>();
@@ -311,6 +322,8 @@ export async function buildStockGl(
         costCenter: part.costCenter ?? costCenter,
       });
     }
+    if (amount && !increases)
+      lines.push(...((await composer?.extraLines?.(tx, voucher, row, amount)) ?? []));
   }
   return lines;
 }
@@ -741,7 +754,9 @@ export function registerStockVoucherType(
       (step.transition === 'submit' || step.transition === 'approve')
     ) {
       const voucher = await definition.load(tx, step.id);
-      await stock.post(tx, { ...voucher, actorId: request.actorId });
+      // K57d: a receipt of fixed assets alone has no stock rows; its entries (the cards' accounts) are posted all the same.
+      if (voucher.entries.length)
+        await stock.post(tx, { ...voucher, actorId: request.actorId });
       const context = await readStockContext(tx);
       if (context.company.perpetual || (await postsInPeriod(tx, step)))
         await posting.post(tx, request);
@@ -751,11 +766,14 @@ export function registerStockVoucherType(
       const context = await readStockContext(tx);
       if (context.company.perpetual || (await postsInPeriod(tx, step)))
         await posting.reverse(tx, request);
-      await stock.cancel(tx, {
-        voucherType: step.type,
-        voucherId: step.id,
-        actorId: request.actorId,
-      });
+      if (
+        (await liveRowsOf(await tx.client<Knex>(), step.type, step.id)).length
+      )
+        await stock.cancel(tx, {
+          voucherType: step.type,
+          voucherId: step.id,
+          actorId: request.actorId,
+        });
       await definition.after?.(tx, { id: step.id, cancelling: true });
     }
   });

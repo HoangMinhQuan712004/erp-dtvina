@@ -44,6 +44,7 @@ export const features = {
     batchExpiry: '批次与有效期',
     traceability: '批次与序列号追溯',
     qualityInspection: '质量检验',
+    assetStock: '资产领料',
   },
   parts: {
     itemBarcodes: '物料条码，单据上的扫码框',
@@ -52,6 +53,7 @@ export const features = {
     batchExpiry: '生产日期、有效期、过期批次、先到期先出建议',
     traceability: '按单据追溯一个批次或序列号',
     qualityInspection: '检验单、模板、检验项目、未检验或不合格时拦截审批、汇总报表',
+    assetStock: '维修和资本化从库存领用材料，收货单上的固定资产物料',
     foreignCurrency: '币种与汇率字段、重估、外币账簿',
     accounting: '会计科目、会计凭证、银行、税、预算、财务报表',
     purchasing: '供应商、采购发票、采购退货、应付账款',

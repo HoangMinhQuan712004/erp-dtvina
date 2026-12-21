@@ -61,7 +61,7 @@ export function arrangeLineColumns(
 ): LineColumnView {
   const declared = columns.map((column) => column.key);
   const defaultHidden = columns.filter((column) => column.defaultHidden).map((column) => column.key);
-  const resolved = resolveColumns(declared, saved, defaultHidden);
+  const resolved = resolveColumns(declared, saved, defaultHidden, defaultPinnedOf(columns));
   const byKey = new Map(columns.map((column) => [column.key, column]));
   const ordered = resolved.order.flatMap((key) => {
     const column = byKey.get(key);
@@ -102,5 +102,11 @@ export function lineSettingsOf(
       pinned: next.pinned,
     },
     columns.filter((column) => column.defaultHidden).map((column) => column.key),
+    defaultPinnedOf(columns),
   );
+}
+
+/** The columns pinned until a person arranges the table (a narrow drawer scrolls the figures under them; coordinator 2026-12-21). */
+function defaultPinnedOf(columns: readonly DocLineColumn[]): string[] {
+  return columns.filter((column) => column.defaultPinned).map((column) => column.key);
 }

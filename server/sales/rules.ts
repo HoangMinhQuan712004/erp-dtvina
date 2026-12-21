@@ -1,6 +1,9 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { checkCreditLimit, bypassesOrderCheck } from '../accounting/credit-limit.js';
+import {
+  checkCreditLimit,
+  bypassesOrderCheck,
+} from '../accounting/credit-limit.js';
 import { numberOf } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import type { PostingPlan } from '../accounting/posting-types.js';
@@ -109,7 +112,10 @@ const DELIVERY_HEAD = [
   'baseInWords',
 ];
 
-export function linesRule(kind: SalesKind, deps: SalesDeps): DocumentRules['lines'] {
+export function linesRule(
+  kind: SalesKind,
+  deps: SalesDeps,
+): DocumentRules['lines'] {
   return async (
     { tx, prepared },
     { id, before, values, lines, replaceLines },
@@ -317,7 +323,8 @@ export function orderRules(deps: SalesDeps): DocumentRules {
     beforeUpdate: ({ prepared }, { before, values }) => {
       if (
         'bypassCreditLimitCheck' in values &&
-        flag(values.bypassCreditLimitCheck) !== flag(before.bypassCreditLimitCheck) &&
+        flag(values.bypassCreditLimitCheck) !==
+          flag(before.bypassCreditLimitCheck) &&
         !(prepared as Prepared | undefined)?.creditController
       )
         throw new DocumentError('ACTION_DENIED', 'You may not do this.');
@@ -367,7 +374,8 @@ export async function orderStep(
     await checkCreditLimit(
       tx,
       customerId,
-      flag(record.bypassCreditLimitCheck) || (await bypassesOrderCheck(tx, customerId))
+      flag(record.bypassCreditLimitCheck) ||
+        (await bypassesOrderCheck(tx, customerId))
         ? 0
         : (numberOf(record.baseGrandTotal) *
             (100 - numberOf(record.progressInvoiced))) /
@@ -433,9 +441,39 @@ export async function documentsBelow(
     .where('docLinks.sourceKey', '=', docKey(type, id))
     .where('docLinks.sourceLineId', 'is', null)
     .execute<Row>();
-  return rows
+  const below = rows
     .filter((row) => String(row.status) !== 'cancelled')
     .map((row) => text(row.number) ?? String(row.recordId));
+  // An invoice names its order or note on its rows, not in the links (dot 3): drafts count, cancelled ones do not.
+  const column =
+    type === 'salesOrder'
+      ? 'salesOrder'
+      : type === 'deliveryNote'
+        ? 'deliveryNote'
+        : null;
+  if (!column) return below;
+  const invoices = await tx.query
+    .selectFrom('salesInvoiceItems')
+    .innerJoin(
+      'salesInvoices',
+      'salesInvoices.id',
+      'salesInvoiceItems.documentId',
+    )
+    .select([
+      'salesInvoices.id as id',
+      'salesInvoices.number as number',
+      'salesInvoices.status as status',
+    ])
+    .where(`salesInvoiceItems.${column}`, '=', id)
+    .execute<Row>();
+  const seen = new Set<string>();
+  for (const row of invoices) {
+    if (String(row.status) === 'cancelled' || seen.has(String(row.id)))
+      continue;
+    seen.add(String(row.id));
+    below.push(text(row.number) ?? String(row.id));
+  }
+  return below;
 }
 
 /** What a step of a quotation checks: it is not cancelled while an order stands on it. */
@@ -456,4 +494,3 @@ export async function quotationStep(
     );
   }
 }
-

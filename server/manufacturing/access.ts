@@ -8,6 +8,16 @@ export const MANUFACTURING_SETTINGS = {
   actions: ['read', 'update'],
 } as const;
 
+/**
+ * The cost centres and the accounts of the 627 family marked as fixed overhead for the period costing (dot-6-gia-thanh-ky.md, "Chi phí chung
+ * cố định không phân bổ"): read by the people who run the costing, changed by the ones the item is given to. Never seeded.
+ */
+export const MANUFACTURING_FIXED_OVERHEADS = {
+  id: 'manufacturing.fixedOverheads',
+  actions: ['read', 'update'],
+} as const;
+
 export const MANUFACTURING_ITEMS = [
   { ...MANUFACTURING_SETTINGS, title: 'settings' },
+  { ...MANUFACTURING_FIXED_OVERHEADS, title: 'fixedOverheads' },
 ] as const;

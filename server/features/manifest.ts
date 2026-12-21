@@ -24,6 +24,7 @@ export const FEATURE_KEYS = [
   'batchExpiry',
   'traceability',
   'qualityInspection',
+  'assetStock',
   'manufacturing',
 ] as const;
 
@@ -353,6 +354,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
             'asset',
             'assetGrossValue',
             'assetValueAfterDepreciation',
+            // Bán hàng dot 3: the account of the cost of what the invoice takes out.
+            'expenseAccount',
           ],
           // The row's description is the machine's too ("Thuế GTGT", invoice-rules.ts): no account is named to be described by.
           taxes: [
@@ -404,6 +407,30 @@ export const FEATURES: readonly FeatureDefinition[] = [
           operations: ['hourRate', 'plannedOperatingCost', 'actualOperatingCost'],
         },
       },
+      // Dots 3 to 6: the money of the papers, of the job card's hour and of the period costing (with Kế toán off the costing is closed).
+      manufactureTransfer: {
+        fields: ['totalAmount'],
+        lines: { items: ['rate', 'amount'] },
+      },
+      manufactureConsumption: {
+        fields: ['totalAmount'],
+        lines: { items: ['rate', 'amount'] },
+      },
+      manufactureEntry: {
+        fields: [
+          'rate',
+          'totalOutgoingValue',
+          'totalAdditionalCosts',
+          'operatingCost',
+          'consumptionValue',
+          'totalAmount',
+        ],
+        lines: {
+          items: ['rate', 'amount'],
+          costs: ['amount', 'expenseAccountId'],
+        },
+      },
+      jobCard: { fields: ['hourRate'] },
     },
     hiddenSettings: {
       stock: ['stockCountShortageAccount', 'stockCountSurplusAccount'],
@@ -772,6 +799,20 @@ export const FEATURES: readonly FeatureDefinition[] = [
         lines: { items: ['warehouse'] },
       },
       item: { fields: ['leadTimeDays'], lines: { itemReorders: '*' } },
+      // Bán hàng dot 3: an invoice that takes the goods out needs the warehouse.
+      salesInvoice: {
+        fields: ['updateStock', 'setWarehouse', 'costOfGoods'],
+        lines: {
+          items: [
+            'warehouse',
+            'batchNo',
+            'serialNo',
+            'incomingRate',
+            'deliveredQty',
+            'expenseAccount',
+          ],
+        },
+      },
       purchaseInvoice: {
         fields: ['updateStock', 'setWarehouse', 'progressReceived'],
         lines: {
@@ -1169,6 +1210,30 @@ export const FEATURES: readonly FeatureDefinition[] = [
       stockEntry: { fields: ['inspectionRequired'], lines: { items: ['qualityInspection'] } },
       purchaseReceipt: { lines: { items: ['qualityInspection'] } },
       purchaseInvoice: { lines: { items: ['qualityInspection'] } },
+    },
+  },
+  // K57d "Nối Kho với Tài sản" (docs/design/kho-fields/k57d-noi-kho-tai-san.md): the material a repair or a capitalisation takes from the
+  // stock, and the fixed-asset item a goods receipt takes in with one draft card for each unit. It starts off; it needs Kho and Tài sản and
+  // NOT Kế toán (a company without the books keeps the material in the stock, the books post underneath as everywhere else).
+  {
+    key: 'assetStock',
+    kind: 'item',
+    parent: 'fixedAssets',
+    startsOff: true,
+    needs: ['stock', 'fixedAssets'],
+    types: [],
+    apiPaths: [],
+    permissions: [],
+    settingsGroups: [],
+    jobs: [],
+    aiTools: [],
+    printReports: [],
+    hiddenFields: {
+      assetRepair: { fields: ['consumedItemsCost'], lines: { stockItems: '*' } },
+      assetCapitalization: { fields: ['stockItemsTotal'], lines: { stockItems: '*' } },
+      purchaseReceipt: {
+        lines: { items: ['isFixedAsset', 'assetCategory', 'assetLocation'] },
+      },
     },
   },
   // Sản xuất (docs/design/san-xuat.md, 6): off until an administrator switches it on, and off with Kho (it moves stock). It runs

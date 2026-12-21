@@ -126,7 +126,13 @@ Quyết định của app khi dựng, khác hay thêm so với ERPNext:
 6. Hao hụt: ô `processLossQty` nhập tay; thành phẩm nhập kho = `fgCompletedQty - processLossQty`; hao hụt không qua kho.
 7. Trạng thái lệnh "Đang làm" và "Hoàn thành" do engine quy trình đặt (`settle`) khi có phiếu liên kết dưới lệnh; `registerMaterialPapers` gọi `settle` sau mỗi bước ghi sổ.
 
-## Nối sau commit (danh sách việc trên file cũ, chưa làm)
+## Đã nối vào ứng dụng (20/12/2026)
+
+Điểm 1 đến 4 và 9 của danh sách dưới đây đã làm: ba vỏ bỏ khỏi `types.ts`, `ManufacturingProvider.boot` gọi `registerMaterialPapers`; mười lăm lý do `ACCOUNTING_MFG_PAPER_*` vào `MANUFACTURING_ERRORS` (đặt ở `material-reasons.ts`, tệp không import gì, vì `accounting/errors.ts` đọc `error-reasons.ts` lúc đang nạp) và vào `accounting.errors.*` ba ngôn ngữ; `manifest.ts` ẩn tiền khi tắt Kế toán cho ba phiếu; ba loại phiếu khai `accounting` (`buildStockGl`) và migration `202612260810_manufacturing_posting_status` thêm `postingStatus` cho bốn đầu phiếu, nếu thiếu thì bước duyệt dừng ở `PostingService.post`. Test qua API thật: `manufacturing-papers-api.test.ts` (xuất, nhập, huỷ, trả, tiêu hao tắt/bật, 401, 403, 404, nhóm giá ẩn tiền, hai lần duyệt cùng lúc). Phiếu tạo qua API phải gửi `sources: [{ type: 'workOrder', id }]` để vào chuỗi của lệnh; không có nó, bước duyệt ghi sổ nhưng lệnh không đổi trạng thái. Route đọc cho màn: `GET /manufacturing/workOrders/:id/overview` (từng nguyên liệu cần, đã xuất, đã dùng, đã trả, tồn kho nguồn, thiếu) và `GET /manufacturing/workOrders/:id/paperDefaults?kind=transfer|additional|return|entry&qty=` (đầu phiếu và dòng điền sẵn).
+
+Còn lại: điểm 5 (khoá tên trường ba phiếu), 6 (tên trang trong `page-permission-titles.ts`), 7 (màn hình), 8 (`.agents/rules/manufacturing.md`).
+
+## Nối sau commit (còn lại sau lần nối 20/12/2026)
 
 1. `server/manufacturing/types.ts`: bỏ ba `shell(MANUFACTURE_TRANSFER | MANUFACTURE_ENTRY | MANUFACTURE_CONSUMPTION, ...)` khỏi `manufacturingDocumentTypes()`; các hằng `MANUFACTURE_*` chuyển sang đọc từ `material-types.ts` (hoặc để nguyên giá trị).
 2. `server/providers/manufacturing.ts`: trong `boot()`, sau khi đăng ký loại và luật của lệnh sản xuất, gọi `registerMaterialPapers(container)` và đẩy các hàm trả vào `this.releases`.

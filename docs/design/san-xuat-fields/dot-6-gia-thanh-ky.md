@@ -160,6 +160,12 @@ Kết quả: SQLite 27 test pass (11 + 11 + 2 + 2 + 1); PostgreSQL 27 test pass;
 
 Giả định tôi đã đặt cần chủ dự án biết: (a) dở dang cuối kỳ dùng công thức sản lượng ước tính tương đương, thông tư không nói công thức (TT133 Điều 26 chỉ nói TK 154 "phản ánh ... chi phí sản xuất kinh doanh dở dang đầu kỳ, cuối kỳ", T133:1160-1163; TT99 :656 nói lấy từ biên bản kiểm kê và đánh giá); (b) giá trị hao hụt vượt mức dùng giá thành thực tế cả nhân công và chung (không chỉ nguyên liệu như câu T99-A:626-629) vì hao hụt thành phẩm mang theo mọi chi phí đã dồn vào nó; (c) TT133 gộp nhân công và chung vào cột chung; (d) tỷ lệ công suất tính chung cho mọi trạm có khai công suất, không theo từng trạm; (e) kiểm kê định kỳ TT99 theo Q9, TT133 theo Điều 61.
 
+## Đã nối vào ứng dụng (20/12/2026)
+
+Điểm 1, 2, 5 (phần máy chủ), 6 (phần API) và 8 (route) đã làm: `registerProductionCosting` gọi từ `ManufacturingProvider.boot`; bảy lý do `ACCOUNTING_MFG_COSTING_*` vào `MANUFACTURING_ERRORS` và ba file locale (lý do `PERIODIC` bỏ vì không còn dùng); `POST /manufacturing/costings/:id/run`; `GET` và `PUT /manufacturing/fixedOverheads` với quyền riêng `manufacturing.fixedOverheads` (xem, sửa; không cấp sẵn cho ai) và ghi Nhật ký (`manufacturing.fixedOverheadsUpdate`). Test qua API thật: `manufacturing-costing-api.test.ts` (phiếu xuất, nhập 20 hao hụt 5, giá thành chạy và duyệt bằng `posting.post`, bút toán cân, 154 hết, 632 = 1.500, huỷ thì đảo; 401, 403, 404, bảng đánh dấu và Nhật ký).
+
+Còn lại: điểm 3, 4 (màn hình), 5 (khoá locale tên trường, trang quyền), 7 (bốn sổ), 8 (màn đánh dấu), 9, 10.
+
 ## Nối sau commit (đợt 6)
 
 1. `server/manufacturing/types.ts`: bỏ `shell(PRODUCTION_COSTING, ...)`; `server/providers/manufacturing.ts` `boot()` gọi `registerProductionCosting(container)` sau lệnh sản xuất và đẩy kết quả vào `this.releases`.

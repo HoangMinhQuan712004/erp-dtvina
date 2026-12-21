@@ -493,6 +493,10 @@ const purchaseReceipt = (): DocumentTypeDefinition => ({
         project: ri.cat('project', 'project'),
         landedCharge: ri.num('landedCharge'),
         chargeShares: ri.txt('chargeShares'),
+        // K57d: a line of a fixed asset takes no stock and makes one draft card for each unit (server/assets/receipt-assets.ts).
+        isFixedAsset: ri.flag('isFixedAsset'),
+        assetCategory: ri.cat('assetCategory', 'assetCategory'),
+        assetLocation: ri.cat('assetLocation', 'location'),
       },
     },
     {

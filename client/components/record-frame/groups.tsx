@@ -105,11 +105,14 @@ export function ReadRow({
   label,
   children,
   long = false,
+  wrapLabel = false,
   name,
 }: {
   readonly label: ReactNode;
   readonly children: ReactNode;
   readonly long?: boolean;
+  /** A label that stays beside its value and takes a second line when the column is short ("Mã của cơ quan thuế"). */
+  readonly wrapLabel?: boolean;
   readonly name?: string;
 }): ReactElement {
   // A value too long for the right half (an account name) goes under its label, left-aligned, like the mockup (rule 16).
@@ -119,15 +122,19 @@ export function ReadRow({
   // A label longer than the 7rem column stands above its value, whole (rule 22), like a long value.
   const stacked =
     long ||
-    (plain !== undefined && plain.length > 22) ||
-    (typeof label === 'string' && label.length > 18);
+    (!wrapLabel && plain !== undefined && plain.length > 22) ||
+    (!wrapLabel && typeof label === 'string' && label.length > 18);
   return (
     <div
       data-slot='doc-field'
       data-doc-field={name}
       className={cn('min-w-0', stacked && 'grid-cols-1!')}
     >
-      {typeof label === 'string' ? (
+      {wrapLabel ? (
+        <div className='text-[13px] break-words whitespace-normal! text-clip! overflow-visible!'>
+          {label}
+        </div>
+      ) : typeof label === 'string' ? (
         <CutText text={label} lines={1} as='div' className='text-[13px]' />
       ) : (
         <div className='truncate text-[13px]'>{label}</div>
@@ -136,7 +143,11 @@ export function ReadRow({
         data-slot='read-value'
         className={cn(
           'min-w-0 text-[13px] font-medium text-foreground',
-          stacked ? 'break-words whitespace-pre-line' : 'truncate text-right',
+          stacked
+            ? 'break-words whitespace-pre-line'
+            : wrapLabel
+              ? 'text-right break-all'
+              : 'truncate text-right',
         )}
         title={!stacked ? plain : undefined}
       >

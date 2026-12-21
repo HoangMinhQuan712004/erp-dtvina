@@ -66,7 +66,9 @@ export async function declareCost(
     card.status !== 'approved' ||
     card.assetStatus !== 'submitted' ||
     Number(card.netPurchaseAmount ?? 0) !== 0 ||
-    text(card.purchaseInvoice)
+    text(card.purchaseInvoice) ||
+    // K57d: a card a goods receipt made has the cost of its receipt line.
+    text(card.purchaseReceipt)
   )
     refuse(
       'ACCOUNTING_ASSET_DECLARE_NOT_ALLOWED',

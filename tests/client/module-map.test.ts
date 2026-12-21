@@ -135,7 +135,7 @@ describe('the subsystem map', () => {
       ['purchasing', 15],
       ['sales', 13],
       ['stock', 11],
-      ['manufacturing', 4],
+      ['manufacturing', 9],
       ['fixedAssets', 8],
     ]);
   });

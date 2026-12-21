@@ -128,3 +128,30 @@ registerCreateMenuEntry({
   to: (record) =>
     `${DELIVERY_PATH}/new?${FROM_ORDER_PARAM}=${ORDER_KEY}:${encodeURIComponent(String(record.id))}`,
 });
+
+// "Tạo ▾ → Hoá đơn bán hàng" on a confirmed order that still has goods to invoice, and on an approved delivery note not yet invoiced in
+// full (docs/design/ban-hang-fields/dot-3-hoa-don.md 2; the new invoice reads `?source=<type>:<id>`, `pages/sales/invoice/sources.tsx`).
+const SALES_INVOICE_PATH = '/sales/sales-invoices';
+registerCreateMenuEntry({
+  key: 'salesInvoice',
+  from: ORDER_KEY,
+  creates: 'salesInvoice',
+  label: 'sales.screens.invoice.makeFromOrder',
+  visible: (record) =>
+    ['approved', 'active'].includes(String(record.status)) &&
+    Number(record.progressInvoiced ?? 0) < 100,
+  to: (record) =>
+    `${SALES_INVOICE_PATH}/new?source=${ORDER_KEY}:${encodeURIComponent(String(record.id))}`,
+});
+registerCreateMenuEntry({
+  key: 'salesInvoice',
+  from: DELIVERY_KEY,
+  creates: 'salesInvoice',
+  label: 'sales.screens.invoice.makeFromNote',
+  visible: (record) =>
+    ['approved', 'active', 'completed'].includes(String(record.status)) &&
+    record.isReturn !== true &&
+    Number(record.progressInvoiced ?? 0) < 100,
+  to: (record) =>
+    `${SALES_INVOICE_PATH}/new?source=${DELIVERY_KEY}:${encodeURIComponent(String(record.id))}`,
+});

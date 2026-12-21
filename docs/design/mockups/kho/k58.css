@@ -1,0 +1,95 @@
+/* K58: giữ hàng, soạn hàng, đóng gói. Dùng cùng kho.css và k57.css; chỉ thêm cái mẫu K58 cần. */
+
+/* Bảng dòng (DocLines): thiết lập cột ở ô cuối, tay nắm kéo rộng ở mép phải mỗi tiêu đề, kẻ dọc nhạt giữa các cột (kho.css đã kẻ). */
+.tbl th { position: relative; }
+.tbl th .gp { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: col-resize; }
+.tbl th .gp::after { content: ''; position: absolute; right: 2px; top: 8px; bottom: 8px; width: 2px; border-radius: 1px; background: var(--input); opacity: 0.7; }
+.tbl th.bin .gp, .tbl th.no .gp { display: none; }
+.tbl td.uom, .tbl th.uom { width: 64px; color: var(--mut); white-space: nowrap; }
+.tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl td .in.r { width: 84px; margin-left: auto; }
+.tbl tr.err td { background: color-mix(in srgb, var(--c-cancel) 6%, var(--card)); }
+.tbl td.chk { width: 36px; text-align: center; padding: 0; }
+.tbl tr.off td { color: var(--mut); }
+
+/* Số liệu giữ: "Đã giữ 40 trên 60, còn thiếu 20" */
+.hold { display: flex; flex-direction: column; gap: 4px; min-width: 9.5rem; }
+.hold .t { font-size: 13px; line-height: 18px; white-space: nowrap; }
+.hold .t b { font-weight: 600; }
+.hold .t .lack { color: var(--amber); font-weight: 500; }
+.hold .bar { width: 100%; max-width: 12rem; }
+.sub.lack { color: var(--amber); }
+
+/* Dải tóm tắt trên đầu bảng dòng */
+.sumbar { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 10px 12px; border: 1px solid var(--b); border-radius: 8px; background: var(--card); margin-bottom: 12px; }
+.sumbar .k { color: var(--mut); font-size: 12px; }
+.sumbar b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sumbar .cell { display: flex; flex-direction: column; gap: 2px; min-width: 6rem; }
+.sumbar .sp { flex: 1; }
+
+/* Chip sê-ri, lô trong ô dòng */
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* Hộp thoại có bảng: rộng hơn mặc định */
+.dlg.wide { width: min(58rem, calc(100vw - 32px)); }
+
+/* Trạng thái ngăn bản ghi hẹp: bảng dòng cuộn trong khung, không tràn trang */
+.tw { max-width: 100%; }
+
+/* Khung ngắm camera (ScanCamera: khung ngắm giữa hình, vạch quét, tiếng "ting" khi nhận mã) */
+.cam { position: relative; height: 15rem; border-radius: 12px; overflow: hidden; background: #0b1220; display: grid; place-items: center; }
+.cam::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 30% 20%, #1e293b 0%, #0b1220 70%); }
+.cam .bars { position: absolute; inset: 34% 20%; background: repeating-linear-gradient(90deg, #e2e8f0 0 2px, transparent 2px 5px, #e2e8f0 5px 6px, transparent 6px 9px); opacity: 0.28; }
+.cam .aim { position: relative; width: 76%; height: 52%; border-radius: 12px; box-shadow: 0 0 0 999px rgb(2 6 23 / 0.55); }
+.cam .aim i { position: absolute; width: 22px; height: 22px; border: 3px solid #fff; }
+.cam .aim i:nth-child(1) { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 12px; }
+.cam .aim i:nth-child(2) { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 12px; }
+.cam .aim i:nth-child(3) { left: -2px; bottom: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 12px; }
+.cam .aim i:nth-child(4) { right: -2px; bottom: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 12px; }
+.cam .aim::after { content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+.cam .cap { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: #e2e8f0; font-size: 13px; z-index: 1; }
+.cam .tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; z-index: 1; }
+.cam .tools .ib { background: rgb(15 23 42 / 0.6); color: #fff; border-color: transparent; }
+.cam.hit .aim { box-shadow: 0 0 0 999px rgb(2 6 23 / 0.55), 0 0 0 3px var(--c-ok); }
+.cam.hit .aim::after { background: var(--c-ok); box-shadow: 0 0 8px var(--c-ok); }
+.ting { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mut); }
+
+/* Thẻ dòng soạn trên điện thoại */
+.pick-card { border: 1px solid var(--b); border-radius: 10px; background: var(--card); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.pick-card.done { background: color-mix(in srgb, var(--c-ok) 8%, var(--card)); border-color: color-mix(in srgb, var(--c-ok) 40%, var(--card)); }
+.pick-card.flash { background: color-mix(in srgb, var(--c-ok) 14%, var(--card)); border-color: var(--c-ok); }
+.pick-card .l1 { display: flex; gap: 8px; align-items: center; }
+.pick-card .big { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pick-card .big .u { font-size: 13px; font-weight: 400; color: var(--mut); margin-left: 4px; }
+
+/* Kiện hàng */
+.case { border: 1px solid var(--b); border-radius: 10px; background: var(--card); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.case .l1 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.case .wt { font-variant-numeric: tabular-nums; }
+
+/* Công tắc trong thiết lập: dòng nhãn, mô tả, công tắc */
+.srow { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--bl); }
+.srow:first-of-type { border-top: 0; }
+.srow .tx { flex: 1; min-width: 0; }
+.srow .tx b { font-weight: 500; font-size: 14px; }
+.srow .tx .d { font-size: 12px; line-height: 16px; color: var(--mut); margin-top: 2px; }
+.srow .ctl { flex: none; display: flex; align-items: center; gap: 8px; }
+.srow.dis { opacity: 0.55; }
+.card.set { padding: 4px 16px 8px; }
+.card.set > .ct { margin: 12px 0 0; }
+
+/* Nối chứng từ (Liên kết) */
+.chain { display: flex; flex-direction: column; gap: 8px; }
+.chain .ln { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--b); border-radius: 8px; background: var(--card); font-size: 13px; flex-wrap: wrap; }
+.chain .ln .k { color: var(--mut); min-width: 7rem; }
+
+/* Thanh chân điện thoại */
+.gbar { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--b); padding: 10px 0 4px; display: flex; gap: 8px; margin-top: 12px; }
+.gbar .btn { flex: 1; justify-content: center; height: 44px; }
+.wrap-ph { display: flex; flex-direction: column; gap: 10px; max-width: 30rem; margin: 0 auto; }
+body.shot .wrap-ph { padding-bottom: 8px; }
+
+/* Danh sách: ô số nhỏ cho đếm */
+.cnt-pill { font-size: 12px; color: var(--mut); background: var(--bl); border-radius: 4px; padding: 0 5px; line-height: 18px; }
+@media (pointer: coarse) { .tbl th .gp { display: none; } }

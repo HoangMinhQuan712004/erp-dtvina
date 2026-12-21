@@ -1,6 +1,7 @@
 /** 采购报表 (client/pages/purchasing/reports): 报表首页、六张报表和采购日记账 S03a3。 */
 export const purchasingReports = {
   common: {
+    loadMore: '加载更多',
     supplier: '供应商',
     supplierNoun: '供应商',
     item: '物料',

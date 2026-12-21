@@ -139,8 +139,13 @@ export function inputOf(
     disableRoundedTotal: isOn(values.disableRoundedTotal),
     advances,
     writeOffAmount: amountOf(values.writeOffAmount),
-    paidAmount: isOn(values.isPaid) ? amountOf(values.paidAmount) : 0,
+    paidAmount: paidAtOnce(values) ? amountOf(values.paidAmount) : 0,
   };
+}
+
+/** Paying at once: a purchase's `isPaid`, a sale's `isPos` ("Thu tiền luôn"; a return takes no payment at the counter). */
+function paidAtOnce(values: Readonly<Record<string, string>>): boolean {
+  return isOn(values.isPaid) || (isOn(values.isPos) && !isOn(values.isReturn));
 }
 
 export interface Computed {
@@ -200,7 +205,7 @@ export function compute(
       roundingMethod: context.roundingMethod,
     });
     const isReturn = isOn(values.isReturn);
-    const paidNow = context.kind === 'purchase' && isOn(values.isPaid);
+    const paidNow = paidAtOnce(values);
     const noSchedule = isReturn || paidNow;
     const schedule = buildPaymentSchedule(
       {

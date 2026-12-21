@@ -1,5 +1,7 @@
+import { mergeLocale } from './merge.js';
+import { screensLocale } from './screens.js';
 /** 生产，第 0 批 (docs/design/san-xuat-fields/dot-0-nen.md): 开关、两个目录、设置、权限和单据名称。 */
-export const manufacturingZh = {
+const core = {
   features: {
     parts: {
       manufacturing:
@@ -106,6 +108,44 @@ export const manufacturingZh = {
       ACCOUNTING_MFG_WO_HAS_ENTRIES:
         '工单已发料或已入库，不能取消。请先取消这些单据。',
       ACCOUNTING_MFG_WO_PICK_NOTHING: '尚未选择任何行。',
+      ACCOUNTING_MFG_PAPER_WO_MISSING: '找不到此单据的生产工单。',
+      ACCOUNTING_MFG_PAPER_WO_STATE: '只能为未开始或进行中的工单发料或消耗材料。',
+      ACCOUNTING_MFG_PAPER_RETURN_STATE: '工单完成或关闭后才能退料。',
+      ACCOUNTING_MFG_PAPER_NO_ROWS: '单据没有任何行。',
+      ACCOUNTING_MFG_PAPER_QTY: '每一行的数量必须大于零。',
+      ACCOUNTING_MFG_PAPER_ITEM: '此行的物料不属于该工单的材料。',
+      ACCOUNTING_MFG_PAPER_WAREHOUSE: '每一行都需要仓库。',
+      ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS: '数量超过该工单此材料尚可发出或消耗的数量。',
+      ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS: '额外发料超过生产设置允许的额外材料比例。',
+      ACCOUNTING_MFG_PAPER_RETURN_EXCESS: '退料数量超过车间剩余数量。',
+      ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS: '入库成品超过工单数量（含允许的超产）。',
+      ACCOUNTING_MFG_PAPER_ENTRY_DUPLICATE: '已有的入库单已覆盖此工单的数量。',
+      ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE: '工单有工序尚未完成此数量。',
+      ACCOUNTING_MFG_PAPER_LOSS: '损耗必须小于已完成数量。',
+      ACCOUNTING_MFG_PAPER_CONSUMPTION_OFF: '仅在开启“材料消耗”设置时才能建立消耗单。',
+      ACCOUNTING_MFG_JOB_CARD_WO_MISSING: '找不到工序卡或其工单。',
+      ACCOUNTING_MFG_JOB_CARD_OPERATION: '此卡对应的工单工序行已不存在。',
+      ACCOUNTING_MFG_JOB_CARD_WO_CLOSED: '工单已关闭或停止，无法修改工序卡。',
+      ACCOUNTING_MFG_JOB_CARD_TIME: '开始时间必须早于结束时间。',
+      ACCOUNTING_MFG_JOB_CARD_OVERLAP: '同一人在此卡上的同一时段做了两件事。',
+      ACCOUNTING_MFG_JOB_CARD_PENDING: '待处理数量超过完成部分之后的剩余数量。',
+      ACCOUNTING_MFG_JOB_CARD_QTY: '此工序各卡数量之和超过工单数量。请降低数量，或在生产设置中设定超产允许量。',
+      ACCOUNTING_MFG_JOB_CARD_NO_TIME_LOGS: '工序卡至少需要一条时间记录。',
+      ACCOUNTING_MFG_JOB_CARD_PAUSED: '工序卡已暂停：请先继续并完成工作再审批。',
+      ACCOUNTING_MFG_JOB_CARD_NOT_ADDING_UP: '已完成数量、损耗与待处理数量之和必须等于需生产数量。',
+      ACCOUNTING_MFG_JOB_CARD_PREVIOUS_NOT_DONE: '后一道工序等待前一道：请先完成前一道工序。',
+      ACCOUNTING_MFG_JOB_CARD_MORE_THAN_PREVIOUS: '本工序的完成数量不能超过前一道工序。',
+      ACCOUNTING_MFG_JOB_CARD_LATER_OPERATIONS: '后面的工序已完成或损耗了更多数量。请先取消后续工序的卡。',
+      ACCOUNTING_MFG_JOB_CARD_OVERPRODUCTION: '完成数量不能超过工单要求的数量。',
+      ACCOUNTING_MFG_JOB_CARD_HAS_ENTRIES: '此卡已用于核算已入库成品的成本。请先取消该工单的成品入库单。',
+      ACCOUNTING_MFG_COSTING_PERIOD: '期间需要起止日期，截止日不得早于起始日。',
+      ACCOUNTING_MFG_COSTING_ENDING: '期末在制品的完工百分比须在 0 到 100 之间。',
+      ACCOUNTING_MFG_COSTING_OVERLAP: '已有已审批的成本核算涵盖此期间的某一天；成本会被重复计算。',
+      ACCOUNTING_MFG_COSTING_NO_LINES: '此期间没有工单发生成本或成品入库。',
+      ACCOUNTING_MFG_COSTING_NO_BASIS: '有成本需要分摊，但没有工序卡工时或成品数量作为分摊依据。',
+      ACCOUNTING_MFG_COSTING_ACCOUNT: '科目表缺少科目 154、632、（TT99）621 或（TT133，定期盘存）631。',
+      ACCOUNTING_MFG_COSTING_NOT_DRAFT: '只有草稿状态的成本核算才能重新运行。',
+      ACCOUNTING_MFG_COSTING_PERIOD_COSTED: '该单据所在期间已有已批准的成本核算：请先作废成本核算，再作废单据。',
     },
   },
   generalSettings: {
@@ -261,6 +301,7 @@ export const manufacturingZh = {
     permissions: {
       section: '生产',
       settings: '生产设置',
+      fixedOverheads: '固定制造费用',
       actions: { read: '查看', update: '修改' },
     },
     docs: {
@@ -507,3 +548,6 @@ export const manufacturingZh = {
     },
   },
 };
+
+/** The core words, with the screens of dots 3 to 6 (`./screens.ts`) merged in. */
+export const manufacturingZh = mergeLocale(core, screensLocale('zh'));

@@ -1,0 +1,517 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- raw knex rows, narrowed by numberOf() */
+
+import type { DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
+
+import { companyToday } from '../accounting/company-today.js';
+import { dateText } from '../accounting/records.js';
+import { COUNTED_STATUSES } from '../process/declaration.js';
+import { readStockContext } from '../stock/context.js';
+import { estimatedRate } from '../stock/entry.js';
+import type { StockEntryDraft, StockVoucher } from '../stock/ledger.js';
+import { parseSerials } from '../stock/serials.js';
+import { timeNow, timeText } from '../stock/voucher-common.js';
+import { CONSUMPTION_COLLECTION } from './consumption.js';
+import {
+  ORDER_OPEN,
+  fillUnit,
+  numberOf,
+  readOrder,
+  roundTo,
+  rowsOf,
+  stockQtyOf,
+  text,
+  transferredFor,
+  type Order,
+  type Row,
+} from './material-common.js';
+import { materialError } from './material-errors.js';
+import { readManufacturingSettings } from './settings.js';
+import { refreshSalesOrderLine } from './work-order-steps.js';
+
+/**
+ * The finished goods entry (Phiếu nhập thành phẩm; docs/design/san-xuat-fields/dot-5-nhap-thanh-pham.md, ERPNext stock entry "Manufacture",
+ * `S/services/manufacturing.py`): the material the workshop used goes out of the workshop's stock, the finished good comes in at what it
+ * cost, the order counts what it made. The one finished good line is the head's own fields: `fgCompletedQty` what was made, `processLossQty`
+ * what was lost in making it, `fgQty = fgCompletedQty - processLossQty` what reaches the warehouse (`add_finished_goods`, :148-150).
+ */
+
+export const ENTRY_COLLECTION = 'manufactureEntries';
+export const ENTRY_ITEMS_COLLECTION = 'manufactureEntryItems';
+export const ENTRY_COSTS_COLLECTION = 'manufactureEntryCosts';
+export const MANUFACTURE_ENTRY = 'manufactureEntry';
+
+const EPS = 1e-9;
+
+/** What an order has still to make: its quantity less what was made and lost. */
+export const remainingQty = (order: Order): number =>
+  roundTo(
+    numberOf(order.head.qty) -
+      numberOf(order.head.producedQty) -
+      numberOf(order.head.processLossQty),
+    9,
+  );
+
+const targetOf = (row: Row, order: Order): Row | undefined =>
+  order.items.find((item) => item.id === text(row.workOrderItemId)) ??
+  order.items.find((item) => item.itemId === text(row.itemId));
+
+/** The warehouse the material is taken from: the workshop, or the order's own source when the order skips the transfer. */
+const takeFrom = (item: Row | undefined, order: Order): string | null =>
+  order.head.skipTransfer
+    ? (text(item?.sourceWarehouseId) ?? text(order.head.sourceWarehouseId))
+    : text(order.head.wipWarehouseId);
+
+/**
+ * The material rows an entry for `fgQty` of the order carries by default (`add_raw_materials_based_on_work_order` :704, and
+ * `add_raw_materials_based_on_transfer` :931 for the setting "Theo số đã chuyển"): by the bill, each row's requirement scaled to the
+ * quantity made; by what was transferred, what is left in the workshop of each row, all of it when this entry finishes what was
+ * transferred (the last entry uses the rest) and its share otherwise. The rows are the starting point: a person lowers them to what was used.
+ */
+export async function defaultEntryRows(
+  tx: DatabaseConnection,
+  orderId: string,
+  fgQty: number,
+): Promise<Row[]> {
+  const order = await readOrder(tx, orderId);
+  const settings = await readManufacturingSettings(tx);
+  const qty = numberOf(order.head.qty);
+  const rows: Row[] = [];
+  const coveredFg = roundTo(
+    transferredFor(order).transferred -
+      numberOf(order.head.producedQty) -
+      numberOf(order.head.processLossQty),
+    9,
+  );
+  for (const item of order.items) {
+    if (item.includeItemInManufacturing === false) continue;
+    let take: number;
+    if (settings.backflushRawMaterialsBasedOn === 'transferred') {
+      const left = roundTo(
+        numberOf(item.transferredQty) -
+          numberOf(item.returnedQty) -
+          numberOf(item.consumedQty),
+        9,
+      );
+      if (left <= 0) continue;
+      take =
+        coveredFg > 0 && fgQty < coveredFg - EPS
+          ? roundTo((left * fgQty) / coveredFg, 9)
+          : left;
+    } else
+      take =
+        qty > 0
+          ? roundTo((numberOf(item.requiredStockQty) * fgQty) / qty, 9)
+          : 0;
+    if (take <= 0) continue;
+    rows.push({
+      itemId: item.itemId,
+      itemName: item.itemName,
+      qty: take,
+      uomId: item.stockUomId,
+      workOrderItemId: item.id,
+      sourceWarehouseId: takeFrom(item, order),
+    });
+  }
+  return rows;
+}
+
+/** The work order's operating cost this entry takes: its share by quantity, never more than is left of it (`add_additional_cost`, :1279). */
+async function operatingShare(
+  tx: DatabaseConnection,
+  order: Order,
+  entryId: string,
+  fgCompletedQty: number,
+): Promise<number> {
+  const total = numberOf(order.head.totalOperatingCost);
+  const qty = numberOf(order.head.qty);
+  if (total <= 0 || qty <= 0) return 0;
+  const taken = await tx.query
+    .selectFrom(ENTRY_COLLECTION)
+    .select(['operatingCost'])
+    .where('workOrderId', '=', String(order.head.id))
+    .where('status', 'in', [...COUNTED_STATUSES])
+    .where('id', '!=', entryId)
+    .execute<Row>();
+  const left =
+    total - taken.reduce((all, row) => all + numberOf(row.operatingCost), 0);
+  return roundTo(
+    Math.max(0, Math.min(left, (total * fgCompletedQty) / qty)),
+    9,
+  );
+}
+
+/** The value of consumption papers of the order the earlier entries did not take yet: it is part of the cost of what is made now. */
+async function consumptionToTake(
+  tx: DatabaseConnection,
+  order: Order,
+  entryId: string,
+): Promise<number> {
+  const papers = await tx.query
+    .selectFrom(CONSUMPTION_COLLECTION)
+    .select(['totalAmount'])
+    .where('workOrderId', '=', String(order.head.id))
+    .where('status', 'in', [...COUNTED_STATUSES])
+    .execute<Row>();
+  const taken = await tx.query
+    .selectFrom(ENTRY_COLLECTION)
+    .select(['consumptionValue'])
+    .where('workOrderId', '=', String(order.head.id))
+    .where('status', 'in', [...COUNTED_STATUSES])
+    .where('id', '!=', entryId)
+    .execute<Row>();
+  const made = papers.reduce((all, row) => all + numberOf(row.totalAmount), 0);
+  const used = taken.reduce(
+    (all, row) => all + numberOf(row.consumptionValue),
+    0,
+  );
+  return roundTo(Math.max(0, made - used), 9);
+}
+
+/**
+ * What an entry must satisfy before it moves stock: the order is open, the quantity is not above the order and its allowance
+ * (`status.py:268`), the order is not already covered by other entries (`check_duplicate_entry_for_work_order` :603), and an order with
+ * operations has them done for the quantity (`check_if_operations_completed` :554).
+ */
+export async function assertEntryPostable(
+  tx: DatabaseConnection,
+  head: Row,
+  rows: readonly Row[],
+  order: Order,
+): Promise<void> {
+  if (!ORDER_OPEN.includes(String(order.head.status)))
+    throw materialError(
+      'ACCOUNTING_MFG_PAPER_WO_STATE',
+      'Finished goods can be entered only for a work order that is not started or in progress.',
+      'workOrderId',
+    );
+  const made = numberOf(head.fgCompletedQty);
+  const loss = numberOf(head.processLossQty);
+  if (!(made > 0))
+    throw materialError(
+      'ACCOUNTING_MFG_PAPER_QTY',
+      'The quantity made must be above zero.',
+      'fgCompletedQty',
+    );
+  if (loss < 0 || loss >= made)
+    throw materialError(
+      'ACCOUNTING_MFG_PAPER_LOSS',
+      'The process loss is not below the quantity made.',
+      'processLossQty',
+    );
+  if (!text(head.toWarehouseId))
+    throw materialError(
+      'ACCOUNTING_MFG_PAPER_WAREHOUSE',
+      'The finished goods warehouse is needed.',
+      'toWarehouseId',
+    );
+  if (!rows.length)
+    throw materialError(
+      'ACCOUNTING_MFG_PAPER_NO_ROWS',
+      'The entry has no material rows.',
+      'items',
+    );
+  rows.forEach((row, index) => {
+    const field = `items.${index}`;
+    if (!(stockQtyOf(row) > 0))
+      throw materialError(
+        'ACCOUNTING_MFG_PAPER_QTY',
+        'The quantity of a row must be above zero.',
+        `${field}.qty`,
+      );
+    if (!targetOf(row, order))
+      throw materialError(
+        'ACCOUNTING_MFG_PAPER_ITEM',
+        'The item of this row is not a material of the work order.',
+        `${field}.itemId`,
+      );
+    if (!text(row.sourceWarehouseId))
+      throw materialError(
+        'ACCOUNTING_MFG_PAPER_WAREHOUSE',
+        'The warehouse of a row is needed.',
+        `${field}.sourceWarehouseId`,
+      );
+  });
+  const settings = await readManufacturingSettings(tx);
+  const qty = numberOf(order.head.qty);
+  const allowed = roundTo(
+    qty * (1 + settings.overproductionPercentageForWorkOrder / 100),
+    9,
+  );
+  const done =
+    numberOf(order.head.producedQty) + numberOf(order.head.processLossQty);
+  if (roundTo(done + made, 9) > allowed + EPS)
+    throw materialError(
+      'ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS',
+      `The quantity made (${roundTo(done + made, 9)}) is more than the work order's ${allowed}.`,
+      'fgCompletedQty',
+      { allowed, done },
+    );
+  const others = await tx.query
+    .selectFrom(ENTRY_COLLECTION)
+    .select(['fgCompletedQty'])
+    .where('workOrderId', '=', String(order.head.id))
+    .where('status', 'in', [...COUNTED_STATUSES])
+    .where('id', '!=', String(head.id))
+    .execute<Row>();
+  if (
+    others.length &&
+    others.reduce((all, row) => all + numberOf(row.fgCompletedQty), 0) + EPS >=
+      allowed
+  )
+    throw materialError(
+      'ACCOUNTING_MFG_PAPER_ENTRY_DUPLICATE',
+      'The entries already made cover this work order.',
+      'workOrderId',
+    );
+  if (order.head.withOperations)
+    for (const operation of order.operations) {
+      const reach =
+        numberOf(operation.completedQty) +
+        numberOf(operation.processLossQty) +
+        (settings.overproductionPercentageForWorkOrder / 100) *
+          numberOf(operation.completedQty);
+      if (roundTo(done + made, 9) > roundTo(reach, 9) + EPS)
+        throw materialError(
+          'ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE',
+          'An operation of the work order is not done for this quantity.',
+          'fgCompletedQty',
+          { operationId: text(operation.operationId), done: reach },
+        );
+    }
+}
+
+/**
+ * The rows the ledger takes for an entry: each material out of its warehouse, the finished good into the finished goods warehouse at what
+ * the material, the consumption papers and the costs come to, divided by the quantity that arrives. The material's value is the bin's
+ * rate now (the ledger values the issue by the method; the two agree unless the issue is back-dated, which the repost then settles).
+ */
+export async function entryVoucher(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<StockVoucher> {
+  const head = await tx.query
+    .selectFrom(ENTRY_COLLECTION)
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirst<Row>();
+  if (!head)
+    throw materialError(
+      'ACCOUNTING_MFG_PAPER_NO_ROWS',
+      'The entry does not exist.',
+      'id',
+    );
+  const rows = await rowsOf(tx, ENTRY_ITEMS_COLLECTION, id);
+  const costs = await rowsOf(tx, ENTRY_COSTS_COLLECTION, id);
+  const order = await readOrder(tx, text(head.workOrderId));
+  await assertEntryPostable(tx, head, rows, order);
+  const made = numberOf(head.fgCompletedQty);
+  const fgQty = roundTo(made - numberOf(head.processLossQty), 9);
+  const entries: StockEntryDraft[] = [];
+  let materialValue = 0;
+  for (const row of rows) {
+    const qty = stockQtyOf(row);
+    materialValue +=
+      qty *
+      (await estimatedRate(
+        tx,
+        String(row.itemId),
+        String(row.sourceWarehouseId),
+        numberOf(row.rate),
+      ));
+    entries.push({
+      itemCode: String(row.itemId),
+      warehouse: String(row.sourceWarehouseId),
+      actualQty: -qty,
+      voucherDetailNo: String(row.id),
+      batchNo: text(row.batchNo),
+      serialNos: parseSerials(row.serialNo),
+    });
+  }
+  const extra = costs.reduce((all, row) => all + numberOf(row.amount), 0);
+  const operating = await operatingShare(tx, order, id, made);
+  const consumption = (await readManufacturingSettings(tx)).materialConsumption
+    ? await consumptionToTake(tx, order, id)
+    : 0;
+  // What the entry takes is written to its head first: the ledger and the books after it read these figures.
+  const total = roundTo(materialValue + extra + operating + consumption, 9);
+  await tx.query
+    .updateTable(ENTRY_COLLECTION)
+    .set({
+      totalAdditionalCosts: roundTo(extra + operating, 9),
+      operatingCost: operating,
+      consumptionValue: consumption,
+      rate: fgQty > 0 ? roundTo(total / fgQty, 9) : 0,
+    })
+    .where('id', '=', id)
+    .execute();
+  entries.push({
+    itemCode: String(head.itemId),
+    warehouse: String(head.toWarehouseId),
+    actualQty: fgQty,
+    incomingRate: fgQty > 0 ? total / fgQty : 0,
+    voucherDetailNo: id,
+    batchNo: text(head.batchNo),
+  });
+  return {
+    voucherType: MANUFACTURE_ENTRY,
+    voucherId: id,
+    voucherNumber: text(head.number),
+    postingDate: dateText(head.postingDate) ?? companyToday(),
+    postingTime: text(head.postingTime)
+      ? timeText(head.postingTime)
+      : timeNow(),
+    entries,
+    allowZeroRate: total === 0,
+    serialLineTable: ENTRY_ITEMS_COLLECTION,
+  };
+}
+
+/**
+ * After the ledger took the rows (or gave them back): the order counts what was made and lost (`status.py:_update_qty_for_purpose`),
+ * its rows count what was consumed, the sales order's line is brought up to date, and the entry keeps the value the ledger gave each
+ * row and the rate the finished good came in at.
+ */
+export async function afterEntryStep(
+  tx: DatabaseConnection,
+  step: { readonly id: string; readonly cancelling: boolean },
+): Promise<void> {
+  const head = await tx.query
+    .selectFrom(ENTRY_COLLECTION)
+    .selectAll()
+    .where('id', '=', step.id)
+    .executeTakeFirst<Row>();
+  if (!head) return;
+  const rows = await rowsOf(tx, ENTRY_ITEMS_COLLECTION, step.id);
+  const order = await readOrder(tx, text(head.workOrderId));
+  const sign = step.cancelling ? -1 : 1;
+  const used = new Map<string, number>();
+  for (const row of rows) {
+    const target = targetOf(row, order);
+    if (!target) continue;
+    const id = String(target.id);
+    used.set(id, roundTo((used.get(id) ?? 0) + stockQtyOf(row), 9));
+  }
+  for (const [id, qty] of used) {
+    const item = order.items.find((row) => row.id === id)!;
+    await tx.query
+      .updateTable('workOrderItems')
+      .set({
+        consumedQty: Math.max(
+          0,
+          roundTo(numberOf(item.consumedQty) + sign * qty, 9),
+        ),
+      })
+      .where('id', '=', id)
+      .execute();
+  }
+  const fgQty = roundTo(
+    numberOf(head.fgCompletedQty) - numberOf(head.processLossQty),
+    9,
+  );
+  await tx.query
+    .updateTable('workOrders')
+    .set({
+      producedQty: Math.max(
+        0,
+        roundTo(numberOf(order.head.producedQty) + sign * fgQty, 9),
+      ),
+      processLossQty: Math.max(
+        0,
+        roundTo(
+          numberOf(order.head.processLossQty) +
+            sign * numberOf(head.processLossQty),
+          9,
+        ),
+      ),
+    })
+    .where('id', '=', String(order.head.id))
+    .execute();
+  await refreshSalesOrderLine(tx, text(order.head.salesOrderLineId));
+  if (step.cancelling) return;
+  const knex = await tx.client<Knex>();
+  const places = (await readStockContext(tx)).precision.money;
+  const ledger = await knex('stock_ledger_entries')
+    .where({
+      voucher_type: MANUFACTURE_ENTRY,
+      voucher_no: step.id,
+      is_cancelled: false,
+    })
+    .select('voucher_detail_no', 'actual_qty', 'stock_value_difference');
+  let outgoing = 0;
+  for (const row of rows) {
+    const left = ledger.find(
+      (entry) =>
+        entry.voucher_detail_no === row.id && numberOf(entry.actual_qty) < 0,
+    );
+    if (!left) continue;
+    const value = Math.abs(numberOf(left.stock_value_difference));
+    const qty = stockQtyOf(row);
+    outgoing += value;
+    await tx.query
+      .updateTable(ENTRY_ITEMS_COLLECTION)
+      .set({
+        rate: qty ? roundTo(value / qty, places + 3) : 0,
+        amount: roundTo(value, places),
+      })
+      .where('id', '=', String(row.id))
+      .execute();
+  }
+  const came = ledger.find(
+    (entry) =>
+      entry.voucher_detail_no === step.id && numberOf(entry.actual_qty) > 0,
+  );
+  const incoming = numberOf(came?.stock_value_difference);
+  await tx.query
+    .updateTable(ENTRY_COLLECTION)
+    .set({
+      totalOutgoingValue: roundTo(outgoing, places),
+      totalAmount: roundTo(incoming, places),
+      rate: fgQty > 0 ? roundTo(incoming / fgQty, places + 3) : 0,
+    })
+    .where('id', '=', step.id)
+    .execute();
+}
+
+/**
+ * What a save fills in on an entry: the finished good, bill and warehouses of the order, the quantity left to make when none is given,
+ * `fgQty`, the material rows when the person sent none, each row's unit, and the total of the extra costs.
+ */
+export async function fillEntry(
+  tx: DatabaseConnection,
+  head: Row,
+  rows: Row[] | undefined,
+  costs: readonly Row[],
+): Promise<Row[]> {
+  const order = await readOrder(tx, text(head.workOrderId));
+  head.itemId = order.head.itemId;
+  head.itemName = order.head.itemName;
+  head.bomId = order.head.bomId;
+  head.uomId = order.head.uomId;
+  head.fromWarehouseId ??= takeFrom(undefined, order);
+  head.toWarehouseId ??= text(order.head.fgWarehouseId);
+  if (!numberOf(head.fgCompletedQty)) head.fgCompletedQty = remainingQty(order);
+  head.processLossQty = numberOf(head.processLossQty);
+  head.fgQty = roundTo(
+    numberOf(head.fgCompletedQty) - numberOf(head.processLossQty),
+    9,
+  );
+  const made = rows?.length
+    ? rows
+    : await defaultEntryRows(
+        tx,
+        String(order.head.id),
+        numberOf(head.fgCompletedQty),
+      );
+  for (const [index, row] of made.entries()) {
+    const target = targetOf(row, order);
+    row.sourceWarehouseId ??= takeFrom(target, order);
+    row.workOrderItemId ??= text(target?.id);
+    await fillUnit(tx, row, `items.${index}`);
+  }
+  head.totalAdditionalCosts = roundTo(
+    costs.reduce((all, row) => all + numberOf(row.amount), 0),
+    9,
+  );
+  return made;
+}

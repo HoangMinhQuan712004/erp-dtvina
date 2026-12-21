@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>K58: Đóng gói</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <link rel="stylesheet" href="k58.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+    <script src="k58.js"></script>
+  </head>
+  <body>
+    <script>
+      // K58 phần 3: phiếu đóng gói trên phiếu giao nháp (kho-fields/k58-giu-soan-dong-goi.md mục 4). Dữ liệu giả, hôm nay 21/12/2026.
+      const { KH, DON, WH1, WH2, tbl, row, td, inp, btn, more, shell58, listBg, I, chip, qty, drawer, fact, pg, pr, bar, draftBar, dialog, field } = K58;
+      const PGH = 'PGH-2026-00152';
+      const f1 = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+
+      // Dòng phiếu giao: [tên, số lượng, ĐVT, đã đóng, cân một đơn vị (kg)]
+      const DL = [
+        ['Dây điện đôi 2x2,5 mm²', 20, 'cuộn', 20, 1.8],
+        ['Đèn LED panel 600x600', 60, 'cái', 36, 1.2],
+        ['Keo silicon trung tính', 10, 'thùng', 10, 2.4],
+        ['Quạt trần 5 cánh 56 inch', 6, 'cái', 0, 4.5],
+      ];
+      const dnHead = (chips, acts) => ({ tile: 'a', icon: 'truck', kind: 'Phiếu giao hàng', code: PGH, chips, acts });
+
+      // ---------- Phiếu giao nháp: tab Đóng gói ----------
+      function deliveryDrawer(s) {
+        const off = s === 'tat';
+        const block = s === 'chan-giao';
+        const head = dnHead(chip('draft', 'Nháp'), `${more}${off ? '' : btn('out', 'package-check', 'Tạo phiếu đóng gói')}${btn('pri', 'send', 'Xác nhận', 'Ctrl Enter')}`);
+        const facts = fact('Khách hàng', KH) + fact('Đơn bán', DON) + fact('Kho xuất', WH1);
+        const rows = DL.map((r, i) => {
+          const full = r[3] >= r[1], none = r[3] === 0, bad = block && !full && !none;
+          const cells = [td(`<b class="b5">${r[0]}</b>${bad ? `<span class="sub red">Đã đóng ${qty(r[3])}, phải đóng đủ ${qty(r[1])} mới xác nhận.</span>` : ''}`, 'nm'), td(qty(r[1]), 'num'), td(r[2], 'uom')];
+          if (!off) cells.push(td(none ? '<span class="mut">Chưa đóng</span>' : qty(r[3]), 'num'), td(full ? '<span class="mut">Đủ</span>' : qty(r[1] - r[3]), 'num'));
+          return row(i + 1, cells, bad ? 'err' : '');
+        });
+        const heads = off ? [['Mặt hàng', 'nm'], ['Số lượng', 'num'], ['ĐVT', 'uom']] : [['Mặt hàng', 'nm'], ['Số lượng', 'num'], ['ĐVT', 'uom'], ['Đã đóng', 'num'], ['Còn lại', 'num']];
+        const cards = DL.map((r, i) => `<div class="pcard ${block && r[3] > 0 && r[3] < r[1] ? '' : ''}"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r[0]}</b></div><div class="l2"><span class="mut">Số lượng</span><b>${qty(r[1])} ${r[2]}</b></div>
+          ${off ? '' : `<div class="l2"><span class="mut">Đã đóng</span><span>${r[3] ? `${qty(r[3])} trên ${qty(r[1])} ${r[2]}${r[3] < r[1] ? `, còn ${qty(r[1] - r[3])}` : ''}` : 'Chưa đóng'}</span></div>`}
+          ${block && r[3] > 0 && r[3] < r[1] ? `<div class="t12 red">Phải đóng đủ ${qty(r[1])} mới xác nhận.</div>` : ''}</div>`).join('');
+        const cases = off ? '' : `<div class="shead">Phiếu đóng gói <span class="n">2</span></div><div class="chain">
+          <div class="case"><div class="l1"><a class="link b6">DG-2026-00013</a>${chip('ok', 'Đã xác nhận')}<span class="mut">Kiện 1 đến 2</span><span style="flex:1"></span><span class="wt">Cân tịnh <b>41,5</b> kg</span></div><div class="mut t13">Dây điện 20 cuộn, Đèn LED panel 20 cái, Keo silicon 10 thùng</div></div>
+          <div class="case"><div class="l1"><a class="link b6">DG-2026-00014</a>${chip('ok', 'Đã xác nhận')}<span class="mut">Kiện 3</span><span style="flex:1"></span><span class="wt">Cân tịnh <b>19,2</b> kg</span></div><div class="mut t13">Đèn LED panel 16 cái</div></div></div>`;
+        const top = off ? '' : block
+          ? `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa xác nhận được: 1 dòng đóng chưa đủ.</span> Dòng đã đóng một phần phải đóng đủ. Dòng chưa đóng chút nào thì không sao. Lập thêm phiếu đóng gói cho 24 cái Đèn LED panel còn lại.</div></div>`
+          : `<div class="sumbar"><div class="cell"><span class="k">Đã đóng đủ</span><b>2 trên 4 dòng</b></div><div class="cell"><span class="k">Đóng một phần</span><b>Đèn LED panel 36 trên 60 cái, còn 24</b></div><div class="cell"><span class="k">Chưa đóng</span><b>Quạt trần 6 cái</b></div></div>`;
+        const left = `${top}<div class="shead" style="margin-top:0">Hàng giao <span class="n">4</span></div>${tbl({ heads, rows })}<div class="phone pcards">${cards}</div>${cases}`;
+        const props = pg('Giao hàng', pr('Kho xuất', WH1) + pr('Giao lúc', '22/12/2026 08:30')) + (off ? '' : pg('Đóng gói', pr('Số kiện', '3') + pr('Cân tịnh', '60,7 kg'))) + pg('Người', pr('Người lập', 'Đặng Văn Hùng'));
+        const tl = off ? [['h', 'Hàng giao', 4], ['lk', 'Liên kết', 1], ['f', 'Tệp đính kèm', 0], ['log', 'Nhật ký', 1]] : [['h', 'Hàng giao', 4], ['dg', 'Đóng gói', 2], ['lk', 'Liên kết', 3], ['f', 'Tệp đính kèm', 0], ['log', 'Nhật ký', 4]];
+        return drawer({ head, facts, tabsList: tl, tabOn: off ? 'h' : 'h', left, props, bar: bar('4 dòng hàng', `${btn('gh', '', 'Bỏ thay đổi', 'Esc')}${btn('sec', '', 'Lưu nháp', 'Ctrl S')}`) });
+      }
+
+      // ---------- Một phiếu đóng gói ----------
+      function packDrawer(s) {
+        const done = s === 'xong';
+        const err = s === 'loi';
+        const dup = s === 'trung-kien';
+        const rowsD = done
+          ? [['Dây điện đôi 2x2,5 mm²', '', 20, 20, 'cuộn', 1.8], ['Đèn LED panel 600x600', '', 20, 0, 'cái', 1.2], ['Keo silicon trung tính', 'Lô K2611-03', 10, 0, 'thùng', 2.4]]
+          : [['Đèn LED panel 600x600', '', err ? 30 : 24, 24, 'cái', 1.2], ['Quạt trần 5 cánh 56 inch', '', 6, 6, 'cái', 4.5]];
+        if (done) { rowsD[0][3] = 0; }
+        const stillLeft = (r, i) => done ? '' : qty(r[3]);
+        const rowsH = rowsD.map((r, i) => {
+          const over = err && i === 0, unitBad = err && i === 1;
+          return row(i + 1, [td(`<b class="b5">${r[0]}</b>${r[1] ? `<div class="chips"><span class="gchip">${r[1]}</span></div>` : ''}${over ? '<span class="sub red">Tổng đóng 30 lớn hơn 24 còn lại của dòng này.</span>' : ''}`, 'nm'),
+            td(done ? qty(r[2]) : inp(qty(r[2]), { err: over }), 'num'), td(r[4], 'uom'), ...(done ? [] : [td(qty(r[3]), 'num')]),
+            td(done ? f1(r[5]) : inp(f1(r[5])), 'num'), td(unitBad ? `<div class="in err sel"><span class="v">g</span></div><span class="sub red">Khác kg của dòng trên</span>` : 'kg', 'uom'), td(f1(r[2] * r[5]), 'num')], over || unitBad ? 'err' : '');
+        });
+        const heads = [['Mặt hàng', 'nm'], ['Số lượng đóng', 'num'], ['ĐVT', 'uom'], ...(done ? [] : [['Còn lại để đóng', 'num']]), ['Cân một đơn vị', 'num'], ['ĐVT cân', 'uom'], ['Cân dòng', 'num']];
+        const net = rowsD.reduce((a, r) => a + r[2] * r[5], 0);
+        const cards = rowsD.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r[0]}</b></div>${r[1] ? `<div><span class="gchip">${r[1]}</span></div>` : ''}
+          <div class="l2" style="align-items:center"><span class="mut">Số lượng đóng</span><div style="display:flex;gap:6px;align-items:center">${done ? `<b>${qty(r[2])}</b>` : `<div class="in r ${err && i === 0 ? 'err' : ''}" style="width:96px;height:44px">${qty(r[2])}</div>`}<span class="mut">${r[4]}</span></div></div>
+          <div class="l2"><span class="mut">Cân một đơn vị</span><span>${f1(r[5])} kg</span></div><div class="l2"><span class="mut">Cân dòng</span><b>${f1(r[2] * r[5])} kg</b></div>${err && i === 0 ? '<div class="t12 red">Tổng đóng 30 lớn hơn 24 còn lại.</div>' : ''}</div>`).join('');
+        const code = done ? 'DG-2026-00013' : 'DG-2026-00015';
+        const chips = done ? chip('ok', 'Đã xác nhận') : chip('draft', 'Nháp');
+        const head = { tile: 'a', icon: 'package-check', kind: 'Phiếu đóng gói', code, chips,
+          acts: done ? `${more}${btn('out', 'rotate-ccw', 'Huỷ')}` : `${more}${btn('pri', 'send', 'Xác nhận', 'Ctrl Enter')}` };
+        const facts = fact('Phiếu giao', PGH) + fact('Khách hàng', KH) + fact('Kiện', done ? 'Số 1 đến 2' : dup ? 'Số 2 đến 3' : 'Số 4');
+        const band = done ? '' : `${field('Từ kiện số', inp('4'.replace('4', dup ? '2' : '4')), { req: true, hint: 'Máy gợi ý kiện kế tiếp' })}${field('Đến kiện số', inp(dup ? '3' : '4'), { hint: 'Để trống thì bằng kiện đầu' })}`;
+        const alert = dup ? `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Kiện 2 và 3 đã dùng ở DG-2026-00013 và DG-2026-00014.</span> Thử từ kiện số 4. <a class="link">Dùng kiện số 4</a></div></div>`
+          : err ? `<div class="note err" style="margin-bottom:12px">${I('circle-alert')}<div class="nb"><span class="nt">Chưa xác nhận được: 2 dòng lỗi.</span> Số đóng không vượt phần còn lại của phiếu giao. Cân tịnh cộng được khi mọi dòng cùng ĐVT cân.</div></div>`
+          : done ? `<div class="note warn" style="margin-bottom:12px">${I('lock')}<div class="nb"><span class="nt">Phiếu giao ${PGH} còn nháp nên phiếu này huỷ được.</span> Phiếu giao đã xác nhận thì phiếu đóng gói không huỷ riêng được: huỷ phiếu giao sẽ huỷ cả phiếu này.</div></div>`
+          : `<div class="sumbar"><div class="cell"><span class="k">Đóng vào kiện</span><b>Số 4</b></div><div class="cell"><span class="k">Còn lại của phiếu giao</span><b>Đèn LED panel 24 cái, Quạt trần 6 cái</b></div></div>`;
+        const left = `${alert}<div class="shead" style="margin-top:0">Hàng trong kiện <span class="n">${rowsD.length}</span></div>${tbl({ heads, rows: rowsH, add: done ? '' : `<button class="btn">${I('plus', 's14')}Thêm dòng từ phiếu giao</button><span class="t12 mut">Máy đã lập sẵn mọi dòng còn lại; xoá dòng không đóng đợt này</span>` })}<div class="phone pcards">${cards}</div>`;
+        const props = pg('Cân', pr('Cân tịnh', `<b>${f1(net)} kg</b>`, 'big') + (done ? pr('Cân cả bì', '43,0 kg') : pr('Cân cả bì', '<div class="in r" style="width:96px">58,0</div>')) + `<div class="pnote">Bỏ trống cân cả bì thì máy lấy bằng cân tịnh. Mọi dòng phải cùng ĐVT cân.</div>`) +
+          pg('Chứng từ', pr('Phiếu giao', `<a class="link">${PGH}</a>`) + pr('Đơn bán', `<a class="link">${DON}</a>`)) + pg('Người', pr('Người lập', 'Nguyễn Văn Bình'));
+        return drawer({ head, facts, band, tabsList: [['h', 'Hàng trong kiện', rowsD.length], ['lk', 'Liên kết', 2], ['f', 'Tệp đính kèm', 0], ['log', 'Nhật ký', 1]], tabOn: 'h', left, props, bar: done ? '' : draftBar(`${rowsD.length} dòng, kiện ${dup ? '2 đến 3' : '4'}`) });
+      }
+
+      const dnBg = (inner) => shell58({ active: '', crumb: ['Bán hàng', 'Phiếu giao hàng'], body: listBg('Phiếu giao hàng', 'truck', 'a'), overlay: inner });
+      const pkBg = (inner) => shell58({ active: 'dong-goi', crumb: ['Kho', 'Đóng gói'], body: listBg('Đóng gói', 'package-check', 'a'), overlay: inner });
+      const SEG = { pgh: () => dnBg(deliveryDrawer('pgh')), 'chan-giao': () => dnBg(deliveryDrawer('chan-giao')), tat: () => dnBg(deliveryDrawer('tat')),
+        nhap: () => pkBg(packDrawer('nhap')), loi: () => pkBg(packDrawer('loi')), 'trung-kien': () => pkBg(packDrawer('trung-kien')), xong: () => pkBg(packDrawer('xong')) };
+      K.page({
+        states: [['pgh', 'Phiếu giao nháp: tab Đóng gói'], ['nhap', 'Phiếu đóng gói nháp'], ['loi', 'Lỗi: vượt, khác ĐVT cân'], ['trung-kien', 'Lỗi: kiện đã dùng'], ['xong', 'Đã xác nhận'],
+          ['chan-giao', 'Phiếu giao bị chặn'], ['tat', 'Công tắc tắt']],
+        render: (s) => SEG[s](),
+      });
+    </script>
+  </body>
+</html>

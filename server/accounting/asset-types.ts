@@ -444,6 +444,9 @@ export function createAssetType(
         type: 'string',
         maxLength: 64,
       }),
+      // K57d: the goods receipt, and its line, that took the item in.
+      purchaseReceipt: am('purchaseReceipt', { type: 'string', maxLength: 64, filterable: true }),
+      purchaseReceiptItem: am('purchaseReceiptItem', { type: 'string', maxLength: 64 }),
       splitFrom: am('splitFrom', { type: 'string', maxLength: 64 }),
       assetQuantity: am('assetQuantity', { type: 'integer', min: 1 }),
       policyNumber: am('policyNumber', { type: 'string', maxLength: 140 }),

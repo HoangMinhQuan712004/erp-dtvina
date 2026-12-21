@@ -5,6 +5,9 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { MANUFACTURING_ITEMS } from '../manufacturing/access.js';
+import { registerJobCards } from '../manufacturing/job-card-register.js';
+import { registerMaterialPapers } from '../manufacturing/material-register.js';
+import { registerProductionCosting } from '../manufacturing/costing-register.js';
 import { bomRules } from '../manufacturing/bom.js';
 import { workOrderRules } from '../manufacturing/work-order.js';
 import { routingRules } from '../manufacturing/routing.js';
@@ -47,6 +50,10 @@ export default class ManufacturingProvider extends ServiceProvider<Application> 
       documents.useRules(BOM, bomRules()),
       documents.useRules(ROUTING, routingRules()),
       documents.useRules(WORK_ORDER, workOrderRules()),
+      // Dots 3 to 6: the papers, the job card and the period costing, after the work order they stand under.
+      ...registerMaterialPapers(container),
+      ...registerJobCards(container),
+      ...registerProductionCosting(container),
     );
     if (!container.has(authorizationToken)) return;
     const authz = container.resolve(authorizationToken);

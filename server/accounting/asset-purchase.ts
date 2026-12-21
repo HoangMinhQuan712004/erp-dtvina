@@ -1,3 +1,8 @@
+import {
+  receiptCardsOfLine,
+  receiptLineAssetAccount,
+  spreadReceiptCardCost,
+} from '../assets/receipt-assets.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { dimensionFieldnames } from './dimension-schema.js';
@@ -109,6 +114,45 @@ export async function applyPurchaseAssetRow(input: {
 
 // ---------------------------------------------------------------------------------------------------------------- the cards
 
+/**
+ * K57d: what an invoice that follows the receipt of a fixed asset adds to (or, cancelled, takes from) the cost the receipt entered: the part of
+ * `stockSpread` on the card's account, spread over the cards of the receipt line.
+ */
+async function followReceiptPrice(
+  tx: DatabaseConnection,
+  invoiceId: string,
+  sign: 1 | -1,
+): Promise<void> {
+  const rows = await tx.query
+    .selectFrom('purchaseInvoiceItems')
+    .selectAll()
+    .where('documentId', '=', invoiceId)
+    .where('isFixedAsset', '=', true)
+    .execute<Row>();
+  for (const row of rows) {
+    const lineId = text(row.purchaseReceiptItem);
+    if (!lineId) continue;
+    const line = await tx.query
+      .selectFrom('purchaseReceiptItems')
+      .selectAll()
+      .where('id', '=', lineId)
+      .executeTakeFirst<Row>();
+    const account = line ? await receiptLineAssetAccount(tx, line) : null;
+    if (!account) continue;
+    let parts: { account: string; amount: number }[] = [];
+    try {
+      const parsed: unknown = JSON.parse(typeof row.stockSpread === 'string' ? row.stockSpread : '[]');
+      parts = Array.isArray(parsed) ? (parsed as typeof parts) : [];
+    } catch {
+      parts = [];
+    }
+    const diff = parts
+      .filter((part) => part.account === account)
+      .reduce((sum, part) => sum + numberOf(part.amount), 0);
+    await spreadReceiptCardCost(tx, lineId, diff, sign);
+  }
+}
+
 export interface AssetPurchaseDeps {
   readonly database: () => DatabaseConnection;
   readonly documents: () => DocumentService;
@@ -211,7 +255,9 @@ export async function planAssets(
         : 0,
       precision,
     );
-    for (let unit = made.length; unit < wanted; unit += 1) {
+    // K57d: the cards the goods receipt of this row made are cards of this row too (ERPNext reads `purchase_receipt_item` of the card).
+    const done = made.length + (await receiptCardsOfLine(conn, text(row.purchaseReceiptItem)));
+    for (let unit = done; unit < wanted; unit += 1) {
       const values: Record<string, unknown> = {
         assetName: text(row.itemName) ?? name,
         itemCode: text(row.itemCode),
@@ -291,6 +337,7 @@ export function assetPurchaseHooks(deps: AssetPurchaseDeps): InvoicePostingHooks
       if (spec.kind !== 'purchase' || flag(invoice.isReturn)) return;
       const invoiceId = String(invoice.id);
       if (!(await assetRowsOf(tx, invoiceId)).length) return;
+      await followReceiptPrice(tx, invoiceId, 1);
       await planAssets(tx, invoiceId);
       const actor = step?.actorId ?? text(invoice.updatedById);
       if (!actor) return;
@@ -301,6 +348,7 @@ export function assetPurchaseHooks(deps: AssetPurchaseDeps): InvoicePostingHooks
     async afterCancel(tx, invoice, spec) {
       if (spec.kind !== 'purchase') return;
       const invoiceId = String(invoice.id);
+      await followReceiptPrice(tx, invoiceId, -1);
       const cards = await tx.query
         .selectFrom('assets')
         .select(['id', 'status', 'itemCode', 'number'])

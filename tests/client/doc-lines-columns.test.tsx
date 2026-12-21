@@ -100,6 +100,24 @@ describe('arranging the columns', () => {
     });
   });
 
+  it('pins a default-pinned column until the person arranges the table, and stores an unpinning', () => {
+    const pinnedFirst: readonly DocLineColumn[] = [
+      { ...COLUMNS[0]!, defaultPinned: true },
+      ...COLUMNS.slice(1),
+    ];
+    const view = arrangeLineColumns(pinnedFirst, null);
+    expect([...view.resolved.pinned]).toEqual(['item']);
+    expect(lineSettingsOf(pinnedFirst, view.resolved)).toBeNull();
+    const unpinned = lineSettingsOf(pinnedFirst, {
+      ...view.resolved,
+      pinned: new Set(),
+    });
+    expect(unpinned).toEqual({ pinned: [] });
+    expect([
+      ...arrangeLineColumns(pinnedFirst, unpinned).resolved.pinned,
+    ]).toEqual([]);
+  });
+
   it('makes a valid table id from the column keys, or takes the one given', () => {
     expect(lineTableId(COLUMNS)).toBe('lines.item-qty-rate-amount');
     expect(lineTableId(COLUMNS, 'invoice/items')).toBe('invoice_items');

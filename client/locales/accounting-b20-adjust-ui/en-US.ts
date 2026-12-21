@@ -49,6 +49,36 @@ export const assetCapitalizationScreen = {
   valueFailed: "This card's value could not be read.",
 };
 
+/** The stock material table on a repair and a capitalization (K57d). */
+export const assetStockLines = {
+  repairTitle: 'Material used (taken from stock)',
+  capitalizationTitle: 'Material taken from stock',
+  item: 'Item',
+  warehouse: 'Warehouse',
+  qty: 'Quantity',
+  uom: 'Unit',
+  rate: 'Stock issue rate',
+  amount: 'Value',
+  total: 'Total',
+  add: 'Add material',
+  row: 'Material {{index}}',
+  pickItem: 'Choose an item',
+  rateHint: 'Estimated at the standard rate; the real rate is worked out by the stock ledger when the voucher is approved.',
+  stockTotal: 'Material value',
+  invoiceTotal: 'Invoice cost',
+  repairTotal: 'Total repair cost',
+  account: 'Expense account',
+  costCenter: 'Cost centre',
+  batch: 'Batch',
+  serial: 'Serial numbers',
+  group: 'Accounting and tracing',
+  times: '×',
+  receiptCards: '{{count}} draft card(s) made:',
+  assetChip: 'Fixed asset',
+  notStocked: 'not taken into stock',
+  assetGroup: 'Asset',
+};
+
 /** The "Actions" menu of the card and the notice of a draft composite asset. */
 export const assetAdjustActions = {
   adjust: 'Revalue',

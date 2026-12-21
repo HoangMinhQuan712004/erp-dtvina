@@ -1,5 +1,7 @@
+import { mergeLocale } from './merge.js';
+import { screensLocale } from './screens.js';
 /** Manufacturing, dot 0 (docs/design/san-xuat-fields/dot-0-nen.md): the switch, two catalogs, the settings, permissions and document names. */
-export const manufacturingEn = {
+const core = {
   features: {
     parts: {
       manufacturing:
@@ -139,6 +141,44 @@ export const manufacturingEn = {
       ACCOUNTING_MFG_WO_HAS_ENTRIES:
         'The order has issued materials or received goods, so it cannot be cancelled. Cancel those papers first.',
       ACCOUNTING_MFG_WO_PICK_NOTHING: 'No line is chosen.',
+      ACCOUNTING_MFG_PAPER_WO_MISSING: 'The work order of this paper does not exist.',
+      ACCOUNTING_MFG_PAPER_WO_STATE: 'Material is issued or consumed only for a work order that is not started or in progress.',
+      ACCOUNTING_MFG_PAPER_RETURN_STATE: 'Material is returned only after the work order is completed or closed.',
+      ACCOUNTING_MFG_PAPER_NO_ROWS: 'The paper has no rows.',
+      ACCOUNTING_MFG_PAPER_QTY: 'The quantity of each row must be above zero.',
+      ACCOUNTING_MFG_PAPER_ITEM: 'The item of this row is not a material of the work order.',
+      ACCOUNTING_MFG_PAPER_WAREHOUSE: 'Each row needs a warehouse.',
+      ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS: 'The quantity is more than is left to issue or consume of this material for the order.',
+      ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS: 'The extra issue is more than the extra-material percentage in Manufacturing settings allows.',
+      ACCOUNTING_MFG_PAPER_RETURN_EXCESS: 'The quantity returned is more than is left in the workshop.',
+      ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS: 'The finished goods entered are more than the work order asks for, with its allowance.',
+      ACCOUNTING_MFG_PAPER_ENTRY_DUPLICATE: 'The entries already made cover the quantity of this work order.',
+      ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE: 'An operation of the work order is not done for this quantity.',
+      ACCOUNTING_MFG_PAPER_LOSS: 'The loss must be below the quantity made.',
+      ACCOUNTING_MFG_PAPER_CONSUMPTION_OFF: 'Consumption papers are made only while "Material consumption" is on.',
+      ACCOUNTING_MFG_JOB_CARD_WO_MISSING: 'The job card or its work order does not exist.',
+      ACCOUNTING_MFG_JOB_CARD_OPERATION: 'The operation row of the work order this card is for no longer exists.',
+      ACCOUNTING_MFG_JOB_CARD_WO_CLOSED: 'The work order is closed or stopped, so its job cards cannot be changed.',
+      ACCOUNTING_MFG_JOB_CARD_TIME: 'The start must be before the end.',
+      ACCOUNTING_MFG_JOB_CARD_OVERLAP: 'A person works twice at the same time on this card.',
+      ACCOUNTING_MFG_JOB_CARD_PENDING: 'The pending quantity is more than what is left after what was made.',
+      ACCOUNTING_MFG_JOB_CARD_QTY: 'The cards of this operation add up to more than the work order asks for. Lower the quantity, or set the over-production allowance in Manufacturing settings.',
+      ACCOUNTING_MFG_JOB_CARD_NO_TIME_LOGS: 'The card needs at least one time log.',
+      ACCOUNTING_MFG_JOB_CARD_PAUSED: 'The card is paused: resume it and finish the work before approving.',
+      ACCOUNTING_MFG_JOB_CARD_NOT_ADDING_UP: 'The completed quantity, the loss and the pending quantity must add up to the quantity to make.',
+      ACCOUNTING_MFG_JOB_CARD_PREVIOUS_NOT_DONE: 'An operation waits for the one before it: complete that one first.',
+      ACCOUNTING_MFG_JOB_CARD_MORE_THAN_PREVIOUS: 'The completed quantity of this operation cannot be more than the operation before it.',
+      ACCOUNTING_MFG_JOB_CARD_LATER_OPERATIONS: 'A later operation already made or lost more than this. Cancel the cards of the later operation first.',
+      ACCOUNTING_MFG_JOB_CARD_OVERPRODUCTION: 'The completed quantity cannot be more than the quantity the work order asks for.',
+      ACCOUNTING_MFG_JOB_CARD_HAS_ENTRIES: 'This card values finished goods already entered. Cancel the finished goods entries of the work order first.',
+      ACCOUNTING_MFG_COSTING_PERIOD: 'The period needs a first and a last day, the last not before the first.',
+      ACCOUNTING_MFG_COSTING_ENDING: 'The percentage finished of the work in progress is from 0 to 100.',
+      ACCOUNTING_MFG_COSTING_OVERLAP: 'An approved costing already covers a day of this period; the cost would be taken twice.',
+      ACCOUNTING_MFG_COSTING_NO_LINES: 'No work order had cost or finished goods in this period.',
+      ACCOUNTING_MFG_COSTING_NO_BASIS: 'There is cost to share, and neither job-card hours nor finished goods to share it by.',
+      ACCOUNTING_MFG_COSTING_ACCOUNT: 'The chart of accounts has no account 154, 632, (TT99) 621 or (TT133, periodic stock count) 631.',
+      ACCOUNTING_MFG_COSTING_NOT_DRAFT: 'Only a draft costing is run again.',
+      ACCOUNTING_MFG_COSTING_PERIOD_COSTED: 'This paper is in a period an approved costing covers: cancel the costing first, then the paper.',
     },
   },
   generalSettings: {
@@ -298,6 +338,7 @@ export const manufacturingEn = {
     permissions: {
       section: 'Manufacturing',
       settings: 'Manufacturing settings',
+      fixedOverheads: 'Fixed overhead',
       actions: { read: 'View', update: 'Edit' },
     },
     docs: {
@@ -558,3 +599,6 @@ export const manufacturingEn = {
     },
   },
 };
+
+/** The core words, with the screens of dots 3 to 6 (`./screens.ts`) merged in. */
+export const manufacturingEn = mergeLocale(core, screensLocale('en'));

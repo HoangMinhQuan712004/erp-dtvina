@@ -1,0 +1,361 @@
+import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { PackageCheck, PackageMinus, Undo2 } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+import { useParams } from 'react-router';
+
+import {
+  useSubmitStep,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
+import type { DocumentTypeDescription } from '#components/document-list';
+import { DRAWER_WIDTH } from '#components/drawer-widths';
+import type { RecordPageContextValue } from '#components/record-page/context';
+import {
+  recordPath,
+  withoutRecordTab,
+  type RecordPageBundle,
+} from '#components/record-page/model';
+import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { Skeleton } from '#components/ui/skeleton';
+import { announceDataChange } from '#hooks/use-data-changes';
+import { useListData } from '#hooks/use-list-data';
+import { useIsMobile } from '#hooks/use-mobile';
+import { usePageSearch } from '#hooks/use-page-search';
+import { settleSubmission } from '#hooks/use-submissions';
+import { useVisibleDescription } from '#lib/visible-type';
+
+import {
+  focusFirstInvalid,
+  invalidForm,
+  useFormProblems,
+} from '../../catalogs/errors.js';
+import {
+  changesOf,
+  draftOf,
+  formFields,
+  textOf,
+  type CatalogDraft,
+} from '../../catalogs/form-model.js';
+import { editedCells } from '../../purchasing/model.js';
+import { WORK_ORDER_KEY } from '../work-order/model.js';
+import { PaperChip } from './status.js';
+import { PaperFields } from './fields.js';
+import {
+  ENTRY_KEY,
+  kindOfRecord,
+  PAPER_PATH,
+  TRANSFER_KEY,
+  type PaperType,
+} from './model.js';
+
+const EDITABLE = new Set(['draft', 'returned', 'review']);
+
+interface Edits {
+  readonly stamp: string;
+  readonly base: CatalogDraft;
+  readonly draft: CatalogDraft;
+}
+
+function BundleReport({
+  bundle,
+  onBundle,
+}: {
+  readonly bundle: RecordPageBundle;
+  readonly onBundle: (bundle: RecordPageBundle) => void;
+}): null {
+  useEffect(() => onBundle(bundle), [bundle, onBundle]);
+  return null;
+}
+
+function PaperTab({
+  type,
+  page,
+  gate,
+  description,
+  edits,
+  onEdit,
+}: {
+  readonly type: PaperType;
+  readonly page: RecordPageContextValue;
+  readonly gate: SubmitGate;
+  readonly description: DocumentTypeDescription | undefined;
+  readonly edits: Edits | undefined;
+  readonly onEdit: (edits: Edits | undefined) => void;
+}): ReactElement {
+  const phone = useIsMobile();
+  const step = useSubmitStep({
+    type,
+    recordId: textOf(page.bundle.record.id),
+    gate,
+    onChanged: page.reload,
+  });
+  const rootRef = useRef<HTMLDivElement>(null);
+  const errors = page.errors;
+  const seenRef = useRef(errors);
+  useEffect(() => {
+    const before = seenRef.current;
+    seenRef.current = errors;
+    const fields = Object.keys(errors);
+    if (fields.length && fields.length >= Object.keys(before).length)
+      focusFirstInvalid(rootRef.current);
+  }, [errors]);
+  const record = page.bundle.record;
+  const status = textOf(record.status);
+  const order = useListData<{ data: { number?: string } }>(
+    `documents/${WORK_ORDER_KEY}/records/${encodeURIComponent(textOf(record.workOrderId))}`,
+    { active: textOf(record.workOrderId) !== '' },
+  );
+  if (!description) return <Skeleton className='h-40 w-full' />;
+
+  const stamp = textOf(record.updatedAt);
+  const stored = draftOf(description, record);
+  const kept =
+    edits &&
+    (edits.stamp === stamp ||
+      changesOf(description, edits.base, edits.draft) !== undefined)
+      ? edits
+      : undefined;
+  const draft = kept?.draft ?? stored;
+  const edit = (next: CatalogDraft): void => {
+    onEdit({
+      stamp: kept?.stamp ?? stamp,
+      base: kept?.base ?? stored,
+      draft: next,
+    });
+    if (Object.keys(page.errors).length) page.replaceErrors({});
+  };
+  const editable = page.editable && EDITABLE.has(status);
+  return (
+    <div ref={rootRef} data-slot='paper-tab'>
+      <PaperFields
+        type={type}
+        description={description}
+        draft={draft}
+        onChange={editable ? edit : undefined}
+        problems={page.errors}
+        refs={page.bundle.refs?.catalogs}
+        idPrefix={`paper-${type}`}
+        orderNumber={textOf(order.data?.data.number)}
+        bar={
+          editable &&
+          (kept ||
+            (status === 'draft' &&
+              (editedCells(stored, draft) > 0 ||
+                Object.keys(page.errors).length > 0 ||
+                (phone && step?.canSubmit))))
+            ? {
+                onSave: () => void page.save(),
+                busy: page.saving,
+                edited: editedCells(kept?.base ?? stored, draft),
+                pageSaves: true,
+                send:
+                  phone && step?.canSubmit
+                    ? {
+                        label: step.label,
+                        disabled: step.busy,
+                        onSelect: step.send,
+                      }
+                    : undefined,
+                onDiscard: () => {
+                  onEdit(undefined);
+                  page.replaceErrors({});
+                },
+              }
+            : undefined
+        }
+      />
+    </div>
+  );
+}
+
+function PaperRecord({
+  type,
+  id,
+}: {
+  readonly type: PaperType;
+  readonly id: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const search = usePageSearch();
+  const described = useListData<{ data: DocumentTypeDescription }>(
+    `documents/${type}`,
+  );
+  const description = useVisibleDescription(type, described.data?.data);
+  const path = PAPER_PATH[type];
+  const listTo = `${path}${withoutRecordTab(search)}`;
+  const problems = useFormProblems(description);
+  const submission = useSubmission();
+  const [edits, setEdits] = useState<Edits>();
+  const [bundle, setBundle] = useState<RecordPageBundle>();
+  const pageRef = useRef<RecordPageContextValue>(undefined);
+  const dirty =
+    description !== undefined &&
+    edits !== undefined &&
+    changesOf(description, edits.base, edits.draft) !== undefined;
+
+  const save = useCallback(async () => {
+    if (!description || !edits) return;
+    const body = changesOf(description, edits.base, edits.draft);
+    if (!body) return;
+    const target = recordPath(type, id);
+    try {
+      const saved = await submission.run(
+        { path: target, body },
+        (key, signal) =>
+          api
+            .request({
+              path: target,
+              method: 'PATCH',
+              json: body,
+              headers: { 'Idempotency-Key': key },
+              signal,
+            })
+            .then(() => true),
+      );
+      if (!saved) return;
+    } catch (error) {
+      settleSubmission(submission, error);
+      const failed = problems.server(error, edits.draft);
+      throw Object.keys(failed).length ? invalidForm(failed, error) : error;
+    }
+    setEdits({ ...edits, base: edits.draft });
+    announceDataChange({ scopes: [`documents/${type}`] });
+  }, [api, description, edits, id, problems, submission, type]);
+
+  /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
+  const gate: SubmitGate = {
+    before: (go) => {
+      void (async () => {
+        if (dirty) {
+          try {
+            await save();
+          } catch {
+            toaster.show({
+              type: 'error',
+              title: t('manufacturingScreens.paper.saveFirstFailed'),
+            });
+            return;
+          }
+        }
+        void go();
+      })();
+    },
+    onError: (error) => {
+      const page = pageRef.current;
+      if (!page || !description || !bundle) return false;
+      const draft = edits?.draft ?? draftOf(description, bundle.record);
+      const shown = problems.server(error, draft);
+      if (!Object.keys(shown).length) return false;
+      page.replaceErrors(shown);
+      return true;
+    },
+  };
+
+  const held = bundle?.record.lines as
+    Record<string, readonly unknown[]> | undefined;
+  const rows = Array.isArray(held?.items) ? held.items.length : undefined;
+  const kind = bundle ? kindOfRecord(bundle.record) : 'transfer';
+  const Icon =
+    type === ENTRY_KEY ? PackageCheck : kind === 'return' ? Undo2 : PackageMinus;
+  const title = t(`manufacturingScreens.paper.title.${type}`);
+
+  return (
+    <DocumentRecordDrawer
+      type={type}
+      recordId={id}
+      width={DRAWER_WIDTH.invoice}
+      propertyColumn
+      saveInHeader={false}
+      icon={Icon}
+      tone='amber'
+      list={{ label: t(`manufacturingScreens.paper.menu.${type}`), to: listTo }}
+      recordHref={(other) => `${path}/${encodeURIComponent(other)}${search}`}
+      title={(current) => textOf(current.record.number) || title}
+      badges={(current) => (
+        <>
+          <BundleReport bundle={current} onBundle={setBundle} />
+          {type === TRANSFER_KEY ? (
+            <span className='text-sm text-muted-foreground'>
+              {t(`manufacturingScreens.paper.kind.${kindOfRecord(current.record)}`)}
+            </span>
+          ) : null}
+          <PaperChip status={textOf(current.record.status) || 'draft'} />
+        </>
+      )}
+      singleStatus={() => true}
+      blocks={['quickActions', 'approval', 'assignments', 'owner', 'attachments']}
+      comments
+      createItems={() => []}
+      fieldLabel={(name) => {
+        const field = description
+          ? formFields(description).find((item) => item.name === name)
+          : undefined;
+        return field && !field.common
+          ? t(field.title)
+          : t(`documents.columns.${name}`, { defaultValue: name });
+      }}
+      tabs={[
+        {
+          value: 'items',
+          label: t(
+            type === ENTRY_KEY
+              ? 'manufacturingScreens.paper.parts.items'
+              : 'manufacturingScreens.paper.parts.items',
+          ),
+          count: rows,
+          fields: [
+            ...(description
+              ? formFields(description).map((field) => field.name)
+              : []),
+            'lines.items',
+            'lines.costs',
+          ],
+          content: (page) => {
+            pageRef.current = page;
+            return (
+              <PaperTab
+                type={type}
+                page={page}
+                gate={gate}
+                description={description}
+                edits={edits}
+                onEdit={setEdits}
+              />
+            );
+          },
+        },
+      ]}
+      submitGate={gate}
+      submitInBarOnPhone
+      stateActionsLast
+      fillActionsOnPhone
+      frame='document'
+      dirtyCount={
+        description && edits ? editedCells(edits.base, edits.draft) : 0
+      }
+      dirty={dirty}
+      onSave={save}
+      onDiscard={() => setEdits(undefined)}
+      watch={[`documents/${type}`]}
+    />
+  );
+}
+
+/** A paper's drawer over its list. */
+export function PaperRecordPage({
+  type,
+}: {
+  readonly type: PaperType;
+}): ReactElement {
+  const { id = '' } = useParams();
+  return <PaperRecord key={id} type={type} id={id} />;
+}

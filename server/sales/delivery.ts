@@ -9,12 +9,10 @@ import {
 import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { flag, text } from '../accounting/records.js';
 import { readSettings } from '../accounting/settings.js';
-import {
-  docKey,
-  type DocumentTypeDefinition,
-} from '../documents/registry.js';
+import { docKey, type DocumentTypeDefinition } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
+import { writeDeliveredWithInvoices } from './invoice-progress.js';
 import type { BeforeApprovalHook } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import type { ProcessEngine } from '../process/engine.js';
@@ -55,7 +53,10 @@ import {
 /** The states a delivery note counts from: what is delivered is what an approved note says, not a draft, not a cancelled one. */
 const COUNTED = [...COUNTED_STATUSES];
 
-async function headerOf(tx: DatabaseConnection, id: string): Promise<Row | undefined> {
+async function headerOf(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<Row | undefined> {
   return tx.query
     .selectFrom('deliveryNotes')
     .selectAll()
@@ -113,13 +114,17 @@ export function deliveryComposer(): StockGlComposer {
       return text(line?.expenseAccount) ?? (await costOfGoodsAccount(tx));
     },
     async costCenter(tx, voucher, row) {
-      return text((await lineOf(tx, voucher.id, row.voucherDetailNo))?.costCenter);
+      return text(
+        (await lineOf(tx, voucher.id, row.voucherDetailNo))?.costCenter,
+      );
     },
   };
 }
 
 /** The accounting of the type: the posting path reads the entries of the stock rows (nothing here works a number out). */
-export const deliveryAccounting: NonNullable<DocumentTypeDefinition['accounting']> = {
+export const deliveryAccounting: NonNullable<
+  DocumentTypeDefinition['accounting']
+> = {
   postingDate: 'postingDate',
   balanceAllowance: 'half',
   build: async (context) =>
@@ -268,7 +273,10 @@ export function deliveryApproval(deps: SalesDeps): BeforeApprovalHook {
       if (bypassed || free) {
         const settings = await readSettings(deps.connection());
         const controller = text(settings.creditController)
-          ? await deps.holdsRole(caller.userId, String(settings.creditController))
+          ? await deps.holdsRole(
+              caller.userId,
+              String(settings.creditController),
+            )
           : false;
         await checkCreditLimit(
           tx,
@@ -297,7 +305,10 @@ export async function deliveryVoucher(
 ): Promise<StockVoucher> {
   const record = await headerOf(tx, id);
   if (!record)
-    throw new DocumentError('INVALID_VALUE', 'The delivery note does not exist.');
+    throw new DocumentError(
+      'INVALID_VALUE',
+      'The delivery note does not exist.',
+    );
   const items = await itemsOf(tx, id);
   let postingDate = text(record.postingDate)?.slice(0, 10) ?? companyToday();
   let postingTime = text(record.postingTime) ?? timeNow();
@@ -421,7 +432,10 @@ export async function writeDelivered(
         'deliveryNotes.id',
         'deliveryNoteItems.documentId',
       )
-      .select(['deliveryNoteItems.soDetail as soDetail', 'deliveryNoteItems.qty as qty'])
+      .select([
+        'deliveryNoteItems.soDetail as soDetail',
+        'deliveryNoteItems.qty as qty',
+      ])
       .where('deliveryNoteItems.againstSalesOrder', '=', orderId)
       .where('deliveryNotes.isReturn', '=', false)
       .where('deliveryNotes.status', 'in', COUNTED)
@@ -492,7 +506,8 @@ export async function afterDeliveryStep(
   }
   const orders = ordersOf(items);
   if (!orders.length) return;
-  await writeDelivered(tx, orders);
+  // What invoices that took goods out added is kept: `writeDelivered` alone would erase it (invoice-progress.ts).
+  await writeDeliveredWithInvoices(tx, orders);
   await engine?.settle(
     tx,
     orders.map((order) => docKey(SALES_ORDER, order)),

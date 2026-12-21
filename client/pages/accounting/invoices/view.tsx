@@ -1,3 +1,16 @@
+import {
+  CHAIN_PATHS,
+  useChainHead,
+  versionOf,
+} from '../../sales/invoice/chain-head.js';
+import {
+  EINVOICE_MOMENTS,
+  formatEinvoiceMoment,
+} from '../../sales/invoice/einvoice-view.js';
+import { invoiceWord } from '#components/accounting-document/invoice-words';
+import { JournalPreview } from '../../sales/invoice/journal-preview.js';
+import { PaymentNotice } from '../../sales/invoice/notices.js';
+import { StatusBadge } from '#components/status-badge';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock } from 'lucide-react';
@@ -5,6 +18,7 @@ import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from 'cn';
 import { Link } from 'react-router';
+import { dayText } from '#lib/day-text';
 
 import {
   allowCellDetails,
@@ -72,8 +86,10 @@ import { useFeatureOff } from '#lib/features';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { QUALITY_KEY } from '../../stock/quality/config.js';
 import { useVoucherQuality } from '../../stock/quality/voucher-hook.js';
-import { QualityBanner, QualityCell } from '../../stock/quality/voucher-quality.js';
-
+import {
+  QualityBanner,
+  QualityCell,
+} from '../../stock/quality/voucher-quality.js';
 
 /**
  * An approved or cancelled invoice read on the document frame (docs/design/accounting-ui.md "Làm lại 2"): the meta of a paper
@@ -266,7 +282,22 @@ export function InvoiceView({
       : []),
     // The rate is told once, as "1 USD = 25.000 VND", by the cell above.
     'conversionRate',
+    // A buying list tells its seller, place and signers once, in the cells beside the date (not again from the places).
+    'sellerAddress',
+    'sellerIdNumber',
+    'sellerPhone',
+    'buyingPlace',
+    'buyerName',
+    'signerName',
   ]);
+  const saleOrderHead = useChainHead(
+    'salesOrder',
+    kind.key === 'sales' ? (values.salesOrder ?? '') : '',
+  );
+  const saleNoteHead = useChainHead(
+    'deliveryNote',
+    kind.key === 'sales' ? (values.deliveryNote ?? '') : '',
+  );
   const partyName = text(kind.partyName) || text(kind.party) || '';
   const headMeta: DocMetaItem[] = [
     {
@@ -315,7 +346,9 @@ export function InvoiceView({
           ? t(
               `purchasingScreens.invoice.side.${booksOff ? 'docDate' : 'postingDate'}`,
             )
-          : t(field('postingDate')?.title ?? ''),
+          : kind.key === 'sales'
+            ? t('sales.screens.invoice.head.invoiceDate')
+            : t(field('postingDate')?.title ?? ''),
       value: [
         text('postingDate'),
         values.setPostingTime === 'true' ? values.postingTime : '',
@@ -446,8 +479,49 @@ export function InvoiceView({
         ]
       : [];
   };
+  const link = (path: string, id: string, number: string): ReactElement => (
+    <Link
+      to={`${path}/${encodeURIComponent(id)}`}
+      className='relative text-primary underline-offset-4 hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-4'
+    >
+      {number || '…'}
+    </Link>
+  );
+  // Mock hoa-don-da-thu: a sale made from an order or a delivery note says so among the facts, with the day the goods left.
+  const saleOrder = kind.key === 'sales' ? (values.salesOrder ?? '') : '';
+  const saleNote = kind.key === 'sales' ? (values.deliveryNote ?? '') : '';
+  const saleChain: DocMetaItem[] = [
+    ...(saleNote
+      ? ([
+          {
+            key: 'saleNote',
+            label: t('sales.screens.invoice.chain.note'),
+            value: link(CHAIN_PATHS.note, saleNote, saleNoteHead.number),
+          },
+          ...(saleNoteHead.date
+            ? [
+                {
+                  key: 'saleNoteDate',
+                  label: t('sales.screens.invoice.chain.deliveredOn'),
+                  value: dayText(saleNoteHead.date),
+                },
+              ]
+            : []),
+        ] satisfies DocMetaItem[])
+      : []),
+    ...(saleOrder
+      ? ([
+          {
+            key: 'saleOrder',
+            label: t('sales.screens.invoice.chain.order'),
+            value: link(CHAIN_PATHS.order, saleOrder, saleOrderHead.number),
+          },
+        ] satisfies DocMetaItem[])
+      : []),
+  ];
   const facts = [
     ...headMeta.filter((item) => FACT_KEYS.includes(item.key)),
+    ...saleChain,
     ...chain('receipt', '/purchasing/purchase-receipts'),
     ...chain('order', '/purchasing/purchase-orders'),
   ];
@@ -469,6 +543,8 @@ export function InvoiceView({
       key: 'item',
       header: t('accountingInvoice.doc.columns.item'),
       role: 'name',
+      // A table too narrow for its columns scrolls sideways with the name kept in sight (coordinator 2026-12-21).
+      defaultPinned: true,
     },
     {
       key: 'qty',
@@ -502,11 +578,8 @@ export function InvoiceView({
       role: 'amount',
     },
   ];
-  // A purchase with no discount anywhere shows no column of zeros.
-  if (
-    kind.key === 'purchase' &&
-    !itemRows.some((row) => amountOf(row.values.discountPercentage))
-  )
+  // An invoice (a sale too, mock hoa-don-da-thu) with no discount anywhere shows no column of zeros.
+  if (!itemRows.some((row) => amountOf(row.values.discountPercentage)))
     columns.splice(
       columns.findIndex((column) => column.key === 'percent'),
       1,
@@ -528,7 +601,8 @@ export function InvoiceView({
       key: 'quality',
       header: t('stockQuality.voucher.column'),
       role: 'text',
-      width: '11rem',
+      // Shrinks with the pane (a table of seven columns in 780px cut its amount at 1440).
+      width: 'minmax(7rem,11rem)',
       card: 'full',
     });
   const cellText = (
@@ -635,7 +709,11 @@ export function InvoiceView({
         renderCell={(row, column, index, surface) => {
           if (column.key === 'quality')
             return quality ? (
-              <QualityCell quality={quality} index={index} canCreate={mayInspect} />
+              <QualityCell
+                quality={quality}
+                index={index}
+                canCreate={mayInspect}
+              />
             ) : null;
           const chain = goodsCell(goods, column.key, row.id, language, t);
           // On the row's first line, beside the arrow and the figures written as plain text.
@@ -727,7 +805,9 @@ export function InvoiceView({
     amountOf(values.baseRoundedTotal) || amountOf(values.baseGrandTotal);
   const MONEY_KEYS = ['total', 'netTotal', 'discount', 'taxes', 'rounding'];
   const lineLabel = (line: (typeof view.lines)[number]): string =>
-    line.text ? line.label : t(`accountingInvoice.totals.${line.label}`);
+    line.text
+      ? line.label
+      : invoiceWord(t, kind.key === 'sales', `totals.${line.label}`);
   const dueDate = values.dueDate ?? '';
   const outstandingNow = Number(record.outstandingAmount ?? 0);
   const daysPast = overdue
@@ -816,7 +896,9 @@ export function InvoiceView({
               label={t(
                 imported
                   ? 'accountingInvoice.import.payable'
-                  : `accountingInvoice.doc.totalHead.${view.head}`,
+                  : kind.key === 'sales' && view.head === 'payable'
+                    ? 'sales.screens.invoice.totals.receivable'
+                    : `accountingInvoice.doc.totalHead.${view.head}`,
               )}
               value={inCurrency(money(printed))}
             />
@@ -903,7 +985,9 @@ export function InvoiceView({
             label={t(
               kind.key === 'purchase'
                 ? 'purchasingScreens.invoice.side.owed'
-                : 'accountingInvoice.totals.outstanding',
+                : kind.key === 'sales'
+                  ? 'sales.screens.invoice.totals.receivable'
+                  : 'accountingInvoice.totals.outstanding',
             )}
             value={inCurrency(money(view.outstanding))}
           />
@@ -914,10 +998,12 @@ export function InvoiceView({
             label={
               kind.key === 'purchase'
                 ? t('purchasingScreens.invoice.side.dueDate')
-                : t(
-                    field('dueDate')?.title ??
-                      'accountingInvoice.columns.dueDate',
-                  )
+                : kind.key === 'sales'
+                  ? t('sales.screens.invoice.head.dueDate')
+                  : t(
+                      field('dueDate')?.title ??
+                        'accountingInvoice.columns.dueDate',
+                    )
             }
           >
             <span className={cn(overdue && 'text-destructive')}>
@@ -1035,32 +1121,32 @@ export function InvoiceView({
                 key: 'itemRow',
                 header: t('accountingInvoice.doc.columns.itemRow'),
                 role: 'text',
-                width: '5.5rem',
+                width: '5rem',
               },
               {
                 key: 'taxRow',
                 header: t('accountingInvoice.doc.columns.taxRow'),
                 role: 'text',
-                width: '5.5rem',
+                width: '5rem',
               },
               {
                 key: 'rate',
                 header: t('accountingInvoice.columns.taxRate'),
                 role: 'percent',
-                width: '5.5rem',
+                width: '4.5rem',
               },
               // The two figures share what is left, so the header strip runs to the table's edge like every other table.
               {
                 key: 'taxableAmount',
                 header: t('accountingInvoice.doc.columns.taxable'),
                 role: 'amount',
-                width: 'minmax(8rem,1fr)',
+                width: 'minmax(7rem,1fr)',
               },
               {
                 key: 'amount',
                 header: t('accountingInvoice.columns.taxAmount'),
                 role: 'amount',
-                width: 'minmax(8rem,1fr)',
+                width: 'minmax(7rem,1fr)',
               },
             ]}
             renderCell={(row, column) =>
@@ -1147,7 +1233,7 @@ export function InvoiceView({
           ) : null}
           {advanceRows.length ? (
             <DocSection
-              title={t('accountingInvoice.advancesTitle')}
+              title={invoiceWord(t, kind.key === 'sales', 'advancesTitle')}
               count={advanceRows.length}
             >
               <DocLines<LineDraft & { readonly id: string }>
@@ -1213,19 +1299,27 @@ export function InvoiceView({
           read={() => text(item.key)}
         />
       ));
-  const rowsOf = (items: readonly DocMetaItem[]): ReactNode =>
+  const rowsOf = (
+    items: readonly DocMetaItem[],
+    wrapLabel = false,
+  ): ReactNode =>
     items.map((item) => (
       <ReadRow
         key={item.key}
         name={item.key}
         label={item.label}
+        wrapLabel={wrapLabel}
         long={
           item.span === 4 ||
           item.key.endsWith('AddressDisplay') ||
           item.key === 'addressDisplay'
         }
       >
-        {item.value}
+        {item.key === 'einvoiceStatus' && values.einvoiceStatus === 'issued' ? (
+          <StatusBadge tone='success'>{item.value}</StatusBadge>
+        ) : (
+          item.value
+        )}
         {item.sub ? (
           <span className='block text-[12px] font-normal text-muted-foreground'>
             {item.sub}
@@ -1305,6 +1399,21 @@ export function InvoiceView({
     (item) => purchase && item.key === 'remarks',
   );
   const printItems = metaOf(places.print ?? [], taken);
+  // Bán hàng dot 0 and 3: the electronic invoice of an approved sales invoice, in the side column (mock "Hoá đơn điện tử").
+  // Mock: one line a fact, label left and value right, the short names of the mock and the moments as "dd/MM/yyyy HH:mm".
+  const einvoiceItems = metaOf(places.einvoice ?? [], taken).map((item) => {
+    const short = t(`sales.screens.invoice.einvoice.labels.${item.key}`, {
+      defaultValue: '',
+    });
+    return {
+      ...item,
+      label: short || item.label,
+      value:
+        EINVOICE_MOMENTS.has(item.key) && typeof item.value === 'string'
+        ? formatEinvoiceMoment(item.value)
+        : item.value,
+    };
+  });
   // An account for a write-off or a cash payment that there is none of is not asked for.
   const idle = new Set(
     purchase
@@ -1335,6 +1444,22 @@ export function InvoiceView({
   const groups = (
     <>
       <PropertyGroup
+        title={t('sales.screens.invoice.einvoice.title')}
+        empty={purchase || !einvoiceItems.length}
+      >
+        {rowsOf(einvoiceItems, true)}
+        <p className='text-12 text-muted-foreground'>
+          {t('sales.screens.invoice.einvoice.viewNote')}
+        </p>
+      </PropertyGroup>
+      {purchase || booksOff || cancelled ? null : (
+        <JournalPreview
+          id={String(record.id)}
+          version={versionOf(record.updatedAt)}
+          posted
+        />
+      )}
+      <PropertyGroup
         title={t('accountingInvoice.groupTerms')}
         empty={!termsItems.length}
       >
@@ -1344,6 +1469,7 @@ export function InvoiceView({
         title={t('accountingInvoice.accountingTitle')}
         empty={
           booksOff ||
+          !purchase ||
           (!accountingItems.length &&
             !accountingAllow.length &&
             !draft.values.project &&
@@ -1373,12 +1499,25 @@ export function InvoiceView({
         empty={
           !otherItems.length &&
           !remarksItems.length &&
-          (purchase ? !shownRows(allowRows('other')).length : !allow)
+          (purchase ? !shownRows(allowRows('other')).length : !allow) &&
+          (purchase ||
+            booksOff ||
+            (!accountingItems.length &&
+              !accountingAllow.length &&
+              !draft.values.project))
         }
       >
         {rowsOf(otherItems)}
         {rowsOf(remarksItems)}
         {shownRows(allowRows('other'))}
+        {/* Mock hoa-don-*: a sale has no "Kế toán" group; its rows stand here. */}
+        {purchase || booksOff ? null : (
+          <>
+            {rowsOf(accountingItems)}
+            {accountingAllow}
+            {dimensionsReading}
+          </>
+        )}
       </PropertyGroup>
       <PropertyGroup
         title={t('accountingInvoice.groupContact')}
@@ -1432,6 +1571,14 @@ export function InvoiceView({
       }
       lines={
         <>
+          {purchase || cancelled ? null : (
+            <div className='mb-4 empty:hidden'>
+              <PaymentNotice
+                id={String(record.id)}
+                version={versionOf(record.updatedAt)}
+              />
+            </div>
+          )}
           {linesSection}
           {imported ? <ImportTaxSection draft={draft} /> : null}
           {taxFold}

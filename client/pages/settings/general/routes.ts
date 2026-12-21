@@ -1,4 +1,4 @@
-import { Boxes, Factory, Settings2, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { Boxes, Factory, Scale, Settings2, ShoppingBag, ShoppingCart } from 'lucide-react';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -103,6 +103,25 @@ const generalSettingsRoutes: AppClientRouteContribution =
         'amber',
       ),
       componentLoader: () => import('./manufacturing.js'),
+    },
+    {
+      // Chi phí chung cố định (dot-6-gia-thanh-ky.md): the marks of the 627 family and the cost centres, under Sản xuất's own item.
+      parent: 'settingsBusiness',
+      name: 'manufacturingFixedOverheads',
+      path: '/manufacturing/fixedOverheads',
+      auth: 'required',
+      authz: {
+        resource: { type: 'settings', id: 'manufacturing.fixedOverheads' },
+        action: 'read',
+      },
+      navigation: withTone({
+        title: 'manufacturingScreens.fixedOverheads.nav',
+        description: 'manufacturingScreens.fixedOverheads.intro',
+        icon: Scale,
+        tone: 'amber',
+      }),
+      breadcrumb: { title: 'manufacturingScreens.fixedOverheads.nav' },
+      componentLoader: () => import('../../manufacturing/fixed-overheads/page.js'),
     },
   ]);
 

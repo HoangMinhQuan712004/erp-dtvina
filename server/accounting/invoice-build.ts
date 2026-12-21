@@ -41,6 +41,13 @@ import {
 } from '../purchasing/invoice-chain.js';
 import type { PurchasingDeps } from '../purchasing/shared.js';
 import {
+  checkSalesChain,
+  fillSalesChain,
+  SERVER_HEAD as SALES_SERVER_HEAD,
+} from '../sales/invoice-chain.js';
+import type { SalesDeps } from '../sales/shared.js';
+import { readSettingsGroup } from '../settings/erp-settings.js';
+import {
   buyingListWarning,
   isBuyingList,
   prepareBuyingList,
@@ -158,9 +165,12 @@ export function invoiceRules(
     readonly openYear?: (tx: DatabaseConnection, day: string) => Promise<void>;
     /** Purchase invoices: what joins them to orders and receipts. */
     readonly goods?: PurchasingDeps;
+    /** Sales invoices: what joins them to orders and delivery notes (Bán hàng dot 3). */
+    readonly salesChain?: SalesDeps;
   },
 ): DocumentRules {
   const goods = spec.kind === 'purchase' ? deps.goods : undefined;
+  const chain = spec.kind === 'sales' ? deps.salesChain : undefined;
   /**
    * `copy_terms_and_conditions_attachments` (utilities/transaction_base.py:51, run from `on_change` of a real save): the record has
    * a name, `tc_name` is set and has changed, and the template says to copy its attachments.
@@ -217,12 +227,17 @@ export function invoiceRules(
             : false,
         booksOff: (await deps.booksOff?.()) ?? false,
         rights: goods ? await invoiceRights(goods, caller.userId) : null,
+        overrideRate:
+          chain && caller.userId
+            ? await holdsOverrideRate(chain, caller.userId)
+            : false,
         identity: (await goods?.identityLevel?.(caller)) ?? 'edit',
       };
     },
     // The columns only the server fills never come from the client.
     beforeCreate: (_context, values) => {
       if (goods) for (const name of SERVER_HEADER) delete values[name];
+      if (chain) for (const name of SALES_SERVER_HEAD) delete values[name];
       delete values.paymentStatus;
       delete values.outstandingAmount;
       delete values.postingStatus;
@@ -230,6 +245,7 @@ export function invoiceRules(
     },
     beforeUpdate: (_context, { values }) => {
       if (goods) for (const name of SERVER_HEADER) delete values[name];
+      if (chain) for (const name of SALES_SERVER_HEAD) delete values[name];
       delete values.paymentStatus;
       delete values.outstandingAmount;
       delete values.postingStatus;
@@ -241,6 +257,7 @@ export function invoiceRules(
         'company' | 'settings' | 'creditController' | 'booksOff'
       > & {
         readonly rights: InvoiceRights | null;
+        readonly overrideRate: boolean;
         readonly identity: 'edit' | 'view' | 'hidden';
       };
       const stored = change.id
@@ -302,6 +319,17 @@ export function invoiceRules(
         for (const [name, value] of Object.entries(filled))
           change.values[name] = value;
       }
+      if (chain) {
+        // Bán hàng dot 3: the order and the note the rows name give the customer, the currency and the goods' warehouse.
+        const filled = await fillSalesChain(
+          context.tx,
+          chain,
+          header,
+          lines.items,
+        );
+        for (const [name, value] of Object.entries(filled))
+          change.values[name] = value;
+      }
       const before: Row | undefined = change.before;
       const lifecycle = text(before?.status) ?? 'draft';
       const taxesTemplate = change.values.taxesAndCharges;
@@ -331,6 +359,15 @@ export function invoiceRules(
             taxesTemplate !== change.before?.taxesAndCharges,
         },
       );
+      if (chain)
+        // The warnings (`SalesInvoiceWarning`) are shown by the screen from the same rules (`sales/invoiceWarnings`); a save never stops on them.
+        await checkSalesChain(context.tx, chain, {
+          header: { ...header, ...outcome.values },
+          rows: outcome.lines.items,
+          taxes: outcome.lines.taxes,
+          id: change.id ?? null,
+          overrideRate: prepared.overrideRate,
+        });
       if (goods && prepared.rights && !goodsBack)
         await markSurplus(
           context.tx,
@@ -384,6 +421,16 @@ const emptyLines = (): InvoiceLines =>
   Object.fromEntries(
     INVOICE_LINE_KEYS.map((key) => [key, []]),
   ) as unknown as InvoiceLines;
+
+/** Whether the person holds the role that may bill at another price than the order's (Thiết lập bán hàng, `overrideRateRole`). */
+async function holdsOverrideRate(
+  deps: SalesDeps,
+  userId: string,
+): Promise<boolean> {
+  const selling = await readSettingsGroup(deps.connection(), 'selling');
+  const role = text(selling.overrideRateRole);
+  return role ? deps.holdsRole(userId, role) : false;
+}
 
 /** Only the fields the line table declares, with a value. */
 function keepDeclared(
@@ -451,6 +498,14 @@ export interface InvoicePostingHooks {
     context: PostingBuildContext,
     spec: InvoiceSpec,
   ): Promise<void> | void;
+  /**
+   * Lines appended after the invoice's own, in company currency (the cost of the goods a sales invoice took out of the warehouse,
+   * `sales/invoice-stock.ts`).
+   */
+  extraLines?(
+    context: PostingBuildContext,
+    spec: InvoiceSpec,
+  ): Promise<readonly PostingLine[]> | readonly PostingLine[];
   /** Before the entries are built: refuse by throwing an `AccountingError` (the credit limit of a sales invoice, accounting.md 2.7). */
   beforePost?(
     context: PostingBuildContext,
@@ -886,10 +941,11 @@ export async function buildInvoiceLines(
   if (captured)
     splitDebt(out, partyLines, goodsOf, partyCurrency === currency, precision);
 
-  // 7 (purchase). Paying at once: Nợ phải trả / Có tiền.
+  // 7 (purchase). Paying at once: Nợ phải trả / Có tiền. (sales) Thu tiền luôn: Nợ tiền / Có phải thu, the same row the other way.
   if (
-    !sales &&
-    flag(header.isPaid) &&
+    (sales
+      ? flag(header.isPos) && !flag(header.isReturn)
+      : flag(header.isPaid)) &&
     text(header.cashBankAccount) &&
     money(header.basePaidAmount)
   ) {
@@ -909,9 +965,9 @@ export async function buildInvoiceLines(
     out.push(
       {
         account: partyAccount,
-        debit: paid,
-        ...inParty(true, docPaid),
-        ...doc(true, docPaid),
+        ...(sales ? { credit: paid } : { debit: paid }),
+        ...inParty(!sales, docPaid),
+        ...doc(!sales, docPaid),
         partyType: spec.party,
         party: partyId,
         againstVoucherType: spec.type,
@@ -922,12 +978,14 @@ export async function buildInvoiceLines(
       },
       {
         account: String(header.cashBankAccount),
-        credit: paid,
-        ...doc(false, docPaid),
+        ...(sales ? { debit: paid } : { credit: paid }),
+        ...doc(sales, docPaid),
         ...(own
           ? {
               accountCurrency: currency,
-              creditInAccountCurrency: docPaid,
+              ...(sales
+                ? { debitInAccountCurrency: docPaid }
+                : { creditInAccountCurrency: docPaid }),
               bankAccount: own,
             }
           : {}),
@@ -981,17 +1039,23 @@ export async function buildInvoiceLines(
       remarks,
     });
   }
-  return out.map((line) =>
-    withTransaction(
-      // Every line of the debt carries its currency, on an account kept in the company's too (docs/design/ngoai-te.md, 1).
-      line.account === partyAccount && line.party
-        ? { ...line, accountCurrency: partyCurrency }
-        : line,
-      currency,
-      advanceRates.get(line) ?? conversion,
-      docPrecision,
+  const extra: PostingLine[] = [];
+  for (const hook of hooks)
+    extra.push(...((await hook.extraLines?.(context, spec)) ?? []));
+  return [
+    ...out.map((line) =>
+      withTransaction(
+        // Every line of the debt carries its currency, on an account kept in the company's too (docs/design/ngoai-te.md, 1).
+        line.account === partyAccount && line.party
+          ? { ...line, accountCurrency: partyCurrency }
+          : line,
+        currency,
+        advanceRates.get(line) ?? conversion,
+        docPrecision,
+      ),
     ),
-  );
+    ...extra,
+  ];
 }
 
 function roundOffAccount(

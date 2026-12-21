@@ -269,6 +269,7 @@ describe('the words', () => {
     assetRepairScreen: locale.accounting.assetRepairScreen,
     assetCapitalizationScreen: locale.accounting.assetCapitalizationScreen,
     assetAdjustActions: locale.accounting.assetAdjustActions,
+    assetStockLines: locale.accounting.assetStockLines,
   });
 
   it('are in the three languages with the same keys', () => {

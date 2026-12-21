@@ -6,6 +6,10 @@ import {
   invoiceStatusOf,
   type PaymentTone,
 } from '#components/accounting-document/invoice-status';
+import {
+  invoiceWord,
+  isSaleRecord,
+} from '#components/accounting-document/invoice-words';
 import { StatusBadge } from '#components/status-badge';
 import { Badge } from '#components/ui/badge';
 
@@ -63,7 +67,11 @@ export function InvoiceStatusBadge({
           data-payment={view.payment.key}
           style={style(view.payment.tone)}
         >
-          {t(`accountingInvoice.paymentStatus.${view.payment.key}`)}
+          {invoiceWord(
+            t,
+            isSaleRecord(record),
+            `paymentStatus.${view.payment.key}`,
+          )}
         </Badge>
       ) : view.document ? (
         <StatusBadge status={view.document} size={size}>

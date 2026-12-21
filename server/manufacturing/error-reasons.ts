@@ -1,3 +1,7 @@
+import { COSTING_ERRORS } from './costing-reasons.js';
+import { JOB_CARD_ERRORS } from './job-card-reasons.js';
+import { MATERIAL_ERRORS } from './material-reasons.js';
+
 /**
  * The refusals of Sản xuất (docs/design/san-xuat-fields/dot-0-nen.md). The value is the category the API answers with, as in
  * `server/accounting/errors.ts`, which spreads this object into `ACCOUNTING_ERRORS`. A reason is added here, to `accounting.errors.*` of
@@ -52,6 +56,9 @@ export const MANUFACTURING_ERRORS = {
   ACCOUNTING_MFG_WO_SO_ITEM: 'FAILED_PRECONDITION',
   ACCOUNTING_MFG_WO_HAS_ENTRIES: 'FAILED_PRECONDITION',
   ACCOUNTING_MFG_WO_PICK_NOTHING: 'INVALID_ARGUMENT',
+  ...MATERIAL_ERRORS,
+  ...JOB_CARD_ERRORS,
+  ...COSTING_ERRORS,
 } as const;
 
 export type ManufacturingErrorReason = keyof typeof MANUFACTURING_ERRORS;

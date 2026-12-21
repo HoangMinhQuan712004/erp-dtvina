@@ -96,6 +96,7 @@ export const TONES_OF: Readonly<Record<FeatureKey, Tone>> = {
   batchExpiry: 'teal',
   traceability: 'teal',
   qualityInspection: 'teal',
+  assetStock: 'violet',
   manufacturing: 'amber',
 };
 
@@ -116,7 +117,8 @@ export function titleKey(key: FeatureKey): string {
     key === 'serialNumbers' ||
     key === 'batchExpiry' ||
     key === 'traceability' ||
-    key === 'qualityInspection'
+    key === 'qualityInspection' ||
+    key === 'assetStock'
     ? `features.items.${key}`
     : moduleByKey(key).title;
 }

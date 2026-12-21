@@ -20,6 +20,7 @@ import { z } from 'zod';
 
 import { PURCHASING_ERRORS } from '../purchasing/errors.js';
 import { SALES_ERRORS } from '../sales/errors.js';
+import { SALES_INVOICE_ERRORS } from '../sales/invoice-errors.js';
 import { ChainError } from '../documents/chain.js';
 import { collectStepNotices } from '../documents/step-notices.js';
 import {
@@ -107,6 +108,7 @@ const STATUS: Record<
   ITEM_PURCHASE_UOM: 'INVALID_ARGUMENT',
   ...PURCHASING_ERRORS,
   ...SALES_ERRORS,
+  ...SALES_INVOICE_ERRORS,
   // Answered with 409 (`HTTP_STATUS`).
   RECORD_IN_USE: 'FAILED_PRECONDITION',
   TREE_LOOP: 'INVALID_ARGUMENT',

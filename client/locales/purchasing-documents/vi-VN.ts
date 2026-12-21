@@ -68,6 +68,9 @@ const fields = {
 const itemFields = {
   landedCharge: 'Chi phí giao hàng',
   chargeShares: 'Chia theo khoản',
+  isFixedAsset: 'Tài sản cố định',
+  assetCategory: 'Nhóm tài sản',
+  assetLocation: 'Vị trí tài sản',
   itemCode: 'Mặt hàng',
   itemName: 'Tên hàng',
   description: 'Mô tả',

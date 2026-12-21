@@ -1,6 +1,7 @@
 /** Buying reports (client/pages/purchasing/reports): the reports home, six reports and the purchase journal S03a3. */
 export const purchasingReports = {
   common: {
+    loadMore: 'Load more',
     supplier: 'Supplier',
     supplierNoun: 'supplier',
     item: 'Item',

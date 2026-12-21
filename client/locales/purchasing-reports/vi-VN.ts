@@ -1,6 +1,7 @@
 /** Báo cáo mua hàng (client/pages/purchasing/reports): trang chủ báo cáo, sáu báo cáo và nhật ký mua hàng S03a3. */
 export const purchasingReports = {
   common: {
+    loadMore: 'Xem thêm',
     supplier: 'Nhà cung cấp',
     supplierNoun: 'nhà cung cấp',
     item: 'Mặt hàng',

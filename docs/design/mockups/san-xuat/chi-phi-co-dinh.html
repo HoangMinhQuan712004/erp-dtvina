@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thiết lập sản xuất</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="../ban-hang/ban.css" />
+    <link rel="stylesheet" href="sx.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="../ban-hang/ban-icons.js"></script>
+    <script src="sx-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="../mua-hang/mua.js"></script>
+    <script src="sx.js"></script>
+    <style>
+      /* Kit Settings forms giống Thiết lập bán hàng: cột 70rem, nhóm là thẻ, nhãn trái, ô 26rem phải. */
+      .sf { max-width: 70rem; margin: 0 auto; container-type: inline-size; }
+      .grp { border: 1px solid var(--b); border-radius: 12px; background: var(--card); margin-top: 16px; }
+      .grp > .gh { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--bl); flex-wrap: wrap; }
+      .grp > .gh .tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+      .grp > .gh .t { font-size: 15px; font-weight: 600; }
+      .grp > .gh .fact { margin-left: auto; font-size: 13px; color: var(--mut); }
+      .grp > .gh .fact b { color: var(--fg); font-weight: 600; }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 6px 24px; padding: 10px 16px; align-items: center; }
+      .row + .row { border-top: 1px solid var(--bl); }
+      .row .lb { font-size: 14px; font-weight: 500; }
+      .row .hn { font-size: 13px; color: var(--mut); margin-top: 2px; }
+      .swr { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; }
+      @container (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } .row.s { grid-template-columns: minmax(0, 1fr) auto; } .grp > .gh .fact { margin-left: 44px; flex: 1 1 100%; } }
+    </style>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, qty, page } = K;
+      const { KT, TT133 } = SX;
+      const sw = (on, tx) => `<span class="sw ${on ? 'on' : ''}"></span><span style="width:52px">${on ? 'Cố định' : 'Biến đổi'}</span>`;
+      const AMT = { '6271': 18400000, '6272': 6250000, '6273': 3100000, '6274': 42800000, '6277': 11900000, '6278': 2450000, '1541': 31200000, '1542': 4800000, XIN: 47300000, XDA: 9150000 };
+      const vnd = (n) => (n === undefined ? '' : n.toLocaleString('vi-VN'));
+      // Số phát sinh của kỳ gần nhất (từ sổ cái), đứng trước công tắc; thuộc nhóm giá nên người không có nhóm giá không thấy.
+      const row = (l, hint, on, chg, key) => `<div class="row s ${chg ? 'chg' : ''}"><div><div class="lb">${l}</div>${hint ? `<div class="hn">${hint}</div>` : ''}</div><div class="swr"><span class="mut" style="margin-right:12px;font-variant-numeric:tabular-nums">${vnd(AMT[key])}</span>${sw(on)}</div></div>`;
+      const grp = (tile, icon, t, fact, rows) => `<section class="grp"><div class="gh"><div class="tile ${tile}">${I(icon)}</div><div class="t">${t}</div>${fact ? `<div class="fact">${fact}</div>` : ''}</div>${rows.join('')}</section>`;
+      // Tên tài khoản và trung tâm chi phí đọc từ hệ thống tài khoản và danh mục của công ty khi dựng; ở đây là số liệu giả.
+      const ACC = TT133
+        ? [['1541', 'Chi phí chung xưởng in', 1], ['1542', 'Chi phí dụng cụ xưởng', 0]]
+        : [['6271', 'Chi phí nhân viên phân xưởng', 0], ['6272', 'Chi phí nguyên liệu, vật liệu', 0], ['6273', 'Chi phí dụng cụ sản xuất', 0], ['6274', 'Chi phí khấu hao TSCĐ', 1], ['6277', 'Chi phí dịch vụ mua ngoài', 0], ['6278', 'Chi phí bằng tiền khác', 0]];
+      const CC = [['XIN', 'Xưởng in', 0], ['XDA', 'Xưởng dán', 0]];
+      function form(s) {
+        const none = s === 'trong';
+        const changed = s === 'doi';
+        const pick = TT133 ? 1 : 4;
+        const onOf = (a, i) => (none ? 0 : changed && i === pick ? 1 : a[2]);
+        const accRows = ACC.map((a, i) => row(`<b>${a[0]}</b> ${a[1]}`, '', onOf(a, i), changed && i === pick ? 1 : 0, a[0]));
+        const marked = ACC.filter((a, i) => onOf(a, i)).length;
+        return `<div class="sf"><div class="ph"><div class="tile a">${I('scale')}</div><h1>Chi phí chung cố định</h1></div>
+          <div class="note" style="margin-top:12px;color:var(--mut);font-size:14px;max-width:46rem">Phần chi phí chung cố định không phân bổ vào giá thành khi công suất thực tế thấp hơn công suất bình thường; phần đó ghi thẳng vào 632.</div>
+          <div class="note" style="margin-top:6px;font-size:14px">${s === 'trong' ? 'Chưa chạy giá thành kỳ nào' : 'Kỳ 11/2026: chi phí chung cố định không phân bổ <b>' + vnd(8650000) + '</b>, đã ghi vào 632.'}</div>
+          ${grp('b', 'calculator', TT133 ? 'Tài khoản con của 154' : 'Tài khoản 627 Chi phí sản xuất chung', `Đang đánh dấu <b>${marked}</b> trên ${ACC.length}`, accRows)}
+          ${grp('g', 'building-2', 'Trung tâm chi phí', `Đang đánh dấu <b>${s === 'list' ? 1 : 0}</b> trên ${CC.length}`, CC.map(([n, t], i) => { const on = s === 'list' && n === 'XIN' ? 1 : 0; return row(`<b>${n}</b> ${t}`, on ? 'Mọi chi phí chung của trung tâm này là cố định.' : '', on, 0, n); }))}
+          ${s === 'doi' ? `<div class="savebar"><span class="mut">Đã đổi 1 mục</span><span class="sp"></span><button class="btn gh">Bỏ thay đổi <span class="kbd">Esc</span></button><button class="btn pri">Lưu <span class="kbd">Ctrl S</span></button></div>` : ''}</div>`;
+      }
+      const note = (s) => (s === 'doc' ? `<div class="sf"><div class="ph"><div class="tile a">${I('scale')}</div><h1>Chi phí chung cố định</h1></div><div class="note" style="margin-top:12px;color:var(--mut);font-size:14px">Anh chị xem được các dấu cố định nhưng không sửa được: quyền Sửa chi phí chung cố định do quản trị cấp.</div></div>` : form(s));
+      page({
+        states: [['list', 'Đang đánh dấu'], ['doi', 'Đã đổi, thanh lưu'], ['trong', 'Chưa đánh dấu'], ['doc', 'Chỉ xem']],
+        render: (s) => SX.shell({ active: 'thiet-lap', crumb: ['Sản xuất', 'Thiết lập', 'Chi phí chung cố định'], body: note(s) }),
+      });
+    </script>
+  </body>
+</html>

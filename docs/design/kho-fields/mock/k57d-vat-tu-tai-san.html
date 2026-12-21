@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K57d mẫu: vật tư trên sửa chữa, vốn hoá và phiếu nhập tài sản</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#e3e6ea; --text:#1b2330; --muted:#667085; --primary:#5b3df5; --soft:#f1effe; --ok:#0f9d58; --warn:#b54708; --warn-bg:#fff4e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+  h1 { font-size:18px; margin:0 0 4px; } h2 { font-size:15px; margin:28px 0 8px; }
+  .note { color:var(--muted); font-size:13px; margin:0 0 12px; max-width:70ch; }
+  .frame { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; max-width:1100px; }
+  .frame.phone { max-width:390px; padding:12px; }
+  .sec-title { display:flex; justify-content:space-between; align-items:center; font-weight:600; margin:0 0 8px; }
+  .sec-title small { font-weight:400; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; }
+  th,td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#fafbfc; font-weight:600; font-size:12.5px; color:var(--muted); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td.stt { width:44px; text-align:center; color:var(--muted); }
+  tr.sub td { background:#fafbfc; color:var(--muted); font-size:13px; border-top:0; }
+  tr.sub b { color:var(--text); font-weight:500; }
+  .row-actions { color:var(--muted); font-size:13px; }
+  .add { display:inline-block; margin-top:8px; padding:7px 12px; border:1px dashed var(--primary); color:var(--primary); border-radius:6px; font-weight:500; }
+  .total { display:flex; justify-content:flex-end; gap:24px; margin-top:10px; font-variant-numeric:tabular-nums; }
+  .total b { font-size:15px; }
+  .hint { background:var(--soft); border-radius:8px; padding:8px 10px; margin-top:10px; color:#3b2bb3; font-size:13px; }
+  .warn { background:var(--warn-bg); color:var(--warn); border-radius:8px; padding:8px 10px; margin-top:10px; font-size:13px; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#e7f6ee; color:var(--ok); }
+  .card-row { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; }
+  .card-row .l1 { display:flex; justify-content:space-between; gap:8px; font-weight:600; }
+  .card-row .l2 { color:var(--muted); font-size:13px; margin-top:2px; display:flex; flex-wrap:wrap; gap:0 16px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:12px; }
+  .field label { display:block; color:var(--muted); font-size:12.5px; margin-bottom:3px; }
+  .field div { border:1px solid var(--line); border-radius:6px; padding:7px 9px; background:#fff; min-height:34px; }
+  .field.off div { background:#f4f5f7; color:var(--muted); }
+  .check { display:flex; gap:8px; align-items:center; }
+  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<h1>K57d, mẫu màn hình để duyệt</h1>
+<p class="note">Ba chỗ mới, đều chỉ hiện khi công tắc "Vật tư cho tài sản" bật. Bảng dùng đúng bộ bảng dòng của app (cột kẻ dọc mảnh, dòng phụ bên dưới cho phần ít dùng, phone thành thẻ). Không có thanh phụ dưới hàng, không có nút mới ngoài "Thêm vật tư".</p>
+
+<h2>1. Phiếu sửa chữa tài sản, bảng "Vật tư đã dùng (lấy từ kho)" (máy tính 1440 và 1024)</h2>
+<p class="note">Nằm dưới bảng "Hoá đơn mua của lần sửa chữa", cùng nhịp với nó. Cột chính: mặt hàng, kho, số lượng dùng, đơn giá xuất kho, giá trị. Đơn giá và giá trị là ước tính khi còn nháp (số lượng nhân giá chuẩn của mặt hàng) và tự thành giá thật của sổ kho sau khi duyệt. Tài khoản ghi giá trị, trung tâm chi phí, lô, số sê-ri nằm ở dòng phụ.</p>
+<div class="frame">
+  <div class="sec-title"><span>Vật tư đã dùng (lấy từ kho)</span><small>Ước tính theo giá chuẩn, giá thật do sổ kho tính khi duyệt</small></div>
+  <table>
+    <thead><tr><th class="stt">STT</th><th>Mặt hàng (vật tư)</th><th>Kho</th><th class="num">Số lượng dùng</th><th>ĐVT</th><th class="num">Đơn giá xuất kho</th><th class="num">Giá trị</th><th></th></tr></thead>
+    <tbody>
+      <tr><td class="stt">1</td><td>Vòng bi 6204<br><span class="row-actions">VT-0031</span></td><td>Kho vật tư chính</td><td class="num">2</td><td>cái</td><td class="num">120.000</td><td class="num">240.000</td><td class="row-actions">Xoá</td></tr>
+      <tr class="sub"><td></td><td colspan="7"><b>Ghi giá trị vào:</b> 6274 Chi phí khấu hao TSCĐ (theo nơi dùng của nhóm tài sản, đổi được) &nbsp; <b>Trung tâm chi phí:</b> Xưởng 1 &nbsp; <b>Lô:</b> chưa nêu &nbsp; <b>Số sê-ri:</b> không</td></tr>
+      <tr><td class="stt">2</td><td>Dầu bôi trơn 5L<br><span class="row-actions">VT-0102</span></td><td>Kho vật tư chính</td><td class="num">1</td><td>bình</td><td class="num">310.000</td><td class="num">310.000</td><td class="row-actions">Xoá</td></tr>
+      <tr class="sub"><td></td><td colspan="7"><b>Ghi giá trị vào:</b> 6274 Chi phí khấu hao TSCĐ &nbsp; <b>Trung tâm chi phí:</b> Xưởng 1</td></tr>
+    </tbody>
+  </table>
+  <span class="add">+ Thêm vật tư</span>
+  <div class="total"><span>Giá trị vật tư <b>550.000</b></span><span>Chi phí hoá đơn <b>1.200.000</b></span><span>Tổng chi phí sửa chữa <b>1.750.000</b></span></div>
+  <div class="hint">Khi tích "Vốn hoá chi phí sửa chữa", ô "Ghi giá trị vào" ẩn đi: vật tư đi qua tài khoản 2414 (TT133: 2413) rồi vào nguyên giá khi phiếu hoàn thành (TT99 TK 241 mục 3.4, TT133 TK 241).</div>
+  <div class="warn">Công ty kiểm kê định kỳ: không vốn hoá được vật tư (không có bút toán lúc xuất). Ô "Vốn hoá" kèm dòng giải thích này.</div>
+</div>
+
+<h2>2. Phiếu sửa chữa, điện thoại 390</h2>
+<p class="note">Mỗi vật tư là một thẻ: dòng 1 là tên và giá trị, dòng 2 là hai mẩu riêng: kho, và số lượng với đơn vị nhân đơn giá. Chạm thẻ mở tờ chi tiết (bottom sheet) có tài khoản, trung tâm chi phí, lô, số sê-ri. Nút "Thêm vật tư" dính cuối danh sách.</p>
+<div class="frame phone">
+  <div class="sec-title"><span>Vật tư đã dùng</span><small>2 mục</small></div>
+  <div class="card-row"><div class="l1"><span>Vòng bi 6204</span><span>240.000</span></div><div class="l2"><span>Kho vật tư chính</span><span>2 cái × 120.000</span></div></div>
+  <div class="card-row"><div class="l1"><span>Dầu bôi trơn 5L</span><span>310.000</span></div><div class="l2"><span>Kho vật tư chính</span><span>1 bình × 310.000</span></div></div>
+  <span class="add">+ Thêm vật tư</span>
+  <div class="total"><span>Tổng chi phí sửa chữa <b>1.750.000</b></span></div>
+</div>
+
+<h2>3. Phiếu vốn hoá tài sản, bảng "Vật tư đã dùng (lấy từ kho)"</h2>
+<p class="note">Cùng bảng với phiếu sửa chữa, đặt giữa "Tài sản được dùng" và "Dịch vụ được dùng". Cột: mặt hàng, kho, số lượng, đơn vị, đơn giá, thành tiền; dòng phụ có trung tâm chi phí, lô, số sê-ri. Đầu phiếu thêm ô "Tổng giá trị vật tư" (chỉ đọc) và "Tổng giá trị" của thẻ đích gồm cả vật tư. Phiếu chỉ có vật tư vẫn được duyệt (vật tư là một nguồn).</p>
+<div class="frame">
+  <div class="grid">
+    <div class="field off"><label>Tổng giá trị tài sản dùng</label><div>0</div></div>
+    <div class="field off"><label>Tổng giá trị vật tư</label><div>2.000.000</div></div>
+    <div class="field off"><label>Tổng giá trị</label><div>502.000.000 <span class="chip">đã gồm dịch vụ</span></div></div>
+  </div>
+  <table>
+    <thead><tr><th class="stt">STT</th><th>Mặt hàng (vật tư)</th><th>Kho</th><th class="num">Số lượng</th><th>ĐVT</th><th class="num">Đơn giá xuất kho</th><th class="num">Thành tiền</th><th></th></tr></thead>
+    <tbody>
+      <tr><td class="stt">1</td><td>Động cơ 5HP<br><span class="row-actions">VT-0210</span></td><td>Kho vật tư chính</td><td class="num">2</td><td>cái</td><td class="num">1.000.000</td><td class="num">2.000.000</td><td class="row-actions">Xoá</td></tr>
+      <tr class="sub"><td></td><td colspan="7"><b>Trung tâm chi phí:</b> Xưởng 1 &nbsp; <b>Lô:</b> chưa nêu &nbsp; <b>Số sê-ri:</b> không &nbsp; Giá trị ghi: Nợ tài khoản của thẻ đích (211 hoặc 241 khi nhóm bật CWIP) / Có 152</td></tr>
+    </tbody>
+  </table>
+  <span class="add">+ Thêm vật tư</span>
+</div>
+
+<h2>4. Phiếu nhập kho: dòng mặt hàng tài sản cố định</h2>
+<p class="note">Chọn mặt hàng là tài sản cố định thì dòng tự đổi: ô kho mờ đi (không nhập kho), không thêm cột: "Nhóm tài sản" (lấy từ mặt hàng, đổi được) và "Vị trí tài sản" (bắt buộc khi mặt hàng tự tạo thẻ) nằm ở dòng phụ dưới dòng tài sản (điều phối duyệt 12/2026, line-details.md); khi sửa thì nhập trong cửa sổ chi tiết dòng, trên điện thoại trong sheet. Bảng không cuộn ngang ở 1440, kể cả khi bật lô, hạn dùng, sê-ri và kiểm chất lượng: các cột lô, hạn, sê-ri, lý do không đạt nằm ở dòng phụ. Số lượng phải là số nguyên (mỗi đơn vị một thẻ nháp). Duyệt phiếu xong, dưới bảng hiện dòng "Đã tạo 2 thẻ nháp" có liên kết tới từng thẻ. Phiếu không dùng cho hàng thường nên không có thêm nút.</p>
+<div class="frame">
+  <table>
+    <thead><tr><th class="stt">STT</th><th>Mặt hàng</th><th>Kho</th><th class="num">Số lượng</th><th>ĐVT</th><th class="num">Đơn giá</th><th class="num">Thành tiền</th></tr></thead>
+    <tbody>
+      <tr><td class="stt">1</td><td>Gạo lứt 25kg<br><span class="row-actions">HH-0044</span></td><td>Kho thành phẩm</td><td class="num">100</td><td>bao</td><td class="num">18.000</td><td class="num">1.800.000</td></tr>
+      <tr><td class="stt">2</td><td>Máy tiện CNC<br><span class="row-actions">TS-0007 <span class="chip">Tài sản cố định</span></span></td><td class="row-actions">không nhập kho</td><td class="num">2</td><td>cái</td><td class="num">5.000.000</td><td class="num">10.000.000</td></tr>
+      <tr class="sub"><td></td><td colspan="6"><b>Nhóm tài sản:</b> Máy móc thiết bị &nbsp; <b>Vị trí:</b> Xưởng 1</td></tr>
+    </tbody>
+  </table>
+  <div class="hint">Sau khi duyệt: "Đã tạo 2 thẻ nháp: TS-2026-00001, TS-2026-00002" (mỗi thẻ 5.000.000, nguyên giá và khấu hao do người duyệt thẻ đặt). Bút toán: Nợ 211 (hoặc 2411 khi nhóm bật CWIP) / Có 331, không qua kho.</div>
+  <div class="warn">Phiếu đã có thẻ được duyệt thì không huỷ và không trả hàng được: thông báo ghi rõ tên thẻ chặn.</div>
+</div>
+
+<h2>5. Công tắc</h2>
+<p class="note">Trong Cài đặt, Tính năng, nhóm Tài sản: "Vật tư cho tài sản" (mặc định tắt, cần Kho và Tài sản, không cần Kế toán). Tắt thì ba chỗ trên biến mất, dữ liệu cũ giữ nguyên.</p>
+</body>
+</html>

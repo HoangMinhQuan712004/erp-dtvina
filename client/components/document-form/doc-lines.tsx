@@ -81,6 +81,8 @@ export interface DocLineColumn {
   readonly wrapHeader?: boolean;
   /** Hidden until a person shows it with the column settings (the price columns of a delivery note, mock phieu-giao-nhap). */
   readonly defaultHidden?: boolean;
+  /** Pinned at the left until a person arranges the table: the figures scroll sideways under it in a narrow drawer (the costing order, the invoice item). */
+  readonly defaultPinned?: boolean;
 }
 
 export interface DocLineRow {

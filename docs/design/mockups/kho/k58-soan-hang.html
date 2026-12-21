@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>K58: Soạn hàng</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <link rel="stylesheet" href="k57.css" />
+    <link rel="stylesheet" href="k58.css" />
+    <script src="icons.js"></script>
+    <script src="icons-k57.js"></script>
+    <script src="kho.js"></script>
+    <script src="k57.js"></script>
+    <script src="k58.js"></script>
+  </head>
+  <body>
+    <script>
+      // K58 phần 2: danh sách soạn hàng (kho-fields/k58-giu-soan-dong-goi.md mục 3). Dữ liệu giả, hôm nay 21/12/2026.
+      const { KH, DON, WH1, WH2, SER, L, tbl, row, td, inp, hold, sn, wh, btn, more, shell58, listBg, cam, I, chip, qty, drawer, fact, pg, pr, scan, scanOk, scanBad, bar, saveBar, draftBar, dialog, tick } = K58;
+      const SH = 'SH-2026-00031';
+      const mono = (t) => `<span class="gchip mono">${t}</span>`;
+
+      // Dòng soạn: [mặt hàng, kho, lô/sê-ri (html), cần, đã soạn (null = để máy lấy đủ lúc xác nhận), ĐVT, tồn ở kho, đang giữ]
+      function locs(opts = {}) {
+        const keo = `<span class="gchip">Lô K2611-03, hạn 30/11/2027</span>`;
+        const q1 = SER.slice(0, 4), q2 = ['QT56-2411-0902', 'QT56-2411-0903'];
+        const base = [
+          ['Dây điện đôi 2x2,5 mm²', WH1, '', 20, 20, 'cuộn', 55, 0],
+          ['Đèn LED panel 600x600', WH1, '', 40, null, 'cái', 40, 0],
+          ['Đèn LED panel 600x600', WH2, '', opts.thieu ? 6 : 20, null, 'cái', opts.thieu ? 6 : 26, 0],
+          ['Keo silicon trung tính', WH1, keo, 10, 10, 'thùng', 34, 0],
+          ['Quạt trần 5 cánh 56 inch', WH2, sn(q1), 4, 4, 'cái', 4, 0],
+          ['Quạt trần 5 cánh 56 inch', WH1, sn(q2), 2, 2, 'cái', 9, 0],
+        ];
+        return base;
+      }
+      function pickRows(rows, { editable = true, holdCol = false, flash = -1 } = {}) {
+        return rows.map((r, i) => row(i + 1, [
+          td(`<b class="b5">${r[0]}</b>`, 'nm'), td(r[1]), td(r[2] || '<span class="mut">Không theo dõi</span>'), td(qty(r[3]), 'num'),
+          td(editable ? (r[4] === null ? `<div class="in r ph">${qty(r[3])}</div>` : `<div class="in r">${qty(r[4])}</div>`) : qty(r[4] === null ? r[3] : r[4]), 'num'), td(r[5], 'uom'),
+          td(qty(r[6]), 'num'),
+          ...(holdCol ? [td(r[7] >= (r[4] === null ? r[3] : r[4]) && r[7] > 0 ? `<b>${qty(r[7])}</b> <span class="mut">${r[5]}</span>` : '<span class="mut">Chưa giữ</span>')] : []),
+        ], flash === i ? 'flash' : ''));
+      }
+      const heads = (holdCol) => [['Mặt hàng', 'nm'], ['Kho lấy'], ['Lô, sê-ri'], ['Cần soạn', 'num'], ['Đã soạn', 'num'], ['ĐVT', 'uom'], ['Tồn ở kho', 'num'], ...(holdCol ? [['Đang giữ']] : [])];
+      const phoneCards = (rows, flash = -1) => `<div class="phone pcards">${rows.map((r, i) => `<div class="pcard ${flash === i ? 'flash' : ''}"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r[0]}</b></div>
+        <div>${wh(r[1])}</div>${r[2] ? `<div>${r[2]}</div>` : ''}<div class="l2"><span class="mut">Cần soạn</span><b>${qty(r[3])} ${r[5]}</b></div>
+        <div class="l2" style="align-items:center"><span class="mut">Đã soạn</span><div style="display:flex;gap:6px;align-items:center"><div class="in r ${r[4] === null ? 'ph' : ''}" style="width:96px;height:44px">${qty(r[4] === null ? r[3] : r[4])}</div><span class="mut">${r[5]}</span></div></div>
+        <div class="l2"><span class="mut">Tồn ở ${r[1]}</span><span>${qty(r[6])} ${r[5]}</span></div></div>`).join('')}</div>`;
+
+      // ---------- Danh sách soạn ----------
+      const LIST = [
+        [SH, 'Giao hàng', KH, DON, 4, 0, 0, ['draft', 'Nháp']],
+        ['SH-2026-00030', 'Giao hàng', 'Cơ điện Minh Châu', 'DBH-2026-00104', 3, 3, 0, ['appr', 'Đang mở']],
+        ['SH-2026-00029', 'Giao hàng', 'Xây dựng An Khang', 'DBH-2026-00110', 5, 5, 50, ['transit', 'Giao một phần']],
+        ['SH-2026-00027', 'Chuyển kho', 'Kho Thủ Đức đến Cửa hàng Lê Lợi', 'YCVT-2026-00018', 2, 2, 50, ['transit', 'Chuyển một phần']],
+        ['SH-2026-00024', 'Giao hàng', 'Điện nước Tư Lành', 'DBH-2026-00098', 3, 3, 100, ['ok', 'Hoàn thành']],
+      ];
+      function listPage() {
+        const rows = LIST.map((r, i) => row(i + 1, [td(`<a class="link">${r[0]}</a>`), td(r[1]), td(`<b class="b5">${r[2]}</b><span class="sub">${r[3]}</span>`, 'nm'), td(`<b>${r[5]}</b> trên ${r[4]} dòng`, 'num'),
+          td(r[1] === 'Chuyển kho' ? `Đã chuyển ${r[6]}%` : `Đã giao ${r[6]}%`, 'num'), td(chip(...r[7]))]));
+        const cards = LIST.map((r) => `<div class="pcard"><div class="l1"><a class="link b6" style="flex:1">${r[0]}</a>${chip(...r[7])}</div><b>${r[2]}</b><div class="mut t13">${r[3]}, ${r[1]}</div>
+          <div class="l2"><span class="mut">Đã soạn</span><span><b>${r[5]}</b> trên ${r[4]} dòng</span></div><div class="l2"><span class="mut">${r[1] === 'Chuyển kho' ? 'Đã chuyển' : 'Đã giao'}</span><span>${r[6]}%</span></div></div>`).join('');
+        return `<div class="ph"><div class="tile v">${I('list-checks')}</div><h1>Soạn hàng</h1><span class="sp"></span>${btn('pri', 'plus', 'Thêm danh sách')}</div>
+          <nav class="qtabs"><a class="on">Cần soạn <span class="cnt-pill">2</span></a><a>Đang giao <span class="cnt-pill">2</span></a><a>Hoàn thành <span class="cnt-pill">9</span></a><a>Tất cả <span class="cnt-pill">14</span></a></nav>
+          <div class="tools"><div class="search">${I('search', 's14')}Tìm số, khách, đơn bán</div><span class="cchip"><span class="k">Mục đích</span><b>Tất cả</b>${I('chevron-down', 's14')}</span></div>
+          ${tbl({ heads: [['Số'], ['Mục đích'], ['Khách, đơn', 'nm'], ['Đã soạn', 'num'], ['Giao hàng', 'num'], ['Trạng thái']], rows })}<div class="phone pcards">${cards}</div>`;
+      }
+
+      // ---------- Một danh sách soạn ----------
+      function pickDrawer(s) {
+        const sent = s === 'dang-mo' || s === 'lien-ket';
+        const lack = s === 'thieu';
+        const scanMode = s === 'quet';
+        const rows = locs({ thieu: lack });
+        if (sent) { rows.forEach((r, i) => { r[4] = r[3]; r[7] = i < 4 ? r[3] : 0; }); }
+        const head = { tile: 'v', icon: 'list-checks', kind: 'Danh sách soạn hàng', code: SH, chips: sent ? chip('appr', 'Đang mở') : chip('draft', 'Nháp'),
+          acts: sent ? `${more}${btn('out', 'lock', 'Giữ hàng')}${btn('pri', 'truck', 'Tạo phiếu giao')}` : `${more}${btn('out', 'refresh-cw', 'Lấy lại vị trí')}${btn('pri', 'send', 'Xác nhận', 'Ctrl Enter')}` };
+        const purpose = `Giao hàng cho ${KH} theo đơn ${DON}`;
+        const facts = fact('Mục đích', 'Giao hàng') + fact('Khách hàng', KH) + fact('Kho tìm', 'Tất cả kho') + fact('Dòng soạn', '6');
+        let top = '';
+        if (lack) top = `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><span class="nt">Đèn LED panel còn thiếu 14 cái.</span> Cần 60, ${WH1} có 40 và ${WH2} chỉ còn 6 chưa bị giữ. Phiếu vẫn lưu được với phần tìm thấy.
+          <table class="tbl" style="margin-top:8px;width:auto"><thead><tr><th>Danh sách đang giữ</th><th>Kho</th><th class="num">Số lượng</th><th class="uom">ĐVT</th><th>Trạng thái</th></tr></thead><tbody><tr><td><a class="link">SH-2026-00029</a></td><td>${WH2}</td><td class="num">20</td><td class="uom">cái</td><td>${chip('transit', 'Giao một phần')}</td></tr></tbody></table></div></div>`;
+        else if (sent) top = `<div class="note info" style="margin-bottom:12px">${I('lightbulb')}<div class="nb"><span class="nt">2 dòng đã soạn nhưng chưa giữ hàng.</span> Bấm "Giữ hàng" để phần đã soạn không bị đơn khác, phiếu kho khác lấy mất.</div></div>`;
+        else top = `<div class="sumbar"><div class="cell"><span class="k">Cần soạn</span><b>6 dòng, 4 mặt hàng</b></div><div class="cell"><span class="k">Gợi ý vị trí</span><b>Đủ hàng, 2 mặt hàng lấy ở hai kho</b></div><span class="sp"></span><div class="cell"><span class="k">Để trống ô "Đã soạn"</span><b>Lấy đủ số cần soạn</b></div></div>`;
+        if (lack) top = top; // cảnh báo thiếu thay cho dải tóm tắt
+        const sc = scanMode ? `<div class="desk">${scan({ state: 'focus', camera: true, wh: 'Kho Thủ Đức' })}${scanOk('Quạt trần 5 cánh 56 inch, sê-ri QT56-2411-0902: dòng 6 nay 1 trên 2 cái.')}</div>` : '';
+        const left = `${top}<div class="shead" style="margin-top:0">Dòng soạn <span class="n">${rows.length}</span><span class="sp"></span>${scanMode ? `<span class="t13 mut">Chế độ quét: phải soạn đủ mới xác nhận được</span>` : ''}</div>${sc}${tbl({ heads: heads(sent), rows: pickRows(rows, { editable: !sent, holdCol: sent, flash: scanMode ? 5 : -1 }), add: sent ? '' : `<button class="btn">${I('plus', 's14')}Thêm dòng soạn</button><span class="t12 mut">Dòng đã nhập số "Đã soạn" giữ nguyên khi lấy lại vị trí</span>` })}${phoneCards(rows)}`;
+        const props = pg('Soạn hàng', pr('Đã soạn', sent ? '6 trên 6 dòng' : 'Chưa xác nhận') + pr('Đã giao', '0%') + pr('Chọn lô, sê-ri theo', 'Nhập trước, xuất trước')) +
+          pg('Tuỳ chọn', pr('Tính cả kho hàng lỗi', 'Không') + pr('Soạn tay', 'Không') + pr('Chế độ quét', scanMode ? 'Bật' : 'Tắt')) + pg('Người', pr('Người lập', 'Nguyễn Văn Bình'));
+        const tl = [['d', 'Dòng soạn', rows.length], ['lk', 'Liên kết', sent ? 3 : 1], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 1]];
+        if (s === 'lien-ket') return drawer({ head, purpose, facts, tabsList: tl, tabOn: 'lk', left: links(), props });
+        return drawer({ head, purpose, facts, tabsList: tl, tabOn: 'd', left, props, bar: sent ? '' : draftBar(`${rows.length} dòng soạn`) });
+      }
+      function links() {
+        const ln = (k, t, c) => `<div class="ln"><span class="k">${k}</span><a class="link b5">${t}</a><span style="flex:1"></span>${c}</div>`;
+        return `<div class="shead" style="margin-top:0">Chứng từ nối với danh sách này <span class="n">3</span></div><div class="chain">
+          ${ln('Đơn bán', DON, `<span class="mut">${KH}</span>`)}
+          ${ln('Giữ hàng', 'GH-2026-00047', `${wh(WH1)} <span class="mut">Dây điện 20 cuộn, Đèn LED 40 cái, Keo 10 thùng</span>`)}
+          ${ln('Phiếu giao hàng', 'PGH-2026-00152', chip('draft', 'Nháp'))}</div>
+          <div class="pnote" style="margin-top:10px">Phiếu giao lập từ danh sách này lấy đúng kho, lô, sê-ri đã soạn. Nhiều đơn bán khác khách hoặc khác điều khoản thì ra nhiều phiếu giao.</div>`;
+      }
+
+      // ---------- Chặn: đơn đang giữ hàng ----------
+      function blocked() {
+        const body = `<div class="note err">${I('circle-alert')}<div class="nb"><span class="nt">Đơn ${DON} đang giữ hàng nên chưa lập được danh sách soạn.</span> Hai cách này loại trừ nhau: hoặc giữ hàng ngay từ đơn rồi giao thẳng, hoặc soạn trước rồi giữ phần đã soạn. Huỷ giữ của đơn trước, rồi lập danh sách soạn.</div></div>
+          <div class="tw"><table class="tbl"><thead><tr><th>Phiếu giữ</th><th>Mặt hàng</th><th>Kho</th><th class="num">Đã giữ</th><th class="uom">ĐVT</th></tr></thead><tbody>
+          <tr><td><a class="link">GH-2026-00041</a></td><td>${L[0].n}</td><td>${WH1}</td><td class="num">20</td><td class="uom">cuộn</td></tr>
+          <tr><td><a class="link">GH-2026-00042</a></td><td>${L[1].n}</td><td>${WH1}</td><td class="num">40</td><td class="uom">cái</td></tr>
+          <tr><td><a class="link">GH-2026-00043</a></td><td>${L[2].n}</td><td>${WH1}</td><td class="num">10</td><td class="uom">thùng</td></tr>
+          <tr><td><a class="link">GH-2026-00044</a></td><td>${L[3].n}</td><td>${WH2}</td><td class="num">4</td><td class="uom">cái</td></tr></tbody></table></div>`;
+        return dialog({ eyebrow: 'Soạn hàng', title: 'Chưa lập được danh sách soạn', body, foot: `<button class="btn gh">Đóng <span class="kbd">Esc</span></button><button class="btn out">${I('rotate-ccw', 's14')}Huỷ giữ hàng của đơn</button>`, width: '44rem' });
+      }
+
+      // ---------- Điện thoại: soạn bằng camera (ScanCamera: khung ngắm, tiếng "ting") ----------
+      function phoneScan(done) {
+        const items = [
+          ['Dây điện đôi 2x2,5 mm²', 20, 20, 'cuộn', WH1, ''], ['Đèn LED panel 600x600', 40, 40, 'cái', WH1, ''], ['Đèn LED panel 600x600', 20, done ? 20 : 12, 'cái', WH2, ''],
+          ['Keo silicon trung tính', 10, done ? 10 : 0, 'thùng', WH1, 'Lô K2611-03'], ['Quạt trần 5 cánh 56 inch', 6, done ? 6 : 1, 'cái', WH2, done ? '' : 'QT56-2411-0902'],
+        ];
+        const total = items.length, ok = items.filter((r) => r[2] >= r[1]).length;
+        const card = (r, i) => `<div class="pick-card ${r[2] >= r[1] ? 'done' : ''} ${!done && i === 2 ? 'flash' : ''}"><div class="l1"><span class="tk ${r[2] >= r[1] ? 'on' : ''}" style="width:20px;height:20px;border:1px solid var(--input);border-radius:5px;display:grid;place-items:center;${r[2] >= r[1] ? 'background:var(--c-ok);color:#fff;border-color:var(--c-ok)' : ''}">${r[2] >= r[1] ? I('check', 's14') : ''}</span><b style="flex:1">${r[0]}</b><span class="big">${qty(r[2])}<span class="u">trên ${qty(r[1])} ${r[3]}</span></span></div>
+          <div>${wh(r[4])}${r[5] ? ` <span class="gchip mono">${r[5]}</span>` : ''}</div></div>`;
+        return `<div class="wrap-ph"><div class="ph"><button class="ib bd">${I('chevron-left', 's14')}</button><div style="flex:1;min-width:0"><div class="mut t12">Soạn hàng, chế độ quét</div><h1>${SH}</h1></div>${chip('draft', 'Nháp')}</div>
+          ${done ? `<div class="note info">${I('circle-check')}<div class="nb"><span class="nt">Đã soạn đủ ${ok} trên ${total} dòng.</span> Xác nhận để giữ phần đã soạn và lập phiếu giao.</div></div>` : cam({ hit: true, cap: 'Đưa mã vạch vào khung ngắm', note: 'Quét được mã sẽ có tiếng ting, mã đã quét gần đây bị bỏ qua 2,5 giây' })}
+          ${done ? '' : `<div class="note info" style="margin-top:0">${I('circle-check')}<div class="nb"><span class="nt">Vừa quét QT56-2411-0902.</span> Quạt trần 5 cánh 56 inch nay 1 trên 6 cái.</div></div>`}
+          <div class="shead" style="margin:6px 0 0">Dòng soạn <span class="n">${ok} trên ${total}</span></div>
+          ${items.map(card).join('')}
+          <div class="in" style="gap:8px">${I('keyboard', 's14')}<span class="mut">Không quét được thì gõ mã hoặc số sê-ri</span></div>
+          <div class="gbar">${done ? `<button class="btn sec">Lưu nháp</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>` : `<button class="btn sec">Lưu nháp</button><button class="btn pri">${I('scan-line' in window.ICONS ? 'scan-line' : 'scan-barcode', 's14')}Quét tiếp</button>`}</div></div>`;
+      }
+
+      // ---------- Tạo ▾ trên đơn bán ----------
+      function orderMenu(on) {
+        const items = [['Phiếu giao hàng', 'truck', 'Lập phiếu giao nháp cho cả đơn'], ...(on ? [['Soạn hàng', 'list-checks', 'Lập danh sách soạn, máy gợi ý kho, lô, sê-ri']] : []), ['Hoá đơn bán hàng', 'receipt', 'Lập hoá đơn từ đơn']];
+        const head = { tile: 'b', icon: 'shopping-cart', kind: 'Đơn bán', code: DON, chips: chip('appr', 'Đã xác nhận'), acts: `${more}<span class="rel">${btn('out', 'plus', 'Tạo')}<div class="menu" style="left:auto;right:0;min-width:19rem">${items.map(([t, ic, d]) => `<div class="o"><span class="ck">${I(ic, 's14')}</span><span>${t}<span class="s">${d}</span></span></div>`).join('')}</div></span>` };
+        const left = `<div class="shead" style="margin-top:0">Hàng hoá <span class="n">4</span></div>${tbl({ heads: [['Mặt hàng', 'nm'], ['Kho giao'], ['Số lượng', 'num'], ['ĐVT', 'uom'], ['Đã giao', 'num']], rows: L.map((r, i) => row(i + 1, [td(`<b class="b5">${r.n}</b>`, 'nm'), td(r.kho), td(qty(r.sl), 'num'), td(r.u, 'uom'), td('0', 'num')])) })}<div style="height:150px"></div>`;
+        return drawer({ head, facts: fact('Khách hàng', KH) + fact('Kho giao', WH1), tabsList: [['h', 'Hàng hoá', 4], ['gh', 'Phiếu giao', 0], ['log', 'Nhật ký', 3]], tabOn: 'h', left, props: pg('Tiến độ', pr('Soạn hàng', 'Chưa soạn') + pr('Đã giao', '0 trên 4 dòng')) });
+      }
+
+      const bg = (active) => (inner) => shell58({ active, crumb: ['Kho', 'Soạn hàng'], body: listBg('Soạn hàng', 'list-checks', 'v'), overlay: inner });
+      const SEG = {
+        ds: () => shell58({ active: 'soan-hang', crumb: ['Kho', 'Soạn hàng'], body: listPage() }),
+        nhap: () => bg('soan-hang')(pickDrawer('nhap')), thieu: () => bg('soan-hang')(pickDrawer('thieu')),
+        'dang-mo': () => bg('soan-hang')(pickDrawer('dang-mo')), 'lien-ket': () => bg('soan-hang')(pickDrawer('lien-ket')),
+        'chan-giu': () => shell58({ active: '', crumb: ['Bán hàng', 'Đơn bán'], body: listBg('Đơn bán', 'shopping-cart', 'b'), overlay: blocked() }),
+        quet: () => `<div class="desk-l">${bg('soan-hang')(pickDrawer('quet'))}</div><div class="phone-l" style="display:none;padding:12px">${phoneScan(false)}</div>`,
+        'quet-xong': () => `<div class="desk-l">${bg('soan-hang')(pickDrawer('nhap'))}</div><div class="phone-l" style="display:none;padding:12px">${phoneScan(true)}</div>`,
+        'tao-menu': () => shell58({ active: '', crumb: ['Bán hàng', 'Đơn bán'], body: listBg('Đơn bán', 'shopping-cart', 'b'), overlay: orderMenu(true) }),
+        tat: () => shell58({ active: '', crumb: ['Bán hàng', 'Đơn bán'], body: listBg('Đơn bán', 'shopping-cart', 'b'), overlay: orderMenu(false) }),
+      };
+      K.page({
+        states: [['ds', 'Danh sách soạn'], ['nhap', 'Nháp: gợi ý vị trí'], ['thieu', 'Nháp: thiếu hàng'], ['dang-mo', 'Đang mở: Giữ hàng, Tạo phiếu giao'], ['lien-ket', 'Tab Liên kết'],
+          ['chan-giu', 'Chặn: đơn đang giữ hàng'], ['quet', 'Quét (điện thoại và máy tính)'], ['quet-xong', 'Quét xong'], ['tao-menu', 'Tạo ▾ trên đơn: bật'], ['tat', 'Tạo ▾ trên đơn: công tắc tắt']],
+        render: (s) => SEG[s](),
+      });
+    </script>
+  </body>
+</html>

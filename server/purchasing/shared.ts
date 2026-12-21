@@ -158,6 +158,8 @@ export interface ItemView {
   readonly isPurchaseItem: boolean;
   readonly defaultWarehouse: string | null;
   readonly hasBatchNo: boolean;
+  /** K57d: the item is a fixed asset; a receipt takes it in as cards, not as stock. */
+  readonly isFixedAsset: boolean;
 }
 
 export async function readItems(
@@ -185,6 +187,7 @@ export async function readItems(
         isPurchaseItem: flag(row.isPurchaseItem),
         defaultWarehouse: text(row.defaultWarehouse),
         hasBatchNo: flag(row.hasBatchNo),
+        isFixedAsset: flag(row.isFixedAsset),
       },
     ]),
   );

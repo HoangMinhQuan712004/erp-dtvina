@@ -76,7 +76,9 @@ import {
   receiptVoucher,
 } from '../purchasing/receipt.js';
 import { registerStockVoucherType, useStockGlComposer } from '../stock/gl.js';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
+import { receiptAssetsAfterStep } from '../assets/receipt-assets.js';
 
 type Row = Record<string, unknown>;
 
@@ -281,6 +283,23 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
         },
         after: async (tx, step) => {
           await afterReceiptStep(tx, step, posting);
+          // K57d: the draft cards of a receipt's fixed-asset rows (made when it is approved, let go of when it is cancelled).
+          await receiptAssetsAfterStep(
+            {
+              documents: () => documents,
+              callerFor: (userId) =>
+                container.has(authorizationToken)
+                  ? {
+                      authz: container
+                        .resolve(authorizationToken)
+                        .for({ principal: { type: 'user' as const, id: userId } }),
+                      userId,
+                    }
+                  : undefined,
+            },
+            tx,
+            step,
+          );
           await receipts.after(tx, step.id);
           await syncChargeSuppliers(
             tx,

@@ -16,6 +16,8 @@ import { InventoryAccounts, purchasesAccounts } from '../stock/gl.js';
 import { nameNewBatch } from '../stock/entry.js';
 import type { StockLedgerService } from '../stock/ledger.js';
 import { spreadValueChange } from '../stock/spread.js';
+import { receiptLineAssetAccount } from '../assets/receipt-assets.js';
+import { accountByNumber } from './invoice-goods.js';
 import type { SpreadPart, TaxShare } from './invoice-goods.js';
 import { checkChain } from './invoice-chain.js';
 import { captureReturn, givesGoodsBack } from './invoice-return.js';
@@ -353,8 +355,13 @@ export async function captureGoods(
     ]);
     await checkChain(tx, deps, header, rows);
   }
+  // K57d: a plain row for a fixed asset is captured too, for its VAT (1332).
+  const assetRows = rows.some(
+    (row, index) =>
+      modes[index] === 'plain' && items.get(text(row.itemCode) ?? '')?.isFixedAsset,
+  );
   const joins =
-    adjustment || vatDirect || modes.some((mode) => mode !== 'plain');
+    adjustment || vatDirect || assetRows || modes.some((mode) => mode !== 'plain');
   if (!joins) return;
 
   const parts = await receiptParts(tx, receiptItemIds, currency, id);
@@ -561,6 +568,21 @@ export async function captureGoods(
       );
     }
 
+    if (mode === 'plain') {
+      // K57d: an invoice row for a fixed asset that no receipt took in: the VAT is input VAT of a fixed asset, Nợ 1332 and not 1331
+      // (TT99 TK 211 mua sắm, 59637:1810-1814; TT133 TK 1332, tt133full.txt:590-593). With the direct method it stays in the cost.
+      const vatAccount = item?.isFixedAsset && !vatDirect ? await accountByNumber(tx, '1332') : null;
+      const vatAll = round(
+        shares.reduce((sum, one) => sum + (one.vat ? one.amount : 0), 0),
+      );
+      row.stockSpread =
+        vatAccount && vatAll
+          ? JSON.stringify([
+              { account: vatAccount, costCenter: text(row.costCenter), amount: vatAll },
+            ])
+          : null;
+    }
+
     if (mode === 'matched') {
       // Cost of the received part at the invoice's price, less what the receipt entered it at.
       const net = round(
@@ -584,7 +606,38 @@ export async function captureGoods(
           kept -
           numberOf(row.provisionalAmount),
       );
-      if (amount)
+      const received = parts.get(String(row.purchaseReceiptItem));
+      const assetAccount = received
+        ? await receiptLineAssetAccount(tx, received.line)
+        : null;
+      if (assetAccount && received) {
+        // K57d: the receipt took in a fixed asset, nothing is in the stock ledger. What the invoice adds to what the receipt entered goes to
+        // the account of the card, and the VAT of a fixed asset to 1332 (TT99 TK 211 mua sắm, 59637:1810-1814; TT133 TK 1332, :590-593).
+        row.isFixedAsset = true;
+        row.assetCategory = text(received.line.assetCategory);
+        row.assetLocation = text(received.line.assetLocation);
+        // With the direct method the VAT is part of the cost (the card's account); with the deduction method it is input VAT, 1332.
+        const own = round(
+          net -
+            round(net * m) +
+            (flag(header.isImport) ? kept : 0) +
+            (vatDirect ? vat - round(vat * m) : 0) -
+            numberOf(row.provisionalAmount),
+        );
+        const vatAll = round(
+          shares.reduce((sum, one) => sum + (one.vat ? one.amount : 0), 0),
+        );
+        const vatHere = round(vatAll - round(vatAll * m));
+        const vatAccount = await accountByNumber(tx, '1332');
+        const centre = text(row.costCenter);
+        const spreadParts: SpreadPart[] = [
+          ...(own ? [{ account: assetAccount, costCenter: centre, amount: own }] : []),
+          ...(!vatDirect && vatHere && vatAccount
+            ? [{ account: vatAccount, costCenter: centre, amount: vatHere }]
+            : []),
+        ];
+        row.stockSpread = spreadParts.length ? JSON.stringify(spreadParts) : null;
+      } else if (amount)
         spread.push({
           row,
           receiptId: String(row.purchaseReceipt),
@@ -645,6 +698,12 @@ export async function captureGoods(
     for (const name of CAPTURED_ROW_FIELDS) set[name] = row[name] ?? null;
     if (flag(header.isImport))
       set.importVatDeductible = row.importVatDeductible !== false;
+    // K57d: a row that follows a receipt of a fixed asset is a fixed-asset row too (its cards were made by the receipt).
+    if (text(row.purchaseReceiptItem) && flag(row.isFixedAsset)) {
+      set.isFixedAsset = true;
+      set.assetCategory = text(row.assetCategory);
+      set.assetLocation = text(row.assetLocation);
+    }
     await tx.query
       .updateTable('purchaseInvoiceItems')
       .set(set)

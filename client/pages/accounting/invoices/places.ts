@@ -22,6 +22,7 @@ export type HeadGroup =
   | 'taxes'
   | 'writeOff'
   | 'terms'
+  | 'einvoice'
   | 'status';
 
 export const SALES_PLACES: Readonly<
@@ -42,6 +43,31 @@ export const SALES_PLACES: Readonly<
     ['addressDisplay', 'r'],
     ['isDebitNote', 'f'],
     ['updateOutstandingForSelf', 'f'],
+    // Bán hàng dot 3: the invoice that takes the goods out itself, and how tax is written (the company's, not the person's).
+    ['updateStock', 'f'],
+    ['setWarehouse', 'f'],
+    ['taxMode', 'r'],
+  ],
+  // Bán hàng dot 3, "Thu tiền luôn": drawn by `sales/invoice/pay-now.tsx` in the "Thanh toán" group of the form, not by the places; the view says
+  // what was paid in its own figures ("Đã thu").
+  paid: [
+    ['isPos', 's'],
+    ['paymentSource', 's'],
+    ['modeOfPayment', 's'],
+    ['cashBankAccount', 's'],
+    ['paidAmount', 's'],
+  ],
+  // Bán hàng dot 0 and 3: the electronic invoice boxes, in the side column; the number and the rest are typed after the invoice is approved.
+  einvoice: [
+    ['einvoiceStatus', 'r'],
+    ['einvoiceKind', 'f'],
+    ['einvoiceTemplateCode', 'f'],
+    ['einvoiceSeries', 'f'],
+    ['einvoiceNumber', 'f'],
+    ['einvoiceTaxCode', 'f'],
+    ['einvoiceIssuedAt', 'f'],
+    ['einvoiceSignedAt', 'f'],
+    ['einvoiceProvider', 'd'],
   ],
   more: [
     ['company', 'd'],
@@ -271,6 +297,11 @@ export const ROW_PLACES: Readonly<{
       ['serviceStopDate', 'f'],
       // B20-3 (sales_invoice_item.json `asset`): the card this row sells, for a row of a fixed-asset item.
       ['asset', 'f'],
+      // Bán hàng dot 3 (an invoice that takes the goods out): where from, which batch and serials, and the cost account of the row.
+      ['warehouse', 'f'],
+      ['batchNo', 'f'],
+      ['serialNo', 'f'],
+      ['expenseAccount', 'f'],
     ],
     stripDiff: [
       ['stockUom', 'd'],
@@ -462,6 +493,16 @@ export const ROW_PLACES: Readonly<{
  * else is missing.
  */
 export const CARRIED: readonly string[] = [
+  // Bán hàng dot 3: the order and the note a sales invoice came from, what it cost and what a return deducts; the server fills them and
+  // `sales/invoiceSources` tells the screen the rest.
+  'salesOrder',
+  'soDetail',
+  'deliveryNote',
+  'dnDetail',
+  'incomingRate',
+  'deliveredQty',
+  'costOfGoods',
+  'updateOrderInvoiced',
   'priceListCurrency',
   'plcConversionRate',
   'partyAccountCurrency',
@@ -480,6 +521,8 @@ export const CARRIED: readonly string[] = [
   // K57a: the code the scan box read on a line and the mark that it was scanned; the box fills them, no cell edits them.
   'barcode',
   'hasItemScanned',
+  // K57c: the quality inspection of the row; the inspection writes it, no cell edits it.
+  'qualityInspection',
   'progressReceived',
   'awaitingAdjustment',
   'isSupplierAdjustment',

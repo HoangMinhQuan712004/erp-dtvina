@@ -21,6 +21,7 @@ import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { booksSwitch } from '../features/books.js';
 import { purchasingDeps } from '../purchasing/deps.js';
+import { salesDeps } from '../sales/deps.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 
 /**
@@ -59,6 +60,7 @@ export default class InvoicesProvider extends ServiceProvider<Application> {
           .copyAll(tx, from, to, userId),
       ...booksSwitch(container),
       goods: purchasingDeps(container),
+      salesChain: salesDeps(container),
     };
     this.releases.push(
       registry.add(types.salesInvoice),

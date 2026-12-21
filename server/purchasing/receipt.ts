@@ -2,6 +2,11 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { readCompany } from '../accounting/company.js';
+import {
+  applyReceiptAssetRow,
+  checkReceiptAssetReturn,
+  receiptAssetLines,
+} from '../assets/receipt-assets.js';
 import { ADVANCE_TABLE, PLE_TABLE } from '../accounting/ledger-sql.js';
 import type { PostingService } from '../accounting/posting.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
@@ -215,12 +220,18 @@ async function buildReceipt(
         `Row ${index + 1}: choose the item.`,
         lineField(index, 'itemCode'),
       );
-    if (!item.isStockItem)
+    // K57d: with `assetStock` on, a fixed-asset item is taken in too: it makes cards, not stock rows.
+    const asset = item.isFixedAsset && !closed.has('assetStock');
+    if (!item.isStockItem && !asset)
       throw new DocumentError(
         'INVALID_VALUE',
         `${item.name} is a service and is not received.`,
         lineField(index, 'itemCode'),
       );
+    if (asset) {
+      await applyReceiptAssetRow(tx, row, await readItemRow(tx, item.id), index);
+      row.isFixedAsset = true;
+    } else row.isFixedAsset = false;
     if (!item.isPurchaseItem)
       refuse(
         'PURCHASING_PO_ITEM_NOT_PURCHASE',
@@ -365,7 +376,7 @@ async function buildReceipt(
       text(ref?.line.warehouse) ??
       item.defaultWarehouse;
     row.warehouse = warehouse;
-    if (!warehouse)
+    if (!warehouse && !asset)
       refuse(
         'PURCHASING_PO_WAREHOUSE',
         `Choose the warehouse that receives ${item.name}.`,
@@ -513,6 +524,16 @@ const SERVER_FIELDS = ['progressReturned', 'returnExchange'];
 
 type ReceiptPrepared = ReceiptCallerRights & { readonly canPay: boolean };
 
+const readItemRow = (
+  tx: DatabaseConnection,
+  id: string,
+): Promise<Row | undefined> =>
+  tx.query
+    .selectFrom('items')
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirst<Row>();
+
 export function receiptRules(
   deps: PurchasingDeps,
   /** Whether the person may record money as paid at once. */
@@ -544,6 +565,8 @@ export function receiptRules(
       if (flag(header.isReturn)) {
         if ((await deps.closed(tx)).has('purchaseReturns'))
           refuse('PURCHASING_RETURN_OFF', 'Returns are switched off.');
+        // K57d: a receipt whose cards are approved is not returned (`validate_asset_return`, buying_controller.py:507).
+        await checkReceiptAssetReturn(tx, text(header.returnAgainst));
         built = await buildReturnReceipt(tx, header, rows ?? [], id ?? null);
       } else {
         for (const row of rows ?? []) {
@@ -854,6 +877,8 @@ export async function receiptVoucher(
       QTY_PLACES,
     );
     if (!(qty > 0)) continue;
+    // A fixed asset takes nothing into stock: its cards are made after the step (`receiptAssetsAfterStep`).
+    if (flag(row.isFixedAsset)) continue;
     let batchNo = text(row.batchNo);
     if (!batchNo && items.get(String(row.itemCode))?.hasBatchNo) {
       batchNo = await nameNewBatch(tx, String(row.itemCode));
@@ -1424,16 +1449,29 @@ export async function buildReceiptLines(
   const id = String(context.record.id);
   const record = await readReceipt(tx, id);
   const isReturn = flag(record.isReturn);
-  const lines: readonly PostingLine[] =
+  const stockLines: readonly PostingLine[] =
     isReturn && !(await readStockContext(tx)).company.perpetual
       ? await periodicReturnLines(tx, record, await storedReceiptItems(tx, id))
       : await buildStockGl(tx, { type: 'purchaseReceipt', id });
-  if (!lines.length) return [];
   const supplier = String(record.supplier);
   const payable = await payableAccount(tx, supplier);
   const currency = String(record.currency);
   const company = context.company.defaultCurrency;
   const rate = numberOf(record.conversionRate) || 1;
+  // K57d: the entries of the fixed-asset rows (Nợ the card's account / Có the payable), beside those of the stock.
+  const assetLines = isReturn
+    ? []
+    : await receiptAssetLines(tx, {
+        receiptId: id,
+        supplier,
+        payable,
+        currency,
+        companyCurrency: company,
+        rate,
+        costCenter: text(record.costCenter),
+      });
+  const lines = stockLines;
+  if (!lines.length && !assetLines.length) return [];
   const rows = await storedReceiptItems(tx, id);
   // The amount of each line in the order's currency: a foreign debt keeps its own figure beside the company's.
   const foreign = new Map(
@@ -1515,6 +1553,7 @@ export async function buildReceiptLines(
   const exchange = isReturn ? numberOf(record.returnExchange) : 0;
   return [
     ...(await receiptChargeLines(tx, id, rows, booked)),
+    ...assetLines,
     ...tax.flatMap((one) => one.lines),
     ...(exchange
       ? await returnExchangeLines(tx, {

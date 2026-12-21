@@ -21,11 +21,15 @@ export const OPERATION = 'operation';
 export const WORKSTATION = 'workstation';
 export { BOM, ROUTING };
 export { WORK_ORDER };
-export const JOB_CARD = 'jobCard';
-export const MANUFACTURE_TRANSFER = 'manufactureTransfer';
-export const MANUFACTURE_ENTRY = 'manufactureEntry';
-export const MANUFACTURE_CONSUMPTION = 'manufactureConsumption';
-export const PRODUCTION_COSTING = 'productionCosting';
+// The four papers, the job card and the costing are registered by `registerMaterialPapers`, `registerJobCards` and
+// `registerProductionCosting` (`ManufacturingProvider.boot`), each with its own type file; the names stay here for the callers.
+export { JOB_CARD } from './job-card-types.js';
+export {
+  MANUFACTURE_CONSUMPTION,
+  MANUFACTURE_ENTRY,
+  MANUFACTURE_TRANSFER,
+} from './material-types.js';
+export { PRODUCTION_COSTING } from './costing.js';
 
 /** The parts of the cost of a workstation hour (workstation.json `workstation_costs`), with Kế toán on only. */
 export const HOUR_RATE_PARTS = [
@@ -100,39 +104,12 @@ export const manufacturingCatalogTypes = (): readonly DocumentType[] => [
   routingType(),
 ];
 
-const shell = (
-  key: string,
-  collection: string,
-  pattern: string,
-): DocumentType =>
-  defineDocumentType({
-    key,
-    collection,
-    kind: 'document',
-    title: `manufacturing.docs.${key}.title`,
-    subsystem: MANUFACTURING_SUBSYSTEM,
-    numbering: { pattern, reset: 'year', dateField: 'postingDate' },
-    fields: {
-      postingDate: field('postingDate', { type: 'date', filterable: true }),
-      remarks: field('remarks', { type: 'text' }),
-    },
-  });
-
-/** DM-{YYYY}-{#####}, LSX-…, CD-…, XNL-…, NTP-…, GT-…: the year each restarts at is the one of the document's own date. */
+/** DM-{YYYY}-{#####} and LSX-…; the papers (XNL, TH, NTP), the job card (CD) and the costing (GT) join in the provider's boot. */
 export const manufacturingDocumentTypes = (): readonly DocumentType[] => [
   // Dot 1: the BOM has its fields and lines now (`bom-types.ts`).
   bomType(),
   // Dot 2: the work order has its fields and lines now (`work-order-types.ts`).
   workOrderType(),
-  shell(JOB_CARD, 'jobCards', 'CD-{YYYY}-{#####}'),
-  shell(MANUFACTURE_TRANSFER, 'manufactureTransfers', 'XNL-{YYYY}-{#####}'),
-  shell(MANUFACTURE_ENTRY, 'manufactureEntries', 'NTP-{YYYY}-{#####}'),
-  shell(
-    MANUFACTURE_CONSUMPTION,
-    'manufactureConsumptions',
-    'TH-{YYYY}-{#####}',
-  ),
-  shell(PRODUCTION_COSTING, 'productionCostings', 'GT-{YYYY}-{#####}'),
 ];
 
 export const manufacturingTypes = (): readonly DocumentType[] => [

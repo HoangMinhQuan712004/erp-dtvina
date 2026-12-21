@@ -56,6 +56,29 @@ export const messages = {
     advancesHint:
       'Money we paid the supplier ahead (advance). Allocating it here lowers what is still to pay.',
   },
+  // The sale's own words (a customer pays us, a supplier is paid): the same keys as below, read first by a sales invoice.
+  sale: {
+    advancesTitle: 'Customer advances',
+    takeAdvances: 'Take customer advances',
+    takeAdvancesSaveFirst: 'Save the invoice as a draft first, then take the customer advances.',
+    paymentStatus: {
+      unpaid: 'Not collected',
+      partlyPaid: 'Partly collected',
+      paid: 'Collected',
+      return: 'Return',
+      creditNoteIssued: 'Credit note issued',
+      debitNoteIssued: 'Debit note issued',
+    },
+    recordPayment: 'Collect payment',
+    paidTitle: 'Collected',
+    tabs: {
+      payments: 'Collections',
+      unpaid: 'Not collected',
+      unpaidTitle: 'Not collected, partly collected and overdue',
+      paid: 'Collected',
+    },
+    totals: { settled: 'Collected', paid: 'Collected at once' },
+  },
   paymentStatus: {
     unpaid: 'Unpaid',
     partlyPaid: 'Partly paid',

@@ -254,6 +254,7 @@ function InfoTab({
         refs={page.bundle.refs?.catalogs}
         idPrefix='purchase-receipt'
         status={status}
+        recordId={recordId}
         facts={facts}
         quality={quality}
         canMakeInspection={mayInspect}

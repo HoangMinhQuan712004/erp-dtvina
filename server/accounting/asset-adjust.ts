@@ -34,6 +34,7 @@ import {
   rescheduleDepreciation,
   type AssetFacts,
 } from './asset-schedule.js';
+import { CAPITALIZATION_STOCK_COLLECTION } from '../assets/stock-link-names.js';
 import { ASSET_COLLECTION } from './asset-types.js';
 import { JOURNAL_COLLECTION, JOURNAL_TYPE } from './journal-types.js';
 import { readCompany } from './company.js';
@@ -812,6 +813,16 @@ export async function deriveCapitalization(
   };
 }
 
+/** K57d: the material a capitalisation takes from the stock is a source too (asset_capitalization.py `validate_source_mandatory`, :338). */
+async function hasStockRows(tx: DatabaseConnection, id: string): Promise<boolean> {
+  const found = await tx.query
+    .selectFrom(CAPITALIZATION_STOCK_COLLECTION)
+    .select(['id'])
+    .where('documentId', '=', id)
+    .executeTakeFirst<Row>();
+  return Boolean(found);
+}
+
 export function assetCapitalizationRules(): DocumentRules {
   return {
     lines: async (context, change) => {
@@ -844,7 +855,7 @@ export function assetCapitalizationBefore(deps: CapitalizationDeps): BeforeAppro
     if (!record || record.status !== 'draft') return;
     const rows = await storedLines(connection, ASSET_CAPITALIZATION_ASSET_ITEMS_COLLECTION, step.id);
     const services = await storedLines(connection, ASSET_CAPITALIZATION_SERVICE_ITEMS_COLLECTION, step.id);
-    if (!rows.length && !services.length)
+    if (!rows.length && !services.length && !(await hasStockRows(connection, step.id)))
       refuse('ACCOUNTING_ASSET_CAP_SOURCE_REQUIRED', 'Consumed Asset Items or Consumed Service Items is mandatory for Capitalization');
     const date = dateText(record.postingDate) ?? '';
     const own = { ...deps, asCaller: caller };
@@ -944,7 +955,7 @@ export function assetCapitalizationOnStep(deps: CapitalizationStepDeps) {
     const date = dateText(record.postingDate);
     const number = text(record.number) ?? step.id;
     if (step.to === 'approved') {
-      if (!rows.length && !services.length)
+      if (!rows.length && !services.length && !(await hasStockRows(tx, step.id)))
         refuse('ACCOUNTING_ASSET_CAP_SOURCE_REQUIRED', 'Consumed Asset Items or Consumed Service Items is mandatory for Capitalization');
       const other = await tx.query
         .selectFrom(ASSET_CAPITALIZATION_COLLECTION)

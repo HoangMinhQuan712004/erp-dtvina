@@ -49,6 +49,36 @@ export const assetCapitalizationScreen = {
   valueFailed: 'Chưa đọc được giá trị của thẻ này.',
 };
 
+/** Bảng vật tư lấy từ kho trên phiếu sửa chữa và phiếu vốn hoá (K57d). */
+export const assetStockLines = {
+  repairTitle: 'Vật tư đã dùng (lấy từ kho)',
+  capitalizationTitle: 'Vật tư lấy từ kho',
+  item: 'Mặt hàng',
+  warehouse: 'Kho',
+  qty: 'Số lượng',
+  uom: 'ĐVT',
+  rate: 'Đơn giá xuất kho',
+  amount: 'Giá trị',
+  total: 'Cộng',
+  add: 'Thêm vật tư',
+  row: 'Vật tư {{index}}',
+  pickItem: 'Chọn mặt hàng',
+  rateHint: 'Ước tính theo giá chuẩn, giá thật do sổ kho tính khi duyệt.',
+  stockTotal: 'Giá trị vật tư',
+  invoiceTotal: 'Chi phí hoá đơn',
+  repairTotal: 'Tổng chi phí sửa chữa',
+  account: 'Tài khoản chi phí',
+  costCenter: 'Trung tâm chi phí',
+  batch: 'Số lô',
+  serial: 'Số sê-ri',
+  group: 'Hạch toán và truy vết',
+  times: '×',
+  receiptCards: 'Đã tạo {{count}} thẻ nháp:',
+  assetChip: 'Tài sản cố định',
+  notStocked: 'không nhập kho',
+  assetGroup: 'Tài sản',
+};
+
 /** Menu "Thao tác" của thẻ và dải báo của tài sản gộp còn nháp. */
 export const assetAdjustActions = {
   adjust: 'Đánh giá lại',

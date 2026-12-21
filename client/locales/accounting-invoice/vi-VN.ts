@@ -56,6 +56,30 @@ export const messages = {
     advancesHint:
       'Tiền mình đã trả trước cho nhà cung cấp. Cấn vào đây thì số còn phải trả giảm tương ứng.',
   },
+  // The sale's own words (a customer pays us, a supplier is paid): the same keys as below, read first by a sales invoice.
+  sale: {
+    advancesTitle: 'Tiền khách trả trước',
+    takeAdvances: 'Lấy tiền khách trả trước',
+    takeAdvancesSaveFirst:
+      'Lưu nháp hoá đơn trước, rồi mới lấy được tiền khách trả trước.',
+    paymentStatus: {
+      unpaid: 'Chưa thu',
+      partlyPaid: 'Thu một phần',
+      paid: 'Đã thu',
+      return: 'Trả hàng',
+      creditNoteIssued: 'Đã có phiếu giảm',
+      debitNoteIssued: 'Đã có phiếu tăng',
+    },
+    recordPayment: 'Thu tiền',
+    paidTitle: 'Đã thu',
+    tabs: {
+      payments: 'Thu tiền',
+      unpaid: 'Chưa thu',
+      unpaidTitle: 'Chưa thu, thu một phần và quá hạn',
+      paid: 'Đã thu',
+    },
+    totals: { settled: 'Đã thu', paid: 'Đã thu ngay' },
+  },
   paymentStatus: {
     unpaid: 'Chưa trả',
     partlyPaid: 'Trả một phần',
