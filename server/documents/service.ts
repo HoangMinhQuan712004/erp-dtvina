@@ -1893,6 +1893,33 @@ export class DocumentService {
    * permission on that catalog is asked, since a label is reference data; only ids already on a record the caller reads
    * are looked up.
    */
+  /**
+   * The names of the catalog records some values of a type's own fields name, by id: a change log's old and new values
+   * (`{ customer: "<id>" }`), so the Nhật ký tab reads "Thuế GTGT 10%", never the id (owner 2026-12-21). Like
+   * `catalogLabels`, no right on the named catalog is asked; only ids the caller's readable rows hold are looked up.
+   */
+  async catalogNames(
+    typeKey: string,
+    rows: readonly Readonly<Record<string, unknown>>[],
+  ): Promise<Record<string, string>> {
+    const type = this.registry.get(typeKey);
+    if (!type || !rows.length) return {};
+    const labels = await this.catalogLabels(
+      this.database.connection(),
+      { ...type, lines: [] },
+      rows,
+    );
+    const names: Record<string, string> = {};
+    for (const found of Object.values(labels))
+      for (const [id, label] of Object.entries(found)) {
+        const name = [label.number, label.name ?? label.code]
+          .filter(Boolean)
+          .join(' ');
+        if (name) names[id] = name;
+      }
+    return names;
+  }
+
   private async catalogLabels(
     connection: DatabaseConnection,
     type: DocumentType,

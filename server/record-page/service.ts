@@ -154,6 +154,8 @@ export interface Activity {
   } | null;
   /** The people a change of owner names, by id; the record's own bundle names only its current owner. */
   readonly people?: Readonly<Record<string, string>>;
+  /** The catalog records a change names (its old and new customer, template, group), by id. */
+  readonly names?: Readonly<Record<string, string>>;
   /** "Hệ thống chuyển … do chứng từ B-001": the document whose step caused this automatic one. */
   readonly cause?: ActivityDocument;
   /** Set on a row about another document that names this one (its cause); absent on the record's own rows. */
@@ -494,8 +496,25 @@ export class RecordPageService {
             }),
       });
     }
+    // A change of a catalog field holds ids: one read per catalog names them all, old values included.
+    const changed: Record<string, unknown>[] = [];
+    for (const item of items)
+      for (const [field, change] of Object.entries(item.changes?.fields ?? {}))
+        if (change && typeof change === 'object')
+          for (const value of [change.from, change.to])
+            if (typeof value === 'string' && value) changed.push({ [field]: value });
+    const names = await documents.catalogNames(typeKey, changed);
+    const withNames = items.map((item) => {
+      const own: Record<string, string> = {};
+      for (const change of Object.values(item.changes?.fields ?? {}))
+        if (change && typeof change === 'object')
+          for (const value of [change.from, change.to])
+            if (typeof value === 'string' && names[value])
+              own[value] = names[value];
+      return Object.keys(own).length ? { ...item, names: own } : item;
+    });
     return {
-      items: await this.namedOwners(typeKey, items),
+      items: await this.namedOwners(typeKey, withNames),
       nextCursor: page.nextCursor,
     };
   }

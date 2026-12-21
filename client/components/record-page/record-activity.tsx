@@ -48,7 +48,7 @@ function ActivityRow({
   const { t, i18n } = useTranslation();
   const { bundle, fieldLabel, linkTo } = useRecordPage();
   const actor = activityActor(activity, t);
-  const lines = activityLines(activity, t, fieldLabel, bundle.refs);
+  const lines = activityLines(activity, t, fieldLabel, bundle.refs, i18n.language);
   const cause = activityCause(activity);
   const system = activity.actor.type === 'system';
   return (

@@ -231,6 +231,8 @@ export interface RecordActivity {
   readonly reason?: string | null;
   /** The people a change of owner names, by id (the record's bundle names only its current owner). */
   readonly people?: Readonly<Record<string, string>>;
+  /** The catalog records a change names, by id (the server reads them for this row). */
+  readonly names?: Readonly<Record<string, string>>;
 }
 
 export interface Paged<T> {
@@ -364,6 +366,8 @@ export function activityValue(
   value: unknown,
   t: Translate,
   refs?: RecordPageBundle['refs'],
+  names?: Readonly<Record<string, string>>,
+  language?: string,
 ): string {
   if (value === null || value === undefined || value === '')
     return t('recordPage.activity.emptyValue');
@@ -373,13 +377,37 @@ export function activityValue(
     if (person && /(Id|By)$/.test(field)) return person;
     const unit = refs?.units?.[value];
     if (unit && /unit/i.test(field)) return unit;
+    // A catalog record (a customer, a tax template) by its name, never its id (owner 2026-12-21).
+    const named = names?.[value];
+    if (named) return named;
+    // An amount the database keeps as a decimal ("73250000.00") reads as the number it is.
+    if (/^-?\d+\.\d+$/u.test(value)) return readNumber(Number(value), language);
     // Never cut with "…" (rule 22): the row wraps the whole value (`break-words`).
     return value;
   }
   if (typeof value === 'boolean')
     return t(value ? 'recordPage.activity.yes' : 'recordPage.activity.no');
-  if (typeof value === 'number') return String(value);
+  if (typeof value === 'number') return readNumber(value, language);
   return t('recordPage.activity.changedValue');
+}
+
+/**
+ * An older amount saved as text ("7325000") against a number on the other side of the change is that number. A
+ * text with no number beside it stays text: a tax id "3600123456" is not an amount.
+ */
+function asNumber(value: unknown, other: unknown): unknown {
+  return typeof other === 'number' &&
+    typeof value === 'string' &&
+    /^-?\d+(\.\d+)?$/u.test(value)
+    ? Number(value)
+    : value;
+}
+
+/** 73250000 reads "73.250.000" in Vietnamese, as every other amount on the page does. */
+function readNumber(value: number, language: string | undefined): string {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(
+    value,
+  );
 }
 
 /** The actions with a sentence of their own (`recordPage.activity.actions.*`); others read "đã làm: <action>". */
@@ -436,6 +464,7 @@ export function activityLines(
   t: Translate,
   fieldLabel: (field: string) => string,
   refs?: RecordPageBundle['refs'],
+  language?: string,
 ): ActivityLine[] {
   const fields = Object.entries(activity.changes?.fields ?? {});
   if (activity.people)
@@ -455,8 +484,22 @@ export function activityLines(
           ? t('recordPage.activity.changedHidden', { field: fieldLabel(field) })
           : t('recordPage.activity.changed', {
               field: fieldLabel(field),
-              from: activityValue(field, change.from, t, refs),
-              to: activityValue(field, change.to, t, refs),
+              from: activityValue(
+                field,
+                asNumber(change.from, change.to),
+                t,
+                refs,
+                activity.names,
+                language,
+              ),
+              to: activityValue(
+                field,
+                asNumber(change.to, change.from),
+                t,
+                refs,
+                activity.names,
+                language,
+              ),
             }),
     }));
   if (
@@ -486,7 +529,11 @@ export function activityLines(
         {
           key: 'emailSent',
           text: t('recordPage.activity.emailSent', {
-            what: what ? t(`recordPage.activity.emailWhat.${what}`, { defaultValue: what }) : '',
+            what: what
+              ? t(`recordPage.activity.emailWhat.${what}`, {
+                  defaultValue: what,
+                })
+              : '',
             to,
           }).replace(/\s{2,}/gu, ' '),
         },

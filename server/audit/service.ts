@@ -382,10 +382,25 @@ export function diffFields(
   for (const name of names) {
     const from = before?.[name] ?? null;
     const to = after?.[name] ?? null;
-    if (JSON.stringify(from) !== JSON.stringify(to))
+    if (JSON.stringify(from) !== JSON.stringify(to) && !sameNumber(from, to))
       result[name] = { from, to };
   }
   return result;
+}
+
+/**
+ * A decimal column comes back as text ("1.000000") while the saved value is a number (1): the
+ * same amount, not a change. Without this a save logged "Tỷ giá từ 1 sang 1" (owner 2026-12-21).
+ * Two texts with no decimal point stay text, so a code "007" against "7" is still a change.
+ */
+function sameNumber(from: unknown, to: unknown): boolean {
+  const decimal = (value: unknown) =>
+    typeof value === 'number' ||
+    (typeof value === 'string' && /^-?\d+(\.\d+)?$/u.test(value));
+  if (!decimal(from) || !decimal(to)) return false;
+  if (typeof from === 'string' && typeof to === 'string' && !(from + to).includes('.'))
+    return false;
+  return Number(from) === Number(to);
 }
 
 /** Added, removed and changed child rows, matched by `id`. */

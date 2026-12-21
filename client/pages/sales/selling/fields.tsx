@@ -1060,10 +1060,10 @@ export function SellingFields({
   ): ReactElement | null => {
     if (!byName.has(name)) return null;
     const value = values[name] ?? '';
-    const named =
-      name === 'taxesAndCharges'
-        ? refs?.taxesAndCharges?.[value]?.name
-        : undefined;
+    // The names the record page sends are keyed by catalog (`refs.catalogs.salesTaxesAndChargesTemplate`), not by field:
+    // reading them by field name found nothing and printed the template's id (owner 2026-12-21).
+    const catalog = byName.get(name)?.catalog;
+    const named = catalog ? refs?.[catalog]?.[value]?.name : undefined;
     return (
       <OptionalRow
         key={name}
