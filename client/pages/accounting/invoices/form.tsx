@@ -142,6 +142,13 @@ const PHONE_PAIRS =
 const PURCHASE_ROW =
   '@min-[44rem]/band:items-end @min-[44rem]/band:[&>*]:min-w-28! @min-[44rem]/band:[&>*]:basis-28! @min-[44rem]/band:[&>[data-band-wide]]:min-w-48! @min-[44rem]/band:[&>[data-band-wide]]:basis-48!';
 
+/**
+ * A sales invoice in a pane of 30–44rem (a narrow drawer, a tablet): the customer on a row of its own, then the two dates
+ * and the stock switch in one, so the switch never stands alone under the boxes (owner 2026-12-22).
+ */
+const SALE_ROW =
+  '@min-[30rem]/band:@max-[44rem]/band:[&>[data-band-wide]]:basis-full! @min-[30rem]/band:@max-[44rem]/band:[&>*]:min-w-36! @min-[30rem]/band:@max-[44rem]/band:[&>*]:basis-36! @min-[30rem]/band:@max-[44rem]/band:[&>[data-slot=stock-switch]]:self-end';
+
 /** The accounts of a purchase invoice are read through Mua hàng: a buyer has no access to the chart. */
 const purchasingAccountPath = (catalog: string, id: string) =>
   catalog === 'account'
@@ -1154,7 +1161,14 @@ export function InvoiceForm({
           />
         </div>
       ) : null}
-      <div className={cn(BAND_ROW, PHONE_PAIRS, PURCHASE_ROW)}>
+      <div
+        className={cn(
+          BAND_ROW,
+          PHONE_PAIRS,
+          PURCHASE_ROW,
+          !purchase && SALE_ROW,
+        )}
+      >
         {purchase && !kindInHead(values) ? null : purchase ? kindField : null}
         {fromSources ? (
           <SourceFacts
@@ -1266,7 +1280,11 @@ export function InvoiceForm({
                 })}
               </div>
             ) : null}
-            {takesStock ? <div>{kit.headSwitch('updateStock')}</div> : null}
+            {takesStock ? (
+              <div data-slot='stock-switch'>
+                {kit.headSwitch('updateStock')}
+              </div>
+            ) : null}
             {takesStock && values.updateStock === 'true' ? (
               <div>{kit.head('setWarehouse')}</div>
             ) : null}

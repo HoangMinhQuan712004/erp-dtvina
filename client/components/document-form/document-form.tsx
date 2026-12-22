@@ -63,7 +63,8 @@ export interface DocumentFrameProps {
   readonly totalsWide?: boolean;
   /**
    * `after` stands in the right column under the totals instead of under the lines, as a record page draws its own two:
-   * a new record then has the saved one's layout. Narrow, the totals come before the lines and `after` follows them.
+   * a new record then has the saved one's layout. Narrow, a form reads top to bottom as it is filled in: lines, totals,
+   * then `after` (owner 2026-12-22: an empty total above the empty item table looked wrong).
    */
   readonly afterAside?: boolean;
   /** Nothing ever stands beside the lines (a goods receipt being written shows no money): the lines take the whole width. */
@@ -181,16 +182,7 @@ function InlineDocumentFrame({
             className='contents @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:flex @min-[64rem]/doc:min-w-0 @min-[64rem]/doc:flex-col @min-[64rem]/doc:gap-y-[22px] @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5'
           >
             {top && !afterAside ? <div className='min-w-0'>{top}</div> : null}
-            {lines ? (
-              <div
-                className={cn(
-                  'min-w-0',
-                  afterAside && 'order-2 @min-[64rem]/doc:order-none',
-                )}
-              >
-                {lines}
-              </div>
-            ) : null}
+            {lines ? <div className='min-w-0'>{lines}</div> : null}
             {after && !afterAside ? (
               <div className='order-2 grid min-w-0 content-start gap-3 @min-[64rem]/doc:order-none'>
                 {after}
@@ -203,16 +195,17 @@ function InlineDocumentFrame({
             role='group'
             aria-label={t('doc.scrollSide')}
             className={cn(
-              'order-1 min-w-0 w-full justify-self-end @min-[64rem]/doc:order-none @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:sticky @min-[64rem]/doc:top-(--record-sticky-height,0px) @min-[64rem]/doc:max-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] @min-[64rem]/doc:self-start @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',
+              'min-w-0 w-full justify-self-end @min-[64rem]/doc:-mx-2 @min-[64rem]/doc:-mt-2 @min-[64rem]/doc:sticky @min-[64rem]/doc:top-(--record-sticky-height,0px) @min-[64rem]/doc:max-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] @min-[64rem]/doc:self-start @min-[64rem]/doc:max-w-none @min-[64rem]/doc:overflow-y-auto @min-[64rem]/doc:px-2 @min-[64rem]/doc:pt-2 @min-[64rem]/doc:pb-5',
               !totalsWide && 'max-w-[24rem]',
               !totals && !people && 'hidden @min-[64rem]/doc:block',
+              !afterAside && 'order-1 @min-[64rem]/doc:order-none',
               afterAside && 'contents @min-[64rem]/doc:block',
             )}
           >
             {afterAside ? (
               <>
-                <div className='order-1 min-w-0'>{totals}</div>
-                <div className='order-3 grid min-w-0 content-start gap-[22px] @min-[64rem]/doc:mt-[22px]'>
+                <div className='min-w-0'>{totals}</div>
+                <div className='grid min-w-0 content-start gap-[22px] @min-[64rem]/doc:mt-[22px]'>
                   {after}
                   {people}
                 </div>
