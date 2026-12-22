@@ -77,7 +77,7 @@ export const PICKER_PHONE_QUERY = '(max-width: 639px)';
  */
 export interface CatalogCreator {
   /**
-   * Makes the record called `name`. Resolves to it, and the picker takes it; resolves to nothing when something else
+   * Makes the record called `name` (empty when nothing is typed: the maker then asks for it). Resolves to it, and the picker takes it; resolves to nothing when something else
    * (a dialog over the form) finishes the job and chooses the record itself. Rejects with an `Error` whose message is the
    * sentence to show in the list, where the typed text stays.
    */
@@ -268,14 +268,15 @@ export function CatalogPicker({
       (item) => foldSearchText(item.name.trim()) === foldSearchText(typedName),
     );
   // "Tạo “chữ đã gõ”" is offered only once something is typed: a record made from nothing has no name to start from
-  // (docs/design/accounting-ui.md, "Làm lại 4", "Tạo nhanh").
+  // (docs/design/accounting-ui.md, "Làm lại 4", "Tạo nhanh"). A catalog with no record at all is the exception: there is nothing to
+  // type for, and the first customer of a new company would otherwise be a dead end (owner 2026-12-22).
   const canCreate =
     Boolean(creator) &&
     !disabled &&
     !loading &&
     !failed &&
     !sameName &&
-    typedName !== '';
+    (typedName !== '' || (found.items !== undefined && items.length === 0));
 
   // A phone's list of choices is a bottom sheet; while it is open the line-details sheet under it is hidden (styles.css), so
   // two sheets are never stacked ("không hộp trên hộp").
@@ -545,7 +546,9 @@ export function CatalogPicker({
                 <span className='min-w-0 break-words'>
                   {creating
                     ? t('catalogs.picker.creating', { noun })
-                    : t('catalogs.picker.create', { noun, q: typedName })}
+                    : typedName
+                      ? t('catalogs.picker.create', { noun, q: typedName })
+                      : t('catalogs.picker.createBlank', { noun })}
                 </span>
               </ComboboxItem>
             );

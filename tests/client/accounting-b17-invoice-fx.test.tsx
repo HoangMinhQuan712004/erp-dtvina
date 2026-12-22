@@ -181,7 +181,7 @@ describe('the exchange rate of an invoice', () => {
       }),
     );
     // Another day, another rate.
-    await user.click(screen.getAllByRole('button', { name: /posting date/iu })[0]!);
+    await user.click(screen.getAllByRole('button', { name: /(posting|invoice) date/iu })[0]!);
     await waitFor(() => expect(dayButton(21)).toBeDefined());
     await user.click(dayButton(21)!);
     await waitFor(() =>

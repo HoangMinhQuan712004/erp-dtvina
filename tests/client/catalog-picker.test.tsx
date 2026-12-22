@@ -49,7 +49,11 @@ const api = vi.fn((call: ApiCall) => {
   return { data: empty ? [] : [box] };
 });
 
-function Field(): ReactElement {
+function Field({
+  create,
+}: {
+  readonly create?: (name: string) => Promise<undefined>;
+}): ReactElement {
   const [value, setValue] = useState<string | null>(null);
   return (
     <>
@@ -62,6 +66,7 @@ function Field(): ReactElement {
         icon={Ruler}
         tone='teal'
         clearable
+        creator={create ? { create } : undefined}
       />
       <output data-testid='value'>{value ?? ''}</output>
     </>
@@ -248,14 +253,49 @@ describe('CatalogPicker on a tree', () => {
     })) as unknown as typeof window.matchMedia;
     try {
       const user = await renderPicker();
-      expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(false);
+      expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(
+        false,
+      );
       await user.click(field());
       await screen.findByText('Box');
-      expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(true);
+      expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(
+        true,
+      );
       await user.keyboard('{Escape}');
-      await waitFor(() => expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(false));
+      await waitFor(() =>
+        expect(document.documentElement.hasAttribute('data-phone-picker')).toBe(
+          false,
+        ),
+      );
     } finally {
       window.matchMedia = original;
     }
+  });
+
+  it('offers to add the first record of an empty catalog before anything is typed', async () => {
+    empty = true;
+    const create = vi.fn(() => Promise.resolve(undefined));
+    await renderWithApp(<Field create={create} />, {
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: enUS },
+      fetch: answerApi(api),
+    });
+    await userEvent.click(screen.getByRole('combobox', { name: /Unit/u }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Create a new unit' }),
+    );
+    expect(create).toHaveBeenCalledWith('');
+  });
+
+  it('offers no blank record while the catalog has some', async () => {
+    empty = false;
+    await renderWithApp(<Field create={() => Promise.resolve(undefined)} />, {
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: enUS },
+      fetch: answerApi(api),
+    });
+    await userEvent.click(screen.getByRole('combobox', { name: /Unit/u }));
+    await screen.findByRole('option', { name: /Box/u });
+    expect(screen.queryByRole('option', { name: /Create/u })).toBeNull();
   });
 });

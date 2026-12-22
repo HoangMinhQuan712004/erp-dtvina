@@ -83,7 +83,7 @@ export function LinkPicker({
         } catch (cause) {
           throw new Error(t('catalogs.common.createFailed'), { cause });
         }
-        if (needsMoreThanName(description)) {
+        if (!name || needsMoreThanName(description)) {
           setDialog({ name, description });
           return undefined;
         }
