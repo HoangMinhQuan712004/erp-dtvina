@@ -529,11 +529,11 @@ test('server error: a refusal naming a field of the closed "In ấn" group opens
         body: JSON.stringify({
           error: {
             code: 'VALIDATION_ERROR',
-            message: '[e2e] mẫu tiêu đề in không hợp lệ',
+            message: '[e2e] đầu thư không hợp lệ',
             fieldViolations: [
               {
-                field: 'selectPrintHeading',
-                description: '[e2e] mẫu tiêu đề in không hợp lệ',
+                field: 'letterHead',
+                description: '[e2e] đầu thư không hợp lệ',
               },
             ],
           },
@@ -549,12 +549,13 @@ test('server error: a refusal naming a field of the closed "In ấn" group opens
     timeout: 15_000,
   });
   // The page says the field's own words beside the field and marks it invalid.
-  await expect(
-    page.getByRole('combobox', { name: 'Tiêu đề in' }),
-  ).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('combobox', { name: 'Đầu thư' })).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
   await expect(page.getByText('Giá trị chưa hợp lệ.').first()).toBeVisible();
   console.log(
-    'STEP typed a value, pressed Ctrl S, the server refused a field of "In ấn": the group opened by itself, "Tiêu đề in" is marked invalid with "Giá trị chưa hợp lệ." beside it, and an alert says "Chưa lưu: có trường cần sửa"',
+    'STEP typed a value, pressed Ctrl S, the server refused a field of "In ấn": the group opened by itself, "Đầu thư" is marked invalid with "Giá trị chưa hợp lệ." beside it, and an alert says "Chưa lưu: có trường cần sửa"',
   );
 });
 

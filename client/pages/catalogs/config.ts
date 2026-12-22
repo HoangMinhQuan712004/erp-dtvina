@@ -1,12 +1,9 @@
 import {
   ArrowLeftRight,
-  ChartPie,
   Cog,
   Waypoints,
   Workflow,
-  Factory,
   Globe,
-  Heading,
   Languages,
   ScrollText,
   Stamp,
@@ -116,18 +113,14 @@ export type CatalogKey =
   | 'assetMaintenance'
   | 'language'
   | 'country'
-  | 'marketSegment'
   | 'taxIndustryGroup'
   | 'businessLocation'
-  | 'industryType'
-  | 'uomCategory'
   | 'batch'
   | 'serialNo'
   | 'qualityInspectionParameterGroup'
   | 'qualityInspectionParameter'
   | 'qualityInspectionTemplate'
   | 'letterHead'
-  | 'printHeading'
   | 'termsAndConditions'
   | 'operation'
   | 'routing'
@@ -355,8 +348,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'code',
           'name',
           'symbol',
-          'commonCode',
-          'category',
           'description',
           'wholeNumber',
         ],
@@ -428,12 +419,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         rows: [
           'emailId',
           'phoneNo',
-          'mobileNo',
           'addressLine1',
-          'addressLine2',
           'city',
-          'state',
-          'pin',
         ],
       },
     ],
@@ -622,8 +609,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       'defaultPriceList',
       'defaultCurrency',
       'defaultBankAccount',
-      'accountManager',
-      'website',
       'customerDetails',
     ],
     currencyFields: ['defaultCurrency'],
@@ -647,7 +632,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'defaultBankAccount',
           'paymentTerms',
           'defaultPriceList',
-          'language',
         ],
       },
       // ERPNext keeps the address and contact in a collapsible section of its own: here the four boxes are a fold that reads
@@ -663,18 +647,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         fold: true,
         rows: ['onHold', 'holdReason', 'releaseDate', 'isFrozen'],
       },
-      // customer.json "More Info" and the account manager (add-e4): who looks after the account, the website and the notes.
+      // customer.json "More Info" (add-e4): the related party and the notes about the customer.
       {
         title: 'catalogForm.groups.moreInfo',
         fold: true,
-        rows: [
-          'accountManager',
-          'marketSegment',
-          'industry',
-          'relatedParty',
-          'website',
-          'customerDetails',
-        ],
+        rows: ['relatedParty', 'customerDetails'],
       },
     ],
     span: { phone: 2 },
@@ -719,7 +696,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       'defaultPriceList',
       'defaultCurrency',
       'defaultBankAccount',
-      'website',
       'supplierDetails',
       'contactPerson',
       'phone',
@@ -745,7 +721,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'taxId',
           'taxCategory',
           'country',
-          'language',
           'idNumber',
         ],
       },
@@ -758,11 +733,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         fold: true,
         rows: ['onHold', 'holdType', 'releaseDate', 'isFrozen'],
       },
-      // supplier.json "More Information" (add-e4): the website and the notes about the supplier.
+      // supplier.json "More Information" (add-e4): the related party and the notes about the supplier.
       {
         title: 'catalogForm.groups.moreInfo',
         fold: true,
-        rows: ['relatedParty', 'website', 'supplierDetails'],
+        rows: ['relatedParty', 'supplierDetails'],
       },
     ],
     showWhen: { holdType: 'onHold', releaseDate: 'onHold' },
@@ -1595,8 +1570,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
   }),
   financeBook: simple('financeBook', BookMarked, { noOwner: true }),
-  // location.json (B20-1): a tree of places, "Tất cả vị trí" at the root. The container flag and the coordinates are kept (add-e1); the drawn map and
-  // the `area` it gives (read only there) are not: the app has no map part.
+  // location.json (B20-1): a tree of places, "Tất cả vị trí" at the root. The drawn map and the `area` it gives (read only there)
+  // are not made: the app has no map part.
   // Nơi thu mua (buying list's place): named by its own name, one address. The head of a bảng kê thu mua picks it.
   buyingPlace: simple('buyingPlace', MapPin, {
     noOwner: true,
@@ -1615,10 +1590,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'code',
           'name',
           'parentLocation',
-          'isContainer',
           'isGroup',
-          'latitude',
-          'longitude',
         ],
       },
     ],
@@ -1652,7 +1624,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
     textareas: { timeZones: { rows: 3 } },
   }),
-  marketSegment: simple('marketSegment', ChartPie, { noOwner: true }),
   // Bán hàng đợt 6: the four tax industry groups of Điều 12.2 Luật GTGT with a rate by the day it applies from (the table is the line
   // `rates`), and the places a sale is made from. The name of a group is the law's own words, so it is long: the list shows it whole.
   taxIndustryGroup: simple('taxIndustryGroup', Percent, {
@@ -1760,8 +1731,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     noOwner: true,
     mainLines: { line: 'operations', tab: 'catalogs.routing.operationsTab' },
   }),
-  industryType: simple('industryType', Factory, { noOwner: true }),
-  uomCategory: simple('uomCategory', Ruler, { noOwner: true }),
   // K1c: the batches an item is kept in; the receipts make them, so the list is read first (item, cost, receipt) and the form is small.
   batch: simple('batch', Boxes, {
     defaultSort: 'name',
@@ -1870,11 +1839,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     filters: ['itemCode', 'warehouse', 'status'],
     readOnly: true,
     createAs: 'drawer',
-  }),
-  printHeading: simple('printHeading', Heading, {
-    noOwner: true,
-    form: [{ rows: ['name', 'description'] }],
-    textareas: { description: { rows: 3 } },
   }),
   // letter_head.json: a header and a footer, each an image or HTML; the image is made into the HTML when it is saved (letter_head.py).
   letterHead: {
@@ -2314,15 +2278,11 @@ const NAMED_BY_NAME: readonly CatalogKey[] = [
   'accountCategory',
   'language',
   'country',
-  'marketSegment',
-  'industryType',
-  'uomCategory',
   'serialNo',
   'qualityInspectionParameterGroup',
   'qualityInspectionParameter',
   'qualityInspectionTemplate',
   'letterHead',
-  'printHeading',
   'termsAndConditions',
 ];
 for (const key of NAMED_BY_NAME) {
@@ -2359,14 +2319,10 @@ const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'currencyExchange',
   'dunningType',
   'country',
-  'marketSegment',
-  'industryType',
-  'uomCategory',
   'serialNo',
   'qualityInspectionParameterGroup',
   'qualityInspectionParameter',
   'qualityInspectionTemplate',
-  'printHeading',
 ]);
 export const canDisableCatalog = (key: string): boolean =>
   !NO_DISABLE_FLAG.has(key);
@@ -2423,18 +2379,14 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   assetMaintenance: Wrench,
   language: Languages,
   country: Globe,
-  marketSegment: ChartPie,
   taxIndustryGroup: Percent,
   businessLocation: MapPin,
-  industryType: Factory,
-  uomCategory: Ruler,
   batch: Boxes,
   serialNo: Hash,
   qualityInspectionParameterGroup: Layers,
   qualityInspectionParameter: ListChecks,
   qualityInspectionTemplate: FlaskConical,
   letterHead: Stamp,
-  printHeading: Heading,
   termsAndConditions: ScrollText,
   operation: Workflow,
   routing: Waypoints,
@@ -2495,18 +2447,14 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     assetMaintenance: 'accounting',
     language: 'accounting',
     country: 'accounting',
-    marketSegment: 'sales',
     taxIndustryGroup: 'sales',
     businessLocation: 'sales',
-    industryType: 'sales',
-    uomCategory: 'stock',
     batch: 'stock',
     serialNo: 'stock',
     qualityInspectionParameterGroup: 'stock',
     qualityInspectionParameter: 'stock',
     qualityInspectionTemplate: 'stock',
     letterHead: 'accounting',
-    printHeading: 'accounting',
     termsAndConditions: 'accounting',
     operation: 'manufacturing',
     routing: 'manufacturing',

@@ -226,23 +226,13 @@ for (const profile of profiles) {
       await dialog
         .getByRole('textbox', { name: 'Địa chỉ dòng 1' })
         .fill('12 Lê Lợi [e2e]');
-      await dialog
-        .getByRole('textbox', { name: 'Địa chỉ dòng 2' })
-        .fill('Tầng 3');
       await dialog.getByRole('textbox', { name: 'Thành phố' }).fill('Hà Nội');
-      await dialog.getByRole('textbox', { name: 'Tỉnh / Bang' }).fill('Hà Nội');
-      await dialog
-        .getByRole('textbox', { name: /Mã bưu chính/u })
-        .fill('100000');
       await dialog
         .getByRole('textbox', { name: 'Email' })
         .fill('kho@e2e.example.vn');
       await dialog
         .getByRole('textbox', { name: 'Số điện thoại' })
         .fill('024 1234 5678');
-      await dialog
-        .getByRole('textbox', { name: 'Số di động' })
-        .fill('0901 234 567');
       await page.screenshot({ path: `${shots}/warehouse-form-${slug}.png` });
       expect(await noOverflow(page)).toBe(true);
       await dialog.getByRole('button', { name: /^Thêm kho/u }).click();
@@ -255,9 +245,7 @@ for (const profile of profiles) {
       expect(warehouse).toMatchObject({
         addressLine1: '12 Lê Lợi [e2e]',
         city: 'Hà Nội',
-        pin: '100000',
         emailId: 'kho@e2e.example.vn',
-        mobileNo: '0901 234 567',
       });
       made.push({ type: 'warehouse', id: warehouse!.id });
       await page

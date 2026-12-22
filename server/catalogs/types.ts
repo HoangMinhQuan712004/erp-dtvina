@@ -302,10 +302,6 @@ export const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'currencyExchange',
   'dunningType',
   'country',
-  'marketSegment',
-  'industryType',
-  'uomCategory',
-  'printHeading',
 ]);
 
 const ITEM_PRICE_GROUP = {
@@ -443,10 +439,6 @@ const MASTER_TYPES: readonly DocumentTypeDefinition[] = [
     timeFormat: field('timeFormat', { type: 'string', maxLength: 140 }),
     timeZones: field('timeZones', { type: 'text', maxLength: 5000 }),
   }),
-  // market_segment.json, industry_type.json, uom_category.json: a name and nothing else.
-  catalog('marketSegment', 'marketSegments', 'sales', null),
-  catalog('industryType', 'industryTypes', 'sales', null),
-  catalog('uomCategory', 'uomCategories', 'stock', null),
   // letter_head.json. `disabled` is the record's `active`; `standard` and `module` (a developer's way to ship a letter head with an app)
   // are not made.
   catalog('letterHead', 'letterHeads', 'accounting', null, {
@@ -497,10 +489,6 @@ const MASTER_TYPES: readonly DocumentTypeDefinition[] = [
     headerScript: field('headerScript', { type: 'text', maxLength: 100_000 }),
     footerScript: field('footerScript', { type: 'text', maxLength: 100_000 }),
   }),
-  // print_heading.json.
-  catalog('printHeading', 'printHeadings', 'accounting', null, {
-    description: field('description', { type: 'text', maxLength: 5000 }),
-  }),
   // terms_and_conditions.json: `disabled` is the record's `active`; HR is not a module of the app, so only `selling` and `buying`.
   catalog('termsAndConditions', 'termsAndConditions', 'accounting', null, {
     terms: field('terms', { type: 'text', maxLength: 100_000 }),
@@ -527,12 +515,9 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
   catalog('uom', 'uoms', 'stock', null, {
     // A unit that counts whole things only (cái, hộp): a quantity in it must be a whole number once orders exist.
     wholeNumber: field('wholeNumber', { type: 'boolean', default: false }),
-    // uom.json `symbol`, `common_code` (CEFACT code) and `description`; `enabled` is the catalog's own `active`.
+    // uom.json `symbol` and `description`; `enabled` is the catalog's own `active`.
     symbol: field('symbol', { type: 'string', maxLength: 140 }),
-    commonCode: field('commonCode', { type: 'string', maxLength: 140 }),
     description: field('description', { type: 'text', maxLength: 5000 }),
-    // uom.json `category`: the group of units (length, mass...). Nothing in ERPNext reads it besides the link.
-    category: link('uomCategory', { key: 'category' }),
   }),
   catalog(
     'itemGroup',
@@ -554,8 +539,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     'stock',
     null,
     {
-      // warehouse.json 132 to 195 (G33): the contact (`email_id`, `phone_no`, `mobile_no`) and the address by line (`address_line_1`,
-      // `address_line_2`, `city`, `state`, `pin`), all Data of 140 characters at most, none required.
+      // warehouse.json 132 to 195 (G33): the contact (`email_id`, `phone_no`) and the address (`address_line_1`, `city`),
+      // all Data of 140 characters at most, none required.
       // warehouse.json `account` (K1a): the stock account of this warehouse; only a stock account is picked.
       account: link('account', {
         key: 'account',
@@ -571,12 +556,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       }),
       emailId: field('emailId', { type: 'string', maxLength: 140 }),
       phoneNo: field('phoneNo', { type: 'string', maxLength: 140 }),
-      mobileNo: field('mobileNo', { type: 'string', maxLength: 140 }),
       addressLine1: field('addressLine1', { type: 'string', maxLength: 140 }),
-      addressLine2: field('addressLine2', { type: 'string', maxLength: 140 }),
       city: field('city', { type: 'string', maxLength: 140 }),
-      state: field('state', { type: 'string', maxLength: 140 }),
-      pin: field('pin', { type: 'string', maxLength: 140 }),
     },
     undefined,
     treeOf('warehouse', { blockGroupWhenUsed: true }),
@@ -1005,10 +986,6 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       ),
       customerGroup: link('customerGroup'),
       territory: link('territory'),
-      // customer.json `language`, `market_segment` and `industry`.
-      language: link('language'),
-      marketSegment: link('marketSegment'),
-      industry: link('industryType', { key: 'industry' }),
       // A customer with no price list takes its group's (docs/design/catalogs.md, "Đợt 2").
       defaultPriceList: link('priceList', {
         key: 'defaultPriceList',
@@ -1054,13 +1031,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         searchable: true,
       }),
       email: field('email', { type: 'string', searchable: true }),
-      // add-e4 (customer.json): the person who looks after the account, the currency its invoices are made in, the company bank account
-      // a payment from it starts with (a company account only: customer.py 271), its website and the notes about it.
-      accountManager: field('accountManager', {
-        type: 'string',
-        maxLength: 64,
-        ref: 'user',
-      }),
+      // add-e4 (customer.json): the currency its invoices are made in, the company bank account
+      // a payment from it starts with (a company account only: customer.py 271) and the notes about it.
       defaultCurrency: field('defaultCurrency', {
         type: 'string',
         maxLength: 8,
@@ -1070,7 +1042,6 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         pickWhere: { isCompanyAccount: true },
         late: true,
       }),
-      website: field('website', { type: 'string', maxLength: 255 }),
       customerDetails: field('customerDetails', {
         type: 'text',
         maxLength: 5000,

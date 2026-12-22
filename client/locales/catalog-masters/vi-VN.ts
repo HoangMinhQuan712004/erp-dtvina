@@ -1,15 +1,11 @@
-/** Các danh mục dùng chung mà ERPNext và Frappe có: ngôn ngữ, quốc gia, phân khúc thị trường, ngành, nhóm đơn vị tính, đầu thư,
- * tiêu đề in, điều khoản và điều kiện (lệnh chủ app 2026-12-01), cùng các ô in ấn của hai hoá đơn. */
+/** Các danh mục dùng chung mà ERPNext và Frappe có: ngôn ngữ, quốc gia, đầu thư, điều khoản và điều kiện (lệnh chủ app
+ * 2026-12-01), cùng các ô in ấn của hai hoá đơn. */
 
 export const catalogTypes = {
   language: 'Ngôn ngữ',
   country: 'Quốc gia',
-  marketSegment: 'Phân khúc thị trường',
-  industryType: 'Ngành',
   batch: 'Lô',
-  uomCategory: 'Nhóm đơn vị tính',
   letterHead: 'Đầu thư',
-  printHeading: 'Tiêu đề in',
   termsAndConditions: 'Điều khoản và điều kiện',
   company: 'Công ty',
 };
@@ -17,12 +13,11 @@ export const catalogTypes = {
 export const catalogScreens = {
   language: {
     title: 'Ngôn ngữ in',
-    description:
-      'Ngôn ngữ in chứng từ cho từng khách hàng, nhà cung cấp. Không đổi ngôn ngữ của phần mềm.',
+    description: 'Ngôn ngữ của thư nhắc nợ. Không đổi ngôn ngữ của phần mềm.',
     new: 'Thêm ngôn ngữ in',
     newTitle: 'Ngôn ngữ in mới',
     emptyTitle: 'Chưa có ngôn ngữ nào',
-    emptyText: 'Thêm ngôn ngữ để chọn ở khách hàng, nhà cung cấp và hoá đơn.',
+    emptyText: 'Thêm ngôn ngữ để chọn ở thư nhắc nợ.',
   },
   country: {
     title: 'Quốc gia',
@@ -31,22 +26,6 @@ export const catalogScreens = {
     newTitle: 'Quốc gia mới',
     emptyTitle: 'Chưa có quốc gia nào',
     emptyText: 'Thêm quốc gia để chọn ở nhà cung cấp và công ty.',
-  },
-  marketSegment: {
-    title: 'Phân khúc thị trường',
-    description: 'Phần thị trường mà một khách hàng thuộc về.',
-    new: 'Thêm phân khúc thị trường',
-    newTitle: 'Phân khúc thị trường mới',
-    emptyTitle: 'Chưa có phân khúc thị trường nào',
-    emptyText: 'Thêm phân khúc thị trường để phân loại khách hàng.',
-  },
-  industryType: {
-    title: 'Ngành',
-    description: 'Ngành nghề kinh doanh của khách hàng.',
-    new: 'Thêm ngành',
-    newTitle: 'Ngành mới',
-    emptyTitle: 'Chưa có ngành nào',
-    emptyText: 'Thêm ngành để phân loại khách hàng.',
   },
   batch: {
     title: 'Lô',
@@ -57,14 +36,6 @@ export const catalogScreens = {
     emptyTitle: 'Chưa có lô nào',
     emptyText: 'Lô được tạo khi nhập kho một mặt hàng quản lý theo lô.',
   },
-  uomCategory: {
-    title: 'Nhóm đơn vị tính',
-    description: 'Nhóm các đơn vị tính, ví dụ chiều dài hay khối lượng.',
-    new: 'Thêm nhóm đơn vị tính',
-    newTitle: 'Nhóm đơn vị tính mới',
-    emptyTitle: 'Chưa có nhóm đơn vị tính nào',
-    emptyText: 'Thêm nhóm để gộp các đơn vị tính.',
-  },
   letterHead: {
     title: 'Đầu thư',
     description: 'Phần đầu và cuối trang in trên hoá đơn: một ảnh hoặc HTML.',
@@ -73,14 +44,6 @@ export const catalogScreens = {
     emptyTitle: 'Chưa có đầu thư nào',
     emptyText:
       'Thêm đầu thư để in biểu trưng và địa chỉ công ty trên chứng từ.',
-  },
-  printHeading: {
-    title: 'Tiêu đề in',
-    description: 'Tiêu đề in trên chứng từ thay cho tiêu đề mặc định.',
-    new: 'Thêm tiêu đề in',
-    newTitle: 'Tiêu đề in mới',
-    emptyTitle: 'Chưa có tiêu đề in nào',
-    emptyText: 'Thêm tiêu đề in để chọn ở hoá đơn.',
   },
   termsAndConditions: {
     title: 'Điều khoản và điều kiện',
@@ -121,10 +84,6 @@ export const catalogFields = {
   buying: 'Mua hàng',
   terms: 'Nội dung điều khoản',
   copyAttachmentsToTransaction: 'Chép tệp đính kèm sang hoá đơn',
-  category: 'Nhóm',
-  language: 'Ngôn ngữ',
-  marketSegment: 'Phân khúc thị trường',
-  industry: 'Ngành',
   country: 'Quốc gia',
 };
 
@@ -217,9 +176,6 @@ export const invoiceFields = {
   tcName: 'Điều khoản và điều kiện',
   terms: 'Nội dung điều khoản',
   letterHead: 'Đầu thư',
-  groupSameItems: 'Gộp mặt hàng giống nhau khi in',
-  selectPrintHeading: 'Tiêu đề in',
-  language: 'Ngôn ngữ in',
 };
 
 export const invoiceMessages = {

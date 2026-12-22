@@ -1066,10 +1066,8 @@ export const HEAD_SURFACE = {
     'customsExchangeRate',
     'importVatPaidDate',
     'importTaxReceiptNo',
-    // The Print Settings section (letter head, print heading, group same items) and the terms (tc_name, terms).
+    // The Print Settings section (letter head) and the terms (tc_name, terms).
     'letterHead',
-    'selectPrintHeading',
-    'groupSameItems',
     'tcName',
     'terms',
   ],
@@ -1107,8 +1105,6 @@ export const HEAD_SURFACE = {
     'againstExpenseAccount',
     'clearanceDate',
     'otherChargesCalculation',
-    // The language of the print is the party's, shown read-only (customer.language, supplier.language).
-    'language',
     // The buying list (bảng kê thu mua, `.agents/rules/purchasing-buying-list.md`): the kind, the seller taken on the day, the place and
     // the two signers are cells of the purchase form when its kind is a list.
     'purchaseKind',

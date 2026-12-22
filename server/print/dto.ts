@@ -346,7 +346,7 @@ export function documentTags(type: DocumentType): TagInfo[] {
       example: 'Phiếu thanh toán',
     },
   ];
-  // An invoice's print also reads its letter head, its print heading as the title, its terms (`invoice-print.ts`).
+  // An invoice's print also reads its letter head and its terms, and takes a title of its own (`invoice-print.ts`).
   const invoice: TagInfo[] = INVOICE_TYPES.has(type.key)
     ? [
         {

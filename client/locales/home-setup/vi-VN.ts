@@ -241,7 +241,7 @@ const homeSetup = {
     },
     asset: {
       title: 'Thêm tài sản',
-      text: 'Mỗi tài sản một thẻ: tên, ngày mua, nguyên giá.',
+      text: 'Mỗi máy, thiết bị hoặc khuôn một thẻ: tên, vị trí, người giữ.',
       action: 'Thêm tài sản',
     },
     user: {

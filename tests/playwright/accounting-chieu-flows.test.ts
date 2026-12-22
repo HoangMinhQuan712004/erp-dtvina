@@ -122,7 +122,6 @@ const CATALOGS: [string, string][] = [
   ['brand', 'Thương hiệu'],
   ['department', 'Phòng ban'],
   ['designation', 'Chức danh'],
-  ['industryType', 'Ngành'],
   ['employeeGrade', 'Bậc nhân viên'],
 ];
 const spareCatalogs: string[] = [];

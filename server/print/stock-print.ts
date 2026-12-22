@@ -95,13 +95,13 @@ async function addresses(
   // The query builder maps the names of the fields (`addressLine1`), whatever the columns are called.
   const found = await connection.query
     .selectFrom('warehouses')
-    .select(['id', 'addressLine1', 'addressLine2', 'city'])
+    .select(['id', 'addressLine1', 'city'])
     .where('id', 'in', [...ids])
     .execute<Row>();
   for (const row of found)
     out.set(
       text(row.id),
-      [row.addressLine1, row.addressLine2, row.city]
+      [row.addressLine1, row.city]
         .map(text)
         .filter(Boolean)
         .join(', '),

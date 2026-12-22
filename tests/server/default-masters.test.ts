@@ -5,10 +5,11 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
-import type { MigrationContext } from '@nocobase/db';
+import type { DatabaseConnection, MigrationContext } from '@nocobase/db';
 
 import migration from '../../database/main/migrations/202612151000_default_masters.js';
 import shortUnits from '../../database/main/migrations/202612151815_default_units_short.js';
+import dropUnused from '../../database/main/migrations/202612290500_drop_unused_fields.js';
 import {
   BANKS,
   PROVINCES,
@@ -33,6 +34,57 @@ const test = createAppTest({
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
   },
 });
+
+/**
+ * The two old default-master migrations write unit categories and common codes, which `202612290500_drop_unused_fields` later
+ * took away: a test that runs them puts that schema back first, and drops it again afterwards.
+ */
+const schema = (connection: DatabaseConnection): MigrationContext =>
+  ({
+    builder: connection.builder,
+    connection,
+    query: connection.query,
+  }) as unknown as MigrationContext;
+const asItWas = async (connection: DatabaseConnection): Promise<void> => {
+  await dropUnused.down!(schema(connection));
+  // The unit categories the catalog seed of that time made: their names, not the fixed ids, keep the old migration from
+  // giving 'Diện tích' and 'Điện tích' the same id.
+  const now = new Date();
+  for (const name of OLD_UOM_CATEGORIES)
+    await connection.query
+      .insertInto('uomCategories')
+      .values({
+        id: crypto.randomUUID(),
+        code: name,
+        name,
+        active: true,
+        searchText: `|${name}|`,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+};
+const OLD_UOM_CATEGORIES = [
+  'Dòng điện',
+  'Diện tích',
+  'Điện tích',
+  'Chiều dài',
+  'Áp suất',
+  'Thể tích',
+  'Năng lượng',
+  'Công suất',
+  'Khối lượng',
+  'Nhiệt độ',
+  'Mật độ',
+  'Tần số và bước sóng',
+  'Thời gian',
+  'Lực',
+  'Tốc độ',
+  'Cảm ứng từ',
+  'Nông nghiệp',
+];
+const asItIs = (connection: DatabaseConnection) =>
+  dropUnused.up(schema(connection));
 
 const load = (admin: Awaited<ReturnType<typeof signIn>>, template: string) =>
   admin.fetch('/accounting/charts/load', {
@@ -59,6 +111,7 @@ test('the migration fills a declared company, adds nothing twice, spares edited 
     ).filter((row) => row.id.startsWith('default-')).length;
 
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  await asItWas(connection);
   // Not declared yet: the migration (run at install) added nothing.
   expect(await count('uoms')).toBe(0);
   await migration.up(context);
@@ -187,6 +240,7 @@ test('the migration fills a declared company, adds nothing twice, spares edited 
   expect(kept.map((row) => row.name)).not.toContain('Thương mại');
   // Rows keep their fixed id when a person edits them, so `down` removes an edited row of the migration too.
   expect(await count('uoms')).toBe(0);
+  await asItIs(connection);
 });
 
 test('the modes of payment follow the chart: 111 and 112 under Thông tư 99, 1111 and 1121 under Thông tư 133, again after a switch', async ({
@@ -232,7 +286,9 @@ test('the installers add only what is missing, and a second call adds nothing', 
 }) => {
   const query = connection.query;
   // The earlier tests of this file share the database: take back what they made.
+  await asItWas(connection);
   await migration.down({ query } as unknown as MigrationContext);
+  await asItIs(connection);
   const first = await installCommonMasters(query);
   expect(first.uoms).toBe(UNITS.length);
   expect(first.provinces).toBe(34);
@@ -256,18 +312,20 @@ test('the default units are the short list, named by their standard symbol', () 
     expect(names).not.toContain(gone);
   // A measure shows its symbol; the full name is only searchable.
   const cm = UNITS.find((unit) => unit[0] === 'cm')!;
-  expect(cm[5]).toContain('xentimét');
-  // A measure has a category and a legal source; a counting unit has neither.
+  expect(cm[3]).toContain('xentimét');
+  // A measure has a legal source and can be cut; a counting unit (and "Công") has no source.
   for (const unit of UNITS) {
-    if (unit[1] === null) expect(unit[0] in UNIT_SOURCES).toBe(false);
-    if (unit[1] !== null) expect(UNIT_SOURCES[unit[0]]).toBeTruthy();
+    if (unit[2] === 1) expect(unit[0] in UNIT_SOURCES).toBe(false);
+    else if (unit[0] !== 'Công') expect(UNIT_SOURCES[unit[0]]).toBeTruthy();
   }
-  // The factors name only units of the list, in their own category.
-  for (const [category, from, to, factor] of UNIT_CONVERSIONS) {
-    const a = UNITS.find((unit) => unit[0] === from);
-    const b = UNITS.find((unit) => unit[0] === to);
-    expect(a?.[1]).toBe(category);
-    expect(b?.[1]).toBe(category);
+  // The factors name only units of the list, each in one group of the table.
+  const groupOf = new Map<string, string>();
+  for (const [group, from, to, factor] of UNIT_CONVERSIONS) {
+    for (const name of [from, to]) {
+      expect(names).toContain(name);
+      expect(groupOf.get(name) ?? group).toBe(group);
+      groupOf.set(name, group);
+    }
     expect(factor).toBeGreaterThan(0);
   }
 });
@@ -280,6 +338,7 @@ test('the short units migration renames, deletes what nothing uses, spares edite
   const context = { query } as unknown as MigrationContext;
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   expect((await load(admin, 'vn_tt99_2025')).status).toBe(200);
+  await asItWas(connection);
   const units = async (): Promise<
     { id: string; name: string; code: string; symbol: string | null; searchText: string }[]
   > =>
@@ -362,4 +421,5 @@ test('the short units migration renames, deletes what nothing uses, spares edite
   expect((await byName('Mét'))!.symbol).toBeNull();
   expect((await byName('Kg'))!.searchText).toBe('|kg|kg|||');
   await query.updateTable('stockSettings').set({ stockUom: null }).where('id', '=', 'main').execute();
+  await asItIs(connection);
 });

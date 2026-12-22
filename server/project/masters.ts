@@ -149,9 +149,7 @@ export async function installProjectMasters(
           ...row('uom', drum, now),
           wholeNumber: true,
           symbol: null,
-          commonCode: null,
           description: null,
-          category: null,
         })
         .execute();
       uoms += 1;

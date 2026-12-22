@@ -3,9 +3,8 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { letterHeadParts } from './letter-head.js';
 
 /**
- * What the print of a sales or purchase invoice reads besides the fields themselves: the letter head, the print heading, the terms and
- * the grouping of equal items (sales_invoice.json, purchase_invoice.json: `letter_head`, `select_print_heading`, `tc_name`/`terms`,
- * `group_same_items`), as ERPNext's standard print format shows them.
+ * What the print of a sales or purchase invoice reads besides the fields themselves: the letter head and the terms
+ * (sales_invoice.json, purchase_invoice.json: `letter_head`, `tc_name`/`terms`), as ERPNext's standard print format shows them.
  */
 
 export const INVOICE_TYPES: ReadonlySet<string> = new Set([
@@ -17,45 +16,6 @@ type Row = Record<string, unknown>;
 
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
-
-const number = (value: unknown): number => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-/** The digits the stored decimals keep (scale 9), so a rate made from an amount stays as written. */
-const fixed = (value: number): string => String(Math.round(value * 1e9) / 1e9);
-
-/**
- * `group_similar_items` (accounts_controller.py:1490), run by `before_print` (:682) when `group_same_items` is on: the rows of one item
- * become one row at the place of its first, with the quantity and the amount (`fields_for_group_similar_items`, hooks.py:778) added up
- * and the rate made from them. The print only: the saved invoice keeps its rows.
- */
-export function groupSameItems(rows: readonly Row[]): Row[] {
-  const sums = new Map<string, { qty: number; amount: number }>();
-  for (const row of rows) {
-    const key = text(row.itemCode);
-    const held = sums.get(key) ?? { qty: 0, amount: 0 };
-    held.qty += number(row.qty);
-    held.amount += number(row.amount);
-    sums.set(key, held);
-  }
-  const seen = new Set<string>();
-  const out: Row[] = [];
-  for (const row of rows) {
-    const key = text(row.itemCode);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const held = sums.get(key)!;
-    out.push({
-      ...row,
-      qty: fixed(held.qty),
-      amount: fixed(held.amount),
-      rate: held.qty ? fixed(held.amount / held.qty) : '0',
-    });
-  }
-  return out;
-}
 
 export { plainText } from './letter-head.js';
 
@@ -73,21 +33,13 @@ export interface InvoiceExtras {
   readonly letterHeadFooterImageHeight: number;
 }
 
-/** The title of the page is the print heading the invoice names (`select_print_heading`), else `fallbackTitle`, the type's own. */
+/** The title of the page is `fallbackTitle`, the type's own. */
 export async function invoiceExtras(
   connection: DatabaseConnection,
   record: Readonly<Record<string, unknown>>,
   letterhead: boolean,
   fallbackTitle: string,
 ): Promise<InvoiceExtras> {
-  const headingId = text(record.selectPrintHeading);
-  const heading = headingId
-    ? await connection.query
-        .selectFrom('printHeadings')
-        .select(['name'])
-        .where('id', '=', headingId)
-        .executeTakeFirst<{ name: string }>()
-    : undefined;
   const headId = letterhead ? text(record.letterHead) : '';
   const head = headId
     ? await connection.query
@@ -100,7 +52,7 @@ export async function invoiceExtras(
   const top = parts.header;
   const bottom = parts.footer;
   return {
-    invoiceTitle: heading?.name ?? fallbackTitle,
+    invoiceTitle: fallbackTitle,
     termsText: text(record.terms),
     letterHeadHeader: top.text,
     letterHeadFooter: bottom.text,

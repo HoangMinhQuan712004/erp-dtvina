@@ -108,7 +108,7 @@ in place of every picture whose alt text became a `data:image/…` URL, sized by
 unreadable value removes the picture. Every document print supplies `letterHeadImage` and its size (`PrintService.common` through `headPicture` in `server/print/letter-head.ts`); the invoice also brings its letter head's words and footer picture (`invoice-print.ts`). A template author marks a
 picture with alt text `{d.letterHeadImage}`; the upload drawer says so. Test: `tests/server/print-pictures.test.ts`. The upload drawer
 (`upload-drawer.tsx`, routes `upload` and `:templateId/replace`) offers the original template of the chosen type, the tag list and, after saving, "Thử in ngay". The strip In ấn
-keeps Đầu thư, Điều khoản and Tiêu đề in as three separate tabs, each with its own title.
+keeps Đầu thư and Điều khoản as two separate tabs, each with its own title.
 
 ## Bản in của báo cáo kế toán (PDF, 2026-11-30)
 
@@ -177,7 +177,7 @@ Báo cáo Thông tư 133 có khoá in riêng `tt133.b01a|b01b|b02|b03|f01` (mẫ
 - A group of tags, a kind of action in the Nhật ký, a file type (Word blue, Excel green) each keep their own tinted icon through `IconTile` and `tone-*` tokens; an icon that would be the same on every row of a list (every document type) is not drawn.
 - Nhật ký filters by one select, not a row of six buttons (more than four choices is a select).
 - The Thẻ dữ liệu table is three columns only from 768px; below that it is a list of tags, each a button that copies (a three-column table cut at 390 was a defect). Never let a table of settings scroll sideways on a phone when each row can be a card.
-- A catalog card (Đầu thư, Điều khoản, Tiêu đề in) shows a yes/no field by its name when it is yes and not at all when it is no; the card never prints a raw `true`.
+- A catalog card (Đầu thư, Điều khoản) shows a yes/no field by its name when it is yes and not at all when it is no; the card never prints a raw `true`.
 - Screens and flows to open after a change: `storage/ui-workflow/vong-2-in-an-ai/chup-print.mjs` and `chup-print-flow.mjs` (list, search, drawer with preview, upload drawer, tags, log, the three catalogs).
 
 ### Mẫu in là lưới ảnh trang đầu (2026-12-12, docs/design/vong-2-in-an-ai.md)

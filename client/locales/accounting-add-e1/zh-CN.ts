@@ -1,14 +1,10 @@
-/** add-e1: the small fields ERPNext's masters have (include in gross, priority and estimated cost, the container flag and coordinates, the symbol and common code of a unit, the number format of a currency). */
+/** add-e1: the small fields ERPNext's masters have (include in gross, priority and estimated cost, the symbol of a unit, the number format of a currency). */
 
 export const catalogFields = {
   includeInGross: '计入毛利',
   priority: '优先级',
   estimatedCosting: '预计成本',
-  isContainer: '是容器',
-  latitude: '纬度',
-  longitude: '经度',
   symbol: '符号',
-  commonCode: '通用代码',
 };
 
 export const catalogOptions = {

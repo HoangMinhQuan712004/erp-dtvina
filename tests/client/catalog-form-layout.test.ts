@@ -20,35 +20,23 @@ import {
 // "Làm lại 4" only changes how the boxes are laid out, never which boxes there are. These are the fields of every catalog form
 // as they stood before it (the union of `form[].rows` at the commit before the change, sorted).
 const BEFORE: Record<string, string[]> = {
-  // uom.json `symbol`, `common_code`, `description` (catalogs.md, Đợt 2).
-  // The UOM category (uom.json `uom_category`) came with the catalog masters (2026-12-01).
-  uom: [
-    'category',
-    'code',
-    'commonCode',
-    'description',
-    'name',
-    'symbol',
-    'wholeNumber',
-  ],
+  // uom.json `symbol`, `description` (catalogs.md, Đợt 2); the common code and category went on 2026-12-22.
+  uom: ['code', 'description', 'name', 'symbol', 'wholeNumber'],
   itemGroup: ['code', 'isGroup', 'name', 'parentItemGroup'],
   // G33 (2026-11-30): the one `address` box became the address by line and the contact (warehouse.json 132 to 195).
-  // add-e4 made the warehouse a tree (parent, group); G33 the contact and address by line.
+  // add-e4 made the warehouse a tree (parent, group); G33 the contact and address (the second line, state, PIN and mobile went
+  // on 2026-12-22).
   // Kho K2u (docs/design/kho-ui.md, the warehouse drawer) added the warehouse type and its stock account.
   warehouse: [
     'account',
     'addressLine1',
-    'addressLine2',
     'city',
     'code',
     'emailId',
     'isGroup',
-    'mobileNo',
     'name',
     'parentWarehouse',
     'phoneNo',
-    'pin',
-    'state',
     'warehouseType',
   ],
   customerGroup: [
@@ -95,10 +83,9 @@ const BEFORE: Record<string, string[]> = {
     'uom',
   ],
   priceList: ['code', 'name'],
-  // add-e4 (2026-11-30): billing currency, company bank account, website, notes and the account manager.
-  // The catalog masters (2026-12-01) added the industry, the language and the market segment (customer.json `industry`, `language`, `market_segment`).
+  // add-e4 (2026-11-30): billing currency, company bank account and notes. The website, account manager, industry, language and
+  // market segment went on 2026-12-22.
   customer: [
-    'accountManager',
     'address',
     'code',
     'contactName',
@@ -110,10 +97,7 @@ const BEFORE: Record<string, string[]> = {
     'defaultPriceList',
     'email',
     'holdReason',
-    'industry',
     'isFrozen',
-    'language',
-    'marketSegment',
     'name',
     'onHold',
     'paymentTerms',
@@ -123,7 +107,6 @@ const BEFORE: Record<string, string[]> = {
     'taxCategory',
     'taxId',
     'territory',
-    'website',
   ],
   supplierGroup: [
     'code',
@@ -133,7 +116,7 @@ const BEFORE: Record<string, string[]> = {
     'paymentTerms',
   ],
   // `relatedParty` (Bên liên quan) came with the B09 notes (2026-12-10).
-  // The country and the language (supplier.json `country`, `language`) came with the catalog masters (2026-12-01).
+  // The country (supplier.json `country`) came with the catalog masters (2026-12-01).
   supplier: [
     // Who to write to and ring, and the identity number of a person (dot-3 9.5).
     'address',
@@ -147,7 +130,6 @@ const BEFORE: Record<string, string[]> = {
     'holdType',
     'idNumber',
     'isFrozen',
-    'language',
     'name',
     'onHold',
     'paymentTerms',
@@ -159,7 +141,6 @@ const BEFORE: Record<string, string[]> = {
     'supplierType',
     'taxCategory',
     'taxId',
-    'website',
   ],
   paymentTerm: [
     'code',

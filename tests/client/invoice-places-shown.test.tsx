@@ -136,8 +136,6 @@ const CONDITIONAL = new Set([
   'useCompanyRoundoffCostCenter',
   'isOpening',
   'letterHead',
-  'selectPrintHeading',
-  'groupSameItems',
   'tcName',
   'terms',
   'paymentSchedule',

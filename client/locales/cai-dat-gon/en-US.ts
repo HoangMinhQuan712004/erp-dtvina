@@ -26,7 +26,6 @@ export const pageTabs = {
     templates: 'Templates',
     letterHeads: 'Letter heads',
     terms: 'Terms',
-    headings: 'Print headings',
     tags: 'Data tags',
     log: 'Log',
   },

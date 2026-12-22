@@ -86,9 +86,6 @@ export const SALES_PLACES: Readonly<
   ],
   print: [
     ['letterHead', 'f'],
-    ['selectPrintHeading', 'f'],
-    ['language', 'd'],
-    ['groupSameItems', 'f'],
     ['tcName', 'f'],
     ['terms', 'f'],
   ],
@@ -195,9 +192,6 @@ export const PURCHASE_PLACES: Readonly<
   ],
   print: [
     ['letterHead', 'f'],
-    ['selectPrintHeading', 'f'],
-    ['language', 'd'],
-    ['groupSameItems', 'f'],
     ['tcName', 'f'],
     ['terms', 'f'],
   ],

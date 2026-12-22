@@ -133,11 +133,12 @@ describe('the form of every catalog', () => {
   // layout changed, no catalog lost or gained a field.
   const FIELDS: Partial<Record<CatalogKey, number>> = {
     // uom.json `symbol`, `common_code`, `description` (catalogs.md, Đợt 2).
-    // The UOM category came with the catalog masters (2026-12-01).
-    uom: 7,
+    // The category and the common code were removed (2026-12-22): 7 -> 5.
+    uom: 5,
     itemGroup: 4,
     // K2u-b added the warehouse type and the warehouse's own account (stock UI): 12 -> 14.
-    warehouse: 14,
+    // The mobile number and three address boxes were removed (2026-12-22): 14 -> 10.
+    warehouse: 10,
     customerGroup: 6,
     territory: 4,
     // Buying round 3 added the lead time in days: 22 -> 23.
@@ -146,12 +147,14 @@ describe('the form of every catalog', () => {
     // B12 added the tax category to the customer and supplier forms.
     // The catalog masters (2026-12-01) added the industry, the language and the market segment.
     // The 'Bên liên quan' flag (relatedParty) was added to the customer in 06527327 (TT133 B09): 25 -> 26.
-    customer: 26,
+    // Five unused boxes were removed (2026-12-22): 26 -> 21.
+    customer: 21,
     supplierGroup: 5,
     // The country and the language (supplier.json) came with the catalog masters (2026-12-01).
     // relatedParty was added to the supplier too in 06527327: 18 -> 19.
     // Buying round 3 added the contact (person, phone, email, address) and the ID number of an individual: 19 -> 24.
-    supplier: 24,
+    // The language and the website were removed (2026-12-22): 24 -> 22.
+    supplier: 22,
     paymentTerm: 12,
     paymentTermsTemplate: 3,
     // B17 added the account's currency.

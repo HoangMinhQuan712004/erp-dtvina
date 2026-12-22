@@ -77,9 +77,7 @@ export default function PrintTagsPage(): ReactElement {
         ? 'lines'
         : row.tag.startsWith('{d.company.')
           ? 'company'
-          : /letterhead|termsText|\{d\.terms\}|selectPrintHeading/iu.test(
-                row.tag,
-              )
+          : /letterhead|termsText|\{d\.terms\}/iu.test(row.tag)
             ? 'extras'
             : 'document';
     return order

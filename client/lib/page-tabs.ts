@@ -69,7 +69,6 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
         page: 'accountingTermsAndConditions',
         title: 'pageTabs.print.terms',
       },
-      { page: 'accountingPrintHeadings', title: 'pageTabs.print.headings' },
       { page: 'printTags', title: 'pageTabs.print.tags' },
       { page: 'printLog', title: 'pageTabs.print.log' },
     ],

@@ -107,7 +107,6 @@ describe('the common tab strips', () => {
           'printTemplates',
           'accountingLetterHeads',
           'accountingTermsAndConditions',
-          'accountingPrintHeadings',
           'printTags',
           'printLog',
         ],

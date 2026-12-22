@@ -293,7 +293,6 @@ export const SETTINGS_ROWS: readonly RowDefinition[] = [
       'printAdmin',
       'accountingLetterHeads',
       'accountingTermsAndConditions',
-      'accountingPrintHeadings',
     ],
     hidden: ['accountingLanguages'],
     title: 'settingsHome.rows.print',

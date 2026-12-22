@@ -124,7 +124,6 @@ export const ALL_REPORTS_ROUTE = 'reportsHome';
 export const SETTINGS_REGION: Readonly<Record<string, readonly string[]>> = {
   printAdmin: [
     'accountingLetterHeads',
-    'accountingPrintHeadings',
     'accountingLanguages',
     'accountingTermsAndConditions',
   ],
@@ -399,7 +398,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         heading('catalogs'),
         ...pages(
           words(
-            'salesCustomerGroups salesItemGroups salesTerritories salesMarketSegments salesIndustryTypes salesTaxIndustryGroups salesBusinessLocations accountingDunningTypes',
+            'salesCustomerGroups salesItemGroups salesTerritories salesTaxIndustryGroups salesBusinessLocations accountingDunningTypes',
           ),
         ),
       ]),
@@ -439,7 +438,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         heading('catalogs'),
         ...pages(
           words(
-            'stockItemGroups stockItemAttributes stockUoms stockUomCategories stockQualityInspectionTemplates stockQualityInspectionParameters stockQualityInspectionParameterGroups',
+            'stockItemGroups stockItemAttributes stockUoms stockQualityInspectionTemplates stockQualityInspectionParameters stockQualityInspectionParameterGroups',
           ),
         ),
       ]),

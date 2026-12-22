@@ -204,8 +204,6 @@ export const AFTER_APPROVAL = {
       'additionalDiscountAccount',
       // F87 (sales_invoice.json `allow_on_submit`): what the print takes; none of them posts.
       'letterHead',
-      'groupSameItems',
-      'selectPrintHeading',
       // Bán hàng dot 0: the electronic invoice is typed after the invoice is approved; none of it posts. `taxMode` is not here.
       'einvoiceStatus',
       'einvoiceKind',
@@ -249,8 +247,6 @@ export const AFTER_APPROVAL = {
       'writeOffAccount',
       'isOpening',
       'letterHead',
-      'groupSameItems',
-      'selectPrintHeading',
       // Imported goods paid after approval (docs/design/nhap-khau.md, 2 step 8); neither posts.
       'importVatPaidDate',
       'importTaxReceiptNo',

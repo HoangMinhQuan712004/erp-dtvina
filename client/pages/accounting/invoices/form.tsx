@@ -294,8 +294,6 @@ const READ_LINKS = [
   'customerGroup',
   'supplierGroup',
   'company',
-  // The print language the invoice took from its party (a Language record, read-only in the print section).
-  'language',
 ];
 
 /**
@@ -2297,8 +2295,6 @@ export function InvoiceForm({
     'onlyIncludeAllocatedPayments',
     'ignoreDefaultPaymentTermsTemplate',
     'letterHead',
-    'selectPrintHeading',
-    'groupSameItems',
     'tcName',
     'terms',
     ...(booksOff
@@ -2357,11 +2353,6 @@ export function InvoiceForm({
             problems={problems}
           />
         ))}
-        <MoreReads
-          kit={kit}
-          refs={refs}
-          shown={readsOf(kit, ['language'], refs, saved)}
-        />
       </PropertyGroup>
       )}
     </>
@@ -2479,13 +2470,6 @@ export function InvoiceForm({
           </>
         )}
         {row('letterHead')}
-        {row('selectPrintHeading')}
-        {row('groupSameItems')}
-        <MoreReads
-          kit={kit}
-          refs={refs}
-          shown={readsOf(kit, ['language'], refs, saved)}
-        />
         {row('tcName')}
         {row('terms')}
         <MoreReads kit={kit} refs={refs} shown={otherShown} />

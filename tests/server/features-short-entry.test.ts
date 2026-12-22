@@ -97,9 +97,6 @@ test('only a ceiling closes it: no row on the features page, and what it hides i
   const closed = closedBy(['fullEntry']);
   for (const type of [
     'territory',
-    'marketSegment',
-    'industryType',
-    'uomCategory',
     'paymentRequest',
     'taxCategory',
     'assetCategory',
@@ -179,7 +176,7 @@ test('a workshop buys, sells, makes and keeps its machines with the short forms'
   const refused = await call(
     admin,
     '/documents/customer/records',
-    send({ values: { name: name('Khách'), website: 'https://a.vn' } }),
+    send({ values: { name: name('Khách'), isFrozen: true } }),
   );
   expect([refused.status, refused.body.error?.reason]).toEqual([
     400,

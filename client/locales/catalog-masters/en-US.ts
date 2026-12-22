@@ -1,15 +1,11 @@
-/** The masters ERPNext and Frappe give the other catalogs to name: language, country, market segment, industry, unit category, letter head,
- * print heading, terms and conditions (the owner's order of 2026-12-01), and the print cells of the two invoices. */
+/** The masters ERPNext and Frappe give the other catalogs to name: language, country, letter head,
+ * terms and conditions (the owner's order of 2026-12-01), and the print cells of the two invoices. */
 
 export const catalogTypes = {
   language: 'Language',
   country: 'Country',
-  marketSegment: 'Market segment',
-  industryType: 'Industry',
   batch: 'Batch',
-  uomCategory: 'Unit category',
   letterHead: 'Letter head',
-  printHeading: 'Print heading',
   termsAndConditions: 'Terms and conditions',
   company: 'Company',
 };
@@ -18,12 +14,11 @@ export const catalogScreens = {
   language: {
     title: 'Print languages',
     description:
-      'The languages a customer, a supplier or a printed document can use.',
+      'The languages of the dunning letters. It does not change the language of the software.',
     new: 'Add language',
     newTitle: 'New language',
     emptyTitle: 'No languages yet',
-    emptyText:
-      'Add a language to choose it on customers, suppliers and invoices.',
+    emptyText: 'Add a language to choose it on dunning letters.',
   },
   country: {
     title: 'Countries',
@@ -32,22 +27,6 @@ export const catalogScreens = {
     newTitle: 'New country',
     emptyTitle: 'No countries yet',
     emptyText: 'Add a country to choose it on suppliers and the company.',
-  },
-  marketSegment: {
-    title: 'Market segments',
-    description: 'The part of the market a customer belongs to.',
-    new: 'Add market segment',
-    newTitle: 'New market segment',
-    emptyTitle: 'No market segments yet',
-    emptyText: 'Add a market segment to classify customers.',
-  },
-  industryType: {
-    title: 'Industries',
-    description: 'The line of business of a customer.',
-    new: 'Add industry',
-    newTitle: 'New industry',
-    emptyTitle: 'No industries yet',
-    emptyText: 'Add an industry to classify customers.',
   },
   batch: {
     title: 'Batch',
@@ -58,14 +37,6 @@ export const catalogScreens = {
     emptyTitle: 'No batches yet',
     emptyText: 'A batch is made when an item kept by batch is received.',
   },
-  uomCategory: {
-    title: 'Unit categories',
-    description: 'Groups of units of measure, such as length or weight.',
-    new: 'Add unit category',
-    newTitle: 'New unit category',
-    emptyTitle: 'No unit categories yet',
-    emptyText: 'Add a category to group units of measure.',
-  },
   letterHead: {
     title: 'Letter heads',
     description: 'The header and footer printed on invoices: an image or HTML.',
@@ -74,14 +45,6 @@ export const catalogScreens = {
     emptyTitle: 'No letter heads yet',
     emptyText:
       'Add a letter head to print the company logo and address on documents.',
-  },
-  printHeading: {
-    title: 'Print headings',
-    description: 'The title printed on a document instead of its default one.',
-    new: 'Add print heading',
-    newTitle: 'New print heading',
-    emptyTitle: 'No print headings yet',
-    emptyText: 'Add a print heading to choose it on invoices.',
   },
   termsAndConditions: {
     title: 'Terms and conditions',
@@ -122,10 +85,6 @@ export const catalogFields = {
   buying: 'Buying',
   terms: 'Terms',
   copyAttachmentsToTransaction: 'Copy attachments to the invoice',
-  category: 'Category',
-  language: 'Language',
-  marketSegment: 'Market segment',
-  industry: 'Industry',
   country: 'Country',
 };
 
@@ -219,9 +178,6 @@ export const invoiceFields = {
   tcName: 'Terms and conditions',
   terms: 'Terms',
   letterHead: 'Letter head',
-  groupSameItems: 'Group equal items when printing',
-  selectPrintHeading: 'Print heading',
-  language: 'Print language',
 };
 
 export const invoiceMessages = {
