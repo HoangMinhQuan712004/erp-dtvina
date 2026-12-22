@@ -110,7 +110,7 @@ export function BatchCell({
                           : t('stockScreens.entry.batch.option', { date, qty: option.qty, unit })}
                       </span>
                     </span>
-                    <span className='tabular-nums'>{new Intl.NumberFormat(language).format(option.unitCost)}</span>
+                    <span className='tabular-nums'>{new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(option.unitCost)}</span>
                   </span>
                 </SelectItem>
               );
@@ -136,7 +136,7 @@ export function BatchCell({
       <datalist id={listId}>
         {shown.map((option) => (
           <option key={option.batchNo} value={option.batchNo}>
-            {t('stockScreens.entry.batch.optionPlain', { qty: option.qty, cost: option.unitCost })}
+            {t('stockScreens.entry.batch.optionPlain', { qty: option.qty, cost: Math.round(option.unitCost * 100) / 100 })}
           </option>
         ))}
       </datalist>

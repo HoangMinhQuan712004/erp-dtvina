@@ -152,6 +152,7 @@ export const salesCollect = {
     saveFirstFailed: '无法保存更改，请重试。',
     created: '已创建收款单 {{number}}',
     offsetDone: '已将退货发票冲抵到发票',
+    invoicePaid: '该发票已收清，因此未勾选任何发票。',
     currency: '₫',
   },
   payables: {

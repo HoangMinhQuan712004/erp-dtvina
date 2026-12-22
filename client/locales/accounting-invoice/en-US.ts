@@ -110,6 +110,7 @@ export const messages = {
   },
   suggest: {
     thisMonth: 'Posted this month',
+    thisMonthPlain: 'Invoices this month',
     owedFrom: 'Owing 10,000,000 ₫ or more',
   },
   columns: {

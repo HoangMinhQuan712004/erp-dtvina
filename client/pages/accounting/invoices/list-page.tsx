@@ -524,7 +524,11 @@ export function InvoiceListPage({
       : [
           {
             key: 'month',
-            label: t('accountingInvoice.suggest.thisMonth'),
+            label: t(
+              booksOff
+                ? 'accountingInvoice.suggest.thisMonthPlain'
+                : 'accountingInvoice.suggest.thisMonth',
+            ),
             conditions: [
               { field: 'postingDate', op: 'period', value: 'thisMonth' },
             ],

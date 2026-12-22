@@ -3,8 +3,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
-import { companyToday } from '../accounting/company-today.js';
-import { dateText } from '../accounting/records.js';
 import { readStockContext } from '../stock/context.js';
 import type { StockEntryDraft, StockVoucher } from '../stock/ledger.js';
 import { parseSerials } from '../stock/serials.js';
@@ -16,6 +14,7 @@ import {
   readOrder,
   roundTo,
   rowsOf,
+  settlePostingMoment,
   stockQtyOf,
   text,
   type Order,
@@ -140,14 +139,13 @@ export async function consumptionVoucher(
     batchNo: text(row.batchNo),
     serialNos: parseSerials(row.serialNo),
   }));
+  const moment = await settlePostingMoment(tx, CONSUMPTION_COLLECTION, head);
   return {
     voucherType: MANUFACTURE_CONSUMPTION,
     voucherId: id,
     voucherNumber: text(head.number),
-    postingDate: dateText(head.postingDate) ?? companyToday(),
-    postingTime: text(head.postingTime)
-      ? timeText(head.postingTime)
-      : timeNow(),
+    postingDate: moment.date,
+    postingTime: moment.time ? timeText(moment.time) : timeNow(),
     entries,
     serialLineTable: CONSUMPTION_ITEMS_COLLECTION,
   };

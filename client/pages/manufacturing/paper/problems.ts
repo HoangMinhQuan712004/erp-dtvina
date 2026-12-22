@@ -13,6 +13,13 @@ export function paperProblems(
 ): Readonly<Record<string, string>> {
   const result: Record<string, string> = {};
   for (const [path, message] of Object.entries(problems)) {
+    // The paper's own rows answer by `items.0.sourceWarehouseId`: the row's place in the form is `lines.items.0.…`, which
+    // names the row and the column in words (qt-mold re-check, item 5; it read "items.0.sourceWarehouseId: …").
+    const own = /^(items|costs)\.(\d+)\.(\w+)$/u.exec(path);
+    if (own) {
+      result[`lines.${own[1]}.${own[2]}.${own[3]}`] = message;
+      continue;
+    }
     const found = /^entries\.(\d+)\.(\w+)$/u.exec(path);
     if (!found) {
       result[path] = message;

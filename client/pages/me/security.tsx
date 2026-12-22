@@ -20,7 +20,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { IconTile } from '#components/icon-tile';
 import { Loading } from '#components/loading';
@@ -78,6 +78,22 @@ export default function SecurityCheckPage(): ReactElement {
   const [accounts, setAccounts] = useState<readonly AccountItem[] | null>();
   const [keys, setKeys] = useState<readonly PersonalKey[] | null>();
   const [passwordOpen, setPasswordOpen] = useState(false);
+  // "Đổi mật khẩu" in the avatar menu lands here with `?change=password`: the dialog is open while the flag is there and the
+  // person has a password (only a password account can change it); closing it drops the flag so a reload does not reopen it.
+  const [params, setParams] = useSearchParams();
+  const wantsChange = params.get('change') === 'password';
+  const closePassword = useCallback(() => {
+    setPasswordOpen(false);
+    if (params.has('change'))
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('change');
+          return next;
+        },
+        { replace: true },
+      );
+  }, [params, setParams]);
   const [methodOpen, setMethodOpen] = useState(false);
   const [tick, setTick] = useState(0);
   const reloadAccounts = useCallback(() => setTick((value) => value + 1), []);
@@ -448,12 +464,12 @@ export default function SecurityCheckPage(): ReactElement {
         {checks.map((check) => rowFor(check))}
       </ul>
       <ChangePasswordDialog
-        open={passwordOpen}
+        open={passwordOpen || (wantsChange && Boolean(credential))}
         otherDevices={otherSessions}
         otherNames={others.map((device) =>
           deviceName(device, t('personal.me.devices.unknown'), t),
         )}
-        onClose={() => setPasswordOpen(false)}
+        onClose={closePassword}
         onChanged={() => {
           reloadAccounts();
           passwordState.reload();

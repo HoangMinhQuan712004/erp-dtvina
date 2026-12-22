@@ -3,7 +3,7 @@
  * is called, where its pages are, and the "kind" a create page is opened with (`?kind=`). The server decides everything else
  * (`GET /api/manufacturing/workOrders/:id/paperDefaults?kind=`); the pages only draw what it says.
  */
-import { textOf } from '../../catalogs/form-model.js';
+import { textOf, type CatalogDraft } from '../../catalogs/form-model.js';
 
 export const TRANSFER_KEY = 'manufactureTransfer';
 export const ENTRY_KEY = 'manufactureEntry';
@@ -60,4 +60,29 @@ export function kindOfRecord(
 export function orderOfSource(source: string | null): string {
   const [type, id] = (source ?? '').split(':');
   return type === 'workOrder' ? textOf(id) : '';
+}
+
+/**
+ * A warehouse of the head and the same warehouse on every row of the table that has the column (ERPNext `set_warehouse`: the
+ * head's warehouse is what its rows take). The server fills an empty row only on a save that sends rows, and a save that changed
+ * the head alone sends none, so a paper saved without a warehouse kept rows without one (qt-mold re-check, item 5).
+ */
+export function followHeadWarehouse(
+  held: CatalogDraft,
+  table: string,
+  head: string,
+  rowField: string,
+  next: string,
+): CatalogDraft {
+  return {
+    ...held,
+    values: { ...held.values, [head]: next },
+    lines: {
+      ...held.lines,
+      [table]: (held.lines[table] ?? []).map((row) => ({
+        ...row,
+        values: { ...row.values, [rowField]: next },
+      })),
+    },
+  };
 }

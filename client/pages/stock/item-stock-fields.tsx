@@ -27,7 +27,7 @@ import { useFeatureOff } from '#lib/features';
  * the method are locked for good: the method is chosen once (owner decision 18/12/2026), the screen says so with a padlock.
  * There is no valuation method box any more (owner order 20/12/2026: "chọn lúc đầu rồi thì không chọn sau nữa, và không cần thấy nữa"): every item is valued by the method of the company.
  */
-interface Draft {
+export interface Draft {
   isStockItem: boolean;
   hasBatchNo: boolean;
   hasSerialNo: boolean;
@@ -89,17 +89,28 @@ export function ItemStockFields({
   panel,
   id,
   canEdit,
+  edit,
+  onEdit,
 }: {
   readonly panel: ItemPanel;
   readonly id: string;
   readonly canEdit: boolean;
+  /**
+   * What is typed in the box. Held by the caller (`useItemStockSummary`, which lives above the page), not here: the page
+   * draws the summary in its side column from 48rem and in a fold under the body when narrower, so this component is
+   * drawn again when the width crosses that line, and its own state would be lost (qt-mold re-check, item 14).
+   */
+  readonly edit: Draft | undefined;
+  readonly onEdit: (edit: Draft | undefined) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const write = useStockWrite();
-  const [edit, setEdit] = useState<Draft>();
+  const setEdit = onEdit;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  // The box a refusal belongs to: its sentence stands under it, not at the foot of the group.
+  const [problemField, setProblemField] = useState<keyof Draft>();
   const noSerials = useFeatureOff('serialNumbers');
   const noExpiry = useFeatureOff('batchExpiry');
   const saved = draftOf(panel);
@@ -116,11 +127,13 @@ export function ItemStockFields({
   const reset = (): void => {
     setEdit(undefined);
     setProblem(undefined);
+    setProblemField(undefined);
   };
   const save = async (): Promise<void> => {
     if (!edit) return;
     setBusy(true);
     setProblem(undefined);
+    setProblemField(undefined);
     try {
       const values: Record<string, unknown> = {};
       if (edit.isStockItem !== saved.isStockItem)
@@ -151,11 +164,20 @@ export function ItemStockFields({
       );
       setEdit(undefined);
     } catch (error) {
+      // The stock rules' sentences are kept under `docs.errors` (the catalog form reads them there) and the older ones under
+      // `accounting.errors`: both are looked up, so no refusal falls back to the server's English (qt-mold re-check, item 6).
+      const reason = isRefusal(error) ? error.reason : undefined;
+      const key = reason
+        ? [`docs.errors.${reason}`, `accounting.errors.${reason}`].find(
+            (name) => t(name, { defaultValue: '' }) !== '',
+          )
+        : undefined;
+      setProblemField(
+        reason === 'ACCOUNTING_STOCK_SHELF_LIFE' ? 'shelfLifeInDays' : undefined,
+      );
       setProblem(
-        isRefusal(error) &&
-          error.reason &&
-          t(`accounting.errors.${error.reason}`, { defaultValue: '' })
-          ? t(`accounting.errors.${error.reason}`)
+        key
+          ? t(key)
           : isRefusal(error) && error.message
             ? error.message
             : t('stockUi.item.saveFailed'),
@@ -258,6 +280,7 @@ export function ItemStockFields({
                     <Input
                       inputMode='numeric'
                       value={draft.shelfLifeInDays}
+                      aria-invalid={problemField === 'shelfLifeInDays' || undefined}
                       disabled={!canEdit}
                       onChange={(event) =>
                         set(
@@ -266,6 +289,11 @@ export function ItemStockFields({
                         )
                       }
                     />
+                    {problem && problemField === 'shelfLifeInDays' ? (
+                      <span role='alert' className='text-xs text-destructive'>
+                        {problem}
+                      </span>
+                    ) : null}
                   </label>
                 ) : null}
               </div>
@@ -378,7 +406,7 @@ export function ItemStockFields({
 
       {changed ? (
         <div className='flex flex-col gap-2 rounded-lg border bg-muted/40 p-3'>
-          {problem ? (
+          {problem && !problemField ? (
             <p role='alert' className='text-sm text-destructive'>
               {problem}
             </p>
@@ -392,7 +420,7 @@ export function ItemStockFields({
             </Button>
           </div>
         </div>
-      ) : problem ? (
+      ) : problem && !problemField ? (
         <p role='alert' className='text-sm text-destructive'>
           {problem}
         </p>

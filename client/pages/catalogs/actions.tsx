@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 
 import { recordPath } from '#components/record-page/model';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { markRecordGone } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import {
   isPendingSubmission,
@@ -219,6 +220,8 @@ export function useCatalogActions(
       onDeleted={async () => {
         const subject = asked;
         setAsked(undefined);
+        // Its drawer is still on screen while it closes: nothing is read of a record that is gone.
+        markRecordGone(recordPath(type, subject.id));
         await onDeleted?.();
         announceDataChange({ scopes: [`documents/${type}`] });
         toaster.show({

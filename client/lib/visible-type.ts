@@ -9,11 +9,18 @@ import type { DocumentTypeDescription } from '#components/document-list';
 
 import { useFeatureOff, useHiddenFields, type HiddenOf } from './features.js';
 
-/** The vouchers whose "Ngày hạch toán" reads "Ngày phiếu" while Kế toán is off (tat-phan-he-kiem-ke 2.7). */
-const DATED: ReadonlySet<string> = new Set([
-  'stockEntry',
-  'stockReconciliation',
-]);
+/**
+ * The types whose "Ngày hạch toán" reads in plain words while Kế toán is off (tat-phan-he-kiem-ke 2.7), and the title each
+ * takes: nothing is posted to books then. The description is the one place every list filter, column, chip and form reads
+ * the name from, so the filter menu and the column agree (qt-mold re-check, item 2).
+ */
+const PLAIN_DATE: Readonly<Record<string, string>> = {
+  stockEntry: 'stockScreens.documentDate',
+  stockReconciliation: 'stockScreens.documentDate',
+  salesInvoice: 'accountingInvoice.columns.postingDatePlain',
+  purchaseInvoice: 'accountingInvoice.columns.postingDatePlain',
+  paymentEntry: 'stockScreens.documentDate',
+};
 
 export function visibleDescription(
   description: DocumentTypeDescription,
@@ -43,7 +50,8 @@ export function useVisibleDescription<
 >(type: string | undefined, description: T): T {
   const hidden = useHiddenFields(type);
   const noAccounting = useFeatureOff('accounting');
-  const plainDate = noAccounting && type !== undefined && DATED.has(type);
+  const plainDate =
+    noAccounting && type !== undefined ? PLAIN_DATE[type] : undefined;
   return useMemo(() => {
     if (!description) return description;
     const visible = visibleDescription(description, hidden);
@@ -53,7 +61,7 @@ export function useVisibleDescription<
             ...visible,
             fields: visible.fields.map((field) =>
               field.name === 'postingDate'
-                ? { ...field, title: 'stockScreens.documentDate' }
+                ? { ...field, title: plainDate }
                 : field,
             ),
           }

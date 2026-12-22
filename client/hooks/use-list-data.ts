@@ -140,6 +140,25 @@ export function prefetchRemembered(
   );
 }
 
+/**
+ * Records deleted in this session, by their API path. A drawer stays mounted while it closes, and the change a delete
+ * announces made its process, activity and page reads ask for the record again: three 404s in the console (qt-mold re-check,
+ * item 10). A read of a deleted record, or of anything under it, is not made.
+ */
+const goneRecords = new Set<string>();
+
+export function markRecordGone(path: string): void {
+  goneRecords.add(path);
+}
+
+const isGone = (path: string): boolean => {
+  if (!goneRecords.size) return false;
+  const bare = path.split('?')[0] ?? path;
+  for (const gone of goneRecords)
+    if (bare === gone || bare.startsWith(`${gone}/`)) return true;
+  return false;
+};
+
 /** A successful result belongs to one query and refresh generation only. */
 export function useListData<T>(
   path: string,
@@ -170,7 +189,7 @@ export function useListData<T>(
     data: remember ? recall<T>(api, path) : undefined,
   }));
   useEffect(() => {
-    if (!active) return;
+    if (!active || isGone(path)) return;
     const request = new AbortController();
     controllerRef.current = request;
     const ticket = generationRef.current;

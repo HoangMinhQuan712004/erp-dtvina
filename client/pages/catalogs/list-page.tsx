@@ -424,7 +424,11 @@ function CatalogList({
         )
           return (
             <span className='tabular-nums'>
-              {formatAmount(value, i18n.language)}
+              {formatAmount(
+                value,
+                i18n.language,
+                config.money?.includes(name) ? 2 : 6,
+              )}
             </span>
           );
         const sub = config.columns.find((column) => column.field === name)?.sub;
@@ -716,7 +720,7 @@ function CatalogList({
           )
             return [
               <span key={name} className='max-w-full truncate tabular-nums'>
-                {`${t(field.title ?? `documents.columns.${name}`)}: ${formatAmount(value, i18n.language)}`}
+                {`${t(field.title ?? `documents.columns.${name}`)}: ${formatAmount(value, i18n.language, config.money?.includes(name) ? 2 : 6)}`}
               </span>,
             ];
           const option = field.options?.find((item) => item.value === value);

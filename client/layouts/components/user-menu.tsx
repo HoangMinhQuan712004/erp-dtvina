@@ -16,12 +16,13 @@ import {
 } from '@nocobase/app-plugin-notification-web-push/client';
 import {
   ChevronLeft,
+  KeyRound,
   LogOut,
   UserCog,
   UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { useHref } from 'react-router';
+import { useHref, useNavigate } from 'react-router';
 
 import {
   DropdownMenu,
@@ -115,6 +116,7 @@ export function UserMenu(): ReactElement {
   const api = useApiClient();
   const appBase = useHref('/');
   const { open: openPersonalSettings } = usePersonalSettingsNavigation();
+  const navigate = useNavigate();
   const { config, runtime } = useClientApplication();
   const hasPersonalSettings = runtime.routes.some(
     (route) => route.surface === 'personalSettings',
@@ -207,6 +209,20 @@ export function UserMenu(): ReactElement {
               >
                 <UserCog className='size-4' />
                 {t('settings.personal.title')}
+              </DropdownMenuItem>
+            )}
+            {/* Owner 2026-12-22: "Đổi mật khẩu" straight from the avatar, since its row in Kiểm tra bảo mật was hard to find.
+            It opens that page with the dialog up (`?change=password`, client/pages/me/security.tsx), so the dialog keeps
+            the page's knowledge of the other devices it signs out. */}
+            {hasPersonalSettings && (
+              <DropdownMenuItem
+                className='gap-2'
+                onClick={() => {
+                  void navigate('/me/security?change=password');
+                }}
+              >
+                <KeyRound className='size-4' />
+                {t('personal.security.change')}
               </DropdownMenuItem>
             )}
             <LanguageSwitcher

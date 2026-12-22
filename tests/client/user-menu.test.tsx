@@ -140,3 +140,17 @@ it('still opens the account menu when the pointer moves onto the avatar, and on 
   await user.click(trigger);
   expect(await screen.findByRole('menu')).toBeVisible();
 });
+
+it('offers "Change password" beside the personal settings', async () => {
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu />
+    </AppThemeProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Open account menu' }));
+  const menu = await screen.findByRole('menu');
+  expect(
+    within(menu).getByRole('menuitem', { name: 'Change password' }),
+  ).toBeVisible();
+});

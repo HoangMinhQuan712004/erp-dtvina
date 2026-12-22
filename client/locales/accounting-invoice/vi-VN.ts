@@ -111,6 +111,7 @@ export const messages = {
   },
   suggest: {
     thisMonth: 'Hạch toán trong tháng này',
+    thisMonthPlain: 'Hoá đơn trong tháng này',
     owedFrom: 'Còn nợ từ 10.000.000 ₫',
   },
   columns: {
