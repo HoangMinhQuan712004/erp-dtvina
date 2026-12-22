@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Truck,
   FileText,
+  MessageSquareQuote,
   HandCoins,
   ChartColumn,
   ShoppingCart,
@@ -284,8 +285,19 @@ export function SalesHome(): ReactElement {
   // With Kho off the delivery figures are left out whatever the server sent (the server leaves them out too).
   const deliveries = stockOff ? undefined : data?.deliveries;
   const notesUnbilled = deliveries?.unbilled ?? 0;
+  // The four figures stand together as in the mock (trang-chu.html), a zero included, so the row has no hole. An installation with no
+  // sales yet shows none of them; a figure the person may not see is not in the answer.
+  const started =
+    waiting > 0 ||
+    unbilled > 0 ||
+    notesUnbilled > 0 ||
+    !!data?.receivable?.count ||
+    !!data?.quotes?.open ||
+    !!data?.revenue?.amount ||
+    !!data?.revenue?.previous ||
+    !!recent?.length;
   const stats: ReactElement[] = [];
-  if (waiting > 0)
+  if (started && !stockOff && data?.toDeliver)
     stats.push(
       <StatCard
         key='toDeliver'
@@ -305,7 +317,7 @@ export function SalesHome(): ReactElement {
         ])}
       />,
     );
-  if (unbilled > 0)
+  if (started && data?.toBill)
     stats.push(
       <StatCard
         key='toBill'
@@ -320,7 +332,7 @@ export function SalesHome(): ReactElement {
         note={
           notesUnbilled > 0 && deliveries?.unbilledAmount != null
             ? t('sales.home.stats.delivered', { amount: money(deliveries.unbilledAmount) })
-            : data?.toBill?.amount != null
+            : unbilled > 0 && data?.toBill?.amount != null
               ? t('sales.home.stats.unbilled', { amount: money(data.toBill.amount) })
               : null
         }
@@ -331,7 +343,7 @@ export function SalesHome(): ReactElement {
         ])}
       />,
     );
-  if (data?.receivable && data.receivable.amount !== null)
+  if (started && data?.receivable && data.receivable.amount !== null)
     stats.push(
       <StatCard
         key='receivable'
@@ -339,14 +351,18 @@ export function SalesHome(): ReactElement {
         icon={HandCoins}
         label={t('sales.home.stats.receivable')}
         value={money(data.receivable.amount)}
-        note={t('sales.home.stats.receivableNote', {
-          count: data.receivable.count,
-          customers: data.receivable.customers,
-        })}
+        note={
+          data.receivable.count
+            ? t('sales.home.stats.receivableNote', {
+                count: data.receivable.count,
+                customers: data.receivable.customers,
+              })
+            : t('sales.home.stats.receivableNone')
+        }
         to={INVOICE_KINDS.sales.path}
       />,
     );
-  if (data?.revenue && (data.revenue.amount > 0 || data.revenue.previous > 0))
+  if (started && data?.revenue)
     stats.push(
       <StatCard
         key='revenue'
@@ -361,6 +377,24 @@ export function SalesHome(): ReactElement {
           amount: money(data.revenue.previous),
         })}
         to={INVOICE_KINDS.sales.path}
+      />,
+    );
+  // Without Kho there is no delivery figure: the open quotations take the fourth place (trang-chu-noStock).
+  if (started && stockOff && data?.quotes)
+    stats.push(
+      <StatCard
+        key='quotes'
+        name='quotes'
+        icon={MessageSquareQuote}
+        label={t('sales.home.stats.openQuotes')}
+        value={t('sales.home.stats.quotes', { count: data.quotes.open })}
+        note={
+          data.quotes.expiring
+            ? t('sales.home.stats.expiring', { count: data.quotes.expiring })
+            : null
+        }
+        tone='text-tone-amber-foreground'
+        to={QUOTATION_PATH}
       />,
     );
 
