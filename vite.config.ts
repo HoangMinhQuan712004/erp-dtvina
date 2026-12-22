@@ -61,13 +61,22 @@ const NO_BROWSER_CODE = [
 // messages with a component stack). Set APP_DEV_FAST_JSX=0 to get them back while debugging.
 const fastJsxAlias = (): Record<string, string> => {
   const require = createRequire(import.meta.url);
-  const dir = path.join(path.dirname(require.resolve('react/package.json')), 'cjs');
+  const dir = path.join(
+    path.dirname(require.resolve('react/package.json')),
+    'cjs',
+  );
   const runtime = path.join(dir, 'react-jsx-runtime.production.js');
   return {
-    'react/jsx-dev-runtime': path.join(__dirname, 'client/lib/dev-fast-jsx-runtime.js'),
+    'react/jsx-dev-runtime': path.join(
+      __dirname,
+      'client/lib/dev-fast-jsx-runtime.js',
+    ),
     '__react-jsx-prod': runtime,
     // Also the plain runtime (pre-bundled dependencies import it): the wrapper marks static children as the development factory does.
-    'react/jsx-runtime': path.join(__dirname, 'client/lib/dev-fast-jsx-runtime.js'),
+    'react/jsx-runtime': path.join(
+      __dirname,
+      'client/lib/dev-fast-jsx-runtime.js',
+    ),
   };
 };
 
@@ -80,8 +89,10 @@ const fastJsxAlias = (): Record<string, string> => {
 const memoizeRouterPaths = (): Plugin => ({
   name: 'erp2:memoize-router-paths',
   transform(code, id) {
-    if (!/\/react-router\/dist\/development\/chunk-[^/]+\.mjs$/u.test(id)) return null;
-    const head = 'function compilePath(path, caseSensitive = false, end = true) {';
+    if (!/\/react-router\/dist\/development\/chunk-[^/]+\.mjs$/u.test(id))
+      return null;
+    const head =
+      'function compilePath(path, caseSensitive = false, end = true) {';
     if (!code.includes(head)) return null;
     return code.replace(
       head,
@@ -130,19 +141,41 @@ const preloadStartupLocales = (): Plugin => {
         for (const file of Object.keys(bundle)) {
           if (
             /^assets\/locales\/.+\.(vi-VN|en-US)-[\w-]+\.js$/u.test(file) ||
-            /^assets\/(unlisted-entries|locale-dictionary)-[\w-]+\.js$/u.test(file)
+            /^assets\/(unlisted-entries|locale-dictionary)-[\w-]+\.js$/u.test(
+              file,
+            )
           )
             add(file);
         }
         return [...wanted].map((file) => ({
           tag: 'link',
-          attrs: { rel: 'modulepreload', crossorigin: '', href: `${base}${file}` },
+          attrs: {
+            rel: 'modulepreload',
+            crossorigin: '',
+            href: `${base}${file}`,
+          },
           injectTo: 'head' as const,
         }));
       },
     },
   };
 };
+
+// Application change (2026-12-22), dev only: files the dev server must never send. Vite serves any file of the project that
+// is not on this list, so `pnpm dev` behind a public address let anyone download config.yml (the secret key), the SQLite
+// database and stored passwords. Setting `deny` replaces Vite's own list, so the first line repeats it. The source code is
+// still served: a public address always gets a build. See .agents/rules/build-and-deploy.md.
+const rootGlob = __dirname.replace(/[\\*?{}()[\]!+@]/g, '\\$&');
+const NEVER_SERVED = [
+  ...['.env', '.env.*', '*.{crt,pem}', '**/.git/**'],
+  '*.env',
+  '*.{key,p12,pfx}',
+  '*.{sqlite,sqlite3,db}',
+  '*.{sqlite,sqlite3,db}-*',
+  'config.{yml,yaml,toml}',
+  `${rootGlob}/config.json`,
+  `${rootGlob}/storage/**`,
+];
 
 // https://vite.dev/config/
 export default createAppViteConfig(async (environment) => {
@@ -186,6 +219,7 @@ export default createAppViteConfig(async (environment) => {
         : []),
     ],
     server: {
+      fs: { deny: NEVER_SERVED },
       // Application change (perf-client4b), dev only: transform the entry and its static imports when the server starts,
       // so the first page load after a restart does not wait for ~450 modules to be transformed on demand.
       ...(command === 'serve'
