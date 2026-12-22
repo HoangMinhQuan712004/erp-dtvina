@@ -281,12 +281,24 @@ export function ScreenFrame({
         </div>
       }
       totals={summary.some(Boolean) ? <>{summary}</> : undefined}
-      after={rest.some(Boolean) ? <>{rest}</> : undefined}
+      after={
+        lines === undefined || !rest.some(Boolean) ? undefined : <>{rest}</>
+      }
       lines={
         lines ??
-        // qt-mold trial run, item 15: a card whose facts all stand in the property groups (an asset) is not "without detail
-        // lines": the note only says so when the groups have nothing either.
-        (summary.some(Boolean) || rest.some(Boolean) ? undefined : (
+        // qt-mold re-check, item 3: a card with no table (an asset without depreciation books) has nothing for the tab's body
+        // once its facts stand in the band and the property column, so the tab opened blank beside a full column. The groups
+        // that would stand under the money in the column stand in the body, at a reading width (a group stretched over a
+        // wide body is the label-and-value grid of rule 28); the column keeps the money and "Người". Only a body with
+        // nothing at all says so.
+        (rest.some(Boolean) ? (
+          <div
+            data-slot='doc-body-groups'
+            className='grid max-w-xl min-w-0 content-start gap-[22px]'
+          >
+            {rest}
+          </div>
+        ) : summary.some(Boolean) ? undefined : (
           // A body with nothing in it says so (UI review 2026-12-07, point 4) instead of leaving an empty tab.
           <p
             data-slot='doc-empty-body'

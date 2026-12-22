@@ -46,7 +46,12 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { useBatchTracked } from '../../stock/use-batch-tracked.js';
 import { useNoMoney } from '../price-group.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
-import { ENTRY_KEY, TRANSFER_KEY, type PaperType } from './model.js';
+import {
+  ENTRY_KEY,
+  followHeadWarehouse,
+  TRANSFER_KEY,
+  type PaperType,
+} from './model.js';
 import { paperProblems } from './problems.js';
 
 /** A line's name on a phone card: bold, and without the picker's own arrow beside the card's. */
@@ -112,6 +117,8 @@ function usePaperDraft(
     setValues: (patch: Record<string, string>): void =>
       commit((held) => ({ ...held, values: { ...held.values, ...patch } })),
     patchRow,
+    setHeadWarehouse: (head: string, rowField: string, next: string): void =>
+      commit((held) => followHeadWarehouse(held, table, head, rowField, next)),
     pickItem: (key: string, id: string): void => {
       patchRow(key, {
         itemId: id,
@@ -141,6 +148,12 @@ function usePaperDraft(
  * the person lowers or adds to them. Money (a rate, an amount) shows only with Kế toán on and the information group "Giá và chi
  * phí" (`useNoMoney`), so a worker on the floor sees no price.
  */
+/** The head's warehouse and the column of the rows that follows it. */
+const HEAD_WAREHOUSE_ROW: Readonly<Record<string, string>> = {
+  fromWarehouseId: 'sourceWarehouseId',
+  toWarehouseId: 'targetWarehouseId',
+};
+
 export function PaperFields({
   type,
   description,
@@ -163,7 +176,7 @@ export function PaperFields({
   const live = Boolean(onChange);
   const text = (key: string, options?: Record<string, unknown>): string =>
     t(`manufacturingScreens.paper.${key}`, options);
-  const { setValues, patchRow, pickItem, addRow, removeRow } = usePaperDraft(
+  const { setValues, setHeadWarehouse, patchRow, pickItem, addRow, removeRow } = usePaperDraft(
     draft,
     onChange,
     'items',
@@ -225,7 +238,12 @@ export function PaperFields({
         id={id}
         label={label(name)}
         value={values[name] ?? ''}
-        onChange={(next) => setValues({ [name]: next })}
+        onChange={(next) => {
+          const rowField = HEAD_WAREHOUSE_ROW[name];
+          if (rowField && lineField(rowField))
+            setHeadWarehouse(name, rowField, next);
+          else setValues({ [name]: next });
+        }}
         head={values}
         refs={refs}
         invalid={Boolean(problems[name])}

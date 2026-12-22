@@ -102,6 +102,7 @@ export const messages = {
   },
   suggest: {
     thisMonth: '本月记账',
+    thisMonthPlain: '本月发票',
     owedFrom: '欠款 10,000,000 ₫ 以上',
   },
   columns: {

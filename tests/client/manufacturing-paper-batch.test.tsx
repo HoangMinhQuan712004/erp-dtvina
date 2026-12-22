@@ -9,6 +9,7 @@ import type {
 } from '../../client/components/document-list.js';
 import enUS from '../../client/locales/en-US.js';
 import { PaperFields } from '../../client/pages/manufacturing/paper/fields.js';
+import { followHeadWarehouse } from '../../client/pages/manufacturing/paper/model.js';
 import { paperProblems } from '../../client/pages/manufacturing/paper/problems.js';
 import { draftOf } from '../../client/pages/catalogs/form-model.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
@@ -38,8 +39,37 @@ describe('where a ledger refusal of an entry lands on the paper', () => {
     ).toEqual({ batchNo: 'name a lot', expiryDate: 'needs a day' });
   });
 
+  // qt-mold re-check, item 5: the server answers a row of the paper by `items.0.…`, which read as a raw path.
+  it('puts the paper own row answer on the row, named in words', () => {
+    expect(
+      paperProblems(
+        { 'items.0.sourceWarehouseId': 'Each row needs a warehouse.' },
+        'manufactureTransfer',
+        1,
+      ),
+    ).toEqual({ 'lines.items.0.sourceWarehouseId': 'Each row needs a warehouse.' });
+  });
+
   it('leaves other paths alone', () => {
     expect(paperProblems({ itemId: 'x' }, 'manufactureEntry', 1)).toEqual({ itemId: 'x' });
+  });
+});
+
+describe('the warehouse of the head', () => {
+  it('is the warehouse of every row, as ERPNext set_warehouse does', () => {
+    const draft = {
+      values: { fromWarehouseId: '' },
+      lines: {
+        items: [
+          { key: 'a', values: { itemId: 'x', sourceWarehouseId: '' } },
+          { key: 'b', values: { itemId: 'y', sourceWarehouseId: 'old' } },
+        ],
+      },
+    };
+    const next = followHeadWarehouse(draft, 'items', 'fromWarehouseId', 'sourceWarehouseId', 'wh-1');
+    expect(next.values.fromWarehouseId).toBe('wh-1');
+    expect(next.lines.items?.map((row) => row.values.sourceWarehouseId)).toEqual(['wh-1', 'wh-1']);
+    expect(next.lines.items?.[1]?.values.itemId).toBe('y');
   });
 });
 

@@ -81,7 +81,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange, useDataChange } from '#hooks/use-data-changes';
-import { useListData } from '#hooks/use-list-data';
+import { markRecordGone, useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
   PENDING_SUBMISSION_MESSAGE,
@@ -1264,6 +1264,8 @@ function LoadedRecordPage({
           .then(() => true),
       );
       if (!removed) return;
+      // Before the announcement: the reads this record page made are not made again for a record that no longer exists.
+      markRecordGone(path);
       announceDataChange({ scopes: [`documents/${type}`] });
       toaster.show({ type: 'success', title: t('recordPage.deleted') });
       leave.allow();

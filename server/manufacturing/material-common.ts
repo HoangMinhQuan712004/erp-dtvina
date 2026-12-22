@@ -1,8 +1,11 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
-import { text } from '../accounting/records.js';
+import { dateText, text } from '../accounting/records.js';
 import { factorOf, toStock } from '../catalogs/uom.js';
+import { companyToday } from '../accounting/company-today.js';
+import { timeNow } from '../stock/voucher-common.js';
+import { wallClock } from '../stock/wall-clock.js';
 import { materialError } from './material-errors.js';
 
 export type Row = Record<string, unknown>;
@@ -157,4 +160,34 @@ export async function writeOrderTransfer(
     })
     .where('id', '=', orderId)
     .execute();
+}
+
+/**
+ * The day and time a paper's ledger rows are written at, when it is approved (ERPNext `validate_posting_time`: without "Edit
+ * Posting Date and Time" the document takes the moment it is submitted). A draft keeps the day and time of its creation until then; a
+ * draft opened before the material went out would otherwise be written before that issue and find the lot it picked empty (qt-mold
+ * re-check, item 7). The papers have no such switch, so a day the person moved away from the creation day was chosen on purpose and
+ * stays, with its time.
+ */
+export async function settlePostingMoment(
+  tx: DatabaseConnection,
+  table: string,
+  head: Row,
+): Promise<{ readonly date: string; readonly time: string | null }> {
+  const stored = dateText(head.postingDate);
+  const created = head.createdAt;
+  const made =
+    created instanceof Date
+      ? wallClock(created).slice(0, 10)
+      : (text(created)?.slice(0, 10) ?? null);
+  const today = companyToday();
+  if (stored !== null && made !== null && stored !== made)
+    return { date: stored, time: text(head.postingTime) };
+  const time = timeNow();
+  await tx.query
+    .updateTable(table)
+    .set({ postingDate: today, postingTime: time })
+    .where('id', '=', String(head.id))
+    .execute();
+  return { date: today, time };
 }

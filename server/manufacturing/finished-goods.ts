@@ -3,7 +3,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
-import { companyToday } from '../accounting/company-today.js';
 import { dateText } from '../accounting/records.js';
 import { COUNTED_STATUSES } from '../process/declaration.js';
 import { readStockContext } from '../stock/context.js';
@@ -19,6 +18,7 @@ import {
   readOrder,
   roundTo,
   rowsOf,
+  settlePostingMoment,
   stockQtyOf,
   text,
   transferredFor,
@@ -400,14 +400,13 @@ export async function entryVoucher(
     manufacturingDate: dateText(head.manufacturingDate),
     expiryDate: dateText(head.expiryDate),
   });
+  const moment = await settlePostingMoment(tx, ENTRY_COLLECTION, head);
   return {
     voucherType: MANUFACTURE_ENTRY,
     voucherId: id,
     voucherNumber: text(head.number),
-    postingDate: dateText(head.postingDate) ?? companyToday(),
-    postingTime: text(head.postingTime)
-      ? timeText(head.postingTime)
-      : timeNow(),
+    postingDate: moment.date,
+    postingTime: moment.time ? timeText(moment.time) : timeNow(),
     entries,
     allowZeroRate: total === 0,
     serialLineTable: ENTRY_ITEMS_COLLECTION,

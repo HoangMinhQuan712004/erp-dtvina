@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { useState } from 'react';
 import type { RecordSummaryItem } from '#components/record-page/context';
 import type { RecordPageBundle } from '#components/record-page/model';
 
@@ -8,6 +9,7 @@ import {
   ItemAccountBlock,
   ItemFigures,
   ItemStockFields,
+  type Draft,
 } from './item-stock-fields.js';
 import { useItemPanel } from './item-panel.js';
 import { useFeatureOff } from '#lib/features';
@@ -47,6 +49,9 @@ export function useItemStockSummary(
   const noAccounting = useFeatureOff('accounting');
   const base = useItemSummary(bundle, place);
   const id = bundle ? String(bundle.record.id) : '';
+  // The stock box's draft lives here, above the page: the page draws this summary in another element when its width
+  // crosses 48rem, and the box is mounted again there (qt-mold re-check, item 14). It belongs to one item.
+  const [typed, setTyped] = useState<{ id: string; draft: Draft }>();
   const panel = useItemPanel(id).data?.data;
   // K57a: a template and a variant have side groups of their own (mock bien-the.html) instead of the stock fields.
   const variantsOff = useFeatureOff('itemVariants');
@@ -102,6 +107,8 @@ export function useItemStockSummary(
         <ItemStockFields
           panel={panel}
           id={id}
+          edit={typed?.id === id ? typed.draft : undefined}
+          onEdit={(draft) => setTyped(draft ? { id, draft } : undefined)}
           canEdit={
             bundle.permissions.update === true && bundle.record.active !== false
           }

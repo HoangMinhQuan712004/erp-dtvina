@@ -633,3 +633,50 @@ test('status: the engine puts the order to "Đang làm" at the first paper below
   expect((await orderOf(app, s.order)).status).toBe('active');
   expect(Number((await orderOf(app, s.order)).producedQty)).toBe(10);
 });
+
+// qt-mold re-check, item 7: a draft written before the material went out kept the time of its creation, so the ledger took its
+// rows at a moment the workshop held nothing yet ("Lô không đủ hàng để xuất ở kho này").
+test('posting moment: a draft takes the moment it is approved (ERPNext validate_posting_time); a day moved on purpose stays', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const s = await shop(app, w, { consumption: true });
+  const [first] = s.materials as [string, string];
+  const draft = (head: Row) =>
+    paper(
+      app,
+      'consumption',
+      {
+        workOrderId: s.order,
+        fromWarehouseId: s.wip,
+        postingTime: '00:00:01',
+        ...head,
+      },
+      [{ itemId: first, qty: 1, stockQty: 1, sourceWarehouseId: s.wip }],
+    );
+  const loaded = async (id: string) =>
+    connectionOf(app).transaction((tx) => consumptionVoucher(tx, id));
+
+  // Created today with the day it was made: the approval moves it to now, and the paper keeps what the ledger got.
+  const fresh = await draft({});
+  await approvePaper(
+    app,
+    'transfer',
+    await paper(app, 'transfer', { workOrderId: s.order }, transferRows(s, [4, 6])),
+  );
+  const voucher = await loaded(fresh);
+  expect(voucher.postingTime).not.toBe('00:00:01');
+  const stored = await connectionOf(app).transaction((tx) =>
+    tx.query
+      .selectFrom('manufactureConsumptions')
+      .select(['postingTime'])
+      .where('id', '=', fresh)
+      .executeTakeFirst<Row>(),
+  );
+  expect(stored!.postingTime).toBe(voucher.postingTime);
+
+  // Made on another day than the one it is dated: that day was chosen, so its time stays.
+  const dated = await draft({ createdAt: new Date('2020-01-01T00:00:00') });
+  expect((await loaded(dated)).postingTime).toBe('00:00:01');
+});

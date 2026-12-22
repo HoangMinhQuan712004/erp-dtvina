@@ -113,12 +113,18 @@ export function parseAmount(text: string, language: string): string {
   return /^-?\d+(\.\d+)?$/u.test(plain) ? plain : text.trim();
 }
 
-export function formatAmount(value: string, language: string): string {
+/** `digits`: how many decimals at most (a money amount takes 2: a batch's cost is a quotient with a long tail). */
+export function formatAmount(
+  value: string,
+  language: string,
+  digits = 6,
+): string {
   if (!/^-?\d+(\.\d+)?$/u.test(value)) return value;
-  let format = amountFormats.get(language);
+  const cacheKey = `${language}:${digits}`;
+  let format = amountFormats.get(cacheKey);
   if (!format) {
-    format = new Intl.NumberFormat(language, { maximumFractionDigits: 6 });
-    amountFormats.set(language, format);
+    format = new Intl.NumberFormat(language, { maximumFractionDigits: digits });
+    amountFormats.set(cacheKey, format);
   }
   return format.format(Number(value));
 }

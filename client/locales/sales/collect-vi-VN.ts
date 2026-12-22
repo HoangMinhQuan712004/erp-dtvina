@@ -153,6 +153,7 @@ export const salesCollect = {
     saveFirstFailed: 'Chưa lưu được thay đổi. Thử lại.',
     created: 'Đã lập phiếu {{number}}',
     offsetDone: 'Đã cấn trừ hoá đơn trả vào hoá đơn',
+    invoicePaid: 'Hoá đơn này đã thu đủ, nên chưa chọn hoá đơn nào.',
     currency: 'đ',
   },
   payables: {

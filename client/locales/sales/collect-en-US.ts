@@ -153,6 +153,7 @@ export const salesCollect = {
     saveFirstFailed: 'The changes could not be saved. Try again.',
     created: 'Receipt {{number}} made',
     offsetDone: 'Return invoices taken off the invoices',
+    invoicePaid: 'This invoice is already paid in full, so no invoice is ticked.',
     currency: '₫',
   },
   payables: {
