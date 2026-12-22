@@ -3738,6 +3738,7 @@ const enUS = {
         cashConfirmed: 'Cash payment confirmed',
         isPaid: 'Paid now',
         isReturn: 'Return',
+        returnKind: 'Kind of return',
         isImport: 'Imported goods',
         ...accountingImport.fields,
         itemCode: 'Item',
