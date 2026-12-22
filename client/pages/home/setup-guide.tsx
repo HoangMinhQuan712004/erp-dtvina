@@ -13,6 +13,7 @@ import { useLocation, useSearchParams } from 'react-router';
 
 import { useMediaQuery } from '#components/list-detail/layout';
 import { Button } from '#components/ui/button';
+import { useFeatureOff } from '#lib/features';
 import { cn } from 'cn';
 
 import type { CatalogKey } from '../catalogs/config.js';
@@ -149,9 +150,13 @@ export function SetupGuide(
       : status.chart.key === 'vn_tt133_2016'
         ? 'TT133'
         : undefined;
-  const companyNote = [regime, year && t('homeSetup.guide.year', { year })]
-    .filter(Boolean)
-    .join(', ');
+  // With Kế toán off nothing on the screen speaks of the books.
+  const noAccounting = useFeatureOff('accounting');
+  const companyNote = noAccounting
+    ? ''
+    : [regime, year && t('homeSetup.guide.year', { year })]
+        .filter(Boolean)
+        .join(', ');
 
   const detail = (
     <SetupDetail

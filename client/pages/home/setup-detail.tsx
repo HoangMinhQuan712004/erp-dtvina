@@ -1,6 +1,11 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { FileSpreadsheetIcon, PencilLineIcon, PlusIcon } from 'lucide-react';
+import {
+  FileSpreadsheetIcon,
+  PencilLineIcon,
+  PlusIcon,
+  Settings2Icon,
+} from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -19,6 +24,7 @@ import {
   resolveDocumentLinks,
   type DocumentLinks,
 } from '#lib/document-links';
+import { useFeatureOff } from '#lib/features';
 import { useOriginState } from '#lib/return-origin';
 import { cn } from 'cn';
 
@@ -38,6 +44,10 @@ const OWN_ROUTES = [
   { type: 'users', title: '', list: 'settingsUsers' },
   { type: 'company', title: '', list: 'accountingCompany' },
   { type: 'chart', title: '', list: 'accountingChartLoader' },
+  { type: 'customerDebts', title: '', list: 'salesOpeningDebts' },
+  { type: 'supplierDebts', title: '', list: 'purchasingOpeningDebts' },
+  { type: 'bomCreate', title: '', list: 'manufacturingBomsNew' },
+  { type: 'manufacturing', title: '', list: 'generalManufacturingSettings' },
 ];
 
 type Way =
@@ -45,8 +55,19 @@ type Way =
   | { readonly kind: 'add'; readonly type: CatalogKey }
   | {
       readonly kind: 'open';
-      readonly key: 'openingInvoices' | 'openingJournal' | 'user';
+      readonly key: OpenKey;
     };
+
+type OpenKey =
+  | 'openingInvoices'
+  | 'openingJournal'
+  | 'user'
+  | 'openingStock'
+  | 'customerDebts'
+  | 'supplierDebts'
+  | 'manufacturing'
+  | 'bom'
+  | 'asset';
 
 const WAYS: Readonly<Record<SetupStepKey, readonly Way[]>> = {
   bank: [{ kind: 'add', type: 'bankAccount' }],
@@ -68,6 +89,16 @@ const WAYS: Readonly<Record<SetupStepKey, readonly Way[]>> = {
     { kind: 'open', key: 'openingJournal' },
   ],
   users: [{ kind: 'open', key: 'user' }],
+  openingStock: [{ kind: 'open', key: 'openingStock' }],
+  openingDebts: [
+    { kind: 'open', key: 'customerDebts' },
+    { kind: 'open', key: 'supplierDebts' },
+  ],
+  boms: [
+    { kind: 'open', key: 'bom' },
+    { kind: 'open', key: 'manufacturing' },
+  ],
+  assets: [{ kind: 'open', key: 'asset' }],
 };
 
 /** Where a finished step's records are listed. */
@@ -83,6 +114,13 @@ const LISTS: Readonly<
   ],
   opening: [['journalEntry', 'viewEntries']],
   users: [['users', 'viewList']],
+  openingStock: [['stockReconciliation', 'viewList']],
+  openingDebts: [
+    ['salesInvoice', 'viewSales'],
+    ['purchaseInvoice', 'viewPurchases'],
+  ],
+  boms: [['bom', 'viewList']],
+  assets: [['asset', 'viewList']],
 };
 
 const TOUCH = 'pointer-coarse:h-11';
@@ -120,6 +158,11 @@ export function SetupDetail({
   }).data?.data;
   const importable = (type: string) =>
     Boolean(types?.some((item) => item.key === type && item.import));
+  // Entered but not approved yet: the step stays open, and the way back to those papers is shown.
+  const drafts =
+    (step?.key === 'openingStock' || step?.key === 'boms') &&
+    !step.done &&
+    step.count > 0;
   const ways = step ? WAYS[step.key] : [];
   const withExcel = ways.some(
     (way) => way.kind === 'excel' && importable(way.type),
@@ -137,10 +180,12 @@ export function SetupDetail({
       <p className='mt-0.5 max-w-prose text-sm text-muted-foreground'>
         {t(`homeSetup.steps.${name}.text`)}
       </p>
-      {step?.done ? (
+      {step && (step.done || drafts) ? (
         <div className='mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm'>
           <p className='font-medium'>
-            {t('homeSetup.have', { what: countText(step) })}
+            {t(step.done ? 'homeSetup.have' : 'homeSetup.drafts', {
+              what: countText(step),
+            })}
           </p>
           {LISTS[step.key].map(([type, label]) => {
             const to = links.listPath(type);
@@ -345,31 +390,51 @@ function OpenWay({
   way,
   links,
 }: {
-  readonly way: 'openingInvoices' | 'openingJournal' | 'user';
+  readonly way: OpenKey;
   readonly links: DocumentLinks;
 }): ReactElement | null {
   const { t } = useTranslation();
   const origin = useOriginState(t('navigation.home'));
-  const journal = links.creates.find(
-    (create) => create.type === 'journalEntry',
-  )?.path;
-  const to =
-    way === 'openingInvoices'
-      ? links.listPath('openingInvoices')
-      : way === 'user'
-        ? links.listPath('userCreate')
-        : journal && `${journal}?voucherType=openingEntry`;
+  const createPath = (type: string) =>
+    links.creates.find((create) => create.type === type)?.path;
+  const withQuery = (path: string | undefined, query: string) =>
+    path && `${path}?${query}`;
+  const to = {
+    openingInvoices: () => links.listPath('openingInvoices'),
+    openingJournal: () =>
+      withQuery(createPath('journalEntry'), 'voucherType=openingEntry'),
+    user: () => links.listPath('userCreate'),
+    openingStock: () =>
+      withQuery(createPath('stockReconciliation'), 'purpose=openingStock'),
+    customerDebts: () => links.listPath('customerDebts'),
+    supplierDebts: () => links.listPath('supplierDebts'),
+    manufacturing: () => links.listPath('manufacturing'),
+    bom: () => links.listPath('bomCreate'),
+    asset: () => createPath('asset'),
+  }[way]();
   if (!to) return null;
+  // The one thing the step is for is the filled button; a second page beside it is outlined.
+  const main =
+    way === 'user' ||
+    way === 'openingStock' ||
+    way === 'bom' ||
+    way === 'asset';
   return (
     <WayCard
-      icon={way === 'user' ? PlusIcon : PencilLineIcon}
+      icon={
+        way === 'user' || way === 'bom' || way === 'asset'
+          ? PlusIcon
+          : way === 'manufacturing'
+            ? Settings2Icon
+            : PencilLineIcon
+      }
       tone='blue'
       title={t(`homeSetup.ways.${way}.title`)}
       text={t(`homeSetup.ways.${way}.text`)}
     >
       <Button
-        variant={way === 'user' ? 'default' : 'outline'}
-        className={cn(TOUCH, way !== 'user' && 'border-primary text-primary')}
+        variant={main ? 'default' : 'outline'}
+        className={cn(TOUCH, !main && 'border-primary text-primary')}
         nativeButton={false}
         render={<Link to={to} state={origin} />}
       >
@@ -400,6 +465,8 @@ function Company({
   ).data?.data;
   const chartLocked = chartStatus?.hasEntries === true;
   const start = status.fiscalYear?.start;
+  // With Kế toán off the regime and the fiscal year stay out of sight, as everywhere else.
+  const noAccounting = useFeatureOff('accounting');
   const rows: readonly {
     key: 'name' | 'taxId' | 'chart' | 'year';
     value: string | undefined | null;
@@ -444,38 +511,40 @@ function Company({
   ];
   return (
     <dl className='my-4 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]'>
-      {rows.map(({ key, value, to, note, fill }) => (
-        <div key={key} className='sm:col-span-2 sm:grid sm:grid-cols-subgrid'>
-          <dt className='text-muted-foreground'>
-            {t(`homeSetup.company.${key}`)}
-          </dt>
-          <dd className='flex min-w-0 flex-col'>
-            <span className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-              <span
-                className={cn(
-                  'font-medium break-words',
-                  !value && fill && 'text-(--status-warning)',
-                )}
-              >
-                {value || t('homeSetup.company.none')}
-              </span>
-              {to ? (
-                <Link
-                  to={to}
-                  state={origin}
-                  data-slot={`company-${key}-link`}
-                  className='inline-flex items-center font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+      {(noAccounting ? rows.slice(0, 2) : rows).map(
+        ({ key, value, to, note, fill }) => (
+          <div key={key} className='sm:col-span-2 sm:grid sm:grid-cols-subgrid'>
+            <dt className='text-muted-foreground'>
+              {t(`homeSetup.company.${key}`)}
+            </dt>
+            <dd className='flex min-w-0 flex-col'>
+              <span className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                <span
+                  className={cn(
+                    'font-medium break-words',
+                    !value && fill && 'text-(--status-warning)',
+                  )}
                 >
-                  {!value && fill ? fill : t('homeSetup.company.editRow')}
-                </Link>
+                  {value || t('homeSetup.company.none')}
+                </span>
+                {to ? (
+                  <Link
+                    to={to}
+                    state={origin}
+                    data-slot={`company-${key}-link`}
+                    className='inline-flex items-center font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+                  >
+                    {!value && fill ? fill : t('homeSetup.company.editRow')}
+                  </Link>
+                ) : null}
+              </span>
+              {note ? (
+                <span className='text-xs text-muted-foreground'>{note}</span>
               ) : null}
-            </span>
-            {note ? (
-              <span className='text-xs text-muted-foreground'>{note}</span>
-            ) : null}
-          </dd>
-        </div>
-      ))}
+            </dd>
+          </div>
+        ),
+      )}
     </dl>
   );
 }

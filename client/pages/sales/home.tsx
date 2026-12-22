@@ -31,6 +31,7 @@ import { INVOICE_KINDS } from '../accounting/invoices/kind-defs.js';
 import { formatAmount, textOf } from '../catalogs/form-model.js';
 import { CARD } from '../catalogs/module-home.js';
 import { Overview } from '../subsystem-home/overview.js';
+import { OPENING_DEBTS_PATH } from './receipts/paths.js';
 import { SellingChip } from './selling/chips.js';
 import { DELIVERY_PATH, ORDER_PATH, QUOTATION_PATH } from './selling/config.js';
 import { today as dayKey } from '../accounting/invoices/draft.js';
@@ -63,7 +64,10 @@ interface HomeData {
     readonly previous: number;
   };
   readonly onHold?: { readonly count: number; readonly amount: number | null };
-  readonly lateOrder?: { readonly number: string | null; readonly days: number };
+  readonly lateOrder?: {
+    readonly number: string | null;
+    readonly days: number;
+  };
 }
 
 interface Line {
@@ -81,7 +85,13 @@ const ROW =
 const filterPath = (path: string, filter: readonly object[]): string =>
   `${path}?${new URLSearchParams({ filter: JSON.stringify(filter) }).toString()}`;
 
-const TYPES = ['quotation', 'salesOrder', 'deliveryNote', 'salesInvoice', 'paymentEntry'] as const;
+const TYPES = [
+  'quotation',
+  'salesOrder',
+  'deliveryNote',
+  'salesInvoice',
+  'paymentEntry',
+] as const;
 type Type = (typeof TYPES)[number];
 const RECENT = 5;
 const RECEIPTS_PATH = '/sales/receipts';
@@ -140,23 +150,25 @@ function useRecentDocuments(): readonly Change[] | undefined {
           },
           signal: controller.signal,
         });
-        return data.items.map(
-          (record): Change => ({
-            type,
-            record,
-            customer:
-              data.refs?.catalogs?.customer?.[textOf(record.customer)]?.name ??
-              textOf(record.customerName ?? record.partyName),
-          }),
-        );
+        return data.items.map((record): Change => ({
+          type,
+          record,
+          customer:
+            data.refs?.catalogs?.customer?.[textOf(record.customer)]?.name ??
+            textOf(record.customerName ?? record.partyName),
+        }));
       }),
     ).then((answers) => {
       if (controller.signal.aborted) return;
       setItems(
         answers
-          .flatMap((answer) => (answer.status === 'fulfilled' ? answer.value : []))
+          .flatMap((answer) =>
+            answer.status === 'fulfilled' ? answer.value : [],
+          )
           .sort((a, b) =>
-            textOf(b.record.updatedAt).localeCompare(textOf(a.record.updatedAt)),
+            textOf(b.record.updatedAt).localeCompare(
+              textOf(a.record.updatedAt),
+            ),
           )
           .slice(0, RECENT),
       );
@@ -169,7 +181,9 @@ function useRecentDocuments(): readonly Change[] | undefined {
 function ChangeChip({ change }: { readonly change: Change }): ReactElement {
   const { t } = useTranslation();
   if (change.type === 'quotation')
-    return <SellingChip kind='quotation' shown={quotationShown(change.record)} />;
+    return (
+      <SellingChip kind='quotation' shown={quotationShown(change.record)} />
+    );
   if (change.type === 'salesOrder')
     return <SellingChip kind='order' shown={orderShown(change.record)} />;
   if (change.type === 'deliveryNote')
@@ -182,10 +196,14 @@ function ChangeChip({ change }: { readonly change: Change }): ReactElement {
     <StatusBadge
       size='sm'
       status={
-        done ? 'completed' : (status as 'draft' | 'review' | 'returned' | 'cancelled')
+        done
+          ? 'completed'
+          : (status as 'draft' | 'review' | 'returned' | 'cancelled')
       }
     >
-      {done ? t('sales.home.received') : t(`docs.statuses.${status}`, { defaultValue: status })}
+      {done
+        ? t('sales.home.received')
+        : t(`docs.statuses.${status}`, { defaultValue: status })}
     </StatusBadge>
   );
 }
@@ -213,14 +231,21 @@ function StatCard({
       to={to}
       data-slot='sales-stat'
       data-stat={name}
-      className={cn(CARD, 'gap-1 outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50')}
+      className={cn(
+        CARD,
+        'gap-1 outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50',
+      )}
     >
       <span className='flex items-center gap-2 text-sm text-muted-foreground'>
         <Icon aria-hidden className='size-4 shrink-0' />
         {label}
       </span>
       <span className='text-28 font-semibold tabular-nums'>{value}</span>
-      {note ? <span className={cn('text-xs text-muted-foreground', tone)}>{note}</span> : null}
+      {note ? (
+        <span className={cn('text-xs text-muted-foreground', tone)}>
+          {note}
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -235,7 +260,11 @@ interface Step {
  * "Bắt đầu" of an empty home (trang-chu-empty): the first things to set up, numbered, each opening the page that does it. It stands
  * where "Cần chú ý" stands once there is something to watch.
  */
-function StartPanel({ steps }: { readonly steps: readonly Step[] }): ReactElement {
+function StartPanel({
+  steps,
+}: {
+  readonly steps: readonly Step[];
+}): ReactElement {
   const { t } = useTranslation();
   return (
     <section
@@ -243,7 +272,9 @@ function StartPanel({ steps }: { readonly steps: readonly Step[] }): ReactElemen
       data-slot='module-home-attention'
       className={cn(CARD, 'gap-1')}
     >
-      <h2 className='px-2 text-sm font-semibold'>{t('sales.home.start.title')}</h2>
+      <h2 className='px-2 text-sm font-semibold'>
+        {t('sales.home.start.title')}
+      </h2>
       <ol className='flex flex-col divide-y'>
         {steps.map((step, index) => (
           <li key={step.key}>
@@ -252,12 +283,17 @@ function StartPanel({ steps }: { readonly steps: readonly Step[] }): ReactElemen
                 {index + 1}
               </span>
               <span className='min-w-0 flex-1'>
-                <span className='block'>{t(`sales.home.start.${step.key}.title`)}</span>
+                <span className='block'>
+                  {t(`sales.home.start.${step.key}.title`)}
+                </span>
                 <span className='block text-xs break-words text-muted-foreground'>
                   {t(`sales.home.start.${step.key}.hint`)}
                 </span>
               </span>
-              <ChevronRight aria-hidden className='size-4 shrink-0 text-muted-foreground' />
+              <ChevronRight
+                aria-hidden
+                className='size-4 shrink-0 text-muted-foreground'
+              />
             </Link>
           </li>
         ))}
@@ -326,14 +362,21 @@ export function SalesHome(): ReactElement {
         label={t('sales.home.stats.toBill')}
         value={
           notesUnbilled > 0
-            ? t('sales.home.stats.ordersAndNotes', { orders: unbilled, notes: notesUnbilled })
+            ? t('sales.home.stats.ordersAndNotes', {
+                orders: unbilled,
+                notes: notesUnbilled,
+              })
             : t('sales.home.stats.orders', { count: unbilled })
         }
         note={
           notesUnbilled > 0 && deliveries?.unbilledAmount != null
-            ? t('sales.home.stats.delivered', { amount: money(deliveries.unbilledAmount) })
+            ? t('sales.home.stats.delivered', {
+                amount: money(deliveries.unbilledAmount),
+              })
             : unbilled > 0 && data?.toBill?.amount != null
-              ? t('sales.home.stats.unbilled', { amount: money(data.toBill.amount) })
+              ? t('sales.home.stats.unbilled', {
+                  amount: money(data.toBill.amount),
+                })
               : null
         }
         tone='text-tone-amber-foreground'
@@ -373,7 +416,10 @@ export function SalesHome(): ReactElement {
         })}
         value={money(data.revenue.amount)}
         note={t('sales.home.stats.previous', {
-          month: Number(data.revenue.month.slice(5)) === 1 ? 12 : Number(data.revenue.month.slice(5)) - 1,
+          month:
+            Number(data.revenue.month.slice(5)) === 1
+              ? 12
+              : Number(data.revenue.month.slice(5)) - 1,
           amount: money(data.revenue.previous),
         })}
         to={INVOICE_KINDS.sales.path}
@@ -446,7 +492,9 @@ export function SalesHome(): ReactElement {
       count: deliveries.today,
       amount: null,
       text: deliveries.earliestTime
-        ? t('sales.home.words.deliveriesToday', { time: deliveries.earliestTime.slice(0, 5) })
+        ? t('sales.home.words.deliveriesToday', {
+            time: deliveries.earliestTime.slice(0, 5),
+          })
         : null,
       to: filterPath(DELIVERY_PATH, [
         { field: 'postingDate', op: 'eq', value: dayKey() },
@@ -458,7 +506,9 @@ export function SalesHome(): ReactElement {
       key: 'deliveredNotBilled',
       count: deliveries.unbilled,
       amount: null,
-      text: t('sales.home.words.deliveredNotBilled', { amount: money(deliveries.cost) }),
+      text: t('sales.home.words.deliveredNotBilled', {
+        amount: money(deliveries.cost),
+      }),
       to: filterPath(DELIVERY_PATH, [
         { field: 'progressInvoiced', op: 'lt', value: '100' },
       ]),
@@ -499,8 +549,10 @@ export function SalesHome(): ReactElement {
     { key: 'customer', to: '/sales/customers/new' },
     { key: 'priceList', to: '/sales/price-lists/new' },
     { key: 'credit', to: '/settings/general/selling' },
-    // The opening debts are entered in the books: with Kế toán off there is no such page.
-    ...(booksOff ? [] : [{ key: 'opening', to: '/accounting/opening-invoices' }]),
+    {
+      key: 'opening',
+      to: booksOff ? OPENING_DEBTS_PATH : '/accounting/opening-invoices',
+    },
   ];
   const attention = nothingYet ? (
     <StartPanel steps={steps} />
@@ -589,7 +641,9 @@ export function SalesHome(): ReactElement {
             data-slot='catalog-home-recent'
             className={cn(CARD, 'gap-1')}
           >
-            <h2 className='px-2 text-sm font-semibold'>{t('catalogs.home.recent')}</h2>
+            <h2 className='px-2 text-sm font-semibold'>
+              {t('catalogs.home.recent')}
+            </h2>
             {!recent ? (
               <div className='flex flex-col gap-2 px-2' aria-busy='true'>
                 <Skeleton className='h-9 w-full' />
@@ -614,7 +668,9 @@ export function SalesHome(): ReactElement {
                             {textOf(change.record.number)}
                           </span>
                           <span className='text-xs break-words text-muted-foreground'>
-                            {t(`sales.home.kinds.${change.type}`, { customer: change.customer })}
+                            {t(`sales.home.kinds.${change.type}`, {
+                              customer: change.customer,
+                            })}
                           </span>
                           <time
                             dateTime={at}

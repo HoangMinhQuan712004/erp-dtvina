@@ -21,6 +21,7 @@ import { fiscalYearName, fullYearEnd } from './fiscal-year.js';
 import { FRAMEWORK_CHART_KEY } from './framework.js';
 import { dateText } from './records.js';
 import { writeDefaultMethod } from '../stock/context.js';
+import type { FeatureKey } from '../features/manifest.js';
 import type { AccountingService } from './service.js';
 
 /**
@@ -62,7 +63,7 @@ export const SETUP_VALUATION_METHODS = [
 export type SetupValuationMethod = (typeof SETUP_VALUATION_METHODS)[number];
 
 /** The steps after the declaration, in the order shown. The company itself is the first and always done. */
-export const SETUP_STEPS = [
+const BOOKS_STEPS = [
   'bank',
   'customers',
   'suppliers',
@@ -70,7 +71,28 @@ export const SETUP_STEPS = [
   'opening',
   'users',
 ] as const;
-export type SetupStepKey = (typeof SETUP_STEPS)[number];
+/**
+ * The steps while Kế toán is off: what each part in use needs before its first document, and only for the parts that are on.
+ * The books' own steps (bank accounts, balances of the accounts) have no screen then.
+ */
+const PLAIN_STEPS = [
+  ['stock', ['stock']],
+  ['customers', ['sales']],
+  ['suppliers', ['purchasing']],
+  ['openingStock', ['stock']],
+  ['openingDebts', ['sales', 'purchasing']],
+  ['boms', ['manufacturing']],
+  ['assets', ['fixedAssets']],
+  ['users', []],
+] as const satisfies readonly (readonly [string, readonly FeatureKey[]])[];
+export type SetupStepKey =
+  (typeof BOOKS_STEPS)[number] | (typeof PLAIN_STEPS)[number][0];
+export const SETUP_STEPS = [
+  ...new Set<SetupStepKey>([
+    ...BOOKS_STEPS,
+    ...PLAIN_STEPS.map(([key]) => key),
+  ]),
+] as [SetupStepKey, ...SetupStepKey[]];
 
 export type SetupGuideState = 'open' | 'later' | 'finished';
 
@@ -107,6 +129,8 @@ export interface SetupServiceDeps {
    * `undefined` while Kế toán is on.
    */
   readonly unattended?: () => Promise<UnattendedBooks | undefined>;
+  /** The parts switched off; read for the steps of the guide while Kế toán is off. */
+  readonly closed?: () => Promise<{ has(key: FeatureKey): boolean }>;
   /** Drops what the posting service holds of the company, after the method of valuation was written. */
   readonly forget?: () => void;
 }
@@ -159,11 +183,9 @@ export class SetupService {
         key: loaded ? (company?.chartOfAccounts ?? null) : null,
       },
       fiscalYear: year,
-      // The steps after the declaration are the books' own (bank, opening balances): none while they are not shown.
-      guide:
-        declared && !(await this.deps.unattended?.())
-          ? await this.guide()
-          : null,
+      guide: declared
+        ? await this.guide(Boolean(await this.deps.unattended?.()))
+        : null,
     };
   }
 
@@ -354,57 +376,24 @@ export class SetupService {
     return (await query.limit(TOTAL_CAP + 1).execute()).length;
   }
 
-  private async guide(): Promise<NonNullable<SetupStatus['guide']>> {
+  private async guide(
+    plain: boolean,
+  ): Promise<NonNullable<SetupStatus['guide']>> {
     const { state, skipped } = await this.settings();
     if (state === 'finished') return { state, steps: null };
-    // What a migration or the chart loader makes by itself (the root warehouse) has no creator and does not count.
-    const typed = [['createdById', 'is not', null]] as const;
-    const live = ['status', '!=', 'cancelled'] as const;
-    const [
-      bank,
-      customers,
-      suppliers,
-      warehouses,
-      items,
-      openingSales,
-      openingPurchase,
-      openingJournal,
-      openingAsset,
-      people,
-      invitations,
-    ] = await Promise.all([
-      this.count('bankAccounts', typed),
-      this.count('customers', typed),
-      this.count('suppliers', typed),
-      this.count('warehouses', typed),
-      this.count('items', typed),
-      this.count('salesInvoices', [['isOpening', '=', true], live]),
-      this.count('purchaseInvoices', [['isOpening', '=', true], live]),
-      this.count('journalEntries', [
-        ['voucherType', '=', 'openingEntry'],
-        live,
-      ]),
-      this.count('assets', [['assetType', '=', 'existingAsset'], live]),
-      this.count('user'),
-      this.count('userInvitations'),
-    ]);
-    const opening =
-      openingSales + openingPurchase + openingJournal + openingAsset;
-    const found: Record<SetupStepKey, { done: boolean; count: number }> = {
-      bank: { done: bank > 0, count: bank },
-      customers: { done: customers > 0, count: customers },
-      suppliers: { done: suppliers > 0, count: suppliers },
-      stock: { done: items > 0 && warehouses > 0, count: items },
-      opening: { done: opening > 0, count: opening },
-      users: { done: people > 1 || invitations > 0, count: people },
-    };
-    const steps = SETUP_STEPS.map((key) => ({
-      key,
-      done: found[key].done,
-      skipped: !found[key].done && skipped.has(key),
-      count: Math.min(found[key].count, TOTAL_CAP),
-      capped: found[key].count > TOTAL_CAP,
-    }));
+    const keys = plain ? await this.plainSteps() : BOOKS_STEPS;
+    const steps = await Promise.all(
+      keys.map(async (key) => {
+        const { done, count } = await this.found(key, plain);
+        return {
+          key,
+          done,
+          skipped: !done && skipped.has(key),
+          count: Math.min(count, TOTAL_CAP),
+          capped: count > TOTAL_CAP,
+        };
+      }),
+    );
     // Every step done or skipped: over for good, whatever is deleted later.
     if (steps.some((step) => !step.done && !step.skipped))
       return { state, steps };
@@ -415,5 +404,88 @@ export class SetupService {
       .where('id', '=', 'main')
       .execute();
     return { state: 'finished', steps: null };
+  }
+
+  /** The steps of the parts that are on. */
+  private async plainSteps(): Promise<readonly SetupStepKey[]> {
+    const closed = await this.deps.closed?.();
+    return PLAIN_STEPS.filter(
+      ([, needs]) =>
+        needs.length === 0 || needs.some((key) => !closed?.has(key)),
+    ).map(([key]) => key);
+  }
+
+  /** How far one step is. */
+  private async found(
+    step: SetupStepKey,
+    plain: boolean,
+  ): Promise<{ done: boolean; count: number }> {
+    // What a migration or the chart loader makes by itself (the root warehouse) has no creator and does not count.
+    const typed = [['createdById', 'is not', null]] as const;
+    const live = ['status', '!=', 'cancelled'] as const;
+    const some = async (
+      ...counts: readonly Promise<number>[]
+    ): Promise<{ done: boolean; count: number }> => {
+      const count = (await Promise.all(counts)).reduce((a, b) => a + b, 0);
+      return { done: count > 0, count };
+    };
+    // A draft puts nothing in the warehouse and starts no work order: it is listed, and the step stays open until it is approved.
+    const used = async (
+      table: string,
+      where: readonly (readonly [string, string, unknown])[] = [],
+    ): Promise<{ done: boolean; count: number }> => {
+      const [count, approved] = await Promise.all([
+        this.count(table, [...where, live]),
+        this.count(table, [...where, ['status', '=', 'approved']]),
+      ]);
+      return { done: approved > 0, count };
+    };
+    const debts = [
+      this.count.bind(this, 'salesInvoices', [['isOpening', '=', true], live]),
+      this.count.bind(this, 'purchaseInvoices', [
+        ['isOpening', '=', true],
+        live,
+      ]),
+    ] as const;
+    switch (step) {
+      case 'bank':
+        return some(this.count('bankAccounts', typed));
+      case 'customers':
+        return some(this.count('customers', typed));
+      case 'suppliers':
+        return some(this.count('suppliers', typed));
+      case 'stock': {
+        const [items, warehouses] = await Promise.all([
+          this.count('items', typed),
+          // The default warehouses came with the company: with them in place only the items are left to add.
+          this.count('warehouses', plain ? [['isGroup', '=', false]] : typed),
+        ]);
+        return { done: items > 0 && warehouses > 0, count: items };
+      }
+      case 'opening':
+        return some(
+          ...debts.map((count) => count()),
+          this.count('journalEntries', [
+            ['voucherType', '=', 'openingEntry'],
+            live,
+          ]),
+          this.count('assets', [['assetType', '=', 'existingAsset'], live]),
+        );
+      case 'openingStock':
+        return used('stockReconciliations', [['purpose', '=', 'openingStock']]);
+      case 'openingDebts':
+        return some(...debts.map((count) => count()));
+      case 'boms':
+        return used('boms');
+      case 'assets':
+        return some(this.count('assets', [live]));
+      case 'users': {
+        const [people, invitations] = await Promise.all([
+          this.count('user'),
+          this.count('userInvitations'),
+        ]);
+        return { done: people > 1 || invitations > 0, count: people };
+      }
+    }
   }
 }

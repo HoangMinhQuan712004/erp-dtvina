@@ -65,6 +65,8 @@ const homeSetup = {
     viewItems: 'View items',
     viewWarehouses: 'View warehouses',
     viewEntries: 'View journal entries',
+    viewSales: 'View sales invoices',
+    viewPurchases: 'View purchase invoices',
   },
   bank: {
     added: 'Accounts added',
@@ -111,6 +113,22 @@ const homeSetup = {
       title: 'Opening balances',
       text: 'Receivables, payables and account balances on the day you start.',
     },
+    openingStock: {
+      title: 'Opening stock',
+      text: 'What is in each warehouse and what it is worth. Enter it before the first receipt or issue of an item.',
+    },
+    openingDebts: {
+      title: 'Opening debts',
+      text: 'Invoices customers still owe you and invoices you still owe suppliers from before the software.',
+    },
+    boms: {
+      title: 'Bills of materials',
+      text: 'Which materials each product takes, and how much. A work order needs one.',
+    },
+    assets: {
+      title: 'Assets in use',
+      text: 'Machines, equipment and moulds in use, where they are and who holds them.',
+    },
     users: {
       title: 'Users',
       text: 'Add the people who will use the application with you.',
@@ -127,10 +145,19 @@ const homeSetup = {
     stock_other: '{{total}} items',
     opening_one: '{{total}} document',
     opening_other: '{{total}} documents',
+    openingStock_one: '{{total}} document',
+    openingStock_other: '{{total}} documents',
+    openingDebts_one: '{{total}} invoice',
+    openingDebts_other: '{{total}} invoices',
+    boms_one: '{{total}} bill of materials',
+    boms_other: '{{total}} bills of materials',
+    assets_one: '{{total}} asset',
+    assets_other: '{{total}} assets',
     users_one: '{{total}} user',
     users_other: '{{total}} users',
   },
   have: 'You have {{what}}.',
+  drafts: '{{what}} waiting to be confirmed.',
   company: {
     name: 'Company name',
     taxId: 'Tax code',
@@ -186,6 +213,36 @@ const homeSetup = {
       title: 'Account balances',
       text: 'Make an opening entry for cash, bank and the other accounts.',
       action: 'Enter account balances',
+    },
+    openingStock: {
+      title: 'Enter the stock',
+      text: 'One document for each warehouse. A table can be pasted from Excel.',
+      action: 'Enter opening stock',
+    },
+    customerDebts: {
+      title: 'Owed by customers',
+      text: 'One line for each invoice not fully collected. Can be pasted from Excel.',
+      action: 'Enter customer debts',
+    },
+    supplierDebts: {
+      title: 'Owed to suppliers',
+      text: 'One line for each invoice not fully paid. Can be pasted from Excel.',
+      action: 'Enter supplier debts',
+    },
+    bom: {
+      title: 'Add a bill of materials',
+      text: 'Choose the product, then its materials and quantities.',
+      action: 'Add bill of materials',
+    },
+    manufacturing: {
+      title: 'Operations',
+      text: 'Switch on to record the output of each operation, such as milling, grinding, fitting.',
+      action: 'Manufacturing settings',
+    },
+    asset: {
+      title: 'Add an asset',
+      text: 'One card for each asset: name, purchase date, cost.',
+      action: 'Add asset',
     },
     user: {
       title: 'Sign-in accounts',

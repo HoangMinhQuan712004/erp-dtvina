@@ -8,7 +8,17 @@ import { useCompanyItem } from '#lib/features';
 
 /** The steps after the declaration, in the order the server sends them (server/accounting/setup.ts). */
 export type SetupStepKey =
-  'bank' | 'customers' | 'suppliers' | 'stock' | 'opening' | 'users';
+  | 'bank'
+  | 'customers'
+  | 'suppliers'
+  | 'stock'
+  | 'opening'
+  | 'users'
+  // With Kế toán off, for the parts that are on.
+  | 'openingStock'
+  | 'openingDebts'
+  | 'boms'
+  | 'assets';
 
 export interface SetupStep {
   readonly key: SetupStepKey;

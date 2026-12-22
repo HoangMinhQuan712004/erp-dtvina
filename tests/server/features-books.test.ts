@@ -147,7 +147,10 @@ async function scenario(
     send({ companyName: `Công ty ${mark}`, taxId: '0101234567' }),
   );
   expect([declared.status, declared.body.error]).toEqual([200, undefined]);
-  expect(declared.body.data).toMatchObject({ declared: true, guide: null });
+  expect(declared.body.data).toMatchObject({
+    declared: true,
+    guide: { state: 'open' },
+  });
   const company = await connectionOf(app)
     .query.selectFrom('companies')
     .selectAll()

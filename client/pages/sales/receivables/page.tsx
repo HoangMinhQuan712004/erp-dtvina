@@ -1,4 +1,5 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
   ColumnDef,
@@ -12,6 +13,7 @@ import {
   ChevronRight,
   FileSpreadsheet,
   HandCoins,
+  History,
   ListFilter,
   MoreHorizontal,
   Search as SearchIcon,
@@ -62,13 +64,14 @@ import {
 } from '#components/ui/input-group';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useListData } from '#hooks/use-list-data';
+import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { INVOICE_PATH } from '../return/model.js';
 import { PAYMENT_ENTRY, plainNumber } from '../receipts/model.js';
-import { PAYMENT_PATH } from '../receipts/paths.js';
+import { OPENING_DEBTS_PATH, PAYMENT_PATH } from '../receipts/paths.js';
 
 const CUSTOMER_PATH = '/sales/customers';
 import { useSettled } from '../../purchasing/shared-hooks.js';
@@ -248,6 +251,11 @@ export default function ReceivablesPage(): ReactElement {
   const canPay = useDocumentCan(PAYMENT_ENTRY, 'create').can;
   const excel = useExcelExport();
   const phone = useIsMobile();
+  const search = usePageSearch();
+  const canOpening = useCan({
+    resource: { type: 'settings', id: 'sales.settings' },
+    action: 'update',
+  }).can;
   const accountingOff = useFeatureOff('accounting');
   const [view, setView] = useState<View>('customer');
   const [typed, setTyped] = useState('');
@@ -1015,7 +1023,7 @@ export default function ReceivablesPage(): ReactElement {
         actions={
           <div className='flex items-center gap-2'>
             {exportButton}
-            {phone ? (
+            {canOpening || phone ? (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -1038,6 +1046,16 @@ export default function ReceivablesPage(): ReactElement {
                     >
                       <FileSpreadsheet aria-hidden />
                       {t('salesCollect.exportExcel')}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canOpening ? (
+                    <DropdownMenuItem
+                      render={
+                        <Link to={{ pathname: OPENING_DEBTS_PATH, search }} />
+                      }
+                    >
+                      <History aria-hidden />
+                      {t('purchasingPay.payables.openingDebts')}
                     </DropdownMenuItem>
                   ) : null}
                 </DropdownMenuContent>
@@ -1082,9 +1100,7 @@ export default function ReceivablesPage(): ReactElement {
                     <p
                       // Red says something is late: a zero is an ordinary figure.
                       className={`text-20 font-semibold whitespace-nowrap tabular-nums ${
-                        data.totals.overdue > 0
-                          ? 'text-destructive'
-                          : ''
+                        data.totals.overdue > 0 ? 'text-destructive' : ''
                       }`}
                     >
                       {formatAmount(
