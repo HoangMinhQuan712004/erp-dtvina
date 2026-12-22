@@ -162,4 +162,12 @@ describe('Kiểm tra bảo mật', () => {
     );
     expect(within(dialog).getByTestId('password-strength')).toBeVisible();
   });
+
+  it('opens the password dialog at once when the avatar menu sends ?change=password', async () => {
+    await renderAuthenticatedClient(<SecurityPage />, {
+      route: '/me/security?change=password',
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Current password')).toBeVisible();
+  });
 });
