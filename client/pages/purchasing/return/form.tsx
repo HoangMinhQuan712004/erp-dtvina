@@ -20,6 +20,7 @@ import { FigureRow, PropertyGroup } from '#components/record-frame/groups';
 import { TimeInput } from '#components/time-input';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+import { useFeatureOff } from '#lib/features';
 
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
@@ -230,6 +231,7 @@ export function ReturnForm({
   readonly onRefused?: (refused: boolean) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const oneDate = useFeatureOff('fullEntry');
   const listId = useId();
   const { preview } = useReturnPreview(source, draft);
   const items = draft.lines.items ?? [];
@@ -679,7 +681,9 @@ export function ReturnForm({
                 'billNo',
                 textInput('billNo', t('purchasingReturns.bill.none')),
               )}
-              {field('billDate', dateInput('billDate', true))}
+              {oneDate
+                ? null
+                : field('billDate', dateInput('billDate', true))}
             </div>
           </div>
         </fieldset>

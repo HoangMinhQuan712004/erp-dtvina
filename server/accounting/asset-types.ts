@@ -348,8 +348,8 @@ export function createAssetType(
         filterable: true,
       }),
       // asset.js `set_query('item_code')`: only fixed-asset items (the dev server lists them, the rule refuses the rest).
+      // Asked for by the rule, not here: with Kế toán off a card may name its machine itself and have no item (`assetRules`).
       itemCode: link(A, 'itemCode', 'item', {
-        required: true,
         pickWhere: { isFixedAsset: true },
       }),
       itemName: am('itemName', { type: 'string', maxLength: 255 }),

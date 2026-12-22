@@ -124,6 +124,11 @@ export interface FeatureSettingsView {
   readonly items: readonly FeatureItem[];
 }
 
+/** What only a project's ceiling closes: neither listed nor accepted by the settings. */
+const CEILING_ONLY: ReadonlySet<string> = new Set(
+  FEATURES.filter((one) => one.projectOnly).map((one) => one.key),
+);
+
 export class FeatureError extends Error {
   constructor(
     readonly code:
@@ -240,6 +245,7 @@ export class FeaturesService {
     );
     const items: FeatureItem[] = [];
     for (const feature of FEATURES) {
+      if (feature.projectOnly) continue;
       const enabled = !off.has(feature.key);
       const alsoTurnsOff = enabled
         ? withRequirements([...off, feature.key]).filter(
@@ -591,12 +597,12 @@ export class FeaturesService {
     },
   ): Promise<FeatureSettingsView> {
     const unknown = [...input.disabled, ...(input.alsoEnable ?? [])].filter(
-      (key) => !isFeatureKey(key),
+      (key) => !isFeatureKey(key) || CEILING_ONLY.has(key),
     );
     if (unknown.length)
       throw new FeatureError(
         'FEATURE_UNKNOWN',
-        `Unknown keys: ${unknown.join(', ')}. The keys are ${FEATURE_KEYS.join(', ')}.`,
+        `Unknown keys: ${unknown.join(', ')}. The keys are ${FEATURE_KEYS.filter((key) => !CEILING_ONLY.has(key)).join(', ')}.`,
         { keys: unknown },
       );
     const requested = FEATURE_KEYS.filter(

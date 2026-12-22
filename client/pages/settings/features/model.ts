@@ -1,7 +1,10 @@
 /** What `GET /api/features/settings` answers (server/features/service.ts), and what the screen reads out of it. */
-import type { FeatureKey } from '#lib/features';
+import type { FeatureKey as AnyFeatureKey } from '#lib/features';
 import { moduleByKey } from '#lib/module-map';
 import type { Tone } from '#components/tone';
+
+/** The parts this screen has a row for; `fullEntry` is a project's ceiling only (`projectOnly`). */
+export type FeatureKey = Exclude<AnyFeatureKey, 'fullEntry'>;
 
 export const SETTINGS_PATH = 'features/settings';
 export const ITEM_GROUP_PATH = 'features/settings/itemGroup';

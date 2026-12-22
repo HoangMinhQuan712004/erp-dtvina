@@ -186,3 +186,23 @@ Việc của repo dự án dùng trần (erp-qt-mold): người dùng không th�
 - Trang chủ "Phân hệ của bạn" có thẻ Sản xuất (`WELCOME_PAGES.manufacturing`). Mô tả Tài sản bỏ "bảo trì" khi `assetMaintenance` tắt, danh sách phân hệ bỏ "Khấu hao" khi Kế toán tắt.
 - Chưa đổi: địa chỉ `/settings/accounting/company`. Ctrl+K ghép mục cài đặt với trang theo đường dẫn tĩnh trong `ACCOUNTING_TABS`, nên đổi đường dẫn khi đóng Kế toán phải đổi cách ghép đó trước.
 - Test: `tests/server/features-qt-mold-setup.test.ts`, `tests/server/features-without-books-lists.test.ts`, `tests/client/company-type-setup-ceiling.test.tsx`.
+
+## Ô nhập đầy đủ (`fullEntry`, 2026-12-22)
+
+Chủ yêu cầu: dự án cho xưởng nhập quá nhiều ô, phải BỎ chứ không ẩn sau một nút. `fullEntry` là khoá `projectOnly`: chỉ trần của dự án
+(`features.disabled`, `PROJECT_CEILING`) đóng được, không có dòng nào ở "Phân hệ và tính năng". Đóng thì các ô, danh mục và thiết lập khai
+ở mục đó trong `server/features/manifest.ts` không còn ở màn hình, danh sách, bộ lọc, Excel, AI; ghi vào thì 400 `FIELD_NOT_ALLOWED`.
+Bản lõi để mở, vì công ty có kế toán vẫn cần.
+
+- Thêm ô mới vào chứng từ hay danh mục của Mua, Bán, Kho, Sản xuất, Tài sản: hỏi một xưởng nhỏ có gõ ô này hằng tuần không. Không thì khai
+  thêm vào `hiddenFields` của `fullEntry` trong cùng lần làm.
+- Ô bắt buộc mà bị bỏ thì máy chủ phải tự điền: `DocumentService.hiddenDefaults` (ngày mua của thẻ tài sản lấy ngày bắt đầu dùng, ngày hoá đơn
+  mua lấy `postingDate`), kho xưởng và kho thành phẩm của lệnh sản xuất lấy ở Thiết lập sản xuất (điền sẵn khi khai công ty).
+- Kế toán tắt thì thẻ tài sản không cần mặt hàng: `assetRules` nhận thẻ chỉ có tên máy. Kế toán bật vẫn bắt buộc mặt hàng.
+- Phần màn hình viết tay hỏi `description` có ô đó không trước khi vẽ; phần không phải là một ô (nút "Thêm dòng thuế", "Loại hoá đơn",
+  công tắc công đoạn đang khoá) hỏi `useFeatureOff('fullEntry')`. Nhóm không còn ô nào thì bỏ luôn tiêu đề.
+- Máy chủ đọc danh sách qua `documents.list` thì không sắp xếp hay lọc theo ô có thể bị bỏ: danh sách trả 400.
+- `createBody` và `changesOf` (`client/pages/catalogs/form-model.ts`) chỉ gửi ô có trong `description`, nên số do màn hình tính cho một ô đã bỏ
+  không làm hỏng lần lưu. Màn tự ghép thân yêu cầu (trả hàng) phải tự bỏ ô đó.
+- Phần của form danh mục chỉ còn một ô thì nhập chung vào lưới, không giữ tiêu đề riêng.
+- Test: `tests/server/features-short-entry.test.ts` (đủ chuỗi mua, sản xuất, bán, tài sản với các ô rút gọn).

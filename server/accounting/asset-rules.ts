@@ -219,6 +219,26 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
         header[name] = value;
         derived[name] = value;
       };
+      /** The card of a company without books: every figure is zero and it depreciates nothing. */
+      const withoutValue = (): void => {
+        set('assetType', null);
+        set('calculateDepreciation', false);
+        set('isFullyDepreciated', false);
+        for (const name of [
+          'netPurchaseAmount',
+          'purchaseAmount',
+          'additionalAssetCost',
+          'totalAssetCost',
+          'valueAfterDepreciation',
+          'openingAccumulatedDepreciation',
+          'openingNumberOfBookedDepreciations',
+        ])
+          set(name, 0);
+        set('assetQuantity', 1);
+        set('assetStatus', 'draft');
+        Object.assign(change.values, derived);
+        change.replaceLines(ASSET_FINANCE_BOOKS, []);
+      };
       const company = await readCompany(tx);
       const precision = precisionOf(company.defaultCurrency);
       const today = companyToday();
@@ -236,6 +256,12 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
 
       // validate_item (:372): a fixed-asset item that is not kept in stock, in use. Its category is the card's (fetch_from).
       const itemId = text(header.itemCode);
+      // Without the books a card may be a machine with a name of its own (owner, 2026-12-22): no item, no category to check.
+      if (!itemId && (await books?.booksOff(tx))) {
+        set('itemName', null);
+        withoutValue();
+        return;
+      }
       const item = itemId ? await readAssetItem(tx, itemId) : undefined;
       if (!item)
         return refuse(
@@ -276,23 +302,7 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
       // Kế toán off (docs/design/tai-san-khong-ke-toan.md, 6): the card is a record of the equipment, with no value and no
       // depreciation. Every figure is zero, the books' rows are empty and none of the accounting checks below applies.
       if (await books?.booksOff(tx)) {
-        set('assetType', null);
-        set('calculateDepreciation', false);
-        set('isFullyDepreciated', false);
-        for (const name of [
-          'netPurchaseAmount',
-          'purchaseAmount',
-          'additionalAssetCost',
-          'totalAssetCost',
-          'valueAfterDepreciation',
-          'openingAccumulatedDepreciation',
-          'openingNumberOfBookedDepreciations',
-        ])
-          set(name, 0);
-        set('assetQuantity', 1);
-        set('assetStatus', 'draft');
-        Object.assign(change.values, derived);
-        change.replaceLines(ASSET_FINANCE_BOOKS, []);
+        withoutValue();
         return;
       }
       if (!text(header.defaultFinanceBook) && company.defaultFinanceBook)

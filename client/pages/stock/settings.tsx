@@ -686,7 +686,7 @@ export function StockSettingsPage(): ReactElement {
                   </ReadOnlyValue>
                 ),
               )}
-              {fieldRow(
+              {hiddenSettings.has('stockFrozenUptoDays') ? null : fieldRow(
                 'stockFrozenUptoDays',
                 canUpdate ? (
                   <Input
@@ -716,8 +716,12 @@ export function StockSettingsPage(): ReactElement {
                   </ReadOnlyValue>
                 ),
               )}
-              {roleRow('stockAuthRole', { hint: false })}
-              {roleRow('roleAllowedToCreateEditBackDatedTransactions')}
+              {hiddenSettings.has('stockAuthRole')
+                ? null
+                : roleRow('stockAuthRole', { hint: false })}
+              {hiddenSettings.has('roleAllowedToCreateEditBackDatedTransactions')
+                ? null
+                : roleRow('roleAllowedToCreateEditBackDatedTransactions')}
             </SettingsGroup>
 
             {/* "Yêu cầu vật tư" off: the server hides the three settings and the group goes with them. */}
@@ -730,7 +734,8 @@ export function StockSettingsPage(): ReactElement {
                 description={t('stockUi.settings.groups.reorder.description')}
               >
                 {switchRow('autoReorder')}
-                {value('autoReorder') === true
+                {value('autoReorder') === true &&
+                !hiddenSettings.has('reorderTime')
                   ? fieldRow(
                       'reorderTime',
                       canUpdate ? (
@@ -746,7 +751,8 @@ export function StockSettingsPage(): ReactElement {
                       ),
                     )
                   : null}
-                {value('autoReorder') === true
+                {value('autoReorder') === true &&
+                !hiddenSettings.has('reorderNotifyRole')
                   ? roleRow('reorderNotifyRole')
                   : null}
               </SettingsGroup>
@@ -759,7 +765,9 @@ export function StockSettingsPage(): ReactElement {
               title={t('stockUi.settings.groups.transfer.title')}
               description={t('stockUi.settings.groups.transfer.description')}
             >
-              {switchRow('validateMaterialTransferWarehouses')}
+              {hiddenSettings.has('validateMaterialTransferWarehouses')
+                ? null
+                : switchRow('validateMaterialTransferWarehouses')}
               {warehouseRow('defaultInTransitWarehouse')}
             </SettingsGroup>
 
@@ -775,7 +783,7 @@ export function StockSettingsPage(): ReactElement {
               {nextNumber('batch')}
             </SettingsGroup>
 
-            {hiddenSettings.has('pickBatchBy') ? null : (
+            {hiddenSettings.has('batchExpiryAlertDays') ? null : (
               <SettingsGroup
                 id='stock-expiry'
                 tone='orange'
@@ -783,7 +791,9 @@ export function StockSettingsPage(): ReactElement {
                 title={t('stockUi.settings.groups.expiry.title')}
                 description={t('stockUi.settings.groups.expiry.description')}
               >
-                {pickRow('pickBatchBy', ['expiry', 'fifo'])}
+                {hiddenSettings.has('pickBatchBy')
+                  ? null
+                  : pickRow('pickBatchBy', ['expiry', 'fifo'])}
                 {fieldRow(
                   'batchExpiryAlertDays',
                   canUpdate ? (
@@ -840,7 +850,7 @@ export function StockSettingsPage(): ReactElement {
             )}
 
             {/* Serial numbers alone off is how a project that does not have them looks: no word of them here. */}
-            {hiddenSettings.has('pickBatchBy') ? (
+            {hiddenSettings.has('batchExpiryAlertDays') ? (
               <p className='rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground' data-slot='stock-settings-off-note'>
                 {t(
                   hiddenSettings.has('pickSerialBy')

@@ -16,6 +16,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 import { useVisibleDescription } from '#lib/visible-type';
+import { useFeatureOff } from '#lib/features';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { textOf } from '../../catalogs/form-model.js';
@@ -236,6 +237,7 @@ function NewReturn({
   );
   const source = read.data?.data;
   const [refused, setRefused] = useState(false);
+  const oneDate = useFeatureOff('fullEntry');
   if (read.error)
     return (
       <PlainDrawer>
@@ -257,7 +259,7 @@ function NewReturn({
       description={description}
       initial={undefined}
       initialDraft={source ? draftOfSource(source) : undefined}
-      body={(_made, draft) => returnBody(source!, draft)}
+      body={(_made, draft) => returnBody(source!, draft, oneDate)}
       onScreen={onScreen}
       confirm={{
         label: t(`approval.submit.${source?.submitLabel ?? 'confirm'}`),

@@ -16,6 +16,7 @@ export const messages: DocMessages = {
     remove: 'Alt Delete xoá dòng',
     save: 'Ctrl S lưu',
   },
+  vat: 'Thuế GTGT',
   screenGroups: {
     maintenance: 'Bảo trì',
     money: 'Tiền',

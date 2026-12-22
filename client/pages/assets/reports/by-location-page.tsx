@@ -23,7 +23,7 @@ import {
 } from '#components/accounting-report/report-table';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
 
-import { useFeatureOff } from '#lib/features';
+import { useFeatureOff, useTypeClosed } from '#lib/features';
 
 import { useUrlParams } from '../../accounting/analysis/use-url-params.js';
 import { useFinancialRead } from '../../accounting/financial/use-financial.js';
@@ -45,6 +45,7 @@ const CATEGORY_SOURCE = 'assets/reports/options/assetCategory';
 export function AssetsByLocationPage(): ReactElement {
   const { t } = useTranslation();
   const booksOff = useFeatureOff('accounting');
+  const noCategory = useTypeClosed('assetCategory');
   const url = useUrlParams();
   const paging = useReportPaging();
   const location = url.text('location');
@@ -99,14 +100,18 @@ export function AssetsByLocationPage(): ReactElement {
         sort: (row) => row.assetName,
         cell: (row) => row.assetName,
       },
-      {
-        key: 'assetCategoryName',
-        header: t('assetsOwn.reports.byLocation.col.category'),
-        fit: 160,
-        hideRank: 3,
-        sort: (row) => row.assetCategoryName ?? '',
-        cell: (row) => row.assetCategoryName ?? '',
-      },
+      ...(noCategory
+        ? []
+        : [
+            {
+              key: 'assetCategoryName',
+              header: t('assetsOwn.reports.byLocation.col.category'),
+              fit: 160,
+              hideRank: 3,
+              sort: (row: ByLocationRow) => row.assetCategoryName ?? '',
+              cell: (row: ByLocationRow) => row.assetCategoryName ?? '',
+            },
+          ]),
       {
         key: 'custodianName',
         header: t('assetsOwn.reports.byLocation.col.custodian'),
@@ -134,7 +139,7 @@ export function AssetsByLocationPage(): ReactElement {
             : t(`accounting.asset.options.assetStatus.${row.assetStatus}`),
       },
     ],
-    [t, booksOff],
+    [t, booksOff, noCategory],
   );
 
   const statusOptions = [
@@ -148,7 +153,7 @@ export function AssetsByLocationPage(): ReactElement {
     })),
   ];
   const statusLabel = t('assetsOwn.reports.byLocation.col.status');
-  const filters: ReportFilter[] = [
+  const all: ReportFilter[] = [
     {
       key: 'category',
       label: t('assetsOwn.reports.byLocation.col.category'),
@@ -199,6 +204,9 @@ export function AssetsByLocationPage(): ReactElement {
       ),
     },
   ];
+  const filters = noCategory
+    ? all.filter((filter) => filter.key !== 'category')
+    : all;
 
   return (
     <ReportPage

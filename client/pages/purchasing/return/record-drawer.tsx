@@ -245,9 +245,10 @@ function ReturnRecord({
     isEditable(status) &&
     changed(source, edits.base, edits.draft);
 
+  const oneDate = useFeatureOff('fullEntry');
   const save = useCallback(async () => {
     if (!source || !edits) return;
-    const body = returnBody(source, edits.draft);
+    const body = returnBody(source, edits.draft, oneDate);
     const path = recordPath(type, id);
     try {
       const saved = await submission.run({ path, body }, (key, signal) =>
@@ -269,7 +270,7 @@ function ReturnRecord({
     }
     setEdits({ ...edits, base: edits.draft });
     announceDataChange({ scopes: [`documents/${type}`] });
-  }, [api, edits, id, problems, source, submission, type]);
+  }, [api, edits, id, oneDate, problems, source, submission, type]);
 
   const gate: SubmitGate = {
     before: (go) => {
