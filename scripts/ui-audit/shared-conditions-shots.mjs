@@ -36,7 +36,6 @@ if (part === 'all' || part === 'catalogs') {
   for (const [name, path] of [
     ['letter-heads', 'accounting/letter-heads'],
     ['terms', 'accounting/terms-and-conditions'],
-    ['headings', 'accounting/print-headings'],
   ]) {
     await page.goto(`${BASE}/${path}`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(4500);

@@ -26,7 +26,6 @@ export const pageTabs = {
     templates: 'Mẫu in',
     letterHeads: 'Đầu thư',
     terms: 'Điều khoản',
-    headings: 'Tiêu đề in',
     tags: 'Thẻ dữ liệu',
     log: 'Nhật ký',
   },

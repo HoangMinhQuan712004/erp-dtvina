@@ -78,7 +78,6 @@ const CATALOGS = [
   'supplierGroup',
   'department',
   'designation',
-  'industryType',
   'customer',
   'supplier',
   'item',

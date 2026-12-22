@@ -194,6 +194,11 @@ Chủ yêu cầu: dự án cho xưởng nhập quá nhiều ô, phải BỎ ch�
 ở mục đó trong `server/features/manifest.ts` không còn ở màn hình, danh sách, bộ lọc, Excel, AI; ghi vào thì 400 `FIELD_NOT_ALLOWED`.
 Bản lõi để mở, vì công ty có kế toán vẫn cần.
 
+Ô mà **không bên nào cần** thì xoá hẳn khỏi mã và cơ sở dữ liệu, không đưa vào đây (chủ duyệt 2026-12-22, migration
+`202612290500_drop_unused_fields`): tiêu đề in, gộp hàng khi in và ngôn ngữ in của hoá đơn; phân khúc, ngành, người quản lý, ngôn ngữ,
+website của khách; ngôn ngữ, website của nhà cung cấp; danh mục Phân khúc thị trường, Ngành, Nhóm đơn vị tính, Tiêu đề in; nhóm và mã
+chung của đơn vị tính; cờ thùng chứa và toạ độ của vị trí; di động, địa chỉ dòng 2, tỉnh, mã bưu chính của kho. Đừng thêm lại.
+
 - Thêm ô mới vào chứng từ hay danh mục của Mua, Bán, Kho, Sản xuất, Tài sản: hỏi một xưởng nhỏ có gõ ô này hằng tuần không. Không thì khai
   thêm vào `hiddenFields` của `fullEntry` trong cùng lần làm.
 - Ô bắt buộc mà bị bỏ thì máy chủ phải tự điền: `DocumentService.hiddenDefaults` (ngày mua của thẻ tài sản lấy ngày bắt đầu dùng, ngày hoá đơn

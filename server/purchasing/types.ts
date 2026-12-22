@@ -89,17 +89,15 @@ const supplier = catalog(
       default: false,
       filterable: true,
     }),
-    // add-e4 (supplier.json): the currency its invoices are made in, the company bank account a payment to it starts with, its website
-    // and the notes about it, then `country` and `language` (supplier.json).
+    // add-e4 (supplier.json): the currency its invoices are made in, the company bank account a payment to it starts with
+    // and the notes about it, then `country` (supplier.json).
     country: link('country'),
-    language: link('language'),
     defaultCurrency: field('defaultCurrency', { type: 'string', maxLength: 8 }),
     defaultBankAccount: link('bankAccount', {
       key: 'defaultBankAccount',
       pickWhere: { isCompanyAccount: true },
       late: true,
     }),
-    website: field('website', { type: 'string', maxLength: 255 }),
     supplierDetails: field('supplierDetails', {
       type: 'text',
       maxLength: 5000,

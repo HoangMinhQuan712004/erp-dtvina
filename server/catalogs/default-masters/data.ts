@@ -13,111 +13,84 @@
  *   2026-12-15 against the full Vietnamese text on luatvietnam.vn (34 of 34). Each name is the one
  *   the khoản gives after "tỉnh"/"thành phố" ("Thành phố Hồ Chí Minh" keeps "Thành phố": it is the proper name), listed with that khoản in `PROVINCES`; khoản 1 to 23 name the new units, khoản 24
  *   names the 11 units left as they were. 34 units: 28 provinces, 6 cities.
- * A migration copies this file whole (migrations are self-contained), so edit both together.
+ * `202612151000_default_masters` holds its own copy of the lists as they were then (migrations are history, never edited).
  */
-
-export const UOM_CATEGORY_NAMES: readonly string[] = [
-  'Dòng điện',
-  'Diện tích',
-  'Điện tích',
-  'Chiều dài',
-  'Áp suất',
-  'Thể tích',
-  'Năng lượng',
-  'Công suất',
-  'Khối lượng',
-  'Nhiệt độ',
-  'Mật độ',
-  'Tần số và bước sóng',
-  'Thời gian',
-  'Lực',
-  'Tốc độ',
-  'Cảm ứng từ',
-  'Nông nghiệp',
-];
 
 /**
  * The units of the default list (owner 2026-12-15: "sao nhiều cái lại thế?", "xentimet phải là cm chứ"): the 55 a Vietnamese
  * business writes on an invoice or a stock slip, not the 239 of ERPNext. A unit of measure is named by its standard symbol (the
  * name shown is the symbol); the full name stays in the search words, so typing "xentimét" finds cm. Counting units are not
- * measures, so they are capitalised and have no category.
+ * measures, so they are capitalised.
  *
  * Symbols and names follow Nghị định 86/2012/NĐ-CP of 19/10/2012 (read in full on luatvietnam.vn, 2026-12-15; no amending decree
  * of its Phụ lục found) and its Appendix V (symbols lower case, "L" the one capital for lít; "tên và ký hiệu cùng một kiểu"):
  * see `UNIT_SOURCES`. Whole-number flag: 1 for things counted, 0 for things that can be cut.
  *
- * name, category, symbol, CEFACT common code, whole numbers only, search words.
+ * name, symbol, whole numbers only, search words.
  */
-export const UNITS: readonly (readonly [
-  string,
-  string | null,
-  string,
-  string,
-  0 | 1,
-  string,
-])[] = [
+export const UNITS: readonly (readonly [string, string, 0 | 1, string])[] = [
   // Khối lượng
-  ['kg', 'Khối lượng', 'kg', 'KGM', 0, 'kilôgam kilogram ký cân'],
-  ['g', 'Khối lượng', 'g', 'GRM', 0, 'gam gram'],
-  ['mg', 'Khối lượng', 'mg', 'MGM', 0, 'miligam milligram'],
-  ['tấn', 'Khối lượng', 't', 'TNE', 0, 'tấn ton'],
-  ['tạ', 'Khối lượng', '', '', 0, 'tạ 100 kg'],
-  ['yến', 'Khối lượng', '', '', 0, 'yến 10 kg'],
-  ['lạng', 'Khối lượng', '', '', 0, 'lạng 100 g'],
-  ['lượng', 'Khối lượng', '', '', 0, 'lượng cây vàng bạc'],
-  ['chỉ', 'Khối lượng', '', '', 0, 'chỉ đồng cân vàng bạc'],
+  ['kg', 'kg', 0, 'kilôgam kilogram ký cân'],
+  ['g', 'g', 0, 'gam gram'],
+  ['mg', 'mg', 0, 'miligam milligram'],
+  ['tấn', 't', 0, 'tấn ton'],
+  ['tạ', '', 0, 'tạ 100 kg'],
+  ['yến', '', 0, 'yến 10 kg'],
+  ['lạng', '', 0, 'lạng 100 g'],
+  ['lượng', '', 0, 'lượng cây vàng bạc'],
+  ['chỉ', '', 0, 'chỉ đồng cân vàng bạc'],
   // Chiều dài
-  ['m', 'Chiều dài', 'm', 'MTR', 0, 'mét met'],
-  ['cm', 'Chiều dài', 'cm', 'CMT', 0, 'xentimét xentimet centimet'],
-  ['mm', 'Chiều dài', 'mm', 'MMT', 0, 'milimét milimet'],
-  ['km', 'Chiều dài', 'km', 'KMT', 0, 'kilômét kilomet'],
+  ['m', 'm', 0, 'mét met'],
+  ['cm', 'cm', 0, 'xentimét xentimet centimet'],
+  ['mm', 'mm', 0, 'milimét milimet'],
+  ['km', 'km', 0, 'kilômét kilomet'],
   // Diện tích
-  ['m²', 'Diện tích', 'm²', 'MTK', 0, 'mét vuông met vuong m2'],
-  ['cm²', 'Diện tích', 'cm²', 'CMK', 0, 'xentimét vuông cm2'],
-  ['km²', 'Diện tích', 'km²', 'KMK', 0, 'kilômét vuông km2'],
-  ['ha', 'Diện tích', 'ha', 'HEC', 0, 'héc-ta hécta hecta'],
+  ['m²', 'm²', 0, 'mét vuông met vuong m2'],
+  ['cm²', 'cm²', 0, 'xentimét vuông cm2'],
+  ['km²', 'km²', 0, 'kilômét vuông km2'],
+  ['ha', 'ha', 0, 'héc-ta hécta hecta'],
   // Thể tích
-  ['L', 'Thể tích', 'L', 'LTR', 0, 'lít lit liter'],
-  ['mL', 'Thể tích', 'mL', 'MLT', 0, 'mililít mililit'],
-  ['m³', 'Thể tích', 'm³', 'MTQ', 0, 'mét khối met khoi m3 khối'],
+  ['L', 'L', 0, 'lít lit liter'],
+  ['mL', 'mL', 0, 'mililít mililit'],
+  ['m³', 'm³', 0, 'mét khối met khoi m3 khối'],
   // Thời gian
-  ['giờ', 'Thời gian', 'h', 'HUR', 0, 'giờ hour'],
-  ['phút', 'Thời gian', 'min', 'MIN', 0, 'phút minute'],
-  ['giây', 'Thời gian', 's', 'SEC', 0, 'giây second'],
-  ['ngày', 'Thời gian', 'd', 'DAY', 0, 'ngày day'],
-  ['tuần', 'Thời gian', '', 'WEE', 0, 'tuần week'],
-  ['tháng', 'Thời gian', '', 'MON', 0, 'tháng month'],
-  ['năm', 'Thời gian', '', 'ANN', 0, 'năm year'],
+  ['giờ', 'h', 0, 'giờ hour'],
+  ['phút', 'min', 0, 'phút minute'],
+  ['giây', 's', 0, 'giây second'],
+  ['ngày', 'd', 0, 'ngày day'],
+  ['tuần', '', 0, 'tuần week'],
+  ['tháng', '', 0, 'tháng month'],
+  ['năm', '', 0, 'năm year'],
   // Năng lượng điện
-  ['kW • h', 'Năng lượng', 'kW • h', 'KWH', 0, 'kilôoát giờ kilowatt giờ kwh số điện'],
+  ['kW • h', 'kW • h', 0, 'kilôoát giờ kilowatt giờ kwh số điện'],
   // Đơn vị đếm (không thuộc luật đo lường)
-  ['Cái', null, '', 'C62', 1, ''],
-  ['Chiếc', null, '', '', 1, ''],
-  ['Bộ', null, '', 'SX', 1, ''],
-  ['Đôi', null, '', '', 1, ''],
-  ['Hộp', null, '', 'BX', 1, ''],
-  ['Thùng', null, '', '', 1, ''],
-  ['Bao', null, '', '', 1, ''],
-  ['Kiện', null, '', '', 1, ''],
-  ['Gói', null, '', '', 1, ''],
-  ['Túi', null, '', '', 1, ''],
-  ['Cuộn', null, '', '', 1, ''],
-  ['Tấm', null, '', '', 1, ''],
-  ['Cây', null, '', '', 1, ''],
-  ['Chai', null, '', '', 1, ''],
-  ['Lon', null, '', '', 1, ''],
-  ['Can', null, '', '', 1, ''],
-  ['Lốc', null, '', '', 1, ''],
-  ['Ram', null, '', '', 1, ''],
-  ['Viên', null, '', '', 1, ''],
-  ['Vỉ', null, '', '', 1, ''],
-  ['Ống', null, '', '', 1, ''],
-  ['Tờ', null, '', '', 1, ''],
-  ['Quyển', null, '', '', 1, ''],
-  ['Lần', null, '', '', 1, ''],
-  ['Chuyến', null, '', '', 1, ''],
-  ['Người', null, '', '', 1, ''],
-  ['Công', null, '', '', 0, 'ngày công'],
+  ['Cái', '', 1, ''],
+  ['Chiếc', '', 1, ''],
+  ['Bộ', '', 1, ''],
+  ['Đôi', '', 1, ''],
+  ['Hộp', '', 1, ''],
+  ['Thùng', '', 1, ''],
+  ['Bao', '', 1, ''],
+  ['Kiện', '', 1, ''],
+  ['Gói', '', 1, ''],
+  ['Túi', '', 1, ''],
+  ['Cuộn', '', 1, ''],
+  ['Tấm', '', 1, ''],
+  ['Cây', '', 1, ''],
+  ['Chai', '', 1, ''],
+  ['Lon', '', 1, ''],
+  ['Can', '', 1, ''],
+  ['Lốc', '', 1, ''],
+  ['Ram', '', 1, ''],
+  ['Viên', '', 1, ''],
+  ['Vỉ', '', 1, ''],
+  ['Ống', '', 1, ''],
+  ['Tờ', '', 1, ''],
+  ['Quyển', '', 1, ''],
+  ['Lần', '', 1, ''],
+  ['Chuyến', '', 1, ''],
+  ['Người', '', 1, ''],
+  ['Công', '', 0, 'ngày công'],
 ];
 
 /**

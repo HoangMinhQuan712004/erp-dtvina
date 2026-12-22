@@ -149,21 +149,21 @@ System settings has a second tier too, a deliberate departure from [settings-nav
 
 Replaces the five groups of 2026-12-11. System settings is **eleven flat rows in three blocks, no panel row, no group name**: a line before the second and the third block. The column, the rail's gear panel (one column of the same rows, `packColumns` reads loose rows as one column, a separator at each `startGroup`), the tablet drawer, the phone sheet and `/settings` all show them. They come from `SETTINGS_ROWS` in `client/lib/settings-arrangement.ts` through `settingsGroups`, a view over the permission-filtered `buildSettingsCatalog` (Ctrl+K and the role editor still read the catalog itself).
 
-| Block | Row (key)                            | Pages that light the row                                                                           |
-| ----- | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| 1     | Công ty (`accountingCompany`)        | company, its old number-settings address `generalSystemSettings`, Quốc gia (hidden)                |
-| 1     | Tổ chức, Người dùng, Vai trò         | one page each                                                                                      |
-| 2     | Quy trình duyệt, Đánh số chứng từ    | one page each                                                                                      |
-| 2     | In ấn (`printAdmin`)                 | strip `print`: Mẫu in, Đầu thư, Điều khoản, Tiêu đề in, Thẻ dữ liệu, Nhật ký; Ngôn ngữ in (hidden) |
-| 2     | Thông báo                            | one page                                                                                           |
-| 2     | Nhật ký (`auditManagement`)          | strip `audit`: Hoạt động, Nhập và xuất Excel, Thời hạn lưu (Giới hạn là hộp thoại)                 |
-| 3     | AI (`agents`)                        | strip `ai`: Agent, Mô hình, Runner, Skill, Mức sử dụng                                             |
-| 3     | Tình trạng hệ thống (`systemStatus`) | the status page and the seven technical screens it opens (Xác thực … Plugin); no strip             |
+| Block | Row (key)                            | Pages that light the row                                                               |
+| ----- | ------------------------------------ | -------------------------------------------------------------------------------------- |
+| 1     | Công ty (`accountingCompany`)        | company, its old number-settings address `generalSystemSettings`, Quốc gia (hidden)    |
+| 1     | Tổ chức, Người dùng, Vai trò         | one page each                                                                          |
+| 2     | Quy trình duyệt, Đánh số chứng từ    | one page each                                                                          |
+| 2     | In ấn (`printAdmin`)                 | strip `print`: Mẫu in, Đầu thư, Điều khoản, Thẻ dữ liệu, Nhật ký; Ngôn ngữ in (hidden) |
+| 2     | Thông báo                            | one page                                                                               |
+| 2     | Nhật ký (`auditManagement`)          | strip `audit`: Hoạt động, Nhập và xuất Excel, Thời hạn lưu (Giới hạn là hộp thoại)     |
+| 3     | AI (`agents`)                        | strip `ai`: Agent, Mô hình, Runner, Skill, Mức sử dụng                                 |
+| 3     | Tình trạng hệ thống (`systemStatus`) | the status page and the seven technical screens it opens (Xác thực … Plugin); no strip |
 
 - **The law (12 rows, no more):** the column holds at most `MAX_SETTINGS_ROWS` (12) rows and there are 11. A settings page no row lists fails `tests/client/settings-rows.test.ts` ("thiết lập của phân hệ thuộc cột phân hệ"); it is not shown in the column. **To add a settings page:** if it is a setting of one subsystem, declare it in that subsystem's column (`client/lib/module-map.ts`); if it is a setting of the whole company, add its route name to `pages` (or `hidden`, when it is no menu entry) of the row it belongs to in `SETTINGS_ROWS`, add it as a tab of that row's strip in `PAGE_TABS` when the row has one, and add its description to `settingsHome.descriptions.<row key>` if the row's wording needs it. Never add a 13th row: put the page in a row, or take a row away first.
 - A row of several pages has an own `title` and `icon` (`settingsHome.rows.*`), keeps the first page's address as where it leads, and lights for any page of `pages` or `hidden` (the match walks the whole route subtree, so a drawer of a tab counts). The first listed page the viewer may open is where the row leads.
 - **Breadcrumb** of a screen of such a row: System settings › row › screen (`settingsRowOfNames` in `client/components/breadcrumbs.tsx`), for the technical screens System settings › Tình trạng hệ thống › Việc nền. A page opened from a subsystem keeps the subsystem's trail.
-- Quốc gia and Ngôn ngữ in are no menu entry (`hidden`); their paths work, Ctrl+K finds them. The language box of a customer or supplier offers three languages (migration `202612121100_languages_three`: vi, en, zh on; the rest off unless a record uses one).
+- Quốc gia and Ngôn ngữ in are no menu entry (`hidden`); their paths work, Ctrl+K finds them. The language box of a dunning letter offers three languages (migration `202612121100_languages_three`: vi, en, zh on; the rest off unless a record uses one).
 - One tone per row (`SETTINGS_ROWS[].tone`): the page's icon on `/settings` and, through `SubsystemToneContext`, the title tile of its pages. A module's own tone (`withTone`) still shows in Ctrl+K.
 - A subsystem's own settings pages (accounting, selling, buying, stock, assets) are not listed here; each is in its subsystem's column. Ctrl+K and the search box of `/settings` still find them.
 - No "Tổng quan" row: the column's title is the link to `/settings`. The selected row is the one whose route subtree the URL matches, else the one whose path the URL lies under.
@@ -199,7 +199,7 @@ Mua hàng, Bán hàng, Kho, Tài sản. Paths, route names, route ids and permis
 - **Exception: settings that belong to a subsystem live in it.** The accounting settings, closing the books, the
   approval queue and the selling, buying and stock settings are under `/settings/...` but show the subsystem's rail
   cell, column and breadcrumb, not System settings' (the owner's plan; ERPNext and MISA keep them with the module).
-  The reverse for `SETTINGS_REGION` (letter heads, print headings, terms, languages, countries): business pages listed
+  The reverse for `SETTINGS_REGION` (letter heads, terms, languages, countries): business pages listed
   in System settings' groups Chứng từ và in ấn and Dùng chung, so only someone who may open System settings sees them in a menu.
   Công ty is in both: it shows where it was opened from.
 - A person who may open one subsystem only goes from `/` straight to its overview (L8, `pages/home/index.tsx`); the

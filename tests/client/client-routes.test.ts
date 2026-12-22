@@ -204,16 +204,6 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'salesTerritories', authorizedAs: 'composite:doc.territory' },
   { name: 'salesTerritoriesNew', authorizedAs: 'composite:doc.territory' },
   { name: 'salesTerritoriesRecord', authorizedAs: 'composite:doc.territory' },
-  { name: 'salesMarketSegments', authorizedAs: 'composite:doc.marketSegment' },
-  {
-    name: 'salesMarketSegmentsNew',
-    authorizedAs: 'composite:doc.marketSegment',
-  },
-  {
-    name: 'salesMarketSegmentsRecord',
-    authorizedAs: 'composite:doc.marketSegment',
-  },
-  { name: 'salesIndustryTypes', authorizedAs: 'composite:doc.industryType' },
   {
     name: 'salesTaxIndustryGroups',
     authorizedAs: 'composite:doc.taxIndustryGroup',
@@ -237,11 +227,6 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   {
     name: 'salesBusinessLocationsRecord',
     authorizedAs: 'composite:doc.businessLocation',
-  },
-  { name: 'salesIndustryTypesNew', authorizedAs: 'composite:doc.industryType' },
-  {
-    name: 'salesIndustryTypesRecord',
-    authorizedAs: 'composite:doc.industryType',
   },
   { name: 'stock', authorizedAs: null },
   { name: 'stockItems', authorizedAs: 'composite:doc.item' },
@@ -350,12 +335,6 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'stockUoms', authorizedAs: 'composite:doc.uom' },
   { name: 'stockUomsNew', authorizedAs: 'composite:doc.uom' },
   { name: 'stockUomsRecord', authorizedAs: 'composite:doc.uom' },
-  { name: 'stockUomCategories', authorizedAs: 'composite:doc.uomCategory' },
-  { name: 'stockUomCategoriesNew', authorizedAs: 'composite:doc.uomCategory' },
-  {
-    name: 'stockUomCategoriesRecord',
-    authorizedAs: 'composite:doc.uomCategory',
-  },
   { name: 'accounting', authorizedAs: null },
   {
     name: 'accountingJournalEntries',
@@ -1229,18 +1208,6 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   {
     name: 'accountingLetterHeadsRecord',
     authorizedAs: 'composite:doc.letterHead',
-  },
-  {
-    name: 'accountingPrintHeadings',
-    authorizedAs: 'composite:doc.printHeading',
-  },
-  {
-    name: 'accountingPrintHeadingsNew',
-    authorizedAs: 'composite:doc.printHeading',
-  },
-  {
-    name: 'accountingPrintHeadingsRecord',
-    authorizedAs: 'composite:doc.printHeading',
   },
   { name: 'accountingLanguages', authorizedAs: 'composite:doc.language' },
   { name: 'accountingLanguagesNew', authorizedAs: 'composite:doc.language' },

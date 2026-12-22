@@ -26,7 +26,6 @@ export const pageTabs = {
     templates: '打印模板',
     letterHeads: '信头',
     terms: '条款',
-    headings: '打印标题',
     tags: '数据标签',
     log: '日志',
   },

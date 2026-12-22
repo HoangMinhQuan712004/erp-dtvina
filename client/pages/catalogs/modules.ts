@@ -82,8 +82,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
           place('sales', 'customer', 'Customers', 'customers'),
           place('sales', 'customerGroup', 'CustomerGroups', 'customer-groups'),
           place('sales', 'territory', 'Territories', 'territories'),
-          place('sales', 'marketSegment', 'MarketSegments', 'market-segments'),
-          place('sales', 'industryType', 'IndustryTypes', 'industry-types'),
         ],
       },
       // Bán hàng đợt 6: the groups the law rates a direct-method sale by, and the places a sale is made from.
@@ -128,7 +126,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         places: [
           place('stock', 'warehouse', 'Warehouses', 'warehouses'),
           place('stock', 'uom', 'Uoms', 'uoms'),
-          place('stock', 'uomCategory', 'UomCategories', 'uom-categories'),
           place(
             'stock',
             'itemAttribute',
@@ -336,13 +333,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
             'letterHead',
             'LetterHeads',
             'letter-heads',
-            true,
-          ),
-          place(
-            'accounting',
-            'printHeading',
-            'PrintHeadings',
-            'print-headings',
             true,
           ),
           place('accounting', 'language', 'Languages', 'languages'),

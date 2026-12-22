@@ -7,7 +7,7 @@ import { expect } from 'vitest';
 
 import { COMPANY_CATALOG_LINKS } from '../../server/accounting/company.js';
 import { documentRegistryToken } from '../../server/documents/registry.js';
-import { groupSameItems, plainText } from '../../server/print/invoice-print.js';
+import { plainText } from '../../server/print/invoice-print.js';
 import { renderTerms, termsTemplateProblem } from '../../server/accounting/terms.js';
 
 import {
@@ -24,7 +24,7 @@ import {
 
 /**
  * The masters ERPNext and Frappe give the other catalogs to name (the owner's order of 2026-12-01, "Bám theo erpnext á"): Language,
- * Country, Letter Head, Terms and Conditions, and the print fields of the two invoices. Sources: `language.py`, `country.py`,
+ * Country, Letter Head, Terms and Conditions, and the print cells of the two invoices. Sources: `language.py`, `country.py`,
  * `letter_head.py`, `terms_and_conditions.py`, `accounts_controller.py:set_missing_terms`, `get_terms_and_conditions`.
  */
 
@@ -123,7 +123,7 @@ test('terms and conditions: a template the app can fill, in use for selling or b
   ).toMatchObject({ reason: 'ACCOUNTING_TERMS_NO_MODULE' });
 });
 
-test('an invoice takes the terms, the letter head and the language, and refuses terms that do not apply', async ({ app, testApp }) => {
+test('an invoice takes the terms and the letter head, and refuses terms that do not apply', async ({ app, testApp }) => {
   const w = await world(app, testApp);
   await saveRate(w, TODAY, 25000);
   const mark = letters();
@@ -139,8 +139,6 @@ test('an invoice takes the terms, the letter head and the language, and refuses 
     selling: true,
     buying: false,
   });
-  const language = await create(w.admin, 'language', { name: `qq-${mark}`, languageName: 'Thử' });
-  await call(w.admin, `/documents/customer/records/${w.customer}`, send({ values: { language } }, 'PATCH'));
   const lines = { items: [{ values: { itemCode: w.item, qty: 2, rate: 5 } }] };
   const base = { postingDate: TODAY, customer: w.customer, currency: 'USD', debitTo: w.receivable };
 
@@ -159,9 +157,8 @@ test('an invoice takes the terms, the letter head and the language, and refuses 
   );
   expect(made.status).toBe(201);
   const row = await rowOf(app, 'salesInvoices', made.body.data!.id);
-  // `get_terms_and_conditions`: the template filled with the invoice, the customer's language carried over.
+  // `get_terms_and_conditions`: the template filled with the invoice.
   expect(row.terms).toBe('Khách Khách USD trả trong 30 ngày.');
-  expect(row.language).toBe(language);
 
   // The company's default letter head is the new invoice's letter head (`default_letter_head`).
   const head = await create(w.admin, 'letterHead', {
@@ -283,19 +280,6 @@ test('the terms template: only {{ field }} places, filled from the document and 
   expect(renderTerms('{{ customer_name }} / {{ ghost }}', { customerName: 'An' })).toBe('An / {{ ghost }}');
 });
 
-test('group same items: the rows of one item become one, quantity and amount added, the rate made from them (accounts_controller.py:1490)', () => {
-  const rows = [
-    { itemCode: 'a', qty: '2', amount: '20', rate: '10' },
-    { itemCode: 'b', qty: '1', amount: '7', rate: '7' },
-    { itemCode: 'a', qty: '1', amount: '12', rate: '12' },
-  ];
-  expect(groupSameItems(rows)).toEqual([
-    { itemCode: 'a', qty: '3', amount: '32', rate: '10.666666667' },
-    { itemCode: 'b', qty: '1', amount: '7', rate: '7' },
-  ]);
-  expect(groupSameItems([{ itemCode: 'a', qty: '0', amount: '0', rate: '0' }])[0]?.rate).toBe('0');
-});
-
 test('the letter head HTML is printed as its words, one line to each block', () => {
   expect(plainText('<div><b>Công ty</b> A&amp;B</div><p>12 Nguyễn Huệ<br>Quận 1</p><style>x{}</style>')).toBe(
     'Công ty A&B\n12 Nguyễn Huệ\nQuận 1',
@@ -365,12 +349,7 @@ test('a link to a language is named by its language name (language.json title_fi
   const w = await world(app, testApp);
   const code = `qq-${letters()}`;
   const language = await create(w.admin, 'language', { name: code, languageName: 'Tiếng thử' });
-  const patched = await call(w.admin, `/documents/customer/records/${w.customer}`, send({ values: { language } }, 'PATCH'));
-  expect(patched.status).toBe(200);
-  const one = await call(w.admin, `/documents/customer/records/${w.customer}`);
-  const refs = (one.body as { meta?: { refs?: { catalogs?: Record<string, Record<string, { code: string; name: string }>> } } }).meta?.refs;
-  expect(refs?.catalogs?.language?.[language]).toMatchObject({ code, name: 'Tiếng thử' });
-  const options = await call(w.admin, `/documents/customer/options/language?ids=${encodeURIComponent(language)}`);
+  const options = await call(w.admin, `/documents/dunning/options/language?ids=${encodeURIComponent(language)}`);
   expect((options.body as { data?: { id: string; name: string }[] }).data?.find((item) => item.id === language)?.name).toBe('Tiếng thử');
 });
 

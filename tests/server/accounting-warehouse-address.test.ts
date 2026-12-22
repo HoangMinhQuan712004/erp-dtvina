@@ -20,24 +20,19 @@ test('a warehouse keeps its address by line and its contact', async ({
   const id = await create(w.admin, 'warehouse', {
     name: 'Kho địa chỉ',
     addressLine1: '12 Lê Lợi',
-    addressLine2: 'Tầng 3',
     city: 'Hà Nội',
-    state: 'Hà Nội',
-    pin: '100000',
     emailId: 'kho@example.test',
     phoneNo: '024 1234 5678',
-    mobileNo: '0901 234 567',
   });
   const row = await connectionOf(app)
     .query.selectFrom('warehouses')
-    .select(['addressLine1', 'city', 'pin', 'mobileNo'])
+    .select(['addressLine1', 'city', 'phoneNo'])
     .where('id', '=', id)
     .executeTakeFirstOrThrow<Record<string, unknown>>();
   expect(row).toEqual({
     addressLine1: '12 Lê Lợi',
     city: 'Hà Nội',
-    pin: '100000',
-    mobileNo: '0901 234 567',
+    phoneNo: '024 1234 5678',
   });
   const refused = await call(
     w.admin,

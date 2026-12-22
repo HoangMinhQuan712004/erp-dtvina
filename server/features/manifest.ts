@@ -689,8 +689,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'customer',
       'customerGroup',
       'territory',
-      'marketSegment',
-      'industryType',
       'quotation',
       'salesOrder',
       'deliveryNote',
@@ -1375,9 +1373,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
     types: [],
     typesNeeding: {
       territory: ['fullEntry'],
-      marketSegment: ['fullEntry'],
-      industryType: ['fullEntry'],
-      uomCategory: ['fullEntry'],
       paymentRequest: ['fullEntry'],
       taxCategory: ['fullEntry'],
       // A card names its machine itself, so there is no item to take a category from.
@@ -1432,9 +1427,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'paymentTermsTemplate',
           'ignoreDefaultPaymentTermsTemplate',
           'letterHead',
-          'selectPrintHeading',
-          'groupSameItems',
-          'language',
           'tcName',
           'terms',
         ],
@@ -1499,9 +1491,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'paymentTermsTemplate',
           'ignoreDefaultPaymentTermsTemplate',
           'letterHead',
-          'selectPrintHeading',
-          'groupSameItems',
-          'language',
           'tcName',
           'terms',
           'territory',
@@ -1521,9 +1510,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
       customer: {
         fields: [
           'territory',
-          'language',
-          'marketSegment',
-          'industry',
           'defaultPriceList',
           'paymentTerms',
           'onHold',
@@ -1534,8 +1520,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'dnRequired',
           'relatedParty',
           'taxCategory',
-          'accountManager',
-          'website',
         ],
         lines: {
           creditLimits: ['overdueBillingThreshold', 'bypassCreditLimitCheck'],
@@ -1557,8 +1541,6 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'isFrozen',
           'relatedParty',
           'country',
-          'language',
-          'website',
         ],
       },
       supplierGroup: { fields: ['paymentTerms'] },
@@ -1589,23 +1571,16 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'defaultInTransitWarehouse',
           'emailId',
           'phoneNo',
-          'mobileNo',
-          'addressLine2',
           'city',
-          'state',
-          'pin',
         ],
       },
       location: {
         fields: [
           'parentLocation',
           'isGroup',
-          'isContainer',
-          'latitude',
-          'longitude',
         ],
       },
-      uom: { fields: ['symbol', 'commonCode', 'category', 'description'] },
+      uom: { fields: ['symbol', 'description'] },
       workOrder: {
         fields: [
           'plannedStartDate',
@@ -1734,7 +1709,6 @@ const MONEY_TYPES: readonly string[] = [
 export const SHARED_TYPES: Readonly<Record<string, readonly FeatureKey[]>> = {
   item: ['stock', 'purchasing', 'sales'],
   uom: ['stock', 'purchasing', 'sales'],
-  uomCategory: ['stock', 'purchasing', 'sales'],
   priceList: ['purchasing', 'sales'],
   ...Object.fromEntries(
     MONEY_TYPES.map((key): [string, readonly FeatureKey[]] => [
@@ -1749,7 +1723,6 @@ export const CORE_TYPES: readonly string[] = [
   'language',
   'country',
   'letterHead',
-  'printHeading',
   'termsAndConditions',
 ];
 

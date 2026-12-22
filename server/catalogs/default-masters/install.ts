@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { QueryAdapter } from '@nocobase/db';
 
-import { BANKS, PROVINCES, UNIT_CONVERSIONS, UNITS, UOM_CATEGORY_NAMES } from './data.js';
+import { BANKS, PROVINCES, UNIT_CONVERSIONS, UNITS } from './data.js';
 
 /**
  * The default masters (docs/design/du-lieu-mac-dinh.md): what ERPNext installs with a company and the app dropped, and the
@@ -247,27 +247,18 @@ export async function installCommonMasters(
   const now = new Date();
   const count: Record<string, number> = {};
 
-  // Units, with their category (the categories come from `202612010310_catalog_masters`; one missing is made here).
-  const categories = await existingNames(query, 'uomCategories');
-  for (const name of UOM_CATEGORY_NAMES) {
-    if (taken(categories, 'uomcat', name)) continue;
-    const row = catalogRow('uomcat', name, [], now);
-    await query.insertInto('uomCategories').values(row).execute();
-    categories.set(name, row.id as string);
-  }
+  // Units.
   const units = await existingNames(query, 'uoms');
   count.uoms = 0;
-  for (const [name, category, symbol, commonCode, whole, words] of UNITS) {
+  for (const [name, symbol, whole, words] of UNITS) {
     if (taken(units, 'uom', name)) continue;
     await query
       .insertInto('uoms')
       .values({
-        ...catalogRow('uom', name, [symbol, commonCode, words], now),
+        ...catalogRow('uom', name, [symbol, words], now),
         wholeNumber: whole === 1,
         symbol: symbol || null,
-        commonCode: commonCode || null,
         description: null,
-        category: category ? (categories.get(category) ?? null) : null,
       })
       .execute();
     units.set(name, defaultId('uom', name));

@@ -226,10 +226,6 @@
    "title": "Kết chuyển cuối kỳ"
   },
   {
-   "path": "/accounting/print-headings",
-   "title": "Tiêu đề in"
-  },
-  {
    "path": "/accounting/process-deferred",
    "title": "Chạy phân bổ"
   },
@@ -466,20 +462,12 @@
    "title": "Khách hàng"
   },
   {
-   "path": "/sales/industry-types",
-   "title": "Ngành"
-  },
-  {
    "path": "/sales/item-groups",
    "title": "Nhóm hàng"
   },
   {
    "path": "/sales/items",
    "title": "Mặt hàng"
-  },
-  {
-   "path": "/sales/market-segments",
-   "title": "Phân khúc thị trường"
   },
   {
    "path": "/sales/price-lists",
@@ -608,10 +596,6 @@
   {
    "path": "/stock/periods",
    "title": "Cuối kỳ kho"
-  },
-  {
-   "path": "/stock/uom-categories",
-   "title": "Nhóm đơn vị tính"
   },
   {
    "path": "/stock/uoms",
@@ -891,35 +875,11 @@
    "kind": "catalog",
    "fields": 12
   },
-  "marketSegment": {
-   "path": "/sales/market-segments",
-   "records": 3,
-   "kind": "catalog",
-   "fields": 8
-  },
-  "industryType": {
-   "path": "/sales/industry-types",
-   "records": 51,
-   "kind": "catalog",
-   "fields": 8
-  },
-  "uomCategory": {
-   "path": "/stock/uom-categories",
-   "records": 17,
-   "kind": "catalog",
-   "fields": 8
-  },
   "letterHead": {
    "path": "/accounting/letter-heads",
    "records": 32,
    "kind": "catalog",
    "fields": 25
-  },
-  "printHeading": {
-   "path": "/accounting/print-headings",
-   "records": 30,
-   "kind": "catalog",
-   "fields": 9
   },
   "termsAndConditions": {
    "path": "/accounting/terms-and-conditions",

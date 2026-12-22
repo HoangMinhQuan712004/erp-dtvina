@@ -241,7 +241,7 @@ const homeSetup = {
     },
     asset: {
       title: 'Add an asset',
-      text: 'One card for each asset: name, purchase date, cost.',
+      text: 'One card for each machine, device or mould: name, location, custodian.',
       action: 'Add asset',
     },
     user: {

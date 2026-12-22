@@ -1,16 +1,11 @@
-/** add-e4: the warehouse tree, the billing currency, bank account, website and notes of a customer and a supplier. */
+/** add-e4: the warehouse tree, the billing currency, bank account and notes of a customer and a supplier. */
 
 export const catalogFields = {
   emailId: 'Email address',
   phoneNo: 'Phone number',
-  mobileNo: 'Mobile number',
   addressLine1: 'Address line 1',
-  addressLine2: 'Address line 2',
   city: 'City',
-  state: 'State / Province',
-  pin: 'PIN',
   parentWarehouse: 'Parent warehouse',
-  accountManager: 'Account manager',
   defaultCurrency: 'Billing currency',
   defaultBankAccount: 'Company bank account',
   customerDetails: 'Customer details',

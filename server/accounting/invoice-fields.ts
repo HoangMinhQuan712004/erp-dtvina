@@ -174,14 +174,10 @@ export const SALES_HEADER_FIELDS: Readonly<
   useCompanyRoundoffCostCenter: flag('useCompanyRoundoffCostCenter'),
   updateOutstandingForSelf: flag('updateOutstandingForSelf', { default: true }),
   // F87 (sales_invoice.json, purchase_invoice.json "Terms and Conditions" and "Printing Settings"): the terms template and the text it
-  // gives, the letter head and print heading the print takes, and whether the print adds equal items up. `language` is the party's
-  // (`fetch_from: customer.language`; the purchase invoice copies it from the supplier, `get_party_details`): read only.
+  // gives, and the letter head the print takes.
   tcName: cat('tcName', 'termsAndConditions'),
   terms: txt('terms'),
   letterHead: cat('letterHead', 'letterHead'),
-  groupSameItems: flag('groupSameItems'),
-  selectPrintHeading: cat('selectPrintHeading', 'printHeading'),
-  language: cat('language', 'language'),
   // Bán hàng dot 0 (docs/design/ban-hang-fields/dot-0-nen.md 4): the electronic invoice the seller issues by hand (nothing is
   // connected to a provider yet) and the way the invoice writes tax. A copy of an invoice starts without any of them.
   einvoiceStatus: field('einvoiceStatus', {
@@ -604,14 +600,10 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   supplierGroup: cat('supplierGroup', 'supplierGroup'),
   updateOutstandingForSelf: flag('updateOutstandingForSelf', { default: true }),
   // F87 (sales_invoice.json, purchase_invoice.json "Terms and Conditions" and "Printing Settings"): the terms template and the text it
-  // gives, the letter head and print heading the print takes, and whether the print adds equal items up. `language` is the party's
-  // (`fetch_from: customer.language`; the purchase invoice copies it from the supplier, `get_party_details`): read only.
+  // gives, and the letter head the print takes.
   tcName: cat('tcName', 'termsAndConditions'),
   terms: txt('terms'),
   letterHead: cat('letterHead', 'letterHead'),
-  groupSameItems: flag('groupSameItems'),
-  selectPrintHeading: cat('selectPrintHeading', 'printHeading'),
-  language: cat('language', 'language'),
   // Invoices that join the goods (docs/design/mua-hang-fields/dot-2-hoa-don-va-tra-tien.md 4). The server fills all but the
   // first two; what is captured at approval is never copied.
   // No default: left unsaid on a new invoice, goods bought directly go into the warehouse (`invoice-chain.ts`).

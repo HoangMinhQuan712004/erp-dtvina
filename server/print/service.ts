@@ -37,11 +37,7 @@ import {
   type TagInfo,
 } from './dto.js';
 import { PrintError } from './errors.js';
-import {
-  groupSameItems,
-  INVOICE_TYPES,
-  invoiceExtras,
-} from './invoice-print.js';
+import { INVOICE_TYPES, invoiceExtras } from './invoice-print.js';
 import { buyingListPrint, isBuyingListRecord } from './buying-list-print.js';
 import { JOURNAL_PRINT_PAGES, journalData } from './buying-journal-data.js';
 import {
@@ -1700,17 +1696,7 @@ export class PrintService {
     }
     if (!INVOICE_TYPES.has(typeKey))
       return documentData({ type, record, refs, labels, language });
-    // An invoice also reads its letter head, print heading, terms and the grouping of equal items (invoice-print.ts).
-    const rows = (record.lines ?? {}) as Readonly<
-      Record<string, readonly Record<string, unknown>[]>
-    >;
-    const grouped =
-      text(record.groupSameItems) === 'true' || record.groupSameItems === true
-        ? {
-            ...record,
-            lines: { ...rows, items: groupSameItems(rows.items ?? []) },
-          }
-        : record;
+    // An invoice also reads its letter head and terms (invoice-print.ts).
     // A purchase return also brings Mẫu số 02 - VT; "Nợ" and "Có" stay empty while Kế toán is off.
     let back: Record<string, unknown> | undefined;
     if (typeKey === 'purchaseInvoice' && isReturn(record)) {
@@ -1734,7 +1720,7 @@ export class PrintService {
     return {
       ...(back ? { vt: back } : {}),
       ...(sheet ? { bl: sheet } : {}),
-      ...documentData({ type, record: grouped, refs, labels, language }),
+      ...documentData({ type, record, refs, labels, language }),
       ...(await invoiceExtras(
         this.connection(),
         record,
