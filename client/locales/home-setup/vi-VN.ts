@@ -65,6 +65,8 @@ const homeSetup = {
     viewItems: 'Xem mặt hàng',
     viewWarehouses: 'Xem kho',
     viewEntries: 'Xem phiếu kế toán',
+    viewSales: 'Xem hoá đơn bán',
+    viewPurchases: 'Xem hoá đơn mua',
   },
   bank: {
     added: 'Tài khoản đã thêm',
@@ -111,6 +113,22 @@ const homeSetup = {
       title: 'Số dư đầu kỳ',
       text: 'Công nợ và số dư tài khoản tại thời điểm bắt đầu sử dụng phần mềm.',
     },
+    openingStock: {
+      title: 'Tồn kho đầu kỳ',
+      text: 'Số lượng và giá trị hàng đang có trong từng kho. Nhập trước phiếu nhập, xuất đầu tiên của mặt hàng.',
+    },
+    openingDebts: {
+      title: 'Công nợ đầu kỳ',
+      text: 'Hoá đơn khách còn nợ và hoá đơn còn nợ nhà cung cấp trước ngày dùng phần mềm.',
+    },
+    boms: {
+      title: 'Định mức sản xuất',
+      text: 'Mỗi sản phẩm cần nguyên liệu nào, bao nhiêu. Có định mức mới lập được lệnh sản xuất.',
+    },
+    assets: {
+      title: 'Tài sản đang dùng',
+      text: 'Máy móc, thiết bị, khuôn đang dùng, đặt ở đâu và ai giữ.',
+    },
     users: {
       title: 'Người dùng',
       text: 'Thêm người cùng sử dụng phần mềm.',
@@ -127,10 +145,19 @@ const homeSetup = {
     stock_other: '{{total}} mặt hàng',
     opening_one: '{{total}} chứng từ',
     opening_other: '{{total}} chứng từ',
+    openingStock_one: '{{total}} phiếu',
+    openingStock_other: '{{total}} phiếu',
+    openingDebts_one: '{{total}} hoá đơn',
+    openingDebts_other: '{{total}} hoá đơn',
+    boms_one: '{{total}} định mức',
+    boms_other: '{{total}} định mức',
+    assets_one: '{{total}} tài sản',
+    assets_other: '{{total}} tài sản',
     users_one: '{{total}} người dùng',
     users_other: '{{total}} người dùng',
   },
   have: 'Đã có {{what}}.',
+  drafts: 'Có {{what}} chưa xác nhận.',
   company: {
     name: 'Tên công ty',
     taxId: 'Mã số thuế',
@@ -186,6 +213,36 @@ const homeSetup = {
       title: 'Số dư tài khoản',
       text: 'Lập phiếu đầu kỳ cho tiền mặt, tiền gửi và các tài khoản khác.',
       action: 'Nhập số dư tài khoản',
+    },
+    openingStock: {
+      title: 'Nhập tồn kho',
+      text: 'Mỗi kho một phiếu. Dán được cả bảng từ Excel.',
+      action: 'Nhập tồn đầu kỳ',
+    },
+    customerDebts: {
+      title: 'Khách hàng còn nợ',
+      text: 'Mỗi hoá đơn chưa thu hết là một dòng. Dán được từ Excel.',
+      action: 'Nhập nợ của khách',
+    },
+    supplierDebts: {
+      title: 'Còn nợ nhà cung cấp',
+      text: 'Mỗi hoá đơn chưa trả hết là một dòng. Dán được từ Excel.',
+      action: 'Nhập nợ nhà cung cấp',
+    },
+    bom: {
+      title: 'Thêm định mức',
+      text: 'Chọn sản phẩm rồi khai nguyên liệu và số lượng.',
+      action: 'Thêm định mức',
+    },
+    manufacturing: {
+      title: 'Công đoạn',
+      text: 'Bật khi cần ghi sản lượng từng công đoạn, như phay, mài, ráp.',
+      action: 'Thiết lập sản xuất',
+    },
+    asset: {
+      title: 'Thêm tài sản',
+      text: 'Mỗi tài sản một thẻ: tên, ngày mua, nguyên giá.',
+      action: 'Thêm tài sản',
     },
     user: {
       title: 'Tài khoản đăng nhập',

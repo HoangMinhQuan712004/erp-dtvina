@@ -401,7 +401,6 @@ test('the first setup, from a blank installation to its last step', async ({
   expect(await accountIds(app)).toEqual(held);
 }, 300_000);
 
-
 /**
  * The setup of Loại công ty (server/company-type/apply.ts): the answers of the three steps become the company's type and the parts
  * are applied one by one.
@@ -495,7 +494,13 @@ test('the setup of Loại công ty for a trading company under Circular 133', as
   });
   // The parts that are on, and the small items the setup leaves off.
   const on = await enabledKeys(app);
-  for (const key of ['accounting', 'purchasing', 'stock', 'sales', 'purchaseOrdering'])
+  for (const key of [
+    'accounting',
+    'purchasing',
+    'stock',
+    'sales',
+    'purchaseOrdering',
+  ])
     expect(on).toContain(key);
   expect(on).not.toContain('fixedAssets');
   expect(on).not.toContain('foreignCurrency');
@@ -511,22 +516,31 @@ test('the setup of Loại công ty for a trading company under Circular 133', as
   await fresh(app);
   const refuse = async (body: unknown) => {
     const answer = await call(admin, '/erp/setup', send(body));
-    return [answer.status, answer.error?.reason, answer.error?.metadata?.issues?.[0]?.code];
+    return [
+      answer.status,
+      answer.error?.reason,
+      answer.error?.metadata?.issues?.[0]?.code,
+    ];
   };
   expect(await refuse({ ...TRADE, vatMethod: 'direct' })).toEqual([
     400,
     'SETUP_INVALID',
     'VAT_DIRECT_NOT_ALLOWED',
   ]);
-  expect(await refuse({ ...TRADE, regime: 'tt99', fiscalYearStart: '2025-01-01' }))
-    .toEqual([400, 'SETUP_INVALID', 'TT99_START']);
+  expect(
+    await refuse({ ...TRADE, regime: 'tt99', fiscalYearStart: '2025-01-01' }),
+  ).toEqual([400, 'SETUP_INVALID', 'TT99_START']);
   expect(await refuse({ ...TRADE, valuationMethod: 'LIFO' })).toEqual([
     400,
     'INVALID_INPUT',
     undefined,
   ]);
   expect(
-    await refuse({ ...TRADE, industries: ['construction'], primaryIndustry: null }),
+    await refuse({
+      ...TRADE,
+      industries: ['construction'],
+      primaryIndustry: null,
+    }),
   ).toEqual([400, 'COMPANY_TYPE_INVALID', 'INDUSTRY_NOT_BUILT']);
   expect(await refuse({ resume: true })).toEqual([
     400,
@@ -564,7 +578,9 @@ test('the setup of Loại công ty for a trading company under Circular 99', asy
     valuationPeriodKind: 'quarter',
   });
   const on = await enabledKeys(app);
-  expect(on).toEqual(expect.arrayContaining(['foreignCurrency', 'fixedAssets']));
+  expect(on).toEqual(
+    expect.arrayContaining(['foreignCurrency', 'fixedAssets']),
+  );
 }, 180_000);
 
 test('the setup of Loại công ty for a company that does not use Kế toán', async ({
@@ -583,7 +599,7 @@ test('the setup of Loại công ty for a company that does not use Kế toán', 
   expect(done.data).toMatchObject({
     declared: true,
     chart: { loaded: true, key: 'vn_tt133_2016' },
-    guide: null,
+    guide: { state: 'open' },
   });
   expect(done.data?.fiscalYear).not.toBeNull();
   const on = await enabledKeys(app);
@@ -651,7 +667,9 @@ test('the setup of Loại công ty carries on after a part failed, and is applie
     call(admin, '/erp/setup', send(TRADE)),
   ]);
   expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
-  expect(answers.some((answer) => answer.data?.setup?.state === 'applied')).toBe(true);
+  expect(
+    answers.some((answer) => answer.data?.setup?.state === 'applied'),
+  ).toBe(true);
   const final = await call(admin, '/erp/setup', send({ resume: true }));
   expect(final.data?.setup?.state).toBe('applied');
   expect(await rows(app, 'companyTypes')).toHaveLength(1);
@@ -682,7 +700,10 @@ test('a lease that is held answers the progress and a lease that ran out is take
     .where('id', '=', 'main')
     .execute();
   const busy = await call(admin, '/erp/setup', send({ resume: true }));
-  expect([busy.data?.setup?.busy, busy.data?.setup?.state]).toEqual([true, 'pending']);
+  expect([busy.data?.setup?.busy, busy.data?.setup?.state]).toEqual([
+    true,
+    'pending',
+  ]);
   expect(await rows(app, 'fiscalYears')).toHaveLength(0);
   // It ran out (the request died): the next one takes it over and finishes.
   await query
@@ -691,6 +712,9 @@ test('a lease that is held answers the progress and a lease that ran out is take
     .where('id', '=', 'main')
     .execute();
   const taken = await call(admin, '/erp/setup', send({ resume: true }));
-  expect([taken.data?.setup?.busy, taken.data?.setup?.state]).toEqual([false, 'applied']);
+  expect([taken.data?.setup?.busy, taken.data?.setup?.state]).toEqual([
+    false,
+    'applied',
+  ]);
   expect(await rows(app, 'fiscalYears')).toHaveLength(1);
 }, 180_000);

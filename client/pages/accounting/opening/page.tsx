@@ -151,7 +151,7 @@ const fresh = (values: Readonly<Record<string, string>>): LineDraft => {
 /** A cell that lacks what the row needs (or that the server refused). */
 const INVALID = 'border-destructive ring-destructive/30 ring-2';
 
-/** What one row of a supplier debt carries: nothing of the books. */
+/** What one row of a debt carries: nothing of the books. */
 const debtsBody = (rows: readonly LineDraft[]) => ({
   invoices: rows.map(({ values: v }) => ({
     party: v.party ?? '',
@@ -167,32 +167,44 @@ const debtsBody = (rows: readonly LineDraft[]) => ({
   })),
 });
 
-/** Rows of one request of `POST /purchasing/openingDebts`; a longer table is sent in parts the person never sees. */
-const PURCHASING_ROWS = 49;
+/** Rows of one request of `POST /<side>/openingDebts`; a longer table is sent in parts the person never sees. */
+const DEBT_ROWS = 49;
+
+/** The page and the endpoint of each side's own "Công nợ đầu kỳ". */
+const DEBTS: Readonly<
+  Record<InvoiceType, { readonly route: string; readonly path: string }>
+> = {
+  sales: { route: 'salesOpeningDebts', path: 'sales/openingDebts' },
+  purchase: {
+    route: 'purchasingOpeningDebts',
+    path: 'purchasing/openingDebts',
+  },
+};
 
 export function OpeningInvoicesPage({
-  purchasing = false,
+  debts,
 }: {
   /**
-   * The same table as Mua hàng's "Công nợ đầu kỳ", open with Kế toán off: supplier debts only, without accounts,
-   * cost centres, dimensions or the summary of the books.
+   * The same table as "Công nợ đầu kỳ" of Mua hàng (`purchase`) or Bán hàng (`sales`), open with Kế toán off: the debts of
+   * that side only, without accounts, cost centres, dimensions or the summary of the books.
    */
-  readonly purchasing?: boolean;
+  readonly debts?: InvoiceType;
 } = {}): ReactElement {
+  const plain = debts !== undefined;
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const submission = useSubmission();
   const controls = useAccountingControls();
   const today = useMemo(() => todayText(), []);
   const [head, setHead] = useState<Head>({
-    invoiceType: purchasing ? 'purchase' : 'sales',
+    invoiceType: debts ?? 'sales',
     createMissingParty: false,
     costCenter: '',
     supplierGroup: '',
   });
   const { active: allDimensions } = useDimensions();
   const noForeign = useFeatureOff('foreignCurrency');
-  const dimensions = purchasing ? [] : allDimensions;
+  const dimensions = plain ? [] : allDimensions;
   const [rows, setRows] = useState<readonly LineDraft[]>(() => [
     fresh(startOf(todayText())),
   ]);
@@ -233,11 +245,9 @@ export function OpeningInvoicesPage({
 
   const summary = useListData<{ data: Summary }>(
     'accounting/openingInvoices/summary',
-    { active: !purchasing },
+    { active: !plain },
   );
-  const routeName = purchasing
-    ? 'purchasingOpeningDebts'
-    : 'accountingOpeningInvoices';
+  const routeName = debts ? DEBTS[debts].route : 'accountingOpeningInvoices';
   const paths = useRoutePaths([routeName]);
   const ownPath = paths.get(routeName);
 
@@ -456,8 +466,8 @@ export function OpeningInvoicesPage({
     }
     const sent = typed;
     sentRef.current = sent;
-    if (purchasing) {
-      await createDebts(sent);
+    if (debts) {
+      await createDebts(sent, DEBTS[debts].path);
       return;
     }
     const body = bodyOf(headRef.current, sent);
@@ -499,16 +509,15 @@ export function OpeningInvoicesPage({
     }
   }
 
-  /** Supplier debts, in parts of what one request takes; a part that fails leaves its rows on the table. */
-  async function createDebts(sent: readonly LineDraft[]) {
-    const path = 'purchasing/openingDebts';
+  /** The debts of one side, in parts of what one request takes; a part that fails leaves its rows on the table. */
+  async function createDebts(sent: readonly LineDraft[], path: string) {
     const results: RowResult[] = [];
     setBusy(true);
     setRefusal(undefined);
     setAttempted(false);
     try {
-      for (let start = 0; start < sent.length; start += PURCHASING_ROWS) {
-        const body = debtsBody(sent.slice(start, start + PURCHASING_ROWS));
+      for (let start = 0; start < sent.length; start += DEBT_ROWS) {
+        const body = debtsBody(sent.slice(start, start + DEBT_ROWS));
         const answer = await submission.run({ path, body }, (key, signal) =>
           api
             .request<{ data: { results?: readonly RowResult[] } }>({
@@ -569,7 +578,7 @@ export function OpeningInvoicesPage({
         key: 'party',
         header: partyLabel,
         role: 'name',
-        width: purchasing ? 'minmax(15rem,3fr)' : 'minmax(11rem,2fr)',
+        width: plain ? 'minmax(15rem,3fr)' : 'minmax(11rem,2fr)',
       },
       {
         key: 'invoiceNumber',
@@ -581,7 +590,7 @@ export function OpeningInvoicesPage({
         key: 'postingDate',
         // "Hạch toán" is the books' word: the buyer records the day of the debt.
         header: t(
-          purchasing
+          plain
             ? 'purchasingPay.payables.debtDate'
             : 'accountingOpening.fields.postingDate',
         ),
@@ -601,12 +610,12 @@ export function OpeningInvoicesPage({
             {
               key: 'supplierInvoiceDate',
               header: t(
-                purchasing
+                plain
                   ? 'purchasingPay.columns.invoiceDate'
                   : 'accountingOpening.fields.supplierInvoiceDate',
               ),
               role: 'text' as const,
-              width: purchasing ? '10rem' : '12.5rem',
+              width: plain ? '10rem' : '12.5rem',
               cardHidden: true,
             },
           ]
@@ -623,7 +632,7 @@ export function OpeningInvoicesPage({
         width: 'minmax(9rem,max-content)',
       },
     ],
-    [partyLabel, purchase, purchasing, noForeign, dateColumn, t],
+    [partyLabel, purchase, plain, noForeign, dateColumn, t],
   );
 
   const cellId = (row: LineDraft, name: string): string =>
@@ -920,7 +929,7 @@ export function OpeningInvoicesPage({
       ...(purchase && (layout === 'card' || !dateColumn)
         ? [wrap('supplierInvoiceDate', dateField('supplierInvoiceDate'))]
         : []),
-      ...(purchasing
+      ...(plain
         ? []
         : [
             wrap('temporaryOpeningAccount', accountField),
@@ -975,7 +984,7 @@ export function OpeningInvoicesPage({
       text: t('accountingOpening.head.purchaseText'),
     },
   ];
-  const top = purchasing ? null : (
+  const top = plain ? null : (
     <div
       data-slot='opening-head'
       className='grid min-w-0 items-end gap-x-6 gap-y-3 @min-[48rem]/doc:grid-cols-[auto_auto_minmax(14rem,22rem)]'
@@ -1298,13 +1307,13 @@ export function OpeningInvoicesPage({
         compact
         inlineActions
         title={t(
-          purchasing
+          plain
             ? 'purchasingPay.payables.openingDebts'
             : 'accountingOpening.title',
         )}
         icon={FilePlus2}
         tone='green'
-        help={purchasing ? undefined : help}
+        help={plain ? undefined : help}
         actions={
           <Button
             type='button'
@@ -1395,15 +1404,15 @@ export function OpeningInvoicesPage({
               {after}
             </div>
           </div>
-          {/* The supplier's table already holds an empty row to type into: no second "add a row" under it. */}
-          {purchasing && !busy && typed.length === 0 ? null : bar}
+          {/* That table already holds an empty row to type into: no second "add a row" under it. */}
+          {plain && !busy && typed.length === 0 ? null : bar}
         </div>
         <Outlet />
       </div>
 
       <PasteDialog
         open={pasting}
-        purchasing={purchasing}
+        plain={plain}
         head={head}
         today={today}
         onClose={() => setPasting(false)}

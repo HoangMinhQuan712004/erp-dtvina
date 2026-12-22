@@ -44,6 +44,31 @@ export const SALES_RECEIPTS_ROUTE: AppClientRouteDefinition = {
   ],
 };
 
+/** "Công nợ đầu kỳ" of the customers: the accounting tool's table, open with Kế toán off; a child page of the receivables. */
+const SALES_OPENING_ROUTE: AppClientRouteDefinition = {
+  name: 'salesOpeningDebts',
+  path: 'opening-debts',
+  presentation: { kind: 'child-page' },
+  auth: 'required',
+  authz: {
+    resource: { type: 'settings', id: 'sales.settings' },
+    action: 'update',
+  },
+  breadcrumb: { title: 'purchasingPay.payables.openingDebts' },
+  componentLoader: () => import('./opening-debts.js'),
+  children: [
+    {
+      name: 'salesOpeningDebtsInvoice',
+      path: 'sales-invoices/:id',
+      presentation: { kind: 'drawer', title: 'accountingInvoice.sales.title' },
+      componentLoader: () =>
+        import('../accounting/invoices/record-drawer.js').then((page) => ({
+          default: page.SalesInvoiceRecordPage,
+        })),
+    },
+  ],
+};
+
 /**
  * "Công nợ phải thu": what customers owe, by week and by how late (mock cong-no). Under `sales.reports`, the item the server
  * checks, and open with Kế toán off.
@@ -59,4 +84,5 @@ export const SALES_RECEIVABLES_ROUTE: AppClientRouteDefinition = {
   navigation: { title: 'salesCollect.payables.title', icon: HandCoins },
   breadcrumb: { title: 'salesCollect.payables.title' },
   componentLoader: () => import('./receivables/page.js'),
+  children: [SALES_OPENING_ROUTE],
 };

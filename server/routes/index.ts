@@ -91,6 +91,7 @@ import { salesInvoiceRoutes } from './sales-invoices.js';
 import { salesSellingRoutes } from './sales-selling.js';
 import { salesCollectRoutes } from './sales-collect.js';
 import { salesReceivableRoutes } from './sales-receivables.js';
+import { salesOpeningDebtRoutes } from './sales-opening-debts.js';
 import { manufacturingRoutes } from './manufacturing.js';
 import { manufacturingProductionRoutes } from './manufacturing-production.js';
 import { purchasingOrderRoutes } from './purchasing-orders.js';
@@ -196,6 +197,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   salesInvoiceRoutes,
   salesCollectRoutes,
   salesReceivableRoutes,
+  salesOpeningDebtRoutes,
   manufacturingRoutes,
   manufacturingProductionRoutes,
   purchasingOrderRoutes,

@@ -128,6 +128,8 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'salesReceiptsNew', authorizedAs: 'composite:doc.paymentEntry' },
   { name: 'salesReceiptsRecord', authorizedAs: 'composite:doc.paymentEntry' },
   { name: 'salesReceivables', authorizedAs: 'settings:sales.reports' },
+  { name: 'salesOpeningDebts', authorizedAs: 'settings:sales.settings' },
+  { name: 'salesOpeningDebtsInvoice', authorizedAs: 'settings:sales.settings' },
   { name: 'salesAgingReceivable', authorizedAs: 'settings:sales.reports' },
   {
     name: 'salesAgingReceivableJournalEntry',
@@ -212,12 +214,30 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     authorizedAs: 'composite:doc.marketSegment',
   },
   { name: 'salesIndustryTypes', authorizedAs: 'composite:doc.industryType' },
-  { name: 'salesTaxIndustryGroups', authorizedAs: 'composite:doc.taxIndustryGroup' },
-  { name: 'salesTaxIndustryGroupsNew', authorizedAs: 'composite:doc.taxIndustryGroup' },
-  { name: 'salesTaxIndustryGroupsRecord', authorizedAs: 'composite:doc.taxIndustryGroup' },
-  { name: 'salesBusinessLocations', authorizedAs: 'composite:doc.businessLocation' },
-  { name: 'salesBusinessLocationsNew', authorizedAs: 'composite:doc.businessLocation' },
-  { name: 'salesBusinessLocationsRecord', authorizedAs: 'composite:doc.businessLocation' },
+  {
+    name: 'salesTaxIndustryGroups',
+    authorizedAs: 'composite:doc.taxIndustryGroup',
+  },
+  {
+    name: 'salesTaxIndustryGroupsNew',
+    authorizedAs: 'composite:doc.taxIndustryGroup',
+  },
+  {
+    name: 'salesTaxIndustryGroupsRecord',
+    authorizedAs: 'composite:doc.taxIndustryGroup',
+  },
+  {
+    name: 'salesBusinessLocations',
+    authorizedAs: 'composite:doc.businessLocation',
+  },
+  {
+    name: 'salesBusinessLocationsNew',
+    authorizedAs: 'composite:doc.businessLocation',
+  },
+  {
+    name: 'salesBusinessLocationsRecord',
+    authorizedAs: 'composite:doc.businessLocation',
+  },
   { name: 'salesIndustryTypesNew', authorizedAs: 'composite:doc.industryType' },
   {
     name: 'salesIndustryTypesRecord',

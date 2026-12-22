@@ -18,11 +18,13 @@
 ## Trang chủ, menu, bản ghi (sửa lần hai)
 
 - `server/sales/home.ts` trả thêm `receivable` (hoá đơn đã duyệt quá hạn, còn nợ) và `revenue` (tổng `baseNetTotal` hoá đơn đã duyệt theo ngày ghi sổ, tháng này và tháng trước). Thẻ số trên `home.tsx` chỉ hiện khi có dữ liệu và người xem có quyền loại chứng từ đó.
+- Nợ đầu kỳ của khách khi Kế toán tắt: `POST /api/sales/openingDebts` (`sales.settings` sửa), màn con của Công nợ phải thu
+  (`/sales/receivables/opening-debts`, mở từ "…" hoặc bước "Công nợ đầu kỳ" ở Trang chủ). Cùng bảng với công cụ của Kế toán
+  (`accounting/opening/page.tsx`, `debts='sales' | 'purchase'`). Mỗi dòng thành một hoá đơn đầu kỳ đã duyệt.
 - Sơ đồ trang chủ: làn `quoteToCash` (báo giá, đơn, hoá đơn, thu tiền, công nợ) trước làn thuê bao, ở `client/lib/module-process.ts`. Khi có Phiếu giao hàng (đợt 2) thêm nút giữa đơn và hoá đơn.
 - Thứ tự menu ở `client/lib/module-map.ts`; đổi tên hiển thị chỉ qua locale, không đổi route id hay quyền.
 - Trên trang bản ghi, khối tổng tiền đi vào ô thuộc tính (sau thân) để một cột thì Hàng hoá đứng trước (quy tắc 34); bảng dòng dùng `field-sizing: content` cho ô số lượng.
 - Chụp Kế toán tắt: `scripts/ui-audit/ban-hang-dot1-shots.mjs <thư mục> <cỡ> tat` (chặn `/api/features`). Nếu Bán hàng biến mất khỏi menu thì Vite dev đang phục vụ `server/features/manifest.ts` cũ: khởi động lại `erp2-dev`.
-
 
 ## Gửi báo giá cho khách (đợt 1, 2026-12-19)
 
@@ -42,7 +44,6 @@ thông báo `erp2.sales.quotation` trong Thiết lập hệ thống › Thông b
 - Người nhận: email của khách (bảng `customers.email`) và ô "Email khác" (dành cho email người liên hệ: báo giá chỉ giữ tên người liên hệ, chưa có email của họ).
 - Hộp thư chưa cấu hình hoặc đã tắt: hộp thoại báo lý do và nút chính thành "Tải PDF".
 - Test: `tests/server/sales-quotation-send.test.ts` (máy thư giả `fake-smtp.ts`, đọc `To`, `Reply-To`, tệp đính kèm).
-
 
 ## Bản ghi đơn theo mock (19/12/2026, vòng duyệt ảnh)
 
@@ -75,10 +76,17 @@ Spec: `docs/design/ban-hang-fields/dot-2-giao-hang.md`. Loại `deliveryNote` (P
 
 ```ts
 registerCreateMenuEntry({
-  key: 'workOrder', from: 'salesOrder', creates: 'workOrder', feature: 'manufacturing',
+  key: 'workOrder',
+  from: 'salesOrder',
+  creates: 'workOrder',
+  feature: 'manufacturing',
   label: 'manufacturing.createFromOrder',
   visible: (record) => ['approved', 'active'].includes(String(record.status)),
-  dialog: lazy(() => import('../manufacturing/from-order/dialogs.js').then((m) => ({ default: m.OrderMakeDialog }))),
+  dialog: lazy(() =>
+    import('../manufacturing/from-order/dialogs.js').then((m) => ({
+      default: m.OrderMakeDialog,
+    })),
+  ),
 });
 ```
 

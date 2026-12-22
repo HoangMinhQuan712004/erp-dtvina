@@ -60,6 +60,8 @@ const homeSetup = {
     viewItems: '查看物料',
     viewWarehouses: '查看仓库',
     viewEntries: '查看记账凭证',
+    viewSales: '查看销售发票',
+    viewPurchases: '查看采购发票',
   },
   bank: {
     added: '已添加的账户',
@@ -102,6 +104,22 @@ const homeSetup = {
       title: '期初余额',
       text: '开始使用时的往来款项和科目余额。',
     },
+    openingStock: {
+      title: '期初库存',
+      text: '各仓库现有的数量和金额。请在物料首次出入库之前录入。',
+    },
+    openingDebts: {
+      title: '期初往来欠款',
+      text: '启用软件之前客户尚欠的发票和尚欠供应商的发票。',
+    },
+    boms: {
+      title: '物料清单',
+      text: '每个产品需要哪些物料、多少数量。有物料清单才能下生产工单。',
+    },
+    assets: {
+      title: '在用资产',
+      text: '在用的机器、设备和模具，存放地点和保管人。',
+    },
     users: {
       title: '用户',
       text: '添加一起使用本系统的人员。',
@@ -118,10 +136,19 @@ const homeSetup = {
     stock_other: '{{total}} 个物料',
     opening_one: '{{total}} 张单据',
     opening_other: '{{total}} 张单据',
+    openingStock_one: '{{total}} 张单据',
+    openingStock_other: '{{total}} 张单据',
+    openingDebts_one: '{{total}} 张发票',
+    openingDebts_other: '{{total}} 张发票',
+    boms_one: '{{total}} 份物料清单',
+    boms_other: '{{total}} 份物料清单',
+    assets_one: '{{total}} 项资产',
+    assets_other: '{{total}} 项资产',
     users_one: '{{total}} 个用户',
     users_other: '{{total}} 个用户',
   },
   have: '已有 {{what}}。',
+  drafts: '有 {{what}} 尚未确认。',
   company: {
     name: '公司名称',
     taxId: '税号',
@@ -177,6 +204,36 @@ const homeSetup = {
       title: '科目余额',
       text: '为现金、银行存款和其他科目编制期初凭证。',
       action: '录入科目余额',
+    },
+    openingStock: {
+      title: '录入库存',
+      text: '每个仓库一张单据，可从 Excel 粘贴表格。',
+      action: '录入期初库存',
+    },
+    customerDebts: {
+      title: '客户欠款',
+      text: '每张未收清的发票一行，可从 Excel 粘贴。',
+      action: '录入客户欠款',
+    },
+    supplierDebts: {
+      title: '欠供应商款',
+      text: '每张未付清的发票一行，可从 Excel 粘贴。',
+      action: '录入供应商欠款',
+    },
+    bom: {
+      title: '添加物料清单',
+      text: '选择产品，再填写物料和数量。',
+      action: '添加物料清单',
+    },
+    manufacturing: {
+      title: '工序',
+      text: '需要记录每道工序产量时开启，例如铣、磨、装配。',
+      action: '生产设置',
+    },
+    asset: {
+      title: '添加资产',
+      text: '每项资产一张卡片：名称、购入日期、原值。',
+      action: '添加资产',
     },
     user: {
       title: '登录账户',

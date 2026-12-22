@@ -1408,6 +1408,9 @@ biết bắt đầu từ đâu, bấm nút là bị đưa đi không về, "Ẩn
   Mở trang tự chọn bước đầu tiên chưa xong; bước đang chọn nằm trên địa chỉ (`/?step=…`) nên đi đâu về cũng đúng bước.
   Bước: Công ty (luôn xong), Tài khoản ngân hàng, Khách hàng, Nhà cung cấp, Hàng hoá và kho (cần 1 mặt hàng **và** 1 kho),
   Số dư đầu kỳ, Người dùng (2 người hoặc có lời mời).
+- **Kế toán tắt** (chủ 2026-12-22): khối vẫn hiện, bước theo phân hệ đang bật (`PLAIN_STEPS`): Công ty, Hàng hoá và kho,
+  Khách hàng, Nhà cung cấp, Tồn kho đầu kỳ, Công nợ đầu kỳ, Định mức sản xuất, Tài sản đang dùng, Người dùng. Phân hệ tắt
+  thì bước của nó mất. Không có tài khoản, chế độ kế toán, năm tài chính hay số dư tiền. Kế toán bật thì giữ bước cũ.
 - **Không rời mạch.** Thêm danh mục mở hộp thêm của chính danh mục đó ngay trên Trang chủ (`home/setup-add.tsx` dùng
   `catalogs/quick-create.tsx`; không chép form). Việc phải sang trang khác (nhập Excel, số dư đầu kỳ, người dùng, sửa công
   ty, xem danh sách) thì link mang `originState` (`#lib/return-origin`): đóng ngăn, breadcrumb hay Back đều về Trang chủ;

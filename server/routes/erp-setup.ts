@@ -172,7 +172,9 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
     const unattendedBooks = (regime: 'tt99' | 'tt133'): UnattendedBooks => ({
       chart: FRAMEWORK_CHART_KEY[regime],
       openYear: async (day) => {
-        const type = app.container.resolve(documentRegistryToken).get('fiscalYear');
+        const type = app.container
+          .resolve(documentRegistryToken)
+          .get('fiscalYear');
         if (type) await ensureFiscalYearFor(connection(), type, day);
       },
       stockDefaults: async () => {
@@ -197,8 +199,9 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
      * configuration is only the value that stands before that (docs/design/loai-cong-ty-plan.md, section 2, row 7).
      */
     const regimeOf = async (): Promise<'tt99' | 'tt133'> => {
-      const stored = (await app.container.resolve(companyTypeServiceToken).read())
-        .type?.regime;
+      const stored = (
+        await app.container.resolve(companyTypeServiceToken).read()
+      ).type?.regime;
       if (stored) return stored === 'tt99' ? 'tt99' : 'tt133';
       return app.config.get<FeaturesConfig>('features')?.accountingRegime ===
         'TT99'
@@ -213,6 +216,7 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
         accounting: app.container.resolve(accountingServiceToken),
         documents: app.container.resolve(documentServiceToken),
         forget: () => app.container.resolve(postingServiceToken).forget(),
+        closed: () => app.container.resolve(featuresServiceToken).closed(),
         unattended,
       });
     const setup = (): SetupService =>
@@ -238,7 +242,8 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
         forget: () => app.container.resolve(postingServiceToken).forget(),
         // Read only while the project's ceiling closes Kế toán: the books are then kept underneath with this regime.
         hiddenRegime:
-          app.config.get<FeaturesConfig>('features')?.accountingRegime === 'TT99'
+          app.config.get<FeaturesConfig>('features')?.accountingRegime ===
+          'TT99'
             ? 'tt99'
             : 'tt133',
       });
@@ -250,9 +255,11 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
       const status = plan
         ? await newSetup(() =>
             Promise.resolve(
-              booksOn(plan) ? undefined : unattendedBooks(
-                progress.regime === 'tt99' ? 'tt99' : 'tt133',
-              ),
+              booksOn(plan)
+                ? undefined
+                : unattendedBooks(
+                    progress.regime === 'tt99' ? 'tt99' : 'tt133',
+                  ),
             ),
           ).status()
         : await setup().status();
@@ -290,12 +297,11 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Where the first setup stands',
         description:
-          'Whether a chart of accounts and a fiscal year exist (`declared`), what the declaration form starts with, and, once declared, whether the setup is open, put off or finished (`guide.state`) and how far each step is (`guide.steps`, null once finished; `count` stops at 1000). A setup whose steps are all done or skipped is finished from this read on. Needs `accounting.settings` read. With Kế toán off the permission is `erp.systemSettings`, `guide` is always null, and declaring takes only the name and tax code: the chart of the configured regime, the fiscal year of this calendar year and the stock accounting are set by the server.',
+          'Whether a chart of accounts and a fiscal year exist (`declared`), what the declaration form starts with, and, once declared, whether the setup is open, put off or finished (`guide.state`) and how far each step is (`guide.steps`, null once finished; `count` stops at 1000). A setup whose steps are all done or skipped is finished from this read on. Needs `accounting.settings` read. With Kế toán off the permission is `erp.systemSettings`, the steps are those of the parts that are on (items, customers, suppliers, opening stock, opening debts, bills of materials, assets, users), and declaring takes only the name and tax code: the chart of the configured regime, the fiscal year of this calendar year and the stock accounting are set by the server.',
         operationId: 'getErpSetup',
         responses: { '200': dataResponse(Status), ...errors },
       }),
-      async (context) =>
-        context.json({ data: await withProgress(applier()) }),
+      async (context) => context.json({ data: await withProgress(applier()) }),
     );
 
     router.post(
@@ -325,11 +331,13 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
             data: { ...status, setup: await applier().progress() },
           });
         }
-        const call = receiptCall(receipt, { operation: 'setup.apply', input: body });
-        const prior = await replayReceipt<Awaited<ReturnType<typeof withProgress>>>(
-          connection(),
-          call,
-        );
+        const call = receiptCall(receipt, {
+          operation: 'setup.apply',
+          input: body,
+        });
+        const prior = await replayReceipt<
+          Awaited<ReturnType<typeof withProgress>>
+        >(connection(), call);
         if (prior) {
           markReplayed(context, receipt);
           return context.json({ data: prior.data });
@@ -345,10 +353,15 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
             await runReceipt(connection(), call, () => Promise.resolve(data));
           return context.json({ data });
         } catch (error) {
-          if (error instanceof SetupApplyError || error instanceof CompanyTypeError)
+          if (
+            error instanceof SetupApplyError ||
+            error instanceof CompanyTypeError
+          )
             throw new ApiError({
               status:
-                error.code === 'COMPANY_TYPE_STALE' ? 'ABORTED' : 'INVALID_ARGUMENT',
+                error.code === 'COMPANY_TYPE_STALE'
+                  ? 'ABORTED'
+                  : 'INVALID_ARGUMENT',
               reason: error.code,
               domain: 'companyType',
               message: error.message,
