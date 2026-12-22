@@ -129,13 +129,25 @@ export function ProcessDiagram({
                 }}
               >
                 {lane.steps.map(
-                  ({ page, label, icon, col, row, alone, periodic, id }) => {
+                  ({
+                    page,
+                    label,
+                    icon,
+                    search,
+                    col,
+                    row,
+                    alone,
+                    periodic,
+                    id,
+                  }) => {
                     const { route } = page;
                     const title = route.navigation?.title ?? '';
-                    const name = t(title, {
+                    const pageName = t(title, {
                       ns: route.packageName,
                       defaultValue: title,
                     });
+                    // A step that opens a narrowed page is named by itself: the page's name would say less than it does.
+                    const name = search && label ? t(label) : pageName;
                     const Icon = icon ?? route.navigation?.icon;
                     const cell: CSSProperties = {
                       gridColumn: col + 1,
@@ -149,7 +161,7 @@ export function ProcessDiagram({
                       >
                         {/* The card may call a step by a shorter name; the page's own name is what is read out and shown on hover. */}
                         <Link
-                          to={page.to}
+                          to={search ? { pathname: page.to, search } : page.to}
                           aria-label={name}
                           title={name}
                           data-alone={alone || periodic || undefined}
@@ -168,7 +180,7 @@ export function ProcessDiagram({
                             ) : null}
                           </span>
                           <span className='line-clamp-2 max-w-full text-center text-12 leading-4 font-medium underline-offset-2 group-hover:underline @[30rem]:text-[0.8125rem] @[30rem]:leading-[1.125rem]'>
-                            {label ? t(label) : name}
+                            {label ? t(label) : pageName}
                           </span>
                         </Link>
                       </li>

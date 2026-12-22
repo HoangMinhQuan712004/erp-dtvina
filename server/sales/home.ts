@@ -213,24 +213,24 @@ export async function salesHome(
       { field: 'outstandingAmount', op: 'gt', value: 0 },
       { field: 'dueDate', op: 'lt', value: day },
     ]);
-    if (overdue.length)
-      result.receivable = {
-        count: overdue.length,
-        amount: showMoney
-          ? overdue.reduce(
-              (sum, row) =>
-                // What is owed is in the invoice's own currency: its share of the total gives it in the company's money.
-                sum +
-                (numberOf(row.grandTotal) > 0
-                  ? (numberOf(row.outstandingAmount) *
-                      numberOf(row.baseGrandTotal)) /
-                    numberOf(row.grandTotal)
-                  : numberOf(row.outstandingAmount)),
-              0,
-            )
-          : null,
-        customers: new Set(overdue.map((row) => text(row.customer))).size,
-      };
+    // A zero is told too: the home shows the figure at zero beside the others.
+    result.receivable = {
+      count: overdue.length,
+      amount: showMoney
+        ? overdue.reduce(
+            (sum, row) =>
+              // What is owed is in the invoice's own currency: its share of the total gives it in the company's money.
+              sum +
+              (numberOf(row.grandTotal) > 0
+                ? (numberOf(row.outstandingAmount) *
+                    numberOf(row.baseGrandTotal)) /
+                  numberOf(row.grandTotal)
+                : numberOf(row.outstandingAmount)),
+            0,
+          )
+        : null,
+      customers: new Set(overdue.map((row) => text(row.customer))).size,
+    };
     if (showMoney) {
       const first = `${day.slice(0, 7)}-01`;
       const before = addMonths(first, -1);

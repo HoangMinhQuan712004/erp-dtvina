@@ -1,5 +1,5 @@
 import type { AppClientRouteIcon } from '@nocobase/app-client/plugins';
-import { GitCompare } from 'lucide-react';
+import { Banknote, GitCompare } from 'lucide-react';
 
 import type { Tone } from '#components/tone';
 
@@ -35,6 +35,8 @@ export interface ProcessNode {
   readonly periodic?: boolean;
   /** Its own icon, when the step is not the page it opens. */
   readonly icon?: AppClientRouteIcon;
+  /** The page narrowed to the step, by the route that is open (`?tab=…`): such a step is read out by its own `label`. */
+  readonly search?: Readonly<Record<string, string>>;
 }
 
 export interface ProcessLane {
@@ -65,6 +67,10 @@ const at = (
   ...(periodic ? { periodic } : {}),
 });
 
+const RETURN_INVOICES = `?${new URLSearchParams({
+  filter: JSON.stringify([{ field: 'isReturn', op: 'eq', value: true }]),
+}).toString()}`;
+
 export const MODULE_PROCESSES: Partial<
   Record<ModuleKey, readonly ProcessLane[]>
 > = {
@@ -80,7 +86,12 @@ export const MODULE_PROCESSES: Partial<
         delivery: at(2, 0, 'salesDeliveryNotes'),
         invoice: at(3, 0, 'salesInvoices'),
         receive: at(4, 0, 'salesReceipts', step('receive')),
-        receivables: at(4, 1, 'salesAgingReceivable', step('receivables')),
+        receivables: at(
+          4,
+          1,
+          ['salesReceivables', 'salesAgingReceivable'],
+          step('receivables'),
+        ),
       },
       edges: [
         ['quotation', 'order'],
@@ -88,6 +99,30 @@ export const MODULE_PROCESSES: Partial<
         ['delivery', 'invoice'],
         ['invoice', 'receive'],
         ['invoice', 'receivables'],
+      ],
+    },
+    // The mock's second flow (docs/design/mockups/ban-hang/trang-chu.html). It starts at the delivery note, or at the invoice when
+    // Kho is off. The return invoices are the sales invoices narrowed to returns; what is still to pay back or to take off
+    // the next payment is the tab "Còn nợ khách" of the returns.
+    {
+      title: lane('salesReturn'),
+      nodes: {
+        sold: at(0, 0, ['salesDeliveryNotes', 'salesInvoices']),
+        returned: at(1, 0, 'salesReturns'),
+        credit: {
+          ...at(2, 0, 'salesInvoices', step('returnInvoice')),
+          search: { salesInvoices: RETURN_INVOICES },
+        },
+        settle: {
+          ...at(3, 0, 'salesReturns', step('refundOrOffset')),
+          icon: Banknote,
+          search: { salesReturns: '?tab=owed' },
+        },
+      },
+      edges: [
+        ['sold', 'returned'],
+        ['returned', 'credit'],
+        ['credit', 'settle'],
       ],
     },
     {
@@ -290,6 +325,8 @@ export interface OpenStep<T> {
   readonly periodic: boolean;
   readonly page: T;
   readonly icon?: AppClientRouteIcon;
+  /** What narrows the page to this step. */
+  readonly search?: string;
 }
 
 export interface OpenLane<T> {
@@ -344,6 +381,7 @@ export function openProcess<T>(
         id,
         label: node.label,
         icon: node.icon,
+        search: node.search?.[named],
         col: node.col,
         row: node.row,
         alone: !definition.edges.some((edge) => edge.includes(id)),

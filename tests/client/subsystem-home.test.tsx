@@ -104,7 +104,14 @@ describe('the process diagrams', () => {
       purchasing: ['purchasingRfqs'],
       // The subscription lane ends in the invoice and the receipt of the first lane; with Kế toán closed it is not drawn
       // (`openProcess` drops a lane whose pages an earlier lane already draws).
-      sales: ['salesInvoices', 'salesReceipts'],
+      // The return lane starts at the delivery note and names the invoices and the returns narrowed to one step (`search`).
+      sales: [
+        'salesDeliveryNotes',
+        'salesInvoices',
+        'salesReturns',
+        'salesInvoices',
+        'salesReceipts',
+      ],
     };
     const pageOf = (node: { route: string | readonly string[] }) =>
       [node.route].flat()[0];
@@ -118,7 +125,7 @@ describe('the process diagrams', () => {
       for (const lane of lanes) {
         const own = Object.values(lane.nodes).map(pageOf);
         expect(own.length - new Set(own).size).toBeLessThanOrEqual(
-          module === 'purchasing' ? 1 : 0,
+          module === 'purchasing' || module === 'sales' ? 1 : 0,
         );
         const cells = Object.values(lane.nodes).map(
           (node) => `${node.col},${node.row}`,
@@ -186,6 +193,25 @@ describe('the process diagrams', () => {
         ]),
       ),
     ).toHaveLength(2);
+  });
+
+  it('draw the customer returns of Bán hàng, from the delivery note or, without Kho, from the invoice', () => {
+    const lane = (names: string[]) =>
+      openProcess(MODULE_PROCESSES.sales!, (name) =>
+        names.includes(name) ? name : undefined,
+      ).find((item) => item.title === 'moduleMap.process.lanes.salesReturn');
+    const all = ['salesDeliveryNotes', 'salesInvoices', 'salesReturns'];
+    expect(lane(all)?.steps.map((step) => step.page)).toEqual([
+      'salesDeliveryNotes',
+      'salesReturns',
+      'salesInvoices',
+      'salesReturns',
+    ]);
+    expect(lane(all)?.steps[0].search).toBeUndefined();
+    expect(lane(all)?.steps[2].search).toContain('isReturn');
+    expect(lane(all)?.steps[3].search).toBe('?tab=owed');
+    expect(lane(all.slice(1))?.steps[0].page).toBe('salesInvoices');
+    expect(lane(all.slice(0, 2))).toBeUndefined();
   });
 
   it('draw no arrow to a step that has none in the definition', () => {
