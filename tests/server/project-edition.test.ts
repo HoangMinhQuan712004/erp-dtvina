@@ -3,6 +3,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import type { MigrationContext } from '@nocobase/db';
 import { expect, it } from 'vitest';
 
+import dropUnused from '../../database/main/migrations/202612290500_drop_unused_fields.js';
 import migration from '../../database/main/migrations/202612310100_qt_mold_default_masters.js';
 import { installCommonMasters } from '../../server/catalogs/default-masters/install.js';
 import {
@@ -129,6 +130,11 @@ test('an administrator cannot switch a key of the ceiling back on', async ({
   const view = await service.settings();
   for (const key of CEILING) {
     const item = view.items.find((one) => one.key === key);
+    // A key only a project's ceiling closes (`fullEntry`) is not offered to the administrator at all.
+    if (FEATURES.find((one) => one.key === key)?.projectOnly) {
+      expect(item).toBeUndefined();
+      continue;
+    }
     expect(item?.enabled).toBe(false);
     expect(item?.lockedByCeiling).toBe(true);
   }
@@ -178,6 +184,12 @@ test('the default masters: groups and the drum, once, beside the core units', as
     .set({ chartOfAccounts: 'vn_tt99_2025' })
     .where('id', '=', 'main')
     .execute();
+  // This migration ran while a unit still had a category and a common code (`202612290500_drop_unused_fields` took them away).
+  await dropUnused.down!({
+    builder: connection.builder,
+    connection,
+    query,
+  } as unknown as MigrationContext);
   await migration.up(context);
   for (const name of PROJECT_ITEM_GROUPS)
     expect(
