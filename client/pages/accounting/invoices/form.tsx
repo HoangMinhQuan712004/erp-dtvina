@@ -33,6 +33,7 @@ import {
   type DocLineColumn,
   useOpenRowControl,
 } from '#components/document-form';
+import { DatePicker } from '#components/date-picker';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
@@ -402,6 +403,10 @@ export function InvoiceForm({
   const money = useMoney();
   const { settings, company } = useInvoiceSettings(kind);
   const booksOff = useFeatureOff('accounting');
+  // A project that asks for the least (`fullEntry`, server/features/manifest.ts): the boxes it hides leave through the description;
+  // what this form draws by itself asks here.
+  const shortEntry = useFeatureOff('fullEntry');
+  const vatLabel = shortEntry ? t('doc.vat') : undefined;
   const buyingReads = useBuyingReads();
   const sellingReads = useSellingReads();
   const viaBuying = kind.key === 'purchase' && buyingReads === 'purchasing';
@@ -1094,10 +1099,33 @@ export function InvoiceForm({
       />
     </DocField>
   );
+  const oneDate = purchase && !kit.field('billDate');
   const patchValues = (patch: Readonly<Record<string, string>>): void => {
     const now = engine.latest();
     engine.change({ ...now, values: { ...now.values, ...patch } });
   };
+  // The paper is mostly older than today, so its day is typed straight away, with no padlock to open first.
+  const openDay = (label: string) => (
+    <DocField
+      name='postingDate'
+      label={label}
+      required
+      htmlFor={`${idPrefix}-postingDate`}
+      error={problems.postingDate}
+      hint={posting}
+    >
+      <DatePicker
+        id={`${idPrefix}-postingDate`}
+        label={label}
+        value={values.postingDate ?? ''}
+        onChange={(next) =>
+          patchValues({ postingDate: next, setPostingTime: 'true' })
+        }
+        clearable={false}
+        className='w-full min-w-0'
+      />
+    </DocField>
+  );
   // The buying list's head (mock `bang-ke`): the seller, the kind, the day, the goods coming in at once and their warehouse; under
   // it the seller's address, identity number, phone and the place of buying. No supplier's bill, no due date.
   const listTop = (
@@ -1197,21 +1225,34 @@ export function InvoiceForm({
           </>
         )}
         {purchase ? null : (
-          <div>{postingField(t('sales.screens.invoice.head.invoiceDate'))}</div>
+          <div>
+            {(shortEntry ? openDay : postingField)(
+              t('sales.screens.invoice.head.invoiceDate'),
+            )}
+          </div>
         )}
         {purchase ? (
           <>
             {headDate('billNo', 'billNo')}
-            {headDate('billDate', 'billDate')}
+            {/* One date on a short entry: the day of the invoice is the day it is entered under. */}
+            {oneDate ? (
+              <div>
+                {openDay(t('purchasingScreens.invoice.side.billDate'))}
+              </div>
+            ) : (
+              headDate('billDate', 'billDate')
+            )}
             {sourced ? (
               <>
-                <div>
-                  {postingField(
-                    t(
-                      `purchasingScreens.invoice.side.${booksOff ? 'docDate' : 'postingDate'}`,
-                    ),
-                  )}
-                </div>
+                {oneDate ? null : (
+                  <div>
+                    {postingField(
+                      t(
+                        `purchasingScreens.invoice.side.${booksOff ? 'docDate' : 'postingDate'}`,
+                      ),
+                    )}
+                  </div>
+                )}
                 {values.isPaid === 'true'
                   ? null
                   : headDate('dueDate', 'dueDate')}
@@ -1627,7 +1668,7 @@ export function InvoiceForm({
             tone={line.tone}
           />
         ))}
-        {taxRows.length ? null : (
+        {taxRows.length || shortEntry ? null : (
           <Button
             type='button'
             variant='ghost'
@@ -2175,7 +2216,9 @@ export function InvoiceForm({
         </p>
       </PropertyGroup>
     );
-  const termsGroup = (
+  // Neither paid at once nor on terms: no title over nothing.
+  const termsGroup = !kit.field('isPos') &&
+    !kit.field('paymentTermsTemplate') ? null : (
     <PropertyGroup
       key='terms'
       title={t('sales.screens.invoice.groups.payment')}
@@ -2214,8 +2257,9 @@ export function InvoiceForm({
       <AgainstValue kind={kind} id={against} />
     </DocField>
   ) : null;
+  // A return has its own screen, so a short entry does not ask what kind of invoice this is.
   const kindRow =
-    kit.field('isReturn') && !kindInHead(values) ? (
+    kit.field('isReturn') && !kindInHead(values) && !shortEntry ? (
       <OptionalRow
         name='isReturn'
         label={t('accountingInvoice.doc.kinds.label')}
@@ -2274,7 +2318,7 @@ export function InvoiceForm({
         {/* Asked for as soon as discounts are booked on their own account, so never in the closed group. */}
         {booksOff ? null : row('additionalDiscountAccount')}
         {row('taxCategory')}
-        {row('taxesAndCharges')}
+        {row('taxesAndCharges', vatLabel)}
         {row('poNo')}
         {values.poNo || values.poDate ? row('poDate') : null}
         {chained ? null : row('remarks')}
@@ -2295,6 +2339,7 @@ export function InvoiceForm({
         )}
         <MoreReads kit={kit} refs={refs} shown={otherShown} />
       </PropertyGroup>
+      {shortEntry ? null : (
       <PropertyGroup
         key='rare'
         title={t('sales.screens.invoice.groups.rare')}
@@ -2318,6 +2363,7 @@ export function InvoiceForm({
           shown={readsOf(kit, ['language'], refs, saved)}
         />
       </PropertyGroup>
+      )}
     </>
   );
   const sideDue =
@@ -2332,7 +2378,7 @@ export function InvoiceForm({
         total={totals.total}
       >
         {buyingList ? null : sideDue}
-        {booksOff && !sourced && !buyingList
+        {booksOff && !sourced && !buyingList && !oneDate
           ? postingField(t('purchasingScreens.invoice.side.docDate'))
           : null}
       </PayNowGroup>
@@ -2355,7 +2401,7 @@ export function InvoiceForm({
           {kit.head('costCenter', {
             label: t('purchasingScreens.invoice.side.costCenter'),
           })}
-          {sourced || buyingList
+          {sourced || buyingList || oneDate
             ? null
             : postingField(t('purchasingScreens.invoice.side.postingDate'))}
         </PropertyGroup>
@@ -2379,7 +2425,7 @@ export function InvoiceForm({
       >
         {foreignCode || buyingList ? null : row('currency')}
         {buyingList ? null : row('taxCategory')}
-        {buyingList ? null : row('taxesAndCharges')}
+        {buyingList ? null : row('taxesAndCharges', vatLabel)}
         {row(
           'additionalDiscountPercentage',
           t('accountingInvoice.doc.discount.percent'),
@@ -2457,7 +2503,9 @@ export function InvoiceForm({
       baseTotal={baseTotal}
       rateDate={rateDate}
       rateMissing={Boolean(engine.rateMissing)}
-      onAddTax={taxRows.length || buyingList ? undefined : addFirstTax}
+      onAddTax={
+        taxRows.length || buyingList || shortEntry ? undefined : addFirstTax
+      }
       buyingList={buyingList}
       advance={
         buyingList ? null : (

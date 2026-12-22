@@ -552,7 +552,8 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       noOfMonthsExp: 'enableDeferredExpense',
     },
     depends: {
-      standardPrice: { field: 'isSalesItem', filled: true },
+      // Asked unless the item is not for sale: a project without the "Được bán" switch (`fullEntry` off) sells every item.
+      standardPrice: { field: 'isSalesItem', oneOf: ['false'], not: true },
       purchaseUom: { field: 'isPurchaseItem', filled: true },
       leadTimeDays: { field: 'isPurchaseItem', filled: true },
       // Its VAT share of turnover (Luật GTGT, direct method) is a selling matter.

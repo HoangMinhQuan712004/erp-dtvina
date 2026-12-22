@@ -16,6 +16,7 @@ export const messages: DocMessages = {
     remove: 'Alt Delete 删除该行',
     save: 'Ctrl S 保存',
   },
+  vat: '增值税',
   screenGroups: {
     maintenance: '维护',
     money: '金额',

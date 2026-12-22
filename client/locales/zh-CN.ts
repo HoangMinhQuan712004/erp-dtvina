@@ -2068,6 +2068,7 @@ const zhCN: AppResource = {
     },
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
+      fixedAssets: '资产',
       stock: '库存',
       sales: '销售',
       general: '通用',

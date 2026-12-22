@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { booksOff } from '../features/company-access.js';
+import { booksOff, shortEntry } from '../features/company-access.js';
 import { featuresServiceToken } from '../features/service.js';
 import { withSizedStreams } from '../shared/sized-stream-disk.js';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
@@ -213,6 +213,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             request.report,
             request.filters,
             request.language,
+            await shortEntry(this.app),
           ),
         reports: () =>
           container.has(accountingReportServiceToken) &&

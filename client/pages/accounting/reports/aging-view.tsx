@@ -16,7 +16,7 @@ import {
   type ReportFormat,
 } from '#components/accounting-report/format';
 import { DataTable, type DataTableLine } from '#components/data-table';
-import { useFeatureOff } from '#lib/features';
+import { useFeatureOff, useTypeClosed } from '#lib/features';
 
 import {
   rangeLabels,
@@ -841,6 +841,7 @@ export function AgingSummary({
   const { t } = useTranslation();
   const format = useReportFormat();
   const noForeign = useFeatureOff('foreignCurrency');
+  const noTerritory = useTypeClosed('territory');
   const labels = rangeLabels(props.ranges);
   const receivable = props.kind === 'receivable';
   const { totals } = props;
@@ -986,7 +987,7 @@ export function AgingSummary({
       },
       cell: ({ row }) => <span>{row.original.groupName ?? ''}</span>,
     });
-    if (receivable)
+    if (receivable && !noTerritory)
       list.push({
         id: 'territory',
         accessorFn: (row) => row.territoryName ?? '',
@@ -1054,6 +1055,7 @@ export function AgingSummary({
     receivable,
     rows,
     noForeign,
+    noTerritory,
   ]);
 
   const bottom = useMemo<DataTableLine[]>(

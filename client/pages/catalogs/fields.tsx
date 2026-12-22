@@ -30,6 +30,7 @@ import { useLatest } from '#hooks/use-latest';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { recordPath } from '#components/record-page/model';
+import { useFeatureOff } from '#lib/features';
 
 import {
   CATALOG_ICONS,
@@ -168,6 +169,7 @@ export function CatalogFields({
   const noun = useCatalogNoun();
   const links = useCatalogLinks(place.module);
   const search = usePageSearch();
+  const shortEntry = useFeatureOff('fullEntry');
   const byName = new Map(
     formFields(description).map((field) => [field.name, field]),
   );
@@ -888,7 +890,14 @@ export function CatalogFields({
     const names = namesOf(group);
     if (!names.length) return;
     // The short Add dialog draws its few fields as one grid: a section title over one box there reads like a stray heading.
-    if (!group.fold || !group.title || only) {
+    // The same for a project of short forms (`fullEntry` off): a part left with one box joins the grid, or the item form is a title,
+    // a box and an empty half row three times over.
+    if (
+      !group.fold ||
+      !group.title ||
+      only ||
+      (shortEntry && names.length === 1)
+    ) {
       run.push(...names);
       return;
     }
@@ -946,7 +955,12 @@ export function CatalogFields({
             .filter(
               (line) =>
                 (!linesOnly || linesOnly.includes(line.key)) &&
-                !linesExcept?.includes(line.key),
+                !linesExcept?.includes(line.key) &&
+                // item.json `attributes`: `depends_on: has_variants || variant_of`.
+                (line.key !== 'variantAttributes' ||
+                  draft.values.hasVariants === 'true' ||
+                  Boolean(draft.values.variantOf) ||
+                  Boolean(draft.lines[line.key]?.length)),
             )
             .map((line) => (
             <Lines

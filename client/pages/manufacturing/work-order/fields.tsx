@@ -471,7 +471,8 @@ export function WorkOrderFields({
   // The right column ---------------------------------------------------------------------------------------------------
   const late = record ? isLate(record) : false;
   const endText = dayText(values.expectedEndDate, language);
-  const plan = (
+  // The day it ends stands in the band while the order is written, so without a start day the group would be a title over nothing.
+  const plan = live && !byName.has('plannedStartDate') ? null : (
     <PropertyGroup title={text('groups.plan')}>
       {propertyRow(
         'plannedStartDate',
@@ -507,7 +508,8 @@ export function WorkOrderFields({
       )}
     </PropertyGroup>
   );
-  const setup = (
+  const setup = !byName.has('transferMaterialAgainst') &&
+    !byName.has('skipTransfer') ? null : (
     <PropertyGroup title={text('groups.setup')}>
       {propertyRow(
         'transferMaterialAgainst',
@@ -1119,6 +1121,7 @@ export function WorkOrderFields({
       // Both tabs mount at once and draw into the same property column: only the first draws it.
       after={part === 'operations' ? null : totals}
       totalsWide
+      afterAside
       placement='page'
       bar={
         bar ? (
@@ -1133,7 +1136,8 @@ export function WorkOrderFields({
             onDiscard={bar.onDiscard}
             send={bar.send}
             busy={bar.busy}
-            summary={text('draftNote')}
+            // Only an order with operations makes job cards when it is confirmed.
+            summary={operationRows.length ? text('draftNote') : undefined}
             primary={{
               label: text('saveDraft'),
               shortcut: 'Ctrl S',

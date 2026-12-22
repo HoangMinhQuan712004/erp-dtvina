@@ -624,23 +624,25 @@ export function RequestFields({
 
   const other = live ? (
     <PropertyGroup title={t('purchasingScreens.request.other')}>
-      <OptionalRow
-        name='transactionDate'
-        label={label('transactionDate')}
-        hint={t('purchasingScreens.request.dateHint')}
-        value={values.transactionDate ? dayText(values.transactionDate) : ''}
-        error={problems.transactionDate}
-        control={
-          <DatePicker
-            id={fieldId(idPrefix, 'transactionDate')}
-            label={label('transactionDate')}
-            value={values.transactionDate ?? ''}
-            onChange={(next) => setValues({ transactionDate: next })}
-            clearable={false}
-            className='w-full min-w-0'
-          />
-        }
-      />
+      {byName.has('transactionDate') ? (
+        <OptionalRow
+          name='transactionDate'
+          label={label('transactionDate')}
+          hint={t('purchasingScreens.request.dateHint')}
+          value={values.transactionDate ? dayText(values.transactionDate) : ''}
+          error={problems.transactionDate}
+          control={
+            <DatePicker
+              id={fieldId(idPrefix, 'transactionDate')}
+              label={label('transactionDate')}
+              value={values.transactionDate ?? ''}
+              onChange={(next) => setValues({ transactionDate: next })}
+              clearable={false}
+              className='w-full min-w-0'
+            />
+          }
+        />
+      ) : null}
       <OptionalRow
         name='remarks'
         label={label('remarks')}

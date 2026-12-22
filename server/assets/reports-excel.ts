@@ -126,6 +126,8 @@ export async function assetReportWorkbook(
   report: AssetReportKey,
   filters: Record<string, string>,
   language: Language,
+  /** A project whose cards have no category and no maker (`fullEntry` off) gets no empty column for them. */
+  short = false,
 ): Promise<{ bytes: Buffer; name: string; rows: number }> {
   const w = WORDS[language];
   const workbook = new ExcelJS.Workbook();
@@ -237,6 +239,14 @@ export async function assetReportWorkbook(
       date(row.lastCompletionDate),
       row.overdue === true ? w.overdue : text(row.maintenanceStatus),
     ]);
+  }
+  if (short && report === 'byLocation') {
+    const kept = <T>(values: T[]): T[] =>
+      values.filter((_, index) => index !== 3 && index !== 6);
+    head = kept(head);
+    widths = kept(widths);
+    formats = kept(formats);
+    table = table.map(kept);
   }
   const header = sheet.addRow(head);
   header.font = { bold: true, name: 'Times New Roman' };

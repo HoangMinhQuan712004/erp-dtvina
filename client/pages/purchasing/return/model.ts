@@ -249,6 +249,8 @@ export const typedRows = (draft: CatalogDraft): LineDraft[] =>
 export function returnBody(
   source: ReturnSource,
   draft: CatalogDraft,
+  /** The project asks one date only (`fullEntry` off): the invoice's own date is the day of the return. */
+  oneDate = false,
 ): {
   values: Record<string, unknown>;
   lines: { items: { values: Record<string, unknown> }[] };
@@ -270,7 +272,7 @@ export function returnBody(
             supplier: source.supplier,
             adjustmentBy: values.adjustmentBy,
             billNo: values.billNo || null,
-            billDate: values.billDate || null,
+            ...(oneDate ? {} : { billDate: values.billDate || null }),
           }
         : {}),
     },

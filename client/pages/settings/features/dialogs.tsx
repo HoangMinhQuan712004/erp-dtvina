@@ -52,7 +52,6 @@ import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Checkbox } from '#components/ui/checkbox';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
-import type { FeatureKey } from '#lib/features';
 import { moduleByKey } from '#lib/module-map';
 
 import { useRouteTree } from '../../../routing/route-context.js';
@@ -65,6 +64,7 @@ import {
   type FeatureItem,
   type FeatureView,
   type ItemGroupPreview,
+  type FeatureKey,
 } from './model.js';
 import { useDocumentsText } from './documents-text.js';
 

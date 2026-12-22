@@ -301,6 +301,7 @@ export function SellingFields({
   const prices = Boolean(lineField('rate'));
   const running = RUNNING.has(status);
   const quotesOff = useFeatureOff('salesQuotes');
+  const shortEntry = useFeatureOff('fullEntry');
   // "Tồn có thể bán" is for an order not yet confirmed; with Kho off there is no stock to read.
   const showAvailable = kind === 'order' && !noStock && !running;
   const available = useAvailability(
@@ -1110,7 +1111,9 @@ export function SellingFields({
       <OptionalRow
         key={name}
         name={name}
-        label={label(name)}
+        label={
+          name === 'taxesAndCharges' && shortEntry ? t('doc.vat') : label(name)
+        }
         hint={t(`sales.screens.hints.${name}`)}
         wrap={name === 'shippingAddress'}
         phoneField
@@ -1421,7 +1424,8 @@ export function SellingFields({
   const terms = values.paymentTermsTemplate;
   const advance = kind === 'order' && byName.has('advancePaid');
   const payment =
-    kind !== 'delivery' && (live || terms || advance) ? (
+    kind !== 'delivery' &&
+    ((live && byName.has('paymentTermsTemplate')) || terms || advance) ? (
       <PropertyGroup title={t('sales.screens.groups.payment')}>
         {live ? (
           cell('paymentTermsTemplate')

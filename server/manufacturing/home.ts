@@ -72,7 +72,8 @@ export async function manufacturingHome(
   const waiting = await list(
     WORK_ORDER,
     [{ field: 'status', op: 'eq', value: 'approved' }],
-    'plannedStartDate',
+    // Not by the start day: a project may have no such field (`fullEntry`), and a list refuses to sort by what is not there.
+    'expectedEndDate',
   );
   const paused = await list(
     JOB_CARD,
@@ -112,7 +113,8 @@ export async function manufacturingHome(
             earliest:
               waiting
                 .map((row) => dateText(row.plannedStartDate))
-                .find((value) => !!value) ?? null,
+                .filter((value) => !!value)
+                .sort()[0] ?? null,
           },
         }
       : {}),

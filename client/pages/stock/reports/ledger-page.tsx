@@ -103,6 +103,7 @@ export function StockLedgerPage(): ReactElement {
   const { t, i18n } = useTranslation();
   // Kế toán off: no contra account, no account lines, no check against the ledger (tat-phan-he-kiem-ke 2.24, 2.25, 2.27).
   const noAccounting = useFeatureOff('accounting');
+  const noPeriods = useFeatureOff('periodValuation');
   const navigate = useNavigate();
   const language = i18n.language;
   const defaults = useMemo(
@@ -123,7 +124,7 @@ export function StockLedgerPage(): ReactElement {
   // Which periods of the company's costing period are closed, open or waiting: said in the note over the rows with a provisional price.
   const periods = useListData<{ data: readonly PeriodView[] }>(
     'stock/valuation/periods',
-    { scopes: ['stock/valuation'] },
+    { scopes: ['stock/valuation'], active: !noPeriods },
   );
   const report = useStockReport<Ledger>('ledger', {
     from: params.from,

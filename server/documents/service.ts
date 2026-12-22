@@ -34,6 +34,7 @@ import {
   isBookRefusal,
   setupIncompleteReason,
 } from '../features/book-refusals.js';
+import { companyToday } from '../accounting/company-today.js';
 import { defaultItemGroup } from '../features/item-group.js';
 import type { Closed } from '../features/closed.js';
 import {
@@ -1044,13 +1045,24 @@ export class DocumentService {
   }
 
   /**
-   * What the server puts in a hidden field a new record cannot do without. Today one: an item's group while Nhóm hàng is
-   * off, the default group of Stock Settings (ERPNext's `item_group` of Stock Settings).
+   * What the server puts in a hidden field a record cannot do without: a new item's group while Nhóm hàng is off (the default
+   * group of Stock Settings, ERPNext's `item_group`), and the second date of a record that asks for one date only: the purchase
+   * date of an asset card is the day it was put to use, the bill date of a purchase invoice the day it is entered under.
    */
   private async hiddenDefaults(
     type: DocumentType,
     hidden: HiddenFields | undefined,
+    given: Readonly<Record<string, unknown>>,
+    creating: boolean,
   ): Promise<Record<string, unknown>> {
+    if (type.key === 'asset' && hiddenHeader(hidden, 'purchaseDate')) {
+      const used = given.availableForUseDate;
+      if (used) return { purchaseDate: used };
+      return creating ? { purchaseDate: companyToday() } : {};
+    }
+    if (type.key === 'purchaseInvoice' && hiddenHeader(hidden, 'billDate'))
+      return given.postingDate ? { billDate: given.postingDate } : {};
+    if (!creating) return {};
     if (type.key !== 'item' || !hiddenHeader(hidden, 'itemGroup')) return {};
     const group = await defaultItemGroup(this.database.connection());
     return group ? { itemGroup: group } : {};
@@ -3316,7 +3328,7 @@ export class DocumentService {
     const values = this.validate(
       type,
       {
-        ...(await this.hiddenDefaults(type, hidden)),
+        ...(await this.hiddenDefaults(type, hidden, input.values, true)),
         ...copied,
         ...input.values,
         // The party may have a billing currency of its own from before the switch: the voucher is in the company's.
@@ -3833,7 +3845,11 @@ export class DocumentService {
     input = money.values;
     lines = money.lines;
     this.assertNotHidden(hidden, input, lines);
-    const values = this.validate(type, input, false);
+    const values = this.validate(
+      type,
+      { ...input, ...(await this.hiddenDefaults(type, hidden, input, false)) },
+      false,
+    );
     if (!Object.keys(values).length && !lines)
       throw new DocumentError('INVALID_VALUE', 'Nothing to change.');
     await this.reaches.get(type.key)?.(caller, { id, values, lines });
