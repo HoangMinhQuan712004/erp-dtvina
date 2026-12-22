@@ -2,7 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { invoiceWord } from '#components/accounting-document/invoice-words';
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Info, Lock } from 'lucide-react';
+import { Info, Lock, Plus } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import {
   useEffect,
@@ -27,7 +27,6 @@ import {
   DocField,
   DocLines,
   DocSection,
-  DocShortcuts,
   DocumentFrame,
   LockedDate,
   type DocError,
@@ -181,6 +180,8 @@ export interface InvoiceFormProps {
       readonly label: string;
       readonly onSelect: () => void;
       readonly shortcut?: string;
+      /** `outline` while the head holds the one bold button. */
+      readonly variant?: 'outline';
     };
     readonly busy?: boolean;
     readonly edited: number;
@@ -977,7 +978,7 @@ export function InvoiceForm({
   });
   const printed = totals.total;
   const inWords =
-    printed !== 0 || itemRows.length
+    printed !== 0
       ? moneyInWords(Math.abs(printed), values.currency || 'VND')
       : '';
   const refusalText = engine.refusal
@@ -1135,7 +1136,8 @@ export function InvoiceForm({
     !chainNote;
   // Mock hoa-don-nhap: an invoice made from an order or a note opens with the facts row instead of the customer's box.
   // Thu tiền luôn: the money is taken when the invoice is approved, so there is no due day and no payment terms.
-  const posOn = !purchase && values.isPos === 'true' && values.isReturn !== 'true';
+  const posOn =
+    !purchase && values.isPos === 'true' && values.isReturn !== 'true';
   const chained = !purchase && Boolean(chainOrder || chainNote);
   const directTop = (
     // As many fields to a row as the band's width fits (rule 38, `../band-grid.ts`): each at least 12rem, the party 16rem; under
@@ -1152,7 +1154,7 @@ export function InvoiceForm({
           />
         </div>
       ) : null}
-      <div className={cn(BAND_ROW, purchase && [PHONE_PAIRS, PURCHASE_ROW])}>
+      <div className={cn(BAND_ROW, PHONE_PAIRS, PURCHASE_ROW)}>
         {purchase && !kindInHead(values) ? null : purchase ? kindField : null}
         {fromSources ? (
           <SourceFacts
@@ -1212,11 +1214,7 @@ export function InvoiceForm({
         ) : (
           <>
             {/* Mock hoa-don-nhap: the day, the day it is due, the currency and the note; the purchase order of the customer is in "Khác". */}
-            {takesStock ? <div>{kit.headSwitch('updateStock')}</div> : null}
-            {takesStock && values.updateStock === 'true' ? (
-              <div>{kit.head('setWarehouse')}</div>
-            ) : null}
-            {(takesStock && values.updateStock === 'true') || posOn ? null : (
+            {posOn ? null : (
               <div>
                 {kit.head('dueDate', {
                   label: t('sales.screens.invoice.head.dueDate'),
@@ -1254,7 +1252,9 @@ export function InvoiceForm({
                   label: t('sales.screens.invoice.head.businessLocation'),
                   hint: t('sales.screens.invoice.head.businessLocationHint'),
                   // The full noun ("Chọn địa điểm kinh doanh") is cut at 768 (rule 22).
-                  emptyText: t('sales.screens.invoice.head.businessLocationEmpty'),
+                  emptyText: t(
+                    'sales.screens.invoice.head.businessLocationEmpty',
+                  ),
                 })}
               </div>
             ) : null}
@@ -1263,6 +1263,10 @@ export function InvoiceForm({
                 label: t('sales.screens.invoice.head.currency'),
               })}
             </div>
+            {takesStock ? <div>{kit.headSwitch('updateStock')}</div> : null}
+            {takesStock && values.updateStock === 'true' ? (
+              <div>{kit.head('setWarehouse')}</div>
+            ) : null}
             {chained ? (
               <div>
                 {kit.head('remarks', {
@@ -1309,11 +1313,6 @@ export function InvoiceForm({
           <Info aria-hidden />
           <AlertTitle>{t('sales.screens.invoice.plainNote')}</AlertTitle>
         </Alert>
-      )}
-      {purchase ? null : (
-        <div className='flex justify-end'>
-          <DocShortcuts />
-        </div>
       )}
       {purchase ? (
         <ScanInput
@@ -1577,65 +1576,21 @@ export function InvoiceForm({
       ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
       : undefined,
   });
-  // A purchase keeps the template pickers in "Tiền". A sale (mock hoa-don-nhap) has only figures there: the pickers and the
-  // extra discount stand in its "Thuế và phí" section, where ERPNext keeps the tax template and the additional discount.
-  const taxPickers = (
-    <>
-      {kit.head('taxCategory')}
-      {kit.head('taxesAndCharges')}
-    </>
-  );
-  const pickers = (
-    <>
-      {ratePicker}
-      {taxPickers}
-    </>
-  );
-  const discountBlock = (
-    <div data-slot='invoice-discount' className='contents'>
-      <DocField
-        name='additionalDiscountPercentage'
-        label={t('accountingInvoice.doc.discount.percent')}
-        htmlFor={`${idPrefix}-additionalDiscountPercentage`}
-        error={problems.additionalDiscountPercentage}
-      >
-        {kit.headControl('additionalDiscountPercentage')}
-      </DocField>
-      <DocField
-        name='discountAmount'
-        label={t('accountingInvoice.doc.discount.amount')}
-        htmlFor={`${idPrefix}-discountAmount`}
-        error={problems.discountAmount}
-      >
-        {kit.headControl('discountAmount')}
-      </DocField>
-      {discountTyped ? (
-        <>
-          {kit.head('applyDiscountOn')}
-          {kit.headSwitch('isCashOrNonTradeDiscount')}
-        </>
-      ) : null}
-      {kit.head('additionalDiscountAccount')}
-      {kit.headSwitch('disableRoundedTotal')}
-    </div>
-  );
+  const addFirstTax = (): void =>
+    engine.change({
+      ...draft,
+      lines: {
+        ...draft.lines,
+        taxes: [{ key: rowKey(), values: { ...newTaxValues(kind) } }],
+      },
+    });
   const totalsCard = (
     <div id='doc-totals' data-slot='doc-totals'>
       <PropertyGroup title={t('accountingInvoice.groupMoney')}>
-        {purchase ? kit.head('currency') : null}
-        {purchase ? pickers : null}
         {foreignCode && baseTotal ? (
           <FigureRow
-            label={t(
-              imported
-                ? 'accountingInvoice.import.baseAmount'
-                : 'accounting.invoiceFx.baseTotal',
-            )}
-            value={
-              imported
-                ? money(baseTotal)
-                : `${money(baseTotal)} ${COMPANY_CURRENCY}`
-            }
+            label={t('accounting.invoiceFx.baseTotal')}
+            value={`${money(baseTotal)} ${COMPANY_CURRENCY}`}
           />
         ) : null}
         {totals.lines.map((line) => (
@@ -1645,22 +1600,31 @@ export function InvoiceForm({
             label={
               line.text
                 ? line.label
-                : invoiceWord(t, !purchase, `totals.${line.label}`)
+                : invoiceWord(t, true, `totals.${line.label}`)
             }
             value={inCurrency(money(shownValue(line)))}
             tone={line.tone}
           />
         ))}
-        {purchase ? discountBlock : null}
+        {taxRows.length ? null : (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            className='-ml-2.5 justify-self-start pointer-coarse:min-h-11'
+            onClick={addFirstTax}
+          >
+            <Plus aria-hidden />
+            {t('accountingInvoice.taxesEditor.add')}
+          </Button>
+        )}
         <FigureRow
           big
           name='total'
           label={t(
-            imported
-              ? 'accountingInvoice.import.payable'
-              : !purchase && totals.head === 'payable'
-                ? 'sales.screens.invoice.totals.receivable'
-                : `accountingInvoice.doc.totalHead.${totals.head}`,
+            totals.head === 'payable'
+              ? 'sales.screens.invoice.totals.receivable'
+              : `accountingInvoice.doc.totalHead.${totals.head}`,
           )}
           value={inCurrency(money(totals.total))}
         />
@@ -1668,11 +1632,7 @@ export function InvoiceForm({
           <FigureRow
             big
             name='outstanding'
-            label={t(
-              purchase
-                ? 'accountingInvoice.totals.outstanding'
-                : 'sales.screens.invoice.totals.receivable',
-            )}
+            label={t('sales.screens.invoice.totals.receivable')}
             value={inCurrency(money(totals.outstanding))}
           />
         )}
@@ -1684,9 +1644,8 @@ export function InvoiceForm({
             {t('doc.totals.words', { words: inWords })}
           </p>
         ) : null}
-        {purchase ? null : ratePicker}
+        {ratePicker}
       </PropertyGroup>
-      {imported ? <StateTaxGroup draft={draft} /> : null}
     </div>
   );
 
@@ -1757,179 +1716,161 @@ export function InvoiceForm({
     return !rule || kitHolds(rule, row.values, parent);
   };
 
-  // Under the item lines, always open (record-layout.md rule 24: no fold in the body). The template pickers are in "Tiền".
-  const addFirstTax = (): void =>
-    engine.change({
-      ...draft,
-      lines: {
-        ...draft.lines,
-        taxes: [{ key: rowKey(), values: { ...newTaxValues(kind) } }],
-      },
-    });
-  const taxFold =
-    purchase && !taxRows.length ? null : (
-      <DocSection
-        key='taxes'
-        title={t('accountingInvoice.taxesTitle')}
-        count={taxRows.length}
-      >
-        <div className='grid gap-4'>
-          {purchase ? null : (
-            <div
-              data-slot='invoice-sale-taxes'
-              className='grid gap-x-4 gap-y-3 sm:grid-cols-2'
-            >
-              {taxPickers}
-              {discountBlock}
-            </div>
-          )}
-          <DocLines<LineDraft & { readonly id: string }>
-            layout={layoutFor(purchase ? 830 : 720)}
-            mode='edit'
-            rows={taxRows.map((row) => ({ ...row, id: row.key }))}
-            columns={taxColumns}
-            addLabel={t('accountingInvoice.taxesEditor.add')}
-            onAdd={() =>
-              engine.change({
-                ...draft,
-                lines: {
-                  ...draft.lines,
-                  taxes: [
-                    ...taxRows,
-                    {
-                      key: rowKey(),
-                      values: {
-                        ...(typeof taxesSpec(kind).newLine === 'object'
-                          ? taxesSpec(kind).newLine
-                          : {}),
-                      },
+  // Under the item lines, always open (record-layout.md rule 24: no fold in the body), and only once there is a tax row: "Thêm dòng
+  // thuế" stands in "Tiền", the template pickers and the extra discount are rows of "Khác".
+  const taxFold = !taxRows.length ? null : (
+    <DocSection
+      key='taxes'
+      title={t('accountingInvoice.taxesTitle')}
+      count={taxRows.length}
+    >
+      <div className='grid gap-4'>
+        <DocLines<LineDraft & { readonly id: string }>
+          layout={layoutFor(purchase ? 830 : 720)}
+          mode='edit'
+          rows={taxRows.map((row) => ({ ...row, id: row.key }))}
+          columns={taxColumns}
+          addLabel={t('accountingInvoice.taxesEditor.add')}
+          onAdd={() =>
+            engine.change({
+              ...draft,
+              lines: {
+                ...draft.lines,
+                taxes: [
+                  ...taxRows,
+                  {
+                    key: rowKey(),
+                    values: {
+                      ...(typeof taxesSpec(kind).newLine === 'object'
+                        ? taxesSpec(kind).newLine
+                        : {}),
                     },
-                  ],
+                  },
+                ],
+              },
+            })
+          }
+          onRemove={(row) =>
+            engine.change({
+              ...draft,
+              lines: {
+                ...draft.lines,
+                taxes: taxRows.filter((item) => item.key !== row.key),
+              },
+            })
+          }
+          rowLabel={(_row, index) =>
+            t('accountingInvoice.doc.rowOf.taxes', { row: index + 1 })
+          }
+          rowTitle={(row) =>
+            row.values.description ||
+            taxTitle(
+              kit.lineField('taxes', 'accountHead'),
+              row.values.accountHead,
+            )
+          }
+          renderCell={(row, column, index) => {
+            if (column.key === 'netAmount' || column.key === 'taxAmount') {
+              const editable =
+                column.key === 'taxAmount' &&
+                row.values.chargeType === 'actual';
+              if (editable) return kit.cell('taxes', row, 'taxAmount', index);
+              return (
+                // A figure not worked out yet has no cell at all: a card would show its label over nothing.
+                row.values[column.key] ? (
+                  <span className='tabular-nums'>
+                    {money(amountOf(row.values[column.key]))}
+                  </span>
+                ) : null
+              );
+            }
+            return kit.cell('taxes', row, column.key, index, {
+              label: column.header,
+              // An account's name wraps to the lines it needs; it is not cut with "…" (rule 22).
+              ...(column.key === 'accountHead' ? { clamp: 3 as const } : {}),
+            });
+          }}
+          renderDetails={(row, index) =>
+            [
+              ...[
+                'category',
+                'rowId',
+                'costCenter',
+                'description',
+                'includedInPrintRate',
+                'dontRecomputeTax',
+              ]
+                .filter(
+                  (name) => kit.lineField('taxes', name) && taxHolds(row, name),
+                )
+                .map((name) => kit.detail('taxes', row, name, index)),
+              ...['total', 'taxAmountAfterDiscountAmount']
+                .filter((name) => plainDiffShown(name, row.values))
+                .map((name) => kit.info('taxes', row, name)),
+            ].filter((item): item is DocDetail => item !== null)
+          }
+        />
+        {wise.length ? (
+          <DocSection
+            title={t('accountingInvoice.itemWiseTitle')}
+            count={wise.length}
+          >
+            <DocLines<LineDraft & { readonly id: string }>
+              mode='view'
+              rows={wise.map((row) => ({ ...row, id: row.key }))}
+              columns={[
+                {
+                  key: 'itemRow',
+                  header: t('accountingInvoice.doc.columns.itemRow'),
+                  role: 'amount',
+                  // A row number, not a name: 6rem reads the header whole and leaves the figures their room in a 37rem pane (1165px:
+                  // "Tiền thuế" stood cut at 13rem).
+                  width: '6rem',
                 },
-              })
-            }
-            onRemove={(row) =>
-              engine.change({
-                ...draft,
-                lines: {
-                  ...draft.lines,
-                  taxes: taxRows.filter((item) => item.key !== row.key),
+                {
+                  key: 'taxRow',
+                  header: t('accountingInvoice.doc.columns.taxRow'),
+                  role: 'amount',
+                  width: '6rem',
                 },
-              })
-            }
-            rowLabel={(_row, index) =>
-              t('accountingInvoice.doc.rowOf.taxes', { row: index + 1 })
-            }
-            rowTitle={(row) =>
-              row.values.description ||
-              taxTitle(
-                kit.lineField('taxes', 'accountHead'),
-                row.values.accountHead,
-              )
-            }
-            renderCell={(row, column, index) => {
-              if (column.key === 'netAmount' || column.key === 'taxAmount') {
-                const editable =
-                  column.key === 'taxAmount' &&
-                  row.values.chargeType === 'actual';
-                if (editable) return kit.cell('taxes', row, 'taxAmount', index);
-                return (
-                  // A figure not worked out yet has no cell at all: a card would show its label over nothing.
-                  row.values[column.key] ? (
-                    <span className='tabular-nums'>
-                      {money(amountOf(row.values[column.key]))}
-                    </span>
-                  ) : null
-                );
+                {
+                  key: 'rate',
+                  header: t('accountingInvoice.columns.taxRate'),
+                  // `amount` role: a read-only percent cell of the `percent` role stood a few pixels above the figures of its row
+                  // (rule 30); the amount role starts on the same text line as them.
+                  role: 'amount',
+                  width: '6rem',
+                },
+                {
+                  key: 'taxableAmount',
+                  header: t('accountingInvoice.doc.columns.taxable'),
+                  role: 'amount',
+                  // The two figures take what the three small columns leave: the last one stood cut at the table's edge in a
+                  // 47rem pane (the create page), so "Tiền thuế" read as an empty column.
+                  width: 'minmax(7rem,1fr)',
+                },
+                {
+                  key: 'amount',
+                  header: t('accountingInvoice.columns.taxAmount'),
+                  role: 'amount',
+                  width: 'minmax(7rem,1fr)',
+                },
+              ]}
+              renderCell={(row, column) =>
+                ['taxableAmount', 'amount'].includes(column.key) ? (
+                  money(amountOf(row.values[column.key]))
+                ) : column.key === 'rate' ? (
+                  <span className='block tabular-nums'>{`${row.values.rate ?? ''}%`}</span>
+                ) : (
+                  (row.values[column.key] ?? '')
+                )
               }
-              return kit.cell('taxes', row, column.key, index, {
-                label: column.header,
-                // An account's name wraps to the lines it needs; it is not cut with "…" (rule 22).
-                ...(column.key === 'accountHead' ? { clamp: 3 as const } : {}),
-              });
-            }}
-            renderDetails={(row, index) =>
-              [
-                ...[
-                  'category',
-                  'rowId',
-                  'costCenter',
-                  'description',
-                  'includedInPrintRate',
-                  'dontRecomputeTax',
-                ]
-                  .filter(
-                    (name) =>
-                      kit.lineField('taxes', name) && taxHolds(row, name),
-                  )
-                  .map((name) => kit.detail('taxes', row, name, index)),
-                ...['total', 'taxAmountAfterDiscountAmount']
-                  .filter((name) => plainDiffShown(name, row.values))
-                  .map((name) => kit.info('taxes', row, name)),
-              ].filter((item): item is DocDetail => item !== null)
-            }
-          />
-          {wise.length ? (
-            <DocSection
-              title={t('accountingInvoice.itemWiseTitle')}
-              count={wise.length}
-            >
-              <DocLines<LineDraft & { readonly id: string }>
-                mode='view'
-                rows={wise.map((row) => ({ ...row, id: row.key }))}
-                columns={[
-                  {
-                    key: 'itemRow',
-                    header: t('accountingInvoice.doc.columns.itemRow'),
-                    role: 'amount',
-                    // A row number, not a name: 6rem reads the header whole and leaves the figures their room in a 37rem pane (1165px:
-                    // "Tiền thuế" stood cut at 13rem).
-                    width: '6rem',
-                  },
-                  {
-                    key: 'taxRow',
-                    header: t('accountingInvoice.doc.columns.taxRow'),
-                    role: 'amount',
-                    width: '6rem',
-                  },
-                  {
-                    key: 'rate',
-                    header: t('accountingInvoice.columns.taxRate'),
-                    // `amount` role: a read-only percent cell of the `percent` role stood a few pixels above the figures of its row
-                    // (rule 30); the amount role starts on the same text line as them.
-                    role: 'amount',
-                    width: '6rem',
-                  },
-                  {
-                    key: 'taxableAmount',
-                    header: t('accountingInvoice.doc.columns.taxable'),
-                    role: 'amount',
-                    // The two figures take what the three small columns leave: the last one stood cut at the table's edge in a
-                    // 47rem pane (the create page), so "Tiền thuế" read as an empty column.
-                    width: 'minmax(7rem,1fr)',
-                  },
-                  {
-                    key: 'amount',
-                    header: t('accountingInvoice.columns.taxAmount'),
-                    role: 'amount',
-                    width: 'minmax(7rem,1fr)',
-                  },
-                ]}
-                renderCell={(row, column) =>
-                  ['taxableAmount', 'amount'].includes(column.key) ? (
-                    money(amountOf(row.values[column.key]))
-                  ) : column.key === 'rate' ? (
-                    <span className='block tabular-nums'>{`${row.values.rate ?? ''}%`}</span>
-                  ) : (
-                    (row.values[column.key] ?? '')
-                  )
-                }
-              />
-            </DocSection>
-          ) : null}
-        </div>
-      </DocSection>
-    );
+            />
+          </DocSection>
+        ) : null}
+      </div>
+    </DocSection>
+  );
 
   const scheduleColumns: DocLineColumn[] = [
     {
@@ -1961,12 +1902,15 @@ export function InvoiceForm({
   const advanceRows = draft.lines.advances ?? [];
   // The payment schedule and the advances: the "Thanh toán" tab (or, on a create page that has no tabs, under the tax lines).
   // The template, the deadline and the switches are the "Điều khoản" group of the property column.
-  // A new purchase with nothing to show here yet (no template, at most one term, no advances) keeps the form short.
+  // A new invoice with nothing to say here (one term at most: its day is "Hạn thu" / "Hạn trả"; no advances) keeps the form short.
+  // The saved draft has the whole tab.
   const emptyTerms =
-    purchase &&
-    !values.paymentTermsTemplate &&
     scheduleRows.length <= 1 &&
-    !advanceRows.length;
+    !advanceRows.length &&
+    (!purchase || !values.paymentTermsTemplate) &&
+    !Object.keys(problems).some((path) =>
+      path.startsWith('lines.paymentSchedule.'),
+    );
   const termsFold = (
     <div key='terms' data-slot='invoice-payments' className='grid gap-4'>
       <div className='grid gap-4'>
@@ -2176,14 +2120,6 @@ export function InvoiceForm({
       ? ['project']
       : []),
   ];
-  const stacked = '[&>[data-slot=doc-field]]:grid-cols-1!';
-  const advanceSwitches = (
-    <>
-      {kit.headSwitch('allocateAdvancesAutomatically')}
-      {kit.headSwitch('onlyIncludeAllocatedPayments')}
-      {kit.headSwitch('ignoreDefaultPaymentTermsTemplate')}
-    </>
-  );
   // Bán hàng dot 0 and 3: the boxes of the electronic invoice, in the side column (mock "Hoá đơn điện tử"). The kind, the template code and
   // the series are typed on the draft; the number, the tax authority's code and the times only after the invoice is approved.
   const einvoiceNames = [
@@ -2211,116 +2147,19 @@ export function InvoiceForm({
   const termsGroup = (
     <PropertyGroup
       key='terms'
-      title={t(
-        purchase
-          ? 'accountingInvoice.groupTerms'
-          : 'sales.screens.invoice.groups.payment',
-      )}
+      title={t('sales.screens.invoice.groups.payment')}
     >
-      {purchase ? null : (
-        <SalePayNow
-          kit={kit}
-          draft={engine.latest}
-          onChange={engine.change}
-          idPrefix={idPrefix}
-          total={totals.total}
-        />
-      )}
-      {purchase || posOn ? null : kit.head('paymentTermsTemplate')}
-      {purchase || posOn ? null : advanceSwitches}
-    </PropertyGroup>
-  );
-  const printNames = [
-    'letterHead',
-    'selectPrintHeading',
-    'groupSameItems',
-    'tcName',
-  ];
-  const printGroup = (
-    <PropertyGroup
-      key='print'
-      title={t('accountingInvoice.printTitle')}
-      rare
-      defaultOpen={Boolean(values.tcName)}
-      forceOpen={failed([...printNames, 'terms'])}
-    >
-      {kit.head('letterHead')}
-      {kit.head('selectPrintHeading')}
-      {kit.headSwitch('groupSameItems')}
-      <MoreReads
+      <SalePayNow
         kit={kit}
-        refs={refs}
-        shown={readsOf(kit, ['language'], refs, saved)}
+        draft={engine.latest}
+        onChange={engine.change}
+        idPrefix={idPrefix}
+        total={totals.total}
       />
-      {kit.head('tcName')}
-      <div className={stacked}>{kit.head('terms')}</div>
+      {posOn ? null : kit.head('paymentTermsTemplate')}
     </PropertyGroup>
   );
   const otherShown = readsOf(kit, otherReads(kind), refs, saved);
-  const otherGroup = (
-    <PropertyGroup key='other' title={t('accountingInvoice.groupOther')}>
-      {/* A return is made from its invoice and imports are few: on a purchase both stand here, not in the band. */}
-      {purchase ? (
-        <>
-          {advanceSwitches}
-          {kindField}
-          <ImportSwitch
-            kit={kit}
-            draft={engine.latest}
-            onChange={engine.change}
-          />
-        </>
-      ) : null}
-      {purchase ? null : (
-        <>
-          {kindField}
-          {kit.head('poNo')}
-          {kit.head('poDate')}
-          {/* Mock hoa-don-*: a sale has no "Kế toán" group; the rows an accountant may still change stand here. */}
-          {booksOff ? null : (
-            <>
-              {kit.head(kind.accountField)}
-              {kit.head('costCenter')}
-              {kit.head('againstIncomeAccount')}
-              {dimensionList.map((item) =>
-                kit.head(item.fieldname, { label: item.label }),
-              )}
-              {dimensionNames.includes('project') ? kit.head('project') : null}
-              {kit.headSwitch('useCompanyRoundoffCostCenter')}
-              {kit.headSwitch('isOpening')}
-            </>
-          )}
-        </>
-      )}
-      {kit.head(kind.priceListField)}
-      {against ? (
-        <DocField
-          name='returnAgainst'
-          label={t(
-            kit.field('returnAgainst')?.title ??
-              'accountingInvoice.returnAgainst',
-          )}
-        >
-          <AgainstValue kind={kind} id={against} />
-        </DocField>
-      ) : null}
-      {against && form === 'return'
-        ? kit.headSwitch('updateOutstandingForSelf')
-        : null}
-      {/* ERPNext's "Hold Invoice" section (purchase only): the switch, and its date and comment once it is on (`depends_on`). */}
-      {purchase ? kit.headSwitch('onHold') : null}
-      {purchase && values.onHold === 'true' ? (
-        <>
-          {kit.head('releaseDate')}
-          <div className={stacked}>{kit.head('holdComment')}</div>
-        </>
-      ) : null}
-      <MoreReads kit={kit} refs={refs} shown={otherShown} />
-      {chained && !purchase ? null : (
-        <div className={stacked}>{kit.head('remarks')}</div>
-      )}
-    </PropertyGroup>
-  );
   const contactShown = readsOf(kit, contactReads(kind), refs, saved);
   const contactGroup = (
     <PropertyGroup
@@ -2342,6 +2181,122 @@ export function InvoiceForm({
       problems={problems}
       label={label}
     />
+  );
+  const againstRow = against ? (
+    <DocField
+      name='returnAgainst'
+      label={t(
+        kit.field('returnAgainst')?.title ?? 'accountingInvoice.returnAgainst',
+      )}
+    >
+      <AgainstValue kind={kind} id={against} />
+    </DocField>
+  ) : null;
+  const kindRow =
+    kit.field('isReturn') && !kindInHead(values) ? (
+      <OptionalRow
+        name='isReturn'
+        label={t('accountingInvoice.doc.kinds.label')}
+        hint={t('purchasingScreens.invoice.side.pick')}
+        value={
+          form === 'regular'
+            ? ''
+            : (kinds.find((option) => option.value === form)?.label ?? '')
+        }
+        control={
+          <ChoiceField
+            id={`${idPrefix}-kind`}
+            label={t('accountingInvoice.doc.kinds.label')}
+            value={form}
+            options={kinds}
+            onChange={(next) =>
+              pickKind(
+                next as 'regular' | 'return' | 'debitNote' | 'buyingList',
+              )
+            }
+            clearable={false}
+            compact
+            className='w-full min-w-0'
+          />
+        }
+        opened={Boolean(against)}
+      />
+    ) : null;
+  // ---- "Khác" of a sale: what a seller fills now and then, each a row with a dashed box until it has a value, as on the quotation
+  // and the order beside it (owner 2026-12-22: "không ưng và khó dùng quá"). What few invoices ever touch waits in a closed group.
+  const saleRare = [
+    'disableRoundedTotal',
+    kind.priceListField,
+    'allocateAdvancesAutomatically',
+    'onlyIncludeAllocatedPayments',
+    'ignoreDefaultPaymentTermsTemplate',
+    'letterHead',
+    'selectPrintHeading',
+    'groupSameItems',
+    'tcName',
+    'terms',
+    ...(booksOff
+      ? []
+      : ['againstIncomeAccount', 'useCompanyRoundoffCostCenter', 'isOpening']),
+  ];
+  const saleSide = purchase ? null : (
+    <>
+      <PropertyGroup key='other' title={t('accountingInvoice.groupOther')}>
+        {row(
+          'additionalDiscountPercentage',
+          t('accountingInvoice.doc.discount.percent'),
+        )}
+        {row('discountAmount', t('accountingInvoice.doc.discount.amount'))}
+        {discountTyped ? row('applyDiscountOn') : null}
+        {discountTyped ? row('isCashOrNonTradeDiscount') : null}
+        {/* Asked for as soon as discounts are booked on their own account, so never in the closed group. */}
+        {booksOff ? null : row('additionalDiscountAccount')}
+        {row('taxCategory')}
+        {row('taxesAndCharges')}
+        {row('poNo')}
+        {values.poNo || values.poDate ? row('poDate') : null}
+        {chained ? null : row('remarks')}
+        {against ? kindField : null}
+        {againstRow}
+        {against && form === 'return' ? row('updateOutstandingForSelf') : null}
+        {booksOff ? null : (
+          <>
+            {kit.head(kind.accountField)}
+            {kit.head('costCenter')}
+            {dimensionList.map((item) => (
+              <div key={item.fieldname} className='contents'>
+                {kit.head(item.fieldname, { label: item.label })}
+              </div>
+            ))}
+            {dimensionNames.includes('project') ? kit.head('project') : null}
+          </>
+        )}
+        <MoreReads kit={kit} refs={refs} shown={otherShown} />
+      </PropertyGroup>
+      <PropertyGroup
+        key='rare'
+        title={t('sales.screens.invoice.groups.rare')}
+        rare
+        defaultOpen={Boolean(values.tcName) || form === 'debitNote'}
+        forceOpen={failed(saleRare)}
+      >
+        {against ? null : kindRow}
+        {saleRare.map((name) => (
+          <OptionalField
+            key={name}
+            kit={kit}
+            name={name}
+            refs={refs}
+            problems={problems}
+          />
+        ))}
+        <MoreReads
+          kit={kit}
+          refs={refs}
+          shown={readsOf(kit, ['language'], refs, saved)}
+        />
+      </PropertyGroup>
+    </>
   );
   const sideDue =
     sourced || values.isPaid === 'true' ? null : headDate('dueDate', 'dueDate');
@@ -2411,52 +2366,14 @@ export function InvoiceForm({
         {discountTyped ? row('applyDiscountOn') : null}
         {discountTyped ? row('isCashOrNonTradeDiscount') : null}
         {row('disableRoundedTotal')}
-        {kit.field('isReturn') && !kindInHead(values) ? (
-          <OptionalRow
-            name='isReturn'
-            label={t('accountingInvoice.doc.kinds.label')}
-            hint={t('purchasingScreens.invoice.side.pick')}
-            value={
-              form === 'regular'
-                ? ''
-                : (kinds.find((option) => option.value === form)?.label ?? '')
-            }
-            control={
-              <ChoiceField
-                id={`${idPrefix}-kind`}
-                label={t('accountingInvoice.doc.kinds.label')}
-                value={form}
-                options={kinds}
-                onChange={(next) =>
-                  pickKind(
-                    next as 'regular' | 'return' | 'debitNote' | 'buyingList',
-                  )
-                }
-                clearable={false}
-                compact
-                className='w-full min-w-0'
-              />
-            }
-            opened={Boolean(against)}
-          />
-        ) : null}
+        {kindRow}
         <ImportSwitch
           kit={kit}
           draft={engine.latest}
           onChange={engine.change}
         />
         {row(kind.priceListField)}
-        {against ? (
-          <DocField
-            name='returnAgainst'
-            label={t(
-              kit.field('returnAgainst')?.title ??
-                'accountingInvoice.returnAgainst',
-            )}
-          >
-            <AgainstValue kind={kind} id={against} />
-          </DocField>
-        ) : null}
+        {againstRow}
         {against && form === 'return' ? row('updateOutstandingForSelf') : null}
         {row('allocateAdvancesAutomatically')}
         {row('onlyIncludeAllocatedPayments')}
@@ -2573,7 +2490,7 @@ export function InvoiceForm({
       <DocumentFrame
         summary={summary}
         totalsWide
-        afterAside={purchase}
+        afterAside
         strip={
           <>
             {strip}
@@ -2652,8 +2569,7 @@ export function InvoiceForm({
                   version={versionOf(saved?.updatedAt)}
                 />
               ) : null}
-              {printGroup}
-              {otherGroup}
+              {saleSide}
               {contactGroup}
             </>
           )
@@ -2691,7 +2607,7 @@ export function InvoiceForm({
               }}
               onDiscard={save.onDiscard}
               shortcuts={!save.pageSaves}
-              discardOnPhone={purchase}
+              discardOnPhone
               send={save.send}
               primary={
                 lock.locked ? { ...save.primary, disabled: true } : save.primary

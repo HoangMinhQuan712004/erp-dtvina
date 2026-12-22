@@ -250,10 +250,8 @@ function InfoTab({
               label: t('doc.frame.saveDraft'),
               onSelect: () => void page.save(),
               shortcut: 'Ctrl S',
-              // The head holds "Xác nhận" / "Gửi duyệt", the one bold button of a purchase draft.
-              ...(kind.key === 'purchase'
-                ? { variant: 'outline' as const }
-                : {}),
+              // The head holds "Xác nhận" / "Gửi duyệt", the one bold button of a draft.
+              variant: 'outline',
             },
             busy: page.saving,
             edited,

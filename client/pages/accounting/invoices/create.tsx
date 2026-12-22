@@ -147,21 +147,23 @@ function CreateForm({
           settings.roundingMethod,
         )
       : undefined;
-  // A purchase invoice that names no receipt brings the goods in itself, into the company's warehouse (mua-hang-ui.md 3).
-  const buying = useListData<{
+  // The module's own reads: the word of the head button, and the warehouse goods come into or leave from. A purchase invoice that
+  // names no receipt brings the goods in itself (mua-hang-ui.md 3).
+  const formSettings = useListData<{
     data: {
       company: { defaultWarehouse?: string | null };
       submitLabel?: 'submit' | 'confirm';
     };
-  }>('purchasing/formSettings', { active: kind.key === 'purchase' });
+  }>(`${kind.key === 'purchase' ? 'purchasing' : 'sales'}/formSettings`);
   const direct =
     kind.key === 'purchase' &&
     !params.get('receipt') &&
     !params.get('order') &&
     Boolean(description?.fields.some((field) => field.name === 'updateStock'));
-  const warehouse = buying.data?.data.company.defaultWarehouse ?? '';
+  const warehouse = formSettings.data?.data.company.defaultWarehouse ?? '';
+  // Both start on an empty row (below), a sale made from an order or a note as well: its rows then replace the empty one.
   const fresh =
-    description && (!direct || buying.data)
+    description && (!direct || formSettings.data)
       ? withPseudo(
           draftOf(description, undefined, {
             postingDate: today(),
@@ -192,9 +194,9 @@ function CreateForm({
   // Sửa đổi: the form opens on the copy of the cancelled invoice and saves nothing until it is saved (form.js amend_doc).
   const amend = useAmendDraft(kind.type);
   const firstLine = itemsSpec(kind).newLine;
-  // A new purchase opens on one empty row, ready for its item.
+  // A new invoice opens on one empty row, ready for its item, as the quotation, the order and the note do.
   const opened =
-    fresh && direct
+    fresh && (direct || kind.key === 'sales')
       ? {
           ...fresh,
           lines: {
@@ -253,8 +255,18 @@ function CreateForm({
     },
   );
 
-  function edit(next: CatalogDraft, work: { before: CatalogDraft }): void {
-    if (work.before !== next && start)
+  function edit(change: CatalogDraft, work: { before: CatalogDraft }): void {
+    // "Xuất kho luôn" just switched on: the goods leave from the company's warehouse until another is picked.
+    const leaving =
+      kind.key === 'sales' &&
+      change.values.updateStock === 'true' &&
+      draft?.values.updateStock !== 'true' &&
+      !change.values.setWarehouse;
+    const next =
+      leaving && warehouse
+        ? { ...change, values: { ...change.values, setWarehouse: warehouse } }
+        : change;
+    if (work.before !== change && start)
       setBrought((held) => rebase(held ?? start, work.before, next));
     setTyped(next);
     setProblems((held) =>
@@ -382,21 +394,23 @@ function CreateForm({
     submitRef.current = () => submit();
   });
 
-  // With a mouse, a new direct purchase starts in the item of its one row (`sua-mh2d-1.md` A). Not under a finger: the
-  // keyboard would cover the head.
+  // With a mouse, a new direct purchase starts in the item of its one row (`sua-mh2d-1.md` A), a sale at its customer, whose
+  // prices, terms and tax the rows follow. Not under a finger: the keyboard would cover the head.
   const shownDraft = Boolean(description && draft && ready);
   useEffect(() => {
-    if (!shownDraft || !direct) return;
+    if (!shownDraft || !(direct || kind.key === 'sales')) return;
     if (!window.matchMedia?.('(pointer: fine)').matches) return;
     const timer = window.setTimeout(() => {
       rootRef.current
         ?.querySelector<HTMLElement>(
-          '[data-slot="doc-lines"] [role="combobox"]',
+          direct
+            ? '[data-slot="doc-lines"] [role="combobox"]'
+            : '[data-doc-field="customer"] [role="combobox"]',
         )
         ?.focus();
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [shownDraft, direct]);
+  }, [shownDraft, direct, kind.key]);
 
   // No `<form>` (the overlay would count it as unsaved after saving); Ctrl+Enter saves, Enter in a cell moves down.
   function onKeyDown(event: KeyboardEvent): void {
@@ -429,7 +443,7 @@ function CreateForm({
           eyebrow={t(`${kind.copy}.new`)}
           title={title}
           action={
-            kind.key === 'purchase' && buying.data && draft ? (
+            formSettings.data && draft ? (
               <Button
                 type='button'
                 className='pointer-coarse:min-h-11'
@@ -438,7 +452,7 @@ function CreateForm({
               >
                 <Send aria-hidden />
                 {t(
-                  buying.data.data.submitLabel === 'submit'
+                  formSettings.data.data.submitLabel === 'submit'
                     ? 'approval.submit.submit'
                     : 'approval.submit.confirm',
                 )}
@@ -485,10 +499,8 @@ function CreateForm({
                       : t('sales.screens.invoice.bar.saveDraft'),
                   onSelect: () => void submit(),
                   shortcut: 'Ctrl S',
-                  // The head holds the one bold button of a purchase invoice.
-                  ...(kind.key === 'purchase'
-                    ? { variant: 'outline' as const }
-                    : {}),
+                  // The head holds the one bold button.
+                  ...(formSettings.data ? { variant: 'outline' as const } : {}),
                 },
                 busy,
                 edited,

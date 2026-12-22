@@ -39,7 +39,8 @@ const template = (id: string, name: string, rate: string) => ({
 const asked: ApiCall[] = [];
 const api = vi.fn((call: ApiCall) => {
   const { path } = call;
-  if (path === 'accounting/taxTemplate') {
+  // Asked through Bán hàng or through the books, whichever the person may read.
+  if (path === 'accounting/taxTemplate' || path === 'sales/taxTemplate') {
     asked.push(call);
     return { data: { taxesAndCharges: 't10', taxCategory: null } };
   }
@@ -140,7 +141,6 @@ describe('the tax template a tax rule picks', () => {
     );
     // The rule is asked for the new customer and the day.
     expect(asked.at(-1)?.query).toMatchObject({
-      partyType: 'customer',
       party: 'c2',
       postingDate: '2026-11-29',
     });

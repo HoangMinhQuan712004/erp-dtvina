@@ -118,9 +118,15 @@ describe('the invoice kind in the band row', () => {
       <Harness kind='sales' description={salesDescription} initial={initial} />,
     );
     expect(document.querySelector('[data-slot=doc-kind-picker]')).toBeNull();
-    const row = document.querySelector('[data-slot=required-row]')!;
-    const select = row.querySelector<HTMLElement>('#t-kind')!;
-    expect(select).not.toBeNull();
+    // Seldom changed by hand (a return starts from its invoice), so it waits in "Seldom used" (owner 2026-12-22).
+    await userEvent.click(screen.getByRole('button', { name: /Seldom used/u }));
+    const row = document.querySelector('[data-doc-field=isReturn]')!;
+    await userEvent.click(row.querySelector('button')!);
+    const select = await waitFor(() => {
+      const found = row.querySelector<HTMLElement>('#t-kind');
+      expect(found).not.toBeNull();
+      return found!;
+    });
     await userEvent.click(select);
     expect(await screen.findAllByRole('option')).toHaveLength(3);
     await userEvent.click(screen.getByRole('option', { name: /Return/u }));

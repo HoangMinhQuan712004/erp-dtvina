@@ -152,7 +152,7 @@ export const invoice = {
         overdueBody:
           '{{customer}} has {{count}} invoices past due, {{total}} in all.',
       },
-      groups: { payment: 'Payment' },
+      groups: { payment: 'Payment', rare: 'Seldom used' },
       taxModePlain: 'No VAT split',
       plainNote:
         'The company pays value added tax by the direct method, so this is a sales invoice: the price includes tax and there is no VAT line.',
