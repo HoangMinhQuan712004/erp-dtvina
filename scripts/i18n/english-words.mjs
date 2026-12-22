@@ -23,8 +23,7 @@ export function isEnglish(w) {
 
 // Product, format and file names that are English by nature; removed before the words are checked.
 const NAMES = [
-  'Superbase',
-  'Superb ERP',
+  'Quốc Thắng ERP',
   'NocoBase Core',
   'NocoBase Pro',
   'mail.providers',

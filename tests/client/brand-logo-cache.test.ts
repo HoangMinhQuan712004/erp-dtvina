@@ -64,14 +64,14 @@ describe('the loading screen', () => {
     document.body.innerHTML = '';
   });
 
-  it('shows no logo and keeps the Superb mark on a first visit', () => {
+  it('shows no logo and keeps the default mark on a first visit', () => {
     const { screen, image } = mountScreen();
     run();
     expect(image.getAttribute('src')).toBeNull();
     expect(screen.classList.contains('has-logo')).toBe(false);
   });
 
-  it('keeps the Superb mark when the cache names no logo', () => {
+  it('keeps the default mark when the cache names no logo', () => {
     localStorage.setItem(
       BRAND_CACHE_KEY,
       JSON.stringify({ hasLogo: false, logo: '/api/public/brandLogo?v=1' }),
@@ -95,13 +95,13 @@ describe('the loading screen', () => {
     run();
     expect(image.getAttribute('src')).toBe('/main/api/public/brandLogo?v=abc');
     expect(tile.hasAttribute('data-wide')).toBe(true);
-    // Nothing waits for the image: until it loads the screen is the Superb mark.
+    // Nothing waits for the image: until it loads the screen is the default mark.
     expect(screen.classList.contains('has-logo')).toBe(false);
     image.dispatchEvent(new Event('load'));
     expect(screen.classList.contains('has-logo')).toBe(true);
   });
 
-  it('falls back to the Superb mark when the image is broken', () => {
+  it('falls back to the default mark when the image is broken', () => {
     localStorage.setItem(
       BRAND_CACHE_KEY,
       JSON.stringify({ hasLogo: true, logo: '/api/public/brandLogo?v=abc' }),

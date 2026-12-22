@@ -812,10 +812,11 @@ label[data-focus-visible],
   font-size: 0.8125rem;
   font-weight: 600;
 }
-/* The application's mark: the Superb logo image, which carries its own purple tile, so the cell has no fill. */
+/* The application's mark, linking home. The cell is wider than the icon cells because the mark is a wide diamond
+   (46px of the 56px rail); it has no fill. */
 .app-rail-item[data-brand],
 .app-rail-item[data-brand]:hover {
-  width: 2rem;
+  width: 2.875rem;
   height: 2rem;
   background: transparent;
   padding: 0;
@@ -989,7 +990,7 @@ label[data-focus-visible],
   }
   .app-rail-item[data-brand],
   .app-rail-item[data-brand]:hover {
-    width: 2.75rem;
+    width: 2.875rem;
     height: 2.75rem;
   }
   .app-rail-top {

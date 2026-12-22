@@ -39,7 +39,7 @@ export function BrandLoadingMark({
         />
       </g>
       <g
-        transform={`translate(14 14) scale(${36 / BRAND_BOLT_SIZE}) translate(-40 297)`}
+        transform={`translate(32 32) scale(${42 / BRAND_BOLT_SIZE}) translate(-802.5 -465.5)`}
       >
         <path d={BRAND_TILE_PATH} fill={BRAND_BOLT_COLOR} />
         <path d={BRAND_BOLT_PATH} fill='#fff' />

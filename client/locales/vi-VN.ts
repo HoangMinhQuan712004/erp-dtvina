@@ -127,7 +127,7 @@ const viVN: AppResource = {
   ...inboxViVN,
   // Trang đăng nhập (chủ duyệt 12-12, brief: storage/ui-workflow/vong-3/dang-nhap/brief-dung-v3.md).
   loginPage: {
-    brand: 'Superb ERP',
+    brand: 'Quốc Thắng ERP',
     firstTitle: 'Đăng nhập',
     firstDescription: 'Dùng tên đăng nhập hoặc email công ty.',
     returningHello: 'Mừng bạn quay lại',

@@ -187,7 +187,7 @@ export function ModuleRail({
   );
 }
 
-/** The application's mark, linking home: the Superb logo (its own purple tile) at the rail's 32px cell. */
+/** The application's mark, linking home: the diamond 46px wide, or the company's own logo in a 32px tile. */
 export function RailBrand(): ReactElement {
   const { t } = useTranslation();
   return (

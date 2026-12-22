@@ -63,6 +63,11 @@ describe('the QT Mold logo', () => {
     const html = text('index.html');
     expect(html).toContain('id="app-bootstrap-mark"');
     expect(html).not.toContain('M99.876 55.369');
+    // The pages and the loader cut the mark to its own edges; in a square box it drew at 59% of the height asked.
+    expect(html).toContain('viewBox="40 13 1525 905"');
+    expect(text('client/components/brand-bolt-geometry.ts')).toContain(
+      "'40 13 1525 905'",
+    );
     expect(text('client/components/brand-loading-mark.tsx')).not.toContain(
       'BRAND_MARK_PATH',
     );

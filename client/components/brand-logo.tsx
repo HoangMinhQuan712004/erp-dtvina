@@ -9,7 +9,8 @@ import { isWideLogo } from '../lib/brand-color.js';
  * A customer's logo, placed the one way that suits every logo (owner, 2026-12-13; .agents/rules/shell.md, "Customer logo"):
  * always on a neutral tile (`--logo-surface`, white in both schemes, a thin border, some padding), kept in proportion
  * (`object-contain`), never taller than the slot. A wide wordmark replaces the company name beside it; a squarer logo
- * keeps the name. With no logo it is the Superb mark on `--primary`.
+ * keeps the name. With no logo it is the application's own mark,
+ * drawn in a box cut to the diamond's edges (1525x905), not in a square.
  */
 export interface BrandLogoProps {
   /** `rail`: the 32px cell, mark only. `tile`: 48px, mark only (the task pages). `login`: 48px tall with the name. `bar`: 32px tall with the name. */
@@ -45,11 +46,11 @@ export function BrandLogo({
       <span className={cn('flex min-w-0 items-center gap-3', className)}>
         <BrandMark
           className={cn(
-            size === 'login'
-              ? 'size-10'
-              : size === 'tile'
-                ? 'size-12'
-                : 'size-8',
+            size === 'login' || size === 'tile'
+              ? 'h-[46px] w-[78px]'
+              : size === 'bar'
+                ? 'h-8 w-[54px]'
+                : 'h-[27px] w-[46px]',
             'shrink-0',
           )}
         />
@@ -105,10 +106,13 @@ function Name({
   readonly name: string;
   readonly product: string;
 }): ReactElement {
-  if (!product || product === name) return <b className='truncate'>{name}</b>;
+  if (!product) return <b className='truncate'>{name}</b>;
+  // Sign-in page: a long company name takes a second line instead of being cut off.
+  const company = <b className='line-clamp-2 min-w-0 text-balance'>{name}</b>;
+  if (product === name) return company;
   return (
     <span className='grid min-w-0 leading-tight'>
-      <b className='truncate'>{name}</b>
+      {company}
       <small className='truncate text-xs font-normal text-muted-foreground'>
         {product}
       </small>

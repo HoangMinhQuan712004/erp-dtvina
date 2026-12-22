@@ -8,7 +8,7 @@ i18n:
 
 client:
   app:
-    title: Superbase
+    title: Quốc Thắng ERP
     defaultTheme: default
 
 auth:

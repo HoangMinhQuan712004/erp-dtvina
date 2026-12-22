@@ -9,14 +9,14 @@
          build serves files only there and answers every other path with this page; `.json` because the server knows
          no `.webmanifest` type. /assets/ is cached as immutable for a year, so rename the file when it changes. Its
          start_url and scope are "../", the mount path seen from /assets/ (tests/project/web-manifest.test.ts). -->
-    <link rel="manifest" href="/assets/manifest.json" />
+    <link rel="manifest" href="/assets/manifest.json?v=2" />
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
     <!-- UX review 2026-11-21, F27: the standard name; browsers warn that apple-mobile-web-app-capable is deprecated.
          Installation on iOS and Android comes from the manifest. -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0066cc" />
-    <meta name="description" content="Superbase administration console" />
+    <meta name="description" content="Quốc Thắng ERP" />
     <meta data-rh="true" property="og:image" content="/assets/logo-mark.png" />
     <meta data-rh="true" name="twitter:image" content="/assets/logo-mark.png" />
     <style>
@@ -27,8 +27,8 @@
         align-items: center;
         justify-content: center;
         /* Neutral grey, a literal copy of the default theme's --muted (client/theme/themes/default.css), which is the
-           sign-in page's ground (round 3: the main colour at 4 % over white, as client/pages/auth/login-page.css); this renders before the tokens load. The Superb mark keeps its own purple (owner,
-           2026-12-13: "logo cũ của tôi đâu phải như thế"); a customer's logo replaces it once cached. Light in every colour scheme, so it
+           sign-in page's ground (round 3: the main colour at 4 % over white, as client/pages/auth/login-page.css); this renders before the tokens load. The QT Mold mark keeps its own blue;
+           a customer's logo replaces it once cached. Light in every colour scheme, so it
            never flashes against the sign-in page (.agents/rules/shell.md#sign-in-brand-panel). */
         background: color-mix(in srgb, var(--primary, #1d4ed8) 4%, #ffffff);
         /* The orbit and the bar take the company colour once the brand cache has set --primary, the default blue before. */
@@ -55,17 +55,16 @@
         text-rendering: optimizeLegibility;
       }
 
-      /* One progress sign only, the bar: the mark is still, with no orbit around it (owner 12-15). The svg's viewBox
-         crops to the tile, so the mark is 3.5rem with a soft shadow of its own purple. */
+      /* One progress sign only, the bar: the mark is still, with no orbit around it (owner 12-15). The svg's viewBox is
+         cut to the diamond's edges (1525x905), so the width below is the width of the mark. No shadow or ground. */
       .app-bootstrap-loading [data-slot='loading-indicator'] {
-        width: 3.5rem;
-        height: 3.5rem;
-        filter: drop-shadow(0 8px 18px rgba(91, 69, 219, 0.22));
+        width: 6.5rem;
+        height: auto;
+        aspect-ratio: 1525 / 905;
       }
-      /* Round 3 (the approved sketch of the loading screen): the company name and the product name under the mark, from the
-         brand cache; hidden until the cache has a name. Sizes on the app's scale: 16 and 13. */
+      /* The product name under the mark, and above it the company's name from the brand cache once there is one.
+         Sizes on the app's scale: 16 and 13. */
       .app-bootstrap-name {
-        display: none;
         margin: 1.25rem 0 0;
         max-width: 22rem;
         padding: 0 1.5rem;
@@ -73,6 +72,7 @@
       }
       .app-bootstrap-name strong {
         display: block;
+        text-wrap: balance;
         font-size: 15px;
         line-height: 1.35;
         font-weight: 600;
@@ -88,8 +88,8 @@
         letter-spacing: 0.02em;
         color: #64748b;
       }
-      .app-bootstrap-loading.has-name .app-bootstrap-name {
-        display: block;
+      .app-bootstrap-name strong:empty {
+        display: none;
       }
 
       html,
@@ -120,7 +120,7 @@
          screen, when the last answer of GET /api/public/brand named one (localStorage key erp2.brand.v1, field `logo`).
          The tile is the one of client/components/brand-logo.tsx: neutral ground (--logo-surface, white; the token is
          not loaded yet, so the literal is the fallback), a thin border, the image kept in proportion inside a fixed
-         box. It stays hidden until the image has loaded, so nothing waits for it and a broken image leaves the Superb
+         box. It stays hidden until the image has loaded, so nothing waits for it and a broken image leaves the QT Mold
          mark as it was. */
       .app-bootstrap-logo {
         display: none;
@@ -178,7 +178,7 @@
         }
       }
     </style>
-    <title>Superbase</title>
+    <title>Quốc Thắng ERP</title>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
@@ -192,22 +192,19 @@
       <div
         class="app-bootstrap-loading"
         role="progressbar"
-        aria-label="Superbase"
+        aria-label="Quốc Thắng ERP"
       >
         <span class="app-bootstrap-logo" data-slot="bootstrap-logo"
           ><img alt="" decoding="async"
         /></span>
         <svg
           data-slot="loading-indicator"
-          viewBox="14 14 36 36"
+          viewBox="40 13 1525 905"
           fill="none"
           aria-hidden="true"
         >
-          <!-- The QT Mold mark, the same drawing as client/components/brand-bolt-geometry.ts (36 units in a 64 box). -->
-          <g
-            id="app-bootstrap-mark"
-            transform="translate(14 14) scale(.023607) translate(-40 297)"
-          >
+          <!-- The QT Mold mark, the same drawing as client/components/brand-bolt-geometry.ts. -->
+          <g id="app-bootstrap-mark">
             <path d="M802 13L1565 457L800 918L40 457Z" fill="#07518f" />
             <path
               d="M450 286H792V397H539ZM575 452H792V564H662ZM695 617H792V746ZM816 286H1139L959 400V543L816 746Z"
@@ -216,7 +213,8 @@
           </g>
         </svg>
         <p class="app-bootstrap-name" aria-hidden="true">
-          <strong data-slot="bootstrap-company"></strong><span>Superb ERP</span>
+          <strong data-slot="bootstrap-company"></strong
+          ><span>Quốc Thắng ERP</span>
         </p>
         <div class="app-bootstrap-bar" aria-hidden="true"></div>
       </div>
@@ -235,7 +233,6 @@
               screen.querySelector(
                 '[data-slot="bootstrap-company"]',
               ).textContent = cached.companyName;
-              screen.className += ' has-name';
             }
             var logo = cached && cached.hasLogo && cached.logo;
             if (
@@ -251,11 +248,11 @@
               screen.className += ' has-logo';
             };
             image.onerror = function () {
-              /* a broken image: the Superb mark stays */
+              /* a broken image: the QT Mold mark stays */
             };
             image.src = logo;
           } catch (error) {
-            /* no cache or blocked storage: the Superb mark */
+            /* no cache or blocked storage: the QT Mold mark */
           }
         })();
       </script>

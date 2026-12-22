@@ -22,9 +22,8 @@ export interface AuthPageProps {
 }
 
 /**
- * The application's mark: the Superb logo, the same image the rail's home cell shows (`RailBrand` in
- * `client/layouts/components/module-rail.tsx`), so the sign-in page and the application read as one product. The
- * image is the logo's own purple tile, so it takes no background of its own.
+ * The application's mark, the same one the rail's home cell shows (`RailBrand` in
+ * `client/layouts/components/module-rail.tsx`), so the sign-in page and the application read as one product.
  */
 function AppMark(): ReactElement {
   return <BrandLogo size='tile' />;

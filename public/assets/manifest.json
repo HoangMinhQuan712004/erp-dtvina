@@ -1,7 +1,7 @@
 {
-  "name": "ERP",
-  "short_name": "ERP",
-  "description": "ERP",
+  "name": "Quốc Thắng ERP",
+  "short_name": "Quốc Thắng",
+  "description": "Quốc Thắng ERP",
   "start_url": "../",
   "scope": "../",
   "display": "standalone",

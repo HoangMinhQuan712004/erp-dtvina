@@ -31,7 +31,7 @@ describe('bootstrap loading in index.html', () => {
       .replace(/<[^>]*>/gu, '')
       .trim();
 
-    expect(text).toBe('Superb ERP');
+    expect(text).toBe('Quốc Thắng ERP');
   });
 
   it('is perceivable as loading without words in a language', () => {

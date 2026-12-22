@@ -4,7 +4,7 @@
  * The colours are the logo's own, not theme tokens. The file and the export names keep the core repository's names, so
  * that a merge from it stays small.
  */
-export const BRAND_BOLT_VIEW_BOX: string = '40 -297 1525 1525';
+export const BRAND_BOLT_VIEW_BOX: string = '40 13 1525 905';
 export const BRAND_BOLT_SIZE = 1525;
 export const BRAND_BOLT_COLOR = '#07518f';
 export const BRAND_TILE_PATH: string = 'M802 13L1565 457L800 918L40 457Z';

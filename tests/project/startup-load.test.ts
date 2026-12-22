@@ -59,8 +59,8 @@ describe('start-up load', () => {
       e: { f: 'plain' },
     };
     const result = rebrand(source);
-    expect(result.a.b).toBe('Superbase one');
-    expect(result.d).toEqual(['x', 'Superbase']);
+    expect(result.a.b).toBe('Quốc Thắng ERP one');
+    expect(result.d).toEqual(['x', 'Quốc Thắng ERP']);
     expect(result.e).toBe(source.e);
     expect(source.a.b).toBe('NocoBase one');
     const plain = { a: { b: 'plain' } };

@@ -41,13 +41,15 @@ describe('the web manifest', () => {
   it('lives under /assets/, the only path a build serves as files', () => {
     const href = manifestHref();
     expect(href).toMatch(/^\/assets\/[^/]+$/u);
-    expect(existsSync(path.join(appRoot, 'public', href))).toBe(true);
+    expect(existsSync(path.join(appRoot, 'public', href.split('?')[0]))).toBe(
+      true,
+    );
   });
 
   it('points its start, scope and icons at the mount path and files that exist', () => {
     const href = manifestHref();
     const manifest = JSON.parse(
-      readFileSync(path.join(appRoot, 'public', href), 'utf8'),
+      readFileSync(path.join(appRoot, 'public', href.split('?')[0]), 'utf8'),
     ) as {
       start_url: string;
       scope: string;
@@ -81,6 +83,6 @@ describe('the web manifest', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).not.toContain('text/html');
     const manifest = (await response.json()) as { name?: string };
-    expect(manifest.name).toBe('ERP');
+    expect(manifest.name).toBe('Quốc Thắng ERP');
   });
 });
