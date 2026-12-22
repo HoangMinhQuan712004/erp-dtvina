@@ -1,5 +1,5 @@
 import { useDimensionFilters } from './dimension-filters.js';
-import { useFeatureOff } from '#lib/features';
+import { useFeatureOff, useTypeClosed } from '#lib/features';
 import { useFinanceBookFilters } from './finance-book-filters.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -273,6 +273,7 @@ export function AgingFilterBar({
     ),
   });
   const noForeign = useFeatureOff('foreignCurrency');
+  const noTerritory = useTypeClosed('territory');
   const secondary: ReportFilter[] = [
     {
       key: 'parties',
@@ -381,7 +382,7 @@ export function AgingFilterBar({
       group,
       { group: '' },
     ),
-    ...(receivable
+    ...(receivable && !noTerritory
       ? [
           pickFilter(
             'territory',

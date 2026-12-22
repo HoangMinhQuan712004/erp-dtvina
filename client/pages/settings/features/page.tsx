@@ -20,7 +20,7 @@ import { Switch } from '#components/ui/switch';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
-import { useFeatures, type FeatureKey } from '#lib/features';
+import { useFeatures } from '#lib/features';
 import { moduleByKey, type ModuleKey } from '#lib/module-map';
 import { forgetAnswers } from '#lib/remembered-answers';
 
@@ -45,6 +45,7 @@ import {
   type FeatureItem,
   type FeatureView,
   type SaveBody,
+  type FeatureKey,
 } from './model.js';
 import { useDocumentsText } from './documents-text.js';
 

@@ -428,6 +428,19 @@ export async function installCompanyMasters(
     WAREHOUSES,
     now,
   );
+  // The workshop and the finished goods warehouse of Thiết lập sản xuất (ERPNext fills them when it makes the company), where still empty.
+  for (const [field, name] of [
+    ['defaultWipWarehouseId', 'Kho sản xuất dở dang'],
+    ['defaultFgWarehouseId', 'Kho thành phẩm'],
+  ] as const) {
+    const id = (await existingNames(query, 'warehouses')).get(name);
+    if (id)
+      await query
+        .updateTable('manufacturingSettings')
+        .set({ [field]: id })
+        .where(field, 'is', null)
+        .execute();
+  }
 
   const lists = await existingNames(query, 'priceLists');
   count.priceLists = 0;

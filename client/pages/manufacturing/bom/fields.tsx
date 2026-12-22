@@ -269,6 +269,7 @@ export function BomFields({
     settings !== undefined &&
     settings.enableOperationsAndJobCards !== true &&
     !withOperations;
+  const shortEntry = useFeatureOff('fullEntry');
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
   const operations = useMemo(() => draft.lines.operations ?? [], [draft.lines]);
   const figure = (value: number | string): string =>
@@ -667,14 +668,17 @@ export function BomFields({
           </DocField>
         </div>
         <div className='mt-3 grid gap-2'>
-          {switchRow(
-            'withOperations',
-            text('withOperations'),
-            operationsOff
-              ? text('operationsOffNote')
-              : text('withOperationsHint'),
-            operationsOff,
-          )}
+          {/* A project that asks for the least shows no switch nobody can turn on. */}
+          {operationsOff && shortEntry
+            ? null
+            : switchRow(
+                'withOperations',
+                text('withOperations'),
+                operationsOff
+                  ? text('operationsOffNote')
+                  : text('withOperationsHint'),
+                operationsOff,
+              )}
           {withOperations && byName.get('routingId') ? (
             <DocField
               name='routingId'
@@ -941,6 +945,7 @@ export function BomFields({
       // to the page's properties slot, which narrow stands under the body and before "Người" (mock bom-mo-kt-390), not above the tabs.
       after={part === 'operations' ? null : totals}
       totalsWide
+      afterAside
       placement='page'
       bar={
         bar ? (

@@ -13,8 +13,11 @@ import { useAccountingForm } from '../accounting/use-form.js';
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SETTING_GROUPS, type SettingGroupKey } from './groups.js';
 import { useGeneralRows } from './rows.js';
-import { useHiddenSettings } from '#lib/features';
-import { useCompanyItem } from '#lib/features';
+import {
+  useCompanyItem,
+  useFeatureOff,
+  useHiddenSettings,
+} from '#lib/features';
 
 /**
  * One of System Settings, Selling Settings, Buying Settings and Stock Settings (docs/design/catalogs.md, "Cài đặt"): the rows of its group
@@ -40,7 +43,9 @@ export function GeneralSettingsPage({
     action: 'read',
   }).can;
   const readsCompany = key === 'buying' ? readsBuying : readsAccounting;
-  const terms = group.companyRow;
+  // Terms on paper are left out where the forms ask for the least.
+  const noTerms = useFeatureOff('fullEntry');
+  const terms = noTerms ? undefined : group.companyRow;
   const form = useAccountingForm(`settings/${key}`, (draft) => draft, {
     tab: t(`generalSettings.${key}.tab`),
     ...(terms

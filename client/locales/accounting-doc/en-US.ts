@@ -15,6 +15,7 @@ export const messages = {
     remove: 'Alt Delete removes the row',
     save: 'Ctrl S saves',
   },
+  vat: 'VAT',
   screenGroups: {
     maintenance: 'Maintenance',
     money: 'Money',

@@ -2071,6 +2071,7 @@ const viVN: AppResource = {
     },
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
+      fixedAssets: 'Tài sản',
       stock: 'Kho',
       sales: 'Bán hàng',
       general: 'Chung',

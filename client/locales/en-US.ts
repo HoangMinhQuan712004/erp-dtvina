@@ -2139,6 +2139,7 @@ const enUS = {
     },
     // One key per subsystem a document type names (DocumentTypeDefinition.subsystem); each subsystem adds its own.
     subsystems: {
+      fixedAssets: 'Assets',
       stock: 'Stock',
       sales: 'Sales',
       general: 'General',

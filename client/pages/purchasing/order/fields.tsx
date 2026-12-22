@@ -1138,7 +1138,7 @@ export function OrderFields({
   const terms = values.paymentTermsTemplate;
   const paid = numberOf(values.advancePaid);
   const payment =
-    live || terms || paid > 0 ? (
+    (live && byName.has('paymentTermsTemplate')) || terms || paid > 0 ? (
       <PropertyGroup title={t('purchasingScreens.order.groups.payment')}>
         {!live && paid > 0 ? (
           <FigureRow

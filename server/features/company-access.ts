@@ -14,6 +14,12 @@ export const booksOff = async (app: Application): Promise<boolean> =>
     'accounting',
   );
 
+/** The project took the fuller entry out of its forms (`fullEntry`, `.agents/rules/features.md`). */
+export const shortEntry = async (app: Application): Promise<boolean> =>
+  (await app.container.resolve(featuresServiceToken).closed()).has(
+    'fullEntry',
+  );
+
 export async function companySettingsItem(app: Application): Promise<string> {
   return (await booksOff(app)) ? SYSTEM_SETTINGS.id : ACCOUNTING_SETTINGS.id;
 }

@@ -381,11 +381,11 @@ export function createBody(
   const values: Record<string, string | number | boolean> = {};
   const fields = formFields(description);
   for (const [name, value] of Object.entries(draft.values)) {
-    const sent = written(
-      fields.find((field) => field.name === name),
-      value,
-    );
-    if (name !== 'code' && sent !== null) values[name] = sent;
+    const field = fields.find((one) => one.name === name);
+    // A figure worked out for a box this project does not have is not sent: the server refuses a field it does not describe.
+    if (!field || name === 'code') continue;
+    const sent = written(field, value);
+    if (sent !== null) values[name] = sent;
   }
   const code = draft.values.code?.trim();
   return {
@@ -411,12 +411,15 @@ export function changesOf(
   | undefined {
   const values: Record<string, string | number | boolean | null> = {};
   const fields = formFields(description);
-  for (const [name, value] of Object.entries(draft.values))
-    if (name !== 'code' && value.trim() !== (base.values[name] ?? '').trim())
-      values[name] = written(
-        fields.find((field) => field.name === name),
-        value,
-      );
+  for (const [name, value] of Object.entries(draft.values)) {
+    const field = fields.find((one) => one.name === name);
+    if (
+      field &&
+      name !== 'code' &&
+      value.trim() !== (base.values[name] ?? '').trim()
+    )
+      values[name] = written(field, value);
+  }
   const next = linesOf(description, draft);
   const before = linesOf(description, base);
   const changed = Object.fromEntries(

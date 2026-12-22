@@ -349,7 +349,8 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
           name: 'itemCode',
           options: { required: true, after: (value) => onItem(value) },
         },
-        ...(hasItem || values.assetName
+        // A card without an item box names the machine itself.
+        ...(hasItem || values.assetName || !cells.field('itemCode')
           ? [{ name: 'assetName', options: { required: true } }]
           : []),
         { name: 'location', options: { required: true } },

@@ -472,6 +472,7 @@ function InvoiceRecord({
 }): ReactElement {
   const booksOff = useFeatureOff('accounting');
   const noReturns = useFeatureOff('purchaseReturns');
+  const shortEntry = useFeatureOff('fullEntry');
   const mayReturn = useDocumentCan('purchaseInvoice', 'create').can;
   const landedItems = useLandedMenuItems(
     'purchaseInvoice',
@@ -953,6 +954,7 @@ function InvoiceRecord({
           if (
             kind.key === 'purchase' &&
             canHold &&
+            !shortEntry &&
             record.isReturn !== true &&
             (record.onHold === true || Number(record.outstandingAmount) > 0)
           )
