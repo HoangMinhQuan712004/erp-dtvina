@@ -15,7 +15,7 @@ const core = {
     modules: {
       manufacturing: {
         title: 'Sản xuất',
-        description: 'Công đoạn, trạm sản xuất và thiết lập của xưởng.',
+        description: 'Lệnh sản xuất, công đoạn, nguyên liệu và thành phẩm.',
       },
     },
     groups: {
@@ -134,45 +134,79 @@ const core = {
       ACCOUNTING_MFG_WO_HAS_ENTRIES:
         'Lệnh đã xuất nguyên liệu hoặc nhập thành phẩm nên chưa huỷ được. Hãy huỷ các phiếu đó trước.',
       ACCOUNTING_MFG_WO_PICK_NOTHING: 'Chưa chọn dòng nào.',
-      ACCOUNTING_MFG_PAPER_WO_MISSING: 'Không tìm thấy lệnh sản xuất của phiếu này.',
-      ACCOUNTING_MFG_PAPER_WO_STATE: 'Chỉ xuất hoặc tiêu hao nguyên liệu cho lệnh đang ở trạng thái Chưa bắt đầu hoặc Đang làm.',
-      ACCOUNTING_MFG_PAPER_RETURN_STATE: 'Chỉ trả nguyên liệu khi lệnh đã Hoàn thành hoặc Đã đóng.',
+      ACCOUNTING_MFG_PAPER_WO_MISSING:
+        'Không tìm thấy lệnh sản xuất của phiếu này.',
+      ACCOUNTING_MFG_PAPER_WO_STATE:
+        'Chỉ xuất hoặc tiêu hao nguyên liệu cho lệnh đang ở trạng thái Chưa bắt đầu hoặc Đang làm.',
+      ACCOUNTING_MFG_PAPER_RETURN_STATE:
+        'Chỉ trả nguyên liệu khi lệnh đã Hoàn thành hoặc Đã đóng.',
       ACCOUNTING_MFG_PAPER_NO_ROWS: 'Phiếu chưa có dòng nào.',
       ACCOUNTING_MFG_PAPER_QTY: 'Số lượng của mỗi dòng phải lớn hơn 0.',
-      ACCOUNTING_MFG_PAPER_ITEM: 'Mặt hàng của dòng này không nằm trong nguyên liệu của lệnh.',
+      ACCOUNTING_MFG_PAPER_ITEM:
+        'Mặt hàng của dòng này không nằm trong nguyên liệu của lệnh.',
       ACCOUNTING_MFG_PAPER_WAREHOUSE: 'Mỗi dòng cần có kho.',
-      ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS: 'Không xuất hoặc dùng được {{qty}} {{item}}: lệnh chỉ còn cho tối đa {{pending}} (số cần của lệnh cộng phần trăm được xuất thêm, trừ phần đã xuất). Muốn xuất nhiều hơn, chỉnh "% được xuất thêm so với số cần của lệnh" trong Thiết lập sản xuất.',
-      ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS: 'Số xuất thêm vượt tỷ lệ nguyên liệu thêm cho phép trong Thiết lập sản xuất.',
-      ACCOUNTING_MFG_PAPER_RETURN_EXCESS: 'Số trả vượt số nguyên liệu còn lại ở kho xưởng.',
-      ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS: 'Số thành phẩm nhập vượt số lượng của lệnh (kể cả mức vượt cho phép).',
-      ACCOUNTING_MFG_PAPER_ENTRY_DUPLICATE: 'Các phiếu nhập đã có đã đủ số lượng của lệnh này.',
-      ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE: 'Có công đoạn của lệnh chưa làm đủ số lượng này.',
+      ACCOUNTING_MFG_PAPER_TRANSFER_EXCESS:
+        'Không xuất hoặc dùng được {{qty}} {{item}}: lệnh chỉ còn cho tối đa {{pending}} (số cần của lệnh cộng phần trăm được xuất thêm, trừ phần đã xuất). Muốn xuất nhiều hơn, chỉnh "% được xuất thêm so với số cần của lệnh" trong Thiết lập sản xuất.',
+      ACCOUNTING_MFG_PAPER_ADDITIONAL_EXCESS:
+        'Số xuất thêm vượt tỷ lệ nguyên liệu thêm cho phép trong Thiết lập sản xuất.',
+      ACCOUNTING_MFG_PAPER_RETURN_EXCESS:
+        'Số trả vượt số nguyên liệu còn lại ở kho xưởng.',
+      ACCOUNTING_MFG_PAPER_PRODUCED_EXCESS:
+        'Số thành phẩm nhập vượt số lượng của lệnh (kể cả mức vượt cho phép).',
+      ACCOUNTING_MFG_PAPER_ENTRY_DUPLICATE:
+        'Các phiếu nhập đã có đã đủ số lượng của lệnh này.',
+      ACCOUNTING_MFG_PAPER_OPERATIONS_NOT_DONE:
+        'Có công đoạn của lệnh chưa làm đủ số lượng này.',
       ACCOUNTING_MFG_PAPER_LOSS: 'Hao hụt phải nhỏ hơn số lượng đã làm.',
-      ACCOUNTING_MFG_ENTRY_OPERATING_ACCOUNT: 'Chi phí công đoạn của phiếu này chưa có tài khoản để ghi sổ. Chọn "Tài khoản chi phí chế biến mặc định" trong Thiết lập sản xuất (hoặc tài khoản của trạm), rồi xác nhận lại.',
-      ACCOUNTING_MFG_PAPER_CONSUMPTION_OFF: 'Chỉ lập phiếu tiêu hao khi thiết lập "Tiêu hao nguyên liệu" đang bật.',
-      ACCOUNTING_MFG_JOB_CARD_WO_MISSING: 'Không tìm thấy phiếu công đoạn hoặc lệnh của phiếu.',
-      ACCOUNTING_MFG_JOB_CARD_OPERATION: 'Dòng công đoạn của lệnh mà phiếu này làm không còn tồn tại.',
-      ACCOUNTING_MFG_JOB_CARD_WO_CLOSED: 'Lệnh đã đóng hoặc đã dừng nên không sửa được phiếu công đoạn.',
+      ACCOUNTING_MFG_ENTRY_OPERATING_ACCOUNT:
+        'Chi phí công đoạn của phiếu này chưa có tài khoản để ghi sổ. Chọn "Tài khoản chi phí chế biến mặc định" trong Thiết lập sản xuất (hoặc tài khoản của trạm), rồi xác nhận lại.',
+      ACCOUNTING_MFG_PAPER_CONSUMPTION_OFF:
+        'Chỉ lập phiếu tiêu hao khi thiết lập "Tiêu hao nguyên liệu" đang bật.',
+      ACCOUNTING_MFG_JOB_CARD_WO_MISSING:
+        'Không tìm thấy phiếu công đoạn hoặc lệnh của phiếu.',
+      ACCOUNTING_MFG_JOB_CARD_OPERATION:
+        'Dòng công đoạn của lệnh mà phiếu này làm không còn tồn tại.',
+      ACCOUNTING_MFG_JOB_CARD_WO_CLOSED:
+        'Lệnh đã đóng hoặc đã dừng nên không sửa được phiếu công đoạn.',
       ACCOUNTING_MFG_JOB_CARD_TIME: 'Giờ bắt đầu phải trước giờ kết thúc.',
-      ACCOUNTING_MFG_JOB_CARD_OVERLAP: 'Một người làm hai việc trong cùng một khoảng giờ trên phiếu này.',
-      ACCOUNTING_MFG_JOB_CARD_PENDING: 'Số còn dở vượt số còn lại sau phần đã làm.',
-      ACCOUNTING_MFG_JOB_CARD_QTY: 'Tổng số lượng các phiếu của công đoạn này vượt số lượng của lệnh. Giảm số lượng, hoặc đặt mức vượt cho phép trong Thiết lập sản xuất.',
-      ACCOUNTING_MFG_JOB_CARD_NO_TIME_LOGS: 'Phiếu cần ít nhất một dòng nhật ký thời gian.',
-      ACCOUNTING_MFG_JOB_CARD_PAUSED: 'Phiếu đang tạm dừng: hãy tiếp tục và làm xong trước khi duyệt.',
-      ACCOUNTING_MFG_JOB_CARD_NOT_ADDING_UP: 'Số đã làm, hao hụt và số còn dở phải cộng lại bằng số lượng cần làm.',
-      ACCOUNTING_MFG_JOB_CARD_PREVIOUS_NOT_DONE: 'Công đoạn sau chờ công đoạn trước: hãy hoàn thành công đoạn trước đã.',
-      ACCOUNTING_MFG_JOB_CARD_MORE_THAN_PREVIOUS: 'Số đã làm của công đoạn này không được hơn số của công đoạn trước nó.',
-      ACCOUNTING_MFG_JOB_CARD_LATER_OPERATIONS: 'Công đoạn sau đã làm hoặc hao hụt nhiều hơn số này. Huỷ phiếu của công đoạn sau trước.',
-      ACCOUNTING_MFG_JOB_CARD_OVERPRODUCTION: 'Số đã làm không được hơn số lượng cần sản xuất của lệnh.',
-      ACCOUNTING_MFG_JOB_CARD_HAS_ENTRIES: 'Phiếu này đã được dùng để tính giá thành thành phẩm đã nhập. Huỷ các phiếu nhập thành phẩm của lệnh trước.',
-      ACCOUNTING_MFG_COSTING_PERIOD: 'Kỳ giá thành cần ngày đầu và ngày cuối, ngày cuối không trước ngày đầu.',
-      ACCOUNTING_MFG_COSTING_ENDING: 'Tỷ lệ hoàn thành của dở dang cuối kỳ phải từ 0 đến 100.',
-      ACCOUNTING_MFG_COSTING_OVERLAP: 'Đã có phiếu giá thành được duyệt cho một ngày trong kỳ này; chi phí sẽ bị tính hai lần.',
-      ACCOUNTING_MFG_COSTING_NO_LINES: 'Trong kỳ này chưa có lệnh nào phát sinh chi phí hoặc nhập thành phẩm.',
-      ACCOUNTING_MFG_COSTING_NO_BASIS: 'Có chi phí cần phân bổ nhưng không có giờ của phiếu công đoạn hay thành phẩm để chia.',
-      ACCOUNTING_MFG_COSTING_ACCOUNT: 'Hệ thống tài khoản thiếu tài khoản 154, 632, (TT99) 621 hoặc (TT133, kiểm kê định kỳ) 631.',
-      ACCOUNTING_MFG_COSTING_NOT_DRAFT: 'Chỉ chạy lại giá thành của phiếu còn nháp.',
-      ACCOUNTING_MFG_COSTING_PERIOD_COSTED: 'Phiếu của kỳ đã có giá thành duyệt: huỷ giá thành trước rồi mới huỷ phiếu.',
+      ACCOUNTING_MFG_JOB_CARD_OVERLAP:
+        'Một người làm hai việc trong cùng một khoảng giờ trên phiếu này.',
+      ACCOUNTING_MFG_JOB_CARD_PENDING:
+        'Số còn dở vượt số còn lại sau phần đã làm.',
+      ACCOUNTING_MFG_JOB_CARD_QTY:
+        'Tổng số lượng các phiếu của công đoạn này vượt số lượng của lệnh. Giảm số lượng, hoặc đặt mức vượt cho phép trong Thiết lập sản xuất.',
+      ACCOUNTING_MFG_JOB_CARD_NO_TIME_LOGS:
+        'Phiếu cần ít nhất một dòng nhật ký thời gian.',
+      ACCOUNTING_MFG_JOB_CARD_PAUSED:
+        'Phiếu đang tạm dừng: hãy tiếp tục và làm xong trước khi duyệt.',
+      ACCOUNTING_MFG_JOB_CARD_NOT_ADDING_UP:
+        'Số đã làm, hao hụt và số còn dở phải cộng lại bằng số lượng cần làm.',
+      ACCOUNTING_MFG_JOB_CARD_PREVIOUS_NOT_DONE:
+        'Công đoạn sau chờ công đoạn trước: hãy hoàn thành công đoạn trước đã.',
+      ACCOUNTING_MFG_JOB_CARD_MORE_THAN_PREVIOUS:
+        'Số đã làm của công đoạn này không được hơn số của công đoạn trước nó.',
+      ACCOUNTING_MFG_JOB_CARD_LATER_OPERATIONS:
+        'Công đoạn sau đã làm hoặc hao hụt nhiều hơn số này. Huỷ phiếu của công đoạn sau trước.',
+      ACCOUNTING_MFG_JOB_CARD_OVERPRODUCTION:
+        'Số đã làm không được hơn số lượng cần sản xuất của lệnh.',
+      ACCOUNTING_MFG_JOB_CARD_HAS_ENTRIES:
+        'Phiếu này đã được dùng để tính giá thành thành phẩm đã nhập. Huỷ các phiếu nhập thành phẩm của lệnh trước.',
+      ACCOUNTING_MFG_COSTING_PERIOD:
+        'Kỳ giá thành cần ngày đầu và ngày cuối, ngày cuối không trước ngày đầu.',
+      ACCOUNTING_MFG_COSTING_ENDING:
+        'Tỷ lệ hoàn thành của dở dang cuối kỳ phải từ 0 đến 100.',
+      ACCOUNTING_MFG_COSTING_OVERLAP:
+        'Đã có phiếu giá thành được duyệt cho một ngày trong kỳ này; chi phí sẽ bị tính hai lần.',
+      ACCOUNTING_MFG_COSTING_NO_LINES:
+        'Trong kỳ này chưa có lệnh nào phát sinh chi phí hoặc nhập thành phẩm.',
+      ACCOUNTING_MFG_COSTING_NO_BASIS:
+        'Có chi phí cần phân bổ nhưng không có giờ của phiếu công đoạn hay thành phẩm để chia.',
+      ACCOUNTING_MFG_COSTING_ACCOUNT:
+        'Hệ thống tài khoản thiếu tài khoản 154, 632, (TT99) 621 hoặc (TT133, kiểm kê định kỳ) 631.',
+      ACCOUNTING_MFG_COSTING_NOT_DRAFT:
+        'Chỉ chạy lại giá thành của phiếu còn nháp.',
+      ACCOUNTING_MFG_COSTING_PERIOD_COSTED:
+        'Phiếu của kỳ đã có giá thành duyệt: huỷ giá thành trước rồi mới huỷ phiếu.',
     },
   },
   generalSettings: {

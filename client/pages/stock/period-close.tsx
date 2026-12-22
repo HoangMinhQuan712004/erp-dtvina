@@ -44,6 +44,7 @@ import {
 import { blockerText } from './period-blockers.js';
 import { PeriodCloseDialog } from './period-close-dialog.js';
 import { PeriodClosingCard } from './period-closing-card.js';
+import { DRAFT_ENTRIES_PATH } from './voucher-config.js';
 
 /**
  * Cuối kỳ kho (docs/design/kho-ui.md, mục 7; mock thiet-lap.html ?s=ky, chot, chay): one card for the work of the month end and the
@@ -650,7 +651,7 @@ export function PeriodClosePage(): ReactElement {
                         })}{' '}
                         <Link
                           className='font-medium text-primary hover:underline'
-                          to='/stock/entries?status=draft'
+                          to={DRAFT_ENTRIES_PATH}
                         >
                           {t('stockUi.period.viewDrafts', {
                             count: draftCount,

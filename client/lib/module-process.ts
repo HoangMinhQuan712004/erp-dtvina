@@ -1,5 +1,5 @@
 import type { AppClientRouteIcon } from '@nocobase/app-client/plugins';
-import { Banknote, GitCompare } from 'lucide-react';
+import { Banknote, GitCompare, PackageMinus, PackagePlus } from 'lucide-react';
 
 import type { Tone } from '#components/tone';
 
@@ -19,7 +19,7 @@ import type { ModuleKey } from './module-map.js';
  * - an item takes its defaults from its group (`server/accounting/items.ts`, `ITEM_DEFAULT_FIELDS`), carries its unit
  *   and its default warehouse (`server/catalogs/types.ts`, `defaultWarehouse`), fills an invoice line
  *   (`server/accounting/invoice-rules.ts`, `row.uom = item.uom`) and is what an asset card is made of
- *   (`server/accounting/asset-rules.ts`, `readAssetItem`). There is no stock ledger yet, so no receipt or issue step;
+ *   (`server/accounting/asset-rules.ts`, `readAssetItem`);
  * - the VAT return and the statement by tax rate are both read from the approved invoices
  *   (`server/accounting/reports/vat-return.ts`), so neither points at the other;
  * - closing the books to a date is its own setting: it stands alone, with no arrow.
@@ -152,22 +152,48 @@ export const MODULE_PROCESSES: Partial<
     },
   ],
   purchasing: [
-    // One flow, so each page is drawn once (approved mock storage/ui-workflow/mua-hang/mau/trang-chu-*). The payment
-    // request stays in the menu; the flow of the mock ends at the payment and the payables.
+    // The approved mock's flow (storage/ui-workflow/mua-hang/mau/trang-chu-*) with the request it starts from in front: with the
+    // quotations closed the flow below is not drawn, and the request had no place at all (owner 2026-12-22). The payment request
+    // stays in the menu.
     {
-      title: lane('orderToPayment'),
+      title: lane('requestToPayment'),
+      titleWithout: { node: 'request', title: lane('orderToPayment') },
       nodes: {
-        order: at(0, 0, 'purchaseOrders'),
-        receive: at(1, 0, 'purchaseReceipts'),
-        invoice: at(2, 0, 'purchaseInvoices'),
-        pay: at(3, 0, 'purchasingPayments'),
-        payables: at(3, 1, 'purchasingPayables'),
+        request: at(0, 0, 'materialRequests'),
+        order: at(1, 0, 'purchaseOrders'),
+        receive: at(2, 0, 'purchaseReceipts'),
+        invoice: at(3, 0, 'purchaseInvoices'),
+        pay: at(4, 0, 'purchasingPayments'),
+        payables: at(4, 1, 'purchasingPayables'),
       },
       edges: [
+        ['request', 'order'],
         ['order', 'receive'],
         ['receive', 'invoice'],
         ['invoice', 'pay'],
         ['invoice', 'payables'],
+      ],
+    },
+    // Goods sent back, the same four steps as Bán hàng's customer returns.
+    {
+      title: lane('purchaseReturn'),
+      nodes: {
+        bought: at(0, 0, ['purchaseReceipts', 'purchaseInvoices']),
+        returned: at(1, 0, 'purchasingReturns'),
+        credit: {
+          ...at(2, 0, 'purchaseInvoices', step('returnInvoice')),
+          search: { purchaseInvoices: RETURN_INVOICES },
+        },
+        settle: {
+          ...at(3, 0, 'purchasingReturns', step('refundFromSupplier')),
+          icon: Banknote,
+          search: { purchasingReturns: '?tab=owed' },
+        },
+      },
+      edges: [
+        ['bought', 'returned'],
+        ['returned', 'credit'],
+        ['credit', 'settle'],
       ],
     },
     // Each step closes with its own switch (features/manifest.ts). So sánh báo giá is a page of one request, so its step
@@ -191,21 +217,37 @@ export const MODULE_PROCESSES: Partial<
     },
   ],
   stock: [
-    // Receipts, issues and stock (docs/design/kho-ui.md, mục 5; mock trang-chu): the vouchers write the stock book, the book gives the
-    // balance and the month close (a step done by period, dashed) re-prices the issues.
+    // Receipts, issues and stock (docs/design/kho-ui.md, mục 5; mock trang-chu). The mock's one step "Phiếu kho" stands as the three
+    // things people come to do (owner 2026-12-22); each opens the list on its own tab. A count starts from the balance the book gives
+    // and writes the difference back; the month close (done by period, dashed) re-prices the issues.
     {
       title: lane('stockFlow'),
       nodes: {
-        entry: at(0, 0, 'stockEntries'),
-        count: at(0, 1, 'stockCounts'),
-        ledger: at(1, 0, 'stockLedger'),
-        balance: at(2, 0, 'stockBalance'),
-        period: at(3, 0, 'stockPeriods', undefined, true),
+        receipt: {
+          ...at(0, 0, 'stockEntries', step('stockIn')),
+          icon: PackagePlus,
+          search: { stockEntries: '?tab=receipt' },
+        },
+        issue: {
+          ...at(0, 1, 'stockEntries', step('stockOut')),
+          icon: PackageMinus,
+          search: { stockEntries: '?tab=issue' },
+        },
+        transfer: {
+          ...at(0, 2, 'stockEntries', step('stockMove')),
+          search: { stockEntries: '?tab=transfer' },
+        },
+        ledger: at(1, 1, 'stockLedger'),
+        balance: at(2, 1, 'stockBalance'),
+        count: at(3, 1, 'stockCounts'),
+        period: at(3, 2, 'stockPeriods', undefined, true),
       },
       edges: [
-        ['entry', 'ledger'],
-        ['count', 'ledger'],
+        ['receipt', 'ledger'],
+        ['issue', 'ledger'],
+        ['transfer', 'ledger'],
         ['ledger', 'balance'],
+        ['balance', 'count'],
         ['balance', 'period'],
       ],
     },
@@ -215,14 +257,61 @@ export const MODULE_PROCESSES: Partial<
         group: at(0, 0, 'stockItemGroups'),
         uom: at(0, 1, 'stockUoms'),
         item: at(1, 0, 'stockItems'),
-        warehouse: at(1, 1, 'stockWarehouses'),
-        entry: at(2, 0, 'stockEntries'),
+        batch: at(2, 0, 'stockBatches'),
+        warehouse: at(2, 1, 'stockWarehouses'),
+        entry: at(3, 0, 'stockEntries'),
       },
       edges: [
         ['group', 'item'],
         ['uom', 'item'],
-        ['item', 'entry'],
+        ['item', 'batch'],
+        ['batch', 'entry'],
         ['warehouse', 'entry'],
+      ],
+    },
+  ],
+  // An order is made from the sales order or from a BOM; its approval makes the job cards, "Tạo ▾" on it makes the issue, the
+  // consumption and the receipt of finished goods, which takes what was issued to the workshop and what the cards completed, and
+  // enters the stock. The costing is done by period.
+  manufacturing: [
+    {
+      title: lane('orderToGoods'),
+      nodes: {
+        salesOrder: at(0, 0, 'salesOrders'),
+        bom: at(0, 2, 'manufacturingBoms'),
+        order: at(1, 1, 'manufacturingWorkOrders'),
+        transfer: at(2, 0, 'manufacturingTransfers'),
+        jobCard: at(2, 1, 'manufacturingJobCards'),
+        consumption: at(2, 2, 'manufacturingConsumptions'),
+        entry: at(3, 1, 'manufacturingEntries'),
+        balance: at(4, 1, 'stockBalance'),
+        costing: at(4, 2, 'manufacturingCostings', undefined, true),
+      },
+      edges: [
+        ['salesOrder', 'order'],
+        ['bom', 'order'],
+        ['order', 'transfer'],
+        ['order', 'jobCard'],
+        ['order', 'consumption'],
+        ['transfer', 'entry'],
+        ['jobCard', 'entry'],
+        ['consumption', 'entry'],
+        ['entry', 'balance'],
+        ['entry', 'costing'],
+      ],
+    },
+    {
+      title: lane('workshopSetup'),
+      nodes: {
+        workstation: at(0, 0, 'manufacturingWorkstations'),
+        operation: at(1, 0, 'manufacturingOperations'),
+        routing: at(2, 0, 'manufacturingRoutings'),
+        bom: at(3, 0, 'manufacturingBoms'),
+      },
+      edges: [
+        ['workstation', 'operation'],
+        ['operation', 'routing'],
+        ['routing', 'bom'],
       ],
     },
   ],
@@ -232,13 +321,19 @@ export const MODULE_PROCESSES: Partial<
     {
       title: lane('assetChanges'),
       nodes: {
+        category: at(0, 0, 'accountingAssetCategories'),
         capitalization: at(0, 1, 'accountingAssetCapitalizations'),
+        location: at(0, 2, 'accountingLocations'),
         asset: at(1, 1, 'accountingAssets'),
         movement: at(2, 0, 'accountingAssetMovements'),
         adjustment: at(2, 1, 'accountingAssetValueAdjustments'),
         repair: at(2, 2, 'accountingAssetRepairs'),
+        whereabouts: at(3, 0, 'assetsReportByLocation'),
       },
       edges: [
+        ['category', 'asset'],
+        ['location', 'asset'],
+        ['movement', 'whereabouts'],
         ['capitalization', 'asset'],
         ['asset', 'movement'],
         ['asset', 'adjustment'],
@@ -395,7 +490,16 @@ export function openProcess<T>(
     const used = (values: number[]) =>
       [...new Set(values)].sort((a, b) => a - b);
     const columns = used(found.map((item) => item.col));
-    const rows = used(found.map((item) => item.row));
+    // A step left alone in its column stands level with the one step that hands over to it, so closing its neighbours leaves a
+    // straight arrow and not a crooked one.
+    const level = new Map(found.map((item) => [item.id, item.row]));
+    for (const col of columns) {
+      const inColumn = found.filter((item) => item.col === col);
+      const before = edges.filter(([, to]) => to === inColumn[0].id);
+      if (inColumn.length === 1 && before.length === 1)
+        level.set(inColumn[0].id, level.get(before[0][0])!);
+    }
+    const rows = used([...level.values()]);
     return [
       {
         title,
@@ -404,7 +508,7 @@ export function openProcess<T>(
           .map((item) => ({
             ...item,
             col: columns.indexOf(item.col),
-            row: rows.indexOf(item.row),
+            row: rows.indexOf(level.get(item.id)!),
           }))
           .sort((a, b) => a.col - b.col || a.row - b.row),
         edges,

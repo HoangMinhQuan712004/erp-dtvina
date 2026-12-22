@@ -71,7 +71,7 @@ import { useSerialTracked } from '../use-serial-tracked.js';
 import { SerialCell } from '../trace/serial-cell.js';
 import { serialList } from '../trace/serial-list.js';
 import { useCatalogRows } from '../catalog-rows.js';
-import { COUNT_KEY, ENTRY_PATH } from '../voucher-config.js';
+import { COUNT_KEY, DRAFT_ENTRIES_PATH } from '../voucher-config.js';
 import { FetchDialog, type FetchAnswer } from './fetch-dialog.js';
 import {
   figuresOf,
@@ -242,12 +242,10 @@ export function CountFields({
         path: 'stock/reconciliations/resolve',
         method: 'POST',
         json: {
-          rows: pasted
-            .slice(0, 500)
-            .map((row) => ({
-              item: row.item,
-              warehouse: row.warehouse || null,
-            })),
+          rows: pasted.slice(0, 500).map((row) => ({
+            item: row.item,
+            warehouse: row.warehouse || null,
+          })),
         },
       })
       .then(({ data }) => {
@@ -405,24 +403,24 @@ export function CountFields({
         // A scanned row names its item itself: the picker would show nothing for an item its option list has not loaded.
         const picked =
           opening && live && field && !(row.values.barcode && nameOf(row)) ? (
-          <DocControl
-            docType={COUNT_KEY}
-            field={field}
-            line='items'
-            id={id}
-            label={t(field.title)}
-            value={row.values.itemCode ?? ''}
-            onChange={(next) => pickItem(row.key, next)}
-            head={row.values}
-            refs={refs}
-            invalid={Boolean(problems[`lines.items.${at}.itemCode`])}
-            clearable={false}
-            bare
-            placeholder={t('stockScreens.count.lines.pickItem')}
-          />
-        ) : (
-          <span className='break-words'>{nameOf(row)}</span>
-        );
+            <DocControl
+              docType={COUNT_KEY}
+              field={field}
+              line='items'
+              id={id}
+              label={t(field.title)}
+              value={row.values.itemCode ?? ''}
+              onChange={(next) => pickItem(row.key, next)}
+              head={row.values}
+              refs={refs}
+              invalid={Boolean(problems[`lines.items.${at}.itemCode`])}
+              clearable={false}
+              bare
+              placeholder={t('stockScreens.count.lines.pickItem')}
+            />
+          ) : (
+            <span className='break-words'>{nameOf(row)}</span>
+          );
         return row.values.barcode ? (
           <span className='flex min-w-0 flex-col'>
             {picked}
@@ -461,7 +459,9 @@ export function CountFields({
         const code = row.values.itemCode ?? '';
         if (!code || !serialItems.has(code))
           return row.values.serialNo ? (
-            <span className='tabular-nums'>{serialList(row.values.serialNo).length}</span>
+            <span className='tabular-nums'>
+              {serialList(row.values.serialNo).length}
+            </span>
           ) : (
             <span className='text-muted-foreground'>-</span>
           );
@@ -557,9 +557,7 @@ export function CountFields({
             {t('k57.scan.bookOnConfirm')}
           </span>
         ) : (
-          <span className='tabular-nums'>
-            {money(figures.book, language)}
-          </span>
+          <span className='tabular-nums'>{money(figures.book, language)}</span>
         );
       case 'counted':
         return live ? (
@@ -663,7 +661,13 @@ export function CountFields({
       required: true,
       card: 'pair',
     },
-    { key: 'uom', header: t('k57b.unitColumn'), role: 'text', width: '4.5rem', card: 'pair' },
+    {
+      key: 'uom',
+      header: t('k57b.unitColumn'),
+      role: 'text',
+      width: '4.5rem',
+      card: 'pair',
+    },
     {
       key: 'openRate',
       header: t('stockScreens.count.lines.openRate'),
@@ -710,7 +714,13 @@ export function CountFields({
           },
         ]
       : []),
-    { key: 'uom', header: t('k57b.unitColumn'), role: 'text', width: '4rem', card: 'pair' },
+    {
+      key: 'uom',
+      header: t('k57b.unitColumn'),
+      role: 'text',
+      width: '4rem',
+      card: 'pair',
+    },
     {
       key: 'book',
       header: t('stockScreens.count.lines.book'),
@@ -997,9 +1007,7 @@ export function CountFields({
           size='sm'
           className='shrink-0 pointer-coarse:h-11'
           nativeButton={false}
-          render={
-            <Link to={{ pathname: ENTRY_PATH, search: `?status=draft` }} />
-          }
+          render={<Link to={DRAFT_ENTRIES_PATH} />}
         >
           {t('stockScreens.count.drafts.open', { count: others.length })}
         </Button>
@@ -1231,9 +1239,7 @@ export function CountFields({
             label={t('stockScreens.count.difference.over', {
               count: totals.over.lines,
             })}
-            value={
-              <span>{signedCash(totals.over.value, language)}</span>
-            }
+            value={<span>{signedCash(totals.over.value, language)}</span>}
           />
           <FigureRow
             name='short'

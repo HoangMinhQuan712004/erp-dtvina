@@ -69,3 +69,7 @@ Cột "Giờ tháng này" của trạm, "Định mức đang dùng" của công 
 - Giá thành kỳ (`costing.ts`) coi các khoản này là tạm tính: bỏ chúng khỏi chi phí kỳ đọc từ sổ (`PRODUCTION_COSTING`, `MANUFACTURE_ENTRY`), rồi hoàn lại phần đã ghi ở phiếu nhập khi chạy giá thành.
 - Trả nguyên liệu chỉ khi lệnh Hoàn thành hoặc Đóng (ERPNext `work_order.js:340-352`): menu Tạo của lệnh mở hiện "Trả nguyên liệu" ở lệnh đã kết thúc còn nguyên liệu thừa; phiếu trả tạo từ lệnh dùng `finishedSources` của loại tài liệu (`registry.ts`) để qua kiểm trạng thái nguồn.
 - Lỗi `ACCOUNTING_MFG_*` hiện chữ thật: `withDocsErrors` trong `client/locales/manufacturing/merge.ts` chép `accounting.errors` sang `docs.errors`.
+
+## Trang tổng quan (22/12/2026)
+
+- `client/pages/manufacturing/home.tsx` (gọi từ `client/pages/catalogs/home.tsx`): sơ đồ hai luồng `orderToGoods` và `workshopSetup`, "Cần chú ý" từ `GET /manufacturing/home` (`server/manufacturing/home.ts`: lệnh trễ hạn, lệnh chưa bắt đầu, phiếu công đoạn tạm dừng, phiếu còn nháp; loại người xem không được đọc thì bỏ khỏi câu trả lời) và "Mới cập nhật" từ sáu loại chứng từ. Không có số tiền nào vì công nhân mở trang này. Test `tests/server/manufacturing-home-api.test.ts`.
