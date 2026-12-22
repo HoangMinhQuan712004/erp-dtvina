@@ -300,12 +300,17 @@
             localStorage.getItem('erp2.login.identifier') &&
             !/\/login\/?$/.test(location.pathname)
           ) {
+            /* Without Kế toán (an edition ceiling or the switch) its path answers 404: the features provider remembers the
+               last answer under erp2.features.accountingOff, so the framework is not asked for then. */
             [
               '/authorization/permissions',
-              '/accounting/financial/framework',
+              localStorage.getItem('erp2.features.accountingOff')
+                ? null
+                : '/accounting/financial/framework',
               '/agents/conversationAttention',
               '/notificationInApp/messages/unreadCount',
             ].forEach(function (path) {
+              if (!path) return;
               var early = document.createElement('link');
               early.rel = 'preload';
               early.as = 'fetch';

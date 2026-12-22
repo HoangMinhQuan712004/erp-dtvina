@@ -41,6 +41,15 @@ export function FeaturesProvider({
         throw new Error('GET /api/features answered no list.');
       if (turn === latest.current)
         setRead({ answer: result.data, failed: false });
+      // index.html preloads the accounting framework on the next full load only while Kế toán is on (its path answers 404
+      // otherwise); this is the answer it reads, kept from the last time.
+      try {
+        if (result.data.disabled.includes('accounting'))
+          localStorage.setItem('erp2.features.accountingOff', '1');
+        else localStorage.removeItem('erp2.features.accountingOff');
+      } catch {
+        // storage refused (private mode): the preload only costs one unread 404
+      }
     } catch {
       if (turn === latest.current)
         setRead((before) => ({ answer: before.answer, failed: true }));

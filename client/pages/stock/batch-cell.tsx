@@ -49,6 +49,9 @@ export function BatchCell({
 }: BatchCellProps): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
+  // Quantities and costs in the person's own number format ("0,56 kg"), never the raw dot of a JS number.
+  const quantity = new Intl.NumberFormat(language, { maximumFractionDigits: 3 });
+  const money = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
   const api = useApiClient();
   const listId = useId();
   const [options, setOptions] = useState<readonly BatchOption[]>([]);
@@ -103,14 +106,14 @@ export function BatchCell({
                         {before
                           ? t('stockScreens.entry.batch.optionAfter', {
                               date,
-                              qty: Math.round((option.qty - before.qty) * 1000) / 1000,
+                              qty: quantity.format(Math.round((option.qty - before.qty) * 1000) / 1000),
                               unit,
                               line: before.line,
                             })
-                          : t('stockScreens.entry.batch.option', { date, qty: option.qty, unit })}
+                          : t('stockScreens.entry.batch.option', { date, qty: quantity.format(option.qty), unit })}
                       </span>
                     </span>
-                    <span className='tabular-nums'>{new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(option.unitCost)}</span>
+                    <span className='tabular-nums'>{money.format(option.unitCost)}</span>
                   </span>
                 </SelectItem>
               );
@@ -136,7 +139,7 @@ export function BatchCell({
       <datalist id={listId}>
         {shown.map((option) => (
           <option key={option.batchNo} value={option.batchNo}>
-            {t('stockScreens.entry.batch.optionPlain', { qty: option.qty, cost: Math.round(option.unitCost * 100) / 100 })}
+            {t('stockScreens.entry.batch.optionPlain', { qty: quantity.format(option.qty), cost: money.format(option.unitCost) })}
           </option>
         ))}
       </datalist>
