@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Owner order 2026-12-09: the Superb logo replaces every NocoBase image and mark. The images are exported by
- * scripts/make-superb-logo.mjs from client/assets/brand/superb-logo-source.png (see .agents/rules/shell.md#logo).
+ * Owner order 2026-12-22: in this repository the QT Mold logo replaces the Superb one everywhere. The images are written
+ * by scripts/make-qt-logo.mjs.
  */
 const root = path.resolve(import.meta.dirname, '../..');
 const read = (file: string) => readFileSync(path.join(root, file));
@@ -16,14 +16,12 @@ function pngSize(file: string): [number, number] {
   return [png.readUInt32BE(16), png.readUInt32BE(20)];
 }
 
-describe('the Superb logo', () => {
+describe('the QT Mold logo', () => {
   it('keeps the source image beside the export script', () => {
-    expect(pngSize('client/assets/brand/superb-logo-source.png')).toEqual([
-      805, 806,
+    expect(pngSize('client/assets/brand/qt-logo-source.png')).toEqual([
+      1606, 979,
     ]);
-    expect(existsSync(path.join(root, 'scripts/make-superb-logo.mjs'))).toBe(
-      true,
-    );
+    expect(existsSync(path.join(root, 'scripts/make-qt-logo.mjs'))).toBe(true);
   });
 
   it('exports every served image at its size', () => {
@@ -38,7 +36,7 @@ describe('the Superb logo', () => {
       ),
     ).toBe(true);
     const [width, height] = pngSize('public/assets/logo.png');
-    expect(width / height).toBeGreaterThan(4);
+    expect(width / height).toBeGreaterThan(1.6);
     expect(pngSize('public/assets/logo-dark.png')).toEqual([width, height]);
   });
 
@@ -50,19 +48,15 @@ describe('the Superb logo', () => {
     expect(sizes).toEqual([16, 32, 48]);
   });
 
-  it('draws the favicon as the purple tile with a bolt', () => {
+  it('draws the favicon as the blue diamond with the white T', () => {
     const svg = text('public/assets/favicon.svg');
-    expect(svg).toContain('#8a35db');
-    expect(svg).toContain('#5b45db');
-    expect(svg).toContain('<rect');
-    expect(svg).toContain('<path');
+    expect(svg).toContain('#07518f');
+    expect(svg.match(/<path/gu)).toHaveLength(2);
   });
 
-  it('draws the badge as a bolt only, without the tile', () => {
-    const badge = read('public/assets/badge-96.png');
-    // 8-bit RGBA: the corner pixel of a mask without a tile is fully transparent.
-    expect(badge[25]).toBe(6);
-    expect(text('scripts/make-superb-logo.mjs')).toContain('boltOnly');
+  it('draws the badge as a mask with a clear corner', () => {
+    // 8-bit RGBA, so the corners around the diamond are transparent.
+    expect(read('public/assets/badge-96.png')[25]).toBe(6);
   });
 
   it('shows the logo in the page loader, the auth mark and the rail, and no NocoBase drawing', () => {
@@ -86,7 +80,7 @@ describe('the Superb logo', () => {
     }
     expect(text('client/components/brand-logo.tsx')).toContain('<BrandMark');
     expect(text('client/pages/auth/brand-mark.tsx')).toContain(
-      'var(--primary)',
+      'BRAND_TILE_PATH',
     );
   });
 });
