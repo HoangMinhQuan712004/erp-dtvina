@@ -26,6 +26,8 @@ export const PROJECT_CEILING: readonly FeatureKey[] = [
   'periodValuation',
   'assetMaintenance',
   'assetStock',
+  // The boxes, catalogs and settings a workshop never fills (owner, 2026-12-22: remove them, do not hide them behind a button).
+  'fullEntry',
 ];
 
 /**

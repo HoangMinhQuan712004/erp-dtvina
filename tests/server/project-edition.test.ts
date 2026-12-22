@@ -46,6 +46,7 @@ const CEILING = [
   'periodValuation',
   'assetMaintenance',
   'assetStock',
+  'fullEntry',
 ];
 
 it('the project data is real but the core suite sees a core installation', () => {
