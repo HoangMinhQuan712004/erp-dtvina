@@ -24,12 +24,16 @@ import { DocumentError } from '../documents/values.js';
 import { readCompanyRow } from '../accounting/records.js';
 import { MANUFACTURING_FIXED_OVERHEADS } from '../manufacturing/access.js';
 import { costBooks, costLedger } from '../manufacturing/cost-books.js';
-import { cardsWorkbook, ledgerWorkbook } from '../manufacturing/cost-books-sheet.js';
+import {
+  cardsWorkbook,
+  ledgerWorkbook,
+} from '../manufacturing/cost-books-sheet.js';
 import {
   fixedOverheadView,
   PRODUCTION_COSTING,
   runCosting,
 } from '../manufacturing/costing.js';
+import { manufacturingHome } from '../manufacturing/home.js';
 import {
   overviewOf,
   paperDefaults,
@@ -99,6 +103,31 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
       };
 
     router.use('/manufacturing/*', auth.required(), authz.middleware());
+
+    router.get(
+      '/manufacturing/home',
+      describeRoute({
+        tags,
+        summary: 'What waits on a person in Sản xuất',
+        description:
+          'Orders past their end day, orders nobody has started, paused job cards and the papers still in draft: each counted over the records the caller may see, and left out when the caller may not see the type. No amount of money.',
+        operationId: 'getManufacturingHome',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      async (context) =>
+        context.json({
+          data: await translate(() =>
+            manufacturingHome(
+              documents(),
+              app.container.resolve(documentRegistryToken),
+              callerOf(context),
+            ),
+          ),
+        }),
+    );
 
     router.get(
       '/manufacturing/workOrders/:id/overview',
@@ -204,15 +233,22 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
         currency: text(row.defaultCurrency) || 'VND',
       };
     };
-    const Ledger = z.object({ account: z.string().min(1).max(16), v: z.string().max(80).optional() }).strict();
+    const Ledger = z
+      .object({
+        account: z.string().min(1).max(16),
+        v: z.string().max(80).optional(),
+      })
+      .strict();
     const Card = z.object({ item: z.string().max(64).optional() }).strict();
-    const sheet = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const sheet =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
     router.get(
       '/manufacturing/costings/:id/books',
       describeRoute({
         tags,
-        summary: 'The cost cards of a costing and the accounts it keeps a ledger of',
+        summary:
+          'The cost cards of a costing and the accounts it keeps a ledger of',
         description:
           'The cost card of each product (S37-DN, S18-DNN): the four rows of the form by khoản mục, and the list of ledgers (S36-DN, S17-DNN). Needs view on the production costing and on its information group "Giá và chi phí".',
         operationId: 'getCostingBooks',
@@ -254,7 +290,9 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
         const caller = callerOf(context);
         const data = await translate(async () => {
           await pricedBooks(caller, costingId);
-          return database().transaction((tx) => costLedger(tx, costingId, account));
+          return database().transaction((tx) =>
+            costLedger(tx, costingId, account),
+          );
         });
         return context.json({ data });
       },
@@ -278,7 +316,9 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
         const caller = callerOf(context);
         const bytes = await translate(async () => {
           await pricedBooks(caller, costingId);
-          const books = await database().transaction((tx) => costBooks(tx, costingId));
+          const books = await database().transaction((tx) =>
+            costBooks(tx, costingId),
+          );
           const cards = item
             ? books.cards.filter((card) => card.itemId === item)
             : books.cards;
@@ -358,13 +398,23 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
               const described = await documents()
                 .describe(callerOf(context), PRODUCTION_COSTING)
                 .catch(() => undefined);
-              if (described?.fields.some((field) => field.name === 'totalIncurred'))
+              if (
+                described?.fields.some(
+                  (field) => field.name === 'totalIncurred',
+                )
+              )
                 return { ...view, priced: true };
               return {
                 ...view,
                 priced: false,
-                accounts: view.accounts.map((one) => ({ ...one, amount: null })),
-                costCenters: view.costCenters.map((one) => ({ ...one, amount: null })),
+                accounts: view.accounts.map((one) => ({
+                  ...one,
+                  amount: null,
+                })),
+                costCenters: view.costCenters.map((one) => ({
+                  ...one,
+                  amount: null,
+                })),
                 latest: null,
               };
             })(),

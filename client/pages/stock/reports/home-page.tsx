@@ -23,7 +23,12 @@ import { relativeTime } from '#extensions/nocobase-inbox/model';
 import { Overview } from '../../subsystem-home/overview.js';
 import type { CatalogModule } from '../../catalogs/modules.js';
 import { CARD } from '../../catalogs/module-home.js';
-import { COUNT_PATH, ENTRY_PATH } from '../voucher-config.js';
+import {
+  COUNT_PATH,
+  DRAFT_ENTRIES_PATH,
+  ENTRY_PATH,
+  entriesWhere,
+} from '../voucher-config.js';
 import { figure, useStockBreadcrumb, useStockReport } from './model.js';
 import { useFeatureOff } from '#lib/features';
 
@@ -141,7 +146,13 @@ export function StockHome({
   if (a?.inTransit)
     rows.push({
       key: 'inTransit',
-      to: `${ENTRY_PATH}?tab=inTransit`,
+      to: entriesWhere([
+        {
+          field: 'transitStatus',
+          op: 'in',
+          value: ['inTransit', 'partlyReceived'],
+        },
+      ]),
       tone: 'amber',
       count: figure(a.inTransit.count, language),
       text: t('stockReports.home.inTransit'),
@@ -173,7 +184,7 @@ export function StockHome({
   if (a?.drafts)
     rows.push({
       key: 'drafts',
-      to: `${ENTRY_PATH}?status=draft`,
+      to: DRAFT_ENTRIES_PATH,
       tone: 'blue',
       count: figure(a.drafts.count, language),
       text: t('stockReports.home.drafts'),

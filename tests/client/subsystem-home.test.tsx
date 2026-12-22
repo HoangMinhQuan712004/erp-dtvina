@@ -99,9 +99,19 @@ describe('the process diagrams', () => {
     // The one page drawn twice: Kho's catalog card ends in "Phiếu kho", which also starts its stock card
     // (docs/design/kho-ui.md, mục 5).
     const repeated: Partial<Record<string, string[]>> = {
-      stock: ['stockEntries'],
-      // So sánh báo giá is a page of one request: its step opens the list of requests.
-      purchasing: ['purchasingRfqs'],
+      // Nhập kho, Xuất kho and Chuyển kho are the same list on three tabs.
+      stock: ['stockEntries', 'stockEntries', 'stockEntries'],
+      // The BOM an order is made from is also where the set-up of the workshop ends.
+      manufacturing: ['manufacturingBoms'],
+      // The return lane repeats as in Bán hàng; the request starts both flows; so sánh báo giá is a page of one request, so its step
+      // opens the list of requests.
+      purchasing: [
+        'purchaseReceipts',
+        'purchaseInvoices',
+        'purchasingReturns',
+        'materialRequests',
+        'purchasingRfqs',
+      ],
       // The subscription lane ends in the invoice and the receipt of the first lane; with Kế toán closed it is not drawn
       // (`openProcess` drops a lane whose pages an earlier lane already draws).
       // The return lane starts at the delivery note and names the invoices and the returns narrowed to one step (`search`).
@@ -125,7 +135,11 @@ describe('the process diagrams', () => {
       for (const lane of lanes) {
         const own = Object.values(lane.nodes).map(pageOf);
         expect(own.length - new Set(own).size).toBeLessThanOrEqual(
-          module === 'purchasing' || module === 'sales' ? 1 : 0,
+          module === 'stock'
+            ? 2
+            : module === 'purchasing' || module === 'sales'
+              ? 1
+              : 0,
         );
         const cells = Object.values(lane.nodes).map(
           (node) => `${node.col},${node.row}`,
@@ -163,6 +177,24 @@ describe('the process diagrams', () => {
     ]);
     expect(lane.edges).toEqual([['a', 'c']]);
     expect(lane.columns).toBe(2);
+  });
+
+  it('keep a step level with the one before it once its neighbours are closed', () => {
+    const lane = (names: string[]) =>
+      openProcess(MODULE_PROCESSES.fixedAssets!, (name) =>
+        names.includes(name) ? name : undefined,
+      )[0];
+    const row = (names: string[], id: string) =>
+      lane(names).steps.find((step) => step.id === id)?.row;
+    const short = [
+      'accountingAssets',
+      'accountingAssetMovements',
+      'assetsReportByLocation',
+    ];
+    expect(lane(short).rows).toBe(1);
+    const more = [...short, 'accountingAssetCategories', 'accountingLocations'];
+    expect(row(more, 'movement')).toBe(row(more, 'asset'));
+    expect(row(more, 'whereabouts')).toBe(row(more, 'asset'));
   });
 
   it('go when one step is left', () => {

@@ -26,6 +26,7 @@ import {
   useStockWrite,
   type PeriodPreview,
 } from './data.js';
+import { DRAFT_ENTRIES_PATH } from './voucher-config.js';
 
 /**
  * "Chốt tháng 11" (docs/design/kho-ui.md, mục 7; mock thiet-lap.html ?s=chot): what the close does before it does it, all from the
@@ -573,7 +574,7 @@ export function PeriodCloseDialog({
                   })}{' '}
                   <Link
                     className='font-medium underline'
-                    to={`/stock/entries?status=draft`}
+                    to={DRAFT_ENTRIES_PATH}
                   >
                     {t('stockUi.period.dialog.viewDrafts', { count: drafts })}
                   </Link>
