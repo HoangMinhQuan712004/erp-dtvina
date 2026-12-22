@@ -6,6 +6,8 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import '@testing-library/jest-dom/vitest';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -124,7 +126,15 @@ const CONDITIONAL = new Set([
   'ignoreDefaultPaymentTermsTemplate',
   // The unlock of the posting time is the date cell's own padlock, not a cell.
   'setPostingTime',
-  // The one group that closes ("In ấn") keeps its fields out of the DOM until it is opened.
+  // The day of the customer's order shows once its number is typed.
+  'poDate',
+  // The one group that closes ("Ít dùng") keeps its fields out of the DOM until it is opened; the test below opens it.
+  'sellingPriceList',
+  'disableRoundedTotal',
+  'allocateAdvancesAutomatically',
+  'againstIncomeAccount',
+  'useCompanyRoundoffCostCenter',
+  'isOpening',
   'letterHead',
   'selectPrintHeading',
   'groupSameItems',
@@ -152,6 +162,26 @@ const typed = (
     )
     .map(([name]) => name);
 };
+
+it('a new sale shows no empty table but its items, and "Seldom used" opens onto its fields', async () => {
+  await renderWithApp(<Harness kind='sales' initial={start('sales')} />, {
+    namespace: packageMetadata.name,
+    namespaces: { [packageMetadata.name]: enUS },
+    fetch: answerApi(api),
+    services: authorizationServices,
+  });
+  expect(document.querySelectorAll('[data-slot=doc-lines]')).toHaveLength(1);
+  expect(document.querySelector('[data-slot=invoice-payments]')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: /Seldom used/u }));
+  for (const name of ['sellingPriceList', 'disableRoundedTotal'])
+    expect(
+      document.querySelector(`[data-doc-field="${name}"]`),
+      name,
+    ).not.toBeNull();
+  // A tax row is added from the money group, and its table then stands under the items.
+  await userEvent.click(screen.getByRole('button', { name: /Add tax/u }));
+  expect(document.querySelectorAll('[data-slot=doc-lines]')).toHaveLength(2);
+});
 
 describe.each([
   ['sales', SALES_PLACES],
@@ -190,18 +220,12 @@ describe.each([
             .querySelector('h3, [data-slot=collapsible-trigger], button')
             ?.textContent?.trim() ?? '',
       );
-      // Terms, accounting, print (the one that closes), other: the order of hdb-draft after "Tiền" (the money group is the totals slot,
-      // which the page puts first; the frame test draws it alone).
-      // A purchase has no "Terms" group: its deadline is in the band and its terms under "Thanh toán"; what is rarely
-      // typed, printing included, is a row of "Other".
-      // A sale since 53cf13e94 (Bán hàng dot 3, 2026-12-21): "Payment" first (its terms and cash on the spot), "Print and terms" (the
-      // terms text moved in with the print rows), and no "Accounting" group: the accountant's rows (debitTo = receivable account, cost
-      // centre, againstIncomeAccount = revenue account, dimensions) stand in "Other" while Kế toán is on (form.tsx, "a sale has no
-      // Kế toán group"). The test above holds that every place of the kind is still drawn.
+      // After "Tiền" (the totals slot, which the page puts first). A purchase keeps what is rarely typed as rows of "Other"; a sale
+      // (owner 2026-12-22) has the rows a seller fills in "Other" and the rest in "Seldom used", the one group that closes.
       const order =
         kind === 'purchase'
           ? ['Accounting', 'Other']
-          : ['Payment', 'Print', 'Other'];
+          : ['Payment', 'Other', 'Seldom used'];
       const at = order.map((word) =>
         titles.findIndex((title) =>
           title.toLowerCase().includes(word.toLowerCase()),

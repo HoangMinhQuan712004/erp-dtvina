@@ -1,5 +1,5 @@
 // A purchase invoice of a person who may not read the accounting settings (or with Kế toán off) asks Mua hàng's own routes for the
-// settings, the stale-rate switch and the rate, and says the day of an older rate; a sales invoice asks the accounting ones.
+// settings, the stale-rate switch and the rate, and says the day of an older rate; a sales invoice asks Bán hàng's.
 import {
   answerApi,
   renderWithApp,
@@ -18,12 +18,15 @@ import { INVOICE_KINDS } from '../../client/pages/accounting/invoices/kinds.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 let reads: 'purchasing' | 'accounting' = 'purchasing';
-vi.mock('#hooks/use-buying-reads', () => ({ useBuyingReads: () => reads }));
+vi.mock('#hooks/use-buying-reads', () => ({
+  useBuyingReads: () => reads,
+  useSellingReads: () => (reads === 'purchasing' ? 'sales' : 'accounting'),
+}));
 
 const asked: string[] = [];
 const api = vi.fn(({ path }: ApiCall) => {
   asked.push(path);
-  if (path === 'purchasing/formSettings')
+  if (/^(purchasing|sales)\/formSettings$/u.test(path))
     return {
       data: {
         settings: { roundingMethod: 'bankers', allowStale: false },
@@ -85,13 +88,12 @@ describe('what an invoice form reads', () => {
     expect(asked.filter((path) => path.startsWith('accounting/'))).toEqual([]);
   });
 
-  it('a sales invoice asks the accounting routes as before', async () => {
+  it('a sales invoice closed to the books asks Bán hàng, never Mua hàng', async () => {
     reads = 'purchasing';
     show('sales');
 
     expect(await screen.findByText(/^ready/u)).toBeInTheDocument();
-    expect(asked).toContain('accounting/settings');
-    expect(asked).toContain('accounting/company');
+    expect(asked).toContain('sales/formSettings');
     expect(asked.filter((path) => path.startsWith('purchasing/'))).toEqual([]);
   });
 });

@@ -30,6 +30,9 @@ const description = sales as unknown as DocumentTypeDescription;
 
 /** What the books answer for a day: a rate per posting date; a day not listed has none (the server answers 0). */
 let rates: Record<string, number> = {};
+/** A sale whose writer cannot read the books asks Bán hàng for the rate. */
+const RATE_PATH = 'sales/exchangeRate';
+
 const api = vi.fn(({ path, query }: ApiCall) => {
   if (path === 'accounting/settings')
     return { data: { roundingMethod: 'bankers' } };
@@ -44,7 +47,7 @@ const api = vi.fn(({ path, query }: ApiCall) => {
         ],
       },
     };
-  if (path === 'accounting/exchangeRate') {
+  if (path === RATE_PATH) {
     const date = String((query as Record<string, unknown>)?.date);
     return { data: { rate: rates[date] ?? 0 } };
   }
@@ -141,7 +144,7 @@ describe('the exchange rate of an invoice', () => {
     expect(rateCell()).toBeNull();
     // A voucher in VND asks the books for no rate.
     expect(api).not.toHaveBeenCalledWith(
-      expect.objectContaining({ path: 'accounting/exchangeRate' }),
+      expect.objectContaining({ path: RATE_PATH }),
     );
   });
 
@@ -169,12 +172,11 @@ describe('the exchange rate of an invoice', () => {
     await waitFor(() => expect(rateBox()!.value.replace(/\D/gu, '')).toBe('25000'));
     expect(api).toHaveBeenCalledWith(
       expect.objectContaining({
-        path: 'accounting/exchangeRate',
+        path: RATE_PATH,
         query: expect.objectContaining({
           from: 'USD',
           to: 'VND',
           date: '2026-11-11',
-          side: 'forSelling',
         }),
       }),
     );

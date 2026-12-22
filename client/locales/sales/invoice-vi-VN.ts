@@ -147,7 +147,7 @@ export const invoice = {
         overdueBody:
           '{{customer}} còn {{count}} hoá đơn quá hạn, cộng {{total}} đ.',
       },
-      groups: { payment: 'Thanh toán' },
+      groups: { payment: 'Thanh toán', rare: 'Ít dùng' },
       taxModePlain: 'Không tách thuế',
       plainNote:
         'Công ty nộp thuế giá trị gia tăng theo phương pháp trực tiếp nên lập hoá đơn bán hàng: giá đã gồm thuế, không có dòng thuế giá trị gia tăng.',

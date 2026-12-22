@@ -136,7 +136,7 @@ export const invoice = {
         overdueHead: '已逾期 {{days}} 天。',
         overdueBody: '{{customer}} 有 {{count}} 张逾期发票，共 {{total}}。',
       },
-      groups: { payment: '付款' },
+      groups: { payment: '付款', rare: '不常用' },
       taxModePlain: '不单列税额',
       plainNote:
         '公司按直接法缴纳增值税，因此开具销售发票：价格已含税，没有增值税行。',

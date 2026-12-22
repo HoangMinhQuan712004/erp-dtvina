@@ -192,10 +192,12 @@ describe('the invoice form on the document frame', () => {
     );
     await waitFor(() =>
       expect(
-        document.querySelector('[data-slot="invoice-discount"]'),
+        document.querySelector(
+          '[data-doc-field="additionalDiscountPercentage"]',
+        ),
       ).not.toBeNull(),
     );
-    // The settings arrive after the first paint: the cell stands in "Thuế và phí" with the rest of the discount.
+    // The settings arrive after the first paint: the cell stands in "Khác" with the rest of the discount.
     await waitFor(() =>
       expect(
         document.querySelector('[data-doc-field="additionalDiscountAccount"]'),
@@ -215,7 +217,9 @@ describe('the invoice form on the document frame', () => {
     );
     await waitFor(() =>
       expect(
-        document.querySelector('[data-slot="invoice-discount"]'),
+        document.querySelector(
+          '[data-doc-field="additionalDiscountPercentage"]',
+        ),
       ).not.toBeNull(),
     );
     expect(
