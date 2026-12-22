@@ -67,7 +67,7 @@ export function OptionalField({
         />
       </div>
     );
-  const typed = ['text', 'longText', 'number', 'money'].includes(field.type);
+  const typed = ['string', 'text', 'decimal'].includes(field.type);
   return (
     <OptionalRow
       name={name}

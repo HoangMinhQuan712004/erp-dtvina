@@ -1258,11 +1258,14 @@ export function InvoiceForm({
                 })}
               </div>
             ) : null}
-            <div>
-              {kit.head('currency', {
-                label: t('sales.screens.invoice.head.currency'),
-              })}
-            </div>
+            {/* No empty box in the row while foreign currencies are closed. */}
+            {kit.field('currency') && kit.shown('currency') ? (
+              <div>
+                {kit.head('currency', {
+                  label: t('sales.screens.invoice.head.currency'),
+                })}
+              </div>
+            ) : null}
             {takesStock ? <div>{kit.headSwitch('updateStock')}</div> : null}
             {takesStock && values.updateStock === 'true' ? (
               <div>{kit.head('setWarehouse')}</div>
@@ -2120,6 +2123,16 @@ export function InvoiceForm({
       ? ['project']
       : []),
   ];
+  // A field few invoices fill: one row of the side column, the dashed box until it has a value.
+  const row = (name: string, label?: string) => (
+    <OptionalField
+      kit={kit}
+      name={name}
+      refs={refs}
+      problems={problems}
+      label={label}
+    />
+  );
   // Bán hàng dot 0 and 3: the boxes of the electronic invoice, in the side column (mock "Hoá đơn điện tử"). The kind, the template code and
   // the series are typed on the draft; the number, the tax authority's code and the times only after the invoice is approved.
   const einvoiceNames = [
@@ -2136,7 +2149,7 @@ export function InvoiceForm({
       >
         {einvoiceNames.map((name) => (
           <div key={name} className='contents'>
-            {kit.head(name)}
+            {row(name)}
           </div>
         ))}
         <p className='text-12 text-muted-foreground'>
@@ -2173,15 +2186,6 @@ export function InvoiceForm({
 
   // ---- The column of a purchase invoice (mock `hoa-don`): money, then paying, the books, and one row for each field
   // few invoices fill. Nothing folds.
-  const row = (name: string, label?: string) => (
-    <OptionalField
-      kit={kit}
-      name={name}
-      refs={refs}
-      problems={problems}
-      label={label}
-    />
-  );
   const againstRow = against ? (
     <DocField
       name='returnAgainst'

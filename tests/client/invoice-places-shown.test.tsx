@@ -174,10 +174,7 @@ it('a new sale shows no empty table but its items, and "Seldom used" opens onto 
   expect(document.querySelector('[data-slot=invoice-payments]')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: /Seldom used/u }));
   for (const name of ['sellingPriceList', 'disableRoundedTotal'])
-    expect(
-      document.querySelector(`[data-doc-field="${name}"]`),
-      name,
-    ).not.toBeNull();
+    expect(document.querySelector(`[data-doc-field="${name}"]`)).not.toBeNull();
   // A tax row is added from the money group, and its table then stands under the items.
   await userEvent.click(screen.getByRole('button', { name: /Add tax/u }));
   expect(document.querySelectorAll('[data-slot=doc-lines]')).toHaveLength(2);
