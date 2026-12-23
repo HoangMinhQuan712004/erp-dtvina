@@ -46,7 +46,6 @@ const CEILING = [
   'qualityInspection',
   'periodValuation',
   'assetMaintenance',
-  'assetStock',
   'fullEntry',
 ];
 
@@ -59,7 +58,7 @@ it('the project data is real but the core suite sees a core installation', () =>
   expect(PROJECT_INDUSTRIES).toEqual(['manufacturing']);
 });
 
-it('the ceiling closes the thirteen keys and nothing the five subsystems need', () => {
+it('the ceiling closes the keys of the ceiling and nothing the five subsystems need', () => {
   const closed = closedBy(withRequirements(PROJECT_CEILING));
   for (const key of CEILING) expect(closed.has(key as never)).toBe(true);
   // Nothing else goes with them: every other key is still open (a key that needed one of these would show here).
@@ -78,6 +77,7 @@ it('the ceiling closes the thirteen keys and nothing the five subsystems need', 
     'itemVariants',
     'batchExpiry',
     'manufacturing',
+    'assetStock',
   ];
   for (const key of wanted) expect(closed.has(key as never)).toBe(false);
   expect(isPathClosed(closed, 'accounting/reports/trialBalance')).toBe(true);
@@ -91,6 +91,7 @@ it('the three switches and Sản xuất start on, everything else that started o
     'itemVariants',
     'batchExpiry',
     'manufacturing',
+    'assetStock',
   ])
     expect(PROJECT_SWITCHED_ON).toContain(key);
   for (const key of PROJECT_SWITCHED_ON)
