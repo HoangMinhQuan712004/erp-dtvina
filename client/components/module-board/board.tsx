@@ -99,6 +99,10 @@ export interface StepView {
   readonly dateTitle: string;
   readonly columns: readonly Column[];
   readonly titles?: Partial<Record<Column, string>>;
+  /** The words of the link to the step's list, where the mock names what the list holds. */
+  readonly openWords?: string;
+  /** The done column says what is left, and "chưa làm" before anything is done (mock `tq-cuoi-san-xuat`). */
+  readonly leftWords?: boolean;
 }
 
 const NUMERIC: ReadonlySet<Column> = new Set([
@@ -361,6 +365,33 @@ export function ModuleBoard({
       case 'usedFor':
         return row.warehouse;
       case 'received':
+        if (row.received && STEPS[open]?.leftWords)
+          return row.received.done > 0 ? (
+            <span className='block'>
+              <span className='flex justify-between gap-2 text-[13px] tabular-nums'>
+                <span className='text-muted-foreground'>
+                  {number(row.received.done)}
+                </span>
+                <b>
+                  {t('homeBoard.stillLeft', {
+                    qty: number(
+                      Math.max(0, row.received.of - row.received.done),
+                    ),
+                  })}
+                </b>
+              </span>
+              <span className='mt-1 block h-1.75 overflow-hidden rounded bg-muted'>
+                <span
+                  className='block h-full bg-(--status-success)'
+                  style={{
+                    width: `${Math.min(100, (row.received.done / (row.received.of || 1)) * 100)}%`,
+                  }}
+                />
+              </span>
+            </span>
+          ) : (
+            <span>{t('homeBoard.notStarted')}</span>
+          );
         return row.received ? (
           <span className='block'>
             <span className='text-[13px] tabular-nums'>
@@ -425,7 +456,13 @@ export function ModuleBoard({
           <h1 className='text-xl font-bold tracking-tight @min-[700px]/board:text-[28px] @min-[700px]/board:leading-9'>
             {board ? (
               <>
-                {t('homeBoard.waiting', { count: board.total })}
+                <span className='@max-[700px]/board:hidden'>
+                  {t('homeBoard.waiting', { count: board.total })}
+                </span>
+                {/* A phone has no room for the whole sentence. */}
+                <span className='@min-[700px]/board:hidden'>
+                  {t('homeBoard.waitingShort', { count: board.total })}
+                </span>
                 {board.late ? (
                   <>
                     {', '}
@@ -566,7 +603,7 @@ export function ModuleBoard({
                     to={listOf(opened)}
                     className='inline-flex items-center gap-1 text-sm font-semibold text-primary pointer-coarse:min-h-11'
                   >
-                    {t('homeBoard.open')}
+                    {t(`homeBoard.${STEPS[opened.key].openWords ?? 'open'}`)}
                     <ChevronRight className='size-4' />
                   </Link>
                 </>
@@ -665,9 +702,11 @@ export function ModuleBoard({
                             )}
                           </span>
                           <ItemCell row={row} />
-                          <span className='block truncate text-[13px] text-muted-foreground'>
-                            {row.party ?? t('homeBoard.notChosen')}
-                          </span>
+                          {columns.includes('party') ? (
+                            <span className='block truncate text-[13px] text-muted-foreground'>
+                              {row.party ?? t('homeBoard.notChosen')}
+                            </span>
+                          ) : null}
                         </Link>
                         {action(row, index === 0)}
                       </div>

@@ -512,27 +512,6 @@ export default function RoleLevelsBoard(): ReactElement {
         </span>
         <span className='ml-auto flex items-center gap-2'>
           <RoleViewToggle />
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant='outline'
-                  size='icon'
-                  aria-label={word('moreAll')}
-                />
-              }
-            >
-              <Ellipsis />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-52'>
-              <DropdownMenuItem render={<Link to='?full=1&tab=byModule' />}>
-                {word('byModule')}
-              </DropdownMenuItem>
-              <DropdownMenuItem render={<Link to='?full=1&tab=log' />}>
-                {word('log')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
           {canCreate ? (
             <Button
               onClick={() => void navigate({ pathname: 'roles/new', search })}

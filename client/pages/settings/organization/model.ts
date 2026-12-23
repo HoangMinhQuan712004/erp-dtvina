@@ -428,7 +428,6 @@ const KNOWN_REASONS = new Set([
   'PRIMARY_NOT_UNIQUE',
   'UNIT_IN_USE',
   'TRANSFER_TARGET_INVALID',
-  'ROLE_PROTECTED',
 ]);
 
 /** The translation key of a refusal the server explains, or undefined for an unexpected failure. */

@@ -64,6 +64,21 @@ export interface WorkSummary {
     readonly type: string;
     readonly number: string | null;
   }[];
+  /** The job card a work order's work opens first, while one is unfinished. */
+  readonly card?: {
+    readonly id: string;
+    readonly type: string;
+    readonly number: string | null;
+  } | null;
+  readonly supply?:
+    | { readonly kind: 'issue'; readonly short: number; readonly ready: boolean }
+    | {
+        readonly kind: 'deliver';
+        readonly can: number;
+        readonly left: number;
+        readonly ready: boolean;
+      }
+    | null;
   readonly amount: number | null;
 }
 

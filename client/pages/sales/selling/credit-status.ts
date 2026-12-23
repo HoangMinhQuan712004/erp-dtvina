@@ -16,6 +16,8 @@ export interface CreditStatus {
   readonly controllers?: readonly string[];
   readonly limit: number;
   readonly outstanding: number;
+  /** Confirmed papers only, net of returns and advances: "Khách đang nợ", the figure of "Công nợ phải thu". */
+  readonly owed: number;
   readonly available: number | null;
   readonly over: number;
   readonly controller: boolean;
@@ -23,11 +25,13 @@ export interface CreditStatus {
   readonly bypass?: boolean;
 }
 
-/** What the customer owes against the limit (`GET /api/sales/creditStatus`); nothing while the customer has no limit. */
+/** What the customer owes against the limit (`GET /api/sales/creditStatus`); nothing while the customer has no limit, unless asked. */
 export function useCreditStatus(
   customer: string,
   exclude: string | undefined,
   active: boolean,
+  /** The debt of a customer with no limit too, for the card of a view. */
+  unlimited = false,
 ): CreditStatus | undefined {
   const query = new URLSearchParams({ customer });
   if (exclude) query.set('exclude', exclude);
@@ -36,7 +40,11 @@ export function useCreditStatus(
     { active: active && Boolean(customer), keepPreviousData: true },
   );
   const found = customer ? read.data?.data : undefined;
-  return found && numberOf(found.limit) > 0 ? found : undefined;
+  // Without the right to the price the answer carries no figure at all.
+  return found?.outstanding !== undefined &&
+    (unlimited || numberOf(found.limit) > 0)
+    ? found
+    : undefined;
 }
 
 /** Whether the order, with what it adds, goes over the limit. */

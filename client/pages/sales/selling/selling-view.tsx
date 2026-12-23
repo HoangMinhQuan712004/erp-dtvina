@@ -20,7 +20,6 @@ import type { RecordPageContextValue } from '#components/record-page/context';
 import { RecordPeopleGroup } from '#components/record-page/record-people';
 import {
   partyLine,
-  ShortCredit,
   ShortFacts,
   ShortItem,
   ShortMore,
@@ -35,6 +34,8 @@ import {
   ViewDone,
   ViewFact,
   ViewProgress,
+  billedWords,
+  lineWords,
   type ViewStep,
 } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
@@ -59,6 +60,8 @@ import {
 } from './config.js';
 import { OrderSourceLink, ReturnSourceLink } from '../return/notice.js';
 import { useCreditStatus } from './credit-status.js';
+import { documentTax } from './document-tax.js';
+import { CustomerDebt } from './view-bits.js';
 
 export type ViewKind = 'quotation' | 'order' | 'delivery';
 const KEYS = { quotation: QUOTATION_KEY, order: ORDER_KEY, delivery: DELIVERY_KEY };
@@ -117,9 +120,13 @@ export function SellingViewLeft({
     kind === 'delivery' ? textOf(record.id) : '',
   );
   const party = own ?? recipient;
-  const credit = useCreditStatus(customerId, textOf(record.id), kind === 'order');
-  const defaults = useSalesDefaults();
-  const money = useMoney(textOf(record.currency), defaults.companyCurrency);
+  // What a customer owes is money: only for those who see the prices.
+  const credit = useCreditStatus(
+    customerId,
+    textOf(record.id),
+    kind === 'order' && linesOf(page).some((line) => line.rate !== undefined),
+    true,
+  );
   const name =
     party?.name ?? (refName(page, 'customer', customerId) || textOf(record.customerName));
   // The day the document waits for: the delivery of an order, the end of a quotation.
@@ -150,14 +157,7 @@ export function SellingViewLeft({
         name={name}
         sub={partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
       >
-        {credit && credit.limit > 0 ? (
-          <ShortCredit
-            label={t('shortForms.view.debt')}
-            used={credit.outstanding}
-            limit={credit.limit}
-            money={money}
-          />
-        ) : null}
+        {credit ? <CustomerDebt credit={credit} /> : null}
       </ShortParty>
       {back ? (
         <ShortFacts>
@@ -227,7 +227,11 @@ export function SellingViewLeft({
         )}
         {kind === 'quotation' ? (
           <ViewFact label={t('shortForms.view.email')}>
-            {textOf(record.contactEmail)}
+            {textOf(record.contactEmail) ? (
+              <span className='block min-w-0 truncate' title={textOf(record.contactEmail)}>
+                {textOf(record.contactEmail)}
+              </span>
+            ) : null}
           </ViewFact>
         ) : (
           <ViewFact
@@ -241,7 +245,11 @@ export function SellingViewLeft({
           </ViewFact>
         )}
         {kind === 'order' ? (
-          <ViewFact label={t('sales.screens.order.poNo')} secondary>
+          <ViewFact
+            label={t('sales.screens.order.poNo')}
+            empty={t('shortForms.view.noRemarks')}
+            secondary
+          >
             {textOf(record.poNo)}
           </ViewFact>
         ) : null}
@@ -276,7 +284,11 @@ export function SellingViewLeft({
               (kind === 'delivery' ? (recipient?.address ?? '') : '')}
           </ViewFact>
         )}
-        <ViewFact label={t('shortForms.view.remarks')} secondary>
+        <ViewFact
+          label={t('shortForms.view.remarks')}
+          empty={t('shortForms.view.noRemarks')}
+          secondary
+        >
           {textOf(record.remarks)}
         </ViewFact>
         <ViewFact label={t('shortForms.view.terms')} secondary>
@@ -420,11 +432,13 @@ export function SellingViewMain({
       title:
         sentPercent >= 100
           ? t('shortForms.view.wholeItems', { count: lines.length })
-          : sent?.length === 1
+          : sent?.length === 1 && gone > 0
             ? t('shortForms.view.sentOf', { done: number(gone), total: number(wanted) })
-            : t('shortForms.view.wholeLines', {
+            : lineWords(t, {
                 done: (sent ?? []).filter((row) => row.delivered >= row.qty).length,
                 total: sent?.length ?? 0,
+                percent: sentPercent,
+                nothing: 'delivered',
               }),
       aside:
         sentPercent < 100 && sent?.length === 1
@@ -433,17 +447,33 @@ export function SellingViewMain({
       percent: sentPercent,
       tone: sentPercent >= 100 ? 'done' : 'part',
     });
+    const withTax = numberOf(record.grandTotal);
+    const invoiced = Math.round((withTax * billed) / 100);
     steps.push({
-        key: 'invoice',
-        icon: <Receipt aria-hidden />,
-        label: t('shortForms.view.invoice'),
-        link:
-          billed > 0
-            ? { text: `${billed}%`, tone: 'plain' }
-            : { text: t('shortForms.view.notBilled'), tone: 'danger' },
-        title: t('shortForms.view.billedPercent', { percent: billed }),
-        percent: billed,
-        tone: billed >= 100 ? 'done' : billed > 0 ? 'part' : 'none',
+      key: 'invoice',
+      icon: <Receipt aria-hidden />,
+      label: t('shortForms.view.invoice'),
+      link:
+        billed > 0
+          ? { text: `${billed}%`, tone: 'plain' }
+          : { text: t('shortForms.view.notBilled'), tone: 'danger' },
+      title: prices ? number(invoiced) : billedWords(t, billed),
+      aside:
+        prices && billed < 100
+          ? t('shortForms.view.rest', { amount: number(withTax - invoiced) })
+          : undefined,
+      percent: billed,
+      tone: billed >= 100 ? 'done' : billed > 0 ? 'part' : 'none',
+    });
+    if (prices)
+      steps.push({
+        key: 'money',
+        icon: <Banknote aria-hidden />,
+        label: t('shortForms.view.money'),
+        title: billed > 0 ? t('shortForms.view.byInvoiceMoney') : number(0),
+        aside: billed > 0 ? undefined : t('shortForms.view.afterInvoice'),
+        percent: 0,
+        tone: 'none',
       });
   }
   if (kind === 'order' && quotation?.id)
@@ -494,31 +524,46 @@ export function SellingViewMain({
                 : `?detailTab=links`,
           }
         : { text: t('shortForms.view.none'), tone: 'plain' },
-      title: t('shortForms.view.wholeLines', { done: whole, total: lines.length }),
+      title: lineWords(t, {
+        done: whole,
+        total: lines.length,
+        percent,
+        nothing: 'delivered',
+      }),
       aside: `${percent}%`,
       percent,
       tone: percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none',
     });
   }
-  if (kind === 'order' && figures?.billed !== undefined) {
-    const billed = figures.billed;
-    const unbilled = figures.unbilled ?? 0;
+  if (kind === 'order') {
     const percent = Math.round(numberOf(record.progressInvoiced));
+    const billed = figures?.billed;
+    const unbilled = figures?.unbilled ?? 0;
+    const none = percent <= 0 && !billed;
     steps.push({
       key: 'invoice',
       icon: <Receipt aria-hidden />,
       label: t('shortForms.view.invoice'),
-      link: figures.invoices
+      link: figures?.invoices
         ? {
             text: t('shortForms.view.invoices', { count: figures.invoices }),
             to: `?detailTab=links`,
           }
-        : { text: t('shortForms.view.none'), tone: 'plain' },
-      title: number(billed),
+        : none
+          ? { text: t('shortForms.view.none'), tone: 'plain' }
+          : undefined,
+      title: none
+        ? t('shortForms.view.noInvoice')
+        : billed === undefined
+          ? billedWords(t, percent)
+          : number(billed),
       aside: unbilled > 0 ? t('shortForms.view.rest', { amount: number(unbilled) }) : undefined,
       percent,
       tone: percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none',
     });
+  }
+  // Money only for those the server tells it to.
+  if (kind === 'order' && figures?.billed !== undefined) {
     const collected = figures.collected ?? 0;
     const owed = Math.max(grand - collected, 0);
     const paid = share(collected, grand);
@@ -550,6 +595,13 @@ export function SellingViewMain({
     role: DocLineColumn['role'],
     width: string,
   ): DocLineColumn => ({ key, header, role, width });
+  const noTax = t('shortForms.view.noTax');
+  const tax = documentTax(page, number, noTax);
+  // The words "no tax chosen" need more room than a rate.
+  const taxWidth =
+    tax === noTax && lines.every((line) => !textOf(line.itemTaxTemplate))
+      ? 'var(--col-tax-view,136px)'
+      : 'var(--col-tax-view,58px)';
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('sales.screens.item'), role: 'name' },
     ...(lots ? [figure('lot', t('shortForms.view.lot'), 'text', 'var(--col-lot,116px)')] : []),
@@ -574,7 +626,7 @@ export function SellingViewMain({
             ? []
             : [
                 figure('discount', t('shortForms.view.discount'), 'percent', 'var(--col-discount,52px)'),
-                figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,58px)'),
+                figure('tax', t('shortForms.view.tax'), 'text', taxWidth),
               ]),
           figure('amount', t(back ? 'shortForms.view.refund' : 'sales.screens.amount'), 'amount', 'var(--col-amount,112px)'),
         ]
@@ -614,7 +666,7 @@ export function SellingViewMain({
         );
       }
       case 'qty':
-        return number(back ? Math.abs(numberOf(line.qty)) : line.qty);
+        return <b className='font-bold'>{number(back ? Math.abs(numberOf(line.qty)) : line.qty)}</b>;
       case 'lot':
         return textOf(line.batchNo);
       case 'ordered':
@@ -658,15 +710,19 @@ export function SellingViewMain({
         return done(line, line.invoicedQty);
       case 'rate':
         // The list price only beside its discount; a price typed outright is the price.
-        return number(
-          numberOf(line.discountPercentage) > 0
-            ? numberOf(line.priceListRate) || numberOf(line.rate)
-            : numberOf(line.rate),
+        return (
+          <span className='font-normal'>
+            {number(
+              numberOf(line.discountPercentage) > 0
+                ? numberOf(line.priceListRate) || numberOf(line.rate)
+                : numberOf(line.rate),
+            )}
+          </span>
         );
       case 'discount':
         return numberOf(line.discountPercentage) > 0 ? number(line.discountPercentage) : '';
       case 'tax':
-        return shortTaxName(refName(page, 'itemTaxTemplate', line.itemTaxTemplate));
+        return shortTaxName(refName(page, 'itemTaxTemplate', line.itemTaxTemplate)) || tax;
       case 'amount':
         return number(back ? Math.abs(numberOf(line.amount)) : line.amount);
       case 'workOrder':
@@ -708,7 +764,7 @@ export function SellingViewMain({
             cells={[
               { key: 'net', label: t('shortForms.view.net'), value: number(net) },
               { key: 'tax', label: t('doc.vat'), value: number(grand - net) },
-              advance > 0 && {
+              kind === 'order' && {
                 key: 'advance',
                 label: t('shortForms.order.advance'),
                 value: number(advance),

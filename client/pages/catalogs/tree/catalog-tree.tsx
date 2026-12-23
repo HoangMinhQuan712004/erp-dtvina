@@ -39,6 +39,7 @@ import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 
 import { useCatalogPermissions } from '../actions.js';
 import type { CatalogConfig } from '../config.js';
+import { rememberSequence } from '#components/record-page/model';
 import { StateChip } from '../list-controls.js';
 import { useCatalogLinks } from '../links.js';
 import { catalogModule, type CatalogPlace } from '../modules.js';
@@ -371,6 +372,11 @@ export function CatalogTreeView({
     return current ? new Set([...tree.fresh, current]) : tree.fresh;
   }, [match, active, hits, tree.fresh]);
   const rows = useMemo(() => flatten(state, filter), [state, filter]);
+  // ‹ › in a record's head walk the rows the tree shows, as they do from a list.
+  useEffect(() => {
+    const ids = rows.flatMap((row) => (row.kind === 'node' ? [row.key] : []));
+    if (ids.length) rememberSequence(config.key, ids);
+  }, [config.key, rows]);
   const tableRows = useMemo(() => tableRowsOf(rows, lit), [rows, lit]);
 
   // A record opened from outside the loaded rows (a new one, a link) is found, its branches opened and the row tinted.

@@ -97,6 +97,8 @@ export interface DocLineColumn {
   readonly width?: string;
   /** The card of a narrow pane leaves this column out (the name's cell says it in words instead, given `layout`). */
   readonly cardHidden?: boolean;
+  /** The read card of a short form says this value with no label before it (a kind, a date, a status). */
+  readonly cardBare?: boolean;
   /**
    * How the column's cell sits in a card: `pair` shares a row with the next `pair` cell (Nợ and Có side by side, each a
    * figure of at most 13 digits), `full` takes a row of its own. Without it the role decides (`CARD_CELL`).
@@ -811,13 +813,21 @@ export function DocLines<Row extends DocLineRow>({
   }, [errorSig]);
 
   const dataColumns = columns;
-  const trackWithWidth = (column: DocLineColumn, at: number): string =>
-    widthOf(column) ??
-    (short
-      ? column.role === 'name'
-        ? `minmax(var(--short-name,${SHORT_NAME_MIN_PX}px),1fr)`
-        : (column.width ?? trackOf(column, at === 0))
-      : trackOf(column, at === 0));
+  const trackWithWidth = (column: DocLineColumn, at: number): string => {
+    const set = widthOf(column);
+    if (set) return set;
+    if (!short) return trackOf(column, at === 0);
+    if (column.role === 'name')
+      return `minmax(var(--short-name,${SHORT_NAME_MIN_PX}px),1fr)`;
+    const width = column.width ?? trackOf(column, at === 0);
+    // A figure is never broken: its column is at least as wide as the longest one and the table scrolls sideways.
+    const figure =
+      ['quantity', 'rate', 'amount', 'percent'].includes(column.role) ||
+      width.startsWith('var(--col-done');
+    return figure && !width.startsWith('minmax(')
+      ? `minmax(max-content,${width})`
+      : width;
+  };
   // Every column at a width the person set leaves nothing to stretch, so the head's ground and the rows would stop short of the
   // frame's right edge (owner 2026-12-07: the head bar shorter than the body). The last column then takes what is left.
   const baseTracks = dataColumns.map(trackWithWidth);
@@ -1398,6 +1408,114 @@ export function DocLines<Row extends DocLineRow>({
       />
     ) : null;
 
+  /**
+   * A line that is read, on a phone: two lines (owner 2026-12-23, three documents and more to a screen). The name with the
+   * money at its end, then the other main values side by side; the rest behind the arrow.
+   */
+  const shortViewCard = (row: Row, index: number): ReactNode => {
+    const name = columns.find((column) => column.role === 'name');
+    const isOpen = expanded.has(row.id);
+    const main = shortCardColumns ?? ['qty', 'rate', 'amount'];
+    const unit = columns.find((column) => column.key === 'uom');
+    const shown = columns.filter(
+      (column) => column !== name && main.includes(column.key),
+    );
+    const figure = shown.findLast((column) => column.role === 'amount');
+    const rest = columns.filter(
+      (column) =>
+        column !== name &&
+        !main.includes(column.key) &&
+        !column.cardHidden &&
+        !(column === unit && main.includes('qty')),
+    );
+    const value = (column: DocLineColumn, labelled: boolean): ReactNode => {
+      const content = renderCell(row, column, index, 'card');
+      if (isBlank(content)) return null;
+      const joined =
+        column.key === 'qty' && unit && !main.includes('uom')
+          ? renderCell(row, unit, index, 'card')
+          : null;
+      return (
+        <div
+          key={column.key}
+          data-view-field
+          data-doc-col={column.key}
+          className='flex min-w-0 items-baseline gap-x-1 [&_div]:min-h-0! [&_div]:w-auto! [&_span]:min-h-0!'
+        >
+          {labelled && !column.cardBare && column !== unit ? (
+            <span className='text-muted-foreground'>{column.header}</span>
+          ) : null}
+          <div data-doc-cell data-doc-role={column.role} className='min-w-0'>
+            {content}
+          </div>
+          {isBlank(joined) ? null : <div>{joined}</div>}
+        </div>
+      );
+    };
+    return (
+      <div
+        data-doc-row={row.id}
+        data-short-card
+        data-view-card
+        className={
+          marks?.returned.has(row.id)
+            ? 'ring-1 ring-destructive ring-inset'
+            : undefined
+        }
+        data-open={isOpen || undefined}
+      >
+        <div data-short-card-head>
+          <div
+            data-doc-cell
+            data-doc-first
+            data-doc-col={name?.key}
+            data-doc-role='name'
+          >
+            <ShortCardContext.Provider
+              value={{ open: isOpen, sub: cardSub?.(row, index) }}
+            >
+              {name ? renderCell(row, name, index, 'card') : null}
+            </ShortCardContext.Provider>
+          </div>
+          {figure ? (
+            <div className='shrink-0 text-right text-14 whitespace-nowrap tabular-nums [&_[data-doc-cell]]:p-0!'>
+              {value(figure, false)}
+            </div>
+          ) : null}
+          {rest.length ? (
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              className='-my-3 -mr-2 size-11 shrink-0 text-muted-foreground'
+              aria-label={`${t('doc.lines.expand')} ${rowName(row, index)}`}
+              aria-expanded={isOpen}
+              onClick={() =>
+                setExpanded((held) => {
+                  const next = new Set(held);
+                  if (!next.delete(row.id)) next.add(row.id);
+                  return next;
+                })
+              }
+            >
+              <ChevronDown className={cn(isOpen && 'rotate-180')} />
+            </Button>
+          ) : null}
+        </div>
+        <div className='mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 [&_[data-doc-cell]]:p-0!'>
+          {shown
+            .filter((column) => column !== figure)
+            .map((column) => value(column, true))}
+        </div>
+        {isOpen ? (
+          <div className='mt-2 grid gap-1 border-t pt-2 text-13 [&_[data-doc-cell]]:p-0! [&>[data-view-field]]:justify-between'>
+            {rest.map((column) => value(column, true))}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
   /** A phone line of a short form: name, the main boxes, the rest behind the arrow. */
   const shortCardRow = (row: Row, index: number): ReactNode => {
     const name = columns.find((column) => column.role === 'name');
@@ -1521,7 +1639,11 @@ export function DocLines<Row extends DocLineRow>({
             // A compact card also depends on whether it is opened.
             sig={short ? null : signature(row, index)}
             render={() =>
-              short ? shortCardRow(row, index) : cardRow(row, index)
+              !short
+                ? cardRow(row, index)
+                : mode === 'view'
+                  ? shortViewCard(row, index)
+                  : shortCardRow(row, index)
             }
           />
         ))}
@@ -1950,8 +2072,9 @@ export function DocLines<Row extends DocLineRow>({
                             column.role === 'name' ? true : undefined
                           }
                           className={cn(
+                            // A border, not a shadow: a cell at a pinned edge sets its own box-shadow inline.
                             marks?.returned.has(row.id) &&
-                              'shadow-[inset_0_1px_0_var(--destructive),inset_0_-1px_0_var(--destructive)]',
+                              'border-y border-y-destructive bg-destructive/5!',
                             marks?.changed.get(row.id)?.get(column.key)
                               ?.derived === false && 'bg-tone-amber-surface!',
                             ALIGN[column.role],

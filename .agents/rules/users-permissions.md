@@ -393,3 +393,23 @@ address; Còn mở (pending + expired) is the default and leaves no key. A state
 The Users page has one header button "Thêm người" (`client/pages/settings/users.tsx`, `AddPersonDialog` in `user-admin/add-person-dialog.tsx`), replacing "Mời" and "Người dùng mới". It opens ONE dialog: two cards at the top ("Gửi lời mời qua email", "Tạo tài khoản ngay") switch the form below in place, no second dialog. The invitation form is `useInvitePane` (`invite-pane.tsx`, shared with `InviteDialog` of the invitation list) and the create form is `useCreatePane` (`create-pane.tsx`: name, sign-in name, email, password, primary unit; `POST erp/users`, then the unit as a second request; it opens the new profile on the Quyền tab). Both hooks stay mounted, so what was typed in one way survives a switch. The routed `create` page (`user-form.tsx`) stays for the first-setup entry from the home page. A way the viewer may not use (`invite`, `create` permissions) is not offered, and with one left the button goes straight to it. The table has its own Email column (shown by default; table id `settings.users.people.v2` so widths saved for the old layout do not squeeze it) and the person cell is avatar and name only. On a phone the cards show the checkbox only after "Chọn nhiều" (`selectOnDemand`), the avatar and name share one row, the email is its own line, and the no-unit hint is one short sentence and one button (the long sentence from 640px).
 
 A person edits their own name and picture at `PATCH /api/me/profile`, not through the Users plugin: see personal-settings.md.
+
+## Nobody gives a right they do not hold (2026-12-23)
+
+`server/permissions/escalation.ts` is the one rule for every way a request writes rights or gives roles; a system
+administrator is exempt, and work with no request (seeds, jobs, CLI) is not checked.
+
+- A service that writes grants calls `assertCanGrant(addedRights(current, next))`; one that gives a role calls
+  `assertCanGiveRole(key, set, unrestricted)`. Both refuse with 403 `ROLE_PROTECTED` and `metadata.missingLevel`.
+- Organisation writes all pass `OrganizationService.bumpVersion`. Gaining a role oneself (joining, a seat) needs
+  `assertCanGiveRole`. Adding or moving someone else needs only `assertCanAdmit`: the unit's roles were put there by
+  an administrator, so just their System settings rights must be held. A role admitted that way is logged as
+  `permission.orgChange` / `roleGained`.
+- Resetting a password or changing an email signs in as that account: `server/users/credentials.ts` refuses an
+  administrator or System settings rights the caller lacks, then revokes every session, logs it and puts a notice in
+  the person's Inbox.
+- The browser words the refusal once, in `client/lib/right-refusal.ts`, from the metadata; screens keep their own code.
+- Plugin routes are read in `server/permissions/grant-guard.ts`; add a new plugin write path there, and check it again
+  on a plugin upgrade.
+- `server/organization/service.ts` imports permissions modules only dynamically (import cycle through the audit).
+- A test persona that hands out rights must hold them (`everyTypeGrant` in `tests/server/documents-fixture.ts`).

@@ -449,7 +449,7 @@ describe('home dashboard, state 4: an accountant with work in every group', () =
     for (const total of totals)
       expect(total.className).toMatch(/(^| )text-28( |$)/u);
     const waiting = within(card('waiting')).getAllByRole('link');
-    expect(waiting[0]).toHaveAttribute('href', '/todos');
+    expect(waiting[0]).toHaveAttribute('href', '/work?tab=mine');
     expect(waiting[0]).toHaveTextContent('2 due today');
     // The line under each row: how late the earliest is, how soon the nearest falls due, how long the oldest draft waits.
     expect(overdue[0]).toHaveTextContent('47 days overdue');

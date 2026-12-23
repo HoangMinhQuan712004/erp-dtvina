@@ -49,6 +49,7 @@ import {
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
 import { COUNT_KEY, COUNT_PATH } from '../voucher-config.js';
+import { StatusBadge } from '#components/status-badge';
 import { PrintButton } from '#components/print/print-button';
 import { useStockLedgerRows } from '../ledger-rows.js';
 import { StockLedgerTab } from '../ledger-tab.js';
@@ -351,8 +352,14 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
       badges={(current) => (
         <>
           <BundleReport bundle={current} onBundle={setBundle} />
+          {viewing && booked(current.record) ? (
+            <StatusBadge size='sm' tone='success'>
+              {t('stockShort.view.booked')}
+            </StatusBadge>
+          ) : null}
         </>
       )}
+      singleStatus={({ record }) => short && booked(record)}
       blocks={[
         'quickActions',
         'progress',
@@ -374,7 +381,9 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
         {
           value: 'info',
           // Rule 33: the first tab is named for the main content with its count.
-          label: t('stockScreens.count.lines.title'),
+          label: viewing
+            ? t('stockShort.view.counted')
+            : t('stockScreens.count.lines.title'),
           count:
             edits?.draft.lines.items?.length ??
             (description && bundle
@@ -472,6 +481,11 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
     />
   );
 }
+
+/** A confirmed count has adjusted the books; opening stock only says it is confirmed. */
+const booked = (record: Readonly<Record<string, unknown>>): boolean =>
+  textOf(record.status) === 'approved' &&
+  textOf(record.purpose) !== 'openingStock';
 
 function BundleReport({
   bundle,

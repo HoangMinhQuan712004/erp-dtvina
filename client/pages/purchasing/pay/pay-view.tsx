@@ -9,7 +9,6 @@ import { Link } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import {
-  ShortAmount,
   ShortFacts,
   ShortMore,
   ShortParty,
@@ -19,6 +18,8 @@ import {
 import { ViewFact } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
 
+import { formatAmount } from '../../catalogs/form-model.js';
+import { PartyDebtCard } from '../../catalogs/party-debt-card.js';
 import { daysSince } from '../../sales/selling/days.js';
 import { ORDER_PATH } from '../config.js';
 import { INVOICE_PATH } from '../invoice/goods-model.js';
@@ -71,8 +72,7 @@ export function PayViewLeft({
   readonly detail: PaymentDetail;
   readonly companyCurrency: string;
 }): ReactElement {
-  const { t } = useTranslation();
-  const money = useMoney(detail.currency, companyCurrency);
+  const { t, i18n } = useTranslation();
   const debt = useMoney(detail.debtCurrency, companyCurrency);
   const source = [
     detail.source.name,
@@ -90,9 +90,18 @@ export function PayViewLeft({
           amount: debt(detail.owed),
         })}
       />
-      <ShortAmount label={t('shortForms.purchaseView.paidAmount')}>
-        <b className='text-28 font-bold tabular-nums'>{money(detail.amount)}</b>
-      </ShortAmount>
+      <PartyDebtCard
+        label={t('shortForms.purchaseView.paidAmount')}
+        value={formatAmount(
+          String(Math.round(detail.amount * 100) / 100),
+          i18n.language,
+        )}
+        unit={
+          detail.currency && detail.currency !== companyCurrency
+            ? detail.currency
+            : t('purchasingScreens.currency')
+        }
+      />
       <ShortFacts>
         <ViewFact label={t('shortForms.purchaseView.paidOn')}>
           {detail.date ? dayText(detail.date) : ''}
@@ -194,7 +203,7 @@ export function PayViewMain({
               className={
                 late
                   ? 'text-13 font-semibold text-destructive'
-                  : 'text-13 text-muted-foreground'
+                  : 'text-13 font-semibold text-(--status-success)'
               }
             >
               {late
@@ -212,12 +221,16 @@ export function PayViewMain({
       case 'before':
         return row.before === null ? '' : number(row.before);
       case 'amount':
-        return <b>{number(row.amount)}</b>;
+        return number(row.amount);
       case 'left':
         return Number.isNaN(row.left)
           ? ''
           : row.left <= 0
-            ? t('shortForms.purchaseView.paidFull')
+            ? (
+                <b className='text-(--status-success)'>
+                  {t('shortForms.purchaseView.paidFull')}
+                </b>
+              )
             : number(row.left);
       default:
         return '';

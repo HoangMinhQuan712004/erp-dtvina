@@ -128,7 +128,11 @@ export function PhotoBox({
         <img
           src={src}
           alt={t('itemPhoto.label')}
-          className='size-full object-cover'
+          // The large box is wider than most pictures: the whole thing is shown, not its middle (mock mau-xem-mat-hang).
+          className={cn(
+            'size-full object-cover',
+            large && '@min-[48rem]/record:object-contain',
+          )}
           onError={() => setBroken(src)}
         />
       ) : (

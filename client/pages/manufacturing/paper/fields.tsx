@@ -161,7 +161,8 @@ const HEAD_WAREHOUSE_ROW: Readonly<Record<string, string>> = {
 /** With the full entry off, a new issue, return or consumption paper is the short form (`short.tsx`). */
 export function PaperFields(props: PaperFieldsProps): ReactElement {
   const short = useFeatureOff('fullEntry');
-  if (!short || !props.onChange || props.orderPicker === undefined)
+  // A new paper and a draft opened again are the same short form; only the full edition and a paper nobody may write keep the other.
+  if (!short || !props.onChange)
     return <PaperFullFields {...props} />;
   return props.type === ENTRY_KEY ? (
     <EntryShortForm {...props} />

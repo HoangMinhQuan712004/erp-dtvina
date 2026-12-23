@@ -131,7 +131,9 @@ export const ASSET_SCREEN: ScreenConfig = {
     written(changesOf(description, base, draft), writtenCells(), ASSET_TABLES),
   stateActions: (page) => (
     <>
-      <MachineActions page={page} />
+      {page.bundle.record.status === 'draft' ? null : (
+        <MachineActions page={page} />
+      )}
       <AssetActions page={page} />
     </>
   ),

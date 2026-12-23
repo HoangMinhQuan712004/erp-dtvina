@@ -309,7 +309,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
               ? 'salesCollect.tabReturns'
               : detail && !detail.invoices.length && detail.orders.length
                 ? 'salesCollect.tabOrders'
-                : 'salesCollect.tabInvoices',
+                : viewing
+                  ? 'shortForms.view.invoice'
+                  : 'salesCollect.tabInvoices',
           ),
           count: paid,
           content: (page) => {

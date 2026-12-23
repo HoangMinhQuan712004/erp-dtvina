@@ -206,9 +206,10 @@ export function MakeButton({
 }): ReactElement | null {
   const { t } = useTranslation();
   const links = useWorkLinks();
-  const draft = item.summary?.drafts[0];
-  const to = draft
-    ? links.record(draft.type, draft.id, draft.number)
+  // A draft already started, else the job card still to be worked, else the new document.
+  const open = item.summary?.drafts[0] ?? item.summary?.card;
+  const to = open
+    ? links.record(open.type, open.id, open.number)
     : links.create(item);
   // Never an empty cell: a person who holds the work but may not make the document is told so.
   if (!to)

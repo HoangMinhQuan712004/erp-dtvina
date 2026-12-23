@@ -12,8 +12,8 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
     messages of one day merge into "N lần"; newest first), `documentTitle` (never writes the type code twice, never
     shows a raw key), the filters per tab, `groupByDay`, `selectionTotal`/`allApprovable`, and the address
     (`readSelection`, `readFilters`) that still understands the old parameters. Test: `tests/client/inbox-rows.test.ts`.
-  - `use-inbox-data.ts` the queries (plugin messages, pending tasks, my work, my queue; handled, submitted and done
-    work only on the Đã xử lý tab; `inbox/search` from two characters) and `useInboxCounts`, the one source of every
+  - `use-inbox-data.ts` the queries (plugin messages, pending tasks; handled and submitted only on the Đã xử lý tab.
+    Work is not listed here (it lives on Công việc), so no number of this page counts it; `inbox/search` from two characters) and `useInboxCounts`, the one source of every
     unread and to-do number (bell, bell panel, sidebar, phone bar, Home, tab counts), capped by `capCount` ("99+").
   - `pane-row.tsx` the 56 px row of the two-column list (`PaneRowView`); `pane-bodies.tsx` the reading pane's frame and
     its bodies (`PaneBody`: approval, work, round, mention, result of an approval, notice and export files);

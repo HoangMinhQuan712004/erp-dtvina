@@ -6,10 +6,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRegistry } from '../documents/registry.js';
-import type {
-  DocumentCaller,
-  DocumentService,
-} from '../documents/service.js';
+import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import type { ExtraStep, StepRow } from '../home-board/board.js';
 import { readManufacturingSettings } from './settings.js';
@@ -90,8 +87,16 @@ async function rowsOf(
         (a.date ?? '9999').localeCompare(b.date ?? '9999'),
     )
     .slice(0, ROWS);
-  const items = await names(connection, 'items', shown.map((row) => row.itemId));
-  const uoms = await names(connection, 'uoms', shown.map((row) => row.uomId));
+  const items = await names(
+    connection,
+    'items',
+    shown.map((row) => row.itemId),
+  );
+  const uoms = await names(
+    connection,
+    'uoms',
+    shown.map((row) => row.uomId),
+  );
   return shown.map((row) => {
     const item = row.itemId ? items.get(row.itemId) : undefined;
     return {
@@ -128,11 +133,16 @@ export async function manufacturingExtras(
   deps: ManufacturingBoardDeps,
   caller: DocumentCaller,
   today: string,
-  closed: { readonly has: (
-    key: 'sales' | 'salesOrdering' | 'purchasing' | 'fullEntry',
-  ) => boolean },
-  /** Kho counts an order waiting for material as late; Sản xuất counts it once, under its orders. */
-  lateIssue = false,
+  closed: {
+    readonly has: (
+      key: 'sales' | 'salesOrdering' | 'purchasing' | 'fullEntry',
+    ) => boolean;
+  },
+  /**
+   * The overview of Kho: only `issue` and `receive` are worked out (the other steps cost most of the time of this board),
+   * and an order waiting for material counts as late there; Sản xuất counts it once, under its orders.
+   */
+  forStore = false,
 ): Promise<ExtraStep[]> {
   const { documents, connection, registry } = deps;
   const settings = await readManufacturingSettings(connection);
@@ -153,9 +163,7 @@ export async function manufacturingExtras(
       // One after the other: SQLite takes one statement at a time.
       for (const item of page.items)
         records.push(
-          read
-            ? ((await documents.get(caller, type, String(item.id))))
-            : (item),
+          read ? await documents.get(caller, type, String(item.id)) : item,
         );
       return { total: page.total ?? records.length, records };
     } catch (error) {
@@ -201,8 +209,17 @@ export async function manufacturingExtras(
 
   // 1. Sales orders with something to make and no work order for it yet.
   const canMake = await may('workOrder');
-  if (!closed.has('sales') && !closed.has('salesOrdering') && canMake) {
-    const orders = await listed('salesOrder', status(['approved', 'active']), false);
+  if (
+    !forStore &&
+    !closed.has('sales') &&
+    !closed.has('salesOrdering') &&
+    canMake
+  ) {
+    const orders = await listed(
+      'salesOrder',
+      status(['approved', 'active']),
+      false,
+    );
     if (orders) {
       const drafts: Draft[] = [];
       const customers = await names(
@@ -299,13 +316,13 @@ export async function manufacturingExtras(
               key: 'issue',
               to: `/manufacturing/transfers/new?source=workOrder:${id}`,
             }
-          : { key: 'open', to: `/manufacturing/work-orders/${id}` }
+          : { key: 'viewOrder', to: `/manufacturing/work-orders/${id}` }
         : canReceive
           ? {
               key: 'receiveMade',
               to: `/manufacturing/entries/new?source=workOrder:${id}`,
             }
-          : { key: 'open', to: `/manufacturing/work-orders/${id}` };
+          : { key: 'viewOrder', to: `/manufacturing/work-orders/${id}` };
       const row: Draft = {
         id,
         number: text(order.number),
@@ -323,15 +340,16 @@ export async function manufacturingExtras(
       orders.push(row);
       if (pending.length) waiting.push(row);
     }
-    await add('orders', orders, listTo('/manufacturing/work-orders', open), {
-      count: running.total,
-    });
+    if (!forStore)
+      await add('orders', orders, listTo('/manufacturing/work-orders', open), {
+        count: running.total,
+      });
     // Late orders are counted once, under `orders`.
     await add(
       'issue',
       waiting.map((row) => ({
         ...row,
-        due: lateIssue,
+        due: forStore,
         action:
           canIssue && !row.note?.startsWith('short')
             ? {
@@ -342,31 +360,35 @@ export async function manufacturingExtras(
       })),
       listTo('/manufacturing/work-orders', open),
     );
-    await add(
-      'short',
-      [...short].map(([itemId, held]) => ({
-        id: itemId,
-        number: held.orders.slice(0, 3).join(', '),
-        date: held.date,
-        itemId,
-        qty: held.qty,
-        uomId: held.uomId,
-        to: '/purchasing/material-requests',
-        action: canBuy
-          ? {
-              key: 'request',
-              to: `/purchasing/material-requests/new?item=${itemId}&qty=${held.qty}`,
-            }
-          : null,
-      })),
-      '/purchasing/material-requests',
-      { counted: false },
-    );
+    if (!forStore)
+      await add(
+        'short',
+        [...short].map(([itemId, held]) => ({
+          id: itemId,
+          number: held.orders.slice(0, 3).join(', '),
+          date: held.date,
+          itemId,
+          qty: held.qty,
+          uomId: held.uomId,
+          to: '/purchasing/material-requests',
+          action: canBuy
+            ? {
+                key: 'request',
+                to: `/purchasing/material-requests/new?item=${itemId}&qty=${held.qty}`,
+              }
+            : null,
+        })),
+        '/purchasing/material-requests',
+        { counted: false },
+      );
   }
 
   // 4. Operations waiting for a worker.
   // With the short forms the operations are always worked on job cards (work-order.ts, `shortEntry`).
-  if (settings.enableOperationsAndJobCards || closed.has('fullEntry')) {
+  if (
+    !forStore &&
+    (settings.enableOperationsAndJobCards || closed.has('fullEntry'))
+  ) {
     const cards = await listed('jobCard', [
       ...status(['draft']),
       { field: 'workStatus', op: 'in', value: ['open', 'onHold'] },
@@ -408,7 +430,10 @@ export async function manufacturingExtras(
   }
 
   // 5. Finished goods typed and not confirmed.
-  const entries = await listed('manufactureEntry', status(['draft', 'returned']));
+  const entries = await listed(
+    'manufactureEntry',
+    status(['draft', 'returned']),
+  );
   if (entries)
     await add(
       'receive',
@@ -433,7 +458,9 @@ export async function manufacturingExtras(
     );
 
   // Side: BOMs not confirmed yet.
-  const boms = await listed('bom', status(['draft', 'returned']));
+  const boms = forStore
+    ? null
+    : await listed('bom', status(['draft', 'returned']));
   if (boms)
     await add(
       'boms',
@@ -454,7 +481,9 @@ export async function manufacturingExtras(
     );
 
   // Side: finished orders that still hold material in the workshop.
-  const done = await listed('workOrder', status(['completed', 'closed']));
+  const done = forStore
+    ? null
+    : await listed('workOrder', status(['completed', 'closed']));
   if (done) {
     const drafts: Draft[] = [];
     for (const order of done.records) {
@@ -482,7 +511,7 @@ export async function manufacturingExtras(
               key: 'returnLeft',
               to: `/manufacturing/transfers/new?source=workOrder:${id}&kind=return`,
             }
-          : { key: 'open', to: `/manufacturing/work-orders/${id}` },
+          : { key: 'viewOrder', to: `/manufacturing/work-orders/${id}` },
       });
     }
     await add(

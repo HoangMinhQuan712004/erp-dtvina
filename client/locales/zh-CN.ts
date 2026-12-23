@@ -267,6 +267,14 @@ const zhCN: AppResource = {
     unreadMessages: '有未读消息',
   },
   // 承载轻提示的区域：Base UI 自带英文标签，因此由组件传入此文案。
+  rightRefusal: {
+    named:
+      '您没有“{{right}}”权限，无法执行此操作。管理员可以执行。',
+    unnamed:
+      '您正在授予本人没有的权限。管理员可以执行。',
+    administrator: '只有管理员可以执行此操作。',
+    level: { view: '查看', edit: '编辑' },
+  },
   operationClock: {
     skewed:
       '本机时间与服务器不一致。请在系统设置中开启自动日期和时间，然后重新保存。',
@@ -774,6 +782,7 @@ const zhCN: AppResource = {
         transition: '变更状态',
         attach: '添加附件',
         detach: '删除附件',
+        image: '更换图片',
         view: '查看',
         cancel: '作废',
         changeOwner: '更换负责人',
@@ -2237,6 +2246,7 @@ const zhCN: AppResource = {
         '本机时间与服务器不一致。请在系统设置中开启自动日期和时间，然后重新保存。',
       WORK_NOT_ASSIGNED: '这项工作已分派给他人。',
       WORK_NOT_ASSIGNED_held: '这项工作已分派给 {{holder}}。',
+      WORK_NOT_ASSIGNED_waiting: '等待部门主管分派这项工作。',
       REF_NOT_FOUND: '所选记录已不存在。',
       REF_INACTIVE: '所选记录已停用。',
       DUPLICATE_LINE: '该值已出现在上面的行中。',
@@ -3123,8 +3133,6 @@ const zhCN: AppResource = {
       HEAD_IS_DEPUTY: '部门负责人不能同时是本部门的副职。',
       MOVE_TARGET_INVALID: '不能把部门移到自身之内或自身旁边。',
       PRIMARY_NOT_UNIQUE: '只能标记一个主部门。',
-      ROLE_PROTECTED:
-        '未保存：此更改会把包含您本人没有的权限的角色授予他人或您自己。',
       UNIT_IN_USE: '此部门已被使用，只能归档，不能删除。',
       TRANSFER_TARGET_INVALID:
         '无法转到所选单位：该单位不存在、已归档或就是本单位。',
@@ -5194,6 +5202,8 @@ const zhCN: AppResource = {
       },
     },
     taskStatus: {
+      youReturned: '您已退回',
+      youApproved: '您已同意',
       pending: '待审批',
       waiting: '未轮到',
       approved: '已同意',
@@ -5658,6 +5668,11 @@ const zhCN: AppResource = {
         name: '工作已取消',
         trigger: '来源单据被取消或关闭',
         recipients: '原持有人',
+      },
+      supplied: {
+        name: '任务所需货物已到',
+        trigger: '货到后，等待中的任务可以进行',
+        recipients: '负责人，若无则可领取的人',
       },
       dispatchOverdue: {
         name: '分派逾期',
@@ -6698,6 +6713,7 @@ const zhCN: AppResource = {
           assignCancel: '取消了一项分配',
           attach: '添加了附件',
           detach: '移除了附件',
+          image: '更换了图片',
         },
         approval: {
           approve: '同意了',

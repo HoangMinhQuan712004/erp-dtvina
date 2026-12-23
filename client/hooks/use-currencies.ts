@@ -92,10 +92,15 @@ function read(api: ReturnType<typeof useApiClient>): Promise<Currencies> {
  * here, so the cell lists the switched-on ones and a foreign-currency field is shown only when there is a currency other than the
  * company's to choose (`foreign` is false until the first read and when only the company's currency is on).
  */
-export function useCurrencies(): Currencies & { readonly ready: boolean } {
+export function useCurrencies({
+  enabled = true,
+}: { readonly enabled?: boolean } = {}): Currencies & {
+  readonly ready: boolean;
+} {
   const api = useApiClient();
   const [value, setValue] = useState<Currencies>();
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     void read(api).then((found) => {
       if (live) setValue(found);
@@ -103,7 +108,7 @@ export function useCurrencies(): Currencies & { readonly ready: boolean } {
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api, enabled]);
   // With foreign currencies switched off there is one currency to choose: every screen that shows a currency or a rate
   // only when there is another one shows none.
   const off = useFeatureOff('foreignCurrency');

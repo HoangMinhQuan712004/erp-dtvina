@@ -492,6 +492,8 @@ function GroupGrants({
   const api = useApiClient();
   const id = useId();
   const viewerUnrestricted = useCan('unrestricted').can;
+  // The short edition keeps one row, of whole rooms. A source already switched on stays, so it can be switched off.
+  const short = useFeatureOff('fullEntry');
   const units = useSettingsData<{
     data: { id: string; title: string; path: string }[];
   }>('erp/permissions/units', { active: editable });
@@ -599,8 +601,13 @@ function GroupGrants({
     >
       <div className='flex items-center gap-1'>
         <h3 id={`${id}-title`} className='text-sm font-medium'>
-          {t('permissionAdmin.recipients.group')}
+          {t(
+            short
+              ? 'shortForms.rolePage.wholeRoom'
+              : 'permissionAdmin.recipients.group',
+          )}
         </h3>
+        {short ? null : (
         <InfoTip label={t('permissionAdmin.recipients.groupInfo')}>
           <span className='flex flex-col gap-1.5'>
             <span>{t('permissionAdmin.assignees.unitsHint')}</span>
@@ -625,11 +632,12 @@ function GroupGrants({
             ) : null}
           </span>
         </InfoTip>
+        )}
       </div>
       {rule}
       <div className='flex flex-wrap items-center gap-1.5'>
         {/* With nothing chosen, "+ Đơn vị" names the row by itself. */}
-        {loaded.units.length || !editable ? (
+        {!short && (loaded.units.length || !editable) ? (
           <span className='text-sm text-muted-foreground'>
             {t('permissionAdmin.assignees.units')}
           </span>
@@ -664,7 +672,11 @@ function GroupGrants({
         {editable ? (
           <UnitPicker
             compact
-            label={t('permissionAdmin.recipients.addUnit')}
+            label={t(
+              short
+                ? 'shortForms.units.unit'
+                : 'permissionAdmin.recipients.addUnit',
+            )}
             options={(units.data?.data ?? []).filter(
               (unit) => !loaded.units.some((item) => item.id === unit.id),
             )}
@@ -677,9 +689,11 @@ function GroupGrants({
           </span>
         )}
       </div>
-      {rule}
+      {short ? null : rule}
       <div className='flex flex-wrap items-center gap-x-5 gap-y-2'>
-        {(['heads', 'deputies'] as const).map((field) => (
+        {(['heads', 'deputies'] as const)
+          .filter((field) => !short || loaded[field])
+          .map((field) => (
           <div key={field} className='flex items-center gap-2'>
             <Label htmlFor={`${id}-${field}`} className='font-normal'>
               {t(`permissionAdmin.recipients.${field}`)}
@@ -693,7 +707,8 @@ function GroupGrants({
           </div>
         ))}
       </div>
-      {rule}
+      {short ? null : rule}
+      {short && !everyone?.enabled ? null : (
       <div className='flex items-center gap-2'>
         <Label
           htmlFor={`${id}-everyone`}
@@ -730,6 +745,7 @@ function GroupGrants({
           <Lock aria-hidden='true' className='size-3.5 text-muted-foreground' />
         ) : null}
       </div>
+      )}
     </section>
   );
 }

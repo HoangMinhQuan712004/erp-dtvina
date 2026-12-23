@@ -27,13 +27,14 @@ import {
   customerOutstanding,
 } from '../accounting/credit-limit.js';
 import { readCompany } from '../accounting/company.js';
-import { numberOf } from '../accounting/posting-math.js';
+import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { readSettings } from '../accounting/settings.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { featuresServiceToken } from '../features/service.js';
 import { todayOf } from '../accounting/invoice-build.js';
+import { receivableEntries } from '../sales/receivables.js';
 import { buildBoard } from '../home-board/board.js';
 import { salesSteps } from '../sales/board.js';
 import { partyTaxMatches } from '../documents/tax-matches.js';
@@ -754,7 +755,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'What a customer owes against the credit limit',
         description:
-          'The limit, what is owed now (the books, the orders not invoiced and the deliveries not invoiced), what is left, and whether the caller holds the credit controller role (the button "Vẫn xác nhận"). Needs view on the sales order.',
+          'The limit, what is owed now (the books, the orders not invoiced and the deliveries not invoiced), what is left, what the customer owes on confirmed papers (`owed`: the total of "Công nợ phải thu"), and whether the caller holds the credit controller role (the button "Vẫn xác nhận"). Needs view on the sales order and the right to the selling price (no price, no debt).',
         operationId: 'getSalesCreditStatus',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),
@@ -790,6 +791,18 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
               : {},
           );
           const rights = await rightsOf(sales, principalOf(context));
+          // Confirmed papers only, net of returns and money paid ahead: the figure of the receivables list and of the
+          // customer's page. `outstanding` above also counts what is ordered or delivered and not yet invoiced.
+          const company = await readCompany(connection);
+          const owed = (
+            await receivableEntries(connection, {
+              today: todayOf(),
+              companyCurrency: company.defaultCurrency,
+              customer: query.customer,
+              visible: true,
+              reach,
+            })
+          ).reduce((sum, entry) => sum + entry.outstandingBase, 0);
           // The lines of the box, and who may still confirm: the people who hold the credit controller role.
           const role = (await readSettings(connection)).creditController;
           const holders =
@@ -824,6 +837,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             controllers: await controllerNames(connection, holders),
             limit,
             outstanding,
+            owed: roundTo(owed, precisionOf(company.defaultCurrency)),
             available: limit > 0 ? Math.max(limit - outstanding, 0) : null,
             over:
               limit > 0 && outstanding > limit

@@ -56,6 +56,7 @@ import {
   type Ref,
   type WorkStepDeclaration,
 } from './steps.js';
+import { broughtIn, supplyOf, SUPPLIED_STEPS } from './supply.js';
 import { viewerTokens } from './viewers.js';
 import {
   receiptCall,
@@ -111,8 +112,18 @@ export interface DeclaredStep {
   readonly on: string;
   readonly splitLines: boolean;
   readonly may?: (values: Record<string, unknown>) => boolean;
+  readonly ready?: WorkStepDeclaration['ready'];
   readonly measure: WorkStepDeclaration['measure'];
 }
+
+/** The papers whose approval may put goods on a shelf. */
+const BRINGS_GOODS: ReadonlySet<string> = new Set([
+  'purchaseReceipt',
+  'purchaseInvoice',
+  'stockEntry',
+  'manufactureEntry',
+  'stockReconciliation',
+]);
 
 /** A refusal the routes turn into an `ApiError` with this reason. */
 export class WorkError extends Error {
@@ -467,6 +478,7 @@ export class AssignmentService implements WorkGate {
         on: 'approved',
         splitLines: Boolean(step.splitLines),
         ...(step.may ? { may: step.may } : {}),
+        ...(step.ready ? { ready: step.ready } : {}),
         measure: step.measure,
       });
     }
@@ -1147,7 +1159,8 @@ export class AssignmentService implements WorkGate {
     };
     for (const userId of people)
       change.notices.push({
-        key: `work:${item.id}:${item.seq}:${kind}:${userId}`,
+        // "The goods are here" is said once in the life of an item, whoever it has passed to meanwhile.
+        key: `work:${item.id}:${kind === 'supplied' ? 0 : item.seq}:${kind}:${userId}`,
         kind,
         userId,
         variables,
@@ -1382,7 +1395,8 @@ export class AssignmentService implements WorkGate {
           )),
         );
     if (own.length) refs.push({ type: type.key, id: step.id });
-    if (!makes.length && !refs.length) return;
+    const arrival = step.to === 'approved' && BRINGS_GOODS.has(type.key);
+    if (!makes.length && !refs.length && !arrival) return;
     const snapshot = await this.snapshot(tx);
     const change = this.newChange(tx, snapshot, null);
     for (const item of makes) await this.make(change, item, step);
@@ -1396,7 +1410,76 @@ export class AssignmentService implements WorkGate {
       if (makes.length && key === docKey(type.key, step.id)) continue;
       await this.sync(change, ref);
     }
+    // Work that waited for this paper: its source has the step behind it and can have the work now.
+    for (const ref of refs) await this.makeWaiting(change, declared, ref, step);
+    if (arrival) await this.tellSupplied(change, step.id);
     await this.finish(change);
+  }
+
+  /**
+   * Goods came in: the open work that could not be done for want of them and now can is told once, to who holds it or
+   * to who may take it. The notice's key names the item and the person, so no paper and no second process repeats it.
+   */
+  private async tellSupplied(change: Change, paperId: string): Promise<void> {
+    const gained = await broughtIn(change.tx, paperId);
+    if (!gained.size) return;
+    for (const stepId of SUPPLIED_STEPS) {
+      const rows = await change.tx.query
+        .selectFrom(WORK_TABLES.items)
+        .selectAll()
+        .where('stepId', '=', stepId)
+        .where('status', 'in', [...OPEN])
+        .execute<Record<string, unknown>>();
+      const items = rows.map(itemOf);
+      const ids = [...new Set(items.map((item) => item.sourceId))];
+      const now = await supplyOf(change.tx, stepId, ids);
+      const ready = ids.filter((id) => now.get(id)?.ready);
+      if (!ready.length) continue;
+      const before = await supplyOf(change.tx, stepId, ready, gained);
+      for (const item of items) {
+        if (!now.get(item.sourceId)?.ready) continue;
+        if (before.get(item.sourceId)?.ready) continue;
+        const queue = item.holderUnitId;
+        await this.notice(
+          change,
+          item,
+          'supplied',
+          item.status === 'assigned' && item.assigneeId
+            ? [item.assigneeId]
+            : !queue
+              ? []
+              : item.queueKind === 'pool'
+                ? [...this.assignable(change.snapshot, queue)]
+                : dispatchersOf(change.snapshot, queue),
+        );
+      }
+    }
+  }
+
+  private async makeWaiting(
+    change: Change,
+    declared: readonly DeclaredStep[],
+    ref: Ref,
+    step: Parameters<WorkGate['afterStep']>[1],
+  ): Promise<void> {
+    const waiting = declared.filter(
+      (item) => item.ready && item.type.key === ref.type,
+    );
+    if (!waiting.length || ref.id === step.id) return;
+    const source = await change.tx.query
+      .selectFrom(waiting[0].type.collection)
+      .selectAll()
+      .where('id', '=', ref.id)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!['approved', 'active', 'paused'].includes(String(source?.status)))
+      return;
+    for (const item of waiting)
+      await this.make(change, item, {
+        ...step,
+        type: ref.type,
+        id: ref.id,
+        record: source!,
+      });
   }
 
   /** A source reached a step: its item, once, when something is left to do, sent where the step says. */
@@ -1427,6 +1510,7 @@ export class AssignmentService implements WorkGate {
       .executeTakeFirst();
     // A source coming back to the step (a document below cancelled) does not make its work again.
     if (existing) return;
+    if (declared.ready && !(await declared.ready(change.tx, step.id))) return;
     const measure = (
       await declared.measure(change.tx, [step.id], this.measures)
     ).get(step.id);
@@ -1502,12 +1586,29 @@ export class AssignmentService implements WorkGate {
 
   /** An item no longer done or cancelled: its person's again, else back in the queue of the unit that held it. */
   private async restore(change: Change, item: WorkItem): Promise<void> {
-    const unit = item.holderUnitId;
+    const held = item.holderUnitId;
+    // Work of a role goes back to whoever receives the module now, not to a role that has since lost it.
+    const receiver =
+      held && isRoleQueue(held)
+        ? (await readReceivers(change.tx)).find(
+            (entry) => entry.docType === item.targetType,
+          )
+        : undefined;
+    const unit = receiver ? roleQueue(receiver.roleKey) : held;
     const person = item.assigneeId ?? item.doneById;
     item.doneAt = null;
     item.doneById = null;
-    if (person && unit) await this.give(change, item, unit, person);
-    else if (unit) await this.route(change, item, unit);
+    if (
+      person &&
+      unit &&
+      (unit === held ||
+        this.assignable(change.snapshot, unit).has(person))
+    )
+      await this.give(change, item, unit, person);
+    else if (unit) {
+      item.assigneeId = null;
+      await this.route(change, item, unit);
+    }
   }
 
   /**
@@ -1688,13 +1789,35 @@ export class AssignmentService implements WorkGate {
     return false;
   }
 
-  /** Who has the work, for a refusal to name: the person it is assigned to. */
+  /**
+   * Whether the person may make the document for this item: they hold it, or it waits in a shared queue they belong
+   * to, and pressing on the document itself takes it ("Nhận hàng" without a detour through "Nhận việc").
+   */
+  private takes(snapshot: OrgSnapshot, userId: string, item: WorkItem) {
+    return (
+      this.holds(snapshot, userId, item) ||
+      (item.status === 'queued' &&
+        item.queueKind === 'pool' &&
+        item.holderUnitId !== null &&
+        directMembers(snapshot, item.holderUnitId).includes(userId))
+    );
+  }
+
+  /** Why not: who has the work, or that the head has yet to hand it out. */
   private async heldBy(
     connection: DatabaseConnection,
     items: readonly WorkItem[],
   ): Promise<Readonly<Record<string, string>> | undefined> {
-    const holder = items.find((item) => item.assigneeId)?.assigneeId;
-    if (!holder) return undefined;
+    const holder = (
+      items.find((item) => item.status === 'assigned') ??
+      items.find((item) => item.status === 'done')
+    )?.assigneeId;
+    if (!holder)
+      return items.some(
+        (item) => item.status === 'queued' && item.queueKind === 'dispatch',
+      )
+        ? { context: 'waiting' }
+        : undefined;
     const user = await connection.query
       .selectFrom('user')
       .select(['name'])
@@ -1733,7 +1856,7 @@ export class AssignmentService implements WorkGate {
       const items = await this.itemsOf(connection, source, input.type);
       if (!items.length) continue;
       const mine = items.filter((item) =>
-        this.holds(snapshot, input.userId, item),
+        this.takes(snapshot, input.userId, item),
       );
       const open = mine.filter((item) => OPEN.includes(item.status));
       if (
@@ -1803,11 +1926,14 @@ export class AssignmentService implements WorkGate {
       if (
         !item ||
         !OPEN.includes(item.status) ||
-        !this.holds(snapshot, plan.userId, item)
+        !this.takes(snapshot, plan.userId, item)
       )
         throw new DocumentError(
           'WORK_NOT_ASSIGNED',
           'This work was given to someone else meanwhile.',
+          undefined,
+          undefined,
+          item ? await this.heldBy(tx, [item]) : undefined,
         );
       // The item stays open until what it asks for is confirmed; creating only takes it and remembers the draft.
       const self = item.status === 'queued';
@@ -1839,7 +1965,7 @@ export class AssignmentService implements WorkGate {
     const snapshot = await this.snapshot();
     return items.some(
       (item) =>
-        item.status !== 'cancelled' && this.holds(snapshot, userId, item),
+        item.status !== 'cancelled' && this.takes(snapshot, userId, item),
     );
   }
 

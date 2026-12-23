@@ -26,6 +26,7 @@ import {
   ViewDone,
   ViewFact,
   ViewProgress,
+  lineWords,
   type ViewStep,
 } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
@@ -87,7 +88,10 @@ export function RequestViewLeft({
       <ViewFact label={t('shortForms.purchaseView.warehouse')}>
         {view.setWarehouse?.name ?? ''}
       </ViewFact>
-      <ViewFact label={t('shortForms.view.remarks')}>
+      <ViewFact
+        label={t('shortForms.view.remarks')}
+        empty={t('shortForms.view.noRemarks')}
+      >
         {view.remarks ?? ''}
       </ViewFact>
       <ShortMore />
@@ -134,8 +138,11 @@ export function RequestViewMain({
   const arrived = view.lines.filter(
     (line) => line.receivedQty >= line.qty,
   ).length;
-  const whole = (done: number): string =>
-    t('shortForms.view.wholeLines', { done, total });
+  const whole = (
+    done: number,
+    percent: number,
+    nothing: 'received' | 'ordered' | 'moved',
+  ): string => lineWords(t, { done, total, percent, nothing });
   const second = Math.round(view.progressOrdered);
   const third = Math.round(view.progressReceived);
   const steps: ViewStep[] = [
@@ -161,7 +168,11 @@ export function RequestViewMain({
       link: buying
         ? linked('purchaseOrder', ORDER_PATH)
         : linked('stockEntry', ENTRY_PATH),
-      title: whole(view.orderedLines.done),
+      title: whole(
+        view.orderedLines.done,
+        second,
+        buying ? 'ordered' : 'moved',
+      ),
       percent: second,
       tone: toneOf(second),
     },
@@ -174,7 +185,7 @@ export function RequestViewMain({
             link: buying
               ? linked('purchaseReceipt', RECEIPT_PATH)
               : linked('stockEntry', ENTRY_PATH),
-            title: whole(arrived),
+            title: whole(arrived, third, buying ? 'received' : 'moved'),
             percent: third,
             tone: toneOf(third),
           },

@@ -86,6 +86,7 @@ export const ITEM_KEYS = [
   'audit',
   'agents',
   'system',
+  'personalKeys',
   'catalogs',
   'assistant',
 ] as const;
@@ -187,6 +188,7 @@ export const ROLE_ITEMS: Readonly<Record<ItemKey, Item>> = {
       read('authentication.settings'),
     ],
   },
+  personalKeys: { rights: [only('personalApiKeys', ['create'])] },
   catalogs: {
     rights: [],
     catalogs: [

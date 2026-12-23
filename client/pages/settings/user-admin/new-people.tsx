@@ -90,14 +90,17 @@ function Pick({
 /** A phone screen has the field's name above it; the row on a wider screen says it in the box. */
 function Field({
   label,
+  half = false,
   children,
 }: {
   readonly label: string | undefined;
+  /** Vị trí and Vai trò share a line on a phone. */
+  readonly half?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   if (!label) return <>{children}</>;
   return (
-    <div className='flex min-w-0 flex-col gap-1'>
+    <div className={half ? 'half flex min-w-0 flex-col gap-1' : 'flex min-w-0 flex-col gap-1'}>
       <span aria-hidden className='text-13 text-muted-foreground'>
         {label}
       </span>
@@ -292,10 +295,24 @@ export function NewPeople({
   const screen = (content: ReactElement): ReactElement =>
     phone ? (
       <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-        <DialogContent className='flex h-dvh max-h-none w-screen max-w-none flex-col gap-3 rounded-none p-3 ring-0'>
-          <DialogTitle className='pr-10 text-16 font-semibold'>
-            {word('title')}
-          </DialogTitle>
+        <DialogContent
+          showCloseButton={false}
+          className='flex h-dvh max-h-none w-screen max-w-none flex-col gap-3 rounded-none p-3 ring-0'
+        >
+          <div className='-mx-3 -mt-1 flex items-center gap-2 border-b px-2 pb-2'>
+            <Button
+              variant='ghost'
+              size='icon'
+              aria-label={word('close')}
+              disabled={busy}
+              onClick={onClose}
+            >
+              <X aria-hidden />
+            </Button>
+            <DialogTitle className='text-16 font-semibold'>
+              {word('title')}
+            </DialogTitle>
+          </div>
           {content}
         </DialogContent>
       </Dialog>
@@ -329,6 +346,32 @@ export function NewPeople({
       label: roles.title(option.value),
     }));
 
+  const toggle =
+    canInvite && canCreate ? (
+      <div
+        role='group'
+        aria-label={word('way')}
+        className='flex shrink-0 rounded-lg bg-muted p-1'
+      >
+        {(phone
+          ? (['invite', 'password'] as const)
+          : (['password', 'invite'] as const)
+        ).map((value) => (
+          <Button
+            key={value}
+            size='sm'
+            className={phone ? 'h-10 flex-1' : undefined}
+            variant={way === value ? 'outline' : 'ghost'}
+            aria-pressed={way === value}
+            disabled={busy}
+            onClick={() => setWay(value)}
+          >
+            {word(`${phone ? 'waysShort' : 'ways'}.${value}`)}
+          </Button>
+        ))}
+      </div>
+    ) : null;
+
   return screen(
     <section
       aria-label={word('title')}
@@ -353,7 +396,11 @@ export function NewPeople({
       {rows.map((row) => (
         <div
           key={row.key}
-          className='grid gap-2 border-b pb-3 last:border-b-0 last:pb-0 md:grid-cols-[1fr_1fr_1fr_9rem_1fr] md:border-b-0 md:pb-0'
+          className={
+            phone
+              ? 'grid grid-cols-2 content-start gap-3 border-b pb-3 last:border-b-0 last:pb-0 [&>*]:col-span-2 [&>.half]:col-span-1'
+              : 'grid gap-2 border-b pb-3 last:border-b-0 last:pb-0 md:grid-cols-[1fr_1fr_1fr_9rem_1fr] md:border-b-0 md:pb-0'
+          }
         >
           <Field label={label('name')}>
             <div className='flex min-w-0 items-center gap-1'>
@@ -410,7 +457,7 @@ export function NewPeople({
                 onChange={(unit) => change(row.key, { unit })}
               />
 </Field>
-<Field label={label('position')}>
+<Field label={label('position')} half>
               <Pick
                 label={word('position')}
                 value={row.position}
@@ -424,7 +471,7 @@ export function NewPeople({
               {word('inviteOnly')}
             </p>
           )}
-<Field label={label('role')}>
+<Field label={label('role')} half>
           <Pick
             label={word('role')}
             value={row.role}
@@ -443,6 +490,7 @@ export function NewPeople({
           {word('fullForm')}
         </Button>
       </div>
+      {phone ? toggle : null}
       {error ? <SettingsError error={error} inline /> : null}
       {tried && filled.some(wrong) ? (
         <p role='alert' className='text-sm text-destructive'>
@@ -456,27 +504,8 @@ export function NewPeople({
             {word('count', { count: filled.length })}
           </p>
         )}
-        {canInvite && canCreate ? (
-          <div
-            role='group'
-            aria-label={word('way')}
-            className='flex rounded-lg bg-muted p-1'
-          >
-            {(['password', 'invite'] as const).map((value) => (
-              <Button
-                key={value}
-                size='sm'
-                variant={way === value ? 'outline' : 'ghost'}
-                aria-pressed={way === value}
-                disabled={busy}
-                onClick={() => setWay(value)}
-              >
-                {word(`ways.${value}`)}
-              </Button>
-            ))}
-          </div>
-        ) : null}
-        <span className='flex-1' />
+        {phone ? null : toggle}
+        {phone ? null : <span className='flex-1' />}
         {phone ? null : (
           <Button variant='outline' disabled={busy} onClick={onClose}>
             {word('discard')}
@@ -484,15 +513,22 @@ export function NewPeople({
         )}
         <Button
           variant='outline'
+          className={phone ? 'h-11 flex-1' : undefined}
           disabled={busy || !filled.length}
           onClick={() => void add(true)}
         >
           {word('addMore')}
         </Button>
-        <Button disabled={busy || !filled.length} onClick={() => void add()}>
-          {filled.length
-            ? word('add', { count: filled.length })
-            : word('title')}
+        <Button
+          className={phone ? 'h-11 flex-1' : undefined}
+          disabled={busy || !filled.length}
+          onClick={() => void add()}
+        >
+          {phone && filled.length < 2
+            ? word('addOne')
+            : filled.length
+              ? word('add', { count: filled.length })
+              : word('title')}
         </Button>
       </div>
     </section>

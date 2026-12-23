@@ -339,6 +339,7 @@ const permissionAdmin = {
     },
     assignTo: '{{role}} for {{subject}}',
     org: {
+      roleGained: 'Received a role by joining a unit ({{unit}})',
       headAdded: 'Became head of {{unit}}',
       headRemoved: 'No longer head of {{unit}}',
       deputyAdded: 'Became deputy of {{unit}}',

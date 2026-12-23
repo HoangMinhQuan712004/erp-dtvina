@@ -10,10 +10,10 @@ import type { AuditService } from '../audit/service.js';
 import { CODE_PATTERN, LEGACY_UNIT_CODE_PATTERN } from '../shared/codes.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import {
-  assertCanGiveRole,
   grantorStore,
+  type Grantor,
   type RoleGrants,
-} from '../permissions/escalation.js';
+} from '../permissions/grantor-store.js';
 import { readRoleUnitLimits } from './role-units.js';
 import { ORG_SUBJECTS } from './subjects.js';
 import {
@@ -397,6 +397,7 @@ export class OrganizationService {
    * seat, and did not have when the request came in, is a role the caller gives them (permissions/escalation.ts).
    */
   private async assertNoGain(transaction: DatabaseConnection): Promise<void> {
+    // Oneself: every right of the role. Someone else: only those of "Cài đặt hệ thống", and the trail says it.
     const grantor = grantorStore.getStore();
     const before = grantor?.orgBefore;
     const sets = this.permissions()?.withTransaction(transaction);
@@ -422,11 +423,28 @@ export class OrganizationService {
       const gained = new Set(
         subjectsOf(after, userId).filter((subject) => !had.has(subject)),
       );
+      // Heading a unit that carries a role is asking for that role too, though the seat itself does not give it.
+      if (userId === grantor.userId) {
+        const seatsOf = (snapshot: OrgSnapshot) => [
+          ...headedUnits(snapshot, userId),
+          ...deputyUnits(snapshot, userId),
+        ];
+        const seated = new Set(seatsOf(before));
+        for (let id of seatsOf(after).filter((seat) => !seated.has(seat))) {
+          for (; id; id = after.units.get(id)?.parentId ?? '') {
+            const subject = `${ORG_SUBJECTS.unit}:${id}`;
+            if (!had.has(subject)) gained.add(subject);
+          }
+        }
+      }
       if (gained.size) gains.push({ userId, gained, had });
     }
     if (!gains.length) return;
+    // Loaded here: the permission modules import this service on their way up.
+    const { assertCanAdmit, assertCanGiveRole } =
+      await import('../permissions/escalation.js');
     const rows = await sets.listAssignments();
-    const given = new Set<string>();
+    const admitted: { userId: string; role: string; unitId: string }[] = [];
     for (const { userId, gained, had } of gains) {
       had.add(`user:${userId}`);
       had.add('authenticated:*');
@@ -435,19 +453,85 @@ export class OrganizationService {
           .filter((row) => had.has(`${row.subject.type}:${row.subject.id}`))
           .map((row) => row.permissionSet),
       );
-      for (const row of rows)
-        if (
-          gained.has(`${row.subject.type}:${row.subject.id}`) &&
-          !held.has(row.permissionSet)
-        )
-          given.add(row.permissionSet);
+      for (const row of rows) {
+        const subject = `${row.subject.type}:${row.subject.id}`;
+        if (!gained.has(subject) || held.has(row.permissionSet)) continue;
+        const set = await sets.get(row.permissionSet);
+        const unrestricted = Boolean(
+          sets.protection(row.permissionSet)?.unrestricted,
+        );
+        if (userId === grantor.userId)
+          await assertCanGiveRole(row.permissionSet, set, unrestricted);
+        else if (
+          await assertCanAdmit(row.permissionSet, set, unrestricted)
+        ) {
+          const seats =
+            row.subject.type === ORG_SUBJECTS.head
+              ? headedUnits(after, userId).filter(
+                  (id) => !headedUnits(before, userId).includes(id),
+                )
+              : row.subject.type === ORG_SUBJECTS.deputy
+                ? deputyUnits(after, userId).filter(
+                    (id) => !deputyUnits(before, userId).includes(id),
+                  )
+                : [row.subject.id];
+          if (seats[0])
+            admitted.push({
+              userId,
+              role: row.permissionSet,
+              unitId: seats[0],
+            });
+        }
+      }
     }
-    for (const key of given)
-      await assertCanGiveRole(
-        key,
-        await sets.get(key),
-        Boolean(sets.protection(key)?.unrestricted),
-      );
+    await this.recordAdmitted(transaction, after, grantor, admitted);
+  }
+
+  /** "Ai nhận thêm vai trò gì vì vào phòng nào", one row each. */
+  private async recordAdmitted(
+    transaction: DatabaseConnection,
+    snapshot: OrgSnapshot,
+    grantor: Grantor,
+    admitted: readonly { userId: string; role: string; unitId: string }[],
+  ): Promise<void> {
+    const fresh = admitted.filter((row) => {
+      const key = `${row.userId}:${row.role}:${row.unitId}`;
+      if (grantor.logged.has(key)) return false;
+      grantor.logged.add(key);
+      return true;
+    });
+    if (!fresh.length) return;
+    const names = await this.namesIn(
+      transaction,
+      fresh.map((row) => row.userId),
+    );
+    const sets = this.permissions()?.withTransaction(transaction);
+    for (const { userId, role, unitId } of fresh) {
+      const title = (await sets?.get(role))?.title;
+      const roleTitle = typeof title === 'string' ? title : role;
+      const unit = snapshot.units.get(unitId)?.title ?? unitId;
+      await this.record(transaction, {
+        category: 'admin',
+        action: 'permission.orgChange',
+        objectType: 'user',
+        objectId: userId,
+        objectLabel: names.get(userId) ?? userId,
+        changes: {
+          details: {
+            change: 'roleGained',
+            unitId,
+            // The role page's words take the unit only, so the role is named beside it.
+            unitTitle: `${unit}: ${roleTitle}`,
+            role,
+            roleTitle,
+          },
+        },
+        links: [
+          { type: 'orgUnit', id: unitId },
+          { type: 'role', id: role },
+        ],
+      });
+    }
   }
 
   /** Users that exist and are enabled, checked through the transaction; otherwise `USER_NOT_FOUND`. */

@@ -96,6 +96,29 @@ function asDialog(
     : route;
 }
 
+/** A project of short forms names the asset pages as its mock does (`tq-cuoi-tai-san`). */
+const SHORT_MENU: Readonly<Record<string, string>> = {
+  'accounting.asset.title': 'stockShort.board.add',
+  'accounting.assetMovement.title': 'stockShort.board.movements.name',
+};
+
+function shortNamed(
+  route: AppClientRegisteredRoute,
+  test: Test,
+): AppClientRegisteredRoute {
+  if (!test.shortEntry) return route;
+  // The menu, the breadcrumb (the page heading) and the drawer's name say the same word.
+  let shaped = route;
+  for (const part of ['navigation', 'breadcrumb', 'presentation'] as const) {
+    const at = shaped[part] as { readonly title?: unknown } | undefined;
+    const title =
+      typeof at?.title === 'string' ? SHORT_MENU[at.title] : undefined;
+    if (title)
+      shaped = { ...shaped, [part]: { ...at, title } };
+  }
+  return shaped;
+}
+
 function closes(route: AppClientRegisteredRoute, test: Test): boolean {
   if (route.name && test.names.has(route.name)) return true;
   const { authz } = route;
@@ -142,7 +165,7 @@ function prune(
         },
       ];
     }
-    const shaped = asDialog(route, test);
+    const shaped = shortNamed(asDialog(route, test), test);
     if (shaped !== route) changed = true;
     if (!route.children || children === route.children) return [shaped];
     changed = true;

@@ -1,6 +1,8 @@
 import { RequestWorkOrders, WorkOrderTag } from './work-order-tag.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
+
+import { useSendEstimate } from '#components/approval/send-preview';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
@@ -330,6 +332,7 @@ export function OrderFields({
     served.taxes,
     defaults.roundingMethod,
   ]);
+  useSendEstimate(figures);
 
   const lastPrice = (row: LineDraft): number | undefined => {
     const stored = numberOf(row.values.lastPurchaseRate);

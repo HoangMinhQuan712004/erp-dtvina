@@ -162,7 +162,7 @@ export const inboxPage = {
   empty: {
     todo: {
       title: '没有等待你处理的事项',
-      description: '分派给你的审批和工作会显示在这里。',
+      description: '待你审批的单据显示在这里，分派的工作在“工作”页。',
     },
     unread: {
       title: '全部已读',

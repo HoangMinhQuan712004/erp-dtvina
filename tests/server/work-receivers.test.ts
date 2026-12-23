@@ -86,7 +86,7 @@ test('gives the work of a module to the holders of one role', async ({
       status: response.status,
       body: (text ? JSON.parse(text) : {}) as {
         data?: unknown;
-        error?: { reason: string };
+        error?: { reason: string; metadata?: unknown };
       },
     };
   };
@@ -150,6 +150,26 @@ test('gives the work of a module to the holders of one role', async ({
   await assign('receiving', 'lan');
   await assign('receiving', 'mai');
   await assign('second', 'le');
+  // As a real role does, the receivers may read what their work comes from.
+  await authz.permissionSets.create({
+    key: 'reading',
+    grants: [
+      {
+        resource: { type: 'composite', id: 'doc.A' },
+        actions: [
+          {
+            action: 'view',
+            policy: {
+              type: 'composite',
+              scopes: { records: 'erp.all' },
+            },
+          },
+        ],
+      },
+    ] as never,
+  });
+  await assign('reading', 'lan');
+  await assign('reading', 'mai');
 
   const view = async (role?: string) =>
     (
@@ -259,6 +279,53 @@ test('gives the work of a module to the holders of one role', async ({
   expect(await sees('lan', pooled!.id)).toBe(true);
   expect(await sees('mai', pooled!.id)).toBe(true);
   expect(await sees('khac', pooled!.id)).toBe(false);
+
+  // Pressing on the document itself takes the work: two members at once, one of them gets it and the other reads who.
+  const source = await approvedA();
+  const makeB = (session: Session) =>
+    call(session, '/documents/B/records', {
+      sources: [{ type: 'A', id: source }],
+      values: { title: `B ${randomUUID().slice(0, 8)}` },
+      lines: { items: [{ values: { product: 'P1', qty: 1 } }] },
+    });
+  const both = await Promise.all([makeB(as.lan), makeB(as.mai)]);
+  expect(both.map((one) => one.status).sort()).toEqual([201, 403]);
+  expect(both.find((one) => one.status === 403)!.body.error).toMatchObject({
+    metadata: { context: 'held' },
+  });
+  const [taken] = await workOf(source);
+  const winner = both[0]!.status === 201 ? ids.lan : ids.mai;
+  expect(taken).toMatchObject({ status: 'assigned', assigneeId: winner });
+  // Cancelling what was made gives the work back to the one who did it.
+  const madeB = (both.find((one) => one.status === 201)!.body.data as Item).id;
+  for (const step of ['submit', 'cancel'])
+    expect(
+      (
+        await call(
+          admin,
+          `/documents/B/records/${madeB}/transitions/${step}`,
+          step === 'cancel' ? { reason: 'sai' } : {},
+        )
+      ).status,
+    ).toBe(200);
+  expect((await workOf(source))[0]).toMatchObject({
+    status: 'assigned',
+    assigneeId: winner,
+  });
+
+  // Trưởng phòng chia: nobody takes it for themselves; they read that the head has yet to give it out.
+  expect((await receive('receiving', 'dispatch')).status).toBe(200);
+  const waiting = await approvedA();
+  const early = await call(as.lan, '/documents/B/records', {
+    sources: [{ type: 'A', id: waiting }],
+    values: { title: 'B sớm' },
+    lines: { items: [{ values: { product: 'P1', qty: 1 } }] },
+  });
+  expect(early.status).toBe(403);
+  expect(early.body.error).toMatchObject({
+    metadata: { context: 'waiting' },
+  });
+  expect((await receive('receiving', 'pool')).status).toBe(200);
 
   // Luôn giao một người: a holder, until they are locked; then it goes to the head.
   expect((await receive('receiving', 'direct', ids.khac)).status).toBe(400);

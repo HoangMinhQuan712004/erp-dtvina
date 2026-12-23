@@ -52,6 +52,13 @@ import {
 import { navigationDestination } from '../routing/navigation-destination.js';
 import { routeKey } from '../routing/route-navigation.js';
 
+
+/** The address a level leads to, without a trailing slash. */
+const pathOf = (to: unknown): string =>
+  (typeof to === 'string'
+    ? to
+    : ((to as { pathname?: string } | undefined)?.pathname ?? '')
+  ).replace(/\/+$/u, '');
 export interface BreadcrumbsProps {
   readonly className?: string;
   /** Route keys the viewer may not open (`useRouteNavigation`): the trail names none of them. */
@@ -293,9 +300,14 @@ export function Breadcrumbs({
   };
   const last = levels.length - 1;
   const folded = levels.slice(1, last);
-  const parent = (untitledDetail ? levels : levels.slice(0, last)).findLast(
+  const above = (untitledDetail ? levels : levels.slice(0, last)).findLast(
     (level) => level.to,
   );
+  // A subsystem's overview shares its home's address: a way back from it would lead to the same page.
+  const parent =
+    above && leaf && pathOf(above.to) === leaf.pathname.replace(/\/+$/u, '')
+      ? undefined
+      : above;
 
   return (
     <FoldingTrail

@@ -10,6 +10,7 @@ import {
   installErrorReporter,
   type ErrorReporter,
 } from './lib/error-reporter.js';
+import { rightRefusal, rightRefusalWords } from './lib/right-refusal.js';
 import { clockMessage } from './lib/server-clock.js';
 import { createToaster } from './lib/toaster.js';
 
@@ -65,6 +66,15 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
         this.app.runtime.i18n.i18n.t('operationClock.skewed'),
       );
       toaster.show({ id: 'operation-clock', type: 'error', title: message });
+      return message;
+    };
+    rightRefusal.show = (missing) => {
+      const message = rightRefusalWords(
+        (key, options) =>
+          String(this.app.runtime.i18n.i18n.t(key, { ...options })),
+        missing,
+      );
+      toaster.show({ id: 'right-refusal', type: 'error', title: message });
       return message;
     };
   }

@@ -197,7 +197,8 @@ describe('DocLines', () => {
           column.key === 'name' ? (
             <input aria-label={`name ${row.id}`} />
           ) : (
-            row.amount
+            // Boxes to type in: a cell with only a figure is a fact line of the whole width instead (20/12/2026).
+            <input aria-label={`${column.key} ${row.id}`} />
           )
         }
       />,

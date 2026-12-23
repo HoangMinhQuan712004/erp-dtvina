@@ -278,7 +278,7 @@ export function usePrintTemplates(
     queryFn: async ({ signal }) =>
       (
         await api.request<{ data: PrintTemplate[] }>({
-          path: `print/templates?kind=${target.kind}&key=${encodeURIComponent(target.key)}`,
+          path: `print/templates?kind=${target.kind}&key=${encodeURIComponent(target.key)}${includeOff ? '' : '&offered=1'}`,
           signal,
         })
       ).data.filter((template) => includeOff || template.active),

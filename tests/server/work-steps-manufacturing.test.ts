@@ -65,6 +65,20 @@ test('order to make, issue the materials in two parts, receive the goods, cancel
     );
     expect(saved.status).toBe(200);
   }
+  // Work is made only for a module a role receives.
+  for (const docType of ['workOrder', 'manufactureTransfer', 'manufactureEntry'])
+    await connection.query
+      .insertInto('workReceivers')
+      .values({
+        docType,
+        roleKey: 'xuong',
+        mode: 'dispatch',
+        assigneeId: null,
+        version: 1,
+        updatedById: 'test',
+        updatedAt: new Date(),
+      })
+      .execute();
   const statusOf = async (sourceId: string, stepId: string) =>
     (
       await connection.query

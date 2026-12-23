@@ -25,7 +25,7 @@ export const messages = {
     start: 'Bắt đầu dùng',
     state: 'Trạng thái',
     pickPerson: 'Chọn người',
-    waiting: 'Chờ đưa vào dùng',
+    waiting: 'Chờ bổ sung',
     used: 'Đã đưa vào dùng',
     missing: '{{count}} máy chưa có số sê-ri và người giữ',
     use: 'Đưa {{count}} máy vào dùng',

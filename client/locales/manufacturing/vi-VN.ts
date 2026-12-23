@@ -511,7 +511,7 @@ const core = {
       changeFailed: 'Chưa đổi được. Thử lại.',
       createFailed: 'Chưa tạo được định mức.',
       saveFirstFailed: 'Chưa lưu được nháp nên chưa gửi duyệt.',
-      makeOrder: 'Tạo lệnh',
+      makeOrder: 'Lập lệnh sản xuất',
       workOrdersEmpty: 'Chưa có lệnh sản xuất nào làm theo định mức này.',
     },
     workOrder: {

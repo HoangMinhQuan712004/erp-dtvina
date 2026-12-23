@@ -1,5 +1,6 @@
 /** Màn hình Đơn mua hàng và Phiếu nhận hàng (client/pages/purchasing). */
 export const purchasingScreens = {
+  printRecord: 'In',
   item: 'Mặt hàng',
   unitColumn: 'ĐVT',
   supplier: 'Nhà cung cấp',
@@ -26,7 +27,7 @@ export const purchasingScreens = {
     closed: 'Đã đóng',
     completed: 'Hoàn thành',
     waiting: 'Chờ nhận hàng',
-    partial: 'Nhận một phần',
+    partial: 'Chờ nhận thêm',
     awaitingBill: 'Chờ hoá đơn',
     waitingBill: 'Chờ hoá đơn',
     billed: 'Đã có hoá đơn',

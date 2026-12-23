@@ -95,6 +95,8 @@ timestamps) before the copy is used. Every process sees another's write without 
 path has to remember to clear anything. Never keep what was built inside a transaction. First use: the roles' work
 queues (`AssignmentService.snapshot`, `queuesStamp`): a count of the menu's number went from a dozen or more
 statements (receivers, open queues, two per role, the locked accounts) to the organisation's version plus the stamp.
+Measured with one received role in the test world (SQLite, 50 calls of `counts`): 9 statements, 9.6 ms without the
+kept copy; 3 statements, 2.6 ms with it.
 
 ## Browser
 

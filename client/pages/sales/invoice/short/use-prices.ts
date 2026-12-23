@@ -59,7 +59,12 @@ export function useSalePrices({
         continue;
       }
       // Asked already: written again only when the item's own defaults came after and emptied the box.
-      if (before?.key === key && (rate || !pricesRef.current.get(key))) continue;
+      // The box may hold "0" then, not nothing (a scanned line: the sums write it), so the list price tells.
+      if (
+        before?.key === key &&
+        (amountOf(priceListRate) || !pricesRef.current.get(key))
+      )
+        continue;
       seenRef.current.set(row.key, { item, key });
       const write = (price: string): void => {
         // No price on any list: the box keeps what it holds.

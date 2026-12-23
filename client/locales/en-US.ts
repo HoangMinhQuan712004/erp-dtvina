@@ -282,6 +282,14 @@ const enUS = {
     unreadMessages: 'unread messages waiting',
   },
   // The region that holds the toasts: Base UI labels it "Notifications" itself, so the primitive passes this instead.
+  rightRefusal: {
+    named:
+      'You do not have the right “{{right}}”, so you cannot do this. An administrator can.',
+    unnamed:
+      'You are giving a right you do not hold yourself. An administrator can do this.',
+    administrator: 'Only an administrator can do this.',
+    level: { view: 'View', edit: 'Edit' },
+  },
   operationClock: {
     skewed:
       "This device's clock differs from the server's. Turn on automatic date and time in its settings, then save again.",
@@ -794,6 +802,7 @@ const enUS = {
         transition: 'Change status',
         attach: 'Attach file',
         detach: 'Remove file',
+        image: 'Change picture',
         view: 'View',
         cancel: 'Cancel',
         changeOwner: 'Change owner',
@@ -2309,6 +2318,7 @@ const enUS = {
         "This device's clock differs from the server's. Turn on automatic date and time in its settings, then save again.",
       WORK_NOT_ASSIGNED: 'This work is assigned to someone else.',
       WORK_NOT_ASSIGNED_held: 'This work is assigned to {{holder}}.',
+      WORK_NOT_ASSIGNED_waiting: 'Waiting for the head of the unit to give this work out.',
       REF_NOT_FOUND: 'The chosen record no longer exists.',
       REF_INACTIVE: 'The chosen record is no longer in use.',
       DUPLICATE_LINE: 'This value is already on a line above.',
@@ -3421,8 +3431,6 @@ const enUS = {
       HEAD_IS_DEPUTY: 'The head of a unit cannot also be one of its deputies.',
       MOVE_TARGET_INVALID: 'A unit cannot be moved next to or into itself.',
       PRIMARY_NOT_UNIQUE: 'Mark only one unit as primary.',
-      ROLE_PROTECTED:
-        'Not saved: this change would give someone a role with rights you do not hold yourself.',
       UNIT_IN_USE:
         'This unit was used, so it can only be archived, not deleted.',
       TRANSFER_TARGET_INVALID:
@@ -5579,6 +5587,8 @@ const enUS = {
       },
     },
     taskStatus: {
+      youReturned: 'You returned it',
+      youApproved: 'You approved',
       pending: 'Waiting',
       waiting: 'Not yet',
       approved: 'Approved',
@@ -6056,6 +6066,11 @@ const enUS = {
         name: 'Work cancelled',
         trigger: 'The source is cancelled or closed',
         recipients: 'Whoever held it',
+      },
+      supplied: {
+        name: 'Goods ready for the work',
+        trigger: 'Goods come in and work that waited for them can be done',
+        recipients: 'The person assigned, else who may take it',
       },
       dispatchOverdue: {
         name: 'Work not dispatched',
@@ -7166,6 +7181,7 @@ const enUS = {
           assignCancel: 'removed an assignment',
           attach: 'attached a file',
           detach: 'removed a file',
+          image: 'changed the picture',
         },
         approval: {
           approve: 'approved',

@@ -185,14 +185,14 @@ function Return({ item }: { readonly item: WorkItem }): ReactElement | null {
   return (
     <>
       <Button
+        data-work-return
         variant='outline'
         type='button'
-        className='shrink-0 !border-border !text-foreground pointer-coarse:min-h-11'
-        aria-label={t('workPage.formBar.return')}
+        className='shrink-0 !border-border !text-foreground max-sm:order-last max-sm:w-full pointer-coarse:min-h-11'
         onClick={() => setReturning(true)}
       >
         <Undo2 aria-hidden />
-        <span className='max-sm:hidden'>{t('workPage.formBar.return')}</span>
+        {t('workPage.formBar.return')}
       </Button>
       <ReturnDialog
         open={returning}

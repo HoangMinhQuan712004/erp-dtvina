@@ -36,6 +36,21 @@ export function WorkOrderCreatePage(): ReactElement {
   const bomId = params.get('bomId') ?? '';
   const itemId = params.get('itemId') ?? '';
   const qty = params.get('qty') ?? '';
+  // The work "Lập lệnh" opens with `?source=salesOrder:<id>`: the order goes on the work order, else the work stays
+  // open and the two are never tied.
+  const source = params.get('source') ?? '';
+  const orderId = source.startsWith('salesOrder:')
+    ? source.slice('salesOrder:'.length)
+    : '';
+  const orderLines = useListData<{
+    data: readonly { lineId: string; itemId: string }[];
+  }>(
+    `manufacturing/salesOrders/${encodeURIComponent(orderId)}/workItems?for=workOrder`,
+    { active: Boolean(orderId) },
+  );
+  const orderLine = orderLines.data?.data.find((row) => row.itemId === itemId);
+  // Waited for, since the blank form takes its values once.
+  const sourceRead = !orderId || orderLines.data || orderLines.error;
   const buy = useBuyForOrder();
   // "Mua" before the order has a number: the draft is saved first, then what it is short of is asked for.
   const toBuy = useRef<{ items?: readonly string[] }>(undefined);
@@ -49,11 +64,14 @@ export function WorkOrderCreatePage(): ReactElement {
       tone='amber'
       eyebrow={t('manufacturingScreens.workOrder.kind')}
       title={t('manufacturingScreens.workOrder.newTitle')}
-      description={settings ? description : undefined}
+      description={settings && sourceRead ? description : undefined}
       initial={{
         ...(bomId ? { bomId } : {}),
         ...(itemId ? { itemId } : {}),
         ...(qty ? { qty } : {}),
+        ...(orderLine
+          ? { salesOrderId: orderId, salesOrderLineId: orderLine.lineId }
+          : {}),
         ...(wip ? { wipWarehouseId: wip } : {}),
         ...(fg ? { fgWarehouseId: fg } : {}),
       }}

@@ -9,6 +9,7 @@ import { cn } from 'cn';
 import { Link } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
+import { ItemThumb } from '#components/item-photo';
 import {
   ShortFacts,
   ShortParty,
@@ -21,6 +22,7 @@ import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
+import { useCatalogRows } from '../stock/catalog-rows.js';
 import { PartyDebtCard } from './party-debt-card.js';
 
 interface OpenRow {
@@ -53,6 +55,7 @@ interface WaitingRow {
   readonly order: string;
   readonly number: string | null;
   readonly deliveryDate: string | null;
+  readonly itemCode: string;
   readonly itemName: string;
   readonly uom: string;
   readonly left: number;
@@ -76,6 +79,8 @@ function WaitingGoods({
       scopes: ['documents/salesOrder', 'documents/deliveryNote'],
     },
   );
+  // The pictures come with the item list, one request for the table.
+  const items = useCatalogRows('item');
   const data = read.data?.data;
   if (!data?.total) return null;
   const number = (value: number): string =>
@@ -143,11 +148,23 @@ function WaitingGoods({
                 ''
               )
             ) : column.key === 'goods' ? (
-              t('shortForms.view.notDelivered', {
-                item: row.itemName,
-                amount: number(row.left),
-                uom: row.uom,
-              })
+              <span className='flex min-w-0 items-center gap-3'>
+                <ItemThumb
+                  itemId={row.itemCode}
+                  fileId={
+                    (items.byId.get(row.itemCode)?.imageFileId as
+                      string | undefined) ?? null
+                  }
+                  size={32}
+                />
+                <span className='min-w-0'>
+                  {t('shortForms.view.notDelivered', {
+                    item: row.itemName,
+                    amount: number(row.left),
+                    uom: row.uom,
+                  })}
+                </span>
+              </span>
             ) : (
               <b>{number(row.value ?? 0)}</b>
             )
@@ -406,7 +423,8 @@ export function CustomerViewLeft({
               </div>
               <div data-short-link className='flex-wrap gap-x-2'>
                 <span>{`${t('shortForms.view.creditLimit')} ${number(limit)}`}</span>
-                <b>{`${t('shortForms.frame.creditLeft')} ${number(line?.creditLeft ?? Math.max(0, limit - total))}`}</b>
+                {/* Limit less what is owed, as the order and the invoice say it. */}
+                <b>{`${t('shortForms.frame.creditLeft')} ${number(Math.max(0, limit - total))}`}</b>
               </div>
             </>
           ) : null}

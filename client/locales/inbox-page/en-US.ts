@@ -163,7 +163,7 @@ export const inboxPage = {
   empty: {
     todo: {
       title: 'Nothing is waiting for you',
-      description: 'Approvals and work assigned to you show up here.',
+      description: 'Approvals show up here. Assigned work is on the Work page.',
     },
     unread: {
       title: 'Everything is read',

@@ -324,6 +324,7 @@ const permissionAdmin = {
     },
     assignTo: '{{role}} 给 {{subject}}',
     org: {
+      roleGained: '因加入部门而获得角色（{{unit}}）',
       headAdded: '成为 {{unit}} 负责人',
       headRemoved: '不再是 {{unit}} 负责人',
       deputyAdded: '成为 {{unit}} 副职',

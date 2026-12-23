@@ -6,6 +6,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+
+import { useSendEstimate } from '#components/approval/send-preview';
 import { cn } from 'cn';
 
 import { DatePicker } from '#components/date-picker';
@@ -376,10 +378,7 @@ export function SellingFields({
   // The quotation, the order and the note being written are drawn in the shared frame of the short forms
   // (`#components/short-form`, mb-moi-*).
   const framed = asColumns || shortNote;
-  const own = usePartyRecord(
-    'customer',
-    framed ? (values.customer ?? '') : '',
-  );
+  const own = usePartyRecord('customer', framed ? (values.customer ?? '') : '');
   // A storekeeper delivers without reading the customer catalog: the name and address come from the document.
   const recipient = useRecipient(
     orderId ? 'orders' : 'deliveryNotes',
@@ -457,6 +456,7 @@ export function SellingFields({
     });
     return result.ok ? result.computed.calculation : undefined;
   }, [live, prices, draft, items, roundingMethod, itemTaxes, previewTaxes]);
+  useSendEstimate(figures);
 
   const errorOf = (index: number, name: string): string | undefined =>
     problems[`lines.items.${index}.${name}`];
@@ -2808,7 +2808,11 @@ export function SellingFields({
                 label: (
                   <>
                     {t('sales.screens.total')}
-                    {taxTotal ? <span className='@min-[40rem]/doc:hidden'>{t('shortForms.frame.inclTax')}</span> : null}
+                    {taxTotal ? (
+                      <span className='@min-[40rem]/doc:hidden'>
+                        {t('shortForms.frame.inclTax')}
+                      </span>
+                    ) : null}
                   </>
                 ),
                 value: money(grand),

@@ -22,7 +22,7 @@ import { todayOf } from '../accounting/invoice-build.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { reconciliationServiceToken } from '../accounting/reconciliation.js';
-import { dateText, text } from '../accounting/records.js';
+import { dateText, flag, text } from '../accounting/records.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { asSystemWrite } from '../documents/system-write.js';
@@ -1441,7 +1441,8 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
             referenceNo: text(record.chequeNo),
             referenceDate: dateText(record.chequeDate),
             payeeName: text(record.payeeName),
-            remarks: text(record.remarks),
+            // Only what somebody wrote: the sentences the books compose by themselves stay in the books.
+            remarks: flag(record.customRemarks) ? text(record.remarks) : null,
             invoices: rows,
             returns: returnRows,
             // A draft also lists the returns still owed, ticked or not.

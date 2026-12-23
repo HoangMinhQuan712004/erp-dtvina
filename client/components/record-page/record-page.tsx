@@ -86,6 +86,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Skeleton } from '#components/ui/skeleton';
+import { recordPreview } from '#components/record-preview';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange, useDataChange } from '#hooks/use-data-changes';
@@ -579,9 +580,23 @@ const MENU_STEPS: Readonly<Record<string, { required: boolean }>> = {
 };
 
 function LoadingPage(): ReactElement {
+  const { pathname } = useLocation();
+  // What the list row said, shown at once while the record is read.
+  const preview = recordPreview(pathname);
   return (
     <div className='grid gap-4 p-4 sm:p-6' aria-busy='true'>
-      <Skeleton className='h-10 w-72 max-w-full' />
+      {preview ? (
+        <div data-slot='record-preview' className='grid gap-1'>
+          <h2 className='text-20 font-bold tabular-nums'>{preview.title}</h2>
+          <p className='flex flex-wrap gap-x-4 gap-y-1 text-14 text-muted-foreground'>
+            {preview.parts.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </p>
+        </div>
+      ) : (
+        <Skeleton className='h-10 w-72 max-w-full' />
+      )}
       <Skeleton className='h-9 w-full' />
       <Skeleton className='h-48 w-full' />
     </div>
@@ -994,6 +1009,7 @@ function LoadedRecordPage({
       logCount,
       ledgerCount,
       road,
+      type,
     ],
   );
   // A notice links to `?comment=<id>` alone: it lands on the comments.

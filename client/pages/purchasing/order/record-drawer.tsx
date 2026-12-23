@@ -640,6 +640,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
           ? {
               shortView: true,
               propertyColumn: false,
+              headerPrintLabel: t('purchasingScreens.printRecord'),
               sideColumn: false,
               frame: 'record' as const,
               leftColumn: (current: RecordPageContextValue) => (

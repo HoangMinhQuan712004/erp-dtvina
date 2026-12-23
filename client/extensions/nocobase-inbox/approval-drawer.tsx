@@ -1,10 +1,15 @@
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { AlertCircle, CheckIcon, ClockIcon, RotateCcw } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { ApprovalDecisionBar } from '#components/approval/decision-bar';
-import { asksApproval, useDocumentRoad } from '#components/approval/road-model';
+import {
+  asksApproval,
+  useDocumentRoad,
+  type DocumentRoad,
+} from '#components/approval/road-model';
 import { RoadStrip } from '#components/approval/road-view';
 import { formatMoney, isMoneyField } from '#components/approval/money';
 import {
@@ -94,7 +99,7 @@ export function ApprovalDrawerContent({
   readonly onApprove: (
     comment: string,
     andNext: boolean,
-    after?: string,
+    after?: string | Promise<string | undefined>,
   ) => void;
   /** After a decision on this task (a rejection, a consult): the list reads its tasks again. */
   readonly onDecided: () => void;
@@ -225,7 +230,7 @@ function Loaded({
   readonly onApprove: (
     comment: string,
     andNext: boolean,
-    after?: string,
+    after?: string | Promise<string | undefined>,
   ) => void;
   readonly onDecided: () => void;
   readonly head: (subtitle: string | null) => ReactNode;
@@ -233,6 +238,7 @@ function Loaded({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
+  const api = useApiClient();
   const progress = useListData<{ data: readonly ProgressRound[] }>(
     progressPath(task.type, task.recordId),
   );
@@ -286,6 +292,13 @@ function Loaded({
     language,
     t,
   );
+  // The document may go on to a later step, or come back: the word says what the reader did, not the document.
+  const ownKey =
+    approved || task.status === 'approved'
+      ? 'approval.taskStatus.youApproved'
+      : task.status === 'rejected' && round?.status === 'returned'
+        ? 'approval.taskStatus.youReturned'
+        : taskStatusKey(task.status);
   const subtitle = waiting
     ? task.level
       ? counted.length > 0
@@ -297,7 +310,7 @@ function Loaded({
             level: task.level.index + 1,
           })
       : t('inboxPage.drawer.waiting')
-    : t(taskStatusKey(approved ? 'approved' : task.status));
+    : t(ownKey);
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', pane && 'bg-muted/40')}>
@@ -370,7 +383,7 @@ function Loaded({
                   <StatusBadge
                     tone={taskTone(approved ? 'approved' : task.status)}
                   >
-                    {t(taskStatusKey(approved ? 'approved' : task.status))}
+                    {t(ownKey)}
                   </StatusBadge>
                 )}
                 {task.kind !== 'original' ? (
@@ -509,8 +522,9 @@ function Loaded({
               level.status !== 'passed' &&
               level.status !== 'carried',
           );
-          const sent = last
-            ? (road?.pending ?? []).flatMap((next) =>
+          const sentence = (found: DocumentRoad | undefined) =>
+            (found?.pending ?? [])
+              .flatMap((next) =>
                 next.unit
                   ? [
                       t('inboxPage.decide.sentOn', {
@@ -520,8 +534,21 @@ function Loaded({
                     ]
                   : [],
               )
-            : [];
-          onApprove(comment, andNext, sent.join(', ') || undefined);
+              .join(', ') || undefined;
+          // Approved before the road arrived: ask for it now, the toast says it when it answers.
+          const sent = !last
+            ? undefined
+            : road
+              ? sentence(road)
+              : api
+                  .request<{ data: DocumentRoad }>({
+                    path: `work/route/${encodeURIComponent(task.type)}/${encodeURIComponent(task.recordId)}`,
+                  })
+                  .then(
+                    (response) => sentence(response.data),
+                    () => undefined,
+                  );
+          onApprove(comment, andNext, sent);
         }}
         hasNext={hasNext}
         approved={approved}

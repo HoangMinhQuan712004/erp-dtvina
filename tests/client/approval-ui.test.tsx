@@ -151,10 +151,10 @@ describe('approval decision bar', () => {
       calls.push(call);
       return { data: { ok: true } };
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send back' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Reject' }),
+      within(dialog).getByRole('button', { name: 'Send back' }),
     );
     expect(await within(dialog).findByText('Give a reason.')).toBeTruthy();
     expect(calls.some((call) => call.path.endsWith('/reject'))).toBe(false);
@@ -163,7 +163,7 @@ describe('approval decision bar', () => {
       'Price too high',
     );
     await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Reject' }),
+      within(dialog).getByRole('button', { name: 'Send back' }),
     );
     await waitFor(() =>
       expect(calls).toContainEqual(

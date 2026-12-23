@@ -92,6 +92,10 @@ const enUS = {
         title: 'Work cancelled: {{target}} from {{number}}',
         body: '{{source}} {{number}} was cancelled or closed; {{target}} no longer needs to be created.',
       },
+      supplied: {
+        title: 'Goods are in: {{number}}',
+        body: 'There are goods to make the {{target}} from {{source}} {{number}}.',
+      },
       dispatchOverdue: {
         title: 'Still to dispatch: {{target}} from {{number}}',
         body: 'Create {{target}} from {{source}} {{number}} has waited in the queue of {{unit}} past its deadline.',

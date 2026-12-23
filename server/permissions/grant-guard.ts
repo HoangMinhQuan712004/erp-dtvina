@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import {
   scopedApiKeysToken,
   systemApiKeysToken,
@@ -9,19 +10,28 @@ import {
   apiErrorHandler,
   defineHttpMiddleware,
 } from '@nocobase/app-server/router';
+import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import type { Context, Next } from 'hono';
 
+import { documentRegistryToken } from '../documents/registry.js';
 import { organizationServiceToken } from '../organization/service.js';
+import {
+  afterCredentialChange,
+  assertMaySignInAs,
+  type CredentialChange,
+} from '../users/credentials.js';
 import { invitationRoleScopes } from '../users/invitations.js';
 import {
   addedRights,
   assertCanGiveRole,
   assertCanGrant,
+} from './escalation.js';
+import {
   grantorStore,
   type Grantor,
   type GrantorAccess,
-} from './escalation.js';
+} from './grantor-store.js';
 import type { StoredGrant } from './matrix.js';
 
 type Middleware = (context: Context, next: Next) => Promise<Response | void>;
@@ -39,6 +49,7 @@ const SCOPES = /^\/api\/users\/([^/]+)\/roleScopes\/[^/]+$/u;
 const INVITATIONS = /^\/api\/users\/invitations$/u;
 const RESEND = /^\/api\/users\/invitations\/([^/]+)\/resend$/u;
 const ROTATE = /^\/api\/systemApiKeys\/([^/]+)\/rotate$/u;
+const RESET = /^\/api\/users\/([^/]+)\/resetPassword$/u;
 
 async function passes(
   middleware: Middleware,
@@ -108,7 +119,7 @@ async function checkPluginWrite(
     if (set && Array.isArray(grants))
       await assertCanGrant(
         addedRights(
-          (set.grants ?? []) as unknown as StoredGrant[],
+          set.grants ?? [],
           grants as StoredGrant[],
         ),
       );
@@ -147,6 +158,36 @@ async function checkPluginWrite(
   }
 }
 
+/** The password or address this request sets on someone else's account; undefined otherwise. */
+async function credentialChangeOf(
+  app: Application,
+  context: Context,
+  actorId: string,
+): Promise<CredentialChange | undefined> {
+  const path = context.req.path;
+  const reset = context.req.method === 'POST' ? RESET.exec(path) : null;
+  if (reset)
+    return reset[1] === actorId
+      ? undefined
+      : { userId: reset[1], kind: 'password' };
+  const user = context.req.method === 'PATCH' ? USER.exec(path) : null;
+  if (!user?.[1] || user[1] === actorId) return;
+  let email: unknown;
+  try {
+    email = ((await context.req.raw.clone().json()) as { email?: unknown })
+      .email;
+  } catch {
+    return;
+  }
+  if (typeof email !== 'string') return;
+  const account = await app.container
+    .resolve(userAdministrationServiceToken)
+    .get(user[1]);
+  return account && account.email.toLowerCase() !== email.trim().toLowerCase()
+    ? { userId: user[1], kind: 'email' }
+    : undefined;
+}
+
 /**
  * Application change (2026-12-23): nobody gives a right they do not hold, on whatever route they ask. Only writing
  * requests of the areas that can give rights pass through here; a caller who is not signed in is left to the route.
@@ -182,6 +223,12 @@ export const grantGuardMiddleware = defineHttpMiddleware<Application>({
         userId: access.identity.principal.id,
         unrestricted,
         access,
+        logged: new Set(),
+        titleOf: (resourceId) =>
+          app.container
+            .resolve(documentRegistryToken)
+            .list()
+            .find((type) => type.compositeId === resourceId)?.title,
         // Read without the request's cache, so a route still reads the organisation as it is after its own write.
         ...(!unrestricted && /^\/api\/(org|erp\/users)(\/|$)/u.test(path)
           ? {
@@ -192,12 +239,28 @@ export const grantGuardMiddleware = defineHttpMiddleware<Application>({
           : {}),
       };
       return grantorStore.run(grantor, async () => {
+        let change: CredentialChange | undefined;
         try {
           await checkPluginWrite(app, context);
+          change = await credentialChangeOf(app, context, grantor.userId);
+          // The route's own permission still decides who may ask at all.
+          if (change && !unrestricted)
+            await assertMaySignInAs(app, change.userId);
         } catch (error) {
-          return apiErrorHandler(error as Error, context);
+          return apiErrorHandler(error, context);
         }
-        return next();
+        await next();
+        if (change && context.res.status < 300)
+          await afterCredentialChange(app, grantor.userId, change).catch(
+            (error: unknown) =>
+              app.container
+                .resolve(loggingToken)
+                .getLogger('grant-guard')
+                .error(
+                  { error: (error as Error).message },
+                  'sessions or notice after a credential change failed',
+                ),
+          );
       });
     });
   },

@@ -819,14 +819,21 @@ export class PrintService {
   /** The templates a person sees: all to a manager, the turned-on ones to someone who may only print. */
   async list(
     actor: PrintActor,
-    filter: { kind?: string; key?: string } = {},
+    {
+      offered,
+      ...filter
+    }: { kind?: string; key?: string; offered?: boolean } = {},
   ): Promise<TemplateView[]> {
     const manage = await this.can(actor, 'manage');
     if (!manage) await this.require(actor, 'print');
     const framework = await this.documentFramework();
     let rows = await this.rows({ ...filter, activeOnly: !manage });
     // Whoever may not see the selling price is not offered the delivery note with amounts (it would only be refused).
-    if (!manage && filter.key === 'deliveryNote' && !(await this.priced(actor)))
+    if (
+      (offered || !manage) &&
+      filter.key === 'deliveryNote' &&
+      !(await this.priced(actor))
+    )
       rows = rows.filter(
         (template) => template.whenField === 'printWithoutAmount',
       );

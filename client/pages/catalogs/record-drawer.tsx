@@ -92,7 +92,6 @@ import { catalogModule, type CatalogPlace } from './modules.js';
 import { SmallDialog } from './small-dialog.js';
 import { CATALOG_PARTS, type CatalogHead } from './parts.js';
 import { useVisibleDescription } from '#lib/visible-type';
-import { GroupDialog } from './group-dialog/index.js';
 import { useCatalogConfig, visibleCatalogConfig } from './visible-config.js';
 
 const noSummary = () => [];
@@ -506,7 +505,10 @@ function CatalogRecord({
   const shortEdition = useFeatureOff('fullEntry');
   const supplierHome = shortEdition && type === 'supplier';
   const partyHome = shortEdition && (type === 'customer' || supplierHome);
-  const customerCounts = useCustomerTabCounts(id, partyHome && type === 'customer');
+  const customerCounts = useCustomerTabCounts(
+    id,
+    partyHome && type === 'customer',
+  );
   // A warehouse of one opens on what it holds (mau xem-kho).
   const warehouseHome = shortEdition && type === 'warehouse';
   // A lot opens on where it is and what moved it (xem-lo), a place on what stands there (xem-vi-tri).
@@ -516,9 +518,8 @@ function CatalogRecord({
   // A station (`xem-tram`): what it is at the left, edited where it stands; the work at it beside.
   const stationHome = shortEdition && type === 'workstation';
   // "Sửa" of a warehouse, a unit or a lot of a short project is the box it was added in, filled in (mau-kho-dvt-lo).
-  const boxEdit =
-    shortEdition &&
-    (type === 'warehouse' || type === 'uom' || type === 'batch');
+  // (A unit keeps its box; a warehouse and a lot are edited where they stand, at the left, as xem-kho and xem-lo draw.)
+  const boxEdit = shortEdition && type === 'uom';
   const canBuy = useDocumentCan('purchaseOrder', 'create').can;
   const quotingOff = useFeatureOff('salesQuotes');
   const sellingOff = useFeatureOff('salesOrdering');
@@ -545,7 +546,7 @@ function CatalogRecord({
   // The record's own answer to "may this person change it", read from the bundle the page holds.
   const mayEdit = bundle ? isEditable(bundle) : false;
   // A live-edit catalog (item, warehouse) has no "Sửa": the form is open for whoever may edit a record still in use.
-  const live = !boxEdit && Boolean(CATALOG_PARTS[type]?.liveEdit);
+  const live = !boxEdit && (lotHome || Boolean(CATALOG_PARTS[type]?.liveEdit));
   const formOpen =
     editing || (live && mayEdit && bundle?.record.active !== false);
   // `E` opens the form while the record is read, unless the cursor is in a box or a dialog is open.
@@ -592,26 +593,66 @@ function CatalogRecord({
   };
 
   const closeBox = (): void => setEditing(false);
+  // A record's own boxes in its left column, edited where they stand (a station, a warehouse, a lot).
+  const boxes = (
+    page: RecordPageContextValue,
+    shown: CatalogConfig,
+    titles?: Readonly<Record<string, string>>,
+  ) => (
+    // The form is a size container: it needs a width of its own in a column that shrinks to its content.
+    <div className='w-full justify-self-stretch self-stretch [&_[data-slot=catalog-record]]:min-h-0!'>
+      <InfoTab
+        page={page}
+        place={place}
+        config={shown}
+        description={
+          titles && description
+            ? {
+                ...description,
+                fields: description.fields.map((field) =>
+                  titles[field.name]
+                    ? { ...field, title: titles[field.name] }
+                    : field,
+                ),
+              }
+            : description
+        }
+        edits={edits}
+        onEdit={setEdits}
+        editing={formOpen}
+        live={live}
+        sideHolds
+        onStartEdit={() => setEditing(true)}
+        onLeaveEdit={(discard) => {
+          if (discard) setEdits(undefined);
+          setEditing(false);
+        }}
+      />
+    </div>
+  );
+  // A lot's two dates are all there is to change on it; the rest of it is said above them.
+  const lotBoxes = lotHome
+    ? visibleCatalogConfig(
+        formConfig,
+        {
+          field: (name) =>
+            name !== 'manufacturingDate' && name !== 'expiryDate',
+          table: () => false,
+          line: () => false,
+        },
+        false,
+      )
+    : formConfig;
   return (
     <>
       {boxEdit && editing && mayEdit && bundle && description ? (
-        type === 'warehouse' ? (
-          <GroupDialog
-            config={config}
-            tone={catalogModule(place.module).tone}
-            description={description}
-            record={bundle.record as { readonly id: string }}
-            onClose={closeBox}
-          />
-        ) : (
-          <SmallDialog
-            config={config}
-            tone={catalogModule(place.module).tone}
-            description={description}
-            record={bundle.record as { readonly id: string }}
-            onClose={closeBox}
-          />
-        )
+        <SmallDialog
+          config={config}
+          tone={catalogModule(place.module).tone}
+          description={description}
+          record={bundle.record}
+          onClose={closeBox}
+        />
       ) : null}
       <DocumentRecordDrawer
         type={type}
@@ -646,13 +687,15 @@ function CatalogRecord({
               })
             : textOf(record.name)
         }
-        purpose={() => (supplierHome ? null : head.purpose)}
+        purpose={() => (supplierHome || warehouseHome ? null : head.purpose)}
         // The code is not a box (it never changes): it is the small line above the name.
         code={({ record }) => (hideCode ? null : textOf(record.code))}
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
         // K57a: an item template is called so above its name (mock bien-the.html), a variant keeps "Mặt hàng".
         typeLabel={
-          config.key === 'item'
+          lotHome
+            ? () => 'stockShort.view.lotKind'
+            : config.key === 'item'
             ? (current) =>
                 current.record.hasVariants === true
                   ? 'k57.variants.templateKind'
@@ -664,6 +707,14 @@ function CatalogRecord({
             <BundleReport bundle={current} onBundle={setBundle} />
             {stateBadge(current)}
             {current.record.active === false ? null : head.badge}
+            {(lotHome ||
+              supplierHome ||
+              (shortEdition && config.key === 'customer')) &&
+            current.record.active !== false ? (
+              <StatusBadge tone='success' size='sm'>
+                {t('stockUi.item.inUse')}
+              </StatusBadge>
+            ) : null}
           </>
         )}
         // A catalog shows who is responsible, except the accounting set-up ones (`noOwner`, owner 2026-11-28); only the
@@ -692,20 +743,16 @@ function CatalogRecord({
           ? {
               shortView: true,
               leftColumn: (page: RecordPageContextValue) => (
-                <WarehouseViewLeft page={page} />
+                <>
+                  <WarehouseViewLeft page={page} />
+                  {boxes(page, formConfig, {
+                    parentWarehouse: 'stockShort.view.parent',
+                    isGroup: 'stockShort.view.hasChildren',
+                    addressLine1: 'stockShort.view.address',
+                  })}
+                </>
               ),
               stateSteps: () => [
-                // A head with steps of its own draws no other button: "Sửa" is one of them.
-                ...(mayEdit && bundle?.record.active !== false
-                  ? [
-                      {
-                        key: 'edit',
-                        label: t('catalogForm.view.edit'),
-                        icon: Pencil,
-                        onSelect: () => setEditing(true),
-                      },
-                    ]
-                  : []),
                 {
                   key: 'ledger',
                   quiet: true,
@@ -722,34 +769,21 @@ function CatalogRecord({
         {...(stationHome
           ? {
               shortView: true,
-              leftColumn: (page: RecordPageContextValue) => (
-                // The form is a size container: it needs a width of its own in a column that shrinks to its content.
-                <div className='w-full justify-self-stretch self-stretch'>
-                  <InfoTab
-                    page={page}
-                    place={place}
-                    config={formConfig}
-                    description={description}
-                    edits={edits}
-                    onEdit={setEdits}
-                    editing={boxEdit ? false : formOpen}
-                    live={live}
-                    sideHolds
-                    onStartEdit={() => setEditing(true)}
-                    onLeaveEdit={(discard) => {
-                      if (discard) setEdits(undefined);
-                      setEditing(false);
-                    }}
-                  />
-                </div>
-              ),
+              leftColumn: (page: RecordPageContextValue) =>
+                boxes(page, formConfig),
             }
           : {})}
         {...(lotHome
           ? {
               shortView: true,
               leftColumn: (page: RecordPageContextValue) => (
-                <LotViewLeft page={page} />
+                <>
+                  <LotViewLeft page={page} />
+                  {/* The two dates as rows of label and value (mock `xem-lo`). */}
+                  <div className='rounded-xl border bg-card px-4 py-3 [&_[data-slot=catalog-grid]]:grid-cols-1! [&_[data-slot=form-field]]:grid [&_[data-slot=form-field]]:grid-cols-[7.5rem_minmax(0,1fr)] [&_[data-slot=form-field]]:items-center'>
+                    {boxes(page, lotBoxes)}
+                  </div>
+                </>
               ),
             }
           : {})}
@@ -835,6 +869,11 @@ function CatalogRecord({
                         textOf(page.bundle.record.supplierGroup)
                       ]?.name,
                     )}
+                    owner={textOf(
+                      page.bundle.refs?.users?.[
+                        textOf(page.bundle.record.ownerId)
+                      ],
+                    )}
                   />
                 ) : (
                   <CustomerViewLeft
@@ -893,7 +932,7 @@ function CatalogRecord({
               : []),
             {
               // A station's fields stand in its left column.
-              hidden: stationHome,
+              hidden: stationHome || warehouseHome || lotHome,
               value: 'info',
               label:
                 partyHome || lotHome || placeHome

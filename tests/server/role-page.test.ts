@@ -103,6 +103,56 @@ describe('role page', () => {
     expect(deriveLevels(types, back).subsystems.stock.level).toBe('work');
   });
 
+  test('a role set type by type stays as it was when something else is saved; Mua hàng brings the identity numbers', async ({
+    app,
+  }) => {
+    const types = app.container.resolve(documentRegistryToken).list();
+    const odd = applyLevels(
+      types,
+      applyLevels(types, [], { subsystems: { stock: all('work') } }, 'r'),
+      { types: { stockReconciliation: { actions: ['view', 'create'] } } },
+      'r',
+    );
+    const elsewhere = applyLevels(
+      types,
+      odd,
+      { subsystems: { sales: all('work') } },
+      'r',
+    );
+    expect(deriveLevels(types, elsewhere).subsystems.stock.level).toBe(
+      'custom',
+    );
+    expect(held(elsewhere, 'composite', 'doc.stockReconciliation')).toEqual(
+      held(odd, 'composite', 'doc.stockReconciliation'),
+    );
+    const saved = applyLevels(
+      types,
+      [],
+      { subsystems: { purchasing: all('view') } },
+      'r',
+    );
+    expect(deriveLevels(types, saved).subsystems.purchasing.level).toBe('view');
+    for (const id of ['doc.supplier', 'doc.purchaseInvoice'])
+      expect(held(saved, 'composite', id)).toContain('group.identity.view');
+    // A role granted before, without the group, is not rewritten by a save elsewhere.
+    const before = saved.map((grant) => ({
+      ...grant,
+      actions: grant.actions.filter(
+        (item) => !item.action.startsWith('group.identity.'),
+      ),
+    }));
+    const after = applyLevels(
+      types,
+      before,
+      { subsystems: { sales: all('work') } },
+      'r',
+    );
+    expect(held(after, 'composite', 'doc.supplier')).not.toContain(
+      'group.identity.view',
+    );
+    expect(deriveLevels(types, after).subsystems.purchasing.level).toBe('view');
+  });
+
   test('a level brings printing, and assets its report', async ({ app }) => {
     const types = app.container.resolve(documentRegistryToken).list();
     const view = applyLevels(

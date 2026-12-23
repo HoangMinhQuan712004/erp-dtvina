@@ -66,6 +66,36 @@ const toneOfPercent = (percent: number): ViewTone =>
 // eslint-disable-next-line react-refresh/only-export-components -- tested beside the strip
 export { toneOfPercent };
 
+type Words = (key: string, values?: Record<string, unknown>) => string;
+
+/** What a progress step says of lines: nothing yet, some of them, or all. "Đủ" only when whole. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the strips
+export function lineWords(
+  t: Words,
+  input: {
+    readonly done: number;
+    readonly total: number;
+    readonly percent: number;
+    /** What to say when nothing has moved. */
+    readonly nothing: 'received' | 'delivered' | 'ordered' | 'moved';
+  },
+): string {
+  const { done, total, percent, nothing } = input;
+  if (total > 0 && done >= total)
+    return t('shortForms.view.wholeItems', { count: total });
+  if (done > 0) return t('shortForms.view.wholeLines', { done, total });
+  return percent > 0
+    ? t('shortForms.view.partWay')
+    : t(`shortForms.view.nothing.${nothing}`);
+}
+
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the strips
+export function billedWords(t: Words, percent: number): string {
+  if (percent <= 0) return t('shortForms.view.nothing.billed');
+  if (percent >= 100) return t('shortForms.view.billedAll');
+  return t('shortForms.view.billedPercent', { percent });
+}
+
 /** The bar of a step or of a cell: green when whole, amber in part, grey with nothing. */
 export function ViewBar({
   percent,

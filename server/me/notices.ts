@@ -33,7 +33,11 @@ export const EXPIRY_NOTICE_DAYS = 7;
 export const KEYS_PATH = '/me/api-keys';
 export const USERS_PATH = '/settings/organization';
 
-export type MeNoticeEvent = 'apiKeyExpiring' | 'adminReport';
+export type MeNoticeEvent =
+  | 'apiKeyExpiring'
+  | 'adminReport'
+  | 'passwordReset'
+  | 'emailChanged';
 
 export interface MeNotice {
   /** The idempotency key: one notice per key. */
@@ -45,8 +49,15 @@ export interface MeNotice {
   readonly reference: string;
 }
 
+/** Somebody else set the person's password or address (server/users/credentials.ts). */
+const SCENARIO_IDS: Record<MeNoticeEvent, string> = {
+  apiKeyExpiring: EXPIRING_ID,
+  adminReport: ADMIN_REPORT_ID,
+  passwordReset: 'erp2.account.passwordReset',
+  emailChanged: 'erp2.account.emailChanged',
+};
 export const scenarioIdOf = (event: MeNoticeEvent): string =>
-  event === 'apiKeyExpiring' ? EXPIRING_ID : ADMIN_REPORT_ID;
+  SCENARIO_IDS[event];
 
 /** The one renderer of the Inbox message and of the previews. Pure. */
 export function renderMeNotice(
@@ -157,25 +168,41 @@ const DEFAULTS: Record<MeNoticeEvent, readonly [string, string]> = {
     'A person asks the administrators for help',
     'A person without a unit presses "Report to administrators"',
   ],
+  passwordReset: [
+    'Somebody else reset your password',
+    'Another person sets a new password for the account',
+  ],
+  emailChanged: [
+    'Somebody else changed your email address',
+    "Another person changes the account's address",
+  ],
 };
 const SAMPLES: Record<MeNoticeEvent, Record<string, string>> = {
   apiKeyExpiring: { name: 'Đồng bộ báo cáo', days: '7' },
   adminReport: { person: 'Đỗ Minh Khoa' },
+  passwordReset: { person: 'Đỗ Minh Khoa' },
+  emailChanged: { person: 'Đỗ Minh Khoa' },
+};
+const RECIPIENTS: Record<MeNoticeEvent, readonly [string, string]> = {
+  apiKeyExpiring: ['recipients', 'The owner of the key'],
+  adminReport: ['adminRecipients', 'System administrators'],
+  passwordReset: ['accountRecipients', 'The owner of the account'],
+  emailChanged: ['accountRecipients', 'The owner of the account'],
 };
 
 const words = (event: MeNoticeEvent) => ({
   category: text('meNotices.templates.category', 'Account'),
   name: text(`meNotices.templates.${event}.name`, DEFAULTS[event][0]),
   trigger: text(`meNotices.templates.${event}.trigger`, DEFAULTS[event][1]),
-  recipients:
-    event === 'apiKeyExpiring'
-      ? text('meNotices.templates.recipients', 'The owner of the key')
-      : text('meNotices.templates.adminRecipients', 'System administrators'),
+  recipients: text(
+    `meNotices.templates.${RECIPIENTS[event][0]}`,
+    RECIPIENTS[event][1],
+  ),
 });
 
 /** The kinds of System settings › Thông báo. */
 export function meNoticeScenarios(): ScenarioSpec[] {
-  return (['apiKeyExpiring', 'adminReport'] as const).map((event) => ({
+  return (Object.keys(SCENARIO_IDS) as MeNoticeEvent[]).map((event) => ({
     id: scenarioIdOf(event),
     group: 'account',
     ...words(event),

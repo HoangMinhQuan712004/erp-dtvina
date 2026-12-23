@@ -41,6 +41,20 @@ const link = (path: string, id: string, text: string): ReactElement => (
   </Link>
 );
 
+/** What is owed to the supplier in all, in the return's currency; nothing without the right to the debt reports. */
+function useSupplierDebt(view: ReturnView): number | undefined {
+  return useListData<{
+    data: {
+      rows: readonly { supplier: string; currency: string; debt: number }[];
+    };
+  }>(
+    `purchasing/payables?view=supplier&supplier=${encodeURIComponent(view.supplier)}`,
+    { active: Boolean(view.supplier) && view.money !== undefined },
+  ).data?.data.rows.find(
+    (row) => row.supplier === view.supplier && row.currency === view.currency,
+  )?.debt;
+}
+
 export function ReturnViewLeft({
   view,
   page,
@@ -51,17 +65,7 @@ export function ReturnViewLeft({
   const { t, i18n } = useTranslation();
   const record = page.bundle.record;
   const party = usePartyRecord('supplier', view.supplier);
-  // Refused without the right to the debt reports: the line under the name is simply not there.
-  const owed = useListData<{
-    data: {
-      rows: readonly { supplier: string; currency: string; debt: number }[];
-    };
-  }>(
-    `purchasing/payables?view=supplier&supplier=${encodeURIComponent(view.supplier)}`,
-    { active: Boolean(view.supplier) && view.money !== undefined },
-  ).data?.data.rows.find(
-    (row) => row.supplier === view.supplier && row.currency === view.currency,
-  );
+  const owed = useSupplierDebt(view);
   const warehouses = [
     ...new Set(view.lines.map((line) => line.warehouseName).filter(Boolean)),
   ];
@@ -77,11 +81,11 @@ export function ReturnViewLeft({
         id={view.supplier}
         name={party?.name ?? view.supplierName ?? ''}
         sub={
-          owed
+          owed !== undefined
             ? t('shortForms.purchaseView.owesAfter', {
                 amount: new Intl.NumberFormat(i18n.language, {
                   maximumFractionDigits: 2,
-                }).format(owed.debt),
+                }).format(owed),
               })
             : partyLine(party, (taxId) =>
                 t('shortForms.frame.taxLine', { taxId }),
@@ -151,6 +155,7 @@ export function ReturnViewMain({
   readonly page: RecordPageContextValue;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const owed = useSupplierDebt(view);
   const { companyCurrency } = usePurchaseDefaults();
   const withUnit = useMoney(view.currency, companyCurrency);
   const number = (value: number): string =>
@@ -314,7 +319,9 @@ export function ReturnViewMain({
             settled && {
               key: 'left',
               label: t('purchasingReturns.money.left'),
-              value: number(money.sourceOwed),
+              // What is owed to the supplier in all, as the card beside says (mock xem-tra-hang); without the right to the
+              // debt reports, what is left on the document returned.
+              value: number(owed ?? money.sourceOwed),
             },
             settled &&
               money.owedBack > 0 && {

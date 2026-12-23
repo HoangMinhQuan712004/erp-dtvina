@@ -1,5 +1,6 @@
 /** Purchase order and receipt screens (client/pages/purchasing). */
 export const purchasingScreens = {
+  printRecord: 'Print',
   item: 'Item',
   unitColumn: 'UoM',
   supplier: 'Supplier',
@@ -26,7 +27,7 @@ export const purchasingScreens = {
     closed: 'Closed',
     completed: 'Completed',
     waiting: 'To receive',
-    partial: 'Partly received',
+    partial: 'Waiting for the rest',
     awaitingBill: 'To bill',
     waitingBill: 'To bill',
     billed: 'Billed',

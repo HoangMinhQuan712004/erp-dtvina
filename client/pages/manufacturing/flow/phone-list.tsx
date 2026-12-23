@@ -60,10 +60,13 @@ export function FlowPhoneList({
   steps,
   renderCard,
   label,
+  stacked = false,
 }: {
   readonly steps: readonly FlowStep[];
   readonly renderCard: (step: FlowStep) => ReactNode;
   readonly label: string;
+  /** While editing, a card holds pickers: one to a row, or their names are cut. */
+  readonly stacked?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const stages = stagesOf(indexedSteps(steps));
@@ -85,19 +88,27 @@ export function FlowPhoneList({
               {lines.map((line) => (
                 <div
                   key={steps[line[0]].key}
-                  className='flex flex-wrap items-stretch gap-1.5'
+                  className={
+                    stacked
+                      ? 'grid gap-1.5'
+                      : 'flex flex-wrap items-stretch gap-1.5'
+                  }
                 >
                   {line.map((index, place) => (
                     <Fragment key={steps[index].key}>
                       {place > 0 ? (
                         <ArrowRight
-                          className='size-3.5 shrink-0 self-center text-muted-foreground'
+                          className={
+                            stacked
+                              ? 'size-3.5 rotate-90 justify-self-center text-muted-foreground'
+                              : 'size-3.5 shrink-0 self-center text-muted-foreground'
+                          }
                           aria-hidden
                         />
                       ) : null}
                       <div
                         className={
-                          together
+                          together && !stacked
                             ? 'w-[calc(50%-1rem)] min-w-0'
                             : 'w-full min-w-0'
                         }

@@ -16,6 +16,7 @@ export const ASSET_STATIC: ScreenStatic = {
   path: ASSET_PATH,
   routeName: 'accountingAssets',
   titleKey: 'accounting.asset.title',
+  shortTitleKey: 'stockShort.board.add',
   text: {
     new: 'accounting.assetScreen.new',
     newTitle: 'accounting.assetScreen.newTitle',

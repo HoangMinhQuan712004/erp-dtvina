@@ -5403,6 +5403,7 @@ export class DocumentService {
       for (const item of await this.viewableIds(caller, otherType, recordIds))
         visible.add(docKey(other, item));
     }
+    const facts = await this.relatedFacts(connection, caller, entries, visible);
     const item = (row: { key: string; depth: number }): RelatedDocument => {
       const entry = entries.get(row.key);
       const other = entry?.type ?? parseDocKey(row.key).type;
@@ -5416,6 +5417,9 @@ export class DocumentService {
         id: open ? entry.recordId : null,
         number: open ? entry.number : null,
         status: open ? entry.status : null,
+        date: null,
+        amount: null,
+        ...(open ? facts.get(row.key) : undefined),
         forbidden: !open,
       };
     };
@@ -5428,6 +5432,89 @@ export class DocumentService {
         down.length > RELATED_CAP ||
         down.some((row) => entries.get(row.key)?.status !== 'cancelled'),
     };
+  }
+
+  /**
+   * The date and the money of the neighbours the person may open, one read per type. The money is left out, not sent,
+   * for someone who does not see that side's price on that type.
+   */
+  private async relatedFacts(
+    connection: DatabaseConnection,
+    caller: DocumentCaller,
+    entries: ReadonlyMap<string, { type: string; recordId: string }>,
+    visible: ReadonlySet<string>,
+  ): Promise<Map<string, { date: string | null; amount: string | null }>> {
+    const byType = new Map<string, Map<string, string>>();
+    for (const [key, entry] of entries) {
+      if (!visible.has(key)) continue;
+      const ids = byType.get(entry.type) ?? new Map<string, string>();
+      byType.set(entry.type, ids.set(entry.recordId, key));
+    }
+    const facts = new Map<
+      string,
+      { date: string | null; amount: string | null }
+    >();
+    for (const [typeKey, ids] of byType) {
+      const type = this.registry.get(typeKey);
+      if (!type) continue;
+      const date = ['transactionDate', 'postingDate'].find(
+        (name) => name in type.fields,
+      );
+      // The company-currency total where the type has one: the list writes no currency.
+      const total = [
+        'baseGrandTotal',
+        'grandTotal',
+        'basePaidAmount',
+        'paidAmount',
+      ].find((name) => name in type.fields);
+      // A payment says which side its money is on; the other types are priced by what they are.
+      const paid = 'paymentType' in type.fields;
+      const side = pricedSide(typeKey);
+      const levels = await this.groupLevels(caller, type);
+      const sees = async (key: 'price' | 'cost'): Promise<boolean> =>
+        type.fieldGroups.some((group) => group.key === key)
+          ? levels.get(key) !== 'hidden'
+          : this.seesMoney(caller, key);
+      const price = paid ? await sees('price') : false;
+      const cost = paid ? await sees('cost') : false;
+      const own = !paid && side ? await sees(side) : false;
+      const columns = [
+        'id',
+        ...(date ? [date] : []),
+        ...(total && (own || price || cost) ? [total] : []),
+        ...(paid ? ['paymentType'] : []),
+      ];
+      if (columns.length === 1) continue;
+      const rows = await connection.query
+        .selectFrom(type.collection)
+        .select(columns)
+        .where('id', 'in', [...ids.keys()])
+        .execute<Record<string, unknown>>();
+      for (const row of rows) {
+        const key = ids.get(String(row.id));
+        if (!key) continue;
+        const day = date ? row[date] : null;
+        const value = total ? row[total] : null;
+        const shown = paid
+          ? row.paymentType === 'receive'
+            ? price
+            : cost
+          : own;
+        facts.set(key, {
+          date:
+            day instanceof Date
+              ? day.toISOString().slice(0, 10)
+              : typeof day === 'string'
+                ? day.slice(0, 10)
+                : null,
+          amount:
+            shown && (typeof value === 'string' || typeof value === 'number')
+              ? String(value)
+              : null,
+        });
+      }
+    }
+    return facts;
   }
 
   /**
@@ -6000,6 +6087,10 @@ export interface RelatedDocument {
   readonly id: string | null;
   readonly number: string | null;
   readonly status: string | null;
+  /** The document's day (`YYYY-MM-DD`); null when it has none or may not be opened. */
+  readonly date: string | null;
+  /** Its total as a decimal; null also for someone who does not see the price. */
+  readonly amount: string | null;
   /** "Không có quyền xem". */
   readonly forbidden: boolean;
 }

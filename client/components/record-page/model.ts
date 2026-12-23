@@ -29,6 +29,10 @@ export interface RelatedItem {
   readonly id: string | null;
   readonly number: string | null;
   readonly status: string | null;
+  /** `YYYY-MM-DD`. */
+  readonly date?: string | null;
+  /** Decimal total; not sent to someone who does not see the price. */
+  readonly amount?: string | null;
   readonly forbidden: boolean;
 }
 

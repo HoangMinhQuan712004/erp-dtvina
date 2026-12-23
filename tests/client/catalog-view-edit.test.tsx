@@ -142,7 +142,9 @@ describe('the form of every catalog', () => {
     customerGroup: 6,
     territory: 4,
     // Buying round 3 added the lead time in days: 22 -> 23.
-    item: 23,
+    // Has variants, the three quality inspection boxes and the tax industry group came in, the discount ceiling left
+    // (K57, BH6): 23 -> 27. The short edition hides four of them (features-short-entry.test.ts).
+    item: 27,
     priceList: 2,
     // B12 added the tax category to the customer and supplier forms.
     // The catalog masters (2026-12-01) added the industry, the language and the market segment.

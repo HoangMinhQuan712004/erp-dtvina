@@ -75,22 +75,9 @@ test('a maintenance task given to a person reaches their Inbox with Kế toán o
     subject: { type: 'user', id: helper },
   });
 
-  const category = await create(admin, 'assetCategory', {
-    name: `Máy ${mark}`,
-  });
-  const uom = await create(admin, 'uom', { name: `Chiếc ${mark}` });
-  const group = await create(admin, 'itemGroup', { name: `TB ${mark}` });
-  const item = await create(admin, 'item', {
-    name: `Máy tiện ${mark}`,
-    uom,
-    itemGroup: group,
-    itemType: 'service',
-    isFixedAsset: true,
-    assetCategory: category,
-  });
+  // With Kế toán off the card names its machine itself: there is no item and no category to take it from.
   const hall = await create(admin, 'location', { name: `Xưởng ${mark}` });
   const card = await create(admin, 'asset', {
-    itemCode: item,
     assetName: `Máy tiện ${mark}`,
     location: hall,
     purchaseDate: day(-30),

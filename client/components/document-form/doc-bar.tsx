@@ -1,12 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown, Loader2, Send } from 'lucide-react';
-import {
-  useContext,
-  useEffect,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useInRouterContext, useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
 import { Button } from '#components/ui/button';
@@ -17,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Kbd } from '#components/ui/kbd';
-import { FootStartContext } from '#components/short-form/above-bar';
+import { WorkReturnButton } from '../../pages/work/work-form-bar.js';
 
 export interface DocBarMenuItem {
   readonly key: string;
@@ -149,7 +144,8 @@ export function DocBar({
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const footStart = useContext(FootStartContext);
+  // A form opened from a work item (`?workItem=`) offers to give the work back, whatever it makes (mockup dv-q17).
+  const inRouter = useInRouterContext();
   const totalsInView = useTotalsInView(Boolean(total || figures));
   // Ctrl S runs the main action, Ctrl Shift S the first of the menu. The handler is set again after every render, so
   // it always holds the latest handlers; nothing else on the page listens to these two keys.
@@ -206,6 +202,8 @@ export function DocBar({
       data-slot='doc-bar'
       className={cn(
         'sticky bottom-0 z-10 flex min-h-16 items-center gap-3 border-t bg-card px-3 py-2 @min-[40rem]/doc:px-6',
+        // On a phone "Trả lại việc" takes a line of its own under the buttons.
+        'has-[[data-work-return]]:max-sm:flex-wrap',
         className,
       )}
     >
@@ -223,7 +221,7 @@ export function DocBar({
           </span>
         </button>
       ) : null}
-      {footStart}
+      {inRouter ? <WorkReturn /> : null}
       {send && !errors && !sendInline ? null : (
         <div
           className={cn(
@@ -348,4 +346,10 @@ export function DocBar({
       </div>
     </div>
   );
+}
+
+function WorkReturn(): ReactElement | null {
+  const [params] = useSearchParams();
+  const itemId = params.get('workItem');
+  return itemId ? <WorkReturnButton itemId={itemId} /> : null;
 }

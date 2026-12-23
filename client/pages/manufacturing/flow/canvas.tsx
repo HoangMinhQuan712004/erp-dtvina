@@ -229,15 +229,54 @@ export function FlowCanvas({
   const drawn = [...joins].sort((a, b) => Number(a.blue) - Number(b.blue));
   const chosen = joins.find((entry) => entry.key === picked);
 
-  // A phone reads the operations as a list; only the form that changes them keeps the drawing.
-  if (phone && !actions)
+  // A phone reads the operations as a list, also on the form that changes them: there each box has its "+" under it
+  // ("Làm tiếp theo", "Làm cùng lúc"); joining two boxes by hand is the wide drawing's.
+  if (phone)
     return (
       <FlowPhoneList
+        stacked={Boolean(actions)}
         steps={steps}
         label={label}
-        renderCard={(step) =>
-          renderCard(step, { linking: false, blocked: false })
-        }
+        renderCard={(step) => (
+          // The box is as tall as what it says here (on the drawing it fills its place); its "+" stands under it.
+          <div className='[&>*:first-child]:h-auto'>
+            {renderCard(step, { linking: false, blocked: false })}
+            {actions && step.key !== 'pending' && step.values.operationId ? (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger
+                  aria-label={text('add', { operation: nameOf(step) })}
+                  className='mx-auto mt-1 grid size-11 place-items-center rounded-md border bg-background text-primary'
+                >
+                  <Plus className='size-4' aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='center' className='w-72'>
+                  {(
+                    [
+                      [ArrowRight, 'next', () => actions.onAfter(step.key)],
+                      [GitFork, 'beside', () => actions.onBeside(step.key)],
+                    ] as const
+                  ).map(([Icon, key, run]) => (
+                    <DropdownMenuItem
+                      key={key}
+                      className='items-start gap-3 py-2'
+                      onClick={run}
+                    >
+                      <Icon className='mt-0.5 size-4' aria-hidden />
+                      <span className='min-w-0'>
+                        <span className='block font-medium'>{text(key)}</span>
+                        <span className='block text-12 text-muted-foreground'>
+                          {text(`${key}Hint`, {
+                            operation: nameOf(step).toLowerCase(),
+                          })}
+                        </span>
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+        )}
       />
     );
 

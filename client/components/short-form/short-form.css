@@ -954,6 +954,30 @@
     --short-name: 280px;
   }
 }
+/* A figure is never broken, and a box holding one is as wide as what is typed in it (doc-lines.tsx sizes the column). */
+[data-short-table]
+  [data-doc-cell]:is(
+    [data-doc-role='quantity'],
+    [data-doc-role='rate'],
+    [data-doc-role='amount'],
+    [data-doc-role='percent']
+  ),
+[data-short-table] [data-view-done] > span > * {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+[data-short-table]
+  [data-doc-cell]:is(
+    [data-doc-role='quantity'],
+    [data-doc-role='rate'],
+    [data-doc-role='amount'],
+    [data-doc-role='percent']
+  )
+  input {
+  field-sizing: content;
+  min-width: 100%;
+}
 /* The compact table of a pane under 1500px. A width the person set by hand still wins (it is written on the column). */
 @container doc (min-width: 640px) and (max-width: 1499px) {
   [data-short-fact] {
@@ -2178,8 +2202,9 @@
   > [data-doc-field='taxesAndCharges'] {
   flex: none;
 }
-/* Under 900 "Được khấu trừ" takes a line of its own under the tax boxes and the strip grows (khung-man-that.md). */
-@container doc (min-width: 640px) and (max-width: 899px) {
+/* Where the strip is short "Được khấu trừ" takes a line of its own under the tax boxes and the strip grows (khung-man-that.md):
+ * a total in the billions ran over it at 1024. */
+@container doc (min-width: 640px) and (max-width: 1099px) {
   .short-buy-invoice [data-short-totals] {
     height: auto;
     min-height: 84px;
@@ -2193,7 +2218,7 @@
     gap: 2px 8px;
   }
   .short-buy-invoice [data-slot='short-tax'] > .w-32 {
-    width: 98px;
+    width: 132px;
   }
   .short-buy-invoice [data-slot='short-tax'] label {
     flex-basis: 100%;

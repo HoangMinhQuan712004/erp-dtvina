@@ -7,6 +7,7 @@ import { readStockContext } from '../stock/context.js';
 import type { StockEntryDraft, StockVoucher } from '../stock/ledger.js';
 import { parseSerials } from '../stock/serials.js';
 import { timeNow, timeText } from '../stock/voucher-common.js';
+import { liesAt } from './lies-at.js';
 import {
   ORDER_FINISHED,
   ORDER_OPEN,
@@ -322,10 +323,23 @@ export async function fillTransfer(
   const order = await readOrder(tx, text(head.workOrderId));
   const returning = flag(head.isReturn);
   const wip = text(order.head.wipWarehouseId);
+  // The rows whose line and order name no store to take from: looked up once for the whole paper.
+  const nowhere =
+    returning || text(order.head.sourceWarehouseId)
+      ? []
+      : rows.flatMap((row) =>
+          text(targetOf(row, order)?.sourceWarehouseId)
+            ? []
+            : (text(row.itemId) ?? []),
+        );
+  const lies = await liesAt(tx, [...new Set(nowhere)], wip);
   for (const [index, row] of rows.entries()) {
     const target = targetOf(row, order);
     const source =
-      text(target?.sourceWarehouseId) ?? text(order.head.sourceWarehouseId);
+      text(target?.sourceWarehouseId) ??
+      text(order.head.sourceWarehouseId) ??
+      lies.get(text(row.itemId) ?? '') ??
+      null;
     if (returning) {
       row.sourceWarehouseId ??= text(head.fromWarehouseId) ?? wip;
       row.targetWarehouseId ??= text(head.toWarehouseId) ?? source;
@@ -348,6 +362,15 @@ export async function pendingTransferRows(
 ): Promise<Row[]> {
   const order = await readOrder(tx, orderId);
   const out: Row[] = [];
+  const lies = text(order.head.sourceWarehouseId)
+    ? new Map<string, string>()
+    : await liesAt(
+        tx,
+        order.items
+          .filter((item) => !text(item.sourceWarehouseId))
+          .map((item) => String(item.itemId)),
+        text(order.head.wipWarehouseId),
+      );
   for (const item of order.items) {
     if (item.includeItemInManufacturing === false) continue;
     const pending = roundTo(
@@ -362,7 +385,9 @@ export async function pendingTransferRows(
       uomId: item.stockUomId,
       workOrderItemId: item.id,
       sourceWarehouseId:
-        text(item.sourceWarehouseId) ?? text(order.head.sourceWarehouseId),
+        text(item.sourceWarehouseId) ??
+        text(order.head.sourceWarehouseId) ??
+        lies.get(String(item.itemId)),
       targetWarehouseId: text(order.head.wipWarehouseId),
     });
   }

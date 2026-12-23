@@ -87,6 +87,10 @@ const zhCN: AppServerResource = {
         title: '工作已取消：由 {{number}} 创建{{target}}',
         body: '{{source}} {{number}} 已取消或关闭，不再需要创建{{target}}。',
       },
+      supplied: {
+        title: '货已到：{{number}}',
+        body: '可以根据{{source}} {{number}}创建{{target}}了。',
+      },
       dispatchOverdue: {
         title: '仍待分派：由 {{number}} 创建{{target}}',
         body: '由{{source}} {{number}} 创建{{target}}的工作在{{unit}}的队列中已超过分派期限。',

@@ -226,7 +226,14 @@ export function WorkOrderShortForm({
       width: 'minmax(12rem,1fr)',
       keepFloor: true,
     },
-    { key: 'need', header: text('need'), role: 'quantity', width: SHORT_WIDTH.qty },
+    {
+      key: 'need',
+      header: text('need'),
+      role: 'quantity',
+      width: SHORT_WIDTH.qty,
+      // A phone cell names its own three figures.
+      cardBare: phone,
+    },
     { key: 'uom', header: full('columns.uom'), role: 'text', width: SHORT_WIDTH.uom },
     ...(noStock
       ? []
@@ -268,7 +275,9 @@ export function WorkOrderShortForm({
           const named = (label: string, value: ReactNode, tone = ''): ReactNode => (
             <span className='grid min-w-0 content-start gap-0.5'>
               <span className='text-13 text-muted-foreground'>{label}</span>
-              <span className={`text-sm font-semibold tabular-nums ${tone}`}>
+              <span
+                className={`text-sm font-semibold whitespace-nowrap tabular-nums ${tone}`}
+              >
                 {value} <span className='font-normal text-muted-foreground'>{unit}</span>
               </span>
             </span>
@@ -280,7 +289,7 @@ export function WorkOrderShortForm({
                 text('stockShort'),
                 <UsableNumber
                   plain
-                  label={figure(row.usable)}
+                  label={figure(Math.max(0, row.usable))}
                   title={!row.sourceWarehouseId ? row.itemName : text('usableAt', {
                     item: row.itemName,
                     warehouse: warehouses.name(row.sourceWarehouseId ?? ''),
@@ -321,7 +330,7 @@ export function WorkOrderShortForm({
             <span className='flex items-baseline justify-between gap-2'>
               <span className='text-muted-foreground'>
                 <UsableNumber
-                  label={figure(row.usable)}
+                  label={figure(Math.max(0, row.usable))}
                   title={!row.sourceWarehouseId ? row.itemName : text('usableAt', {
                     item: row.itemName,
                     warehouse: warehouses.name(row.sourceWarehouseId ?? ''),

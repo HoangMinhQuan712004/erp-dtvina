@@ -1,5 +1,6 @@
 /** 采购订单和收货单界面（client/pages/purchasing）。 */
 export const purchasingScreens = {
+  printRecord: '打印',
   item: '物料',
   unitColumn: '单位',
   supplier: '供应商',
@@ -26,7 +27,7 @@ export const purchasingScreens = {
     closed: '已关闭',
     completed: '已完成',
     waiting: '待收货',
-    partial: '部分收货',
+    partial: '待继续收货',
     awaitingBill: '待开票',
     waitingBill: '待开票',
     billed: '已开票',

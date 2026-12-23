@@ -13,6 +13,15 @@ const meNotices = {
       name: 'Một người nhờ quản trị xử lý',
       trigger: 'Người chưa được xếp đơn vị bấm "Báo quản trị"',
     },
+    accountRecipients: 'Chủ tài khoản',
+    passwordReset: {
+      name: 'Mật khẩu bị người khác đặt lại',
+      trigger: 'Người khác đặt mật khẩu mới cho tài khoản',
+    },
+    emailChanged: {
+      name: 'Email bị người khác đổi',
+      trigger: 'Người khác đổi email của tài khoản',
+    },
     variables: {
       name: 'Tên khoá',
       days: 'Số ngày còn lại',
@@ -20,6 +29,14 @@ const meNotices = {
     },
   },
   notices: {
+    passwordReset: {
+      title: 'Mật khẩu của bạn vừa được đặt lại',
+      body: '{{person}} vừa đặt mật khẩu mới cho tài khoản của bạn, các phiên đăng nhập đã kết thúc. Nếu bạn không nhờ việc này, báo quản trị viên.',
+    },
+    emailChanged: {
+      title: 'Email của bạn vừa được đổi',
+      body: '{{person}} vừa đổi email của tài khoản bạn, các phiên đăng nhập đã kết thúc. Nếu bạn không nhờ việc này, báo quản trị viên.',
+    },
     apiKeyExpiring: {
       title: 'Khoá API sắp hết hạn',
       body: 'Khoá "{{name}}" hết hạn sau {{days}} ngày. Cấp lại khoá để các chương trình đang dùng nó không bị dừng.',

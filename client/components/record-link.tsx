@@ -3,6 +3,8 @@ import type { ComponentProps, ReactElement } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
+import { keepRecordPreview } from './record-preview.js';
+
 // A table cell or card that holds a record link is marked `data-has-record-link`, which styles.css reads on touch
 // screens to stretch the link over the whole cell. It was a `:has([data-slot='record-link'])` rule, tried on every
 // cell on every change under the table (perf-client4a). Several links in one cell share the mark.
@@ -12,6 +14,7 @@ const holders = new WeakMap<Element, number>();
 /** A record name or identifier that opens its route from a list or table. */
 export function RecordLink({
   className,
+  onClick,
   ...props
 }: ComponentProps<typeof Link>): ReactElement {
   const ref = useRef<HTMLAnchorElement>(null);
@@ -30,6 +33,10 @@ export function RecordLink({
     <Link
       {...props}
       ref={ref}
+      onClick={(event) => {
+        keepRecordPreview(event.currentTarget);
+        onClick?.(event);
+      }}
       data-slot='record-link'
       className={cn(
         'cursor-pointer font-medium text-foreground no-underline decoration-1 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',

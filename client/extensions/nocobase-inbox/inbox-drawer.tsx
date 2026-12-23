@@ -29,7 +29,7 @@ export interface InboxDrawerProps {
   readonly onApprove: (
     comment: string,
     andNext: boolean,
-    after?: string,
+    after?: string | Promise<string | undefined>,
   ) => void;
   readonly onRead: (row: InboxRow, read: boolean) => void;
   readonly onDelete: (row: InboxRow) => void;

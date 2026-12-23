@@ -603,7 +603,7 @@ function InboxContent({
   const approveFromDrawer = (
     comment: string,
     andNext: boolean,
-    after?: string,
+    after?: string | Promise<string | undefined>,
   ): void => {
     if (!selectedRow?.task) return;
     const current = selectedRow;

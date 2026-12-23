@@ -88,35 +88,35 @@ function LogsTab({
       key: 'from',
       header: text('columns.from'),
       role: 'text',
-      width: 'minmax(9rem,12rem)',
+      width: 'minmax(8.5rem,12rem)',
       card: 'pair',
     },
     {
       key: 'to',
       header: text('columns.to'),
       role: 'text',
-      width: 'minmax(9rem,12rem)',
+      width: 'minmax(8.5rem,12rem)',
       card: 'pair',
     },
     {
       key: 'time',
       header: text('columns.time'),
       role: 'text',
-      width: 'minmax(7rem,10rem)',
+      width: 'minmax(5rem,10rem)',
       card: 'pair',
     },
     {
       key: 'good',
       header: text('columns.good'),
       role: 'quantity',
-      width: '6rem',
+      width: '5rem',
       card: 'pair',
     },
     {
       key: 'uom',
       header: text('columns.uom'),
       role: 'text',
-      width: 'minmax(4rem,7rem)',
+      width: 'minmax(4.5rem,7rem)',
       card: 'pair',
     },
   ];
@@ -209,7 +209,7 @@ function LogsTab({
                 <span className='tabular-nums'>{duration(total)}</span>
               ) : column.key === 'good' ? (
                 <span className='tabular-nums'>{figure(made)}</span>
-              ) : column.key === 'from' || column.key === 'employee' ? (
+              ) : column.key === (hasPeople ? 'employee' : 'from') ? (
                 text('total')
               ) : null
             }
@@ -257,8 +257,14 @@ function JobCardRecord({ id }: { readonly id: string }): ReactElement {
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
-          <PaperChip status={textOf(current.record.status) || 'draft'} />
-          <WorkChip status={textOf(current.record.workStatus)} />
+          {/* One state only: a confirmed card says how its work stands. */}
+          {['approved', 'active', 'completed'].includes(
+            textOf(current.record.status),
+          ) ? (
+            <WorkChip status={textOf(current.record.workStatus)} />
+          ) : (
+            <PaperChip status={textOf(current.record.status) || 'draft'} />
+          )}
         </>
       )}
       singleStatus={() => true}

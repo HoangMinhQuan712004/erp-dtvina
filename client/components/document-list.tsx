@@ -30,7 +30,7 @@ import { useRegisterListSearch } from '#components/command-palette';
 import { ExcelExportMenu } from '#components/excel/export-menu';
 import { importFieldTitles } from '#components/excel/template';
 import { useExcelExport } from '#components/excel/use-excel-export';
-import { documentNumber } from '#components/print/model';
+import { documentNumber, usePrintTemplates } from '#components/print/model';
 import { usePrint } from '#components/print/use-print';
 import { useExcelTypes } from '#components/excel/model';
 import {
@@ -290,6 +290,8 @@ export type { DocumentListSources } from '#hooks/use-organization-sources';
 export interface DocumentListPageProps {
   /** The registered type's key, such as `salesOrder`. */
   readonly type: string;
+  /** The heading's translation key, when the screen calls the type by another word than its description. */
+  readonly titleKey?: string;
   /** The fields shown as columns, in order; by default the number, status, the type's own fields, owner, unit, date. */
   readonly columns?: readonly string[];
   /**
@@ -342,6 +344,7 @@ function isStatus(value: unknown): value is DocumentStatus {
  */
 export function DocumentListPage({
   type,
+  titleKey,
   columns: columnNames,
   recordHref,
   sources: givenSources,
@@ -994,7 +997,7 @@ export function DocumentListPage({
       ? t('dataTable.noMatch.both', { q: filter.q })
       : t('dataTable.noMatch.search', { q: filter.q })
     : t('dataTable.noMatch.filters');
-  const title = description ? t(description.title) : '';
+  const title = description ? t(titleKey ?? description.title) : '';
   // Phase 6l: the command palette offers "Tìm '…' trong <title>" while this list is on screen and has a search box.
   useRegisterListSearch(
     description && searchable.length
@@ -1011,6 +1014,15 @@ export function DocumentListPage({
   const excel = useExcelExport();
   // "In" on the picked rows (.agents/rules/print.md): one PDF of up to 100 records, made in the background.
   const printing = usePrint();
+  // Rows are picked for something: with no print template of this kind there is nothing to print them with.
+  const printTemplates = usePrintTemplates(
+    { kind: 'document', key: type },
+    printing.can && description?.kind === 'document',
+  );
+  const printsRows =
+    printing.can &&
+    description?.kind === 'document' &&
+    Boolean(printTemplates.data?.length);
   const excelType = useExcelTypes().data?.find((item) => item.key === type);
   const titles = useMemo(
     () => (description ? importFieldTitles(description, t) : {}),
@@ -1244,7 +1256,7 @@ export function DocumentListPage({
             bulkActions={
               view?.bulkActions?.length ||
               excelType?.export ||
-              (printing.can && description?.kind === 'document')
+              printsRows
                 ? () => [
                     ...(view?.bulkActions ?? []),
                     ...(excelType?.export
@@ -1277,7 +1289,7 @@ export function DocumentListPage({
                           },
                         ]
                       : []),
-                    ...(printing.can && description?.kind === 'document'
+                    ...(printsRows
                       ? [
                           {
                             key: 'print',

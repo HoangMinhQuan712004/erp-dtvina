@@ -93,6 +93,7 @@ export function stepName(
 export function makeLabel(item: WorkItem, t: Translate): string {
   const done = item.summary?.done ?? 0;
   if (item.summary?.drafts.length) return t('workPage.actions.continue');
+  if (item.summary?.card) return t('workPage.actions.work');
   switch (item.target.type) {
     case 'deliveryNote':
       return t(
@@ -209,7 +210,25 @@ export function goodsText(
           },
         )
       : null;
-  return { main, progress };
+  const supply = summary.supply;
+  const there = !supply
+    ? null
+    : supply.kind === 'issue'
+      ? supply.short
+        ? t('workPage.goods.materialsShort', { count: supply.short })
+        : t('workPage.goods.materialsReady')
+      : !supply.ready
+        ? t('workPage.goods.waiting')
+        : supply.can < supply.left
+          ? t('workPage.goods.partReady', {
+              can: numberText(supply.can, language),
+              left: numberText(supply.left, language),
+            })
+          : t('workPage.goods.ready');
+  return {
+    main,
+    progress: [progress, there].filter(Boolean).join(', ') || null,
+  };
 }
 
 // The legal form says nothing on a task row: "Công ty TNHH Nhựa Đại Phát" reads "Nhựa Đại Phát", as in the mockup.

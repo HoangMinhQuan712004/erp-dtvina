@@ -15,14 +15,16 @@ const TONES = {
 export function TransitChip({
   status,
   size,
+  label,
 }: {
+  readonly label?: string;
   readonly status: TransitStatus;
   readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <StatusBadge tone={TONES[status]} size={size}>
-      {t(`stockVouchers.options.transitStatus.${status}`)}
+      {label ?? t(`stockVouchers.options.transitStatus.${status}`)}
     </StatusBadge>
   );
 }

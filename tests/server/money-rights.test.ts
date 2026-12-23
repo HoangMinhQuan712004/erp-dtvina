@@ -384,3 +384,50 @@ test('names without the catalog, the history of a supplier without the reports, 
     403,
   );
 });
+
+test('what a customer or a supplier is owed is said only to who reads the price', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const customer = await customerOf(w);
+  const status = `/sales/creditStatus?customer=${customer}`;
+  const seller = await person(app, testApp, w, {
+    ...CATALOGS,
+    salesOrder: { actions: ['view', 'group.price.view'] },
+  });
+  const blind = await person(app, testApp, w, {
+    ...CATALOGS,
+    salesOrder: { actions: ['view'] },
+  });
+  expect((await anonymous(testApp, status)).status).toBe(401);
+  const told = await call(seller, status);
+  expect(told.status).toBe(200);
+  expect(told.body.data).toMatchObject({ owed: 0, outstanding: 0 });
+  expect((await call(blind, status)).status).toBe(403);
+
+  const reader = await person(
+    app,
+    testApp,
+    w,
+    { purchaseInvoice: { actions: ['view', 'group.cost.view'] } },
+    { 'purchasing.reports': ['view'] },
+  );
+  const unpriced = await person(
+    app,
+    testApp,
+    w,
+    { purchaseInvoice: { actions: ['view'] } },
+    { 'purchasing.reports': ['view'] },
+  );
+  expect((await call(reader, '/purchasing/payables')).status).toBe(200);
+  const nothing = await call(unpriced, '/purchasing/payables');
+  expect(nothing.status).toBe(200);
+  expect(nothing.body.data).toMatchObject({ total: 0, rows: [] });
+  const overview = await call(
+    unpriced,
+    `/purchasing/suppliers/${w.supplier}/overview`,
+  );
+  expect(overview.status).toBe(200);
+  expect((overview.body.data as unknown as { debts: unknown }).debts).toBeNull();
+});

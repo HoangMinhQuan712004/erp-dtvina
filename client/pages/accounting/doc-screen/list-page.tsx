@@ -9,6 +9,7 @@ import {
 } from '#components/document-list';
 import { Button } from '#components/ui/button';
 import { usePageSearch } from '#hooks/use-page-search';
+import { useFeatureOff } from '#lib/features';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import type { ScreenConfig } from './types.js';
@@ -28,6 +29,7 @@ export function ScreenListPage({
 }): ReactElement {
   const { t } = useTranslation();
   const search = usePageSearch();
+  const short = useFeatureOff('fullEntry');
   const listPath = `${config.base ?? '/accounting'}${config.path}`;
   const create =
     useDocumentCan(config.key, 'create').can && !config.noCreateButton;
@@ -40,6 +42,7 @@ export function ScreenListPage({
   return (
     <DocumentListPage
       type={config.key}
+      titleKey={short ? config.shortTitleKey : undefined}
       columns={columns.filter((name) => !without.has(name))}
       recordHref={recordHref}
       cellOf={config.listCells}

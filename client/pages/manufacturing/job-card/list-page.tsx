@@ -180,6 +180,8 @@ export function JobCardListPage(): ReactElement {
       />
     ),
     searchPlaceholder: label('search'),
+    // Work still to do stands above the finished cards: by name, descending, `completed` comes after every open state.
+    defaultSorting: [{ id: 'workStatus', desc: true }],
     quickTabs: {
       label: t('listToolbar.tabsLabel'),
       tabs: [

@@ -1,8 +1,8 @@
 /** "Gửi đi sẽ qua ai": asked 400 ms after the typing stops; the last answer stays while the next is read. */
 import { useApiClient } from '@nocobase/app-client';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
-import type { RouteGraph, TakenRoute } from './conditions.js';
+import type { RouteGraph, TakenRoute } from './road-branches.js';
 
 interface Member {
   readonly id: string;
@@ -17,6 +17,7 @@ export interface SendPreview {
   readonly approval: {
     readonly steps: readonly {
       readonly index: number;
+      readonly node?: string | null;
       readonly title: string;
       readonly status: string;
       readonly error: { readonly message: string } | null;
@@ -33,6 +34,28 @@ export interface SendPreview {
     readonly title: string;
     readonly unit: { readonly id: string; readonly title: string } | null;
   }[];
+}
+
+/** Where a form tells the drawer what its lines add up to: the totals are not among the header values it asks with. */
+export const SendEstimateContext = createContext<
+  ((estimate: Readonly<Record<string, number>> | undefined) => void) | null
+>(null);
+
+/** For the body of a form that works out its totals: a flow that splits on the amount then answers for this one. */
+export function useSendEstimate(
+  figures:
+    { readonly grandTotal: number; readonly netTotal: number } | undefined,
+): void {
+  const report = useContext(SendEstimateContext);
+  const grandTotal = figures?.grandTotal;
+  const netTotal = figures?.netTotal;
+  useEffect(() => {
+    report?.(
+      grandTotal === undefined || netTotal === undefined
+        ? undefined
+        : { grandTotal, netTotal },
+    );
+  }, [report, grandTotal, netTotal]);
 }
 
 export function useSendPreview(
