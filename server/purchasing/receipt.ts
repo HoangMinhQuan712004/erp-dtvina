@@ -240,6 +240,7 @@ async function buildReceipt(
         row,
         await readItemRow(tx, item.id),
         index,
+        closed.has('accounting'),
       );
       row.isFixedAsset = true;
     } else row.isFixedAsset = false;

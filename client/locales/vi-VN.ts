@@ -103,6 +103,7 @@ import { moduleMap } from './module-map/vi-VN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/vi-VN.js';
 import { soatLam } from './soat-lam/vi-VN.js';
 import { docRoad, workPage, workSteps } from './work-steps/vi-VN.js';
+import { cellEdit, orgGrid } from './cell-edit/vi-VN.js';
 import { chungTu } from './lam-lai-chung-tu/vi-VN.js';
 import {
   conditionEditor,
@@ -7159,6 +7160,8 @@ const viVN: AppResource = {
   workSteps,
   workPage,
   docRoad,
+  cellEdit,
+  orgGrid,
   inboxPage: inboxPageWords,
   // Phase 12 (.agents/rules/import-export.md): xuất, nhập Excel, lịch sử và cài đặt.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.

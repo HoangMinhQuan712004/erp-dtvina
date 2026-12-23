@@ -46,6 +46,8 @@ export interface TaskItem {
     /** `end`: refusing closes the document; anything else sends it back. */
     readonly returnTo?: string;
   } | null;
+  /** The customer, the supplier or else the unit of the document. */
+  readonly party?: string | null;
   readonly submitter: PersonRef | null;
   readonly delegatedFrom: PersonRef | null;
   readonly addedBy: PersonRef | null;

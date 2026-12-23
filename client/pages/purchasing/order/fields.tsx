@@ -1,3 +1,4 @@
+import { RequestWorkOrders, WorkOrderTag } from './work-order-tag.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -381,6 +382,7 @@ export function OrderFields({
       return (
         <span className='flex min-w-0 flex-col'>
           <span className='break-words'>{itemName(row)}</span>
+          <WorkOrderTag item={row.values.materialRequestItem} />
           {chip}
         </span>
       );
@@ -404,6 +406,7 @@ export function OrderFields({
           placeholder={t('purchasingScreens.pickItem')}
         />
         {chip}
+        <WorkOrderTag item={row.values.materialRequestItem} />
       </span>
     );
   };
@@ -472,7 +475,12 @@ export function OrderFields({
               shortEntry && 'font-semibold',
             )}
           >
-            {t(shortEntry ? 'shortForms.frame.priceUp' : 'purchasingScreens.order.priceUp', { amount: figure(change) })}
+            {t(
+              shortEntry
+                ? 'shortForms.frame.priceUp'
+                : 'purchasingScreens.order.priceUp',
+              { amount: figure(change) },
+            )}
           </span>
         ) : change < 0 ? (
           <span
@@ -481,9 +489,14 @@ export function OrderFields({
               shortEntry && 'font-semibold',
             )}
           >
-            {t(shortEntry ? 'shortForms.frame.priceDown' : 'purchasingScreens.order.priceDown', {
-              amount: figure(-change),
-            })}
+            {t(
+              shortEntry
+                ? 'shortForms.frame.priceDown'
+                : 'purchasingScreens.order.priceDown',
+              {
+                amount: figure(-change),
+              },
+            )}
           </span>
         ) : null}
       </span>
@@ -647,7 +660,9 @@ export function OrderFields({
 
   // The short table keeps both columns while the lines are being picked, so they do not come and go.
   const hasStock =
-    live && !noStock && (shortEntry || items.some((row) => Boolean(factOf(row))));
+    live &&
+    !noStock &&
+    (shortEntry || items.some((row) => Boolean(factOf(row))));
   const hasLast =
     live && prices && (shortEntry || items.some((row) => lastPrice(row)));
 
@@ -1557,9 +1572,7 @@ export function OrderFields({
     });
     const framedColumns = order.flatMap((key): DocLineColumn[] => {
       const column = all.find((one) => one.key === key);
-      return column
-        ? [{ ...column, width: widths[key] ?? column.width }]
-        : [];
+      return column ? [{ ...column, width: widths[key] ?? column.width }] : [];
     });
     const party = values.supplier ? supplier : undefined;
     const fact = (
@@ -1620,13 +1633,12 @@ export function OrderFields({
                     next &&
                     document.querySelector('[data-slot="quick-create"]')
                   )
-                    focusAfterPick(
-                      fieldId(idPrefix, 'transactionDate'),
-                      300,
-                    );
+                    focusAfterPick(fieldId(idPrefix, 'transactionDate'), 300);
                 },
               })}
-              sub={partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
+              sub={partyLine(party, (taxId) =>
+                t('shortForms.frame.taxLine', { taxId }),
+              )}
               error={problems.supplier}
             />
             <ShortFacts>
@@ -1660,9 +1672,7 @@ export function OrderFields({
                       <NumberCell
                         id={fieldId(idPrefix, 'conversionRate')}
                         value={values.conversionRate ?? ''}
-                        onChange={(next) =>
-                          setValues({ conversionRate: next })
-                        }
+                        onChange={(next) => setValues({ conversionRate: next })}
                         unit='number'
                         label={label('conversionRate')}
                         invalid={rateMissing}
@@ -1734,73 +1744,77 @@ export function OrderFields({
         </ShortToolbar>
         {note}
         <ShortTable>
-          <DocLines<LineDraft & { readonly id: string }>
-            mode='edit'
-            short
-            cardSub={cardSub}
-            tableId='purchasing.orderLines'
-            rows={items.map((row) => ({ ...row, id: row.key }))}
-            columns={framedColumns}
-            renderCell={(row, column, index) =>
-              column.key === 'item' ? (
-                <ShortItem
-                  itemCode={row.values.itemCode ?? ''}
-                  title={itemName(row)}
-                  description={
-                    row.values.description === itemName(row)
-                      ? ''
-                      : row.values.description
-                  }
-                  descriptionLabel={t(
-                    'purchasingScreens.details.description',
-                  )}
-                  onDescription={
-                    lineField('description')
-                      ? (next) =>
-                          patchRow(row.key, (held) => ({
-                            ...held,
-                            description: next,
-                          }))
-                      : undefined
-                  }
-                >
-                  {itemCell(row, index, idOf(index, 'item'))}
-                </ShortItem>
-              ) : (
-                renderCell(row, column, index)
-              )
-            }
-            // Item, quantity, price, the next line: the table walks the lines on Enter.
-            enterFlow={{
-              item: 'item',
-              stops: prices ? ['qty', 'rate'] : ['qty'],
-              picked: (row) => row.values.itemCode ?? '',
-            }}
-            addHint={t('shortForms.enterHint')}
-            cellDeps={[
-              t,
-              language,
-              refs,
-              factOf,
-              figures,
-              problems,
-              warehouses.rows,
-              uoms.rows,
-              values.currency,
-              values.conversionRate,
-              values.scheduleDate,
-              values.setWarehouse,
-            ]}
-            addLabel={t('purchasingScreens.addLine')}
-            onAdd={addRow}
-            onDuplicate={(row) => duplicateRow(row.id)}
-            onRemove={(row) => removeRow(row.id)}
-            openControl={openRow}
-            rowLabel={(_row, index) =>
-              t('purchasingScreens.rowLabel', { number: index + 1 })
-            }
-            rowTitle={(row) => itemName(row)}
-          />
+          <RequestWorkOrders
+            items={items.map((row) => row.values.materialRequestItem ?? '')}
+          >
+            <DocLines<LineDraft & { readonly id: string }>
+              mode='edit'
+              short
+              cardSub={cardSub}
+              tableId='purchasing.orderLines'
+              rows={items.map((row) => ({ ...row, id: row.key }))}
+              columns={framedColumns}
+              renderCell={(row, column, index) =>
+                column.key === 'item' ? (
+                  <ShortItem
+                    itemCode={row.values.itemCode ?? ''}
+                    title={itemName(row)}
+                    description={
+                      row.values.description === itemName(row)
+                        ? ''
+                        : row.values.description
+                    }
+                    descriptionLabel={t(
+                      'purchasingScreens.details.description',
+                    )}
+                    onDescription={
+                      lineField('description')
+                        ? (next) =>
+                            patchRow(row.key, (held) => ({
+                              ...held,
+                              description: next,
+                            }))
+                        : undefined
+                    }
+                  >
+                    {itemCell(row, index, idOf(index, 'item'))}
+                  </ShortItem>
+                ) : (
+                  renderCell(row, column, index)
+                )
+              }
+              // Item, quantity, price, the next line: the table walks the lines on Enter.
+              enterFlow={{
+                item: 'item',
+                stops: prices ? ['qty', 'rate'] : ['qty'],
+                picked: (row) => row.values.itemCode ?? '',
+              }}
+              addHint={t('shortForms.enterHint')}
+              cellDeps={[
+                t,
+                language,
+                refs,
+                factOf,
+                figures,
+                problems,
+                warehouses.rows,
+                uoms.rows,
+                values.currency,
+                values.conversionRate,
+                values.scheduleDate,
+                values.setWarehouse,
+              ]}
+              addLabel={t('purchasingScreens.addLine')}
+              onAdd={addRow}
+              onDuplicate={(row) => duplicateRow(row.id)}
+              onRemove={(row) => removeRow(row.id)}
+              openControl={openRow}
+              rowLabel={(_row, index) =>
+                t('purchasingScreens.rowLabel', { number: index + 1 })
+              }
+              rowTitle={(row) => itemName(row)}
+            />
+          </RequestWorkOrders>
         </ShortTable>
         {prices ? (
           <ShortTotals

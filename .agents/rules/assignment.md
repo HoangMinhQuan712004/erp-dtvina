@@ -131,3 +131,7 @@ comes before the version check). A retried Trả lại notifies once. The receip
 - Client: the work panel, the Chia cho dialog, the queue actions and the work-step
   editor send the key from `useSubmission`.
 - Tests: the last test of `tests/server/assignment.test.ts`.
+
+## The "Công việc" page (2026-12-23)
+
+`/work` (`client/pages/work/`) is the one place for work: mine, approvals, and my unit's queue. `/todos` redirects there. In a short edition (`fullEntry` off) hand ToDos are neither listed nor counted. A claimed pool item has `assignedById` = the claimer ("Tự nhận").

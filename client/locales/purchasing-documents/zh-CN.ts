@@ -420,6 +420,7 @@ export const purchasingDocs = {
       reorderQty: '每次订购量',
       maxLevel: '最高库存',
       projectedQty: '生成时预计库存',
+      workOrder: '工单',
       orderedQty: '已订购',
       receivedQty: '已到货',
       expenseAccount: '费用科目',

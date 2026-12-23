@@ -260,3 +260,9 @@ operates rule 12 against the dev account's real mentions; `storage/ui-workflow/i
       line, `PaneFacts` stack label above value. `max-lg:` trims the frame's padding. From 1024 px none of this applies.
     Tests: `tests/client/inbox-v3.test.tsx` ("the drawer of …"), `tests/client/inbox.test.tsx` (title not cut).
     Checked by hand with `storage/ui-workflow/inbox-v3c/check.mjs` (390, 768, 1440).
+
+## Since 2026-12-23 (mockup dv-q8, wins over older rules here)
+
+- No work or ToDo rows: work lives on `/work`. The Inbox holds approvals and messages.
+- The wide list head is the tabs plus search, type filter (a menu), read all and ⋯; no chip row, and the search box opens on demand or with `/`.
+- A pending approval reads "<type> chờ bạn duyệt" with the party under it; its pane is title and amount, the road strip, the lines with units, and "Mở chứng từ" beside Trả lại and Duyệt.

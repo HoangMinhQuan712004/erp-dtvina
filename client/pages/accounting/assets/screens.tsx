@@ -12,6 +12,11 @@ import { MovementFields, companyNow } from './movement-fields.js';
 import { ShiftFields } from './shift-fields.js';
 import { ASSET_SHIFT_COLUMNS_FOR_LIST } from './list-cells.js';
 import { MovementsTab } from './movements.js';
+import {
+  AssetViewLeft,
+  MovementViewLeft,
+  MovementViewMain,
+} from './view.js';
 import { ScheduleTab } from './schedule-tab.js';
 import {
   ASSET_BOOKS,
@@ -24,6 +29,10 @@ import {
   SHIFT_LINE_WRITTEN,
   SHIFT_WRITTEN,
 } from './model.js';
+import {
+  MachineActions,
+  MachineWork,
+} from '../../manufacturing/short/machine.js';
 
 type Body = {
   values?: Record<string, unknown>;
@@ -95,6 +104,21 @@ export const ASSET_SCREEN: ScreenConfig = {
     ) : null;
   },
   Fields: AssetFields,
+  view: {
+    booksOffOnly: true,
+    left: (page) => <AssetViewLeft page={page} />,
+    tab: {
+      labelKey: 'accounting.assetScreen.movementsTab',
+      main: (page) => (
+        <div data-slot='view-main'>
+          <MovementsTab page={page} />
+        </div>
+      ),
+      hides: ['movements'],
+    },
+    title: (record) => String(record.assetName ?? ''),
+    typeLabel: (record) => String(record.number ?? ''),
+  },
   initial: () => ({ assetQuantity: '1' }),
   listCells: ASSET_COLUMNS_FOR_LIST,
   body: (description, draft) =>
@@ -105,8 +129,26 @@ export const ASSET_SCREEN: ScreenConfig = {
     ) as ReturnType<NonNullable<ScreenConfig['body']>>,
   changes: (description, base, draft) =>
     written(changesOf(description, base, draft), writtenCells(), ASSET_TABLES),
-  stateActions: (page) => <AssetActions page={page} />,
+  stateActions: (page) => (
+    <>
+      <MachineActions page={page} />
+      <AssetActions page={page} />
+    </>
+  ),
   extraTabs: (context) => [
+    // What runs on the machine of this card (a project of short forms with stations).
+    ...(context.machines
+      ? [
+          {
+            value: 'machineWork',
+            first: true,
+            label: context.t('manufacturingShort.machine.tab'),
+            content: (page: RecordPageContextValue) => (
+              <MachineWork by='asset' id={String(page.bundle.record.id)} />
+            ),
+          },
+        ]
+      : []),
     // The depreciation schedule is the books' (docs/design/tai-san-khong-ke-toan.md, 4.2): no tab while Kế toán is off.
     ...(context.booksOff
       ? []
@@ -137,6 +179,18 @@ export const MOVEMENT_SCREEN: ScreenConfig = {
   mainCount: (draft) => (draft.lines[MOVEMENT_LINES] ?? []).length,
   Fields: MovementFields,
   shortFrame: true,
+  view: {
+    left: (page, description) => (
+      <MovementViewLeft page={page} description={description} />
+    ),
+    tab: {
+      labelKey: 'stockShort.view.assets',
+      main: (page, description) => (
+        <MovementViewMain page={page} description={description} />
+      ),
+    },
+    typeLabel: () => 'stockShort.view.movement',
+  },
   initial: () => ({ transactionDate: companyNow() }),
   from: {
     param: 'fromAsset',

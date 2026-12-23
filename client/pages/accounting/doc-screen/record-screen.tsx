@@ -8,6 +8,7 @@ import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import type { RecordPageContextValue } from '#components/record-page/context';
+import type { RecordPageBundle } from '#components/record-page/model';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { Skeleton } from '#components/ui/skeleton';
@@ -200,9 +201,23 @@ function ScreenRecord({
     return kept?.draft ?? stored;
   };
   const booksOff = useFeatureOff('accounting');
+  const short = useFeatureOff('fullEntry');
+  const assetsOff = useFeatureOff('fixedAssets');
+  const [bundle, setBundle] = useState<RecordPageBundle>();
+  const status = textOf(bundle?.record.status);
+  // A record that is no longer a draft opens on its view.
+  const view =
+    config.view &&
+    short &&
+    (booksOff || !config.view.booksOffOnly) &&
+    status &&
+    status !== 'draft'
+      ? config.view
+      : undefined;
   const tabContext: ScreenTabContext = {
     t,
     booksOff,
+    machines: short && !assetsOff,
     description,
     draftOf,
     mayEdit: (page) =>
@@ -246,9 +261,12 @@ function ScreenRecord({
         );
       }}
       icon={config.icon}
-      {...(config.stateBadge
-        ? { badges: (current) => config.stateBadge?.(current.record) }
-        : {})}
+      badges={(current) => (
+        <>
+          {config.stateBadge?.(current.record)}
+          <BundleReport bundle={current} onBundle={setBundle} />
+        </>
+      )}
       list={{ label: t(config.titleKey), to: listTo }}
       recordHref={(other) =>
         `${listPath}/${encodeURIComponent(other)}${search}`
@@ -276,7 +294,16 @@ function ScreenRecord({
           : t(`documents.columns.${name}`, { defaultValue: name });
       }}
       tabs={[
-        {
+        // A tab that says `first` stands before the record's own.
+        ...(config.extraTabs?.(tabContext) ?? []).filter((tab) => 'first' in tab),
+        view && description
+          ? {
+              value: 'info',
+              label: t(view.tab.labelKey),
+              content: (page: RecordPageContextValue) =>
+                view.tab.main(page, description),
+            }
+          : {
           value: 'info',
           label: t(
             booksOff && config.text.infoTabBooksOff
@@ -299,7 +326,9 @@ function ScreenRecord({
             />
           ),
         },
-        ...(config.extraTabs?.(tabContext) ?? []),
+        ...(config.extraTabs?.(tabContext) ?? []).filter(
+          (tab) => !view?.tab.hides?.includes(tab.value) && !('first' in tab),
+        ),
         ...(config.ledger && !booksOff
           ? [
               {
@@ -327,8 +356,37 @@ function ScreenRecord({
       onSave={save}
       onDiscard={() => setEdits(undefined)}
       watch={[`documents/${config.key}`]}
+      {...(view && description
+        ? {
+            shortView: true,
+            propertyColumn: false,
+            sideColumn: false,
+            frame: 'record' as const,
+            leftColumn: (current: RecordPageContextValue) =>
+              view.left(current, description),
+            headerPrintLabel: t('print.button'),
+            typeLabel: () => view.typeLabel(bundle?.record ?? {}),
+            ...(view.title
+              ? {
+                  title: ({ record }: RecordPageBundle) =>
+                    view.title?.(record) ?? '',
+                }
+              : {}),
+          }
+        : {})}
     />
   );
+}
+
+function BundleReport({
+  bundle,
+  onBundle,
+}: {
+  readonly bundle: RecordPageBundle;
+  readonly onBundle: (bundle: RecordPageBundle) => void;
+}): null {
+  useEffect(() => onBundle(bundle), [bundle, onBundle]);
+  return null;
 }
 
 /** A B12 record's drawer over its list: the screen's fields in one tab, and the page's own approval, cancel and Nhật ký. */

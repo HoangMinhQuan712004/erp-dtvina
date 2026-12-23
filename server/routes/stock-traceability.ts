@@ -87,6 +87,9 @@ const TraceQueryShape = z
     direction: z.enum(['back', 'forward', 'both']).default('both'),
   })
   .strict();
+const LotMovesQuery = z
+  .object({ itemCode: Id, batchNo: z.string().min(1).max(140) })
+  .strict();
 const SerialLedgerQuery = z
   .object({
     itemCode: Id,
@@ -320,6 +323,30 @@ export const stockTraceabilityRoutes: AppApiRouteContribution<Application> =
         const reach = await reachOf(context);
         return context.json({
           data: await translate(() => availableSerials(database(), reach, query)),
+        });
+      },
+    );
+
+    // The lot's own screen (xem-lo) in a project of short forms: the same trail as "Truy vết", which is a switch of its own.
+    router.get(
+      '/stock/lots/moves',
+      allowed,
+      describeRoute({
+        tags,
+        summary: 'What moved a lot',
+        description:
+          'What is left of the lot, what came in and went out, and the vouchers that moved it, oldest first, with what was left after each. No money. Needs view on the stock ledger.',
+        operationId: 'stockLotMoves',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      apiValidator('query', LotMovesQuery),
+      async (context) => {
+        const query = context.req.valid('query');
+        const reach = await reachOf(context);
+        return context.json({
+          data: await translate(() =>
+            traceReport(database(), reach, { ...query, direction: 'both' }),
+          ),
         });
       },
     );

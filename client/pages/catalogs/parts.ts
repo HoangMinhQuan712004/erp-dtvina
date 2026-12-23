@@ -54,6 +54,7 @@ import {
 import { SupplierActions } from '../purchasing/supplier/actions.js';
 import { RoutingLines } from '../manufacturing/routing-lines.js';
 import { useWorkstationHead } from '../manufacturing/workstation-parts.js';
+import { StationMachine } from '../manufacturing/short/machine.js';
 import { useWarehouseSummary } from '../stock/warehouse-summary.js';
 import { UomConversions } from './uom-conversions.js';
 import { ItemStockTab } from '../stock/item-stock-tab.js';
@@ -227,6 +228,8 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     wide: true,
     liveEdit: true,
     useHead: useWorkstationHead,
+    // The machine of the station and the work on it (a project of short forms with assets).
+    Extra: StationMachine,
   },
   warehouse: {
     liveEdit: true,

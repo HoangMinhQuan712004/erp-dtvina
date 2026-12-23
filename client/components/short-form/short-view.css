@@ -376,3 +376,26 @@
   background: var(--card);
   box-shadow: none;
 }
+
+/* Why it may be late: one line above the lines, its document at the right. */
+[data-view-delay] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in oklab, var(--destructive) 30%, var(--card));
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--destructive) 6%, var(--card));
+  color: var(--destructive);
+  font-size: var(--text-14);
+}
+[data-view-delay] > svg {
+  width: 18px;
+  height: 18px;
+}
+[data-view-delay] > a {
+  margin-left: auto;
+  color: var(--primary);
+  font-weight: 700;
+}

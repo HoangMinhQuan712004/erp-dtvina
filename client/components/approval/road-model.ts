@@ -32,6 +32,23 @@ export interface RoadLevel {
   readonly tasks: readonly RoadTask[];
 }
 
+export interface RoadFieldChange {
+  readonly field: string;
+  readonly from: unknown;
+  readonly to: unknown;
+}
+
+/** What the sender changed after the round before sent the document back. */
+export interface RoadChanges {
+  readonly fields: readonly RoadFieldChange[];
+  readonly lines: readonly {
+    readonly table: string;
+    readonly position: number;
+    readonly kind: 'added' | 'removed' | 'changed';
+    readonly fields: readonly RoadFieldChange[];
+  }[];
+}
+
 export interface RoadRound {
   readonly runId: string;
   readonly round: number;
@@ -48,6 +65,7 @@ export interface RoadRound {
     readonly by: RoadPerson | null;
     readonly at: string;
   } | null;
+  readonly changes?: RoadChanges | null;
   readonly levels: readonly RoadLevel[];
 }
 

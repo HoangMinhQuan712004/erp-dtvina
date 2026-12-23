@@ -103,7 +103,7 @@ export function EntryViewLeft({
             </Link>
           </ViewFact>
         ) : null}
-        <ViewFact label={t('stockShort.note')} empty={t('stockShort.noNote')}>
+        <ViewFact label={t('stockShort.view.note')} empty={t('stockShort.noNote')}>
           {textOf(record.remarks)}
         </ViewFact>
       </ShortFacts>

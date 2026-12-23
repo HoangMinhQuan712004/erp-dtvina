@@ -24,9 +24,18 @@ export interface Refusal {
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
+/** `papers/<type>`: a paper of a work order, confirmed only. */
+export type LedgerKind =
+  | 'entries'
+  | 'reconciliations'
+  | 'receipts'
+  | 'landed'
+  | 'deliveries'
+  | `papers/${string}`;
+
 /** The rows of a voucher's stock ledger (or its draft's preview): one read, shared by the tab and its count. */
 export function useStockLedgerRows(
-  kind: 'entries' | 'reconciliations' | 'receipts' | 'landed' | 'deliveries',
+  kind: LedgerKind,
   recordId: string,
   status: string,
   version: number,
@@ -41,8 +50,9 @@ export function useStockLedgerRows(
   readonly refusal: Refusal | undefined;
 } {
   // A goods receipt has no preview of a draft: its tab reads the ledger only once it is confirmed.
-  const base =
-    kind === 'receipts'
+  const base = kind.startsWith('papers/')
+    ? `manufacturing/${kind}`
+    : kind === 'receipts'
       ? 'purchasing/receipts'
       : kind === 'deliveries'
         ? 'sales/deliveryNotes'
@@ -54,7 +64,9 @@ export function useStockLedgerRows(
     data: { rows: readonly LedgerRow[]; refused?: Refusal };
   }>(path, {
     scopes: [
-      `documents/${kind === 'entries' ? 'stockEntry' : kind === 'receipts' ? 'purchaseReceipt' : kind === 'deliveries' ? 'deliveryNote' : kind === 'landed' ? 'landedCostVoucher' : 'stockReconciliation'}`,
+      kind.startsWith('papers/')
+        ? `documents/${kind.slice('papers/'.length)}`
+        : `documents/${kind === 'entries' ? 'stockEntry' : kind === 'receipts' ? 'purchaseReceipt' : kind === 'deliveries' ? 'deliveryNote' : kind === 'landed' ? 'landedCostVoucher' : 'stockReconciliation'}`,
     ],
     active,
   });

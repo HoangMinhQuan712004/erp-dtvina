@@ -73,6 +73,7 @@ async function checkFixedAsset(
   tx: DatabaseConnection,
   id: string | undefined,
   values: Record<string, unknown>,
+  booksOff: boolean,
 ): Promise<void> {
   if (values.isFixedAsset === true || values.isFixedAsset === 1) {
     if (values.itemType === 'goods')
@@ -81,7 +82,7 @@ async function checkFixedAsset(
         'Fixed Asset Item must be a non-stock item.',
         'itemType',
       );
-    if (!text(values.assetCategory))
+    if (!booksOff && !text(values.assetCategory))
       throw new AccountingError(
         'ACCOUNTING_ITEM_ASSET_CATEGORY_REQUIRED',
         'Asset Category is mandatory for Fixed Asset item.',
@@ -206,13 +207,33 @@ const storedUoms = (tx: DatabaseConnection, id: string) =>
     .orderBy('sort')
     .execute<Record<string, unknown>>();
 
-export function itemRules(): DocumentRules {
+/**
+ * A machine (de-bai-noi-phan-he.md B1): the form sends the flag only. It is kept out of stock, and with Kế toán off the
+ * receipt makes its cards by itself, the switch for that being hidden with the books.
+ */
+function asMachine(
+  values: Record<string, unknown>,
+  on: boolean,
+  booksOff: boolean,
+): void {
+  if (on) {
+    values.itemType = 'service';
+    values.isStockItem = false;
+    if (booksOff) values.autoCreateAssets = true;
+  } else if (booksOff) values.autoCreateAssets = false;
+}
+
+export function itemRules(
+  booksOff: (tx: DatabaseConnection) => Promise<boolean> = async () => false,
+): DocumentRules {
   return {
     afterCreate: ({ tx }, { id }) => addItemPrice(tx, id),
     beforeCreate: async (context, values) => {
       // item.json `is_stock_item`: a service is never kept in stock (D3); goods start kept unless the form says otherwise.
       if (values.itemType === 'service') values.isStockItem = false;
-      await checkFixedAsset(context.tx, undefined, values);
+      const off = await booksOff(context.tx);
+      if (flag(values.isFixedAsset)) asMachine(values, true, off);
+      await checkFixedAsset(context.tx, undefined, values, off);
       await checkStockItem(context.tx, undefined, values);
       // K57a: a template or a variant is "by attribute" (the only kind made).
       if (values.hasVariants || values.variantOf)
@@ -220,7 +241,19 @@ export function itemRules(): DocumentRules {
     },
     beforeUpdate: async (context, change) => {
       const merged = { ...change.before, ...change.values };
-      await checkFixedAsset(context.tx, change.id, merged);
+      const off = await booksOff(context.tx);
+      // Only when the switch is turned: an item saved unchanged keeps what it has.
+      if (
+        'isFixedAsset' in change.values &&
+        flag(change.values.isFixedAsset) !== flag(change.before?.isFixedAsset)
+      ) {
+        const on = flag(change.values.isFixedAsset);
+        asMachine(change.values, on, off);
+        if (!on && change.values.itemType === 'goods')
+          change.values.isStockItem = true;
+        Object.assign(merged, change.values);
+      }
+      await checkFixedAsset(context.tx, change.id, merged, off);
       await checkStockItem(context.tx, change.id, merged, change.before);
       if (merged.hasVariants || merged.variantOf)
         change.values.variantBasedOn = 'itemAttribute';

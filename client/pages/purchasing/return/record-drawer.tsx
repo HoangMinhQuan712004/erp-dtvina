@@ -58,6 +58,7 @@ import {
   type ReturnView,
 } from './model.js';
 import { ReturnChip } from './status.js';
+import { ReturnViewLeft, ReturnViewMain } from './return-view.js';
 import { ReturnDetails, ReturnStock } from './view.js';
 
 interface Edits {
@@ -234,6 +235,7 @@ function ReturnRecord({
   );
   const description = useVisibleDescription(type, described.data?.data);
   const noAccounting = useFeatureOff('accounting');
+  const shortEntry = useFeatureOff('fullEntry');
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
@@ -323,6 +325,14 @@ function ReturnRecord({
     },
   };
 
+  // A project of short forms opens a confirmed return on its view.
+  const viewing =
+    shortEntry &&
+    view !== undefined &&
+    !isEditable(view.status) &&
+    Boolean(status) &&
+    !isEditable(status);
+
   const listTo = `${RETURNS_PATH}${withoutRecordTab(search)}`;
   const count = isEditable(status)
     ? edits
@@ -337,15 +347,19 @@ function ReturnRecord({
         key={`${type}-${id}`}
         type={type}
         recordId={id}
-        width={DRAWER_WIDTH.invoice}
-        propertyColumn
+        width={shortEntry ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
+        propertyColumn={!viewing}
         saveInHeader={false}
         icon={Undo2}
         tone='amber'
         list={{ label: t('purchasingReturns.title'), to: listTo }}
         recordHref={(other) => `${returnPath(type, other)}${search}`}
         title={(current) => textOf(current.record.number)}
-        typeLabel='purchasingReturns.kind'
+        typeLabel={() =>
+          viewing
+            ? 'shortForms.view.types.purchaseReturn'
+            : 'purchasingReturns.kind'
+        }
         badges={(current) => (
           <>
             <BundleReport bundle={current} onBundle={setBundle} />
@@ -357,12 +371,7 @@ function ReturnRecord({
           </>
         )}
         singleStatus={() => true}
-        blocks={[
-          'quickActions',
-          'approval',
-          'assignments',
-          'owner',
-        ]}
+        blocks={['quickActions', 'approval', 'assignments', 'owner']}
         comments
         createItems={() => []}
         copyable={false}
@@ -376,7 +385,9 @@ function ReturnRecord({
         tabs={[
           {
             value: 'info',
-            label: t('purchasingScreens.lines'),
+            label: viewing
+              ? t('shortForms.view.goodsBack')
+              : t('purchasingScreens.lines'),
             count,
             fields: [
               'postingDate',
@@ -390,6 +401,7 @@ function ReturnRecord({
             ],
             content: (page) => {
               pageRef.current = page;
+              if (viewing) return <ReturnViewMain view={view} page={page} />;
               return (
                 <InfoTab
                   page={page}
@@ -480,7 +492,16 @@ function ReturnRecord({
           ? { submitInBar: true, submitInBarOnPhone: true }
           : {})}
         fillActionsOnPhone
-        frame='document'
+        frame={viewing ? 'record' : 'document'}
+        {...(viewing
+          ? {
+              shortView: true,
+              sideColumn: false,
+              leftColumn: (current: RecordPageContextValue) => (
+                <ReturnViewLeft view={view} page={current} />
+              ),
+            }
+          : {})}
         {...(noLedger ? {} : { ledgerType: type })}
         dirtyCount={edits ? editedCells(edits.base, edits.draft) : 0}
         dirty={dirty}

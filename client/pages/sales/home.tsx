@@ -1,5 +1,4 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useDocumentCan, useRouteCan } from '../../routing/document-view-access.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronRight,
@@ -32,7 +31,7 @@ import { INVOICE_KINDS } from '../accounting/invoices/kind-defs.js';
 import { formatAmount, textOf } from '../catalogs/form-model.js';
 import { CARD } from '../catalogs/module-home.js';
 import { Overview } from '../subsystem-home/overview.js';
-import { OPENING_DEBTS_PATH } from './receipts/paths.js';
+import { useSalesStartSteps, type SalesStartStep } from './start-steps.js';
 import { SellingChip } from './selling/chips.js';
 import { DELIVERY_PATH, ORDER_PATH, QUOTATION_PATH } from './selling/config.js';
 import { today as dayKey } from '../accounting/invoices/draft.js';
@@ -251,14 +250,6 @@ function StatCard({
   );
 }
 
-/** One step of "Bắt đầu": the page it opens must exist (a step whose page is switched off is not drawn). */
-interface Step {
-  readonly key: string;
-  readonly to: string;
-  /** The words of the step, when they are not the key's own. */
-  readonly words?: string;
-}
-
 /**
  * "Bắt đầu" of an empty home (trang-chu-empty): the first things to set up, numbered, each opening the page that does it. It stands
  * where "Cần chú ý" stands once there is something to watch.
@@ -266,7 +257,7 @@ interface Step {
 function StartPanel({
   steps,
 }: {
-  readonly steps: readonly Step[];
+  readonly steps: readonly SalesStartStep[];
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -307,16 +298,6 @@ function StartPanel({
 
 /** The home of Bán hàng: what waits on the quotations and the orders (`trang-chu.html`), counted by the server per person. */
 export function SalesHome(): ReactElement {
-  const mayAddCustomer = useDocumentCan('customer', 'create').can;
-  const mayAddPrices = useDocumentCan('priceList', 'create').can;
-  const maySettle = useRouteCan({
-    resource: { type: 'settings', id: 'sales.settings' },
-    action: 'update',
-  }).can;
-  const mayOpenBooks = useRouteCan({
-    resource: { type: 'settings', id: 'accounting.openingInvoices' },
-    action: 'create',
-  }).can;
   const { t, i18n } = useTranslation();
   const home = useListData<{ data: HomeData }>('sales/home', {
     scopes: ['documents/quotation', 'documents/salesOrder'],
@@ -327,9 +308,7 @@ export function SalesHome(): ReactElement {
     formatAmount(String(Math.round(value)), i18n.language);
 
   const recent = useRecentDocuments();
-  const booksOff = useFeatureOff('accounting');
   const stockOff = useFeatureOff('stock');
-  const shortEntry = useFeatureOff('fullEntry');
   const waiting = stockOff ? 0 : (data?.toDeliver?.count ?? 0);
   const unbilled = data?.toBill?.count ?? 0;
   // With Kho off the delivery figures are left out whatever the server sent (the server leaves them out too).
@@ -553,89 +532,76 @@ export function SalesHome(): ReactElement {
       tone: 'bg-tone-amber-surface text-tone-amber-foreground',
     });
 
+  const steps = useSalesStartSteps();
   const nothingYet =
     recent !== undefined &&
     recent.length === 0 &&
     data !== undefined &&
     lines.length === 0 &&
     stats.length === 0;
-  // An invitation only to who may take the step.
-  const allSteps: (Step | false)[] = [
-    mayAddCustomer && { key: 'customer', to: '/sales/customers/new' },
-    // A project of short forms types prices in its one price table; there is no list to add.
-    mayAddPrices &&
-      (shortEntry
-        ? { key: 'priceList', words: 'prices', to: '/sales/price-lists' }
-        : { key: 'priceList', to: '/sales/price-lists/new' }),
-    maySettle && { key: 'credit', to: '/settings/general/selling' },
-    (booksOff ? maySettle : mayOpenBooks) && {
-      key: 'opening',
-      to: booksOff ? OPENING_DEBTS_PATH : '/accounting/opening-invoices',
-    },
-  ];
-  const steps = allSteps.filter((step): step is Step => step !== false);
-  const attention = nothingYet && steps.length ? (
-    <StartPanel steps={steps} />
-  ) : (
-    <section
-      aria-label={t('catalogList.home.attention')}
-      aria-busy={!data}
-      data-slot='module-home-attention'
-      className={cn(CARD, 'gap-1')}
-    >
-      <h2 className='px-2 text-sm font-semibold'>
-        {t('catalogList.home.attention')}
-      </h2>
-      {!data ? (
-        home.error ? null : (
-          <div className='flex flex-col gap-2 px-2'>
-            <Skeleton className='h-9 w-full' />
-            <Skeleton className='h-9 w-full' />
-          </div>
-        )
-      ) : lines.length === 0 ? (
-        <p className='px-2 py-1 text-sm text-muted-foreground'>
-          {t('catalogList.home.attentionNone')}
-        </p>
-      ) : (
-        <ul className='flex flex-col divide-y'>
-          {lines.map((line) => (
-            <li key={line.key}>
-              <Link to={line.to} data-attention={line.key} className={ROW}>
-                <span
-                  className={cn(
-                    'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg px-1.5 text-sm font-bold tabular-nums',
-                    line.tone,
-                  )}
-                >
-                  {line.count}
-                </span>
-                <span className='min-w-0 flex-1'>
-                  <span className='block'>
-                    {t(`sales.home.items.${line.key}`)}
+  const attention =
+    nothingYet && steps.length ? (
+      <StartPanel steps={steps} />
+    ) : (
+      <section
+        aria-label={t('catalogList.home.attention')}
+        aria-busy={!data}
+        data-slot='module-home-attention'
+        className={cn(CARD, 'gap-1')}
+      >
+        <h2 className='px-2 text-sm font-semibold'>
+          {t('catalogList.home.attention')}
+        </h2>
+        {!data ? (
+          home.error ? null : (
+            <div className='flex flex-col gap-2 px-2'>
+              <Skeleton className='h-9 w-full' />
+              <Skeleton className='h-9 w-full' />
+            </div>
+          )
+        ) : lines.length === 0 ? (
+          <p className='px-2 py-1 text-sm text-muted-foreground'>
+            {t('catalogList.home.attentionNone')}
+          </p>
+        ) : (
+          <ul className='flex flex-col divide-y'>
+            {lines.map((line) => (
+              <li key={line.key}>
+                <Link to={line.to} data-attention={line.key} className={ROW}>
+                  <span
+                    className={cn(
+                      'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg px-1.5 text-sm font-bold tabular-nums',
+                      line.tone,
+                    )}
+                  >
+                    {line.count}
                   </span>
-                  {line.text ? (
-                    <span className='block text-xs break-words text-muted-foreground'>
-                      {line.text}
+                  <span className='min-w-0 flex-1'>
+                    <span className='block'>
+                      {t(`sales.home.items.${line.key}`)}
+                    </span>
+                    {line.text ? (
+                      <span className='block text-xs break-words text-muted-foreground'>
+                        {line.text}
+                      </span>
+                    ) : null}
+                  </span>
+                  {line.amount !== null ? (
+                    <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>
+                      {money(line.amount)}
                     </span>
                   ) : null}
-                </span>
-                {line.amount !== null ? (
-                  <span className='shrink-0 font-medium whitespace-nowrap tabular-nums'>
-                    {money(line.amount)}
-                  </span>
-                ) : null}
-                <ChevronRight
-                  aria-hidden
-                  className='size-4 shrink-0 text-muted-foreground'
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+                  <ChevronRight
+                    aria-hidden
+                    className='size-4 shrink-0 text-muted-foreground'
+                  />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
 
   return (
     <PageContainer>

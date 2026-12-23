@@ -606,7 +606,7 @@ describe('RecordPage', () => {
     expect(
       await screen.findByRole('button', { name: 'Approve' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send back' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 

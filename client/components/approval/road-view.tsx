@@ -3,11 +3,14 @@
  * "Trả lại" notice and the "Quy trình" tab (the steps with their people, then every sending and decision).
  */
 import { useTranslation } from '@nocobase/i18n/client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { Send, Undo2 } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import type { DocumentTypeDescription } from '#components/document-list';
 import { PersonAvatar } from '#components/person-avatar';
+import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
 
 import {
@@ -20,6 +23,8 @@ import {
   type RoadPerson,
   type RoadRound,
 } from './road-model.js';
+import { fieldLabel } from './field-label.js';
+import { resendNote } from './resend-note.js';
 import { STEP_CARD, STEP_WORD, type StepState } from './step-state.js';
 import { StepStrip, type StripCell } from './step-strip.js';
 
@@ -35,6 +40,14 @@ function useWhen(): (at: string | null) => string {
         }).format(new Date(at))
       : '';
 }
+
+/** A stored value as text: a number or words; anything else says nothing. */
+const words = (raw: unknown): string =>
+  typeof raw === 'string'
+    ? raw
+    : typeof raw === 'number' || typeof raw === 'boolean'
+      ? String(raw)
+      : '';
 
 const lead = (person: RoadPerson | null) => (
   <PersonAvatar
@@ -156,6 +169,8 @@ export function ReturnedBanner({
   readonly recordId: string;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const { session } = useAuthentication();
+  const me = session?.user.id;
   const returned =
     road.rounds[0]?.status === 'returned' ? road.rounds[0].returned : null;
   const record = useListData<{
@@ -164,10 +179,10 @@ export function ReturnedBanner({
     `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}`,
     { active: Boolean(returned?.lineIds.length) },
   );
-  if (!returned) return null;
+  if (!returned) return <ChangedBanner road={road} type={type} />;
   const marked = (record.data?.data.lines?.items ?? []).flatMap((line, index) =>
     returned.lineIds.includes(String(line.id))
-      ? [`${index + 1}. ${String(line.itemName ?? line.description ?? '')}`]
+      ? [`${index + 1}. ${words(line.itemName ?? line.description)}`]
       : [],
   );
   return (
@@ -176,7 +191,7 @@ export function ReturnedBanner({
       className='flex items-start gap-2.5 rounded-xl border border-tone-rose-border bg-tone-rose-surface/50 px-3.5 py-3 text-sm'
     >
       <Undo2 className='mt-0.5 size-4 shrink-0 text-tone-rose-foreground' />
-      <p>
+      <div className='min-w-0 flex-1'>
         <b className='text-tone-rose-foreground'>
           {t('docRoad.returnedBy', { name: returned.by?.name ?? '' })}
         </b>{' '}
@@ -186,7 +201,10 @@ export function ReturnedBanner({
             {t('docRoad.fixLines', { lines: marked.join(', ') })}
           </span>
         ) : null}
-      </p>
+        {me && me === road.rounds[0]?.submitter?.id ? (
+          <ResendNote recordId={recordId} name={returned.by?.name ?? ''} />
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -305,5 +323,112 @@ export function RoadTab({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** "… đã sửa": shown to whoever approves again (mockup dv-r5): the note of the resending and each changed value. */
+function ChangedBanner({
+  road,
+  type,
+}: {
+  readonly road: DocumentRoad;
+  readonly type: string;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const round = road.rounds[0];
+  const changes = round?.status === 'running' ? round.changes : null;
+  const changed = Boolean(changes?.fields.length || changes?.lines.length);
+  const described = useListData<{ data: DocumentTypeDescription }>(
+    `documents/${encodeURIComponent(type)}`,
+    { active: changed, remember: true },
+  );
+  if (!round || (!changed && !(round.round > 1 && round.message))) return null;
+  const description = described.data?.data;
+  const value = (raw: unknown): string =>
+    raw === null || raw === undefined || raw === ''
+      ? '—'
+      : typeof raw === 'number' || /^-?\d+(\.\d+)?$/u.test(words(raw))
+        ? Number(raw).toLocaleString(i18n.language)
+        : words(raw);
+  const said = (
+    fields: readonly { field: string; from: unknown; to: unknown }[],
+    table?: string,
+  ) =>
+    fields.flatMap((change) => {
+      const field = (
+        table
+          ? description?.lines.find((entry) => entry.key === table)?.fields
+          : description?.fields
+      )?.find((entry) => entry.name === change.field);
+      if (!field) return [];
+      // A link holds an id: it says that it changed, not what it was.
+      const id = /^[0-9a-f]{8}-[0-9a-f]{4}-|^default-/u.test(words(change.to));
+      return [
+        id
+          ? fieldLabel(field, t)
+          : `${fieldLabel(field, t)} ${value(change.from)} → ${value(change.to)}`,
+      ];
+    });
+  // Sums and their copies in other currencies follow from the lines: of them only the document's total is said.
+  const derived =
+    /^(base|net|total|rounded|rounding)|(amount|Amount|Qty|InWords|Weight|stockQty)$|^(amount|stockQty)$/u;
+  const written = (fields: readonly { field: string; from: unknown; to: unknown }[]) =>
+    fields.filter(
+      (change) => change.field === 'grandTotal' || !derived.test(change.field),
+    );
+  const rows = [
+    ...said(written(changes?.fields ?? [])),
+    ...(changes?.lines ?? []).map((line) => {
+      const head =
+        line.kind === 'added'
+          ? t('docRoad.lineAdded', { line: line.position })
+          : line.kind === 'removed'
+            ? t('docRoad.lineRemoved', { line: line.position })
+            : t('docRoad.lineChanged', { line: line.position });
+      const detail =
+        line.kind === 'changed'
+          ? said(written(line.fields), line.table).join(', ')
+          : '';
+      return detail ? `${head}: ${detail}` : head;
+    }),
+  ];
+  return (
+    <div
+      data-slot='changed-banner'
+      className='rounded-xl border bg-tone-blue-surface/40 px-4 py-3 text-sm'
+    >
+      <p className='font-semibold'>
+        {t('docRoad.changedBy', { name: round.submitter?.name ?? '' })}
+      </p>
+      {rows.length ? <p>{rows.join('; ')}</p> : null}
+      {round.message ? (
+        <p className='text-muted-foreground'>{round.message}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The note that goes with the resending, under the reason it was returned. */
+function ResendNote({
+  recordId,
+  name,
+}: {
+  readonly recordId: string;
+  readonly name: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [text, setText] = useState(() => resendNote.get(recordId));
+  return (
+    <Input
+      className='mt-2 bg-card'
+      value={text}
+      maxLength={500}
+      aria-label={t('docRoad.resendNote', { name })}
+      placeholder={t('docRoad.resendNote', { name })}
+      onChange={(event) => {
+        setText(event.target.value);
+        resendNote.set(recordId, event.target.value);
+      }}
+    />
   );
 }

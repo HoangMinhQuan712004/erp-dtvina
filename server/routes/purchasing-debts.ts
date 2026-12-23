@@ -31,6 +31,7 @@ import { boughtHistory, boughtItems } from '../purchasing/bought.js';
 import { homeAttention, startSteps } from '../purchasing/home.js';
 import { purchasingSteps } from '../purchasing/board.js';
 import { listReturns } from '../purchasing/return-list.js';
+import { workOrdersOfRequestLines } from '../purchasing/request-work-orders.js';
 import { buildBoard, type ExtraStep } from '../home-board/board.js';
 import { requestAttention } from '../purchasing/request-view.js';
 import {
@@ -53,6 +54,7 @@ import {
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
 import { makesPurchases } from '../purchasing/visibility.js';
+import { arrivingGoods } from '../purchasing/waiting-goods.js';
 import { callerOf } from './documents.js';
 
 const tags = ['Purchasing'];
@@ -281,6 +283,24 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
             );
           const shown = slice(debts);
           const labels = await voucherLabels(connection(), shown);
+          // What each invoice was for, so "paid so far" can be said beside what is still owed.
+          const invoiceIds = shown
+            .filter((entry) => entry.voucherType === 'purchaseInvoice')
+            .map((entry) => entry.voucherId);
+          const billed = new Map(
+            invoiceIds.length && prices
+              ? (
+                  await connection()
+                    .query.selectFrom('purchaseInvoices')
+                    .select(['id', 'grandTotal', 'roundedTotal'])
+                    .where('id', 'in', invoiceIds)
+                    .execute<Record<string, unknown>>()
+                ).map((row) => [
+                  String(row.id),
+                  numberOf(row.roundedTotal) || numberOf(row.grandTotal),
+                ])
+              : [],
+          );
           return context.json({
             data: {
               ...head,
@@ -299,6 +319,7 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
                 dueDate: entry.dueDate,
                 currency: entry.currency,
                 outstanding: entry.amount,
+                grandTotal: billed.get(entry.voucherId) ?? null,
                 base: entry.base,
                 bucket: entry.bucket,
                 overdueDays: entry.overdueDays,
@@ -345,12 +366,12 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
         const receipt = operationReceipt(context, app.appName, userId);
         const task = await excelTranslate(() =>
           app.container
-          .resolve(excelServiceToken)
-          .startPayablesExport(
-            { userId, authz: authorization },
-            context.req.valid('json'),
-            receipt,
-          ),
+            .resolve(excelServiceToken)
+            .startPayablesExport(
+              { userId, authz: authorization },
+              context.req.valid('json'),
+              receipt,
+            ),
         );
         markReplayed(context, receipt);
         return context.json({ data: task });
@@ -389,6 +410,46 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
       if (!visible.some(Boolean))
         throw forbidden('You may not view purchase documents.');
     }
+
+    router.get(
+      '/purchasing/suppliers/:id/waitingGoods',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The goods still to arrive from a supplier',
+        description:
+          'Lines of confirmed orders not received yet, earliest needed day first. Needs view on a purchase document; only orders the caller may open, and `value` only with view of the order\'s "price" group.',
+        operationId: 'getPurchasingSupplierWaitingGoods',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator(
+        'query',
+        z.object({ limit: z.coerce.number().int().min(1).max(200).optional() }),
+      ),
+      async (context) => {
+        await mayPurchases(context);
+        const supplier = await supplierRow(context.req.param('id'));
+        const caller = callerOf(context);
+        const documents = app.container.resolve(documentServiceToken);
+        const type = app.container
+          .resolve(documentRegistryToken)
+          .get('purchaseOrder');
+        const priced =
+          type !== undefined &&
+          (await documents.groupLevels(caller, type)).get('price') !== 'hidden';
+        return context.json({
+          data: await arrivingGoods(
+            connection(),
+            documents,
+            caller,
+            supplier.id,
+            priced,
+            context.req.valid('query').limit ?? 20,
+          ),
+        });
+      },
+    );
 
     router.get(
       '/purchasing/suppliers/:id/overview',
@@ -652,6 +713,31 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
             price: prices ? row.price : null,
           })),
         });
+      },
+    );
+
+    router.get(
+      '/purchasing/requestWorkOrders',
+      auth.required(),
+      authz.middleware(),
+      apiValidator('query', z.object({ items: z.string().min(1).max(8000) })),
+      describeRoute({
+        tags,
+        summary: 'The work orders material request lines were asked for',
+        description:
+          'For each request line of `items` (comma separated) that was asked for a work order: its id and number, and `open` when the person may view it. Needs view on a purchase document.',
+        operationId: 'getPurchasingRequestWorkOrders',
+        responses: { '200': dataResponse(z.array(anyData)), ...errors },
+      }),
+      async (context) => {
+        await mayPurchases(context);
+        const data = await workOrdersOfRequestLines(
+          connection(),
+          documents(),
+          callerOf(context),
+          context.req.valid('query').items.split(',').slice(0, 200),
+        );
+        return context.json({ data });
       },
     );
 

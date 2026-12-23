@@ -95,6 +95,8 @@ import { ReturnDraftTab } from '../return/draft.js';
 import { useReturnDraft } from '../return/use-draft.js';
 import { SellingFields } from './fields.js';
 import { SendQuotationDialog } from './send-dialog.js';
+import { EndOrderWorkDialog } from './work-dialog.js';
+import { useEndImpact } from './work-impact.js';
 import { deliveryShown, orderShown, quotationShown } from './model.js';
 
 type Kind = 'quotation' | 'order' | 'delivery';
@@ -505,11 +507,16 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const [closing, setClosing] = useState(false);
+  const [ending, setEnding] = useState<'cancel' | 'close'>();
   const [updating, setUpdating] = useState(false);
   const [losing, setLosing] = useState(false);
   const [sending, setSending] = useState(false);
   const pageRef = useRef<RecordPageContextValue>(undefined);
   // A draft return opens again in the short return form, which saves its own way.
+  const endImpact = useEndImpact(
+    kind === 'order' ? id : undefined,
+    bundle ? textOf(bundle.record.status) : '',
+  );
   const returned = useReturnDraft(
     'deliveryNote',
     id,
@@ -699,7 +706,13 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
             : t(`documents.columns.${name}`, { defaultValue: name });
         }}
         takeStep={(name) => {
-          if (kind !== 'order' || name !== 'close') return false;
+          if (kind !== 'order') return false;
+          // An order with work orders asks about them first (mock `noi-10`).
+          if (endImpact && (name === 'cancel' || name === 'close')) {
+            setEnding(name);
+            return true;
+          }
+          if (name !== 'close') return false;
           setClosing(true);
           return true;
         }}
@@ -904,6 +917,15 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
       />
       {createDialog}
       {noteDialog}
+      {ending && endImpact && bundle ? (
+        <EndOrderWorkDialog
+          step={ending}
+          orderId={id}
+          number={textOf(bundle.record.number)}
+          impact={endImpact}
+          onClose={() => setEnding(undefined)}
+        />
+      ) : null}
       {closing && bundle ? (
         <CloseOrderDialog
           recordId={id}

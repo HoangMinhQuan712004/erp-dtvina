@@ -103,6 +103,7 @@ import { moduleMap } from './module-map/zh-CN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/zh-CN.js';
 import { soatLam } from './soat-lam/zh-CN.js';
 import { docRoad, workPage, workSteps } from './work-steps/zh-CN.js';
+import { cellEdit, orgGrid } from './cell-edit/zh-CN.js';
 import { chungTu } from './lam-lai-chung-tu/zh-CN.js';
 import {
   conditionEditor,
@@ -6745,6 +6746,8 @@ const zhCN: AppResource = {
   workSteps,
   workPage,
   docRoad,
+  cellEdit,
+  orgGrid,
   inboxPage: inboxPageWords,
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.

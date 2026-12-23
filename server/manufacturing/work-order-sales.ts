@@ -308,7 +308,6 @@ export async function makeRawMaterialRequest(
     documents.create(caller, MATERIAL_REQUEST, {
       values: {
         purpose: 'purchase',
-        transactionDate: day,
         scheduleDate: rows.map((row) => row.day).sort()[0],
         remarks: `Từ đơn bán hàng ${text(order.number) ?? orderId}`,
       },

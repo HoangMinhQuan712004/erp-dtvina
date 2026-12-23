@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-base-to-string --
    Raw knex rows, narrowed where they are read (as in `period.ts`). */
+import { usableParts } from './usable.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
-import { numberOf } from '../accounting/posting-math.js';
+import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
 import { methodOfItem, readStockContext } from './context.js';
 import { kindOfItem } from './item-rules.js';
@@ -672,3 +673,53 @@ export const unpricedWarehousePanel = (panel: WarehousePanel): WarehousePanel =>
 
 export const unpricedLayers = (layers: readonly Layer[]): readonly Layer[] =>
   layers.map((layer) => ({ ...layer, rate: 0, value: 0 }));
+
+/** What is still to arrive, what is promised and the minimum of the pairs a warehouse panel shows (mau xem-kho). */
+export interface WarehouseSupply {
+  readonly item: string;
+  readonly warehouse: string;
+  readonly incoming: number;
+  readonly promised: number;
+  readonly level: number | null;
+}
+
+export async function warehouseSupply(
+  connection: DatabaseConnection,
+  pairs: readonly { readonly itemCode: string; readonly warehouse: string }[],
+): Promise<WarehouseSupply[]> {
+  const items = [...new Set(pairs.map((pair) => pair.itemCode))];
+  if (!items.length) return [];
+  const knex = await connection.client<Knex>();
+  const incoming = new Map<string, number>();
+  const promised = new Map<string, number>();
+  for (const part of await usableParts(connection, items)) {
+    if (!part.warehouse) continue;
+    const map = ['purchase', 'billed', 'transit', 'requested'].includes(part.kind)
+      ? incoming
+      : part.kind === 'promised' || part.kind === 'reserved'
+        ? promised
+        : undefined;
+    const key = `${part.item}|${part.warehouse}`;
+    map?.set(key, roundTo((map.get(key) ?? 0) + part.qty, 9));
+  }
+  const reorders = await knex('item_reorders')
+    .whereIn('document_id', items)
+    .orderBy('sort')
+    .select('document_id', 'warehouse', 'reorder_level');
+  const levels = new Map<string, number>();
+  for (const row of reorders) {
+    const key = `${String(row.document_id)}|${String(row.warehouse)}`;
+    if (!levels.has(key) && numberOf(row.reorder_level) > 0)
+      levels.set(key, numberOf(row.reorder_level));
+  }
+  return pairs.map(({ itemCode, warehouse }) => {
+    const key = `${itemCode}|${warehouse}`;
+    return {
+      item: itemCode,
+      warehouse,
+      incoming: Math.max(0, incoming.get(key) ?? 0),
+      promised: Math.max(0, promised.get(key) ?? 0),
+      level: levels.get(key) ?? null,
+    };
+  });
+}

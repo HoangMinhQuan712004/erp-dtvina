@@ -23,12 +23,14 @@ import {
 } from './config.js';
 import { textOf } from './form-model.js';
 import { AccountingHome } from '../accounting/home/index.js';
+import { StockBoard } from '../stock/board.js';
 import { StockHome } from '../stock/reports/home-page.js';
 import { PurchasingBoard } from '../purchasing/board.js';
 import { useFeatureOff } from '#lib/features';
 import { PurchasingHome } from '../purchasing/home.js';
 import { SalesBoard } from '../sales/board.js';
 import { SalesHome } from '../sales/home.js';
+import { ManufacturingBoard } from '../manufacturing/board.js';
 import { ManufacturingHome } from '../manufacturing/home.js';
 import { INVOICE_KINDS } from '../accounting/invoices/kinds.js';
 import {
@@ -321,11 +323,17 @@ export function CatalogModulePage({
   const short = useFeatureOff('fullEntry');
   if (!atHome) return <>{child}</>;
   // The Kế toán module has a home of its own (figures of the books, documents, tools, reports): `accounting/home`.
-  if (module === 'stock') return <StockHome module={catalogModule(module)} />;
+  if (module === 'stock')
+    return short ? (
+      <StockBoard />
+    ) : (
+      <StockHome module={catalogModule(module)} />
+    );
   if (module === 'purchasing')
     return short ? <PurchasingBoard /> : <PurchasingHome />;
   if (module === 'sales') return short ? <SalesBoard /> : <SalesHome />;
-  if (module === 'manufacturing') return <ManufacturingHome />;
+  if (module === 'manufacturing')
+    return short ? <ManufacturingBoard /> : <ManufacturingHome />;
   return module === 'accounting' ? (
     <AccountingHome module={catalogModule(module)} />
   ) : (

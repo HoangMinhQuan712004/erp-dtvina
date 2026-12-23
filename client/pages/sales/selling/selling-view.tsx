@@ -4,7 +4,14 @@
  * `record-drawer.tsx` puts both into `RecordPage`.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { Banknote, FileText, Receipt, Truck } from 'lucide-react';
+import {
+  Banknote,
+  Factory,
+  FileText,
+  Receipt,
+  Truck,
+  TriangleAlert,
+} from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -56,6 +63,20 @@ export type ViewKind = 'quotation' | 'order' | 'delivery';
 const KEYS = { quotation: QUOTATION_KEY, order: ORDER_KEY, delivery: DELIVERY_KEY };
 
 type Line = Readonly<Record<string, unknown>> & { readonly id: string };
+
+interface Delay {
+  readonly kind: 'material' | 'overdue';
+  readonly days: number;
+  readonly item: string | null;
+  readonly itemName: string | null;
+  readonly needDate: string | null;
+  readonly promisedDate: string | null;
+  readonly document: {
+    readonly type: string;
+    readonly id: string | null;
+    readonly number: string | null;
+  } | null;
+}
 
 interface OrderViewMoney {
   readonly invoices?: number;
@@ -257,6 +278,37 @@ export function SellingViewLeft({
   );
 }
 
+/** The one worst reason the order may be late, and the way to the document that causes it. */
+function DelayNote({ delay }: { readonly delay: Delay }): ReactElement {
+  const { t } = useTranslation();
+  const late = delay.kind === 'material';
+  const path = delay.document?.type === 'purchaseOrder' ? '/purchasing/orders' : '/manufacturing/work-orders';
+  return (
+    <p data-view-delay role='status'>
+      <TriangleAlert aria-hidden />
+      <span>
+        <b>
+          {t(late ? 'shortForms.view.lateMaterial' : 'shortForms.view.lateWork', {
+            item: delay.itemName ?? delay.item ?? '',
+            days: delay.days,
+          })}
+        </b>{' '}
+        {late && delay.needDate && delay.promisedDate
+          ? t('shortForms.view.lateDates', {
+              need: dayText(delay.needDate),
+              promised: dayText(delay.promisedDate),
+            })
+          : null}
+      </span>
+      {delay.document?.id ? (
+        <Link to={`${path}/${encodeURIComponent(delay.document.id)}`}>
+          {t('shortForms.view.open', { number: delay.document.number ?? '' })}
+        </Link>
+      ) : null}
+    </p>
+  );
+}
+
 /** "Đã đặt 45% giá trị báo giá" between the figures of a quotation's strip. */
 function ViewOrdered({ percent }: { readonly percent: number }): ReactElement {
   const { t } = useTranslation();
@@ -291,8 +343,18 @@ export function SellingViewMain({
     `sales/orders/${encodeURIComponent(id)}/viewFigures?v=${page.refreshKey}`,
     { active: kind === 'order' },
   ).data?.data;
+  const delay = useListData<{ data: { delay: Delay | null } }>(
+    `stock/delays/salesOrders/${encodeURIComponent(id)}?v=${page.refreshKey}`,
+    { active: kind === 'order' && !noStock },
+  ).data?.data.delay;
   const lines = linesOf(page);
   const related = relatedDocuments(page.bundle).filter((item) => !item.forbidden);
+  const workOrders = related.filter(
+    (item) => item.type === 'workOrder' && item.status !== 'cancelled',
+  );
+  // The order is made in the workshop once a work order was raised for it.
+  const making =
+    kind === 'order' && !manufacturingOff && lines.some((line) => numberOf(line.workOrderQty) > 0);
   const quotation = related.find((item) => item.type === 'quotation');
   const notes = related.filter(
     (item) => item.type === 'deliveryNote' && item.status !== 'cancelled',
@@ -358,6 +420,23 @@ export function SellingViewMain({
       percent: 100,
       tone: 'done',
     });
+  if (making) {
+    const wanted = lines.reduce((sum, line) => sum + numberOf(line.workOrderQty), 0);
+    const made = lines.reduce((sum, line) => sum + numberOf(line.producedQty), 0);
+    const percent = share(made, wanted);
+    steps.push({
+      key: 'production',
+      icon: <Factory aria-hidden />,
+      label: t('shortForms.view.production'),
+      link: workOrders.length
+        ? { text: t('shortForms.view.workOrders', { count: workOrders.length }), to: `?detailTab=links` }
+        : undefined,
+      title: number(made),
+      aside: made < wanted ? t('shortForms.view.rest', { amount: number(wanted - made) }) : undefined,
+      percent,
+      tone: percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none',
+    });
+  }
   if (kind === 'order' && !noStock && record.skipDeliveryNote !== true) {
     const whole = lines.filter(
       (line) => numberOf(line.deliveredQty) >= numberOf(line.qty),
@@ -440,6 +519,9 @@ export function SellingViewMain({
     ...(running && kind === 'quotation'
       ? [figure('ordered', t('sales.screens.quotation.orderedColumn'), 'text', 'var(--col-done,112px)')]
       : []),
+    ...(running && making
+      ? [figure('made', t('sales.screens.order.producedColumn'), 'text', 'var(--col-done,112px)')]
+      : []),
     ...(running && kind === 'order' && !noStock && record.skipDeliveryNote !== true
       ? [figure('delivered', t('sales.screens.order.deliveredColumn'), 'text', 'var(--col-done,112px)')]
       : []),
@@ -456,12 +538,6 @@ export function SellingViewMain({
                 figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,58px)'),
               ]),
           figure('amount', t(back ? 'shortForms.view.refund' : 'sales.screens.amount'), 'amount', 'var(--col-amount,112px)'),
-        ]
-      : []),
-    ...(running && kind === 'order' && !manufacturingOff
-      ? [
-          { ...figure('workOrder', t('sales.screens.order.workOrderColumn'), 'quantity', 'var(--col-qty,84px)'), defaultHidden: true },
-          { ...figure('produced', t('sales.screens.order.producedColumn'), 'quantity', 'var(--col-qty,84px)'), defaultHidden: true },
         ]
       : []),
   ];
@@ -506,12 +582,48 @@ export function SellingViewMain({
         return done(line, line.orderedQty);
       case 'uom':
         return uoms.name(line.uom);
-      case 'delivered':
-        return done(line, line.deliveredQty);
+      case 'delivered': {
+        // "giao được 400": made and in store, not yet delivered.
+        const ready = Math.min(
+          numberOf(line.producedQty) - numberOf(line.deliveredQty),
+          numberOf(line.qty) - numberOf(line.deliveredQty),
+        );
+        return making && ready > 0 ? (
+          <ViewDone
+            done={number(line.deliveredQty)}
+            left={t('shortForms.view.canDeliver', { amount: number(ready) })}
+            percent={share(numberOf(line.deliveredQty), numberOf(line.qty))}
+          />
+        ) : (
+          done(line, line.deliveredQty)
+        );
+      }
+      case 'made': {
+        const wanted = numberOf(line.workOrderQty);
+        if (wanted <= 0)
+          return <span className='text-muted-foreground'>{t('shortForms.view.noWork')}</span>;
+        const made = numberOf(line.producedQty);
+        return (
+          <ViewDone
+            done={number(made)}
+            left={
+              made >= wanted
+                ? t('shortForms.view.full')
+                : t('shortForms.view.rest', { amount: number(wanted - made) })
+            }
+            percent={share(made, wanted)}
+          />
+        );
+      }
       case 'invoiced':
         return done(line, line.invoicedQty);
       case 'rate':
-        return number(numberOf(line.priceListRate) || numberOf(line.rate));
+        // The list price only beside its discount; a price typed outright is the price.
+        return number(
+          numberOf(line.discountPercentage) > 0
+            ? numberOf(line.priceListRate) || numberOf(line.rate)
+            : numberOf(line.rate),
+        );
       case 'discount':
         return numberOf(line.discountPercentage) > 0 ? number(line.discountPercentage) : '';
       case 'tax':
@@ -520,8 +632,6 @@ export function SellingViewMain({
         return number(back ? Math.abs(numberOf(line.amount)) : line.amount);
       case 'workOrder':
         return number(line.workOrderQty);
-      case 'produced':
-        return number(line.producedQty);
       default:
         return '';
     }
@@ -532,6 +642,7 @@ export function SellingViewMain({
   return (
     <div data-slot='view-main'>
       <ViewProgress steps={steps} label={t('sales.screens.groups.progress')} />
+      {delay ? <DelayNote delay={delay} /> : null}
       <ShortTable>
         <DocLines<Line>
           mode='view'

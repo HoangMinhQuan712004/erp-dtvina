@@ -2322,3 +2322,9 @@
   margin-inline-end: -6px;
   letter-spacing: -0.2px;
 }
+
+/* The line a code was just read into (de-bai-quet-ma). */
+[data-doc-row][data-scan-hit],
+[data-doc-row][data-scan-hit] > * {
+  background-color: var(--tone-green-surface);
+}

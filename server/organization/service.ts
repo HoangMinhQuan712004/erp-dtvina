@@ -410,6 +410,14 @@ export class OrganizationService {
   }
 
   /** Raises the version and asks each user's clients to reload their permissions once the transaction commits. */
+  /** A write of its own, or one step of a caller's transaction (the Tổ chức grid saves many cells at once). */
+  private unitOfWork<T>(
+    outer: DatabaseConnection | undefined,
+    run: (transaction: DatabaseConnection) => Promise<T>,
+  ): Promise<T> {
+    return outer ? run(outer) : this.database.connection().transaction(run);
+  }
+
   private async finish(
     transaction: DatabaseConnection,
     changedUsers: Iterable<string>,
@@ -582,8 +590,9 @@ export class OrganizationService {
   async updateUnit(
     id: string,
     input: UpdateUnitInput,
+    outer?: DatabaseConnection,
   ): Promise<OrgWriteResult> {
-    return this.database.connection().transaction(async (transaction) => {
+    return this.unitOfWork(outer, async (transaction) => {
       const snapshot = await this.snapshotIn(transaction);
       const before = this.unitOf(snapshot, id);
       const parentId =
@@ -755,8 +764,9 @@ export class OrganizationService {
     userIds: readonly string[],
     primary = false,
     title?: string | null,
+    outer?: DatabaseConnection,
   ): Promise<OrgWriteResult> {
-    return this.database.connection().transaction(async (transaction) => {
+    return this.unitOfWork(outer, async (transaction) => {
       const snapshot = await this.snapshotIn(transaction);
       const unit = this.unitOf(snapshot, unitId);
       const current = new Map(
@@ -860,8 +870,9 @@ export class OrganizationService {
   async removeMembers(
     unitId: string,
     userIds: readonly string[],
+    outer?: DatabaseConnection,
   ): Promise<OrgWriteResult> {
-    return this.database.connection().transaction(async (transaction) => {
+    return this.unitOfWork(outer, async (transaction) => {
       const snapshot = await this.snapshotIn(transaction);
       const unit = this.unitOf(snapshot, unitId);
       const members = new Map(
@@ -1660,7 +1671,8 @@ export class OrganizationService {
    * people of Chia tự động, and the dispatchers besides the head and deputies. Applies to work arriving after it; an
    * item already in the queue stays. One transaction, the version raised and an `org.intake` row on the unit.
    */
-  async setIntake(unitId: string, input: IntakeInput): Promise<OrgWriteResult> {
+  async setIntake(unitId: string, input: IntakeInput,
+  ): Promise<OrgWriteResult> {
     return this.database.connection().transaction(async (transaction) => {
       const snapshot = await this.snapshotIn(transaction);
       const unit = this.unitOf(snapshot, unitId);

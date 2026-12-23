@@ -1,3 +1,4 @@
+import { resendNote } from '#components/approval/resend-note';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Send, Undo2 } from 'lucide-react';
@@ -187,7 +188,11 @@ export function useSubmitStep({
     setBusy(name);
     try {
       const path = `documents/${encodeURIComponent(type)}/records/${encodeURIComponent(recordId)}/transitions/${name}`;
-      const json = { expectVersion: view.version };
+      const note = name === 'submit' ? resendNote.get(recordId) : '';
+      const json = {
+        expectVersion: view.version,
+        ...(note ? { reason: note.slice(0, 500) } : {}),
+      };
       const sent = await submissions.run(
         'transition',
         String(view.version),

@@ -155,6 +155,13 @@ export const workPage = {
     approveTotal: 'Total {{total}}',
     approveConfirm: 'Approve',
   },
+  formBar: {
+    made: 'Wrote it',
+    approved: 'Approved {{date}}',
+    gave: 'Gave the work {{time}}',
+    return: 'Return the work',
+    road: 'See the process',
+  },
   drawer: {
     loading: 'Loading',
     failed: 'Could not open this task.',
@@ -209,6 +216,16 @@ export const workPage = {
 
 /** The road of a document on its own page (client/components/approval/road-view.tsx). */
 export const docRoad = {
+  changedBy: '{{name}} changed it and sent it again',
+  lineChanged: 'Line {{line}}',
+  lineAdded: 'Added line {{line}}',
+  lineRemoved: 'Removed line {{line}}',
+  resendNote: 'A note to {{name}} when you send it again (optional)',
+  seeRoad: 'See the process',
+  roadTitle: 'Who this goes to',
+  first: 'First',
+  notAsked: 'Not asked',
+  afterApproval: 'Once approved',
   tab: 'Process',
   submitter: 'Written by',
   sentAt: 'Sent {{time}}',

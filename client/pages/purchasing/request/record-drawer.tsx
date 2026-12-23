@@ -73,6 +73,7 @@ import {
   type RequestView,
 } from './model.js';
 import { RequestProgress } from './progress.js';
+import { RequestViewLeft, RequestViewMain } from './request-view.js';
 import { RequestChip } from './status.js';
 
 /** The route of the requests for quotation; "Hỏi giá" is offered only once that page exists. */
@@ -428,6 +429,13 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
     }
   };
 
+  // A project of short forms opens a confirmed request on its view.
+  const viewing =
+    shortEntry &&
+    view !== undefined &&
+    description !== undefined &&
+    PROGRESS.has(textOf(bundle?.record.status));
+
   const locked = (reason: string | null): string | undefined =>
     reason ? t(`purchasingDocs.request.locks.${reason}`) : undefined;
 
@@ -435,8 +443,8 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={REQUEST_KEY}
       recordId={id}
-      width={DRAWER_WIDTH.invoice}
-      propertyColumn
+      width={shortEntry ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
+      propertyColumn={!viewing}
       saveInHeader={false}
       icon={ClipboardList}
       tone='orange'
@@ -464,12 +472,7 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
         });
       }}
       singleStatus={() => true}
-      blocks={[
-        'quickActions',
-        'approval',
-        'assignments',
-        'owner',
-      ]}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       createItems={() => []}
       fieldLabel={(name) => {
@@ -483,7 +486,9 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
       tabs={[
         {
           value: 'info',
-          label: t('purchasingScreens.request.lines'),
+          label: viewing
+            ? t('shortForms.purchaseView.needed')
+            : t('purchasingScreens.request.lines'),
           count:
             edits?.draft.lines.items?.length ?? view?.lines.length ?? undefined,
           fields: [
@@ -494,6 +499,14 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
           ],
           content: (page) => {
             pageRef.current = page;
+            if (viewing)
+              return (
+                <RequestViewMain
+                  view={view}
+                  description={description}
+                  canSupply={canSupply}
+                />
+              );
             return (
               <InfoTab
                 page={page}
@@ -599,7 +612,17 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
       submitInBarOnPhone
       stateActionsLast
       fillActionsOnPhone
-      frame='document'
+      frame={viewing ? 'record' : 'document'}
+      {...(viewing
+        ? {
+            shortView: true,
+            sideColumn: false,
+            typeLabel: () => 'shortForms.view.types.materialRequest',
+            leftColumn: (current: RecordPageContextValue) => (
+              <RequestViewLeft view={view} page={current} />
+            ),
+          }
+        : {})}
       dirtyCount={
         description && edits ? editedCells(edits.base, edits.draft) : 0
       }

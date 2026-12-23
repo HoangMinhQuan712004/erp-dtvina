@@ -141,6 +141,8 @@ export function ShortCell({
       );
     }
     case 'warehouse':
+      // A machine goes to a place, not to a store.
+      if (context.isAsset) return control('assetLocation');
       // A line in the common warehouse reads as following it (the server writes that warehouse into an empty line).
       return control('warehouse', {
         shown:

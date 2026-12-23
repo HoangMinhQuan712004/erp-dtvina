@@ -213,7 +213,7 @@ function PersonAccess({
   );
 }
 
-function DocumentCheckForm({
+export function DocumentCheckForm({
   userId,
   rolesOf,
   typeTitle,

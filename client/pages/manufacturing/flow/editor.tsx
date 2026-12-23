@@ -150,6 +150,8 @@ export interface OperationEditorProps {
   /** Beside the heading: the routing picker of a BOM. */
   readonly tools?: ReactNode;
   readonly heading?: string;
+  /** A word on a box, by row key ("Bận tới 24/12" on a new work order). */
+  readonly notes?: Readonly<Record<string, { text: string; busy: boolean }>>;
 }
 
 /**
@@ -166,6 +168,7 @@ export function OperationEditor({
   idPrefix,
   tools,
   heading,
+  notes,
 }: OperationEditorProps): ReactElement {
   const { t } = useTranslation();
   const text = (key: string, values?: Record<string, unknown>): string =>
@@ -376,6 +379,13 @@ export function OperationEditor({
               {durationText(numberOf(step.values.timeInMins), words)}
             </span>
           )}
+          {notes?.[step.key] ? (
+            <span
+              className={`shrink-0 text-12 font-medium ${notes[step.key]!.busy ? 'text-(--status-warning)' : 'text-(--status-success)'}`}
+            >
+              {notes[step.key]!.text}
+            </span>
+          ) : null}
           {live && !(step.key === PENDING && !rows.length) ? (
             <button
               type='button'

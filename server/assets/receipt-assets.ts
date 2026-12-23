@@ -1,4 +1,3 @@
- 
 import type { DatabaseConnection } from '@nocobase/db';
 
 import {
@@ -69,8 +68,9 @@ export async function applyReceiptAssetRow(
   row: Row,
   item: Row | undefined,
   index: number,
+  booksOff = false,
 ): Promise<string | null> {
-  const account = await applyPurchaseAssetRow({ tx, row, item });
+  const account = await applyPurchaseAssetRow({ tx, row, item, booksOff });
   if (!item || !flag(item.isFixedAsset)) return null;
   const at = `lines.items.${index}`;
   const name = text(item.name) ?? text(row.itemCode) ?? '';
@@ -82,7 +82,8 @@ export async function applyReceiptAssetRow(
       `${at}.qty`,
     );
   if (flag(item.autoCreateAssets)) {
-    if (!text(item.assetNamingSeries))
+    // No category: the item was made with Kế toán off, and its cards take their number from "Đánh số chứng từ".
+    if (!text(item.assetNamingSeries) && text(item.assetCategory))
       throw assetStockError(
         'ACCOUNTING_ASSET_RECEIPT_NAMING_SERIES',
         `Row ${index + 1}: Asset Naming Series is mandatory for the auto creation of assets for item ${name}.`,
@@ -110,6 +111,7 @@ interface Planned {
 export async function planReceiptAssets(
   tx: DatabaseConnection,
   receiptId: string,
+  booksOff = false,
 ): Promise<Planned[]> {
   const head = await tx.query
     .selectFrom('purchaseReceipts')
@@ -119,9 +121,17 @@ export async function planReceiptAssets(
   if (!head) return [];
   const precision = precisionOf((await readCompany(tx)).defaultCurrency);
   const planned: Planned[] = [];
-  for (const [index, { row, item }] of (await receiptAssetRows(tx, receiptId)).entries()) {
+  for (const [index, { row, item }] of (
+    await receiptAssetRows(tx, receiptId)
+  ).entries()) {
     if (!item || !flag(item.autoCreateAssets)) continue;
-    await applyReceiptAssetRow(tx, { ...row }, item, index);
+    await applyReceiptAssetRow(
+      tx,
+      { ...row },
+      item,
+      index,
+      !text(item.assetCategory),
+    );
     const name = text(item.name) ?? text(row.itemCode) ?? '';
     const grouped = flag(item.isGroupedAsset);
     const qty = numberOf(row.qty);
@@ -151,7 +161,17 @@ export async function planReceiptAssets(
         purchaseReceiptItem: String(row.id),
         costCenter: text(row.costCenter) ?? text(head.costCenter),
       };
-      for (const dimension of dimensionFieldnames()) {
+      // Those fields are hidden with the books off: writing one is refused.
+      if (booksOff)
+        for (const hidden of [
+          'calculateDepreciation',
+          'netPurchaseAmount',
+          'purchaseAmount',
+          'assetQuantity',
+          'costCenter',
+        ])
+          delete values[hidden];
+      for (const dimension of booksOff ? [] : dimensionFieldnames()) {
         if (!(dimension in row) && !(dimension in head)) continue;
         const value = text(row[dimension]) ?? text(head[dimension]);
         if (value) values[dimension] = value;
@@ -172,7 +192,8 @@ export async function makeReceiptAssets(
   const caller = deps.callerFor(actorId);
   if (!caller) return [];
   const ids: string[] = [];
-  for (const card of await planReceiptAssets(tx, receiptId)) {
+  const booksOff = (await deps.booksOff?.(tx)) === true;
+  for (const card of await planReceiptAssets(tx, receiptId, booksOff)) {
     const made = await deps.documents().create(caller, ASSET, {
       values: card.values,
     });
@@ -201,14 +222,21 @@ export async function receiptAssetLines(
 ): Promise<PostingLine[]> {
   const out: PostingLine[] = [];
   const foreignCurrency = input.currency !== input.companyCurrency;
-  for (const [index, { row, item }] of (await receiptAssetRows(tx, input.receiptId)).entries()) {
+  for (const [index, { row, item }] of (
+    await receiptAssetRows(tx, input.receiptId)
+  ).entries()) {
+    // Without a category nothing is booked (Kế toán off); with the books on the receipt refused such a row when saved.
+    if (!text(item?.assetCategory)) continue;
     const account = await applyReceiptAssetRow(tx, { ...row }, item, index);
     if (!account) continue;
     const base = roundTo(numberOf(row.baseNetAmount), 9);
     if (!base) continue;
     const costCenter = text(row.costCenter) ?? input.costCenter;
     const foreign = foreignCurrency
-      ? roundTo(numberOf(row.netRate) * numberOf(row.qty), precisionOf(input.currency))
+      ? roundTo(
+          numberOf(row.netRate) * numberOf(row.qty),
+          precisionOf(input.currency),
+        )
       : undefined;
     const detail = String(row.id);
     out.push({
@@ -340,7 +368,7 @@ export async function receiptCardsOfLine(
  * removes the draft cards its items made by themselves (`update_fixed_asset(delete_asset=True)`, :1551). A receipt without asset rows does nothing.
  */
 export async function receiptAssetsAfterStep(
-  deps: Pick<AssetPurchaseDeps, 'documents' | 'callerFor'>,
+  deps: Pick<AssetPurchaseDeps, 'documents' | 'callerFor' | 'booksOff'>,
   tx: DatabaseConnection,
   step: { readonly id: string; readonly cancelling: boolean },
 ): Promise<void> {
@@ -388,7 +416,12 @@ export async function receiptLineAssetAccount(
         .where('id', '=', code)
         .executeTakeFirst<Row>()
     : undefined;
-  return applyPurchaseAssetRow({ tx, row: { ...line }, item });
+  return applyPurchaseAssetRow({
+    tx,
+    row: { ...line },
+    item,
+    booksOff: !text(item?.assetCategory),
+  });
 }
 
 /**
@@ -429,9 +462,18 @@ export async function spreadReceiptCardCost(
       await tx.query
         .updateTable('assets')
         .set({
-          totalAssetCost: roundTo(numberOf(card.totalAssetCost) + share, precision),
-          additionalAssetCost: roundTo(numberOf(card.additionalAssetCost) + share, precision),
-          valueAfterDepreciation: roundTo(numberOf(card.valueAfterDepreciation) + share, precision),
+          totalAssetCost: roundTo(
+            numberOf(card.totalAssetCost) + share,
+            precision,
+          ),
+          additionalAssetCost: roundTo(
+            numberOf(card.additionalAssetCost) + share,
+            precision,
+          ),
+          valueAfterDepreciation: roundTo(
+            numberOf(card.valueAfterDepreciation) + share,
+            precision,
+          ),
         })
         .where('id', '=', String(card.id))
         .execute();
@@ -439,8 +481,14 @@ export async function spreadReceiptCardCost(
       await tx.query
         .updateTable('assets')
         .set({
-          netPurchaseAmount: roundTo(numberOf(card.netPurchaseAmount) + share, precision),
-          purchaseAmount: roundTo(numberOf(card.purchaseAmount) + share, precision),
+          netPurchaseAmount: roundTo(
+            numberOf(card.netPurchaseAmount) + share,
+            precision,
+          ),
+          purchaseAmount: roundTo(
+            numberOf(card.purchaseAmount) + share,
+            precision,
+          ),
         })
         .where('id', '=', String(card.id))
         .execute();

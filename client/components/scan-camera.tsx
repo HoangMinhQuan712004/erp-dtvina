@@ -62,12 +62,22 @@ function onNextFrame(video: HTMLVideoElement, next: () => void): () => void {
 }
 
 /** The aim frame drawn over the picture, with the outside dimmed. */
-function AimFrame(): ReactElement {
+function AimFrame({
+  tone,
+}: {
+  readonly tone?: 'ok' | 'error';
+}): ReactElement {
   return (
     <div
       aria-hidden
       data-slot='scan-aim'
-      className='pointer-events-none absolute rounded-lg border-2 border-white shadow-[0_0_0_100vmax_rgb(0_0_0/0.35)]'
+      className={`pointer-events-none absolute rounded-lg border-2 shadow-[0_0_0_100vmax_rgb(0_0_0/0.35)] ${
+        tone === 'ok'
+          ? 'border-tone-green-foreground'
+          : tone === 'error'
+            ? 'border-destructive'
+            : 'border-white'
+      }`}
       style={{
         left: `${AIM.left * 100}%`,
         top: `${AIM.top * 100}%`,
@@ -151,7 +161,10 @@ export function ScanCamera({
   iconOnly = false,
   label,
   typing = false,
+  aim,
 }: {
+  /** The colour of the aim frame after a code: found or not. */
+  readonly aim?: 'ok' | 'error';
   /** The button's words; left out, "Camera". */
   readonly label?: string;
   /** The dialog also takes a code typed by hand. */
@@ -262,7 +275,7 @@ export function ScanCamera({
               playsInline
               className='block aspect-[4/3] w-full bg-black object-cover'
             />
-            <AimFrame />
+            <AimFrame tone={aim} />
           </div>
         )}
       </div>

@@ -90,7 +90,7 @@ const systemSettingsRoutes: AppClientRouteContribution =
         tone: 'violet',
       }),
       breadcrumb: { title: 'permissionAdmin.title' },
-      componentLoader: () => import('./permissions/index.js'),
+      componentLoader: () => import('./permissions/entry.js'),
       children: [
         {
           name: 'settingsRoleNew',

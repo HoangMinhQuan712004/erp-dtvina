@@ -674,7 +674,12 @@ export async function checkInvoice(
     // B20-3: a fixed-asset row. A purchase row books to the account of the category (capital work in progress or the fixed asset);
     // a sales row names the card it sells and books to the company's disposal account.
     if (spec.kind === 'purchase') {
-      const assetAccount = await applyPurchaseAssetRow({ tx, row, item });
+      const assetAccount = await applyPurchaseAssetRow({
+        tx,
+        row,
+        item,
+        booksOff: ctx.booksOff,
+      });
       if (assetAccount) row[spec.itemAccountField] = assetAccount;
     } else
       await applySalesAssetRow({

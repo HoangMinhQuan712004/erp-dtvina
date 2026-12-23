@@ -1,0 +1,466 @@
+/**
+ * The view of a confirmed paper of a work order in a project of short forms (`xem-xuat-nguyen-lieu`, `xem-nhap-thanh-pham`): the
+ * order and the warehouses at the left; at the right what came out (an entry), the lines against what the order asks, and the
+ * money for those who may see it (the server leaves it out of the record for the others).
+ */
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import { DocLines, type DocLineColumn } from '#components/document-form';
+import type { DocumentTypeDescription } from '#components/document-list';
+import type { RecordPageContextValue } from '#components/record-page/context';
+import { ShortFacts, ShortItem, ShortTable } from '#components/short-form';
+import { ViewDone, ViewFact } from '#components/short-form/view';
+import { useListData } from '#hooks/use-list-data';
+import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
+
+import { formatAmount, textOf } from '../../catalogs/form-model.js';
+import { numberOf } from '../../purchasing/model.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { useNoMoney } from '../price-group.js';
+import { ItemPicture } from '../short/parts.js';
+import { WORK_ORDER_PATH } from '../work-order/model.js';
+import { ENTRY_KEY, kindOfRecord, TRANSFER_KEY, type PaperType } from './model.js';
+
+type Row = Record<string, unknown>;
+
+const linesOf = (record: Row | undefined, key: string): readonly Row[] => {
+  const lines = record?.lines as Record<string, readonly Row[]> | undefined;
+  return lines?.[key] ?? [];
+};
+
+/** The work order of a paper, with its lines: what each material asks. */
+function useOrder(record: Row): Row | undefined {
+  const id = textOf(record.workOrderId);
+  return useListData<{ data: Row }>(
+    `documents/workOrder/records/${encodeURIComponent(id)}`,
+    { active: id !== '' },
+  ).data?.data;
+}
+
+function useFigure(): (value: unknown) => string {
+  const { i18n } = useTranslation();
+  return (value) =>
+    formatAmount(
+      String(Math.round(numberOf(value as string) * 1000) / 1000),
+      i18n.language,
+    );
+}
+
+export function PaperViewLeft({
+  type,
+  page,
+}: {
+  readonly type: PaperType;
+  readonly page: RecordPageContextValue;
+}): ReactElement {
+  const { t } = useTranslation();
+  const text = (key: string): string => t(`manufacturingShort.paperView.${key}`);
+  const record = page.bundle.record as Row;
+  const order = useOrder(record);
+  const items = useCatalogRows('item');
+  const uoms = useCatalogRows('uom');
+  const warehouses = useCatalogRows('warehouse');
+  const figure = useFigure();
+  const refs = page.bundle.refs?.catalogs;
+  const warehouse = (id: unknown): string =>
+    textOf(refs?.warehouse?.[textOf(id)]?.name) || warehouses.name(textOf(id));
+  const orderId = textOf(record.workOrderId);
+  const itemId = textOf(record.itemId) || textOf(order?.itemId);
+  const entry = type === ENTRY_KEY;
+  const transfer = type === TRANSFER_KEY;
+  const day = (value: unknown): string =>
+    textOf(value) ? dayText(textOf(value).slice(0, 10)) : '';
+  return (
+    <>
+      <ItemPicture itemId={itemId} />
+      <div data-mfg-made className='grid gap-0.5'>
+        <b className='text-xl'>
+          {items.name(itemId) || textOf(order?.itemName)}
+        </b>
+        <span className='text-13 text-muted-foreground'>
+          {t('manufacturingShort.paperView.forOrder')}{' '}
+          <Link
+            className='text-primary whitespace-nowrap pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+            to={`${WORK_ORDER_PATH}/${encodeURIComponent(orderId)}`}
+          >
+            {textOf(order?.number)}
+          </Link>
+          {!entry && order
+            ? `, ${figure(order.qty)} ${uoms.name(textOf(order.uomId))}`
+            : null}
+        </span>
+      </div>
+      <ShortFacts>
+        <ViewFact label={text(transfer ? 'from' : 'materialsAt')}>
+          {warehouse(record.fromWarehouseId)}
+        </ViewFact>
+        {transfer || entry ? (
+          <ViewFact label={text(transfer ? 'to' : 'into')}>
+            {warehouse(record.toWarehouseId)}
+          </ViewFact>
+        ) : null}
+        <ViewFact label={text(entry ? 'entryDate' : 'date')}>
+          {day(record.postingDate)}
+        </ViewFact>
+        {entry ? (
+          <>
+            <ViewFact label={text('batch')}>{textOf(record.batchNo)}</ViewFact>
+            <ViewFact label={text('expiry')}>{day(record.expiryDate)}</ViewFact>
+          </>
+        ) : null}
+        <ViewFact label={text('note')} empty={text('noNote')}>
+          {textOf(record.remarks)}
+        </ViewFact>
+      </ShortFacts>
+    </>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  unit,
+  tone,
+}: {
+  readonly label: string;
+  readonly value: ReactNode;
+  readonly unit?: ReactNode;
+  readonly tone?: string;
+}): ReactElement {
+  return (
+    <div className='min-w-0 px-4 py-3'>
+      <p className='text-13 text-muted-foreground'>{label}</p>
+      <p className={`text-2xl font-bold tabular-nums ${tone ?? ''}`}>
+        {value}
+        {unit ? (
+          <span className='ml-1.5 text-sm font-normal text-muted-foreground'>
+            {unit}
+          </span>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
+export function PaperViewMain({
+  type,
+  page,
+  description,
+}: {
+  readonly type: PaperType;
+  readonly page: RecordPageContextValue;
+  readonly description: DocumentTypeDescription;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const text = (key: string, options?: Record<string, unknown>): string =>
+    t(`manufacturingShort.paperView.${key}`, options);
+  const record = page.bundle.record as Row;
+  const order = useOrder(record);
+  const uoms = useCatalogRows('uom');
+  const items = useCatalogRows('item');
+  const figure = useFigure();
+  const noMoney = useNoMoney(description, 'totalAmount');
+  const noStock = useFeatureOff('stock');
+  const entry = type === ENTRY_KEY;
+  const returned = type === TRANSFER_KEY && kindOfRecord(record) === 'return';
+  const rows = linesOf(record, 'items').map((row, index) => ({
+    ...row,
+    id: textOf(row.id) || String(index),
+  }));
+  const costs = linesOf(record, 'costs');
+
+  // What the order asks of each item and what has been issued to it.
+  const asked = new Map<string, { required: number; issued: number }>();
+  for (const line of linesOf(order, 'items')) {
+    const id = textOf(line.itemId) || textOf(line.itemCode);
+    const held = asked.get(id) ?? { required: 0, issued: 0 };
+    asked.set(id, {
+      required: held.required + numberOf(line.requiredQty as string),
+      issued: held.issued + numberOf(line.transferredQty as string),
+    });
+  }
+  const made = numberOf(record.fgCompletedQty as string);
+  const spoiled = numberOf(record.processLossQty as string);
+  const good = Math.max(made - spoiled, 0);
+  const planned = numberOf(order?.qty as string);
+  const unit = uoms.name(textOf(record.uomId) || textOf(order?.uomId));
+  const amounts = rows.reduce(
+    (sum, row) => sum + numberOf((row as Row).amount as string),
+    0,
+  );
+
+  const columns: DocLineColumn[] = [
+    {
+      key: 'item',
+      header: text('material'),
+      role: 'name',
+      width: 'minmax(12rem,1fr)',
+      keepFloor: true,
+    },
+    ...(rows.some((row) => textOf((row as Row).batchNo))
+      ? [
+          {
+            key: 'lot',
+            header: text('lot'),
+            role: 'text' as const,
+            width: 'minmax(6rem,9rem)',
+            card: 'pair' as const,
+          },
+        ]
+      : []),
+    {
+      key: 'qty',
+      header: text(entry ? 'used' : 'qty'),
+      role: 'quantity',
+      width: '6.5rem',
+      card: 'pair',
+    },
+    {
+      key: 'uom',
+      header: text('uom'),
+      role: 'text',
+      width: '4.5rem',
+      card: 'pair',
+    },
+    ...(noStock || returned || (entry && !(planned > 0))
+      ? []
+      : [
+          {
+            key: 'against',
+            header: text(entry ? 'against' : 'issued'),
+            role: 'text' as const,
+            width: '13rem',
+          },
+        ]),
+    ...(noMoney
+      ? []
+      : [
+          {
+            key: 'rate',
+            header: text('rate'),
+            role: 'quantity' as const,
+            width: '7rem',
+            card: 'pair' as const,
+          },
+          {
+            key: 'amount',
+            header: text('amount'),
+            role: 'quantity' as const,
+            width: '8rem',
+            card: 'pair' as const,
+          },
+        ]),
+  ];
+
+  const against = (row: Row): ReactNode => {
+    const held = asked.get(textOf(row.itemId));
+    if (!held) return null;
+    if (entry) {
+      const standard = planned > 0 ? (held.required * made) / planned : 0;
+      const more =
+        numberOf(row.qty as string) *
+          (numberOf(row.conversionFactor as string) || 1) -
+        standard;
+      return (
+        <ViewDone
+          done={text('standard', { qty: figure(standard) })}
+          left={
+            Math.abs(more) < 1e-6
+              ? text('exact')
+              : text(more > 0 ? 'more' : 'less', { qty: figure(Math.abs(more)) })
+          }
+          percent={
+            standard > 0
+              ? Math.min(((standard + more) / standard) * 100, 100)
+              : 100
+          }
+        />
+      );
+    }
+    const left = held.required - held.issued;
+    return (
+      <ViewDone
+        done={text('of', {
+          done: figure(held.issued),
+          total: figure(held.required),
+        })}
+        left={left > 1e-6 ? text('left', { qty: figure(left) }) : text('full')}
+        percent={held.required > 0 ? (held.issued / held.required) * 100 : 100}
+      />
+    );
+  };
+
+  return (
+    <div className='mfg-short mfg-wo grid min-w-0 gap-4'>
+      {entry ? (
+        <div
+          data-slot='paper-view-result'
+          className='grid min-w-0 grid-cols-2 divide-x overflow-hidden rounded-[10px] border bg-card md:grid-cols-4'
+        >
+          <Figure
+            label={text('good')}
+            value={figure(good)}
+            unit={unit}
+            tone='text-(--status-success)'
+          />
+          <Figure
+            label={text('spoiled')}
+            value={figure(spoiled)}
+            unit={unit}
+            tone={spoiled > 0 ? 'text-destructive' : undefined}
+          />
+          <Figure
+            label={text('made')}
+            value={figure(made)}
+            unit={
+              planned > 0 ? text('onTotal', { qty: figure(planned), unit }) : unit
+            }
+          />
+          <Figure
+            label={text('yield')}
+            value={
+              made > 0
+                ? `${formatAmount(String(Math.round((good / made) * 1000) / 10), i18n.language)}%`
+                : ''
+            }
+          />
+        </div>
+      ) : null}
+      <ShortTable>
+        <DocLines<Row & { readonly id: string }>
+          mode='view'
+          tableId={`documents.${type}.view`}
+          rows={rows}
+          columns={columns}
+          renderCell={(row, column) => {
+            switch (column.key) {
+              case 'item':
+                return (
+                  <ShortItem
+                    itemCode={textOf(row.itemId)}
+                    title={items.name(textOf(row.itemId)) || textOf(row.itemName)}
+                  >
+                    <span className='truncate font-medium'>
+                      {items.name(textOf(row.itemId)) || textOf(row.itemName)}
+                    </span>
+                  </ShortItem>
+                );
+              case 'lot':
+                return <span>{textOf(row.batchNo)}</span>;
+              case 'qty':
+                return (
+                  <span className='font-semibold tabular-nums'>
+                    {figure(row.qty)}
+                  </span>
+                );
+              case 'uom':
+                return <span>{uoms.name(textOf(row.uomId))}</span>;
+              case 'against':
+                return against(row);
+              case 'rate':
+                return <span className='tabular-nums'>{figure(row.rate)}</span>;
+              case 'amount':
+                return (
+                  <span className='font-semibold tabular-nums'>
+                    {figure(row.amount)}
+                  </span>
+                );
+              default:
+                return null;
+            }
+          }}
+          cellDeps={[t, i18n.language, order, items.rows, uoms.rows]}
+          rowLabel={(_row, index) => text('row', { number: index + 1 })}
+          rowTitle={(row) => items.name(textOf(row.itemId))}
+        />
+      </ShortTable>
+      {noMoney ? null : (
+        <div
+          data-slot='paper-view-money'
+          className='flex min-w-0 flex-wrap items-stretch rounded-[10px] border bg-muted/40'
+        >
+          {entry ? (
+            <>
+              <Figure label={text('materialCost')} value={figure(amounts)} />
+              {costs.map((cost, index) => (
+                <Figure
+                  key={textOf(cost.id) || index}
+                  label={textOf(cost.description)}
+                  value={figure(cost.amount)}
+                />
+              ))}
+              {good > 0 ? (
+                <Figure
+                  label={text('perUnit', { unit })}
+                  value={figure(numberOf(record.totalAmount as string) / good)}
+                />
+              ) : null}
+            </>
+          ) : null}
+          <div className='ml-auto text-right'>
+            <Figure
+              label={text(entry ? 'valueIn' : returned ? 'valueBack' : 'valueOut')}
+              value={figure(record.totalAmount)}
+              unit='đ'
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The papers and cards around this one: the order first, with a link to each the person may open. */
+export function PaperViewLinks({
+  page,
+  paths,
+}: {
+  readonly page: RecordPageContextValue;
+  readonly paths: Readonly<Record<string, string>>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const related = [
+    ...page.bundle.related.ancestors,
+    ...page.bundle.related.descendants,
+  ];
+  if (!related.length)
+    return (
+      <p className='py-6 text-center text-13 text-muted-foreground'>
+        {t('manufacturingShort.paperView.noLinks')}
+      </p>
+    );
+  return (
+    <dl className='divide-y' data-slot='paper-links'>
+      {related.map((item) => {
+        const path = item.forbidden ? undefined : paths[item.type];
+        return (
+          <div
+            key={`${item.type}:${item.id}`}
+            className='flex min-h-11 flex-wrap items-center gap-x-3 py-2 text-13'
+          >
+            <dt className='min-w-36 text-muted-foreground'>
+              {t(`manufacturingShort.paperView.types.${item.type}`, {
+                defaultValue: item.type,
+              })}
+            </dt>
+            <dd>
+              {path ? (
+                <Link
+                  className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+                  to={`${path}/${encodeURIComponent(String(item.id))}`}
+                >
+                  {item.number}
+                </Link>
+              ) : (
+                item.number
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}

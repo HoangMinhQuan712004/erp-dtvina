@@ -1,13 +1,9 @@
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
-import type {
-  CatalogRefs,
-  DocumentTypeDescription,
-} from '#components/document-list';
+import type { DocumentTypeDescription } from '#components/document-list';
 import {
   DocLines,
   DocumentFrame,
@@ -21,24 +17,16 @@ import {
   PropertyGroup,
   ReadRow,
 } from '#components/record-frame/groups';
-import { announceDataChange } from '#hooks/use-data-changes';
-import { settleSubmission } from '#hooks/use-submissions';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
-import { DocControl } from '../../accounting/payments/doc-control.js';
 import { formatAmount } from '../../catalogs/form-model.js';
-import { fieldId } from '../../catalogs/noun.js';
 import { ENTRY_PATH } from '../../stock/voucher-config.js';
 import { ORDER_PATH } from '../config.js';
 import { Progress } from '../shared.js';
 import { CARD_NAME } from './fields.js';
-import {
-  REQUEST_KEY,
-  requestViewPath,
-  type RequestView,
-  type ViewLine,
-} from './model.js';
+import { type RequestView, type ViewLine } from './model.js';
+import { useSupplierCell } from './use-supplier-cell.js';
 
 const EPSILON = 1e-9;
 
@@ -63,94 +51,14 @@ export function RequestProgress({
   readonly canSupply: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const submission = useSubmission();
   const noStock = useFeatureOff('stock');
-  const [saving, setSaving] = useState(false);
   const figure = (value: number): string =>
     formatAmount(String(Math.round(value * 1e6) / 1e6), i18n.language);
   const buying = view.purpose === 'purchase';
-  const open = view.status === 'approved' || view.status === 'active';
-  const supplierField = description.lines
-    .find((line) => line.key === 'items')
-    ?.fields.find((field) => field.name === 'supplier');
-  const refs = useMemo(
-    (): CatalogRefs => ({
-      supplier: Object.fromEntries(
-        view.lines.flatMap((line) =>
-          line.supplier
-            ? [
-                [
-                  line.supplier.id,
-                  { code: '', name: line.supplier.name, active: true },
-                ],
-              ]
-            : [],
-        ),
-      ),
-    }),
-    [view.lines],
-  );
-
-  const supply = async (lineId: string, supplier: string): Promise<void> => {
-    if (saving) return;
-    setSaving(true);
-    const path = `${requestViewPath(view.id)}/suppliers`;
-    const json = { lines: [{ lineId, supplier: supplier || null }] };
-    try {
-      await submission.run({ path, body: json }, (key, signal) =>
-        api
-          .request({
-            path,
-            method: 'POST',
-            json,
-            headers: { 'Idempotency-Key': key },
-            signal,
-          })
-          .then(() => true),
-      );
-      announceDataChange({ scopes: [`documents/${REQUEST_KEY}`] });
-    } catch (error) {
-      settleSubmission(submission, error);
-      const reason = (error as { reason?: string }).reason ?? '';
-      toaster.show({
-        type: 'error',
-        title: t(`docs.errors.${reason}`, {
-          defaultValue: t('purchasingScreens.request.saveFailed'),
-        }),
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const supplierCell = useSupplierCell(view, description, canSupply);
 
   const nameOf = (row: ViewLine): string => row.item.name || row.itemName || '';
   const unit = (row: ViewLine): string => row.uom?.name ?? '';
-
-  const supplierCell = (row: ViewLine): ReactNode => {
-    if (!(row.remainingQty > EPSILON)) return null;
-    if (!canSupply || !open || !supplierField)
-      return <span className='break-words'>{row.supplier?.name ?? ''}</span>;
-    return (
-      <DocControl
-        docType={REQUEST_KEY}
-        field={supplierField}
-        line='items'
-        id={fieldId('request-supplier', row.id)}
-        label={t('purchasingScreens.request.supplier')}
-        value={row.supplier?.id ?? ''}
-        onChange={(next) => void supply(row.id, next)}
-        head={{}}
-        refs={refs}
-        clearable={false}
-        // Chosen, it reads as text and shows the name whole; empty, it keeps the frame that says "choose".
-        bare={Boolean(row.supplier)}
-        placeholder={t('purchasingScreens.request.chooseSupplier')}
-        className='w-full min-w-0 text-left'
-      />
-    );
-  };
 
   const links = (row: ViewLine): ReactNode =>
     row.documents.map((made) => (
@@ -306,9 +214,7 @@ export function RequestProgress({
       case 'onHand':
         return onHandCell(row);
       case 'qty':
-        return (
-          <span className='tabular-nums'>{figure(row.qty)}</span>
-        );
+        return <span className='tabular-nums'>{figure(row.qty)}</span>;
       // The unit has its own column (owner 2026-12-19, record-layout rule 22b).
       case 'uom':
         return <span>{unit(row)}</span>;
@@ -322,7 +228,9 @@ export function RequestProgress({
         return supplierCell(row);
       case 'from':
         return (
-          <span className='break-words pr-1'>{row.fromWarehouse?.name ?? ''}</span>
+          <span className='break-words pr-1'>
+            {row.fromWarehouse?.name ?? ''}
+          </span>
         );
       default:
         return null;
@@ -443,7 +351,7 @@ export function RequestProgress({
               }
               cardBody={card}
               renderDetails={details}
-              cellDeps={[t, i18n.language, view, canSupply, refs, saving]}
+              cellDeps={[t, i18n.language, view, canSupply]}
               rowLabel={(_row, index) =>
                 t('purchasingScreens.rowLabel', { number: index + 1 })
               }

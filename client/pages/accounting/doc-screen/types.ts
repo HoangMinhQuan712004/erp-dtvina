@@ -48,7 +48,30 @@ export interface ScreenFieldsProps {
 }
 
 /** One form-type screen of B12: where it lives, how it is worded and which fields it draws. */
+/** The view of a record that is no longer a draft, in a project of short forms (de-bai-man-xem.md). */
+export interface ScreenView {
+  /** Only for a company without Kế toán (a card with its books keeps the full screen). */
+  readonly booksOffOnly?: boolean;
+  readonly left: (
+    page: RecordPageContextValue,
+    description: DocumentTypeDescription,
+  ) => ReactNode;
+  /** The first tab, in place of the fields; `hides` names the extra tabs it stands for. */
+  readonly tab: {
+    readonly labelKey: string;
+    readonly main: (
+      page: RecordPageContextValue,
+      description: DocumentTypeDescription,
+    ) => ReactNode;
+    readonly hides?: readonly string[];
+  };
+  /** The head: its name, and the quiet words after it (a key, or the record's number). */
+  readonly title?: (record: Readonly<Record<string, unknown>>) => string;
+  readonly typeLabel: (record: Readonly<Record<string, unknown>>) => string;
+}
+
 export interface ScreenConfig {
+  readonly view?: ScreenView;
   readonly key: string;
   readonly icon: LucideIcon;
   readonly path: string;
@@ -149,6 +172,8 @@ export interface ScreenTabContext {
   readonly description: DocumentTypeDescription | undefined;
   /** Kế toán is off: the tabs that show money, depreciation or entries are left out. */
   readonly booksOff: boolean;
+  /** A project of short forms with assets: the card shows the work on its machine. */
+  readonly machines?: boolean;
   /** The draft of the page now: the saved record, or what the person has changed of it. */
   readonly draftOf: (page: RecordPageContextValue) => CatalogDraft | undefined;
   /** Whether the person may change the draft (a draft document they may update). */

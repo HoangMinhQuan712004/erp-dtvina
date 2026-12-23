@@ -115,6 +115,9 @@ import {
 import type { InvitationRow } from './user-admin/invitations-model.js';
 import { UsersTabs } from './user-admin/users-tabs.js';
 import { StatusBadge } from '#components/status-badge';
+import { useFeatureOff } from '#lib/features';
+import { useUserCells } from './user-admin/cells.js';
+import { NewPeople } from './user-admin/new-people.js';
 
 /**
  * The Filter menu's fields that `GET /api/erp/users` takes as parameters of its own (docs/design/table.md, "Lọc nâng
@@ -734,7 +737,9 @@ export default function UsersPage(): ReactElement {
     });
   };
 
-  const columns = useMemo<ColumnDef<ErpUser>[]>(
+  const short = useFeatureOff('fullEntry');
+  const cells = useUserCells(reload);
+  const baseColumns = useMemo<ColumnDef<ErpUser>[]>(
     () => [
       {
         id: 'name',
@@ -928,11 +933,15 @@ export default function UsersPage(): ReactElement {
     // `open` is stable in behaviour (it only sets state and keeps the resolver in a ref).
     [t, i18n.language, reload, roles.title, unitTone, roleTone, selfId],
   );
+  // Changed cell by cell with `fullEntry` off; the cells are drawn from the current edits, so never memoised.
+  const columns = short ? baseColumns.flatMap(cells.columns) : baseColumns;
 
   // One "Thêm người" (cai-dat-5-man-v2, 03-them-nguoi): one dialog holding both ways of adding someone, switched by two
   // cards inside it. With only one of the two allowed the dialog still opens, straight on that way.
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
+  // With `fullEntry` off people are typed as rows above the list; the dialog stays behind "Mở form đầy đủ".
+  const [typing, setTyping] = useState(false);
   const ways: readonly AddPersonWay[] = [
     ...(canInvite ? (['invite'] as const) : []),
     ...(canCreate ? (['create'] as const) : []),
@@ -941,7 +950,7 @@ export default function UsersPage(): ReactElement {
     ? {
         label: t('userAdmin.addPerson.title'),
         icon: UserPlus,
-        onClick: () => setAdding(true),
+        onClick: () => (short ? setTyping(true) : setAdding(true)),
       }
     : undefined;
   const filterNames = [
@@ -1040,10 +1049,27 @@ export default function UsersPage(): ReactElement {
             {t('settings.roleFilterIncomplete')}
           </p>
         ) : null}
+        {typing ? (
+          <NewPeople
+            canInvite={canInvite}
+            canCreate={canCreate}
+            onClose={() => setTyping(false)}
+            onAdded={() => {
+              reload();
+              if (canInvite) invitations.reload();
+            }}
+            onFullForm={() => {
+              setTyping(false);
+              setAdding(true);
+            }}
+          />
+        ) : null}
         <DataTable<ErpUser>
           // A new id for the redesigned columns (2026-11-21): widths saved for the old name/email columns would squeeze
           // the person column, which now carries two lines.
-          tableId='settings.users.people.v2'
+          tableId={
+            short ? 'settings.users.people.v3' : 'settings.users.people.v2'
+          }
           // Seven columns do not fit a tablet beside the sidebar: cards up to `xl`.
           cardsBelow='xl'
           // A card carries a checkbox only after "Chọn nhiều" (as the list of people in no unit does); the table keeps its column.
@@ -1151,6 +1177,7 @@ export default function UsersPage(): ReactElement {
             </div>
           )}
         />
+        {short ? cells.bar : null}
       </PageContainer>
       <BulkUnitDialog
         people={dialog?.kind === 'unit' ? dialog.people : undefined}

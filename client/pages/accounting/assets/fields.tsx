@@ -21,6 +21,7 @@ import { CapitalizeNotice } from './capitalize-notice.js';
 import { ASSET_BOOKS, ASSET_KEY } from './model.js';
 import { PersonCell, UnitCell } from './people.js';
 import { RecordPicker } from './record-picker.js';
+import { ShortAssetDraft } from './short-form.js';
 
 /** What `GET /api/assets/defaults` answers (the rows are the category's, as a new card takes them). */
 interface Defaults {
@@ -63,6 +64,18 @@ const isFilled = (value: string | undefined): boolean =>
  * is worked out again by the server when the card is saved).
  */
 export function AssetFields(props: ScreenFieldsProps): ReactElement {
+  const short = useFeatureOff('fullEntry');
+  const booksOff = useFeatureOff('accounting');
+  const { onChange } = props;
+  // A draft of the short edition without Kế toán is written on the same fields as "Thêm tài sản".
+  return short && booksOff && onChange ? (
+    <ShortAssetDraft {...props} onChange={onChange} />
+  ) : (
+    <FullAssetFields {...props} />
+  );
+}
+
+function FullAssetFields(props: ScreenFieldsProps): ReactElement {
   const { t } = useTranslation();
   const booksOff = useFeatureOff('accounting');
   const api = useApiClient();

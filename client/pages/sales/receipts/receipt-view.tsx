@@ -146,7 +146,7 @@ export function ReceiptViewMain({
             <small className={late ? 'text-13 font-semibold text-destructive' : 'text-13 text-muted-foreground'}>
               {late
                 ? t('salesCollect.overdueDays', {
-                    count: daysSince(row.due.slice(0, 10), detail.date!.slice(0, 10)),
+                    count: daysSince(row.due.slice(0, 10), detail.date.slice(0, 10)),
                   })
                 : t('shortForms.view.onTime')}
             </small>

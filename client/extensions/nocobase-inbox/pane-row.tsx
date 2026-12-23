@@ -230,7 +230,7 @@ function PaneRow({
       <span
         title={row.title}
         className={cn(
-          'truncate text-14 leading-5',
+          'truncate text-15 leading-5',
           row.unread ? 'font-semibold' : 'font-normal',
           handled && 'text-muted-foreground',
         )}
@@ -240,7 +240,7 @@ function PaneRow({
           <span className='sr-only'> {t('inboxPage.row.unread')}</span>
         ) : null}
       </span>
-      <span className='flex min-w-0 items-center gap-1.5 text-12 leading-[1.125rem] text-muted-foreground'>
+      <span className='flex min-w-0 items-center gap-1.5 text-[0.8125rem] leading-[1.125rem] text-muted-foreground'>
         {row.sentence ? (
           <span className='min-w-0 shrink truncate' title={row.sentence}>
             {row.sentence}
@@ -312,7 +312,8 @@ function PaneRow({
       data-unread={row.unread ? 'true' : undefined}
       data-checked={checked ? 'true' : undefined}
       className={cn(
-        'group relative mx-1.5 flex min-h-14 items-start gap-2.5 rounded-lg py-2 pr-3 pl-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_56px]',
+        // Mockup dv-q8: a taller row, a 36 px tile, the time under at the right.
+        'group relative mx-1.5 flex min-h-16 items-center gap-3 rounded-[10px] py-3 pr-3 pl-3 [content-visibility:auto] [contain-intrinsic-size:auto_64px]',
         selected || checked ? 'bg-accent' : 'hover:bg-hover',
       )}
     >
@@ -320,11 +321,11 @@ function PaneRow({
         aria-hidden='true'
         data-slot='unread-dot'
         className={cn(
-          'mt-[0.8125rem] size-[0.4375rem] shrink-0 rounded-full',
+          'absolute top-1/2 left-0.5 size-[0.4375rem] -translate-y-1/2 rounded-full',
           row.unread ? 'bg-primary' : 'bg-transparent',
         )}
       />
-      <span className='relative size-8 shrink-0'>
+      <span className='relative size-9 shrink-0 [&_[data-slot=row-tile]>*]:size-9'>
         <span
           data-slot='row-tile'
           className='absolute inset-0 group-hover:opacity-0 group-data-[checked=true]:opacity-0 group-data-[picking=true]/list:opacity-0'
@@ -344,7 +345,7 @@ function PaneRow({
         </span>
       </span>
       {main}
-      <span className='flex shrink-0 flex-col items-end gap-1'>
+      <span className='flex shrink-0 flex-col items-end justify-end gap-1 self-stretch'>
         <span className='grid justify-items-end'>
           <time
             className={cn(

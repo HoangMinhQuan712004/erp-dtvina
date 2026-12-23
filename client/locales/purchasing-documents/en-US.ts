@@ -457,6 +457,7 @@ export const purchasingDocs = {
       reorderQty: 'Reorder quantity',
       maxLevel: 'Maximum',
       projectedQty: 'Projected when made',
+      workOrder: 'Work order',
       orderedQty: 'Ordered',
       receivedQty: 'Received',
       expenseAccount: 'Expense account',

@@ -29,6 +29,11 @@ import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 import { TouchSwitch } from '#components/touch-switch';
 import { useFeatureOff } from '#lib/features';
+import { RoutingShortForm } from '../manufacturing/short/routing-form.js';
+import {
+  isShopCatalog,
+  shopShortConfig,
+} from '../manufacturing/short/shop-config.js';
 import { useDraftPhoto, useSendAfterCreate } from '#components/item-photo';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -59,7 +64,8 @@ import {
   type CatalogDraft,
 } from './form-model.js';
 import { GroupDialog } from './group-dialog/index.js';
-import { isGroupCatalog } from './group-dialog/model.js';
+import { isBoxCatalog } from './group-dialog/model.js';
+import { isSmallCatalog, SmallDialog } from './small-dialog.js';
 import { useCatalogLinks } from './links.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { readSettingDefaults, SETTING_DEFAULTS } from './setting-defaults.js';
@@ -120,6 +126,9 @@ function CreateForm({
   // The short item form (chủ dự án 2026-12-22): a dialog of two columns with its own head and foot.
   const shortEntry = useFeatureOff('fullEntry');
   const shortItem = shortEntry && config.key === 'item';
+  // A workstation or an operation of a short project is a small box of its own (sx-moi-tram-cong-doan).
+  const shopShort = shortEntry && isShopCatalog(config.key);
+  const shortRouting = shortEntry && config.key === 'routing';
   const shortSupplier = shortEntry && config.key === 'supplier';
   const shortCustomer = shortEntry && config.key === 'customer';
   const PartyForm = shortCustomer
@@ -444,10 +453,22 @@ function CreateForm({
           kindInHead
           photo={photo.box()}
         />
+      ) : description && draft && shortRouting ? (
+        <RoutingShortForm
+          place={place}
+          config={config}
+          description={description}
+          draft={draft}
+          onChange={edit}
+          problems={problems}
+          mode='create'
+          idPrefix={`catalog-new-${place.key}`}
+          autoFocus={touch ? undefined : 'name'}
+        />
       ) : description && draft ? (
         <CatalogFields
           place={place}
-          config={config}
+          config={shopShort ? shopShortConfig(config) : config}
           description={description}
           draft={draft}
           onChange={edit}
@@ -467,8 +488,36 @@ function CreateForm({
   );
   const guard = () => (dirtyRef.current && dirty) || Boolean(photo.file);
 
+  if (shortEntry && isSmallCatalog(config.key)) {
+    const box = description ? (
+      <SmallDialog
+        config={config}
+        tone={tone}
+        description={description}
+        onClose={() =>
+          void navigate({ pathname: listPath, search }, { replace: true })
+        }
+      />
+    ) : (
+      <span hidden />
+    );
+    // A route that opens as a drawer (the lot, for the full edition) has its panel there already: it is kept out of sight
+    // and the box opens over it.
+    return config.createAs === 'drawer' ? (
+      <RouteDrawer
+        title={t(`catalogs.${config.key}.new`)}
+        bare
+        className='pointer-events-none opacity-0'
+      >
+        {box}
+      </RouteDrawer>
+    ) : (
+      box
+    );
+  }
+
   // A group of a short project has a box of its own (`group-dialog/`).
-  if (shortEntry && isGroupCatalog(config.key))
+  if (shortEntry && isBoxCatalog(config.key))
     return description ? (
       <GroupDialog
         config={config}
@@ -567,7 +616,7 @@ function CreateForm({
       bare
       expandable
       resizeKey={`documents.${config.key}`}
-      className={DRAWER_WIDTH.record}
+      className={shortRouting ? DRAWER_WIDTH.invoice : DRAWER_WIDTH.record}
     >
       <div
         className='flex min-h-full flex-col'

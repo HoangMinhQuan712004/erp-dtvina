@@ -16,6 +16,7 @@ import { dayText } from '#lib/day-text';
 
 import { formatAmount } from '../../pages/catalogs/form-model.js';
 import './board.css';
+import { BoardStart, type StartItem } from './start.js';
 
 interface Row {
   readonly step: string;
@@ -48,6 +49,7 @@ interface Step {
   readonly late: number;
   readonly filter: readonly object[];
   readonly list?: string;
+  readonly extra?: number;
 }
 
 interface Board {
@@ -57,7 +59,9 @@ interface Board {
   readonly steps: readonly Step[];
   readonly open: string;
   readonly rows: readonly Row[];
-  readonly start: readonly unknown[] | null;
+  /** Set while the company has no document yet; `done` says which first steps are already behind it. */
+  readonly start:
+    readonly { readonly key: string; readonly done: boolean }[] | null;
 }
 
 export type Column =
@@ -73,6 +77,7 @@ export type Column =
   | 'paid'
   | 'outstanding'
   | 'reason'
+  | 'suggest'
   | 'record';
 
 export interface StepView {
@@ -94,11 +99,12 @@ const NUMERIC: ReadonlySet<Column> = new Set([
   'total',
   'paid',
   'outstanding',
+  'suggest',
 ]);
 
 const WIDTHS: Partial<Record<Column, string>> = {
   date: 'w-27',
-  party: 'w-64',
+  party: 'w-64 @max-[1150px]/board:w-40',
   qty: 'w-28',
   uom: 'w-15',
   usedFor: 'w-48',
@@ -108,6 +114,7 @@ const WIDTHS: Partial<Record<Column, string>> = {
   paid: 'w-36',
   outstanding: 'w-36',
   reason: 'w-44',
+  suggest: 'w-36',
 };
 
 const DAY = 86_400_000;
@@ -190,16 +197,39 @@ export function ModuleBoard({
   createPath,
   scopes,
   fallback,
+  start,
+  drops = [3, 5, 7],
+  dotted = true,
+  noteText,
+  map,
+  createLabel,
 }: {
-  readonly module: 'purchasing' | 'sales';
+  readonly module: 'purchasing' | 'sales' | 'manufacturing' | 'stock';
+  /** A drawing of its own in place of the flow of cards. */
+  readonly map?: (
+    board: {
+      readonly steps: readonly Step[];
+      readonly open: string;
+    },
+    pick: (step: string) => void,
+  ) => ReactNode;
+  /** The words of the "new" button, where they are not the step's name. */
+  readonly createLabel?: string;
   readonly steps: Readonly<Record<string, StepView>>;
   readonly art: Readonly<Record<string, ReactElement>>;
   /** The step whose name the "new" button says, and the form it opens. */
   readonly createStep: string;
   readonly createPath: string;
   readonly scopes: readonly string[];
-  /** Shown to a company with nothing yet, or when the board cannot be read. */
+  /** Shown when the board cannot be read. */
   readonly fallback: ReactElement;
+  /** The first steps, shown in place of the rows while there is no document. */
+  readonly start: (done: ReadonlySet<string>) => readonly StartItem[];
+  /** The columns a branch hangs under, and whether the dotted line to the last branch is drawn. */
+  readonly drops?: readonly number[];
+  readonly dotted?: boolean;
+  /** The words of a row's note where the server sends a code. */
+  readonly noteText?: (note: string) => ReactNode;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -225,9 +255,16 @@ export function ModuleBoard({
     const box = strip.getBoundingClientRect();
     strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
   }, [shown]);
-  // Nothing bought yet, or a board this person may not read: the page with the first steps.
-  if ((board?.start && board.total === 0) || (!board && read.error))
-    return fallback;
+  // A board this person may not read: the page they had.
+  if (!board && read.error) return fallback;
+  const fresh = Boolean(board?.start && board.total === 0);
+  const firstSteps = fresh
+    ? start(
+        new Set(
+          board!.start!.filter((step) => step.done).map((step) => step.key),
+        ),
+      )
+    : [];
 
   const number = (value: number): string =>
     formatAmount(String(Math.round(value * 1000) / 1000), i18n.language);
@@ -259,7 +296,9 @@ export function ModuleBoard({
     column === 'date'
       ? t(`homeBoard.columns.${view?.dateTitle ?? 'due'}`)
       : column === 'party'
-        ? t(`homeBoard.columns.${module === 'sales' ? 'customer' : 'supplier'}`)
+        ? t(
+            `homeBoard.columns.${view?.titles?.party ?? (module === 'purchasing' ? 'supplier' : 'customer')}`,
+          )
         : t(`homeBoard.columns.${view?.titles?.[column] ?? column}`);
 
   const cell = (row: Row, column: Column): ReactNode => {
@@ -328,8 +367,18 @@ export function ModuleBoard({
         return <span className='tabular-nums'>{money(row.paid)}</span>;
       case 'outstanding':
         return <b className='tabular-nums'>{money(row.amount)}</b>;
+      case 'suggest':
+        return row.total === undefined ? null : (
+          <b className='tabular-nums'>
+            {number(row.total)} {row.uom}
+          </b>
+        );
       case 'reason':
-        return <span className='line-clamp-2'>{row.note}</span>;
+        return (
+          <span className='line-clamp-2'>
+            {row.note && noteText ? noteText(row.note) : row.note}
+          </span>
+        );
     }
   };
 
@@ -386,13 +435,19 @@ export function ModuleBoard({
           >
             <Plus data-icon='inline-start' />
             <span className='@max-[700px]/board:sr-only'>
-              {words(createStep, 'name')}
+              {createLabel ?? words(createStep, 'name')}
             </span>
           </Button>
         </div>
 
         <div ref={flow} className='mb-flow'>
-          {board
+          {map ? (
+            board ? (
+              map(board, pick)
+            ) : (
+              <Skeleton className='mb-card' />
+            )
+          ) : board
             ? board.steps.flatMap((step) => {
                 const at = STEPS[step.key];
                 const card = (
@@ -435,7 +490,7 @@ export function ModuleBoard({
                   />
                 ),
               )}
-          {[2, 4, 6, 8].map((column) => (
+          {(map ? [] : [2, 4, 6, 8]).map((column) => (
             <span
               key={column}
               aria-hidden
@@ -443,7 +498,7 @@ export function ModuleBoard({
               style={{ gridColumn: column }}
             />
           ))}
-          {[3, 5, 7].map((column) => (
+          {(map ? [] : drops).map((column) => (
             <span
               key={column}
               aria-hidden
@@ -451,15 +506,19 @@ export function ModuleBoard({
               style={{ gridColumn: column }}
             />
           ))}
-          <span
-            aria-hidden
-            className='mb-join'
-            data-dotted
-            style={{ gridColumn: 8 }}
-          />
+          {dotted && !map ? (
+            <span
+              aria-hidden
+              className='mb-join'
+              data-dotted
+              style={{ gridColumn: 8 }}
+            />
+          ) : null}
         </div>
 
-        {board ? (
+        {firstSteps.length ? (
+          <BoardStart steps={firstSteps} />
+        ) : board ? (
           <section className='overflow-hidden rounded-2xl border bg-card shadow-sm'>
             <header className='flex min-h-13.5 items-center gap-3 border-b py-2 pr-4.5 pl-3.5'>
               {view ? (
@@ -547,7 +606,7 @@ export function ModuleBoard({
                       <div className='space-y-2 rounded-[14px] border p-3'>
                         <Link to={row.to} className='block space-y-2'>
                           <span className='flex items-center justify-between gap-2'>
-                            {cell(row, 'date')}
+                            {row.date ? cell(row, 'date') : <span />}
                             {/* A step about money says the money, even when the row has goods. */}
                             {row.qty !== null &&
                             STEPS[row.step]?.columns.includes('qty') ? (

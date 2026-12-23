@@ -1,0 +1,488 @@
+/**
+ * The overview of Sản xuất on the short screens (de-bai-tong-quan.md, "Sản xuất"). Most steps cannot be said as one filter
+ * of one list, so each is worked out here from the records the person may see (the type's own list, by their view scope)
+ * and handed to the shared board as an extra step. A step whose list they may not read is left out. No money at all.
+ */
+import type { DatabaseConnection } from '@nocobase/db';
+
+import type { DocumentRegistry } from '../documents/registry.js';
+import type {
+  DocumentCaller,
+  DocumentService,
+} from '../documents/service.js';
+import { DocumentError } from '../documents/values.js';
+import type { ExtraStep, StepRow } from '../home-board/board.js';
+import { readManufacturingSettings } from './settings.js';
+import { overviewOf } from './work-order-papers.js';
+import { workItemsOf } from './work-order-sales.js';
+
+export interface ManufacturingBoardDeps {
+  readonly documents: DocumentService;
+  readonly registry: DocumentRegistry;
+  readonly connection: DatabaseConnection;
+}
+
+type Row = Record<string, unknown>;
+
+const ROWS = 5;
+/** ponytail: the board reads at most this many records of a list; a workshop with more open orders needs filterable progress fields. */
+const READ = 100;
+
+const text = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+const num = (value: unknown): number => Number(value ?? 0) || 0;
+const round = (value: number): number => Math.round(value * 1e6) / 1e6;
+const day = (value: unknown): string | null =>
+  value instanceof Date
+    ? value.toISOString().slice(0, 10)
+    : text(value).slice(0, 10) || null;
+
+const denied = (error: unknown): boolean =>
+  error instanceof DocumentError &&
+  (error.reason === 'ACTION_DENIED' || error.reason === 'FIELD_NOT_ALLOWED');
+
+async function names(
+  connection: DatabaseConnection,
+  table: 'items' | 'uoms' | 'customers' | 'workstations' | 'operations',
+  ids: readonly unknown[],
+): Promise<Map<string, Row>> {
+  const wanted = [...new Set(ids.map(text).filter(Boolean))];
+  if (!wanted.length) return new Map();
+  const rows = await connection.query
+    .selectFrom(table)
+    .select(table === 'items' ? ['id', 'name', 'imageFileId'] : ['id', 'name'])
+    .where('id', 'in', wanted)
+    .execute<Row>();
+  return new Map(rows.map((row) => [String(row.id), row]));
+}
+
+/** What a row says before the names are looked up. */
+interface Draft {
+  readonly id: string;
+  readonly number: string;
+  readonly date: string | null;
+  /** Whether the date is a day to be done by. */
+  readonly due?: boolean;
+  readonly itemId?: string;
+  readonly more?: number;
+  readonly qty?: number | null;
+  readonly uomId?: string;
+  readonly party?: string | null;
+  readonly note?: string;
+  readonly place?: string;
+  readonly received?: { readonly done: number; readonly of: number };
+  readonly to: string;
+  readonly action: { readonly key: string; readonly to: string } | null;
+}
+
+async function rowsOf(
+  connection: DatabaseConnection,
+  step: string,
+  drafts: readonly Draft[],
+  today: string,
+): Promise<StepRow[]> {
+  const shown = [...drafts]
+    .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
+    .slice(0, ROWS);
+  const items = await names(connection, 'items', shown.map((row) => row.itemId));
+  const uoms = await names(connection, 'uoms', shown.map((row) => row.uomId));
+  return shown.map((row) => {
+    const item = row.itemId ? items.get(row.itemId) : undefined;
+    return {
+      step,
+      id: row.id,
+      number: row.number,
+      date: row.date,
+      late:
+        row.due && row.date && row.date < today
+          ? Math.round((Date.parse(today) - Date.parse(row.date)) / 86_400_000)
+          : 0,
+      party: row.party ?? null,
+      item: item
+        ? {
+            id: String(item.id),
+            name: String(item.name),
+            imageFileId: text(item.imageFileId) || null,
+            more: row.more ?? 0,
+          }
+        : null,
+      qty: row.qty ?? null,
+      uom: row.uomId ? text(uoms.get(row.uomId)?.name) || null : null,
+      ...(row.note ? { note: row.note } : {}),
+      ...(row.place ? { warehouse: row.place } : {}),
+      ...(row.received ? { received: row.received } : {}),
+      to: row.to,
+      action: row.action,
+    };
+  });
+}
+
+export async function manufacturingExtras(
+  deps: ManufacturingBoardDeps,
+  caller: DocumentCaller,
+  today: string,
+  closed: { readonly has: (
+    key: 'sales' | 'salesOrdering' | 'purchasing' | 'fullEntry',
+  ) => boolean },
+  /** Kho counts an order waiting for material as late; Sản xuất counts it once, under its orders. */
+  lateIssue = false,
+): Promise<ExtraStep[]> {
+  const { documents, connection, registry } = deps;
+  const settings = await readManufacturingSettings(connection);
+
+  /** The records of one list the person may see, each as they read it; `null`: the list is not theirs. */
+  const listed = async (
+    type: string,
+    filter: readonly object[],
+    read = true,
+  ): Promise<{ total: number; records: Row[] } | null> => {
+    try {
+      const page = await documents.list(caller, type, {
+        filter: [...filter] as never,
+        limit: READ,
+        count: true,
+      });
+      const records: Row[] = [];
+      // One after the other: SQLite takes one statement at a time.
+      for (const item of page.items)
+        records.push(
+          read
+            ? ((await documents.get(caller, type, String(item.id))) as Row)
+            : (item as Row),
+        );
+      return { total: page.total ?? records.length, records };
+    } catch (error) {
+      if (denied(error)) return null;
+      throw error;
+    }
+  };
+  const may = async (type: string): Promise<boolean> => {
+    const target = registry.get(type);
+    return (
+      !!target &&
+      (await documents.roleScope(caller, target, 'create')) !== false
+    );
+  };
+  const status = (values: readonly string[]) => [
+    { field: 'status', op: 'in', value: values },
+  ];
+  const listTo = (path: string, filter: readonly object[]): string =>
+    `${path}?${new URLSearchParams({ filter: JSON.stringify(filter) }).toString()}`;
+  const extras: ExtraStep[] = [];
+  const add = async (
+    key: string,
+    drafts: readonly Draft[],
+    list: string,
+    {
+      counted = true,
+      count = drafts.length,
+    }: { counted?: boolean; count?: number } = {},
+  ): Promise<void> => {
+    const late = drafts.filter(
+      (row) => row.due && row.date && row.date < today,
+    ).length;
+    extras.push({
+      key,
+      counted,
+      count,
+      late,
+      list,
+      rows: await rowsOf(connection, key, drafts, today),
+    });
+  };
+  const open = status(['approved', 'active', 'paused']);
+
+  // 1. Sales orders with something to make and no work order for it yet.
+  const canMake = await may('workOrder');
+  if (!closed.has('sales') && !closed.has('salesOrdering') && canMake) {
+    const orders = await listed('salesOrder', status(['approved', 'active']), false);
+    if (orders) {
+      const drafts: Draft[] = [];
+      const customers = await names(
+        connection,
+        'customers',
+        orders.records.map((row) => row.customer),
+      );
+      for (const order of orders.records) {
+        const id = String(order.id);
+        const lines = await workItemsOf(connection, id, false);
+        const line = lines[0];
+        if (!line) continue;
+        const date = day(order.deliveryDate);
+        drafts.push({
+          id,
+          number: text(order.number),
+          date,
+          due: true,
+          party: text(customers.get(text(order.customer))?.name) || null,
+          itemId: line.itemId,
+          more: lines.length - 1,
+          qty: line.pendingQty,
+          uomId: line.uomId ?? undefined,
+          note: line.bomNumber ?? undefined,
+          to: `/sales/orders/${id}`,
+          action: {
+            key: 'makeOrder',
+            to: `/manufacturing/work-orders/new?${new URLSearchParams({
+              bomId: line.bomId,
+              itemId: line.itemId,
+              qty: String(line.pendingQty),
+              salesOrderId: id,
+              salesOrderLineId: line.lineId,
+              ...(date ? { expectedEndDate: date } : {}),
+            }).toString()}`,
+          },
+        });
+      }
+      await add('sales', drafts, '/sales/orders');
+    }
+  }
+
+  // 2, 3 and the two side steps under them all come from the open work orders.
+  const running = await listed('workOrder', open);
+  const [canIssue, canReceive, canBuy] = [
+    await may('manufactureTransfer'),
+    await may('manufactureEntry'),
+    !closed.has('purchasing') && (await may('materialRequest')),
+  ];
+  if (running) {
+    const orders: Draft[] = [];
+    const waiting: Draft[] = [];
+    const short = new Map<
+      string,
+      { qty: number; date: string | null; orders: string[]; uomId?: string }
+    >();
+    for (const order of running.records) {
+      const id = String(order.id);
+      const view = (await overviewOf(connection, id)) as {
+        materials: readonly {
+          itemId: string;
+          uomId: string | null;
+          pending: number;
+          short: number;
+        }[];
+      };
+      const date = day(order.expectedEndDate);
+      const pending = view.materials.filter((row) => row.pending > 0);
+      const missing = view.materials.filter((row) => row.short > 0);
+      for (const row of missing) {
+        const held = short.get(row.itemId) ?? {
+          qty: 0,
+          date: null,
+          orders: [],
+          uomId: row.uomId ?? undefined,
+        };
+        held.qty = round(held.qty + row.short);
+        held.orders.push(text(order.number));
+        if (date && (!held.date || date < held.date)) held.date = date;
+        short.set(row.itemId, held);
+      }
+      const made = num(order.producedQty);
+      const qty = num(order.qty);
+      const state = !pending.length
+        ? 'issued'
+        : missing.length
+          ? `short:${missing.length}`
+          : 'enough';
+      // What has been issued is used up: the order waits for material again.
+      const waits = pending.length > 0 && made <= 0;
+      const action = waits
+        ? canIssue && !missing.length
+          ? {
+              key: 'issue',
+              to: `/manufacturing/transfers/new?source=workOrder:${id}`,
+            }
+          : { key: 'open', to: `/manufacturing/work-orders/${id}` }
+        : canReceive
+          ? {
+              key: 'receiveMade',
+              to: `/manufacturing/entries/new?source=workOrder:${id}`,
+            }
+          : { key: 'open', to: `/manufacturing/work-orders/${id}` };
+      const row: Draft = {
+        id,
+        number: text(order.number),
+        date,
+        due: true,
+        itemId: text(order.itemId),
+        qty,
+        uomId: text(order.uomId),
+        note: state,
+        received: { done: made, of: qty },
+        to: `/manufacturing/work-orders/${id}`,
+        action,
+      };
+      orders.push(row);
+      if (pending.length) waiting.push(row);
+    }
+    await add('orders', orders, listTo('/manufacturing/work-orders', open), {
+      count: running.total,
+    });
+    // Late orders are counted once, under `orders`.
+    await add(
+      'issue',
+      waiting.map((row) => ({
+        ...row,
+        due: lateIssue,
+        action:
+          canIssue && !row.note?.startsWith('short')
+            ? {
+                key: 'issue',
+                to: `/manufacturing/transfers/new?source=workOrder:${row.id}`,
+              }
+            : { key: 'open', to: row.to },
+      })),
+      listTo('/manufacturing/work-orders', open),
+    );
+    await add(
+      'short',
+      [...short].map(([itemId, held]) => ({
+        id: itemId,
+        number: held.orders.slice(0, 3).join(', '),
+        date: held.date,
+        itemId,
+        qty: held.qty,
+        uomId: held.uomId,
+        to: '/purchasing/material-requests',
+        action: canBuy
+          ? {
+              key: 'request',
+              to: `/purchasing/material-requests/new?item=${itemId}&qty=${held.qty}`,
+            }
+          : null,
+      })),
+      '/purchasing/material-requests',
+      { counted: false },
+    );
+  }
+
+  // 4. Operations waiting for a worker.
+  // With the short forms the operations are always worked on job cards (work-order.ts, `shortEntry`).
+  if (settings.enableOperationsAndJobCards || closed.has('fullEntry')) {
+    const cards = await listed('jobCard', [
+      ...status(['draft']),
+      { field: 'workStatus', op: 'in', value: ['open', 'onHold'] },
+    ]);
+    if (cards) {
+      const operations = await names(
+        connection,
+        'operations',
+        cards.records.map((row) => row.operationId),
+      );
+      const stations = await names(
+        connection,
+        'workstations',
+        cards.records.map((row) => row.workstationId),
+      );
+      const orderOf = new Map(
+        (running?.records ?? []).map((order) => [String(order.id), order]),
+      );
+      await add(
+        'jobCards',
+        cards.records.map((card) => {
+          const id = String(card.id);
+          const order = orderOf.get(text(card.workOrderId));
+          return {
+            id,
+            number: text(card.number),
+            date: day(order?.expectedEndDate),
+            itemId: text(order?.itemId),
+            party: text(operations.get(text(card.operationId))?.name) || null,
+            place: text(stations.get(text(card.workstationId))?.name),
+            to: `/manufacturing/job-cards/${id}`,
+            action: { key: 'start', to: `/manufacturing/job-cards/${id}` },
+          };
+        }),
+        '/manufacturing/job-cards?tab=open',
+        { count: cards.total },
+      );
+    }
+  }
+
+  // 5. Finished goods typed and not confirmed.
+  const entries = await listed('manufactureEntry', status(['draft', 'returned']));
+  if (entries)
+    await add(
+      'receive',
+      entries.records.map((entry) => {
+        const id = String(entry.id);
+        const line = (
+          (entry.lines as { items?: Row[] } | undefined)?.items ?? []
+        ).find((row) => row.isFinishedItem === true);
+        return {
+          id,
+          number: text(entry.number),
+          date: day(entry.postingDate),
+          itemId: text(line?.itemCode),
+          qty: num(entry.fgCompletedQty),
+          uomId: text(line?.uom),
+          to: `/manufacturing/entries/${id}`,
+          action: { key: 'confirm', to: `/manufacturing/entries/${id}` },
+        };
+      }),
+      listTo('/manufacturing/entries', status(['draft', 'returned'])),
+      { count: entries.total },
+    );
+
+  // Side: BOMs not confirmed yet.
+  const boms = await listed('bom', status(['draft', 'returned']));
+  if (boms)
+    await add(
+      'boms',
+      boms.records.map((bom) => {
+        const id = String(bom.id);
+        return {
+          id,
+          number: text(bom.number),
+          date: day(bom.createdAt),
+          itemId: text(bom.itemId),
+          qty: (bom.lines as { items?: Row[] } | undefined)?.items?.length ?? 0,
+          to: `/manufacturing/boms/${id}`,
+          action: { key: 'open', to: `/manufacturing/boms/${id}` },
+        };
+      }),
+      listTo('/manufacturing/boms', status(['draft', 'returned'])),
+      { count: boms.total },
+    );
+
+  // Side: finished orders that still hold material in the workshop.
+  const done = await listed('workOrder', status(['completed', 'closed']));
+  if (done) {
+    const drafts: Draft[] = [];
+    for (const order of done.records) {
+      const id = String(order.id);
+      const left = (
+        (order.lines as { items?: Row[] } | undefined)?.items ?? []
+      ).flatMap((row) => {
+        const qty = round(
+          num(row.transferredQty) - num(row.consumedQty) - num(row.returnedQty),
+        );
+        return qty > 0 ? [{ row, qty }] : [];
+      });
+      if (!left.length) continue;
+      drafts.push({
+        id,
+        number: text(order.number),
+        date: day(order.actualEndDate) ?? day(order.expectedEndDate),
+        itemId: text(left[0].row.itemId),
+        more: left.length - 1,
+        qty: left[0].qty,
+        uomId: text(left[0].row.stockUomId) || text(left[0].row.uomId),
+        to: `/manufacturing/work-orders/${id}`,
+        action: canIssue
+          ? {
+              key: 'returnLeft',
+              to: `/manufacturing/transfers/new?source=workOrder:${id}&kind=return`,
+            }
+          : { key: 'open', to: `/manufacturing/work-orders/${id}` },
+      });
+    }
+    await add(
+      'leftover',
+      drafts,
+      listTo('/manufacturing/work-orders', status(['completed', 'closed'])),
+    );
+  }
+
+  return extras;
+}

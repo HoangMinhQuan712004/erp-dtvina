@@ -4,10 +4,21 @@ import type { ReactElement } from 'react';
 import { BUY_ART } from '#components/module-board/art-buy';
 import { ModuleBoard, type StepView } from '#components/module-board/board';
 
-import { ORDER_PATH, PAYMENT_PATH, RECEIPT_PATH } from './config.js';
+import {
+  OPENING_DEBTS_PATH,
+  ORDER_KEY,
+  ORDER_PATH,
+  PAYMENT_PATH,
+  RECEIPT_PATH,
+} from './config.js';
 import { PurchasingHome } from './home.js';
 import { INVOICE_PATH } from './invoice/goods-model.js';
 import { REQUEST_PATH } from './request/model.js';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { StartItem } from '#components/module-board/start';
+import { useDocumentCan } from '../../routing/document-view-access.js';
+import { useCatalogLinks } from '../catalogs/links.js';
 
 const SCOPES = [
   'documents/materialRequest',
@@ -80,7 +91,58 @@ const STEPS: Readonly<Record<string, StepView>> = {
   },
 };
 
+/** The first steps of a company that has bought nothing: each only to who may take it. */
+function useStartSteps(): (done: ReadonlySet<string>) => readonly StartItem[] {
+  const { t } = useTranslation();
+  const links = useCatalogLinks('purchasing');
+  const canOpening = useCan({
+    resource: { type: 'settings', id: 'purchasing.settings' },
+    action: 'update',
+  }).can;
+  const canOrder = useDocumentCan(ORDER_KEY, 'create').can;
+  return (done) => {
+    const step = (key: string, to: string | undefined): StartItem[] =>
+      to
+        ? [
+            {
+              key,
+              to,
+              done: done.has(key),
+              title: t(`purchasingPay.home.steps.${key}.title`),
+              hint: t(`purchasingPay.home.steps.${key}.text`),
+            },
+          ]
+        : [];
+    return [
+      ...step(
+        'suppliers',
+        links.opens('purchasingSuppliers')
+          ? links.listPath('supplier')
+          : undefined,
+      ),
+      ...step('items', links.listPath('item')),
+      ...step(
+        'openingDebts',
+        canOpening && links.opens('purchasingPayables')
+          ? OPENING_DEBTS_PATH
+          : undefined,
+      ),
+      ...(canOrder
+        ? [
+            {
+              key: 'order',
+              to: `${ORDER_PATH}/new`,
+              title: t('homeBoard.start.firstOrder.title'),
+              hint: t('homeBoard.start.firstOrder.text'),
+            },
+          ]
+        : []),
+    ];
+  };
+}
+
 export function PurchasingBoard(): ReactElement {
+  const start = useStartSteps();
   return (
     <ModuleBoard
       module='purchasing'
@@ -90,6 +152,7 @@ export function PurchasingBoard(): ReactElement {
       createPath={`${ORDER_PATH}/new`}
       scopes={SCOPES}
       fallback={<PurchasingHome />}
+      start={start}
     />
   );
 }

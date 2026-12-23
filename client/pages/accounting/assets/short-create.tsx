@@ -8,27 +8,19 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronDown,
   Factory,
-  ImageIcon,
-  Trash2Icon,
-  UploadIcon,
 } from 'lucide-react';
 import {
   useEffect,
   useRef,
   useState,
-  type DragEvent,
   type KeyboardEvent,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
-import { DatePicker } from '#components/date-picker';
-import { DocField } from '#components/document-form';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { HeadTile } from '#components/head-tile';
 import { FormDialog } from '#components/overlay/form-dialog';
-import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { DialogTitle } from '#components/ui/dialog';
 import {
@@ -37,7 +29,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import { Input } from '#components/ui/input';
 import { Kbd } from '#components/ui/kbd';
 import { announceDataChange } from '#hooks/use-data-changes';
 import {
@@ -50,14 +41,12 @@ import { useFormProblems } from '../../catalogs/errors.js';
 import { draftOf, type CatalogDraft } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { catalogModule } from '../../catalogs/modules.js';
-import { pickProblem, shrinkPicture } from '../../me/profile-model.js';
 import { useSendAfterSave } from '../../stock/use-send.js';
 import { today } from '../invoices/draft.js';
 import { landingOf } from '../invoices/edited.js';
-import { DocControl } from '../payments/doc-control.js';
-import { PersonCell, UnitCell } from './people.js';
 import { ASSET_KEY } from './model.js';
 import { ASSET_SCREEN } from './screens.js';
+import { ShortAssetForm } from './short-form.js';
 
 /** What "Thêm rồi nhập máy tiếp" keeps for the next machine. */
 const KEPT = [
@@ -96,14 +85,10 @@ export function ShortAssetDialog({
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [dropped, setDropped] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const values = draft.values;
-  const field = (name: string) =>
-    description.fields.find((item) => item.name === name);
   const label = (name: string): string => {
-    const found = field(name);
+    const found = description.fields.find((item) => item.name === name);
     return found ? t(found.title) : name;
   };
   const set = (name: string, value: string): void => {
@@ -203,18 +188,6 @@ export function ShortAssetDialog({
     await navigate(landingOf(listPath, created.id, search), { replace: true });
   }
 
-  const takeFile = async (file: File | undefined): Promise<void> => {
-    if (!file) return;
-    const refused = pickProblem(file);
-    if (refused) return setDropped(t(`assetsOwn.image.${refused}`));
-    try {
-      set('image', await shrinkPicture(file));
-      setDropped('');
-    } catch {
-      setDropped(t('assetsOwn.image.unreadable'));
-    }
-  };
-
   const onKeyDown = (event: KeyboardEvent): void => {
     const command = event.ctrlKey || event.metaKey;
     if (command && event.key.toLowerCase() === 's') {
@@ -225,24 +198,6 @@ export function ShortAssetDialog({
       void save('add');
     }
   };
-
-  const cell = (
-    name: string,
-    node: ReactNode,
-    required = false,
-  ): ReactNode =>
-    field(name) ? (
-      <DocField
-        name={name}
-        label={label(name)}
-        required={required}
-        error={problems[name]}
-        htmlFor={`asset-new-${name}`}
-      >
-        {node}
-      </DocField>
-    ) : null;
-  const location = field('location');
 
   return (
     <FormDialog
@@ -330,159 +285,16 @@ export function ShortAssetDialog({
         </div>
       }
     >
-      <div
+      <ShortAssetForm
+        description={description}
+        values={values}
+        set={set}
+        problems={problems}
+        failure={failure}
+        nameRef={nameRef}
         onKeyDown={onKeyDown}
-        data-slot='asset-short-form'
-        className='grid gap-5 sm:grid-cols-[minmax(0,1fr)_18rem]'
-      >
-        <div className='grid min-w-0 content-start gap-4'>
-          {failure ? (
-            <Alert variant='destructive'>
-              <AlertTitle>{failure}</AlertTitle>
-            </Alert>
-          ) : null}
-          {cell(
-            'assetName',
-            <Input
-              ref={nameRef}
-              id='asset-new-assetName'
-              value={values.assetName ?? ''}
-              aria-invalid={Boolean(problems.assetName) || undefined}
-              className='h-11 text-base'
-              onChange={(event) => set('assetName', event.target.value)}
-            />,
-            true,
-          )}
-          <div className='grid min-w-0 gap-4 sm:grid-cols-2'>
-            {location
-              ? cell(
-                  'location',
-                  <DocControl
-                    docType={ASSET_KEY}
-                    field={location}
-                    id='asset-new-location'
-                    label={label('location')}
-                    value={values.location ?? ''}
-                    onChange={(next) => set('location', next)}
-                    head={values}
-                    invalid={Boolean(problems.location)}
-                    clearable={false}
-                    className='w-full min-w-0'
-                  />,
-                  true,
-                )
-              : null}
-            {cell(
-              'availableForUseDate',
-              <DatePicker
-                id='asset-new-availableForUseDate'
-                label={label('availableForUseDate')}
-                value={values.availableForUseDate ?? ''}
-                onChange={(next) => set('availableForUseDate', next)}
-                clearable={false}
-                className='w-full'
-              />,
-              true,
-            )}
-            {cell(
-              'custodian',
-              <PersonCell
-                source='documents/asset/options/custodian'
-                id='asset-new-custodian'
-                label={label('custodian')}
-                value={values.custodian ?? ''}
-                onChange={(next) => set('custodian', next)}
-              />,
-            )}
-            {cell(
-              'department',
-              <UnitCell
-                id='asset-new-department'
-                label={label('department')}
-                value={values.department ?? ''}
-                onChange={(next) => set('department', next)}
-              />,
-            )}
-          </div>
-          {cell(
-            'serialNumber',
-            <Input
-              id='asset-new-serialNumber'
-              value={values.serialNumber ?? ''}
-              onChange={(event) => set('serialNumber', event.target.value)}
-              className='pointer-coarse:h-11'
-            />,
-          )}
-        </div>
-        {field('image') ? (
-          <div
-            data-doc-field='image'
-            className='flex min-w-0 flex-col gap-2 rounded-xl border p-3'
-            onDragOver={(event: DragEvent) => event.preventDefault()}
-            onDrop={(event: DragEvent) => {
-              event.preventDefault();
-              void takeFile(event.dataTransfer.files[0]);
-            }}
-          >
-            <b className='text-14'>{label('image')}</b>
-            <div className='flex min-h-48 flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-3 text-muted-foreground max-sm:min-h-32'>
-              {values.image ? (
-                <img
-                  src={values.image}
-                  alt={label('image')}
-                  className='max-h-48 max-w-full rounded-md object-contain'
-                />
-              ) : (
-                <>
-                  <ImageIcon aria-hidden className='size-8' />
-                  <span className='text-13 max-sm:hidden'>
-                    {t('stockShort.asset.drop')}
-                  </span>
-                </>
-              )}
-              <input
-                ref={fileRef}
-                type='file'
-                accept='image/png,image/jpeg,image/webp'
-                className='sr-only'
-                onChange={(event) => {
-                  void takeFile(event.target.files?.[0]);
-                  event.target.value = '';
-                }}
-              />
-              <div className='flex gap-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  className='pointer-coarse:h-11'
-                  onClick={() => fileRef.current?.click()}
-                >
-                  <UploadIcon aria-hidden />
-                  {values.image
-                    ? t('assetsOwn.image.change')
-                    : t('assetsOwn.image.choose')}
-                </Button>
-                {values.image ? (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    className='pointer-coarse:h-11'
-                    onClick={() => set('image', '')}
-                  >
-                    <Trash2Icon aria-hidden />
-                    {t('assetsOwn.image.remove')}
-                  </Button>
-                ) : null}
-              </div>
-              {dropped ? (
-                <p role='alert' className='text-13 text-destructive'>
-                  {dropped}
-                </p>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-      </div>
+        idPrefix='asset-new'
+      />
     </FormDialog>
   );
 }

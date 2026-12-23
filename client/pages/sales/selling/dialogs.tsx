@@ -16,8 +16,6 @@ import { Checkbox } from '#components/ui/checkbox';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
 import {
-  isPendingSubmission,
-  PENDING_SUBMISSION_MESSAGE,
   settleSubmission,
 } from '#hooks/use-submissions';
 
@@ -25,21 +23,10 @@ import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { newLineKey, numberOf } from '../../purchasing/model.js';
+import { refusalText } from './refusal-text.js';
 import { LOST_REASONS, ORDER_KEY, QUOTATION_KEY } from './config.js';
-
-/** What a refusal of the server says, in the person's words. */
-function refusalText(
-  error: unknown,
-  t: (key: string, options?: Record<string, unknown>) => string,
-  fallback: string,
-): string {
-  if (isPendingSubmission(error)) return t(PENDING_SUBMISSION_MESSAGE);
-  const found = error as { reason?: string; metadata?: Record<string, unknown> };
-  return t(`docs.errors.${found.reason ?? ''}`, {
-    ...found.metadata,
-    defaultValue: fallback,
-  });
-}
+import { WorkDialog } from './work-dialog.js';
+import { useTellOwners, type OrderImpact, type WorkAnswer } from './work-impact.js';
 
 export interface CloseLine {
   readonly key: string;
@@ -406,8 +393,11 @@ export function UpdateItemsDialog({
       ),
     );
   const dirty = JSON.stringify(rows) !== JSON.stringify(stored);
+  // Set when the new quantities concern work orders: the question replaces this dialog, the rows stay.
+  const [asked, setAsked] = useState<OrderImpact>();
+  const tellOwners = useTellOwners();
 
-  async function save(): Promise<void> {
+  async function save(answer?: WorkAnswer): Promise<void> {
     const path = `sales/orders/${encodeURIComponent(recordId)}/updateItems`;
     const kept = rows.filter((row) => row.values.itemCode);
     const before = new Map(stored.map((row) => [row.id, row.values]));
@@ -431,12 +421,27 @@ export function UpdateItemsDialog({
     setBusy(true);
     setFailure(undefined);
     try {
-      const sent = await submission.run({ path, json }, (key, signal) =>
+      if (!answer) {
+        const found = await api.request<{ data: OrderImpact }>({
+          path: `sales/orders/${encodeURIComponent(recordId)}/workImpact`,
+          method: 'POST',
+          json: { lines: json.lines },
+        });
+        if (found.data.lines.length) {
+          setAsked(found.data);
+          setBusy(false);
+          return;
+        }
+      }
+      const body = answer
+        ? { ...json, work: { lines: answer.lines, requests: answer.requests } }
+        : json;
+      const sent = await submission.run({ path, json: body }, (key, signal) =>
         api
           .request({
             path,
             method: 'POST',
-            json,
+            json: body,
             headers: { 'Idempotency-Key': key },
             signal,
           })
@@ -452,6 +457,11 @@ export function UpdateItemsDialog({
       setBusy(false);
       return;
     }
+    if (
+      asked &&
+      answer?.lines.some((line) => line.action !== 'keep' && line.action !== 'later')
+    )
+      await tellOwners(asked, number);
     announceDataChange({ scopes: [`documents/${ORDER_KEY}`] });
     toaster.show({
       type: 'success',
@@ -463,6 +473,19 @@ export function UpdateItemsDialog({
   const name = (row: EditLine): string =>
     String(
       refs?.item?.[row.values.itemCode ?? '']?.name ?? row.values.itemName ?? '',
+    );
+
+  if (asked)
+    return (
+      <WorkDialog
+        mode='change'
+        number={number}
+        impact={asked}
+        busy={busy}
+        failure={failure}
+        onBack={() => setAsked(undefined)}
+        onConfirm={(answer) => void save(answer)}
+      />
     );
 
   return (

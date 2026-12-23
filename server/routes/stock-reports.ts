@@ -20,6 +20,7 @@ import {
   describeRoute,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -32,6 +33,9 @@ import {
   bookSummary,
   valueComparison,
 } from '../stock/reports-books.js';
+import { documentRegistryToken } from '../documents/registry.js';
+import { buildBoard } from '../home-board/board.js';
+import { stockExtras, stockSteps, storeStart } from '../stock/board.js';
 import { stockHome } from '../stock/reports-home.js';
 import { reachFor } from '../stock/reports-reach.js';
 import { withoutCost } from '../stock/voucher-figures.js';
@@ -262,9 +266,12 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         if (query.from && query.to) range(query.from, query.to);
         const reach = await reachOf(context);
         return context.json({
-          data: await costed(context, await translate(() =>
-            ledgerReport(database(), { ...query, reach }),
-          )),
+          data: await costed(
+            context,
+            await translate(() =>
+              ledgerReport(database(), { ...query, reach }),
+            ),
+          ),
         });
       },
     );
@@ -285,13 +292,16 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         const reach = await reachOf(context);
         return context.json({
-          data: await costed(context, await translate(() =>
-            balanceReport(database(), {
-              ...query,
-              includeZero: query.zero,
-              reach,
-            }),
-          )),
+          data: await costed(
+            context,
+            await translate(() =>
+              balanceReport(database(), {
+                ...query,
+                includeZero: query.zero,
+                reach,
+              }),
+            ),
+          ),
         });
       },
     );
@@ -376,6 +386,87 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.use('/stock/home/*', auth.required(), authz.middleware());
+    router.get(
+      '/stock/home/board',
+      apiValidator(
+        'query',
+        z.object({
+          step: z
+            .enum([
+              'late',
+              'receive',
+              'finished',
+              'customerReturn',
+              'stockLevel',
+              'transfer',
+              'count',
+              'deliver',
+              'issue',
+              'supplierReturn',
+            ])
+            .optional(),
+        }),
+      ),
+      describeRoute({
+        tags,
+        summary: 'The overview of Kho: what waits at each step',
+        description:
+          'Goods to receive, to give out, what runs short or expires, moves and counts. Each step is read by the view scope of the person; a step they may not see is left out. `start` is set while no stock paper was typed yet.',
+        operationId: 'getStockHomeBoard',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      async (context) => {
+        const today = companyToday();
+        const caller = callerOf(context);
+        const closed = await app.container
+          .resolve(featuresServiceToken)
+          .closed();
+        const reach = (await may(context, 'stock.ledger'))
+          ? await reachOf(context)
+          : null;
+        const deps = {
+          documents: documents(),
+          registry: app.container.resolve(documentRegistryToken),
+          connection: database(),
+        };
+        const namesOf = async (ids: readonly string[]) => {
+          if (!ids.length || !app.container.has(userAdministrationServiceToken))
+            return new Map<string, string>();
+          const page = await app.container
+            .resolve(userAdministrationServiceToken)
+            .list({ userIds: [...ids], pageSize: ids.length, kind: 'all' });
+          return new Map(page.items.map((user) => [user.id, user.name]));
+        };
+        const board = await translate(async () =>
+          buildBoard(
+            deps,
+            caller,
+            stockSteps(today).filter(
+              (def) => !def.features.some((key) => closed.has(key as never)),
+            ),
+            today,
+            context.req.valid('query').step,
+            await stockExtras(deps, caller, reach, closed, today, namesOf),
+          ),
+        );
+        if (!board)
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'documents',
+            message: 'You do not work in Kho.',
+          });
+        return context.json({
+          data: {
+            ...board,
+            start:
+              board.total === 0 && (await storeStart(database())) ? [] : null,
+          },
+        });
+      },
+    );
+
     router.get(
       '/stock/reports/home',
       describeRoute({
@@ -441,7 +532,9 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
             ...rest,
             attention: {
               ...waiting,
-              ...(inTransit ? { inTransit: withoutCost(inTransit, ['value']) } : {}),
+              ...(inTransit
+                ? { inTransit: withoutCost(inTransit, ['value']) }
+                : {}),
             },
           },
         });
@@ -502,7 +595,11 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
           });
         // K57c: the quality summary is a screen of the part "Kiểm tra chất lượng" and of the check's own view.
         if (body.report === 'quality') {
-          if ((await app.container.resolve(featuresServiceToken).closed()).has('qualityInspection'))
+          if (
+            (await app.container.resolve(featuresServiceToken).closed()).has(
+              'qualityInspection',
+            )
+          )
             throw new ApiError({
               status: 'NOT_FOUND',
               reason: 'FEATURE_OFF',

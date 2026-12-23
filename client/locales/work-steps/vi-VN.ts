@@ -155,6 +155,13 @@ export const workPage = {
     approveTotal: 'Tổng cộng {{total}}',
     approveConfirm: 'Duyệt',
   },
+  formBar: {
+    made: 'Lập chứng từ',
+    approved: 'Duyệt {{date}}',
+    gave: 'Giao việc {{time}}',
+    return: 'Trả lại việc',
+    road: 'Xem quy trình',
+  },
   drawer: {
     loading: 'Đang tải',
     failed: 'Không mở được việc này.',
@@ -209,6 +216,16 @@ export const workPage = {
 
 /** The road of a document on its own page (client/components/approval/road-view.tsx). */
 export const docRoad = {
+  changedBy: '{{name}} đã sửa và gửi lại',
+  lineChanged: 'Dòng {{line}}',
+  lineAdded: 'Thêm dòng {{line}}',
+  lineRemoved: 'Bỏ dòng {{line}}',
+  resendNote: 'Nhắn cho {{name}} khi gửi lại, không bắt buộc',
+  seeRoad: 'Xem quy trình',
+  roadTitle: 'Đơn này gửi qua ai',
+  first: 'Đầu tiên',
+  notAsked: 'Không cần duyệt',
+  afterApproval: 'Duyệt xong',
   tab: 'Quy trình',
   submitter: 'Người lập',
   sentAt: 'Gửi {{time}}',
