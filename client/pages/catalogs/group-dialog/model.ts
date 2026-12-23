@@ -70,7 +70,13 @@ export const GROUP_KEYS = [
   'itemGroup',
   'customerGroup',
   'supplierGroup',
+  // Vị trí tài sản is added in the same box (de-bai-tai-san.md, "Thêm vị trí"), in words of its own.
+  'location',
 ] as const;
+
+/** What the box adds: the groups and places above, and a warehouse (mau-kho-dvt-lo), whose record has a screen of its own. */
+export const isBoxCatalog = (key: string): boolean =>
+  key === 'warehouse' || isGroupCatalog(key);
 
 export const isGroupCatalog = (key: string): boolean =>
   (GROUP_KEYS as readonly string[]).includes(key);

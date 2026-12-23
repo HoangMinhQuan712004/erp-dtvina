@@ -77,6 +77,7 @@ import {
 import { registerStockVoucherType, useStockGlComposer } from '../stock/gl.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
+import { booksSwitch } from '../features/books.js';
 import { receiptAssetsAfterStep } from '../assets/receipt-assets.js';
 
 type Row = Record<string, unknown>;
@@ -276,12 +277,15 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
           await receiptAssetsAfterStep(
             {
               documents: () => documents,
+              booksOff: booksSwitch(container).booksOff,
               callerFor: (userId) =>
                 container.has(authorizationToken)
                   ? {
                       authz: container
                         .resolve(authorizationToken)
-                        .for({ principal: { type: 'user' as const, id: userId } }),
+                        .for({
+                          principal: { type: 'user' as const, id: userId },
+                        }),
                       userId,
                     }
                   : undefined,

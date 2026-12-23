@@ -5,6 +5,7 @@ import {
 } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
+  ApiError,
   apiErrorResponse,
   apiValidator,
   dataResponse,
@@ -13,6 +14,9 @@ import {
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
+import { todayOf } from '../accounting/invoice-build.js';
+import { buildBoard } from '../home-board/board.js';
+import { manufacturingExtras } from '../manufacturing/board.js';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -28,6 +32,21 @@ import {
   makeWorkOrders,
   workItemsOf,
 } from '../manufacturing/work-order-sales.js';
+import {
+  makeWorkOrderRequest,
+  toBuyOf,
+} from '../manufacturing/work-order-buy.js';
+import {
+  machineOf,
+  restartMachine,
+  setMachine,
+  stationById,
+  stationOfAsset,
+  stopMachine,
+} from '../manufacturing/machines.js';
+import { JOB_CARD } from '../manufacturing/job-card-types.js';
+import { WORKSTATION } from '../manufacturing/types.js';
+import { ASSET } from '../accounting/asset-types.js';
 import { WORK_ORDER } from '../manufacturing/work-order-types.js';
 import { featuresServiceToken } from '../features/service.js';
 import {
@@ -42,6 +61,12 @@ import {
 } from '../shared/operation-receipt.js';
 import { SALES_ORDER } from '../sales/documents.js';
 import { receipted } from '../stock/receipted.js';
+import { voucherLedger, withoutCost } from '../stock/voucher-figures.js';
+import {
+  MANUFACTURE_CONSUMPTION,
+  MANUFACTURE_ENTRY,
+  MANUFACTURE_TRANSFER,
+} from '../manufacturing/material-types.js';
 import { callerOf, translate } from './documents.js';
 
 const tags = ['Manufacturing'];
@@ -93,6 +118,22 @@ const MakeWorkOrders = z
   .strict();
 const MakeRequest = z.object({ lines: z.array(id).min(1).max(200) }).strict();
 
+const Text = z.string().min(1).max(64);
+const MachineInput = z.object({ assetId: Text.nullable() }).strict();
+const DownInput = z
+  .object({
+    reason: z.string().trim().min(1).max(500),
+    until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).optional(),
+    moves: z
+      .array(z.object({ jobCardId: Text, stationId: Text.optional() }).strict())
+      .max(200),
+  })
+  .strict();
+
+const BuyInput = z
+  .object({ items: z.array(z.string().min(1).max(64)).max(200).optional() })
+  .strict();
+
 const principalOf = (context: Context): string =>
   (context.get('authz' as never) as AuthorizationContext).identity.principal.id;
 
@@ -125,6 +166,71 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
     };
 
     router.use('/manufacturing/*', auth.required(), authz.middleware());
+
+    router.get(
+      '/manufacturing/home/board',
+      apiValidator(
+        'query',
+        z.object({
+          step: z
+            .enum([
+              'late',
+              'sales',
+              'orders',
+              'issue',
+              'jobCards',
+              'receive',
+              'boms',
+              'short',
+              'leftover',
+            ])
+            .optional(),
+        }),
+      ),
+      describeRoute({
+        tags,
+        summary: 'The overview of Sản xuất: what waits at each step',
+        description:
+          'Each step is read from the records of its type by the view scope of the person; a step they may not see is left out. No money.',
+        operationId: 'getManufacturingHomeBoard',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        const today = todayOf();
+        const closed = app.container.has(featuresServiceToken)
+          ? await app.container.resolve(featuresServiceToken).closed()
+          : { has: () => false };
+        const deps = {
+          documents: documents(),
+          registry: app.container.resolve(documentRegistryToken),
+          connection: database(),
+        };
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const board = await buildBoard(
+            deps,
+            caller,
+            [],
+            today,
+            // A workshop opens on its running orders; a late one is in there too.
+            context.req.valid('query').step ?? 'orders',
+            await manufacturingExtras(deps, caller, today, closed),
+          );
+          if (!board)
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'ACTION_DENIED',
+              domain: 'manufacturing',
+              message: 'You may not view any manufacturing document.',
+            });
+          return board;
+        });
+        return context.json({ data });
+      },
+    );
 
     router.get(
       '/manufacturing/workOrders/preview',
@@ -188,6 +294,256 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
           return bomUsage(database(), bomId);
         });
         return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/manufacturing/papers/:type/:id/ledger',
+      describeRoute({
+        tags,
+        summary: 'The stock ledger rows of a paper of a work order',
+        description:
+          'Xuất nguyên liệu, nhập thành phẩm or ghi tiêu hao: the rows it wrote to the stock ledger, with the names. Needs view on the record; the money is left out for who may not see cost. Empty for a draft.',
+        operationId: 'manufacturingPaperLedger',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'param',
+        z
+          .object({
+            type: z.enum([
+              MANUFACTURE_TRANSFER,
+              MANUFACTURE_ENTRY,
+              MANUFACTURE_CONSUMPTION,
+            ]),
+            id: z.string().min(1).max(64),
+          })
+          .strict(),
+      ),
+      async (context) => {
+        const { type, id } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await documents().get(caller, type, id);
+          const registered = app.container
+            .resolve(documentRegistryToken)
+            .get(type);
+          const ledger = await voucherLedger(database(), { type, id });
+          const levels = registered
+            ? await documents().groupLevels(caller, registered)
+            : undefined;
+          return levels?.get('cost') === 'hidden'
+            ? withoutCost(ledger, [])
+            : ledger;
+        });
+        return context.json({ data });
+      },
+    );
+
+    /** Buying needs the part "Yêu cầu vật tư" on, the order seen and a request allowed. */
+    const buying = async (caller: DocumentCaller, orderId: string) => {
+      const closed = await app.container.resolve(featuresServiceToken).closed();
+      if (closed.has('materialRequests'))
+        throw new DocumentError('ACTION_DENIED', 'Material requests are off.');
+      await documents().get(caller, WORK_ORDER, orderId);
+      await need(caller, MATERIAL_REQUEST, 'create');
+    };
+
+    router.get(
+      '/manufacturing/workOrders/:id/toBuy',
+      describeRoute({
+        tags,
+        summary: 'What a work order still has to buy',
+        description:
+          'Per material and warehouse: what is short of the order after what is usable and what was already asked for it. Needs view on the order and create on the material request.',
+        operationId: 'getWorkOrderToBuy',
+        responses: {
+          '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await buying(caller, orderId);
+          return toBuyOf(database(), orderId);
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/manufacturing/workOrders/:id/materialRequest',
+      describeRoute({
+        tags,
+        summary: 'One draft request to buy what a work order is short of',
+        description: `All that is short, or the items named. Each line names the order. \`made\` is null when nothing is left to buy, so a second press buys nothing twice.${RECEIPT_NOTE}`,
+        operationId: 'makeWorkOrderMaterialRequest',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', BuyInput),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
+        const data = await translate(() =>
+          receipted(
+            database(),
+            receipt,
+            `manufacturing.workOrder.materialRequest:${orderId}`,
+            body,
+            (tx) =>
+              makeWorkOrderRequest(
+                tx,
+                documents(),
+                caller,
+                orderId,
+                body.items,
+              ),
+            () => buying(caller, orderId),
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
+    /** Machines are part of Tài sản: with it off a station has none. */
+    const machines = async () => {
+      const closed = await app.container.resolve(featuresServiceToken).closed();
+      if (closed.has('fixedAssets'))
+        throw new DocumentError('ACTION_DENIED', 'Assets are off.');
+    };
+    const readMachine = async (
+      caller: DocumentCaller,
+      station: Record<string, unknown> | undefined,
+    ) => {
+      const read = await machineOf(database(), station, todayOf());
+      // The work on a machine is that of the job cards.
+      return (await may(caller, JOB_CARD, 'view'))
+        ? read
+        : { ...read, work: [], monthMins: 0, lastMonthMins: 0 };
+    };
+
+    for (const by of ['asset', 'station'] as const)
+      router.get(
+        `/manufacturing/machines/${by}/:id`,
+        describeRoute({
+          tags,
+          summary: `The machine and its waiting work, by ${by}`,
+          operationId: by === 'asset' ? 'getMachineOfAsset' : 'getMachineOfStation',
+          responses: {
+            '200': dataResponse(z.record(z.string(), z.unknown())),
+            ...errors,
+          },
+        }),
+        apiValidator('param', Params),
+        async (context) => {
+          const { id } = context.req.valid('param');
+          const caller = callerOf(context);
+          const data = await translate(async () => {
+            await machines();
+            if (by === 'asset') {
+              await documents().get(caller, ASSET, id);
+              return readMachine(caller, await stationOfAsset(database(), id));
+            }
+            await documents().get(caller, WORKSTATION, id);
+            return readMachine(caller, await stationById(database(), id));
+          });
+          return context.json({ data });
+        },
+      );
+
+    const keeper = async (caller: DocumentCaller, stationId: string) => {
+      await machines();
+      await documents().get(caller, WORKSTATION, stationId);
+      await need(caller, WORKSTATION, 'update');
+    };
+
+    router.put(
+      '/manufacturing/machines/:id/asset',
+      describeRoute({
+        tags,
+        summary: 'Names the machine of a station, or takes it off',
+        operationId: 'setStationMachine',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', MachineInput),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        const { assetId } = context.req.valid('json');
+        const caller = callerOf(context);
+        await translate(async () => {
+          await keeper(caller, id);
+          if (assetId) await documents().get(caller, ASSET, assetId);
+          await database().transaction((tx) => setMachine(tx, id, assetId));
+        });
+        return context.json({ data: { assetId } });
+      },
+    );
+
+    router.post(
+      '/manufacturing/machines/:id/down',
+      describeRoute({
+        tags,
+        summary: 'Stops a machine and moves the unfinished work to other stations',
+        operationId: 'stopMachine',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', DownInput),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await keeper(caller, id);
+          return database().transaction((tx) => stopMachine(tx, id, body));
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/manufacturing/machines/:id/up',
+      describeRoute({
+        tags,
+        summary: 'The machine runs again',
+        operationId: 'restartMachine',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        const caller = callerOf(context);
+        await translate(async () => {
+          await keeper(caller, id);
+          await database().transaction((tx) => restartMachine(tx, id));
+        });
+        return context.json({ data: { up: true } });
       },
     );
 

@@ -1,16 +1,26 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert, CircleCheck, ScanBarcode, Warehouse } from 'lucide-react';
+import {
+  Camera,
+  CircleAlert,
+  CircleCheck,
+  ScanBarcode,
+  Warehouse,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { AttachCode, useItemSearch } from '#components/scan-attach';
 import { scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
 import { useShortScan } from '#components/short-form/scan-context';
+import { ScanScreen } from '#components/scan-screen';
+import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { useErpSettings } from '#hooks/use-erp-settings';
 import { useFeatureOff } from '#lib/features';
 
+import { useDocumentCan } from '../routing/document-view-access.js';
 import type { LineDraft } from '../pages/catalogs/form-model.js';
 import { applyScan } from './scan-apply.js';
 
@@ -87,9 +97,14 @@ export interface ScanInputProps {
   readonly note?: string;
   /** What stands in the box as it is typed (a table that also searches by name with it). */
   readonly onType?: (text: string) => void;
+  /** Where a name typed into the box of a short form is looked up: the item options of a voucher's line. */
+  readonly searchSource?: string;
   /** The box's own words, over the default ones. */
   readonly hint?: string;
 }
+
+const rowNode = (key: string): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`[data-doc-row="${CSS.escape(key)}"]`);
 
 type Message =
   | { readonly kind: 'ok' | 'error'; readonly text: string }
@@ -112,6 +127,7 @@ export function ScanInput({
   note,
   onType,
   hint: ownHint,
+  searchSource = 'documents/stockEntry/options/items.itemCode',
 }: ScanInputProps): ReactElement | null {
   const switchedOff = useFeatureOff('itemBarcodes');
   const settings = useErpSettings('stock');
@@ -127,6 +143,43 @@ export function ScanInput({
   const [choices, setChoices] = useState<readonly ScanMatch[]>([]);
   const [flash, setFlash] = useState(0);
   useEffect(() => onType?.(code), [code, onType]);
+
+  // A short form's box (de-bai-quet-ma): codes wait their turn instead of being lost, a name can be typed, the line reached
+  // lights up and Tab goes to its quantity, a phone keeps the camera open, a code nothing has can be given to an item.
+  const takeRef = useRef<(match: ScanMatch) => void>(() => undefined);
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+  const queue = useRef<string[]>([]);
+  const running = useRef(false);
+  const [last, setLast] = useState<string>();
+  const [missing, setMissing] = useState('');
+  const [attaching, setAttaching] = useState('');
+  const [screen, setScreen] = useState(false);
+  const [typedName, setTypedName] = useState('');
+  useEffect(() => {
+    if (!short) return;
+    const timer = window.setTimeout(
+      // Digits alone are a scanner or a code: no names are looked for.
+      () => setTypedName(/^\d*$/u.test(code) ? '' : code),
+      350,
+    );
+    return () => window.clearTimeout(timer);
+  }, [code, short]);
+  const mayAttach = useDocumentCan('item', 'update').can;
+  const suggestions = useItemSearch(
+    searchSource,
+    short && typedName === code ? typedName : '',
+  );
+  useEffect(() => {
+    if (!short || !last) return;
+    const node = rowNode(last);
+    if (!node) return;
+    node.setAttribute('data-scan-hit', '');
+    node.scrollIntoView({ block: 'nearest' });
+    return () => node.removeAttribute('data-scan-hit');
+  }, [short, last, flash]);
   if (off) return null;
 
   const refocus = (): void => {
@@ -144,9 +197,10 @@ export function ScanInput({
       refocus();
       return;
     }
+    const before = rowsRef.current;
     const done =
-      apply?.(rows, match) ??
-      applyScan(rows, match, fields, {
+      apply?.(before, match) ??
+      applyScan(before, match, fields, {
         warehouse: warehouse?.id,
         step,
         inStockUnit,
@@ -160,7 +214,9 @@ export function ScanInput({
       refocus();
       return;
     }
+    rowsRef.current = done.rows;
     onRows(done.rows);
+    setLast(done.rows[done.line - 1]?.key);
     const unit = match.uomName ?? '';
     const more = after?.(done.rows, done.line);
     setMessage({
@@ -181,34 +237,97 @@ export function ScanInput({
     });
     setFlash((value) => value + 1);
     scanBeep('ok');
-    setCode('');
-    refocus();
+    // A short form's box was emptied when the code was taken: what is in it now is the next one.
+    if (!short) setCode('');
+    if (!screen) refocus();
   };
-  const scan = async (typed?: string): Promise<void> => {
-    const text = (typed ?? code).trim();
-    if (!text || busy) return;
-    setBusy(true);
+  takeRef.current = take;
+  const lookUp = async (text: string): Promise<readonly ScanMatch[]> =>
+    (
+      await api.request<{ data: { matches: readonly ScanMatch[] } }>({
+        path: `stock/scan?code=${encodeURIComponent(text)}`,
+      })
+    ).data.matches;
+  const one = async (text: string): Promise<void> => {
     setChoices([]);
+    setMissing('');
     try {
-      const { data } = await api.request<{
-        data: { matches: readonly ScanMatch[] };
-      }>({ path: `stock/scan?code=${encodeURIComponent(text)}` });
-      const matches = data.matches;
+      const matches = await lookUp(text);
       if (matches.length === 0) {
         scanBeep('error');
-        setMessage({ kind: 'error', text: t('k57.scan.notFound', { code: text }) });
-      }
-      else if (matches.length === 1) take(matches[0]);
+        setMessage({
+          kind: 'error',
+          text: t('k57.scan.notFound', { code: text }),
+        });
+        setMissing(text);
+        // The text stays in the red box, unless the next code is already being typed into it.
+        setCode((held) => held || text);
+      } else if (matches.length === 1) takeRef.current(matches[0]);
       else {
         setChoices(matches);
-        setMessage({ kind: 'ok', text: t('k57.scan.several', { count: matches.length }) });
+        setMessage({
+          kind: 'ok',
+          text: t('k57.scan.several', { count: matches.length }),
+        });
       }
     } catch {
       scanBeep('error');
       setMessage({ kind: 'error', text: t('k57.scan.failed') });
-    } finally {
-      setBusy(false);
+      setCode((held) => held || text);
     }
+  };
+  const scan = async (typed?: string): Promise<void> => {
+    const text = (typed ?? code).trim();
+    if (!text) return;
+    if (!short && busy) return;
+    if (short) {
+      setCode('');
+      setTypedName('');
+    }
+    queue.current.push(text);
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    while (queue.current.length) await one(queue.current.shift()!);
+    running.current = false;
+    setBusy(false);
+  };
+  /** A name picked from the suggestions is added as a scan of that item would. */
+  const pick = async (id: string, itemCode: string): Promise<void> => {
+    setCode('');
+    setTypedName('');
+    try {
+      const matches = await lookUp(itemCode);
+      const match = matches.find((each) => each.itemCode === id);
+      if (match) takeRef.current(match);
+    } catch {
+      setMessage({ kind: 'error', text: t('k57.scan.failed') });
+    }
+  };
+  /** Tab right after a scan: the quantity of that line, all selected; Enter there comes back to the box. */
+  const toQuantity = (): boolean => {
+    if (!short || !last || code) return false;
+    const row = rowNode(last);
+    const input =
+      row?.querySelector<HTMLInputElement>(
+        `[data-doc-col="${fields.qty}"] input`,
+      ) ?? row?.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+    if (!input) return false;
+    input.focus();
+    input.select();
+    const back = (event: KeyboardEvent): void => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      event.stopPropagation();
+      refocus();
+    };
+    input.addEventListener('keydown', back, true);
+    input.addEventListener(
+      'blur',
+      () => input.removeEventListener('keydown', back, true),
+      { once: true },
+    );
+    return true;
   };
   const failed = message?.kind === 'error';
   const hint =
@@ -217,7 +336,7 @@ export function ScanInput({
     <div
       data-slot='scan-input'
       data-short-scan={short || undefined}
-      className='flex flex-col gap-1.5'
+      className='relative flex flex-col gap-1.5'
       data-flash={flash}
     >
       <div className='flex flex-wrap items-center gap-2'>
@@ -229,7 +348,7 @@ export function ScanInput({
           <Input
             ref={inputRef}
             value={code}
-            disabled={disabled || busy}
+            disabled={disabled || (busy && !short)}
             inputMode='text'
             autoComplete='off'
             aria-label={t('k57.scan.label')}
@@ -241,8 +360,19 @@ export function ScanInput({
               'h-8 pl-10 text-base pointer-coarse:h-11',
               failed && 'border-destructive',
             )}
-            onChange={(event) => setCode(event.target.value)}
+            onChange={(event) => {
+              setCode(event.target.value);
+              // The last code's refusal goes when the next one is being typed.
+              if (short && failed) {
+                setMessage(undefined);
+                setMissing('');
+              }
+            }}
             onKeyDown={(event) => {
+              if (event.key === 'Tab' && !event.shiftKey && toQuantity()) {
+                event.preventDefault();
+                return;
+              }
               if (event.key !== 'Enter') return;
               event.preventDefault();
               void scan();
@@ -252,17 +382,30 @@ export function ScanInput({
             Enter
           </kbd>
         </div>
-        <ScanCamera
-          disabled={disabled || busy}
-          // A phone's short form holds the camera button only: a code is typed in the camera's box.
-          {...(short
-            ? { label: t('shortForms.frame.scanButton'), typing: true }
-            : {})}
-          onCode={(read) => {
-            setCode(read);
-            void scan(read);
-          }}
-        />
+        {short ? (
+          <Button
+            type='button'
+            variant='outline'
+            data-slot='scan-camera'
+            disabled={disabled}
+            className='hidden h-11 pointer-coarse:inline-flex'
+            onClick={() => {
+              setMessage(undefined);
+              setScreen(true);
+            }}
+          >
+            <Camera aria-hidden />
+            {t('shortForms.frame.scanButton')}
+          </Button>
+        ) : (
+          <ScanCamera
+            disabled={disabled || busy}
+            onCode={(read) => {
+              setCode(read);
+              void scan(read);
+            }}
+          />
+        )}
         {warehouse?.name && !hideWarehouse ? (
           <span className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
             <Warehouse aria-hidden className='size-4' />
@@ -272,6 +415,25 @@ export function ScanInput({
         ) : null}
       </div>
       {note ? <p className='text-sm text-muted-foreground'>{note}</p> : null}
+      {suggestions.length && !choices.length ? (
+        <ul
+          data-slot='scan-suggestions'
+          className='absolute inset-x-0 top-full z-30 max-h-64 divide-y overflow-y-auto rounded-lg border bg-popover shadow-lg'
+        >
+          {suggestions.map((item) => (
+            <li key={item.id}>
+              <button
+                type='button'
+                className='flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-sm hover:bg-muted pointer-coarse:min-h-11'
+                onClick={() => void pick(item.id, item.code ?? item.name)}
+              >
+                <span className='font-medium'>{item.name}</span>
+                <span className='text-muted-foreground'>{item.code}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {message ? (
         <p
           role={failed ? 'alert' : 'status'}
@@ -290,6 +452,98 @@ export function ScanInput({
           )}
           {message.text}
         </p>
+      ) : null}
+      {short && missing && failed && mayAttach ? (
+        <Button
+          type='button'
+          variant='outline'
+          className='self-start pointer-coarse:min-h-11'
+          onClick={() => setAttaching(missing)}
+        >
+          {t('stockShort.scan.attach')}
+        </Button>
+      ) : null}
+      {attaching ? (
+        <AttachCode
+          code={attaching}
+          source={searchSource}
+          onClose={() => setAttaching('')}
+          onDone={() => {
+            const read = attaching;
+            setAttaching('');
+            setCode('');
+            void scan(read);
+          }}
+        />
+      ) : null}
+      {screen ? (
+        <ScanScreen
+          title={
+            warehouse?.name
+              ? t('stockShort.scan.into', { name: warehouse.name })
+              : t('stockShort.scan.title')
+          }
+          rows={rows}
+          fields={fields}
+          last={last}
+          aim={message ? (failed ? 'error' : 'ok') : undefined}
+          onCode={(read) => void scan(read)}
+          onQty={(key, value) => {
+            const next = rowsRef.current.map((row) =>
+              row.key === key
+                ? { ...row, values: { ...row.values, [fields.qty]: value } }
+                : row,
+            );
+            rowsRef.current = next;
+            onRows(next);
+          }}
+          onClose={() => setScreen(false)}
+          message={
+            <>
+              {message ? (
+                <p
+                  role={failed ? 'alert' : 'status'}
+                  className={cn(
+                    'rounded-lg px-3 py-2 text-sm font-medium',
+                    failed
+                      ? 'bg-destructive/10 text-destructive'
+                      : 'bg-tone-green-surface text-tone-green-foreground',
+                  )}
+                >
+                  {message.text}
+                </p>
+              ) : null}
+              {missing && failed && mayAttach ? (
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='min-h-11'
+                  onClick={() => setAttaching(missing)}
+                >
+                  {t('stockShort.scan.attach')}
+                </Button>
+              ) : null}
+              {choices.map((match, at) => (
+                <Button
+                  key={`${match.source}-${at}`}
+                  type='button'
+                  variant='outline'
+                  className='min-h-11 justify-between'
+                  onClick={() => take(match)}
+                >
+                  <span>{match.itemName ?? match.warehouseName}</span>
+                  <span className='text-muted-foreground'>
+                    {t(`k57.scan.source.${match.source}`, {
+                      batch: match.batchNo ?? '',
+                      serial: match.serialNo ?? '',
+                      unit: match.uomName ?? '',
+                    })}
+                  </span>
+                </Button>
+              ))}
+            </>
+          }
+        />
       ) : null}
       {choices.length > 0 ? (
         <ul className='divide-y rounded-lg border bg-card'>

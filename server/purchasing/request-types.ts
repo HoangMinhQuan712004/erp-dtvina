@@ -115,6 +115,8 @@ export function materialRequestType(
           onHandQty: l.num('onHandQty'),
           reorderLevel: l.num('reorderLevel'),
           reorderQty: l.num('reorderQty'),
+          // The work order the line was asked for; the server writes it (manufacturing/work-order-buy.ts).
+          workOrder: l.str('workOrder', 64, { noCopy: true }),
           projectedQty: l.num('projectedQty'),
           orderedQty: l.num('orderedQty'),
           receivedQty: l.num('receivedQty'),

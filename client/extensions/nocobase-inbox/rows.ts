@@ -284,10 +284,19 @@ export function buildRows(sources: RowSources): InboxRow[] {
       kind: 'approval',
       selection: { kind: 'task', id: task.taskId },
       at: handled ? (task.decidedAt ?? task.createdAt) : task.createdAt,
-      title: documentTitle(task.type, task.typeTitle, task.number, t),
-      sentence: task.submitter?.name
-        ? t('inboxPage.row.sentBy', { name: task.submitter.name })
-        : (task.level?.title ?? null),
+      // "… waits for you" needs the party under it to say which one; without one the number stays the name.
+      title:
+        !handled && task.status === 'pending' && task.party
+          ? t('inboxPage.drawer.waitsForYou', {
+              type: t(task.typeTitle, { defaultValue: task.typeTitle }),
+            })
+          : documentTitle(task.type, task.typeTitle, task.number, t),
+      sentence:
+        !handled && task.status === 'pending' && task.party
+          ? task.party
+          : task.submitter?.name
+            ? t('inboxPage.row.sentBy', { name: task.submitter.name })
+            : (task.level?.title ?? null),
       needsAction: !handled && task.status === 'pending',
       unread: messages.some((message) => !message.readAt),
       itemIds: messages.map((message) => message.id),

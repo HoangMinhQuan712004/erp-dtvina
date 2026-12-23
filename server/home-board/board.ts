@@ -85,6 +85,10 @@ export interface ExtraStep {
   readonly key: string;
   readonly counted: boolean;
   readonly count: number;
+  /** Records of the step past their day; left out: the step is never late. */
+  readonly late?: number;
+  /** A second figure of the step, such as the lots that expire. */
+  readonly extra?: number;
   readonly list: string;
   readonly rows: readonly StepRow[];
 }
@@ -100,6 +104,7 @@ export interface Board {
     readonly counted: boolean;
     readonly filter: readonly Condition[];
     readonly list?: string;
+    readonly extra?: number;
   }[];
   readonly open: string;
   readonly rows: readonly StepRow[];
@@ -315,7 +320,10 @@ export async function buildBoard(
     if (read) reads.push(read);
   }
   if (!reads.length && !extras.length) return null;
-  const late = reads.reduce((sum, read) => sum + read.late, 0);
+  const late = [...reads, ...extras].reduce(
+    (sum, one) => sum + (one.late ?? 0),
+    0,
+  );
   // Return notes and return invoices are one step made of two lists.
   const byKey = new Map<string, Read[]>();
   for (const read of reads)
@@ -332,10 +340,11 @@ export async function buildBoard(
     ...extras.map((one) => ({
       key: one.key,
       count: one.count,
-      late: 0,
+      late: one.late ?? 0,
       counted: one.counted,
       filter: [],
       list: one.list,
+      ...(one.extra === undefined ? {} : { extra: one.extra }),
     })),
   ];
   // The step asked for; else the one late the longest; else the one with the most to do.
@@ -366,13 +375,24 @@ export async function buildBoard(
           today,
         )),
       );
+    if (isLate)
+      rows.push(
+        ...extras.flatMap((one) => one.rows.filter((row) => row.late > 0)),
+      );
     rows = rows
       .sort((a, b) => String(a.date).localeCompare(String(b.date)))
       .slice(0, ROWS);
   }
   return {
     today,
-    total: steps.reduce((sum, one) => sum + (one.counted ? one.count : 0), 0),
+    total: steps.reduce(
+      (sum, one) =>
+        sum +
+        (one.counted
+          ? one.count + ('extra' in one ? Number(one.extra ?? 0) : 0)
+          : 0),
+      0,
+    ),
     late,
     steps,
     open,

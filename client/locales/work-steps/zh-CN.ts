@@ -155,6 +155,13 @@ export const workPage = {
     approveTotal: '合计 {{total}}',
     approveConfirm: '批准',
   },
+  formBar: {
+    made: '编制单据',
+    approved: '{{date}} 审批',
+    gave: '{{time}} 派工',
+    return: '退回任务',
+    road: '查看流程',
+  },
   drawer: {
     loading: '加载中',
     failed: '无法打开此任务。',
@@ -209,6 +216,16 @@ export const workPage = {
 
 /** The road of a document on its own page (client/components/approval/road-view.tsx). */
 export const docRoad = {
+  changedBy: '{{name}} 修改后重新提交',
+  lineChanged: '第 {{line}} 行',
+  lineAdded: '新增第 {{line}} 行',
+  lineRemoved: '删除第 {{line}} 行',
+  resendNote: '重新提交时给 {{name}} 的留言（选填）',
+  seeRoad: '查看流程',
+  roadTitle: '本单的审批路线',
+  first: '首先',
+  notAsked: '无需审批',
+  afterApproval: '审批完成后',
   tab: '流程',
   submitter: '制单人',
   sentAt: '{{time}} 提交',

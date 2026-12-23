@@ -90,6 +90,10 @@ export interface WorkOrderFieldsProps {
   readonly part: WorkOrderPart;
   /** The stored record, for the progress and the figures of an order that is not a draft. */
   readonly record?: Row;
+  /** The saved order, when the form is of one. */
+  readonly orderId?: string;
+  /** Saves the draft, then asks to buy what it is short of (all, or the items named). */
+  readonly onBuy?: (items?: readonly string[]) => void;
   readonly bar?: {
     readonly onSave: () => void;
     readonly busy?: boolean;

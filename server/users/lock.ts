@@ -31,6 +31,8 @@ export async function transferApprovalsOnLock(
   app: Application,
   person: { readonly id: string; readonly name: string },
   actorId: string,
+  /** Named in "Cho nghỉ" to take the waiting approvals over, ahead of the delegate and the head. */
+  chosen?: string,
 ): Promise<LockTransfer> {
   const people = (await app.container.resolve(userDirectoryToken).people()).map(
     (entry) => ({
@@ -47,12 +49,20 @@ export async function transferApprovalsOnLock(
     now: new Date(),
   });
   if (!plan.total) return { moved: { total: 0, destinations: [] }, kept: 0 };
+  const takes =
+    chosen &&
+    chosen !== person.id &&
+    people.some((entry) => entry.id === chosen && !entry.disabled)
+      ? chosen
+      : undefined;
   const result = await app.container
     .resolve(approvalServiceToken)
     .transferForLock({
       userId: person.id,
       actorId,
-      destinationOf: plan.destinationOf,
+      destinationOf: takes
+        ? () => ({ kind: 'delegate' as const, userId: takes })
+        : plan.destinationOf,
     });
   const names = new Map(people.map((entry) => [entry.id, entry.name]));
   return {

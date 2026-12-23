@@ -17,6 +17,7 @@ import { z } from 'zod';
 
 import { ASSET } from '../accounting/asset-types.js';
 import { auditServiceToken } from '../audit/service.js';
+import { assetsBoard } from '../assets/board.js';
 import { declareCost } from '../assets/declare-cost.js';
 import { ASSETS_REPORTS } from '../assets/access.js';
 import { assetsByLocation, maintenanceDue } from '../assets/reports.js';
@@ -264,6 +265,49 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
         return context.json({
           data: rows.map((row) => ({ id: textOf(row.id), name: textOf(row.name) })),
         });
+      },
+    );
+
+    router.get(
+      '/assets/home/board',
+      auth.required(),
+      authz.middleware(),
+      apiValidator(
+        'query',
+        z
+          .object({ step: z.enum(['places', 'drafts', 'movements']).optional() })
+          .strict(),
+      ),
+      describeRoute({
+        tags,
+        summary: 'The overview of Tài sản: the equipment by place and what is not yet confirmed',
+        description:
+          'Cards and movements are read by the view scope of the person; a list they may not see is left out. No money.',
+        operationId: 'getAssetsHomeBoard',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      async (context) => {
+        const data = await translate(async () => {
+          const board = await assetsBoard(
+            {
+              documents: app.container.resolve(documentServiceToken),
+              connection: app.container
+                .resolve(databaseManagerToken)
+                .connection(),
+            },
+            callerOf(context),
+            context.req.valid('query').step,
+          );
+          if (!board)
+            throw new ApiError({
+              status: 'PERMISSION_DENIED',
+              reason: 'ACTION_DENIED',
+              domain: DOMAIN,
+              message: 'You may not view any equipment.',
+            });
+          return board;
+        });
+        return context.json({ data });
       },
     );
 

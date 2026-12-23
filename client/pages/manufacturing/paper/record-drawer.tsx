@@ -30,6 +30,7 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { useVisibleDescription } from '#lib/visible-type';
+import { useFeatureOff } from '#lib/features';
 
 import {
   focusFirstInvalid,
@@ -44,7 +45,11 @@ import {
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
 import { editedCells } from '../../purchasing/model.js';
-import { WORK_ORDER_KEY } from '../work-order/model.js';
+import { StockLedgerTab } from '../../stock/ledger-tab.js';
+import { useStockLedgerRows } from '../../stock/ledger-rows.js';
+import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
+import { WORK_ORDER_KEY, WORK_ORDER_PATH } from '../work-order/model.js';
+import { PaperViewLeft, PaperViewLinks, PaperViewMain } from './view.js';
 import { PaperChip } from './status.js';
 import { PaperFields } from './fields.js';
 import {
@@ -260,6 +265,22 @@ function PaperRecord({
     },
   };
 
+  // A project of short forms opens a confirmed paper on its view (`xem-xuat-nguyen-lieu`, `xem-nhap-thanh-pham`).
+  const short = useFeatureOff('fullEntry');
+  const noStock = useFeatureOff('stock');
+  const status = textOf(bundle?.record.status);
+  const viewing = short && bundle !== undefined && !EDITABLE.has(status);
+  const ledger = useStockLedgerRows(
+    `papers/${type}`,
+    id,
+    status,
+    0,
+    viewing && !noStock,
+  );
+  const related = bundle
+    ? bundle.related.ancestors.length + bundle.related.descendants.length
+    : undefined;
+
   const held = bundle?.record.lines as
     Record<string, readonly unknown[]> | undefined;
   const rows = Array.isArray(held?.items) ? held.items.length : undefined;
@@ -283,7 +304,8 @@ function PaperRecord({
       badges={(current) => (
         <>
           <BundleReport bundle={current} onBundle={setBundle} />
-          {type === TRANSFER_KEY ? (
+          {type === TRANSFER_KEY &&
+          !(short && kindOfRecord(current.record) === 'transfer') ? (
             <span className='text-sm text-muted-foreground'>
               {t(`manufacturingScreens.paper.kind.${kindOfRecord(current.record)}`)}
             </span>
@@ -306,12 +328,14 @@ function PaperRecord({
       tabs={[
         {
           value: 'items',
-          label: t(
-            type === ENTRY_KEY
-              ? 'manufacturingScreens.paper.parts.items'
-              : 'manufacturingScreens.paper.parts.items',
-          ),
-          count: rows,
+          label: viewing
+            ? t(
+                type === ENTRY_KEY
+                  ? 'manufacturingShort.paperView.result'
+                  : 'manufacturingShort.paperView.materials',
+              )
+            : t('manufacturingScreens.paper.parts.items'),
+          count: viewing && type === ENTRY_KEY ? undefined : rows,
           fields: [
             ...(description
               ? formFields(description).map((field) => field.name)
@@ -321,6 +345,14 @@ function PaperRecord({
           ],
           content: (page) => {
             pageRef.current = page;
+            if (viewing && description)
+              return (
+                <PaperViewMain
+                  type={type}
+                  page={page}
+                  description={description}
+                />
+              );
             return (
               <PaperTab
                 type={type}
@@ -333,7 +365,58 @@ function PaperRecord({
             );
           },
         },
+        ...(viewing
+          ? [
+              ...(noStock
+                ? []
+                : [
+                    {
+                      value: 'stockLedger',
+                      label: t('stockScreens.ledger.tab'),
+                      count: ledger.ready ? ledger.rows.length : undefined,
+                      content: (page: RecordPageContextValue) => (
+                        <StockLedgerTab
+                          kind={`papers/${type}`}
+                          recordId={id}
+                          status={textOf(page.bundle.record.status)}
+                          version={0}
+                        />
+                      ),
+                    },
+                  ]),
+              {
+                value: 'links',
+                label: t('manufacturingShort.paperView.links'),
+                count: related,
+                content: (page: RecordPageContextValue) => (
+                  <PaperViewLinks
+                    page={page}
+                    paths={{
+                      [WORK_ORDER_KEY]: WORK_ORDER_PATH,
+                      [JOB_CARD_KEY]: JOB_CARD_PATH,
+                      ...PAPER_PATH,
+                    }}
+                  />
+                ),
+              },
+            ]
+          : []),
       ]}
+      {...(viewing
+        ? {
+            shortView: true,
+            sideColumn: false,
+            propertyColumn: false,
+            frame: 'record' as const,
+            leftColumn: (current: RecordPageContextValue) => (
+              <PaperViewLeft type={type} page={current} />
+            ),
+            headerPrintLabel:
+              status === 'cancelled'
+                ? undefined
+                : t('manufacturingShort.paperView.print'),
+          }
+        : {})}
       submitGate={gate}
       submitInBarOnPhone
       stateActionsLast

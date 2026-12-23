@@ -439,6 +439,7 @@ export const purchasingDocs = {
       reorderQty: 'Lượng mỗi lần đặt',
       maxLevel: 'Tối đa',
       projectedQty: 'Tồn dự kiến khi lập',
+      workOrder: 'Lệnh sản xuất',
       orderedQty: 'Đã đặt',
       receivedQty: 'Đã nhận',
       expenseAccount: 'Tài khoản chi phí',

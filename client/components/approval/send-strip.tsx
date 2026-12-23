@@ -2,74 +2,20 @@
  * "Gửi đi sẽ qua ai" under an entry form (mockup dv-q1): asked 400 ms after the typing stops, and only when a header
  * value changed; the last answer stays while the next is read, so nothing jumps.
  */
-import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import { PersonAvatar } from '#components/person-avatar';
+import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
 
-interface Member {
-  readonly id: string;
-  readonly name: string | null;
-  readonly delegate: { readonly name: string | null } | null;
-}
-
-export interface SendPreview {
-  readonly submitter: { readonly id: string; readonly name: string | null };
-  readonly approval: {
-    readonly steps: readonly {
-      readonly index: number;
-      readonly title: string;
-      readonly status: string;
-      readonly error: { readonly message: string } | null;
-      readonly groups: readonly { readonly members: readonly Member[] }[];
-    }[];
-  } | null;
-  readonly blocked: boolean;
-  readonly problems: readonly { readonly message: string }[];
-  readonly downstream: readonly {
-    readonly title: string;
-    readonly unit: { readonly id: string; readonly title: string } | null;
-  }[];
-}
-
-export function useSendPreview(
-  type: string,
-  values: Readonly<Record<string, unknown>> | undefined,
-): SendPreview | undefined {
-  const api = useApiClient();
-  const [found, setFound] = useState<SendPreview>();
-  const asked = values ? JSON.stringify(values) : '';
-  useEffect(() => {
-    if (!asked) return;
-    const request = new AbortController();
-    const timer = window.setTimeout(() => {
-      api
-        .request<{ data: SendPreview }>({
-          path: 'work/route/preview',
-          method: 'POST',
-          json: { type, values: JSON.parse(asked) as unknown },
-          signal: request.signal,
-        })
-        .then((answer) => setFound(answer.data))
-        // Without the right to send, or with a value not yet valid, the strip simply does not show.
-        .catch(() => undefined);
-    }, 400);
-    return () => {
-      window.clearTimeout(timer);
-      request.abort();
-    };
-  }, [api, type, asked]);
-  return found;
-}
-
-/** The first person Gửi duyệt asks, or their stand-in. */
-export function firstApproverOf(preview: SendPreview | undefined) {
-  const member = preview?.approval?.steps.find(
-    (step) => step.status !== 'skipped',
-  )?.groups[0]?.members[0];
-  return member?.delegate?.name ?? member?.name ?? null;
-}
+import type { SendPreview } from './send-preview.js';
+import { StepStrip, type StripCell } from './step-strip.js';
 
 export function SendStrip({
   preview,
@@ -77,6 +23,7 @@ export function SendStrip({
   readonly preview: SendPreview;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const [shown, setShown] = useState(false);
   const steps =
     preview.approval?.steps.filter((step) => step.status !== 'skipped') ?? [];
   const units = [
@@ -88,6 +35,49 @@ export function SendStrip({
   ];
   // Nothing to approve, nothing to show: where the work goes afterwards is not a road of its own.
   if (!steps.length) return null;
+  const face = (person: { id: string; name: string | null } | null) =>
+    person ? (
+      <PersonAvatar id={person.id} name={person.name} size={24} decorative />
+    ) : null;
+  // "Xem quy trình" (mockup dv-q2): every step of the flow, the ones this document skips included.
+  const roadCells: StripCell[] = [
+    {
+      key: 'me',
+      label: t('docRoad.submitter'),
+      lead: face(preview.submitter),
+      name: preview.submitter.name ?? '',
+      note: t('docRoad.youSend'),
+      state: 'done',
+    },
+    ...(preview.approval?.steps ?? []).map((step): StripCell => {
+      const member = step.groups[0]?.members[0] ?? null;
+      const skipped = step.status === 'skipped';
+      return {
+        key: `step:${step.index}`,
+        label: step.title,
+        word: step.index === steps[0]?.index ? t('docRoad.first') : undefined,
+        lead: skipped ? null : face(member),
+        name: skipped
+          ? t('docRoad.notAsked')
+          : (member?.name ?? t('docRoad.nobody')),
+        state: step.index === steps[0]?.index ? 'current' : 'later',
+      };
+    }),
+    ...(units.length
+      ? [
+          {
+            key: 'after',
+            label: t('docRoad.afterApproval'),
+            lead: null,
+            name: units.join(', '),
+            note: [
+              ...new Set(preview.downstream.map((step) => t(step.title))),
+            ].join(', '),
+            state: 'later' as const,
+          },
+        ]
+      : []),
+  ];
   const nodes = [
     {
       key: 'me',
@@ -120,7 +110,7 @@ export function SendStrip({
   return (
     <div
       data-slot='send-strip'
-      className='shrink-0 rounded-xl border bg-card px-4 py-2.5'
+      className='flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-4 py-2.5'
     >
       <ol className='flex flex-wrap items-center gap-x-3 gap-y-2'>
         {nodes.map((node, index) => (
@@ -145,6 +135,22 @@ export function SendStrip({
           </li>
         ))}
       </ol>
+      <Button
+        type='button'
+        variant='link'
+        className='ml-auto h-auto p-0'
+        onClick={() => setShown(true)}
+      >
+        {t('docRoad.seeRoad')}
+      </Button>
+      <Dialog open={shown} onOpenChange={setShown}>
+        <DialogContent className='sm:max-w-4xl'>
+          <DialogHeader>
+            <DialogTitle>{t('docRoad.roadTitle')}</DialogTitle>
+          </DialogHeader>
+          <StepStrip cells={roadCells} />
+        </DialogContent>
+      </Dialog>
       {preview.blocked ? (
         <p className='mt-2 text-sm text-destructive'>
           {preview.problems.map((problem) => problem.message).join(' ')}

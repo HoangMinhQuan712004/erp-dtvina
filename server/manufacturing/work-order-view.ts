@@ -1,4 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
+
+import { dateText } from '../accounting/records.js';
 
 import { numberOf } from '../accounting/posting-math.js';
 import { text } from '../accounting/records.js';
@@ -50,6 +53,10 @@ export interface WorkOrderPreview {
     readonly operationId: string;
     readonly workstationId: string;
     readonly timeInMins: number;
+    /** The last expected end of the running orders that still have work at this station; null when none. */
+    readonly busyUntil: string | null;
+    /** Another order is running there, with or without a day. */
+    readonly busy: boolean;
   }[];
 }
 
@@ -88,6 +95,11 @@ export async function previewWorkOrder(
     ...new Set(built.items.map((row) => String(row.itemId))),
   ]);
   const own = new Set(input.workOrderId ? [input.workOrderId] : []);
+  const load = await stationLoad(
+    tx,
+    built.operations.map((row) => String(row.workstationId)),
+    input.workOrderId,
+  );
   return {
     itemId: String(built.header.itemId),
     itemName: String(built.header.itemName),
@@ -126,8 +138,39 @@ export async function previewWorkOrder(
       operationId: String(row.operationId),
       workstationId: String(row.workstationId),
       timeInMins: numberOf(row.timeInMins),
+      busy: load.has(String(row.workstationId)),
+      busyUntil: load.get(String(row.workstationId)) ?? null,
     })),
   };
+}
+
+/** The stations with work of a running order still to do, each with the last day one of them is due. */
+async function stationLoad(
+  tx: DatabaseConnection,
+  stations: readonly string[],
+  except: string | undefined,
+): Promise<Map<string, string | null>> {
+  const load = new Map<string, string | null>();
+  const ids = [...new Set(stations.filter(Boolean))];
+  if (!ids.length) return load;
+  const knex = await tx.client<Knex>();
+  const rows = (await knex('work_order_operations as p')
+    .join('work_orders as w', 'w.id', 'p.document_id')
+    .whereIn('p.workstation_id', ids)
+    .whereIn('w.status', ['approved', 'active'])
+    .whereRaw('coalesce(p.completed_qty, 0) < w.qty')
+    .whereNot('w.id', except ?? '')
+    .select(
+      'p.workstation_id as station',
+      'w.expected_end_date as due',
+    )) as Row[];
+  for (const row of rows) {
+    const id = String(row.station);
+    const due = dateText(row.due);
+    const held = load.get(id) ?? null;
+    load.set(id, due && (!held || due > held) ? due : held);
+  }
+  return load;
 }
 
 /** The block "Dùng" of a BOM: the work orders made from it that are open, and the ones done this month (the mock `bom-mo`). */

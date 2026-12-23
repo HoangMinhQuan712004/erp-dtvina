@@ -12,6 +12,10 @@ import {
 import type { CatalogOption } from '#components/catalog-picker';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { useFeatureOff } from '#lib/features';
+import {
+  isShopCatalog,
+  shopShortConfig,
+} from '../manufacturing/short/shop-config.js';
 import { useDraftPhoto, useSendAfterCreate } from '#components/item-photo';
 import type { DocumentTypeDescription } from '#components/document-list';
 import {
@@ -32,7 +36,8 @@ import {
 import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from './config.js';
 import { focusFirstInvalid, useFormProblems } from './errors.js';
 import { GroupDialog } from './group-dialog/index.js';
-import { isGroupCatalog } from './group-dialog/model.js';
+import { isBoxCatalog } from './group-dialog/model.js';
+import { isSmallCatalog, SmallDialog } from './small-dialog.js';
 import { CatalogFields } from './fields.js';
 import { Footer, ShortHead } from './item-short-dialog.js';
 import { CustomerShortForm } from './customer-short.js';
@@ -251,7 +256,20 @@ export default function QuickCreateDialog({
     </Alert>
   ) : null;
 
-  if (shortEntry && isGroupCatalog(target))
+  if (shortEntry && isSmallCatalog(target))
+    return (
+      <SmallDialog
+        config={config}
+        tone={tone}
+        description={description}
+        initialName={name}
+        once
+        onClose={onClose}
+        onSaved={onCreated}
+      />
+    );
+
+  if (shortEntry && isBoxCatalog(target))
     return (
       <GroupDialog
         config={config}
@@ -377,7 +395,11 @@ export default function QuickCreateDialog({
         {target === 'item' ? photo.box() : null}
         <CatalogFields
           place={{ module, key: target, name: target, path: '' }}
-          config={config}
+          config={
+            shortEntry && isShopCatalog(target)
+              ? shopShortConfig(config)
+              : config
+          }
           description={description}
           draft={draft}
           onChange={change}

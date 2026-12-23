@@ -8,7 +8,8 @@ import { DataTable } from '#components/data-table';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 
-import { useStockLedgerRows, type LedgerRow } from './ledger-rows.js';
+import { type LedgerKind,
+  useStockLedgerRows, type LedgerRow } from './ledger-rows.js';
 import { formatAmount } from '../catalogs/form-model.js';
 
 /**
@@ -23,7 +24,7 @@ export function StockLedgerTab({
   version,
   dirty = false,
 }: {
-  readonly kind: 'entries' | 'reconciliations' | 'receipts' | 'landed' | 'deliveries';
+  readonly kind: LedgerKind;
   readonly recordId: string;
   readonly status: string;
   readonly version: number;

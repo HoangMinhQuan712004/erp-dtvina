@@ -225,9 +225,9 @@ function Loaded({
 
   const waiting = task.status === 'pending' && !approved;
   const typeName = t(task.typeTitle, { defaultValue: task.typeTitle });
-  const party = String(
-    task.document?.supplierName ?? task.document?.customerName ?? '',
-  );
+  const partyName =
+    task.document?.supplierName ?? task.document?.customerName;
+  const party = typeof partyName === 'string' ? partyName : '';
   const docHref = useDocumentHref();
   const [now] = useState(Date.now);
   const due = dueWords(

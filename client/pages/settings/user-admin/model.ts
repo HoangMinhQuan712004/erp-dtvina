@@ -17,6 +17,9 @@ export interface ErpUser extends ManagedUser {
   readonly lastSignInAt?: string | null;
   /** When the password last changed; null when no change was recorded. */
   readonly passwordChangedAt?: string | null;
+  /** Assigned work the person holds, and how much of it is past its deadline. */
+  readonly openWork?: number;
+  readonly lateWork?: number;
 }
 
 export interface UsersSummary {

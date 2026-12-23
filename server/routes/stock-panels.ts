@@ -29,6 +29,7 @@ import {
   unpricedLayers,
   unpricedWarehousePanel,
   warehousePanel,
+  warehouseSupply,
 } from '../stock/panels.js';
 import { companyToday } from '../accounting/company-today.js';
 import { itemOverview } from '../stock/item-overview.js';
@@ -329,6 +330,28 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> = defineApiR
       const layers = await itemLayers(database(), id, warehouse);
       return context.json({
         data: (await priced(context)) ? layers : unpricedLayers(layers),
+      });
+    },
+  );
+
+  router.get(
+    '/stock/warehouses/:id/supply',
+    describeRoute({
+      tags,
+      summary: 'What is coming to and promised from a warehouse',
+      description:
+        'For each item the warehouse panel shows: the quantity still to arrive, the quantity promised and the minimum level. No money.',
+      operationId: 'stockWarehouseSupply',
+      responses: { '200': dataResponse(Any), ...errors },
+    }),
+    apiValidator('param', IdParams),
+    async (context) => {
+      await mayView(context, 'warehouse');
+      const { id } = context.req.valid('param');
+      const found = await warehousePanel(database(), id);
+      if (!found) throw notFound('warehouse');
+      return context.json({
+        data: await warehouseSupply(database(), found.balances),
       });
     },
   );

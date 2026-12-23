@@ -89,6 +89,8 @@ export async function applyPurchaseAssetRow(input: {
   readonly tx: DatabaseConnection;
   readonly row: Row;
   readonly item: Row | undefined;
+  /** Kế toán off: a machine has no asset category and nothing is booked. */
+  readonly booksOff?: boolean;
 }): Promise<string | null> {
   const { tx, row, item } = input;
   const fixed = !!item && flag(item.isFixedAsset);
@@ -100,6 +102,7 @@ export async function applyPurchaseAssetRow(input: {
   }
   const categoryId = text(item.assetCategory);
   row.assetCategory = categoryId;
+  if (!categoryId && input.booksOff) return null;
   if (!categoryId)
     return fail(
       'ACCOUNTING_ASSET_CATEGORY_MISSING',
@@ -158,6 +161,8 @@ export interface AssetPurchaseDeps {
   readonly documents: () => DocumentService;
   readonly callerFor: (userId: string) => DocumentCaller | undefined;
   readonly log: (message: string, error: unknown) => void;
+  /** Kế toán off: a card carries no value, and the fields about value are not there to write. */
+  readonly booksOff?: (tx: DatabaseConnection) => Promise<boolean>;
 }
 
 interface Planned {
@@ -221,7 +226,8 @@ export async function planAssets(
   for (const [index, { row, item }] of (await assetRowsOf(conn, invoiceId)).entries()) {
     if (!item || !flag(item.autoCreateAssets)) continue;
     const name = text(item.name) ?? text(row.itemCode) ?? '';
-    if (!text(item.assetNamingSeries))
+    // No category: the item was made with Kế toán off, and its cards take their number from "Đánh số chứng từ".
+    if (!text(item.assetNamingSeries) && text(item.assetCategory))
       fail(
         'ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED',
         `Row ${index + 1}: Asset Naming Series is mandatory for the auto creation of assets for item ${name}.`,

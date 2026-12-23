@@ -1,12 +1,15 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
 import { DangerDialog, PersonLead } from '#components/overlay';
+import { useFeatureOff } from '#lib/features';
 import { buildListPath } from '#hooks/use-list-data';
 
 import { useSettingsData } from '../hooks.js';
 import { SettingsError } from '../shared.js';
+import { HandoverDialog } from './handover-dialog.js';
 
 /** `GET /erp/settingsFigures/lockPreview` (M4): what the lock would do to what waits for the person. */
 interface LockPreview {
@@ -40,7 +43,24 @@ interface LockResult {
  * `POST /erp/users/:userId/lock`). Tasks nobody takes are named as staying. The lock moves the tasks in the same call.
  * Rendered while open only, so the preview is read when the dialog opens and never for a closed one.
  */
-export function LockAccountDialog({
+export function LockAccountDialog(props: {
+  readonly user: { readonly id: string; readonly name: string };
+  readonly onClose: () => void;
+  readonly onDone: () => void;
+}): ReactElement {
+  const short = useFeatureOff('fullEntry');
+  const canReadOrg = useCan({
+    resource: { type: 'settings', id: 'org.units' },
+    action: 'read',
+  }).can;
+  return short && canReadOrg ? (
+    <HandoverDialog {...props} />
+  ) : (
+    <ConsequencesDialog {...props} />
+  );
+}
+
+function ConsequencesDialog({
   user,
   onClose,
   onDone,

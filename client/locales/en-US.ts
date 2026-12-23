@@ -103,6 +103,7 @@ import { moduleMap } from './module-map/en-US.js';
 import { ownPages, pageTabs } from './cai-dat-gon/en-US.js';
 import { soatLam } from './soat-lam/en-US.js';
 import { docRoad, workPage, workSteps } from './work-steps/en-US.js';
+import { cellEdit, orgGrid } from './cell-edit/en-US.js';
 import { chungTu } from './lam-lai-chung-tu/en-US.js';
 import {
   conditionEditor,
@@ -7219,6 +7220,8 @@ const enUS = {
   workSteps,
   workPage,
   docRoad,
+  cellEdit,
+  orgGrid,
   inboxPage: inboxPageWords,
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.

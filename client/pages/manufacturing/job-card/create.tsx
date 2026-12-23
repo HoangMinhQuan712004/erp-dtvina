@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { ClipboardList } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -21,12 +22,15 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { fieldId } from '../../catalogs/noun.js';
-import { textOf } from '../../catalogs/form-model.js';
+import { formatAmount, textOf } from '../../catalogs/form-model.js';
+import { numberOf } from '../../purchasing/model.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
 import { orderOfSource } from '../paper/model.js';
 import { OrderPicker } from '../paper/pickers.js';
@@ -48,7 +52,7 @@ export function JobCardCreatePage(): ReactElement {
 }
 
 function JobCardCreate(): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const orderId = orderOfSource(params.get('source'));
@@ -61,6 +65,32 @@ function JobCardCreate(): ReactElement {
     { active: orderId !== '' },
   );
   const bundle = order.data?.data;
+  const short = useFeatureOff('fullEntry');
+  const uoms = useCatalogRows('uom');
+  const stations = useCatalogRows('workstation');
+  const cards = useListData<{ data: { items: readonly Row[] } }>(
+    `documents/${JOB_CARD_KEY}/records?limit=100&count=false&filter=${encodeURIComponent(
+      JSON.stringify([{ field: 'workOrderId', op: 'eq', value: orderId }]),
+    )}`,
+    { active: short && orderId !== '' },
+  ).data?.data.items;
+  /** What an operation still lacks cards for. */
+  const lacking = (row: Row): number =>
+    Math.max(
+      0,
+      Math.round(
+        (numberOf(textOf(bundle?.record.qty)) -
+          (cards ?? [])
+            .filter(
+              (card) =>
+                card.workOrderOperationId === row.id &&
+                card.status !== 'cancelled',
+            )
+            .reduce((sum, card) => sum + numberOf(textOf(card.forQuantity)), 0)) *
+          1000,
+      ) / 1000,
+    );
+  const unit = uoms.name(textOf(bundle?.record.uomId));
   const operations =
     ((bundle?.record.lines as Record<string, readonly Row[]> | undefined)
       ?.operations) ?? [];
@@ -98,10 +128,94 @@ function JobCardCreate(): ReactElement {
         const errors: DocError[] = Object.entries(form.problems).map(
           ([path, message]) => ({ field: path, label: `${path}: ${message}` }),
         );
+        const choices = short ? (
+          <div data-slot='job-card-create' className='mx-auto grid w-full max-w-[36rem] content-start gap-4 px-4 py-5'>
+            <DocField name='workOrderId' label={t('manufacturingShort.paper.order')} required>
+              <OrderPicker
+                orderId={orderId}
+                onPick={(next) =>
+                  void navigate(
+                    `${JOB_CARD_PATH}/new?source=workOrder:${encodeURIComponent(next)}`,
+                    { replace: true },
+                  )
+                }
+              />
+            </DocField>
+            {orderId ? (
+              <DocField
+                name='workOrderOperationId'
+                label={text('operation')}
+                required
+                error={form.problems.workOrderOperationId}
+              >
+                <div role='radiogroup' aria-label={text('operation')} className='grid gap-2'>
+                  {operations.map((row) => {
+                    const left = lacking(row);
+                    const on = rowId === textOf(row.id);
+                    return (
+                      <button
+                        key={textOf(row.id)}
+                        type='button'
+                        role='radio'
+                        aria-checked={on}
+                        disabled={left <= 0}
+                        onClick={() =>
+                          set({
+                            workOrderOperationId: textOf(row.id),
+                            forQuantity: String(left),
+                          })
+                        }
+                        className={cn(
+                          'flex min-h-14 items-center justify-between gap-3 rounded-lg border bg-background px-3.5 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                          on && 'border-primary bg-primary/5 ring-1 ring-primary',
+                          left <= 0 && 'bg-muted/50 text-muted-foreground',
+                        )}
+                      >
+                        <span className='grid min-w-0'>
+                          <b className='truncate text-sm'>{nameOf(row)}</b>
+                          <span className='truncate text-13 text-muted-foreground'>
+                            {stations.name(textOf(row.workstationId))}
+                          </span>
+                        </span>
+                        <b className='shrink-0 text-sm tabular-nums'>
+                          {left <= 0
+                            ? t('manufacturingShort.view.cardsFull')
+                            : t('manufacturingShort.view.rest', {
+                                qty: `${formatAmount(String(left), i18n.language)} ${unit}`,
+                              })}
+                        </b>
+                      </button>
+                    );
+                  })}
+                </div>
+              </DocField>
+            ) : null}
+            {rowId ? (
+              <DocField
+                name='forQuantity'
+                label={text('quantity')}
+                required
+                error={form.problems.forQuantity}
+                htmlFor={fieldId('job-card-new', 'quantity')}
+              >
+                <NumberCell
+                  id={fieldId('job-card-new', 'quantity')}
+                  value={textOf(values.forQuantity)}
+                  onChange={(next) => set({ forQuantity: next })}
+                  unit='number'
+                  label={text('quantity')}
+                  invalid={Boolean(form.problems.forQuantity)}
+                  className='w-full min-w-0 text-lg pointer-coarse:h-12'
+                />
+              </DocField>
+            ) : null}
+          </div>
+        ) : null;
         return (
           <DocumentFrame
             strip={<DocErrorStrip errors={errors} />}
             top={
+              choices ?? (
               <div data-slot='job-card-create' className={BAND_FRAME}>
                 <div
                   className={`${BAND_ROW} @max-[48rem]/band:grid @max-[48rem]/band:grid-cols-2 @max-[30rem]/band:grid-cols-1`}
@@ -171,6 +285,7 @@ function JobCardCreate(): ReactElement {
                   </DocField>
                 </div>
               </div>
+              )
             }
             placement='page'
             bar={
@@ -183,9 +298,11 @@ function JobCardCreate(): ReactElement {
                 }}
                 onDiscard={form.bar.onDiscard}
                 busy={form.bar.busy}
-                summary={text('draftNote')}
+                summary={short ? undefined : text('draftNote')}
                 primary={{
-                  label: t('manufacturingScreens.paper.saveDraft'),
+                  label: short
+                    ? t('manufacturingShort.view.addCard')
+                    : t('manufacturingScreens.paper.saveDraft'),
                   shortcut: 'Ctrl S',
                   onSelect: form.bar.onSave,
                 }}

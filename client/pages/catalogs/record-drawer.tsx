@@ -57,7 +57,11 @@ import { CustomerShortForm } from './customer-short.js';
 import { SupplierShortForm } from './supplier-short.js';
 import { useFeatureOff } from '#lib/features';
 import { useDocumentCan } from '../../routing/document-view-access.js';
-import { CustomerOverview } from './customer-overview.js';
+import { CustomerOverview, CustomerViewLeft } from './customer-overview.js';
+import {
+  SupplierShortOverview,
+  SupplierViewLeft,
+} from '../purchasing/supplier/supplier-overview.js';
 import { ItemPhoto } from '#components/item-photo';
 import { readingOrder } from './field-layout.js';
 import {
@@ -70,6 +74,12 @@ import {
 } from './form-model.js';
 import { RecordPeopleGroup } from '#components/record-page/record-people';
 import { isGroupCatalog } from './group-dialog/model.js';
+import { LocationAssets, LocationViewLeft } from '../accounting/assets/location-view.js';
+import { LotViewLeft, LotViewMain } from '../stock/lot-view.js';
+import {
+  WarehouseViewLeft,
+  WarehouseViewStock,
+} from '../stock/warehouse-view.js';
 import { GroupRecord } from './group-dialog/route.js';
 import { useCatalogLinks } from './links.js';
 import { STATE_TONES, stateOf } from './list-model.js';
@@ -484,7 +494,17 @@ function CatalogRecord({
     : [];
 
   // A customer of a project of short forms opens on what they owe, with the next things to do in the head.
-  const partyHome = useFeatureOff('fullEntry') && type === 'customer';
+  // A supplier of one opens the same way, on what is owed to them and what is still to arrive.
+  const shortEdition = useFeatureOff('fullEntry');
+  const supplierHome = shortEdition && type === 'supplier';
+  const partyHome = shortEdition && (type === 'customer' || supplierHome);
+  // A warehouse of one opens on what it holds (mau xem-kho).
+  const warehouseHome = shortEdition && type === 'warehouse';
+  // A lot opens on where it is and what moved it (xem-lo), a place on what stands there (xem-vi-tri).
+  const lotHome = shortEdition && type === 'batch';
+  const placeHome = shortEdition && type === 'location';
+  const stockHome = warehouseHome || lotHome || placeHome;
+  const canBuy = useDocumentCan('purchaseOrder', 'create').can;
   const quotingOff = useFeatureOff('salesQuotes');
   const sellingOff = useFeatureOff('salesOrdering');
   const canQuote = useDocumentCan('quotation', 'create').can && !quotingOff;
@@ -562,11 +582,13 @@ function CatalogRecord({
         type={type}
         recordId={id}
         width={
-          CATALOG_PARTS[type]?.wide
-            ? DRAWER_WIDTH.invoice
-            : config.drawer === 'simple'
-              ? DRAWER_WIDTH.catalogSimple
-              : DRAWER_WIDTH.record
+          partyHome || stockHome
+            ? DRAWER_WIDTH.shortLines
+            : CATALOG_PARTS[type]?.wide
+              ? DRAWER_WIDTH.invoice
+              : config.drawer === 'simple'
+                ? DRAWER_WIDTH.catalogSimple
+                : DRAWER_WIDTH.record
         }
         icon={config.icon}
         list={{ label: t(`catalogs.${type}.title`), to: listTo }}
@@ -589,7 +611,7 @@ function CatalogRecord({
               })
             : textOf(record.name)
         }
-        purpose={() => head.purpose}
+        purpose={() => (supplierHome ? null : head.purpose)}
         // The code is not a box (it never changes): it is the small line above the name.
         code={({ record }) => (hideCode ? null : textOf(record.code))}
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
@@ -619,7 +641,7 @@ function CatalogRecord({
         ]}
         comments
         // Only a catalog with numbers of its own has a side column; otherwise one column and "Người" closes the body.
-        sideColumn={summary.length > 0}
+        sideColumn={!partyHome && !stockHome && summary.length > 0}
         summary={() => summary}
         // Editing, the boxes are what the summary would say; it is not read twice on a phone (R4-4).
         summaryFold={!editing}
@@ -631,25 +653,120 @@ function CatalogRecord({
             ? t(field.title)
             : t(`documents.columns.${name}`, { defaultValue: name });
         }}
+        {...(warehouseHome
+          ? {
+              shortView: true,
+              leftColumn: () => <WarehouseViewLeft id={id} />,
+              stateSteps: () => [
+                {
+                  key: 'ledger',
+                  label: t('stockShort.view.ledger'),
+                  icon: FileText,
+                  onSelect: () =>
+                    void navigate(
+                      `/stock/reports/ledger?warehouse=${encodeURIComponent(id)}`,
+                    ),
+                },
+              ],
+            }
+          : {})}
+        {...(lotHome
+          ? {
+              shortView: true,
+              leftColumn: (page: RecordPageContextValue) => (
+                <LotViewLeft page={page} />
+              ),
+            }
+          : {})}
+        {...(placeHome
+          ? {
+              shortView: true,
+              leftColumn: (page: RecordPageContextValue) => (
+                <LocationViewLeft page={page} />
+              ),
+            }
+          : {})}
         {...(partyHome
           ? {
               stateSteps: (page: RecordPageContextValue) => {
                 if (page.bundle.record.active === false) return [];
                 const to = (path: string) => () =>
-                  void navigate(`${path}?customer=${encodeURIComponent(id)}`);
+                  void navigate(`${path}?${type}=${encodeURIComponent(id)}`);
+                if (supplierHome)
+                  return [
+                    ...(canBuy
+                      ? [
+                          {
+                            key: 'order',
+                            label: t('shortForms.purchaseView.makeOrder'),
+                            icon: ClipboardList,
+                            onSelect: to('/purchasing/purchase-orders/new'),
+                          },
+                        ]
+                      : []),
+                    ...(canCollect
+                      ? [
+                          {
+                            key: 'pay',
+                            label: t('shortForms.purchaseView.pay'),
+                            icon: Banknote,
+                            onSelect: to('/purchasing/payments/new'),
+                          },
+                        ]
+                      : []),
+                  ];
                 return [
                   ...(canQuote
-                    ? [{ key: 'quote', label: t('shortForms.view.makeQuote'), icon: FileText, onSelect: to('/sales/quotations/new') }]
+                    ? [
+                        {
+                          key: 'quote',
+                          label: t('shortForms.view.makeQuote'),
+                          icon: FileText,
+                          onSelect: to('/sales/quotations/new'),
+                        },
+                      ]
                     : []),
                   ...(canOrder
-                    ? [{ key: 'order', label: t('shortForms.view.makeOrder'), icon: ClipboardList, onSelect: to('/sales/orders/new') }]
+                    ? [
+                        {
+                          key: 'order',
+                          label: t('shortForms.view.makeOrder'),
+                          icon: ClipboardList,
+                          onSelect: to('/sales/orders/new'),
+                        },
+                      ]
                     : []),
                   ...(canCollect
-                    ? [{ key: 'collect', label: t('shortForms.view.collect'), icon: Banknote, onSelect: to('/sales/receipts/new') }]
+                    ? [
+                        {
+                          key: 'collect',
+                          label: t('shortForms.view.collect'),
+                          icon: Banknote,
+                          onSelect: to('/sales/receipts/new'),
+                        },
+                      ]
                     : []),
                 ];
               },
               fillActionsOnPhone: true,
+              shortView: true,
+              leftColumn: (page: RecordPageContextValue) =>
+                supplierHome ? (
+                  <SupplierViewLeft
+                    supplierId={id}
+                    record={page.bundle.record}
+                    group={textOf(
+                      page.bundle.refs?.catalogs?.supplierGroup?.[
+                        textOf(page.bundle.record.supplierGroup)
+                      ]?.name,
+                    )}
+                  />
+                ) : (
+                  <CustomerViewLeft
+                    customerId={id}
+                    name={textOf(page.bundle.record.name)}
+                  />
+                ),
             }
           : {})}
         tabs={firstTabFirst(
@@ -659,13 +776,38 @@ function CatalogRecord({
                   {
                     value: 'overview',
                     label: t('shortForms.view.overview'),
-                    content: () => <CustomerOverview customerId={id} />,
+                    content: () =>
+                      supplierHome ? (
+                        <SupplierShortOverview supplierId={id} />
+                      ) : (
+                        <CustomerOverview customerId={id} />
+                      ),
+                  },
+                ]
+              : []),
+            ...(lotHome
+              ? [
+                  {
+                    value: 'overview',
+                    label: t('shortForms.view.overview'),
+                    content: (page: RecordPageContextValue) => (
+                      <LotViewMain page={page} />
+                    ),
+                  },
+                ]
+              : []),
+            ...(placeHome
+              ? [
+                  {
+                    value: 'assets',
+                    label: t('stockShort.view.assetsHere'),
+                    content: () => <LocationAssets id={id} />,
                   },
                 ]
               : []),
             {
               value: 'info',
-              label: partyHome
+              label: partyHome || lotHome || placeHome
                 ? t('shortForms.view.declared')
                 : config.mainLines
                   ? t(config.mainLines.tab)
@@ -745,12 +887,29 @@ function CatalogRecord({
             ...(CATALOG_PARTS[type]?.tabs?.((key) => t(key)) ?? []).map(
               (tab) => ({
                 ...tab,
+                ...(warehouseHome && tab.value === 'stock'
+                  ? {
+                      label: t('stockShort.view.held'),
+                      content: (page: RecordPageContextValue) => (
+                        <WarehouseViewStock page={page} />
+                      ),
+                    }
+                  : {}),
                 count: head.counts?.[tab.value] ?? tab.count,
-                hidden: head.hiddenTabs?.includes(tab.value) ?? tab.hidden,
+                hidden:
+                  // The overview of a short supplier page says what "Công nợ" said.
+                  (supplierHome && tab.value === 'debts') ||
+                  (head.hiddenTabs?.includes(tab.value) ?? tab.hidden),
               }),
             ),
           ],
-          head.firstTab,
+          partyHome || lotHome
+            ? 'overview'
+            : placeHome
+              ? 'assets'
+              : warehouseHome
+                ? 'stock'
+                : head.firstTab,
         )}
         saveInHeader={false}
         stateActionsLast={CATALOG_PARTS[type]?.actionsLast}
@@ -896,7 +1055,8 @@ export function CatalogRecordPage({
   if (shortEntry && place.key === 'priceList')
     return <Navigate to={listPath} replace />;
   // A group of a short project is edited in the same box that adds it.
-  if (shortEntry && isGroupCatalog(place.key))
+  // A place has a drawer of its own here: what stands in it, and its two answers under "Khai báo".
+  if (shortEntry && isGroupCatalog(place.key) && place.key !== 'location')
     return (
       <GroupRecord
         place={place}

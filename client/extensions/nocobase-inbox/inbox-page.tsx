@@ -22,6 +22,7 @@ import {
   KeyboardIcon,
   MailOpenIcon,
   MoreHorizontalIcon,
+  ListFilterIcon,
   SearchIcon,
   Trash2Icon,
   UserRoundCheckIcon,
@@ -56,6 +57,7 @@ import {
 } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -274,6 +276,7 @@ function InboxContent({
   // search follow once the person pauses.
   const [settled, setSettled] = useState(filters.q);
   const [searchReset, setSearchReset] = useState(0);
+  const [finding, setFinding] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const paramsRef = useRef(params);
   useEffect(() => {
@@ -734,7 +737,8 @@ function InboxContent({
         setShortcuts(true);
       } else if (key === '/') {
         event.preventDefault();
-        searchRef.current?.focus();
+        setFinding(true);
+        requestAnimationFrame(() => searchRef.current?.focus());
       } else if (
         (event.key === 'Backspace' || event.key === 'Delete') &&
         current &&
@@ -1029,6 +1033,79 @@ function InboxContent({
                 aria-label={t('inboxPage.loading')}
               />
             ) : null}
+            {/* Mockup dv-q8: the search and the type filter are two buttons; the box opens when asked for. */}
+            <Button
+              variant='ghost'
+              size='icon'
+              className='size-8 shrink-0 text-muted-foreground pointer-coarse:size-10'
+              aria-label={t('inboxPage.search.open')}
+              title={t('inboxPage.search.open')}
+              aria-expanded={finding || Boolean(settled)}
+              onClick={() => {
+                setFinding((value) => !value);
+                if (settled) {
+                  setSettled('');
+                  setSearchReset((value) => value + 1);
+                }
+                requestAnimationFrame(() => searchRef.current?.focus());
+              }}
+            >
+              <SearchIcon />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant='ghost'
+                    size='icon'
+                    data-testid='inbox-chips'
+                    className={cn(
+                      'size-8 shrink-0 text-muted-foreground pointer-coarse:size-10',
+                      (kind !== null || overdue) && 'bg-accent text-primary',
+                    )}
+                    aria-label={t('inboxPage.chips.label')}
+                    title={t('inboxPage.chips.label')}
+                  />
+                }
+              >
+                <ListFilterIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-auto min-w-52'>
+                {INBOX_KINDS.filter(
+                  (value) =>
+                    (value !== 'sent' || tab === 'done') &&
+                    (value !== 'accounting' || !noAccounting),
+                ).map((value) => (
+                  <DropdownMenuCheckboxItem
+                    key={value}
+                    data-chip={value}
+                    className='pointer-coarse:min-h-11'
+                    checked={kind === value}
+                    onCheckedChange={(on) =>
+                      setFilter({ kind: on ? value : null })
+                    }
+                  >
+                    <span className='flex-1'>
+                      {t(`inboxPage.kinds.${value}`)}
+                    </span>
+                    <span className='tabular-nums text-muted-foreground'>
+                      {counted.byKind[value] || ''}
+                    </span>
+                  </DropdownMenuCheckboxItem>
+                ))}
+                <DropdownMenuCheckboxItem
+                  data-chip='overdue'
+                  className='pointer-coarse:min-h-11'
+                  checked={overdue}
+                  onCheckedChange={(on) => setFilter({ overdue: on })}
+                >
+                  <span className='flex-1'>{t('inboxPage.chips.overdue')}</span>
+                  <span className='tabular-nums text-muted-foreground'>
+                    {counted.overdue || ''}
+                  </span>
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               variant='ghost'
               size='icon'
@@ -1042,50 +1119,18 @@ function InboxContent({
             </Button>
             {moreMenu}
           </div>
-          <div className='flex'>
-            <SearchBox
-              key={searchReset}
-              initial={settled}
-              narrow
-              settled={settled}
-              inputRef={searchRef}
-              onSettled={setSettled}
-            />
-          </div>
-          <div
-            role='group'
-            aria-label={t('inboxPage.chips.label')}
-            data-testid='inbox-chips'
-            className='flex flex-wrap gap-1.5'
-          >
-            {INBOX_KINDS.filter(
-              (value) =>
-                (value !== 'sent' || tab === 'done') &&
-                (value !== 'accounting' || !noAccounting),
-            ).map((value) => (
-              <Chip
-                key={value}
-                compact
-                kind={value}
-                count={counted.byKind[value]}
-                pressed={kind === value}
-                onClick={() =>
-                  setFilter({ kind: kind === value ? null : value })
-                }
-              >
-                {t(`inboxPage.kinds.${value}`)}
-              </Chip>
-            ))}
-            <Chip
-              compact
-              kind='overdue'
-              count={counted.overdue}
-              pressed={overdue}
-              onClick={() => setFilter({ overdue: !overdue })}
-            >
-              {t('inboxPage.chips.overdue')}
-            </Chip>
-          </div>
+          {finding || settled ? (
+            <div className='flex'>
+              <SearchBox
+                key={searchReset}
+                initial={settled}
+                narrow
+                settled={settled}
+                inputRef={searchRef}
+                onSettled={setSettled}
+              />
+            </div>
+          ) : null}
         </>
       )}
     </div>

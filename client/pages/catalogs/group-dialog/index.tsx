@@ -1,6 +1,6 @@
 /**
  * The box of a group in a project of short forms (mau-nhom, chủ dự án 2026-12-22), shared by the item, supplier and
- * customer groups: three answers on the left, the groups there are on the right with the one being typed at its place.
+ * customer groups and the asset locations (mau-vi-tri): three answers on the left, the groups there are on the right with the one being typed at its place.
  * It adds, edits, and is what a picker's "Thêm" opens; each writes through the ordinary record routes.
  */
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
@@ -100,6 +100,12 @@ export function GroupDialog({
   const submission = useSubmission();
   const problemsText = useFormProblems(description);
   const type = config.key;
+  // A location is a place, not a group: the box says so.
+  const place = type === 'location';
+  const warehouse = type === 'warehouse';
+  const block = place ? 'location.' : warehouse ? 'warehouse.' : '';
+  const word = (key: string): string => t(`groupForm.${block}${key}`);
+  const Node = place || warehouse ? config.icon : Folder;
   const parentField = config.tree?.parent ?? '';
   const base = useMemo(
     () => draftOf(description, record),
@@ -112,6 +118,7 @@ export function GroupDialog({
     record ? (base.values[parentField] ?? '') : initialParent,
   );
   const [isGroup, setIsGroup] = useState(base.values.isGroup === 'true');
+  const [address, setAddress] = useState(base.values.addressLine1 ?? '');
   const [problem, setProblem] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -131,6 +138,7 @@ export function GroupDialog({
     name.trim() !== (base.values.name ?? '').trim(),
     parent !== startParent,
     isGroup !== (base.values.isGroup === 'true'),
+    address.trim() !== (base.values.addressLine1 ?? '').trim(),
   ].filter(Boolean).length;
 
   const own = useMemo(
@@ -182,7 +190,7 @@ export function GroupDialog({
     if (busy) return;
     setFailure(undefined);
     if (!name.trim()) {
-      setProblem(t('groupForm.nameRequired'));
+      setProblem(word('nameRequired'));
       nameRef.current?.focus();
       return;
     }
@@ -191,6 +199,7 @@ export function GroupDialog({
       name: name.trim(),
       [parentField]: parent,
       isGroup: String(isGroup),
+      ...(warehouse ? { addressLine1: address.trim() } : {}),
     };
     const draft = { values, lines: base.lines };
     const body = record
@@ -239,6 +248,7 @@ export function GroupDialog({
       );
       if (again) {
         setName('');
+        setAddress('');
         setIsGroup(false);
         setPicked(parent);
         setRevision((value) => value + 1);
@@ -301,7 +311,7 @@ export function GroupDialog({
           </DialogTitle>
           {record ? (
             <ToggleGroup
-              aria-label={t('groupForm.viewLabel')}
+              aria-label={word('viewLabel')}
               spacing={0}
               variant='outline'
               value={[tab]}
@@ -316,7 +326,7 @@ export function GroupDialog({
                   value={value}
                   className='h-8 px-3 data-pressed:bg-primary/10 data-pressed:text-primary pointer-coarse:h-11'
                 >
-                  {t(`groupForm.views.${value}`)}
+                  {word(`views.${value}`)}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -330,6 +340,7 @@ export function GroupDialog({
             changed={changed}
             primary={primary}
             again={!once && !record}
+            keepNote={word('keepNote')}
             onSubmit={(again) => void submit(again)}
           />
         ) : null
@@ -398,13 +409,13 @@ export function GroupDialog({
                 className='mt-1.5 flex items-center gap-1.5 text-[13px] text-tone-amber-foreground'
               >
                 <TriangleAlert className='size-4 shrink-0' />
-                {t('groupForm.duplicate')}
+                {word('duplicate')}
               </p>
             ) : null}
           </div>
           <div>
             <span className='mb-[7px] block text-[13px] font-semibold'>
-              {t('groupForm.parent')}
+              {word('parent')}
             </span>
             <Select
               items={items}
@@ -414,7 +425,7 @@ export function GroupDialog({
               disabled={record !== undefined && !startParent}
             >
               <SelectTrigger
-                aria-label={t('groupForm.parent')}
+                aria-label={word('parent')}
                 className='w-full rounded-[9px] data-[size=default]:h-[38px] pointer-coarse:data-[size=default]:h-11'
               >
                 <SelectValue />
@@ -430,6 +441,20 @@ export function GroupDialog({
               </SelectContent>
             </Select>
           </div>
+          {warehouse ? (
+            <label className='block'>
+              <span className='mb-[7px] block text-[13px] font-semibold'>
+                {word('address')}
+              </span>
+              <Input
+                value={address}
+                maxLength={140}
+                autoComplete='off'
+                className='h-[38px] rounded-[9px] pointer-coarse:h-11'
+                onChange={(event) => setAddress(event.target.value)}
+              />
+            </label>
+          ) : null}
           <label className='flex cursor-pointer items-center gap-3 pointer-coarse:min-h-11'>
             <Switch
               checked={isGroup}
@@ -438,27 +463,27 @@ export function GroupDialog({
             />
             <span>
               <span className='block font-semibold'>
-                {t('groupForm.isGroup')}
+                {word('isGroup')}
               </span>
               <span className='mt-0.5 block text-[13px] font-semibold text-muted-foreground'>
-                {t('groupForm.isGroupHint')}
+                {word('isGroupHint')}
               </span>
             </span>
           </label>
         </fieldset>
         <div className='flex min-w-0 flex-col border-l bg-muted/40 p-[18px] max-sm:border-t max-sm:border-l-0 max-sm:p-4'>
           <section
-            aria-label={t('groupForm.existing')}
+            aria-label={word('existing')}
             className='flex flex-col gap-[13px] rounded-[14px] border border-border bg-card p-4'
           >
             <h2 className='flex items-center gap-[9px] text-sm font-bold'>
-              <Folder className='size-[18px] shrink-0 text-tone-teal-foreground' />
-              {t('groupForm.existing')}
+              <Node className='size-[18px] shrink-0 text-tone-teal-foreground' />
+              {word('existing')}
             </h2>
             {!groups.nodes ? (
               groups.failed ? (
                 <p className='text-[13px] text-muted-foreground'>
-                  {t('groupForm.loadFailed')}
+                  {word('loadFailed')}
                 </p>
               ) : (
                 <Skeleton className='h-40 w-full' />
@@ -482,7 +507,7 @@ export function GroupDialog({
                       }}
                     >
                       {depth === 0 ? (
-                        <Folder
+                        <Node
                           className={cn(
                             'size-[17px] shrink-0',
                             here ? 'text-primary' : 'text-muted-foreground',
@@ -494,7 +519,7 @@ export function GroupDialog({
                       </span>
                       {here && !record ? (
                         <small className='ml-auto shrink-0 text-[12.5px] font-medium'>
-                          {t('groupForm.newTag')}
+                          {word('newTag')}
                         </small>
                       ) : null}
                     </li>
@@ -527,12 +552,14 @@ function GroupFooter({
   changed,
   primary,
   again,
+  keepNote,
   onSubmit,
 }: {
   readonly busy: boolean;
   readonly changed: number;
   readonly primary: string;
   readonly again: boolean;
+  readonly keepNote: string;
   readonly onSubmit: (again: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -590,7 +617,7 @@ function GroupFooter({
                     {t('shortForms.item.saveAndNext')}
                   </span>
                   <span className='text-[13px] text-muted-foreground'>
-                    {t('groupForm.keepNote')}
+                    {keepNote}
                   </span>
                 </DropdownMenuItem>
               </DropdownMenuContent>

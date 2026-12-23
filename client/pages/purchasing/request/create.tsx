@@ -24,6 +24,8 @@ export function RequestCreatePage(): ReactElement {
   const [params] = useSearchParams();
   const item = params.get('item');
   const qty = Number(params.get('qty'));
+  // From the overview of Kho: the store that runs short.
+  const warehouse = params.get('warehouse');
   return (
     <PurchaseCreateDrawer
       typeKey={REQUEST_KEY}
@@ -38,7 +40,13 @@ export function RequestCreatePage(): ReactElement {
         ...(item
           ? {
               lines: {
-                items: [{ itemCode: item, ...(qty > 0 ? { qty } : {}) }],
+                items: [
+                  {
+                    itemCode: item,
+                    ...(qty > 0 ? { qty } : {}),
+                    ...(warehouse ? { warehouse } : {}),
+                  },
+                ],
               },
             }
           : {}),

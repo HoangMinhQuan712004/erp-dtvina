@@ -1591,6 +1591,117 @@ export class PermissionAdminService {
    * a person (their "Lịch sử quyền"), on the role otherwise. A person removed loses their "tại đơn vị" too; a person
    * kept keeps it. `everyone` assignments are changed only through `setEveryone`.
    */
+  /** Every role and which units hold it, in one read (the Tổ chức grid); `everyone` are those all people hold. */
+  async unitRoleMap(): Promise<{
+    roles: {
+      key: string;
+      title: RoleSummary['title'];
+      tone: string | null;
+      assignable: boolean;
+    }[];
+    byUnit: ReadonlyMap<string, readonly string[]>;
+    everyone: readonly string[];
+  }> {
+    const [roles, rows] = await Promise.all([
+      this.listRoles(),
+      this.sets.listAssignments(),
+    ]);
+    const known = new Set(roles.map((role) => role.key));
+    const byUnit = new Map<string, string[]>();
+    const everyone: string[] = [];
+    for (const row of rows) {
+      if (!known.has(row.permissionSet)) continue;
+      if (row.subject.type === 'authenticated')
+        everyone.push(row.permissionSet);
+      if (row.subject.type !== ORG_SUBJECTS.unit) continue;
+      const held = byUnit.get(row.subject.id);
+      if (held) held.push(row.permissionSet);
+      else byUnit.set(row.subject.id, [row.permissionSet]);
+    }
+    return {
+      roles: roles.map((role) => ({
+        key: role.key,
+        title: role.title,
+        tone: role.tone ?? null,
+        assignable: !role.unrestricted,
+      })),
+      byUnit,
+      everyone,
+    };
+  }
+
+  /**
+   * Gives a unit roles and takes roles from it (the Tổ chức grid). What has to be read outside a transaction is read
+   * here; `apply` then writes inside the caller's one, and `notify` runs after it commits. Deltas, so a save made
+   * meanwhile is never written over.
+   */
+  async prepareUnitRoles(
+    actor: PermissionActor,
+    unitId: string,
+    add: readonly string[],
+    remove: readonly string[],
+  ): Promise<{
+    apply(tx: DatabaseConnection): Promise<void>;
+    notify(): Promise<void>;
+  }> {
+    const snapshot = await this.organization().snapshot();
+    if (!snapshot.units.has(unitId))
+      throw new PermissionAdminError(
+        'UNIT_NOT_FOUND',
+        `No unit ${unitId}.`,
+        'units',
+      );
+    const subject = { type: ORG_SUBJECTS.unit, id: unitId };
+    const changes: {
+      key: string;
+      on: boolean;
+      label: string;
+    }[] = [];
+    for (const [keys, on] of [
+      [add, true],
+      [remove, false],
+    ] as const)
+      for (const key of keys) {
+        const set = await this.setOf(key);
+        this.assertMayChangeHolders(actor, key);
+        const protection = this.sets.protection(key);
+        if (protection && !protection.allow.includes(on ? 'assign' : 'revoke'))
+          throw new PermissionAdminError(
+            'ROLE_PROTECTED',
+            `Role ${key} cannot be ${on ? 'assigned' : 'revoked'} here.`,
+          );
+        changes.push({ key, on, label: titleText(set.title, key) });
+      }
+    let changed = false;
+    return {
+      apply: async (tx) => {
+        for (const { key, on, label } of changes) {
+          await lockRole(tx, key);
+          const bound = this.sets.withTransaction(tx);
+          const held = (await bound.listAssignments(key)).find(
+            (row) =>
+              row.subject.type === subject.type && row.subject.id === unitId,
+          );
+          if (Boolean(held) === on) continue;
+          if (held) await bound.revoke(held.id);
+          else await bound.assign({ permissionSet: key, subject });
+          await this.trailOf(actor, key, label, snapshot, new Map())(
+            tx,
+            on ? 'permission.assign' : 'permission.unassign',
+            subject,
+          );
+          changed = true;
+        }
+      },
+      notify: async () => {
+        if (changed)
+          await this.sets
+            .notifyAssignmentsChanged(subject)
+            .catch(() => undefined);
+      },
+    };
+  }
+
   async setAssignments(
     actor: PermissionActor,
     key: string,

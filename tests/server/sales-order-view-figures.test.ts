@@ -75,16 +75,20 @@ test('the figures of an order follow its invoices and are closed to outsiders', 
               itemCode: item,
               qty: 1,
               rate: 1000,
-              salesOrder: order,
-              salesOrderItem: lines[0]!.id,
             },
-            source: { type: 'salesOrder', id: order, lineId: lines[0]!.id },
           },
         ],
       },
-      sources: [{ type: 'salesOrder', id: order }],
     },
   );
+  // The links "Lập hoá đơn" writes: they are not fields of the form.
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.updateTable('salesInvoiceItems')
+    .set({ salesOrder: order, soDetail: lines[0]!.id })
+    .where('documentId', '=', invoice)
+    .execute();
   await approve(w, 'salesInvoice', invoice);
   const after = (await call(w.admin, path)).body.data as unknown as Row;
   expect(after).toMatchObject({
@@ -96,6 +100,13 @@ test('the figures of an order follow its invoices and are closed to outsiders', 
   });
 
   expect((await anonymous(testApp, path)).status).toBe(401);
+  const waiting = `/sales/customers/${customer}/waitingGoods`;
+  expect((await call(w.admin, waiting)).body.data).toMatchObject({
+    total: 1,
+    orders: 1,
+    rows: [{ order, left: 4, value: 4000 }],
+  });
+  expect((await anonymous(testApp, waiting)).status).toBe(401);
   const tag = randomUUID().replaceAll('-', '').slice(0, 8);
   const password = 'Member-test-123!';
   const made = await call(
@@ -111,4 +122,5 @@ test('the figures of an order follow its invoices and are closed to outsiders', 
   expect(made.status).toBe(201);
   const member = await signIn(testApp, { username: `u${tag}`, password });
   expect([403, 404]).toContain((await call(member, path)).status);
+  expect([403, 404]).toContain((await call(member, waiting)).status);
 });

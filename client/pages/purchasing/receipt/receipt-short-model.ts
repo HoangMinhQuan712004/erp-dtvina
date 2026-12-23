@@ -82,6 +82,8 @@ export interface ShortColumnFlags {
   readonly serial: boolean;
   readonly quality: boolean;
   readonly asset: boolean;
+  /** The group of the asset: with Kế toán on only. */
+  readonly category: boolean;
   /** The expense account: with Kế toán on only. */
   readonly expense: boolean;
 }
@@ -151,14 +153,16 @@ export function shortColumns(
     ...(flags.quality
       ? [text('quality', t('stockQuality.voucher.column'), '6rem')]
       : []),
-    ...(flags.asset
-      ? [
-          text('assetCategory', title('assetCategory'), '10rem'),
-          text('assetLocation', title('assetLocation'), '10rem'),
-        ]
+    ...(flags.asset && flags.category
+      ? [text('assetCategory', title('assetCategory'), '10rem')]
       : []),
     text('reason', t('receiptShort.reason'), 'minmax(7rem,1.9fr)'),
-    text('warehouse', t('receiptShort.lineWarehouse'), 'minmax(10.75rem,2fr)'),
+    // With a machine on the receipt the column holds a store for goods and a place for equipment.
+    text(
+      'warehouse',
+      t(flags.asset ? 'receiptShort.whereTo' : 'receiptShort.lineWarehouse'),
+      'minmax(10.75rem,2fr)',
+    ),
     ...(flags.expense
       ? [text('expenseAccount', title('expenseAccount'), 'minmax(10rem,1fr)')]
       : []),

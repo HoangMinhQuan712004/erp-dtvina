@@ -278,6 +278,9 @@ export function ReceiptFields({
   const isAssetRow = (row: LineDraft): boolean =>
     row.values.isFixedAsset === 'true';
   const showAsset = !assetStockOff && items.some(isAssetRow);
+  const written = items.filter((row) => row.values.itemCode);
+  const onlyMachines =
+    showAsset && written.length > 0 && written.every(isAssetRow);
   const columnTitle = (name: string): string =>
     t(lineField(name)?.title ?? name);
 
@@ -521,7 +524,9 @@ export function ReceiptFields({
         >
           {t('accounting.assetStockLines.assetChip')}
         </Badge>
-        <span>{t('accounting.assetStockLines.notStocked')}</span>
+        {short ? null : (
+          <span>{t('accounting.assetStockLines.notStocked')}</span>
+        )}
       </span>
     ) : null;
 
@@ -1002,6 +1007,7 @@ export function ReceiptFields({
           serial: showSerial,
           quality: Boolean(quality),
           asset: showAsset,
+          category: !noAccounting && Boolean(lineField('assetCategory')),
           expense: !noAccounting && Boolean(lineField('expenseAccount')),
         },
         columnTitle,
@@ -1607,6 +1613,42 @@ export function ReceiptFields({
       </PropertyGroup>
     ) : null;
 
+  // What confirming will make (B3): a card for each machine received, and where the other goods go.
+  const made =
+    short && live && showAsset
+      ? written
+          .filter((row) => isAssetRow(row) && numberOf(row.values.qty) > 0)
+          .map((row) => {
+            const place = String(
+              refs?.location?.[row.values.assetLocation ?? '']?.name ?? '',
+            );
+            return t(
+              place ? 'receiptShort.machineAt' : 'receiptShort.machineCards',
+              {
+                count: numberOf(row.values.qty),
+                name: itemName(row),
+                place,
+              },
+            );
+          })
+      : [];
+  const stored = made.length
+    ? written.filter((row) => !isAssetRow(row)).map(itemName)
+    : [];
+  const store = values.setWarehouse ? warehouses.name(values.setWarehouse) : '';
+  const machineNote = made.length ? (
+    <p
+      data-slot='receipt-machines'
+      className='rounded-xl border bg-muted/40 px-4 py-3 text-13'
+    >
+      <b className='font-semibold'>{t('receiptShort.machineLead')}</b>{' '}
+      {made.join(', ')}.
+      {stored.length && store
+        ? ` ${t('receiptShort.machineRest', { names: stored.join(', '), store })}`
+        : ''}
+    </p>
+  ) : null;
+
   const top = live ? (
     <div className='grid min-w-0 gap-1'>
       {facts?.length ? <DocView facts meta={facts} /> : null}
@@ -1615,7 +1657,9 @@ export function ReceiptFields({
           {needsSupplier
             ? cell('supplier', { required: true, onPick: pickSupplier })
             : null}
-          {needsSupplier ? cell('setWarehouse', { required: true }) : null}
+          {needsSupplier
+            ? cell('setWarehouse', { required: !onlyMachines })
+            : null}
           {deliveryNoteBox}
           {cell('deliveredBy')}
           {dayBox}
@@ -1804,7 +1848,7 @@ export function ReceiptFields({
         className='grid min-w-0 gap-3'
       >
         {notices}
-        {showAsset && !live && recordId ? (
+        {showAsset && !live && recordId && !short ? (
           <ReceiptAssetCards receiptId={recordId} active />
         ) : null}
         {scanBox}
@@ -2045,7 +2089,9 @@ export function ReceiptFields({
                     })
                   : undefined
               }
-              sub={partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
+              sub={partyLine(party, (taxId) =>
+                t('shortForms.frame.taxLine', { taxId }),
+              )}
               error={needsSupplier ? problems.supplier : undefined}
             >
               {links.length
@@ -2097,10 +2143,10 @@ export function ReceiptFields({
                   'setWarehouse',
                   t('receiptShort.headWarehouse'),
                   headControl('setWarehouse', {
-                    required: true,
+                    required: !onlyMachines,
                     onPick: pickHeadWarehouse,
                   }),
-                  { required: true },
+                  { required: !onlyMachines },
                 )
               ) : warehouseFact ? (
                 <ShortFact label={t('receiptShort.headWarehouse')}>
@@ -2218,6 +2264,7 @@ export function ReceiptFields({
             />
           </ShortTable>
         </div>
+        {machineNote}
         {charges}
         {below ? (
           <div

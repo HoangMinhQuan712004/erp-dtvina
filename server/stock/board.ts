@@ -1,0 +1,491 @@
+/**
+ * The overview of Kho on the short screens (de-bai-tong-quan.md, "Kho"): goods in on the left, goods out on the right,
+ * the store in the middle with what runs short or expires, moves and counts under it. Steps that are one list of one
+ * type reuse the step of Mua hàng or Bán hàng; the rest are worked out here from the records the person may see.
+ */
+import type { DatabaseConnection } from '@nocobase/db';
+
+import { companyToday } from '../accounting/company-today.js';
+import { numberOf, roundTo } from '../accounting/posting-math.js';
+import { dateText, text } from '../accounting/records.js';
+import type { DocumentCaller } from '../documents/service.js';
+import { DocumentError } from '../documents/values.js';
+import type {
+  BoardDeps,
+  ExtraStep,
+  StepDef,
+  StepRow,
+} from '../home-board/board.js';
+import { manufacturingExtras } from '../manufacturing/board.js';
+import { purchasingSteps } from '../purchasing/board.js';
+import { projectedParts } from '../purchasing/projected.js';
+import { reorderGroups } from '../purchasing/reorder.js';
+import { salesSteps } from '../sales/board.js';
+import type { Reach } from './reports-shared.js';
+import { expiryAlertDays, expiryReport } from './traceability.js';
+
+type Row = Record<string, unknown>;
+
+const ROWS = 5;
+/** ponytail: the moves and counts read at most this many records; a store with more open ones needs its own query. */
+const READ = 100;
+const DAY = 86_400_000;
+
+const denied = (error: unknown): boolean =>
+  error instanceof DocumentError &&
+  (error.reason === 'ACTION_DENIED' || error.reason === 'FIELD_NOT_ALLOWED');
+
+/** The steps that are one list under one filter, as Mua hàng and Bán hàng count them. */
+export function stockSteps(today: string): StepDef[] {
+  const bought = (key: string): StepDef =>
+    purchasingSteps(today).find((def) => def.key === key)!;
+  const sold = salesSteps(today);
+  const returns = sold.find(
+    (def) => def.key === 'returns' && def.type === 'deliveryNote',
+  )!;
+  return [
+    { ...bought('orders'), key: 'receive' },
+    {
+      ...returns,
+      key: 'customerReturn',
+      action: { ...returns.action, key: 'restock' },
+    },
+    { ...sold.find((def) => def.key === 'orders')!, key: 'deliver' },
+    { ...bought('rejects'), key: 'supplierReturn' },
+  ];
+}
+
+async function named(
+  connection: DatabaseConnection,
+  table: 'items' | 'uoms' | 'warehouses',
+  ids: readonly unknown[],
+): Promise<Map<string, Row>> {
+  const wanted = [...new Set(ids.map((id) => text(id)).filter(Boolean))];
+  if (!wanted.length) return new Map();
+  const rows = await connection.query
+    .selectFrom(table)
+    .select(table === 'items' ? ['id', 'name', 'imageFileId'] : ['id', 'name'])
+    .where('id', 'in', wanted as string[])
+    .execute<Row>();
+  return new Map(rows.map((row) => [String(row.id), row]));
+}
+
+/** The names of the people the rows name, from the accounts service of the caller. */
+export type NamesOf = (
+  ids: readonly string[],
+) => Promise<ReadonlyMap<string, string>>;
+
+const namesOfRecords = (
+  namesOf: NamesOf,
+  records: readonly Row[],
+): Promise<ReadonlyMap<string, string>> =>
+  namesOf([
+    ...new Set(
+      records.flatMap((record) => {
+        const id = text(record.ownerId);
+        return id ? [id] : [];
+      }),
+    ),
+  ]);
+
+const itemOf = (item: Row | undefined, more: number): StepRow['item'] =>
+  item
+    ? {
+        id: String(item.id),
+        name: String(item.name),
+        imageFileId: text(item.imageFileId),
+        more,
+      }
+    : null;
+
+/** The records of one list the person may see, each as they read it; `null`: the list is not theirs. */
+async function listed(
+  deps: BoardDeps,
+  caller: DocumentCaller,
+  type: string,
+  filter: readonly object[],
+): Promise<{ total: number; records: Row[] } | null> {
+  try {
+    const page = await deps.documents.list(caller, type, {
+      filter: [...filter] as never,
+      sort: ['postingDate'],
+      limit: READ,
+      count: true,
+    });
+    const records: Row[] = [];
+    // One after the other: SQLite takes one statement at a time.
+    for (const item of page.items.slice(0, ROWS))
+      records.push(await deps.documents.get(caller, type, String(item.id)));
+    return { total: page.total ?? page.items.length, records };
+  } catch (error) {
+    if (denied(error)) return null;
+    throw error;
+  }
+}
+
+const linesOf = (record: Row): Row[] =>
+  (record.lines as { items?: Row[] } | undefined)?.items ?? [];
+
+const status = (values: readonly string[]) => ({
+  field: 'status',
+  op: 'in',
+  value: values,
+});
+const listTo = (path: string, filter: readonly object[]): string =>
+  `${path}?${new URLSearchParams({ filter: JSON.stringify(filter) }).toString()}`;
+
+/** Stock on the way between two stores; with none on the way, the moves typed and not confirmed. */
+async function transferStep(
+  deps: BoardDeps,
+  caller: DocumentCaller,
+  namesOf: NamesOf,
+): Promise<ExtraStep | null> {
+  const transit = [
+    status(['approved']),
+    {
+      field: 'transitStatus',
+      op: 'in',
+      value: ['inTransit', 'partlyReceived'],
+    },
+  ];
+  const typed = [
+    status(['draft', 'returned']),
+    { field: 'purpose', op: 'in', value: ['materialTransfer'] },
+  ];
+  const onWay = await listed(deps, caller, 'stockEntry', transit);
+  if (!onWay) return null;
+  const moving = onWay.total > 0;
+  const found = moving
+    ? onWay
+    : await listed(deps, caller, 'stockEntry', typed);
+  if (!found) return null;
+  const lines = found.records.map((record) => linesOf(record));
+  const items = await named(
+    deps.connection,
+    'items',
+    lines.map((rows) => rows[0]?.itemCode),
+  );
+  const uoms = await named(
+    deps.connection,
+    'uoms',
+    lines.map((rows) => rows[0]?.uom),
+  );
+  const places = await named(
+    deps.connection,
+    'warehouses',
+    found.records.flatMap((record, index) => [
+      record.fromWarehouse ?? lines[index][0]?.sWarehouse,
+      record.toWarehouse ?? lines[index][0]?.tWarehouse,
+    ]),
+  );
+  const owners = await namesOfRecords(namesOf, found.records);
+  const place = (id: unknown): string =>
+    text(places.get(String(id))?.name) ?? '';
+  return {
+    key: 'transfer',
+    counted: true,
+    count: found.total,
+    list: listTo('/stock/entries', moving ? transit : typed),
+    rows: found.records.map((record, index) => {
+      const id = String(record.id);
+      const line = lines[index][0];
+      return {
+        step: 'transfer',
+        id,
+        number: text(record.number) ?? '',
+        date: dateText(record.postingDate),
+        late: 0,
+        party: [
+          place(record.fromWarehouse ?? line?.sWarehouse),
+          place(record.toWarehouse ?? line?.tWarehouse),
+        ]
+          .filter(Boolean)
+          .join(' → '),
+        item: itemOf(
+          items.get(String(line?.itemCode)),
+          lines[index].length - 1,
+        ),
+        qty: line ? numberOf(line.qty) : null,
+        uom: text(uoms.get(String(line?.uom))?.name),
+        note: owners.get(String(record.ownerId)) ?? '',
+        to: `/stock/entries/${id}`,
+        action: moving
+          ? { key: 'receive', to: `/stock/entries/new?receive=${id}` }
+          : { key: 'confirm', to: `/stock/entries/${id}` },
+      };
+    }),
+  };
+}
+
+async function countStep(
+  deps: BoardDeps,
+  caller: DocumentCaller,
+  namesOf: NamesOf,
+): Promise<ExtraStep | null> {
+  const filter = [
+    status(['draft', 'returned']),
+    { field: 'purpose', op: 'in', value: ['stockReconciliation'] },
+  ];
+  const found = await listed(deps, caller, 'stockReconciliation', filter);
+  if (!found) return null;
+  const places = await named(
+    deps.connection,
+    'warehouses',
+    found.records.map(
+      (record) => record.setWarehouse ?? linesOf(record)[0]?.warehouse,
+    ),
+  );
+  const owners = await namesOfRecords(namesOf, found.records);
+  return {
+    key: 'count',
+    counted: true,
+    count: found.total,
+    list: listTo('/stock/counts', filter),
+    rows: found.records.map((record) => {
+      const id = String(record.id);
+      const lines = linesOf(record);
+      const done = lines.filter(
+        (line) => line.qty !== null && line.qty !== undefined,
+      ).length;
+      return {
+        step: 'count',
+        id,
+        number: text(record.number) ?? '',
+        date: dateText(record.postingDate),
+        late: 0,
+        party: owners.get(String(record.ownerId)) ?? null,
+        item: null,
+        qty: null,
+        uom: null,
+        warehouse:
+          text(
+            places.get(String(record.setWarehouse ?? lines[0]?.warehouse))
+              ?.name,
+          ) ?? '',
+        received: { done, of: lines.length },
+        to: `/stock/counts/${id}`,
+        action: { key: 'countOn', to: `/stock/counts/${id}` },
+      };
+    }),
+  };
+}
+
+export interface StoreClosed {
+  readonly has: (
+    key:
+      | 'materialRequests'
+      | 'batchExpiry'
+      | 'sales'
+      | 'salesOrdering'
+      | 'purchasing'
+      | 'fullEntry'
+      | 'manufacturing',
+  ) => boolean;
+}
+
+/** What runs short, and the lots that expire: two groups of one step, `count` the first figure and `extra` the second. */
+async function levelStep(
+  deps: BoardDeps,
+  reach: Reach,
+  today: string,
+  closed: StoreClosed,
+): Promise<ExtraStep & { readonly extra: number }> {
+  const connection = deps.connection;
+  const sees = (item: unknown, warehouse: unknown): boolean =>
+    (!reach.items || reach.items.has(String(item))) &&
+    (!reach.warehouses || reach.warehouses.has(String(warehouse)));
+
+  // 1. Below the level it is reordered at, what is coming already counted in. One row an item: its worst store.
+  const worst = new Map<string, { line: Row; transfer: boolean }>();
+  if (!closed.has('materialRequests'))
+    for (const group of await reorderGroups(connection, today))
+      for (const line of group.lines) {
+        if (!sees(line.itemCode, line.warehouse)) continue;
+        const short = (row: Row): number =>
+          numberOf(row.reorderLevel) - numberOf(row.projectedQty);
+        const held = worst.get(String(line.itemCode));
+        if (!held || short(line) > short(held.line))
+          worst.set(String(line.itemCode), {
+            line,
+            transfer: group.purpose === 'transfer',
+          });
+      }
+
+  // 2. Lots that hold stock and expire within the days set, the expired ones too.
+  let lots: Row[] = [];
+  if (!closed.has('batchExpiry')) {
+    const to = new Date(
+      Date.parse(`${today}T00:00:00Z`) +
+        (await expiryAlertDays(connection)) * DAY,
+    )
+      .toISOString()
+      .slice(0, 10);
+    lots = [
+      ...(await expiryReport(connection, reach, { from: '1970-01-01', to }))
+        .rows,
+    ];
+  }
+
+  // Five rows, three of the first group and two of the second; a group that has less gives its place away.
+  const low = [...worst.values()];
+  const lowShown = low.slice(0, Math.max(3, ROWS - lots.length));
+  const lotShown = lots.slice(0, ROWS - lowShown.length);
+
+  const parts = lowShown.length ? await projectedParts(connection) : [];
+  const onHand = (line: Row): number =>
+    parts
+      .filter(
+        (part) =>
+          part.kind === 'onHand' &&
+          part.item === String(line.itemCode) &&
+          part.warehouse === String(line.warehouse),
+      )
+      .reduce((sum, part) => sum + part.qty, 0);
+  const batches = lotShown.length
+    ? await connection.query
+        .selectFrom('batches')
+        .select(['id', 'itemCode', 'name'])
+        .where(
+          'name',
+          'in',
+          lotShown.map((lot) => String(lot.batchNo)),
+        )
+        .execute<Row>()
+    : [];
+  const items = await named(connection, 'items', [
+    ...lowShown.map(({ line }) => line.itemCode),
+    ...lotShown.map((lot) => lot.itemCode),
+  ]);
+  const uoms = await named(
+    connection,
+    'uoms',
+    lowShown.map(({ line }) => line.uom),
+  );
+  const places = await named(
+    connection,
+    'warehouses',
+    lowShown.map(({ line }) => line.warehouse),
+  );
+
+  const rows: StepRow[] = [
+    ...lowShown.map(({ line, transfer }): StepRow => {
+      const itemId = String(line.itemCode);
+      const factor = numberOf(line.conversionFactor) || 1;
+      const have = roundTo(onHand(line), 3);
+      const coming = roundTo(numberOf(line.projectedQty) - have, 3);
+      return {
+        step: 'stockLevel',
+        id: `low:${itemId}`,
+        number: '',
+        date: null,
+        late: 0,
+        party: null,
+        item: itemOf(items.get(itemId), 0),
+        qty: roundTo(have / factor, 3),
+        uom: text(uoms.get(String(line.uom))?.name),
+        warehouse: text(places.get(String(line.warehouse))?.name) ?? '',
+        total: numberOf(line.qty),
+        note: `low:${numberOf(line.reorderLevel)}:${have}:${Math.max(coming, 0)}`,
+        to: `/stock/balance`,
+        action: transfer
+          ? { key: 'move', to: '/stock/entries/new' }
+          : {
+              key: 'request',
+              to: `/purchasing/material-requests/new?${new URLSearchParams({
+                item: itemId,
+                qty: String(numberOf(line.qty)),
+                warehouse: String(line.warehouse),
+              }).toString()}`,
+            },
+      };
+    }),
+    ...lotShown.map((lot): StepRow => {
+      const found = batches.find(
+        (batch) =>
+          String(batch.name) === String(lot.batchNo) &&
+          String(batch.itemCode) === String(lot.itemCode),
+      );
+      const to = found
+        ? `/stock/batches/${String(found.id)}`
+        : '/stock/batch-expiry';
+      return {
+        step: 'stockLevel',
+        id: `lot:${String(lot.itemCode)}:${String(lot.batchNo)}`,
+        number: String(lot.batchNo),
+        date: null,
+        late: Math.max(-numberOf(lot.daysLeft), 0),
+        party: null,
+        item: itemOf(items.get(String(lot.itemCode)), 0),
+        qty: numberOf(lot.qty),
+        uom: text(lot.uomName),
+        note: `lot:${String(lot.expiryDate)}:${numberOf(lot.daysLeft)}`,
+        to,
+        action: { key: 'openLot', to },
+      };
+    }),
+  ];
+  return {
+    key: 'stockLevel',
+    counted: true,
+    count: low.length,
+    extra: lots.length,
+    late: lots.filter((lot) => numberOf(lot.daysLeft) < 0).length,
+    list: lots.length && !low.length ? '/stock/batch-expiry' : '/stock/balance',
+    rows,
+  };
+}
+
+/** `reach`: what the person may open of the stock ledger; `null`: they may not read it, so the store says nothing. */
+export async function stockExtras(
+  deps: BoardDeps,
+  caller: DocumentCaller,
+  reach: Reach | null,
+  closed: StoreClosed,
+  today: string = companyToday(),
+  namesOf: NamesOf = () => Promise.resolve(new Map()),
+): Promise<ExtraStep[]> {
+  const extras: ExtraStep[] = [];
+  if (reach) extras.push(await levelStep(deps, reach, today, closed));
+  if (!closed.has('manufacturing')) {
+    // ponytail: the whole board of Sản xuất is worked out for two of its steps; split it when a workshop feels it.
+    const made = await manufacturingExtras(deps, caller, today, closed, true);
+    const issue = made.find((step) => step.key === 'issue');
+    const receive = made.find((step) => step.key === 'receive');
+    if (issue)
+      extras.push({
+        ...issue,
+        rows: issue.rows.map((row) => ({ ...row, step: 'issue' })),
+      });
+    if (receive)
+      extras.push({
+        ...receive,
+        key: 'finished',
+        rows: receive.rows.map((row) => ({ ...row, step: 'finished' })),
+      });
+  }
+  for (const step of [
+    await transferStep(deps, caller, namesOf),
+    await countStep(deps, caller, namesOf),
+  ])
+    if (step) extras.push(step);
+  return extras;
+}
+
+/** The company has typed no stock paper yet: the board says where to start. Opening stock does not count. */
+export async function storeStart(
+  connection: DatabaseConnection,
+): Promise<boolean> {
+  for (const table of [
+    'stockEntries',
+    'deliveryNotes',
+    'purchaseReceipts',
+  ] as const) {
+    const row = await connection.query
+      .selectFrom(table)
+      .select(['id'])
+      .limit(1)
+      .execute<Row>();
+    if (row.length) return false;
+  }
+  return true;
+}

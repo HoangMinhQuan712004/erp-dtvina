@@ -1,5 +1,6 @@
 /** Lệnh sản xuất, the short form (sx-moi-lenh): what to make and how many at the left, the stock it takes and the operations at the right. */
 import { useTranslation } from '@nocobase/i18n/client';
+import { ShoppingCart } from 'lucide-react';
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 
 import { DocBar, DocErrorStrip, DocLines, focusDocField, type DocError, type DocLineColumn } from '#components/document-form';
@@ -23,6 +24,7 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
+import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
 import { DocControl } from '../../accounting/payments/doc-control.js';
@@ -32,6 +34,7 @@ import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { OperationEditor } from '../flow/editor.js';
 import { ItemPicture, Made } from '../short/parts.js';
+import { useMayBuy, UsableNumber } from './buy.js';
 import type { WorkOrderFieldsProps } from './fields.js';
 import { WORK_ORDER_KEY } from './model.js';
 
@@ -52,6 +55,7 @@ interface Material {
 interface Preview {
   readonly bomId: string;
   readonly uomId: string;
+  readonly needBy: string | null;
   readonly materials: readonly Material[];
   readonly operations: readonly {
     readonly sequence: number;
@@ -59,6 +63,8 @@ interface Preview {
     readonly operationId: string;
     readonly workstationId: string;
     readonly timeInMins: number;
+    readonly busy?: boolean;
+    readonly busyUntil?: string | null;
   }[];
 }
 
@@ -86,6 +92,8 @@ export function WorkOrderShortForm({
   problems,
   refs,
   idPrefix,
+  orderId,
+  onBuy,
   bar,
 }: WorkOrderFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
@@ -94,6 +102,7 @@ export function WorkOrderShortForm({
   const full = (key: string, options?: Record<string, unknown>): string =>
     t(`manufacturingScreens.workOrder.${key}`, options);
   const noStock = useFeatureOff('stock');
+  const mayBuy = useMayBuy() && onBuy !== undefined;
   const uoms = useCatalogRows('uom');
   const items = useCatalogRows('item');
   const warehouses = useCatalogRows('warehouse');
@@ -121,6 +130,24 @@ export function WorkOrderShortForm({
     { active: Boolean(values.itemId), keepPreviousData: true },
   ).data?.data;
   const materials = values.itemId ? (preview?.materials ?? []) : [];
+  // What is left to buy for a saved order: what was already asked for it is the server's to know.
+  const toBuy = useListData<{
+    data: readonly { itemId: string; qty: number; asked: number }[];
+  }>(`manufacturing/workOrders/${encodeURIComponent(orderId ?? '')}/toBuy`, {
+    active: mayBuy && Boolean(orderId),
+    scopes: ['documents/materialRequest'],
+  }).data?.data;
+  const buyOf = (itemId: string, short: number): number =>
+    orderId && toBuy
+      ? toBuy
+          .filter((row) => row.itemId === itemId)
+          .reduce((sum, row) => sum + row.qty, 0)
+      : short;
+  const buyable = new Set(
+    materials
+      .filter((row) => buyOf(row.itemId, row.short) > 0)
+      .map((row) => row.itemId),
+  );
   const shorts = materials.filter((row) => row.short > 0).length;
   const most = canMake(materials, qty);
   const unit = uoms.name(values.uomId || preview?.uomId || '');
@@ -216,6 +243,9 @@ export function WorkOrderShortForm({
             width: SHORT_WIDTH.own,
           },
         ]),
+          ...(mayBuy
+            ? [{ key: 'buy', header: '', role: 'text' as const, width: '8.5rem' }]
+            : []),
   ];
   const cell = (
     row: Material,
@@ -246,9 +276,23 @@ export function WorkOrderShortForm({
         const filled = top > 0 ? (Math.min(need, have) / top) * 100 : 0;
         return (
           <span data-mfg-after data-short={lacking || undefined}>
-            <span className='flex justify-between gap-2'>
+            <span className='flex items-baseline justify-between gap-2'>
               <span className='text-muted-foreground'>
-                {text('stock', { qty: figure(row.usable) })}
+                <UsableNumber
+                  label={figure(row.usable)}
+                  title={!row.sourceWarehouseId ? row.itemName : text('usableAt', {
+                    item: row.itemName,
+                    warehouse: warehouses.name(row.sourceWarehouseId ?? ''),
+                  })}
+                  query={{
+                    item: row.itemId,
+                    warehouse: row.sourceWarehouseId ?? '',
+                    needBy: preview?.needBy ?? '',
+                    orderId: orderId ?? '',
+                  }}
+                  need={need}
+                  figure={figure}
+                />
               </span>
               <b>
                 {lacking
@@ -268,6 +312,22 @@ export function WorkOrderShortForm({
             {warehouses.name(row.sourceWarehouseId)}
           </span>
         ) : null;
+      case 'buy': {
+        const qty = buyOf(row.itemId, row.short);
+        return qty > 0 ? (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='border-destructive/40 text-destructive pointer-coarse:h-11'
+            disabled={bar?.busy}
+            onClick={() => onBuy?.([row.itemId])}
+          >
+            <ShoppingCart data-icon='inline-start' />
+            {t('manufacturingShort.buy.one', { qty: figure(qty) })}
+          </Button>
+        ) : null;
+      }
       default:
         return null;
     }
@@ -452,12 +512,25 @@ export function WorkOrderShortForm({
             ? text('kindsShort', { count: rows.length, short: shorts })
             : text('kinds', { count: rows.length })
         }
-      />
+      >
+        {mayBuy && buyable.size > 1 ? (
+          <Button
+            type='button'
+            variant='outline'
+            className='border-destructive/40 px-3 text-destructive pointer-coarse:h-11'
+            disabled={bar?.busy}
+            onClick={() => onBuy?.()}
+          >
+            <ShoppingCart data-icon='inline-start' />
+            {t('manufacturingShort.buy.all', { count: buyable.size })}
+          </Button>
+        ) : null}
+      </ShortToolbar>
       <ShortTable>
         <DocLines<Material & { readonly id: string }>
           mode='view'
           short
-          shortCardColumns={['need', 'after']}
+          shortCardColumns={['need', 'after', 'buy']}
           tableId={`documents.${WORK_ORDER_KEY}.items`}
           rows={rows}
           columns={columns}
@@ -475,6 +548,21 @@ export function WorkOrderShortForm({
           refs={refs}
           problems={{}}
           idPrefix={idPrefix}
+          notes={Object.fromEntries(
+            (preview?.operations ?? []).map((row) => [
+              `p${row.sequence}`,
+              {
+                busy: Boolean(row.busy),
+                text: row.busy
+                  ? row.busyUntil
+                    ? text('busyUntil', {
+                        day: dayText(row.busyUntil).slice(0, 5),
+                      })
+                    : text('busy')
+                  : text('free'),
+              },
+            ]),
+          )}
         />
       ) : null}
     </ShortForm>

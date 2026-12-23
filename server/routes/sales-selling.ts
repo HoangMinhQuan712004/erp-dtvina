@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import type { Knex } from 'knex';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -43,14 +44,15 @@ import { SALES_SETTINGS } from '../sales/access.js';
 import {
   assertMayCorrect,
   markLost,
-  updateOrderItems,
   type CommandDeps,
 } from '../sales/commands.js';
+import { endOrderWithWork, orderImpact, updateOrderWithWork } from '../sales/order-work.js';
 import { salesDeps } from '../sales/deps.js';
 import { DELIVERY_NOTE, QUOTATION, SALES_ORDER } from '../sales/documents.js';
 import { sellableQuantities } from '../sales/availability.js';
 import { linePrices } from '../sales/list-price.js';
 import { orderViewMoney } from '../sales/view-figures.js';
+import { waitingGoods } from '../sales/waiting-goods.js';
 import { controllerNames, creditDetail } from '../sales/credit-detail.js';
 import { settingsFigures } from '../sales/figures.js';
 import { salesHome } from '../sales/home.js';
@@ -85,6 +87,20 @@ const Params = z.object({ id: z.string().min(1).max(64) });
 const id = z.string().min(1).max(64);
 const decimal = z.number().finite().min(0).max(1e12);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const WorkChoices = z
+  .object({
+    lines: z
+      .array(
+        z
+          .object({ lineId: id, action: z.enum(['reduce', 'keep', 'stop', 'add', 'later']) })
+          .strict(),
+      )
+      .max(500)
+      .optional(),
+    requests: z.array(id).max(50).optional(),
+  })
+  .strict();
+
 const UpdateItems = z
   .object({
     lines: z
@@ -108,8 +124,21 @@ const UpdateItems = z
       )
       .min(1)
       .max(500),
+    work: WorkChoices.optional(),
   })
   .strict();
+
+const WorkImpact = z.object({ lines: UpdateItems.shape.lines.optional() }).strict();
+
+const EndWithWork = z
+  .object({
+    step: z.enum(['cancel', 'close']),
+    reason: z.string().trim().min(1).max(500),
+    work: z.enum(['stop', 'keep']),
+    requests: z.array(id).max(50).optional(),
+  })
+  .strict();
+
 const Lost = z
   .object({
     reasons: z.array(z.string().min(1).max(255)).max(20),
@@ -303,7 +332,9 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           {
             documents: app.container.resolve(documentServiceToken),
             registry: app.container.resolve(documentRegistryToken),
-            connection: app.container.resolve(databaseManagerToken).connection(),
+            connection: app.container
+              .resolve(databaseManagerToken)
+              .connection(),
           },
           callerOf(context),
           salesSteps(today).filter(
@@ -319,10 +350,20 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             domain: 'sales',
             message: 'You may not view any sales document.',
           });
-        // A company with nothing waiting yet gets the page with the first steps.
-        return context.json({
-          data: { ...board, start: board.total ? null : [] },
-        });
+        // A company that has sold nothing yet is shown its first steps under the board.
+        const knex = await app.container
+          .resolve(databaseManagerToken)
+          .connection()
+          .client<Knex>();
+        let sold = board.total > 0;
+        for (const table of [
+          'quotations',
+          'sales_orders',
+          'delivery_notes',
+          'sales_invoices',
+        ])
+          sold ||= (await knex(table).select('id').limit(1)).length > 0;
+        return context.json({ data: { ...board, start: sold ? null : [] } });
       },
     );
 
@@ -845,6 +886,38 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.get(
+      '/sales/customers/:id/waitingGoods',
+      describeRoute({
+        tags,
+        summary: "The goods a customer is still waiting for",
+        description:
+          'Lines of their confirmed orders not delivered yet, earliest delivery day first. Needs view on the customer; only orders the caller may open, and `value` only with view of the order\'s "price" group.',
+        operationId: 'getSalesCustomerWaitingGoods',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator('query', z.object({ limit: z.coerce.number().int().min(1).max(200).optional() })),
+      async (context) => {
+        const { id: customer } = context.req.valid('param');
+        const { limit } = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const documents = deps.documents();
+          await documents.get(caller, 'customer', customer);
+          const type = deps.registry.get(SALES_ORDER);
+          const priced =
+            type !== undefined &&
+            (await documents.groupLevels(caller, type)).get('price') !== 'hidden';
+          return waitingGoods(database(), documents, caller, customer, priced, limit ?? 20);
+        });
+        return context.json({ data });
+      },
+    );
+
     router.post(
       '/sales/orders/:id/updateItems',
       describeRoute({
@@ -876,7 +949,75 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             `sales.order.updateItems:${orderId}`,
             body,
             (tx) =>
-              updateOrderItems(tx, deps, caller, orderId, body.lines, rights),
+              updateOrderWithWork(tx, deps, caller, orderId, body.lines, rights, body.work ?? {}),
+            () => assertMayCorrect(deps, caller, SALES_ORDER, orderId),
+          );
+          return deps.documents().get(caller, SALES_ORDER, orderId);
+        });
+        markReplayed(context, receipt);
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/sales/orders/:id/workImpact',
+      describeRoute({
+        tags,
+        summary: 'What a change of an approved sales order does to its work orders',
+        description:
+          'With `lines` (as for updateItems): the work orders and draft material requests the new quantities concern. Without: what cancelling or closing the order concerns. Writes nothing. Needs view and submit on the order.',
+        operationId: 'salesOrderWorkImpact',
+        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', WorkImpact),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const { lines } = context.req.valid('json');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          await assertMayCorrect(deps, caller, SALES_ORDER, orderId);
+          return database().transaction((tx) =>
+            orderImpact(tx, deps, caller, orderId, lines ?? null),
+          );
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/sales/orders/:id/endWithWork',
+      describeRoute({
+        tags,
+        summary: 'Cancel or close a sales order that has work orders',
+        description: `\`work\`: "stop" deletes, cancels or closes its work orders, "keep" lets them run without the order; \`requests\` are its draft material requests to delete. One transaction with the step. Needs the rights of each step taken.${RECEIPT_NOTE}`,
+        operationId: 'salesOrderEndWithWork',
+        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+      }),
+      apiValidator('param', Params),
+      apiValidator('json', EndWithWork),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const body = context.req.valid('json');
+        const caller = callerOf(context);
+        const receipt = operationReceipt(context, app.appName, principalOf(context));
+        const data = await translate(async () => {
+          await receipted(
+            database(),
+            receipt,
+            `sales.order.endWithWork:${orderId}`,
+            body,
+            (tx) =>
+              endOrderWithWork(
+                tx,
+                deps,
+                caller,
+                orderId,
+                body.step,
+                body.reason,
+                body.work,
+                body.requests ?? [],
+              ),
             () => assertMayCorrect(deps, caller, SALES_ORDER, orderId),
           );
           return deps.documents().get(caller, SALES_ORDER, orderId);

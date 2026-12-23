@@ -85,6 +85,28 @@ export async function lastSignIns(
   return latest;
 }
 
+/** The assigned work each person holds ("Đang giữ"), and how many of those are past their deadline. */
+export async function openWorkOf(
+  connection: DatabaseConnection,
+  ids: readonly string[],
+  now = new Date(),
+): Promise<Map<string, { openWork: number; lateWork: number }>> {
+  const result = new Map<string, { openWork: number; lateWork: number }>();
+  if (!ids.length) return result;
+  for (const row of await connection.query
+    .selectFrom('workItems')
+    .select(['assigneeId', 'dueAt'])
+    .where('status', '=', 'assigned')
+    .where('assigneeId', 'in', [...ids])
+    .execute<{ assigneeId: string; dueAt: unknown }>()) {
+    const held = result.get(row.assigneeId) ?? { openWork: 0, lateWork: 0 };
+    held.openWork += 1;
+    if (row.dueAt && new Date(row.dueAt as string) < now) held.lateWork += 1;
+    result.set(row.assigneeId, held);
+  }
+  return result;
+}
+
 /** The columns of one person, from the snapshot and the sign-in times. */
 export function columnsOf(
   snapshot: OrgSnapshot,

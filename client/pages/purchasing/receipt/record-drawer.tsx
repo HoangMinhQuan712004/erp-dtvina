@@ -32,6 +32,7 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
+import { MachineCards } from './machine-cards.js';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 import { PurchaseViewLeft, PurchaseViewMain } from '../view/purchase-view.js';
@@ -454,6 +455,15 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
   const canReturn =
     maySubmit && ['approved', 'active', 'completed'].includes(status);
 
+  // Confirmed, the receipt has made a card a unit of each machine line.
+  const machines = lines.reduce(
+    (sum, line) =>
+      line.isFixedAsset === true || line.isFixedAsset === 1
+        ? sum + Math.trunc(numberOf(line.qty))
+        : sum,
+    0,
+  );
+
   // A return has its own screen under "Trả lại hàng mua".
   if (!noReturns && bundle && isGoodsReturn(bundle.record))
     return <Navigate to={`${returnPath(RECEIPT_KEY, id)}${search}`} replace />;
@@ -538,6 +548,13 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
                 />
               );
             },
+          },
+          {
+            value: 'equipment',
+            label: t('receiptShort.equipment'),
+            hidden: !viewing || machines === 0,
+            count: machines || undefined,
+            content: () => <MachineCards receiptId={id} />,
           },
           {
             value: 'stockLedger',

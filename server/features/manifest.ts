@@ -169,7 +169,9 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'noOfMonths',
           'enableDeferredExpense',
           'noOfMonthsExp',
-          // Only the purchase invoice makes a card by itself (the fixed-asset flag and the category stay: the card asks for them).
+          // Only the purchase invoice makes a card by itself (the fixed-asset flag stays: the card asks for it). The category
+          // carries the accounts, so it goes with the books.
+          'assetCategory',
           'assetNamingSeries',
           'autoCreateAssets',
           'isGroupedAsset',
@@ -1553,8 +1555,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'leadTimeDays',
           'isPurchaseItem',
           'isSalesItem',
-          // A card names its machine itself (`assetRules`, a card without an item).
-          'isFixedAsset',
+          // A card names its machine itself (`assetRules`, a card without an item); `isFixedAsset` stays: it is the short
+          // form's "Là máy móc, thiết bị" (receipt of a machine, `assetStock`).
           'assetCategory',
         ],
       },

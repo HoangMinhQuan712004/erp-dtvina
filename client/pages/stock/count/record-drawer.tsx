@@ -54,6 +54,7 @@ import { useStockLedgerRows } from '../ledger-rows.js';
 import { StockLedgerTab } from '../ledger-tab.js';
 import { useCatalogRows } from '../catalog-rows.js';
 import { CountFields } from './fields.js';
+import { CountViewLeft, CountViewMain } from './view.js';
 import { editedCells, openingUsedProblems } from './model.js';
 import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
@@ -95,8 +96,11 @@ function InfoTab({
     if (fields.length && fields.length >= Object.keys(before).length)
       focusFirstInvalid(rootRef.current);
   }, [errors]);
+  const short = useFeatureOff('fullEntry');
   const record = page.bundle.record;
   if (!description) return <Skeleton className='h-40 w-full' />;
+  if (short && textOf(record.status) !== 'draft')
+    return <CountViewMain page={page} description={description} />;
   const stamp = textOf(record.updatedAt);
   const stored = draftOf(description, record);
   const kept =
@@ -190,6 +194,7 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
   );
   const description = useVisibleDescription(COUNT_KEY, described.data?.data);
   const noAccounting = useFeatureOff('accounting');
+  const short = useFeatureOff('fullEntry');
   const listTo = `${COUNT_PATH}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
@@ -319,6 +324,10 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
     if (Object.keys(shown).length) pageRef.current?.replaceErrors(shown);
   }, [bundle, description, dirty, edits?.draft, problems, refusal, t]);
 
+  const status = textOf(bundle?.record.status);
+  // A count that is no longer a draft opens on its view (de-bai-man-xem.md).
+  const viewing = short && Boolean(status) && status !== 'draft';
+
   return (
     <DocumentRecordDrawer
       type={COUNT_KEY}
@@ -443,6 +452,23 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
       onSave={save}
       onDiscard={() => setEdits(undefined)}
       watch={[`documents/${COUNT_KEY}`]}
+      {...(viewing
+        ? {
+            shortView: true,
+            propertyColumn: false,
+            sideColumn: false,
+            frame: 'record' as const,
+            leftColumn: (current: RecordPageContextValue) => (
+              <CountViewLeft page={current} description={description} />
+            ),
+            headerPrintLabel: t('print.button'),
+            typeLabel: () =>
+              textOf(bundle?.record.purpose) === 'openingStock'
+                ? 'stockShort.count.titles.opening'
+                : 'stockShort.count.titles.count',
+            stateActions: () => null,
+          }
+        : {})}
     />
   );
 }

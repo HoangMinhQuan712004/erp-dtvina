@@ -1006,9 +1006,7 @@ export function RequestFields({
             {numberOf(row.values.qty) > 0 ? (
               <b
                 className={
-                  rest < 0
-                    ? 'text-destructive'
-                    : 'text-tone-green-foreground'
+                  rest < 0 ? 'text-destructive' : 'text-tone-green-foreground'
                 }
               >
                 {t(
@@ -1092,12 +1090,7 @@ export function RequestFields({
                   placeholder={t('shortForms.request.remarksHint')}
                 />,
               )}
-              {fact(
-                'transactionDate',
-                false,
-                date('transactionDate'),
-                true,
-              )}
+              {fact('transactionDate', false, date('transactionDate'), true)}
               <ShortMore
                 summary={
                   values.transactionDate
@@ -1156,9 +1149,7 @@ export function RequestFields({
                       ? ''
                       : row.values.description
                   }
-                  descriptionLabel={t(
-                    'purchasingScreens.details.description',
-                  )}
+                  descriptionLabel={t('purchasingScreens.details.description')}
                   onDescription={
                     lineField('description')
                       ? (next) =>

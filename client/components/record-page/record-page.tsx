@@ -1550,13 +1550,14 @@ function LoadedRecordPage({
         ))}
         {canCancel ? (
           <DropdownMenuItem
-            onClick={() =>
+            onClick={() => {
+              if (takeStep?.('cancel', data)) return;
               setStep({
                 name: 'cancel',
                 label: t('docs.actions.cancel'),
                 required: false,
-              })
-            }
+              });
+            }}
           >
             <XCircle />
             {t('docs.actions.cancel')}

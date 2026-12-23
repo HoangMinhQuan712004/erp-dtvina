@@ -26,6 +26,7 @@ import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 import { useManualNumber, hidesCode } from '#hooks/use-erp-settings';
+import { useFeatureOff } from '#lib/features';
 import { reorderNeed } from '../../../server/purchasing/reorder-need.js';
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
 import { NumberCell } from '../accounting/invoices/number-cell.js';
@@ -200,6 +201,24 @@ export function ItemShortForm(props: ItemShortFormProps): ReactElement {
   const stockUom = values.uom ?? '';
   const stockUnit = uoms.name(stockUom);
   const goods = (values.itemType ?? 'goods') === 'goods';
+  // "Là máy móc, thiết bị" (de-bai-noi-phan-he.md B1): one switch for the receipt that makes a card a unit.
+  const assetStockOff = useFeatureOff('assetStock');
+  const asksMachine = !assetStockOff && byName.has('isFixedAsset');
+  const machine = values.isFixedAsset === 'true';
+  const setMachine = (next: boolean): void => {
+    const held = draftRef.current;
+    const kind = next ? 'service' : 'goods';
+    const changed = afterSet(
+      config,
+      { ...held, values: { ...held.values, itemType: kind } },
+      'itemType',
+      { creating: mode === 'create' },
+    );
+    commit({
+      ...changed,
+      values: { ...changed.values, isFixedAsset: next ? 'true' : 'false' },
+    });
+  };
   const error = (name: string): ReactNode => problems[name];
   const title = (field: DescribedField | undefined): string =>
     field ? t(field.title) : '';
@@ -218,7 +237,12 @@ export function ItemShortForm(props: ItemShortFormProps): ReactElement {
 
   const rest = formFields(description)
     .map((field) => field.name)
-    .filter((name) => !PLACED_FIELDS.includes(name));
+    .filter(
+      (name) =>
+        !PLACED_FIELDS.includes(name) &&
+        // Its own switch above, or nothing where a receipt makes no card.
+        name !== 'isFixedAsset',
+    );
   const restLines = description.lines
     .map((line) => line.key)
     .filter((key) => !PLACED_LINES.includes(key));
@@ -294,7 +318,7 @@ export function ItemShortForm(props: ItemShortFormProps): ReactElement {
             kindInHead && 'px-4 py-4 sm:px-6',
           )}
         >
-          {kindInHead || !byName.has('itemType') ? null : (
+          {kindInHead || !byName.has('itemType') || machine ? null : (
             <ItemKindPicker
               field={byName.get('itemType')!}
               value={values.itemType ?? ''}
@@ -317,6 +341,31 @@ export function ItemShortForm(props: ItemShortFormProps): ReactElement {
               />
             </div>
           </div>
+          {asksMachine ? (
+            <label
+              data-field='isFixedAsset'
+              className='flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border p-3'
+            >
+              <span className='grid min-w-0'>
+                <span className='font-medium'>
+                  {t('shortForms.item.machine')}
+                </span>
+                <span className='text-13 text-muted-foreground'>
+                  {t('shortForms.item.machineHint')}
+                </span>
+                {problems.isFixedAsset || problems.isStockItem ? (
+                  <FieldError>
+                    {problems.isFixedAsset ?? problems.isStockItem}
+                  </FieldError>
+                ) : null}
+              </span>
+              <Switch
+                aria-label={t('shortForms.item.machine')}
+                checked={machine}
+                onCheckedChange={setMachine}
+              />
+            </label>
+          ) : null}
           {byName.has('itemGroup') ? (
             <ChipField
               field={byName.get('itemGroup')!}

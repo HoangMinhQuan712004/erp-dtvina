@@ -13,10 +13,12 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import {
   firstApproverOf,
-  SendStrip,
   useSendPreview,
-} from '#components/approval/send-strip';
+} from '#components/approval/send-preview';
+import { SendStrip } from '#components/approval/send-strip';
 import { AboveBarContext } from '#components/short-form/above-bar';
+
+import { WorkFormBar } from '../work/work-form-bar.js';
 
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -153,6 +155,7 @@ export function PurchaseCreateDrawer({
   initialDraft,
   shortTitle,
   headAction,
+  afterSave,
 }: {
   readonly typeKey: string;
   /** A short form that is not the type's own (a return): the shared frame's head with this title. */
@@ -194,6 +197,8 @@ export function PurchaseCreateDrawer({
   ) => Record<string, string>;
   /** A draft the page builds itself, in place of one read from `initial`: its rows are not the type's own. */
   readonly initialDraft?: CatalogDraft;
+  /** Runs once the draft is written, before the person is taken to it (a work order buys what it is short of). */
+  readonly afterSave?: (id: string) => Promise<void>;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -350,6 +355,7 @@ export function PurchaseCreateDrawer({
       { pathname: `${listPath}/${encodeURIComponent(created.id)}`, search },
       { replace: true, state: location.state as unknown },
     );
+    await afterSave?.(created.id);
   }
 
   /** A refusal leaves the person on the saved draft, which says it again. */
@@ -476,7 +482,13 @@ export function PurchaseCreateDrawer({
         >
           {description && draft ? (
             <AboveBarContext.Provider
-              value={preview ? <SendStrip preview={preview} /> : null}
+              value={
+                params.get('workItem') ? (
+                  <WorkFormBar itemId={params.get('workItem')!} />
+                ) : preview ? (
+                  <SendStrip preview={preview} />
+                ) : null
+              }
             >
             <CreateBody
               render={children}

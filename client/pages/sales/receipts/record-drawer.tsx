@@ -270,7 +270,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
             shortView: true,
             sideColumn: false,
             leftColumn: () => (
-              <ReceiptViewLeft detail={detail!} companyCurrency={companyCurrency} />
+              <ReceiptViewLeft detail={detail} companyCurrency={companyCurrency} />
             ),
           }
         : {})}

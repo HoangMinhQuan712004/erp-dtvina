@@ -62,6 +62,7 @@ import { printRoutes } from './print.js';
 import { notificationSettingsRoutes } from './notification-settings.js';
 import { numberingRoutes } from './numbering.js';
 import { organizationRoutes } from './organization.js';
+import { orgGridRoutes } from './org-grid.js';
 import { permissionModuleRoutes } from './permission-modules.js';
 import { permissionRoutes } from './permissions.js';
 import { processRoutes } from './process.js';
@@ -124,6 +125,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   apiKeyUsageRoutes,
   meFiguresRoutes,
   organizationRoutes,
+  orgGridRoutes,
   documentRoutes,
   excelRoutes,
   printRoutes,

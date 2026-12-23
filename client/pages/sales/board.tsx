@@ -5,11 +5,11 @@ import { SALES_ART } from '#components/module-board/art-sales';
 import { ModuleBoard, type StepView } from '#components/module-board/board';
 
 import { SalesHome } from './home.js';
-import {
-  DELIVERY_PATH,
-  ORDER_PATH,
-  QUOTATION_PATH,
-} from './selling/config.js';
+import { DELIVERY_PATH, ORDER_PATH, QUOTATION_PATH } from './selling/config.js';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { StartItem } from '#components/module-board/start';
+import { useDocumentCan } from '../../routing/document-view-access.js';
+import { useSalesStartSteps } from './start-steps.js';
 
 const INVOICES = '/sales/sales-invoices';
 
@@ -83,6 +83,27 @@ const STEPS: Readonly<Record<string, StepView>> = {
 };
 
 export function SalesBoard(): ReactElement {
+  const { t } = useTranslation();
+  const setup = useSalesStartSteps();
+  const canOrder = useDocumentCan('salesOrder', 'create').can;
+  const start = (): readonly StartItem[] => [
+    ...setup.map((step) => ({
+      key: step.key,
+      to: step.to,
+      title: t(`sales.home.start.${step.words ?? step.key}.title`),
+      hint: t(`sales.home.start.${step.words ?? step.key}.hint`),
+    })),
+    ...(canOrder
+      ? [
+          {
+            key: 'order',
+            to: `${ORDER_PATH}/new`,
+            title: t('homeBoard.start.firstSale.title'),
+            hint: t('homeBoard.start.firstSale.text'),
+          },
+        ]
+      : []),
+  ];
   return (
     <ModuleBoard
       module='sales'
@@ -92,6 +113,7 @@ export function SalesBoard(): ReactElement {
       createPath={`${ORDER_PATH}/new`}
       scopes={SCOPES}
       fallback={<SalesHome />}
+      start={start}
     />
   );
 }

@@ -46,6 +46,8 @@ import { AccessPanel, SignIns } from '../permissions/person-access.js';
 import { ConfirmAction } from '../shared.js';
 import { AccountTab } from './account-tab.js';
 import { LockAccountDialog } from './lock-dialog.js';
+import { ModuleAccess } from './module-access.js';
+import { useFeatureOff } from '#lib/features';
 import { DeleteUsersDialog } from './bulk.js';
 import { useSelfId, useUnitTone } from './hooks.js';
 import { refusalKey, USER_LIST_KEYS, type ErpUser } from './model.js';
@@ -162,6 +164,7 @@ function Profile({
     resource: { type: 'settings', id: 'audit.events' },
     action: 'read',
   }).can;
+  const short = useFeatureOff('fullEntry');
   const canAccess = useCan({
     resource: { type: 'settings', id: 'authorization.permission-sets' },
     action: 'read',
@@ -389,7 +392,11 @@ function Profile({
       </TabBody>
     );
   else if (tab === 'access')
-    content = <AccessPanel user={user} canRead={canAccess} onSaved={reload} />;
+    content = short ? (
+      <ModuleAccess user={user} canRead={canAccess} onSaved={reload} />
+    ) : (
+      <AccessPanel user={user} canRead={canAccess} onSaved={reload} />
+    );
   else if (tab === 'sessions')
     content = (
       <TabBody className='flex flex-col gap-6'>

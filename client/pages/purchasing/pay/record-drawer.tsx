@@ -37,6 +37,7 @@ import {
   type PayForm,
   type PaymentDetail,
 } from './model.js';
+import { PayViewLeft, PayViewMain } from './pay-view.js';
 import { PayChip } from './status.js';
 import { usePayData } from './use-pay.js';
 
@@ -175,6 +176,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     edits && (edits.stamp === stamp || !stamp) ? edits.form : undefined;
   const stored = detail ? formOfDetail(detail, companyCurrency) : undefined;
   const dirty = Boolean(form && stored && !sameForm(form, stored));
+  // A project of short forms opens a confirmed payment on its view.
+  const viewing =
+    shortEntry && Boolean(detail) && Boolean(status) && status !== 'draft';
 
   const write = useCallback(
     async (next: PayForm, confirmCash: boolean): Promise<void> => {
@@ -275,7 +279,16 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
       type={PAYMENT_ENTRY}
       recordId={id}
       width={shortEntry ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
-      propertyColumn
+      propertyColumn={!viewing}
+      {...(viewing
+        ? {
+            shortView: true,
+            sideColumn: false,
+            leftColumn: () => (
+              <PayViewLeft detail={detail!} companyCurrency={companyCurrency} />
+            ),
+          }
+        : {})}
       saveInHeader={false}
       icon={Banknote}
       tone='green'
@@ -284,7 +297,11 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         `${PAYMENT_PATH}/${encodeURIComponent(other)}${search}`
       }
       amendPath={`${PAYMENT_PATH}/new`}
-      typeLabel='purchasingPay.eyebrow'
+      typeLabel={() =>
+        viewing
+          ? 'shortForms.view.types.purchasePayment'
+          : 'purchasingPay.eyebrow'
+      }
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
@@ -293,12 +310,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         </>
       )}
       singleStatus={() => true}
-      blocks={[
-        'quickActions',
-        'approval',
-        'assignments',
-        'owner',
-      ]}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       createItems={() => []}
       tabs={[
@@ -307,11 +319,20 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           label: t(
             detail && !detail.invoices.length && detail.orders.length
               ? 'purchasingPay.tabOrders'
-              : 'purchasingPay.tabInvoices',
+              : viewing
+                ? 'shortForms.purchaseView.paidInvoicesTab'
+                : 'purchasingPay.tabInvoices',
           ),
           count: paid,
           content: (page) => {
             if (!detail) return <Skeleton className='h-40 w-full' />;
+            if (viewing)
+              return (
+                <PayViewMain
+                  detail={detail}
+                  companyCurrency={companyCurrency}
+                />
+              );
             return page.editable &&
               textOf(page.bundle.record.status) === 'draft' ? (
               <DraftTab
@@ -358,7 +379,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           : undefined
       }
       fillActionsOnPhone
-      frame='document'
+      frame={viewing ? 'record' : 'document'}
       {...(noAccounting ? {} : { ledgerType: PAYMENT_ENTRY })}
       dirtyCount={dirty ? 1 : 0}
       dirty={dirty}

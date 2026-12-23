@@ -41,6 +41,7 @@ import { organizationServiceToken } from '../organization/service.js';
 import { inNoUnit, neverSignedIn } from '../users/list-columns.js';
 import { companyWeekStart } from '../accounting/company-today.js';
 import { loginLockServiceToken } from '../users/login-lock.js';
+import { assignmentServiceToken } from '../assignment/service.js';
 import { transferApprovalsOnLock } from '../users/lock.js';
 import { countUsers } from '../users/sorted-list.js';
 import {
@@ -86,6 +87,10 @@ const requiresAny = (...actions: readonly string[]) =>
 const userId = z.string().min(1).max(64);
 const UserIds = z.object({ userIds: z.array(userId).min(1).max(100) }).strict();
 const UserParams = z.object({ userId }).strict();
+/** Who takes over in "Cho nghỉ"; without them the delegate, the head and the unit's queue do. */
+const HandoverQuery = z
+  .object({ approvalsTo: userId.optional(), workTo: userId.optional() })
+  .strict();
 const nonEmpty = z.string().trim().min(1);
 const RoleValue = z.union([
   z.string().min(1).max(120),
@@ -771,7 +776,7 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
         tags: ['Users'],
         summary: 'Lock one account and move the approvals waiting for it',
         description:
-          "The guards (self, last administrator, administrator accounts), the Users plugin's disable, then the pending approval tasks of the account move at once: to the delegate in force, else the head of its main unit, by the same function `GET /erp/settingsFigures/lockPreview` reads. Each move is a trail row (`approval.lockTransfer`) on the document; a task nobody takes (`kept`) stays. Pressed again on a locked account it only finishes the move. Requires `user` disable.",
+          "The guards (self, last administrator, administrator accounts), the Users plugin's disable, then the pending approval tasks of the account move at once: to the delegate in force, else the head of its main unit, by the same function `GET /erp/settingsFigures/lockPreview` reads. Each move is a trail row (`approval.lockTransfer`) on the document; a task nobody takes (`kept`) stays. `approvalsTo` and `workTo` name who takes the waiting approvals and the assigned work instead; work goes to them only where they belong to the unit holding it. Pressed again on a locked account it only finishes the move. Requires `user` disable.",
         operationId: 'lockErpUser',
         responses: {
           '200': dataResponse(LockAnswer),
@@ -780,15 +785,29 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
         },
       }),
       apiValidator('param', UserParams),
+      apiValidator('query', HandoverQuery),
       async (context) => {
         const { userId: target } = context.req.valid('param');
+        const { approvalsTo, workTo } = context.req.valid('query');
         const actor = await actorOf(context);
         const data = await translate(() =>
           admin().lock(
             target,
             actor,
             adminActionOf('user', 'POST', '/api/users/:userId/disable'),
-            (person) => transferApprovalsOnLock(app, person, actor.id),
+            async (person) => {
+              const moved = await transferApprovalsOnLock(
+                app,
+                person,
+                actor.id,
+                approvalsTo,
+              );
+              if (workTo)
+                await app.container
+                  .resolve(assignmentServiceToken)
+                  .handOver(actor.id, person.id, workTo);
+              return moved;
+            },
           ),
         );
         return context.json({ data });

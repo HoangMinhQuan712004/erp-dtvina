@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Factory } from 'lucide-react';
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -10,6 +10,7 @@ import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
+import { useBuyForOrder } from './buy.js';
 import { WorkOrderFields } from './fields.js';
 import { FromSalesOrderButton } from './from-sales-order.js';
 import { WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
@@ -35,6 +36,9 @@ export function WorkOrderCreatePage(): ReactElement {
   const bomId = params.get('bomId') ?? '';
   const itemId = params.get('itemId') ?? '';
   const qty = params.get('qty') ?? '';
+  const buy = useBuyForOrder();
+  // "Mua" before the order has a number: the draft is saved first, then what it is short of is asked for.
+  const toBuy = useRef<{ items?: readonly string[] }>(undefined);
   const wip = String(settings?.defaultWipWarehouseId ?? '');
   const fg = String(settings?.defaultFgWarehouseId ?? '');
   return (
@@ -58,6 +62,11 @@ export function WorkOrderCreatePage(): ReactElement {
           ? (form) => <FromSalesOrderButton {...form} />
           : undefined
       }
+      afterSave={async (id) => {
+        const asked = toBuy.current;
+        toBuy.current = undefined;
+        if (asked) await buy(id, asked.items);
+      }}
       confirm={{
         label: t('manufacturingScreens.workOrder.confirm'),
         inBarOnPhone: true,
@@ -72,6 +81,10 @@ export function WorkOrderCreatePage(): ReactElement {
           idPrefix='work-order-new'
           part='all'
           bar={form.bar}
+          onBuy={(items) => {
+            toBuy.current = { items };
+            form.bar.onSave();
+          }}
         />
       )}
     </PurchaseCreateDrawer>

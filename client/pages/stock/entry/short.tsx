@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { cn } from 'cn';
+import { Link } from 'react-router';
 
 import { BarcodeTag } from '#components/barcode-tag';
 import { DatePicker } from '#components/date-picker';
@@ -59,7 +60,7 @@ import { ExpiredLotsButton } from '../trace/expired-lots-button.js';
 import { SerialCell } from '../trace/serial-cell.js';
 import { useBatchTracked } from '../use-batch-tracked.js';
 import { useSerialTracked } from '../use-serial-tracked.js';
-import { ENTRY_KEY, type EntryPurpose } from '../voucher-config.js';
+import { ENTRY_KEY, ENTRY_PATH, type EntryPurpose } from '../voucher-config.js';
 import type { EntryFieldsProps } from './fields.js';
 import {
   carryHeadWarehouse,
@@ -69,6 +70,7 @@ import {
   stockQtyOf,
 } from './model.js';
 import { entryTypeFor, isTransit } from './short-model.js';
+import { TakeRequests } from './take-requests.js';
 import { useEntryContext, type RowContext } from './use-entry-context.js';
 
 /**
@@ -845,7 +847,23 @@ export function ShortEntryFields({
   const left = (
     <>
       {card}
+      {!recordId &&
+      !receiving &&
+      onChange &&
+      (purpose === 'materialIssue' || purpose === 'materialTransfer') ? (
+        <TakeRequests purpose={purpose} draft={draft} onChange={commit} />
+      ) : null}
       <ShortFacts>
+        {outgoing && source.data ? (
+          <ShortFact name='outgoingStockEntry' label={t('stockShort.receivedFrom')}>
+            <Link
+              to={`${ENTRY_PATH}/${encodeURIComponent(outgoing)}`}
+              className='font-medium text-primary tabular-nums hover:underline'
+            >
+              {textOf(source.data.data.number)}
+            </Link>
+          </ShortFact>
+        ) : null}
         <ShortFact
           name='postingDate'
           label={t('stockShort.date')}

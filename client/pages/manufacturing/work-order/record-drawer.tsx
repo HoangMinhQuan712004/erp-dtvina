@@ -57,6 +57,7 @@ import {
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
 import { editedCells } from '../../purchasing/model.js';
+import { useBuyForOrder } from './buy.js';
 import { WorkOrderFields, type WorkOrderPart } from './fields.js';
 import {
   IssueButton,
@@ -109,6 +110,7 @@ function WorkOrderTab({
     onChanged: page.reload,
   });
   const rootRef = useRef<HTMLDivElement>(null);
+  const buy = useBuyForOrder();
   const errors = page.errors;
   const seenRef = useRef(errors);
   useEffect(() => {
@@ -151,6 +153,18 @@ function WorkOrderTab({
         idPrefix={`work-order-${part}`}
         part={part}
         record={record}
+        orderId={textOf(record.id)}
+        onBuy={
+          editable
+            ? (items) => {
+                void (async () => {
+                  // The order as typed is what is bought for: a draft that cannot be saved buys nothing.
+                  if (kept) await page.save();
+                  await buy(textOf(record.id), items);
+                })().catch(() => undefined);
+              }
+            : undefined
+        }
         bar={
           editable &&
           (kept ||

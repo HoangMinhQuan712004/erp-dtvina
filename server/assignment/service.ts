@@ -563,7 +563,22 @@ export class AssignmentService implements WorkGate {
     });
     if (await replayReceipt(this.database.connection(), call))
       return (await this.steps(type.key)).find((step) => step.id === stepId)!;
-    const snapshot = await this.deps.organization().snapshot();
+    const settings = this.checkedSettings(
+      type,
+      input,
+      await this.deps.organization().snapshot(),
+    );
+    await transactionUnder(this.database.connection(), call, (tx) =>
+      this.writeStep(tx, userId, stepId, settings, expectedVersion),
+    );
+    return (await this.steps(type.key)).find((step) => step.id === stepId)!;
+  }
+
+  private checkedSettings(
+    type: DocumentType,
+    input: StepSettings,
+    snapshot: OrgSnapshot,
+  ): StepSettings {
     const settings: StepSettings = {
       enabled: input.enabled,
       targetRule: input.targetRule,
@@ -605,74 +620,82 @@ export class AssignmentService implements WorkGate {
           key,
         );
     }
-    await transactionUnder(this.database.connection(), call, async (tx) => {
-      const row = await tx.query
-        .selectFrom(WORK_TABLES.steps)
-        .selectAll()
-        .where('id', '=', stepId)
-        .executeTakeFirst<Record<string, unknown>>();
-      const version = Number(row?.version ?? 0);
-      if (expectedVersion !== undefined && expectedVersion !== version)
-        throw new WorkError(
-          'STEP_CONFLICT',
-          'Someone saved this step meanwhile; reload it.',
-        );
-      const before = row ? settingsOf(row) : DEFAULT_SETTINGS;
-      const fields: Record<string, { from: unknown; to: unknown }> = {};
-      for (const key of Object.keys(settings) as (keyof StepSettings)[])
-        if (before[key] !== settings[key])
-          fields[key] = { from: before[key], to: settings[key] };
-      if (row && !Object.keys(fields).length) return;
-      const now = new Date();
-      const versionId = randomUUID();
+    return settings;
+  }
+
+  private async writeStep(
+    tx: DatabaseConnection,
+    userId: string,
+    stepId: string,
+    settings: StepSettings,
+    expectedVersion: number | undefined,
+  ): Promise<void> {
+    const { type } = this.declared(stepId);
+    const row = await tx.query
+      .selectFrom(WORK_TABLES.steps)
+      .selectAll()
+      .where('id', '=', stepId)
+      .executeTakeFirst<Record<string, unknown>>();
+    const version = Number(row?.version ?? 0);
+    if (expectedVersion !== undefined && expectedVersion !== version)
+      throw new WorkError(
+        'STEP_CONFLICT',
+        'Someone saved this step meanwhile; reload it.',
+      );
+    const before = row ? settingsOf(row) : DEFAULT_SETTINGS;
+    const fields: Record<string, { from: unknown; to: unknown }> = {};
+    for (const key of Object.keys(settings) as (keyof StepSettings)[])
+      if (before[key] !== settings[key])
+        fields[key] = { from: before[key], to: settings[key] };
+    if (row && !Object.keys(fields).length) return;
+    const now = new Date();
+    const versionId = randomUUID();
+    await tx.query
+      .insertInto(WORK_TABLES.versions)
+      .values({
+        id: versionId,
+        stepId,
+        version: version + 1,
+        definition: JSON.stringify(settings),
+        savedById: userId,
+        savedAt: now,
+      })
+      .execute();
+    const values = {
+      ...settings,
+      version: version + 1,
+      versionId,
+      updatedById: userId,
+      updatedAt: now,
+    };
+    if (row)
       await tx.query
-        .insertInto(WORK_TABLES.versions)
+        .updateTable(WORK_TABLES.steps)
+        .set(values)
+        .where('id', '=', stepId)
+        .where('version', '=', version)
+        .execute();
+    else {
+      const step = this.declared(stepId);
+      await tx.query
+        .insertInto(WORK_TABLES.steps)
         .values({
-          id: versionId,
-          stepId,
-          version: version + 1,
-          definition: JSON.stringify(settings),
-          savedById: userId,
-          savedAt: now,
+          id: stepId,
+          sourceType: type.key,
+          partKey: step.partKey,
+          targetType: step.targetType,
+          ...values,
         })
         .execute();
-      const values = {
-        ...settings,
-        version: version + 1,
-        versionId,
-        updatedById: userId,
-        updatedAt: now,
-      };
-      if (row)
-        await tx.query
-          .updateTable(WORK_TABLES.steps)
-          .set(values)
-          .where('id', '=', stepId)
-          .where('version', '=', version)
-          .execute();
-      else {
-        const step = this.declared(stepId);
-        await tx.query
-          .insertInto(WORK_TABLES.steps)
-          .values({
-            id: stepId,
-            sourceType: type.key,
-            partKey: step.partKey,
-            targetType: step.targetType,
-            ...values,
-          })
-          .execute();
-      }
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'work.stepUpdate',
-        objectType: 'work.step',
-        objectId: stepId,
-        objectLabel: stepId,
-        changes: { fields, details: { version: version + 1 } },
-      });
+    }
+    await this.deps.audit()?.record(tx, {
+      category: 'admin',
+      action: 'work.stepUpdate',
+      objectType: 'work.step',
+      objectId: stepId,
+      objectLabel: stepId,
+      changes: { fields, details: { version: version + 1 } },
     });
-    return (await this.steps(type.key)).find((step) => step.id === stepId)!;
   }
 
   /** The current settings and version id of a step, read in `tx`; undefined while never saved. */
@@ -2440,9 +2463,7 @@ export class AssignmentService implements WorkGate {
   > {
     const snapshot = await this.deps.organization().snapshot();
     const { dispatch, pool } = this.queueUnits(snapshot, userId);
-    const shared = pool.filter(
-      (id) => intakeOf(snapshot, id).mode === 'pool',
-    );
+    const shared = pool.filter((id) => intakeOf(snapshot, id).mode === 'pool');
     const ids = [...new Set([...dispatch, ...shared])];
     if (!ids.length) return [];
     const closed = [...((await this.deps.closedTypes?.()) ?? [])];
@@ -2702,6 +2723,58 @@ export class AssignmentService implements WorkGate {
         return 1;
       });
     return { reminded, escalated, requeued: await this.requeueDeparted() };
+  }
+
+  /**
+   * "Cho nghỉ" with somebody named to take over: every item assigned to `fromUserId` goes to `toUserId` where that
+   * person works in the unit holding it; the rest stays for {@link requeueDeparted} to send back to the queue. The
+   * caller has checked the right to lock the account, which is what allows this without being a dispatcher.
+   */
+  async handOver(
+    actorId: string,
+    fromUserId: string,
+    toUserId: string,
+  ): Promise<number> {
+    if (fromUserId === toUserId) return 0;
+    const snapshot = await this.deps.organization().snapshot();
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .select(['id'])
+      .where('assigneeId', '=', fromUserId)
+      .where('status', '=', 'assigned')
+      .orderBy('id')
+      .limit(SWEEP_BATCH)
+      .execute<{ id: string }>();
+    let moved = 0;
+    for (const { id } of rows)
+      moved += await this.change(
+        actorId,
+        async (change) => {
+          const item = await this.lockedItem(change, id);
+          const unit = item.holderUnitId;
+          if (
+            !unit ||
+            item.status !== 'assigned' ||
+            item.assigneeId !== fromUserId ||
+            !(
+              directMembers(snapshot, unit).includes(toUserId) ||
+              dispatchersOf(snapshot, unit).includes(toUserId)
+            ) ||
+            !(await this.activeUsers(change, [toUserId])).has(toUserId)
+          )
+            return 0;
+          await this.give(change, item, unit, toUserId);
+          await this.save(change, item);
+          await this.record(change, item, 'work.dispatch', {
+            from: { userId: fromUserId },
+            to: { userId: toUserId },
+          });
+          return 1;
+        },
+        { snapshot },
+      );
+    return moved;
   }
 
   /**

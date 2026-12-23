@@ -65,6 +65,75 @@
   --mb-slate: #9fb0c6;
   --mb-paper: #e9eef6;
 }
+.module-board[data-module='stock'] {
+  --mb-deep: #115e59;
+  --mb-main: #0f9488;
+  --mb-main2: #2db8aa;
+  --mb-light: #a3e0d7;
+  --mb-pale: #e4f6f3;
+  --mb-bg: #e9f7f3;
+  --mb-line: #8ec6bd;
+  --mb-border: #d0e9e4;
+  --mb-tint: #edf9f7;
+  --mb-box: #fcd669;
+  --mb-box2: #f7b733;
+  --mb-box3: #e0941b;
+  --mb-slate: #3d4d63;
+  --mb-paper: #fff;
+  --mb-shadow: #0f172a;
+  --mb-coin-ink: #8a4b06;
+}
+.dark .module-board[data-module='stock'] {
+  --mb-deep: #0f766e;
+  --mb-main: #14a89a;
+  --mb-main2: #45c9bb;
+  --mb-light: #8ed3c9;
+  --mb-pale: #10332f;
+  --mb-bg: #0f2220;
+  --mb-line: #3f7f77;
+  --mb-border: #1f403c;
+  --mb-tint: #14302c;
+  --mb-slate: #9fb0c6;
+  --mb-paper: #e9eef6;
+}
+.module-board[data-module='manufacturing'] {
+  --mb-deep: #8a4209;
+  --mb-main: #e58a0c;
+  --mb-main2: #f7ae3b;
+  --mb-light: #fad79c;
+  --mb-pale: #fff3da;
+  --mb-bg: #fff6e2;
+  --mb-line: #dfbd85;
+  --mb-border: #f3e3c3;
+  --mb-box: #e3eaf3;
+  --mb-box2: #a9b9cd;
+  --mb-box3: #8297b1;
+  --mb-slate: #3d4d63;
+  --mb-paper: #fff;
+  --mb-shadow: #0f172a;
+  --mb-coin-ink: #8a4b06;
+}
+.dark .module-board[data-module='manufacturing'] {
+  --mb-deep: #b36a0e;
+  --mb-main: #ee9a1c;
+  --mb-main2: #fbc25a;
+  --mb-light: #f0cd8c;
+  --mb-pale: #3d2b0e;
+  --mb-bg: #1f1c18;
+  --mb-line: #97784a;
+  --mb-border: #413522;
+  --mb-slate: #9fb0c6;
+  --mb-paper: #e9eef6;
+}
+/* The sales order belongs to Bán hàng: a dashed card and a dashed line into the work orders. */
+.module-board[data-module='manufacturing']
+  .mb-main-step[style*='grid-column: 1'] {
+  border-style: dashed;
+}
+/* Định mức points up, into the work order. */
+.module-board[data-module='manufacturing'] .mb-drop[style*='grid-column: 3'] {
+  transform: scaleY(-1);
+}
 .mb-inner {
   padding: 20px 29px 16px;
   max-width: 1378px;
@@ -72,7 +141,10 @@
 }
 .mb-flow {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 172px) minmax(12px, 1fr)) minmax(0, 172px);
+  grid-template-columns: repeat(4, minmax(0, 172px) minmax(12px, 1fr)) minmax(
+      0,
+      172px
+    );
   grid-template-rows: 168px 28px 64px;
   margin-bottom: 24px;
 }
@@ -215,7 +287,11 @@
   width: 2px;
   height: 18px;
   align-self: center;
-  background-image: radial-gradient(circle, var(--mb-line) 1px, transparent 1.3px);
+  background-image: radial-gradient(
+    circle,
+    var(--mb-line) 1px,
+    transparent 1.3px
+  );
   background-size: 2px 6px;
   pointer-events: none;
 }
@@ -228,7 +304,11 @@
 .mb-join[data-dotted] {
   grid-row: 3;
   background: none;
-  background-image: radial-gradient(circle, var(--mb-line) 1px, transparent 1.3px);
+  background-image: radial-gradient(
+    circle,
+    var(--mb-line) 1px,
+    transparent 1.3px
+  );
   background-size: 6px 2px;
 }
 @container board (max-width: 947px) {
@@ -326,5 +406,347 @@
   .mb-late-tag {
     top: 8px;
     right: 8px;
+  }
+}
+
+.module-board[data-module='assets'] {
+  --mb-deep: #4c1d95;
+  --mb-main: #7c3aed;
+  --mb-main2: #9d6bf5;
+  --mb-light: #d2bdfb;
+  --mb-pale: #f1eafe;
+  --mb-bg: #f5f0ff;
+  --mb-line: #c0abe6;
+  --mb-border: #e6dcf8;
+}
+.dark .module-board[data-module='assets'] {
+  --mb-deep: #6d3be0;
+  --mb-main: #8f5bf5;
+  --mb-main2: #b292fa;
+  --mb-light: #c9b3f8;
+  --mb-pale: #2c1d52;
+  --mb-bg: #19152f;
+  --mb-line: #6f5aa8;
+  --mb-border: #33295a;
+}
+
+/* Kho: in on the left, the store in the middle over three rows, out on the right, moves and counts below. */
+.module-board[data-module='stock'] .mb-flow {
+  grid-template-columns: minmax(0, 256px) minmax(24px, 1fr) minmax(
+      0,
+      400px
+    ) minmax(24px, 1fr) minmax(0, 256px);
+  grid-template-rows: 80px 24px 80px 24px 80px;
+}
+.mb-stock-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 12px;
+}
+.mb-stock-step .mb-art {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--mb-tint);
+}
+.mb-stock-step .mb-words {
+  min-width: 0;
+}
+.mb-stock-step .mb-name {
+  white-space: normal;
+}
+.mb-stock-step .mb-count {
+  white-space: normal;
+  line-height: 18px;
+}
+.mb-stock-step .mb-late-tag {
+  top: 40px;
+  right: 14px;
+}
+[data-step='receive'] {
+  grid-area: 1 / 1;
+}
+[data-step='finished'] {
+  grid-area: 3 / 1;
+}
+[data-step='customerReturn'] {
+  grid-area: 5 / 1;
+}
+[data-step='deliver'] {
+  grid-area: 1 / 5;
+}
+[data-step='issue'] {
+  grid-area: 3 / 5;
+}
+[data-step='supplierReturn'] {
+  grid-area: 5 / 5;
+}
+[data-step='stockLevel'] {
+  grid-area: 1 / 3 / 4 / 4;
+}
+[data-step='transfer'] {
+  grid-area: 5 / 3;
+  justify-self: start;
+  width: calc(50% - 8px);
+}
+[data-step='count'] {
+  grid-area: 5 / 3;
+  justify-self: end;
+  width: calc(50% - 8px);
+}
+.mb-stock-step[data-step='transfer'] .mb-art,
+.mb-stock-step[data-step='count'] .mb-art {
+  width: 48px;
+  padding: 0;
+  background: none;
+}
+.mb-hub {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mb-hub .mb-art {
+  flex: 1;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 6px 2px 0;
+  background: linear-gradient(var(--card), var(--mb-tint));
+}
+.mb-hub .mb-words {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  flex: none;
+  padding: 8px 18px 0;
+  border-top: 1px solid var(--mb-border);
+}
+.mb-hub .mb-count {
+  white-space: nowrap;
+}
+.mb-wires {
+  position: relative;
+  pointer-events: none;
+}
+.mb-wires[data-side='in'] {
+  grid-area: 1 / 2 / 6 / 3;
+}
+.mb-wires[data-side='out'] {
+  grid-area: 1 / 4 / 6 / 5;
+}
+.mb-wires[data-side='move'] {
+  grid-area: 4 / 3;
+  justify-self: start;
+  width: calc(50% - 8px);
+}
+.mb-wires[data-side='count'] {
+  grid-area: 4 / 3;
+  justify-self: end;
+  width: calc(50% - 8px);
+}
+.mb-wires i {
+  position: absolute;
+  border: 0 solid var(--mb-line);
+}
+/* In: three cards into one trunk, one arrow into the store. */
+.mb-wires[data-side='in'] i:nth-child(1) {
+  left: 8px;
+  right: 50%;
+  top: 40px;
+  height: 53px;
+  border-width: 2px 2px 0 0;
+  border-top-right-radius: 12px;
+}
+.mb-wires[data-side='in'] i:nth-child(2) {
+  left: 8px;
+  right: 50%;
+  top: 92px;
+  height: 53px;
+  border-width: 0 2px 2px 0;
+  border-bottom-right-radius: 12px;
+}
+.mb-wires[data-side='in'] i:nth-child(3) {
+  left: 8px;
+  right: 50%;
+  top: 92px;
+  height: 157px;
+  border-width: 0 2px 2px 0;
+  border-bottom-right-radius: 12px;
+}
+.mb-wires[data-side='in'] i:nth-child(4) {
+  left: 50%;
+  right: 9px;
+  top: 92px;
+  border-top-width: 2px;
+}
+/* Out: one line from the store to the trunk, three arrows to the cards. */
+.mb-wires[data-side='out'] i:nth-child(1) {
+  left: 50%;
+  right: 9px;
+  top: 40px;
+  height: 53px;
+  border-width: 2px 0 0 2px;
+  border-top-left-radius: 12px;
+}
+.mb-wires[data-side='out'] i:nth-child(2) {
+  left: 50%;
+  right: 9px;
+  top: 92px;
+  height: 53px;
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 12px;
+}
+.mb-wires[data-side='out'] i:nth-child(3) {
+  left: 50%;
+  right: 9px;
+  top: 92px;
+  height: 157px;
+  border-width: 0 0 2px 2px;
+  border-bottom-left-radius: 12px;
+}
+.mb-wires[data-side='out'] i:nth-child(4) {
+  left: 8px;
+  right: 50%;
+  top: 92px;
+  border-top-width: 2px;
+}
+/* Under the store: stock moves both ways, a count goes into it. */
+.mb-wires[data-side='move'] i:nth-child(-n + 2) {
+  top: 3px;
+  bottom: 3px;
+  left: calc(50% - 10px);
+  border-left-width: 2px;
+}
+.mb-wires[data-side='move'] i:nth-child(2) {
+  left: calc(50% + 8px);
+}
+.mb-wires[data-side='count'] i:nth-child(1) {
+  top: 3px;
+  bottom: 3px;
+  left: 50%;
+  border-left-width: 2px;
+}
+.mb-wires[data-side='move'] i:nth-child(n + 3),
+.mb-wires[data-side='count'] i:nth-child(n + 2) {
+  display: none;
+}
+/* Arrow heads. */
+.mb-wires[data-side='in'] i:nth-child(4)::after,
+.mb-wires[data-side='out'] i:nth-child(-n + 3)::after,
+.mb-wires[data-side='move'] i:nth-child(-n + 2)::after,
+.mb-wires[data-side='count'] i:nth-child(1)::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: solid var(--mb-line);
+  border-width: 2px 2px 0 0;
+}
+.mb-wires[data-side='in'] i:nth-child(4)::after {
+  right: 0;
+  top: -5px;
+  transform: rotate(45deg);
+}
+.mb-wires[data-side='out'] i:nth-child(1)::after {
+  right: 0;
+  top: -5px;
+  transform: rotate(45deg);
+}
+.mb-wires[data-side='out'] i:nth-child(-n + 3):nth-child(n + 2)::after {
+  right: 0;
+  bottom: -5px;
+  transform: rotate(45deg);
+}
+.mb-wires[data-side='move'] i:nth-child(1)::after,
+.mb-wires[data-side='count'] i:nth-child(1)::after {
+  top: 0;
+  left: -5px;
+  transform: rotate(-45deg);
+}
+.mb-wires[data-side='move'] i:nth-child(2)::after {
+  bottom: 0;
+  left: -5px;
+  transform: rotate(135deg);
+}
+@container board (max-width: 947px) {
+  .module-board[data-module='stock'] .mb-flow {
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1.4fr) 18px minmax(
+        0,
+        1fr
+      );
+    grid-template-rows: 80px 24px 80px 24px 80px;
+  }
+  .mb-stock-step {
+    gap: 6px;
+    padding: 0 6px;
+  }
+  .mb-stock-step .mb-art {
+    width: 34px;
+    height: 34px;
+  }
+  .mb-stock-step[data-step='transfer'] .mb-art,
+  .mb-stock-step[data-step='count'] .mb-art {
+    display: none;
+  }
+  .mb-stock-step .mb-name {
+    white-space: normal;
+    font-size: 13px;
+    line-height: 16px;
+  }
+  .mb-stock-step .mb-late-tag {
+    top: 4px;
+    right: 4px;
+    height: 18px;
+    line-height: 18px;
+  }
+  .mb-hub .mb-words {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 4px 8px;
+    gap: 0 8px;
+  }
+}
+@container board (max-width: 699px) {
+  .module-board[data-module='stock'] .mb-flow {
+    display: flex;
+  }
+  .mb-wires {
+    display: none;
+  }
+  .mb-card.mb-stock-step,
+  .mb-card.mb-hub {
+    width: auto;
+    justify-self: auto;
+  }
+  .mb-card.mb-stock-step {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 8px 10px;
+  }
+  .mb-card.mb-stock-step .mb-art {
+    display: block;
+    width: 40px;
+    height: 40px;
+  }
+  .mb-card.mb-hub {
+    flex-basis: 180px;
+  }
+  .mb-card.mb-hub .mb-art {
+    width: 100%;
+    height: auto;
+  }
+  .mb-card.mb-hub .mb-words {
+    display: block;
+    border-top: 0;
+  }
+  .mb-card.mb-hub .mb-name {
+    display: none;
   }
 }

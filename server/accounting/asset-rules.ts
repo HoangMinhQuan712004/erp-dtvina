@@ -26,7 +26,11 @@ import {
   type AssetStatus,
 } from './asset-types.js';
 import { linkCardToPurchaseRow } from './asset-purchase-link.js';
-import { activateSchedules, cancelSchedules, syncDraftSchedules } from './asset-schedule.js';
+import {
+  activateSchedules,
+  cancelSchedules,
+  syncDraftSchedules,
+} from './asset-schedule.js';
 import {
   ASSET_CAPITALIZATION_ASSET_ITEMS_COLLECTION,
   ASSET_CAPITALIZATION_COLLECTION,
@@ -36,7 +40,10 @@ import {
 import { companyToday } from './company-today.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
-import { JOURNAL_COLLECTION, JOURNAL_LINES_COLLECTION } from './journal-types.js';
+import {
+  JOURNAL_COLLECTION,
+  JOURNAL_LINES_COLLECTION,
+} from './journal-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { dateText, flag, text } from './records.js';
 
@@ -94,7 +101,14 @@ export async function readAssetItem(
 ): Promise<AssetItem | undefined> {
   const row = await tx.query
     .selectFrom('items')
-    .select(['id', 'name', 'active', 'itemType', 'isFixedAsset', 'assetCategory'])
+    .select([
+      'id',
+      'name',
+      'active',
+      'itemType',
+      'isFixedAsset',
+      'assetCategory',
+    ])
     .where('id', '=', id)
     .executeTakeFirst<Row>();
   return row
@@ -184,8 +198,14 @@ async function checkDepreciationAccounts(
   if (category.nonDepreciableCategory) return;
   const company = await readCompany(tx);
   if (
-    !(text(row?.accumulatedDepreciationAccount) ?? company.accumulatedDepreciationAccount) ||
-    !(text(row?.depreciationExpenseAccount) ?? company.depreciationExpenseAccount)
+    !(
+      text(row?.accumulatedDepreciationAccount) ??
+      company.accumulatedDepreciationAccount
+    ) ||
+    !(
+      text(row?.depreciationExpenseAccount) ??
+      company.depreciationExpenseAccount
+    )
   )
     refuse(
       'ACCOUNTING_ASSET_DEPRECIATION_ACCOUNTS_MISSING',
@@ -243,7 +263,12 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
       const precision = precisionOf(company.defaultCurrency);
       const today = companyToday();
       const picture = text(header.image);
-      if (picture && !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/u.test(picture))
+      if (
+        picture &&
+        !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/u.test(
+          picture,
+        )
+      )
         refuse(
           'ACCOUNTING_ASSET_IMAGE_INVALID',
           'The picture is a PNG, JPEG, WebP or GIF image.',
@@ -292,24 +317,29 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
       if (itemChanged || !text(header.assetName)) set('assetName', item.name);
       set('assetCategory', item.assetCategory);
       const categoryId = item.assetCategory;
-      const category = categoryId ? await readCategory(tx, categoryId) : undefined;
-      if (!category)
-        return refuse(
-          'ACCOUNTING_ASSET_CATEGORY_MISSING',
-          `Item ${item.name} has no asset category.`,
-          'itemCode',
-        );
       // Kế toán off (docs/design/tai-san-khong-ke-toan.md, 6): the card is a record of the equipment, with no value and no
       // depreciation. Every figure is zero, the books' rows are empty and none of the accounting checks below applies.
       if (await books?.booksOff(tx)) {
         withoutValue();
         return;
       }
+      const category = categoryId
+        ? await readCategory(tx, categoryId)
+        : undefined;
+      if (!category)
+        return refuse(
+          'ACCOUNTING_ASSET_CATEGORY_MISSING',
+          `Item ${item.name} has no asset category.`,
+          'itemCode',
+        );
       if (!text(header.defaultFinanceBook) && company.defaultFinanceBook)
         set('defaultFinanceBook', company.defaultFinanceBook);
       if (header.assetQuantity === null || header.assetQuantity === undefined)
         set('assetQuantity', 1);
-      if (header.additionalAssetCost === null || header.additionalAssetCost === undefined)
+      if (
+        header.additionalAssetCost === null ||
+        header.additionalAssetCost === undefined
+      )
         set('additionalAssetCost', 0);
 
       const calculate = flag(header.calculateDepreciation);
@@ -333,12 +363,16 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
       // validate_precision (:475).
       let net = roundTo(numberOf(header.netPurchaseAmount), precision);
       if (numberOf(header.netPurchaseAmount)) set('netPurchaseAmount', net);
-      let opening = roundTo(numberOf(header.openingAccumulatedDepreciation), precision);
+      let opening = roundTo(
+        numberOf(header.openingAccumulatedDepreciation),
+        precision,
+      );
       if (numberOf(header.openingAccumulatedDepreciation))
         set('openingAccumulatedDepreciation', opening);
 
       // set_purchase_doc_row_item (:542): with no purchase document the purchase amount is the net amount.
-      if (!existing && !composite && !text(header.purchaseInvoice)) set('purchaseAmount', net);
+      if (!existing && !composite && !text(header.purchaseInvoice))
+        set('purchaseAmount', net);
 
       // set_missing_values (:411) with the form's `get_item_details` (:1281): a card with no rows takes its category's. ERPNext runs this
       // after validate_asset_values and leaves the fill to the form; erp2 has no such form step on the server, so it comes first.
@@ -352,7 +386,12 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
           'netPurchaseAmount',
         );
       const invoiceId = text(header.purchaseInvoice);
-      if (category.enableCwipAccounting && !existing && !composite && !invoiceId)
+      if (
+        category.enableCwipAccounting &&
+        !existing &&
+        !composite &&
+        !invoiceId
+      )
         refuse(
           'ACCOUNTING_ASSET_PURCHASE_DOCUMENT_REQUIRED',
           `Please create purchase receipt or purchase invoice for the item ${item.name}.`,
@@ -439,7 +478,9 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
           `Opening Accumulated Depreciation must be less than or equal to ${net}.`,
           'openingAccumulatedDepreciation',
         );
-      let openingBooked = Math.trunc(numberOf(header.openingNumberOfBookedDepreciations));
+      let openingBooked = Math.trunc(
+        numberOf(header.openingNumberOfBookedDepreciations),
+      );
 
       // validate_cost_center (:395): a leaf cost centre, or the company's depreciation cost centre.
       const costCenter = text(header.costCenter);
@@ -461,7 +502,6 @@ export function assetRules(books?: BooksSwitch): DocumentRules {
           'Please set a Cost Center for the Asset or set an Asset Depreciation Cost Center for the company.',
           'costCenter',
         );
-
 
       // validate_gross_and_purchase_amount (:586): the net amount is that of one asset.
       if (!existing && net && net !== numberOf(header.purchaseAmount))
@@ -656,7 +696,9 @@ function normalizeBook(row: Row, index: number, context: BookContext): Row {
         `Row #${number}: Opening Accumulated Depreciation must be less than or equal to ${depreciable}.`,
         'openingAccumulatedDepreciation',
       );
-    let booked = Math.trunc(numberOf(context.header.openingNumberOfBookedDepreciations));
+    let booked = Math.trunc(
+      numberOf(context.header.openingNumberOfBookedDepreciations),
+    );
     if (context.opening) {
       if (!booked)
         refuse(
@@ -777,8 +819,9 @@ async function approve(
   // The default finance book's row (`get_default_finance_book_idx`), else the first.
   const defaultBook = text(row.defaultFinanceBook);
   const bookRow =
-    books.find((book) => text(book.financeBook) === defaultBook && defaultBook) ??
-    books[0];
+    books.find(
+      (book) => text(book.financeBook) === defaultBook && defaultBook,
+    ) ?? books[0];
   const status = assetStatusOf({
     docstatus: 1,
     assetType: type,
@@ -790,7 +833,9 @@ async function approve(
     valueAfterDepreciation: numberOf(row.valueAfterDepreciation),
     book: bookRow
       ? {
-          expectedValueAfterUsefulLife: numberOf(bookRow.expectedValueAfterUsefulLife),
+          expectedValueAfterUsefulLife: numberOf(
+            bookRow.expectedValueAfterUsefulLife,
+          ),
           valueAfterDepreciation: numberOf(bookRow.valueAfterDepreciation),
         }
       : null,
@@ -826,7 +871,12 @@ async function approve(
         ],
       },
     });
-    await documents.transition(caller, ASSET_MOVEMENT, String(created.id), 'submit');
+    await documents.transition(
+      caller,
+      ASSET_MOVEMENT,
+      String(created.id),
+      'submit',
+    );
   });
 }
 
@@ -920,10 +970,12 @@ async function cancel(
       .where('status', '=', 'approved')
       .execute<Row>();
     for (const capitalization of capitalizations)
-      await deps.engine().fire(tx, deps.capitalizationType(), capitalization, 'cancel', {
-        actor: { id: step.actorId, system: true },
-        input: { reason: 'The asset was cancelled.' },
-      });
+      await deps
+        .engine()
+        .fire(tx, deps.capitalizationType(), capitalization, 'cancel', {
+          actor: { id: step.actorId, system: true },
+          input: { reason: 'The asset was cancelled.' },
+        });
   }
   await tx.query
     .updateTable(ASSET_COLLECTION)
@@ -937,7 +989,10 @@ async function cancel(
 }
 
 /** The submitted documents that name a card (asset_value_adjustment, asset_repair, asset_shift_allocation, asset_capitalization_asset_item, journal entry account). */
-async function refuseWhileLinked(tx: DatabaseConnection, assetId: string): Promise<void> {
+async function refuseWhileLinked(
+  tx: DatabaseConnection,
+  assetId: string,
+): Promise<void> {
   const linked = async (
     collection: string,
     field = 'asset',
@@ -965,7 +1020,11 @@ async function refuseWhileLinked(tx: DatabaseConnection, assetId: string): Promi
           `${ASSET_CAPITALIZATION_COLLECTION}.id as id`,
           `${ASSET_CAPITALIZATION_COLLECTION}.number as number`,
         ])
-        .where(`${ASSET_CAPITALIZATION_ASSET_ITEMS_COLLECTION}.asset`, '=', assetId)
+        .where(
+          `${ASSET_CAPITALIZATION_ASSET_ITEMS_COLLECTION}.asset`,
+          '=',
+          assetId,
+        )
         .where(`${ASSET_CAPITALIZATION_COLLECTION}.status`, '=', 'approved')
         .executeTakeFirst<Row>(),
     ],
@@ -978,7 +1037,10 @@ async function refuseWhileLinked(tx: DatabaseConnection, assetId: string): Promi
           `${JOURNAL_LINES_COLLECTION}.documentId`,
           `${JOURNAL_COLLECTION}.id`,
         )
-        .select([`${JOURNAL_COLLECTION}.id as id`, `${JOURNAL_COLLECTION}.number as number`])
+        .select([
+          `${JOURNAL_COLLECTION}.id as id`,
+          `${JOURNAL_COLLECTION}.number as number`,
+        ])
         .where(`${JOURNAL_LINES_COLLECTION}.referenceType`, '=', 'asset')
         .where(`${JOURNAL_LINES_COLLECTION}.referenceName`, '=', assetId)
         .where(`${JOURNAL_COLLECTION}.status`, '=', 'approved')

@@ -3,8 +3,15 @@
  * (`de-bai-man-xem.md`, lượt 2, mocks `mau-that/xem-{don-mua,phieu-nhan,hoa-don-mua}`): the supplier, their debt and the
  * facts at the left; the progress strip, the read table and the totals. The record drawers put both into `RecordPage`.
  */
+import { RequestWorkOrders, WorkOrderTag } from '../order/work-order-tag.js';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Banknote, ClipboardList, FileText, PackageCheck, Receipt } from 'lucide-react';
+import {
+  Banknote,
+  ClipboardList,
+  FileText,
+  PackageCheck,
+  Receipt,
+} from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
@@ -44,7 +51,8 @@ type Line = Readonly<Record<string, unknown>> & { readonly id: string };
 
 const linesOf = (page: RecordPageContextValue): Line[] =>
   (
-    (page.bundle.record.lines as Record<string, Line[]> | undefined)?.items ?? []
+    (page.bundle.record.lines as Record<string, Line[]> | undefined)?.items ??
+    []
   ).map((line) => ({ ...line, id: textOf(line.id) }));
 
 const refName = (
@@ -402,7 +410,14 @@ export function PurchaseViewMain({
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('homeBoard.columns.item'), role: 'name' },
     ...(has('batchNo')
-      ? [figure('lot', t('shortForms.view.lot'), 'text', 'var(--col-lot,116px)')]
+      ? [
+          figure(
+            'lot',
+            t('shortForms.view.lot'),
+            'text',
+            'var(--col-lot,116px)',
+          ),
+        ]
       : []),
     figure(
       'qty',
@@ -425,21 +440,60 @@ export function PurchaseViewMain({
     figure('uom', t('homeBoard.columns.uom'), 'text', 'var(--col-uom,60px)'),
     ...(kind === 'order' && running
       ? [
-          figure('received', t('shortForms.purchaseView.received'), 'text', done),
-          figure('invoiced', t('shortForms.purchaseView.invoiced'), 'text', done),
+          figure(
+            'received',
+            t('shortForms.purchaseView.received'),
+            'text',
+            done,
+          ),
+          figure(
+            'invoiced',
+            t('shortForms.purchaseView.invoiced'),
+            'text',
+            done,
+          ),
         ]
       : []),
     ...(kind === 'receipt' && running
-      ? [figure('invoiced', t('shortForms.purchaseView.invoiced'), 'text', done)]
+      ? [
+          figure(
+            'invoiced',
+            t('shortForms.purchaseView.invoiced'),
+            'text',
+            done,
+          ),
+        ]
       : []),
     ...(prices
       ? [
-          figure('rate', t('shortForms.purchaseView.rate'), 'amount', 'var(--col-rate,108px)'),
+          figure(
+            'rate',
+            t('shortForms.purchaseView.rate'),
+            'amount',
+            'var(--col-rate,108px)',
+          ),
           ...(lines.some((line) => numberOf(line.discountPercentage) > 0)
-            ? [figure('discount', t('shortForms.view.discount'), 'percent', 'var(--col-discount,52px)')]
+            ? [
+                figure(
+                  'discount',
+                  t('shortForms.view.discount'),
+                  'percent',
+                  'var(--col-discount,52px)',
+                ),
+              ]
             : []),
-          figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,58px)'),
-          figure('amount', t('shortForms.purchaseView.amount'), 'amount', 'var(--col-amount,112px)'),
+          figure(
+            'tax',
+            t('shortForms.view.tax'),
+            'text',
+            'var(--col-tax-view,58px)',
+          ),
+          figure(
+            'amount',
+            t('shortForms.purchaseView.amount'),
+            'amount',
+            'var(--col-amount,112px)',
+          ),
         ]
       : []),
   ];
@@ -473,6 +527,7 @@ export function PurchaseViewMain({
             sub={reason || (description === label ? '' : description)}
           >
             <span data-short-item-name>{label}</span>
+            <WorkOrderTag item={textOf(line.materialRequestItem)} />
           </ShortItem>
         );
       }
@@ -507,24 +562,29 @@ export function PurchaseViewMain({
 
   return (
     <div data-slot='view-main'>
-      <ViewProgress
-        steps={steps}
-        label={t('sales.screens.groups.progress')}
-      />
-      <ShortTable>
-        <DocLines<Line>
-          mode='view'
-          short
-          tableId={`purchase.${kind}.view`}
-          rows={lines}
-          columns={columns}
-          renderCell={(row, column) => cell(row, column)}
-          rowLabel={(_row, index) => String(index + 1)}
-          rowTitle={(row) =>
-            refName(page, 'item', row.itemCode) || textOf(row.itemName)
-          }
-        />
-      </ShortTable>
+      <ViewProgress steps={steps} label={t('sales.screens.groups.progress')} />
+      <RequestWorkOrders
+        items={
+          kind === 'order'
+            ? lines.map((line) => textOf(line.materialRequestItem))
+            : []
+        }
+      >
+        <ShortTable>
+          <DocLines<Line>
+            mode='view'
+            short
+            tableId={`purchase.${kind}.view`}
+            rows={lines}
+            columns={columns}
+            renderCell={(row, column) => cell(row, column)}
+            rowLabel={(_row, index) => String(index + 1)}
+            rowTitle={(row) =>
+              refName(page, 'item', row.itemCode) || textOf(row.itemName)
+            }
+          />
+        </ShortTable>
+      </RequestWorkOrders>
       {prices ? (
         <ShortTotals
           cells={[

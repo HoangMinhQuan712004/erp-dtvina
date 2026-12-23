@@ -1,0 +1,282 @@
+/**
+ * The view of a confirmed payment to a supplier in a project of short forms (`de-bai-man-xem.md`, mock
+ * `mau-that/xem-tra-tien`): which invoices it paid and what each still owes, and the returns taken off. A draft opens the
+ * entry form.
+ */
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ReactElement, ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import { DocLines, type DocLineColumn } from '#components/document-form';
+import {
+  ShortAmount,
+  ShortFacts,
+  ShortMore,
+  ShortParty,
+  ShortTable,
+  ShortTotals,
+} from '#components/short-form';
+import { ViewFact } from '#components/short-form/view';
+import { dayText } from '#lib/day-text';
+
+import { daysSince } from '../../sales/selling/days.js';
+import { ORDER_PATH } from '../config.js';
+import { INVOICE_PATH } from '../invoice/goods-model.js';
+import { useMoney } from '../shared-hooks.js';
+import type { PaymentDetail } from './model.js';
+
+interface PaidRow {
+  readonly id: string;
+  readonly to: string;
+  readonly number: string;
+  readonly billNo: string | null;
+  readonly date: string | null;
+  readonly due: string | null;
+  readonly amount: number;
+  readonly left: number;
+}
+
+const rowsOf = (detail: PaymentDetail): PaidRow[] => [
+  ...detail.invoices
+    .filter((one) => one.amount > 0)
+    .map((one) => ({
+      id: one.id,
+      to: `${INVOICE_PATH}/${encodeURIComponent(one.id)}`,
+      number: one.number ?? '',
+      billNo: one.billNo,
+      date: one.invoiceDate,
+      due: one.dueDate,
+      amount: one.amount,
+      left: one.outstanding,
+    })),
+  ...detail.orders.map((one) => ({
+    id: one.id,
+    to: `${ORDER_PATH}/${encodeURIComponent(one.id)}`,
+    number: one.number ?? '',
+    billNo: null,
+    date: one.orderDate,
+    due: one.scheduleDate,
+    amount: one.amount,
+    left: Number.NaN,
+  })),
+];
+
+export function PayViewLeft({
+  detail,
+  companyCurrency,
+}: {
+  readonly detail: PaymentDetail;
+  readonly companyCurrency: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const money = useMoney(detail.currency, companyCurrency);
+  const debt = useMoney(detail.debtCurrency, companyCurrency);
+  const source = [
+    detail.source.name,
+    detail.source.accountNo ? `…${detail.source.accountNo.slice(-4)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <>
+      <ShortParty
+        label={t('homeBoard.columns.supplier')}
+        id={detail.supplier.id}
+        name={detail.supplier.name}
+        sub={t('shortForms.purchaseView.owesAfter', {
+          amount: debt(detail.owed),
+        })}
+      />
+      <ShortAmount label={t('shortForms.purchaseView.paidAmount')}>
+        <b className='text-28 font-bold tabular-nums'>{money(detail.amount)}</b>
+      </ShortAmount>
+      <ShortFacts>
+        <ViewFact label={t('shortForms.purchaseView.paidOn')}>
+          {detail.date ? dayText(detail.date) : ''}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.moneySource')}>
+          {source || t(`shortForms.view.${detail.source.kind}`)}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.referenceNo')}>
+          {detail.referenceNo}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.referenceDate')}>
+          {detail.referenceDate ? dayText(detail.referenceDate) : ''}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.remarks')} secondary>
+          {detail.remarks ? (
+            <span className='line-clamp-3' title={detail.remarks}>
+              {detail.remarks}
+            </span>
+          ) : (
+            ''
+          )}
+        </ViewFact>
+        <ShortMore />
+      </ShortFacts>
+    </>
+  );
+}
+
+export function PayViewMain({
+  detail,
+  companyCurrency,
+}: {
+  readonly detail: PaymentDetail;
+  readonly companyCurrency: string;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const money = useMoney(detail.currency, companyCurrency);
+  const debt = useMoney(detail.debtCurrency, companyCurrency);
+  const number = (value: number): string =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
+      value,
+    );
+  const rows = rowsOf(detail);
+  const paid = rows.reduce((sum, row) => sum + row.amount, 0);
+  const taken = detail.credits.reduce((sum, one) => sum + one.amount, 0);
+  const figure = (
+    key: string,
+    header: string,
+    role: DocLineColumn['role'],
+    width: string,
+  ): DocLineColumn => ({ key, header, role, width });
+  const columns: DocLineColumn[] = [
+    { key: 'invoice', header: t('shortForms.view.invoice'), role: 'name' },
+    figure('date', t('shortForms.view.invoiceDate'), 'text', '8rem'),
+    figure('due', t('homeBoard.columns.payBy'), 'text', '9rem'),
+    figure('amount', t('shortForms.purchaseView.thisTime'), 'amount', '9rem'),
+    figure('left', t('shortForms.view.leftToPay'), 'amount', '9rem'),
+  ];
+  const cell = (row: PaidRow, column: DocLineColumn): ReactNode => {
+    switch (column.key) {
+      case 'invoice':
+        return (
+          <span className='grid'>
+            <Link
+              to={row.to}
+              className='font-bold text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+            >
+              {row.number || row.id}
+            </Link>
+            {row.billNo ? (
+              <small className='text-13 text-muted-foreground'>
+                {t('shortForms.purchaseView.billNumber', {
+                  number: row.billNo,
+                })}
+              </small>
+            ) : null}
+          </span>
+        );
+      case 'date':
+        return row.date ? dayText(row.date) : '';
+      case 'due': {
+        if (!row.due) return '';
+        const late =
+          detail.date && row.due.slice(0, 10) < detail.date.slice(0, 10);
+        return (
+          <span className='grid'>
+            {dayText(row.due)}
+            <small
+              className={
+                late
+                  ? 'text-13 font-semibold text-destructive'
+                  : 'text-13 text-muted-foreground'
+              }
+            >
+              {late
+                ? t('salesCollect.overdueDays', {
+                    count: daysSince(
+                      row.due.slice(0, 10),
+                      detail.date.slice(0, 10),
+                    ),
+                  })
+                : t('shortForms.view.onTime')}
+            </small>
+          </span>
+        );
+      }
+      case 'amount':
+        return <b>{number(row.amount)}</b>;
+      case 'left':
+        return Number.isNaN(row.left)
+          ? ''
+          : row.left <= 0
+            ? t('shortForms.purchaseView.paidFull')
+            : number(row.left);
+      default:
+        return '';
+    }
+  };
+  return (
+    <div data-slot='view-main'>
+      {rows.length ? (
+        <ShortTable>
+          <DocLines<PaidRow>
+            mode='view'
+            short
+            shortCardLabels
+            tableId='purchasePayment.view'
+            rows={rows}
+            columns={columns}
+            renderCell={(row, column) => cell(row, column)}
+            rowLabel={(_row, index) => String(index + 1)}
+            rowTitle={(row) => row.number}
+          />
+        </ShortTable>
+      ) : (
+        <p data-view-empty className='flex-1'>
+          {t('shortForms.view.noInvoiceYet')}
+        </p>
+      )}
+      {detail.credits.length ? (
+        <section className='grid max-w-[30rem] gap-2'>
+          <h3 className='text-14 font-bold'>{t('shortForms.view.deducted')}</h3>
+          {detail.credits.map((one) => (
+            <div
+              key={one.invoiceId}
+              className='flex items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2'
+            >
+              <span className='grid'>
+                <b className='text-14'>
+                  {t('shortForms.purchaseView.returnedGoods')}
+                </b>
+                <Link
+                  to={`${INVOICE_PATH}/${encodeURIComponent(one.invoiceId)}`}
+                  className='text-13 text-primary hover:underline'
+                >
+                  {one.number}
+                </Link>
+              </span>
+              <b className='text-14 tabular-nums'>−{number(one.amount)}</b>
+            </div>
+          ))}
+        </section>
+      ) : null}
+      <ShortTotals
+        cells={[
+          {
+            key: 'paid',
+            label: t('shortForms.purchaseView.paidInvoices'),
+            value: number(paid),
+          },
+          taken > 0 && {
+            key: 'returns',
+            label: t('shortForms.view.lessReturns'),
+            value: `−${number(taken)}`,
+          },
+          {
+            key: 'owed',
+            label: t('shortForms.purchaseView.owes'),
+            value: debt(detail.owed),
+          },
+        ]}
+        total={{
+          key: 'amount',
+          label: t('shortForms.purchaseView.paidAmount'),
+          value: money(detail.amount),
+        }}
+      />
+    </div>
+  );
+}

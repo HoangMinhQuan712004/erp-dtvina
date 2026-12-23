@@ -249,11 +249,24 @@ function CreateForm({
         ? await withAutoLots(api, written(draft), tracked)
         : written(draft);
     const made = createBody(description, ready);
+    // The requests the lines were taken from are linked above the voucher, or the server clears them from the lines.
+    const requests = [
+      ...new Set(
+        (ready.lines.items ?? [])
+          .map((row) => row.values.materialRequest ?? '')
+          .filter(Boolean),
+      ),
+    ];
     const body = amend.draft
       ? { ...made, amendedFrom: amend.draft.id }
       : receiveId
         ? { ...made, values: { ...made.values, outgoingStockEntry: receiveId } }
-        : made;
+        : requests.length
+          ? {
+              ...made,
+              sources: requests.map((id) => ({ type: 'materialRequest', id })),
+            }
+          : made;
     let created: Created | undefined;
     try {
       created = await submission.run({ path, body }, (key, signal) =>
