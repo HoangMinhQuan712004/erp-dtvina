@@ -122,6 +122,10 @@ const enUS = {
   },
   recordComments: {
     notices: {
+      reply: {
+        title: '{{author}} replied to you: {{type}} {{number}}',
+        body: '{{author}} replied to your comment on {{type}} {{number}}.',
+      },
       mention: {
         title: '{{author}} mentioned you: {{type}} {{number}}',
         body: '{{author}} mentioned you in a comment on {{type}} {{number}}.',

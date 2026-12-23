@@ -40,7 +40,12 @@ export interface TaskItem {
   readonly recordId: string;
   readonly number: string | null;
   readonly round: number;
-  readonly level: { readonly index: number; readonly title: string } | null;
+  readonly level: {
+    readonly index: number;
+    readonly title: string;
+    /** `end`: refusing closes the document; anything else sends it back. */
+    readonly returnTo?: string;
+  } | null;
   readonly submitter: PersonRef | null;
   readonly delegatedFrom: PersonRef | null;
   readonly addedBy: PersonRef | null;

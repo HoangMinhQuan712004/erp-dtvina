@@ -10,15 +10,21 @@ performance budgets; it is the example to copy.
 ## How it plugs in
 
 - `AssignmentService` is the process's `WorkGate` (`server/process/work.ts`), registered under both
-  `assignmentServiceToken` and `workGateToken`. The engine calls `afterStep` inside every step's transaction (a source
-  reaching `part.work.on` makes its item; cancelled or closed cancels its open items; a document below cancelled gives
-  its item back); `DocumentService.create` calls `prepareCreate` before its transaction and `created` inside it (the
-  item is done, even while the new document is a draft); deleting a document below calls `removed`; "Tạo ▾" asks
-  `creatable`; the draft of "Lập B" for a split item asks `itemLines`. Never write `workItems` from feature code.
-- A module opts a step in on its execution part: `process.execution.parts: [{ key, type, title, work: { on?,
+  `assignmentServiceToken` and `workGateToken`. The engine calls `afterStep` inside every step's transaction and
+  `settled` after it; `DocumentService.create` calls `prepareCreate` before its transaction and `created` inside it (a
+  queued item is taken by the maker); deleting a document below calls `removed`; "Tạo ▾" asks `creatable`; the draft of
+  "Lập B" for a split item asks `itemLines`. Never write `workItems` from feature code.
+- The hand-overs between modules are declared in `server/assignment/steps.ts`, each with a `measure` giving
+  `{done, left, lines}` from the module's own remaining-quantity calculation. **Work is done when `left` is 0 by
+  confirmed documents**, or the source is closed; a draft never finishes it, and cancelling, returning goods or
+  reopening the source brings it back. A new hand-over is a new entry there; never compute a remaining quantity twice.
+- A module may still opt a step in on its execution part: `process.execution.parts: [{ key, type, title, work: { on?,
 splitLines? } }]` (`on` defaults to `approved`). Nothing is made until an administrator turns the step on in
   System settings › Quy trình › Phân việc (`workSteps`); every save is a new `workStepVersions` row and an item keeps
   the version it was made under (its deadlines).
+- A document that names its source in a field instead of the chain (sales invoice and work order from an order,
+  purchase invoice) is shown beside the chain by `documents.useRelated` (`server/providers/assignment.ts`); it takes no
+  part in Huỷ or data scope.
 - A step off, or a source naming no unit (rule `sourceUnit` or `field` with the field empty), makes no work: whoever may
   create from the source does, as before phase 10.
 - Every change of an item runs in one short transaction that locks the source's `doc_registry` row (`engine.lock`), then
@@ -44,6 +50,11 @@ splitLines? } }]` (`on` defaults to `approved`). Nothing is made until an admini
 Someone else's item is 404 whatever the role; who may act is the person's place in the unit, never a role grant.
 
 - `GET /work/count` → `{ assigned, queue }` (one indexed statement, no transaction).
+- `GET /work/badge` → `{ mine, approvals, unclaimed, total }` for the "Công việc" entry (`mine` is assigned work and ToDo); the counts are one statement.
+- `POST /work/route/preview {type, id?, values}` and `GET /work/route/:type/:id`: the whole road of a document
+  ([approval.md](approval.md), "Sent back, sent again, and reading the road").
+- Items carry `summary` (party, goods, done, left, uom, drafts, amount only when the price group is visible), `title`
+  and `assignedBy`. `view=unit` is the dispatcher's whole-unit list.
 - `GET /work/items?view=mine|queue|done&unitId=&limit=&cursor=` → `{ items, nextCursor, units }`; `units` are the
   queues the caller works (`role` `dispatch` or `pool`) for the unit filter. Items carry `source`/`target` (type, title
   key, tone), `unit`, `assignee`, `lineIds`, `splitLines`, `dueAt`, `overdue`, `note` (the reason it was given back).

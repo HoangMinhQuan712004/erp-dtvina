@@ -202,7 +202,7 @@ Không có "Tạo bản sửa đổi". Muốn sửa một chứng từ đã duy�
 1. **Huỷ** chứng từ đã duyệt. Bắt ghi lý do. Huỷ là thao tác riêng, tích trong trang Vai trò, và theo luật Huỷ ở
    [process.md](process.md#huỷ-đóng-xoá).
 2. **Nhân bản** chứng từ đã huỷ. Bản mới là một chứng từ **mới hoàn toàn**, không liên quan gì tới bản cũ: trạng thái
-   Nháp, số mới, chỉ chép phần nội dung để người dùng sửa tiếp. Không chép lịch sử duyệt, bình luận, tệp đính kèm,
+   Nháp, số mới, chỉ chép phần nội dung để người dùng sửa tiếp. Không chép lịch sử duyệt, bình luận và tệp của bình luận,
    trạng thái, Số tham chiếu và liên kết tới chứng từ nguồn. Đơn vị và Người phụ trách lấy theo người nhân bản. Không
    có liên kết qua lại giữa hai bản.
 3. **Sửa rồi gửi duyệt lại.** Bản mới đi lại luồng từ đầu, theo luồng đang áp dụng lúc gửi.

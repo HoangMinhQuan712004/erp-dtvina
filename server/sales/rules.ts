@@ -181,12 +181,22 @@ export function linesRule(
       // ERPNext: a return is "billed" at once (delivery_note.py `validate`: `per_billed = 100` for a return), so no list waits for its invoice.
       if (returning) {
         values.progressInvoiced = 100;
+        // A day chosen other than today stands (return-note.ts).
+        if (built.header.setPostingTime) values.setPostingTime = true;
         // The head names the warehouse the goods go back to (return-note.ts worked it out from the rows).
         if (text(built.header.setWarehouse))
           values.setWarehouse = built.header.setWarehouse;
       }
       for (const name of DELIVERY_HEAD)
         if (name in built.header) values[name] = built.header[name];
+      // A project of short forms has no "set the day and time" box (features/manifest.ts): a day chosen other than today is
+      // on purpose, as on a return, or confirming would move it back to today.
+      if (
+        !returning &&
+        (dateText(header.postingDate) ?? today()) !== today() &&
+        (await deps.closed(tx)).has('fullEntry')
+      )
+        values.setPostingTime = true;
       // The order the goods belong to, for the credit limit and the lists: the first one the lines name.
       values.salesOrder =
         built.items.map((row) => text(row.againstSalesOrder)).find(Boolean) ??

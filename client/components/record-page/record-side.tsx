@@ -1,6 +1,6 @@
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
+import { ChevronDown,
   ArrowDownRight,
   ArrowUpLeft,
   Link2,
@@ -8,7 +8,7 @@ import {
   UserRoundPen,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
 import { ApprovalProgress } from '#components/approval/approval-progress';
@@ -21,7 +21,6 @@ import {
   TileLead,
 } from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
-import { RecordAttachments } from '#components/record-attachments';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { TONE_CLASSES } from '#components/tone';
@@ -335,23 +334,25 @@ function RelatedBlock(): ReactElement | null {
   );
 }
 
-/** Who is responsible, and whether the viewer may hand the record to someone else now. */
-/**
- * The "Người phụ trách" row of the properties: the person, and while the viewer may change it the whole value is a
- * button opening "Đổi người phụ trách" (record-side.md, "Thuộc tính").
- */
-export function OwnerRow(): ReactElement | null {
+/** "Đổi người phụ trách": opened by the owner row, and from "…" where the screen draws no people block. */
+export function OwnerDialog({
+  type,
+  id,
+  ownerId,
+  onClose,
+  onChanged,
+}: {
+  readonly type: string;
+  readonly id: string;
+  readonly ownerId: string | null;
+  readonly onClose: () => void;
+  readonly onChanged: () => void;
+}): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const { bundle, reload } = useRecordPage();
-  const { ownerId, name, canChange, show } = useOwnerState();
-  const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<OrgPerson[]>([]);
   const [busy, setBusy] = useState(false);
-  if (!show) return null;
-  const type = bundle.type.key;
-  const id = String(bundle.record.id);
   async function save(): Promise<void> {
     const next = picked[0];
     if (!next) return;
@@ -366,59 +367,18 @@ export function OwnerRow(): ReactElement | null {
         type: 'success',
         title: t('recordPage.owner.changed', { name: next.name }),
       });
-      setOpen(false);
-      reload();
+      onClose();
+      onChanged();
     } catch {
       toaster.show({ type: 'error', title: t('recordPage.owner.failed') });
     } finally {
       setBusy(false);
     }
   }
-  const person = ownerId ? (
-    <>
-      <PersonAvatar
-        id={ownerId}
-        name={name ?? undefined}
-        size={24}
-        decorative
-      />
-      <span className='min-w-0 break-words'>{name}</span>
-    </>
-  ) : (
-    <span className='text-muted-foreground'>{t('recordPage.owner.none')}</span>
-  );
   return (
-    <PropertyRow label={t('recordPage.blocks.owner')}>
-      {canChange ? (
-        <button
-          type='button'
-          data-slot='record-owner-change'
-          aria-label={
-            name
-              ? t('recordPage.owner.changeNamed', { name })
-              : t('recordPage.owner.title')
-          }
-          className='group/item -mx-2 flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-(--radius-control) px-2 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
-          onClick={() => {
-            setPicked([]);
-            setOpen(true);
-          }}
-        >
-          {person}
-          <UserRoundPen
-            aria-hidden
-            className={cn(
-              'ms-auto size-3.5 shrink-0 text-muted-foreground',
-              hoverReveal,
-            )}
-          />
-        </button>
-      ) : (
-        <span className='flex min-w-0 items-center gap-2'>{person}</span>
-      )}
       <FormDialog
-        open={open}
-        onClose={() => setOpen(false)}
+        open
+        onClose={onClose}
         busy={busy}
         size='sm'
         header={
@@ -449,7 +409,83 @@ export function OwnerRow(): ReactElement | null {
           />
         </FormSection>
       </FormDialog>
-    </PropertyRow>
+  );
+}
+
+/**
+ * The "Người phụ trách" row of the properties: the person, and while the viewer may change it the whole value is a
+ * button opening "Đổi người phụ trách" (record-side.md, "Thuộc tính").
+ */
+export function OwnerRow({
+  box = false,
+}: {
+  /** Drawn as a choice box, its value alone, for a column that names its rows itself (the item's). */
+  readonly box?: boolean;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const { bundle, reload } = useRecordPage();
+  const { ownerId, name, canChange, show } = useOwnerState();
+  const [open, setOpen] = useState(false);
+  if (!show) return null;
+  const person = ownerId ? (
+    <>
+      <PersonAvatar
+        id={ownerId}
+        name={name ?? undefined}
+        size={24}
+        decorative
+      />
+      <span className='min-w-0 break-words'>{name}</span>
+    </>
+  ) : (
+    <span className='text-muted-foreground'>{t('recordPage.owner.none')}</span>
+  );
+  const Frame = box ? Fragment : PropertyRow;
+  return (
+    <Frame {...((box ? {} : { label: t('recordPage.blocks.owner') }) as {
+      label: string;
+    })}>
+      {canChange ? (
+        <button
+          type='button'
+          data-slot='record-owner-change'
+          aria-label={
+            name
+              ? t('recordPage.owner.changeNamed', { name })
+              : t('recordPage.owner.title')
+          }
+          className='group/item -mx-2 flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-(--radius-control) px-2 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+          onClick={() => setOpen(true)}
+        >
+          {box ? <span className='min-w-0 truncate'>{name ?? person}</span> : person}
+          {box ? (
+            <ChevronDown
+              aria-hidden
+              className='ms-auto size-4 shrink-0 text-muted-foreground'
+            />
+          ) : (
+            <UserRoundPen
+              aria-hidden
+              className={cn(
+                'ms-auto size-3.5 shrink-0 text-muted-foreground',
+                hoverReveal,
+              )}
+            />
+          )}
+        </button>
+      ) : (
+        <span className='flex min-w-0 items-center gap-2'>{person}</span>
+      )}
+      {open ? (
+        <OwnerDialog
+          type={bundle.type.key}
+          id={String(bundle.record.id)}
+          ownerId={ownerId}
+          onClose={() => setOpen(false)}
+          onChanged={reload}
+        />
+      ) : null}
+    </Frame>
   );
 }
 
@@ -489,23 +525,6 @@ function PropertiesSection(): ReactElement | null {
   );
 }
 
-/** "Tệp đính kèm": the shared attachment component owns the whole block; adding and removing follow the edit rule. */
-export function AttachmentsBlock({
-  placement = 'side',
-}: {
-  readonly placement?: 'side' | 'main' | 'tab';
-}): ReactElement {
-  const { bundle, editable } = useRecordPage();
-  return (
-    <RecordAttachments
-      placement={placement}
-      type={bundle.type.key}
-      recordId={String(bundle.record.id)}
-      canEdit={editable}
-    />
-  );
-}
-
 // The names are `COLUMN_BLOCKS` of side-content.ts, which decides whether the column is drawn at all.
 const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
   ['quickActions', QuickActionsBlock],
@@ -515,8 +534,8 @@ const BLOCKS: readonly (readonly [RecordBlock, () => ReactElement | null])[] = [
 ];
 
 /**
- * The blocks after "Thuộc tính", in the order of record-page.md; a type may keep only some (`blocks`). Files and comments
- * are tabs and "Được giao" is a row of the "Người" group (record-layout.md rule 25), so none of them is a block here.
+ * The blocks after "Thuộc tính", in the order of record-page.md; a type may keep only some (`blocks`). Comments
+ * are a tab and "Được giao" is a row of the "Người" group (record-layout.md rule 25), so none of them is a block here.
  */
 function OtherBlocks(): ReactElement {
   const { blocks } = useRecordPage();

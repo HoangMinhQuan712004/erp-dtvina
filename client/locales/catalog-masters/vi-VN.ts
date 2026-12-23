@@ -83,7 +83,6 @@ export const catalogFields = {
   selling: 'Bán hàng',
   buying: 'Mua hàng',
   terms: 'Nội dung điều khoản',
-  copyAttachmentsToTransaction: 'Chép tệp đính kèm sang hoá đơn',
   country: 'Quốc gia',
 };
 

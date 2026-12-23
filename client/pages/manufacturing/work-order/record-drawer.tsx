@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Factory } from 'lucide-react';
+import { Factory, PackageCheck, PackageMinus } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -8,7 +8,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import type { DocumentStatus } from '#components/document-status';
@@ -29,6 +29,7 @@ import {
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { useVisibleDescription } from '#lib/visible-type';
@@ -64,6 +65,7 @@ import {
 } from './overview.js';
 import { OPEN_STATUSES, WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
 import { WorkOrderChip } from './status.js';
+import { WorkOrderViewLeft, WorkOrderViewMain } from './view.js';
 
 const EDITABLE = new Set(['draft', 'returned', 'review']);
 
@@ -210,6 +212,13 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const consumes = usage.data?.data.materialConsumption === true;
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
+  const short = useFeatureOff('fullEntry');
+  const navigate = useNavigate();
+  // A draft stays the input form; anything past it opens on the view (`view.tsx`).
+  const viewing =
+    short &&
+    bundle !== undefined &&
+    !['draft', 'review', 'returned'].includes(textOf(bundle.record.status));
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -305,6 +314,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
           ]
         : [];
     if (!(OPEN_STATUSES as readonly string[]).includes(status)) return [];
+    // In the view, issuing and receiving are buttons of the head.
     const items = (
       [
         ['transfer', 'issue', TRANSFER_KEY],
@@ -312,7 +322,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         ['entry', 'entry', ENTRY_KEY],
       ] as const
     )
-      .filter(([, , type]) => allowed.has(type))
+      .filter(([kind, , type]) => allowed.has(type) && !(viewing && kind !== 'additional'))
       .map(([kind, key]) => ({
         key,
         label: t(`manufacturingScreens.workOrder.create.${key}`),
@@ -345,7 +355,47 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       type={WORK_ORDER_KEY}
       recordId={id}
       width={DRAWER_WIDTH.invoice}
-      propertyColumn
+      propertyColumn={!viewing}
+      {...(viewing
+        ? {
+            shortView: true,
+            sideColumn: false,
+            leftColumn: (current: RecordPageContextValue) => (
+              <WorkOrderViewLeft page={current} description={description} />
+            ),
+            stateSteps: (current: RecordPageContextValue) => {
+              const order = textOf(current.bundle.record.id);
+              if (
+                !(OPEN_STATUSES as readonly string[]).includes(
+                  textOf(current.bundle.record.status),
+                )
+              )
+                return [];
+              return [
+                ...(allowed.has(TRANSFER_KEY)
+                  ? [
+                      {
+                        key: 'issue',
+                        label: t('manufacturingScreens.workOrder.overview.issue'),
+                        icon: PackageMinus,
+                        onSelect: () => void navigate(newPaperPath('transfer', order)),
+                      },
+                    ]
+                  : []),
+                ...(allowed.has(ENTRY_KEY)
+                  ? [
+                      {
+                        key: 'entry',
+                        label: t('manufacturingScreens.workOrder.create.entry'),
+                        icon: PackageCheck,
+                        onSelect: () => void navigate(newPaperPath('entry', order)),
+                      },
+                    ]
+                  : []),
+              ];
+            },
+          }
+        : {})}
       saveInHeader={false}
       icon={Factory}
       tone='amber'
@@ -370,11 +420,16 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         'approval',
         'assignments',
         'owner',
-        'attachments',
       ]}
       comments
       // "Tạo ▾": the papers made from the order (docs/design/san-xuat-mau.md, Lệnh sản xuất). "Xuất nguyên liệu" stands beside it.
-      secondaryActions={(page) => <IssueButton page={page} />}
+      {...(viewing
+        ? {}
+        : {
+            secondaryActions: (page: RecordPageContextValue) => (
+              <IssueButton page={page} />
+            ),
+          })}
       createItems={createItems}
       fieldLabel={(name) => {
         const field = description
@@ -384,7 +439,16 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
           ? t(field.title)
           : t(`documents.columns.${name}`, { defaultValue: name });
       }}
-      tabs={[
+      tabs={viewing ? [
+        {
+          value: 'overview',
+          label: t('manufacturingShort.view.progress'),
+          content: (page) => {
+            pageRef.current = page;
+            return <WorkOrderViewMain page={page} />;
+          },
+        },
+      ] : [
         {
           value: 'overview',
           label: t('manufacturingScreens.workOrder.parts.overview'),
@@ -441,7 +505,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       submitInBarOnPhone
       stateActionsLast
       fillActionsOnPhone
-      frame='document'
+      frame={viewing ? 'record' : 'document'}
       dirtyCount={
         description && edits ? editedCells(edits.base, edits.draft) : 0
       }

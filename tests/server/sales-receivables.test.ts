@@ -131,10 +131,30 @@ test('receivables: late buckets, a return below zero, the page and the doors', a
   expect(amounts).toContain(-100_000);
   expect(amounts).toContain(300_000);
 
+  // "Thu tiền" before a customer is chosen: who owes or is owed for a return, by numbered page, and where money lands.
+  const owing = await ok(
+    w,
+    '/sales/receivables?view=customer&owing=debt&page=2&limit=1',
+  );
+  expect(owing.total).toBe(2);
+  expect(owing.customers as Row[]).toHaveLength(1);
+  const refundable = await ok(
+    w,
+    '/sales/receivables?view=customer&owing=refund&page=1&limit=20',
+  );
+  expect(refundable.customers).toMatchObject([
+    { customer: a, own: { returns: -100_000 } },
+  ]);
+  expect((await ok(w, '/sales/collect/sources')).sources).toContainEqual(
+    expect.objectContaining({ id: 'cash' }),
+  );
+
   // Doors: no session, and a person with no right.
   expect((await anonymous(testApp, '/sales/receivables')).status).toBe(401);
   const stranger = await strangerOf(testApp, w);
   expect((await call(stranger, '/sales/receivables')).status).toBe(403);
+  expect((await call(stranger, '/sales/collect/sources')).status).toBe(403);
+  expect((await anonymous(testApp, '/sales/collect/sources')).status).toBe(401);
   expect(
     (
       await post({ ...w, admin: stranger }, '/sales/receivables/export', {

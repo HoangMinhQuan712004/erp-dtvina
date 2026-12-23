@@ -60,6 +60,7 @@ import { TransitChip } from './chips.js';
 import { PrintButton } from '#components/print/print-button';
 import { iconOf, toneOf } from './purpose.js';
 import { EntryFields } from './fields.js';
+import { EntryViewLeft, EntryViewMain } from './view.js';
 import { editedCells } from './model.js';
 import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
@@ -109,7 +110,10 @@ function InfoTab({
     outgoing: textOf(record.outgoingStockEntry),
     version: 0,
   });
+  const short = useFeatureOff('fullEntry');
   if (!description) return <Skeleton className='h-40 w-full' />;
+  if (short && textOf(record.status) !== 'draft')
+    return <EntryViewMain page={page} description={description} />;
   const stamp = textOf(record.updatedAt);
   const stored = draftOf(description, record);
   const kept =
@@ -353,6 +357,9 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
     version: 0,
   });
 
+  const short = useFeatureOff('fullEntry');
+  const viewing = short && Boolean(status) && status !== 'draft';
+
   const goReceive = (): void =>
     void navigate({
       pathname: `${ENTRY_PATH}/new`,
@@ -404,7 +411,6 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
         'assignments',
         'related',
         'owner',
-        'attachments',
       ]}
       comments
       fieldLabel={(name) => {
@@ -531,6 +537,35 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
       onSave={save}
       onDiscard={() => setEdits(undefined)}
       watch={[`documents/${ENTRY_KEY}`]}
+      {...(viewing
+        ? {
+            shortView: true,
+            propertyColumn: false,
+            sideColumn: false,
+            frame: 'record' as const,
+            leftColumn: (current: RecordPageContextValue) => (
+              <EntryViewLeft page={current} source={links.source} />
+            ),
+            headerPrintLabel: t('print.button'),
+            typeLabel: () =>
+              `stockShort.titles.${textOf(bundle?.record.purpose) || 'materialReceipt'}`,
+            stateActions: () => null,
+            stateSteps: (current: RecordPageContextValue) =>
+              create &&
+              textOf(current.bundle.record.status) === 'approved' &&
+              current.bundle.record.addToTransit === true &&
+              textOf(current.bundle.record.transitStatus) !== 'received'
+                ? [
+                    {
+                      key: 'receive',
+                      label: t('stockScreens.entry.receive'),
+                      icon: PackageCheck,
+                      onSelect: goReceive,
+                    },
+                  ]
+                : [],
+          }
+        : {})}
     />
   );
 }

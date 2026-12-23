@@ -323,10 +323,10 @@ quyết định ở [build-decisions.md](build-decisions.md) các mục "Giai đ
   gửi lại khi lỗi. Người được nhắc mà không xem được bản ghi thì không được báo.
 - Hoạt động chỉ hiện dòng thành công và che nhóm thông tin theo vai trò, kể cả với người duyệt (họ thấy đủ nhóm trên
   chứng từ nhưng không ở Hoạt động).
-- Tệp đính kèm: một collection chung, route riêng có kiểm quyền thay cho route công khai của plugin File; chỉ nhận
+- Tệp: gửi trong bình luận, không có thẻ Tệp đính kèm; một collection chung, route riêng có kiểm quyền thay cho route công khai của plugin File; chỉ nhận
   danh sách cho phép, chặn XML, SVG, HTML, script, chương trình và mọi tệp Office có macro, kể cả khi đổi đuôi (mục 9
-  của "Cần anh/chị xem lại"; bản đầu tự chốt cho phép XML và macro, đã bỏ ngày 2026-11-22); 20 MiB mỗi tệp, 100 tệp
-  mỗi bản ghi; chỉ sửa được khi bản ghi còn sửa được.
+  của "Cần anh/chị xem lại"; bản đầu tự chốt cho phép XML và macro, đã bỏ ngày 2026-11-22); 20 MiB mỗi tệp, video
+  100 MB, 10 mục một câu; ai xem được bản ghi thì gửi được, chỉ người viết sửa hay xoá câu của mình.
 - Việc lập tiếp chưa xong hiện kèm chỗ của việc ("Lập B: đang ở Tổ 1, chờ chia"), lấy trong cùng lần gọi của trang.
   Hoạt động có câu riêng cho các bước phân việc.
 - Liên kết trong thông báo nhắc tên mở đúng trang của loại, cuộn tới và tô bình luận đó nếu nó nằm trong 20 bình luận đã
@@ -449,7 +449,7 @@ chỗ phải đổi cách làm mới đạt. Bảng dưới đối chiếu ngân
 
 ## Tải lên và tải xuống tệp
 
-Áp cho tệp đính kèm của chứng từ, danh mục và file Excel (tải lên để nhập, tải file xuất, file mẫu, file lỗi). Chi tiết
+Áp cho tệp của bình luận, ảnh mặt hàng và file Excel (tải lên để nhập, tải file xuất, file mẫu, file lỗi). Chi tiết
 và số đo ở [build-decisions.md](build-decisions.md) mục "Tải lên và tải xuống tệp", quy tắc ở
 [.agents/rules/files.md](../../.agents/rules/files.md).
 
@@ -579,8 +579,8 @@ Xếp theo mức nên xem trước.
 6. Chỉ vai trò gốc tạo được API key, chưa có quyền riêng.
 7. Bình luận không có quyền riêng: ai xem được bản ghi thì bình luận được.
 8. Giao thẳng cho người đang nghỉ đi theo uỷ quyền duyệt; người rời đơn vị thì việc về hàng chờ chậm tới một phút.
-9. Đã làm chặt (2026-11-22): tệp đính kèm chỉ nhận danh sách cho phép (PDF, Word/Excel/PowerPoint và OpenDocument
-   không macro, RTF, TXT, CSV, ảnh thường, ZIP/7z/RAR, EML/MSG). Chặn XML, SVG, HTML, script, chương trình và mọi định
+9. Đã làm chặt (2026-11-22): tệp của bình luận chỉ nhận danh sách cho phép (PDF, Word/Excel/PowerPoint và OpenDocument
+   không macro, RTF, TXT, CSV, ảnh thường, ZIP/7z/RAR, EML/MSG; riêng bình luận thêm video mp4, mov, webm). Chặn XML, SVG, HTML, script, chương trình và mọi định
    dạng Office có macro. Kiểm theo đuôi, theo kiểu tệp trình duyệt khai, theo vài byte đầu (phải đúng loại), và tìm dự án
    VBA bên trong tệp Office kể cả khi đã đổi đuôi. Tải về luôn là `attachment`, `nosniff`, CSP sandbox, với kiểu nội dung
    lấy từ danh sách cho phép. Xoá chứng từ thì xoá dòng tệp trong cùng transaction và xoá tệp trong kho sau khi commit;

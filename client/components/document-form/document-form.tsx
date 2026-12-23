@@ -28,6 +28,7 @@ import {
   useRecordSlots,
 } from '#components/record-frame/slots-context';
 import { DOC_INVALID_CLASS } from './field-props.js';
+import { FRAME_FILL } from './frame-fill.js';
 
 /**
  * The frame every accounting document is drawn in, form and view alike (docs/design/accounting-ui.md, "Làm lại 2",
@@ -150,7 +151,11 @@ function InlineDocumentFrame({
         '@container/doc flex h-full min-h-full flex-1 flex-col',
         // Narrow, the whole page scrolls: a short document would leave its bar in the middle of the screen. The frame is at least
         // the room under the head and tabs (a container query cannot test the container itself, so no `@max` here; wide, the frame is that tall anyway), so the bar (sticky, last) stands at the foot of the pane (wave 2c, DGL at 390).
-        'min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)]',
+        FRAME_FILL,
+        // A create drawer has its own head above the form and no record page to say the room left: the frame fills the
+        // rest of the column (flex) instead of a height worked out from the screen, which scrolled an empty form by the
+        // head's height.
+        '[[data-slot=purchase-create-drawer]_&]:min-h-0',
         className,
       )}
     >

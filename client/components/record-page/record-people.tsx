@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 
 import { PersonAvatar } from '#components/person-avatar';
+import { useFeatureOff } from '#lib/features';
 
 import { useRecordPage } from './context.js';
 import { AssignmentsBlock } from './record-assignments.js';
@@ -52,6 +53,15 @@ export function RecordPeopleGroup({
   const created = by('createdById');
   const updated = by('updatedById');
   const owner = useOwnerState();
+  // A project of short forms draws no people block (owner, 2026-12-23): work is on "Công việc", who made and last edited the
+  // record is in "Nhật ký", and "Đổi người phụ trách" is in "…". Only a type's own rows (`lead`) stay.
+  const short = useFeatureOff('fullEntry');
+  if (short)
+    return lead ? (
+      <section data-slot='record-people' className='grid gap-0.5 py-3'>
+        <PropertyList>{lead}</PropertyList>
+      </section>
+    ) : null;
   // A record made by the system (no creator, no editor, no owner, nobody to assign) has nothing to put under the title:
   // the group is not drawn (rule 18) instead of a lone "Người" heading.
   if (!lead && !created && !updated && !owner.show && !assignments) return null;

@@ -24,6 +24,7 @@ import {
   type LineDraft,
 } from '../../catalogs/form-model.js';
 import { DELIVERY_KEY, ORDER_KEY } from './config.js';
+import { TakeChoices, type TakeColumn } from './take-choices.js';
 
 interface DraftAnswer {
   readonly values: Readonly<Record<string, unknown>>;
@@ -45,6 +46,9 @@ interface Waiting {
   readonly transactionDate?: string;
   readonly deliveryDate?: string;
   readonly grandTotal?: number | string;
+  readonly customer?: string;
+  readonly poNo?: string;
+  readonly progressDelivered?: number | string;
 }
 
 /**
@@ -56,7 +60,10 @@ export function TakeOrderLines({
   draft,
   description,
   onChange,
+  short,
 }: {
+  /** The short delivery note: an outline button and the orders in a table (cards on a phone). */
+  readonly short?: boolean;
   readonly draft: CatalogDraft;
   readonly description: DocumentTypeDescription;
   readonly onChange: (draft: CatalogDraft) => void;
@@ -81,6 +88,40 @@ export function TakeOrderLines({
   const words = (key: string, values?: Record<string, unknown>): string =>
     t(`sales.screens.takeOrder.${key}`, values ?? {});
   const found = read.data?.data.items ?? [];
+  // One note goes to one customer.
+  const mixed =
+    !customer &&
+    new Set(
+      found
+        .filter((one) => chosen.includes(one.id))
+        .map((one) => one.customer ?? one.customerName),
+    ).size > 1;
+  const column = (
+    key: string,
+    value: (one: Waiting) => string,
+    end?: boolean,
+  ): TakeColumn<Waiting> => ({
+    key,
+    title: t(`sales.deliveryShort.take.choice.${key}`),
+    value,
+    end,
+  });
+  const day = (value: string | undefined): string =>
+    value ? dayText(value) : '';
+  const orderColumns = [
+    column('number', (one) => one.number ?? ''),
+    ...(customer
+      ? []
+      : [column('customer', (one: Waiting) => one.customerName ?? '')]),
+    column('poNo', (one) => one.poNo ?? ''),
+    column('date', (one) => day(one.transactionDate)),
+    column('delivery', (one) => day(one.deliveryDate)),
+    column(
+      'delivered',
+      (one) => `${Math.round(Number(one.progressDelivered ?? 0))}%`,
+      true,
+    ),
+  ];
 
   const take = async (): Promise<void> => {
     setOpen(false);
@@ -115,11 +156,20 @@ export function TakeOrderLines({
         toaster.show({ type: 'error', title: words('nothing') });
         return;
       }
+      const values = draft.values.customer
+        ? draft.values
+        : { ...draft.values, customer: textOf(from.customer) };
+      // The short note carries the order's warehouse, receiver and address into boxes still empty.
+      const carried = short
+        ? Object.fromEntries(
+            ['setWarehouse', 'contactPerson', 'shippingAddress']
+              .filter((name) => !values[name] && textOf(from[name]))
+              .map((name) => [name, textOf(from[name])]),
+          )
+        : {};
       onChange({
         ...draft,
-        values: draft.values.customer
-          ? draft.values
-          : { ...draft.values, customer: textOf(from.customer) },
+        values: { ...values, ...carried },
         lines: {
           ...draft.lines,
           items: [
@@ -137,42 +187,74 @@ export function TakeOrderLines({
     <>
       <Button
         type='button'
-        variant='ghost'
+        variant={short ? 'outline' : 'ghost'}
         size='sm'
-        className='text-primary pointer-coarse:min-h-11'
+        className={
+          short
+            ? 'pointer-coarse:min-h-11'
+            : 'text-primary pointer-coarse:min-h-11'
+        }
         onClick={() => {
           setChosen([]);
           setOpen(true);
         }}
       >
         <ShoppingCart aria-hidden />
-        {words('button')}
+        {short ? t('sales.deliveryShort.take.title') : words('button')}
       </Button>
       {open ? (
         <FormDialog
           open
           onClose={() => setOpen(false)}
-          size='sm'
+          size={short ? 'lg' : 'sm'}
           header={
             <OverlayHeader
               lead={<TileLead icon={ShoppingCart} tone='blue' />}
               eyebrow={t('sales.screens.delivery.kind')}
-              title={words('button')}
+              title={
+                short ? t('sales.deliveryShort.take.title') : words('button')
+              }
             />
           }
           footer={
             <OverlayFooter
+              note={
+                mixed
+                  ? t('sales.deliveryShort.take.mixed')
+                  : short
+                    ? t('sales.deliveryShort.take.onlyRemaining')
+                    : undefined
+              }
               primary={{
-                label: words('add'),
-                disabled: !chosen.length,
+                label: short
+                  ? t('sales.deliveryShort.take.count', {
+                      count: chosen.length,
+                    })
+                  : words('add'),
+                disabled: !chosen.length || mixed,
                 onClick: () => void take(),
               }}
             />
           }
         >
-          <FormSection description={words(customer ? 'hintCustomer' : 'hint')}>
+          <FormSection
+            description={
+              short && customer
+                ? t('sales.deliveryShort.take.ofCustomer')
+                : words(customer ? 'hintCustomer' : 'hint')
+            }
+          >
             {found.length === 0 ? (
-              <p className='py-4 text-13 text-muted-foreground'>{words('empty')}</p>
+              <p className='py-4 text-13 text-muted-foreground'>
+                {words('empty')}
+              </p>
+            ) : short ? (
+              <TakeChoices
+                rows={found}
+                columns={orderColumns}
+                chosen={chosen}
+                onChosen={setChosen}
+              />
             ) : (
               <ul className='divide-y'>
                 {found.map((one) => (
@@ -191,7 +273,9 @@ export function TakeOrderLines({
                         }
                       />
                       <span className='min-w-0 flex-1'>
-                        <span className='block font-medium tabular-nums'>{one.number}</span>
+                        <span className='block font-medium tabular-nums'>
+                          {one.number}
+                        </span>
                         {!customer && one.customerName ? (
                           <span className='block text-13 break-words text-muted-foreground'>
                             {one.customerName}
@@ -199,7 +283,9 @@ export function TakeOrderLines({
                         ) : null}
                       </span>
                       <span className='text-13 whitespace-nowrap text-muted-foreground tabular-nums'>
-                        {one.deliveryDate ? words('dueOn', { date: dayText(one.deliveryDate) }) : ''}
+                        {one.deliveryDate
+                          ? words('dueOn', { date: dayText(one.deliveryDate) })
+                          : ''}
                       </span>
                     </label>
                   </li>

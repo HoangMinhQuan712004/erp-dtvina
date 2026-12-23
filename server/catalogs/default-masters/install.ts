@@ -204,7 +204,7 @@ const WAREHOUSES = [
   'Kho chung', // Stores
   'Kho sản xuất dở dang', // Work In Progress
   'Kho thành phẩm', // Finished Goods
-  'Kho hàng đang chuyển', // Goods In Transit (type Transit: the app's warehouse has no type column)
+  'Kho hàng đang chuyển', // Goods In Transit (type Transit, set below)
 ];
 const MODES_OF_PAYMENT: readonly (readonly [string, 'cash' | 'bank'])[] = [
   ['Tiền mặt', 'cash'], // Cash
@@ -415,6 +415,21 @@ export async function installCompanyMasters(
     WAREHOUSES,
     now,
   );
+  // ERPNext's "Goods In Transit" is of type Transit, and a company with no transit warehouse of its own takes it.
+  const transit = (await existingNames(query, 'warehouses')).get('Kho hàng đang chuyển');
+  if (transit) {
+    await query
+      .updateTable('warehouses')
+      .set({ warehouseType: 'transit' })
+      .where('id', '=', transit)
+      .where('warehouseType', 'is', null)
+      .execute();
+    await query
+      .updateTable('companies')
+      .set({ defaultInTransitWarehouse: transit })
+      .where('defaultInTransitWarehouse', 'is', null)
+      .execute();
+  }
   // The workshop and the finished goods warehouse of Thiết lập sản xuất (ERPNext fills them when it makes the company), where still empty.
   for (const [field, name] of [
     ['defaultWipWarehouseId', 'Kho sản xuất dở dang'],

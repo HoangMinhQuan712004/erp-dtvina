@@ -47,7 +47,8 @@ const LINE_DERIVED = new Set([
 const plainOf = (values: Readonly<Record<string, string>>): string =>
   JSON.stringify(
     Object.entries(values)
-      .filter(([name]) => !LINE_DERIVED.has(name))
+      // A cell the form added empty (the margin's kind of a blank line) is the same as one that was never there.
+      .filter(([name, value]) => !LINE_DERIVED.has(name) && value !== '')
       .sort(([a], [b]) => a.localeCompare(b)),
   );
 

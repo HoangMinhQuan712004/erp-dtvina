@@ -63,10 +63,11 @@ A request goes route → service → Repository or QueryAdapter.
   [database and data access](../skills/nocobase-app-development/references/database-and-data.md).
 
 Domain modules and who they may call. "Calls" lists the domain modules each one imports values from today (type-only
-imports and provider constants left out); keep new imports pointing the same way. An import against this direction,
-or a new cycle, is a design change to raise with the coordinator first. Notification scenarios also follow
-[notification-templates.md](notification-templates.md); record attachments live in `server/documents/attachments.ts`
-and follow [files.md](files.md).
+imports and provider constants left out); keep new imports pointing the same way. An import against this direction, or a
+new cycle, is a design change to raise with the coordinator first. Notification scenarios also follow
+[notification-templates.md](notification-templates.md); the files of comments live in
+`server/record-page/comment-files.ts` and item pictures in `server/documents/attachments.ts` and follow
+[files.md](files.md).
 
 | Module        | Code                                           | Rules                                     | Calls                                                      |
 | ------------- | ---------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------- |
@@ -186,7 +187,7 @@ the tree").
   [submission protection](../skills/nocobase-app-development/references/submission.md).
 - **After commit (Now)**: `tx.afterCommit` hands the notice outbox's rows to the jobs backend
   (`server/approval/outbox.ts` `write`) and removes stored files of a deleted record
-  (`server/documents/attachments.ts:548`). `transaction()` resolves only after these callbacks, so the request waits
+  (`removeAllOf`, `server/documents/attachments.ts`). `transaction()` resolves only after these callbacks, so the request waits
   for them, and a crash between COMMIT and the callback loses the callback's work. Put only short work there that is
   safe to lose or that a sweep repeats. Publish realtime events and cache invalidations after commit, never inside the
   transaction.
@@ -319,8 +320,9 @@ The process that writes clears its own entry at once. Permissions are never cach
   equal to what it shows (`replaceEqualDeep`, perf-client.md C2); React Query only where already used. Do not give
   business data a long `staleTime`: lists and records must show other people's changes when reopened (perf-client.md
   section 4). A page starts the reads that need only its route's ids in the same component, side by side, not after
-  another read arrives: the record page reads the first comments and activity beside its bundle (Q1,
-  `client/components/record-page/use-paged-feed.ts`). **Target** Q3, Q4.
+  another read arrives: the record page reads its first tab beside its bundle (Q1). Comments and Nhật ký load when their
+  tab is opened (or the address names it); before that the page only holds their counts, which come with the bundle.
+  **Target** Q3, Q4.
 - **Tables (Now)**: lists use `DataTable` with URL state (`useTableUrlState`) as [components.md](components.md) and
   [shell.md](shell.md) describe; pages are at most 100 rows, so rows are not virtualised (perf-client.md C4). Rows and
   phone cards are memoised components (C1): a host keeps `columns` in `useMemo` and `renderCard` in `useCallback` with

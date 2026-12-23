@@ -51,6 +51,8 @@ interface Test {
   readonly names: ReadonlySet<string>;
   /** The home routes of those subsystems. */
   readonly homes: ReadonlySet<string>;
+  /** A project of short forms (`fullEntry` off). */
+  readonly shortEntry?: boolean;
 }
 
 function testOf(disabled: readonly FeatureKey[]): Test {
@@ -68,7 +70,30 @@ function testOf(disabled: readonly FeatureKey[]): Test {
   if (closed.has('accounting'))
     for (const name of ACCOUNTING_RETIRED) names.add(name);
   for (const name of closed.routes) names.add(name);
-  return { closed, names, homes };
+  return {
+    closed,
+    names,
+    homes,
+    shortEntry: disabled.includes('fullEntry'),
+  };
+}
+
+/**
+ * The short item form is a dialog (chủ dự án 2026-12-22, two columns and no scrolling); the full one is a long drawer. The frame
+ * is chosen before the page loads, so it is said here rather than by the page.
+ */
+function asDialog(
+  route: AppClientRegisteredRoute,
+  test: Test,
+): AppClientRegisteredRoute {
+  const { presentation } = route;
+  return test.shortEntry &&
+    (presentation?.title === 'catalogs.item.newTitle' ||
+      // The short supplier and customer forms are the same frame (mau-nha-cung-cap, mau-khach-hang).
+      presentation?.title === 'catalogs.supplier.newTitle' ||
+      presentation?.title === 'catalogs.customer.newTitle')
+    ? { ...route, presentation: { ...presentation, kind: 'dialog' } }
+    : route;
 }
 
 function closes(route: AppClientRegisteredRoute, test: Test): boolean {
@@ -117,11 +142,13 @@ function prune(
         },
       ];
     }
-    if (!route.children || children === route.children) return [route];
+    const shaped = asDialog(route, test);
+    if (shaped !== route) changed = true;
+    if (!route.children || children === route.children) return [shaped];
     changed = true;
     // A group that only held closed pages goes with them.
     if (!route.componentLoader && children.length === 0) return [];
-    return [{ ...route, children }];
+    return [{ ...shaped, children }];
   });
   return changed ? kept : routes;
 }

@@ -80,7 +80,6 @@ export const catalogFields = {
   selling: '销售',
   buying: '采购',
   terms: '条款内容',
-  copyAttachmentsToTransaction: '把附件复制到发票',
   country: '国家',
 };
 

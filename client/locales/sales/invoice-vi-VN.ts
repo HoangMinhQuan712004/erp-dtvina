@@ -19,6 +19,7 @@ export const invoice = {
         incomingRate: 'Giá vốn',
         deliveredQty: 'Đã giao',
         expenseAccount: 'Tài khoản giá vốn',
+        returnReason: 'Lý do trả',
         returnKind: 'Cách trả',
         einvoiceRefNumber: 'Số hoá đơn bị điều chỉnh',
         einvoiceRefSeries: 'Ký hiệu hoá đơn bị điều chỉnh',
@@ -45,6 +46,11 @@ export const invoice = {
       'Chứng từ {{number}} chưa xác nhận, đã huỷ hoặc là phiếu trả, không trả hàng từ đó được.',
     SALES_RETURN_REASON: 'Nhập lý do trả hàng.',
     SALES_RETURN_DATE: 'Ngày trả không được trước ngày của chứng từ gốc.',
+    SALES_RETURN_PAIR:
+      'Phiếu này lập cùng hoá đơn trả {{number}}: huỷ hoá đơn trả thì phiếu này được huỷ theo.',
+    SALES_RETURN_BATCH: '{{item}}: chọn lô khách trả, trong các lô đã giao.',
+    SALES_RETURN_FLOW:
+      'Phiếu giao hàng có luồng duyệt: hãy lập phiếu trả hàng trước, duyệt xong rồi xác nhận hoá đơn trả.',
     SALES_RETURN_SERIALS:
       '{{item}}: chọn {{qty}} số sê-ri trong các số đã giao.',
     SALES_RETURN_DISCOUNT_EXCEEDS:

@@ -29,7 +29,7 @@ export const assetsOwn = {
   repair: { group: 'Người sửa và chi phí', infoTab: 'Chi tiết sửa chữa' },
   maintenanceGroup: 'Bảo trì',
   homeText: 'Thẻ thiết bị, điều chuyển, sửa chữa và bảo trì.',
-  homeTextNoCare: 'Thẻ thiết bị, điều chuyển và sửa chữa.',
+  homeTextNoCare: 'Thẻ thiết bị và điều chuyển.',
   classGroup: 'Phân loại',
   reports: {
     excel: 'Xuất Excel',

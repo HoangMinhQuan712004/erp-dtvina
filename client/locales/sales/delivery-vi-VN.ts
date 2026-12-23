@@ -226,3 +226,40 @@ export const delivery = {
     no: 'Không',
   },
 } as const;
+
+/** The short delivery note (selling/delivery-short.tsx). */
+export const deliveryShort = {
+  printTitle: 'Khi in phiếu',
+  lot: 'Lô',
+  auto: 'Tự lấy lô hết hạn trước',
+  expires: 'hạn {{date}}',
+  findLot: 'Gõ số lô',
+  noLot: 'Không có lô nào khớp',
+  defaultTax: 'Mặc định',
+  poNo: 'Số đơn của khách',
+  warehouse: 'Kho xuất chung',
+  receiver: 'Người nhận',
+  receiverHint: 'Người bên khách',
+  remarksHint: 'Dặn người giao hàng',
+  printHint: 'Bật thì bản in không có đơn giá và thành tiền.',
+  scan: {
+    notInOrder: '{{name}} không có trong đơn bán. Chưa thêm.',
+    otherLot: '{{name}}: các dòng đã chọn lô khác. Chưa thêm.',
+  },
+  take: {
+    title: 'Lấy từ đơn bán',
+    ofCustomer: 'Đơn còn hàng chưa giao của khách này',
+    onlyRemaining: 'Chỉ thêm phần chưa giao của mỗi dòng',
+    mixed: 'Một phiếu chỉ giao cho một khách. Chọn đơn của cùng một khách.',
+    count_one: 'Lấy {{count}} đơn bán',
+    count_other: 'Lấy {{count}} đơn bán',
+    choice: {
+      number: 'Đơn bán',
+      customer: 'Khách hàng',
+      poNo: 'Số đơn của khách',
+      date: 'Ngày đặt',
+      delivery: 'Ngày giao',
+      delivered: 'Đã giao',
+    },
+  },
+};

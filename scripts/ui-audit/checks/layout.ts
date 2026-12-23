@@ -144,10 +144,11 @@ export function inputHeights(h: H, _ctx: CheckContext): Finding[] {
  * never three. A body row is 32px (44px by touch); it is taller only when its own text wraps (a name, a description),
  * and a short value (under 24 characters) that wraps is a column squeezed, which is a defect: the table scrolls sideways
  * rather than squeeze a column.
+ * In a short frame (short-form.md, "Tables") a row is 62px and the head 40px, with a mouse and by touch; names there are one line, so
+ * no row is taller for its text. The entry table of that frame (`DocLines short`) is measured by `shortTable` (short.ts).
  */
 export function rowSizes(h: H, ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
-  const want = ctx.touch ? 44 : 32;
   // How many lines a text takes in its box: the distinct tops of the client rects of its text nodes (inside the function:
   // a check is sent to the page on its own).
   // The most lines one piece of text takes (the distinct tops of its client rects); a cell that stacks a title over a
@@ -193,6 +194,8 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
       table.querySelectorAll<HTMLElement>('tbody > tr'),
     ).filter(h.visible);
     if (rows.length === 0) continue;
+    const short = h.shortOf(table) !== null;
+    const want = short ? 62 : ctx.touch ? 44 : 32;
     const lowest = rows.reduce((a, b) =>
       b.getBoundingClientRect().height < a.getBoundingClientRect().height
         ? b
@@ -216,7 +219,7 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
         wrapped = true;
         if (wrap.short < 24) squeezed = true;
       }
-      if (min > want + 1.5 && wrapped && !squeezed) {
+      if (!short && min > want + 1.5 && wrapped && !squeezed) {
         // Real wrapped text: the row is as tall as its text needs.
       } else {
         out.push(
@@ -234,12 +237,12 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
       }
     }
     const head = table.querySelector<HTMLElement>('thead > tr');
-    if (head && h.visible(head) && !ctx.touch) {
+    if (head && h.visible(head) && (short || !ctx.touch)) {
       const hh = head.getBoundingClientRect().height;
       let lines = 1;
       for (const cell of Array.from(head.querySelectorAll<HTMLElement>('th')))
         lines = Math.max(lines, linesOf(cell));
-      const expected = 14 + 16 * Math.min(lines, 2);
+      const expected = short ? 40 : 14 + 16 * Math.min(lines, 2);
       if (lines > 2)
         out.push(
           h.make(
@@ -254,7 +257,9 @@ export function rowSizes(h: H, ctx: CheckContext): Finding[] {
           h.make(
             '22',
             'rowSize',
-            `Hàng tiêu đề cao ${hh.toFixed(0)}px, luật ${expected}px cho ${lines} dòng (30px cho một dòng)`,
+            short
+              ? `Hàng tiêu đề của bảng bản ngắn cao ${hh.toFixed(0)}px, luật 40px`
+              : `Hàng tiêu đề cao ${hh.toFixed(0)}px, luật ${expected}px cho ${lines} dòng (30px cho một dòng)`,
             head,
           ),
         );
@@ -327,6 +332,8 @@ export function cellPadding(h: H, _ctx: CheckContext): Finding[] {
         : 'bảng khác';
   for (const cell of h.all2(CELL)) {
     if (!h.inPage(cell) || !h.visible(cell)) continue;
+    // A line card of a short frame has no column lines to keep away from.
+    if (cell.closest('[data-short-card]')) continue;
     const box = cell.getBoundingClientRect();
     if (box.width < 12) continue;
     // The text: every visible text node of the cell, outside nested cells and descendants that scroll or clip on purpose.
@@ -341,6 +348,17 @@ export function cellPadding(h: H, _ctx: CheckContext): Finding[] {
       if (parent.closest(CELL) !== cell) continue;
       // `CutText` ends in its own ellipsis inside its box; its overflowing text is not the cell's text edge.
       if (parent.closest('[data-slot=cut-text]')) continue;
+      // Nor is a name of a short frame that its own box cuts with "…" and shows whole on hover.
+      if (h.wholeOnHover(parent)) {
+        let ownBox = false;
+        for (
+          let p: Element | null = parent;
+          p && p !== cell;
+          p = p.parentElement
+        )
+          if (h.style(p).textOverflow === 'ellipsis') ownBox = true;
+        if (ownBox) continue;
+      }
       const range = document.createRange();
       range.selectNodeContents(n);
       const r = range.getBoundingClientRect();
@@ -384,7 +402,11 @@ export function cellPadding(h: H, _ctx: CheckContext): Finding[] {
           ),
         );
     }
-    if (cell.matches('th, [role=columnheader], [data-doc-col]')) {
+    // In a short frame the cells of the rows carry `data-doc-col` as well, and a name in them may be cut: only the head is a heading.
+    const heading = h.shortOf(cell)
+      ? 'th, [role=columnheader]'
+      : 'th, [role=columnheader], [data-doc-col]';
+    if (cell.matches(heading)) {
       for (const el of [
         cell,
         ...Array.from(cell.querySelectorAll<HTMLElement>('*')),

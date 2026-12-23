@@ -1,0 +1,645 @@
+/**
+ * Xuất nguyên liệu, xuất thêm, trả về kho and ghi tiêu hao, the short form (sx-moi-xuat, sx-moi-tra-tieu-hao): the order and the
+ * warehouses at the left; a scan box, what has been picked and the lines at the right. Only the lines ticked are written.
+ */
+import { useTranslation } from '@nocobase/i18n/client';
+import { ScanBarcode } from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
+
+import { DatePicker } from '#components/date-picker';
+import {
+  DocBar,
+  DocErrorStrip,
+  DocLines,
+  focusDocField,
+  type DocError,
+  type DocLineColumn,
+} from '#components/document-form';
+import { ItemUnitSelect } from '#components/item-unit-select';
+import {
+  ShortFact,
+  ShortFacts,
+  ShortForm,
+  ShortItem,
+  ShortTable,
+  ShortToolbar,
+  SHORT_WIDTH,
+} from '#components/short-form';
+import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
+import { Input } from '#components/ui/input';
+import { useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
+
+import { NumberCell } from '../../accounting/invoices/number-cell.js';
+import { DocControl } from '../../accounting/payments/doc-control.js';
+import {
+  formatAmount,
+  textOf,
+  type LineDraft,
+} from '../../catalogs/form-model.js';
+import { fieldId } from '../../catalogs/noun.js';
+import { newLineKey, numberOf } from '../../purchasing/model.js';
+import { useRecordReader } from '../../purchasing/shared-hooks.js';
+import { BatchCell } from '../../stock/batch-cell.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { useBatchTracked } from '../../stock/use-batch-tracked.js';
+import { ItemPicture } from '../short/parts.js';
+import type { PaperFieldsProps } from './fields.js';
+import { followHeadWarehouse, TRANSFER_KEY } from './model.js';
+
+interface Material {
+  readonly itemId: string;
+  readonly pending: number;
+  readonly transferred: number;
+  readonly consumed: number;
+  readonly returned: number;
+  readonly onHand: number;
+}
+
+export function PaperShortForm({
+  type,
+  description,
+  draft,
+  onChange,
+  problems,
+  refs,
+  idPrefix,
+  orderNumber,
+  orderPicker,
+  bar,
+}: PaperFieldsProps & { readonly orderPicker?: ReactNode }): ReactElement {
+  const { t, i18n } = useTranslation();
+  const text = (key: string, options?: Record<string, unknown>): string =>
+    t(`manufacturingShort.paper.${key}`, options);
+  const record = useRecordReader();
+  const items = useCatalogRows('item');
+  const uoms = useCatalogRows('uom');
+  const noStock = useFeatureOff('stock');
+  const values = draft.values;
+  const rows = draft.lines.items ?? [];
+  const orderId = values.workOrderId ?? '';
+  const isReturn = values.isReturn === 'true' || values.isReturn === (true as unknown as string);
+  const consumption = type !== TRANSFER_KEY;
+  const figure = (value: number): string =>
+    formatAmount(String(Math.round(value * 1000) / 1000), i18n.language);
+  const overview = useListData<{ data: { materials: readonly Material[] } }>(
+    `manufacturing/workOrders/${encodeURIComponent(orderId)}/overview`,
+    { active: orderId !== '' },
+  ).data?.data;
+  const materials = new Map(
+    (overview?.materials ?? []).map((row) => [row.itemId, row]),
+  );
+  const batchItems = useBatchTracked(rows.map((row) => row.values.itemId ?? ''));
+  const [scan, setScan] = useState('');
+  const [unknown, setUnknown] = useState<string>();
+  const [nothing, setNothing] = useState(false);
+
+  const byName = new Map(description.fields.map((field) => [field.name, field]));
+  const lineFields =
+    description.lines.find((line) => line.key === 'items')?.fields ?? [];
+  const itemField = lineFields.find((field) => field.name === 'itemId');
+
+  const setRows = (next: readonly LineDraft[]): void =>
+    onChange?.({ ...draft, lines: { ...draft.lines, items: next } });
+  const patch = (key: string, change: Record<string, string>): void => {
+    setNothing(false);
+    setRows(
+      rows.map((row) =>
+        row.key === key
+          ? { ...row, values: { ...row.values, ...change } }
+          : row,
+      ),
+    );
+  };
+  const named = rows.filter((row) => row.values.itemId);
+  const picked = named.filter((row) => row.values.picked === '1');
+
+  const pickItem = (key: string, id: string): void => {
+    const taken: Record<string, string> = {
+      itemId: id,
+      batchNo: '',
+      picked: id ? '1' : '',
+    };
+    patch(key, taken);
+    if (!id) return;
+    void record('item', id).then((found) => {
+      if (!found) return;
+      onChange?.({
+        ...draft,
+        lines: {
+          ...draft.lines,
+          items: rows.map((row) =>
+            row.key === key
+              ? {
+                  ...row,
+                  values: {
+                    ...row.values,
+                    ...taken,
+                    itemName: textOf(found.name),
+                    uomId: textOf(found.uom),
+                    conversionFactor: '1',
+                    sourceWarehouseId: values.fromWarehouseId ?? '',
+                    ...(consumption
+                      ? {}
+                      : { targetWarehouseId: values.toWarehouseId ?? '' }),
+                  },
+                }
+              : row,
+          ),
+        },
+      });
+    });
+  };
+  const addRow = (): void =>
+    setRows([...rows, { key: newLineKey(rows.length), values: {} }]);
+
+  // A scanned or typed code: the line of that item is ticked and jumped to; an item outside the order is asked about.
+  const found = (typed: string): void => {
+    const q = typed.trim().toLocaleLowerCase('vi');
+    if (!q) return;
+    const matches = (id: string, name: string): boolean => {
+      const item = items.byId.get(id) as Record<string, unknown> | undefined;
+      return (
+        textOf(item?.code).toLocaleLowerCase('vi') === q ||
+        textOf(item?.barcode).toLocaleLowerCase('vi') === q ||
+        (items.name(id) || name).toLocaleLowerCase('vi').includes(q)
+      );
+    };
+    const index = rows.findIndex(
+      (row) =>
+        row.values.itemId &&
+        matches(row.values.itemId, row.values.itemName ?? ''),
+    );
+    setScan('');
+    if (index >= 0) {
+      patch(rows[index].key, { picked: '1' });
+      setUnknown(undefined);
+      setTimeout(
+        () =>
+          document
+            .getElementById(fieldId(idPrefix, `items-${index}-qty`))
+            ?.focus(),
+        30,
+      );
+      return;
+    }
+    const outside = items.rows.find((item) => matches(item.id, ''));
+    setUnknown(outside ? outside.id : '');
+  };
+  const addOutside = (id: string): void => {
+    const key = newLineKey(rows.length);
+    const row: LineDraft = {
+      key,
+      values: { itemId: id, itemName: items.name(id), picked: '1' },
+    };
+    setUnknown(undefined);
+    void record('item', id).then((item) => {
+      setRows([
+        ...rows,
+        {
+          ...row,
+          values: {
+            ...row.values,
+            uomId: textOf(item?.uom),
+            conversionFactor: '1',
+            sourceWarehouseId: values.fromWarehouseId ?? '',
+            ...(consumption
+              ? {}
+              : { targetWarehouseId: values.toWarehouseId ?? '' }),
+          },
+        },
+      ]);
+    });
+  };
+
+  const errors: DocError[] = [
+    ...(nothing ? [{ field: 'items', label: text('nothing') }] : []),
+    ...Object.entries(problems).map(([path, message]) => {
+      const line = /^lines\.items\.(\d+)\.(.+)$/u.exec(path);
+      // The lines sent are the ticked ones, so a line's number is counted among them.
+      const row = line ? picked[Number(line[1])] : undefined;
+      const field = byName.get(path);
+      return {
+        field: row?.key ?? path,
+        label: line
+          ? `${items.name(row?.values.itemId ?? '')}: ${message}`
+          : field
+            ? `${t(field.title)}: ${message}`
+            : message,
+      };
+    }),
+  ];
+  const guard = (run: () => void) => (): void => {
+    if (!picked.length) setNothing(true);
+    else run();
+  };
+
+  const warehouse = (name: string, label: string): ReactNode => {
+    const field = byName.get(name);
+    const rowField =
+      name === 'fromWarehouseId' ? 'sourceWarehouseId' : 'targetWarehouseId';
+    return field && !noStock ? (
+      <ShortFact name={name} label={label} error={problems[name]}>
+        <DocControl
+          docType={type}
+          field={field}
+          id={fieldId(idPrefix, name)}
+          label={label}
+          value={values[name] ?? ''}
+          onChange={(next) =>
+            onChange?.(
+              followHeadWarehouse(draft, 'items', name, rowField, next),
+            )
+          }
+          head={values}
+          refs={refs}
+          invalid={Boolean(problems[name])}
+          clearable={false}
+          bare
+          clamp={1}
+          className='w-full min-w-0'
+        />
+      </ShortFact>
+    ) : null;
+  };
+
+  // The stock the line takes from: the order's figure for that item.
+  const after = (row: LineDraft): ReactNode => {
+    const held = materials.get(row.values.itemId ?? '');
+    if (!held || !row.values.itemId) return null;
+    const qty =
+      numberOf(row.values.qty) * (numberOf(row.values.conversionFactor) || 1);
+    // What can be given back or used is what was issued and not yet used or returned.
+    const have =
+      isReturn || consumption
+        ? Math.max(held.transferred - held.consumed - held.returned, 0)
+        : held.onHand;
+    const over = qty > have + 1e-9;
+    const top = Math.max(qty, have);
+    return (
+      <span data-mfg-after data-short={over || undefined}>
+        <span className='flex justify-between gap-2'>
+          <span className='text-muted-foreground'>
+            {text(isReturn || consumption ? 'held' : 'stock', {
+              qty: figure(have),
+            })}
+          </span>
+          <b>
+            {over
+              ? text('lack', { qty: figure(qty - have) })
+              : text('left', { qty: figure(have - qty) })}
+          </b>
+        </span>
+        <i aria-hidden>
+          <i style={{ width: `${top > 0 ? (Math.min(qty, have) / top) * 100 : 0}%` }} />
+        </i>
+      </span>
+    );
+  };
+
+  const tick = !consumption || rows.length > 0;
+  const needHeader = text(isReturn || consumption ? 'excess' : 'need');
+  const columns: DocLineColumn[] = [
+    ...(tick
+      ? [{ key: 'tick', header: '', role: 'text' as const, width: '3rem' }]
+      : []),
+    {
+      key: 'item',
+      header: text('material'),
+      role: 'name',
+      width: 'minmax(12rem,1fr)',
+      keepFloor: true,
+    },
+    { key: 'need', header: needHeader, role: 'quantity', width: SHORT_WIDTH.qty },
+    {
+      key: 'qty',
+      header: text('qty'),
+      role: 'quantity',
+      width: SHORT_WIDTH.qty,
+      required: true,
+    },
+    { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
+    ...(noStock
+      ? []
+      : [
+          {
+            key: 'after',
+            header: text(isReturn || consumption ? 'afterHeld' : 'after'),
+            role: 'text' as const,
+            width: '14.5rem',
+          },
+        ]),
+  ];
+
+  const cell = (
+    row: LineDraft,
+    column: DocLineColumn,
+    index: number,
+  ): ReactNode => {
+    const id = fieldId(idPrefix, `items-${index}-${column.key}`);
+    const held = materials.get(row.values.itemId ?? '');
+    switch (column.key) {
+      case 'tick':
+        return row.values.itemId ? (
+          <label className='flex min-h-11 w-full items-center justify-center'>
+            <Checkbox
+              aria-label={text('tick', {
+                item: items.name(row.values.itemId),
+              })}
+              checked={row.values.picked === '1'}
+              onCheckedChange={(next) =>
+                patch(row.key, { picked: next ? '1' : '' })
+              }
+            />
+          </label>
+        ) : null;
+      case 'item':
+        return (
+          <span className='flex min-w-0 flex-col'>
+            <ShortItem
+              itemCode={row.values.itemId ?? ''}
+              title={items.name(row.values.itemId ?? '')}
+            >
+              {itemField ? (
+                <DocControl
+                  docType={type}
+                  field={itemField}
+                  line='items'
+                  id={id}
+                  label={text('material')}
+                  value={row.values.itemId ?? ''}
+                  onChange={(next) => pickItem(row.key, next)}
+                  head={row.values}
+                  refs={refs}
+                  invalid={false}
+                  clearable={false}
+                  bare
+                  placeholder={text('pick')}
+                  className='w-full min-w-0'
+                />
+              ) : null}
+            </ShortItem>
+            {row.values.itemId && batchItems.has(row.values.itemId) ? (
+              <span className='flex min-w-0 items-center gap-2 pl-12 text-12 text-muted-foreground'>
+                <span className='shrink-0'>{text('lot')}</span>
+                <BatchCell
+                  id={`${id}-lot`}
+                  itemCode={row.values.itemId}
+                  warehouse={
+                    row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''
+                  }
+                  value={row.values.batchNo ?? ''}
+                  onChange={(next) => patch(row.key, { batchNo: next })}
+                  canCreate={false}
+                  invalid={false}
+                  label={text('lot')}
+                  unit={uoms.name(row.values.uomId ?? '')}
+                />
+              </span>
+            ) : null}
+          </span>
+        );
+      case 'need':
+        return held ? (
+          <span className='tabular-nums'>
+            {figure(
+              isReturn || consumption
+                ? Math.max(
+                    held.transferred - held.consumed - held.returned,
+                    0,
+                  )
+                : held.pending,
+            )}
+          </span>
+        ) : null;
+      case 'qty':
+        return (
+          <NumberCell
+            id={id}
+            value={row.values.qty ?? ''}
+            // Typing a quantity is picking the line.
+            onChange={(next) => patch(row.key, { qty: next, picked: '1' })}
+            unit='number'
+            label={text('qty')}
+            invalid={false}
+            className='w-full min-w-0 pointer-coarse:h-11'
+          />
+        );
+      case 'uom':
+        return row.values.itemId ? (
+          <ItemUnitSelect
+            id={id}
+            itemId={row.values.itemId}
+            value={row.values.uomId ?? ''}
+            label={text('uom')}
+            onChange={(next, factor) =>
+              patch(row.key, {
+                uomId: next,
+                conversionFactor: String(factor ?? 1),
+              })
+            }
+            className='w-full min-w-0 gap-1 px-2 text-left pointer-coarse:h-11'
+          />
+        ) : null;
+      case 'after':
+        return after(row);
+      default:
+        return null;
+    }
+  };
+
+  const postingDate = byName.has('postingDate');
+  return (
+    <ShortForm
+      className='mfg-short mfg-paper'
+      strip={<DocErrorStrip errors={errors} />}
+      left={
+        <>
+          <div data-mfg-order data-doc-field='workOrderId'>
+            <span data-short-label>
+              {text('order')}
+              <span data-short-star>{'\u00a0*'}</span>
+            </span>
+            {orderPicker ?? <b>{orderNumber}</b>}
+            {values.itemId ? null : null}
+          </div>
+          <OrderItem orderId={orderId} />
+          <ShortFacts>
+            {warehouse(
+              'fromWarehouseId',
+              text(isReturn || consumption ? 'takeAt' : 'from'),
+            )}
+            {type === TRANSFER_KEY
+              ? warehouse('toWarehouseId', text(isReturn ? 'returnTo' : 'to'))
+              : null}
+            {postingDate ? (
+              <ShortFact name='postingDate' label={text('date')}>
+                <DatePicker
+                  id={fieldId(idPrefix, 'postingDate')}
+                  label={text('date')}
+                  value={values.postingDate ?? ''}
+                  onChange={(next) =>
+                    onChange?.({
+                      ...draft,
+                      values: { ...values, postingDate: next },
+                    })
+                  }
+                  clearable={false}
+                  className='w-full min-w-0 border-0 bg-transparent px-0 shadow-none'
+                />
+              </ShortFact>
+            ) : null}
+            {byName.has('remarks') ? (
+              <ShortFact name='remarks' label={text('note')}>
+                <Input
+                  value={values.remarks ?? ''}
+                  placeholder={text('noteHint')}
+                  aria-label={text('note')}
+                  onChange={(event) =>
+                    onChange?.({
+                      ...draft,
+                      values: { ...values, remarks: event.target.value },
+                    })
+                  }
+                />
+              </ShortFact>
+            ) : null}
+          </ShortFacts>
+        </>
+      }
+      bar={
+        bar ? (
+          <DocBar
+            shortcuts={!bar.pageSaves}
+            errors={errors.length}
+            onNextError={() => {
+              const first = errors[0];
+              if (first) focusDocField(first.field);
+            }}
+            onDiscard={bar.onDiscard}
+            discardOnPhone
+            send={
+              bar.send
+                ? { ...bar.send, onSelect: guard(bar.send.onSelect) }
+                : undefined
+            }
+            sendInline
+            busy={bar.busy}
+            primary={{
+              label: text('saveDraft'),
+              shortcut: 'Ctrl S',
+              onSelect: guard(bar.onSave),
+            }}
+          />
+        ) : null
+      }
+    >
+      <form
+        data-mfg-scan
+        onSubmit={(event) => {
+          event.preventDefault();
+          found(scan);
+        }}
+      >
+        <ScanBarcode aria-hidden />
+        <input
+          value={scan}
+          onChange={(event) => setScan(event.target.value)}
+          aria-label={text('scan')}
+          placeholder={text('scan')}
+          enterKeyHint='search'
+        />
+      </form>
+      {unknown !== undefined ? (
+        <p className='flex flex-wrap items-center gap-3 text-sm' role='alert'>
+          {unknown ? (
+            <>
+              <span>{text('outside', { item: items.name(unknown) })}</span>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='px-3 pointer-coarse:h-11'
+                onClick={() => addOutside(unknown)}
+              >
+                {text('outsideAdd')}
+              </Button>
+            </>
+          ) : (
+            <span className='text-destructive'>{text('notFound')}</span>
+          )}
+        </p>
+      ) : null}
+      <ShortToolbar
+        title={text('picked', { done: picked.length, count: named.length })}
+        tabs={
+          <span data-mfg-progress aria-hidden>
+            <i
+              style={{
+                width: `${named.length ? (picked.length / named.length) * 100 : 0}%`,
+              }}
+            />
+          </span>
+        }
+      >
+        <Button
+          type='button'
+          variant='outline'
+          className='px-3 pointer-coarse:h-11'
+          disabled={!named.length}
+          onClick={() => {
+            setNothing(false);
+            setRows(
+              rows.map((row) =>
+                row.values.itemId
+                  ? { ...row, values: { ...row.values, picked: '1' } }
+                  : row,
+              ),
+            );
+          }}
+        >
+          {text('all')}
+        </Button>
+      </ShortToolbar>
+      <ShortTable>
+        <DocLines<LineDraft & { readonly id: string }>
+          mode='edit'
+          short
+          shortCardColumns={['qty', 'uom', 'after']}
+          tableId={`documents.${type}.items`}
+          rows={rows.map((row) => ({ ...row, id: row.key }))}
+          columns={columns}
+          renderCell={cell}
+          cellDeps={[t, i18n.language, refs, items.rows, uoms.rows, overview, batchItems, values.fromWarehouseId, rows]}
+          addLabel={text('add')}
+          onAdd={addRow}
+          onRemove={(row) => setRows(rows.filter((held) => held.key !== row.id))}
+          rowLabel={(_row, index) => text('row', { number: index + 1 })}
+          rowTitle={(row) => items.name(row.values.itemId ?? '')}
+        />
+      </ShortTable>
+    </ShortForm>
+  );
+}
+
+/** The picture and name of what the order makes, with how many. */
+function OrderItem({ orderId }: { readonly orderId: string }): ReactElement | null {
+  const items = useCatalogRows('item');
+  const uoms = useCatalogRows('uom');
+  const { i18n } = useTranslation();
+  const order = useListData<{ data: Record<string, unknown> }>(
+    `documents/workOrder/records/${encodeURIComponent(orderId)}`,
+    { active: orderId !== '' },
+  ).data?.data;
+  if (!order) return null;
+  const itemId = textOf(order.itemId);
+  return (
+    <div data-mfg-order-item>
+      <ItemPicture itemId={itemId} />
+      <span className='text-13 text-muted-foreground'>
+        {`${items.name(itemId) || textOf(order.itemName)}, ${formatAmount(String(order.qty ?? ''), i18n.language)} ${uoms.name(textOf(order.uomId))}`}
+      </span>
+    </div>
+  );
+}

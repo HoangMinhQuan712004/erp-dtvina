@@ -20,6 +20,15 @@ export function purchasingDeps(
         : new Set(),
     holdsRole: (userId, role) =>
       container.resolve(accountingServiceToken).holdsRole(userId, role),
+    canConfirm: async (caller, key) => {
+      const type = container.resolve(documentRegistryToken).get(key);
+      return (
+        !!type &&
+        (await container
+          .resolve(documentServiceToken)
+          .roleScope(caller, type, 'submit')) !== false
+      );
+    },
     numbering: () => container.resolve(numberingServiceToken),
     identityLevel: async (caller) => {
       const registry = container.resolve(documentRegistryToken);

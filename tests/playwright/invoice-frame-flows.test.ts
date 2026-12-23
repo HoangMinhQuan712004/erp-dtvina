@@ -298,26 +298,20 @@ test('approved: the payment form opens from the next-step button', async ({
   );
 });
 
-test('files and comments are tabs with counts', async ({ page }) => {
+test('comments are a tab, and there is no attachments tab', async ({ page }) => {
   await signIn(page);
   await open(page);
-  const files = page.getByRole('tab', { name: /Tệp đính kèm/u });
-  const comments = page.getByRole('tab', { name: /Bình luận/u });
-  await expect(files).toBeVisible();
-  await expect(comments).toBeVisible();
-  await files.click();
-  await expect(page.locator('[data-slot=record-attachments]')).toBeVisible();
-  console.log(
-    'STEP opened the tab "Tệp đính kèm": the attachments block fills the tab',
-  );
-  await comments.click();
+  await expect(page.getByRole('tab', { name: /Tệp đính kèm/u })).toHaveCount(0);
+  await page.getByRole('tab', { name: /Bình luận/u }).click();
   await expect(page.locator('[data-slot=record-comments]')).toBeVisible();
   console.log(
     'STEP opened the tab "Bình luận": the comments block fills the tab',
   );
 });
 
-test('files: upload, preview and remove on a draft', async ({ page }) => {
+test('comments: attach a file on a draft, send and preview it', async ({
+  page,
+}) => {
   await signIn(page);
   const uom = await ensure(page, 'uom', '[e2e] Cái');
   const group = await ensure(page, 'itemGroup', '[e2e] Nhóm');
@@ -336,39 +330,25 @@ test('files: upload, preview and remove on a draft', async ({ page }) => {
   expect(made.status).toBe(201);
   invoiceId = made.data.id as string;
   await open(page);
-  await page.getByRole('tab', { name: /Tệp đính kèm/u }).click();
-  const block = page.locator('[data-slot=record-attachments]');
-  await block.locator('input[type=file]').setInputFiles({
+  await page.getByRole('tab', { name: /Bình luận/u }).click();
+  const block = page.locator('[data-slot=record-comments]');
+  await block.locator('input[type=file]').first().setInputFiles({
     name: '[e2e] ghi-chu.txt',
     mimeType: 'text/plain',
     buffer: Buffer.from('e2e attachment'),
   });
-  const row = block.getByRole('button', { name: /Xem \[e2e\] ghi-chu\.txt/u });
-  await expect(row).toBeVisible({ timeout: 30_000 });
-  await expect(
-    page.getByRole('tab', { name: /Tệp đính kèm 1 mục/u }),
-  ).toBeVisible();
+  await block.getByRole('button', { name: 'Gửi', exact: true }).click();
+  const file = block.getByRole('button', { name: /\[e2e\] ghi-chu\.txt/u });
+  await expect(file.first()).toBeVisible({ timeout: 30_000 });
   console.log(
-    'STEP files tab: attached [e2e] ghi-chu.txt through the file input: the row appears and the tab count reads 1',
+    'STEP attached [e2e] ghi-chu.txt in the comment box and pressed "Gửi": the file shows in the message',
   );
-  await row.click();
+  await file.first().click();
   await expect(page.getByRole('dialog').last()).toBeVisible({
     timeout: 15_000,
   });
-  console.log('STEP pressed the file row ("Xem …"): a preview opened');
+  console.log('STEP pressed the file: a preview opened');
   await page.keyboard.press('Escape');
-  await block
-    .getByRole('button', { name: /Thao tác với \[e2e\] ghi-chu\.txt/u })
-    .click();
-  await page.getByRole('menuitem', { name: 'Gỡ tệp' }).click();
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Gỡ tệp' })
-    .click();
-  await expect(row).toHaveCount(0, { timeout: 30_000 });
-  console.log(
-    'STEP menu "Thao tác với …" > "Gỡ tệp" > confirm "Gỡ tệp": the row went away',
-  );
 });
 
 test('comments: write one that names a person, the count follows', async ({

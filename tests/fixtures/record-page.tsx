@@ -154,6 +154,9 @@ const comments = [
     author: { id: 'u-3', name: users['u-3'] },
     body: '@Trần Thị Lan khách xin dời ngày giao sang thứ Sáu, em đã báo kho.',
     mentions: [{ id: 'u-1', name: users['u-1'] }],
+    files: [],
+    replyTo: null,
+    editedAt: null,
     createdAt: at(1),
     updatedAt: at(1),
     mine: false,
@@ -163,6 +166,9 @@ const comments = [
     author: { id: 'u-1', name: users['u-1'] },
     body: 'Đã kiểm lại đơn giá theo báo giá BG-2026-000088.',
     mentions: [],
+    files: [],
+    replyTo: null,
+    editedAt: null,
     createdAt: at(5),
     updatedAt: at(5),
     mine: true,
@@ -172,6 +178,9 @@ const comments = [
     author: { id: 'u-2', name: users['u-2'] },
     body: 'Nhờ chị xem lại chiết khấu dòng 3.',
     mentions: [],
+    files: [],
+    replyTo: null,
+    editedAt: null,
     createdAt: at(26),
     updatedAt: at(26),
     mine: false,
@@ -316,6 +325,9 @@ function answer(method: string, path: string): Response | null {
           author: { id: 'u-1', name: users['u-1'] },
           body: 'Đã nhận.',
           mentions: [],
+          files: [],
+          replyTo: null,
+          editedAt: null,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           mine: true,
@@ -325,23 +337,6 @@ function answer(method: string, path: string): Response | null {
     );
   if (method === 'GET' && path === `${record}/activity`)
     return json({ data: { items: activity, nextCursor: null } });
-  if (method === 'GET' && path === `${record}/attachments`)
-    return json({
-      data: {
-        items: [
-          {
-            id: '6f1c2a5e-1111-4a3b-9c2d-000000000001',
-            filename: 'hop-dong-khung-2026-ban-ky.pdf',
-            ext: 'pdf',
-            mimeType: 'application/pdf',
-            size: 482_133,
-            uploadedBy: { id: 'u-1', name: users['u-1'] },
-            createdAt: at(28),
-            contentUrl: '#',
-          },
-        ],
-      },
-    });
   if (method === 'GET' && path === 'documents/orders/records/r1/ownerOptions')
     return json({
       data: Object.entries(users).map(([id, name]) => ({ id, name })),

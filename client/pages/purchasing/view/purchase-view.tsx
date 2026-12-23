@@ -1,0 +1,571 @@
+/**
+ * The view of a confirmed purchase order, goods receipt or purchase invoice in a project of short forms
+ * (`de-bai-man-xem.md`, lượt 2, mocks `mau-that/xem-{don-mua,phieu-nhan,hoa-don-mua}`): the supplier, their debt and the
+ * facts at the left; the progress strip, the read table and the totals. The record drawers put both into `RecordPage`.
+ */
+import { useTranslation } from '@nocobase/i18n/client';
+import { Banknote, ClipboardList, FileText, PackageCheck, Receipt } from 'lucide-react';
+import type { ReactElement } from 'react';
+
+import { DocLines, type DocLineColumn } from '#components/document-form';
+import type { RecordPageContextValue } from '#components/record-page/context';
+import {
+  partyLine,
+  ShortFacts,
+  ShortItem,
+  ShortMore,
+  ShortParty,
+  ShortTable,
+  ShortTotals,
+  shortTaxName,
+  usePartyRecord,
+} from '#components/short-form';
+import {
+  ViewDone,
+  ViewFact,
+  ViewProgress,
+  type ViewStep,
+} from '#components/short-form/view';
+import { useListData } from '#hooks/use-list-data';
+import { dayText } from '#lib/day-text';
+
+import { today } from '../../accounting/invoices/draft.js';
+import { textOf } from '../../catalogs/form-model.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { RECEIPT_PATH, ORDER_PATH } from '../config.js';
+import { INVOICE_PATH } from '../invoice/goods-model.js';
+import { numberOf, relatedDocuments } from '../model.js';
+import { REQUEST_PATH } from '../request/model.js';
+import { useMoney, usePurchaseDefaults } from '../shared-hooks.js';
+
+export type PurchaseViewKind = 'order' | 'receipt' | 'invoice';
+
+type Line = Readonly<Record<string, unknown>> & { readonly id: string };
+
+const linesOf = (page: RecordPageContextValue): Line[] =>
+  (
+    (page.bundle.record.lines as Record<string, Line[]> | undefined)?.items ?? []
+  ).map((line) => ({ ...line, id: textOf(line.id) }));
+
+const refName = (
+  page: RecordPageContextValue,
+  catalog: string,
+  id: unknown,
+): string =>
+  textOf(page.bundle.refs?.catalogs?.[catalog]?.[textOf(id)]?.name ?? '');
+
+const share = (done: number, whole: number): number =>
+  whole > 0 ? Math.round((done / whole) * 100) : 0;
+
+const toneOf = (percent: number): ViewStep['tone'] =>
+  percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none';
+
+interface Payables {
+  readonly rows: readonly {
+    readonly supplier: string;
+    readonly currency: string;
+    readonly debt: number;
+    readonly overdue: number;
+  }[];
+}
+
+export function PurchaseViewLeft({
+  kind,
+  page,
+}: {
+  readonly kind: PurchaseViewKind;
+  readonly page: RecordPageContextValue;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const record = page.bundle.record;
+  const supplier = textOf(record.supplier);
+  const party = usePartyRecord('supplier', supplier);
+  const currency = textOf(record.currency);
+  // Refused without the right to the debt reports: the two rows are simply not there.
+  const owed = useListData<{ data: Payables }>(
+    `purchasing/payables?view=supplier&supplier=${encodeURIComponent(supplier)}`,
+    { active: Boolean(supplier) },
+  ).data?.data.rows.find(
+    (row) => row.supplier === supplier && row.currency === currency,
+  );
+  const number = (value: number): string =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
+      value,
+    );
+  const day = (field: string): string => {
+    const value = textOf(record[field]).slice(0, 10);
+    return value ? dayText(value) : '';
+  };
+  const due = textOf(record.dueDate).slice(0, 10);
+  const daysTo = (value: string): number =>
+    Math.round((Date.parse(value) - Date.parse(today())) / 86_400_000);
+  const needed = textOf(record.scheduleDate).slice(0, 10);
+  const waiting =
+    ['approved', 'active', 'paused'].includes(textOf(record.status)) &&
+    (kind === 'order'
+      ? numberOf(record.progressReceived) < 100
+      : numberOf(record.outstandingAmount) > 0);
+  const aside = (value: string): string | undefined => {
+    if (!value || !waiting) return undefined;
+    const left = daysTo(value);
+    return left < 0
+      ? t('homeBoard.lateDays', { count: -left })
+      : t('homeBoard.inDays', { count: left });
+  };
+  return (
+    <>
+      <ShortParty
+        label={t('homeBoard.columns.supplier')}
+        id={supplier}
+        name={
+          party?.name ??
+          (refName(page, 'supplier', supplier) || textOf(record.supplierName))
+        }
+        sub={partyLine(party, (taxId) =>
+          t('shortForms.frame.taxLine', { taxId }),
+        )}
+      />
+      {owed && owed.debt > 0 ? (
+        <ShortFacts>
+          <ViewFact label={t('shortForms.purchaseView.owedTo')}>
+            {number(owed.debt)}
+          </ViewFact>
+          {owed.overdue > 0 ? (
+            <ViewFact label={t('shortForms.purchaseView.overdue')}>
+              <span className='text-destructive'>{number(owed.overdue)}</span>
+            </ViewFact>
+          ) : null}
+        </ShortFacts>
+      ) : null}
+      <ShortFacts>
+        {kind === 'order' ? (
+          <>
+            <ViewFact label={t('shortForms.purchaseView.orderedOn')}>
+              {day('transactionDate')}
+            </ViewFact>
+            <ViewFact
+              label={t('shortForms.purchaseView.neededOn')}
+              aside={aside(needed)}
+            >
+              {needed ? dayText(needed) : ''}
+            </ViewFact>
+            <ViewFact label={t('shortForms.purchaseView.warehouse')}>
+              {refName(page, 'warehouse', record.setWarehouse)}
+            </ViewFact>
+          </>
+        ) : kind === 'receipt' ? (
+          <>
+            <ViewFact label={t('homeBoard.columns.receivedOn')}>
+              {[day('postingDate'), textOf(record.postingTime).slice(0, 5)]
+                .filter(Boolean)
+                .join(', ')}
+            </ViewFact>
+            <ViewFact label={t('shortForms.purchaseView.warehouse')}>
+              {refName(page, 'warehouse', record.setWarehouse)}
+            </ViewFact>
+            <ViewFact label={t('shortForms.purchaseView.deliveryNote')}>
+              {textOf(record.supplierDeliveryNote)}
+            </ViewFact>
+          </>
+        ) : (
+          <>
+            <ViewFact label={t('homeBoard.columns.invoicedOn')}>
+              {day('postingDate')}
+            </ViewFact>
+            <ViewFact label={t('shortForms.purchaseView.billNo')}>
+              {textOf(record.billNo)}
+            </ViewFact>
+            <ViewFact label={t('shortForms.purchaseView.billDate')} secondary>
+              {day('billDate')}
+            </ViewFact>
+            <ViewFact label={t('homeBoard.columns.payBy')} aside={aside(due)}>
+              {due ? dayText(due) : ''}
+            </ViewFact>
+            <ViewFact label={t('shortForms.purchaseView.warehouse')}>
+              {refName(page, 'warehouse', record.setWarehouse)}
+            </ViewFact>
+          </>
+        )}
+        <ViewFact label={t('shortForms.view.remarks')} secondary>
+          {textOf(record.remarks)}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.terms')} secondary>
+          {refName(page, 'paymentTermsTemplate', record.paymentTermsTemplate)}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.contact')} secondary>
+          {refName(page, 'contact', record.contactPerson)}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.address')} secondary>
+          {textOf(record.shippingAddress)}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.project')} secondary>
+          {refName(page, 'project', record.project)}
+        </ViewFact>
+        <ShortMore />
+      </ShortFacts>
+    </>
+  );
+}
+
+export function PurchaseViewMain({
+  kind,
+  page,
+}: {
+  readonly kind: PurchaseViewKind;
+  readonly page: RecordPageContextValue;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const record = page.bundle.record;
+  const defaults = usePurchaseDefaults();
+  const money = useMoney(textOf(record.currency), defaults.companyCurrency);
+  const uoms = useCatalogRows('uom');
+  const lines = linesOf(page);
+  const related = relatedDocuments(page.bundle).filter(
+    (item) => !item.forbidden && item.status !== 'cancelled',
+  );
+  const of = (type: string) => related.filter((item) => item.type === type);
+  const prices = lines.some((line) => line.rate !== undefined);
+  const number = (value: unknown): string =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
+      numberOf(value),
+    );
+  const grand = numberOf(record.roundedTotal || record.grandTotal);
+  const net = numberOf(record.netTotal);
+  const due = numberOf(record.outstandingAmount);
+  const paid = Math.max(grand - due, 0);
+  const advance = numberOf(record.advancePaid);
+  const running = !['draft', 'returned', 'review', 'cancelled'].includes(
+    textOf(record.status),
+  );
+
+  /** One block of the strip that names the documents of a type: one opens, several lead to "Chứng từ". */
+  const linked = (
+    type: string,
+    path: string,
+    count: (amount: number) => string,
+  ): ViewStep['link'] => {
+    const found = of(type);
+    if (!found.length)
+      return { text: t('shortForms.view.none'), tone: 'plain' };
+    const only = found.length === 1 ? found[0] : undefined;
+    return only?.id
+      ? {
+          text: only.number ?? '',
+          to: `${path}/${encodeURIComponent(only.id)}`,
+        }
+      : { text: count(found.length), to: '?detailTab=links' };
+  };
+  const step = (
+    key: string,
+    icon: ReactElement,
+    label: string,
+    percent: number,
+    title: string,
+    link: ViewStep['link'],
+  ): ViewStep => ({
+    key,
+    icon,
+    label,
+    link,
+    title,
+    percent,
+    tone: toneOf(percent),
+  });
+  const documents = (count: number): string =>
+    t('shortForms.purchaseView.documents', { count });
+
+  const steps: ViewStep[] = [];
+  if (kind === 'order') {
+    if (of('materialRequest').length)
+      steps.push(
+        step(
+          'request',
+          <ClipboardList aria-hidden />,
+          t('shortForms.purchaseView.request'),
+          100,
+          t('shortForms.purchaseView.asked'),
+          linked('materialRequest', REQUEST_PATH, documents),
+        ),
+      );
+    const received = Math.round(numberOf(record.progressReceived));
+    steps.push(
+      step(
+        'receive',
+        <PackageCheck aria-hidden />,
+        t('shortForms.purchaseView.receive'),
+        received,
+        t('shortForms.view.wholeLines', {
+          done: lines.filter(
+            (line) => numberOf(line.receivedQty) >= numberOf(line.qty),
+          ).length,
+          total: lines.length,
+        }),
+        linked('purchaseReceipt', RECEIPT_PATH, documents),
+      ),
+    );
+  }
+  if (kind !== 'order' && of('purchaseOrder').length)
+    steps.push(
+      step(
+        'order',
+        <ClipboardList aria-hidden />,
+        t('shortForms.purchaseView.order'),
+        100,
+        t('shortForms.purchaseView.ordered'),
+        linked('purchaseOrder', ORDER_PATH, documents),
+      ),
+    );
+  if (kind === 'receipt')
+    steps.push({
+      key: 'receive',
+      icon: <PackageCheck aria-hidden />,
+      label: t('shortForms.purchaseView.receive'),
+      link: { text: t('shortForms.view.thisNote'), tone: 'plain' },
+      title: t('shortForms.view.wholeItems', { count: lines.length }),
+      percent: 100,
+      tone: 'done',
+    });
+  if (kind === 'invoice' && of('purchaseReceipt').length)
+    steps.push(
+      step(
+        'receive',
+        <PackageCheck aria-hidden />,
+        t('shortForms.purchaseView.receive'),
+        100,
+        t('shortForms.view.wholeItems', { count: lines.length }),
+        linked('purchaseReceipt', RECEIPT_PATH, documents),
+      ),
+    );
+  if (kind !== 'invoice') {
+    const billed = Math.round(numberOf(record.progressInvoiced));
+    steps.push(
+      step(
+        'invoice',
+        <Receipt aria-hidden />,
+        t('shortForms.view.invoice'),
+        billed,
+        t('shortForms.view.billedPercent', { percent: billed }),
+        linked('purchaseInvoice', INVOICE_PATH, documents),
+      ),
+    );
+  } else {
+    steps.push({
+      key: 'invoice',
+      icon: <FileText aria-hidden />,
+      label: t('shortForms.view.invoice'),
+      link: { text: t('shortForms.view.thisInvoice'), tone: 'plain' },
+      title: prices ? number(grand) : '',
+      percent: 100,
+      tone: 'done',
+    });
+  }
+  if (kind === 'invoice' && prices && running && record.isReturn !== true)
+    steps.push({
+      ...step(
+        'money',
+        <Banknote aria-hidden />,
+        t('shortForms.purchaseView.pay'),
+        share(paid, grand),
+        number(paid),
+        undefined,
+      ),
+      aside:
+        due > 0
+          ? t('shortForms.view.rest', { amount: number(due) })
+          : undefined,
+    });
+  if (kind === 'order' && prices)
+    steps.push(
+      step(
+        'money',
+        <Banknote aria-hidden />,
+        t('shortForms.purchaseView.pay'),
+        share(advance, grand),
+        number(advance),
+        advance > 0
+          ? { text: t('shortForms.order.advance'), tone: 'plain' }
+          : undefined,
+      ),
+    );
+
+  const figure = (
+    key: string,
+    header: string,
+    role: DocLineColumn['role'],
+    width: string,
+  ): DocLineColumn => ({ key, header, role, width });
+  const has = (field: string): boolean =>
+    lines.some((line) =>
+      field === 'rejectedQty' ? numberOf(line[field]) > 0 : textOf(line[field]),
+    );
+  const done = 'var(--col-done,112px)';
+  const columns: DocLineColumn[] = [
+    { key: 'item', header: t('homeBoard.columns.item'), role: 'name' },
+    ...(has('batchNo')
+      ? [figure('lot', t('shortForms.view.lot'), 'text', 'var(--col-lot,116px)')]
+      : []),
+    figure(
+      'qty',
+      kind === 'receipt'
+        ? t('shortForms.purchaseView.accepted')
+        : t('homeBoard.columns.qty'),
+      'quantity',
+      'var(--col-qty,84px)',
+    ),
+    ...(kind === 'receipt' && has('rejectedQty')
+      ? [
+          figure(
+            'rejected',
+            t('shortForms.purchaseView.rejected'),
+            'quantity',
+            'var(--col-qty,84px)',
+          ),
+        ]
+      : []),
+    figure('uom', t('homeBoard.columns.uom'), 'text', 'var(--col-uom,60px)'),
+    ...(kind === 'order' && running
+      ? [
+          figure('received', t('shortForms.purchaseView.received'), 'text', done),
+          figure('invoiced', t('shortForms.purchaseView.invoiced'), 'text', done),
+        ]
+      : []),
+    ...(kind === 'receipt' && running
+      ? [figure('invoiced', t('shortForms.purchaseView.invoiced'), 'text', done)]
+      : []),
+    ...(prices
+      ? [
+          figure('rate', t('shortForms.purchaseView.rate'), 'amount', 'var(--col-rate,108px)'),
+          ...(lines.some((line) => numberOf(line.discountPercentage) > 0)
+            ? [figure('discount', t('shortForms.view.discount'), 'percent', 'var(--col-discount,52px)')]
+            : []),
+          figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,58px)'),
+          figure('amount', t('shortForms.purchaseView.amount'), 'amount', 'var(--col-amount,112px)'),
+        ]
+      : []),
+  ];
+
+  const doneCell = (line: Line, value: unknown): ReactElement => {
+    const qty = numberOf(line.qty);
+    const taken = numberOf(value);
+    return (
+      <ViewDone
+        done={number(taken)}
+        left={
+          taken >= qty
+            ? t('shortForms.view.full')
+            : t('shortForms.view.rest', { amount: number(qty - taken) })
+        }
+        percent={share(taken, qty)}
+      />
+    );
+  };
+  const cell = (line: Line, column: DocLineColumn): ReactElement | string => {
+    switch (column.key) {
+      case 'item': {
+        const code = textOf(line.itemCode);
+        const label = refName(page, 'item', code) || textOf(line.itemName);
+        const reason = textOf(line.rejectedReason);
+        const description = textOf(line.description);
+        return (
+          <ShortItem
+            itemCode={code}
+            title={label}
+            sub={reason || (description === label ? '' : description)}
+          >
+            <span data-short-item-name>{label}</span>
+          </ShortItem>
+        );
+      }
+      case 'lot':
+        return textOf(line.batchNo);
+      case 'qty':
+        return number(line.qty);
+      case 'rejected':
+        return numberOf(line.rejectedQty) > 0 ? number(line.rejectedQty) : '';
+      case 'uom':
+        return uoms.name(line.uom);
+      case 'received':
+        return doneCell(line, line.receivedQty);
+      case 'invoiced':
+        return doneCell(line, line.invoicedQty);
+      case 'rate':
+        return number(numberOf(line.priceListRate) || numberOf(line.rate));
+      case 'discount':
+        return numberOf(line.discountPercentage) > 0
+          ? number(line.discountPercentage)
+          : '';
+      case 'tax':
+        return shortTaxName(
+          refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+        );
+      case 'amount':
+        return number(line.amount);
+      default:
+        return '';
+    }
+  };
+
+  return (
+    <div data-slot='view-main'>
+      <ViewProgress
+        steps={steps}
+        label={t('sales.screens.groups.progress')}
+      />
+      <ShortTable>
+        <DocLines<Line>
+          mode='view'
+          short
+          tableId={`purchase.${kind}.view`}
+          rows={lines}
+          columns={columns}
+          renderCell={(row, column) => cell(row, column)}
+          rowLabel={(_row, index) => String(index + 1)}
+          rowTitle={(row) =>
+            refName(page, 'item', row.itemCode) || textOf(row.itemName)
+          }
+        />
+      </ShortTable>
+      {prices ? (
+        <ShortTotals
+          cells={[
+            { key: 'net', label: t('shortForms.view.net'), value: number(net) },
+            {
+              key: 'tax',
+              label: t('doc.vat'),
+              value: number(numberOf(record.grandTotal) - net),
+            },
+            kind === 'order' &&
+              advance > 0 && {
+                key: 'advance',
+                label: t('shortForms.order.advance'),
+                value: number(advance),
+              },
+            kind === 'invoice' && {
+              key: 'grand',
+              label: t('shortForms.view.total'),
+              value: number(grand),
+            },
+            kind === 'invoice' && {
+              key: 'paid',
+              label: t('homeBoard.columns.paid'),
+              value: number(paid),
+            },
+          ]}
+          total={
+            kind === 'invoice'
+              ? {
+                  key: 'due',
+                  label: t('homeBoard.columns.outstanding'),
+                  value: money(due),
+                }
+              : {
+                  key: 'grand',
+                  label: t('shortForms.view.total'),
+                  value: money(grand),
+                }
+          }
+        />
+      ) : null}
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
-// Wave 6a: what decides the tabs and the columns of a catalog's record screen. The order Tệp, Bình luận, Nhật ký after the
-// type's own tabs is `RecordPage`'s (tests/client/record-page.test.tsx "orders the tabs main, files, comments, log"); the
-// catalogs' share is that every one of them lists `attachments` and has no side column unless it has numbers of its own.
+// Wave 6a: what decides the tabs and the columns of a catalog's record screen. The order Bình luận, Nhật ký after the
+// type's own tabs is `RecordPage`'s (tests/client/record-page.test.tsx "orders the tabs main, comments, log"); the
+// catalogs' share is that none of them has a side column unless it has numbers of its own.
 import { describe, expect, it } from 'vitest';
 
 import { sideHasContent } from '../../client/components/record-page/side-content.js';
@@ -23,7 +23,7 @@ const lookup = (tree: unknown, key: string): unknown =>
 
 describe("a catalog's tabs and columns", () => {
   it('has a side column only when it holds more than "Người"', () => {
-    const catalogBlocks = ['assignments', 'owner', 'attachments'] as const;
+    const catalogBlocks = ['assignments', 'owner'] as const;
     expect(sideHasContent([], catalogBlocks)).toBe(false);
     expect(sideHasContent([{ label: 'Bảng giá' }], catalogBlocks)).toBe(true);
     expect(sideHasContent([], undefined)).toBe(true);

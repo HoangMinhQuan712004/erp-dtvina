@@ -10,6 +10,9 @@ export function keepList(h: H, ctx: CheckContext): Finding[] {
   ].filter((t) => h.inPage(t) && !h.inNestedDialog(t));
   for (const table of tables) {
     const isDoc = table.getAttribute('data-slot') === 'doc-lines';
+    // A line table's head (the settings button, the edges that drag a column) is a box beside its body, both in one shell.
+    const whole =
+      table.closest<HTMLElement>('[data-slot=doc-lines-shell]') ?? table;
     // A table that is only its empty state ("Chưa có bộ lọc chiều") has no head row, no columns to set and none to drag: nothing to keep.
     const headRow = table.querySelector(
       'thead th, [role=columnheader], [data-doc-col]',
@@ -19,8 +22,8 @@ export function keepList(h: H, ctx: CheckContext): Finding[] {
     );
     if (!headRow || (!isDoc && dataRows.length === 0)) continue;
     // A table drawn as cards (a narrow pane) has its settings elsewhere; the rule is for the table layout.
-    const settings = table.querySelector(
-      '[data-slot=data-table-settings], svg.lucide-settings-2, svg.lucide-settings2, svg[class*="settings-2"]',
+    const settings = whole.querySelector(
+      '[data-slot=data-table-settings], [data-slot=doc-lines-settings], svg.lucide-settings-2, svg.lucide-settings2, svg[class*="settings-2"]',
     );
     if (!settings) {
       out.push(
@@ -32,7 +35,7 @@ export function keepList(h: H, ctx: CheckContext): Finding[] {
         ),
       );
     }
-    const handles = table.querySelectorAll(
+    const handles = whole.querySelectorAll(
       '[data-slot=data-table-resize], [data-slot=column-resizer], [data-doc-resizer], [role=separator]',
     );
     if (handles.length === 0) {

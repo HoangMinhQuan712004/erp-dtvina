@@ -304,12 +304,11 @@ export const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
   'country',
 ]);
 
-const ITEM_PRICE_GROUP = {
-  key: 'price',
-  title: 'manufacturing.groups.price',
-  highRisk: true,
-  fields: ['standardPrice', 'valuationRate'],
-} as const;
+/** An item's selling price and its cost are two groups: a seller sees the first only. */
+const ITEM_PRICE_GROUPS = [
+  { key: 'price', title: 'docs.groups.price', highRisk: true, fields: ['standardPrice'] },
+  { key: 'cost', title: 'docs.groups.cost', highRisk: true, fields: ['valuationRate'] },
+] as const;
 
 export const catalog = (
   key: string,
@@ -501,10 +500,6 @@ const MASTER_TYPES: readonly DocumentTypeDefinition[] = [
       type: 'boolean',
       default: true,
       filterable: true,
-    }),
-    copyAttachmentsToTransaction: field('copyAttachmentsToTransaction', {
-      type: 'boolean',
-      default: false,
     }),
   }),
 ];
@@ -880,7 +875,8 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
           }),
         },
       },
-      // Đặt lại (dot-3 2.1): at or below `reorderLevel` of the warehouse (or of the group's total), ask for `reorderQty`.
+      // Đặt lại (dot-3 2.1): at or below `reorderLevel` of the warehouse (or of the group's total), top up to `maxLevel`,
+      // or ask for `reorderQty` on a row without one.
       {
         key: 'itemReorders',
         collection: 'itemReorders',
@@ -902,6 +898,12 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
             digits: [21, 9],
           }),
           reorderQty: field('reorderQty', {
+            type: 'decimal',
+            min: 0,
+            digits: [21, 9],
+          }),
+          // Tối đa: set, the run tops up to it and `reorderQty` is not read (server/purchasing/reorder-need.ts).
+          maxLevel: field('maxLevel', {
             type: 'decimal',
             min: 0,
             digits: [21, 9],
@@ -1091,7 +1093,7 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
   // them. Never given to a role by a seed. The tax rows' `maximumNetRate`/`minimumNetRate` are tax limits, not an item's price.
   .map((type) =>
     type.key === 'item'
-      ? { ...type, fieldGroups: [...(type.fieldGroups ?? []), ITEM_PRICE_GROUP] }
+      ? { ...type, fieldGroups: [...(type.fieldGroups ?? []), ...ITEM_PRICE_GROUPS] }
       : type,
   )
   .map(defineDocumentType);

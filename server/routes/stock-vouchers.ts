@@ -25,6 +25,7 @@ import { DocumentError } from '../documents/values.js';
 import { STOCK_ENTRY, STOCK_RECONCILIATION } from '../stock/documents.js';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
 import {
+  withoutCost,
   countSummary,
   entryContext,
   entryListFigures,
@@ -128,6 +129,21 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
     });
   };
 
+  /** An answer as it is, or without its money for a person whose roles hide "Giá mua, giá vốn" on the type. */
+  const costed = async <T>(
+    context: Context,
+    type: string,
+    answer: T,
+    keys: readonly string[] = [],
+  ): Promise<T> => {
+    const registered = app.container.resolve(documentRegistryToken).get(type);
+    if (!registered) return answer;
+    const levels = await app.container
+      .resolve(documentServiceToken)
+      .groupLevels(callerOf(context), registered);
+    return levels.get('cost') === 'hidden' ? withoutCost(answer, keys) : answer;
+  };
+
   router.use('/stock/entries/*', auth.required(), authz.middleware());
   router.use('/stock/reconciliations/*', auth.required(), authz.middleware());
 
@@ -145,7 +161,9 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
     async (context) => {
       await may(context, STOCK_ENTRY, ['view']);
       const body = context.req.valid('json');
-      return context.json({ data: await translate(() => entryContext(database(), body)) });
+      return context.json({
+        data: await costed(context, STOCK_ENTRY, await translate(() => entryContext(database(), body))),
+      });
     },
   );
 
@@ -194,14 +212,14 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       const draft = await translate(() => receiveDraft(database(), id));
       const off = (await app.container.resolve(featuresServiceToken).closed());
       return context.json({
-        data: {
+        data: await costed(context, STOCK_ENTRY, {
           ...draft,
           header: withoutHidden(off.hiddenFields[STOCK_ENTRY], draft.header),
           // The lines go back as written, so a column a switch hides (the serial numbers, K57b) must not come with them.
           items: withoutHidden(off.hiddenFields[STOCK_ENTRY], {
             lines: { items: draft.items },
           }).lines.items,
-        },
+        }),
       });
     },
   );
@@ -222,7 +240,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       const actorId = authzOf(context).identity.principal.id;
       const stock = app.container.resolve(stockLedgerServiceToken);
       return context.json({
-        data: await translate(async () => {
+        data: await costed(context, STOCK_ENTRY, await translate(async () => {
           try {
             const view = await previewWithNames(
               database(),
@@ -247,7 +265,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
               };
             throw caught;
           }
-        }),
+        })),
       });
     },
   );
@@ -266,7 +284,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
     async (context) => {
       await may(context, STOCK_RECONCILIATION, ['create', 'update']);
       const body = context.req.valid('json');
-      return context.json({ data: await translate(() => fetchForCount(database(), body)) });
+      return context.json({ data: await costed(context, STOCK_RECONCILIATION, await translate(() => fetchForCount(database(), body))) });
     },
   );
 
@@ -300,7 +318,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
     async (context) => {
       await may(context, STOCK_RECONCILIATION, ['view']);
       const { id } = context.req.valid('param');
-      return context.json({ data: await translate(() => countSummary(database(), id)) });
+      return context.json({ data: await costed(context, STOCK_RECONCILIATION, await translate(() => countSummary(database(), id)), ['value', 'net']) });
     },
   );
 
@@ -320,7 +338,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       const actorId = authzOf(context).identity.principal.id;
       const stock = app.container.resolve(stockLedgerServiceToken);
       return context.json({
-        data: await translate(async () => {
+        data: await costed(context, STOCK_RECONCILIATION, await translate(async () => {
           try {
             const view = await previewWithNames(
               database(),
@@ -344,7 +362,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
               };
             throw caught;
           }
-        }),
+        })),
       });
     },
   );
@@ -363,7 +381,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       await may(context, STOCK_ENTRY, ['view']);
       const { id } = context.req.valid('param');
       return context.json({
-        data: await translate(() => voucherLedger(database(), { type: STOCK_ENTRY, id })),
+        data: await costed(context, STOCK_ENTRY, await translate(() => voucherLedger(database(), { type: STOCK_ENTRY, id }))),
       });
     },
   );
@@ -382,7 +400,7 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       await may(context, STOCK_RECONCILIATION, ['view']);
       const { id } = context.req.valid('param');
       return context.json({
-        data: await translate(() => voucherLedger(database(), { type: STOCK_RECONCILIATION, id })),
+        data: await costed(context, STOCK_RECONCILIATION, await translate(() => voucherLedger(database(), { type: STOCK_RECONCILIATION, id }))),
       });
     },
   );

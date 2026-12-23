@@ -3,13 +3,20 @@
 The design is [docs/design/record-page.md](../../docs/design/record-page.md); what was built and why it differs is in
 [build-decisions.md](../../docs/design/build-decisions.md), phase 11.
 
+## Scope
+
+- [Comments](#comments), [their files](#files-of-comments), [Nhật ký](#nhật-ký), the absence of "Tệp đính kèm", the data
+  rules and everything under Server hold for **every record** of every module, documents and catalogs, in both editions.
+- **In a project of short forms** (`useFeatureOff('fullEntry')`), a record of Bán hàng, Mua hàng, Kho, Tài sản or Sản xuất
+  is laid out by [short-form.md](short-form.md#the-view-frame), which wins over the layout parts of this file. Those parts,
+  marked _(full edition)_, hold for the full edition and every accounting screen.
+
 ## Client
 
-- The side column was rebuilt on 2026-11-25 to [docs/design/record-side.md](../../docs/design/record-side.md); its
+- _(Full edition)_ The side column was rebuilt on 2026-11-25 to [docs/design/record-side.md](../../docs/design/record-side.md); its
   rules are in [components.md](components.md#owners-review-of-2026-11-25-the-record-side-column). Every block is a
   `SideSection` (`record-page/side-section.tsx`: one heading style, `placement='side' | 'main'`, `SideSectionAction`,
-  `PropertyList`/`PropertyRow`, `hoverReveal`); never draw a block's own heading under it. `RecordAttachments` and
-  `RecordComments` take `placement` and own their whole block. The first block, "Thuộc tính", is the type's `summary`
+  `PropertyList`/`PropertyRow`, `hoverReveal`); never draw a block's own heading under it. The first block, "Thuộc tính", is the type's `summary`
   rows plus the owner row (`OwnerRow`, the whole value is the "Đổi" button); it shows no name, type or status, and the
   owner is shown for every type that declares `owner` in `blocks`, a simple catalog included.
 - A record opened from its list is a drawer over the list, not a page of its own (docs/design/drawer.md, "Chứng từ và
@@ -17,8 +24,8 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
   address, a drawer route (`presentation: { kind: 'drawer' }`) whose component renders `DocumentRecordDrawer` from
   `client/components/record-page/record-drawer.tsx` with the same props as `RecordPage`. A click on a row opens it,
   keeping the list's query; Ctrl or Cmd + click and a middle click open it in a new tab. `RecordPage` lays itself out by
-  its own width (`@container/record`), so the narrow drawer shows the phone header and the summary fold, and dragging it
-  wide brings the side column back (`sideFromPx`, default 768, lets a page ask for more: the invoice drawer passes 1100 so its table keeps the width). See [components.md](components.md#route-drawer-resizing-full-size-record-drawers-2026-11-22).
+  its own width (`@container/record`), so the narrow drawer shows the phone header and the summary block, and dragging it
+  wide brings the side column back _(full edition)_ (`sideFromPx`, default 768, lets a page ask for more: the invoice drawer passes 1100 so its table keeps the width). See [components.md](components.md#route-drawer-resizing-full-size-record-drawers-2026-11-22).
 - A type may shape the page without replacing it (2026-11-25, for catalogs): `icon`, `badges` (beside the title and in
   the summary), `blocks` (which side blocks show; all by default), `comments={false}` (no feed, no request),
   `stateActions` (header buttons for the record's state), `onDelete` (replaces the page's delete confirmation), `watch`
@@ -27,7 +34,8 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
   button with words must drop to its icon below `@xl/record`, or a long code breaks mid-word on a phone.
 - Every page that opens one document or catalog record renders `RecordPage` from
   `#components/record-page/record-page`. It is a component, not a route: the type's record route renders it with its
-  own tabs. Never build a second record layout.
+  own tabs. Never build a second record layout; the one other is the view frame of short forms, shared by all its
+  screens ([short-form.md](short-form.md#the-view-frame)).
 - The type passes only what is its own: `tabs` (each with the `fields` it holds, so a failed save marks the tab of each
   field; a line key covers `<line>.<field>`), `summary` (the few numbers of "Tóm tắt"), `quickActions`, `menuItems`
   (before Xoá), `secondaryActions`, `createItems` (default: the process's execution parts whose type has a create
@@ -40,37 +48,24 @@ The design is [docs/design/record-page.md](../../docs/design/record-page.md); wh
   read-only when `editable` is false; the server refuses anyway (`NOT_EDITABLE`).
 - The open tab is `detailTab` in the URL, written with `replace`; the first tab has no parameter. Hidden tabs
   (`hidden: true`) are left out.
-- Hoạt động is not drawn under the tabs. `RecordPage` adds a last tab "Nhật ký" (`detailTab=log`) holding the activity
-  feed, after the type's own tabs, so no type declares it. This is the application rule for every audited record
-  (owner, 2026-11-24): see [components.md](components.md#a-records-change-log-is-its-own-nhật-ký-tab-owner-rule-2026-11-24).
-  Comments stay where they are. Built as `RecordLogTab` (`record-activity.tsx`): filters Khoảng thời gian, Loại
-  (`record`, `approval`, `work`: the first part of the audit action) and Người làm, in the address as `logFrom`,
-  `logTo` (days), `logKind`, `logActor`, sent to `GET …/activity` as `from`/`to` (ISO), `kind`, `actorId`; a cursor is
-  valid only with the filters it was read under (`usePagedFeed`'s `query`). Người làm lists
-  `GET …/activity/actors` (the record's own rows only, so a linked document the viewer cannot open never names its
-  actor), read only once the tab is open. Lines fold with `foldActivity`: three automatic steps in a row, and one
-  person repeating one action within 60 s (`ACTIVITY_RUN_GAP_MS`). Reading the activity needs only the right to view
-  the record, so the tab shows for everyone who sees the page; the unfiltered first page is still read beside the
-  bundle.
-- Data: one `GET /api/documents/:type/records/:id/page` for the record and the side column's light blocks; comments
-  and activity read on their own, twenty at a time (`usePagedFeed`). Do not add per-block requests for what the bundle
-  can carry; extend the bundle on the server instead.
-- Layout follows the page's own width, not the viewport: from 768px of page width the side column stands beside
-  the content, 288px wide up to 60rem of page and 320px from there (sticky under the header block); below that it
-  folds into "Tóm tắt" under the header, and Tệp đính kèm and Bình luận become blocks of the main column
-  (`placement='main'`), files first, neither under Nhật ký. With comments the column is exactly the height of the
-  screen below the header: the top part (`record-side-top`, at most 55%) stays put and only `record-comments-list`
-  scrolls; without comments, or on a screen under 35rem high, the column scrolls as one. The comment box is one line
-  until focused or holding text; the mention list is a portal (`MentionPopup`) anchored to the box. `usePageFrame` measures the sticky block and the shell's scroller into `--record-sticky-height` and
-  `--record-viewport-height`.
+- Every record has the tabs "Bình luận" and "Nhật ký", added after the type's own by the page; no type declares them
+  ([Comments](#comments), [Nhật ký](#nhật-ký)). There is no "Tệp đính kèm" tab, count, side block, button or request.
+- Data: one `GET /api/documents/:type/records/:id/page` for the record, the side column's light blocks and the tabs'
+  counts. The lists of comments and of the log are read when their tab is opened, a page at a time (`usePagedFeed`). Do
+  not add per-block requests for what the bundle can carry; extend the bundle on the server instead.
+- _(Full edition)_ Layout follows the page's own width, not the viewport: from 768px of page width the side column stands
+  beside the content, 288px wide up to 60rem of page and 320px from there (sticky under the header block); below that its
+  content is an open block under the header. `usePageFrame` measures the sticky block and the shell's scroller into
+  `--record-sticky-height` and `--record-viewport-height`.
 - An approver's pending task (`approval.taskId` in the bundle) replaces the main button with the approval session's
   `ApprovalDecisionBar` (`variant='compact'` in the header; the `sticky` block at the bottom on a phone). Otherwise a
-  document with a process shows `ApprovalSubmitActions` (Gửi duyệt / Xác nhận / Rút lại) while nothing is unsaved.
+  document with a process shows `ApprovalSubmitActions` (Gửi duyệt / Xác nhận / Rút lại) while nothing is unsaved. In a short
+  frame the same bar stands right under the tabs ([short-form.md](short-form.md#the-view-frame)).
 - ‹ › walk the ids `DocumentListPage` remembered for the type (`rememberSequence`, session storage, the page of the list
   the person saw). Opened from elsewhere, they are hidden.
 - Copying a link uses `copyText()` from `@nocobase/app-client`, never `navigator.clipboard`.
-- `?comment=<id>` (a mention notice through `/records/:type/:id`) scrolls to, focuses and marks that comment when it
-  is on the loaded page of comments.
+- `?comment=<id>` (a notice through `/records/:type/:id`) opens the tab "Bình luận", scrolls to that comment, focuses and
+  marks it. An older one is read with `through=<id>`, which answers from the newest down to it.
 - "Chứng từ liên quan" draws each pending part's open work from the bundle (`related.pending[].work`, sentence by
   `pendingWorkSentence`); never fetch `GET /api/work/documents/…` from the page for it.
 
@@ -112,39 +107,98 @@ mechanism is `client/lib/return-origin.ts`:
   the record comes back to it. The drawer is modal, so its shell breadcrumb sits under the overlay and only ×, Esc and
   the backdrop are reachable there; the breadcrumb and its phone arrow matter for a record shown as a page.
 
-## Attachments
+## Comments
 
-- A record's files are `recordAttachments` (migration `202611221100`), one File Repository collection for every
-  document type and catalog, keyed by (`type`, `recordId`); `uploadedById` and the record are stamped by the upload's
-  Policy `create.defaults`, never sent by the browser. Domain logic is `RecordAttachmentService`
-  (`server/documents/attachments.ts`); routes are `server/routes/record-attachments.ts`.
-- `GET|POST /api/documents/:type/records/:id/attachments`, `DELETE …/:fileId`, `GET …/:fileId/content`. Listing and
-  downloading need view on the record (`DocumentService.get`, 404 outside the scope); adding and removing need
-  `canAct(…, 'update')` (403) and the same editable state as an edit (document draft or returned, catalog record on;
-  otherwise `400 FAILED_PRECONDITION` `NOT_EDITABLE`), checked before the body is read. Audit rows `record.attach` /
-  `record.detach` (category `data`, file name in `changes.details`).
+Owner 2026-12-22. One tab, the same on every record, also on a cancelled, closed or turned-off one. Mocks: `xem-binh-luan*`
+in `storage/ui-workflow/qt-bo-o/`.
+
+- **Order: oldest at the top, newest at the bottom, and the tab opens at the bottom.** Scrolling up reads the page before,
+  and what is being read does not move. A comment another person sends appears at once over the realtime topic
+  `record-comments:<type>:<id>` (it only says "read again"); never poll.
+- **A comment** shows the person, the time, "đã sửa" once edited, the words, its pictures and files. Your own has a light
+  blue ground. "Trả lời" is on every comment; ⋯ with "Sửa" and "Xoá" only on your own.
+- **The box stands at the bottom of the tab**, always in view, and grows to six lines. Ctrl Enter sends, Enter is a new
+  line. @ offers only people who may view the record. What is typed and not sent stays on the device when the tab or the
+  drawer closes, and is there again.
+- **Pictures, videos and files** are added by Ctrl V, by dropping anywhere on the tab, or by the box's buttons; on a phone
+  by a plus with "Chụp ảnh", "Quay video", "Chọn từ thư viện", "Chọn tệp". At most 10 in one comment; a comment may hold
+  only files.
+- **Each item uploads on its own**, with its percent; a failed one has "Gửi lại" for itself. The comment is saved only when
+  all are up, and pressing "Gửi" twice never makes two comments.
+- **In the list** a picture is its small copy, loaded when scrolled to, in a box of fixed size. A press opens it large:
+  previous, next, download, Esc, two fingers to enlarge. A video plays in the page; a device that cannot play it says so
+  and offers the download. A PDF opens in the page, other files download.
+- **Reply:** the answer shows one line quoted from the comment answered; a press on it goes to that comment. When it was
+  deleted the line says "Câu này đã xoá".
+- **Edit:** the author only; the words and the people named change, pictures and files can be taken off, not added.
+  **Delete:** the author only, after a question, with the comment's pictures and files.
+- **Filter:** "Tất cả", "Ảnh, video", "Tệp", with counts from the server. The last two are a grid of pictures and a list
+  of files with who sent each and when; a press goes back to its comment.
+- Touch targets are at least 44px. 500 comments open in under a second, with no request per row.
+
+### Files of comments
+
+- They are the rows of `recordAttachments` with a `commentId`, one File Repository collection for every document type and
+  catalog, keyed by (`type`, `recordId`). There is no second store. A row without a `commentId` waits to be sent and only
+  its uploader sees it; the background job removes it after 24 hours. An item's picture is a row of its own kind
+  (`itemImage`): it belongs to the item's form, never to a comment, and these rules leave it alone.
+- `server/routes/comment-files.ts` over `CommentFileService` (`server/record-page/comment-files.ts`):
+  `GET|POST /api/documents/:type/records/:id/commentFiles`, `DELETE …/:fileId` (a waiting file), `POST …/:fileId/thumbnail`,
+  `GET …/:fileId/content` and `…/thumbnail`. Whoever views the record uploads and reads; anyone else gets 404, checked
+  before the body is read. An upload needs `Idempotency-Key`: the same one retried stores one file.
 - The File plugin's own routes are **not** mounted for these files: its content route under `accessPath` is public to
-  anyone holding the UUID. `contentUrl` is the authorized `…/:fileId/content` with the base path; it sends
-  `attachment`, `nosniff` and a sandbox CSP, and same-origin previews carry the session cookie.
+  anyone holding the UUID. The authorized `content` route sends `attachment`, `nosniff` and a sandbox CSP, and same-origin
+  previews carry the session cookie.
 - Upload and download go through `server/shared/file-transfer.ts` ([files.md](files.md)): the body is streamed to a
   temporary file, the download has `ETag` (the file id), `Last-Modified`, `Cache-Control: private, no-cache`, 304 and
-  Range/206, all after the record check.
+  Range/206 (a video seeks with it), all after the record check.
 - Only `ALLOWED_ATTACHMENT_TYPES` (`server/documents/attachments.ts`) is accepted: PDF, Office and OpenDocument without
-  macros, RTF, TXT, CSV, common images, ZIP/7z/RAR, EML/MSG. Anything else is 400 `FILE_TYPE_NOT_ALLOWED`, and so is a
-  declared type that is active content (HTML, SVG, any XML, scripts, executables, `macroEnabled` Office), bytes that are
-  an executable or start with markup, bytes that do not match the extension's signature, and an Office file holding a
-  VBA project (`vbaProject.bin`, `_VBA_PROJECT`, OpenDocument Basic), even renamed. XML e-invoices go zipped or as PDF.
-  The download's `Content-Type` comes from the allowlist (`servedContentType`), never from the upload; the file
-  picker's `accept` lists the same extensions (keep both in step). Size is the `local` disk's `maxFileSizeMb` (413
-  `FILE_TOO_LARGE`, domain `file`); a record holds at most 100 files (`ATTACHMENTS_FULL`). Removing a file deletes its
-  row, then the stored object (a failure only warns).
+  macros, RTF, TXT, CSV, common images, ZIP/7z/RAR, EML/MSG; and, for comments alone, the videos of `VIDEO_TYPES` (mp4,
+  mov, webm), checked by their first bytes. Anything else is 400 `FILE_TYPE_NOT_ALLOWED`, and so is a declared type that is
+  active content (HTML, SVG, any XML, scripts, executables, `macroEnabled` Office), bytes that are an executable or start
+  with markup, bytes that do not match the extension's signature, and an Office file holding a VBA project
+  (`vbaProject.bin`, `_VBA_PROJECT`, OpenDocument Basic), even renamed. XML e-invoices go zipped or as PDF. The download's
+  `Content-Type` comes from the allowlist (`servedContentType`), never from the upload; the file picker's `accept` lists
+  the same extensions (keep both in step).
+- **Sizes:** a video at most 100 MB (`MAX_VIDEO_BYTES`), any other file the `local` disk's `maxFileSizeMb` (20 by default);
+  over it, 413 `FILE_TOO_LARGE`, domain `file`. No video is converted on the server.
+- **A picture is made smaller in the browser before it is sent**: its long side at most 2000px, so the words on a signed
+  paper stay readable, the right way up; HEIC becomes JPEG, or the box says why not. The browser also makes the small copy
+  (JPEG or WebP, at most 512 KB). An item's picture uses the same function with 1280px.
+- Removing a comment or taking a file off it deletes the row, then the stored object after the commit (a failure only
+  warns). An object another row still names is kept.
 - Deleting a document deletes its files: `DocumentService.onRemoved` runs `removeAllOf` inside the deleting transaction
   (rows go with the record, a rollback keeps both) and the stored objects are deleted after the commit. A catalog record
   is only turned off, so it keeps its files. Anything else that hangs off a document and must go with it uses the same
   hook.
-- The client block is `RecordAttachments({ type, recordId, canEdit, className })` from
-  `#components/record-attachments`: it loads its own list, uploads one request per file ("+" or drop), previews through
-  the UI Library's `FilePreviewDialog` and removes after a confirmation. Pass `canEdit` from `useRecordPage().editable`.
+
+## Nhật ký
+
+Owner 2026-12-22. The last tab of every record (`detailTab=log`, `RecordLogTab` in `record-activity.tsx`), the rule for
+every audited thing ([components.md](components.md#a-records-change-log-is-its-own-nhật-ký-tab-owner-rule-2026-11-24)). Mock:
+`xem-nhat-ky`. The Nhật ký page of System settings is not this tab.
+
+- **A `DataTable` of four columns: "Lúc", "Người làm", "Việc" (a coloured label by kind), "Nội dung"**, newest first, more
+  read while scrolling, with the column settings of every table. On a phone each line is a card.
+- **Filters, all on the server:** "Tất cả", "Sửa đổi", "Chứng từ", "Trạng thái" with counts; the person; a range of days.
+  They stay in the address (`logFrom`, `logTo` in days, `logKind`, `logActor`). A cursor is valid only with the filters it
+  was read under (`usePagedFeed`'s `query`). The people offered come from `GET …/activity/actors`: the record's own rows
+  only, so a linked document the viewer cannot open never names its actor.
+- **"Nội dung" tells what really happened.** A step caused by another document says what that document did
+  ("PGH-2026-00021 giao 1 Bộ Khuôn ép nắp chai 28mm, đủ"), and the person is whoever confirmed that document. Never "Hệ
+  thống đã chuyển trạng thái từ … sang …", never a stored key or id. Each document type has its own sentence for what it
+  does (delivered, received, invoiced, paid, moved stock, finished an operation, printed, changed owner, assigned); one
+  without a sentence uses the general one.
+- **An edit is one row per field**: the field's name as on the form, the old value struck through, "thành", the new value,
+  both as names a person reads. Over four fields, "Xem cả N thay đổi" opens the rest in place.
+  - Only what a person typed, and ONE row "Tổng cộng"; the figures the server works out (`baseTotal`, `netTotal`,
+    `inWords`, `roundedTotal`) stay stored and are not shown.
+  - A change of lines says which line was added, removed, or which of its fields changed from what to what
+    (`changes.rows`). An old row without that detail says "Sửa danh sách hàng".
+- **Permissions:** reading it needs only the right to view the record, so the tab shows for everyone who sees the page.
+  Money and fields of an information group the viewer lacks are masked in the new sentences too. A row about a document
+  the viewer cannot open is not listed.
+- 2,000 rows open in under a second; the number of queries does not grow with the rows.
 
 ## Server
 
@@ -172,11 +226,14 @@ name; give new migrations an unused timestamp).
 - A chain neighbour the caller may not open keeps its type only: `forbidden: true` with `id`, `number` and `status`
   null. `DocumentService.canView` and `viewable` check without the denied audit row; use them for checks made about
   someone other than the caller, `get` for the caller's own reads.
-- **Comments** (`recordComments`): whoever may view the record may read and write its comments, with no action of
-  their own on the role page. `POST` requires `Idempotency-Key` and runs through `executeIdempotentMutation` (the
-  comment, its audit row `record.comment` and the receipt in one transaction); only the author deletes, softly
-  (`deletedAt`), audited `record.commentDelete`. The audit rows carry the comment's id, never its text. `mentions` is
-  the `|id|id|` token list, so "comments that mention me" is a plain `LIKE`.
+- **Comments** (`recordComments`, `RecordCommentService`): whoever may view the record may read and write its comments,
+  with no action of their own on the role page. `GET` answers newest first by cursor (the client draws them the other way
+  up), `through` down to one comment, and `counts` (all, media, files) with the first page. `POST` takes `body`,
+  `mentions`, `fileIds` and `replyToId`, requires `Idempotency-Key` and runs through `executeIdempotentMutation`: the
+  comment, the files it takes, its audit row `record.comment` and the receipt in one transaction. Only the author edits
+  (`PATCH`, `editedAt`, audited `record.commentEdit`) and deletes, softly (`deletedAt`, audited `record.commentDelete`);
+  anyone else is refused. The audit rows carry the comment's id, never its text. `mentions` is the `|id|id|` token list, so
+  "comments that mention me" is a plain `LIKE`.
 - **Mention suggestions** (owner decision 2026-11-25): the @ box offers only people who may view that record.
   `GET …/records/:id/mentionOptions?search=` (`RecordCommentService.mentionSuggestions`) takes up to 200 people
   matching the typed name (`DocumentService.searchPeople`, accents ignored), checks them with `mayView` 20 at a time
@@ -195,39 +252,43 @@ name; give new migrations an unused timestamp).
   change writes that record's `record.changeOwner` row. The new owner is judged once at type level (`mayOwnType`: a
   role of theirs views the type), 400 `OWNER_CANNOT_VIEW` for the whole call otherwise. `GET /api/documents/:type/ownerOptions`
   offers those people. The Nhật ký names both people of a change of owner through the row's `people`.
-- **Mentions** are told once (not on a replay), to each person named but the author who may view the record, judged
+- **Mentions and replies** are told once (not on a replay), to each person named and to the author of the comment answered,
+  but never to the writer, and only when they may view the record. Someone both answered and named gets one notice, the
+  mention; an edit tells only the people newly named. Who may view is judged
   (by `mayView`) before the comment's transaction with that person's own roles (`authz.for` with `subjects.resolveFor`) and
   automatic sources; a retry under the same key finds its receipt first and judges nobody. The notices are written to
   the notice outbox with the comment (source `comment`, scope
   `comment:<id>`) and sent by a job after the commit ([notifications.md](notifications.md), "The outbox"). Key
-  `comment:<commentId>:mention:<userId>`; channels are the in-app and web push ones of `channelsOf` (no email); the
+  `comment:<commentId>:mention:<userId>` for both kinds; channels are the in-app and web push ones of `channelsOf` (no email); the
   text is the author, the type title and the number, never the comment. The target is
   `/records/<type>/<id>?comment=<commentId>`, which the client resolves to the type's record page. A failed send stays
   in its outbox row and is tried again; a person with every channel off counts as told.
   The scenario `erp2.recordComment.mention` is in the template directory with synthetic preview; its metadata keys are
-  `recordComments.templates.*` in the client locales, its text `recordComments.notices.mention` in `server/locales`.
+  `recordComments.templates.*` in the client locales, its texts `recordComments.notices.mention` and `.reply` in `server/locales`.
 - **Activity** reads `AuditService.list` on the record with `includeLinked` (rows of other documents its steps caused),
   successful rows only, masked with the audit routes' own `groupVisibility` (role groups; an approver's extra groups
   on the document are not applied here). A row about another document the caller may not open is dropped; a `cause`,
   `details.sources` or `details.duplicateOf` naming one keeps only its type (`forbidden`). One visibility read per type
   met on the page. A masked field reads `'hidden'`.
 
-## The shared frame of wave 2 (2026-12-06; rules 1-36 of [record-layout.md](record-layout.md))
+## The shared frame of wave 2 (2026-12-06; rules 1-36 of [record-layout.md](record-layout.md)), full edition
+
+This section and "Property column" below hold for the full edition and the accounting screens.
 
 Built in `client/components/record-frame/` and `record-page/`. A screen that moves to the frame declares:
 
 - **Tabs.** `RecordTab.count` (the number; 0 mutes the tab). `RecordPage` itself adds, after the type's tabs and in this
-  order, `Tệp đính kèm N` (`FILES_TAB`, `detailTab=files`; left out when `blocks` omits `attachments`), `Bình luận N`
-  (`COMMENTS_TAB`; left out with `comments={false}`) and `Nhật ký N`. A type never declares them. The strip is
+  order, `Bình luận N` (`COMMENTS_TAB`; left out with `comments={false}`) and `Nhật ký N`. A type never declares them. The strip is
   `RecordTabStrip` (`record-frame/tab-strip.tsx`): scrolls sideways, fades the edge that hides tabs (48px mask), scrolls the
   selected tab into view. `SideSection placement='tab'` draws a block as a whole tab with no heading of its own.
 - **People.** `RecordPeopleGroup` ends the property column on every page: created by, last edited by, owner, and
-  "Được giao" as a row (`AssignmentsBlock placement='row'`). The side column of an ordinary record page and the summary fold
+  "Được giao" as a row; in a short frame it ends the left column without "last edited by"
+  ([short-form.md](short-form.md#people)). It is drawn with `AssignmentsBlock placement='row'`. The side column of an ordinary record page and the summary fold
   take it as `footer`; a document frame that has not moved to `propertyColumn` yet shows it under its first tab.
 - **Head.** `purpose={(bundle) => …}` is the muted line under the code. `saveInHeader={false}` removes "Lưu" and "Chưa lưu"
   from the head (a frame saves in its bar). Under 36rem of page the ‹ › buttons move into "…" as "Bản trước", "Bản sau".
 - **Property column.** `frame='document'` plus `propertyColumn`. The page then offers the slots of
-  `record-frame/slots.tsx` (`above`, `summary`, `detail`, `properties`, `bar`), and the tab's one component draws each part
+  `record-frame/slots.tsx` (`above`, `summary`, `properties`, `bar`), and the tab's one component draws each part
   with `<DocumentFrame placement='page' top=… totals=… after=… lines=… bar=…>` (or `RecordSlot` directly): `top` above the
   tabs, `totals` the summary groups, `after` the rest of the column, `bar` under both columns. From 64rem the column stands
   beside the body and scrolls on its own; narrower, `summary` stands above the tabs and `properties` under the body.
@@ -251,19 +312,16 @@ Slot boxes are `@container/doc`, so the document components keep their width rul
   (`tests/client/invoice-places-shown.test.tsx`) fails when a typed head field of `places.ts` is not a `data-doc-field` of the
   form; a field that shows only under a condition goes in its `CONDITIONAL` set with the reason.
 - **Tab strip** scrolls explicitly so the selected tab sits clear of the 48px fade (no `scrollIntoView`).
-- **Tab counts follow the blocks.** `useAttachmentCount` listens to `attachmentsScope(type, id)` (upload and removal announce
-  it); `RecordComments` reports its total through `onTotal`, which `RecordPage` uses for the tab. Both were stale (0) before.
+- **The comments tab's count follows the block.** `RecordComments` reports its total through `onTotal`, which `RecordPage`
+  uses for the tab; it was stale (0) before.
 - **Type scale** in the frame: record code 20 bold, bar total 16 bold, facts term 14 / value 15 / sub 12 (own line boxes, so
-  a pair never wraps mid-pair). Attachment rows are 44px by touch.
-- **Comments have no reply.** The block lists, sends (Ctrl+Enter), mentions (`@`) and deletes; a "trả lời" control never
-  existed in this code (no history of it).
+  a pair never wraps mid-pair).
 - Manual flows are kept as `tests/playwright/invoice-frame-flows.test.ts` (self-made `[e2e]` records; `APP_URL` is staging).
 
 ### Wave 2c, second pass (2026-12-06)
 
-- **The line-detail panel stands in the property column** whenever its slot is inside `[data-slot=record-property-column]`
-  (`doc-line-details.tsx`: `side = slot !== null && (wide || slot is in the column)`), at any frame width. There is no "Xong"
-  bar on desktop; the phone's side sheet keeps "Xong" and is full height. The panel title is one line (`CutText`, tooltip).
+- **A line's details** open in the popup or the bottom sheet of [line-details.md](line-details.md), never in the property
+  column.
 - **"Người" in the inline frame** (a document with `frame='document'` and no `propertyColumn`): `RecordPage` hands the people
   block through `RecordPeopleContext` / `useRecordPeople()` and `InlineDocumentFrame` draws it at the foot of the right column
   (`document-totals-slot`). It is drawn once, never also outside the frame.
@@ -272,14 +330,12 @@ Slot boxes are `@container/doc`, so the document components keep their width rul
 - **The bottom bar stands at the pane foot on every screen.** Property-column frame: the tabs are at least as tall as the
   scrolling pane (`--record-viewport-height`) and the bar is `mt-auto`. Inline frame: the frame is `min-h` that room (do not
   use `@max-[..]/doc:` on the element that is itself `@container/doc`: a container query never tests its own container).
-  A catalog drawer draws its own `DocBar`/"Sửa" bar inside the tab content and still floats under a short record (open item,
-  `pages/catalogs/record-drawer.tsx`, outside wave 2c).
 - **Property column is 20rem, 22rem from 80rem of the record**; labels are one line (`minmax(0,8rem)`, truncated with a
   title), a long read value is stacked under its label (`ReadRow`).
 - **Required row of an invoice**: customer/supplier cell keeps at least 16rem and shrinks first; the other three cells keep
   fixed widths and labels do not wrap, so at 1440 all four stand on one row.
 
-### Property column: long-value fields stack (owner review 2026-12-06)
+### Property column: long-value fields stack (owner review 2026-12-06), full edition
 
 1. A field whose control is a link picker or a select (account, tax template, terms template, currency, cost centre, project…)
    stands vertical in the column: label above, control the full column width, label never cut
@@ -292,13 +348,16 @@ Slot boxes are `@container/doc`, so the document components keep their width rul
 
 ## Wave 6a: catalogs on the shared frame (2026-12-07)
 
+In a short frame a catalog record is edited where it stands, without a "Sửa" button or a read view first
+([short-form.md](short-form.md#catalogs-and-centred-boxes)); the points marked _(full edition)_ are not for it.
+
 - **No fold anywhere in a catalog.** A titled group of fields is `<section data-slot='catalog-section'>`: a 12px muted title over the grid, always open (`fields.tsx`; a line table with `spec.fold` the same in `lines-editor.tsx`). Reading, a group with nothing to read is not drawn and the "dùng mặc định" hint stands under its title. `CatalogFold` is deleted; do not bring a `DocFold` back into `client/pages/catalogs/`.
 - **`RecordSummaryFold` is no longer a fold.** It draws the side column's content as an open block (`data-slot='record-summary-block'`) under the head of a page narrower than the side column. Its `footer` ("Người") is passed only by pages that do not say `sideColumn`.
-- **`RecordPage.sideColumn`.** By default the side column exists when the page has a number of `summary` or one of the blocks `quickActions`, `progress`, `approval`, `related` (`sideHasContent` in `side-content.ts`). With nothing but "Người" the page is one column and "Người" closes the body (rule 27). A page that says `sideColumn` itself (catalogs) draws "Người" itself, in its tab above its bar (`data-slot='catalog-people'`, hidden from 48rem when the side column holds it).
-- **Files and comments tabs are on every catalog**, simple ones included (rule 25): `blocks` always lists `attachments` and `comments` is on.
-- **The bar of a catalog tab stands at the pane foot** (`mt-auto` under a root as tall as the pane, `min-h-[calc(var(--record-viewport-height) - var(--record-sticky-height) - …)]`) for the edit bar and the narrow "Sửa" bar alike.
-- **`CatalogConfig.mainLines`** names a catalog whose main content is one line table (a price list): its first tab is named after the table with its count ("Giá 38") and the table has no heading of its own (`LinesEditor.hideHeading`).
-- **Read view is a facts line** (rules 3, 28): `FACTS_LINE` in `fields.tsx`, a wrapping row of muted label + `font-medium` value; long text takes a full row. Editing keeps the labelled grid.
-- **A button hidden by CSS still counts as an action.** `stateActions(page, { narrowHead })` gets the head's narrowness; a catalog does not draw its head "Sửa" when `narrowHead` (the bar at the pane foot edits), so "⋯" sits beside "✕" at 390 (rule 36). The audit reads editing by `doc-bar`, not by the absence of `catalog-edit`.
+- **`RecordPage.sideColumn`** _(full edition)_. By default the side column exists when the page has a number of `summary` or one of the blocks `quickActions`, `progress`, `approval`, `related` (`sideHasContent` in `side-content.ts`). With nothing but "Người" the page is one column and "Người" closes the body (rule 27). A page that says `sideColumn` itself (catalogs) draws "Người" itself, in its tab above its bar (`data-slot='catalog-people'`, hidden from 48rem when the side column holds it).
+- **The comments tab is on every catalog**, simple ones included (rule 25). The price table of a short frame is one table of every item, not a record, and has none.
+- **The bar of a catalog tab stands at the pane foot** _(full edition)_ (`mt-auto` under a root as tall as the pane, `min-h-[calc(var(--record-viewport-height) - var(--record-sticky-height) - …)]`) for the edit bar and the narrow "Sửa" bar alike.
+- **`CatalogConfig.mainLines`** _(full edition)_ names a catalog whose main content is one line table (a price list): its first tab is named after the table with its count ("Giá 38") and the table has no heading of its own (`LinesEditor.hideHeading`).
+- **Read view is a facts line** _(full edition)_ (rules 3, 28): `FACTS_LINE` in `fields.tsx`, a wrapping row of muted label + `font-medium` value; long text takes a full row. Editing keeps the labelled grid.
+- **A button hidden by CSS still counts as an action** _(full edition)_. `stateActions(page, { narrowHead })` gets the head's narrowness; a catalog does not draw its head "Sửa" when `narrowHead` (the bar at the pane foot edits), so "⋯" sits beside "✕" at 390 (rule 36). The audit reads editing by `doc-bar`, not by the absence of `catalog-edit`.
 - **`RecordPeopleGroup` draws nothing when it holds nothing** (system records with no creator, editor, owner and no assignment row), rule 18. A long single-word title (over 24 characters, e.g. a stored id) may break anywhere; a short one such as a number stays on one line.
 - **Audit coverage of widths:** the audit runs every width only for the four catalogs with the most fields (customer, item, supplier, bankAccount); the others at 1440 and 390. Account and price list are covered at those two widths and by `catalog-baseline`.

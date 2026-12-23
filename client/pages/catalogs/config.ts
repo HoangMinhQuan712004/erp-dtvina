@@ -1937,7 +1937,6 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'name',
           'selling',
           'buying',
-          'copyAttachmentsToTransaction',
           'terms',
         ],
       },

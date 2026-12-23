@@ -13,6 +13,7 @@ import {
   type PayForm,
   type PayOpen,
   type PayPreview,
+  type PaySource,
 } from './model.js';
 
 export type Choice = 'overdue' | 'week' | 'all' | '';
@@ -41,6 +42,8 @@ export interface PayData {
   readonly open: PayOpen | undefined;
   readonly preview: PayPreview | undefined;
   readonly failed: unknown;
+  /** Cash and the company's bank accounts; read before a supplier is chosen. */
+  readonly sources: readonly PaySource[];
   /** The currency of the debts being paid. */
   readonly currency: string;
   /** The currency the money leaves in. */
@@ -54,7 +57,8 @@ export interface PayData {
     id: string,
     amount: string | undefined,
   ) => void;
-  readonly typeAmount: (amount: string) => void;
+  /** `side` is the table on screen: money typed there spreads over invoices, never over orders paid ahead. */
+  readonly typeAmount: (amount: string, side?: PayForm['mode']) => void;
   readonly typeDiscount: (discount: string) => void;
 }
 
@@ -81,14 +85,29 @@ export function usePayData(
   );
   const open = form.supplier ? read.data?.data : undefined;
   const currency = form.currency || open?.currencies[0] || companyCurrency;
+  const listed = useListData<{ data: readonly PaySource[] }>(
+    'purchasing/pay/sources',
+    { active, remember: true },
+  ).data?.data;
+  const sources = open?.sources ?? listed ?? [];
   const sourceCurrency =
-    open?.sources.find((source) => source.id === form.source)?.currency ??
+    sources.find((source) => source.id === form.source)?.currency ??
     companyCurrency;
   const latest = useRef(form);
   useEffect(() => {
     latest.current = form;
   });
   const [choice, setChoice] = useState<Choice>('week');
+  // The source is chosen already when the screen opens: the company's first bank account, else cash.
+  const wanted =
+    active && !form.source && listed?.length
+      ? (listed.find((one) => one.id !== 'cash')?.id ?? 'cash')
+      : '';
+  useEffect(() => {
+    if (!wanted || latest.current.source) return;
+    (onFill ?? onChange)({ ...latest.current, source: wanted });
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- filled once; `onChange` is new on every render
+  }, [wanted]);
   // A debt in another currency than the money: the day's rate fills the box until the person types one.
   const needRate = Boolean(open) && currency !== sourceCurrency;
   const rateMissing = needRate && !form.exchangeRate;
@@ -146,7 +165,7 @@ export function usePayData(
       .request<{ data: PayPreview }>({
         path: 'purchasing/pay/preview',
         method: 'POST',
-        json: JSON.parse(body),
+        json: JSON.parse(body) as object,
         signal: request.signal,
       })
       .then((answer) => setPreview({ body, data: answer.data }))
@@ -186,6 +205,7 @@ export function usePayData(
     open,
     preview: body === 'null' ? undefined : preview.data,
     failed: read.error ?? preview.error,
+    sources,
     currency,
     sourceCurrency,
     foreign: currency !== companyCurrency,
@@ -211,7 +231,7 @@ export function usePayData(
       const next = { ...latest.current, [kind]: rows };
       onChange({ ...next, amount: amountOfRows(next) });
     },
-    typeAmount: (amount) => {
+    typeAmount: (amount, side) => {
       asked.current += 1;
       setChoice('');
       const held = latest.current;
@@ -219,12 +239,22 @@ export function usePayData(
       onChange(next);
       latest.current = next;
       // Money ahead for orders is typed per order; an amount spreads over invoices only.
-      if (held.mode === 'orders' || toNumber(amount) <= 0) return;
+      if ((side ?? held.mode) === 'orders' || toNumber(amount) <= 0) return;
       const rate = held.exchangeRate ? toNumber(held.exchangeRate) : 0;
+      const ahead = Object.values(held.orders).reduce(
+        (sum, value) => sum + toNumber(value),
+        0,
+      );
       const owed =
         (rate > 0 ? toNumber(amount) / rate : toNumber(amount)) +
         toNumber(held.discount) +
-        creditsTotal(held);
+        creditsTotal(held) -
+        ahead;
+      // All of it goes to the orders ticked on the other side.
+      if (owed <= 0) {
+        onChange({ ...next, invoices: {} });
+        return;
+      }
       spread({ amount: Math.round(owed * 100) / 100 }, (result, now) => ({
         ...now,
         invoices: invoicesOf(result),

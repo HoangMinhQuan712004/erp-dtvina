@@ -19,7 +19,7 @@ A-001 được duyệt
       trưởng Phòng 1 chia cho Tổ 1
   → việc vào hàng chờ của Tổ 1 (cách nhận: Điều phối)
       tổ trưởng chia cho Hùng
-  → Hùng lập B-12, việc tự xong
+  → Hùng lập B-12 và gửi đi, B-12 được xác nhận đủ số thì việc tự xong
 B-12 được duyệt
   → việc "Lập C từ B-12" về Phòng 2 (cách nhận: Giao thẳng cho Mai)
   → việc vào hộp thư của Mai luôn, không ai phải chia
@@ -80,7 +80,7 @@ Bước nào không bật phân việc thì như hiện nay: ai có quyền Tạ
 | -------------- | --------------------------------------------------- |
 | Trong hàng chờ | đang ở hàng chờ của một đơn vị, chưa có người       |
 | Đã giao        | đã có người được giao                               |
-| Xong           | đã lập chứng từ phía dưới cho phần việc này         |
+| Xong           | chứng từ đã xác nhận phủ hết số còn lại             |
 | Đã huỷ         | chứng từ nguồn bị huỷ hoặc đóng trước khi việc xong |
 
 Trạng thái của việc hiện bằng nhãn xám, không dùng bảng màu trạng thái chứng từ ở [table.md](table.md), vì việc là phần
@@ -90,10 +90,9 @@ Chứng từ liên quan.
 - **Sinh việc:** khi chứng từ nguồn tới bước đã khai báo, thường là Đã duyệt.
 - **Ai lập được:** chứng từ phía dưới của một việc chỉ do người được giao lập. Người điều phối của đơn vị đang giữ việc
   cũng tự lập được, không cần chia cho ai. Người khác không thấy loại đó trong nút "Tạo ▾" của chứng từ nguồn.
-- **Xong:** khi chứng từ phía dưới được lập, kể cả còn Nháp, giống luật trừ số còn lại ở
-  [process.md](process.md#chuỗi-chứng-từ). Người phụ trách của chứng từ mới là người lập, thường là người
-  được giao.
-- **Chứng từ phía dưới bị huỷ hay bị xoá:** việc quay lại Đã giao, vẫn cho người cũ.
+- **Xong** (đổi 2026-12-23): khi số lượng còn lại bằng 0 theo chứng từ ĐÃ XÁC NHẬN, hoặc nguồn bị đóng. Chứng từ
+  nháp không làm việc xong; màn cho mở tiếp nháp đó. Làm một phần thì việc vẫn mở, có số đã làm và còn lại.
+- **Huỷ phiếu, trả hàng, mở lại đơn:** còn thiếu thì việc mở lại cho người cũ. Xoá nháp không đổi ai đang giữ việc.
 - **Trả lại:** người được giao trả lại việc, bắt ghi lý do. Việc về hàng chờ của đơn vị đã giao cho họ, và người điều
   phối của đơn vị đó chia lại bằng tay, dù đơn vị chọn cách nhận nào.
 - **Chia lại:** người điều phối lấy lại việc đã giao cho người khác hay đơn vị trực thuộc, khi việc chưa xong.
@@ -194,6 +193,23 @@ ký ([audit.md](audit.md)). Mỗi dòng ghi ai làm, từ đâu, sang đâu, và
 - Trên chứng từ nguồn: danh sách người được giao và đơn vị đang giữ việc, để phạm vi lọc được.
 - Chia việc và trả lại khoá dòng việc trong giao dịch, để hai người điều phối không chia cùng một việc. "Nhận" ở Hàng
   chờ chung cũng vậy: ai bấm trước thì được, người sau thấy báo việc đã có người nhận.
+
+## Các bước nối sẵn (2026-12-23)
+
+| Nguồn                            | Việc             | Chứng từ               | Phòng gợi ý       |
+| -------------------------------- | ---------------- | ---------------------- | ----------------- |
+| Đơn bán, còn hàng phải giao      | Giao hàng        | Phiếu giao             | Kho               |
+| Đơn bán, có hàng phải làm        | Lập lệnh         | Lệnh sản xuất          | Sản xuất          |
+| Phiếu giao                       | Lập hoá đơn bán  | Hoá đơn bán            | Bán hàng          |
+| Yêu cầu vật tư mua               | Đặt mua          | Đơn mua                | Mua hàng          |
+| Yêu cầu vật tư chuyển, xuất dùng | Cấp hàng         | Phiếu kho              | Kho               |
+| Đơn mua                          | Nhận hàng        | Phiếu nhận             | Kho               |
+| Phiếu nhận                       | Lập hoá đơn mua  | Hoá đơn mua            | Mua hàng          |
+| Lệnh sản xuất                    | Xuất nguyên liệu | Phiếu xuất nguyên liệu | Kho               |
+| Lệnh sản xuất                    | Nhập thành phẩm  | Phiếu nhập thành phẩm  | Kho hoặc Sản xuất |
+
+Mục bị tắt thì việc của nó không có. Phòng chỉ là gợi ý, không tự gán theo tên. Bước chưa bật thì ai có quyền vẫn lập
+như trước.
 
 ## Đã chốt
 

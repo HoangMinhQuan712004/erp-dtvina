@@ -236,6 +236,7 @@ async function reorder(app: Application, testApp: TestApp) {
   await diedHalfWay(app, w);
   await movingStock(app, w);
   await refusals(w);
+  await maximum(app, w);
   await allowance(w);
 }
 
@@ -341,6 +342,28 @@ async function movingStock(app: Application, w: World) {
   });
 }
 
+/** Tối đa: the run tops up to it, and the line keeps what was asked for. */
+async function maximum(app: Application, w: World) {
+  const store = await place(w, 'Sơn');
+  const paint = await reorderItem(w, [
+    { warehouse: store, reorderLevel: 800, maxLevel: 2000 },
+  ]);
+  await stockUp(app, w, paint, 620, store);
+  expect((await reorderRun(app, true)).failures).toEqual([]);
+  const [line] = await machineLines(app, paint);
+  expect(Number(line.qty)).toBe(1380);
+  const knex = await connectionOf(app).client<Knex>();
+  const kept = await knex('material_request_items')
+    .where({ document_id: line.request, item_code: paint })
+    .first('reorder_qty', 'reorder_level');
+  expect([
+    Number((kept as Row).reorder_qty),
+    Number((kept as Row).reorder_level),
+  ]).toEqual([1380, 800]);
+  expect((await reorderRun(app, true)).failures).toEqual([]);
+  expect(await machineLines(app, paint)).toHaveLength(1);
+}
+
 /** What the reorder rows of an item and the settings refuse. */
 async function refusals(w: World) {
   const warehouse = await place(w, 'Một');
@@ -374,6 +397,10 @@ async function refusals(w: World) {
   await refused([{ warehouse: group }], 'PURCHASING_REORDER_WAREHOUSE');
   await refused([{}, {}], 'PURCHASING_REORDER_DUPLICATE');
   await refused([{ reorderQty: 0 }], 'PURCHASING_REORDER_QTY_REQUIRED');
+  await refused(
+    [{ reorderLevel: 10, maxLevel: 10 }],
+    'PURCHASING_REORDER_MAX',
+  );
   await refused([{ warehouseGroup: group }], 'PURCHASING_REORDER_GROUP');
   await refused([{ purpose: 'transfer' }], 'PURCHASING_REORDER_FROM');
 

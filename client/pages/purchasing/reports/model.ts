@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { companyToday } from '#lib/company-day';
 
 import { useExcelExport } from '#components/excel/use-excel-export';
@@ -293,7 +294,14 @@ export function useBuyingExport(
     }
     await exporter.start(`purchasing/reports/${report}/export`, body, label);
   }, [exporter, filters, i18n.language, label, report]);
-  return { start, dialog: exporter.dialog };
+  const orders = useDocumentCan('purchaseOrder', 'export').can;
+  const receipts = useDocumentCan('purchaseReceipt', 'export').can;
+  const invoices = useDocumentCan('purchaseInvoice', 'export').can;
+  return {
+    can: orders || receipts || invoices,
+    start,
+    dialog: exporter.dialog,
+  };
 }
 
 /** A quantity as people read it: the viewer's thousands, at most four decimals. */

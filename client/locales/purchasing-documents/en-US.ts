@@ -231,6 +231,7 @@ export const errors = {
   PURCHASING_REORDER_DUPLICATE:
     '{{warehouse}} already has a reorder level for this purpose.',
   PURCHASING_REORDER_QTY_REQUIRED: 'Enter the quantity to order each time.',
+  PURCHASING_REORDER_MAX: 'The maximum must be above the minimum.',
   PURCHASING_REORDER_GROUP:
     'The warehouse group must hold the warehouse reordered into.',
   PURCHASING_REORDER_FROM:
@@ -454,6 +455,7 @@ export const purchasingDocs = {
       onHandQty: 'On hand when made',
       reorderLevel: 'Reorder level',
       reorderQty: 'Reorder quantity',
+      maxLevel: 'Maximum',
       projectedQty: 'Projected when made',
       orderedQty: 'Ordered',
       receivedQty: 'Received',
@@ -753,6 +755,7 @@ export const catalogFields = {
   warehouse: 'Reorder into',
   reorderLevel: 'Reorder level',
   reorderQty: 'Reorder quantity',
+  maxLevel: 'Maximum',
   purpose: 'Request purpose',
   fromWarehouse: 'Take from',
 };

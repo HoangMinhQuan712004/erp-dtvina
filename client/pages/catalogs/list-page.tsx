@@ -23,6 +23,7 @@ import {
 } from '#components/data-table';
 import { useFeatureOff } from '#lib/features';
 import { CellStack } from '#components/data-table/cells';
+import { ItemThumb } from '#components/item-photo';
 import {
   DocumentListPage,
   type DocumentListContext,
@@ -53,6 +54,7 @@ import { canDisableCatalog, type CatalogConfig } from './config.js';
 import { useCatalogNoun } from './noun.js';
 import { formatAmount, textOf } from './form-model.js';
 import { useCatalogLinks } from './links.js';
+import { PriceBoard } from './price-board/index.js';
 import { CommentCount, OwnerChangeDialog, StateChip } from './list-controls.js';
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
 import { commonFieldsOf, quickTabsOf } from './list-options.js';
@@ -362,6 +364,17 @@ function CatalogList({
     ],
   );
 
+  // An item is recognised by its picture: a fixed square before its name, a box while it has none.
+  const thumbOf = useCallback(
+    (record: DocumentRecord): ReactNode =>
+      config.key === 'item' ? (
+        <ItemThumb
+          itemId={String(record.id)}
+          fileId={textOf(record.imageFileId) || null}
+        />
+      ) : null,
+    [config.key],
+  );
   const columns = useCallback(
     (context: DocumentListContext): ColumnDef<DocumentRecord>[] => {
       const byName = new Map(
@@ -564,6 +577,7 @@ function CatalogList({
               ? {
                   cell: ({ row }) => (
                     <span className='flex min-w-0 items-center gap-2 whitespace-normal'>
+                      {thumbOf(row.original)}
                       <RecordLink
                         to={{
                           pathname: recordHref(row.original),
@@ -577,7 +591,18 @@ function CatalogList({
                     </span>
                   ),
                 }
-              : {},
+              : config.key === 'item' && item.field === 'name'
+                ? {
+                    cell: ({ row }) => (
+                      <span className='flex min-w-0 items-center gap-2'>
+                        {thumbOf(row.original)}
+                        <span className='min-w-0'>
+                          {cell('name', row.original)}
+                        </span>
+                      </span>
+                    ),
+                  }
+                : {},
           ),
         ),
         // No status column while records out of use are hidden: every row would say "Đang dùng". The "Ngừng dùng" chip
@@ -659,7 +684,7 @@ function CatalogList({
         },
       ];
     },
-    [t, i18n.language, config, recordHref, rowMenu, hideCode],
+    [t, i18n.language, config, recordHref, rowMenu, hideCode, thumbOf],
   );
 
   const renderCard = useCallback(
@@ -748,6 +773,7 @@ function CatalogList({
               {card.select ? (
                 <span className='relative z-10 flex'>{card.select}</span>
               ) : null}
+              {thumbOf(record)}
               {/* The link's overlay makes the whole card open the record; the menu stands above it. */}
               <RecordLink
                 to={{ pathname: recordHref(record), search: context.search }}
@@ -779,7 +805,7 @@ function CatalogList({
           </div>
         );
       },
-    [t, i18n.language, config, recordHref, hideCode],
+    [t, i18n.language, config, recordHref, hideCode, thumbOf],
   );
 
   const filterFields = useCallback<DocumentListView['filterFields']>(
@@ -1052,6 +1078,9 @@ export function CatalogListPage({
 }): ReactElement {
   const config = useCatalogConfig(place.key);
   const [view, setView] = useState(() => rememberedView(config));
+  // A project of short forms keeps prices in one table instead of a list of price lists (`price-board/`).
+  if (useFeatureOff('fullEntry') && config.key === 'priceList')
+    return <PriceBoard tone={catalogModule(place.module).tone} />;
   if (!config.tree) return <CatalogList place={place} config={config} />;
   const choose = (next: 'tree' | 'table'): void => {
     setView(next);

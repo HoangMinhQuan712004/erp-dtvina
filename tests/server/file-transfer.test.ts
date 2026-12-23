@@ -18,7 +18,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 import { registerFakeTypes } from './documents-fixture.js';
 
 /**
- * Upload and download behaviour shared by record attachments and Excel files (`server/shared/file-transfer.ts`):
+ * Upload and download behaviour shared by comment files and Excel files (`server/shared/file-transfer.ts`):
  * conditional requests, byte ranges, the proxy hand-off, the streamed multipart reader, and that every one of them
  * runs after the route's own authorization.
  */
@@ -126,12 +126,18 @@ function world(
       ).join('\n'),
     );
     const response = await admin.fetch(
-      `/documents/A/records/${recordId}/attachments`,
+      `/documents/A/records/${recordId}/commentFiles`,
       upload(new File([bytes], 'Biên bản số 1.txt', { type: 'text/plain' })),
     );
     expect(response.status).toBe(201);
-    const file = ((await response.json()) as { data: { contentUrl: string } })
+    const file = ((await response.json()) as { data: { id: string; url: string } })
       .data;
+    // Others download a file once it is part of a comment.
+    const sent = await admin.fetch(
+      `/documents/A/records/${recordId}/comments`,
+      json({ body: '', fileIds: [file.id] }),
+    );
+    expect(sent.status).toBe(201);
     return {
       as: {
         admin,
@@ -145,7 +151,7 @@ function world(
         }),
       },
       recordId,
-      content: apiPath(file.contentUrl),
+      content: apiPath(file.url),
       bytes,
     };
   })();
@@ -335,7 +341,7 @@ test('uploads are authorized before the body is read and stream through a tempor
   database,
 }) => {
   const { as, recordId } = await world(app, testApp, database);
-  const target = `/documents/A/records/${recordId}/attachments`;
+  const target = `/documents/A/records/${recordId}/commentFiles`;
   const huge = {
     method: 'POST',
     headers: {
@@ -346,11 +352,12 @@ test('uploads are authorized before the body is read and stream through a tempor
     },
     body: '--x--\r\n',
   };
-  // Without a session, or without `update`, a 10 GiB declaration is refused for who sends it, not for its size.
+  // Without a session, or outside the view scope, a 10 GiB declaration is refused for who sends it, not for its size.
   expect((await testApp.request(target, huge)).status).toBe(401);
+  expect((await as.outsider.fetch(target, huge)).status).toBe(404);
+  // Whoever views the record may send; then the declared length alone is enough to refuse it.
   const viewer = await as.viewer.fetch(target, huge);
-  expect(viewer.status).toBe(403);
-  // With `update`, the declared length alone is enough to refuse it.
+  expect(viewer.status).toBe(413);
   const admin = await as.admin.fetch(target, huge);
   expect(admin.status).toBe(413);
   expect(await reasonOf(admin)).toBe('BODY_TOO_LARGE');

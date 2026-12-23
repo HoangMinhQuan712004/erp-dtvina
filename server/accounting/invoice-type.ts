@@ -49,6 +49,90 @@ const IDENTITY_GROUP: DocumentFieldGroup = {
   fields: ['sellerIdNumber'],
 };
 
+const HEADER_MONEY = [
+  'total',
+  'baseTotal',
+  'netTotal',
+  'baseNetTotal',
+  'totalTaxesAndCharges',
+  'baseTotalTaxesAndCharges',
+  'grandTotal',
+  'baseGrandTotal',
+  'roundingAdjustment',
+  'baseRoundingAdjustment',
+  'roundedTotal',
+  'baseRoundedTotal',
+  'inWords',
+  'baseInWords',
+  'discountAmount',
+  'baseDiscountAmount',
+  'additionalDiscountPercentage',
+  'totalAdvance',
+  'outstandingAmount',
+];
+const ITEM_MONEY = [
+  'priceListRate',
+  'basePriceListRate',
+  'discountPercentage',
+  'discountAmount',
+  'rate',
+  'amount',
+  'netRate',
+  'netAmount',
+  'baseRate',
+  'baseAmount',
+  'baseNetRate',
+  'baseNetAmount',
+];
+const TAX_MONEY = [
+  'rate',
+  'taxAmount',
+  'taxAmountAfterDiscountAmount',
+  'total',
+  'baseTaxAmount',
+  'baseTotal',
+  'baseTaxAmountAfterDiscountAmount',
+  'netAmount',
+  'baseNetAmount',
+];
+const SCHEDULE_MONEY = [
+  'paymentAmount',
+  'paidAmount',
+  'discountedAmount',
+  'outstanding',
+  'discount',
+  'basePaymentAmount',
+  'baseOutstanding',
+  'basePaidAmount',
+];
+
+/** The money of an invoice, of the fields it declares: "Giá bán" on a sales invoice, "Giá mua, giá vốn" on a purchase one. */
+function moneyGroup(
+  key: 'price' | 'cost',
+  parts: {
+    readonly header: DocumentTypeDefinition['fields'];
+    readonly items: DocumentTypeDefinition['fields'];
+    readonly taxes: DocumentTypeDefinition['fields'];
+    readonly advances: DocumentTypeDefinition['fields'];
+  },
+) {
+  const of = (fields: object, names: readonly string[]) =>
+    names.filter((name) => name in fields);
+  return {
+    key,
+    title: `docs.groups.${key}`,
+    highRisk: true,
+    fields: of(parts.header, HEADER_MONEY),
+    lines: {
+      items: of(parts.items, ITEM_MONEY),
+      taxes: of(parts.taxes, TAX_MONEY),
+      advances: of(parts.advances, ['advanceAmount', 'allocatedAmount']),
+      paymentSchedule: of(PAYMENT_SCHEDULE_FIELDS, SCHEDULE_MONEY),
+      itemWiseTaxDetails: of(ITEM_WISE_TAX_FIELDS, ['rate', 'amount', 'taxableAmount']),
+    },
+  };
+}
+
 const LINE_TITLES = {
   items: 'accounting.invoice.lines.items',
   taxes: 'accounting.invoice.lines.taxes',
@@ -158,13 +242,36 @@ export function invoiceTypes(): Record<InvoiceSpec['type'], DocumentType> {
       items: SALES_ITEM_FIELDS,
       taxes: SALES_TAX_FIELDS,
       advances: SALES_ADVANCE_FIELDS,
+      groups: [
+        moneyGroup('price', {
+          header: SALES_HEADER_FIELDS,
+          items: SALES_ITEM_FIELDS,
+          taxes: SALES_TAX_FIELDS,
+          advances: SALES_ADVANCE_FIELDS,
+        }),
+        {
+          key: 'cost',
+          title: 'docs.groups.cost',
+          highRisk: true,
+          fields: [],
+          lines: { items: ['incomingRate'] },
+        },
+      ],
     }),
     purchaseInvoice: invoiceType(PURCHASE_INVOICE, {
       header: PURCHASE_HEADER_FIELDS,
       items: PURCHASE_ITEM_FIELDS,
       taxes: PURCHASE_TAX_FIELDS,
       advances: PURCHASE_ADVANCE_FIELDS,
-      groups: [IDENTITY_GROUP],
+      groups: [
+        IDENTITY_GROUP,
+        moneyGroup('cost', {
+          header: PURCHASE_HEADER_FIELDS,
+          items: PURCHASE_ITEM_FIELDS,
+          taxes: PURCHASE_TAX_FIELDS,
+          advances: PURCHASE_ADVANCE_FIELDS,
+        }),
+      ],
     }),
   };
   return made;

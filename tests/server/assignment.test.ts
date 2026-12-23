@@ -354,6 +354,12 @@ const dispatch = (
   to: { userId?: string; unitId?: string },
 ) => api(session, '/work/items/dispatch', { itemIds, ...to });
 
+/** Xác nhận B: only a confirmed document below finishes the work. */
+async function confirmB(session: Session, reply: { body: { data?: unknown } }) {
+  const id = (reply.body.data as { id: string }).id;
+  okay(await api(session, `/documents/B/records/${id}/transitions/submit`, {}));
+}
+
 const createB = (
   session: Session,
   a: string,
@@ -484,9 +490,14 @@ test(
       sourceStatus: 'approved',
       actions: { create: true, giveBack: true, dispatch: false, claim: false },
     });
-    // Lập B: done, with B as its document below; Hùng's view of A was the work's, and goes with it.
+    // Lập B: a draft keeps the work open; confirmed, it is done, and Hùng's view of A was the work's and goes with it.
     const b = await createB(as.hung, a.id, item.id);
     okay(b, 201);
+    expect(await only(connection, a.id)).toMatchObject({
+      status: 'assigned',
+      downstreamId: (b.body.data as { id: string }).id,
+    });
+    await confirmB(as.hung, b);
     item = await only(connection, a.id);
     expect(item).toMatchObject({
       status: 'done',
@@ -593,7 +604,9 @@ test('ít việc nhất counts every unfinished item; a tie goes to the first in
   const second = await deal();
   expect([first.to, second.to]).toEqual([ids.q1, ids.q2]);
   // Q1 does hers: q1 0, q2 1, q3 0. A tie of q1 and q3 goes to q1 (round robin would give q3).
-  okay(await createB(as.q1, first.a, first.item), 201);
+  const hers = await createB(as.q1, first.a, first.item);
+  okay(hers, 201);
+  await confirmB(as.q1, hers);
   expect((await deal()).to).toBe(ids.q1);
 });
 
@@ -636,6 +649,8 @@ test('Hàng chờ chung: two people press Nhận at once, the second is told som
   expect(await only(connection, a.id)).toMatchObject({
     status: 'assigned',
     assigneeId: winner,
+    // Taken, not handed out: the road of the item names the person, not the machine.
+    assignedById: winner,
   });
   // Someone outside the pool may not claim.
   refused(
@@ -777,6 +792,7 @@ test('Tách dòng: a piece of its own; B takes only its lines; a paused source c
     .where('targetKey', '=', `B:${bId}`)
     .execute<{ sourceLineId: string | null }>();
   expect(links.map((link) => link.sourceLineId).filter(Boolean)).toEqual([l1]);
+  await confirmB(as.hung, b);
   // A is in progress now; paused, its rest stays in Phòng 1 but cannot be made.
   okay(await api(admin, `/documents/A/records/${a.id}/transitions/pause`, {}));
   expect(
@@ -852,7 +868,7 @@ test('a cancelled source cancels its work; B deleted or cancelled gives the work
   const b = await createB(as.hung, a.id, id);
   okay(b, 201);
   const bId = (b.body.data as { id: string }).id;
-  expect((await only(connection, a.id)).status).toBe('done');
+  expect((await only(connection, a.id)).status).toBe('assigned');
   // The draft B is deleted: Hùng's again.
   expect(
     (await api(as.hung, `/documents/B/records/${bId}`, undefined, 'DELETE'))
@@ -871,6 +887,7 @@ test('a cancelled source cancels its work; B deleted or cancelled gives the work
   okay(again, 201);
   const b2 = (again.body.data as { id: string }).id;
   okay(await api(as.hung, `/documents/B/records/${b2}/transitions/submit`, {}));
+  expect((await only(connection, a.id)).status).toBe('done');
   okay(
     await api(admin, `/documents/B/records/${b2}/transitions/cancel`, {
       reason: 'sai',

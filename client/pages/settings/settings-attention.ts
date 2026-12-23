@@ -1,81 +1,91 @@
 /**
- * What System settings tells the person at a glance: the things that are stuck or missing, one sentence and one button
- * each (storage/ui-workflow/vong-3/cai-dat-5-man-v2, "Trang Cài đặt (00)"). The server counts them (M1, M2, the Users
- * summary, the invitations, the company record); this file only decides which to show and in what order. It is pure, so
- * a test can feed it numbers.
- *
- * Only real things are listed: a row appears when its own count is above zero, and a module the viewer may not open
- * is never asked (`useSettingsAttention`).
+ * The jobs the front page of System settings lists (storage/ui-workflow/qt-bo-o/de-bai-trang-dau-cai-dat.md). The server
+ * counts (`/erp/settingsFront`, `/systemStatus`); this file only decides which jobs there are and in what order. It is
+ * pure, so a test can feed it numbers. A job appears when its own number says so, and only when the viewer can open the
+ * page it is dealt with on.
  */
+import type { SystemStatus } from '#hooks/use-system-status';
 
-/** What `GET /api/erp/settingsFigures/stuck` answers. */
-export interface StuckAnswer {
-  readonly documents: number;
-  readonly units: number;
-  readonly items: readonly {
-    readonly unitId: string | null;
-    readonly title: string | null;
-    readonly documents: number;
-    readonly reasons: readonly ('noReceiver' | 'approverDisabled' | 'noHead')[];
-  }[];
+/** A part of the server's answer: absent without the permission, marked when it could not be read. */
+export type Part<T> = T | { readonly failed: true };
+
+export const read = <T extends object>(
+  part: Part<T> | undefined,
+): T | undefined => (part && !('failed' in part) ? part : undefined);
+
+export const broken = (part: object | undefined): boolean =>
+  part !== undefined && 'failed' in part;
+
+export interface FrontData {
+  readonly modules: readonly { key: string; enabled: boolean }[];
+  readonly features?: Part<{ on: number; total: number }>;
+  readonly company?: Part<{
+    name: string;
+    taxId: string;
+    address: string;
+    phone: string;
+    hasLogo: boolean;
+    mayEdit: boolean;
+  }>;
+  readonly people?: Part<{
+    total: number;
+    withoutUnit: number;
+    expiredInvitations: number;
+  }>;
+  readonly organization?: Part<{
+    units: number;
+    withoutHead: number;
+    withPeople: number;
+    stuckDocuments: number;
+    stuckUnitId: string | null;
+  }>;
+  readonly roles?: Part<{ custom: number }>;
+  readonly push?: Part<{ withoutDevice: number; configured: boolean }>;
+  readonly approvals?: Part<{ types: number }>;
+  readonly numbering?: Part<{ type: string; next: string | null }>;
+  readonly postponed: readonly string[];
 }
 
-export interface AttentionInput {
-  readonly stuck?: StuckAnswer;
-  readonly push?: {
-    readonly withoutDevice: number;
-    readonly configured: boolean;
-  };
-  readonly users?: { readonly total: number; readonly withoutUnit: number };
-  readonly expiredInvitations?: number;
-  /** How many units exist and how many roles a person made (not the built-in ones); `undefined` while unknown. */
-  readonly units?: number;
-  readonly roles?: number;
-  /** The company record; `undefined` while unknown or not readable. */
-  readonly company?: {
-    readonly companyName?: unknown;
-    readonly taxId?: unknown;
-    readonly address?: unknown;
-  };
-  /** Kế toán off: the sentences name no invoice and no tax return. */
-  readonly noBooks?: boolean;
-  /** Where each button leads, from the registered routes. */
-  readonly to: {
-    readonly organization?: string;
-    readonly users?: string;
-    readonly permissions?: string;
-    readonly channels?: string;
-    readonly company?: string;
-  };
-}
+export type JobKey =
+  | 'backup'
+  | 'disk'
+  | 'stuck'
+  | 'server'
+  | 'addPeople'
+  | 'noUnits'
+  | 'heads'
+  | 'noUnit'
+  | 'noRoles'
+  | 'letterHead'
+  | 'invitations'
+  | 'push';
 
-export interface Sentence {
-  readonly key: string;
-  readonly params?: Readonly<Record<string, string | number>>;
-}
+export type LetterField = 'logo' | 'phone' | 'taxId' | 'address';
 
-export interface AttentionItem {
-  /** The key of the settings row it belongs to (`SettingsEntry.key`). */
-  readonly row: string;
-  /** `warn`: something is stuck or wrong. `todo`: a first step of a new installation. */
-  readonly kind: 'warn' | 'todo';
-  readonly say: Sentence;
-  /** Translation key of the button and where it goes. */
+export interface Job {
+  readonly key: JobKey;
+  readonly urgent: boolean;
+  /** Translation key under `settingsFront.jobs.` for the name, the line under it and the button. */
+  readonly heading: string;
+  readonly note: string;
   readonly button: string;
+  readonly params?: Readonly<Record<string, string | number>>;
   readonly to: string;
-  /**
-   * A button that does the thing on the spot instead of going to `to` (`pushReminder`: the reminder to turn on push,
-   * the same action as on Thông báo › Kênh gửi). A viewer who may not do it gets the link.
-   */
-  readonly action?: 'pushReminder';
-  /** What the block at the top says when this is the most urgent item. */
-  readonly lead?: {
-    readonly label: string;
-    readonly title: Sentence;
-    readonly effect: Sentence;
-    /** A second short sentence under the effect, when more than one unit is stuck. */
-    readonly extra?: Sentence;
-  };
+  /** `letterHead` only: what is empty, and what may be filled in on the row itself. */
+  readonly missing?: readonly LetterField[];
+  readonly inline?: { readonly logo: boolean; readonly phone: boolean };
+}
+
+/** Where each job is dealt with: a path is there only for a viewer who may do the job. */
+export interface JobLinks {
+  /** The organisation page, for who may change it. */
+  readonly organization?: string;
+  readonly users?: string;
+  readonly newUser?: string;
+  readonly newRole?: string;
+  readonly company?: string;
+  readonly channels?: string;
+  readonly systemStatus?: string;
 }
 
 const filled = (value: unknown): boolean =>
@@ -83,7 +93,7 @@ const filled = (value: unknown): boolean =>
 
 /** The company fields that print on every document and are still empty, in the order of the form. */
 export function missingCompanyFields(
-  company: AttentionInput['company'],
+  company: { readonly taxId?: unknown; readonly address?: unknown } | undefined,
 ): readonly ('taxId' | 'address')[] {
   if (!company) return [];
   return (['taxId', 'address'] as const).filter(
@@ -91,173 +101,190 @@ export function missingCompanyFields(
   );
 }
 
-/** A new installation: nobody but the first administrator yet, and the company is not filled in. */
-export function isFreshInstall(input: AttentionInput): boolean {
-  return (
-    input.company !== undefined &&
-    missingCompanyFields(input.company).length > 0 &&
-    (input.users?.total ?? 2) <= 1
-  );
-}
+export function buildJobs(input: {
+  readonly front?: FrontData;
+  readonly status?: SystemStatus;
+  readonly links: JobLinks;
+}): Job[] {
+  const { front, status, links } = input;
+  const jobs: Job[] = [];
+  const add = (job: Omit<Job, 'urgent'> & { urgent?: boolean }): void => {
+    jobs.push({ urgent: false, ...job });
+  };
+  const checks = links.systemStatus ? (status?.checks ?? []) : [];
 
-/** The items to show, most urgent first. */
-export function attentionItems(input: AttentionInput): AttentionItem[] {
-  const items: AttentionItem[] = [];
-  const org = input.to.organization;
-  const stuck = input.stuck;
-  if (stuck && stuck.documents > 0 && org) {
-    const top = [...stuck.items].sort((a, b) => b.documents - a.documents)[0];
-    const reason = top?.reasons.includes('noHead')
-      ? 'noHead'
-      : (top?.reasons[0] ?? 'noReceiver');
-    const named = top?.title ? 'unit' : 'generic';
-    const count = top?.documents ?? stuck.documents;
-    const params = { count, unit: top?.title ?? '' };
-    items.push({
-      row: 'settingsOrganization',
-      kind: 'warn',
-      say: { key: `settingsAttention.stuck.${named}.${reason}`, params },
-      button: `settingsAttention.stuck.button.${reason === 'noHead' ? 'setHead' : 'open'}`,
-      to: top?.unitId ? `${org}?u=${encodeURIComponent(top.unitId)}` : org,
-      lead: {
-        label: 'settingsAttention.stuck.label',
-        title: { key: `settingsAttention.stuck.${named}.${reason}`, params },
-        effect: { key: `settingsAttention.stuck.effect.${reason}` },
-        extra:
-          stuck.units > 1
-            ? {
-                key: 'settingsAttention.stuck.others',
-                params: { count: stuck.units - 1 },
-              }
-            : undefined,
-      },
+  const backup = checks.find((check) => check.key === 'backup');
+  if (backup && backup.level !== 'ok') {
+    const code = ['untracked', 'failed', 'stale', 'noOffsite'].includes(
+      backup.code,
+    )
+      ? backup.code
+      : 'unknown';
+    add({
+      key: 'backup',
+      urgent: ['untracked', 'failed', 'stale'].includes(code),
+      heading: 'backup.title',
+      note: `backup.${code}`,
+      button: code === 'untracked' ? 'backup.how' : 'openServer',
+      to: links.systemStatus!,
     });
   }
-  const missing = missingCompanyFields(input.company);
-  if (missing.length > 0 && input.to.company) {
-    const fresh = isFreshInstall(input);
-    items.push({
-      row: 'accountingCompany',
-      kind: fresh ? 'todo' : 'warn',
-      say: {
-        key:
-          missing.length === 2
-            ? 'settingsAttention.company.missingBoth'
-            : `settingsAttention.company.missing.${missing[0]}`,
-      },
-      button: 'settingsAttention.company.button',
-      to: input.to.company,
-      lead: fresh
-        ? {
-            label: 'settingsAttention.fresh.label',
-            title: { key: 'settingsAttention.fresh.title' },
-            effect: {
-              key: input.noBooks
-                ? 'settingsAttention.fresh.effectPlain'
-                : 'settingsAttention.fresh.effect',
-            },
-          }
-        : {
-            label: 'settingsAttention.company.label',
-            title: {
-              key:
-                missing.length === 2
-                  ? 'settingsAttention.company.titleBoth'
-                  : `settingsAttention.company.title.${missing[0]}`,
-            },
-            effect: {
-              key: input.noBooks
-                ? 'settingsAttention.company.effectPlain'
-                : 'settingsAttention.company.effect',
-            },
-          },
+  const disk = checks.find((check) => check.key === 'disk');
+  if (disk && disk.level !== 'ok') {
+    const params = disk.params;
+    add({
+      key: 'disk',
+      urgent: disk.level === 'down',
+      heading: disk.level === 'down' ? 'disk.full' : 'disk.title',
+      note: params ? 'disk.note' : 'disk.unknown',
+      params: params
+        ? { size: Number(params.gigabytes), percent: Number(params.percent) }
+        : undefined,
+      button: 'openServer',
+      to: links.systemStatus!,
     });
   }
-  // A new installation: nothing to arrange yet. The row says so and its one button makes the first one.
-  if (input.units === 0 && org)
-    items.push({
-      row: 'settingsOrganization',
-      kind: 'todo',
-      say: { key: 'settingsAttention.noUnits.say' },
-      button: 'settingsAttention.noUnits.button',
+  const org = links.organization;
+  const organization = read(front?.organization);
+  if (organization && organization.stuckDocuments > 0 && org)
+    add({
+      key: 'stuck',
+      urgent: true,
+      heading: 'stuck.title',
+      note: 'stuck.note',
+      params: { count: organization.stuckDocuments },
+      button: 'stuck.button',
+      to: organization.stuckUnitId
+        ? `${org}?u=${encodeURIComponent(organization.stuckUnitId)}`
+        : org,
+    });
+  // Every other check that is not good; an assistant nobody ever connected is not a fault.
+  const others = checks.filter(
+    (check) =>
+      check.level !== 'ok' &&
+      check.key !== 'backup' &&
+      check.key !== 'disk' &&
+      !(check.key === 'ai' && check.code === 'none'),
+  );
+  if (others.length)
+    add({
+      key: 'server',
+      urgent: others.some((check) => check.level === 'down'),
+      heading: 'server.title',
+      note: 'server.note',
+      params: { count: others.length },
+      button: 'openServer',
+      to: links.systemStatus!,
+    });
+
+  const people = read(front?.people);
+  const users = links.users;
+  if (people && people.total <= 1 && links.newUser)
+    add({
+      key: 'addPeople',
+      heading: 'addPeople.title',
+      note:
+        organization && organization.units > 0 && organization.withPeople === 0
+          ? 'addPeople.noUnitHasPeople'
+          : 'addPeople.onlyYou',
+      button: 'addPeople.button',
+      to: links.newUser,
+    });
+  if (organization?.units === 0 && org)
+    add({
+      key: 'noUnits',
+      heading: 'noUnits.title',
+      note: 'noUnits.note',
+      button: 'noUnits.button',
       to: `${org}/units/new`,
     });
-  const roleList = input.to.permissions;
-  if (input.roles === 0 && roleList)
-    items.push({
-      row: 'settingsPermissions',
-      kind: 'todo',
-      say: { key: 'settingsAttention.noRoles.say' },
-      button: 'settingsAttention.noRoles.button',
-      to: `${roleList}/roles/new`,
+  if (organization && organization.withoutHead > 0 && org)
+    add({
+      key: 'heads',
+      heading: 'heads.title',
+      note: 'heads.note',
+      params: { count: organization.withoutHead },
+      button: 'heads.button',
+      to: `${org}?f=nohead`,
     });
-  const people = input.users;
   if (people && people.withoutUnit > 0 && people.total > 1 && org)
-    items.push({
-      row: 'settingsOrganization',
-      kind: 'warn',
-      say: {
-        key: 'settingsAttention.noUnit.say',
-        params: { count: people.withoutUnit },
-      },
-      button: 'settingsAttention.noUnit.button',
+    add({
+      key: 'noUnit',
+      heading: 'noUnit.title',
+      note: 'noUnit.note',
+      params: { count: people.withoutUnit },
+      button: 'noUnit.button',
       to: `${org}?v=nounit`,
     });
-  const users = input.to.users;
-  if (input.expiredInvitations && input.expiredInvitations > 0 && users)
-    items.push({
-      row: 'settingsUsers',
-      kind: 'warn',
-      say: {
-        key: 'settingsAttention.invitations.say',
-        params: { count: input.expiredInvitations },
-      },
-      button: 'settingsAttention.invitations.button',
+  if (read(front?.roles)?.custom === 0 && links.newRole)
+    add({
+      key: 'noRoles',
+      heading: 'noRoles.title',
+      note: 'noRoles.note',
+      button: 'noRoles.button',
+      to: links.newRole,
+    });
+  const company = read(front?.company);
+  if (company?.mayEdit && links.company) {
+    const missing: LetterField[] = [];
+    if (!company.hasLogo) missing.push('logo');
+    if (!filled(company.phone)) missing.push('phone');
+    missing.push(...missingCompanyFields(company));
+    if (missing.length) {
+      const inline = {
+        logo: missing.includes('logo'),
+        phone: missing.includes('phone'),
+      };
+      const here = inline.logo || inline.phone;
+      add({
+        key: 'letterHead',
+        heading: 'letterHead.title',
+        note: 'letterHead.note',
+        button: here ? 'letterHead.save' : 'letterHead.open',
+        to: links.company,
+        missing,
+        inline: here ? inline : undefined,
+      });
+    }
+  }
+  if (people && people.expiredInvitations > 0 && users)
+    add({
+      key: 'invitations',
+      heading: 'invitations.title',
+      note: 'invitations.note',
+      params: { count: people.expiredInvitations },
+      button: 'invitations.button',
       to: `${users}/invitations`,
     });
-  const push = input.push;
-  if (push?.configured && push.withoutDevice > 0 && input.to.channels)
-    items.push({
-      row: 'notificationManagement',
-      kind: 'warn',
-      say: {
-        key: 'settingsAttention.push.say',
-        params: { count: push.withoutDevice },
-      },
-      button: 'settingsAttention.push.button',
-      to: input.to.channels,
-      action: 'pushReminder',
+  const push = read(front?.push);
+  if (push?.configured && push.withoutDevice > 0 && links.channels)
+    add({
+      key: 'push',
+      heading: 'push.title',
+      note: 'push.note',
+      params: { count: push.withoutDevice },
+      button: 'push.button',
+      to: links.channels,
     });
-  if (people && people.total <= 1 && users)
-    items.push({
-      row: 'settingsUsers',
-      kind: 'todo',
-      say: { key: 'settingsAttention.onlyYou.say' },
-      button: 'settingsAttention.onlyYou.button',
-      to: `${users}/create`,
-    });
-  return items;
+  return jobs;
 }
 
-/** The block at the top: the first item that has something to say there, and the others for the rows. */
-export function splitLead(items: readonly AttentionItem[]): {
-  readonly lead?: AttentionItem;
-  readonly rows: readonly AttentionItem[];
-  readonly more: number;
-} {
-  const lead = items.find((item) => item.lead);
-  // A row shows one item; its other items are counted, not drawn.
-  const seen = new Set<string>();
-  const rows: AttentionItem[] = [];
-  let more = 0;
-  for (const item of items) {
-    if (item === lead) continue;
-    if (seen.has(item.row)) {
-      more += 1;
-      continue;
-    }
-    seen.add(item.row);
-    rows.push(item);
-  }
-  return { lead, rows, more };
+/** The jobs shown, urgent ones first, and those this person put off. An urgent job is never put off. */
+export function splitJobs(
+  jobs: readonly Job[],
+  postponed: readonly string[],
+): { readonly open: readonly Job[]; readonly later: readonly Job[] } {
+  const off = new Set(postponed);
+  const later = jobs.filter((job) => !job.urgent && off.has(job.key));
+  const open = jobs.filter((job) => job.urgent || !off.has(job.key));
+  return {
+    open: [
+      ...open.filter((job) => job.urgent),
+      ...open.filter((job) => !job.urgent),
+    ],
+    later,
+  };
 }
+
+/** How many jobs show before "Xem N việc nữa". */
+export const SHOWN_JOBS = 4;

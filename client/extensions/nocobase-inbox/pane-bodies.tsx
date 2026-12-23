@@ -356,6 +356,7 @@ export function PaneBody({
       <ApprovalDrawerContent
         key={row.selection.id}
         pane
+        bar={bar}
         row={row}
         approved={approved}
         hasNext={canGoNext}

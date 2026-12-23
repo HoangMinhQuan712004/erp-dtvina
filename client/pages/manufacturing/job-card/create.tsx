@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import {
@@ -29,6 +29,7 @@ import { fieldId } from '../../catalogs/noun.js';
 import { textOf } from '../../catalogs/form-model.js';
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
 import { orderOfSource } from '../paper/model.js';
+import { OrderPicker } from '../paper/pickers.js';
 import { WORK_ORDER_KEY } from '../work-order/model.js';
 import { JOB_CARD_KEY, JOB_CARD_PATH } from './model.js';
 
@@ -41,7 +42,14 @@ type Row = Readonly<Record<string, unknown>>;
  * (`?source=workOrder:<id>`); the card joins the order's chain (`sources`) and is written as a draft.
  */
 export function JobCardCreatePage(): ReactElement {
+  // Another order has other operations: the form starts again.
+  const [params] = useSearchParams();
+  return <JobCardCreate key={params.get('source') ?? ''} />;
+}
+
+function JobCardCreate(): ReactElement {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const orderId = orderOfSource(params.get('source'));
   const described = useListData<{ data: DocumentTypeDescription }>(
@@ -77,7 +85,6 @@ export function JobCardCreatePage(): ReactElement {
       title={text('title')}
       description={description}
       initial={orderId ? { workOrderId: orderId } : undefined}
-      notice={orderId === '' ? text('noOrder') : undefined}
       body={(made) => ({
         ...made,
         ...(orderId ? { sources: [{ type: WORK_ORDER_KEY, id: orderId }] } : {}),
@@ -99,6 +106,17 @@ export function JobCardCreatePage(): ReactElement {
                 <div
                   className={`${BAND_ROW} @max-[48rem]/band:grid @max-[48rem]/band:grid-cols-2 @max-[30rem]/band:grid-cols-1`}
                 >
+                  <DocField name='workOrderId' label={t('manufacturingShort.paper.order')} required>
+                    <OrderPicker
+                      orderId={orderId}
+                      onPick={(next) =>
+                        void navigate(
+                          `${JOB_CARD_PATH}/new?source=workOrder:${encodeURIComponent(next)}`,
+                          { replace: true },
+                        )
+                      }
+                    />
+                  </DocField>
                   <DocField
                     name='workOrderOperationId'
                     label={text('operation')}

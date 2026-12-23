@@ -29,6 +29,8 @@ export interface ApprovalGate {
       readonly type: string;
       readonly id: string;
       readonly userId: string;
+      /** What the submitter wrote when sending again. */
+      readonly message?: string;
     },
   ): Promise<void>;
   /** A refusal of Gửi duyệt or Rút lại the flow owes (Rút lại once someone decided); `true` lets it through. */

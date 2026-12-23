@@ -52,11 +52,20 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/inbox',
   },
   {
-    // Assign To (docs/design/assign-to.md): the person's own ToDo list, the inbox's second tab (`#lib/page-tabs`). `GET /api/todos` answers only
-    // the caller's own ToDo, so the page needs no grant of its own.
+    // "Công việc": the person's own work, documents to decide and their departments' work. Each list answers only what
+    // the caller may see, so the page needs no grant of its own.
     authz: 'skip',
     auth: 'required',
-    breadcrumb: { title: 'todo.page.title' },
+    breadcrumb: { title: 'navigation.work' },
+    componentLoader: () => import('./pages/work/index.js'),
+    name: 'work',
+    path: '/work',
+  },
+  {
+    // The old address of the ToDo list: it forwards to "Công việc".
+    authz: 'skip',
+    auth: 'required',
+    breadcrumb: { title: 'navigation.work' },
     componentLoader: () => import('./pages/todo/index.js'),
     name: 'todos',
     path: '/todos',

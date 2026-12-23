@@ -1,4 +1,17 @@
-import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { FRAME_FILL_FLUSH } from '#components/document-form/frame-fill';
+import {
+  ShortAmount,
+  ShortFact,
+  ShortFacts,
+  ShortMore,
+  ShortTable,
+  ShortForm,
+  ShortNotices,
+  ShortParty,
+  ShortToolbar,
+  ShortTotals,
+  usePartyRecord,
+} from '#components/short-form';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Contact } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
@@ -37,13 +50,15 @@ import { ORDER_PATH } from '../selling/config.js';
 import { OptionalRow } from '../../purchasing/optional-row.js';
 import { INVOICE_PATH } from '../return/model.js';
 import { useMoney } from '../../purchasing/shared-hooks.js';
+import { ShortPayTable } from './short-table.js';
 import { PayLines, type PayLine } from './lines.js';
+import { OwingCustomers, OwingSearch } from './owing.js';
 import { useAmountText } from './model.js';
 import {
   amountOfRows,
   creditsTotal,
   sourceLabel,
-  plainNumber,
+  switchMode,
   toNumber,
   type PayForm,
   type PaymentDetail,
@@ -79,6 +94,9 @@ function CustomerLink({
   );
 }
 
+/** The three lists of a receipt, in the order of the mock. */
+const PAY_MODES: readonly PayForm['mode'][] = ['invoices', 'orders', 'refund'];
+
 export interface PayFieldsProps {
   readonly form: PayForm;
   /** Left out, the payment is only read (`detail` then says it all). */
@@ -100,6 +118,13 @@ export interface PayFieldsProps {
     readonly pageSaves?: boolean;
     readonly onDiscard: () => void;
     readonly onSave: () => void;
+    /** "Xác nhận thu": sends the voucher from the foot; left out where the page's head does. */
+    readonly send?: {
+      readonly label: string;
+      readonly onSelect: () => void;
+      /** No money comes in: the only thing to do is take the returns off, and there is no draft of that. */
+      readonly only?: boolean;
+    };
   };
 }
 
@@ -132,12 +157,17 @@ export function PayFields({
   const set = (patch: Partial<PayForm>): void =>
     onChange?.({ ...form, ...patch });
   const idOf = (name: string): string => `${idPrefix}-${name}`;
-  const source = open?.sources.find((one) => one.id === form.source);
+  const sources = data?.sources ?? [];
+  const source = sources.find((one) => one.id === form.source);
   const cash = live ? form.source === 'cash' : detail?.source.kind === 'cash';
   const needRate = Boolean(live && data && data.sourceCurrency !== currency);
   const cashText = t('salesCollect.cash');
   const noAccounting = useFeatureOff('accounting');
-  const { session } = useAuthentication();
+  const shortEntry = useFeatureOff('fullEntry');
+  const party = usePartyRecord(
+    'customer',
+    shortEntry && live ? form.customer : '',
+  );
   const debtCurrency = currency;
   const foreign = currency !== companyCurrency;
   // A debt in another currency is never a bare number.
@@ -196,10 +226,10 @@ export function PayFields({
             id={idOf('source')}
             label={t('salesCollect.source')}
             value={form.source}
-            disabled={!open}
+            disabled={!sources.length}
             placeholder={t('salesCollect.sourcePlaceholder')}
             invalid={Boolean(problems.source)}
-            options={(open?.sources ?? []).map((one) => ({
+            options={sources.map((one) => ({
               value: one.id,
               label: sourceLabel(one, cashText),
             }))}
@@ -353,10 +383,6 @@ export function PayFields({
       daysLeft: one.daysLeft,
       figure: one.outstanding,
     }));
-  // What the person is told above the invoices: how the amount is spread, and the returns that could come off it.
-  const owedReturns = (open?.credits ?? []).filter(
-    (one) => one.currency === currency,
-  );
   const spreadTotal = Object.values(form.invoices).reduce(
     (sum, value) => sum + toNumber(value),
     0,
@@ -369,9 +395,6 @@ export function PayFields({
     lateInvoices.every(
       (one) => toNumber(form.invoices[one.id]) >= one.outstanding,
     );
-  const returnsLeft = owedReturns.filter(
-    (one) => form.credits[one.invoiceId] === undefined,
-  );
   // A refund lists the returns the customer is owed for, each ticked to pay back.
   const refundRows: PayLine[] = (open?.credits ?? [])
     .filter((one) => one.currency === currency)
@@ -382,6 +405,14 @@ export function PayFields({
       date: one.date,
       dueDate: null,
       figure: one.amount,
+      ...(one.salesOrder
+        ? {
+            order: {
+              id: one.salesOrder,
+              number: one.salesOrderNumber ?? null,
+            },
+          }
+        : {}),
     }));
   const openOrders = (open?.orders ?? []).filter(
     (one) => one.currency === currency,
@@ -413,14 +444,12 @@ export function PayFields({
         (detail?.orders ?? []).map((one) => [one.id, String(one.amount)]),
       );
   const showOrders = live
-    ? form.mode === 'orders' || Object.keys(form.orders).length > 0
+    ? form.mode === 'orders'
     : Boolean(detail?.orders.length);
   const refunding = live ? form.mode === 'refund' : detail?.kind === 'refund';
   const showInvoices =
     !refunding &&
-    (live
-      ? form.mode === 'invoices' || Object.keys(form.invoices).length > 0
-      : Boolean(detail?.invoices.length));
+    (live ? form.mode === 'invoices' : Boolean(detail?.invoices.length));
 
   const withAdvance = openOrders.find(
     (one) => form.orders[one.id] !== undefined && one.advance,
@@ -437,12 +466,43 @@ export function PayFields({
         ? 'terms'
         : '';
 
+  const ordersOnly = live
+    ? !refunding &&
+      !Object.keys(form.invoices).length &&
+      (form.mode === 'orders' || Object.keys(form.orders).length > 0)
+    : showOrders && !showInvoices;
+  // The lists there is something in: with one only, there is nothing to switch.
+  const modes: PayForm['mode'][] = [
+    ...(invoiceRows.length ? (['invoices'] as const) : []),
+    ...(orderRows.length ? (['orders'] as const) : []),
+    ...(refundRows.length ? (['refund'] as const) : []),
+  ];
+  // What the ticks add up to, as the person reads it above the money received.
+  const sumOf = (rows: Readonly<Record<string, string>>): number =>
+    Object.values(rows).reduce((sum, value) => sum + toNumber(value), 0);
   const lines: ReactNode = (
     <div data-slot='pay-body' className='grid min-w-0 content-start gap-3'>
       {live && !form.customer ? (
-        <p className='rounded-lg border border-dashed px-3 py-6 text-center text-13 text-muted-foreground'>
-          {t('salesCollect.chooseCustomer')}
-        </p>
+        <OwingCustomers
+          refund={form.mode === 'refund'}
+          companyCurrency={companyCurrency}
+          onChoose={(customer) => set({ customer })}
+        />
+      ) : null}
+      {live && open && modes.length > 1 ? (
+        <div data-slot='pay-modes' className='min-w-0 overflow-x-auto'>
+          <SegmentedButtons
+            ariaLabel={t('salesCollect.modes.label')}
+            value={form.mode}
+            options={modes.map((mode) => ({
+              value: mode,
+              label: t(`salesCollect.modes.${mode}`),
+            }))}
+            onChange={(mode) =>
+              onChange?.(switchMode(form, mode, open, currency))
+            }
+          />
+        </div>
       ) : null}
       {live && data?.failed ? (
         <p role='alert' className='text-13 text-destructive'>
@@ -486,40 +546,6 @@ export function PayFields({
               ) : null}
             </div>
           ) : null}
-          {live && returnsLeft.length > 0 && spreadTotal > 0 ? (
-            <div
-              data-slot='pay-return-note'
-              className='flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-13'
-            >
-              <p className='min-w-0'>
-                {t('salesCollect.returnNote', {
-                  number: returnsLeft[0]?.number ?? '',
-                  amount: debt(
-                    returnsLeft.reduce((sum, one) => sum + one.amount, 0),
-                  ),
-                  left: debt(
-                    Math.max(
-                      0,
-                      spreadTotal -
-                        returnsLeft.reduce((sum, one) => sum + one.amount, 0),
-                    ),
-                  ),
-                })}
-              </p>
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                className='pointer-coarse:min-h-11'
-                onClick={() => {
-                  for (const one of returnsLeft)
-                    data?.tick('credits', one.invoiceId, String(one.amount));
-                }}
-              >
-                {t('salesCollect.takeReturns')}
-              </Button>
-            </div>
-          ) : null}
           {live && invoiceRows.length > 1 ? (
             <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
               <span className='text-13 font-medium'>
@@ -535,19 +561,6 @@ export function PayFields({
                 ]}
                 onChange={(next) => data?.choose(next)}
               />
-              {live ? (
-                <Button
-                  type='button'
-                  variant='link'
-                  className='ml-auto h-auto p-0 text-13 pointer-coarse:min-h-11'
-                  onClick={() => {
-                    for (const one of invoiceRows)
-                      data?.tick('invoices', one.id, plainNumber(one.figure));
-                  }}
-                >
-                  {t('salesCollect.payAll')}
-                </Button>
-              ) : null}
             </div>
           ) : null}
           <PayLines
@@ -653,7 +666,6 @@ export function PayFields({
   const remaining = live
     ? (data?.preview?.remaining ?? detail?.remaining)
     : detail?.remaining;
-  const ordersOnly = showOrders && !showInvoices;
   const due = (open?.invoices ?? [])
     .filter((one) => one.currency === currency)
     .slice(0, 3);
@@ -661,10 +673,74 @@ export function PayFields({
   const dueNow = (open?.invoices ?? []).filter(
     (one) => one.currency === currency && one.dueDate === first?.dueDate,
   );
+  // The sum on screen: what is ticked, less the returns, plus what is kept ahead, is the money received.
+  const added = live && !needRate && Boolean(open);
+  const taking = Object.keys(form.invoices).length ? creditsTotal(form) : 0;
+  const invoiced = sumOf(form.invoices);
+  const ordered = sumOf(form.orders);
+  const ahead = data?.preview?.ahead ?? 0;
+  const moneyRows = !added ? null : refunding ? (
+    <>
+      <FigureRow
+        name='ticked'
+        label={t('salesCollect.sums.refunding')}
+        value={debt(sumOf(form.credits))}
+      />
+      <FigureRow
+        big
+        name='received'
+        label={t('salesCollect.sums.paidBack')}
+        value={sourceMoney(toNumber(form.amount))}
+      />
+    </>
+  ) : (
+    <>
+      {invoiced ? (
+        <FigureRow
+          name='ticked'
+          label={t('salesCollect.sums.invoices')}
+          value={debt(invoiced)}
+        />
+      ) : null}
+      {ordered ? (
+        <FigureRow
+          name='orders'
+          label={t('salesCollect.sums.orders')}
+          value={debt(ordered)}
+        />
+      ) : null}
+      {taking ? (
+        <FigureRow
+          name='returns'
+          label={t('salesCollect.sums.returns')}
+          value={`−${debt(taking)}`}
+        />
+      ) : null}
+      {ahead > 0 ? (
+        <FigureRow
+          name='ahead'
+          label={t('salesCollect.sums.ahead')}
+          value={money(ahead)}
+        />
+      ) : null}
+      <FigureRow
+        big
+        name='received'
+        label={t('salesCollect.sums.received')}
+        value={sourceMoney(toNumber(form.amount))}
+      />
+    </>
+  );
   const totals: ReactNode =
-    ordersOnly || refunding ? null : remaining !== undefined &&
-      owed !== undefined ? (
+    ordersOnly || refunding ? (
+      form.customer && moneyRows ? (
+        <PropertyGroup title={t('salesCollect.sums.title')}>
+          {moneyRows}
+        </PropertyGroup>
+      ) : null
+    ) : remaining !== undefined && owed !== undefined ? (
       <PropertyGroup title={t('salesCollect.debt')}>
+        {moneyRows}
         <FigureRow
           name='owed'
           label={t('salesCollect.owedByInvoice')}
@@ -680,13 +756,6 @@ export function PayFields({
           )}
           value={money(remaining)}
         />
-        {live && data?.preview && data.preview.ahead > 0 ? (
-          <FigureRow
-            name='ahead'
-            label={t('salesCollect.aheadLeft')}
-            value={money(data.preview.ahead)}
-          />
-        ) : null}
       </PropertyGroup>
     ) : null;
 
@@ -710,7 +779,8 @@ export function PayFields({
       }
     />
   );
-  const paymentBox = cash ? (
+  // Nothing to pay into or from until someone is chosen.
+  const paymentBox = live && !form.customer ? null : cash ? (
     <PropertyGroup
       title={t('salesCollect.cashVoucher')}
       empty={!live && !detail?.payeeName}
@@ -868,23 +938,11 @@ export function PayFields({
           ))}
         </PropertyGroup>
       ) : null}
-      {live && !detail ? (
-        <PropertyGroup title={t('salesCollect.people')}>
-          <FigureRow
-            label={t('salesCollect.madeBy')}
-            value={session?.user.name ?? ''}
-          />
-          <FigureRow
-            label={t('salesCollect.assignedTo')}
-            value={t('salesCollect.assignAfterSave')}
-          />
-        </PropertyGroup>
-      ) : null}
       {!noAccounting && detail?.status === 'draft' && detail.ledger?.length ? (
         <PropertyGroup title={t('salesCollect.ledgerOnConfirm')}>
-          {detail.ledger.map((row, index) => (
+          {detail.ledger.map((row) => (
             <FigureRow
-              key={index}
+              key={`${row.account}-${row.debit}-${row.credit}`}
               label={t(row.debit > 0 ? 'salesCollect.dr' : 'salesCollect.cr', {
                 account: row.account,
                 name: row.name,
@@ -973,6 +1031,704 @@ export function PayFields({
           })
         : t('salesCollect.invoiceCount', { count: invoiceCount });
 
+  // A project of short forms: the shared short frame (mb-moi-thu-tien, mb-moi-tien-khac, mb-moi-luc-moi-mo).
+  if (shortEntry && live && data) {
+    const inRecord = !standalone;
+    const frameClass = inRecord ? FRAME_FILL_FLUSH : undefined;
+    const strip = errors.length ? <DocErrorStrip errors={errors} /> : undefined;
+    const picker = (
+      <CatalogPicker
+        id={idOf('customer')}
+        label={t('salesCollect.customer')}
+        noun={t('salesCollect.customerNoun')}
+        source='documents/salesInvoice/options/customer'
+        icon={Contact}
+        tone='blue'
+        value={form.customer || null}
+        selected={
+          detail && detail.customer.id === form.customer
+            ? { code: '', name: detail.customer.name, active: true }
+            : undefined
+        }
+        invalid={Boolean(problems.customer)}
+        onChange={(next) =>
+          set({
+            customer: next ?? '',
+            currency: '',
+            exchangeRate: '',
+            amount: '',
+            invoices: {},
+            orders: {},
+            credits: {},
+            mode: form.mode === 'refund' && !form.customer ? 'refund' : 'invoices',
+          })
+        }
+      />
+    );
+    const choose = (customer: string): void =>
+      set({
+        customer,
+        currency: '',
+        exchangeRate: '',
+        amount: '',
+        invoices: {},
+        orders: {},
+        credits: {},
+      });
+    const barNode = bar ? (
+      <DocBar
+        discardOnPhone
+        shortcuts={!bar.pageSaves}
+        errors={errors.length}
+        onNextError={() => {
+          const problem = errors[0];
+          if (problem) focusDocField(problem.field, problem.reveal);
+        }}
+        onDiscard={bar.onDiscard}
+        busy={bar.busy}
+        sendInline
+        send={bar.send?.only ? undefined : bar.send}
+        primary={
+          bar.send?.only
+            ? { label: bar.send.label, onSelect: bar.send.onSelect }
+            : {
+                label: t('salesCollect.screens.saveDraft'),
+                shortcut: 'Ctrl S',
+                variant: 'outline',
+                onSelect: bar.onSave,
+              }
+        }
+      />
+    ) : undefined;
+    // Nobody chosen yet: who owes takes the whole width.
+    if (!form.customer)
+      return (
+        <div
+          data-slot='pay-edit'
+          className={cn('flex min-w-0 flex-1 flex-col gap-4 p-4', frameClass)}
+        >
+          {strip}
+          <OwingSearch
+            picker={picker}
+            refund={form.mode === 'refund'}
+            companyCurrency={companyCurrency}
+            onChoose={choose}
+          />
+        </div>
+      );
+    const owedNow = (open?.invoices ?? [])
+      .filter((one) => one.currency === currency)
+      .reduce((sum, one) => sum + one.outstanding, 0);
+    const refundable = refundRows.reduce((sum, row) => sum + row.figure, 0);
+    const refunded = sumOf(form.credits);
+    const paidNow =
+      owed !== undefined && remaining !== undefined
+        ? Math.max(0, owed - remaining)
+        : 0;
+    const textFact = (
+      name: 'referenceNo' | 'payerName',
+      label: string,
+      hint: string,
+    ): ReactElement => (
+      <ShortFact
+        secondary
+        name={name}
+        label={label}
+        htmlFor={idOf(name)}
+        error={problems[name]}
+      >
+        <Input
+          id={idOf(name)}
+          maxLength={140}
+          placeholder={hint}
+          value={form[name]}
+          aria-invalid={Boolean(problems[name]) || undefined}
+          onChange={(event) => set({ [name]: event.target.value })}
+        />
+      </ShortFact>
+    );
+    const lateSum = lateInvoices.reduce((sum, one) => sum + one.outstanding, 0);
+    const which =
+      !refunding && form.mode === 'invoices' ? (
+        <SegmentedButtons
+          ariaLabel={t('salesCollect.payWhich')}
+          value={data.choice ?? ''}
+          options={[
+            { value: 'overdue', label: t('salesCollect.overdue') },
+            { value: 'week', label: t('salesCollect.thisWeek') },
+            { value: 'all', label: t('salesCollect.all') },
+          ]}
+          onChange={(next) => data.choose(next)}
+        />
+      ) : form.mode === 'orders' && openOrders.some((one) => one.advance) ? (
+        <SegmentedButtons
+          ariaLabel={t('salesCollect.prepay')}
+          value={prepayChoice}
+          options={[
+            {
+              value: 'terms',
+              label: t('salesCollect.byTerms', {
+                percent: Math.round(
+                  (withAdvance ?? openOrders.find((one) => one.advance))
+                    ?.advance?.percent ?? 0,
+                ),
+              }),
+            },
+            { value: 'full', label: t('salesCollect.fullOrder') },
+          ]}
+          onChange={(next) => {
+            const chosen = ticked.length ? ticked : openOrders.slice(0, 1);
+            for (const one of chosen)
+              data.tick(
+                'orders',
+                one.id,
+                String(
+                  next === 'terms' && one.advance
+                    ? one.advance.amount
+                    : one.left,
+                ),
+              );
+          }}
+        />
+      ) : null;
+    const kind = refunding
+      ? 'refund'
+      : form.mode === 'orders'
+        ? 'orders'
+        : 'invoices';
+    const rows =
+      kind === 'refund'
+        ? refundRows
+        : kind === 'orders'
+          ? orderRows
+          : invoiceRows;
+    const pickMode = (mode: PayForm['mode']): void => {
+      if (open) onChange?.(switchMode(form, mode, open, currency));
+    };
+    const offsets =
+      kind === 'invoices' && (credits.length > 0 || advances.length > 0);
+    const ledgerRows = noAccounting
+      ? []
+      : detail?.status === 'draft'
+        ? (detail.ledger ?? [])
+        : (data.preview?.entries ?? []);
+    return (
+      <ShortForm
+        slot='pay-edit'
+        className={cn(frameClass, 'sales-pay')}
+        strip={strip}
+        bar={barNode}
+        left={
+          <>
+            <ShortParty
+              field='customer'
+              label={t('salesCollect.customer')}
+              required
+              id={form.customer}
+              name={
+                detail?.customer.id === form.customer
+                  ? detail.customer.name
+                  : String(party?.name ?? '')
+              }
+              control={picker}
+              sub={
+                refunding
+                  ? refundable
+                    ? t('salesShort.weOwe', { amount: debt(refundable) })
+                    : undefined
+                  : owedNow
+                    ? t('salesShort.owing', { amount: debt(owedNow) })
+                    : undefined
+              }
+              error={problems.customer}
+            />
+            <ShortAmount
+              field='amount'
+              label={t(
+                refunding ? 'salesShort.amountBack' : 'salesShort.amountIn',
+              )}
+              required
+              error={problems.amount}
+              unit={data.sourceCurrency === 'VND' ? 'đ' : data.sourceCurrency}
+            >
+              <NumberCell
+                id={idOf('amount')}
+                label={t(
+                  refunding ? 'salesShort.amountBack' : 'salesShort.amountIn',
+                )}
+                unit='money'
+                className='text-16 font-bold'
+                invalid={Boolean(problems.amount)}
+                value={form.amount}
+                onChange={(next) => data.typeAmount(next)}
+              />
+            </ShortAmount>
+            <ShortFacts>
+              <ShortFact
+                name='date'
+                secondary
+                label={t(
+                  refunding ? 'salesShort.dayBack' : 'salesCollect.date',
+                )}
+                htmlFor={idOf('date')}
+                required
+                error={problems.date}
+              >
+                <DatePicker
+                  id={idOf('date')}
+                  label={t('salesCollect.date')}
+                  clearable={false}
+                  value={form.date}
+                  onChange={(next) => set({ date: next })}
+                />
+              </ShortFact>
+              <ShortFact
+                name='source'
+                label={t('salesCollect.source')}
+                htmlFor={idOf('source')}
+                required
+                error={problems.source}
+              >
+                <ChoiceField
+                  id={idOf('source')}
+                  label={t('salesCollect.source')}
+                  value={form.source}
+                  disabled={!sources.length}
+                  placeholder={t('salesCollect.sourcePlaceholder')}
+                  invalid={Boolean(problems.source)}
+                  options={sources.map((one) => ({
+                    value: one.id,
+                    label: sourceLabel(one, cashText),
+                  }))}
+                  onChange={(next) => set({ source: next, exchangeRate: '' })}
+                />
+              </ShortFact>
+              {open && open.currencies.length > 1 ? (
+                <ShortFact
+                  name='currency'
+                  label={t('salesCollect.debtCurrency')}
+                  htmlFor={idOf('currency')}
+                >
+                  <ChoiceField
+                    id={idOf('currency')}
+                    label={t('salesCollect.debtCurrency')}
+                    value={currency}
+                    options={open.currencies.map((code) => ({
+                      value: code,
+                      label: code,
+                    }))}
+                    onChange={(next) =>
+                      set({
+                        currency: next,
+                        exchangeRate: '',
+                        amount: '',
+                        invoices: {},
+                        orders: {},
+                        credits: {},
+                      })
+                    }
+                  />
+                </ShortFact>
+              ) : null}
+              {needRate ? (
+                <ShortFact
+                  name='exchangeRate'
+                  label={t('salesCollect.exchangeRate')}
+                  htmlFor={idOf('exchangeRate')}
+                  required
+                  error={problems.exchangeRate}
+                >
+                  <NumberCell
+                    id={idOf('exchangeRate')}
+                    label={t('salesCollect.exchangeRate')}
+                    unit='number'
+                    value={form.exchangeRate}
+                    invalid={Boolean(problems.exchangeRate)}
+                    onChange={(next) => set({ exchangeRate: next })}
+                  />
+                </ShortFact>
+              ) : null}
+              {cash ? (
+                textFact(
+                  'payerName',
+                  t(
+                    refunding
+                      ? 'salesCollect.payeeName'
+                      : 'salesCollect.payerName',
+                  ),
+                  t('salesCollect.typeName'),
+                )
+              ) : source ? (
+                <>
+                  {textFact(
+                    'referenceNo',
+                    t('salesCollect.referenceNo'),
+                    t('salesCollect.typeWhenSent'),
+                  )}
+                  <ShortFact
+                    name='referenceDate'
+                  secondary
+                    label={t('salesCollect.referenceDate')}
+                    htmlFor={idOf('referenceDate')}
+                  >
+                    <DatePicker
+                      id={idOf('referenceDate')}
+                      label={t('salesCollect.referenceDate')}
+                      placeholder={t('salesCollect.chooseDay')}
+                      value={form.referenceDate}
+                      onChange={(next) => set({ referenceDate: next })}
+                    />
+                  </ShortFact>
+                </>
+              ) : null}
+              <ShortMore />
+            </ShortFacts>
+          </>
+        }
+      >
+        <ShortToolbar
+          tabs={
+            <>
+              <div
+                data-slot='pay-modes'
+                className='hidden min-w-0 overflow-x-auto @min-[40rem]/doc:block'
+              >
+                <SegmentedButtons
+                  className='short-tabs'
+                  ariaLabel={t('salesCollect.modes.label')}
+                  value={form.mode}
+                  options={PAY_MODES.map((mode) => ({
+                    value: mode,
+                    label: t(`salesCollect.modes.${mode}`),
+                  }))}
+                  onChange={pickMode}
+                />
+              </div>
+              <div
+                data-slot='pay-mode-select'
+                className='flex w-full items-center gap-3 @min-[40rem]/doc:hidden'
+              >
+                <span className='text-13 text-muted-foreground'>
+                  {t('salesShort.payFor')}
+                </span>
+                <span className='min-w-0 flex-1'>
+                  <ChoiceField
+                    id={idOf('mode')}
+                    label={t('salesShort.payFor')}
+                    value={form.mode}
+                    options={PAY_MODES.map((mode) => ({
+                      value: mode,
+                      label: t(`salesCollect.modes.${mode}`),
+                    }))}
+                    onChange={(next) => pickMode(next as PayForm['mode'])}
+                  />
+                </span>
+              </div>
+            </>
+          }
+        >
+          {which ? <div data-short-seg='quick'>{which}</div> : null}
+        </ShortToolbar>
+        <ShortNotices
+          items={[
+            data.failed
+              ? {
+                  key: 'failed',
+                  tone: 'danger',
+                  title: t('salesCollect.loadFailed'),
+                }
+              : null,
+            ordersOnly && lateInvoices.length
+              ? {
+                  key: 'late',
+                  tone: 'warn',
+                  title: t('salesShort.lateTitle', { amount: debt(lateSum) }),
+                  text: lateInvoices[0]?.dueDate
+                    ? t('salesShort.lateText', {
+                        date: dayText(lateInvoices[0].dueDate),
+                      })
+                    : undefined,
+                  actions: (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      className='pointer-coarse:min-h-11'
+                      onClick={() => {
+                        for (const one of lateInvoices)
+                          data.tick(
+                            'invoices',
+                            one.id,
+                            String(one.outstanding),
+                          );
+                      }}
+                    >
+                      {t('salesCollect.payOverdueToo')}
+                    </Button>
+                  ),
+                }
+              : null,
+            kind === 'invoices' && spreadTotal > 0 && data.preview?.frees?.length
+              ? {
+                  key: 'frees',
+                  tone: 'info',
+                  title: t('salesCollect.freesOrders', {
+                    numbers: data.preview.frees
+                      .map((one) => one.number ?? '')
+                      .join(', '),
+                    count: data.preview.frees.length,
+                  }),
+                }
+              : null,
+          ]}
+        />
+        <div data-slot='pay-body' className='contents'>
+          <ShortTable className='short-pay-table short-pay-sales'>
+          {!open ? null : !rows.length ? (
+            <p className='rounded-lg border border-dashed px-3 py-6 text-center text-13 text-muted-foreground'>
+              {t(
+                kind === 'refund'
+                  ? 'salesCollect.nothingToRefund'
+                  : openOrders.length
+                    ? 'salesCollect.nothingOwedAhead'
+                    : 'salesCollect.nothingOwed',
+              )}
+            </p>
+          ) : (
+            <ShortPayTable
+              key={kind}
+              kind={kind}
+              {...(foreign ? { currency } : {})}
+              rows={rows}
+              paid={
+                kind === 'refund'
+                  ? form.credits
+                  : kind === 'orders'
+                    ? form.orders
+                    : form.invoices
+              }
+              onTick={(id, value) =>
+                data.tick(kind === 'refund' ? 'credits' : kind, id, value)
+              }
+            />
+          )}
+          </ShortTable>
+        </div>
+        {offsets ? (
+          <section data-slot='pay-deduct' className='grid flex-none gap-2'>
+            <h3 className='text-15 font-bold'>{t('salesShort.deduct')}</h3>
+            <div className='grid gap-3 @min-[64rem]/doc:grid-cols-2'>
+              {credits.length ? (
+                <div
+                  data-slot='pay-credits'
+                  className='grid content-start gap-2'
+                >
+                  {credits.map((one) => {
+                    const on = form.credits[one.invoiceId] !== undefined;
+                    const label = t('salesCollect.takeCredit', {
+                      number: one.number ?? '',
+                    });
+                    return (
+                      <div
+                        key={one.invoiceId}
+                        className='flex min-h-15.5 items-center gap-3 rounded-xl border bg-card px-4 py-2'
+                      >
+                        <Checkbox
+                          checked={on}
+                          aria-label={label}
+                          onCheckedChange={(next) =>
+                            setCredit(
+                              one.invoiceId,
+                              next === true ? String(one.amount) : undefined,
+                            )
+                          }
+                        />
+                        <span className='grid min-w-0 flex-1'>
+                          <b className='text-14 font-semibold'>
+                            {t('salesShort.returnedGoods')}
+                          </b>
+                          <Link
+                            to={`${INVOICE_PATH}/${encodeURIComponent(one.invoiceId)}`}
+                            className='truncate text-13 font-medium text-primary hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
+                          >
+                            {one.number}
+                          </Link>
+                        </span>
+                        {on ? (
+                          <span className='block w-36'>
+                            <NumberCell
+                              unit='money'
+                              className='pointer-coarse:h-11'
+                              label={label}
+                              value={form.credits[one.invoiceId] ?? ''}
+                              onChange={(next) =>
+                                setCredit(one.invoiceId, next)
+                              }
+                            />
+                          </span>
+                        ) : (
+                          <span className='text-muted-foreground tabular-nums'>
+                            {debt(one.amount)}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {advances.length ? (
+                <div
+                  data-slot='pay-advances'
+                  className='grid content-start gap-2'
+                >
+                  {advances.map((one) => (
+                    <div
+                      key={one.paymentId}
+                      className='flex min-h-15.5 items-center gap-3 rounded-xl border bg-card px-4 py-2'
+                    >
+                      <span className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]'>
+                        <b className='text-14 font-semibold'>
+                          {t('salesCollect.paidAhead')}
+                        </b>
+                        <span className='text-13 whitespace-normal text-muted-foreground'>
+                          <Link
+                            to={
+                              one.order
+                                ? `${ORDER_PATH}/${encodeURIComponent(one.order.id)}`
+                                : `${PAYMENT_PATH}/${encodeURIComponent(one.paymentId)}`
+                            }
+                            className='font-medium text-primary hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
+                          >
+                            {one.order?.number ?? one.number}
+                          </Link>
+                          {one.order ? t('salesCollect.paidAheadAfter') : ''}
+                        </span>
+                      </span>
+                      <span className='font-medium whitespace-nowrap text-muted-foreground tabular-nums'>
+                        {debt(one.amount)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+        {ledgerRows.length ? (
+          <PropertyGroup title={t('salesCollect.ledgerOnConfirm')}>
+            {ledgerRows.map((row) => (
+              <FigureRow
+                key={`${row.account}-${row.debit}-${row.credit}`}
+                label={t(
+                  row.debit > 0 ? 'salesCollect.dr' : 'salesCollect.cr',
+                  { account: row.account, name: row.name },
+                )}
+                value={amount(row.debit || row.credit)}
+              />
+            ))}
+          </PropertyGroup>
+        ) : null}
+        <ShortTotals
+          slot='pay-totals'
+          cells={[
+            kind === 'refund'
+              ? {
+                  key: 'ticked',
+                  label: t('salesShort.returnsChosen'),
+                  value: debt(refunded),
+                }
+              : null,
+            kind !== 'refund' && invoiced
+              ? {
+                  key: 'ticked',
+                  label: t('salesShort.invoicesChosen'),
+                  value: debt(invoiced),
+                }
+              : null,
+            ordered
+              ? {
+                  key: 'orders',
+                  label: t('salesCollect.prepayFor', {
+                    count: Object.keys(form.orders).length,
+                  }),
+                  value: debt(ordered),
+                }
+              : null,
+            kind !== 'refund' && taking
+              ? {
+                  key: 'returns',
+                  label: t('salesShort.returnsTaken'),
+                  value: `−${debt(taking)}`,
+                }
+              : null,
+            kind === 'invoices' && ahead > 0
+              ? {
+                  key: 'ahead',
+                  label: t('salesCollect.sums.ahead'),
+                  value: money(ahead),
+                }
+              : null,
+            kind === 'orders' && owed !== undefined
+              ? {
+                  key: 'owed',
+                  label: t('salesShort.owedByInvoice'),
+                  value: debt(owed),
+                }
+              : null,
+          ]}
+          middle={
+            kind === 'invoices' &&
+            owed !== undefined &&
+            owed > 0 &&
+            remaining !== undefined ? (
+              <>
+                <span data-short-total-label data-row='owed'>
+                  {t('salesShort.progress', {
+                    paid: debt(paidNow),
+                    owed: debt(owed),
+                  })}
+                </span>
+                <div data-short-total-value>
+                  <span
+                    aria-hidden
+                    className='block h-2.5 w-full min-w-24 overflow-hidden rounded-sm bg-muted'
+                  >
+                    <span
+                      className='block h-full'
+                      style={{
+                        width: `${Math.min(100, (paidNow / owed) * 100)}%`,
+                        background: 'var(--status-success)',
+                      }}
+                    />
+                  </span>
+                </div>
+              </>
+            ) : undefined
+          }
+          total={
+            kind === 'refund'
+              ? {
+                  key: 'remaining',
+                  label: t('salesCollect.columns.refundLeft'),
+                  value: money(Math.max(0, refundable - refunded)),
+                }
+              : kind === 'invoices' && remaining !== undefined
+                ? {
+                    key: 'remaining',
+                    label: t('salesCollect.columns.outstanding'),
+                    value: money(remaining),
+                  }
+                : {
+                    key: 'received',
+                    label: t('salesShort.amountIn'),
+                    value: sourceMoney(toNumber(form.amount)),
+                  }
+          }
+        />
+      </ShortForm>
+    );
+  }
+
   const frame = (
     <DocumentFrame
       summary={[
@@ -1014,12 +1770,18 @@ export function PayFields({
             onDiscard={bar.onDiscard}
             busy={bar.busy}
             summary={summary}
-            primary={{
-              label: t('salesCollect.screens.saveDraft'),
-              shortcut: 'Ctrl S',
-              variant: 'outline',
-              onSelect: bar.onSave,
-            }}
+            sendInline
+            send={bar.send?.only ? undefined : bar.send}
+            primary={
+              bar.send?.only
+                ? { label: bar.send.label, onSelect: bar.send.onSelect }
+                : {
+                    label: t('salesCollect.screens.saveDraft'),
+                    shortcut: 'Ctrl S',
+                    variant: 'outline',
+                    onSelect: bar.onSave,
+                  }
+            }
           />
         ) : undefined
       }

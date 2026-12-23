@@ -13,6 +13,7 @@ import { cn } from 'cn';
 import { foldSearchText } from '#lib/search-text';
 
 import { IconTile } from '#components/icon-tile';
+import { ItemThumb } from '#components/item-photo';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { CutText } from '#components/cut-text';
 import { StatusBadge } from '#components/status-badge';
@@ -50,6 +51,8 @@ export interface CatalogOption {
   readonly rootType?: string | null;
   /** The record's parent, shown under the name while searching ("thuộc 511 Doanh thu…"), when the API names it. */
   readonly parentLabel?: string | null;
+  /** An item's picture, null when it has none: the choice is drawn with its thumbnail. */
+  readonly imageFileId?: string | null;
 }
 
 /**
@@ -105,6 +108,8 @@ export interface CatalogPickerProps {
   readonly tone: Tone;
   /** An optional field has a × that clears it. */
   readonly clearable?: boolean;
+  /** How the chosen value reads in the box, where the column already says part of its name. */
+  readonly nameAs?: (name: string) => string;
   /** Choices that cannot be taken, with the reason shown, such as an item another line has. */
   readonly unavailable?: (id: string) => ReactNode;
   readonly disabled?: boolean;
@@ -159,6 +164,7 @@ export function CatalogPicker({
   icon,
   tone,
   clearable = false,
+  nameAs = (name) => name,
   unavailable,
   disabled = false,
   invalid = false,
@@ -331,8 +337,8 @@ export function CatalogPicker({
   };
 
   const text = current?.number
-    ? `${current.number} ${current.name}`
-    : current?.name;
+    ? `${current.number} ${nameAs(current.name)}`
+    : current && nameAs(current.name);
   // A cell of a table is too narrow for "Chọn điều khoản thanh toán": it says "Chọn" unless the cell gives its own text.
   const placeholder =
     emptyText ??
@@ -370,7 +376,7 @@ export function CatalogPicker({
           lines={clamp}
           className='wrap-anywhere in-data-[layout=card]:line-clamp-none in-data-[layout=card]:whitespace-normal'
         >
-          {current.name}
+          {nameAs(current.name)}
           {!current.active ? (
             <StatusBadge tone='neutral' size='sm' className='ml-2 align-middle'>
               {t('catalogs.common.inactive')}
@@ -386,7 +392,7 @@ export function CatalogPicker({
               : 'wrap-anywhere',
           )}
         >
-          {current.name}
+          {nameAs(current.name)}
           {!current.active ? (
             <StatusBadge tone='neutral' size='sm' className='ml-2 align-middle'>
               {t('catalogs.common.inactive')}
@@ -570,6 +576,9 @@ export function CatalogPicker({
                 phone && 'min-h-11',
               )}
             >
+              {option.imageFileId !== undefined ? (
+                <ItemThumb itemId={option.id} fileId={option.imageFileId} />
+              ) : null}
               <span
                 className={cn(
                   'grid w-full min-w-0 items-start gap-x-2',

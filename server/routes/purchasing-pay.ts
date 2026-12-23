@@ -434,6 +434,29 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
     }
 
     router.get(
+      '/purchasing/pay/sources',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Where the money of a payment can come from',
+        description:
+          'Cash and the company’s bank accounts by name, the default account first: read before a supplier is chosen. Needs create on the payment entry.',
+        operationId: 'listPurchasingPaySources',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      async (context) => {
+        await need(context, 'create');
+        return context.json({
+          data: await paySources(
+            connection(),
+            (await readCompany(connection())).defaultCurrency,
+          ),
+        });
+      },
+    );
+
+    router.get(
       '/purchasing/pay/open',
       auth.required(),
       authz.middleware(),

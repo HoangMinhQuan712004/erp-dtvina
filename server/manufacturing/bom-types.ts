@@ -27,8 +27,8 @@ export function manufacturingPriceGroup(
   lines?: Readonly<Record<string, readonly string[]>>,
 ): DocumentFieldGroup {
   return {
-    key: 'price',
-    title: 'manufacturing.groups.price',
+    key: 'cost',
+    title: 'docs.groups.cost',
     highRisk: true,
     fields,
     ...(lines ? { lines } : {}),
@@ -70,6 +70,8 @@ export function operationLine(
     title,
     fields: {
       sequence: f('sequence', { type: 'integer', min: 1 }),
+      // Operations joined in branches (`operation-graph.ts`).
+      previousSteps: f('previousSteps', { type: 'string', maxLength: 500 }),
       operationId: cat('operationId', 'operation', {
         required: true,
         filterable: false,

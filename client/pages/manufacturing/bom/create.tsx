@@ -7,6 +7,9 @@ import { useListData } from '#hooks/use-list-data';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
+import { useFeatureOff } from '#lib/features';
+
+import { CopyBomButton } from './copy.js';
 import { BomFields } from './fields.js';
 import { BOM_KEY, BOM_PATH } from './model.js';
 
@@ -17,6 +20,7 @@ export function BomCreatePage(): ReactElement {
     `documents/${BOM_KEY}`,
   );
   const description = useVisibleDescription(BOM_KEY, described.data?.data);
+  const short = useFeatureOff('fullEntry');
   return (
     <PurchaseCreateDrawer
       typeKey={BOM_KEY}
@@ -27,6 +31,13 @@ export function BomCreatePage(): ReactElement {
       title={t('manufacturingScreens.bom.newTitle')}
       description={description}
       initial={{ quantity: 1, isActive: true }}
+      headAction={
+        short
+          ? (form) => (
+              <CopyBomButton draft={form.draft} onChange={form.onChange} />
+            )
+          : undefined
+      }
     >
       {(form) => (
         <BomFields

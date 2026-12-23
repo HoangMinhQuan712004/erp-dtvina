@@ -292,7 +292,7 @@ từ trong cài đặt. Chặn với chứng từ thuộc kỳ đã kết chuy�
 ## 4. Chứng từ
 
 Mỗi chứng từ là một loại chứng từ của khung erp2: có số, đơn vị, người phụ trách, phạm vi dữ liệu, luồng duyệt, nhật ký,
-bình luận, tệp đính kèm. Ô và bút toán theo ERPNext.
+bình luận. Ô và bút toán theo ERPNext.
 
 ### 4.1 Hoá đơn bán (Sales Invoice)
 

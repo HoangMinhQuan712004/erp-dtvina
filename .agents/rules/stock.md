@@ -99,6 +99,20 @@ Hoá đơn khác giá tạm tính, thuế không còn được khấu trừ, chi
 - Phương pháp theo kỳ: cả số vào tồn, chốt giá cuối kỳ chia cho phiếu xuất. Kiểm kê định kỳ: cả số vào kho đã nhận, lệnh kết chuyển chia.
 - Test: `tests/server/stock-value-*.test.ts`; `-concurrency` và `-performance` (dưới 300 ms mỗi lần gọi, 50.000 dòng) chạy trên PostgreSQL.
 
+## Item screen of a short-form project (`fullEntry` off)
+
+- `client/pages/catalogs/item-view/` replaces the catalog drawer for an item: Tổng quan (the old "Tồn kho" tab is merged
+  into it), Khai báo, Mã vạch; `fullEntry` on keeps the generic drawer.
+- Opening it is one data call, `GET /api/stock/items/:id/page` (`server/routes/stock-panels.ts`): the record page
+  bundle, the type description, the log count, the price list count and `overview` (`server/stock/item-overview.ts`:
+  per-warehouse stock, levels, incoming, need (the reorder rule of purchasing.md), lots, latest movements, the two
+  standard prices). Without the item's `price` group money is zero and `prices` is null. Comments, log and lots load
+  when their tab opens; a barcode is checked only once typed. `tests/client/item-view.test.tsx` counts the calls.
+- "Giá mua chuẩn / Giá bán chuẩn" are lines of the standard price lists, written by
+  `PUT /api/stock/items/:id/prices` through the price list document (`server/stock/item-prices.ts`), never on `items`.
+- The item's one picture: `POST/DELETE/GET /api/documents/item/records/:id/image` (`items.imageFileId`, needs the
+  item's `update`); client parts in `client/components/item-photo/`.
+
 ## Luật
 
 - Chỉ ghi sổ kho qua `StockLedgerService`; không `INSERT` thẳng vào `stock_ledger_entries`.

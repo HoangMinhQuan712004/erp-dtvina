@@ -273,7 +273,7 @@ export const selling = {
     qty: 'Số lượng',
     rate: 'Đơn giá',
     removeLine: 'Bỏ dòng {{number}}',
-    rowError: 'Dòng {{number}}',
+    rowError: 'Dòng {{row}}, {{field}}: {{message}}',
     rowLabel: 'Dòng {{number}}',
     saveDraft: 'Lưu nháp',
     saveFirstFailed: 'Chưa lưu được nháp. Kiểm tra các ô báo lỗi rồi thử lại.',
@@ -536,6 +536,10 @@ export const selling = {
       customer: {
         title: 'Thêm khách hàng',
         hint: 'Gõ tay hoặc nhập từ Excel',
+      },
+      prices: {
+        title: 'Nhập giá bán',
+        hint: 'Gõ giá cho từng mặt hàng trong Bảng giá',
       },
       priceList: {
         title: 'Đặt bảng giá bán',

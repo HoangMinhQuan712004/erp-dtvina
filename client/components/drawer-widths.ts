@@ -15,6 +15,8 @@ export const DRAWER_WIDTH = {
   record: 'sm:max-w-[max(48rem,min(65rem,calc(100vw-8rem)))] xl:max-w-[65rem]',
   // The invoices: a reading table of seven columns beside the 20rem side column needs about 780px of its own.
   invoice: 'sm:max-w-[max(48rem,min(65rem,calc(100vw-8rem)))] xl:max-w-6xl',
+  // A short document with a line table (`useShortLineWidth`): nearly the whole screen.
+  shortLines: 'sm:max-w-[min(95vw,100rem)] xl:max-w-[min(95vw,100rem)]',
   // The catalogs that hold only a code, a name and an address (docs/design/catalogs.md).
   catalogSimple: 'sm:max-w-2xl',
   // A numbering pattern: the form on the left, the number it issues next on the right (the owner's sketch 10).

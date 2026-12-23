@@ -13,6 +13,7 @@ import {
   type PayForm,
   type PayOpen,
   type PayPreview,
+  type PaySource,
 } from './model.js';
 
 export type Choice = 'overdue' | 'week' | 'all' | '';
@@ -38,6 +39,8 @@ export function emptyForm(date: string): PayForm {
 
 export interface PayData {
   readonly open: PayOpen | undefined;
+  /** Where the money can land: known before a customer is chosen. */
+  readonly sources: readonly PaySource[];
   readonly preview: PayPreview | undefined;
   readonly failed: unknown;
   /** The currency of the debts being paid. */
@@ -78,15 +81,31 @@ export function usePayData(
     { active: active && Boolean(form.customer), remember: true },
   );
   const open = form.customer ? read.data?.data : undefined;
+  const before = useListData<{ data: { sources: readonly PaySource[] } }>(
+    'sales/collect/sources',
+    { active: active && !form.customer, remember: true },
+  );
+  const sources = open?.sources ?? before.data?.data.sources ?? [];
   const currency = form.currency || open?.currencies[0] || companyCurrency;
   const sourceCurrency =
-    open?.sources.find((source) => source.id === form.source)?.currency ??
+    sources.find((source) => source.id === form.source)?.currency ??
     companyCurrency;
   const latest = useRef(form);
   useEffect(() => {
     latest.current = form;
   });
   const [choice, setChoice] = useState<Choice>('week');
+  // The first bank account, else the cash; money paid back starts in the cash. A source chosen stays.
+  const fallback =
+    form.mode === 'refund'
+      ? 'cash'
+      : (sources.find((one) => one.id !== 'cash')?.id ?? sources[0]?.id);
+  const needSource = active && !form.source && !open && sources.length > 0;
+  useEffect(() => {
+    if (!needSource || !fallback) return;
+    (onFill ?? onChange)({ ...latest.current, source: fallback });
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- once per empty box; the callbacks are new on every render
+  }, [needSource, fallback]);
   // A debt in another currency than the money: the day's rate fills the box until the person types one.
   const needRate = Boolean(open) && currency !== sourceCurrency;
   const rateMissing = needRate && !form.exchangeRate;
@@ -179,6 +198,7 @@ export function usePayData(
 
   return {
     open,
+    sources,
     preview: body === 'null' ? undefined : preview.data,
     failed: read.error ?? preview.error,
     currency,

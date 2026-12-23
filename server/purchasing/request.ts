@@ -294,8 +294,13 @@ export function requestRules(deps: PurchasingDeps): DocumentRules {
     lines: async ({ tx }, { id, before, values, lines, replaceLines }) => {
       if (before && !lines && !RECOMPUTE.some((name) => name in values)) return;
       const header: Row = { ...before, ...values };
-      // The header's day is worked out from the lines, so only a day the person sent fills an empty line.
-      if (!('scheduleDate' in values)) header.scheduleDate = null;
+      // The header's day is worked out from the lines, so only a day the person sent fills an empty line; a line left
+      // empty in an edited draft takes the stored one, which its box shows faintly (chủ dự án 2026-12-22).
+      if (
+        !('scheduleDate' in values) &&
+        !lines?.items?.some((row) => !dateText(row.scheduleDate))
+      )
+        header.scheduleDate = null;
       const items =
         lines?.items ??
         (id !== undefined

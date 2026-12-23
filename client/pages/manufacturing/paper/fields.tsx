@@ -46,6 +46,8 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { useBatchTracked } from '../../stock/use-batch-tracked.js';
 import { useNoMoney } from '../price-group.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
+import { EntryShortForm } from './entry-short.js';
+import { PaperShortForm } from './short.js';
 import {
   ENTRY_KEY,
   followHeadWarehouse,
@@ -69,6 +71,8 @@ export interface PaperFieldsProps {
   readonly idPrefix: string;
   /** The number of the order the paper is for, for its link; the id is in the draft's `workOrderId`. */
   readonly orderNumber?: string;
+  /** The new paper's own choice of order; given only while one is being made, which is when the short form is drawn. */
+  readonly orderPicker?: ReactNode;
   /** What the order still needs of each item (the hint under a material), by item id; only on an issue being written. */
   readonly needs?: ReadonlyMap<string, { readonly need: number; readonly done: number }>;
   readonly bar?: {
@@ -154,7 +158,19 @@ const HEAD_WAREHOUSE_ROW: Readonly<Record<string, string>> = {
   toWarehouseId: 'targetWarehouseId',
 };
 
-export function PaperFields({
+/** With the full entry off, a new issue, return or consumption paper is the short form (`short.tsx`). */
+export function PaperFields(props: PaperFieldsProps): ReactElement {
+  const short = useFeatureOff('fullEntry');
+  if (!short || !props.onChange || props.orderPicker === undefined)
+    return <PaperFullFields {...props} />;
+  return props.type === ENTRY_KEY ? (
+    <EntryShortForm {...props} />
+  ) : (
+    <PaperShortForm {...props} />
+  );
+}
+
+function PaperFullFields({
   type,
   description,
   draft,

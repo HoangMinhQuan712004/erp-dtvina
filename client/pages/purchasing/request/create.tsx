@@ -38,9 +38,7 @@ export function RequestCreatePage(): ReactElement {
         ...(item
           ? {
               lines: {
-                items: [
-                  { itemCode: item, ...(qty > 0 ? { qty } : {}) },
-                ],
+                items: [{ itemCode: item, ...(qty > 0 ? { qty } : {}) }],
               },
             }
           : {}),
@@ -53,6 +51,7 @@ export function RequestCreatePage(): ReactElement {
           onChange={form.onChange}
           problems={form.problems}
           idPrefix='purchase-request-new'
+          focusDate
           bar={form.bar}
         />
       )}

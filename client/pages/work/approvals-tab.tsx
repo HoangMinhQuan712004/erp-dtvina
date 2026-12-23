@@ -1,0 +1,642 @@
+/**
+ * "Công việc › Duyệt" (mockup cv-duyet): the documents waiting for the viewer with the way each one goes, those the
+ * viewer sent, and those already decided. "Duyệt" waits five seconds as in the Inbox.
+ */
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  FileCheck2,
+  FileText,
+  ShoppingBasket,
+  ShoppingCart,
+  type LucideIcon,
+} from 'lucide-react';
+import { useMemo, useState, type ReactElement } from 'react';
+import { Link, useNavigate } from 'react-router';
+
+import { PersonChain } from '#components/approval/person-chain';
+import type { StepState } from '#components/approval/step-state';
+import {
+  runStatusKey,
+  taskPath,
+  taskStatusKey,
+  tasksPath,
+  type SubmittedItem,
+  type TaskItem,
+  type TaskPage,
+} from '#components/approval/model';
+import { formatMoney } from '#components/approval/money';
+import { useWorkLinks } from '#components/assignment/use-work-links';
+import { documentTypeTone } from '#components/command-palette-model';
+import {
+  DataTable,
+  DataTableColumnHeader,
+  type DataTableCardParts,
+} from '#components/data-table';
+import { EmptyState } from '#components/empty-state';
+import { useMediaQuery } from '#components/list-detail/layout';
+import { PersonAvatar } from '#components/person-avatar';
+import { Button } from '#components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#components/ui/dialog';
+import { Skeleton } from '#components/ui/skeleton';
+import { useDeferredApprovals } from '#extensions/nocobase-inbox/deferred-context';
+
+import { APPROVAL_QUERY } from '../approval/inbox-model.js';
+import { ReturnDialog } from './dialogs.js';
+import {
+  shortName,
+  TABLE_CLASS,
+  useWorkAction,
+  whenLabel,
+  type Translate,
+} from './model.js';
+import { MoreMenu, TaskCell, ViewSwitch } from './shared.js';
+import { Failed } from './unit-table.js';
+
+export type ApprovalView = 'waiting' | 'sent' | 'handled';
+
+interface Person {
+  readonly id: string;
+  readonly name: string | null;
+}
+
+interface Shown {
+  readonly party?: string | null;
+  readonly steps?: readonly {
+    readonly status: StepState;
+    readonly who: Person | null;
+    readonly more?: number;
+  }[];
+}
+
+type Row = Shown & {
+  readonly key: string;
+  readonly task?: TaskItem;
+  readonly run?: SubmittedItem;
+};
+
+const SERVER_VIEW = {
+  waiting: 'pending',
+  sent: 'submitted',
+  handled: 'handled',
+} as const;
+
+const ICONS: Record<string, LucideIcon> = {
+  purchaseOrder: ShoppingBasket,
+  salesOrder: ShoppingCart,
+};
+
+function useApprovalRows(view: ApprovalView) {
+  const api = useApiClient();
+  const query = useInfiniteQuery({
+    queryKey: [...APPROVAL_QUERY, 'work', view],
+    queryFn: ({ pageParam, signal }) =>
+      api.request<{ data: TaskPage<(TaskItem | SubmittedItem) & Shown> }>({
+        path: tasksPath({
+          view: SERVER_VIEW[view],
+          cursor: pageParam || null,
+        }),
+        signal,
+      }),
+    initialPageParam: '',
+    getNextPageParam: (last) => last.data.nextCursor ?? undefined,
+    refetchInterval: 60_000,
+    retry: 1,
+  });
+  const rows = useMemo(
+    () =>
+      query.data?.pages.flatMap((page) =>
+        page.data.items.map((item): Row => {
+          if ('taskId' in item)
+            return {
+              key: item.taskId,
+              task: item,
+              party: item.party,
+              steps: item.steps,
+            };
+          return {
+            key: item.runId,
+            run: item,
+            party: item.party,
+            steps: item.steps,
+          };
+        }),
+      ),
+    [query.data],
+  );
+  return { rows, query };
+}
+
+/** How long since it came: "12 phút", "3 giờ", "2 ngày". */
+function ageText(iso: string, t: Translate, now: number): string {
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return t('workPage.age.now');
+  if (minutes < 60) return t('workPage.age.minutes', { count: minutes });
+  if (minutes < 60 * 24)
+    return t('workPage.age.hours', { count: Math.floor(minutes / 60) });
+  return t('workPage.age.days', { count: Math.floor(minutes / 1440) });
+}
+
+export function ApprovalsTab({
+  view,
+  onView,
+  counts,
+  now,
+}: {
+  readonly view: ApprovalView;
+  readonly onView: (view: ApprovalView) => void;
+  readonly counts: { readonly waiting: number | undefined };
+  readonly now: number;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const navigate = useNavigate();
+  const links = useWorkLinks();
+  const action = useWorkAction();
+  const deferred = useDeferredApprovals();
+  const narrow = useMediaQuery('(max-width: 1023px)');
+  const { rows: all, query } = useApprovalRows(view);
+  const sent = useApprovalRows('sent').rows;
+  const [returning, setReturning] = useState<Row | null>(null);
+  const [bulk, setBulk] = useState<readonly Row[] | null>(null);
+  const rows = (all ?? []).filter(
+    (row) => !row.task || view !== 'waiting' || !deferred.waiting.has(row.key),
+  );
+  const showAmount = rows.some(
+    (row) => row.task?.amount !== null && row.task?.amount !== undefined,
+  );
+
+  const record = (row: Row) => (row.task ?? row.run)!;
+  const typeName = (row: Row) =>
+    t(record(row).typeTitle, { defaultValue: record(row).type });
+  const titleOf = (row: Row) =>
+    [typeName(row), row.party].filter(Boolean).join(', ');
+  const openPath = (row: Row) =>
+    row.task && view === 'waiting'
+      ? `/inbox?approvalTask=${encodeURIComponent(row.task.taskId)}`
+      : links.record(
+          record(row).type,
+          record(row).recordId,
+          record(row).number,
+        );
+  const approve = (held: readonly Row[]) =>
+    deferred.defer(
+      held.map((row) => ({
+        taskId: row.task!.taskId,
+        title: titleOf(row),
+        comment: '',
+      })),
+    );
+
+  const withdraw = async (row: Row) => {
+    const run = row.run!;
+    const base = `documents/${encodeURIComponent(run.type)}/records/${encodeURIComponent(run.recordId)}`;
+    try {
+      const process = await api.request<{ data: { version: number } }>({
+        path: `${base}/process`,
+      });
+      await action.send(
+        `withdraw:${run.runId}`,
+        String(process.data.version),
+        `${base}/transitions/withdraw`,
+        { expectVersion: process.data.version },
+        t('approval.submit.withdrawn'),
+      );
+      await query.refetch();
+    } catch {
+      toaster.show({ type: 'error', title: t('workPage.loadFailed') });
+    }
+  };
+
+  const documentCell = (row: Row) => (
+    <TaskCell
+      look={{
+        icon: ICONS[record(row).type] ?? FileText,
+        tone: documentTypeTone(record(row).type, null),
+      }}
+      title={titleOf(row)}
+      sub={
+        <Link
+          to={openPath(row)}
+          onClick={(event) => event.stopPropagation()}
+          className='font-semibold text-primary underline-offset-4 hover:underline'
+        >
+          {record(row).number}
+        </Link>
+      }
+    />
+  );
+
+  const amountOf = (row: Row) =>
+    row.task?.amount === null || row.task?.amount === undefined
+      ? ''
+      : formatMoney(row.task.amount, i18n.language);
+
+  const senderCell = (row: Row) => {
+    const sender = row.task?.submitter;
+    return sender ? (
+      <span className='flex min-w-0 items-center gap-2.5'>
+        <PersonAvatar
+          id={sender.id}
+          name={sender.name}
+          size={24}
+          className='size-[26px]'
+          decorative
+        />
+        <span className='truncate'>{sender.name}</span>
+      </span>
+    ) : null;
+  };
+
+  const pathNote = (row: Row): string => {
+    const steps = row.steps ?? [];
+    if (view === 'sent') {
+      const current = steps.find((step) => step.status === 'current');
+      return current?.who?.name
+        ? t('workPage.path.waiting', { name: shortName(current.who.name) })
+        : '';
+    }
+    if (view === 'handled') return '';
+    const after = steps.find((step) => step.status === 'later');
+    return after?.who?.name
+      ? t('workPage.path.after', { name: shortName(after.who.name) })
+      : t('workPage.path.last');
+  };
+
+  const pathCell = (row: Row) => (
+    <span className='flex min-w-0 items-center gap-3.5'>
+      <PersonChain steps={row.steps ?? []} />
+      <span className='truncate text-[0.8125rem] text-muted-foreground'>
+        {pathNote(row)}
+      </span>
+    </span>
+  );
+
+  const ageCell = (row: Row) => {
+    const task = row.task;
+    if (view === 'sent')
+      return <span>{whenLabel(row.run!.submittedAt, t, now)}</span>;
+    if (view === 'handled')
+      return (
+        <span>{task?.decidedAt ? whenLabel(task.decidedAt, t, now) : ''}</span>
+      );
+    if (task?.overdue && task.dueAt)
+      return (
+        <span className='font-semibold whitespace-nowrap text-tone-rose-foreground'>
+          {t('workPage.due.lateHours', {
+            count: Math.max(
+              1,
+              Math.floor((now - new Date(task.dueAt).getTime()) / 3_600_000),
+            ),
+          })}
+        </span>
+      );
+    return (
+      <span className='whitespace-nowrap'>
+        {task ? ageText(task.createdAt, t, now) : ''}
+      </span>
+    );
+  };
+
+  const statusCell = (row: Row) => (
+    <span>
+      {t(
+        row.run
+          ? runStatusKey(row.run.status)
+          : taskStatusKey(row.task!.status),
+      )}
+    </span>
+  );
+
+  const decisionCell = (row: Row) => (
+    <span
+      className='flex gap-2'
+      onClick={(event) => event.stopPropagation()}
+    >
+      <Button
+        variant='outline'
+        className='min-h-9 flex-none px-5 font-semibold pointer-coarse:min-h-11 max-lg:px-3'
+        nativeButton={false}
+        render={<Link to={openPath(row)} />}
+      >
+        {t('workPage.actions.open')}
+      </Button>
+      <Button
+        variant='outline'
+        className='min-h-9 flex-1 font-semibold text-primary pointer-coarse:min-h-11'
+        onClick={() => approve([row])}
+      >
+        {t('workPage.actions.approve')}
+      </Button>
+    </span>
+  );
+
+  const menu = (row: Row) => (
+    <MoreMenu
+      name={`${titleOf(row)} ${record(row).number ?? ''}`}
+      actions={[
+        view === 'waiting' && {
+          key: 'return',
+          label: t(
+            row.task?.level?.returnTo === 'end'
+              ? 'approval.decide.reject'
+              : 'approval.decide.sendBack',
+          ),
+          onClick: () => setReturning(row),
+        },
+        view === 'waiting' && {
+          key: 'more',
+          label: t('workPage.actions.moreApproval'),
+          onClick: () => void navigate(openPath(row)),
+        },
+        view === 'waiting' && {
+          key: 'delegations',
+          label: t('workPage.actions.delegations'),
+          onClick: () => void navigate('/settings/process/delegations'),
+        },
+        view === 'sent' &&
+          row.run?.status === 'running' && {
+            key: 'withdraw',
+            label: t('workPage.actions.withdraw'),
+            onClick: () => void withdraw(row),
+          },
+        view !== 'waiting' && {
+          key: 'open',
+          label: t('workPage.actions.open'),
+          onClick: () => void navigate(openPath(row)),
+        },
+      ]}
+    />
+  );
+
+  const column = (
+    id: string,
+    label: string,
+    fitWidth: number,
+    value: (row: Row) => string | number,
+    cell: (row: Row) => ReactElement | string | null,
+    extra: { minWidth?: number; align?: 'end' } = {},
+  ): ColumnDef<Row> => ({
+    id,
+    accessorFn: value,
+    header: ({ column: held }) => (
+      <DataTableColumnHeader column={held} title={label} />
+    ),
+    cell: ({ row }) => cell(row.original),
+    meta: { label, fitWidth, ...extra },
+  });
+
+  const columns: ColumnDef<Row>[] = [
+    column(
+      'document',
+      t('workPage.columns.document'),
+      330,
+      titleOf,
+      documentCell,
+      { minWidth: 220 },
+    ),
+    ...(showAmount && view !== 'sent'
+      ? [
+          column(
+            'amount',
+            t('workPage.columns.amount'),
+            150,
+            (row) => row.task?.amount ?? 0,
+            (row) => <span className='font-semibold tabular-nums'>{amountOf(row)}</span>,
+            { align: 'end' },
+          ),
+        ]
+      : []),
+    ...(view !== 'sent' && !narrow
+      ? [
+          column(
+            'sender',
+            t('workPage.columns.sender'),
+            180,
+            (row) => row.task?.submitter?.name ?? '',
+            senderCell,
+          ),
+        ]
+      : []),
+    ...(narrow && view === 'waiting'
+      ? []
+      : [
+          column(
+            'path',
+            t('workPage.columns.path'),
+            290,
+            pathNote,
+            pathCell,
+          ),
+        ]),
+    column(
+      'age',
+      t(
+        view === 'waiting'
+          ? 'workPage.columns.age'
+          : view === 'sent'
+            ? 'workPage.columns.sentAt'
+            : 'workPage.columns.finished',
+      ),
+      110,
+      (row) =>
+        row.task?.decidedAt ?? row.task?.createdAt ?? row.run!.submittedAt,
+      ageCell,
+    ),
+    view === 'waiting'
+      ? column(
+          'decision',
+          t('workPage.columns.decision'),
+          187,
+          () => '',
+          decisionCell,
+          { minWidth: 170 },
+        )
+      : column(
+          'status',
+          t('workPage.columns.status'),
+          150,
+          (row) => row.run?.status ?? row.task!.status,
+          statusCell,
+        ),
+    {
+      id: 'actions',
+      enableSorting: false,
+      enableHiding: false,
+      header: () => <span className='sr-only'>{t('workPage.actions.more')}</span>,
+      cell: ({ row }) => menu(row.original),
+    },
+  ];
+
+  const card = (
+    row: { original: Row },
+    parts: DataTableCardParts,
+  ): ReactElement => {
+    const held = row.original;
+    return (
+      <div className='grid gap-2.5'>
+        <div className='flex items-start gap-2'>
+          {parts.select}
+          <div className='min-w-0 flex-1'>{documentCell(held)}</div>
+          {parts.actions}
+        </div>
+        <div className='flex items-center justify-between gap-3'>
+          <span className='font-semibold tabular-nums'>{amountOf(held)}</span>
+          {ageCell(held)}
+        </div>
+        {pathCell(held)}
+        {view === 'waiting' ? decisionCell(held) : statusCell(held)}
+      </div>
+    );
+  };
+
+  const total = (bulk ?? []).reduce(
+    (sum, row) => sum + (row.task?.amount ?? 0),
+    0,
+  );
+  return (
+    <>
+      <ViewSwitch
+        value={view}
+        onChange={onView}
+        options={[
+          {
+            value: 'waiting',
+            label: t('workPage.views.waiting'),
+            count: counts.waiting,
+          },
+          {
+            value: 'sent',
+            label: t('workPage.views.sent'),
+            count:
+              sent?.filter((row) => row.run?.status === 'running').length ||
+              undefined,
+          },
+          { value: 'handled', label: t('workPage.views.handled') },
+        ]}
+      />
+      {query.isError && !all ? (
+        <Failed onRetry={() => void query.refetch()} />
+      ) : !all ? (
+        <Skeleton className='h-72 w-full' />
+      ) : (
+        <DataTable
+          key={view}
+          tableId={`work.approvals.${view}`}
+          tableLabel={t('workPage.tabs.approvals')}
+          columns={columns}
+          data={rows}
+          className={TABLE_CLASS}
+          getRowId={(row) => row.key}
+          pagination={false}
+          getColumnLabel={(held) => held.columnDef.meta?.label ?? held.id}
+          renderCard={card}
+          onRowClick={(row) => void navigate(openPath(row.original))}
+          {...(view === 'waiting'
+            ? {
+                bulkActions: (held: readonly { original: Row }[]) => [
+                  {
+                    key: 'approve',
+                    label: t('workPage.actions.approve'),
+                    icon: FileCheck2,
+                    onSelect: () => setBulk(held.map((row) => row.original)),
+                  },
+                ],
+              }
+            : {})}
+          emptyState={
+            <EmptyState
+              icon={FileCheck2}
+              tone='blue'
+              title={t(
+                view === 'waiting'
+                  ? 'workPage.empty.approvals'
+                  : view === 'sent'
+                    ? 'workPage.empty.sent'
+                    : 'workPage.empty.handled',
+              )}
+            />
+          }
+        />
+      )}
+      {query.hasNextPage ? (
+        <Button
+          variant='outline'
+          className='w-fit pointer-coarse:min-h-11'
+          disabled={query.isFetchingNextPage}
+          onClick={() => void query.fetchNextPage()}
+        >
+          {t('workPage.actions.loadMore')}
+        </Button>
+      ) : null}
+      <Dialog
+        open={bulk !== null}
+        onOpenChange={(open) => (open ? undefined : setBulk(null))}
+      >
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>
+              {t('workPage.bulk.approveTitle', { count: bulk?.length ?? 0 })}
+            </DialogTitle>
+            <DialogDescription>
+              {total
+                ? t('workPage.bulk.approveTotal', {
+                    total: formatMoney(total, i18n.language),
+                  })
+                : (bulk ?? []).map((row) => record(row).number).join(', ')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              className='pointer-coarse:min-h-11'
+              onClick={() => {
+                approve(bulk!);
+                setBulk(null);
+              }}
+            >
+              {t('workPage.bulk.approveConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <ReturnDialog
+        open={returning !== null}
+        busy={action.busy}
+        title={t(
+          returning?.task?.level?.returnTo === 'end'
+            ? 'approval.decide.rejectTitle'
+            : 'approval.decide.sendBackTitle',
+        )}
+        hint=''
+        onClose={() => setReturning(null)}
+        onConfirm={(reason) => {
+          const row = returning!;
+          setReturning(null);
+          void action
+            .send(
+              `reject:${row.task!.taskId}`,
+              row.task!.createdAt,
+              `${taskPath(row.task!.taskId)}/reject`,
+              { reason },
+              t(
+                row.task!.level?.returnTo === 'end'
+                  ? 'approval.decide.rejected'
+                  : 'approval.decide.sentBack',
+              ),
+            )
+            .then(() => query.refetch());
+        }}
+      />
+    </>
+  );
+}

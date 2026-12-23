@@ -91,10 +91,11 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
       detail in the Inbox, an Excel notice its file card.
     - Any new kind of row must say how its record is reached in one action, and a test says so.
 13. **"Nhắc đến" (a mention in a comment) is its own kind** (`mention`, `@` icon, magenta tone, chip with count),
-    recognised by its route `/records/<type>/<id>?comment=` (`isMention`); it is not "Hệ thống". The other notices that
-    used to pile into "Hệ thống" now have their chips (rule 24). The
-    mention's text is not in the notice (server/record-page/notify.ts keeps the comment out of it on purpose), so the
-    row shows the notice's own sentence, not an excerpt.
+    recognised by its route `/records/<type>/<id>?comment=` (`isMention`); it is not "Hệ thống". A reply to one's
+    comment carries the same route and sits under the same chip; answered and named at once is one notice. The other
+    notices that used to pile into "Hệ thống" now have their chips (rule 24). The mention's text is not in the notice
+    (server/record-page/notify.ts keeps the comment out of it on purpose), so the row shows the notice's own sentence,
+    not an excerpt.
 14. **A chip or tab that shows nothing of the loaded pages while older pages remain keeps loading** instead of saying
     "empty" (`emptyButMore`); the older mentions sit beyond the first 30 messages.
 15. **Nothing in the list is pinned** (owner 2026-12-04, iPhone shot: a sticky day header hid the only row of its day and
@@ -144,12 +145,14 @@ changing `client/pages/inbox.tsx`, `client/extensions/nocobase-inbox/` or what t
       round, message, Excel card), its title a real link to the record, no ‹ › (J/K). Nothing selected: a summary (waiting
       on you, unread, the keys), never an empty box. Loading and errors are inside the pane; the list never jumps.
 20. **A mention's pane shows the comment** (`mention-body.tsx`): the comment the notice names (`?comment=` of its route),
-    read when the pane opens from `GET /api/documents/:type/records/:id/comments?limit=50` (the viewer's own right to
-    the record is checked there, as when opening it; the notice still never holds the text), a short summary of the
-    record from `…/page` (type, code, name, status: the page API has no field labels, so no other fields), and the
-    big "Mở <loại> <mã>" button. The two requests load apart. No right (401/403/404): "Bạn không còn quyền xem bản ghi
-    này." and the button stays; a comment not among the newest 50 (deleted or old): the latest three, with a line
-    saying so. Tests: `tests/client/inbox.test.tsx` (wide screen).
+    read when the pane opens from `GET /api/documents/:type/records/:id/comments?through=<comment id>`, which reads back
+    from the newest to that comment however old it is (the viewer's own right to the record is checked there, as when
+    opening it; the notice still never holds the text), a short summary of the record from `…/page` (type, code, name,
+    status: the page API has no field labels, so no other fields), and the big "Mở <loại> <mã>" button. The two requests
+    load apart. Comments stand as on the record: older above, newer below, a reply with its one-line quote, pictures
+    and files under the words; a comment with only pictures or files shows those, never an empty box. No right
+    (401/403/404): "Bạn không còn quyền xem bản ghi này." and the button stays; a comment deleted since: the latest
+    three, with a line saying so. Tests: `tests/client/inbox.test.tsx` (wide screen).
 
 Focus after a record closes: both row components carry `data-return-focus={row.key}` and their main button
 `data-return-focus-target`, so ×, Esc and Back put focus back on the row that opened it (mechanism and Esc while
@@ -223,7 +226,7 @@ operates rule 12 against the dev account's real mentions; `storage/ui-workflow/i
     | `approval/notify.ts`: assigned, forwarded, consulted, reminder, delegation, returned, approved (and the end of a round, `approval/service.ts` `runPath`) | `/inbox?approvalTask=`, `?approvalItem=run:…&result=`, `?approvalView=` | **Duyệt** (`approval`, amber) |
     | `assignment/notify.ts`: queued, assigned, returned, takenBack, cancelled, dispatchOverdue, workOverdue, escalated | `/inbox?workItem=` | **Việc được giao** (`work`, blue) |
     | `todo/notify.ts` (Assign To by hand): assigned, removed | `/records/<type>/<id>` with no `?comment=` | **Việc được giao** |
-    | `record-page/notify.ts`: a mention | `/records/<type>/<id>?comment=` | **Nhắc đến** (`mention`, magenta) |
+    | `record-page/notify.ts`: a mention, a reply | `/records/<type>/<id>?comment=` | **Nhắc đến** (`mention`, magenta) |
     | `excel/notify.ts`: finished, failed | `/excel/tasks/<id>` | **Excel** (`excel`, teal) |
     | `accounting/accounting-mail.ts` (dunning letter, payment request, auto repeat, deferrals, depreciation, auto-email report) and `documents/submission-queue.ts` (a posting that finished at `/accounting/…` or failed at `/settings/accounting/submission-queue/…`) | `/accounting/…`, `/settings/accounting…` | **Kế toán** (`accounting`, cyan, receipt icon) |
     | `notification-settings/service.ts`: the test messages | `/settings/notifications/…` | **Hệ thống** (`system`, violet) |

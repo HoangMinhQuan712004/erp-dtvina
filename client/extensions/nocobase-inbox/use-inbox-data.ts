@@ -24,10 +24,8 @@ import {
   type TaskPage,
 } from '#components/approval/model';
 import {
-  itemsPath,
   WORK_QUERY,
   type WorkItem,
-  type WorkPage,
 } from '#components/assignment/model';
 import type { InboxItem } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 
@@ -91,8 +89,6 @@ export function capCount(count: number): string {
 // redraws every row of the list on any state change of the page.
 const selectTasks = (data: unknown): readonly TaskItem[] =>
   (data as { data: TaskPage<TaskItem> }).data.items;
-const selectWork = (data: unknown): readonly WorkItem[] =>
-  (data as { data: WorkPage }).data.items;
 const selectSent = (data: unknown): readonly SubmittedItem[] =>
   (data as { data: TaskPage<SubmittedItem> }).data.items;
 const NONE: never[] = [];
@@ -150,16 +146,6 @@ export function useInboxData(input: {
     tasksPath({ view: 'pending', limit: 100 }),
     selectTasks,
   );
-  const work = usePage(
-    [...WORK_QUERY, 'mine'],
-    itemsPath({ view: 'mine', limit: 100 }),
-    selectWork,
-  );
-  const queue = usePage(
-    [...WORK_QUERY, 'queue'],
-    itemsPath({ view: 'queue', limit: 100 }),
-    selectWork,
-  );
   const handled = usePage(
     [...APPROVAL_QUERY, 'handled'],
     tasksPath({ view: 'handled', limit: 50 }),
@@ -170,12 +156,6 @@ export function useInboxData(input: {
     [...APPROVAL_QUERY, 'submitted'],
     tasksPath({ view: 'submitted', limit: 30 }),
     selectSent,
-    input.done,
-  );
-  const doneWork = usePage(
-    [...WORK_QUERY, 'done'],
-    itemsPath({ view: 'done', limit: 50 }),
-    selectWork,
     input.done,
   );
   const q = input.q.trim();
@@ -196,32 +176,21 @@ export function useInboxData(input: {
     () => pageData?.pages.flatMap((page) => page.data) ?? NONE,
     [pageData],
   );
-  const mine = work.data;
-  const queued = queue.data;
-  const work_ = useMemo(
-    () =>
-      [...(mine ?? NONE), ...(queued ?? NONE)].filter(
-        (item, index, all) =>
-          all.findIndex((other) => other.id === item.id) === index,
-      ),
-    [mine, queued],
-  );
   const found = search.data?.data.items;
   return {
     items,
     tasks: tasks.data ?? NONE,
-    work: work_,
+    // Work lives on "Công việc" (/work); the Inbox holds messages and approvals only.
+    work: NONE,
     handled: handled.data ?? NONE,
-    doneWork: doneWork.data ?? NONE,
+    doneWork: NONE,
     sent: sent.data ?? NONE,
     found: q.length >= SEARCH_MIN ? (found ?? NONE) : NONE,
     // The messages decide the first screen; approvals and work fill in as they arrive and a failure of either leaves
     // the rest usable (their section is then empty rather than the whole page an error).
     loaded:
       pages.data !== undefined &&
-      !tasks.isPending &&
-      !work.isPending &&
-      !queue.isPending,
+      !tasks.isPending,
     failed: pages.isError && pages.data === undefined,
     searching: q.length >= SEARCH_MIN && search.isFetching,
     hasMore: Boolean(pages.hasNextPage),
@@ -230,7 +199,6 @@ export function useInboxData(input: {
     retry: () => void pages.refetch(),
     refreshing:
       (pages.isFetching && !pages.isFetchingNextPage) ||
-      tasks.isFetching ||
-      work.isFetching,
+      tasks.isFetching,
   };
 }

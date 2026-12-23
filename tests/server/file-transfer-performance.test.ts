@@ -243,16 +243,16 @@ test('upload and download speed and memory of record attachments and Excel files
       over: fixture(MAX_MB + 1, 'over-limit.pdf'),
     };
     const id = await record('Perf files');
-    const target = `/documents/A/records/${id}/attachments`;
+    const target = `/documents/A/records/${id}/commentFiles`;
     const uploaded: Record<string, string> = {};
-    const contentUrlOf = (reply: Reply) =>
-      (JSON.parse(reply.text) as { data: { contentUrl: string } }).data
-        .contentUrl;
+    const urlOf = (reply: Reply) =>
+      (JSON.parse(reply.text) as { data: { url: string } }).data
+        .url;
 
     // Warm the routes (first-request compilation, connection pool) so the first measured case is not the slowest.
     const warm = await client.upload(target, files.one);
     expect(warm.status).toBe(201);
-    await client.get(contentUrlOf(warm));
+    await client.get(urlOf(warm));
 
     for (const [key, file] of [
       ['upload1Mb', files.one],
@@ -263,7 +263,7 @@ test('upload and download speed and memory of record attachments and Excel files
         client.upload(target, file),
       );
       expect(result.status).toBe(201);
-      uploaded[key] = contentUrlOf(result);
+      uploaded[key] = urlOf(result);
     }
 
     const over = await measure('uploadOverLimit', files.over.size, () =>
@@ -279,7 +279,7 @@ test('upload and download speed and memory of record attachments and Excel files
         Promise.all(
           Array.from({ length: 10 }, () =>
             client.upload(
-              `/documents/A/records/${batchRecord}/attachments`,
+              `/documents/A/records/${batchRecord}/commentFiles`,
               files.twenty,
             ),
           ),

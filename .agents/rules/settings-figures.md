@@ -28,17 +28,17 @@ Notes for the next agent:
   columns; a permission with no row in the window was not used. "Everyone signed in" assignments name nobody and are not
   counted as holders. It uses `ix_audit_events_actor`, so no new index.
 
-## Where the settings page shows them (round 3, 2026-12-13)
+## The front page of System settings (2026-12-23)
 
-- The System settings page (`client/pages/settings/settings-home.tsx`) has one block at the top and one sentence plus one
-  button on a row, from `settings-attention.ts` (pure: which things, in what order, where each button goes) and
-  `use-settings-attention.ts` (the reads). A module not on the page is not asked; a refused read shows nothing for it; any
-  other failure shows the "chưa lấy được" line with Thử lại. Only what the server counts is listed: M1 stuck documents,
-  people in no unit and expired invitations (Users summary and invitations), M2 people with no push device, the company's
-  missing tax ID and address, and "Mới có bạn" on a new installation. Add a thing there only with its own count.
-- A row that is fine is its name and a chevron. There is no description line under a name and no "Thay đổi gần đây".
-  A row holds one sentence: its second thing is counted in "và N việc khác".
-- The push button opens Thông báo › Kênh gửi; sending the reminder from the page is the Kênh gửi round (05).
+- `/settings` is a house drawn from real numbers, the numbers under each room and the jobs still to do
+  (`settings-home.tsx`, `front/`, brief `storage/ui-workflow/qt-bo-o/de-bai-trang-dau-cai-dat.md`). Its numbers come in one
+  read, `GET /api/erp/settingsFront` (`server/routes/settings-front.ts`): each part is there only for who may read that
+  module and is `{ failed: true }` when it broke. `GET /api/systemStatus` is read only for who may open that page.
+- Add a number to that route rather than another request from the page. Add a job in `settings-attention.ts` (pure:
+  which jobs, urgency, order, where each leads) only with its own count, and only for who can do it.
+- "Để sau" is kept per account in `userTableSettings` under `page.settingsHome` (`server/settings-front/front.ts`), which
+  `me/tableSettings` leaves out. An urgent job, and the backup, are never put off.
+- The drawing's colours are in `front/house.css`, the only non-token colours, with a dark set.
 - Công ty (`accounting/company.tsx`) has the tabs Thông tin and Nhật ký (`?tab=log`). Nhật ký reads M3 (`companyLog`) with
   its own `CompanyLog`, not the audit list, so it needs only the company's read right. The default letter head pickers
   stay on the Công ty form: In ấn has a letter head catalogue but nowhere that chooses the default, so moving them would

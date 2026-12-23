@@ -253,7 +253,8 @@ export function ItemVariantReportPage(): ReactElement {
         tone='teal'
         compact
         actions={
-          <Button
+          exporter.can ? (
+            <Button
             type='button'
             variant='outline'
             className='pointer-coarse:min-h-11'
@@ -262,6 +263,7 @@ export function ItemVariantReportPage(): ReactElement {
             <Download aria-hidden />
             {t('k57.variants.report.export')}
           </Button>
+          ) : null
         }
       />
       <div

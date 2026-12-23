@@ -4,6 +4,12 @@ import { companyToday } from '../accounting/company-today.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { jobCardError } from './job-card-errors.js';
 import {
+  descendantsOf,
+  directPredecessors,
+  graphLoss,
+  isGraph,
+} from './operation-graph.js';
+import {
   numberOf,
   readOrder,
   roundTo,
@@ -198,14 +204,44 @@ export async function approvedSums(
   };
 }
 
-/** The operation rows of the order before this one by sequence (`get_previous_operations`, job_card.py:2037). */
-const previousRows = (order: Order, sequence: number | null): Row[] =>
-  sequence === null
-    ? []
-    : order.operations.filter((row) => {
-        const own = row.sequence === null ? null : numberOf(row.sequence);
-        return own !== null && own < sequence;
-      });
+/**
+ * The operation rows of the order before this one (`get_previous_operations`, job_card.py:2037): the ones joined right
+ * before it, or, of an order without joins, every row of a smaller sequence.
+ */
+const previousRows = (order: Order, sequence: number | null): Row[] => {
+  if (sequence === null) return [];
+  const steps = stepsOf(order.operations);
+  if (isGraph(steps)) {
+    const own = steps.findIndex((step) => step.sequence === sequence);
+    return own < 0
+      ? []
+      : directPredecessors(steps)[own].map((index) => order.operations[index]);
+  }
+  return order.operations.filter((row) => {
+    const own = row.sequence === null ? null : numberOf(row.sequence);
+    return own !== null && own < sequence;
+  });
+};
+
+/** The rows that wait for this one, however far down. */
+const laterRows = (order: Order, sequence: number): Row[] => {
+  const steps = stepsOf(order.operations);
+  if (isGraph(steps)) {
+    const own = steps.findIndex((step) => step.sequence === sequence);
+    if (own < 0) return [];
+    const later = descendantsOf(directPredecessors(steps), own);
+    return order.operations.filter((_, index) => later.has(index));
+  }
+  return order.operations.filter(
+    (row) => row.sequence !== null && numberOf(row.sequence) > sequence,
+  );
+};
+
+export const stepsOf = (rows: readonly Row[]) =>
+  rows.map((row) => ({
+    sequence: numberOf(row.sequence),
+    previous: text(row.previousSteps),
+  }));
 
 /**
  * The order of the operations at a save that has time logs or a loss, and at the approval (`validate_sequence_id`, job_card.py:1985 and
@@ -583,9 +619,7 @@ export async function assertLaterOperations(
   const sequence = head.sequence === null ? null : numberOf(head.sequence);
   if (sequence === null) return;
   const sums = await approvedSums(tx, String(text(head.workOrderOperationId)));
-  for (const row of order.operations) {
-    const own = row.sequence === null ? null : numberOf(row.sequence);
-    if (own === null || own <= sequence) continue;
+  for (const row of laterRows(order, sequence)) {
     const used = numberOf(row.completedQty) + numberOf(row.processLossQty);
     if (gt(used, sums.completed))
       throw jobCardError(
@@ -602,6 +636,15 @@ export async function assertLaterOperations(
  * sequence adds its largest loss, each capped at what the sequence before it left over.
  */
 export function upstreamLoss(rows: readonly Row[], row: Row): number {
+  const steps = stepsOf(rows);
+  if (isGraph(steps)) {
+    const own = steps.findIndex(
+      (step) => step.sequence === numberOf(row.sequence),
+    );
+    return own < 0
+      ? 0
+      : roundTo(graphLossOf(rows, steps).before[own], 9);
+  }
   const sequence = row.sequence === null ? 0 : numberOf(row.sequence);
   const groups = new Map<number, Row[]>();
   for (const item of rows) {
@@ -627,6 +670,15 @@ export function upstreamLoss(rows: readonly Row[], row: Row): number {
   }
   return roundTo(loss, 9);
 }
+
+const graphLossOf = (rows: readonly Row[], steps: ReturnType<typeof stepsOf>) =>
+  graphLoss(
+    directPredecessors(steps),
+    rows.map((row) => ({
+      completed: numberOf(row.completedQty),
+      loss: numberOf(row.processLossQty),
+    })),
+  );
 
 /** The state of an operation row (`_operation_status`, operations.py:480) against its target: the quantity less the loss before it. */
 const stateOf = (made: number, target: number): string =>

@@ -206,6 +206,8 @@ chung của đơn vị tính; cờ thùng chứa và toạ độ của vị trí
 - Kế toán tắt thì thẻ tài sản không cần mặt hàng: `assetRules` nhận thẻ chỉ có tên máy. Kế toán bật vẫn bắt buộc mặt hàng.
 - Phần màn hình viết tay hỏi `description` có ô đó không trước khi vẽ; phần không phải là một ô (nút "Thêm dòng thuế", "Loại hoá đơn",
   công tắc công đoạn đang khoá) hỏi `useFeatureOff('fullEntry')`. Nhóm không còn ô nào thì bỏ luôn tiêu đề.
+- Công tắc này cũng chọn khung nhập và khung xem của Bán hàng, Mua hàng, Kho, Tài sản, Sản xuất: đóng thì theo
+  [short-form.md](short-form.md), mở thì theo [record-layout.md](record-layout.md).
 - Máy chủ đọc danh sách qua `documents.list` thì không sắp xếp hay lọc theo ô có thể bị bỏ: danh sách trả 400.
 - `createBody` và `changesOf` (`client/pages/catalogs/form-model.ts`) chỉ gửi ô có trong `description`, nên số do màn hình tính cho một ô đã bỏ
   không làm hỏng lần lưu. Màn tự ghép thân yêu cầu (trả hàng) phải tự bỏ ô đó.

@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Send, Undo2 } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 
 import { showQueuedToast } from '#components/submission-queue/toast';
@@ -80,6 +80,54 @@ export interface SubmitStep {
   readonly withdraw: () => void;
 }
 
+/** Who Gửi duyệt asks first, so the button names the person; read once per version of a sendable document. */
+function useFirstApprover(
+  type: string,
+  id: string,
+  version: number | undefined,
+): string | null {
+  const api = useApiClient();
+  const [found, setFound] = useState<{ key: string; name: string | null }>();
+  const key = version === undefined ? '' : `${type}:${id}:${version}`;
+  useEffect(() => {
+    if (!key) return;
+    const request = new AbortController();
+    api
+      .request<{
+        data: {
+          approval: {
+            steps: readonly {
+              status: string;
+              groups: readonly {
+                members: readonly {
+                  name: string | null;
+                  delegate: { name: string | null } | null;
+                }[];
+              }[];
+            }[];
+          } | null;
+        };
+      }>({
+        path: 'work/route/preview',
+        method: 'POST',
+        json: { type, id },
+        signal: request.signal,
+      })
+      .then((answer) => {
+        const member = answer.data.approval?.steps.find(
+          (step) => step.status !== 'skipped',
+        )?.groups[0]?.members[0];
+        setFound({
+          key,
+          name: member?.delegate?.name ?? member?.name ?? null,
+        });
+      })
+      .catch(() => undefined);
+    return () => request.abort();
+  }, [api, key, type, id]);
+  return found && found.key === key ? found.name : null;
+}
+
 /** The send and withdraw steps of a record, for a button that is not the head's (a phone's form bar). */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useSubmitStep({
@@ -112,6 +160,14 @@ export function useSubmitStep({
   // (the record moved on) starts a new controller: the earlier step's outcome is known then.
   const submissions = useSubmissions();
   const view = process.data?.data;
+  const firstApprover = useFirstApprover(
+    type,
+    recordId,
+    view?.submitLabel === 'submit' &&
+      view.transitions.some((item) => item.name === 'submit' && item.allowed)
+      ? view.version
+      : undefined,
+  );
   if (!view) return null;
   // A type with a gate (an accounting document) keeps the button while a rule blocks the step: pressing it brings the
   // server's refusal to the cell it names, which is how the person learns what to fix (ERPNext does the same on Submit).
@@ -254,6 +310,9 @@ export function useSubmitStep({
 
   const label =
     gate?.warningLabel ??
+    (firstApprover
+      ? t('docRoad.sendTo', { name: firstApprover })
+      : undefined) ??
     t(
       view.submitLabel === 'confirm'
         ? 'approval.submit.confirm'

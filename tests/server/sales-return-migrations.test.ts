@@ -43,11 +43,19 @@ test('the sales returns migration runs down and up again and leaves what was bef
     );
   const present = async () => {
     expect(await fields('deliveryNotes')).toContain('returnReason');
-    expect(await fields('salesInvoices')).toEqual(expect.arrayContaining(INVOICE));
+    expect(await fields('salesInvoices')).toEqual(
+      expect.arrayContaining(INVOICE),
+    );
     expect(await fields('salesInvoiceItems')).toContain('returnedQty');
-    expect(await indexes('deliveryNotes')).toContain('ix_delivery_notes_return_against');
-    expect(await indexes('salesInvoices')).toContain('ix_sales_invoices_is_return_status');
-    expect(await indexes('salesInvoices')).toContain('ix_sales_invoices_return_kind');
+    expect(await indexes('deliveryNotes')).toContain(
+      'ix_delivery_notes_return_against',
+    );
+    expect(await indexes('salesInvoices')).toContain(
+      'ix_sales_invoices_is_return_status',
+    );
+    expect(await indexes('salesInvoices')).toContain(
+      'ix_sales_invoices_return_kind',
+    );
     expect(await indexes('salesInvoiceItems')).toContain(
       'ix_sales_invoice_items_sales_invoice_item',
     );
@@ -56,9 +64,12 @@ test('the sales returns migration runs down and up again and leaves what was bef
 
   await salesReturns.down(context);
   expect(await fields('deliveryNotes')).not.toContain('returnReason');
-  for (const name of INVOICE) expect(await fields('salesInvoices')).not.toContain(name);
+  for (const name of INVOICE)
+    expect(await fields('salesInvoices')).not.toContain(name);
   expect(await fields('salesInvoiceItems')).not.toContain('returnedQty');
-  expect(await indexes('salesInvoices')).not.toContain('ix_sales_invoices_is_return_status');
+  expect(await indexes('salesInvoices')).not.toContain(
+    'ix_sales_invoices_is_return_status',
+  );
   // What the earlier migrations made stays.
   expect(await fields('deliveryNotes')).toContain('returnAgainst');
   expect(await fields('salesInvoices')).toContain('returnAgainst');

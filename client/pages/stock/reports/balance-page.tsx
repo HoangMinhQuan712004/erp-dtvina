@@ -65,6 +65,8 @@ interface Balance {
   readonly view: 'item' | 'warehouse';
   readonly asOf: string;
   readonly today: boolean;
+  /** The viewer lacks the cost group: the server sends no money. */
+  readonly withheld?: boolean;
   readonly nodes: readonly Node[];
   readonly total: number;
   readonly strip: {
@@ -130,6 +132,8 @@ export function StockBalancePage(): ReactElement {
     limit: String(size),
   });
   const data = report.data;
+  // Without the cost group the server leaves the money keys out: no column, no tile, no total.
+  const money = !data?.withheld;
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 
   const lines = useMemo<Line[]>(() => {
@@ -212,7 +216,7 @@ export function StockBalancePage(): ReactElement {
         ) : null}
       </span>
     );
-    return [
+    const all: ColumnDef<Line>[] = [
       {
         id: 'name',
         accessorFn: (line) => line.name,
@@ -328,7 +332,10 @@ export function StockBalancePage(): ReactElement {
           ),
       },
     ];
-  }, [t, language, view]);
+    return money
+      ? all
+      : all.filter((column) => column.id !== 'value' && column.id !== 'rate');
+  }, [t, language, view, money]);
 
   const renderCard = useCallback(
     (tableRow: TableRow<Line>) => {
@@ -354,11 +361,15 @@ export function StockBalancePage(): ReactElement {
                 label: t('stockReports.balance.qty'),
                 value: figure(line.qty, language, 6),
               },
-              {
-                label: t('stockReports.balance.value'),
-                value: figure(line.value, language),
-              },
-              ...(line.rate !== null
+              ...(money
+                ? [
+                    {
+                      label: t('stockReports.balance.value'),
+                      value: figure(line.value, language),
+                    },
+                  ]
+                : []),
+              ...(money && line.rate !== null
                 ? [
                     {
                       label: t('stockReports.balance.rate'),
@@ -396,7 +407,7 @@ export function StockBalancePage(): ReactElement {
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `openLedger` reads `params.asOf` and `navigate`
-    [t, language, toggle, params.asOf],
+    [t, language, toggle, params.asOf, money],
   );
 
   const paginationState: PaginationState = {
@@ -420,14 +431,19 @@ export function StockBalancePage(): ReactElement {
   const strip = data ? (
     <div
       data-slot='stock-balance-strip'
-      className='grid grid-cols-2 divide-x divide-y rounded-lg border bg-card lg:grid-cols-4 lg:divide-y-0'
+      className={cn(
+        'grid grid-cols-2 divide-x divide-y rounded-lg border bg-card lg:divide-y-0',
+        money ? 'lg:grid-cols-4' : 'lg:grid-cols-3',
+      )}
     >
-      <StripCell label={t('stockReports.balance.tileValue')}>
-        <span className='text-base font-semibold'>
-          {figure(data.strip.value, language)}{' '}
-          {t('stockReports.common.currency')}
-        </span>
-      </StripCell>
+      {money ? (
+        <StripCell label={t('stockReports.balance.tileValue')}>
+          <span className='text-base font-semibold'>
+            {figure(data.strip.value, language)}{' '}
+            {t('stockReports.common.currency')}
+          </span>
+        </StripCell>
+      ) : null}
       <StripCell
         label={t('stockReports.balance.tileItems')}
         onPress={() => set({ view: 'item', tile: '' })}
@@ -495,11 +511,11 @@ export function StockBalancePage(): ReactElement {
             count: view === 'item' ? data.strip.items : data.strip.warehouses,
           },
         ),
-        cells: { value: figure(data.strip.value, language) },
+        cells: money ? { value: figure(data.strip.value, language) } : {},
         data: { line: 'total' },
       },
     ];
-  }, [data, filtered, lastPage, t, view, language]);
+  }, [data, filtered, lastPage, t, view, language, money]);
 
   return (
     <ReportFrame

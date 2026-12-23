@@ -27,12 +27,50 @@ import {
 } from '../assignment/service.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
-import { documentRegistryToken } from '../documents/registry.js';
+import {
+  documentRegistryToken,
+  type DocumentRegistry,
+} from '../documents/registry.js';
+import {
+  documentServiceToken,
+  type DocumentService,
+} from '../documents/service.js';
+import { documentsBelow, sourcesOfDocument } from '../assignment/steps.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { processEngineToken } from '../process/engine.js';
 import { workGateToken } from '../process/work.js';
 
 const SWEEP_MS = 60_000;
+
+/**
+ * Invoices and work orders name their order or note by field, not by the chain: shown beside the chain's documents on
+ * both sides, and never counted for Huỷ (`DocumentService.useRelated`).
+ */
+const NAMED_LINKS: readonly (readonly [source: string, target: string])[] = [
+  ['salesOrder', 'salesInvoice'],
+  ['deliveryNote', 'salesInvoice'],
+  ['salesOrder', 'workOrder'],
+  ['purchaseOrder', 'purchaseInvoice'],
+  ['purchaseReceipt', 'purchaseInvoice'],
+];
+
+function relateNamed(
+  documents: DocumentService,
+  registry: DocumentRegistry,
+): (() => void)[] {
+  return NAMED_LINKS.flatMap(([source, target]) => [
+    documents.useRelated(source, async (connection, id) => ({
+      descendants: (
+        await documentsBelow(connection, registry, source, [id], target)
+      ).get(id),
+    })),
+    documents.useRelated(target, async (connection, id) => ({
+      ancestors: (
+        await sourcesOfDocument(connection, registry, target, id)
+      ).filter((ref) => ref.type === source),
+    })),
+  ]);
+}
 
 /**
  * Work assignment, "Phân việc" (build-plan.md, phase 10; docs/design/assignment.md): the service behind the process's
@@ -84,6 +122,16 @@ export default class AssignmentProvider extends ServiceProvider<Application> {
       return new AssignmentService({
         closedTypes: async () =>
           (await container.resolve(featuresServiceToken).closed()).types,
+        handTodosOff: async () =>
+          (await container.resolve(featuresServiceToken).closed()).has(
+            'fullEntry',
+          ),
+        measures: {
+          stockOff: async (tx) =>
+            (await container.resolve(featuresServiceToken).closed(tx)).has(
+              'stock',
+            ),
+        },
         database: container.resolve(databaseManagerToken),
         registry: container.resolve(documentRegistryToken),
         organization: () => container.resolve(organizationServiceToken),
@@ -108,6 +156,13 @@ export default class AssignmentProvider extends ServiceProvider<Application> {
   override async boot(): Promise<void> {
     const container = this.app.container;
     const service = container.resolve(assignmentServiceToken);
+    if (container.has(documentServiceToken))
+      this.releases.push(
+        ...relateNamed(
+          container.resolve(documentServiceToken),
+          container.resolve(documentRegistryToken),
+        ),
+      );
     const notification =
       this.app.config.get<NotificationConfigInput>('notification');
     // The notice outbox's rows of work changes go back to the work notifier (perf-background.md, B1).

@@ -80,6 +80,8 @@ import { invoiceTotals, shownValue } from './totals.js';
 import { useLinkTitles } from '../line-title.js';
 import { goodsCost, isImportTaxed } from './import-form.js';
 import { GoodsNotices } from '../../purchasing/invoice/goods.js';
+import { InvoiceShort } from '../../purchasing/invoice/invoice-short.js';
+import { usesShortInvoice } from '../../purchasing/invoice/invoice-short-model.js';
 import {
   goodsCell,
   goodsColumns,
@@ -108,6 +110,9 @@ import {
 } from '../../sales/invoice/chain-head.js';
 import { useDeliveryContext } from '../../sales/selling/use-delivery-context.js';
 import { InvoiceNotices } from '../../sales/invoice/notices.js';
+import { InvoiceShortSale } from '../../sales/invoice/short/invoice-short-sale.js';
+import { usesShortSale } from '../../sales/invoice/short/model.js';
+import { ShortSources } from '../../sales/invoice/short/source-dialog.js';
 import {
   SalesSourcesFromAddress,
   TakeSalesSources,
@@ -289,12 +294,7 @@ function useColumnWidth(): {
 }
 
 /** The links the form only reads (the party's territory and group): a new form holds their ids, never shown as a code. */
-const READ_LINKS = [
-  'territory',
-  'customerGroup',
-  'supplierGroup',
-  'company',
-];
+const READ_LINKS = ['territory', 'customerGroup', 'supplierGroup', 'company'];
 
 /**
  * The names of the links a form holds as ids (a new invoice has no bundle of names): read once each, and added to the refs
@@ -650,16 +650,19 @@ export function InvoiceForm({
   // ---- The item table.
   const itemSpec = itemsSpec(kind);
   const addItem = (source?: LineDraft): void => {
+    // Not the drawn draft: Enter commits the figure in the box and adds the line in the same key, before the form redraws.
+    const now = engine.latest();
+    const rows = now.lines.items ?? [];
     const start =
       typeof itemSpec.newLine === 'function'
-        ? itemSpec.newLine(itemRows, parent)
+        ? itemSpec.newLine(rows, parent)
         : (itemSpec.newLine ?? {});
     const row: LineDraft = source
       ? { key: rowKey(), values: { ...source.values } }
       : { key: rowKey(), values: { ...start } };
     engine.change({
-      ...draft,
-      lines: { ...draft.lines, items: [...itemRows, row] },
+      ...now,
+      lines: { ...now.lines, items: [...rows, row] },
     });
   };
   // Kept between draws: `DocLines` compares it to tell whether an old line must be drawn again (`cellDeps`).
@@ -1006,6 +1009,31 @@ export function InvoiceForm({
     amountOf(values.discountAmount) !== 0 ||
     values.isCashOrNonTradeDiscount === 'true';
 
+  const kindControl = against ? (
+    <div
+      data-slot='kind-locked'
+      id={`${idPrefix}-kind`}
+      className='flex h-8 items-center justify-between gap-2 rounded-lg border border-input bg-muted px-2.5 text-sm text-foreground pointer-coarse:min-h-11'
+    >
+      <span className='min-w-0 truncate'>
+        {kinds.find((option) => option.value === form)?.label}
+      </span>
+      <Lock aria-hidden className='size-3.5 shrink-0 text-muted-foreground' />
+    </div>
+  ) : (
+    <ChoiceField
+      id={`${idPrefix}-kind`}
+      label={t('accountingInvoice.doc.kinds.label')}
+      value={form}
+      options={kinds}
+      onChange={(next) =>
+        pickKind(next as 'regular' | 'return' | 'debitNote' | 'buyingList')
+      }
+      clearable={false}
+      compact
+      className='w-full min-w-0'
+    />
+  );
   const kindField = (
     <div>
       <DocField
@@ -1013,36 +1041,7 @@ export function InvoiceForm({
         label={t('accountingInvoice.doc.kinds.label')}
         htmlFor={`${idPrefix}-kind`}
       >
-        {against ? (
-          <div
-            data-slot='kind-locked'
-            id={`${idPrefix}-kind`}
-            className='flex h-8 items-center justify-between gap-2 rounded-lg border border-input bg-muted px-2.5 text-sm text-foreground pointer-coarse:min-h-11'
-          >
-            <span className='min-w-0 truncate'>
-              {kinds.find((option) => option.value === form)?.label}
-            </span>
-            <Lock
-              aria-hidden
-              className='size-3.5 shrink-0 text-muted-foreground'
-            />
-          </div>
-        ) : (
-          <ChoiceField
-            id={`${idPrefix}-kind`}
-            label={t('accountingInvoice.doc.kinds.label')}
-            value={form}
-            options={kinds}
-            onChange={(next) =>
-              pickKind(
-                next as 'regular' | 'return' | 'debitNote' | 'buyingList',
-              )
-            }
-            clearable={false}
-            compact
-            className='w-full min-w-0'
-          />
-        )}
+        {kindControl}
       </DocField>
     </div>
   );
@@ -1234,9 +1233,7 @@ export function InvoiceForm({
             {headDate('billNo', 'billNo')}
             {/* One date on a short entry: the day of the invoice is the day it is entered under. */}
             {oneDate ? (
-              <div>
-                {openDay(t('purchasingScreens.invoice.side.billDate'))}
-              </div>
+              <div>{openDay(t('purchasingScreens.invoice.side.billDate'))}</div>
             ) : (
               headDate('billDate', 'billDate')
             )}
@@ -2215,22 +2212,22 @@ export function InvoiceForm({
       </PropertyGroup>
     );
   // Neither paid at once nor on terms: no title over nothing.
-  const termsGroup = !kit.field('isPos') &&
-    !kit.field('paymentTermsTemplate') ? null : (
-    <PropertyGroup
-      key='terms'
-      title={t('sales.screens.invoice.groups.payment')}
-    >
-      <SalePayNow
-        kit={kit}
-        draft={engine.latest}
-        onChange={engine.change}
-        idPrefix={idPrefix}
-        total={totals.total}
-      />
-      {posOn ? null : kit.head('paymentTermsTemplate')}
-    </PropertyGroup>
-  );
+  const termsGroup =
+    !kit.field('isPos') && !kit.field('paymentTermsTemplate') ? null : (
+      <PropertyGroup
+        key='terms'
+        title={t('sales.screens.invoice.groups.payment')}
+      >
+        <SalePayNow
+          kit={kit}
+          draft={engine.latest}
+          onChange={engine.change}
+          idPrefix={idPrefix}
+          total={totals.total}
+        />
+        {posOn ? null : kit.head('paymentTermsTemplate')}
+      </PropertyGroup>
+    );
   const otherShown = readsOf(kit, otherReads(kind), refs, saved);
   const contactShown = readsOf(kit, contactReads(kind), refs, saved);
   const contactGroup = (
@@ -2336,24 +2333,24 @@ export function InvoiceForm({
         <MoreReads kit={kit} refs={refs} shown={otherShown} />
       </PropertyGroup>
       {shortEntry ? null : (
-      <PropertyGroup
-        key='rare'
-        title={t('sales.screens.invoice.groups.rare')}
-        rare
-        defaultOpen={Boolean(values.tcName) || form === 'debitNote'}
-        forceOpen={failed(saleRare)}
-      >
-        {against ? null : kindRow}
-        {saleRare.map((name) => (
-          <OptionalField
-            key={name}
-            kit={kit}
-            name={name}
-            refs={refs}
-            problems={problems}
-          />
-        ))}
-      </PropertyGroup>
+        <PropertyGroup
+          key='rare'
+          title={t('sales.screens.invoice.groups.rare')}
+          rare
+          defaultOpen={Boolean(values.tcName) || form === 'debitNote'}
+          forceOpen={failed(saleRare)}
+        >
+          {against ? null : kindRow}
+          {saleRare.map((name) => (
+            <OptionalField
+              key={name}
+              kit={kit}
+              name={name}
+              refs={refs}
+              problems={problems}
+            />
+          ))}
+        </PropertyGroup>
       )}
     </>
   );
@@ -2538,6 +2535,350 @@ export function InvoiceForm({
       ? `${money(summaryTotal)} ${values.currency || COMPANY_CURRENCY}`
       : '',
   ].filter(Boolean);
+
+  // And the sales invoice (`sales/invoice/short/`); a return and a price reduction keep this screen.
+  if (!purchase && shortEntry && usesShortSale(values))
+    return (
+      <DocCurrencyProvider currency={values.currency}>
+        <InvoiceShortSale
+          kit={kit}
+          refs={refs}
+          idPrefix={idPrefix}
+          recordId={recordId}
+          problems={problems}
+          engine={engine}
+          draft={draft}
+          precision={foreignCode ? 2 : 0}
+          money={money}
+          strip={
+            <>
+              {strip}
+              {refusalText ? (
+                <Alert
+                  variant='destructive'
+                  data-slot='calc-refusal'
+                  className='mb-4'
+                >
+                  <AlertTitle>{refusalText}</AlertTitle>
+                </Alert>
+              ) : null}
+              {failure ? (
+                <Alert variant='destructive' className='mb-4'>
+                  <AlertTitle>{failure}</AlertTitle>
+                </Alert>
+              ) : null}
+              <DocErrorStrip errors={errors} />
+            </>
+          }
+          partyHint={partyHint}
+          takesStock={takesStock}
+          paidAtOnce={posOn}
+          locations={locations}
+          postingNote={posting}
+          openRow={openRow}
+          errors={errors}
+          rowErrors={rowErrors}
+          rowDep={rowDep}
+          cellDeps={[
+            t,
+            language,
+            kind,
+            description,
+            refs,
+            engine.change,
+            kit.dimensions,
+            kit.projectOn,
+            parent.discountsAndMargin,
+            idPrefix,
+            assetsHeld,
+          ]}
+          itemHolds={itemHolds}
+          itemDetails={itemDetails}
+          addItem={addItem}
+          takeSources={
+            values.customer ? (
+              <ShortSources
+                customer={values.customer}
+                draft={engine.latest}
+                commit={engine.commit}
+                change={engine.change}
+              />
+            ) : null
+          }
+          fromAddress={
+            recordId ? null : (
+              <SalesSourcesFromAddress
+                draft={engine.latest}
+                commit={engine.commit}
+                change={engine.change}
+              />
+            )
+          }
+          totals={totals}
+          baseTotal={baseTotal}
+          foreignCode={foreignCode}
+          rate={foreignCode ? ratePicker : null}
+          books={
+            booksOff ? null : (
+              <>
+                <PropertyGroup title={t('accountingInvoice.accountingTitle')}>
+                  {kit.head(kind.accountField)}
+                  {kit.head('costCenter')}
+                  {dimensionList.map((item) => (
+                    <div key={item.fieldname} className='contents'>
+                      {kit.head(item.fieldname, { label: item.label })}
+                    </div>
+                  ))}
+                  {dimensionNames.includes('project')
+                    ? kit.head('project')
+                    : null}
+                </PropertyGroup>
+                {recordId ? (
+                  <JournalPreview
+                    id={recordId}
+                    version={versionOf(saved?.updatedAt)}
+                  />
+                ) : null}
+              </>
+            )
+          }
+          save={save}
+          showBar={
+            !save.afterFirstEdit ||
+            save.edited !== 0 ||
+            errors.length !== 0 ||
+            Boolean(save.send)
+          }
+        />
+      </DocCurrencyProvider>
+    );
+
+  // A project of short forms draws the purchase invoice its own way (`purchasing/invoice/invoice-short.tsx`); a return, a
+  // debit note and a buying list keep this screen.
+  if (purchase && shortEntry && usesShortInvoice(values))
+    return (
+      <DocCurrencyProvider currency={values.currency}>
+        <InvoiceShort
+          editable={Boolean(onChange)}
+          kit={kit}
+          refs={refs}
+          idPrefix={idPrefix}
+          recordId={recordId}
+          problems={problems}
+          engine={engine}
+          draft={draft}
+          summary={summary}
+          precision={foreignCode ? 2 : 0}
+          money={money}
+          strip={
+            <>
+              {strip}
+              {refusalText ? (
+                <Alert
+                  variant='destructive'
+                  data-slot='calc-refusal'
+                  className='mb-4'
+                >
+                  <AlertTitle>{refusalText}</AlertTitle>
+                </Alert>
+              ) : null}
+              {failure ? (
+                <Alert variant='destructive' className='mb-4'>
+                  <AlertTitle>{failure}</AlertTitle>
+                </Alert>
+              ) : null}
+              <DocErrorStrip errors={errors} />
+            </>
+          }
+          notices={
+            goods && recordId ? (
+              <div className='empty:hidden'>
+                <GoodsNotices
+                  goods={goods}
+                  recordId={recordId}
+                  draft={draft}
+                  onChange={(next) => engine.change(next)}
+                  nameOf={(id) =>
+                    itemRows.find((row) => row.key === id)?.values.itemName ??
+                    ''
+                  }
+                  unitOf={(id) => {
+                    const uom = itemRows.find((row) => row.key === id)?.values
+                      .uom;
+                    return refs?.uom?.[uom ?? '']?.name ?? uom ?? '';
+                  }}
+                />
+              </div>
+            ) : null
+          }
+          quality={
+            quality ? (
+              <QualityBanner
+                quality={quality}
+                names={(index) => itemRows[index]?.values.itemName ?? ''}
+                onDrop={(index) =>
+                  engine.change({
+                    ...draft,
+                    lines: {
+                      ...draft.lines,
+                      items: itemRows.filter((_, at) => at !== index),
+                    },
+                  })
+                }
+              />
+            ) : null
+          }
+          qualityCell={
+            quality
+              ? (index) => (
+                  <QualityCell
+                    quality={quality}
+                    index={index}
+                    canCreate={mayInspect}
+                  />
+                )
+              : undefined
+          }
+          goods={goods}
+          partyHint={partyHint}
+          kindControl={kindInHead(values) ? kindControl : null}
+          fromSources={fromSources}
+          supplierPath={links.recordPath('supplier', values.supplier ?? '')}
+          sourced={sourced}
+          postingNote={posting}
+          openRow={openRow}
+          errors={errors}
+          rowErrors={rowErrors}
+          rowDep={rowDep}
+          cellDeps={[
+            t,
+            language,
+            kind,
+            description,
+            refs,
+            engine.change,
+            kit.dimensions,
+            kit.projectOn,
+            parent.discountsAndMargin,
+            idPrefix,
+            assetsHeld,
+            goods,
+            quality,
+          ]}
+          itemHolds={itemHolds}
+          itemDetails={itemDetails}
+          addItem={addItem}
+          takeSources={
+            values.supplier ? (
+              <TakeSources
+                supplier={values.supplier}
+                draft={engine.latest}
+                commit={engine.commit}
+                change={engine.change}
+              />
+            ) : null
+          }
+          fromAddress={
+            recordId ? null : (
+              <SourcesFromAddress
+                draft={engine.latest}
+                commit={engine.commit}
+                change={engine.change}
+              />
+            )
+          }
+          totals={totals}
+          advance={
+            <AdvanceRow
+              rows={advanceRows}
+              draft={engine.latest}
+              onCommit={engine.commit}
+              path={
+                recordId && values.isPaid !== 'true'
+                  ? booksOff
+                    ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
+                    : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`
+                  : ''
+              }
+              total={totals.total}
+              idPrefix={idPrefix}
+            />
+          }
+          foreignCode={foreignCode}
+          baseTotal={baseTotal}
+          rateNote={
+            foreignCode
+              ? [
+                  t('accounting.invoiceFx.rateSub', {
+                    from: foreignCode,
+                    to: COMPANY_CURRENCY,
+                  }),
+                  rateDate,
+                ]
+                  .filter(Boolean)
+                  .join(', ')
+              : undefined
+          }
+          rateError={
+            foreignCode && engine.rateMissing
+              ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+              : undefined
+          }
+          discountTyped={discountTyped}
+          books={
+            booksOff ? null : (
+              <>
+                <PropertyGroup title={t('accountingInvoice.accountingTitle')}>
+                  {kit.head(kind.accountField, {
+                    label: t('purchasingScreens.invoice.side.payable'),
+                  })}
+                  {kit.head('costCenter', {
+                    label: t('purchasingScreens.invoice.side.costCenter'),
+                  })}
+                  {dimensionList.map((item) => (
+                    <OptionalField
+                      key={item.fieldname}
+                      kit={kit}
+                      name={item.fieldname}
+                      refs={refs}
+                      problems={problems}
+                      label={item.label}
+                    />
+                  ))}
+                  {dimensionNames.includes('project') ? row('project') : null}
+                  {row('againstExpenseAccount')}
+                  {row('additionalDiscountAccount')}
+                  {row('useCompanyRoundoffCostCenter')}
+                  {row('isOpening')}
+                  {row('writeOffAmount')}
+                  {row('writeOffAccount')}
+                  {row('writeOffCostCenter')}
+                </PropertyGroup>
+                <EntriesPreview
+                  path={
+                    recordId &&
+                    goods &&
+                    !goods.lines.some(
+                      (line) =>
+                        Number(line.missingQty) > 0 && !line.missingHandling,
+                    )
+                      ? `purchasing/invoices/${encodeURIComponent(recordId)}/preview?v=${String((saved?.version as number | string | undefined) ?? '')}`
+                      : ''
+                  }
+                />
+              </>
+            )
+          }
+          save={save}
+          showBar={
+            !save.afterFirstEdit ||
+            save.edited !== 0 ||
+            errors.length !== 0 ||
+            Boolean(save.send)
+          }
+        />
+      </DocCurrencyProvider>
+    );
 
   return (
     <DocCurrencyProvider currency={values.currency}>

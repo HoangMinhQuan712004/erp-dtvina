@@ -204,7 +204,7 @@ export const purchasingScreens = {
     lines: '所需货品',
     need: '需要',
     stock: '现有库存',
-    supplier: '向谁订购',
+    supplier: '供应商',
     supplierHint: '最近的供应商',
     chooseSupplier: '选择供应商',
     onHand: '申请时库存',

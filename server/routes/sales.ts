@@ -1,4 +1,12 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { excelTranslate } from './excel.js';
+import {
+  partyReach,
+  reachedLines,
+  reportParties,
+} from '../documents/party-reach.js';
+import { documentServiceToken } from '../documents/service.js';
+import { callerOf } from './documents.js';
 import { approvalServiceToken } from '../approval/service.js';
 import {
   authorizationToken,
@@ -50,6 +58,7 @@ import {
   translate,
 } from './accounting-reports.js';
 import { withoutBooks } from './purchasing.js';
+import { salesTaxRows } from '../sales/tax-rows.js';
 
 const tags = ['Sales'];
 const DOMAIN = 'sales';
@@ -225,6 +234,15 @@ export const salesRoutes: AppApiRouteContribution<Application> =
       (await booksOff()) ? withoutBooks(data) : data;
     const reports = () => app.container.resolve(accountingReportServiceToken);
 
+    /** Whose debts the person reads: the report is run for those customers and lists their documents in scope. */
+    const reachOf = (context: Context) =>
+      partyReach(
+        connection(),
+        app.container.resolve(documentServiceToken),
+        callerOf(context),
+        'customer',
+      );
+
     const need = async (context: Context): Promise<void> => {
       if (
         !(await authzOf(context).can({
@@ -282,6 +300,7 @@ export const salesRoutes: AppApiRouteContribution<Application> =
               roundingMethod: settings.roundingMethod,
               allowStale: settings.allowStale,
               enableDiscountsAndMargin: settings.enableDiscountsAndMargin,
+              addTaxesFromItemTaxTemplate: settings.addTaxesFromItemTaxTemplate,
               enableDiscountAccounting:
                 !off && settings.enableDiscountAccounting,
               previewMode: settings.previewMode,
@@ -301,6 +320,60 @@ export const salesRoutes: AppApiRouteContribution<Application> =
             },
           },
         });
+      },
+    );
+
+    router.get(
+      '/sales/taxRows',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Tax rows the quotation form works its totals out with',
+        description:
+          'The rows of the sales tax template `template` and of the item tax templates `itemTemplates` (comma-separated, at most 100). Accounts are opaque marks, equal for equal accounts. Needs view on the quotation or the sales order.',
+        operationId: 'getSalesTaxRows',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          template: z.string().max(100).optional(),
+          itemTemplates: z.string().max(6500).optional(),
+        }),
+      ),
+      async (context) => {
+        // The short quotation and the short order read these rows.
+        let allowed = false;
+        for (const key of ['quotation', 'salesOrder']) {
+          const registered = app.container
+            .resolve(documentRegistryToken)
+            .get(key);
+          const decision = registered
+            ? await authzOf(context).authorize({
+                resource: { type: 'composite', id: registered.compositeId },
+                action: 'view',
+              })
+            : undefined;
+          allowed ||= Boolean(decision && decision.effect !== 'deny');
+        }
+        if (!allowed)
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: DOMAIN,
+            message: 'You may not view quotations or sales orders.',
+          });
+        const query = context.req.valid('query');
+        const data = await salesTaxRows(
+          connection(),
+          query.template,
+          (query.itemTemplates ?? '').split(',').filter(Boolean).slice(0, 100),
+        );
+        return context.json({ data });
       },
     );
 
@@ -466,14 +539,24 @@ export const salesRoutes: AppApiRouteContribution<Application> =
         await need(context);
         const { mode, page, slice, groupBy, limit, ...query } =
           context.req.valid('query');
-        const filters = clean({ ...query, accountType: 'receivable' as const });
+        const reach = await reachOf(context);
+        const parties = reportParties(reach, query.parties);
+        const filters = clean({
+          ...query,
+          parties: parties ? [...parties] : undefined,
+          accountType: 'receivable' as const,
+        });
         const paging = clean({ page, slice, groupBy, limit });
         const data = await report<unknown>(() =>
           mode === 'summary'
             ? reports().agingSummary(filters, paging)
             : reports().agingDetail(filters, paging),
         );
-        return context.json({ data: await answer(data) });
+        return context.json({
+          data: await answer(
+            mode === 'summary' ? data : reachedLines(reach, data),
+          ),
+        });
       },
     );
 
@@ -500,13 +583,21 @@ export const salesRoutes: AppApiRouteContribution<Application> =
           sortDir: _sortDir,
           ...query
         } = context.req.valid('query');
+        const reach = await reachOf(context);
+        const parties = reportParties(reach, query.parties);
         const data = await report(() =>
           reports().partyLedger(
-            clean({ ...query, partyType: 'customer' as const }),
+            clean({
+              ...query,
+              parties: parties ? [...parties] : undefined,
+              partyType: 'customer' as const,
+            }),
             { cursor, page, limit },
           ),
         );
-        return context.json({ data: await answer(data) });
+        return context.json({
+          data: await answer(reachedLines(reach, data)),
+        });
       },
     );
 
@@ -526,8 +617,15 @@ export const salesRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         await need(context);
         const body = context.req.valid('json');
+        const parties = reportParties(await reachOf(context), body.parties);
         const data = await report(async () =>
-          partySummary(await reportContext(connection()), clean(body) as never),
+          partySummary(
+            await reportContext(connection()),
+            clean({
+              ...body,
+              parties: parties ? [...parties] : undefined,
+            }) as never,
+          ),
         );
         return context.json({ data: await answer(data) });
       },
@@ -590,14 +688,33 @@ export const salesRoutes: AppApiRouteContribution<Application> =
         salesReport(input.report);
         const actor: ExcelActor = actorOf(context);
         const receipt = operationReceipt(context, app.appName, actor.userId);
-        const task = await translate(() =>
-          app.container
-            .resolve(excelServiceToken)
-            .startSalesReportExport(
-              actor,
-              cleanBody(input) as unknown as ReportExportRequest,
-              receipt,
-            ),
+        const body = cleanBody(input) as unknown as ReportExportRequest;
+        // The file holds what the screen shows: the customers in reach. A list of vouchers cannot be cut to the view
+        // scope in the file, so only a person who reads every voucher takes it out.
+        const reach = await reachOf(context);
+        if (
+          reach.vouchers !== true &&
+          (body.report === 'agingDetail' || body.report === 'partyLedger')
+        )
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: DOMAIN,
+            message: 'You may not export the vouchers of every customer.',
+          });
+        const filters = body.filters as { parties?: readonly string[] };
+        const parties = reportParties(reach, filters.parties);
+        const task = await excelTranslate(() =>
+          app.container.resolve(excelServiceToken).startSalesReportExport(
+            actor,
+            {
+              ...body,
+              filters: parties
+                ? { ...body.filters, parties: [...parties] }
+                : body.filters,
+            },
+            receipt,
+          ),
         );
         markReplayed(context, receipt);
         return context.json({ data: task }, 202);

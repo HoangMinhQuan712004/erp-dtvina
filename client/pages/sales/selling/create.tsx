@@ -6,12 +6,17 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import { canAccess } from '../../../routing/document-view-access.js';
 import { today } from '../../accounting/invoices/draft.js';
-import { draftOf, textOf, type CatalogDraft } from '../../catalogs/form-model.js';
+import {
+  draftOf,
+  textOf,
+  type CatalogDraft,
+} from '../../catalogs/form-model.js';
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
 import { useSalesDefaults } from './defaults.js';
 import { SellingFields } from './fields.js';
@@ -34,7 +39,11 @@ interface DraftAnswer {
       string,
       readonly {
         readonly values: Readonly<Record<string, unknown>>;
-        readonly source?: { readonly type: string; readonly id: string; readonly lineId: string };
+        readonly source?: {
+          readonly type: string;
+          readonly id: string;
+          readonly lineId: string;
+        };
       }[]
     >
   >;
@@ -112,7 +121,10 @@ export function QuotationCreatePage(): ReactElement {
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${QUOTATION_KEY}`,
   );
-  const description = useVisibleDescription(QUOTATION_KEY, described.data?.data);
+  const description = useVisibleDescription(
+    QUOTATION_KEY,
+    described.data?.data,
+  );
   const defaults = useSalesDefaults();
   const [day] = useState(today);
   const customer = useSearchParams()[0].get('customer');
@@ -162,7 +174,11 @@ function OrderForm({
   readonly companyCurrency: string;
   readonly roundingMethod: string;
 }): ReactElement {
-  const credit = useCreditStatus(form.draft.values.customer ?? '', undefined, true);
+  const credit = useCreditStatus(
+    form.draft.values.customer ?? '',
+    undefined,
+    true,
+  );
   return (
     <SellingFields
       kind='order'
@@ -189,6 +205,9 @@ export function OrderCreatePage(): ReactElement {
   const description = useVisibleDescription(ORDER_KEY, described.data?.data);
   const defaults = useSalesDefaults();
   const [day] = useState(today);
+  // The short order asks for "Ngày giao": nothing is filled in for the person (chủ dự án 2026-12-22).
+  const shortEntry = useFeatureOff('fullEntry');
+  const promised = shortEntry ? '' : day;
   const params = useSearchParams()[0];
   const quotation = params.get(FROM_QUOTATION_PARAM);
   const customer = params.get('customer');
@@ -202,13 +221,15 @@ export function OrderCreatePage(): ReactElement {
       title={t('sales.screens.order.newTitle')}
       description={description}
       body={(made) => withQuotation(made)}
-      notice={taken.failed ? t('sales.screens.order.quotationFailed') : undefined}
+      notice={
+        taken.failed ? t('sales.screens.order.quotationFailed') : undefined
+      }
       initial={
         quotation && !taken.draft
           ? undefined
           : {
               transactionDate: day,
-              deliveryDate: day,
+              deliveryDate: promised,
               currency: defaults.companyCurrency,
               conversionRate: '1',
               ...(customer ? { customer } : {}),
@@ -221,7 +242,9 @@ export function OrderCreatePage(): ReactElement {
               values: {
                 ...taken.draft.values,
                 transactionDate: day,
-                deliveryDate: taken.draft.values.deliveryDate || day,
+                deliveryDate: shortEntry
+                  ? ''
+                  : taken.draft.values.deliveryDate || day,
               },
             }
           : undefined
@@ -318,7 +341,10 @@ export function DeliveryCreatePage(): ReactElement {
   const [mayCreate, setMayCreate] = useState<boolean | undefined>();
   useEffect(() => {
     let live = true;
-    void canAccess(api, authz, { resource: { type: 'composite', id: `doc.${DELIVERY_KEY}` }, action: 'create' })
+    void canAccess(api, authz, {
+      resource: { type: 'composite', id: `doc.${DELIVERY_KEY}` },
+      action: 'create',
+    })
       .catch(() => false)
       .then((answer) => live && setMayCreate(answer));
     return () => {
@@ -332,7 +358,9 @@ export function DeliveryCreatePage(): ReactElement {
   const defaults = useSalesDefaults();
   const [day] = useState(today);
   const params = useSearchParams()[0];
-  const [sourceType, sourceId] = (params.get(FROM_ORDER_PARAM) ?? '').split(':');
+  const [sourceType, sourceId] = (params.get(FROM_ORDER_PARAM) ?? '').split(
+    ':',
+  );
   const order = sourceType === ORDER_KEY && sourceId ? sourceId : null;
   const customer = params.get('customer');
   const taken = useOrderDraft(mayCreate ? description : undefined, order);
@@ -346,7 +374,9 @@ export function DeliveryCreatePage(): ReactElement {
       title={t('sales.screens.delivery.newTitle')}
       description={description}
       body={(made) => withOrder(made)}
-      notice={taken.failed ? t('sales.screens.delivery.orderFailed') : undefined}
+      notice={
+        taken.failed ? t('sales.screens.delivery.orderFailed') : undefined
+      }
       initial={
         order && !taken.draft
           ? undefined

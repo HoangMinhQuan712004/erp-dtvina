@@ -55,3 +55,6 @@ export async function readManufacturingSettings(
     defaultOperatingCostAccountId: id(row.defaultOperatingCostAccountId),
   };
 }
+
+/** A project of short forms (`fullEntry` off) always may give a BOM operations, whatever the setting says. */
+export type ShortEntry = (tx: DatabaseConnection) => Promise<boolean>;

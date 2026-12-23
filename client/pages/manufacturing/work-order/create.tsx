@@ -6,10 +6,12 @@ import { useSearchParams } from 'react-router';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useErpSettings } from '#hooks/use-erp-settings';
 import { useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
 import { WorkOrderFields } from './fields.js';
+import { FromSalesOrderButton } from './from-sales-order.js';
 import { WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
 
 /**
@@ -21,6 +23,8 @@ export function WorkOrderCreatePage(): ReactElement {
   const { t } = useTranslation();
   const [params] = useSearchParams();
   const settings = useErpSettings('manufacturing');
+  const short = useFeatureOff('fullEntry');
+  const noSales = useFeatureOff('sales');
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${WORK_ORDER_KEY}`,
   );
@@ -49,6 +53,11 @@ export function WorkOrderCreatePage(): ReactElement {
         ...(wip ? { wipWarehouseId: wip } : {}),
         ...(fg ? { fgWarehouseId: fg } : {}),
       }}
+      headAction={
+        short && !noSales
+          ? (form) => <FromSalesOrderButton {...form} />
+          : undefined
+      }
       confirm={{
         label: t('manufacturingScreens.workOrder.confirm'),
         inBarOnPhone: true,

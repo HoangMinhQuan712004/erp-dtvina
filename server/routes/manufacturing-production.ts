@@ -2,6 +2,7 @@ import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
+  ApiError,
   apiErrorResponse,
   apiValidator,
   dataResponse,
@@ -117,16 +118,29 @@ export const manufacturingProductionRoutes: AppApiRouteContribution<Application>
           ...errors,
         },
       }),
-      async (context) =>
-        context.json({
+      async (context) => {
+        const registry = app.container.resolve(documentRegistryToken);
+        if (
+          !(await documents().viewsAny(
+            callerOf(context),
+            registry
+              .list()
+              .filter((type) => type.subsystem === 'manufacturing')
+              .map((type) => type.key),
+          ))
+        )
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'documents',
+            message: 'You do not work in Sản xuất.',
+          });
+        return context.json({
           data: await translate(() =>
-            manufacturingHome(
-              documents(),
-              app.container.resolve(documentRegistryToken),
-              callerOf(context),
-            ),
+            manufacturingHome(documents(), registry, callerOf(context)),
           ),
-        }),
+        });
+      },
     );
 
     router.get(

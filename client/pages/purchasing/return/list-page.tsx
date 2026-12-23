@@ -85,6 +85,9 @@ export function ReturnListPage(): ReactElement {
   const fromReceipt = useDocumentCan('purchaseReceipt', 'create').can;
   const fromInvoice = useDocumentCan('purchaseInvoice', 'create').can;
   const excel = useExcelExport();
+  const exportReceipts = useDocumentCan('purchaseReceipt', 'export').can;
+  const exportInvoices = useDocumentCan('purchaseInvoice', 'export').can;
+  const canExport = exportReceipts || exportInvoices;
   const base = usePurchaseDefaults().companyCurrency;
   // The home's "Người bán còn nợ lại" opens the list on its tab.
   const [params] = useSearchParams();
@@ -320,7 +323,7 @@ export function ReturnListPage(): ReactElement {
     setPage((held) =>
       typeof updater === 'function' ? updater(held) : updater,
     );
-  const exportButton = (
+  const exportButton = !canExport ? null : (
     <Button
       type='button'
       variant='outline'

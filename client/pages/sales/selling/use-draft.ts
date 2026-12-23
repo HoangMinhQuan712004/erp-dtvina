@@ -46,6 +46,12 @@ export function useSellingDraft(
       ),
     );
 
+  /** Another tax template: the stored rows of the last one go, so the save reads the chosen template's own. */
+  const dropTaxes = (): void => {
+    if (nowRef.current.lines.taxes?.length)
+      commit((held) => ({ ...held, lines: { ...held.lines, taxes: [] } }));
+  };
+
   const pickCustomer = (id: string): void => {
     setValues({
       customer: id,
@@ -66,7 +72,10 @@ export function useSellingDraft(
         // The contact's email starts as the customer's (the first address when it holds several), unless one is written meanwhile.
         contactEmail:
           nowRef.current.values.contactEmail ||
-          (textOf(found.email).split(/[,;\s]+/u).find((one) => one.includes('@')) ?? ''),
+          (textOf(found.email)
+            .split(/[,;\s]+/u)
+            .find((one) => one.includes('@')) ??
+            ''),
       });
     });
   };
@@ -106,6 +115,27 @@ export function useSellingDraft(
     setItems([...items(), { key: newLineKey(items().length), values: {} }]);
   const removeRow = (key: string): void =>
     setItems(items().filter((row) => row.key !== key));
+  /** A copy of the line right under it. */
+  const duplicateRow = (key: string): void =>
+    setItems(
+      items().flatMap((row) =>
+        row.key === key
+          ? [
+              row,
+              { key: newLineKey(items().length), values: { ...row.values } },
+            ]
+          : [row],
+      ),
+    );
 
-  return { setValues, patchRow, pickCustomer, pickItem, addRow, removeRow };
+  return {
+    setValues,
+    patchRow,
+    pickCustomer,
+    pickItem,
+    addRow,
+    removeRow,
+    duplicateRow,
+    dropTaxes,
+  };
 }

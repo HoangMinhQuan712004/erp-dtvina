@@ -1,19 +1,24 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertCircleIcon, ArrowUpRightIcon } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { AlertCircleIcon, ArrowUpRightIcon, ReplyIcon } from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { PersonAvatar } from '#components/person-avatar';
+import { FileCard, MediaTile } from '#components/record-page/comment-item';
+import { CommentViewer } from '#components/record-page/comment-viewer';
 import {
   bundlePath,
   commentParts,
   isStatus,
+  previewRecord,
   recordPath,
+  type CommentFile,
   type RecordComment,
   type RecordPageBundle,
 } from '#components/record-page/model';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
+import { FilePreviewDialog } from '#extensions/nocobase-file-component-ui/index';
 import { useListData } from '#hooks/use-list-data';
 import { useOriginState } from '#lib/return-origin';
 import { cn } from 'cn';
@@ -57,7 +62,11 @@ function CommentView({
   /** Inside a card of the pane: no frame of its own. */
   readonly flat?: boolean;
 }): ReactElement {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const media = comment.files.filter((file) => file.kind !== 'file');
+  const documents = comment.files.filter((file) => file.kind === 'file');
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [preview, setPreview] = useState<CommentFile | null>(null);
   return (
     <li
       data-slot='mention-comment'
@@ -86,6 +95,22 @@ function CommentView({
           {relativeTime(comment.createdAt, i18n.language)}
         </time>
       </div>
+      {comment.replyTo ? (
+        <p
+          data-slot='mention-quote'
+          className='flex min-w-0 items-center gap-2 rounded-md bg-muted px-2.5 py-1 text-sm text-muted-foreground'
+        >
+          <ReplyIcon className='size-3.5 shrink-0' aria-hidden='true' />
+          {comment.replyTo.deleted ? (
+            <span className='italic'>{t('recordPage.comments.reply.gone')}</span>
+          ) : (
+            <>
+              <span className='shrink-0 font-medium'>{comment.replyTo.author}</span>
+              <span className='min-w-0 truncate'>{comment.replyTo.excerpt}</span>
+            </>
+          )}
+        </p>
+      ) : null}
       <p className='text-sm leading-6 whitespace-pre-wrap wrap-anywhere'>
         {commentParts(comment.body, comment.mentions).map((part) =>
           part.kind === 'text' ? (
@@ -97,6 +122,38 @@ function CommentView({
           ),
         )}
       </p>
+      {media.length ? (
+        <div className='grid grid-cols-2 gap-2 sm:flex sm:flex-wrap'>
+          {media.map((file, index) => (
+            <MediaTile key={file.id} file={file} onOpen={() => setViewing(index)} />
+          ))}
+        </div>
+      ) : null}
+      {documents.length ? (
+        <div className='flex max-w-full flex-wrap gap-2'>
+          {documents.map((file) => (
+            <FileCard key={file.id} file={file} onOpen={() => setPreview(file)} />
+          ))}
+        </div>
+      ) : null}
+      <CommentViewer
+        files={media.map((file) => ({
+          ...file,
+          author: comment.author.name,
+          createdAt: comment.createdAt,
+        }))}
+        index={viewing}
+        onIndex={setViewing}
+      />
+      {preview ? (
+        <FilePreviewDialog
+          files={[previewRecord(preview)]}
+          open
+          onOpenChange={(open) => {
+            if (!open) setPreview(null);
+          }}
+        />
+      ) : null}
     </li>
   );
 }

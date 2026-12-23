@@ -210,6 +210,17 @@ These routes require an `Idempotency-Key` and join the submission receipt inside
   editor and the flow list's on/off switch send the key from `useSubmission`.
 - Tests: the last test of `tests/server/approval.test.ts`.
 
+## Sent back, sent again, and reading the road (D-1, 2026-12-23)
+
+- `POST /approvals/tasks/:taskId/reject` takes `lineIds`. When a run is returned, its state keeps
+  `returned { byId, at, reason, lineIds, snapshot }`; the next Gửi duyệt stores `message` (the submit's `reason`) and
+  `changes` (`server/approval/changes.ts`). A document save gives its lines new ids, so lines are paired by id, else by
+  the n-th line of the same item and unit; `changes.matched` maps the marked old id to the new one.
+- `TASK_DECIDED` / `ITEM_TAKEN` name who was first. Never drop `decidedById`/`decidedByName` from a new refusal.
+- The road before and after sending is `server/process/path.ts` (`POST /work/route/preview`,
+  `GET /work/route/:type/:id`). It calls `prepareSubmit` itself with a `report`, so missing approvers are listed
+  instead of thrown. Never write a second approver or condition calculation for a screen.
+
 ## Flow screen: the branch diagram (đợt 2, 2026-12-13; docs/design/luong-duyet-dag.md)
 
 This replaces the old Luồng duyệt screens (`design-*.tsx`, `flow-editor.tsx`, `flows.tsx` and the redirects are deleted; git history has them). Mock: `storage/ui-workflow/vong-3/luong-duyet-ux/mock-v2/`; mock-vs-build table: `doi-chieu.md` beside it.

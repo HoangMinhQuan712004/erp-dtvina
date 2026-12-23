@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { partyReach } from '../documents/party-reach.js';
 import { booksOff, shortEntry } from '../features/company-access.js';
 import { featuresServiceToken } from '../features/service.js';
 import { withSizedStreams } from '../shared/sized-stream-disk.js';
@@ -153,6 +154,12 @@ export default class ExcelProvider extends ServiceProvider<Application> {
               container.resolve(documentRegistryToken),
               caller,
             ),
+            await partyReach(
+              container.resolve(databaseManagerToken).connection(),
+              container.resolve(documentServiceToken),
+              caller,
+              'supplier',
+            ),
           ),
         receivables: async (request, caller) =>
           receivablesWorkbook(
@@ -162,6 +169,12 @@ export default class ExcelProvider extends ServiceProvider<Application> {
               container.resolve(documentServiceToken),
               container.resolve(documentRegistryToken),
               caller,
+            ),
+            await partyReach(
+              container.resolve(databaseManagerToken).connection(),
+              container.resolve(documentServiceToken),
+              caller,
+              'customer',
             ),
           ),
         returns: async (request, caller) =>
@@ -190,7 +203,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             },
           );
         },
-        stockReport: async (request) =>
+        stockReport: async (request, money) =>
           stockReportWorkbook(
             container.resolve(databaseManagerToken).connection(),
             request.report,
@@ -203,6 +216,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             },
             request.language,
             await booksOff(this.app),
+            money,
           ),
         assetReport: async (request) =>
           assetReportWorkbook(

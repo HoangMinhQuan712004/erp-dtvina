@@ -82,6 +82,7 @@ export function DocBar({
   className,
   discardOnPhone = false,
   send,
+  sendInline = false,
 }: {
   /** Untouched: the figure the person needs (the total, the unallocated amount, Nợ and Có). */
   readonly summary?: ReactNode;
@@ -115,7 +116,14 @@ export function DocBar({
     readonly label: string;
     readonly onSelect: () => void;
     readonly disabled?: boolean;
+    /** `outline`: sending is allowed but not what the screen recommends (cash that loses a deduction). */
+    readonly variant?: 'outline';
   };
+  /**
+   * With `send`: from 40rem of pane the bar keeps its words and "Bỏ thay đổi", the three standing at the right; a phone
+   * still draws the two buttons side by side. For a screen whose head holds no button of its own.
+   */
+  readonly sendInline?: boolean;
   /** A phone shows "Bỏ thay đổi" too; by default it is left to Esc and the leave question there. */
   readonly discardOnPhone?: boolean;
   readonly menu?: readonly DocBarMenuItem[];
@@ -207,16 +215,27 @@ export function DocBar({
           </span>
         </button>
       ) : null}
-      {send && !errors ? null : (
-        <div className='min-w-0 flex-1 text-sm'>{left}</div>
+      {send && !errors && !sendInline ? null : (
+        <div
+          className={cn(
+            'min-w-0 flex-1 text-sm',
+            send && !errors && '@max-[40rem]/doc:hidden',
+          )}
+        >
+          {left}
+        </div>
       )}
       <div
         className={cn(
           'flex items-center gap-2',
-          send && !errors ? 'min-w-0 flex-1 [&>*]:flex-1' : 'shrink-0',
+          send && !errors
+            ? sendInline
+              ? 'shrink-0 @max-[40rem]/doc:min-w-0 @max-[40rem]/doc:flex-1 @max-[40rem]/doc:[&>*]:flex-1'
+              : 'min-w-0 flex-1 [&>*]:flex-1'
+            : 'shrink-0',
         )}
       >
-        {onDiscard && !send ? (
+        {onDiscard && (!send || sendInline) ? (
           <Button
             type='button'
             variant='ghost'
@@ -224,6 +243,7 @@ export function DocBar({
             className={cn(
               'pointer-coarse:h-11',
               !discardOnPhone && 'hidden @min-[40rem]/doc:inline-flex',
+              send && '@max-[40rem]/doc:hidden',
             )}
             onClick={onDiscard}
           >
@@ -235,7 +255,8 @@ export function DocBar({
           <Button
             type='button'
             data-slot='doc-bar-primary'
-            variant={primary.variant ?? 'default'}
+            // Beside "Xác nhận" the save is the second button, so it takes the border and not a second filled one.
+            variant={primary.variant ?? (send ? 'outline' : 'default')}
             disabled={primary.disabled || busy}
             className={cn('pointer-coarse:h-11', send && 'flex-1')}
             // The theme sets every button's radius outside the utility layer, so the joined corners go inline.
@@ -255,6 +276,7 @@ export function DocBar({
                 className={cn(
                   'pointer-coarse:hidden hidden @min-[40rem]/doc:inline-flex',
                   !primary.variant &&
+                    !send &&
                     'bg-primary-foreground/20 text-primary-foreground',
                 )}
               >
@@ -305,6 +327,7 @@ export function DocBar({
           <Button
             type='button'
             data-slot='doc-bar-send'
+            variant={send.variant ?? 'default'}
             disabled={send.disabled || busy}
             className='pointer-coarse:h-11'
             onClick={send.onSelect}

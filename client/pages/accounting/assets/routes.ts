@@ -1,5 +1,5 @@
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
-import { createElement } from 'react';
+import { createElement, type ComponentType } from 'react';
 
 import { screenRoute } from '../doc-screen/routes.js';
 import {
@@ -22,6 +22,7 @@ function route(
   screen: Screen,
   columns: readonly string[],
   common: readonly string[],
+  create?: () => Promise<{ default: ComponentType }>,
 ): AppClientRouteDefinition {
   return screenRoute(
     config,
@@ -45,14 +46,16 @@ function route(
         default: () =>
           createElement(page.DocRecordScreen, { config: screens[screen] }),
       })),
-    () =>
+    create ??
+      (() =>
       Promise.all([
         import('../doc-screen/create-screen.js'),
         import('./screens.js'),
       ]).then(([page, screens]) => ({
         default: () =>
           createElement(page.DocCreateScreen, { config: screens[screen] }),
-      })),
+      }))),
+    Boolean(create),
   );
 }
 
@@ -62,6 +65,7 @@ export const ASSET_ROUTE = route(
   'ASSET_SCREEN',
   ASSET_COLUMNS,
   ASSET_COMMON,
+  () => import('./create-page.js'),
 );
 /** Điều chuyển tài sản. */
 export const MOVEMENT_ROUTE = route(

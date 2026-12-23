@@ -37,6 +37,7 @@ import {
   placeholderCut,
   switchGap,
 } from './repeat.ts';
+import { shortLayout, shortTable } from './short.ts';
 import { clip, colours, fontSizes, rightAlignedParagraph } from './text.ts';
 
 export type Check = {
@@ -97,4 +98,6 @@ export const CHECKS: Check[] = [
   { id: 'controlHeights', rules: ['density'], run: controlHeights },
   { id: 'drawerPadding', rules: ['density'], run: drawerPadding },
   { id: 'bodyFont', rules: ['density'], run: bodyFont },
+  { id: 'shortLayout', rules: ['short'], run: shortLayout },
+  { id: 'shortTable', rules: ['short'], run: shortTable },
 ];

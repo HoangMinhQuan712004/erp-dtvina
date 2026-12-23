@@ -55,7 +55,9 @@ test('source, list and view answer the signed-in, and refuse the anonymous', asy
   );
   expect(source.status).toBe(200);
   const lines = source.body.data!.lines as Array<Record<string, unknown>>;
-  expect(lines.map((one) => [one.delivered, one.remaining])).toEqual([[10, 10]]);
+  expect(lines.map((one) => [one.delivered, one.remaining])).toEqual([
+    [10, 10],
+  ]);
 
   const made = await returnNoteOf(w, sent, 3);
   const back = String(made.body.data!.id);
@@ -90,7 +92,9 @@ test('source, list and view answer the signed-in, and refuse the anonymous', asy
       billedBy: unknown[];
     };
     expect(data.source.id).toBe(sent.note);
-    expect(data.returns.map((one) => [one.id, one.lines[0]?.qty])).toEqual([[back, 3]]);
+    expect(data.returns.map((one) => [one.id, one.lines[0]?.qty])).toEqual([
+      [back, 3],
+    ]);
     expect(data.billedBy).toEqual([]);
   }
 
@@ -133,6 +137,9 @@ test('a person with no role on the sales documents is refused every return route
     `/sales/returns/deliveryNote/${sent.note}`,
   ])
     // The list is refused outright; a route about one record never says the record exists to a person who may not read it.
-    expect([url, [403, 404].includes((await call(stranger, url)).status)]).toEqual([url, true]);
+    expect([
+      url,
+      [403, 404].includes((await call(stranger, url)).status),
+    ]).toEqual([url, true]);
   expect((await call(stranger, '/sales/returns')).status).toBe(403);
 });

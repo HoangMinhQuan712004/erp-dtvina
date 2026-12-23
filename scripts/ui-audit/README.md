@@ -21,22 +21,23 @@ Defaults: widths 1780 (drawer expanded), 1440, 1024 and 768, 390 by touch, view 
 
 - `screens.ts`: the list of screens. Lists come from `screens.generated.json` (the live navigation, same paths as `client/routes.ts` and the settings routes); records from the API: the newest draft (opened being edited) and the newest approved one (opened being read), preferring long `[e2e]`/`[smoke]` names; a catalog is read and then opened with its "Sửa" button. `NOT_MEASURED` lists the rules no measure can judge.
 - `checks/*.ts`: one function per measure, `(h, ctx) => Finding[]`, run inside the page. `h` are the helpers of `checks/helpers.ts`; `ctx` says the screen kind, mode, tab, width, touch, theme. A repeat on every row of a table is merged into one finding with a count (`h.collapse`).
-- `scroll.ts`: the two-column wheel check (needs the real mouse); applies only when the two columns stand side by side.
+- `scroll.ts`: the two-column wheel check (needs the real mouse); applies only when the two columns stand side by side. `tallbody.ts` is rule 38 (a tall body), `columns.ts` the sideways scroll and the column settings.
+- `shortform.ts`: what a short frame has instead of `scroll.ts` and `tallbody.ts` (see [the short frame](#the-short-frame-data-short-form)); `checks/short.ts` measures its columns, facts, choice cards, totals strip, foot and table.
 - `measure.mjs`, `run.mjs`, `report.ts`, `api.mjs`, `discover.mjs`: the runner.
-- `self-check.mjs` with `tests/playwright/ui-audit/fixture-bad.html` (every known defect) and `fixture-clean.html` (the same screen done right, must report nothing).
+- `self-check.mjs` with `tests/playwright/ui-audit/fixture-bad.html` (every known defect) and `fixture-clean.html` (the same screen done right, must report nothing). The short frame has its own pair, `fixture-short-bad.html` and `fixture-short-clean.html` with `fixture-short.css`; each shows the entry form, and the view of a record with `?view` in the address.
 
 ## Add a measure
 
 1. Write `export function myCheck(h: H, ctx: CheckContext): Finding[]` in a file of `checks/`. It is serialised with `toString()`, so it may use only `h`, `ctx` and the page's globals: no imports, no module constants (put them inside the function). Build findings with `h.make(rule, checkId, message, element, { suspect })`; `suspect: true` shows as "nghi" in the report.
 2. Add it to `CHECKS` in `checks/index.ts` with the rules it measures.
-3. Add the defect to `fixture-bad.html`, its expected message to `EXPECT` in `self-check.mjs`, and make sure `fixture-clean.html` still reports nothing. Run `self-check.mjs`.
+3. Add the defect to `fixture-bad.html`, its expected message to `EXPECT` in `self-check.mjs`, and make sure `fixture-clean.html` still reports nothing. A defect of the short frame goes to `fixture-short-bad.html` and the `SHORT` list. Run `self-check.mjs`.
 4. When the owner rejects a new measurable defect, add its measure here in the same change that fixes it.
 
 `tsc -p scripts/ui-audit` type-checks the `.ts` files.
 
 ## Only some routes, no screen list
 
-`--paths id=/route,id2=/route2` audits exactly those routes and does not build the list of every screen (the heavy part: it reads staging). `--fixture runs` answers the run endpoints (`process/runs`, counts, one run, locked approvers, the replacement preview) from `fixtures/runs.mjs`, for the dev database has no waiting or stuck run:
+`--paths id=/route,id2=/route2` audits exactly those routes and does not build the list of every screen (the heavy part: it reads staging). With `--mode edit` or `--mode view` the routes are records opened that way (a `/new` route is `--mode edit`); without it they are lists and settings pages. `--fixture runs` answers the run endpoints (`process/runs`, counts, one run, locked approvers, the replacement preview) from `fixtures/runs.mjs`, for the dev database has no waiting or stuck run:
 
 ```sh
 set -a; . /root/.config/erp2-e2e.env; set +a
@@ -63,10 +64,52 @@ The images stay on disk under `storage/ui-workflow/ui-audit/<date>/shots/`. `rep
 
 ## Rule 22: head and row sizes (`rowSizes`, set down 2026-12-06)
 
+These are the numbers of every table outside a short frame. Inside one the head is 40px and the row 62px, exactly (next section).
+
 - Head row: 30px for a one-line heading; two lines (46px) are allowed; three lines are an error.
 - Body row: 32px (44px by touch). A taller lowest row passes only when text in it really wraps (a name, a description).
   A cell whose text is shorter than **24 characters** and still wraps counts as a squeezed column and is an error: the table
   scrolls sideways instead. The 24-character limit was chosen by the audit's author and accepted by the coordinator.
+
+## The short frame (`data-short-form`)
+
+The rules are in [short-form.md](../../.agents/rules/short-form.md). The machine takes a frame for a short one only by its mark, never by the edition: a screen without the mark is measured with the full numbers, and nothing outside the marked element is let off.
+
+| Measure                                | Full edition                      | Inside `data-short-form`                                                                                                                                                                  |
+| -------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rowSizes`                             | head 30, row 32 (44 by touch)     | head 40, row 62, by touch too, no taller row                                                                                                                                              |
+| `controlHeights` (mouse)               | 32, 28, 24                        | also 40; a control inside a fact or a table cell is not measured, its row is                                                                                                              |
+| `shortLayout`                          |                                   | left column 372 (300 when the pane is 900 to 1179), side padding 22 and 24, blocks 16 apart, fact 46, choice card 62, totals strip 84, foot on the drawer's bottom                        |
+| `shortTable`                           |                                   | `#`, item and the last column stand still with no shadow, one ground for cells typed in, grey for read ones, no box or padlock in a cell, item picture 42, sub-line only in the item cell |
+| `clip`                                 | cut only in the places of rule 22 | also a name, value or description that ends in "…" and is whole on hover; never money, a code or a date                                                                                   |
+| rule 37, rule 38, the two-column wheel | measured                          | `shortForm` instead: at 1440x900 and 768x1024 the drawer stands still, strip and foot are in view, the wheel is never stuck                                                               |
+| `shortColumns`                         |                                   | columns of one title are equally wide at 1440 on every form of the run: give several forms in one `--paths`                                                                               |
+
+The column settings are measured in both: a table with no gear, or whose gear opens no dialog, is an error.
+
+**The view of a record carries `data-short-form="view"`** on its outermost element, the one that holds the head (`data-slot="record-header"`), the left and the right column. Without it the view is measured with the full numbers. It uses the marks of the entry frame: `data-short-columns`, `data-short-left`, `data-short-right`, `data-short-party`, `data-short-facts` with `data-short-fact` and `data-short-fact-value`, `data-short-table`, `data-short-totals`. Three marks are its own business:
+
+- The progress strip carries `data-short-progress`: its amounts may repeat the totals strip.
+- The head has one status (`data-slot="badge"` with `data-dot`); "Được giao" (`data-slot="record-assignments"`) stands inside `data-short-left`.
+- No `data-slot="doc-bar"` until something is edited; the table then has no grey cells and no shadow.
+
+A height that is not on the approved list is reported, whatever the stylesheet says. Take it to the owner or change the stylesheet; do not add it to the check.
+
+Two runs of the same form differ when the table is empty: the wheel is tried only on a table or a column that scrolls. `short.probes` in the unit file says how many wheel steps ran; 0 means the wheel was not tried.
+
+### On the shared trial app
+
+`http://127.0.0.1:13620/main` runs the short edition. Give its own account in `E2E_EMAIL` and `E2E_PASSWORD` from the file that holds it, never on the command line or in the output. Do not restart the app and do not run `--rebuild-screens` there (it creates drafts).
+
+```sh
+flock /tmp/erp2-heavy.lock node scripts/ui-audit/run.mjs --base http://127.0.0.1:13620/main --date 2026-12-23-ban-ngan --fresh \
+  --mode edit --widths 1440,1024,768,390 --themes light --budget 9 \
+  --paths bao-gia=/sales/quotations/new,don-mua=/purchasing/purchase-orders/new
+```
+
+## Tabs of a record (`filesAndComments`)
+
+In both editions a record has no tab and no block "Tệp đính kèm": a file goes with a comment. "Bình luận" stands right before "Nhật ký", which is last. The counts on the tabs are checked for the others.
 
 ## Running on the dev app (http://127.0.0.1:13100/main)
 

@@ -35,6 +35,9 @@ export const ASSET_WRITTEN = [
   'insuranceStartDate',
   'insuranceEndDate',
   'comprehensiveInsurance',
+  'serialNumber',
+  'manufacturer',
+  'image',
 ] as const;
 
 /** What a person writes on a card's depreciation book row; the figures the books keep themselves are left to the server. */

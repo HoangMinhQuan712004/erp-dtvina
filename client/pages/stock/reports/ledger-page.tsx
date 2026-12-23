@@ -90,6 +90,8 @@ interface Ledger {
   readonly rows: readonly Row[];
   readonly total: number;
   readonly capped: boolean;
+  /** The viewer lacks the cost group: the server sends no money. */
+  readonly withheld?: boolean;
   readonly offset: number;
   readonly limit: number;
   readonly card?: Card;
@@ -150,6 +152,8 @@ export function StockLedgerPage(): ReactElement {
     [i18n, t],
   );
 
+  // No cost group: no money column, figure or label.
+  const costed = !data?.withheld;
   const columns = useMemo<ColumnDef<Row>[]>(() => {
     const head = (key: string): string => t(`stockReports.ledger.${key}`);
     const money = (
@@ -319,8 +323,13 @@ export function StockLedgerPage(): ReactElement {
       money('valueChange', (row) => row.valueChange, { signed: true }),
       money('valueAfter', (row) => row.valueAfter),
     );
-    return list;
-  }, [t, language, card, data?.rows, unit, kindText]);
+    return costed
+      ? list
+      : list.filter(
+          (column) =>
+            !['rate', 'valueChange', 'valueAfter'].includes(column.id ?? ''),
+        );
+  }, [t, language, card, data?.rows, unit, kindText, costed]);
 
   const renderCard = useCallback(
     (tableRow: TableRow<Row>) => {
@@ -346,19 +355,23 @@ export function StockLedgerPage(): ReactElement {
           label: t('stockReports.ledger.qtyAfter'),
           value: figure(row.qtyAfter, language, 6),
         },
-        {
-          label: t('stockReports.ledger.rate'),
-          value: `${figure(row.rate, language)}${row.provisional ? ` (${t('stockReports.common.provisional')})` : ''}`,
-        },
-        {
-          label: t('stockReports.ledger.valueChange'),
-          value: signed(row.valueChange, language),
-          danger: row.valueChange < 0,
-        },
-        {
-          label: t('stockReports.ledger.valueAfter'),
-          value: figure(row.valueAfter, language),
-        },
+        ...(costed
+          ? [
+              {
+                label: t('stockReports.ledger.rate'),
+                value: `${figure(row.rate, language)}${row.provisional ? ` (${t('stockReports.common.provisional')})` : ''}`,
+              },
+              {
+                label: t('stockReports.ledger.valueChange'),
+                value: signed(row.valueChange, language),
+                danger: row.valueChange < 0,
+              },
+              {
+                label: t('stockReports.ledger.valueAfter'),
+                value: figure(row.valueAfter, language),
+              },
+            ]
+          : []),
       ];
       return (
         <ReportCard
@@ -371,7 +384,7 @@ export function StockLedgerPage(): ReactElement {
         />
       );
     },
-    [t, language, card],
+    [t, language, card, costed],
   );
 
   const quantity = (value: number, with_: string | null): ReactNode => (
@@ -395,16 +408,20 @@ export function StockLedgerPage(): ReactElement {
             </span>
           ),
           qtyAfter: quantity(facts.openingQty, unit),
-          rate: facts.openingQty
-            ? figure(facts.openingValue / facts.openingQty, language)
-            : '',
-          valueAfter: figure(facts.openingValue, language),
+          ...(costed
+            ? {
+                rate: facts.openingQty
+                  ? figure(facts.openingValue / facts.openingQty, language)
+                  : '',
+                valueAfter: figure(facts.openingValue, language),
+              }
+            : {}),
         },
         data: { line: 'opening' },
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `quantity` is built from `unit` and `language`
-  }, [facts, page, t, language, params.from, unit]);
+  }, [facts, page, t, language, params.from, unit, costed]);
   const last = data
     ? (page - 1) * size + data.rows.length >= data.total
     : false;
@@ -422,16 +439,20 @@ export function StockLedgerPage(): ReactElement {
             </span>
           ),
           qtyAfter: quantity(facts.closingQty, unit),
-          rate: facts.closingQty
-            ? figure(facts.closingValue / facts.closingQty, language)
-            : '',
-          valueAfter: figure(facts.closingValue, language),
+          ...(costed
+            ? {
+                rate: facts.closingQty
+                  ? figure(facts.closingValue / facts.closingQty, language)
+                  : '',
+                valueAfter: figure(facts.closingValue, language),
+              }
+            : {}),
         },
         data: { line: 'closing' },
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `quantity` is built from `unit` and `language`
-  }, [facts, last, t, language, params.to, unit]);
+  }, [facts, last, t, language, params.to, unit, costed]);
 
   const paginationState: PaginationState = {
     pageIndex: page - 1,
@@ -495,7 +516,7 @@ export function StockLedgerPage(): ReactElement {
       reportKey='ledger'
       params={params}
       actions={
-        card ? (
+        card && costed ? (
           <PrintButton
             report='card'
             framework={data?.company.framework}
@@ -589,13 +610,13 @@ export function StockLedgerPage(): ReactElement {
                 label={t('stockReports.ledger.inPeriod')}
                 qty={`+${figure(facts_.inQty, language, 6)}`}
                 unit={facts_.item.uomName}
-                value={figure(facts_.inValue, language)}
+                value={costed ? figure(facts_.inValue, language) : undefined}
               />
               <FlowBox
                 label={t('stockReports.ledger.outPeriod')}
                 qty={`−${figure(facts_.outQty, language, 6)}`}
                 unit={facts_.item.uomName}
-                value={figure(facts_.outValue, language)}
+                value={costed ? figure(facts_.outValue, language) : undefined}
               />
             </div>
           </>
@@ -702,7 +723,7 @@ function FlowBox({
   readonly label: string;
   readonly qty: string;
   readonly unit: string | null;
-  readonly value: string;
+  readonly value?: string;
 }): ReactElement {
   return (
     <div className='flex flex-col gap-0.5 px-4 py-3'>

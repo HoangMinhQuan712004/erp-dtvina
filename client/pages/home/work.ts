@@ -44,7 +44,7 @@ export const WORK: Readonly<Record<WorkKey, WorkMeta>> = {
   },
   returned: { icon: Undo2Icon, to: '/inbox?tab=todo&kind=returned' },
   approvals: { icon: StampIcon, to: '/inbox?tab=todo&kind=approval' },
-  assigned: { icon: ClipboardListIcon, to: '/todos' },
+  assigned: { icon: ClipboardListIcon, to: '/work?tab=mine' },
   purchaseDueSoon: {
     icon: CalendarClockIcon,
     type: 'purchaseInvoice',

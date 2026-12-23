@@ -44,6 +44,7 @@ import {
   readStoredDeferredRows,
 } from './deferred-invoice-rules.js';
 import { applySalesAssetRow } from './asset-sale.js';
+import { itemTaxRowsOf, withItemTaxRows } from '../purchasing/money.js';
 import {
   applyPurchaseAssetRow,
   checkPurchaseReturn,
@@ -610,7 +611,8 @@ export async function checkInvoice(
         `The item tax template ${id} is not in use.`,
         cell('items', index, 'itemTaxTemplate'),
       );
-    itemTemplates[id] = template.rows;
+    // On a sale, a template kept on the deductible VAT account stands for the output VAT, as on the sales order.
+    itemTemplates[id] = await itemTaxRowsOf(tx, id, spec.kind);
   };
   const items: Row[] = [];
   const deferredSide = deferredSideOf(spec.kind);
@@ -703,7 +705,8 @@ export async function checkInvoice(
         `Row ${index + 1}: the ${spec.kind === 'sales' ? 'income' : 'expense'} account is required.`,
         cell('items', index, spec.itemAccountField),
       );
-    if (deductionAccount && !flag(row.isFixedAsset)) accountId = deductionAccount;
+    if (deductionAccount && !flag(row.isFixedAsset))
+      accountId = deductionAccount;
     const account = await memo.account(accountId);
     if (!account || account.isGroup || !account.active)
       refuse(
@@ -815,6 +818,20 @@ export async function checkInvoice(
         : {}),
     }));
   }
+  // A sales return written without tax rows takes those of the invoice it returns (ERPNext `make_sales_return` copies them):
+  // without them the customer's debt would come down by the goods and keep their VAT.
+  if (
+    !taxes.length &&
+    !templateId &&
+    isReturn &&
+    spec.kind === 'sales' &&
+    text(header.returnAgainst)
+  )
+    taxes = await returnedTaxes(
+      tx,
+      String(header.returnAgainst),
+      input.lines.items,
+    );
   if (ctx.booksOff && taxes.some((row) => !text(row.accountHead))) {
     const template = templateId
       ? await readTaxTemplate(tx, spec, templateId)
@@ -833,6 +850,15 @@ export async function checkInvoice(
       if (!text(row.description)) row.description = 'Thuế GTGT';
     }
   }
+  // A line whose item tax template names an account the invoice has no row for gets that row at 0 %, so the line's own rate
+  // applies (ERPNext `append_taxes_from_item_tax_template`). A return keeps the rows of what it returns, an opening invoice has
+  // none, and the VAT of imported goods is not on the supplier's invoice.
+  if (
+    !isOpening &&
+    !(isReturn && text(header.returnAgainst)) &&
+    !(spec.kind === 'purchase' && flag(header.isImport))
+  )
+    taxes = await withItemTaxRows(tx, items, taxes, async () => [], spec.kind);
   for (const [index, row] of taxes.entries()) {
     const head = text(row.accountHead);
     const account = head ? await memo.account(head) : undefined;
@@ -906,6 +932,11 @@ export async function checkInvoice(
     addDeductTax:
       (text(row.addDeductTax) as InvoiceTaxInput['addDeductTax']) ?? undefined,
     setByItemTaxTemplate: flag(row.setByItemTaxTemplate),
+    // The short purchase form keeps the rate beside an amount typed from the supplier's paper.
+    keepsRate:
+      spec.kind === 'purchase' &&
+      text(row.chargeType) === 'actual' &&
+      numberOf(row.rate) !== 0,
   }));
   const advanceInputs: InvoiceAdvanceInput[] = advances.map((row) => ({
     allocatedAmount: numberOf(row.allocatedAmount),
@@ -1513,6 +1544,43 @@ export async function checkInvoice(
   };
 }
 
+/** The tax rows of the invoice a sales return returns; a fixed amount comes back in the share of the goods returned. */
+async function returnedTaxes(
+  tx: DatabaseConnection,
+  against: string,
+  rows: readonly Row[],
+): Promise<Row[]> {
+  const original = await tx.query
+    .selectFrom('salesInvoices')
+    .select(['netTotal'])
+    .where('id', '=', against)
+    .executeTakeFirst<Row>();
+  const net = Math.abs(numberOf(original?.netTotal));
+  const returned = Math.abs(
+    rows.reduce((sum, row) => sum + numberOf(row.qty) * numberOf(row.rate), 0),
+  );
+  const share = net ? Math.min(returned / net, 1) : 0;
+  const taxes = await tx.query
+    .selectFrom('salesInvoiceTaxes')
+    .selectAll()
+    .where('documentId', '=', against)
+    .orderBy('sort')
+    .orderBy('id')
+    .execute<Row>();
+  return taxes.map((row) => ({
+    chargeType: row.chargeType,
+    rowId: row.rowId ?? null,
+    accountHead: row.accountHead,
+    costCenter: row.costCenter,
+    project: row.project ?? null,
+    description: row.description,
+    includedInPrintRate: flag(row.includedInPrintRate),
+    rate: row.rate ?? null,
+    taxAmount:
+      row.chargeType === 'actual' ? -numberOf(row.taxAmount) * share : null,
+  }));
+}
+
 /** The party must be in use, and not blocked (accounts/party.py:918; selling_controller.py:586 for a customer). */
 function checkPartyUsable(
   ctx: InvoiceContext,
@@ -1881,7 +1949,9 @@ function scheduleRowOf(row: CalculatedScheduleRow): Row {
 export { INVOICE_LINE_KEYS };
 
 /** TK 521 of the chart, when it is a ledger account in use (a company that deleted or disabled it books to the row's income account). */
-async function salesDeductionAccount(tx: DatabaseConnection): Promise<string | null> {
+async function salesDeductionAccount(
+  tx: DatabaseConnection,
+): Promise<string | null> {
   const found = await accountNumbered(tx, '521');
   return found && !found.isGroup && found.active ? found.id : null;
 }

@@ -1,14 +1,24 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CalendarIcon, LockIcon, LockOpenIcon, XIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 
+import { DateEmptyText } from '#components/date-empty-text';
 import { DayPanel } from '#components/date-range-panel';
 import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '#components/ui/popover';
+import { dayKey, useDayFormat } from '#lib/day-format';
 import { cn } from 'cn';
 
 export interface DatePickerProps {
@@ -39,6 +49,11 @@ export interface DatePickerProps {
   /** The names of the two buttons, already translated: the lock ("Sửa ngày giờ hạch toán"), and the unlock back. */
   readonly unlockLabel?: string;
   readonly relockLabel?: string;
+  /**
+   * The day is typed straight in the field ("28/12" or "2812" is this year) and the calendar opens only from its button:
+   * a form entered from the keyboard (chủ dự án 2026-12-22).
+   */
+  readonly typable?: boolean;
 }
 
 function parse(value: string): Date | undefined {
@@ -67,6 +82,7 @@ export function DatePicker({
   onLockedChange,
   unlockLabel,
   relockLabel,
+  typable = false,
 }: DatePickerProps): ReactElement {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -106,6 +122,69 @@ export function DatePicker({
         .join(''),
     [format],
   );
+  const day = useDayFormat();
+  const emptyText = useContext(DateEmptyText);
+  const [typed, setTyped] = useState<string>();
+  if (typable) {
+    const refused =
+      typed !== undefined && typed.trim() !== '' && !day.parse(typed);
+    return (
+      <div
+        data-slot='date-picker'
+        className={cn('relative min-w-32', className)}
+      >
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            render={
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                tabIndex={-1}
+                disabled={disabled}
+                aria-label={label}
+                className='absolute top-1/2 left-1 -translate-y-1/2 text-muted-foreground pointer-coarse:size-11'
+              />
+            }
+          >
+            <CalendarIcon />
+          </PopoverTrigger>
+          <PopoverContent className='w-auto p-0' align='start'>
+            <DayPanel
+              label={label}
+              value={value}
+              onChange={(next) => {
+                setTyped(undefined);
+                onChange(next);
+                setOpen(false);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+        <Input
+          id={id}
+          aria-label={label}
+          aria-invalid={refused || undefined}
+          autoComplete='off'
+          inputMode='numeric'
+          disabled={disabled}
+          placeholder={placeholder ?? emptyText ?? pattern}
+          value={typed ?? (selected ? format.format(selected) : '')}
+          className='pl-8 tabular-nums pointer-coarse:h-11 pointer-coarse:pl-12'
+          onChange={(event) => {
+            const text = event.target.value;
+            setTyped(text);
+            // The form holds the day as soon as the text is one, so a save from the keyboard never misses it.
+            const date = day.parse(text);
+            onChange(date ? dayKey(date) : '');
+          }}
+          onBlur={() => {
+            if (!refused) setTyped(undefined);
+          }}
+        />
+      </div>
+    );
+  }
   if (lockable && locked) {
     return (
       <div
@@ -118,7 +197,9 @@ export function DatePicker({
       >
         {/* No calendar icon: the day is text here, and the room goes to the whole date in a one-part cell. */}
         <span id={id} className='truncate tabular-nums' aria-label={label}>
-          {selected ? format.format(selected) : (placeholder ?? pattern)}
+          {selected
+              ? format.format(selected)
+              : (placeholder ?? emptyText ?? pattern)}
         </span>
         <Button
           type='button'
@@ -167,7 +248,9 @@ export function DatePicker({
             {selected && prefix ? (
               <span className='text-muted-foreground'>{prefix} </span>
             ) : null}
-            {selected ? format.format(selected) : (placeholder ?? pattern)}
+            {selected
+              ? format.format(selected)
+              : (placeholder ?? emptyText ?? pattern)}
           </span>
         </PopoverTrigger>
         <PopoverContent className='w-auto p-0' align='start'>

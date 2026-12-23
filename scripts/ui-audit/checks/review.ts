@@ -49,7 +49,9 @@ export function blankTabBody(h: H, ctx: CheckContext): Finding[] {
 /** A document's own status is a chip in the header (rule 1), never a chip floating in the body (rule 17). */
 export function chipInBody(h: H, ctx: CheckContext): Finding[] {
   if (ctx.kind !== 'record') return [];
-  const main = h.scope.querySelector<HTMLElement>('[data-slot=record-main]');
+  const main = h.scope.querySelector<HTMLElement>(
+    '[data-slot=record-main], [data-short-form=view] [data-short-right]',
+  );
   if (!main) return [];
   const head = h.scope.querySelector<HTMLElement>('[data-slot=record-header]');
   const said = (text: string): boolean =>

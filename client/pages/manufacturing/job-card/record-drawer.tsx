@@ -11,6 +11,7 @@ import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import { RecordRefLink } from '#components/record-ref-link';
 import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
 
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
@@ -27,6 +28,7 @@ import {
 } from './model.js';
 import { JobCardRunPanel } from './run-panel.js';
 import { WorkChip } from './status.js';
+import { JobCardViewLeft } from './view.js';
 
 type Row = Record<string, unknown>;
 
@@ -42,8 +44,11 @@ const at = (value: unknown, language: string): string => {
 /** Lượt ghi of a card: the start, pause and end of a run, then the runs written so far (mock cong-doan-chi-tiet). */
 function LogsTab({
   page,
+  wide = false,
 }: {
   readonly page: RecordPageContextValue;
+  /** The screen of short forms: the figures stand in the left column. */
+  readonly wide?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const uoms = useCatalogRows('uom');
@@ -122,8 +127,9 @@ function LogsTab({
   return (
     <div
       data-slot='job-card-logs'
-      className='grid min-w-0 gap-4 py-4'
+      className={wide ? 'mfg-short mfg-wo grid min-w-0 gap-4' : 'grid min-w-0 gap-4 py-4'}
     >
+      {wide ? null : (
       <div
         data-slot='job-card-figures'
         className='grid min-w-0 grid-cols-3 gap-3 rounded-lg border bg-card p-3'
@@ -148,7 +154,8 @@ function LogsTab({
           </div>
         ))}
       </div>
-      <JobCardRunPanel page={page} />
+      )}
+      <JobCardRunPanel page={page} wide={wide} />
       <section className='grid gap-2'>
         <h3 className='text-sm font-semibold'>
           {text('logsTitle')}{' '}
@@ -219,11 +226,25 @@ function JobCardRecord({ id }: { readonly id: string }): ReactElement {
   const { t } = useTranslation();
   const search = usePageSearch();
   const listTo = `${JOB_CARD_PATH}${withoutRecordTab(search)}`;
+  // A project of short forms opens a card on the screen that reads and runs it (`xem-phieu-cong-doan`).
+  const short = useFeatureOff('fullEntry');
   return (
     <DocumentRecordDrawer
       type={JOB_CARD_KEY}
       recordId={id}
       width={DRAWER_WIDTH.invoice}
+      {...(short
+        ? {
+            shortView: true,
+            sideColumn: false,
+            propertyColumn: false,
+            frame: 'record' as const,
+            submitInBarOnPhone: true,
+            leftColumn: (current: RecordPageContextValue) => (
+              <JobCardViewLeft page={current} />
+            ),
+          }
+        : {})}
       icon={ClipboardList}
       tone='amber'
       list={{ label: t('manufacturingScreens.jobCard.title'), to: listTo }}
@@ -269,15 +290,17 @@ function JobCardRecord({ id }: { readonly id: string }): ReactElement {
           },
         ];
       }}
-      blocks={['quickActions', 'approval', 'assignments', 'owner', 'attachments']}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       createItems={() => []}
       tabs={[
         {
           value: 'logs',
-          label: t('manufacturingScreens.jobCard.logsTab'),
+          label: short
+            ? t('manufacturingShort.view.runs')
+            : t('manufacturingScreens.jobCard.logsTab'),
           count: undefined,
-          content: (page) => <LogsTab page={page} />,
+          content: (page) => <LogsTab page={page} wide={short} />,
         },
       ]}
       watch={[`documents/${JOB_CARD_KEY}`]}

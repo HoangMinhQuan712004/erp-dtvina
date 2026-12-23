@@ -585,6 +585,11 @@ export function createPaymentEntryType(
     collection: PAYMENT_COLLECTION,
     kind: 'document',
     title: 'accounting.paymentEntry.title',
+    // Money in and money out are two rights: the service narrows every action to the sides held (documents/service.ts).
+    actions: [
+      { name: 'collect', title: 'accounting.paymentEntry.actions.collect', highRisk: true },
+      { name: 'pay', title: 'accounting.paymentEntry.actions.pay', highRisk: true },
+    ],
     subsystem: ACCOUNTING_SUBSYSTEM,
     // The pattern of each kind is a conditional pattern the migration made (PT, PC, CT); this one counts what has no kind.
     numbering: {

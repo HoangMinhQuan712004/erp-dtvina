@@ -53,6 +53,8 @@ interface Line {
 interface Book {
   readonly framework: string;
   readonly perpetual: boolean;
+  /** The viewer lacks the cost group: the server sends no money. */
+  readonly withheld?: boolean;
   readonly item: {
     readonly code: string | null;
     readonly name: string | null;
@@ -90,6 +92,8 @@ export function StockBookPage(): ReactElement {
   const ready = params.item !== '' && params.warehouse !== '';
   const report = useStockReport<Book>('book', params, { active: ready });
   const data = ready ? report.data : undefined;
+  // No cost group: the server sends quantities only; no price, value column or value line.
+  const costed = !data?.withheld;
 
   const columns = useMemo<ColumnDef<Line>[]>(() => {
     const head = (key: string): string => t(`stockReports.book.${key}`);
@@ -137,7 +141,7 @@ export function StockBookPage(): ReactElement {
         );
       },
     });
-    return [
+    const all: ColumnDef<Line>[] = [
       {
         id: 'voucherNo',
         accessorFn: (line) => line.number ?? line.voucherNo ?? '',
@@ -198,7 +202,13 @@ export function StockBookPage(): ReactElement {
       num('qty', (line) => line.qtyAfter, { digits: 6 }),
       num('value', (line) => line.valueAfter, { pending: true }),
     ];
-  }, [t, language, noAccounting]);
+    return costed
+      ? all
+      : all.filter(
+          (column) =>
+            !['rate', 'inValue', 'outValue', 'value'].includes(column.id ?? ''),
+        );
+  }, [t, language, noAccounting, costed]);
 
   const renderCard = useCallback(
     (tableRow: TableRow<Line>) => {
@@ -211,10 +221,14 @@ export function StockBookPage(): ReactElement {
                 label: t('stockReports.book.inQty'),
                 value: figure(line.inQty, language, 6),
               },
-              {
-                label: t('stockReports.book.inValue'),
-                value: figure(line.inValue, language),
-              },
+              ...(costed
+                ? [
+                    {
+                      label: t('stockReports.book.inValue'),
+                      value: figure(line.inValue, language),
+                    },
+                  ]
+                : []),
             ]
           : []),
         ...(line.outQty
@@ -223,13 +237,17 @@ export function StockBookPage(): ReactElement {
                 label: t('stockReports.book.outQty'),
                 value: figure(line.outQty, language, 6),
               },
-              {
-                label: t('stockReports.book.outValue'),
-                value:
-                  line.outValue === null
-                    ? pending
-                    : figure(line.outValue, language),
-              },
+              ...(costed
+                ? [
+                    {
+                      label: t('stockReports.book.outValue'),
+                      value:
+                        line.outValue === null
+                          ? pending
+                          : figure(line.outValue, language),
+                    },
+                  ]
+                : []),
             ]
           : []),
         ...(line.qtyAfter !== null
@@ -240,13 +258,17 @@ export function StockBookPage(): ReactElement {
               },
             ]
           : []),
-        {
-          label: t('stockReports.book.value'),
-          value:
-            line.valueAfter === null
-              ? pending
-              : figure(line.valueAfter, language),
-        },
+        ...(costed
+          ? [
+              {
+                label: t('stockReports.book.value'),
+                value:
+                  line.valueAfter === null
+                    ? pending
+                    : figure(line.valueAfter, language),
+              },
+            ]
+          : []),
       ];
       return (
         <ReportCard
@@ -273,7 +295,7 @@ export function StockBookPage(): ReactElement {
         />
       );
     },
-    [t, language, noAccounting],
+    [t, language, noAccounting, costed],
   );
 
   const top = useMemo<DataTableLine[]>(
@@ -286,12 +308,14 @@ export function StockBookPage(): ReactElement {
               label: t('stockReports.common.opening'),
               cells: {
                 qty: figure(data.opening.qty, language, 6),
-                value: figure(data.opening.value, language),
+                ...(costed
+                  ? { value: figure(data.opening.value, language) }
+                  : {}),
               },
             },
           ]
         : [],
-    [data, t, language],
+    [data, t, language, costed],
   );
   const bottom = useMemo<DataTableLine[]>(
     () =>
@@ -303,22 +327,26 @@ export function StockBookPage(): ReactElement {
               label: t('stockReports.common.total'),
               cells: {
                 inQty: figure(data.totals.inQty, language, 6),
-                inValue: figure(data.totals.inValue, language),
                 outQty: figure(data.totals.outQty, language, 6),
-                outValue:
-                  data.totals.outValue === null
-                    ? t('stockReports.book.pending')
-                    : figure(data.totals.outValue, language),
                 qty: figure(data.totals.closingQty, language, 6),
-                value:
-                  data.totals.closingValue === null
-                    ? t('stockReports.book.pending')
-                    : figure(data.totals.closingValue, language),
+                ...(costed
+                  ? {
+                      inValue: figure(data.totals.inValue, language),
+                      outValue:
+                        data.totals.outValue === null
+                          ? t('stockReports.book.pending')
+                          : figure(data.totals.outValue, language),
+                      value:
+                        data.totals.closingValue === null
+                          ? t('stockReports.book.pending')
+                          : figure(data.totals.closingValue, language),
+                    }
+                  : {}),
               },
             },
           ]
         : [],
-    [data, t, language],
+    [data, t, language, costed],
   );
 
   return (
@@ -328,12 +356,14 @@ export function StockBookPage(): ReactElement {
       reportKey='book'
       params={params}
       actions={
-        <PrintButton
-          report='book'
-          framework={data?.framework}
-          params={params}
-          label={t('stockReports.print.bookTitle')}
-        />
+        costed ? (
+          <PrintButton
+            report='book'
+            framework={data?.framework}
+            params={params}
+            label={t('stockReports.print.bookTitle')}
+          />
+        ) : null
       }
       filters={
         <>

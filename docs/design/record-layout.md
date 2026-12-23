@@ -1,5 +1,7 @@
 # Màn một bản ghi: đầu trang, dòng thông tin, thân gọn, cột thuộc tính (2026-12-05)
 
+> **Phạm vi (chủ dự án 2026-12-22):** tệp này đúng cho bản đủ và màn kế toán. Dự án đóng `fullEntry` vẽ màn nhập và màn xem của Bán hàng, Mua hàng, Kho, Tài sản, Sản xuất theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md). Bình luận, Nhật ký và việc không có thẻ Tệp đính kèm áp cho mọi bản ghi của cả hai bản: [`.agents/rules/record-page.md`](../../.agents/rules/record-page.md).
+
 Trạng thái: **thiết kế chốt để dựng ngay** (người điều phối được chủ dự án giao quyền duyệt). Mỗi chỗ chọn đúng một cách. Luật rút gọn nằm ở [`.agents/rules/record-layout.md`](../../.agents/rules/record-layout.md); tài liệu này là phần chi tiết, đo đạc, ánh xạ trường và kế hoạch dựng.
 
 Bản phác: [`mockups/record-layout.html`](mockups/record-layout.html). Ảnh: `storage/ui-workflow/record-layout/` (`new-<biến thể>-<bề rộng>.png`, ảnh đặt cạnh hiện trạng `so-<biến thể>-<bề rộng>.png`, `font-compare.png`).
@@ -137,20 +139,20 @@ Chủ dự án chê hai thứ trên HDB-2026-01030 nháp (`owner-folds.png`, `ow
 
 1. **Không còn thẻ gập to ở thân trái, ở mọi module.** Thân trái chỉ còn nội dung chính của tab: bảng dòng. Khi soạn, thêm mục gọn "Thuế và phí" ngay dưới bảng dòng hàng: tiêu đề 14/600 không khung, bảng dòng thuế, và "+ Thêm dòng thuế". Mục này chỉ hiện khi có dòng thuế hoặc khi đang soạn. Các trường còn lại về cột thuộc tính theo bảng ở mục 4: Điều khoản, Kế toán, Khác, Liên hệ, In ấn.
 2. **Khi soạn, cột thuộc tính là nơi nhập.** Mỗi hàng là nhãn bên trái, ô nhập gọn bên phải, cao 32px. Ô trống có trường bắt buộc thì hiện viền đứt và dấu sao đỏ. Nhóm không gập, trừ "In ấn": nhóm này đóng sẵn với một dòng tóm tắt, và tự mở khi có giá trị hoặc lỗi. **Trường bắt buộc không bao giờ nằm trong chỗ bị gập.** Lỗi lưu cuộn tới và tô đúng hàng đó.
-3. **Tệp đính kèm và Bình luận là hai tab có số, ở mọi module:**
-   - Thứ tự tab: tab nội dung chính, các tab nghiệp vụ, Tệp đính kèm N, Bình luận N, Nhật ký N.
+3. **Bình luận và Nhật ký là hai tab có số, ở mọi module:**
+   - Thứ tự tab: tab nội dung chính, các tab nghiệp vụ, Chứng từ N, Bình luận N, Nhật ký N.
    - Số 0 thì làm mờ tab, nhưng vẫn bấm được.
-   - Tab Tệp: lưới thẻ tệp, kéo thả vào cả vùng tab hoặc bấm "+ Thêm tệp", xem trước như hiện có.
-   - Tab Bình luận: ô viết ở trên, danh sách mới nhất trước, nhắc tên bằng @ như hiện có.
-   - Mở từ thông báo nhắc tên (`?comment=`) thì tự mở tab Bình luận và tô bình luận đó.
-   - Không còn khối tệp hay bình luận ở cuối thân trái hoặc cuối cột phải. Nhật ký vẫn là tab riêng (luật Nhật ký 2026-11-24).
+   - Không có tab hay khối Tệp đính kèm. Ảnh, video và tệp gửi trong bình luận.
+   - Tab Bình luận: cũ ở trên, mới ở dưới, mở ra ở cuối, cuộn lên thì tải thêm; ô viết sát đáy; nhắc tên bằng @, trả lời, sửa và xoá câu của mình. Chi tiết ở [`.agents/rules/record-page.md`](../../.agents/rules/record-page.md).
+   - Mở từ thông báo nhắc tên hay trả lời (`?comment=`) thì tự mở tab Bình luận và tô bình luận đó.
+   - Không có khối bình luận ở cuối thân trái hoặc cuối cột phải. Nhật ký là tab riêng (luật Nhật ký 2026-11-24).
 4. **Được giao là hàng của nhóm "Người"** ở cuối cột thuộc tính: Người tạo, Người sửa cuối, Được giao (tên người kèm ảnh nhỏ, "+ Giao" một dòng). Nhóm này cùng chỗ ở chứng từ, danh mục, người dùng, vai trò, đơn vị.
-5. **Dưới 64rem** cột thuộc tính xuống dưới thân, cùng thứ tự nhóm, không thành thẻ. Tab Tệp, Bình luận và Nhật ký giữ nguyên; dải tab cuộn ngang được.
-6. **Áp một lần ở chỗ dùng chung** (`record-page.tsx`, `record-side.tsx`, `document-form.tsx` và `DocFold`, `catalogs/record-drawer.tsx`), không sửa từng màn. `DocFold` chỉ còn là nhóm đóng của cột thuộc tính. Luật cũ trong [record-page.md](../../.agents/rules/record-page.md) ("Tệp đính kèm và Bình luận ở cột bên, xuống thân chính khi hẹp") thay bằng mục này khi dựng xong. Làm ở đợt 2 (thành phần khung), cùng `PropertyColumn` và `CountTabs`.
+5. **Dưới 64rem** cột thuộc tính xuống dưới thân, cùng thứ tự nhóm, không thành thẻ. Tab Bình luận và Nhật ký giữ nguyên; dải tab cuộn ngang được.
+6. **Áp một lần ở chỗ dùng chung** (`record-page.tsx`, `record-side.tsx`, `document-form.tsx` và `DocFold`, `catalogs/record-drawer.tsx`), không sửa từng màn. `DocFold` chỉ còn là nhóm đóng của cột thuộc tính. Làm ở đợt 2 (thành phần khung), cùng `PropertyColumn` và `CountTabs`.
 
 ## 5. Bên phải: cột thuộc tính
 
-Luật 10 đến 16. Cột rộng 20rem, ngăn bằng một đường dọc `#e2e8f0`, cuộn riêng (đợt khác đang làm cuộn hai cột). Thứ tự nhóm cố định: **Tiền, Thanh toán (hoặc Phân bổ, Công nợ), Điều khoản, Kế toán, [Thuế và phí, Xoá số lẻ, Giữ lại, In ấn: đóng], Khác, Liên hệ, Người.** (Sửa 2026-12-06: Tệp đính kèm và Bình luận ra khỏi cột phải, thành tab; Được giao vào nhóm Người. Xem mục 4c.) Hai nhóm đầu là "tóm tắt": ở bề hẹp chúng lên trên các tab.
+Luật 10 đến 16. Cột rộng 20rem, ngăn bằng một đường dọc `#e2e8f0`, cuộn riêng (đợt khác đang làm cuộn hai cột). Thứ tự nhóm cố định: **Tiền, Thanh toán (hoặc Phân bổ, Công nợ), Điều khoản, Kế toán, [Thuế và phí, Xoá số lẻ, Giữ lại, In ấn: đóng], Khác, Liên hệ, Người.** (Bình luận là tab, Được giao nằm trong nhóm Người. Xem mục 4c.) Hai nhóm đầu là "tóm tắt": ở bề hẹp chúng lên trên các tab.
 
 - **Dòng tổng đậm thay thế `DocTotals` và `DocBalance`**: không nền `--accent`, không khối xanh "Cân". "Tổng cộng 55.770.000 đ" cỡ 16 đậm. "Còn nợ" cùng kiểu. "Bằng chữ" là dòng 12 xám căn trái cuối nhóm Tiền.
 - **Tiến độ là thanh 4 px dưới hàng của nó**, màu theo mức: cam khi còn thiếu, xanh khi đủ, đỏ khi quá hạn. Hoá đơn có một chiều ("Đã thanh toán"); chứng từ thanh toán có "Đã phân bổ"; **hai chiều nào của cùng một loại vẽ cùng cách** (mẫu có thanh "Hàng đã về" mà "Đã chi" không có: lỗi cần tránh).
@@ -246,7 +248,7 @@ Bằng chứng ERPNext (đọc json trên bản local): `purchase_invoice.paid_a
 
 ### Danh mục, người dùng, vai trò, đơn vị
 
-Danh mục (31 loại theo `CATALOG_CONFIGS`): dòng thông tin chứa các trường ngắn chính của loại (mặt hàng: Loại, Nhóm hàng, Đơn vị tính; công tắc bật thành chip "Được bán", "Được mua", tắt không vẽ); khi soạn chính các ô đó là ô không khung/ô viền đứt trong dòng thông tin; bảng con (`LinesEditor`/`LinesReadingTable`) là tab có số ("Bảng giá 0"); trường dài hoặc nhiều (từ 6 trường còn lại) là danh sách "nhãn trái, giá trị phải" trong tab đầu chứ không đặt thành lưới lớn. Mặt hàng: `Có trong bảng giá 0` không còn là hàng cột phải mà là số của tab "Bảng giá" (một nơi); cột phải còn Người phụ trách, Được giao, Tệp, Bình luận. **Người dùng**: dòng thông tin (Tên đăng nhập, Email, Email đã xác minh, Đăng nhập gần nhất); chip "Đang hoạt động" ở đầu; thẻ "Trạng thái tài khoản" thành hàng "Trạng thái" cùng lý do ("Đã dùng nên chỉ tắt được…") là chữ xám căn trái dưới nhãn; Mã tài khoản hàng nhỏ ở nhóm Khác; tab giữ số đếm đã có (Đơn vị 0, Phiên và đăng nhập 0). **Vai trò, đơn vị, thẻ tài sản, các màn chỉ xem** (danh sách ở mục 8): cùng khung; đơn vị có tab Tổng quan/Đơn vị con/Tiếp nhận... có số; vai trò có tab Quyền (lưới ma trận giữ nguyên, ngoài phạm vi thiết kế này).
+Danh mục (31 loại theo `CATALOG_CONFIGS`): dòng thông tin chứa các trường ngắn chính của loại (mặt hàng: Loại, Nhóm hàng, Đơn vị tính; công tắc bật thành chip "Được bán", "Được mua", tắt không vẽ); khi soạn chính các ô đó là ô không khung/ô viền đứt trong dòng thông tin; bảng con (`LinesEditor`/`LinesReadingTable`) là tab có số ("Bảng giá 0"); trường dài hoặc nhiều (từ 6 trường còn lại) là danh sách "nhãn trái, giá trị phải" trong tab đầu chứ không đặt thành lưới lớn. Mặt hàng: `Có trong bảng giá 0` không còn là hàng cột phải mà là số của tab "Bảng giá" (một nơi); cột phải còn Người phụ trách, Được giao. **Người dùng**: dòng thông tin (Tên đăng nhập, Email, Email đã xác minh, Đăng nhập gần nhất); chip "Đang hoạt động" ở đầu; thẻ "Trạng thái tài khoản" thành hàng "Trạng thái" cùng lý do ("Đã dùng nên chỉ tắt được…") là chữ xám căn trái dưới nhãn; Mã tài khoản hàng nhỏ ở nhóm Khác; tab giữ số đếm đã có (Đơn vị 0, Phiên và đăng nhập 0). **Vai trò, đơn vị, thẻ tài sản, các màn chỉ xem** (danh sách ở mục 8): cùng khung; đơn vị có tab Tổng quan/Đơn vị con/Tiếp nhận... có số; vai trò có tab Quyền (lưới ma trận giữ nguyên, ngoài phạm vi thiết kế này).
 
 ## 7. Điện thoại 390 và máy tính bảng 768/1024
 
@@ -264,7 +266,7 @@ Dưới 64rem của ngăn (kể cả 1024 vì ngăn còn ~970): một cột. Đ�
 | Ô nhập to, cao không đều, tên có dòng phụ dưới ô chọn | ô khung mảnh 1 px, đồng chiều cao 32 px, căn giữa; tên đã chọn là chữ + chip | mẫu nhập liệu thứ ba của chủ dự án |
 | Lưới trường ở đầu màn xem (`DocMeta` bốn cột, nhãn trên giá trị) | dòng thông tin nhãn xám + giá trị trên một dòng | mẫu |
 | `DocFold` nhóm gập to có viền | nhóm cột phải có tiêu đề nhỏ; nhóm hiếm đóng bằng "▸ mở" | luật 9 |
-| `RecordPage frame='document'`: không cột bên, tệp và bình luận ở cuối thân | có cột phải; Được giao, Tệp, Bình luận ở cuối cột | thống nhất với danh mục |
+| `RecordPage frame='document'`: không cột bên, tệp và bình luận ở cuối thân | có cột phải, Được giao ở cuối cột; bình luận là tab | thống nhất với danh mục |
 | Tab "Chi tiết / Bút toán / Nhật ký" không số | tab nội dung có số | luật 5 |
 | Hàng bảng 40 px, chữ ô 14, đệm 12 | 32 px, 13, 10 | đo mẫu, mục 3 |
 | Chip "Quá hạn" chữ đỏ ở đầu | "quá N ngày" ở dòng Hạn thanh toán | mỗi sự thật một lần |
@@ -317,7 +319,7 @@ Chủ dự án bắt được hai lần một tính năng đang có bị làm m�
 
 **Hộp cấu hình cột và nút của nó (chủ dự án 2026-12-06, "dính mỗi cái cấu hình cột vào cuối bảng"):** hộp của `DataTable`, `DocLines` và `LinesEditor` là một hộp, có ô "Dính" cho từng cột (cột dính đứng yên khi bảng cuộn ngang, lưu theo người cùng độ rộng) và cùng câu chú thích; bảng dòng không còn câu riêng. Nút `Settings2` ở góc phải tiêu đề **luôn dính mép phải khung bảng** khi bảng cuộn ngang. Hộp không bao giờ mở ra mà đã báo lỗi: độ rộng đo tự động nhỏ hơn mức tối thiểu của hộp (64) hiện ở mức 64 và không bị lưu nếu không sửa. `LinesEditor` không cuộn ngang (cột co lại cho vừa), nên ô "Dính" của nó được lưu nhưng chưa có gì để dính.
 
-**Màn một bản ghi:** nút việc tiếp theo ở đầu trang; In theo mẫu; tab Nhật ký riêng; bình luận và tệp đính kèm nơi đang có; "Cập nhật" cho trường sửa sau duyệt; phím tắt lưu; hỏi trước khi rời khi còn ô chưa lưu; hai cột cuộn độc lập.
+**Màn một bản ghi:** nút việc tiếp theo ở đầu trang; In theo mẫu; tab Nhật ký riêng; tab Bình luận với ảnh, video, tệp trong câu; "Cập nhật" cho trường sửa sau duyệt; phím tắt lưu; hỏi trước khi rời khi còn ô chưa lưu; hai cột cuộn độc lập.
 
 **Cổng duyệt, người điều phối làm, không giao lại:**
 
@@ -342,11 +344,11 @@ Hai chỗ trước đây không bảo đảm được là "đẹp, gọn" và "p
 | Ô nhập một chiều cao (23) | các ô nhập trong một hàng lệch nhau quá 1px |
 | Không có thẻ gập ở thân (24) | đếm `details`, `[data-slot=collapsible]` hay `DocFold` trong vùng thân |
 | Trường bắt buộc không bị gập (24) | ô có `aria-required` hoặc dấu sao mà nằm trong vùng đang đóng |
-| Tệp và bình luận là tab (25) | không có khối tệp hay bình luận ngoài tab của chúng |
+| Bình luận là tab, không có thẻ Tệp đính kèm (25) | không có khối bình luận ngoài tab của nó; có thẻ, số đếm hay khối Tệp đính kèm là lỗi |
 | Mỗi thông tin một lần (17) | cùng một con số tiền hay ngày (≥ 4 chữ số) hiện ≥ 2 lần ở chỗ không phải tiêu đề cột |
 | Danh mục giữ nguyên (10b) | mỗi bảng có nút cấu hình cột (`Settings2`) và tay nắm kéo cột; cột cuối nằm trọn hoặc khung cuộn được; không có thanh cuộn ngang khi không tràn |
 | Biểu tượng (26) | mọi `svg` trong nút là lucide (`class` có `lucide`); không có emoji hay ký tự ⚙ ⊘ ＋ ▸ trong nút |
-| Cỡ chữ (20) | cỡ chữ tính ra nằm ngoài thang 12, 13, 14, 15, 16, 20 (cho phép 11 ở nhãn nhỏ đã có luật) |
+| Cỡ chữ (20) | cỡ chữ tính ra nằm ngoài thang 11, 12, 13, 14, 15, 16, 20, 28 (11 chỉ cho nhãn nhỏ đã có luật) |
 | Màu (21) | màu chữ, nền hay viền không thuộc giá trị token của theme |
 | Vùng chạm (luật máy tính bảng) | phần tử bấm được nhỏ hơn 44px ở 768 và 390 |
 | Hai cột cuộn độc lập | cuộn con lăn ở mỗi cột thì chỉ cột đó chạy, kể cả khi con trỏ nằm trên khung chi tiết dòng |

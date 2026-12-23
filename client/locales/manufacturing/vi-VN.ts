@@ -104,6 +104,14 @@ const core = {
         'Định mức có công đoạn cần ít nhất một công đoạn trước khi duyệt.',
       ACCOUNTING_MFG_BOM_ROW_OPERATION: 'Dòng công đoạn chưa chọn công đoạn.',
       ACCOUNTING_MFG_BOM_ROW_WORKSTATION: 'Dòng công đoạn chưa chọn trạm.',
+      ACCOUNTING_MFG_OPERATION_CYCLE:
+        'Các công đoạn nối thành vòng: {{operation}} và {{other}} đang chờ nhau.',
+      ACCOUNTING_MFG_OPERATION_UNKNOWN:
+        '{{operation}} nối sau một công đoạn không có.',
+      ACCOUNTING_MFG_OPERATION_SELF:
+        '{{operation}} không thể làm sau chính nó.',
+      ACCOUNTING_MFG_OPERATION_TWICE:
+        '{{operation}} bị nối hai lần với {{other}}.',
       ACCOUNTING_MFG_BOM_ROW_TIME:
         'Thời gian của công đoạn phải lớn hơn 0 phút.',
       ACCOUNTING_MFG_BOM_ITEM_OPERATION:

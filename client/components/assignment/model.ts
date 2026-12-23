@@ -43,7 +43,28 @@ export interface WorkItem {
   readonly cancelledAt: string | null;
   /** The reason the last person gave it back. */
   readonly note: string | null;
+  readonly returnedBy?: PersonRef | null;
+  /** The step's name, a translation key. */
+  readonly title?: string | null;
+  readonly summary?: WorkSummary | null;
+  readonly assignedBy?: PersonRef | null;
   readonly updatedAt: string;
+}
+
+/** What the list shows of an item's source (server/assignment/describe.ts). */
+export interface WorkSummary {
+  readonly party: string | null;
+  readonly goods: { readonly name: string; readonly more: number } | null;
+  readonly next?: { readonly itemId: string; readonly qty: number } | null;
+  readonly done: number | null;
+  readonly left: number | null;
+  readonly uom: string | null;
+  readonly drafts: readonly {
+    readonly id: string;
+    readonly type: string;
+    readonly number: string | null;
+  }[];
+  readonly amount: number | null;
 }
 
 export interface WorkActions {

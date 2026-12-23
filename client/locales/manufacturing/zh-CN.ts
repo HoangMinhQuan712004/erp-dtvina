@@ -86,6 +86,14 @@ const core = {
         '含工序的物料清单在审批前至少需要一道工序。',
       ACCOUNTING_MFG_BOM_ROW_OPERATION: '工序行未选择工序。',
       ACCOUNTING_MFG_BOM_ROW_WORKSTATION: '工序行未选择工位。',
+      ACCOUNTING_MFG_OPERATION_CYCLE:
+        '工序连接形成了回路：{{operation}} 与 {{other}} 互相等待。',
+      ACCOUNTING_MFG_OPERATION_UNKNOWN:
+        '{{operation}} 接在一个不存在的工序之后。',
+      ACCOUNTING_MFG_OPERATION_SELF:
+        '{{operation}} 不能接在自身之后。',
+      ACCOUNTING_MFG_OPERATION_TWICE:
+        '{{operation}} 与 {{other}} 重复连接。',
       ACCOUNTING_MFG_BOM_ROW_TIME: '工序时间必须大于 0 分钟。',
       ACCOUNTING_MFG_BOM_ITEM_OPERATION: '该原料关联的工序不在清单中。',
       ACCOUNTING_MFG_BOM_ROW_WAREHOUSE_GROUP:

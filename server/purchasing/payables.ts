@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { reachesParty, type PartyReach } from '../documents/party-reach.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, text } from '../accounting/records.js';
 import type { Row } from './shared.js';
@@ -15,6 +16,8 @@ export type PayableKind = 'debt' | 'unbilled' | 'prepaid';
 export type Bucket = 'overdue' | 'thisWeek' | 'nextWeek' | 'later';
 
 export interface PayableEntry {
+  /** Whether the person may open the voucher: a party's debt counts it either way (`party-reach.ts`). */
+  readonly listed: boolean;
   readonly supplier: string;
   readonly currency: string;
   readonly kind: PayableKind;
@@ -71,6 +74,8 @@ export async function payableEntries(
     readonly companyCurrency: string;
     readonly supplier?: string | undefined;
     readonly visible: Visible;
+    /** Given: whose debts are read, each in full; `visible` and `vouchers` then only say what is listed. */
+    readonly reach?: PartyReach;
   },
 ): Promise<PayableEntry[]> {
   const knex = await connection.client<Knex>();
@@ -146,8 +151,11 @@ export async function payableEntries(
           ? input.visible.purchaseReceipt
           : voucherType === 'landedCostVoucher'
             ? input.visible.landedCostVoucher
-            : true;
-    if (visible !== true && !visible.has(voucherId)) continue;
+            : (input.reach?.vouchers ?? true);
+    const listed = visible === true || visible.has(voucherId);
+    if (input.reach) {
+      if (!reachesParty(input.reach, String(row.party))) continue;
+    } else if (!listed) continue;
     const currency = text(row.currency) ?? input.companyCurrency;
     const places = precisionOf(currency);
     const doc = roundTo(numberOf(row.doc), places);
@@ -163,6 +171,7 @@ export async function payableEntries(
     const due = kind === 'debt' ? (dateText(row.due) ?? date) : null;
     const left = due ? daysBetween(input.today, due) : null;
     out.push({
+      listed,
       supplier: String(row.party),
       currency,
       kind,

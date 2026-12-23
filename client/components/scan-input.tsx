@@ -1,11 +1,12 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert, CircleCheck, ScanBarcode, Warehouse } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
+import { useShortScan } from '#components/short-form/scan-context';
 import { Input } from '#components/ui/input';
 import { useErpSettings } from '#hooks/use-erp-settings';
 import { useFeatureOff } from '#lib/features';
@@ -60,12 +61,16 @@ export interface ScanInputProps {
   readonly after?: (rows: readonly LineDraft[], line: number) => string | undefined;
   /** The warehouse the lines are scanned into; a warehouse code changes it. */
   readonly warehouse?: { readonly id: string; readonly name: string };
+  /** The form already shows that warehouse ("Kho nhận chung"): no second line under the box. */
+  readonly hideWarehouse?: boolean;
   readonly onWarehouse?: (id: string, name: string) => void;
   /** More values for a line made by a scan (a receipt's order, a count's book quantity). */
   readonly newLine?: (match: ScanMatch) => Readonly<Record<string, string>>;
   /** The quantity a scan adds; one for a unit, the count's own step otherwise. */
   readonly step?: number;
   readonly inStockUnit?: boolean;
+  /** Lines that take a scan whatever their warehouse (`applyScan`). */
+  readonly anyWarehouse?: (row: LineDraft) => boolean;
   /**
    * Takes a match over from the default (one more on the line of the same item): a delivery note writes a scanned serial number into
    * the line's serials instead. Returns nothing to leave the match to the default.
@@ -73,10 +78,17 @@ export interface ScanInputProps {
   readonly apply?: (
     rows: readonly LineDraft[],
     match: ScanMatch,
-  ) => ReturnType<typeof applyScan> | undefined;
+  ) =>
+    | (ReturnType<typeof applyScan> & { readonly text?: string })
+    | { readonly error: string }
+    | undefined;
   readonly disabled?: boolean;
   /** The count in scan mode: the lines start from the scans alone. */
   readonly note?: string;
+  /** What stands in the box as it is typed (a table that also searches by name with it). */
+  readonly onType?: (text: string) => void;
+  /** The box's own words, over the default ones. */
+  readonly hint?: string;
 }
 
 type Message =
@@ -88,20 +100,25 @@ export function ScanInput({
   onRows,
   fields,
   warehouse,
+  hideWarehouse = false,
   after,
   onWarehouse,
   newLine,
   step = 1,
   inStockUnit = false,
+  anyWarehouse,
   apply,
   disabled = false,
   note,
+  onType,
+  hint: ownHint,
 }: ScanInputProps): ReactElement | null {
   const switchedOff = useFeatureOff('itemBarcodes');
   const settings = useErpSettings('stock');
   // The "Hiện ô quét" setting of the stock settings: off (or the switch off) draws nothing.
   const off = switchedOff || settings?.showBarcodeField === false;
   const { t } = useTranslation();
+  const short = useShortScan();
   const api = useApiClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState('');
@@ -109,6 +126,7 @@ export function ScanInput({
   const [message, setMessage] = useState<Message>();
   const [choices, setChoices] = useState<readonly ScanMatch[]>([]);
   const [flash, setFlash] = useState(0);
+  useEffect(() => onType?.(code), [code, onType]);
   if (off) return null;
 
   const refocus = (): void => {
@@ -133,13 +151,21 @@ export function ScanInput({
         step,
         inStockUnit,
         newLine,
+        anyWarehouse,
       });
+    // A screen that takes a match over may refuse it, and say why.
+    if ('error' in done) {
+      scanBeep('error');
+      setMessage({ kind: 'error', text: done.error });
+      refocus();
+      return;
+    }
     onRows(done.rows);
     const unit = match.uomName ?? '';
     const more = after?.(done.rows, done.line);
     setMessage({
       kind: 'ok',
-      text: `${done.added
+      text: (done as { text?: string }).text || `${done.added
         ? t('k57.scan.added', {
             line: done.line,
             name: match.itemName ?? match.itemNumber ?? '',
@@ -185,8 +211,15 @@ export function ScanInput({
     }
   };
   const failed = message?.kind === 'error';
+  const hint =
+    ownHint ?? t(short ? 'shortForms.frame.scanHint' : 'k57.scan.placeholder');
   return (
-    <div data-slot='scan-input' className='flex flex-col gap-1.5' data-flash={flash}>
+    <div
+      data-slot='scan-input'
+      data-short-scan={short || undefined}
+      className='flex flex-col gap-1.5'
+      data-flash={flash}
+    >
       <div className='flex flex-wrap items-center gap-2'>
         <div className='relative min-w-0 flex-1 basis-64'>
           <ScanBarcode
@@ -201,7 +234,9 @@ export function ScanInput({
             autoComplete='off'
             aria-label={t('k57.scan.label')}
             aria-invalid={failed || undefined}
-            placeholder={t('k57.scan.placeholder')}
+            placeholder={hint}
+            // Cut in a narrow toolbar: whole on hover.
+            title={hint}
             className={cn(
               'h-8 pl-10 text-base pointer-coarse:h-11',
               failed && 'border-destructive',
@@ -219,12 +254,16 @@ export function ScanInput({
         </div>
         <ScanCamera
           disabled={disabled || busy}
+          // A phone's short form holds the camera button only: a code is typed in the camera's box.
+          {...(short
+            ? { label: t('shortForms.frame.scanButton'), typing: true }
+            : {})}
           onCode={(read) => {
             setCode(read);
             void scan(read);
           }}
         />
-        {warehouse?.name ? (
+        {warehouse?.name && !hideWarehouse ? (
           <span className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
             <Warehouse aria-hidden className='size-4' />
             {t('k57.scan.into')}

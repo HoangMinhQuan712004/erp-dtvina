@@ -104,4 +104,3 @@ export function filled(
   // The rate is not known yet for a foreign bank; the amount follows once it is.
   return { ...next, amount: amountOfRows(next) };
 }
-

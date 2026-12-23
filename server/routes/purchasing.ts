@@ -1,4 +1,9 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  partyReach,
+  reachedLines,
+  reportParties,
+} from '../documents/party-reach.js';
 import { approvalServiceToken } from '../approval/service.js';
 import {
   authorizationToken,
@@ -52,6 +57,8 @@ import {
 } from '../accounting/unreconcile.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { PURCHASE_ORDER } from '../purchasing/documents.js';
+import { buyingLinePrices } from '../purchasing/list-price.js';
 import { asSystemWrite } from '../documents/system-write.js';
 import { DocumentError } from '../documents/values.js';
 import { isBookRefusal } from '../features/book-refusals.js';
@@ -434,6 +441,78 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
     // ------------------------------------------------------------------------------------------------ what the forms read
 
     router.get(
+      '/purchasing/linePrices',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The buying rates the save would put on new lines',
+        description:
+          'For each `item:unit` pair of `lines` (comma-separated, at most 200; the unit may be left empty for the unit the item is bought in): the price of the document’s price list, else the supplier’s, else the default, else the last buying price when Buying Settings fill it, read as the save of an order or a receipt reads it (a purchase invoice asks the same while it is written). Needs view or create on the document of `type`; without sight of its cost the answer is empty.',
+        operationId: 'getPurchasingLinePrices',
+        responses: {
+          '200': dataResponse(
+            z.record(
+              z.string(),
+              z.object({ rate: z.number(), listed: z.boolean() }),
+            ),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          type: z.enum(['order', 'invoice']),
+          supplier: z.string().min(1).max(64),
+          priceList: z.string().min(1).max(64).optional(),
+          currency: z.string().max(8).optional(),
+          conversionRate: z.coerce.number().positive().optional(),
+          lines: z.string().max(14000),
+        }),
+      ),
+      async (context) => {
+        const query = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const type = app.container
+            .resolve(documentRegistryToken)
+            .get(query.type === 'order' ? PURCHASE_ORDER : 'purchaseInvoice');
+          if (
+            !type ||
+            ((await documents().roleScope(caller, type, 'view')) === false &&
+              (await documents().roleScope(caller, type, 'create')) === false)
+          )
+            throw forbidden('You may not read purchase prices.');
+          const level = (await documents().groupLevels(caller, type)).get(
+            'cost',
+          );
+          if (
+            level === 'hidden' ||
+            (level === undefined &&
+              !(await documents().seesMoney(caller, 'cost')))
+          )
+            return {};
+          return buyingLinePrices(connection(), {
+            supplier: query.supplier,
+            priceList: query.priceList,
+            currency: query.currency,
+            conversionRate: query.conversionRate,
+            lines: query.lines
+              .split(',')
+              .filter(Boolean)
+              .slice(0, 200)
+              .map((pair) => {
+                const [item = '', uom = ''] = pair.split(':');
+                return { item, uom };
+              }),
+          });
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
       '/purchasing/formSettings',
       auth.required(),
       authz.middleware(),
@@ -461,6 +540,7 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
               roundingMethod: settings.roundingMethod,
               allowStale: settings.allowStale,
               enableDiscountsAndMargin: settings.enableDiscountsAndMargin,
+              addTaxesFromItemTaxTemplate: settings.addTaxesFromItemTaxTemplate,
               enableDiscountAccounting:
                 !off && settings.enableDiscountAccounting,
             },
@@ -1001,6 +1081,14 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
       }
     }
     const reports = () => app.container.resolve(accountingReportServiceToken);
+    /** Whose debts the person reads: the report is run for those suppliers and lists their documents in scope. */
+    const reachOf = (context: Context) =>
+      partyReach(
+        app.container.resolve(databaseManagerToken).connection(),
+        app.container.resolve(documentServiceToken),
+        callerOf(context),
+        'supplier',
+      );
 
     router.get(
       '/purchasing/reports/aging',
@@ -1019,14 +1107,24 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
         await need(context, PURCHASING_REPORTS, 'view');
         const { mode, page, slice, groupBy, limit, ...query } =
           context.req.valid('query');
-        const filters = clean({ ...query, accountType: 'payable' as const });
+        const reach = await reachOf(context);
+        const parties = reportParties(reach, query.parties);
+        const filters = clean({
+          ...query,
+          parties: parties ? [...parties] : undefined,
+          accountType: 'payable' as const,
+        });
         const paging = clean({ page, slice, groupBy, limit });
         const data = await report<unknown>(() =>
           mode === 'summary'
             ? reports().agingSummary(filters, paging)
             : reports().agingDetail(filters, paging),
         );
-        return context.json({ data: await answer(data) });
+        return context.json({
+          data: await answer(
+            mode === 'summary' ? data : reachedLines(reach, data),
+          ),
+        });
       },
     );
 
@@ -1046,13 +1144,21 @@ export const purchasingRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         await need(context, PURCHASING_REPORTS, 'view');
         const { cursor, page, limit, ...query } = context.req.valid('query');
+        const reach = await reachOf(context);
+        const parties = reportParties(reach, query.parties);
         const data = await report(() =>
           reports().partyLedger(
-            clean({ ...query, partyType: 'supplier' as const }),
+            clean({
+              ...query,
+              parties: parties ? [...parties] : undefined,
+              partyType: 'supplier' as const,
+            }),
             { cursor, page, limit },
           ),
         );
-        return context.json({ data: await answer(data) });
+        return context.json({
+          data: await answer(reachedLines(reach, data)),
+        });
       },
     );
 

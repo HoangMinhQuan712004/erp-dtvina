@@ -1,18 +1,21 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { PackageCheck, PackageMinus, Undo2, type LucideIcon } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 import { useVisibleDescription } from '#lib/visible-type';
 
-import { textOf } from '../../catalogs/form-model.js';
+import { createBody, textOf } from '../../catalogs/form-model.js';
 import { PurchaseCreateDrawer } from '../../purchasing/create-drawer.js';
 import { todayKey, WORK_ORDER_KEY } from '../work-order/model.js';
+import { KindTabs, OrderPicker } from './pickers.js';
 import { PaperFields } from './fields.js';
 import {
   kindOf,
+  newPaperPath,
   orderOfSource,
   PAPER_PATH,
   typeOfKind,
@@ -45,7 +48,20 @@ const ICON: Record<PaperKind, LucideIcon> = {
  * an additional issue or a return). The server says what the head and the rows start with (`paperDefaults`); the paper is saved
  * as a draft joined to the order (`sources`), so it counts in the order's chain once it is confirmed.
  */
-export function PaperCreatePage({
+export function PaperCreatePage(props: {
+  readonly fixedType?: PaperType;
+}): ReactElement {
+  // Another order or another kind is another paper: the form starts again with that one's head and rows.
+  const [params] = useSearchParams();
+  return (
+    <PaperCreate
+      key={`${params.get('source') ?? ''} ${params.get('kind') ?? ''}`}
+      {...props}
+    />
+  );
+}
+
+function PaperCreate({
   fixedType,
 }: {
   /** A type that has one kind only (the consumption paper); the issue and the entry read `?kind=`. */
@@ -53,6 +69,8 @@ export function PaperCreatePage({
 }): ReactElement {
   const { t } = useTranslation();
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const short = useFeatureOff('fullEntry');
   const orderId = orderOfSource(params.get('source'));
   const kind = kindOf(params.get('kind') ?? (fixedType === 'manufactureEntry' ? 'entry' : null));
   const type = fixedType ?? typeOfKind(kind);
@@ -112,21 +130,46 @@ export function PaperCreatePage({
       title={title}
       description={description}
       initial={initial}
+      headAction={
+        short && type === 'manufactureTransfer'
+          ? () => (
+              <KindTabs
+                kind={kind}
+                orderId={orderId}
+                onPick={(next) =>
+                  void navigate(newPaperPath(next, orderId), { replace: true })
+                }
+              />
+            )
+          : undefined
+      }
       notice={
-        orderId === ''
+        orderId === '' && !short
           ? t('manufacturingScreens.paper.noOrder')
           : defaults.error
             ? t('manufacturingScreens.paper.fromOrderFailed')
             : undefined
       }
-      body={(made) => ({
-        ...made,
+      body={(made, draft) => ({
+        // The short form of an issue writes only the lines ticked.
+        ...(short && type !== 'manufactureEntry'
+          ? createBody(description!, {
+              ...draft,
+              lines: {
+                ...draft.lines,
+                items: (draft.lines.items ?? []).filter(
+                  (row) => row.values.picked === '1',
+                ),
+              },
+            })
+          : made),
         ...(orderId ? { sources: [{ type: WORK_ORDER_KEY, id: orderId }] } : {}),
       })}
       confirm={{
         label: t('manufacturingScreens.paper.confirm'),
         disabled: orderId === '',
         inBarOnPhone: true,
+        inBar: short,
       }}
     >
       {(form) => (
@@ -140,6 +183,21 @@ export function PaperCreatePage({
           idPrefix={`paper-${type}-new`}
           orderNumber={textOf(order.data?.data.number)}
           needs={needs}
+          orderPicker={
+            short ? (
+              <OrderPicker
+                orderId={orderId}
+                onPick={(next) =>
+                  void navigate(
+                    fixedType === 'manufactureConsumption'
+                      ? `${PAPER_PATH[type]}/new?source=workOrder:${encodeURIComponent(next)}`
+                      : newPaperPath(kind, next),
+                    { replace: true },
+                  )
+                }
+              />
+            ) : undefined
+          }
           bar={form.bar}
         />
       )}

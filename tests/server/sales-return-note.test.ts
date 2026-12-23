@@ -62,7 +62,10 @@ test('the example of the spec: 3 of 10 come back, the stock and the books go bac
   const item = await stocked(app, w, 20);
   const from = await orderOf(app, w, customer, item, 10);
   const sent = await deliveredNote(app, w, customer, item, 10, from);
-  expect(await entries(app, sent.note)).toEqual(['156 C 800000', '632 D 800000']);
+  expect(await entries(app, sent.note)).toEqual([
+    '156 C 800000',
+    '632 D 800000',
+  ]);
 
   const made = await returnNoteOf(w, sent, 3);
   expect({ status: made.status, error: made.body.error }).toEqual({
@@ -72,7 +75,9 @@ test('the example of the spec: 3 of 10 come back, the stock and the books go bac
   const id = String(made.body.data!.id);
   // The number is the one of the note it returns with a suffix; the second return takes the next one.
   const sourceNumber = await numberOfDoc(app, 'deliveryNotes', sent.note);
-  expect(await numberOfDoc(app, 'deliveryNotes', id)).toBe(`${sourceNumber}-TH1`);
+  expect(await numberOfDoc(app, 'deliveryNotes', id)).toBe(
+    `${sourceNumber}-TH1`,
+  );
   const draft = await rowOf(app, 'deliveryNotes', id);
   expect(draft.isReturn).toBeTruthy();
   expect(String(draft.returnReason)).toBe('Máy kêu to');
@@ -109,8 +114,12 @@ test('the example of the spec: 3 of 10 come back, the stock and the books go bac
   ).toBe(80_000);
 
   // "Đã trả" on the row and the share returned of the note; what is left to bill follows what came back.
-  expect(Number((await rowOf(app, 'deliveryNoteItems', sent.line)).returnedQty)).toBe(3);
-  expect(Number((await rowOf(app, 'deliveryNotes', sent.note)).progressReturned)).toBe(30);
+  expect(
+    Number((await rowOf(app, 'deliveryNoteItems', sent.line)).returnedQty),
+  ).toBe(3);
+  expect(
+    Number((await rowOf(app, 'deliveryNotes', sent.note)).progressReturned),
+  ).toBe(30);
   // The order: delivered 10 - 3 = 7, returned 3 (so that `qtyNet` = min(10, max(10 - 3, 7)) = 7).
   const line = await orderLine(app, from.line);
   expect(Number(line.deliveredQty)).toBe(7);
@@ -119,18 +128,26 @@ test('the example of the spec: 3 of 10 come back, the stock and the books go bac
   // A second return is the next number, and the last 7 are the most that can still come back.
   const second = await returnNoteOf(w, sent, 7);
   const secondId = String(second.body.data!.id);
-  expect(await numberOfDoc(app, 'deliveryNotes', secondId)).toBe(`${sourceNumber}-TH2`);
+  expect(await numberOfDoc(app, 'deliveryNotes', secondId)).toBe(
+    `${sourceNumber}-TH2`,
+  );
   await approve(w, 'deliveryNote', secondId);
-  expect(Number((await rowOf(app, 'deliveryNotes', sent.note)).progressReturned)).toBe(100);
+  expect(
+    Number((await rowOf(app, 'deliveryNotes', sent.note)).progressReturned),
+  ).toBe(100);
   expect(Number((await orderLine(app, from.line)).deliveredQty)).toBe(0);
   // The source note with returns standing on it is not cancelled first.
   const refused = await step(w.admin, 'deliveryNote', sent.note, 'cancel');
   expect(refused.body.error?.reason).toBe('SALES_HAS_NEXT_DOC');
 
   // Cancelling a return takes the goods out again, and the counts go back.
-  expect((await step(w.admin, 'deliveryNote', secondId, 'cancel')).status).toBe(200);
+  expect((await step(w.admin, 'deliveryNote', secondId, 'cancel')).status).toBe(
+    200,
+  );
   expect(await stockRows(app, secondId)).toEqual([]);
-  expect(Number((await rowOf(app, 'deliveryNotes', sent.note)).progressReturned)).toBe(30);
+  expect(
+    Number((await rowOf(app, 'deliveryNotes', sent.note)).progressReturned),
+  ).toBe(30);
   expect(Number((await orderLine(app, from.line)).deliveredQty)).toBe(7);
 });
 
@@ -187,7 +204,9 @@ test('a return of a cancelled note is 409, of a draft or of another return is re
   const customer = await customerOf(w);
   const item = await stocked(app, w, 10);
   const gone = await deliveredNote(app, w, customer, item, 2);
-  expect((await step(w.admin, 'deliveryNote', gone.note, 'cancel')).status).toBe(200);
+  expect(
+    (await step(w.admin, 'deliveryNote', gone.note, 'cancel')).status,
+  ).toBe(200);
   const cancelled = await returnNoteOf(w, gone, 1);
   expect(cancelled.status).toBe(409);
   expect(cancelled.body.error?.reason).toBe('SALES_RETURN_AGAINST_CANCELLED');
@@ -197,7 +216,18 @@ test('a return of a cancelled note is 409, of a draft or of another return is re
   await approve(w, 'deliveryNote', back);
   const again = await returnNoteOf(
     w,
-    { note: back, line: String((await connectionOf(app).query.selectFrom('deliveryNoteItems').select(['id']).where('documentId', '=', back).executeTakeFirstOrThrow<Row>()).id) },
+    {
+      note: back,
+      line: String(
+        (
+          await connectionOf(app)
+            .query.selectFrom('deliveryNoteItems')
+            .select(['id'])
+            .where('documentId', '=', back)
+            .executeTakeFirstOrThrow<Row>()
+        ).id,
+      ),
+    },
     1,
   );
   expect(again.status).toBe(400);
@@ -223,7 +253,12 @@ test('under periodic inventory the goods go back to the warehouse and no journal
   }
 });
 
-test('the return of a note ties to a session (401)', async ({ app, testApp }) => {
+test('the return of a note ties to a session (401)', async ({
+  app,
+  testApp,
+}) => {
   await worldOf(app, testApp);
-  expect((await anonymous(testApp, '/documents/deliveryNote/records')).status).toBe(401);
+  expect(
+    (await anonymous(testApp, '/documents/deliveryNote/records')).status,
+  ).toBe(401);
 });

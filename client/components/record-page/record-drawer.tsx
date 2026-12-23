@@ -4,6 +4,7 @@ import { useLocation } from 'react-router';
 
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { RouteDrawer } from '#components/route-drawer';
+import { useShortLineWidth } from '#components/short-line-drawer';
 
 import { withoutRecordTab } from './model.js';
 import { RecordPage, type RecordPageProps } from './record-page.js';
@@ -30,6 +31,7 @@ export function DocumentRecordDrawer({
 }): ReactElement {
   const { t } = useTranslation();
   const { search } = useLocation();
+  const shownWidth = useShortLineWidth(props.type, width);
   // Every way of leaving goes back to the list's query without the record's open tab: ×, Esc, the backdrop, the
   // breadcrumb and Xoá.
   const [listPath = '', listQuery] = props.list?.to.split('?') ?? [];
@@ -43,7 +45,7 @@ export function DocumentRecordDrawer({
       bare
       expandable
       resizeKey={recordDrawerKey(props.type)}
-      className={width}
+      className={shownWidth}
       closeTo={{ pathname: '..', search: withoutRecordTab(search), hash: '' }}
     >
       <RecordPage {...props} list={list} presentation='drawer' />

@@ -58,6 +58,46 @@ export function useItemFacts(
   return new Map((read.data?.data ?? []).map((fact) => [fact.itemCode, fact]));
 }
 
+export interface LineStock {
+  readonly itemCode: string;
+  readonly warehouse: string;
+  readonly stockQty: number;
+  readonly incomingQty?: number;
+  readonly stockUom?: string;
+  readonly defaultWarehouse?: string | null;
+}
+
+/**
+ * The stock of each line in its own warehouse (`GET /api/purchasing/lineStock`), one request for the whole table.
+ * The answer is read by `item@warehouse`, `warehouse` as asked.
+ */
+export function useLineStock(
+  lines: readonly { readonly itemCode: string; readonly warehouse: string }[],
+  itemDefault: boolean,
+  active: boolean,
+): ReadonlyMap<string, LineStock> {
+  const off = useFeatureOff('purchaseOrdering');
+  const pairs = [
+    ...new Set(
+      lines
+        .filter((line) => line.itemCode)
+        .map((line) => `${line.itemCode}@${line.warehouse}`),
+    ),
+  ]
+    .sort()
+    .join(',');
+  const read = useListData<{ data: readonly LineStock[] }>(
+    `purchasing/lineStock?${new URLSearchParams({ pairs, ...(itemDefault ? { itemDefault: 'true' } : {}) }).toString()}`,
+    { active: active && !off && Boolean(pairs) },
+  );
+  return new Map(
+    (read.data?.data ?? []).map((fact) => [
+      `${fact.itemCode}@${fact.warehouse}`,
+      fact,
+    ]),
+  );
+}
+
 /** A money amount with its unit, "1.234.567 đ" for the company's currency. */
 export function useMoney(
   currency: string,

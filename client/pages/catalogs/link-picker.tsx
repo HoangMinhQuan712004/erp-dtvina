@@ -18,7 +18,7 @@ import {
 
 import { useDocumentCan } from '../../routing/document-view-access.js';
 import type { CatalogKey } from './config.js';
-import { useHiddenFields } from '#lib/features';
+import { useFeatureOff, useHiddenFields } from '#lib/features';
 import { visibleDescription } from '#lib/visible-type';
 import { useFormProblems } from './errors.js';
 import { createBody, draftOf, needsMoreThanName } from './form-model.js';
@@ -59,6 +59,11 @@ export function LinkPicker({
   const { can } = useDocumentCan(target, 'create');
   const { server: serverProblems } = useFormProblems(undefined);
   const hidden = useHiddenFields(target);
+  const shortEntry = useFeatureOff('fullEntry');
+  // The short supplier form asks who to ring too: its dialog opens even with the name already typed.
+  const shortSupplier = shortEntry && target === 'supplier';
+  // A project of short forms keeps its two price lists: a picker adds no third one.
+  const oneTable = shortEntry && target === 'priceList';
   const [dialog, setDialog] = useState<{
     readonly name: string;
     readonly description: DocumentTypeDescription;
@@ -67,7 +72,7 @@ export function LinkPicker({
   const [made, setMade] = useState<CatalogOption>();
 
   const creator = useMemo<CatalogCreator | undefined>(() => {
-    if (!can || noCreate) return undefined;
+    if (!can || noCreate || oneTable) return undefined;
     return {
       create: async (name) => {
         let description: DocumentTypeDescription;
@@ -83,7 +88,7 @@ export function LinkPicker({
         } catch (cause) {
           throw new Error(t('catalogs.common.createFailed'), { cause });
         }
-        if (!name || needsMoreThanName(description)) {
+        if (!name || shortSupplier || needsMoreThanName(description)) {
           setDialog({ name, description });
           return undefined;
         }
@@ -135,9 +140,11 @@ export function LinkPicker({
   }, [
     can,
     noCreate,
+    oneTable,
     api,
     target,
     hidden,
+    shortSupplier,
     submission,
     toaster,
     t,

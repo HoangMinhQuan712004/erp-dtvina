@@ -136,7 +136,8 @@ export interface Level {
   warehouse?: string;
   warehouseGroup?: string;
   reorderLevel: number;
-  reorderQty: number;
+  reorderQty?: number;
+  maxLevel?: number;
   purpose?: string;
   fromWarehouse?: string;
 }

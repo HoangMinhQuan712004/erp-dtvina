@@ -25,6 +25,7 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
     if (!cutX && !cutY) continue;
     // A box that animates open or shut, or a sr-only box, is not a cut name.
     if (el.clientHeight < 2 || el.clientWidth < 2) continue;
+    if (!cutX && h.onlyHitAreaCut(el)) continue;
     // Rule 22 (coordinator 2026-12-06): a text cut by `CutText` WITH "…" AND a tooltip with the whole text is allowed in four places: a name in
     // a picker, a tab, a property group's label, a long unit in a card. Never allowed: a cut with no "…", a "…" with no tooltip, a name in a
     // table's name column, an amount, a document code or a date.
@@ -61,6 +62,9 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
       '[data-slot=doc-field-sub], [data-slot=record-purpose], [data-slot=breadcrumb-caption], [data-slot=breadcrumb-page]',
     );
     const where = inPicker || inTab || inGroupLabel || inCard || inFieldSub;
+    // A short frame (short-form.md, "Facts", "Item cell"): a name, a value or a description is one line, cut, and whole on hover, in
+    // the table's name column too. A figure, a code or a date is never cut there either.
+    const shortWhole = hasEllipsis && h.wholeOnHover(el);
     const report = (msg: string, suspect = false) =>
       out.push(h.make('22', 'clip', msg, el, suspect ? { suspect: true } : {}));
     const what = cutX
@@ -69,6 +73,7 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
     const quote = `"${own.slice(0, 40)}"`;
     if (money || code || date)
       report(`Số tiền, mã chứng từ hoặc ngày bị cắt (${what}): ${quote}`);
+    else if (shortWhole) continue;
     else if (!hasEllipsis)
       report(`Chữ bị cắt cụt không có "…" (${what}): ${quote}`);
     else if (!cutText && !titled)
@@ -157,6 +162,7 @@ export function fontSizes(h: H, _ctx: CheckContext): Finding[] {
 export function colours(h: H, _ctx: CheckContext): Finding[] {
   const names = h.rootColors();
   const rootStyle = getComputedStyle(document.documentElement);
+  const frameStyle = h.shortFrame ? h.style(h.shortFrame) : null;
   const tokens = new Set<string>();
   const key = (c: [number, number, number, number]) =>
     `${c[0]},${c[1]},${c[2]}`;
@@ -166,6 +172,27 @@ export function colours(h: H, _ctx: CheckContext): Finding[] {
     const c = h.rgba(raw);
     if (c && c[3] > 0.99) tokens.add(key(c));
   }
+  // The short frame declares tokens of its own (`--short-quiet`) and tints a hovered cell, the chosen card and the totals strip with
+  // 5% of the primary colour; both are derived from the theme's tokens.
+  if (frameStyle) {
+    const mix = `color-mix(in oklab, ${rootStyle.getPropertyValue('--primary')} 5%, ${rootStyle.getPropertyValue('--card')})`;
+    for (const raw of [
+      mix,
+      ...names
+        .filter((name) => name.startsWith('--short-'))
+        .map((name) => frameStyle.getPropertyValue(name).trim()),
+    ]) {
+      const c = raw ? h.rgba(raw) : null;
+      if (c && c[3] > 0.99) tokens.add(key(c));
+    }
+  }
+  const rounded = (c: [number, number, number, number]) => {
+    for (const r of [-1, 0, 1])
+      for (const g of [-1, 0, 1])
+        for (const b of [-1, 0, 1])
+          if (tokens.has(`${c[0] + r},${c[1] + g},${c[2] + b}`)) return true;
+    return false;
+  };
   // The app's own bright status colours have their own table (docs/design/table.md item 4): chips are skipped, not listed here.
   const skip =
     '[data-slot=badge], [data-slot=status-badge], [data-dot], [data-tone], [data-slot=chip], img, svg, canvas, .react-flow, [data-slot=avatar]';
@@ -175,6 +202,8 @@ export function colours(h: H, _ctx: CheckContext): Finding[] {
     const c = h.rgba(value);
     if (!c || c[3] < 0.99) return;
     if (tokens.has(key(c))) return;
+    // A mixed token (`--tone-blue-border`) reads one step of 255 apart as a declared mix and as a computed colour: a rounding, not a colour.
+    if (h.shortOf(el) && rounded(c)) return;
     if (key(c) === '255,255,255' || key(c) === '0,0,0') {
       // White and black appear as fixed values (button label on a primary fill); a token almost always names them too.
       if (tokens.has('255,255,255') || tokens.has('0,0,0')) return;

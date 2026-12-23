@@ -1,4 +1,5 @@
 import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Mail, ReceiptText } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -122,7 +123,10 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   const invoicePath = `${sales ? '/sales/sales-invoices' : '/purchasing/purchase-invoices'}/${encodeURIComponent(values.referenceName ?? '')}`;
   const money = (value: string | undefined): string =>
     formatAmount(value ?? '0', i18n.language);
-  const canPay = useDocumentCan('paymentEntry', 'create').can;
+  const canCreatePayment = useDocumentCan('paymentEntry', 'create').can;
+  const canCollect = useMoneySide('collect');
+  const canSettle = useMoneySide('pay');
+  const canPay = canCreatePayment && (sales ? canCollect : canSettle);
 
   const errors: DocError[] = Object.entries(problems).map(
     ([path, message]) => ({

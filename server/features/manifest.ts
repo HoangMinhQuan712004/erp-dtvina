@@ -399,12 +399,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       // The routing's rows carry a station's hourly rate and the cost made from it: money, hidden with the books.
       routing: { lines: { operations: ['hourRate', 'operatingCost'] } },
       bom: {
-        fields: [
-          'currency',
-          'rawMaterialCost',
-          'operatingCost',
-          'totalCost',
-        ],
+        fields: ['currency', 'rawMaterialCost', 'operatingCost', 'totalCost'],
         lines: {
           items: ['rate', 'amount'],
           operations: ['hourRate', 'operatingCost'],
@@ -420,7 +415,11 @@ export const FEATURES: readonly FeatureDefinition[] = [
         ],
         lines: {
           items: ['rate'],
-          operations: ['hourRate', 'plannedOperatingCost', 'actualOperatingCost'],
+          operations: [
+            'hourRate',
+            'plannedOperatingCost',
+            'actualOperatingCost',
+          ],
         },
       },
       // Dots 3 to 6: the money of the papers, of the job card's hour and of the period costing (with Kế toán off the costing is closed).
@@ -499,7 +498,11 @@ export const FEATURES: readonly FeatureDefinition[] = [
     parent: 'purchasing',
     needs: [],
     types: [],
-    apiPaths: ['purchasing/orders', 'purchasing/itemFacts'],
+    apiPaths: [
+      'purchasing/orders',
+      'purchasing/itemFacts',
+      'purchasing/lineStock',
+    ],
     permissions: [],
     settingsGroups: [],
     jobs: [],
@@ -723,11 +726,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
       'accounting/subscriptions',
     ],
     // The margin off a selling price, which values stock by the Retail method.
-    permissions: [
-      'stock.retailMargins',
-      'sales.reports',
-      'sales.settings',
-    ],
+    permissions: ['stock.retailMargins', 'sales.reports', 'sales.settings'],
     settingsGroups: ['selling'],
     jobs: ['subscription'],
     aiTools: [],
@@ -917,12 +916,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     // repairs are the small item `assetMaintenance`); what carries a value, a depreciation or an account closes with `accounting` (`typesNeeding`, the
     // accounting entry's `hiddenFields`, `routes` and `jobs`).
     needs: [],
-    types: [
-      'asset',
-      'assetCategory',
-      'location',
-      'assetMovement',
-    ],
+    types: ['asset', 'assetCategory', 'location', 'assetMovement'],
     typesNeeding: {
       assetShiftFactor: ['accounting'],
       assetShiftAllocation: ['accounting'],
@@ -1190,6 +1184,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
       stockReconciliation: { lines: { items: ['serialNo'] } },
       purchaseReceipt: { lines: { items: ['serialNo'] } },
       purchaseInvoice: { lines: { items: ['serialNo'] } },
+      deliveryNote: { lines: { items: ['serialNo'] } },
+      salesInvoice: { lines: { items: ['serialNo'] } },
     },
   },
   // K57b "Hạn dùng" (part 3): the dates of a batch, the shelf life of an item, the suggestion of the batch that expires first and the
@@ -1217,11 +1213,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
     hiddenSettings: { stock: ['pickBatchBy', 'batchExpiryAlertDays'] },
     hiddenFields: {
       item: {
-        fields: [
-          'hasExpiryDate',
-          'shelfLifeInDays',
-          'createNewBatch',
-        ],
+        fields: ['hasExpiryDate', 'shelfLifeInDays', 'createNewBatch'],
       },
       batch: { fields: ['manufacturingDate', 'expiryDate', 'supplier'] },
       stockEntry: { lines: { items: ['manufacturingDate', 'expiryDate'] } },
@@ -1303,7 +1295,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'qualityInspectionTemplate',
         ],
       },
-      stockEntry: { fields: ['inspectionRequired'], lines: { items: ['qualityInspection'] } },
+      stockEntry: {
+        fields: ['inspectionRequired'],
+        lines: { items: ['qualityInspection'] },
+      },
       purchaseReceipt: { lines: { items: ['qualityInspection'] } },
       purchaseInvoice: { lines: { items: ['qualityInspection'] } },
     },
@@ -1325,8 +1320,14 @@ export const FEATURES: readonly FeatureDefinition[] = [
     aiTools: [],
     printReports: [],
     hiddenFields: {
-      assetRepair: { fields: ['consumedItemsCost'], lines: { stockItems: '*' } },
-      assetCapitalization: { fields: ['stockItemsTotal'], lines: { stockItems: '*' } },
+      assetRepair: {
+        fields: ['consumedItemsCost'],
+        lines: { stockItems: '*' },
+      },
+      assetCapitalization: {
+        fields: ['stockItemsTotal'],
+        lines: { stockItems: '*' },
+      },
       purchaseReceipt: {
         lines: { items: ['isFixedAsset', 'assetCategory', 'assetLocation'] },
       },
@@ -1422,7 +1423,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'applyDiscountOn',
           'additionalDiscountPercentage',
           'disableRoundedTotal',
-          'allocateAdvancesAutomatically',
+          // Not `allocateAdvancesAutomatically`: as on the short sales invoice, what was paid ahead has to come off.
           'onlyIncludeAllocatedPayments',
           'paymentTermsTemplate',
           'ignoreDefaultPaymentTermsTemplate',
@@ -1486,7 +1487,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'additionalDiscountPercentage',
           'disableRoundedTotal',
           'isCashOrNonTradeDiscount',
-          'allocateAdvancesAutomatically',
+          // Not `allocateAdvancesAutomatically`: the short invoice shows what comes off and has to send the choice.
           'onlyIncludeAllocatedPayments',
           'paymentTermsTemplate',
           'ignoreDefaultPaymentTermsTemplate',
@@ -1529,9 +1530,9 @@ export const FEATURES: readonly FeatureDefinition[] = [
         fields: ['defaultPriceList', 'paymentTerms'],
         lines: { creditLimits: '*' },
       },
+      // `idNumber` stays: the short supplier form asks it of a person (mau-nha-cung-cap, chủ dự án 2026-12-22).
       supplier: {
         fields: [
-          'idNumber',
           'taxCategory',
           'defaultPriceList',
           'paymentTerms',
@@ -1575,10 +1576,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
         ],
       },
       location: {
-        fields: [
-          'parentLocation',
-          'isGroup',
-        ],
+        fields: ['parentLocation', 'isGroup'],
       },
       uom: { fields: ['symbol', 'description'] },
       workOrder: {
@@ -1653,6 +1651,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
         'allowDifferentUom',
       ],
       manufacturing: [
+        // With the short forms a BOM always has its diagram of operations.
+        'enableOperationsAndJobCards',
         'backflushRawMaterialsBasedOn',
         'materialConsumption',
         'validateComponentsQuantitiesPerBom',

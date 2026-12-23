@@ -15,6 +15,11 @@ import {
 } from '@erp2/accounting-calc';
 
 import {
+  addedByItemTax,
+  withItemTaxRows,
+} from '#components/document-form/item-tax-rows';
+
+import {
   isBlankLine,
   type CatalogDraft,
   type LineDraft,
@@ -42,6 +47,8 @@ export interface CalcContext {
   readonly terms: readonly PaymentTermInput[];
   /** The schedule's rows came from the person's own typing: kept as they are, only their amounts follow the total. */
   readonly manualSchedule: boolean;
+  /** `accountSettings.addTaxesFromItemTaxTemplate`: a line's own tax brings its row. */
+  readonly addItemTaxRows?: boolean;
 }
 
 export const NO_CONTEXT: Omit<CalcContext, 'kind'> = {
@@ -97,12 +104,15 @@ export function inputOf(
     rate: amountOf(row.values.rate),
     itemTaxTemplate: row.values.itemTaxTemplate || null,
   }));
+  const unseen = unseenTaxAccount(draft, context);
   const taxes = filled(draft.lines.taxes)
     .filter((row) => CHARGE_TYPES.includes(row.values.chargeType ?? ''))
     .map((row) => ({
       chargeType: row.values.chargeType as ChargeType,
       rowId: row.values.rowId ? Number(row.values.rowId) : null,
-      accountHead: row.values.accountHead ?? '',
+      accountHead:
+        row.values.accountHead ||
+        (isOn(row.values.setByItemTaxTemplate) ? '' : unseen),
       description: row.values.description ?? '',
       includedInPrintRate: isOn(row.values.includedInPrintRate),
       rate: row.values.rate ? amountOf(row.values.rate) : null,
@@ -111,6 +121,10 @@ export function inputOf(
       addDeductTax: (row.values.addDeductTax || undefined) as
         'add' | 'deduct' | undefined,
       setByItemTaxTemplate: isOn(row.values.setByItemTaxTemplate),
+      keepsRate:
+        context.kind === 'purchase' &&
+        row.values.chargeType === 'actual' &&
+        amountOf(row.values.rate) !== 0,
     }));
   const advances = filled(draft.lines.advances).map((row) => ({
     allocatedAmount: amountOf(row.values.allocatedAmount),
@@ -419,6 +433,79 @@ function scheduleLine(
 }
 
 /**
+ * The account of a tax row whose account nobody may read (books off): the server puts the VAT account of the invoice's side
+ * on it, which is the one the lines' item tax templates name. Without this a line's own rate was added on top of the
+ * invoice's rate instead of replacing it. More than one account named: nothing is guessed.
+ */
+function unseenTaxAccount(draft: CatalogDraft, context: CalcContext): string {
+  const named = new Set(
+    filled(draft.lines.items).flatMap((row) =>
+      (context.itemTaxTemplates[row.values.itemTaxTemplate ?? ''] ?? []).map(
+        (tax) => tax.taxType,
+      ),
+    ),
+  );
+  named.delete('');
+  return named.size === 1 ? [...named][0]! : '';
+}
+
+/**
+ * The tax rows a line's own tax brings, as the save adds them (ERPNext `append_taxes_from_item_tax_template`): an account a
+ * line's template names and no row has gets a row "on net total" at 0 %. Rows added before stay while still named. Nothing
+ * moves while a template is not read yet, on a return, an opening invoice or imported goods.
+ */
+export function followItemTax(
+  draft: CatalogDraft,
+  context: CalcContext,
+): CatalogDraft {
+  const values = draft.values;
+  if (
+    !context.addItemTaxRows ||
+    isOn(values.isOpening) ||
+    (isOn(values.isReturn) && values.returnAgainst) ||
+    (context.kind === 'purchase' && isOn(values.isImport))
+  )
+    return draft;
+  const used = filled(draft.lines.items)
+    .map((row) => row.values.itemTaxTemplate ?? '')
+    .filter(Boolean);
+  if (used.some((id) => !context.itemTaxTemplates[id])) return draft;
+  const rows = draft.lines.taxes ?? [];
+  const own = rows.filter((row) => !addedByItemTax(row));
+  const held = rows.filter(addedByItemTax);
+  const unseen = unseenTaxAccount(draft, context);
+  const added = withItemTaxRows(
+    own.map((row) =>
+      row.values.accountHead
+        ? row
+        : { ...row, values: { ...row.values, accountHead: unseen } },
+    ),
+    context.itemTaxTemplates,
+    used,
+    true,
+  ).slice(own.length);
+  const next = added.map((row) => {
+    const before = held.find(
+      (one) => one.values.accountHead === row.values.accountHead,
+    );
+    if (before) return before;
+    const made: Record<string, string> = {
+      ...row.values,
+      description: 'Thuế GTGT',
+    };
+    // Only a purchase row says what it counts towards and which way.
+    if (context.kind === 'sales') {
+      delete made.category;
+      delete made.addDeductTax;
+    }
+    return { ...row, values: made };
+  });
+  if (next.length === held.length && next.every((row) => held.includes(row)))
+    return draft;
+  return { ...draft, lines: { ...draft.lines, taxes: [...own, ...next] } };
+}
+
+/**
  * The draft after a change, with the money worked out again. A draft the package refuses is returned as typed, with the
  * refusal beside it, so the form can say what is wrong without losing what was typed.
  */
@@ -429,8 +516,12 @@ export function recalculate(
   readonly draft: CatalogDraft;
   readonly refusal?: { readonly code: string; readonly row: number | null };
 } {
-  const result = compute(draft, context);
+  const followed = followItemTax(draft, context);
+  const result = compute(followed, context);
   if (!result.ok)
-    return { draft, refusal: { code: result.code, row: result.row } };
-  return { draft: applyComputed(draft, result.computed, context) };
+    return {
+      draft: followed,
+      refusal: { code: result.code, row: result.row },
+    };
+  return { draft: applyComputed(followed, result.computed, context) };
 }

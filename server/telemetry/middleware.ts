@@ -27,6 +27,7 @@ const longRunning = [
   /\/(?:export|import)s?(?:\/|$)/iu,
   /^\/api\/(?:files|attachments|storage)(?:\/|$)/u,
   /\/(?:download|upload)(?:\/|$)/iu,
+  /\/commentFiles(?:\/|$)/u,
 ];
 
 /** The route template Hono matched, such as `/api/users/:userId`; never the concrete path, which may carry ids. */

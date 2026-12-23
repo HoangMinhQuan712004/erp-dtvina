@@ -17,6 +17,12 @@ import { createApi, DEFAULT_BASE } from './api.mjs';
 import { measure } from './measure.mjs';
 import { committedImages, renderReport } from './report.ts';
 import { scrollCheck, scrollStats } from './scroll.ts';
+import {
+  hasShortFrame,
+  shortFormCheck,
+  shortStats,
+  unequalColumns,
+} from './shortform.ts';
 import { tallBodyCheck, tallBodyStats } from './tallbody.ts';
 import { columnStats, dialogCheck, gearCheck } from './columns.ts';
 import { buildScreens, NOT_MEASURED } from './screens.ts';
@@ -256,7 +262,9 @@ async function main() {
             id,
             title: route,
             group: 'doc',
-            kind: 'other',
+            // `--mode edit`: every path is a form or a draft; `--mode view`: a record being read.
+            kind: opt('mode') ? 'record' : 'other',
+            mode: opt('mode'),
             path: route,
             full: true,
             dark: true,
@@ -632,7 +640,11 @@ async function main() {
                         .catch(() => undefined);
                       await page.waitForTimeout(300);
                     }
-                    for (const f of await scrollCheck(page))
+                    // A short frame stands still and scrolls inside its table: its own check replaces the two-column wheel and rule 38.
+                    const short = await hasShortFrame(page);
+                    for (const f of await (short
+                      ? shortFormCheck(page)
+                      : scrollCheck(page)))
                       rows.push(
                         makeRow(
                           screen,
@@ -646,7 +658,7 @@ async function main() {
                         ),
                       );
                     // Rule 38 (tall body): three window sizes, the body's share of the height at rest and after a 200px scroll.
-                    if (screen.kind === 'record')
+                    if (screen.kind === 'record' && !short)
                       for (const f of await tallBodyCheck(page, screen.id))
                         rows.push(
                           makeRow(
@@ -749,6 +761,10 @@ async function main() {
               log.scroll = { ...scrollStats };
               log.tallBody = tallBodyStats.rows.splice(0);
               log.columns = { ...columnStats };
+              log.short = {
+                probes: shortStats.probes,
+                columns: shortStats.columns.splice(0),
+              };
               await page.close();
               // Staging down (502/503, or the page did not load and the health check fails now): wait and try the unit again, three times.
               const down =
@@ -828,6 +844,18 @@ async function main() {
     rows.push(...unit.rows);
   }
   const done = units.filter((u) => screens.some((s) => s.id === u.screen));
+  for (const { screen, finding } of unequalColumns(
+    done
+      .filter((u) => u.short?.columns?.length)
+      .map((u) => ({ screen: u.screen, columns: u.short.columns })),
+  ))
+    rows.push(
+      makeRow(
+        { id: screen },
+        { tab: '-', width: 1440, theme: 'light', mode: 'edit' },
+        finding,
+      ),
+    );
   const filtered = rows.filter((r) => screens.some((s) => s.id === r.screen));
   const combos = done.reduce((a, u) => a + u.measured, 0);
   const inGit = committedImages(filtered, fontGroups);
@@ -891,9 +919,17 @@ async function openScreen(page, screen, mode) {
     return { ok: true, tabs: [{ name: 'chính', index: -1 }] };
   const editing = await page.evaluate(() =>
     // Editing shows the save bar (`doc-bar`). The "Sửa" bar at a narrow pane's foot (`catalog-edit-bar`) belongs to reading.
-    Boolean(document.querySelector('[role=dialog] [data-slot=doc-bar]')),
+    // A short entry frame is a form whatever its foot holds, and a short catalog record is typed in where it stands (no "Sửa").
+    Boolean(
+      document.querySelector(
+        '[role=dialog] [data-slot=doc-bar], [role=dialog] [data-short-form]:not([data-short-form=view])',
+      ),
+    ),
   );
-  if (mode === 'edit' && !editing) {
+  const liveView = await page.evaluate(() =>
+    Boolean(document.querySelector('[role=dialog] [data-short-form=view]')),
+  );
+  if (mode === 'edit' && !editing && !liveView) {
     // A catalog record opens being read; its "Sửa" button turns it into the form. Nothing is typed and nothing is saved.
     // On a narrow head the button is not drawn; the bar at the pane's foot holds it.
     const edit = page.locator(
@@ -929,7 +965,11 @@ async function openScreen(page, screen, mode) {
     await page.waitForTimeout(250);
   }
   const present = await page.evaluate(() =>
-    Boolean(document.querySelector('[role=dialog] [data-slot=record-page]')),
+    Boolean(
+      document.querySelector(
+        '[role=dialog] [data-slot=record-page], [role=dialog] [data-short-form]',
+      ),
+    ),
   );
   if (!present)
     return { ok: false, note: 'không thấy khung bản ghi sau khi mở' };
@@ -937,6 +977,8 @@ async function openScreen(page, screen, mode) {
     const list = document.querySelector(
       '[role=dialog] [data-slot=tabs-list], [role=dialog] [role=tablist]:not([data-slot=quick-tabs])',
     );
+    // The choice tabs of a short money form ("Hoá đơn", "Thu trước") change the form: they are not pressed.
+    if (list?.closest('[data-short-toolbar]')) return [];
     return list
       ? Array.from(list.querySelectorAll('[role=tab]')).map((t, i) => ({
           name: (t.textContent || '').replace(/\s+/g, ' ').trim(),

@@ -73,7 +73,14 @@ export async function creditLimitOf(
 ): Promise<number> {
   const own = await limitRow(tx, CUSTOMER_LIMITS, customerId);
   if (own?.creditLimit) return own.creditLimit;
-  const group = await groupOf(tx, customerId);
+  return inheritedCreditLimit(tx, await groupOf(tx, customerId));
+}
+
+/** The limit a customer of this group has when their own row sets none: the group's, else the company's; 0 is no limit. */
+export async function inheritedCreditLimit(
+  tx: DatabaseConnection,
+  group: string | null,
+): Promise<number> {
   if (group) {
     const row = await limitRow(tx, GROUP_LIMITS, group);
     if (row?.creditLimit) return row.creditLimit;
@@ -129,7 +136,9 @@ export async function bypassesOrderCheck(
     .select(['creditLimit', 'bypassCreditLimitCheck'])
     .where('documentId', '=', customerId)
     .executeTakeFirst<Record<string, unknown>>();
-  return !!own && numberOf(own.creditLimit) > 0 && flag(own.bypassCreditLimitCheck);
+  return (
+    !!own && numberOf(own.creditLimit) > 0 && flag(own.bypassCreditLimitCheck)
+  );
 }
 
 /** The document being approved: its own share is not counted against itself. */
@@ -159,7 +168,8 @@ async function orderOutstanding(
     .execute<Record<string, unknown>>();
   let total = 0;
   for (const row of rows) {
-    if (exclude?.type === 'salesOrder' && exclude.id === String(row.id)) continue;
+    if (exclude?.type === 'salesOrder' && exclude.id === String(row.id))
+      continue;
     const grand = numberOf(row.baseGrandTotal);
     const billed = numberOf(row.progressInvoiced);
     const share = deliveredOnly
@@ -181,7 +191,13 @@ async function deliveryOutstanding(
 ): Promise<number> {
   const rows = await tx.query
     .selectFrom('deliveryNotes')
-    .select(['id', 'baseGrandTotal', 'progressInvoiced', 'salesOrder', 'isReturn'])
+    .select([
+      'id',
+      'baseGrandTotal',
+      'progressInvoiced',
+      'salesOrder',
+      'isReturn',
+    ])
     .where('customer', '=', customerId)
     .where('status', 'in', OUTSTANDING_STATUSES)
     .where('progressInvoiced', '<', 100)
@@ -189,8 +205,11 @@ async function deliveryOutstanding(
   let total = 0;
   for (const row of rows) {
     if (flag(row.isReturn) || text(row.salesOrder)) continue;
-    if (exclude?.type === 'deliveryNote' && exclude.id === String(row.id)) continue;
-    total += (numberOf(row.baseGrandTotal) * (100 - numberOf(row.progressInvoiced))) / 100;
+    if (exclude?.type === 'deliveryNote' && exclude.id === String(row.id))
+      continue;
+    total +=
+      (numberOf(row.baseGrandTotal) * (100 - numberOf(row.progressInvoiced))) /
+      100;
   }
   return total;
 }

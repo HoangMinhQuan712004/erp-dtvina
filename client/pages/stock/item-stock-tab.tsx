@@ -267,7 +267,7 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
   );
 }
 
-function Layers({
+export function Layers({
   panel,
   id,
 }: {
@@ -401,7 +401,7 @@ function Layers({
   );
 }
 
-function Rates({
+export function Rates({
   panel,
   id,
   kind,

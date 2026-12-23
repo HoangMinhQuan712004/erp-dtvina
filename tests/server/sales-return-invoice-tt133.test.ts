@@ -122,8 +122,11 @@ async function returnInvoiceOf(
     : { status: made.status, reason: made.body.error?.reason };
 }
 
-const idOf = (made: { id: string } | { status: number; reason: string | undefined }): string => {
-  if (!('id' in made)) throw new Error(`refused: ${made.status} ${made.reason}`);
+const idOf = (
+  made: { id: string } | { status: number; reason: string | undefined },
+): string => {
+  if (!('id' in made))
+    throw new Error(`refused: ${made.status} ${made.reason}`);
   return made.id;
 };
 
@@ -135,12 +138,24 @@ test('TT133 has no TK 521: the goods and the price reduction go straight off the
   const sold = await soldInvoice(app, w, 10);
   const goods = idOf(await returnInvoiceOf(app, w, sold, { qty: 3 }));
   await approve(w, 'salesInvoice', goods);
-  expect(await entries(app, goods)).toEqual(['131 C 324000', '33311 D 24000', '5111 D 300000']);
+  expect(await entries(app, goods)).toEqual([
+    '131 C 324000',
+    '33311 D 24000',
+    '5111 D 300000',
+  ]);
 
-  const price = idOf(await returnInvoiceOf(app, w, sold, { kind: 'discount', amount: 50_000 }));
+  const price = idOf(
+    await returnInvoiceOf(app, w, sold, { kind: 'discount', amount: 50_000 }),
+  );
   await approve(w, 'salesInvoice', price);
-  expect(await entries(app, price)).toEqual(['131 C 54000', '33311 D 4000', '5111 D 50000']);
-  expect(Number((await rowOf(app, 'salesInvoices', sold.invoice)).progressReturned)).toBe(35);
+  expect(await entries(app, price)).toEqual([
+    '131 C 54000',
+    '33311 D 4000',
+    '5111 D 50000',
+  ]);
+  expect(
+    Number((await rowOf(app, 'salesInvoices', sold.invoice)).progressReturned),
+  ).toBe(35);
 });
 
 test('TT133: a return may not take goods into stock when the original did not', async ({
@@ -151,7 +166,10 @@ test('TT133: a return may not take goods into stock when the original did not', 
   const sold = await soldInvoice(app, w, 10);
   const stocked = await rowOf(app, 'salesInvoices', sold.invoice);
   expect(Boolean(stocked.updateStock)).toBe(false);
-  const made = await returnInvoiceOf(app, w, sold, { qty: 3, updateStock: true });
+  const made = await returnInvoiceOf(app, w, sold, {
+    qty: 3,
+    updateStock: true,
+  });
   // The original did not move stock, so the return may not either.
   expect('id' in made).toBe(false);
 });

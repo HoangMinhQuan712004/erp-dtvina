@@ -72,7 +72,9 @@ export function StockLedgerTab({
         );
       },
     });
-    return [
+    // The server sends no money to a person without "Giá mua, giá vốn": then no money column either.
+    const priced = rows.some((row) => row.valuationRate !== undefined);
+    const all: ColumnDef<LedgerRow>[] = [
       {
         id: 'item',
         accessorFn: (row) => row.itemName,
@@ -143,6 +145,13 @@ export function StockLedgerTab({
       }),
       figure('qtyAfterTransaction', (row) => row.qtyAfterTransaction),
     ];
+    return priced
+      ? all
+      : all.filter(
+          (column) =>
+            column.id !== 'valuationRate' &&
+            column.id !== 'stockValueDifference',
+        );
   }, [t, i18n.language, rows]);
 
   return (

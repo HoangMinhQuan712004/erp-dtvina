@@ -29,8 +29,15 @@ import {
   type WorkErrorReason,
   type WorkItem,
 } from '../assignment/service.js';
+import { approvalServiceToken } from '../approval/service.js';
+import { AUDIT_TABLE } from '../audit/service.js';
+import { describeSources } from '../assignment/describe.js';
+import { documentPath, previewPath } from '../process/path.js';
 import { documentRegistryToken } from '../documents/registry.js';
-import { documentServiceToken } from '../documents/service.js';
+import {
+  documentServiceToken,
+  type DocumentCaller,
+} from '../documents/service.js';
 import { OrgError, organizationServiceToken } from '../organization/service.js';
 import {
   AUTO_MODES,
@@ -84,6 +91,7 @@ async function translate<T>(work: () => Promise<T>): Promise<T> {
               ],
             }
           : {}),
+        ...(error.details ? { metadata: error.details } : {}),
       });
     if (error instanceof OrgError)
       throw new ApiError({
@@ -115,7 +123,7 @@ const StepParams = z.object({ stepId }).strict();
 const DocParams = z.object({ type: typeKey, id }).strict();
 const ItemsQuery = z
   .object({
-    view: z.enum(['mine', 'queue', 'done']).optional(),
+    view: z.enum(['mine', 'queue', 'done', 'unit', 'unitDone']).optional(),
     unitId: id.optional(),
     limit: z.coerce.number().int().min(1).max(200).optional(),
     cursor: z.string().max(200).optional(),
@@ -128,6 +136,8 @@ const DispatchInput = z
     /** One of them: a member or dispatcher of the unit holding the items, or a unit directly under it. */
     userId: id.optional(),
     unitId: id.optional(),
+    /** Change who does work already given ("Người làm"). */
+    reassign: z.boolean().optional(),
   })
   .strict();
 const ItemsInput = z.object({ itemIds: ItemIds }).strict();
@@ -137,6 +147,13 @@ const ReasonInput = z
 const SplitInput = z.object({ lineIds: z.array(id).min(1).max(1000) }).strict();
 const StepsQuery = z.object({ type: typeKey.optional() }).strict();
 const hours = z.number().int().min(1).max(MAX_DUE_HOURS).nullable();
+const PreviewInput = z
+  .object({
+    type: typeKey,
+    id: id.optional(),
+    values: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
 const StepInput = z
   .object({
     enabled: z.boolean(),
@@ -207,18 +224,68 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       }
       return result;
     };
+    /** Who last gave back each waiting item that carries a reason, from the trail, in one statement. */
+    const returnersOf = async (items: readonly WorkItem[]) => {
+      const result = new Map<string, string>();
+      const wanted = items.filter(
+        (item) => item.status === 'queued' && item.note,
+      );
+      if (!wanted.length) return result;
+      const rows = await app.container
+        .resolve(databaseManagerToken)
+        .connection()
+        .query.selectFrom(AUDIT_TABLE)
+        .select(['actorId', 'changes'])
+        .where('action', '=', 'work.return')
+        .where('objectId', 'in', [...new Set(wanted.map((i) => i.sourceId))])
+        .orderBy('occurredAt')
+        .execute<{ actorId: string | null; changes: unknown }>();
+      const ids = new Set(wanted.map((item) => item.id));
+      for (const row of rows) {
+        const changes = (
+          typeof row.changes === 'string'
+            ? JSON.parse(row.changes)
+            : row.changes
+        ) as { details?: { workItemId?: string } } | null;
+        const itemId = changes?.details?.workItemId;
+        if (itemId && ids.has(itemId) && row.actorId)
+          result.set(itemId, row.actorId);
+      }
+      return result;
+    };
+
     /** An item as the Inbox reads it: titles as translation keys, people and units by name, never a field value. */
     const present = async (
       items: readonly WorkItem[],
       snapshot: OrgSnapshot,
+      caller: DocumentCaller,
     ) => {
       const registry = app.container.resolve(documentRegistryToken);
       const toneOf = (key: string) => {
         const type = registry.get(key);
         return type ? registry.toneOf(type) : null;
       };
+      const returners = await returnersOf(items);
       const people = await names(
-        items.flatMap((item) => (item.assigneeId ? [item.assigneeId] : [])),
+        [
+          ...items.flatMap((item) => [item.assigneeId, item.assignedById]),
+          ...returners.values(),
+        ].filter((value): value is string => !!value),
+      );
+      const summaries = await describeSources(
+        {
+          database: app.container.resolve(databaseManagerToken),
+          registry,
+          documents: app.container.resolve(documentServiceToken),
+          work: service(),
+        },
+        caller,
+        items,
+      );
+      const steps = new Map(
+        service()
+          .declaredSteps()
+          .map((step) => [step.id, step]),
       );
       const now = Date.now();
       return items.map((item) => ({
@@ -240,12 +307,16 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         },
         lineIds: item.lineIds,
         // Whether the module lets this work be split by lines ("Tách dòng" in Hàng chờ's actions).
-        splitLines: Boolean(
-          registry
-            .get(item.sourceType)
-            ?.processModel.parts.find((part) => part.type === item.targetType)
-            ?.work?.splitLines,
-        ),
+        splitLines: Boolean(steps.get(item.stepId)?.splitLines),
+        /** The step's name ("Giao hàng"), a translation key. */
+        title: steps.get(item.stepId)?.title ?? null,
+        summary: summaries.get(item.id) ?? null,
+        assignedBy: item.assignedById
+          ? {
+              id: item.assignedById,
+              name: people.get(item.assignedById) ?? item.assignedById,
+            }
+          : null,
         unit: item.holderUnitId
           ? {
               id: item.holderUnitId,
@@ -270,11 +341,79 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         doneAt: item.doneAt?.toISOString() ?? null,
         cancelledAt: item.cancelledAt?.toISOString() ?? null,
         note: item.note,
+        /** Who gave it back, while it waits again. */
+        returnedBy: returners.has(item.id)
+          ? {
+              id: returners.get(item.id)!,
+              name:
+                people.get(returners.get(item.id)!) ?? returners.get(item.id)!,
+            }
+          : null,
         updatedAt: item.updatedAt.toISOString(),
       }));
     };
 
     router.use('/work/*', auth.required(), authz.middleware());
+
+    const pathDeps = () => ({
+      database: app.container.resolve(databaseManagerToken),
+      registry: app.container.resolve(documentRegistryToken),
+      documents: app.container.resolve(documentServiceToken),
+      approval: app.container.resolve(approvalServiceToken),
+      work: service(),
+      organization: organization(),
+      ...(app.container.has(userAdministrationServiceToken)
+        ? { users: app.container.resolve(userAdministrationServiceToken) }
+        : {}),
+    });
+
+    router.post(
+      '/work/route/preview',
+      describeRoute({
+        tags: ['Work'],
+        summary: 'The road of a document before it is sent',
+        description:
+          '`type`, the header `values` being typed and, for a saved document, `id`. Needs create on the type, or submit/update on the record. `approval` is what Gửi duyệt would do (the same computation): steps with their people and stand-ins, the flow diagram and the branch taken; `blocked`/`problems` what would refuse it; `downstream` the departments that get work afterwards; `fields` the header fields to ask again on. Figures of a hidden information group are left out. Reads only.',
+        operationId: 'previewDocumentRoute',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('json', PreviewInput),
+      async (context) => {
+        const input = context.req.valid('json');
+        const caller = callerOf(context);
+        return context.json({
+          data: await translate(() =>
+            previewPath(pathDeps(), caller, {
+              type: input.type,
+              ...(input.id ? { id: input.id } : {}),
+              ...(input.values ? { values: input.values } : {}),
+            }),
+          ),
+        });
+      },
+    );
+
+    router.get(
+      '/work/route/:type/:id',
+      describeRoute({
+        tags: ['Work'],
+        summary: 'The road of a saved document',
+        description:
+          'Needs the right to view the document. `rounds`: every time it was sent, newest first, with the diagram of the flow version it took, the steps, the resubmission note and what changed; `work`: the work it sent on, to each person, with the documents made; `events`, `next`, `pending`.',
+        operationId: 'getDocumentRoute',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', DocParams),
+      async (context) => {
+        const { type, id: recordId } = context.req.valid('param');
+        const caller = callerOf(context);
+        return context.json({
+          data: await translate(() =>
+            documentPath(pathDeps(), caller, type, recordId),
+          ),
+        });
+      },
+    );
 
     // ---- The Inbox ------------------------------------------------------------------------------------------------
 
@@ -296,6 +435,122 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { userId } = callerOf(context);
         return context.json({ data: await service().counts(userId) });
+      },
+    );
+
+    router.get(
+      '/work/badge',
+      describeRoute({
+        tags: ['Work'],
+        summary: 'The number on "Công việc"',
+        description:
+          '`mine`: my open work and ToDo; `approvals`: what waits for my decision; `unclaimed`: work nobody has in the units I dispatch or share; `total`: the three. One statement.',
+        operationId: 'countWorkBadge',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              mine: z.number(),
+              approvals: z.number(),
+              unclaimed: z.number(),
+              total: z.number(),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) =>
+        context.json({
+          data: await service().badge(callerOf(context).userId),
+        }),
+    );
+
+    router.get(
+      '/work/tabs',
+      describeRoute({
+        tags: ['Work'],
+        summary: 'The department tabs of "Công việc"',
+        description:
+          'Each unit I give work in (`role` `dispatch`) or share a queue of (`pool`) that a step feeds or that holds work: `queued` waiting for somebody, `open` not finished.',
+        operationId: 'listWorkTabs',
+        responses: { '200': dataResponse(z.array(Anything)), ...errors },
+      }),
+      async (context) =>
+        context.json({
+          data: await service().tabs(callerOf(context).userId),
+        }),
+    );
+
+    router.get(
+      '/work/items/:itemId/lines',
+      describeRoute({
+        tags: ['Work'],
+        summary: 'The lines of an item, for "Chia từng món"',
+        description:
+          'Every line of the source that still has something left for the step of this item, with the open piece holding it and its person. Someone else’s item is 404.',
+        operationId: 'listWorkLines',
+        responses: { '200': dataResponse(z.array(Anything)), ...errors },
+      }),
+      apiValidator('param', ItemParams),
+      async (context) => {
+        const { itemId } = context.req.valid('param');
+        const caller = callerOf(context);
+        return context.json({
+          data: await translate(async () => {
+            const rows = await service().splitLinesOf(caller.userId, itemId);
+            const connection = app.container
+              .resolve(databaseManagerToken)
+              .connection();
+            const itemIds = [
+              ...new Set(rows.flatMap((row) => row.line.itemId ?? [])),
+            ];
+            const uomIds = [
+              ...new Set(rows.flatMap((row) => row.line.uomId ?? [])),
+            ];
+            const goods = itemIds.length
+              ? await connection.query
+                  .selectFrom('items')
+                  .select(['id', 'name', 'imageFileId'])
+                  .where('id', 'in', itemIds)
+                  .execute<Record<string, unknown>>()
+              : [];
+            const uoms = uomIds.length
+              ? await connection.query
+                  .selectFrom('uoms')
+                  .select(['id', 'name'])
+                  .where('id', 'in', uomIds)
+                  .execute<Record<string, unknown>>()
+              : [];
+            const good = new Map(goods.map((row) => [String(row.id), row]));
+            const unit = new Map(
+              uoms.map((row) => [String(row.id), String(row.name)]),
+            );
+            const people = await names(
+              rows.flatMap((row) => row.piece!.assigneeId ?? []),
+            );
+            return rows.map(({ line, piece }) => ({
+              lineId: line.lineId,
+              name:
+                (good.get(line.itemId ?? '')?.name as string | undefined) ??
+                line.name,
+              qty: line.left,
+              uom: line.uomId ? (unit.get(line.uomId) ?? line.uomId) : null,
+              itemId: line.itemId ?? null,
+              imageFileId:
+                (good.get(line.itemId ?? '')?.imageFileId as string | null) ??
+                null,
+              pieceId: piece!.id,
+              /** The piece holds only this line. */
+              alone: piece!.lineIds?.length === 1,
+              status: piece!.status,
+              assignee: piece!.assigneeId
+                ? {
+                    id: piece!.assigneeId,
+                    name: people.get(piece!.assigneeId) ?? piece!.assigneeId,
+                  }
+                : null,
+            }));
+          }),
+        });
       },
     );
 
@@ -332,7 +587,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         const queues = service().queueUnits(snapshot, userId);
         return context.json({
           data: {
-            items: await present(page.items, snapshot),
+            items: await present(page.items, snapshot, callerOf(context)),
             nextCursor: page.nextCursor,
             // The units whose queue I work, for the unit filter of Hàng chờ.
             units: [
@@ -365,12 +620,13 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', ItemParams),
       async (context) => {
         const { itemId } = context.req.valid('param');
-        const { userId } = callerOf(context);
+        const caller = callerOf(context);
+        const { userId } = caller;
         return context.json({
           data: await translate(async () => {
             const detail = await service().detail(userId, itemId);
             const snapshot = await organization().snapshot();
-            const [item] = await present([detail.item], snapshot);
+            const [item] = await present([detail.item], snapshot, caller);
             return {
               ...item,
               sourceStatus: detail.sourceStatus,
@@ -458,6 +714,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
             ...(input.unitId ? { unitId: input.unitId } : {}),
           },
           receipt,
+          input.reassign,
         ),
       false,
     );
@@ -533,6 +790,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
             return present(
               [...items].sort((a, b) => order[a.status] - order[b.status]),
               await organization().snapshot(),
+              caller,
             );
           }),
         });

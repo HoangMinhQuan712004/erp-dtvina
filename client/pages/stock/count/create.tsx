@@ -1,13 +1,20 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardCheck, CircleAlert } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
+import { useShortLineWidth } from '#components/short-line-drawer';
 import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
@@ -33,9 +40,12 @@ import {
 import { catalogModule } from '../../catalogs/modules.js';
 import { today } from '../../accounting/invoices/draft.js';
 import { COUNT_KEY, COUNT_PATH } from '../voucher-config.js';
+import { useSendAfterSave } from '../use-send.js';
 import { CountFields } from './fields.js';
 import { editedCells } from './model.js';
 import { useVisibleDescription } from '#lib/visible-type';
+import { useFeatureOff } from '#lib/features';
+import { cn } from 'cn';
 
 interface Created {
   readonly id: string;
@@ -47,22 +57,27 @@ const HEAD_RULES = { key: COUNT_KEY, columns: [] } as never;
 function CreateHead({
   eyebrow,
   title,
+  action,
 }: {
-  readonly eyebrow: string;
+  readonly eyebrow?: string;
   readonly title: string;
+  readonly action?: ReactNode;
 }): ReactElement {
   const controls = useDrawerHeadControls();
   const tone = catalogModule('stock').tone;
   return (
-    <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
+    <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 max-sm:flex-wrap sm:px-6'>
       {controls?.start}
       <HeadTile icon={ClipboardCheck} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
-        <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        {eyebrow ? (
+          <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        ) : null}
         <h2 className='font-heading text-xl font-semibold break-words'>
           {title}
         </h2>
       </div>
+      {action}
       {controls?.end}
     </header>
   );
@@ -87,6 +102,9 @@ function CreateForm({
   });
   const problemsText = useFormProblems(description);
   const submission = useSubmission();
+  const short = useFeatureOff('fullEntry');
+  const width = useShortLineWidth(COUNT_KEY, DRAWER_WIDTH.invoice);
+  const send = useSendAfterSave(COUNT_KEY);
   const rootRef = useRef<HTMLFieldSetElement>(null);
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -96,7 +114,7 @@ function CreateForm({
   const submitRef = useRef<() => Promise<void>>(async () => undefined);
 
   const amend = useAmendDraft(COUNT_KEY);
-  const initial =
+  let initial =
     description && !amend.pending
       ? amend.draft
         ? draftOf(description, amend.draft.record)
@@ -110,7 +128,33 @@ function CreateForm({
             postingTime: new Date().toTimeString().slice(0, 5),
           })
       : undefined;
+  // A new short opening stock starts with one line to type in; a line left blank is not saved.
+  const opening =
+    (typed ?? initial)?.values.purpose === 'openingStock';
+  if (short && initial && !amend.draft && !initial.lines.items?.length)
+    initial = {
+      ...initial,
+      lines: {
+        ...initial.lines,
+        items:
+          initial.values.purpose === 'openingStock'
+            ? [{ key: 'first-items', values: {} }]
+            : [],
+      },
+    };
   const draft = typed ?? initial;
+  const written = (held: CatalogDraft): CatalogDraft =>
+    short
+      ? {
+          ...held,
+          lines: {
+            ...held.lines,
+            items: (held.lines.items ?? []).filter(
+              (row) => row.values.itemCode || row.values.qty,
+            ),
+          },
+        }
+      : held;
 
   function edit(next: CatalogDraft): void {
     setTyped(next);
@@ -129,12 +173,12 @@ function CreateForm({
     summary: t('doc.leave.title', { count: edited }),
   });
 
-  async function submit(): Promise<void> {
+  async function submit(sendOn = false): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
     const found = problemsText.local(
-      problemsOf(description, draft, (field) => t(field.title), HEAD_RULES),
+      problemsOf(description, written(draft), (field) => t(field.title), HEAD_RULES),
     );
     setProblems(found);
     if (Object.keys(found).length) {
@@ -142,7 +186,7 @@ function CreateForm({
       return;
     }
     const path = `documents/${COUNT_KEY}/records`;
-    const made = createBody(description, draft);
+    const made = createBody(description, written(draft));
     const body = amend.draft ? { ...made, amendedFrom: amend.draft.id } : made;
     setBusy(true);
     let created: Created | undefined;
@@ -180,10 +224,13 @@ function CreateForm({
     announceDataChange({ scopes: [`documents/${COUNT_KEY}`] });
     savedRef.current = true;
     leave.allow();
-    toaster.show({
-      type: 'success',
-      title: t('stockScreens.count.created', { number: created.number ?? '' }),
-    });
+    if (!sendOn || !(await send(created.id)))
+      toaster.show({
+        type: 'success',
+        title: t('stockScreens.count.created', {
+          number: created.number ?? '',
+        }),
+      });
     await navigate(
       { pathname: `${COUNT_PATH}/${encodeURIComponent(created.id)}`, search },
       { replace: true, state: location.state as unknown },
@@ -191,24 +238,76 @@ function CreateForm({
   }
 
   useEffect(() => {
-    submitRef.current = submit;
+    submitRef.current = () => submit();
   });
 
-  const title = t('stockScreens.count.newTitle');
+  const title = short
+    ? t(`stockShort.count.titles.${opening ? 'opening' : 'count'}`)
+    : t('stockScreens.count.newTitle');
+  /** "Kiểm kê" or "Tồn đầu kỳ": the lines of the one are not the lines of the other. */
+  const purposeSwitch =
+    short && draft ? (
+      <div
+        role='radiogroup'
+        aria-label={t('stockVouchers.stockReconciliation.fields.purpose')}
+        className='flex gap-1 rounded-xl bg-muted p-1 max-sm:order-last max-sm:w-full'
+      >
+        {(['stockReconciliation', 'openingStock'] as const).map((value) => {
+          const on = value === draft.values.purpose;
+          return (
+            <button
+              key={value}
+              type='button'
+              role='radio'
+              aria-checked={on}
+              onClick={() => {
+                if (on) return;
+                edit({
+                  values: { ...draft.values, purpose: value, scanMode: 'false' },
+                  lines: {
+                    ...draft.lines,
+                    items:
+                      value === 'openingStock'
+                        ? [{ key: `first-${Date.now()}`, values: {} }]
+                        : [],
+                  },
+                });
+              }}
+              className={cn(
+                'min-h-9 flex-1 rounded-lg px-3 text-14 font-semibold whitespace-nowrap pointer-coarse:min-h-11',
+                on ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground',
+              )}
+            >
+              {t(
+                `stockShort.count.switch.${value === 'openingStock' ? 'opening' : 'count'}`,
+              )}
+            </button>
+          );
+        })}
+      </div>
+    ) : null;
   return (
     <RouteDrawer
       title={title}
       bare
       expandable
       resizeKey={`documents.${COUNT_KEY}`}
-      className={DRAWER_WIDTH.invoice}
+      className={width}
     >
       <div
-        className='@container/overlay flex min-h-full flex-col'
+        className={
+          short
+            ? '@container/overlay flex h-full min-h-0 flex-col'
+            : '@container/overlay flex min-h-full flex-col'
+        }
         data-slot='stock-count-create-drawer'
       >
         {leave.dialog}
-        <CreateHead eyebrow={t('stockScreens.count.new')} title={title} />
+        <CreateHead
+          eyebrow={short ? undefined : t('stockScreens.count.new')}
+          title={title}
+          action={purposeSwitch}
+        />
         {failure ? (
           <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
             <Alert variant='destructive'>
@@ -231,7 +330,11 @@ function CreateForm({
               void submit();
             }
           }}
-          className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+          className={
+            short
+              ? 'contents'
+              : '@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+          }
         >
           {description && draft ? (
             <CountFields
@@ -245,7 +348,17 @@ function CreateForm({
               bar={{
                 onSave: () => void submit(),
                 busy,
-                edited,
+                edited: short ? 0 : edited,
+                send: short
+                  ? {
+                      label: t(
+                        description.submitLabel === 'submit'
+                          ? 'approval.submit.submit'
+                          : 'approval.submit.confirm',
+                      ),
+                      onSelect: () => void submit(true),
+                    }
+                  : undefined,
                 onDiscard: () => {
                   setTyped(undefined);
                   setProblems({});

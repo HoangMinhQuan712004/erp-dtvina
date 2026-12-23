@@ -25,6 +25,7 @@ import {
 } from 'react';
 
 import { taskPath } from '#components/approval/model';
+import { WORK_QUERY } from '#components/assignment/model';
 import { APPROVAL_QUERY } from '../../pages/approval/inbox-model.js';
 import {
   DeferredContext,
@@ -107,8 +108,11 @@ export function DeferredApprovalsProvider({
         }),
       );
       release(group.items.map((item) => item.taskId));
-      if (!keepalive)
+      if (!keepalive) {
         void queryClient.invalidateQueries({ queryKey: APPROVAL_QUERY });
+        // An approval sends work on and moves the number on "Công việc".
+        void queryClient.invalidateQueries({ queryKey: WORK_QUERY });
+      }
       if (failed.length > 0 && !keepalive) {
         toaster.show({
           type: 'error',

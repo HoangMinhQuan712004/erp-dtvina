@@ -160,6 +160,9 @@ export function verticalCut(h: H, _ctx: CheckContext): Finding[] {
     if (el.scrollHeight <= el.clientHeight + 1) continue;
     if (el.clientHeight < 4) continue;
     if (!h.text(el)) continue;
+    // A name held to two lines in a short frame, whole on hover (short-form.md, "Party card").
+    if (clamp && h.wholeOnHover(el)) continue;
+    if (h.onlyHitAreaCut(el)) continue;
     out.push(
       h.make(
         '29',
@@ -182,7 +185,8 @@ export function rowAlign(h: H, _ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
   const rows = h
     .all2('tr, [role=row], [data-doc-row]')
-    .filter((row) => h.inPage(row));
+    // A line on a phone is a card in a short frame: its parts stand under each other, there is no row to be centred on.
+    .filter((row) => h.inPage(row) && !row.matches('[data-short-card]'));
   /** The box of the cell's visible text, or null when it holds none. */
   const textBox = (cell: Element): { top: number; bottom: number } | null => {
     let top = Infinity;
@@ -200,6 +204,16 @@ export function rowAlign(h: H, _ctx: CheckContext): Finding[] {
         bottom = Math.max(bottom, rect.bottom);
       }
     }
+    // The item cell of a short frame stacks the name over a description that is typed in (a box, no text node): both are its content.
+    if (h.shortOf(cell))
+      for (const box of Array.from(
+        cell.querySelectorAll('[data-short-description]'),
+      )) {
+        const rect = box.getBoundingClientRect();
+        if (rect.height < 4) continue;
+        top = Math.min(top, rect.top);
+        bottom = Math.max(bottom, rect.bottom);
+      }
     return top === Infinity ? null : { top, bottom };
   };
   for (const row of rows) {
@@ -419,6 +433,9 @@ export function inputSurface(h: H, _ctx: CheckContext): Finding[] {
   for (const el of controls) {
     const i = el as HTMLInputElement;
     if (!i.disabled && !i.readOnly) continue;
+    // In the table of a short frame the grey ground is the sign of "read only", no padlock (short-form.md, "Tables"): `shortTable`
+    // measures that ground.
+    if (h.shortOf(el) && el.closest('[data-short-table] [role=cell]')) continue;
     const s = h.style(el);
     const drawn =
       parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle === 'solid';

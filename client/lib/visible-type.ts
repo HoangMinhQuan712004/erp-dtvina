@@ -22,6 +22,24 @@ const PLAIN_DATE: Readonly<Record<string, string>> = {
   paymentEntry: 'stockScreens.documentDate',
 };
 
+/**
+ * A project of short forms says where a group sits and whether it holds others in plain words (mau-nhom). The
+ * description is the one place the tree, the table, the filters and the forms read the names from.
+ */
+const GROUP_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
+  Object.fromEntries(
+    (
+      [
+        ['itemGroup', 'parentItemGroup'],
+        ['customerGroup', 'parentCustomerGroup'],
+        ['supplierGroup', 'parentSupplierGroup'],
+      ] as const
+    ).map(([type, parent]) => [
+      type,
+      { [parent]: 'groupForm.parent', isGroup: 'groupForm.isGroup' },
+    ]),
+  );
+
 export function visibleDescription(
   description: DocumentTypeDescription,
   hidden: HiddenOf,
@@ -52,20 +70,22 @@ export function useVisibleDescription<
   const noAccounting = useFeatureOff('accounting');
   const plainDate =
     noAccounting && type !== undefined ? PLAIN_DATE[type] : undefined;
+  const shortEntry = useFeatureOff('fullEntry');
+  const groupWords =
+    shortEntry && type !== undefined ? GROUP_WORDS[type] : undefined;
   return useMemo(() => {
     if (!description) return description;
     const visible = visibleDescription(description, hidden);
-    return (
-      plainDate
-        ? {
-            ...visible,
-            fields: visible.fields.map((field) =>
-              field.name === 'postingDate'
-                ? { ...field, title: plainDate }
-                : field,
-            ),
-          }
-        : visible
-    ) as T;
-  }, [description, hidden, plainDate]);
+    if (!plainDate && !groupWords) return visible as T;
+    return {
+      ...visible,
+      fields: visible.fields.map((field) => {
+        const title =
+          field.name === 'postingDate' && plainDate
+            ? plainDate
+            : groupWords?.[field.name];
+        return title ? { ...field, title } : field;
+      }),
+    } as unknown as T;
+  }, [description, hidden, plainDate, groupWords]);
 }

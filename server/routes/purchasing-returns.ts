@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { excelTranslate } from './excel.js';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -45,6 +46,7 @@ import {
   returnView,
   type ReturnSourceType,
 } from '../purchasing/return-views.js';
+import { returnSources } from '../purchasing/return-sources.js';
 import { refuse } from '../purchasing/shared.js';
 import {
   markReplayed,
@@ -72,6 +74,17 @@ const Params = z.object({ id });
 const ViewParams = z.object({ type: Type, id });
 const SourceQuery = z
   .object({ type: Type, id, postingDate: day.optional() })
+  .strict();
+const SourcesQuery = z
+  .object({
+    search: z.string().max(140).optional(),
+    supplier: id.optional(),
+    after: z
+      .string()
+      .regex(/^purchase(Receipt|Invoice):[\w-]{1,64}$/u)
+      .optional(),
+    pageSize: z.coerce.number().int().min(1).max(100).optional(),
+  })
   .strict();
 const Preview = z
   .object({
@@ -281,7 +294,7 @@ export const purchasingReturnRoutes: AppApiRouteContribution<Application> =
           context.var as unknown as { authz: AuthorizationContext }
         ).authz;
         const receipt = operationReceipt(context, app.appName, caller.userId);
-        const task = await translate(async () => {
+        const task = await excelTranslate(async () => {
           await readable(caller);
           return app.container
             .resolve(excelServiceToken)
@@ -326,6 +339,56 @@ export const purchasingReturnRoutes: AppApiRouteContribution<Application> =
               .resolve(approvalServiceToken)
               .submitLabel(query.type),
           };
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/purchasing/returns/sources',
+      describeRoute({
+        tags,
+        summary: 'Receipts and invoices that can still give goods back',
+        description:
+          'What a new return is picked from, newest first, by cursor (`after` = the `next` of the page before): only records that `purchasing/returns/source` would accept, of the types the caller may create and within their view scope. No money. `search` matches the number, the supplier invoice number, an item name and a batch. Needs create on the purchase receipt or invoice.',
+        operationId: 'listPurchaseReturnSources',
+        responses: { '200': dataResponse(Data), ...errors },
+      }),
+      apiValidator('query', SourcesQuery),
+      async (context) => {
+        const caller = callerOf(context);
+        const query = context.req.valid('query');
+        const data = await translate(async () => {
+          const access = await payableAccess(
+            documents(),
+            app.container.resolve(documentRegistryToken),
+            caller,
+          );
+          const types: Partial<
+            Record<ReturnSourceType, ReadonlySet<string> | true>
+          > = {};
+          let creates = false;
+          for (const key of ['purchaseReceipt', 'purchaseInvoice'] as const) {
+            if (!(await mayCreate(caller, key))) continue;
+            creates = true;
+            const visible = access.visible[key];
+            if (visible === true || (visible && visible.size > 0))
+              types[key] = visible;
+          }
+          if (!creates)
+            throw new DocumentError(
+              'ACTION_DENIED',
+              'You may not return purchased goods.',
+            );
+          return database().transaction((tx: DatabaseConnection) =>
+            returnSources(tx, {
+              types,
+              search: query.search,
+              supplier: query.supplier,
+              after: query.after,
+              pageSize: query.pageSize ?? 20,
+            }),
+          );
         });
         return context.json({ data });
       },

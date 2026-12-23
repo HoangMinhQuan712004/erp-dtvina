@@ -130,10 +130,12 @@ export function StockBatchBalancePage(): ReactElement {
         compact
         inlineActions
         actions={
-          <Button variant='secondary' onClick={() => void exporter.start()}>
+          exporter.can ? (
+            <Button variant='secondary' onClick={() => void exporter.start()}>
             <FileSpreadsheet aria-hidden />
             {t('stockReports.common.excel')}
           </Button>
+          ) : null
         }
       />
       <div className='flex flex-wrap items-end gap-3'>

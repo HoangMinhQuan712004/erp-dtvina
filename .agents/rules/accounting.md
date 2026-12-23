@@ -376,6 +376,8 @@ Test: `tests/server/accounting-payment-entry.test.ts` (thu đủ, thu một ph�
 
 ## Hoá đơn trên khung chung (việc B của "Làm lại 2", 2026-11-29)
 
+Bố cục dưới đây là của màn kế toán và bản đủ. Dự án đóng `fullEntry` theo [short-form.md](short-form.md); luật trường, cách tính và lệnh đúng cho cả hai bản.
+
 Form lập, ngăn xem và hộp "Ghi nhận thanh toán" của hoá đơn bán và mua nằm ở `client/pages/accounting/invoices/` và dựng bằng `#components/document-form`. `calc.ts`, `engine.ts`, `kinds.ts` giữ nguyên (luật nằm trong dữ liệu của `kinds.ts`, `holds(rule, {values, parent})` với `parent` là cài đặt `discountsAndMargin`/`discountAccounting`).
 
 - **Nơi mỗi trường đứng**: `places.ts` (`SALES_PLACES`, `PURCHASE_PLACES`, `ROW_PLACES`, trường mang sang như tiền tệ và tỷ giá ở `CARRIED`). `tests/client/accounting-invoice-places.test.ts` đếm so với bảng trường của server: thêm trường GĐ1 mà không khai ở đây thì test đỏ.
@@ -388,6 +390,8 @@ Form lập, ngăn xem và hộp "Ghi nhận thanh toán" của hoá đơn bán v
 - Dev server biên dịch trang lần đầu chậm: test Playwright đặt hạn ô 15 giây.
 
 ## Màn chứng từ thanh toán trên khung chung (việc C của "Làm lại 2", 2026-11-29)
+
+Bố cục dưới đây là của màn kế toán và bản đủ. Dự án đóng `fullEntry` theo [short-form.md](short-form.md); luật trường, cách tính và lệnh đúng cho cả hai bản.
 
 Form lập, ngăn xem và hộp "Lấy chứng từ còn nợ" nằm ở `client/pages/accounting/payments/` và dựng bằng `#components/document-form`; `layout.tsx` cũ đã xoá. Nơi mỗi trường đứng: `placement.ts` (`HEAD_PLACES` 47 trường theo so-va-thanh-toan.md 3.1: đầu 6, tiền 11, hệ thống 11, phân bổ 4, khấu trừ 1, diễn giải 3, kế toán 5, thuế 6; `company` không phải cột vì một công ty nên 48 của thiết kế thành 47). Các cột server có mà bảng thiết kế không kể (tiền tệ tài khoản, tỷ giá, lãi lỗ tỷ giá, `currency` của dòng thuế) nằm ở `CARRIED_*`: màn không có ô, giữ nguyên giá trị. `tests/client/accounting-payment-doc.test.ts` đếm từng nhóm và so với `HEAD_SURFACE` và các bảng trường của server, nên thêm cột bên server mà quên đặt chỗ thì test đỏ.
 
@@ -451,6 +455,8 @@ Provider `erp2/accounting-controls` (`server/providers/accounting-controls.ts`),
 - Cảnh báo khi lưu chỉ hiện khi `previewMode` bật và bỏ qua hoá đơn đầu kỳ.
 
 ## Màn hoá đơn bán và hoá đơn mua (U6)
+
+Bố cục dưới đây là của màn kế toán và bản đủ. Dự án đóng `fullEntry` theo [short-form.md](short-form.md); luật trường, cách tính và lệnh đúng cho cả hai bản.
 
 Mã ở `client/pages/accounting/invoices/`, khung chung ở `client/components/accounting-document/`. Một bộ mã cho cả hai loại: `kinds.ts` (`INVOICE_KINDS.sales`/`purchase`) nói loại nào hỏi gì; không rẽ nhánh ở nơi khác.
 
@@ -1137,6 +1143,8 @@ Thứ tự khớp `asset.py` `on_cancel` (:275): `validate_cancellation` (Đang 
 
 ## U-B20-1: giao diện tài sản cố định (2026-11-30; máy chủ ở B20-1)
 
+Bố cục dưới đây là của màn kế toán và bản đủ. Dự án đóng `fullEntry` theo [short-form.md](short-form.md); luật trường, cách tính và lệnh đúng cho cả hai bản.
+
 Mọi thứ dùng khung có sẵn, không dựng hạ tầng mới: danh mục là cấu hình trong `client/pages/catalogs/config.ts`, màn chứng từ dùng khung `client/pages/accounting/doc-screen/`, bảng dòng dùng `LinesEditor`. Mã riêng của tài sản nằm trong `client/pages/accounting/assets/`.
 
 1. **Sidebar.** Nhóm "Tài sản cố định" (`accountingFixedAssets`) trong Kế toán, có Thẻ tài sản (`/accounting/assets`) và Điều chuyển tài sản (`/accounting/asset-movements`); lý do ở `shell.md`. Tên quyền trang ở `page-permission-titles.ts`. Danh mục Nhóm tài sản, Vị trí, Hệ số ca nằm ở nhóm "Tài sản cố định" của trang Danh mục (`modules.ts`).
@@ -1289,7 +1297,7 @@ Lịch: một job `autoEmailReport` mỗi ngày 06:00 giờ công ty (`autoEmail
 
 **F100 bảo trì tài sản: làm xong 2026-12-01 (baotri2).** Lệnh chủ app: "Bám theo erpnext á, chờ tôi chốt làm gì". Kết luận từng dòng ở `/tmp/erp2-audit-erpnext/baotri2.md`.
 
-- **Ba loại mới** (migration `202612010500_asset_maintenance`, khai ở `server/accounting/maintenance-types.ts`): đội bảo trì `maintenanceTeam` (danh mục, bảng `members`: `teamMember`, `maintenanceRole`), bảo trì tài sản `assetMaintenance` (danh mục đặt tên theo số thẻ, `autoname: field:asset_name`; bảng `tasks`) và nhật ký bảo trì `assetMaintenanceLog` (chứng từ, số `NKBT-{YYYY}-{#####}`, duyệt và huỷ). Không lưu `full_name`, `assign_to_name`, `maintenance_manager_name` (đọc tên người theo id); `certificate_attachement` là khối tệp đính kèm của bản ghi; không làm xem lịch của nhật ký (app không có kiểu xem lịch).
+- **Ba loại mới** (migration `202612010500_asset_maintenance`, khai ở `server/accounting/maintenance-types.ts`): đội bảo trì `maintenanceTeam` (danh mục, bảng `members`: `teamMember`, `maintenanceRole`), bảo trì tài sản `assetMaintenance` (danh mục đặt tên theo số thẻ, `autoname: field:asset_name`; bảng `tasks`) và nhật ký bảo trì `assetMaintenanceLog` (chứng từ, số `NKBT-{YYYY}-{#####}`, duyệt và huỷ). Không lưu `full_name`, `assign_to_name`, `maintenance_manager_name` (đọc tên người theo id); `certificate_attachement` không có ô: giấy tờ gửi trong bình luận của bản ghi; không làm xem lịch của nhật ký (app không có kiểu xem lịch).
 - **Luật** (`maintenance-rules.ts`, `maintenance-log.ts`, `maintenance-math.ts`): `calculate_next_due_date` chép từng dòng; kiểm đội (trùng người, quản lý phải là thành viên, người còn nhiệm vụ không bị bỏ); kiểm nhiệm vụ (ngày, giao cho thành viên); lưu bảo trì thì `assignInternal` cho từng nhiệm vụ (và `removeInternal` khi đổi người) và tạo hoặc cập nhật nhật ký nháp; duyệt nhật ký Completed thì dời `nextDueDate`/`lastCompletionDate` của nhiệm vụ, huỷ thì trả lại (`drives_task_schedule`). **Khoá nhiệm vụ bền** `taskKey` vì dòng nhận id mới mỗi lần lưu: nhật ký trỏ nhiệm vụ bằng khoá này.
 - **Thẻ tài sản**: trạng thái `inMaintenance` (`has_due_maintenance` trong `refreshAsset`: có nhật ký nháp planned/overdue đến hạn), vẫn khấu hao (`depreciation.py:98`); cờ `maintenanceRequired` (`allow_on_submit`, sửa được sau khi duyệt bằng `AfterApprovalField`); không huỷ được khi `inMaintenance` hoặc `outOfOrder` (`asset.py:795`). Nhóm tài sản không có cờ này ở nguồn nên không làm. Trạng thái của thẻ chỉ đổi khi việc nền chạy hoặc khi nhật ký được duyệt, đúng ERPNext (lưu `maintenance_required` không tính lại).
 - **Việc nền** `maintenance` (`runMaintenanceStatusJob`, đăng ký ở `AssetsProvider.start`, 01:10 giờ công ty): tính lại trạng thái các thẻ cần bảo trì rồi đặt nhật ký và nhiệm vụ `planned` quá hạn thành `overdue` bằng UPDATE có điều kiện, nên hai tiến trình chạy cùng lúc không trùng (`hooks.py daily_maintenance`).
@@ -1313,16 +1321,15 @@ Lệnh chủ app: "Bám theo erpnext á, chờ tôi chốt làm gì". Kết lu�
 - **Liên kết mới**: nhà cung cấp (`country`). Nhắc nợ: `language` và `letterHead` từ chữ thành liên kết, dữ liệu cũ đặt rỗng.
 - **Tài khoản ngân hàng** tên là `account_name - bank` (`bank_account.py:53`): `bankAccountNaming` ở `server/documents/naming.ts`; `DocumentNaming.key` giờ có thể bất đồng bộ và nhận một bộ đọc để tra tên ngân hàng. Migration `202612010400_bank_account_names` đổi mã cũ; `down` không trả lại số TKNH (số đó được cấp, không suy ra được).
 - **Dữ liệu ban đầu**: seed `202612010310_catalog_masters` (250 quốc gia, 82 ngôn ngữ) sinh từ dữ liệu Frappe/ERPNext.
-- **Không làm**: G8 bản đồ Vị trí (xem `/tmp/erp2-audit-erpnext/danhmuc2.md`, mục 5); `copy_attachments_to_transaction` có ô nhưng chưa có tác dụng.
+- **Không làm**: G8 bản đồ Vị trí (xem `/tmp/erp2-audit-erpnext/danhmuc2.md`, mục 5); `copy_attachments_to_transaction` của mẫu điều khoản (chủ 2026-12-22): tệp chỉ nằm trong bình luận, chép sang hoá đơn có thể đưa trao đổi nội bộ ra ngoài.
 - Test: `tests/server/catalog-masters.test.ts`, `tests/database/catalog-masters-migration.test.ts`, `tests/database/accounting-bank-account-names-migration.test.ts`, `tests/playwright/accounting-danhmuc2-flows.test.ts`.
 
-## Bảy chỗ còn khác ERPNext (sot, 2026-12-01)
+## Chỗ còn khác ERPNext (sot, 2026-12-01)
 
 Kết luận từng việc ở `/tmp/erp2-audit-erpnext/sot.md`.
 
 - **Tuổi nợ `in_party_currency`** (`accounts_receivable.py:303`, `:524`, `:105`): `AgingFilters.inPartyCurrency`; bật (hay chọn tài khoản đối tượng) thì số tiền là `amount_in_account_currency` của sổ công nợ, dấu lấy từ `amount`, mỗi dòng có cột Tiền tệ; thiếu đúng một đối tượng thì không có dòng tổng và màn bỏ thẻ tổng và dải tuổi (số của nhiều tiền tệ không cộng được). Chỉ ba bộ lọc đó của ERPNext, không phiếu giao hàng, không người bán.
 - **Số dư theo chiều** (`dimension_wise_accounts_balance_report.py`): cột là bản ghi của danh mục chiều (`dimensionRecords`, theo tên), kể cả giá trị chưa có bút toán (cột 0); không còn trần 12 cột.
-- **Điều khoản chép tệp** (`transaction_base.py:55-90`): hoá đơn bán và mua có `tcName` đổi (lúc tạo hay sửa) mà mẫu điều khoản bật `copyAttachmentsToTransaction` thì `RecordAttachmentService.copyAll` chép các dòng `recordAttachments` của mẫu sang hoá đơn (cùng đối tượng lưu trữ, bỏ tệp đã có). Xoá bản chép chỉ xoá tệp lưu khi không dòng nào khác còn trỏ vào (`removeObject`).
 - **Đầu thư của báo cáo** (`company.json` `default_letter_head_report`, `report_print.js`): cột `companies.defaultLetterHeadReport` (migration `202612010620`), ô chọn ở Cài đặt công ty lọc đầu thư `letterHeadFor='report'` (ô kia lọc `docType`). Bản PDF của báo cáo (`format: 'pdf'`) mang đầu thư công ty đặt, không thì đầu thư báo cáo đang bật mặc định (`server/print/letter-head.ts`, `reportLetterHead`); hình và chữ ở trên tiêu đề, chữ chân thư ở chân trang, hình chân thư sau bảng. Tệp Excel và CSV không mang đầu thư.
 - **In theo ngôn ngữ** (`language` của chứng từ): đã làm 2026-12-01 theo Frappe `print.js` `set_default_print_language` và `print_format.py` (mẫu chuẩn tự cập nhật, mẫu đã sửa không bao giờ bị đè). Ô "Ngôn ngữ in" ở khung In theo mẫu, `defaultPrintLanguage` của mẫu, nhãn mẫu bằng `{t(print.sheet.…)}`; mẫu có số hiệu theo Thông tư 99 (Phiếu thu, Phiếu chi, B01 đến B03) cố định tiếng Việt. Chi tiết ở [print.md](print.md), mục "Ngôn ngữ in, mẫu chuẩn và mẫu riêng".
 - **Hàng đợi duyệt** (mục 3.4 ở trên): phiếu kế toán hơn 100 dòng.

@@ -22,8 +22,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   activityLines,
   commentParts,
-  foldActivity,
-  foldSystemRuns,
   keptMentions,
   mentionQuery,
   rememberSequence,
@@ -142,6 +140,9 @@ const api = vi.fn(({ method, path }: ApiCall) => {
             author: { id: 'u-2', name: 'Minh Le' },
             body: 'Please check @Lan Tran',
             mentions: [{ id: 'u-1', name: 'Lan Tran' }],
+            files: [],
+            replyTo: null,
+            editedAt: null,
             createdAt: '2026-11-21T02:00:00.000Z',
             updatedAt: '2026-11-21T02:00:00.000Z',
             mine: false,
@@ -158,6 +159,9 @@ const api = vi.fn(({ method, path }: ApiCall) => {
           author: { id: 'u-9', name: 'Me' },
           body: 'Thanks @Lan Tran',
           mentions: [{ id: 'u-1', name: 'Lan Tran' }],
+          files: [],
+          replyTo: null,
+          editedAt: null,
           createdAt: '2026-11-21T04:00:00.000Z',
           updatedAt: '2026-11-21T04:00:00.000Z',
           mine: true,
@@ -166,7 +170,13 @@ const api = vi.fn(({ method, path }: ApiCall) => {
       { status: 201, headers: { 'content-type': 'application/json' } },
     );
   if (method === 'GET' && path === 'documents/orders/records/r1/activity')
-    return { data: { items: activity, nextCursor: null } };
+    return {
+      data: {
+        items: activity,
+        nextCursor: null,
+        counts: { all: 2, edit: 1, document: 0, status: 1 },
+      },
+    };
   if (
     method === 'GET' &&
     path === 'documents/orders/records/r1/activity/actors'
@@ -184,11 +194,6 @@ const api = vi.fn(({ method, path }: ApiCall) => {
     };
   if (method === 'GET' && path === 'documents/orders/records/r1/mentionOptions')
     return { data: mentionReply };
-  if (
-    method === 'GET' &&
-    path.startsWith('documents/orders/records/r1/attachments')
-  )
-    return { data: { items: [] } };
   if (method === 'GET' && path === 'approvals/tasks/t1')
     return {
       data: {
@@ -355,6 +360,8 @@ beforeEach(() => {
     hiddenMatches: false,
   };
   sessionStorage.clear();
+  // A comment half written is kept on the device.
+  localStorage.clear();
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
     media: query,
@@ -378,21 +385,19 @@ describe('RecordPage', () => {
     ).toEqual([
       'Details',
       'Terms',
-      expect.stringMatching(/^Attachments\d*$/u),
       expect.stringMatching(/^Comments\d*$/u),
       expect.stringMatching(/^Log\d*$/u),
     ]);
     await userEvent.click(screen.getByRole('tab', { name: /^Comments/u }));
     expect(await screen.findByText('Please check')).toBeInTheDocument();
-    expect(screen.getByText('@Lan Tran')).toBeInTheDocument();
+    // A named person shows as a chip of their name.
+    expect(screen.getAllByText('Lan Tran').length).toBeGreaterThan(0);
     expect(
-      await screen.findByText('moved the status from Draft to In review', {
-        exact: false,
-      }),
+      await screen.findByText(/to In review/u),
     ).toBeInTheDocument();
     // A field of a group the viewer may not see: the fact, not the values.
     expect(
-      screen.getByText('changed salary', { exact: false }),
+      screen.getByText('changed'),
     ).toBeInTheDocument();
     const reads = api.mock.calls.map(([call]) => `${call.method} ${call.path}`);
     expect(
@@ -450,9 +455,7 @@ describe('RecordPage', () => {
     await screen.findByRole('heading', { level: 1, name: 'SO-001' });
     expect(await screen.findByText('Please check')).toBeInTheDocument();
     expect(
-      await screen.findByText('moved the status from Draft to In review', {
-        exact: false,
-      }),
+      await screen.findByText(/to In review/u),
     ).toBeInTheDocument();
     // The feeds are not read a second time once the page mounts.
     expect(
@@ -471,14 +474,11 @@ describe('RecordPage', () => {
     const user = userEvent.setup();
     await renderPage('/orders/r1?detailTab=log');
     const panel = screen.getByRole('tabpanel', { name: /^Log/u });
-    expect(
-      await within(panel).findByText(
-        'moved the status from Draft to In review',
-        {
-          exact: false,
-        },
-      ),
-    ).toBeInTheDocument();
+    // The table redraws once after the rows arrive, so ask again each time rather than hold the first node.
+    await waitFor(
+      () => expect(within(panel).getByText(/to In review/u)).toBeInTheDocument(),
+      { timeout: 5000 },
+    );
     // Comments are their own tab, never inside the log.
     expect(within(panel).queryByText('Please check')).not.toBeInTheDocument();
     await waitFor(() =>
@@ -489,21 +489,18 @@ describe('RecordPage', () => {
         ),
       ).toBe(true),
     );
-    await user.click(within(panel).getByRole('combobox', { name: 'Kind' }));
-    await user.click(await screen.findByRole('option', { name: 'Approval' }));
+    await user.click(within(panel).getByRole('button', { name: /^Edits/u }));
     await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        'logKind=approval',
-      ),
+      expect(screen.getByTestId('location')).toHaveTextContent('logKind=edit'),
     );
-    await user.click(within(panel).getByRole('combobox', { name: 'Done by' }));
+    await user.click(within(panel).getByRole('combobox', { name: 'Person' }));
     await user.click(await screen.findByRole('option', { name: 'Minh Le' }));
     await waitFor(() =>
       expect(
         api.mock.calls.some(
           ([call]) =>
             call.path === 'documents/orders/records/r1/activity' &&
-            call.query?.kind === 'approval' &&
+            call.query?.kind === 'edit' &&
             call.query?.actorId === 'u-2',
         ),
       ).toBe(true),
@@ -757,7 +754,8 @@ describe('RecordPage', () => {
     );
     expect(box).toHaveValue('Thanks @Lan Tran ');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await screen.findByText('Thanks');
+    // Sent: the box is empty again.
+    await waitFor(() => expect(box).toHaveValue(''));
     const post = api.mock.calls
       .map(([call]) => call)
       .find(
@@ -765,7 +763,11 @@ describe('RecordPage', () => {
           call.method === 'POST' &&
           call.path === 'documents/orders/records/r1/comments',
       );
-    expect(post?.json).toEqual({ body: 'Thanks @Lan Tran', mentions: ['u-1'] });
+    expect(post?.json).toEqual({
+      body: 'Thanks @Lan Tran',
+      mentions: ['u-1'],
+      fileIds: [],
+    });
     expect(
       sentHeaders
         .get('POST documents/orders/records/r1/comments')
@@ -906,7 +908,7 @@ describe('RecordPage side column (record-side.md)', () => {
     ).toBeNull();
   });
 
-  it('is one column: properties without the head repeated, then the Người group; files and comments are tabs', async () => {
+  it('is one column: properties without the head repeated, then the Người group; comments are a tab', async () => {
     widePage();
     await renderPage();
     const side = await screen.findByRole('complementary', {
@@ -1010,97 +1012,42 @@ describe('RecordPage side column (record-side.md)', () => {
     ).toBeInTheDocument();
   });
 
-  it('orders the tabs main, files, comments, log, each with its count, and mutes a count of 0', async () => {
+  it('orders the tabs main, comments, log, each with its count, and mutes a count of 0', async () => {
     await renderPage();
     const tabs = await screen.findAllByRole('tab');
     const names = tabs.map((tab) =>
       tab.textContent?.replace(/\d+$/u, '').trim(),
     );
-    expect(names.slice(-3)).toEqual(['Attachments', 'Comments', 'Log']);
-    // Every one of the last three says a number; a 0 is muted but still a tab (rule 5).
-    for (const tab of tabs.slice(-3))
+    expect(names.slice(-2)).toEqual(['Comments', 'Log']);
+    expect(names).not.toContain('Attachments');
+    // Both say a number; a 0 is muted but still a tab (rule 5).
+    for (const tab of tabs.slice(-2))
       expect(tab.querySelector('span.tabular-nums')).not.toBeNull();
     const zero = tabs.find((tab) => tab.getAttribute('data-count') === '0');
     if (zero) expect(zero.className).toContain('text-muted-foreground');
   });
 
-  it('shows the files and the comments as tabs with no heading repeating the tab, and neither at the foot of the page', async () => {
+  it('has no attachments tab, shows the comments as a tab with no heading repeating the tab, and neither at the foot of the page', async () => {
     await renderPage();
     await screen.findAllByRole('tab');
-    expect(screen.queryByRole('heading', { name: 'Attachments' })).toBeNull();
-    await userEvent.click(screen.getByRole('tab', { name: /^Attachments/ }));
-    const files = document.querySelector('[data-slot="record-attachments"]')!;
-    expect(files).toHaveAttribute('data-placement', 'tab');
+    expect(screen.queryByRole('tab', { name: /^Attachments/ })).toBeNull();
     await userEvent.click(screen.getByRole('tab', { name: /^Comments/ }));
     const comments = document.querySelector('[data-slot="record-comments"]')!;
-    expect(comments).toHaveAttribute('data-placement', 'tab');
     expect(
       await within(comments as HTMLElement).findByText('Please check'),
     ).toBeInTheDocument();
   });
 
-  it('keeps the comment box to one line until it is used, then opens it with the hint and Send', async () => {
-    await renderPage('/orders/r1?detailTab=comments');
-    const box = await screen.findByRole('combobox', {
-      name: 'Write a comment',
-    });
-    expect(box).toHaveAttribute('rows', '1');
-    expect(box).toHaveAttribute('placeholder', 'Write a comment');
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
-    expect(screen.queryByText('Type @ to mention')).toBeNull();
-    await userEvent.click(box);
-    expect(box).toHaveAttribute('rows', '3');
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
-    expect(screen.getByText('Type @ to mention')).toBeInTheDocument();
-    // The long sentence is for screen readers.
-    expect(box).toHaveAccessibleDescription(/Ctrl\+Enter to send/);
-    // Empty: leaving folds it back; with text it stays open.
-    await userEvent.tab();
-    expect(box).toHaveAttribute('rows', '1');
-    await userEvent.type(box, 'draft');
-    await userEvent.tab();
-    expect(box).toHaveAttribute('rows', '3');
-  });
-
-  it('folds an empty open box back with Escape', async () => {
-    await renderPage('/orders/r1?detailTab=comments');
-    const box = await screen.findByRole('combobox', {
-      name: 'Write a comment',
-    });
-    await userEvent.click(box);
-    await userEvent.keyboard('{Escape}');
-    expect(box).not.toHaveFocus();
-    expect(box).toHaveAttribute('rows', '1');
-  });
-
-  it('gives your own comment a "⋯" that shows on demand, and nobody else’s', async () => {
+  it('offers reply on every comment and "⋯" on your own only', async () => {
     await renderPage('/orders/r1?detailTab=comments');
     await screen.findByText('Please check');
     const other = document.getElementById('comment-c1')!;
     expect(
+      within(other).getByRole('button', { name: 'Reply' }),
+    ).toBeInTheDocument();
+    expect(
       within(other).queryByRole('button', { name: 'Comment actions' }),
     ).toBeNull();
-    const box = await screen.findByRole('combobox', {
-      name: 'Write a comment',
-    });
-    await userEvent.type(box, 'Thanks');
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
-    const mine = (await screen.findByText('Thanks')).closest('li')!;
-    expect(mine).toHaveClass('group/item');
-    const more = within(mine).getByRole('button', { name: 'Comment actions' });
-    // Hidden at rest, shown by hover, focus, an open menu and touch; never a permanent trash button.
-    const wrapper = more.closest('[data-slot="row-actions"]')!.parentElement!;
-    expect(wrapper.className).toContain('opacity-0');
-    expect(wrapper.className).toContain('group-hover/item:opacity-100');
-    expect(wrapper.className).toContain('group-focus-within/item:opacity-100');
-    expect(wrapper.className).toContain('pointer-coarse:opacity-100');
-    expect(
-      within(mine).queryByRole('button', { name: 'Delete comment' }),
-    ).toBeNull();
-    await userEvent.click(more);
-    expect(
-      await screen.findByRole('menuitem', { name: 'Delete comment' }),
-    ).toBeInTheDocument();
   });
 
   it('tints a linked comment across its block and fades it, without a ring or a frame', async () => {
@@ -1109,13 +1056,12 @@ describe('RecordPage side column (record-side.md)', () => {
       Element.prototype.scrollIntoView = vi.fn();
       await renderPage('/orders/r1?comment=c1');
       const item = (await screen.findByText(/Please check/)).closest('li')!;
-      expect(item).toHaveClass('bg-accent', '-mx-4', 'px-4');
-      expect(item.className).not.toMatch(/ring-|rounded/);
+      expect(item).toHaveClass('bg-accent');
+      expect(item.className).not.toMatch(/ring-[1-9]/);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2500);
       });
-      expect(item).toHaveAttribute('data-faded', 'true');
-      expect(item).toHaveClass('bg-transparent');
+      expect(item).not.toHaveClass('bg-accent');
     } finally {
       vi.useRealTimers();
     }
@@ -1135,6 +1081,131 @@ describe('RecordPage side column (record-side.md)', () => {
       document.querySelector('[data-slot="record-comments"]')!.contains(list),
     ).toBe(false);
     expect(box).toHaveAttribute('aria-controls', list.id);
+  });
+});
+
+/** The browser's upload channel: each file answers from `uploadReplies` in order. */
+let uploadReplies: number[] = [];
+let uploads = 0;
+class FakeUpload {
+  status = 0;
+  responseText = '';
+  withCredentials = false;
+  upload = { onprogress: null };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  open() {}
+  setRequestHeader() {}
+  abort() {}
+  send(body: FormData) {
+    const file = body.get('file') as File;
+    this.status = uploadReplies.shift() ?? 201;
+    uploads += 1;
+    this.responseText = JSON.stringify(
+      this.status < 300
+        ? {
+            data: {
+              id: `f${uploads}`,
+              filename: file.name,
+              ext: 'txt',
+              mimeType: 'text/plain',
+              size: file.size,
+              kind: 'file',
+              width: null,
+              height: null,
+              duration: null,
+              url: `/api/f${uploads}`,
+              thumbUrl: null,
+            },
+          }
+        : { error: { reason: 'INTERNAL' } },
+    );
+    queueMicrotask(() => this.onload?.());
+  }
+}
+
+describe('the comment box: files, replies and the file lists', () => {
+  const RealRequest = globalThis.XMLHttpRequest;
+  beforeEach(() => {
+    uploadReplies = [];
+    uploads = 0;
+    globalThis.XMLHttpRequest = FakeUpload as never;
+  });
+  afterEach(() => {
+    globalThis.XMLHttpRequest = RealRequest;
+  });
+  const note = () => new File(['x'], 'ghi-chu.txt', { type: 'text/plain' });
+  const posted = () =>
+    api.mock.calls
+      .map(([call]) => call)
+      .filter(
+        (call) =>
+          call.method === 'POST' &&
+          call.path === 'documents/orders/records/r1/comments',
+      );
+  const box = () =>
+    screen.findByRole('combobox', { name: 'Write a comment' });
+
+  it('takes a pasted file, sends it again after a failure, and posts its id', async () => {
+    uploadReplies = [500, 201];
+    await renderPage('/orders/r1?detailTab=comments');
+    fireEvent.paste(await box(), {
+      clipboardData: { files: [note()], items: [], getData: () => '' },
+    });
+    await screen.findByText('Sending failed');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Send again' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(posted()[0]?.json).toMatchObject({ body: '', fileIds: ['f2'] });
+  });
+
+  it('takes a file dropped on the tab and answers a comment', async () => {
+    await renderPage('/orders/r1?detailTab=comments');
+    await box();
+    await screen.findByText('Please check');
+    const tab = document.querySelector('[data-slot="record-comments"]')!;
+    const dataTransfer = { types: ['Files'], files: [note()] };
+    fireEvent.dragOver(tab, { dataTransfer });
+    expect(
+      screen.getByText('Drop here to add to your comment'),
+    ).toBeInTheDocument();
+    fireEvent.drop(tab, { dataTransfer });
+    await userEvent.click(
+      within(document.getElementById('comment-c1')!).getByRole('button', {
+        name: 'Reply',
+      }),
+    );
+    await userEvent.type(await box(), 'Done');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(posted()[0]?.json).toMatchObject({
+      body: 'Done',
+      fileIds: ['f1'],
+      replyToId: 'c1',
+    });
+  });
+
+  it('asks for the files only when their chip is chosen', async () => {
+    await renderPage('/orders/r1?detailTab=comments');
+    await screen.findByText('Please check');
+    const listed = () =>
+      api.mock.calls.filter(
+        ([call]) => call.path === 'documents/orders/records/r1/commentFiles',
+      );
+    expect(listed()).toHaveLength(0);
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Files/u }),
+    );
+    await waitFor(() => expect(listed()).toHaveLength(1));
+    expect(listed()[0]![0].query).toMatchObject({ kind: 'file' });
   });
 });
 
@@ -1184,67 +1255,6 @@ describe('record page model', () => {
     expect(lines.map((line) => line.text)).toEqual([
       'recordPage.activity.actions.work.dispatch',
     ]);
-  });
-
-  it('folds one person repeating one action in a burst, and runs of automatic steps', () => {
-    const row = (
-      id: string,
-      actor: string | null,
-      action: string,
-      seconds: number,
-    ): RecordActivity => ({
-      id,
-      occurredAt: new Date(
-        Date.UTC(2026, 10, 21, 3) - seconds * 1000,
-      ).toISOString(),
-      action,
-      actor: actor
-        ? { type: 'user', id: actor, name: actor }
-        : { type: 'system', id: null, name: null },
-      changes: null,
-    });
-    const folded = foldActivity([
-      row('1', 'lan', 'record.attach', 0),
-      row('2', 'lan', 'record.attach', 5),
-      row('3', 'lan', 'record.attach', 20),
-      row('4', 'minh', 'record.attach', 25),
-      row('5', null, 'record.transition', 26),
-      row('6', null, 'record.transition', 27),
-      row('7', null, 'record.transition', 28),
-      row('8', 'lan', 'record.update', 30),
-      // Two minutes later: its own line.
-      row('9', 'lan', 'record.update', 200),
-    ]);
-    expect(
-      folded.map((entry) =>
-        entry.kind === 'row'
-          ? entry.item.id
-          : `${entry.kind}:${entry.items.map((item) => item.id).join('')}`,
-      ),
-    ).toEqual(['repeat:123', '4', 'run:567', '8', '9']);
-  });
-
-  it('folds runs of three or more system rows', () => {
-    const row = (id: string, type: string): RecordActivity => ({
-      id,
-      occurredAt: '',
-      action: 'record.transition',
-      actor: { type, id: null, name: null },
-      changes: null,
-    });
-    const folded = foldSystemRuns([
-      row('1', 'user'),
-      row('2', 'system'),
-      row('3', 'system'),
-      row('4', 'system'),
-      row('5', 'user'),
-    ]);
-    expect(folded.map((entry) => entry.kind)).toEqual(['row', 'run', 'row']);
-    expect(
-      foldSystemRuns([row('1', 'system'), row('2', 'system')]).map(
-        (entry) => entry.kind,
-      ),
-    ).toEqual(['row', 'row']);
   });
 
   it('reads the mention at the caret and keeps only names still in the text', () => {

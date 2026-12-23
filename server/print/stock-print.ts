@@ -101,10 +101,7 @@ async function addresses(
   for (const row of found)
     out.set(
       text(row.id),
-      [row.addressLine1, row.city]
-        .map(text)
-        .filter(Boolean)
-        .join(', '),
+      [row.addressLine1, row.city].map(text).filter(Boolean).join(', '),
     );
   return out;
 }
@@ -524,7 +521,10 @@ export async function deliveryPrint(
       uom: label(refs, 'uom', row.uom || row.stockUom).name,
       documentQtyText: qtyText(num(row.qty)),
       qtyText: qtyText(num(row.qty)),
-      rateText: costed && rate > 0 ? rateText(num(row.incomingRate) * stockQty / (num(row.qty) || 1)) : '',
+      rateText:
+        costed && rate > 0
+          ? rateText((num(row.incomingRate) * stockQty) / (num(row.qty) || 1))
+          : '',
       amountText: costed && rate > 0 ? moneyText(amount) : '',
     };
   });
@@ -536,8 +536,10 @@ export async function deliveryPrint(
     receiver: text(record.contactPerson),
     // "Địa chỉ (bộ phận)": the customer and the address it is delivered to.
     receiverPlace: [
-      text(record.customerName) || label(refs, 'customer', record.customer).name,
-      text(record.shippingAddress),
+      text(record.customerName) ||
+        label(refs, 'customer', record.customer).name,
+      // Left empty, the goods go to the customer's own address, which the server keeps on the note.
+      text(record.shippingAddress) || text(record.customerAddress),
     ]
       .filter(Boolean)
       .join(', '),
@@ -567,22 +569,22 @@ export async function stockPrint(
       typeKey === 'deliveryNote'
         ? await deliveryPrint(connection, typeKey, record, refs, language)
         : typeKey === 'purchaseReceipt' && isReturn(record)
-        ? await returnPrint(connection, typeKey, record, refs, language)
-        : typeKey === 'purchaseReceipt'
-          ? {
-              ...(await purchaseReceiptPrint(
-                connection,
-                record,
-                refs,
-                language,
-              )),
-              ...(await inspectionPrint(connection, record, refs)),
-            }
-          : typeKey === 'stockEntry'
-            ? await entryPrint(connection, record, refs, language)
-            : text(record.purpose) === 'openingStock'
-              ? await openingPrint(record, refs)
-              : await countPrint(connection, record, refs, language),
+          ? await returnPrint(connection, typeKey, record, refs, language)
+          : typeKey === 'purchaseReceipt'
+            ? {
+                ...(await purchaseReceiptPrint(
+                  connection,
+                  record,
+                  refs,
+                  language,
+                )),
+                ...(await inspectionPrint(connection, record, refs)),
+              }
+            : typeKey === 'stockEntry'
+              ? await entryPrint(connection, record, refs, language)
+              : text(record.purpose) === 'openingStock'
+                ? await openingPrint(record, refs)
+                : await countPrint(connection, record, refs, language),
   };
 }
 

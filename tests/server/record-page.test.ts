@@ -1033,7 +1033,9 @@ test('activity: masked groups, the cause of an automatic step, and nothing about
   expect(
     onB.items.find((item) => item.action === 'record.create')?.changes?.details
       ?.sources,
-  ).toEqual([{ type: 'A', id: docs.a, number: null, forbidden: false }]);
+  ).toEqual([
+    { type: 'A', id: docs.a, number: expect.any(String), forbidden: false },
+  ]);
   expect(tam.items.some((item) => item.action === 'record.transition')).toBe(
     false,
   );
@@ -1079,18 +1081,17 @@ test('activity: the Nhật ký filters by kind, actor and time keep their cursor
   const all = (await activity(w.as.lan, '?limit=50')).body.data!;
   expect(all.items.length).toBeGreaterThan(1);
 
-  // Kind: the first part of the action.
-  const records = (await activity(w.as.lan, '?kind=record')).body.data!;
-  expect(records.items.length).toBeGreaterThan(0);
-  expect(records.items.every((item) => item.action.startsWith('record.'))).toBe(
-    true,
-  );
-  expect(
-    (await activity(w.as.lan, '?kind=approval')).body.data!.items.every(
-      (item) => item.action.startsWith('approval.'),
-    ),
-  ).toBe(true);
-  expect((await activity(w.as.lan, '?kind=other')).status).toBe(400);
+  // The groups of the chips: her own edit, the status step, what was made from A; each counted.
+  type Counted = Page & { counts: Record<string, number> };
+  const counted = all as Counted;
+  for (const kind of ['edit', 'document', 'status'] as const) {
+    const page = (await activity(w.as.lan, `?limit=50&kind=${kind}`)).body
+      .data as Counted;
+    expect(page.items).toHaveLength(counted.counts[kind]!);
+  }
+  expect(counted.counts.all).toBe(all.items.length);
+  expect(counted.counts.edit).toBeGreaterThan(0);
+  expect((await activity(w.as.lan, '?kind=record')).status).toBe(400);
 
   // Actor: Lan's own rows only; the system's automatic steps are not hers.
   const mine = (await activity(w.as.lan, `?actorId=${w.ids.lan}`)).body.data!;
@@ -1116,12 +1117,12 @@ test('activity: the Nhật ký filters by kind, actor and time keep their cursor
   expect((await activity(w.as.lan, '?from=yesterday')).status).toBe(400);
 
   // Paging under a filter: the cursor belongs to it.
-  const first = (await activity(w.as.lan, '?kind=record&limit=1')).body.data!;
+  const first = (await activity(w.as.lan, `?actorId=${w.ids.lan}&limit=1`)).body.data!;
   expect(first.nextCursor).toEqual(expect.any(String));
   const cursor = encodeURIComponent(first.nextCursor!);
   const second = await activity(
     w.as.lan,
-    `?kind=record&limit=1&cursor=${cursor}`,
+    `?actorId=${w.ids.lan}&limit=1&cursor=${cursor}`,
   );
   expect(second.status).toBe(200);
   expect(second.body.data!.items[0]).not.toEqual(first.items[0]);

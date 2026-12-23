@@ -53,9 +53,9 @@ khi rà các plugin và gói đã cài (2026-11-21).
 - Nhập và xuất chạy nền, báo tiến độ bằng hàng việc nền sẵn có và khung `TaskProgress`. Đã làm ở giai đoạn 12
   ([.agents/rules/import-export.md](../../.agents/rules/import-export.md)).
 
-## Tệp đính kèm
+## Tệp của bình luận và ảnh mặt hàng
 
-- Đường tải tệp của plugin File công khai, nên app không dùng nó: tệp đính kèm đi qua route riêng có kiểm quyền, chỉ
+- Đường tải tệp của plugin File công khai, nên app không dùng nó: tệp đi qua route riêng có kiểm quyền, chỉ
   người xem được chứng từ cha mới tải được ([.agents/rules/files.md](../../.agents/rules/files.md)). Tệp nằm ở ổ
   `local` `/srv/erp2/files`; Caddy gửi tệp thay Node khi bật `FILE_ACCEL_REDIRECT=1` (đã bật 2026-11-22).
 
@@ -75,7 +75,7 @@ khi rà các plugin và gói đã cài (2026-11-21).
 | Realtime                         | trang tự cập nhật, số việc chờ                                                                                         |
 | Hàng việc nền, `TaskProgress`    | nhập, xuất Excel                                                                                                       |
 | Lịch chạy                        | quét hạn duyệt, hạn chia và hạn làm của việc, các tham số thời hạn quy trình khai báo, xoá nhật ký quá hạn, dọn tệp cũ |
-| Plugin File                      | tệp đính kèm, tệp nhập và xuất                                                                                         |
+| Plugin File                      | tệp bình luận, ảnh, tệp Excel                                                                                          |
 | UI Registry                      | `approval-ui` cho Tiến trình duyệt, `comment-thread` cho Bình luận                                                     |
 
 Lúc build có ba chỗ đi khác bảng trên:

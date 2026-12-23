@@ -1,4 +1,3 @@
-import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PackagePlus } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -14,61 +13,21 @@ import {
 import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
 
-import type { CatalogDraft } from '../../catalogs/form-model.js';
-import {
-  textOf,
-  useCustomerSources,
-  withSources,
-  type SourceDocument,
-} from './source-lines.js';
-
-interface Apply {
-  readonly draft: () => CatalogDraft;
-  /** Takes the draft as it is, without filling anything from the catalogs (the source's price stands). */
-  readonly commit: (draft: CatalogDraft) => void;
-  /** Takes the draft and fills what follows from the change (the tax rows of a template). */
-  readonly change: (draft: CatalogDraft) => void;
-}
-
-function useApply({ draft, commit, change }: Apply) {
-  const api = useApiClient();
-  return async (picked: readonly SourceDocument[], customerId: string) => {
-    const { data } = await api.request<{ data: Record<string, unknown> }>({
-      path: `documents/customer/records/${encodeURIComponent(customerId)}`,
-    });
-    const next = withSources(
-      draft(),
-      {
-        customer: customerId,
-        customerName: textOf(data.name),
-        taxId: textOf(data.taxId),
-        paymentTermsTemplate: textOf(data.paymentTerms),
-        taxCategory: textOf(data.taxCategory),
-      },
-      picked,
-    );
-    commit(next);
-    const template = textOf(picked[0]?.taxesAndCharges);
-    if (template && template !== draft().values.taxesAndCharges)
-      change({
-        ...draft(),
-        values: { ...draft().values, taxesAndCharges: template },
-      });
-  };
-}
+import { useApplySources, type ApplySources } from './apply-sources.js';
+import { useCustomerSources } from './source-lines.js';
 
 /**
  * `?source=salesOrder:<id>` or `?source=deliveryNote:<id>` ("Tạo ▾" on an order or a note): the new invoice starts with what that document
  * still has to bill, and the customer is its own.
  */
-export function SalesSourcesFromAddress(apply: Apply): null {
+export function SalesSourcesFromAddress(apply: ApplySources): null {
   const [params] = useSearchParams();
   const from = params.get('source') ?? '';
   const sources = useCustomerSources(
     `from=${encodeURIComponent(from)}`,
     /^(salesOrder|deliveryNote):/u.test(from),
   );
-  const run = useApply(apply);
+  const run = useApplySources(apply);
   const doneRef = useRef(false);
   useEffect(() => {
     if (doneRef.current || !sources) return;
@@ -84,13 +43,13 @@ export function SalesSourcesFromAddress(apply: Apply): null {
 export function TakeSalesSources({
   customer,
   ...apply
-}: Apply & { readonly customer: string }): ReactElement | null {
+}: ApplySources & { readonly customer: string }): ReactElement | null {
   const { t } = useTranslation();
   const sources = useCustomerSources(
     `customer=${encodeURIComponent(customer)}`,
     Boolean(customer),
   );
-  const run = useApply(apply);
+  const run = useApplySources(apply);
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const taken = new Set(

@@ -54,7 +54,6 @@ export interface TermsRow {
   readonly active: boolean;
   readonly selling: boolean;
   readonly buying: boolean;
-  readonly copyAttachmentsToTransaction: boolean;
 }
 
 export async function readTerms(
@@ -74,7 +73,6 @@ export async function readTerms(
     active: flag(row.active),
     selling: flag(row.selling),
     buying: flag(row.buying),
-    copyAttachmentsToTransaction: flag(row.copyAttachmentsToTransaction),
   };
 }
 

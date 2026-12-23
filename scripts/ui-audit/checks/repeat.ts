@@ -51,7 +51,7 @@ export function placeholderCut(h: H, ctx: CheckContext): Finding[] {
 export function paneOverflow(h: H, ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
   const containers = h.all2(
-    '[data-slot=record-main], [data-slot=record-side], [data-slot=catalog-picker], [data-slot=select-trigger]',
+    '[data-slot=record-main], [data-slot=record-side], [data-short-left], [data-short-right], [data-slot=catalog-picker], [data-slot=select-trigger]',
   );
   for (const box of containers) {
     if (!h.inPage(box)) continue;

@@ -4,12 +4,14 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { featuresServiceToken } from '../features/service.js';
 import { MANUFACTURING_ITEMS } from '../manufacturing/access.js';
 import { registerJobCards } from '../manufacturing/job-card-register.js';
 import { registerMaterialPapers } from '../manufacturing/material-register.js';
 import { registerProductionCosting } from '../manufacturing/costing-register.js';
 import { bomRules } from '../manufacturing/bom.js';
 import { workOrderRules } from '../manufacturing/work-order.js';
+import type { ShortEntry } from '../manufacturing/settings.js';
 import { routingRules } from '../manufacturing/routing.js';
 import { operationRules, workstationRules } from '../manufacturing/rules.js';
 import {
@@ -44,12 +46,17 @@ export default class ManufacturingProvider extends ServiceProvider<Application> 
     for (const type of manufacturingTypes())
       this.releases.push(registry.add(type));
     const documents = container.resolve(documentServiceToken);
+    const shortEntry: ShortEntry = async (tx) =>
+      container.has(featuresServiceToken) &&
+      (await container.resolve(featuresServiceToken).closed(tx)).has(
+        'fullEntry',
+      );
     this.releases.push(
       documents.useRules(WORKSTATION, workstationRules()),
       documents.useRules(OPERATION, operationRules()),
-      documents.useRules(BOM, bomRules()),
+      documents.useRules(BOM, bomRules(shortEntry)),
       documents.useRules(ROUTING, routingRules()),
-      documents.useRules(WORK_ORDER, workOrderRules()),
+      documents.useRules(WORK_ORDER, workOrderRules(shortEntry)),
       // Dots 3 to 6: the papers, the job card and the period costing, after the work order they stand under.
       ...registerMaterialPapers(container),
       ...registerJobCards(container),

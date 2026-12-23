@@ -115,9 +115,9 @@ describe('a record page that owns the property column gives the frame places to 
     for (const name of ['above', 'summary', 'properties', 'bar'])
       expect(frame).toContain(`<RecordSlot name='${name}'>`);
   });
-  it('files and comments are tabs, so no foot is portalled into the frame any more', () => {
+  it('comments are a tab, so no foot is portalled into the frame any more', () => {
     const page = source('client/components/record-page/record-page.tsx');
-    expect(page).toContain('FILES_TAB');
+    expect(page).not.toContain('FILES_TAB');
     expect(page).toContain('COMMENTS_TAB');
     expect(page).not.toContain('createPortal(foot');
     expect(page).not.toContain('PageFoot');

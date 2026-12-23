@@ -14,7 +14,7 @@ import {
 } from '../accounting/invoice-store.js';
 import { moneyInWords } from '../accounting/money-words.js';
 import { numberOf, precisionOf } from '../accounting/posting-math.js';
-import { text } from '../accounting/records.js';
+import { flag, outputVatAccount, text } from '../accounting/records.js';
 import { readSettings } from '../accounting/settings.js';
 import { DocumentError } from '../documents/values.js';
 
@@ -66,6 +66,79 @@ export async function templateTaxes(
   );
 }
 
+/**
+ * The rows of an item tax template as a document of this side reads them. The templates of a Vietnamese chart name both VAT
+ * accounts; a document takes the one of its side only (the output VAT on a sale, the deductible VAT on a purchase), else
+ * a line's 8 % would be charged twice. With Kế toán off nobody chooses an account and a template sits on the company's
+ * deductible VAT account (`itemTaxTemplateRules`); on a sale that row stands for the output VAT.
+ */
+export async function itemTaxRowsOf(
+  tx: DatabaseConnection,
+  id: string,
+  kind: 'purchase' | 'sales',
+): Promise<ItemTaxTemplateRow[]> {
+  const rows = [...((await readItemTaxTemplate(tx, id))?.rows ?? [])];
+  const input = (await readCompany(tx)).importVatDeductibleAccount;
+  const output = await outputVatAccount(tx);
+  if (!input || !output) return rows;
+  const [own, other] = kind === 'sales' ? [output, input] : [input, output];
+  if (rows.some((row) => row.taxType === own))
+    return rows.filter((row) => row.taxType !== other);
+  if (kind === 'purchase') return rows;
+  return rows.map((row) =>
+    row.taxType === input ? { ...row, taxType: output } : row,
+  );
+}
+
+/**
+ * The tax rows of a document whose lines name their own item tax templates. As ERPNext does with "Add taxes from item tax
+ * template" (accounts/services/taxes.py `append_taxes_from_item_tax_template`): an account a line's template names and the
+ * document has no row for gets a row "on net total" at 0 %, so that line's own rate applies and the other lines pay
+ * nothing. The rows added before are dropped first: they follow the lines as they are now.
+ */
+export async function withItemTaxRows(
+  tx: DatabaseConnection,
+  items: readonly Row[],
+  sent: readonly Row[],
+  template: () => Promise<Row[]>,
+  kind: 'purchase' | 'sales' = 'purchase',
+): Promise<Row[]> {
+  const kept = sent.filter((row) => !flag(row.setByItemTaxTemplate));
+  const taxes = kept.length
+    ? kept.map((row) => ({ ...row }))
+    : await template();
+  if (!(await readSettings(tx)).addTaxesFromItemTaxTemplate) return taxes;
+  // A purchase row without an account is on the deductible VAT account (`computeMoney`).
+  const fallback =
+    kind === 'purchase'
+      ? (await readCompany(tx)).importVatDeductibleAccount
+      : null;
+  const accounts = new Set(
+    taxes.map((row) => text(row.accountHead) ?? fallback),
+  );
+  const ids = new Set(items.map((row) => text(row.itemTaxTemplate)));
+  for (const id of ids) {
+    if (!id) continue;
+    for (const row of await itemTaxRowsOf(tx, id, kind)) {
+      const account = text(row.taxType);
+      if (!account || row.notApplicable || accounts.has(account)) continue;
+      accounts.add(account);
+      taxes.push({
+        // Only a purchase row says what it counts towards and which way.
+        ...(kind === 'purchase'
+          ? { category: 'total', addDeductTax: 'add' }
+          : {}),
+        chargeType: 'onNetTotal',
+        accountHead: account,
+        description: 'Thuế GTGT',
+        rate: 0,
+        setByItemTaxTemplate: true,
+      });
+    }
+  }
+  return taxes;
+}
+
 export interface MoneyResult {
   readonly calc: InvoiceCalculation;
   /** The header's money columns, as both purchase documents store them. */
@@ -93,8 +166,7 @@ export async function computeMoney(
   for (const row of input.items) {
     const id = text(row.itemTaxTemplate);
     if (!id || templates[id]) continue;
-    const found = await readItemTaxTemplate(tx, id);
-    if (found) templates[id] = found.rows;
+    templates[id] = await itemTaxRowsOf(tx, id, input.kind ?? 'purchase');
   }
   let calc: InvoiceCalculation;
   try {

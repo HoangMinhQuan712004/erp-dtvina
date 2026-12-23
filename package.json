@@ -238,7 +238,9 @@
     "#components/document-form": "./client/components/document-form/index.js",
     "#components/list-detail": "./client/components/list-detail/index.js",
     "#components/list-toolbar": "./client/components/list-toolbar/index.js",
-    "#components/settings-form": "./client/components/settings-form/index.js"
+    "#components/settings-form": "./client/components/settings-form/index.js",
+    "#components/short-form": "./client/components/short-form/index.js",
+    "#components/item-photo": "./client/components/item-photo/index.js"
   },
   "scripts": {
     "postinstall": "nocobase skills sync",

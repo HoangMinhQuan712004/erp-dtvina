@@ -659,7 +659,8 @@ export function defineDocumentType(
   for (const group of groups) {
     if (!KEY.test(group.key))
       fail(`group ${group.key} must match ${KEY.source}`);
-    if (!group.fields.length) fail(`group ${group.key} has no field`);
+    if (!group.fields.length && !Object.values(group.lines ?? {}).some((list) => list.length))
+      fail(`group ${group.key} has no field`);
     for (const field of group.fields) {
       if (!(field in definition.fields))
         fail(`group ${group.key} lists unknown field ${field}`);

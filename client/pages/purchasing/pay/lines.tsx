@@ -4,7 +4,6 @@ import { Link } from 'react-router';
 import { cn } from 'cn';
 
 import { DENSE_TABLE_CLASS, DenseTableFrame } from '#components/dense-table';
-import { Checkbox } from '#components/ui/checkbox';
 import {
   Table,
   TableBody,
@@ -15,12 +14,7 @@ import {
 } from '#components/ui/table';
 import { dayText } from '#lib/day-text';
 
-import { NumberCell } from '../../accounting/invoices/number-cell.js';
-import { ORDER_PATH } from '../config.js';
-import { plainNumber, useAmountText, type DebtType } from './model.js';
-
-const LINK =
-  'font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5';
+import { LINK, linePath, useAmountText, type DebtType } from './model.js';
 
 /** A line of either table: an invoice owed, or an order paid ahead. */
 export interface PayLine {
@@ -41,18 +35,7 @@ export interface PayLine {
   readonly left?: number;
 }
 
-export interface PayLinesProps {
-  readonly kind: 'invoices' | 'orders';
-  readonly rows: readonly PayLine[];
-  /** What is paid on each line; a line not ticked has none. */
-  readonly paid: Readonly<Record<string, string>>;
-  /** Left out, the lines are only read. */
-  readonly onTick?: (id: string, amount: string | undefined) => void;
-  /** The currency of the debts when it is not the company's: the money columns say it. */
-  readonly currency?: string;
-}
-
-function Due({ row }: { readonly row: PayLine }): ReactElement {
+export function Due({ row }: { readonly row: PayLine }): ReactElement {
   const { t } = useTranslation();
   // A line with nothing left to pay (a saved receipt of a debt paid in full) says nothing about a due day (qt-mold, item 15).
   const open = Math.abs(row.left ?? row.figure) > 0;
@@ -79,7 +62,11 @@ function Due({ row }: { readonly row: PayLine }): ReactElement {
 }
 
 /** On a phone the day to pay by and how late it is, in one sentence. */
-function DueLine({ row }: { readonly row: PayLine }): ReactElement | null {
+export function DueLine({
+  row,
+}: {
+  readonly row: PayLine;
+}): ReactElement | null {
   const { t } = useTranslation();
   if (!row.dueDate) return null;
   // A line with nothing left to pay (a saved receipt of a debt paid in full) says nothing about a due day (qt-mold, item 15).
@@ -110,28 +97,24 @@ function DueLine({ row }: { readonly row: PayLine }): ReactElement | null {
   );
 }
 
-/** The ticked table of a payment; in a narrow column each line is a card. */
+/** What a saved payment paid, only read; in a narrow column each line is a card. */
 export function PayLines({
   kind,
   rows,
   paid,
-  onTick,
   currency,
-}: PayLinesProps): ReactElement {
+}: {
+  readonly kind: 'invoices' | 'orders';
+  readonly rows: readonly PayLine[];
+  readonly paid: Readonly<Record<string, string>>;
+  /** The currency of the debts when it is not the company's: the money columns say it. */
+  readonly currency?: string;
+}): ReactElement {
   const { t } = useTranslation();
   const amount = useAmountText();
   const orders = kind === 'orders';
-  // A buying cost voucher has no screen of its own yet: its number is plain.
-  const path = (row: PayLine): string | undefined => {
-    const id = encodeURIComponent(row.id);
-    if (orders) return `${ORDER_PATH}/${id}`;
-    if (row.type === 'buyingCharge')
-      return `/purchasing/purchase-receipts/${id}`;
-    if (row.type === 'landedCostVoucher') return undefined;
-    return `/purchasing/purchase-invoices/${id}`;
-  };
   const linked = (row: PayLine, words: ReactNode): ReactNode => {
-    const to = path(row);
+    const to = linePath(kind, row);
     return to ? (
       <Link to={to} className={LINK}>
         {words}
@@ -141,37 +124,11 @@ export function PayLines({
     );
   };
   const document = (row: PayLine): ReactNode => linked(row, row.number);
-  const name = (row: PayLine): string => row.billNo || row.number || row.id;
-  const tickBox = (row: PayLine): ReactElement | null =>
-    onTick ? (
-      <Checkbox
-        checked={paid[row.id] !== undefined}
-        aria-label={t('purchasingPay.tickRow', { number: name(row) })}
-        onCheckedChange={(next) =>
-          onTick(
-            row.id,
-            next
-              ? plainNumber(orders ? (row.left ?? row.figure) : row.figure)
-              : undefined,
-          )
-        }
-      />
-    ) : null;
-  const input = (row: PayLine): ReactNode =>
-    onTick ? (
-      <NumberCell
-        value={paid[row.id] ?? ''}
-        unit='money'
-        label={t('purchasingPay.payNowOf', { number: name(row) })}
-        placeholder='0'
-        onChange={(next) => onTick(row.id, Number(next) > 0 ? next : undefined)}
-        className='bg-background'
-      />
-    ) : (
-      <span className='font-medium whitespace-nowrap tabular-nums'>
-        {amount(Number(paid[row.id] ?? 0))}
-      </span>
-    );
+  const payNow = (row: PayLine): ReactNode => (
+    <span className='font-medium whitespace-nowrap tabular-nums'>
+      {amount(Number(paid[row.id] ?? 0))}
+    </span>
+  );
   const headers = orders
     ? [
         ['order', false],
@@ -195,9 +152,6 @@ export function PayLines({
         <Table className={DENSE_TABLE_CLASS}>
           <TableHeader>
             <TableRow>
-              {onTick ? (
-                <TableHead className='w-11 px-3! text-xs! leading-4!' />
-              ) : null}
               {headers.map(([key, right]) => (
                 <TableHead
                   key={String(key)}
@@ -214,16 +168,7 @@ export function PayLines({
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow
-                key={row.id}
-                data-state={
-                  onTick && paid[row.id] !== undefined ? 'selected' : undefined
-                }
-                className='data-[state=selected]:bg-tone-blue-surface/50!'
-              >
-                {onTick ? (
-                  <TableCell className='px-3!'>{tickBox(row)}</TableCell>
-                ) : null}
+              <TableRow key={row.id}>
                 {orders ? (
                   <>
                     <TableCell>{document(row)}</TableCell>
@@ -252,7 +197,7 @@ export function PayLines({
                   {amount(row.figure)}
                 </TableCell>
                 <TableCell className='w-36 py-1! text-right'>
-                  {input(row)}
+                  {payNow(row)}
                 </TableCell>
                 {orders ? (
                   <TableCell className='text-right tabular-nums'>
@@ -271,15 +216,9 @@ export function PayLines({
           <li
             key={row.id}
             data-slot='pay-card'
-            className={cn(
-              'bg-card grid gap-1.5 rounded-lg border p-3 text-13',
-              onTick &&
-                paid[row.id] !== undefined &&
-                'border-primary bg-tone-blue-surface/50',
-            )}
+            className='bg-card grid gap-1.5 rounded-lg border p-3 text-13'
           >
             <div className='flex items-center gap-3'>
-              {tickBox(row)}
               <span className='min-w-0 flex-1 font-semibold'>
                 {orders || !row.billNo
                   ? document(row)
@@ -306,7 +245,7 @@ export function PayLines({
               <span className='text-muted-foreground'>
                 {t('purchasingPay.columns.payNow')}
               </span>
-              <span className='w-40 text-right'>{input(row)}</span>
+              <span className='w-40 text-right'>{payNow(row)}</span>
             </div>
             {orders ? (
               <div className='flex justify-between gap-3'>

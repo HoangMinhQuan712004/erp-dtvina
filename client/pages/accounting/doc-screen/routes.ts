@@ -20,6 +20,8 @@ export function screenRoute(
   list: Loader,
   record: Loader,
   create: Loader,
+  /** An add page that opens its own panel (a dialog in one edition, a drawer in another): no panel is opened for it. */
+  ownPanel = false,
 ): AppClientRouteDefinition {
   return {
     name: config.routeName,
@@ -36,7 +38,14 @@ export function screenRoute(
       {
         name: `${config.routeName}New`,
         path: 'new',
-        presentation: { kind: 'drawer', title: config.text.newTitle },
+        ...(ownPanel
+          ? {}
+          : {
+              presentation: {
+                kind: 'drawer' as const,
+                title: config.text.newTitle,
+              },
+            }),
         componentLoader: create,
       },
       {

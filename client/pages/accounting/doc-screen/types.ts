@@ -13,6 +13,7 @@ import type { CatalogDraft, FormProblems } from '../../catalogs/form-model.js';
 
 /** The bottom bar a form screen draws (save, discard). */
 export interface ScreenBar {
+  readonly send?: { readonly label: string; readonly onSelect: () => void };
   readonly onSave: () => void;
   readonly busy?: boolean;
   readonly edited: number;
@@ -78,6 +79,8 @@ export interface ScreenConfig {
   /** Columns and filters of the screen's list left out, such as the one `listOnly` fixes. */
   readonly listWithout?: readonly string[];
   readonly Fields: ComponentType<ScreenFieldsProps>;
+  /** In the short edition the fields are a short form that fills the drawer and offers "Xác nhận". */
+  readonly shortFrame?: boolean;
   /** Cells of the list drawn by the screen (a card's state in its own colour), by field name. */
   readonly listCells?: DocumentCellRenderers;
   /** The values a new record starts with, beside the type's own defaults. */

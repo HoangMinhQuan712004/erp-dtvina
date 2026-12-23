@@ -213,8 +213,8 @@ const LINE_PRICES = [
 
 /** Nhóm thông tin "Giá", as on the purchase order. */
 const quotationPrices: DocumentFieldGroup = {
-  key: 'price',
-  title: 'purchasingDocs.groups.price',
+  key: 'cost',
+  title: 'docs.groups.cost',
   fields: [
     ...HEADER_MONEY,
     'inWords',

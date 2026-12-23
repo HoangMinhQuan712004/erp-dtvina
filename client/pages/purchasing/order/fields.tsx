@@ -26,6 +26,24 @@ import {
 } from '#components/document-form';
 import { ItemUnitSelect } from '#components/item-unit-select';
 import {
+  ShortFact,
+  ShortFacts,
+  ShortForm,
+  ShortItem,
+  ShortMore,
+  ShortParty,
+  ShortTable,
+  ShortToolbar,
+  ShortTotals,
+  SHORT_WIDTH,
+  partyLine,
+  usePartyRecord,
+} from '#components/short-form';
+import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
+import type { CardSub } from '#components/short-form/card-line';
+import { shortTaxName } from '#components/short-form/tax-names';
+import { Input } from '#components/ui/input';
+import {
   FigureRow,
   PropertyGroup,
   ReadRow,
@@ -57,7 +75,6 @@ import {
 } from '../model.js';
 import { Progress } from '../shared.js';
 import {
-  useItemFacts,
   useManyCurrencies,
   useMoney,
   usePurchaseDefaults,
@@ -65,7 +82,21 @@ import {
 import { useBuyingReads } from '#hooks/use-buying-reads';
 import { useRateDateNote } from '#hooks/use-exchange-rate';
 import { OptionalRow } from '../optional-row.js';
+import { useBuyingPrices } from '../use-buying-prices.js';
 import { useItemTaxRows, useOrderDraft } from './use-order-draft.js';
+import { ShortLineCell } from './order-short-cell.js';
+import {
+  focusAfterPick,
+  isShortExtra,
+  shortColumns,
+  useLineFacts,
+  useOrderTaxes,
+} from './order-short.js';
+import {
+  boxPrice,
+  withDiscount,
+  withPrice,
+} from '../../sales/selling/quotation-price.js';
 
 /** A line's name on a phone card: bold, and without the picker's own arrow beside the card's. */
 const CARD_NAME =
@@ -158,8 +189,16 @@ export function OrderFields({
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
   const openRow = useOpenRowControl();
-  const live = Boolean(onChange) && status === 'draft';
-  const after = Boolean(onChange) && status !== 'draft';
+  // A sent-back document is corrected on the same lines as a draft (the server takes both).
+  const open = status === 'draft' || status === 'returned';
+  const live = Boolean(onChange) && open;
+  // The short order (a project with `fullEntry` off) is the one being written; an approved or read order is unchanged.
+  const shortEntry = useFeatureOff('fullEntry') && live;
+  const supplier = usePartyRecord(
+    'supplier',
+    shortEntry ? (draft.values.supplier ?? '') : '',
+  );
+  const after = Boolean(onChange) && !open;
   const {
     rateMissing,
     setValues,
@@ -171,7 +210,21 @@ export function OrderFields({
     pickTemplate,
     addRow,
     removeRow,
-  } = useOrderDraft(draft, onChange, defaults.companyCurrency);
+    duplicateRow,
+  } = useOrderDraft(draft, onChange, defaults.companyCurrency, {
+    serverRows: shortEntry,
+  });
+  // The price of the line's item as soon as it is chosen, with the rule the save uses.
+  useBuyingPrices({
+    active: shortEntry,
+    type: 'order',
+    supplier: draft.values.supplier ?? '',
+    priceList: draft.values.buyingPriceList ?? '',
+    currency: draft.values.currency ?? '',
+    conversionRate: draft.values.conversionRate ?? '',
+    rows: draft.lines.items ?? [],
+    patchRow,
+  });
   const reads = useBuyingReads();
   // "Tỷ giá ngày …" when the day had no rate and an earlier one was taken, as on the purchase invoice.
   const rateDate = useRateDateNote({
@@ -188,6 +241,12 @@ export function OrderFields({
   });
   const values = draft.values;
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
+  useTrailingBlank(
+    shortEntry,
+    items.length ? (items[items.length - 1].values.itemCode ?? '') : undefined,
+    items.length,
+    addRow,
+  );
   const currency = values.currency || defaults.companyCurrency;
   const foreign = currency !== defaults.companyCurrency;
   const money = useMoney(currency, defaults.companyCurrency);
@@ -205,20 +264,32 @@ export function OrderFields({
   const lineField = (name: string): DescribedField | undefined =>
     lineFields.find((field) => field.name === name);
   const label = (name: string): string => {
+    // The short form's table has a warehouse of its own per line, so the head's says it is for all of them.
+    if (name === 'setWarehouse' && shortEntry)
+      return t('muaForm.headWarehouse');
     const field = byName.get(name);
     return field ? t(field.title) : name;
   };
   // The "Giá" information group: without it the server leaves the price columns out of the description.
   const prices = Boolean(lineField('rate'));
 
-  const facts_ = useItemFacts(
-    items.map((row) => row.values.itemCode ?? ''),
+  const factOf = useLineFacts(
+    items,
     values.setWarehouse ?? '',
-    live,
+    live && !noStock,
+    shortEntry,
   );
-  const itemTaxes = useItemTaxRows(
-    live ? items.map((row) => row.values.itemTaxTemplate ?? '') : [],
+  const lineTaxTemplates = items.map((row) => row.values.itemTaxTemplate ?? '');
+  const recordTaxes = useItemTaxRows(
+    live && !shortEntry ? lineTaxTemplates : [],
   );
+  const served = useOrderTaxes(
+    shortEntry && prices,
+    values.taxesAndCharges ?? '',
+    lineTaxTemplates,
+    draft.lines.taxes ?? NO_ROWS,
+  );
+  const itemTaxes = shortEntry ? served.itemTaxTemplates : recordTaxes;
 
   const figures = useMemo(() => {
     if (!live || !prices) return undefined;
@@ -227,8 +298,12 @@ export function OrderFields({
       ...draft,
       lines: {
         ...draft.lines,
+        ...(shortEntry ? { taxes: served.taxes } : {}),
         items: items.map((row) =>
-          row.values.rate || !row.values.priceListRate
+          row.values.rate ||
+          !row.values.priceListRate ||
+          // The short form's discount is taken off the list price itself (`quotation-price.ts`).
+          (shortEntry && numberOf(row.values.discountPercentage) > 0)
             ? row
             : {
                 ...row,
@@ -244,14 +319,23 @@ export function OrderFields({
       itemTaxTemplates: itemTaxes,
     });
     return result.ok ? result.computed.calculation : undefined;
-  }, [live, prices, draft, items, itemTaxes, defaults.roundingMethod]);
+  }, [
+    live,
+    prices,
+    draft,
+    items,
+    itemTaxes,
+    shortEntry,
+    served.taxes,
+    defaults.roundingMethod,
+  ]);
 
   const lastPrice = (row: LineDraft): number | undefined => {
     const stored = numberOf(row.values.lastPurchaseRate);
     if (!live) return stored > 0 ? stored : undefined;
     return (
       priceInLineUnit(
-        facts_.get(row.values.itemCode ?? '')?.lastBaseRate,
+        factOf(row)?.lastBaseRate,
         numberOf(row.values.conversionFactor) || 1,
         foreign ? numberOf(values.conversionRate) : 1,
       ) ?? (stored > 0 ? stored : undefined)
@@ -309,7 +393,9 @@ export function OrderFields({
           id={id}
           label={t(field.title)}
           value={row.values.itemCode ?? ''}
-          onChange={(next) => pickItem(row.key, next)}
+          onChange={(next) => {
+            pickItem(row.key, next);
+          }}
           head={row.values}
           refs={refs}
           invalid={Boolean(errorOf(index, 'itemCode'))}
@@ -323,9 +409,12 @@ export function OrderFields({
   };
 
   const stockCell = (row: LineDraft): ReactNode => {
-    const fact = facts_.get(row.values.itemCode ?? '');
+    const fact = factOf(row);
     if (!fact) return null;
-    const unit = uoms.name(row.values.stockUom || fact.stockUom);
+    // The short table has the unit in its own column, so the stock is a figure only (chủ dự án 2026-12-22).
+    const unit = shortEntry
+      ? ''
+      : uoms.name(row.values.stockUom || fact.stockUom);
     return (
       <span className='flex flex-col items-end leading-tight tabular-nums'>
         <span>
@@ -335,7 +424,7 @@ export function OrderFields({
         {fact.incomingQty > 0 ? (
           <span className='text-12 whitespace-nowrap text-muted-foreground'>
             {t('purchasingScreens.order.incoming', {
-              qty: `${figure(fact.incomingQty)} ${unit}`,
+              qty: `${figure(fact.incomingQty)} ${unit}`.trim(),
             })}
           </span>
         ) : null}
@@ -343,27 +432,96 @@ export function OrderFields({
     );
   };
 
+  /** The line's net price on the short form: typed, else with a discount the one worked out, else the price list's. */
+  const netRate = (row: LineDraft): string => {
+    if (row.values.rate) return row.values.rate;
+    const net =
+      shortEntry && numberOf(row.values.discountPercentage) > 0
+        ? figures?.items.find((item) => item.key === row.key)?.rate
+        : 0;
+    return net ? String(net) : (row.values.priceListRate ?? '');
+  };
+  /**
+   * "Đơn giá" of the short form is the price before "CK (%)" (mau-don-mua: 180.000, 3, 60 kg make 10.476.000), so a discounted
+   * line shows and takes `priceListRate` and leaves the net `rate` to be worked out (`quotation-price.ts`).
+   */
+  const boxRate = (row: LineDraft): string =>
+    shortEntry
+      ? boxPrice(row.values)
+      : row.values.rate || row.values.priceListRate || '';
+  const typeRate = (row: LineDraft, next: string): void =>
+    patchRow(row.key, (held) =>
+      shortEntry ? withPrice(held, next) : { ...held, rate: next },
+    );
+
   const lastCell = (row: LineDraft): ReactNode => {
     const last = lastPrice(row);
     if (last === undefined) return null;
-    const rate = numberOf(row.values.rate || row.values.priceListRate);
+    // The short form compares the price as typed, before "CK (%)", and says just "tăng"/"giảm" (mau-don-mua).
+    const rate = numberOf(shortEntry ? boxRate(row) : netRate(row));
     const change = rate > 0 ? Math.round((rate - last) * 100) / 100 : 0;
     return (
       <span className='flex flex-col items-end leading-tight tabular-nums'>
-        <span className='text-muted-foreground'>{figure(last)}</span>
+        <span className={shortEntry ? undefined : 'text-muted-foreground'}>
+          {figure(last)}
+        </span>
         {change > 0 ? (
-          <span className='text-12 text-tone-amber-foreground'>
-            {t('purchasingScreens.order.priceUp', { amount: figure(change) })}
+          <span
+            className={cn(
+              'text-12 text-tone-amber-foreground',
+              shortEntry && 'font-semibold',
+            )}
+          >
+            {t(shortEntry ? 'shortForms.frame.priceUp' : 'purchasingScreens.order.priceUp', { amount: figure(change) })}
           </span>
         ) : change < 0 ? (
-          <span className='text-12 text-tone-green-foreground'>
-            {t('purchasingScreens.order.priceDown', {
+          <span
+            className={cn(
+              'text-12 text-tone-green-foreground',
+              shortEntry && 'font-semibold',
+            )}
+          >
+            {t(shortEntry ? 'shortForms.frame.priceDown' : 'purchasingScreens.order.priceDown', {
               amount: figure(-change),
             })}
           </span>
         ) : null}
       </span>
     );
+  };
+
+  /** A closed line card of a phone says the last price and how today's differs, else what is in stock (mock mb-moi-dt-mua). */
+  const cardSub = (row: LineDraft): CardSub | null => {
+    const low = (words: string): string =>
+      words.charAt(0).toLocaleLowerCase(language) + words.slice(1);
+    const last = prices ? lastPrice(row) : undefined;
+    if (last !== undefined) {
+      const rate = numberOf(boxRate(row));
+      const change = rate > 0 ? Math.round((rate - last) * 100) / 100 : 0;
+      return {
+        text: [
+          `${low(t('purchasingScreens.order.lastPrice'))} ${figure(last)}`,
+          change > 0
+            ? t('purchasingScreens.order.priceUp', { amount: figure(change) })
+            : change < 0
+              ? t('purchasingScreens.order.priceDown', {
+                  amount: figure(-change),
+                })
+              : '',
+        ]
+          .filter(Boolean)
+          .join(', '),
+        tone: change > 0 ? 'warn' : undefined,
+      };
+    }
+    const fact = hasStock ? factOf(row) : undefined;
+    return fact
+      ? {
+          text: low(
+            t('shortForms.request.held', { qty: figure(fact.stockQty) }),
+          ),
+        }
+      : null;
   };
 
   // The quantity holds only its number; the unit is the next column (owner 2026-12-19, record-layout rule 22b).
@@ -410,16 +568,16 @@ export function OrderFields({
   const rateCell = (row: LineDraft, index: number, id: string): ReactNode => {
     if (!live)
       return (
-        <span className='tabular-nums'>{figure(row.values.rate ?? 0)}</span>
+        <span className='tabular-nums'>
+          {figure((shortEntry ? boxPrice(row.values) : row.values.rate) || 0)}
+        </span>
       );
     const estimate = lastPrice(row);
     return (
       <NumberCell
         id={id}
-        value={row.values.rate || row.values.priceListRate || ''}
-        onChange={(next) =>
-          patchRow(row.key, (held) => ({ ...held, rate: next }))
-        }
+        value={boxRate(row)}
+        onChange={(next) => typeRate(row, next)}
         unit='money'
         label={t('purchasingScreens.order.rate')}
         invalid={Boolean(errorOf(index, 'rate'))}
@@ -458,11 +616,20 @@ export function OrderFields({
     const left = remainingQty(row.values.qty, row.values.receivedQty);
     const days = late(row);
     const state = !left
-      ? { text: t('purchasingScreens.order.full'), tone: 'text-tone-green-foreground' }
+      ? {
+          text: t('purchasingScreens.order.full'),
+          tone: 'text-tone-green-foreground',
+        }
       : status === 'closed'
-        ? { text: t('purchasingScreens.order.notAwaited'), tone: 'text-muted-foreground' }
+        ? {
+            text: t('purchasingScreens.order.notAwaited'),
+            tone: 'text-muted-foreground',
+          }
         : days > 0
-          ? { text: t('purchasingScreens.order.late', { count: days }), tone: 'text-destructive' }
+          ? {
+              text: t('purchasingScreens.order.late', { count: days }),
+              tone: 'text-destructive',
+            }
           : null;
     return (
       <span className='flex flex-col leading-tight'>
@@ -478,11 +645,11 @@ export function OrderFields({
     );
   };
 
+  // The short table keeps both columns while the lines are being picked, so they do not come and go.
   const hasStock =
-    live &&
-    !noStock &&
-    items.some((row) => facts_.has(row.values.itemCode ?? ''));
-  const hasLast = live && prices && items.some((row) => lastPrice(row));
+    live && !noStock && (shortEntry || items.some((row) => Boolean(factOf(row))));
+  const hasLast =
+    live && prices && (shortEntry || items.some((row) => lastPrice(row)));
 
   const columns: DocLineColumn[] = [
     {
@@ -586,6 +753,34 @@ export function OrderFields({
     index: number,
   ): ReactNode => {
     const id = fieldId(idPrefix, `items-${index}-${column.key}`);
+    if (shortEntry && isShortExtra(column.key)) {
+      const field = lineField(column.key);
+      // The empty last line stays blank.
+      if (!field || (column.key === 'itemTaxTemplate' && !row.values.itemCode))
+        return null;
+      return (
+        <ShortLineCell
+          name={column.key}
+          row={row}
+          id={id}
+          field={field}
+          head={{
+            scheduleDate: values.scheduleDate ?? '',
+            setWarehouse: values.setWarehouse ?? '',
+          }}
+          headDay={values.scheduleDate ? dayText(values.scheduleDate) : ''}
+          refs={refs}
+          invalid={Boolean(errorOf(index, column.key))}
+          onChange={(next) =>
+            patchRow(row.key, (held) =>
+              column.key === 'discountPercentage'
+                ? withDiscount(held, next)
+                : { ...held, [column.key]: next },
+            )
+          }
+        />
+      );
+    }
     switch (column.key) {
       case 'item':
         return itemCell(row, index, id);
@@ -687,7 +882,7 @@ export function OrderFields({
 
   /** A draft line on a phone (mock "Đơn mua nháp", 390): stock, then quantity beside price, the last price and the amount. */
   const editCard = (row: LineDraft, index: number): ReactNode => {
-    const fact = facts_.get(row.values.itemCode ?? '');
+    const fact = factOf(row);
     const unit = uoms.name(row.values.stockUom || fact?.stockUom);
     const last = lastPrice(row);
     const rate = numberOf(row.values.rate || row.values.priceListRate);
@@ -835,6 +1030,13 @@ export function OrderFields({
           warehouses.name(row.values.warehouse),
         );
     }
+    // The short form's "Đơn giá" is the price before the discount, so a read line says the discount that makes the amount.
+    if (!live && shortEntry && numberOf(row.values.discountPercentage) > 0)
+      info(
+        'discountPercentage',
+        t('shortForms.quotation.discount'),
+        figure(row.values.discountPercentage ?? 0),
+      );
     if (converted(row) && numberOf(row.values.qty))
       info(
         'stockQty',
@@ -998,6 +1200,14 @@ export function OrderFields({
         patchRow(row.key, (held) => ({ ...held, scheduleDate: '' }));
   };
 
+  /** Lines that received at the head's warehouse follow it when it changes, as they follow the needed day. */
+  const pickWarehouse = (next: string): void => {
+    setValues({ setWarehouse: next });
+    for (const row of items)
+      if ((row.values.warehouse ?? '') === (values.setWarehouse ?? ''))
+        patchRow(row.key, (held) => ({ ...held, warehouse: '' }));
+  };
+
   const top = live ? (
     <div data-slot='purchase-order-fields' className={BAND_FRAME}>
       <div
@@ -1007,10 +1217,27 @@ export function OrderFields({
           manyCurrencies || foreign || noStock ? null : NO_CURRENCY,
         )}
       >
-        {cell('supplier', { required: true, onPick: pickSupplier })}
+        {cell('supplier', {
+          required: true,
+          onPick: (next) => {
+            pickSupplier(next);
+            // A supplier just added from the picker: the cursor goes on to the next box of the order.
+            if (
+              shortEntry &&
+              next &&
+              document.querySelector('[data-slot="quick-create"]')
+            )
+              focusAfterPick(fieldId(idPrefix, 'transactionDate'), 300);
+          },
+        })}
         {dateCell('transactionDate', pickDate)}
         {dateCell('scheduleDate', pickScheduleDate)}
-        {noStock ? null : cell('setWarehouse', { required: true })}
+        {noStock
+          ? null
+          : cell('setWarehouse', {
+              required: true,
+              ...(shortEntry ? { onPick: pickWarehouse } : {}),
+            })}
         {manyCurrencies || foreign
           ? cell('currency', { onPick: pickCurrency })
           : null}
@@ -1232,7 +1459,7 @@ export function OrderFields({
             refs,
             live,
             status,
-            facts_,
+            factOf,
             figures,
             problems,
             warehouses.rows,
@@ -1280,6 +1507,353 @@ export function OrderFields({
     />
   ) : undefined;
 
+  // The short version: the shared frame of the short forms (mb-moi-don-mua).
+  if (shortEntry) {
+    const order = [
+      'item',
+      'qty',
+      'uom',
+      'rate',
+      'discountPercentage',
+      'itemTaxTemplate',
+      'amount',
+      'stock',
+      'last',
+      'scheduleDate',
+      'warehouse',
+      'project',
+      'costCenter',
+      'expenseAccount',
+    ];
+    const widths: Readonly<Record<string, string>> = {
+      qty: SHORT_WIDTH.qty,
+      uom: SHORT_WIDTH.uom,
+      rate: SHORT_WIDTH.rate,
+      discountPercentage: SHORT_WIDTH.discount,
+      itemTaxTemplate: SHORT_WIDTH.tax,
+      amount: SHORT_WIDTH.amount,
+      stock: SHORT_WIDTH.stock,
+      last: SHORT_WIDTH.lastRate,
+      scheduleDate: SHORT_WIDTH.own,
+      warehouse: SHORT_WIDTH.own,
+      project: SHORT_WIDTH.own,
+      costCenter: SHORT_WIDTH.own,
+      expenseAccount: SHORT_WIDTH.own,
+    };
+    const all = shortColumns(columns, {
+      lineField,
+      prices,
+      stockOn: !noStock,
+      header: (name, lineOf) =>
+        name === 'scheduleDate'
+          ? t('shortForms.request.ownDate')
+          : name === 'warehouse'
+            ? t('muaForm.ownWarehouse')
+            : name === 'discountPercentage'
+              ? t('shortForms.quotation.discount')
+              : name === 'itemTaxTemplate'
+                ? t('shortForms.quotation.tax')
+                : t(lineOf.title),
+    });
+    const framedColumns = order.flatMap((key): DocLineColumn[] => {
+      const column = all.find((one) => one.key === key);
+      return column
+        ? [{ ...column, width: widths[key] ?? column.width }]
+        : [];
+    });
+    const party = values.supplier ? supplier : undefined;
+    const fact = (
+      name: string,
+      node: ReactNode,
+      options: {
+        readonly required?: boolean;
+        readonly secondary?: boolean;
+      } = {},
+    ): ReactElement | null =>
+      byName.has(name) ? (
+        <ShortFact
+          name={name}
+          label={label(name)}
+          required={options.required}
+          secondary={options.secondary}
+          error={problems[name]}
+          htmlFor={fieldId(idPrefix, name)}
+        >
+          {node}
+        </ShortFact>
+      ) : null;
+    const date = (
+      name: 'transactionDate' | 'scheduleDate',
+      onPick: (next: string) => void,
+    ): ReactElement => (
+      <DatePicker
+        id={fieldId(idPrefix, name)}
+        label={label(name)}
+        value={values[name] ?? ''}
+        onChange={onPick}
+        clearable={false}
+        className={cn('w-full min-w-0', problems[name] && DOC_INVALID_CLASS)}
+      />
+    );
+    const extra = (name: string): ReactElement | null =>
+      fact(name, control(name), { secondary: true });
+    const taxSelect = prices ? byName.get('taxesAndCharges') : undefined;
+    const filled = items.filter((row) => row.values.itemCode).length;
+    return (
+      <ShortForm
+        className='short-buy-order'
+        strip={errors.length ? <DocErrorStrip errors={errors} /> : undefined}
+        left={
+          <>
+            <ShortParty
+              field='supplier'
+              label={label('supplier')}
+              required
+              id={values.supplier}
+              name={party?.name}
+              control={control('supplier', {
+                required: true,
+                onPick: (next) => {
+                  pickSupplier(next);
+                  // A supplier just added from the picker: the cursor goes on to the next box of the order.
+                  if (
+                    next &&
+                    document.querySelector('[data-slot="quick-create"]')
+                  )
+                    focusAfterPick(
+                      fieldId(idPrefix, 'transactionDate'),
+                      300,
+                    );
+                },
+              })}
+              sub={partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
+              error={problems.supplier}
+            />
+            <ShortFacts>
+              {fact('transactionDate', date('transactionDate', pickDate), {
+                required: true,
+                secondary: true,
+              })}
+              {fact('scheduleDate', date('scheduleDate', pickScheduleDate), {
+                required: true,
+              })}
+              {noStock
+                ? null
+                : fact(
+                    'setWarehouse',
+                    control('setWarehouse', {
+                      required: true,
+                      onPick: pickWarehouse,
+                    }),
+                    { required: true },
+                  )}
+              {manyCurrencies || foreign
+                ? fact(
+                    'currency',
+                    control('currency', { onPick: pickCurrency }),
+                  )
+                : null}
+              {foreign
+                ? fact(
+                    'conversionRate',
+                    <span className='grid min-w-0'>
+                      <NumberCell
+                        id={fieldId(idPrefix, 'conversionRate')}
+                        value={values.conversionRate ?? ''}
+                        onChange={(next) =>
+                          setValues({ conversionRate: next })
+                        }
+                        unit='number'
+                        label={label('conversionRate')}
+                        invalid={rateMissing}
+                      />
+                      {rateMissing || rateDate ? (
+                        <small
+                          className={cn(
+                            'text-12 font-normal',
+                            rateMissing
+                              ? 'text-destructive'
+                              : 'text-muted-foreground',
+                          )}
+                        >
+                          {rateMissing
+                            ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+                            : rateDate}
+                        </small>
+                      ) : null}
+                    </span>,
+                    { required: true },
+                  )
+                : null}
+              {fact(
+                'remarks',
+                <Input
+                  id={fieldId(idPrefix, 'remarks')}
+                  value={values.remarks ?? ''}
+                  onChange={(event) =>
+                    setValues({ remarks: event.target.value })
+                  }
+                  placeholder={t('muaForm.noteHint')}
+                />,
+                { secondary: true },
+              )}
+              {extra('paymentTermsTemplate')}
+              {extra('project')}
+              {noAccounting ? null : extra('costCenter')}
+              {extra('contactPerson')}
+              {extra('shippingAddress')}
+              {extra('orderConfirmationNo')}
+              <ShortMore />
+            </ShortFacts>
+          </>
+        }
+        bar={
+          bar ? (
+            <DocBar
+              shortcuts={!bar.pageSaves}
+              errors={errors.length}
+              onDiscard={bar.onDiscard}
+              discardOnPhone
+              send={bar.send}
+              sendInline
+              busy={bar.busy}
+              primary={{
+                label: t('purchasingScreens.saveDraft'),
+                shortcut: 'Ctrl S',
+                onSelect: bar.onSave,
+              }}
+            />
+          ) : null
+        }
+      >
+        <ShortToolbar
+          title={t('shortForms.frame.orderItems')}
+          count={t('shortForms.frame.items', { count: filled })}
+        >
+          {addExtra}
+        </ShortToolbar>
+        {note}
+        <ShortTable>
+          <DocLines<LineDraft & { readonly id: string }>
+            mode='edit'
+            short
+            cardSub={cardSub}
+            tableId='purchasing.orderLines'
+            rows={items.map((row) => ({ ...row, id: row.key }))}
+            columns={framedColumns}
+            renderCell={(row, column, index) =>
+              column.key === 'item' ? (
+                <ShortItem
+                  itemCode={row.values.itemCode ?? ''}
+                  title={itemName(row)}
+                  description={
+                    row.values.description === itemName(row)
+                      ? ''
+                      : row.values.description
+                  }
+                  descriptionLabel={t(
+                    'purchasingScreens.details.description',
+                  )}
+                  onDescription={
+                    lineField('description')
+                      ? (next) =>
+                          patchRow(row.key, (held) => ({
+                            ...held,
+                            description: next,
+                          }))
+                      : undefined
+                  }
+                >
+                  {itemCell(row, index, idOf(index, 'item'))}
+                </ShortItem>
+              ) : (
+                renderCell(row, column, index)
+              )
+            }
+            // Item, quantity, price, the next line: the table walks the lines on Enter.
+            enterFlow={{
+              item: 'item',
+              stops: prices ? ['qty', 'rate'] : ['qty'],
+              picked: (row) => row.values.itemCode ?? '',
+            }}
+            addHint={t('shortForms.enterHint')}
+            cellDeps={[
+              t,
+              language,
+              refs,
+              factOf,
+              figures,
+              problems,
+              warehouses.rows,
+              uoms.rows,
+              values.currency,
+              values.conversionRate,
+              values.scheduleDate,
+              values.setWarehouse,
+            ]}
+            addLabel={t('purchasingScreens.addLine')}
+            onAdd={addRow}
+            onDuplicate={(row) => duplicateRow(row.id)}
+            onRemove={(row) => removeRow(row.id)}
+            openControl={openRow}
+            rowLabel={(_row, index) =>
+              t('purchasingScreens.rowLabel', { number: index + 1 })
+            }
+            rowTitle={(row) => itemName(row)}
+          />
+        </ShortTable>
+        {prices ? (
+          <ShortTotals
+            cells={[
+              {
+                key: 'net',
+                label: t('purchasingScreens.order.net'),
+                value: figure(net),
+              },
+              {
+                key: 'tax',
+                label: t('doc.vat'),
+                value: figure(grand - net),
+                control: taxSelect ? (
+                  <span
+                    data-doc-field='taxesAndCharges'
+                    className='w-auto min-w-32 max-w-48'
+                  >
+                    <DocControl
+                      // A template named by its rate alone reads "10% cả đơn" beside the lines' own rates (mock don-mua).
+                      nameAs={(name) => {
+                        const rate = shortTaxName(name);
+                        return /^\d+([.,]\d+)?%$/u.test(rate)
+                          ? t('shortForms.frame.taxWhole', { rate })
+                          : rate;
+                      }}
+                      docType={ORDER_KEY}
+                      field={taxSelect}
+                      id={fieldId(idPrefix, 'taxesAndCharges')}
+                      label={label('taxesAndCharges')}
+                      value={values.taxesAndCharges ?? ''}
+                      onChange={pickTemplate}
+                      head={values}
+                      refs={refs}
+                      invalid={Boolean(problems.taxesAndCharges)}
+                      placeholder={t('muaForm.noTax')}
+                      className='w-full min-w-0'
+                    />
+                  </span>
+                ) : undefined,
+              },
+            ]}
+            total={{
+              key: 'total',
+              label: t('purchasingScreens.order.total'),
+              value: money(grand),
+            }}
+          />
+        ) : null}
+      </ShortForm>
+    );
+  }
+
   return (
     <DocumentFrame
       summary={[
@@ -1304,6 +1878,8 @@ export function OrderFields({
     />
   );
 }
+
+const NO_ROWS: readonly LineDraft[] = [];
 
 export function SupplierLink({
   id,

@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { useDocumentCan } from '../../routing/document-view-access.js';
 import {
   pathUnder,
   useReportsBase,
@@ -103,6 +104,15 @@ export function useReportExport(
   const [printing, setPrinting] = useState(false);
   const [autoEmail, setAutoEmail] = useState(false);
   const reportsBase = useReportsBase();
+  // Bán hàng's reports have no export right of their own: the one of a type they tell about (server: excel/service.ts).
+  const exportsInvoice = useDocumentCan('salesInvoice', 'export').can;
+  const exportsOrder = useDocumentCan('salesOrder', 'export').can;
+  const exportsDelivery = useDocumentCan('deliveryNote', 'export').can;
+  const mayExport =
+    reportsBase !== 'sales' ||
+    exportsInvoice ||
+    exportsOrder ||
+    exportsDelivery;
   const locale = LOCALES.find((item) => item === i18n.language);
   const base = {
     report,
@@ -257,14 +267,16 @@ export function useReportExport(
               {t('accounting.autoEmail.setup')}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            data-slot='report-menu-export'
-            className='pointer-coarse:min-h-11'
-            onClick={() => setExporting(true)}
-          >
-            <FileDownIcon aria-hidden />
-            {t('accountingReports.output.export')}
-          </DropdownMenuItem>
+          {mayExport ? (
+            <DropdownMenuItem
+              data-slot='report-menu-export'
+              className='pointer-coarse:min-h-11'
+              onClick={() => setExporting(true)}
+            >
+              <FileDownIcon aria-hidden />
+              {t('accountingReports.output.export')}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </>

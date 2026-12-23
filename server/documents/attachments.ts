@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import {
   assertFileUploadSize,
+  limitBytes,
   type ServerFileRepositoryManager,
 } from '@nocobase/app-plugin-file/server';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
@@ -39,12 +40,10 @@ export const ATTACHMENT_DISK = 'local';
 export const ATTACHMENT_STORAGE_PREFIX = 'record-attachments';
 /**
  * The File Repository requires an access path, but its public content route is never mounted for these files: it
- * serves anyone holding the UUID. Bytes go out only through `GET …/attachments/:fileId/content`, which checks the
- * record.
+ * serves anyone holding the UUID. Bytes go out only through the routes of comment files and item pictures, which
+ * check the record.
  */
 const UNMOUNTED_ACCESS_PATH = '/uploads/record-attachments';
-/** A record page lists its files in a side column; past this a record is a document store, not a record. */
-export const MAX_ATTACHMENTS = 100;
 
 /**
  * The file types a record may hold (decisions-summary.md #10, hardening 2026-11-22): an allowlist by extension, each
@@ -83,6 +82,16 @@ export const ALLOWED_ATTACHMENT_TYPES: Readonly<Record<string, string>> = {
   rar: 'application/vnd.rar',
   eml: 'message/rfc822',
   msg: 'application/vnd.ms-outlook',
+};
+
+/**
+ * The videos a comment may hold, and nothing else may (owner 2026-12-22): a record's other files never were videos, and
+ * only the comment upload passes the signature check that lets one through.
+ */
+export const VIDEO_TYPES: Readonly<Record<string, string>> = {
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
 };
 
 /** Content types a browser could render as a page or run, refused whatever the extension says. */
@@ -223,6 +232,17 @@ function contains(haystack: Uint8Array, needle: Uint8Array): boolean {
   return false;
 }
 
+/** The `type` of an item's picture rows: no document type, so the attachment routes never list or remove them. */
+const ITEM_IMAGE_TYPE = 'itemImage';
+const ITEM_IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+]);
+const typesOf = (type: string): string[] =>
+  type === 'item' ? [type, ITEM_IMAGE_TYPE] : [type];
+
 /** The lower-case extension of a file name, without the path. */
 export function attachmentExtension(filename: string): string {
   const name = filename.split(/[\\/]/u).pop() ?? '';
@@ -232,16 +252,18 @@ export function attachmentExtension(filename: string): string {
 
 /** The content type a stored file is served as: the allowlist's, `application/octet-stream` for anything older. */
 export function servedContentType(ext: string): string {
+  const lower = ext.toLowerCase();
   return (
-    ALLOWED_ATTACHMENT_TYPES[ext.toLowerCase()] ?? 'application/octet-stream'
+    ALLOWED_ATTACHMENT_TYPES[lower] ??
+    VIDEO_TYPES[lower] ??
+    'application/octet-stream'
   );
 }
 
 export type AttachmentErrorReason =
   | 'NOT_EDITABLE'
   | 'ATTACHMENT_NOT_FOUND'
-  | 'FILE_TYPE_NOT_ALLOWED'
-  | 'ATTACHMENTS_FULL';
+  | 'FILE_TYPE_NOT_ALLOWED';
 
 export class AttachmentError extends Error {
   constructor(
@@ -261,7 +283,6 @@ export interface AttachmentView {
   readonly size: number;
   readonly uploadedBy: { readonly id: string; readonly name: string };
   readonly createdAt: string;
-  readonly contentUrl: string;
 }
 
 /** A record the caller may change the files of, checked before a request body is read. */
@@ -336,26 +357,6 @@ export class RecordAttachmentService {
     return this.deps.documents().get(caller, type, id);
   }
 
-  async list(
-    caller: DocumentCaller,
-    type: string,
-    id: string,
-  ): Promise<AttachmentView[]> {
-    await this.viewable(caller, type, id);
-    const rows = await this.deps.database
-      .connection()
-      .query.selectFrom(ATTACHMENTS_COLLECTION)
-      .select([...COLUMNS])
-      .where('type', '=', type)
-      .where('recordId', '=', id)
-      .orderBy('createdAt', 'desc')
-      .orderBy('id', 'desc')
-      .limit(MAX_ATTACHMENTS)
-      .execute<AttachmentRow>();
-    const names = await this.names(rows.map((row) => row.uploadedById));
-    return rows.map((row) => this.view(type, id, row, names));
-  }
-
   /**
    * View, then `update` on this very record, then a state that allows editing: a document only as a draft or
    * returned (Đang duyệt and later are read-only, record-page.md "Xem và sửa"), a catalog record only while on.
@@ -401,11 +402,20 @@ export class RecordAttachmentService {
    * content, whose bytes do not match its extension or are an executable or markup, and an Office file that carries a
    * VBA project.
    */
-  async assertAllowed(file: File): Promise<void> {
-    assertFileUploadSize(file, this.deps.uploadLimit());
+  async assertAllowed(
+    file: File,
+    /** A comment's video: its own size limit (checked by the caller) and its signature here. */
+    options: { readonly video?: () => Promise<boolean> } = {},
+  ): Promise<void> {
     const ext = attachmentExtension(file.name);
     const refuse = (message: string) =>
       new AttachmentError('FILE_TYPE_NOT_ALLOWED', message);
+    if (options.video && Object.hasOwn(VIDEO_TYPES, ext)) {
+      if (!(await options.video()))
+        throw refuse(`The file's content is not a .${ext} video.`);
+      return;
+    }
+    assertFileUploadSize(file, this.deps.uploadLimit());
     if (!Object.hasOwn(ALLOWED_ATTACHMENT_TYPES, ext))
       throw refuse(
         'This type of file cannot be attached; use PDF, Office without macros, images, text, CSV or an archive.',
@@ -429,8 +439,13 @@ export class RecordAttachmentService {
       throw refuse('Office files with macros cannot be attached.');
   }
 
+  /** The largest file a comment or a picture may be, video apart. */
+  get maxBytes(): number {
+    return limitBytes(this.deps.uploadLimit());
+  }
+
   /**
-   * Stores the file, its row and the audit row in one transaction; a failure removes the stored object. Under the
+   * An item's picture. Stores the file, its row and the audit row in one transaction; a failure removes the stored object. Under the
    * caller's operation key the receipt joins that transaction: the same upload retried answers the first file and
    * stores nothing (its digest is the file's name, size and type, not its bytes).
    */
@@ -441,13 +456,25 @@ export class RecordAttachmentService {
     receipt?: OperationReceipt,
     /** The SHA-256 of the file's bytes, as `receiveUpload` hashed them; read from the file when not given. */
     sha256?: string,
+    /**
+     * A file the record uses itself (an item's picture): stored under `storeAs`, apart from the comments' files, its
+     * own operation, and `then` runs in the same transaction.
+     */
+    own?: {
+      readonly storeAs: string;
+      readonly operation: string;
+      readonly then: (
+        tx: DatabaseConnection,
+        fileId: string,
+      ) => Promise<void>;
+    },
   ): Promise<AttachmentView> {
     const database = this.deps.database;
     // `writable` checked the caller may change the record's files now, for the first attempt and a replay alike.
     // The request is the file's bytes, not only its name and size: another file with the same name under the key is
     // a conflict, not a replay of the first.
     const call = receiptCall(receipt, {
-      operation: `record.attach:${target.type}:${target.id}`,
+      operation: `${own?.operation ?? 'record.attach'}:${target.type}:${target.id}`,
       input: {
         name: file.name,
         size: file.size,
@@ -470,17 +497,6 @@ export class RecordAttachmentService {
     // The uploader's name before the transaction: on SQLite the transaction holds the only connection.
     const names = await this.names([caller.userId]);
     return transactionUnder(database.connection(), call, async (tx) => {
-      const count = await tx.query
-        .selectFrom(ATTACHMENTS_COLLECTION)
-        .select((eb) => [eb.fn.countAll().as('n')])
-        .where('type', '=', target.type)
-        .where('recordId', '=', target.id)
-        .executeTakeFirst<{ n: number | string }>();
-      if (Number(count?.n ?? 0) >= MAX_ATTACHMENTS)
-        throw new AttachmentError(
-          'ATTACHMENTS_FULL',
-          `A record holds at most ${MAX_ATTACHMENTS} files.`,
-        );
       const files = this.deps.files().repository(ATTACHMENTS_COLLECTION, {
         transaction: tx,
         disk: this.deps.diskName?.() ?? ATTACHMENT_DISK,
@@ -492,7 +508,7 @@ export class RecordAttachmentService {
           create: {
             scope: true,
             defaults: {
-              type: target.type,
+              type: own?.storeAs ?? target.type,
               recordId: target.id,
               uploadedById: caller.userId,
             },
@@ -516,9 +532,8 @@ export class RecordAttachmentService {
           },
         },
       });
+      await own?.then(tx, String(record.id));
       return this.view(
-        target.type,
-        target.id,
         { ...record, uploadedById: caller.userId },
         names,
       );
@@ -526,81 +541,8 @@ export class RecordAttachmentService {
   }
 
   /**
-   * `create_attachment_copy` for every file of one record onto another (`utilities/transaction_base.py:copy_terms_and_conditions_attachments`,
-   * :55-90): each file the target does not already hold (the same stored object) gets a row of its own that names the same stored
-   * object, so no bytes are copied. Inside the caller's transaction; the uploader of a copy is the person who saved the target.
-   * Past {@link MAX_ATTACHMENTS} the rest is left, as an upload would be refused.
-   */
-  async copyAll(
-    tx: DatabaseConnection,
-    from: { readonly type: string; readonly id: string },
-    to: WritableRecord,
-    userId: string,
-  ): Promise<number> {
-    const sources = await tx.query
-      .selectFrom(ATTACHMENTS_COLLECTION)
-      .select([...COLUMNS])
-      .where('type', '=', from.type)
-      .where('recordId', '=', from.id)
-      .orderBy('createdAt', 'asc')
-      .orderBy('id', 'asc')
-      .execute<AttachmentRow>();
-    if (!sources.length) return 0;
-    const held = await tx.query
-      .selectFrom(ATTACHMENTS_COLLECTION)
-      .select(['disk', 'key'])
-      .where('type', '=', to.type)
-      .where('recordId', '=', to.id)
-      .execute<Pick<AttachmentRow, 'disk' | 'key'>>();
-    const keys = new Set(held.map((row) => `${row.disk}\u0001${row.key}`));
-    let room = MAX_ATTACHMENTS - held.length;
-    let copied = 0;
-    const now = new Date();
-    for (const source of sources) {
-      const at = `${source.disk}\u0001${source.key}`;
-      if (!source.key || keys.has(at) || room <= 0) continue;
-      const id = randomUUID();
-      await tx.query
-        .insertInto(ATTACHMENTS_COLLECTION)
-        .values({
-          id,
-          disk: source.disk,
-          key: source.key,
-          filename: source.filename,
-          ext: source.ext,
-          mimeType: source.mimeType,
-          size: source.size,
-          createdAt: now,
-          updatedAt: now,
-          type: to.type,
-          recordId: to.id,
-          uploadedById: userId,
-        })
-        .execute();
-      keys.add(at);
-      room -= 1;
-      copied += 1;
-      await this.deps.audit()?.record(tx, {
-        category: 'data',
-        action: 'record.attach',
-        objectType: to.type,
-        objectId: to.id,
-        ...(to.label ? { objectLabel: to.label } : {}),
-        changes: {
-          details: {
-            fileId: id,
-            filename: source.filename,
-            size: Number(source.size),
-          },
-        },
-      });
-    }
-    return copied;
-  }
-
-  /**
-   * Removes a stored object unless another file row still names it (a copy of a file shares the object, as Frappe's `File` rows
-   * share a `file_url`: `delete_file_data_content` keeps the content while another row uses it).
+   * Removes a stored object unless another file row still names it (an old item picture and the comment file made from
+   * it share one object).
    */
   private async removeObject(
     connection: Pick<DatabaseConnection, 'query'>,
@@ -617,49 +559,6 @@ export class RecordAttachmentService {
     if (!other) await this.deps.deleteObject(disk, key);
   }
 
-  /** Removes the row and the audit row together, then the stored object (kept, with a warning, when that fails). */
-  async detach(target: WritableRecord, fileId: string): Promise<void> {
-    const row = await this.deps.database
-      .connection()
-      .transaction(async (tx) => {
-        const found = await tx.query
-          .selectFrom(ATTACHMENTS_COLLECTION)
-          .select([...COLUMNS])
-          .where('id', '=', fileId)
-          .where('type', '=', target.type)
-          .where('recordId', '=', target.id)
-          .executeTakeFirst<AttachmentRow>();
-        if (!found) throw notFound(fileId);
-        await tx.query
-          .deleteFrom(ATTACHMENTS_COLLECTION)
-          .where('id', '=', fileId)
-          .execute();
-        await this.deps.audit()?.record(tx, {
-          category: 'data',
-          action: 'record.detach',
-          objectType: target.type,
-          objectId: target.id,
-          ...(target.label ? { objectLabel: target.label } : {}),
-          changes: {
-            details: {
-              fileId,
-              filename: found.filename,
-              size: Number(found.size),
-            },
-          },
-        });
-        return found;
-      });
-    await this.removeObject(this.deps.database.connection(), row.disk, row.key).catch(
-      (cause: unknown) => {
-        this.deps.warn?.(
-          { err: cause, disk: row.disk, key: row.key },
-          'A detached file could not be removed from storage.',
-        );
-      },
-    );
-  }
-
   /**
    * The record is being deleted (`DocumentService.onRemoved`, inside its transaction): its file rows go with it, so a
    * rollback keeps both; the stored objects are removed after the commit (a failure only warns and leaves an orphan
@@ -672,19 +571,27 @@ export class RecordAttachmentService {
   ): Promise<void> {
     const rows = await tx.query
       .selectFrom(ATTACHMENTS_COLLECTION)
-      .select(['id', 'disk', 'key'])
-      .where('type', '=', record.type)
+      .select(['id', 'disk', 'key', 'thumbKey'])
+      .where('type', 'in', typesOf(record.type))
       .where('recordId', '=', record.id)
-      .execute<Pick<AttachmentRow, 'id' | 'disk' | 'key'>>();
+      .execute<
+        Pick<AttachmentRow, 'id' | 'disk' | 'key'> & {
+          thumbKey: string | null;
+        }
+      >();
     if (!rows.length) return;
     await tx.query
       .deleteFrom(ATTACHMENTS_COLLECTION)
-      .where('type', '=', record.type)
+      .where('type', 'in', typesOf(record.type))
       .where('recordId', '=', record.id)
       .execute();
     tx.afterCommit(async () => {
       for (const row of rows)
         await this.removeObject(this.deps.database.connection(), row.disk, row.key)
+          .then(async () => {
+            if (row.thumbKey)
+              await this.deps.deleteObject(row.disk, row.thumbKey);
+          })
           .catch((cause: unknown) => {
             this.deps.warn?.(
               { err: cause, disk: row.disk, key: row.key, ...record },
@@ -695,23 +602,112 @@ export class RecordAttachmentService {
   }
 
   /**
-   * The file and the disk that holds it, to whoever views the record; 404 for a file of another record and for a row
-   * whose stored object is gone (checked here, before any header is sent).
+   * The picture of an item (one per item). The new file is named by the item and the one it replaces goes with it, in one
+   * transaction; a picture the item took over from "Tệp đính kèm" (before there was a box for it) stays a file there.
    */
-  async open(
+  async setItemImage(
     caller: DocumentCaller,
-    type: string,
-    id: string,
+    target: WritableRecord,
+    file: File,
+    receipt?: OperationReceipt,
+    sha256?: string,
+  ): Promise<{ imageFileId: string }> {
+    if (!ITEM_IMAGE_EXTENSIONS.has(attachmentExtension(file.name)))
+      throw new AttachmentError(
+        'FILE_TYPE_NOT_ALLOWED',
+        'A picture is a PNG, JPG or WebP file.',
+      );
+    const stored = await this.attach(caller, target, file, receipt, sha256, {
+      storeAs: ITEM_IMAGE_TYPE,
+      operation: 'record.image',
+      then: (tx, fileId) => this.pointImageAt(tx, target.id, fileId),
+    });
+    return { imageFileId: stored.id };
+  }
+
+  async removeItemImage(target: WritableRecord): Promise<void> {
+    await this.deps.database.connection().transaction(async (tx) => {
+      const before = await this.imageFileOf(tx, target.id);
+      if (!before) return;
+      await this.pointImageAt(tx, target.id, null);
+      await this.deps.audit()?.record(tx, {
+        category: 'data',
+        action: 'record.detach',
+        objectType: target.type,
+        objectId: target.id,
+        ...(target.label ? { objectLabel: target.label } : {}),
+        changes: { details: { fileId: before } },
+      });
+    });
+  }
+
+  private async imageFileOf(
+    connection: Pick<DatabaseConnection, 'query'>,
+    itemId: string,
+  ): Promise<string | undefined> {
+    const item = await connection.query
+      .selectFrom('items')
+      .select(['imageFileId'])
+      .where('id', '=', itemId)
+      .executeTakeFirst<{ imageFileId: string | null }>();
+    return item?.imageFileId || undefined;
+  }
+
+  private async pointImageAt(
+    tx: DatabaseConnection,
+    itemId: string,
+    fileId: string | null,
+  ): Promise<void> {
+    const before = await this.imageFileOf(tx, itemId);
+    await tx.query
+      .updateTable('items')
+      .set({ imageFileId: fileId })
+      .where('id', '=', itemId)
+      .execute();
+    if (!before || before === fileId) return;
+    const old = await tx.query
+      .selectFrom(ATTACHMENTS_COLLECTION)
+      .select(['disk', 'key'])
+      .where('id', '=', before)
+      .where('type', '=', ITEM_IMAGE_TYPE)
+      .executeTakeFirst<Pick<AttachmentRow, 'disk' | 'key'>>();
+    if (!old) return;
+    await tx.query
+      .deleteFrom(ATTACHMENTS_COLLECTION)
+      .where('id', '=', before)
+      .execute();
+    tx.afterCommit(() =>
+      this.removeObject(
+        this.deps.database.connection(),
+        old.disk,
+        old.key,
+      ).catch((cause: unknown) => {
+        this.deps.warn?.(
+          { err: cause, disk: old.disk, key: old.key },
+          'A replaced item picture could not be removed from storage.',
+        );
+      }),
+    );
+  }
+
+  /** The item's current picture, to whoever views the item; 404 for any other file id. */
+  async openItemImage(
+    caller: DocumentCaller,
+    itemId: string,
     fileId: string,
   ): Promise<{ file: AttachmentRow; disk: StoredFileDisk }> {
-    await this.viewable(caller, type, id);
-    const file = await this.deps.database
-      .connection()
-      .query.selectFrom(ATTACHMENTS_COLLECTION)
+    // Whoever reads the item's name on their documents also sees its picture.
+    if (!(await this.deps.documents().namesOnly(caller, 'item')))
+      await this.viewable(caller, 'item', itemId);
+    const connection = this.deps.database.connection();
+    if ((await this.imageFileOf(connection, itemId)) !== fileId)
+      throw notFound(fileId);
+    const file = await connection.query
+      .selectFrom(ATTACHMENTS_COLLECTION)
       .select([...COLUMNS])
       .where('id', '=', fileId)
-      .where('type', '=', type)
-      .where('recordId', '=', id)
+      .where('recordId', '=', itemId)
+      .where('type', 'in', typesOf('item'))
       .executeTakeFirst<AttachmentRow>();
     if (!file) throw notFound(fileId);
     const disk = this.deps.disk(file.disk);
@@ -720,14 +716,7 @@ export class RecordAttachmentService {
     return { file, disk };
   }
 
-  contentUrl(type: string, id: string, fileId: string): string {
-    const base = this.deps.basePath().replace(/\/$/u, '');
-    return `${base}/api/documents/${encodeURIComponent(type)}/records/${encodeURIComponent(id)}/attachments/${encodeURIComponent(fileId)}/content`;
-  }
-
   private view(
-    type: string,
-    id: string,
     row: Pick<
       AttachmentRow,
       | 'id'
@@ -754,7 +743,6 @@ export class RecordAttachmentService {
         name: names.get(row.uploadedById) ?? '',
       },
       createdAt: iso(row.createdAt),
-      contentUrl: this.contentUrl(type, id, row.id),
     };
   }
 

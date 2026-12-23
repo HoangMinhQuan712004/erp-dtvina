@@ -210,7 +210,7 @@ export const purchasingScreens = {
     lines: 'Items needed',
     need: 'Needed',
     stock: 'In stock',
-    supplier: 'Order from',
+    supplier: 'Supplier',
     supplierHint: 'Latest supplier',
     chooseSupplier: 'Choose a supplier',
     onHand: 'Stock then',

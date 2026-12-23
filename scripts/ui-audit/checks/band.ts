@@ -13,6 +13,8 @@ export function bandHeight(h: H, ctx: CheckContext): Finding[] {
   const page = h.scope.querySelector<HTMLElement>('[data-slot=record-page]');
   const head = h.scope.querySelector<HTMLElement>('[data-slot=record-header]');
   if (!page || !head || !h.visible(head)) return [];
+  // A short frame has no band at all: `shortLayout` (short.ts) reports a box above its tabs.
+  if (h.shortFrame) return [];
   if (page.getBoundingClientRect().width < 1024) return [];
   const tabs = h
     .all2('[role=tablist]')

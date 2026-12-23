@@ -1,4 +1,5 @@
 import { booksOff } from '../features/company-access.js';
+import { excelTranslate } from './excel.js';
 import { featuresServiceToken } from '../features/service.js';
 import {
   withoutBookAccounts,
@@ -33,6 +34,7 @@ import {
 } from '../stock/reports-books.js';
 import { stockHome } from '../stock/reports-home.js';
 import { reachFor } from '../stock/reports-reach.js';
+import { withoutCost } from '../stock/voucher-figures.js';
 import { EVERYTHING, type Reach } from '../stock/reports-shared.js';
 import { balanceReport, ledgerReport } from '../stock/reports.js';
 import { reportOptions } from '../stock/reports-options.js';
@@ -189,6 +191,36 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         })
       ).effect !== 'deny';
 
+    /** Whether the person reads a buying price or a cost anywhere: without it no value leaves these reports. */
+    const seesCost = (context: Context): Promise<boolean> =>
+      documents().seesMoney(callerOf(context), 'cost');
+    const requireCost = async (context: Context): Promise<void> => {
+      if (!(await seesCost(context)))
+        throw new ApiError({
+          status: 'PERMISSION_DENIED',
+          reason: 'PRICE_GROUP_REQUIRED',
+          domain: 'accounting',
+          message: 'This report holds nothing but money you may not read.',
+        });
+    };
+    const costed = async <T>(context: Context, answer: T): Promise<T> =>
+      (await seesCost(context))
+        ? answer
+        : ({
+            ...(withoutCost(answer, [
+              'value',
+              'rate',
+              'valueChange',
+              'valueAfter',
+              'openingValue',
+              'closingValue',
+              'inValue',
+              'outValue',
+            ]) as object),
+            // Tells the screen to draw no money column or tile, also when there is no row to tell it by.
+            withheld: true,
+          } as T);
+
     const reachOf = async (context: Context): Promise<Reach> => {
       const reach = await reachFor(documents(), callerOf(context));
       if (!reach)
@@ -230,9 +262,9 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         if (query.from && query.to) range(query.from, query.to);
         const reach = await reachOf(context);
         return context.json({
-          data: await translate(() =>
+          data: await costed(context, await translate(() =>
             ledgerReport(database(), { ...query, reach }),
-          ),
+          )),
         });
       },
     );
@@ -253,13 +285,13 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         const reach = await reachOf(context);
         return context.json({
-          data: await translate(() =>
+          data: await costed(context, await translate(() =>
             balanceReport(database(), {
               ...query,
               includeZero: query.zero,
               reach,
             }),
-          ),
+          )),
         });
       },
     );
@@ -284,7 +316,10 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
           bookDetail(database(), { ...query, reach }),
         );
         return context.json({
-          data: (await booksOff(app)) ? withoutBookAccounts(book) : book,
+          data: await costed(
+            context,
+            (await booksOff(app)) ? withoutBookAccounts(book) : book,
+          ),
         });
       },
     );
@@ -302,6 +337,7 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
       allowed('stock.ledger'),
       apiValidator('query', SummaryQuery),
       async (context) => {
+        await requireCost(context);
         const query = context.req.valid('query');
         range(query.from, query.to);
         const reach = await reachOf(context);
@@ -327,6 +363,7 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
       allowed('stock.comparison'),
       apiValidator('query', ComparisonQuery),
       async (context) => {
+        await requireCost(context);
         const query = context.req.valid('query');
         const reach = await reachOf(context);
         const asOf = query.asOf ?? companyToday();
@@ -352,6 +389,23 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const ledger = await may(context, 'stock.ledger');
         const comparison = await may(context, 'stock.comparison');
+        if (
+          !ledger &&
+          !comparison &&
+          !(await documents().viewsAny(callerOf(context), [
+            'stockEntry',
+            'stockReconciliation',
+            'warehouse',
+            'deliveryNote',
+            'purchaseReceipt',
+          ]))
+        )
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'documents',
+            message: 'You do not work in Kho.',
+          });
         // The counts of drafts and of transfers in transit are over every voucher, so only a caller whose view scope is all of them
         // sees them (a scope that is a filter, or only the vouchers one is named on, would make the count a leak).
         const canView = async (type: string): Promise<boolean> => {
@@ -377,7 +431,20 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
           stockHome(database(), { ledger, comparison, vouchers }, reach),
         );
         const off = await app.container.resolve(featuresServiceToken).closed();
-        return context.json({ data: withoutHomeParts(home, off) });
+        const shown = withoutHomeParts(home, off);
+        if (await seesCost(context)) return context.json({ data: shown });
+        // No value card, no amount in transit, no gap against the ledger.
+        const { value: _value, attention, ...rest } = shown;
+        const { glGap: _gap, inTransit, ...waiting } = attention;
+        return context.json({
+          data: {
+            ...rest,
+            attention: {
+              ...waiting,
+              ...(inTransit ? { inTransit: withoutCost(inTransit, ['value']) } : {}),
+            },
+          },
+        });
       },
     );
 
@@ -443,10 +510,12 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
               message: 'There is nothing here: this part is switched off.',
             });
         }
+        if (body.report === 'summary' || body.report === 'comparison')
+          await requireCost(context);
         const actor = actorOf(context);
         const reach = await reachOf(context);
         const receipt = operationReceipt(context, app.appName, actor.userId);
-        const task = await translate(() =>
+        const task = await excelTranslate(() =>
           app.container.resolve(excelServiceToken).startStockExport(
             actor,
             {

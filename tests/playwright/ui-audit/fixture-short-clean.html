@@ -1,0 +1,240 @@
+<!doctype html>
+<!-- The short frame (`.agents/rules/short-form.md`) done right: an entry form, then the view of a record. The audit machine must report
+     nothing here (scripts/ui-audit/self-check.mjs). `#entry` and `#view` are shown one at a time: `?view` in the address shows the view. -->
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>audit fixture, short frame, clean</title>
+    <link rel="stylesheet" href="fixture-short.css" />
+  </head>
+  <body>
+    <div role="dialog" id="entry" class="drawer">
+      <div class="head"><h1>Đơn bán mới</h1></div>
+      <div data-slot="document-frame" data-short-form>
+        <div data-short-columns>
+          <div data-short-left>
+            <section data-short-party>
+              <span
+                data-short-party-plain
+                title="Công ty trách nhiệm hữu hạn Nhựa Đại Phát chi nhánh miền Bắc tại khu công nghiệp Quang Minh"
+                >Công ty trách nhiệm hữu hạn Nhựa Đại Phát chi nhánh miền Bắc
+                tại khu công nghiệp Quang Minh</span
+              >
+            </section>
+            <div data-short-facts>
+              <div data-short-fact data-slot="doc-field">
+                <label for="ngay">Ngày giao</label>
+                <div data-short-fact-value>
+                  <input id="ngay" value="22/12/2026" />
+                </div>
+              </div>
+              <div data-short-fact data-slot="doc-field">
+                <label for="noi">Nơi giao</label>
+                <div
+                  data-short-fact-value
+                  title="Lô 12, khu công nghiệp Quang Minh, huyện Mê Linh, Hà Nội"
+                >
+                  <span class="cut"
+                    >Lô 12, khu công nghiệp Quang Minh, huyện Mê Linh, Hà
+                    Nội</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+          <div data-short-right>
+            <div data-short-toolbar>
+              <h3>Mặt hàng</h3>
+              <button class="b40">Lấy từ báo giá</button>
+            </div>
+            <div data-short-table>
+              <div data-slot="doc-lines-shell" role="table">
+                <div data-slot="doc-lines-head" role="rowgroup">
+                  <div class="grid" role="row">
+                    <div role="columnheader" class="pin-l">#</div>
+                    <div role="columnheader" class="pin-n" data-doc-col="item">
+                      Mặt hàng<span
+                        role="separator"
+                        aria-orientation="vertical"
+                      ></span>
+                    </div>
+                    <div role="columnheader" data-doc-col="qty">Số lượng</div>
+                    <div role="columnheader" data-doc-col="uom">ĐVT</div>
+                    <div role="columnheader" data-doc-col="amount">
+                      Thành tiền
+                    </div>
+                    <div role="columnheader" data-doc-col="note">Ghi chú</div>
+                    <div role="columnheader" class="pin-r">
+                      <button
+                        class="b28"
+                        data-slot="doc-lines-settings"
+                        aria-label="Cấu hình cột"
+                      >
+                        <svg
+                          class="lucide lucide-settings-2"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 16 16"
+                        >
+                          <circle cx="8" cy="8" r="6" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div data-slot="doc-lines" data-layout="table" data-mode="edit">
+                  <!-- Rows are filled by the script below: 14 lines, so the table scrolls inside its frame. -->
+                </div>
+              </div>
+            </div>
+            <div data-short-choices="row">
+              <div data-short-choice-list role="radiogroup" aria-label="Thuế">
+                <button data-short-choice role="radio" aria-checked="true">
+                  <b>Giá chưa gồm thuế</b><small>Cộng thêm thuế</small>
+                </button>
+                <button data-short-choice role="radio" aria-checked="false">
+                  <b>Giá đã gồm thuế</b><small>Tách thuế ra</small>
+                </button>
+              </div>
+            </div>
+            <div data-short-totals>
+              <div data-short-total><span>Tiền hàng</span><b>8.000.000</b></div>
+              <div data-short-total><span>Tổng cộng</span><b>8.800.000</b></div>
+            </div>
+          </div>
+        </div>
+        <div data-slot="doc-bar">
+          <button class="b40">Bỏ thay đổi</button>
+          <button class="b40" data-slot="doc-bar-primary">Lưu nháp</button>
+        </div>
+      </div>
+    </div>
+
+    <div role="dialog" id="view" class="drawer">
+      <div data-short-form="view">
+        <div class="head" data-slot="record-header">
+          <h1>DBH-2026-00021</h1>
+          <span data-slot="badge" data-dot>Đang giao</span>
+          <button class="b40">Lập hoá đơn</button>
+        </div>
+        <div data-short-columns>
+          <div data-short-left>
+            <section data-short-party>Công ty Nhựa Đại Phát</section>
+            <div data-short-facts>
+              <div data-short-fact>
+                <span>Ngày giao</span>
+                <div data-short-fact-value>22/12/2026</div>
+              </div>
+              <div data-short-fact>
+                <span>Nơi giao</span>
+                <div data-short-fact-value class="faint">
+                  Theo địa chỉ của khách
+                </div>
+              </div>
+            </div>
+            <div data-slot="record-people">
+              <span data-slot="record-assignments">Được giao: chưa giao</span>
+            </div>
+          </div>
+          <div data-short-right>
+            <div role="tablist">
+              <button class="b40" role="tab" aria-selected="true" id="v1">
+                Mặt hàng 2
+              </button>
+              <button class="b40" role="tab" id="v2">Chứng từ 1</button>
+              <button class="b40" role="tab" id="v3">Bình luận 0</button>
+              <button class="b40" role="tab" id="v4">Nhật ký 3</button>
+            </div>
+            <div data-short-progress>
+              <p>Giao hàng: đã giao 5.000.000</p>
+              <p>Hoá đơn: còn 8.800.000</p>
+            </div>
+            <div data-slot="data-table" data-short-table>
+              <div class="xscroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>
+                        Mặt hàng<span
+                          data-slot="data-table-resize"
+                          role="separator"
+                        ></span>
+                      </th>
+                      <th>Số lượng</th>
+                      <th>
+                        <button
+                          class="b28"
+                          data-slot="data-table-settings"
+                          aria-label="Cấu hình cột"
+                        >
+                          <svg
+                            class="lucide lucide-settings-2"
+                            width="16"
+                            height="16"
+                            viewBox="0 0 16 16"
+                          >
+                            <circle cx="8" cy="8" r="6" />
+                          </svg>
+                        </button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>
+                        <span
+                          class="cut w200"
+                          title="Khuôn ép nắp chai 28 mm tám lòng, thép 2083, kèm bộ gia nhiệt"
+                          >Khuôn ép nắp chai 28 mm tám lòng, thép 2083, kèm bộ
+                          gia nhiệt</span
+                        >
+                      </td>
+                      <td>2</td>
+                      <td></td>
+                    </tr>
+                    <tr>
+                      <td>Nắp chai</td>
+                      <td>5</td>
+                      <td></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div data-short-totals>
+              <div data-short-total><span>Tổng cộng</span><b>8.800.000</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      const view = new URLSearchParams(location.search).has('view');
+      document.getElementById(view ? 'entry' : 'view').remove();
+      const body = document.querySelector('[data-slot=doc-lines]');
+      if (body) {
+        const row = (i) => `
+          <div class="grid" role="row" data-doc-row="${i}">
+            <div role="cell" class="pin-l quiet">${i}</div>
+            <div role="cell" class="pin-n" data-doc-cell data-doc-col="item" data-doc-role="name">
+              <div data-short-item title="Khuôn ép nắp chai 28 mm tám lòng, thép 2083, kèm bộ gia nhiệt">
+                <span class="thumb"></span>
+                <div data-short-item-text>
+                  <span data-short-item-name class="cut">Khuôn ép nắp chai 28 mm tám lòng, thép 2083, kèm bộ gia nhiệt</span>
+                  <input data-short-description placeholder="Thêm mô tả" aria-label="Mô tả" />
+                </div>
+              </div>
+            </div>
+            <div role="cell" data-doc-cell data-doc-col="qty" data-doc-role="quantity"><input value="2" aria-label="Số lượng" /></div>
+            <div role="cell" data-doc-cell data-doc-col="uom" data-doc-role="text" class="quiet">Bộ</div>
+            <div role="cell" data-doc-cell data-doc-col="amount" data-doc-role="amount" class="quiet"><input disabled value="4.000" aria-label="Thành tiền" /></div>
+            <div role="cell" data-doc-cell data-doc-col="note" data-doc-role="text"><input aria-label="Ghi chú" /></div>
+            <div role="cell" class="pin-r"></div>
+          </div>`;
+        body.innerHTML = Array.from({ length: 14 }, (_, i) => row(i + 1)).join(
+          '',
+        );
+      }
+    </script>
+  </body>
+</html>

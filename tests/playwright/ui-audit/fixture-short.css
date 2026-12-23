@@ -1,0 +1,298 @@
+/* The look the two short-frame fixtures share: the numbers of `.agents/rules/short-form.md` written out by hand, on purpose apart from
+   `client/components/short-form/short-form.css`, so that a change of that file does not change what the machine is checked against. */
+:root {
+  --foreground: #0f172a;
+  --muted-foreground: #5b6b82;
+  --background: #ffffff;
+  --card: #ffffff;
+  --muted: #f1f5f9;
+  --border: #e2e8f0;
+  --primary: #1d4ed8;
+  --tone-blue: #3b82f6;
+  --tone-blue-border: color-mix(in srgb, var(--tone-blue) 30%, var(--card));
+  --primary-foreground: #ffffff;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    14px/20px Inter,
+    sans-serif;
+  color: var(--foreground);
+  background: var(--background);
+}
+p,
+h1,
+h3 {
+  margin: 0;
+}
+h1 {
+  font-size: 20px;
+}
+h3 {
+  font-size: 16px;
+}
+small {
+  font-size: 12px;
+}
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+}
+.head {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  height: 56px;
+  padding: 0 24px;
+}
+[data-short-form] {
+  --short-quiet: color-mix(in oklab, var(--muted) 45%, var(--card));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+[data-short-columns] {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 372px minmax(0, 1fr);
+  min-height: 0;
+}
+[data-short-left] {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  padding: 20px 22px;
+  overflow-y: auto;
+  background: var(--short-quiet);
+}
+[data-short-right] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 24px;
+}
+[data-short-party],
+[data-short-facts] {
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+[data-short-party] {
+  padding: 14px 16px;
+}
+[data-short-party-plain] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+[data-short-fact] {
+  display: grid;
+  grid-template-columns: 122px minmax(0, 1fr);
+  align-items: center;
+  height: 46px;
+  padding: 0 14px;
+}
+[data-short-fact-value] input {
+  height: 44px;
+  border: 0;
+  background: transparent;
+}
+.faint {
+  color: var(--muted-foreground);
+}
+.cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.w200 {
+  width: 200px;
+}
+button {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+}
+.b40 {
+  height: 40px;
+}
+.b28 {
+  width: 28px;
+  height: 28px;
+}
+[data-short-toolbar] {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  height: 40px;
+}
+[data-short-table] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--card);
+}
+[data-slot='doc-lines-shell'] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+[data-slot='doc-lines-head'] {
+  flex: none;
+  overflow: auto clip;
+  scrollbar-width: none;
+}
+/* The gear takes a finger's area taller than the 40px head: only its empty rim is cut. */
+[data-slot='doc-lines-settings'] {
+  position: relative;
+}
+[data-slot='doc-lines-settings']::after {
+  position: absolute;
+  inset: -9px 0;
+  content: '';
+}
+[data-slot='doc-lines'] {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 40px 320px 96px 76px 118px 500px 72px;
+}
+[role='columnheader'],
+[role='cell'] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-left: 1px solid var(--border);
+}
+[role='columnheader'] {
+  position: relative;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--short-quiet);
+  font-size: 12px;
+}
+[role='cell'] {
+  height: 62px;
+  padding: 0 12px;
+  background: var(--card);
+}
+.pin-l,
+.pin-n,
+.pin-r {
+  position: sticky !important;
+  left: 0;
+}
+.pin-n {
+  left: 40px;
+}
+.pin-r {
+  right: 0;
+  left: auto;
+}
+[role='cell'].quiet {
+  background: var(--short-quiet);
+}
+[role='cell'] input {
+  width: 100%;
+  height: 60px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+[data-short-item] {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+.thumb {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  background: var(--muted);
+}
+[data-short-item-text] {
+  flex: 1;
+  min-width: 0;
+}
+[role='cell'] input[data-short-description] {
+  display: block;
+  height: 18px;
+}
+[data-short-choice-list] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+[data-short-choice] {
+  display: grid;
+  align-content: center;
+  height: 62px;
+  padding: 0 16px;
+  text-align: left;
+}
+[data-short-totals] {
+  display: flex;
+  flex: none;
+  gap: 24px;
+  align-items: center;
+  height: 84px;
+  padding: 0 20px;
+  border: 1px solid var(--tone-blue-border);
+}
+[data-short-total] {
+  display: grid;
+}
+[data-slot='doc-bar'] {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  height: 64px;
+  padding: 0 24px;
+}
+[role='tablist'] {
+  display: flex;
+  gap: 12px;
+}
+[data-slot='badge'] {
+  font-size: 12px;
+}
+.xscroll {
+  overflow-x: auto;
+}
+[data-slot='data-table'] table {
+  width: 600px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+[data-slot='data-table'] thead tr {
+  height: 40px;
+}
+[data-slot='data-table'] tbody tr {
+  height: 62px;
+}
+[data-slot='data-table'] :is(td, th) {
+  padding: 0 12px;
+  border-left: 1px solid var(--border);
+  text-align: left;
+}

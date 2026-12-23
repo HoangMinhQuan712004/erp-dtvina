@@ -1,5 +1,6 @@
 import { AppAsideOutlet, AppLayoutProviders } from '@nocobase/app-client';
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
+import { useWorkBadge } from '#hooks/use-work-badge';
 import {
   useInboxRefresh,
   useInboxUnreadCount,
@@ -101,11 +102,15 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
 
   // The inbox route declares no navigation (routes.ts): the shell gives it a rail icon with the unread count.
   const inboxRoute = findRoute(routes, 'inbox');
-  // "Việc của tôi" is the inbox's second tab (docs/design/cai-dat-gon.md, "Menu góc phải").
-  const todosRoute = findRoute(routes, 'todos');
-  const inboxActive = [inboxRoute, todosRoute].some(
-    (route) => route && matchPath({ path: route.path, end: false }, pathname),
+  const workRoute = findRoute(routes, 'work');
+  const inboxActive = Boolean(
+    inboxRoute &&
+    matchPath({ path: inboxRoute.path, end: false }, pathname),
   );
+  const workActive = Boolean(
+    workRoute && matchPath({ path: workRoute.path, end: false }, pathname),
+  );
+  const workCount = useWorkBadge()?.total ?? 0;
   const unreadQuery = useInboxUnreadCount();
   useInboxRefresh();
   const unread = typeof unreadQuery.data === 'number' ? unreadQuery.data : 0;
@@ -295,6 +300,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   // Elements kept between renders, so the sidebar's re-render on a location change reuses them (see above).
   const inboxPath = inboxRoute?.path;
   const inboxName = inboxRoute?.name;
+  const workPath = workRoute?.path;
   const railElement = useMemo(
     () => (
       <ModuleRail
@@ -303,6 +309,11 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
         inbox={
           inboxPath
             ? { path: inboxPath, active: inboxActive, unread }
+            : undefined
+        }
+        work={
+          workPath
+            ? { path: workPath, active: workActive, total: workCount }
             : undefined
         }
         rail={rail}
@@ -315,6 +326,9 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       inboxPath,
       inboxActive,
       unread,
+      workPath,
+      workActive,
+      workCount,
       rail,
       selectedKey,
     ],
@@ -396,10 +410,25 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
             ? { path: inboxPath, name: inboxName, active: inboxActive, unread }
             : undefined
         }
+        work={
+          workPath
+            ? { path: workPath, active: workActive, total: workCount }
+            : undefined
+        }
         label={navigationLabel}
       />
     ),
-    [phoneModel, inboxPath, inboxName, inboxActive, unread, navigationLabel],
+    [
+      phoneModel,
+      inboxPath,
+      inboxName,
+      inboxActive,
+      unread,
+      workPath,
+      workActive,
+      workCount,
+      navigationLabel,
+    ],
   );
 
   // The tablet's drawer opened from the rail shows the tapped cell's column.

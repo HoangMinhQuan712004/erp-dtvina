@@ -265,7 +265,6 @@ function ScreenRecord({
         'assignments',
         'related',
         'owner',
-        'attachments',
       ]}
       comments
       fieldLabel={(name) => {

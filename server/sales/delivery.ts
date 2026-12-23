@@ -35,7 +35,10 @@ import { EVERYTHING } from '../stock/reports-shared.js';
 import { parseSerials } from '../stock/serials.js';
 import { suggestBatches } from '../stock/traceability.js';
 import { timeNow } from '../stock/voucher-common.js';
-import { voucherLedger } from '../stock/voucher-figures.js';
+import {
+  voucherLedger,
+  withoutCost,
+} from '../stock/voucher-figures.js';
 import { DELIVERY_NOTE, SALES_ORDER } from './documents.js';
 import { headLocation } from './locations.js';
 import { documentsBelow, linesRule, rightsOf } from './rules.js';
@@ -637,7 +640,7 @@ export async function beforeDeliveryCancel(
 
 /**
  * The stock ledger rows a delivery note wrote (empty for a draft). Needs view on the note; the money (the value moved and the rate)
- * needs the "Giá" group, else it is left blank.
+ * needs the "Giá mua, giá vốn" group, else it is left blank.
  */
 export async function deliveryLedger(
   connection: DatabaseConnection,
@@ -648,13 +651,9 @@ export async function deliveryLedger(
   if (!(await documents.canView(caller, DELIVERY_NOTE, id)))
     throw new DocumentError('ACTION_DENIED', 'You may not do this.');
   const access = await documents.fieldAccess(caller, DELIVERY_NOTE);
-  const priced = (access.levels.get('price') ?? 'edit') !== 'hidden';
+  // The ledger holds the cost of the goods, never the selling price.
+  const priced = (access.levels.get('cost') ?? 'edit') !== 'hidden';
   const found = await voucherLedger(connection, { type: DELIVERY_NOTE, id });
-  return {
-    rows: found.rows.map((row) =>
-      priced
-        ? { ...row }
-        : { ...row, stockValueDifference: null, valuationRate: null },
-    ),
-  };
+  const rows = found.rows.map((row): Row => ({ ...row }));
+  return priced ? { rows } : withoutCost({ rows });
 }

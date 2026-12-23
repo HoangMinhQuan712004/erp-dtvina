@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useDocumentCan, useRouteCan } from '../../routing/document-view-access.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronRight,
@@ -254,6 +255,8 @@ function StatCard({
 interface Step {
   readonly key: string;
   readonly to: string;
+  /** The words of the step, when they are not the key's own. */
+  readonly words?: string;
 }
 
 /**
@@ -284,10 +287,10 @@ function StartPanel({
               </span>
               <span className='min-w-0 flex-1'>
                 <span className='block'>
-                  {t(`sales.home.start.${step.key}.title`)}
+                  {t(`sales.home.start.${step.words ?? step.key}.title`)}
                 </span>
                 <span className='block text-xs break-words text-muted-foreground'>
-                  {t(`sales.home.start.${step.key}.hint`)}
+                  {t(`sales.home.start.${step.words ?? step.key}.hint`)}
                 </span>
               </span>
               <ChevronRight
@@ -304,6 +307,16 @@ function StartPanel({
 
 /** The home of Bán hàng: what waits on the quotations and the orders (`trang-chu.html`), counted by the server per person. */
 export function SalesHome(): ReactElement {
+  const mayAddCustomer = useDocumentCan('customer', 'create').can;
+  const mayAddPrices = useDocumentCan('priceList', 'create').can;
+  const maySettle = useRouteCan({
+    resource: { type: 'settings', id: 'sales.settings' },
+    action: 'update',
+  }).can;
+  const mayOpenBooks = useRouteCan({
+    resource: { type: 'settings', id: 'accounting.openingInvoices' },
+    action: 'create',
+  }).can;
   const { t, i18n } = useTranslation();
   const home = useListData<{ data: HomeData }>('sales/home', {
     scopes: ['documents/quotation', 'documents/salesOrder'],
@@ -316,6 +329,7 @@ export function SalesHome(): ReactElement {
   const recent = useRecentDocuments();
   const booksOff = useFeatureOff('accounting');
   const stockOff = useFeatureOff('stock');
+  const shortEntry = useFeatureOff('fullEntry');
   const waiting = stockOff ? 0 : (data?.toDeliver?.count ?? 0);
   const unbilled = data?.toBill?.count ?? 0;
   // With Kho off the delivery figures are left out whatever the server sent (the server leaves them out too).
@@ -545,16 +559,22 @@ export function SalesHome(): ReactElement {
     data !== undefined &&
     lines.length === 0 &&
     stats.length === 0;
-  const steps: Step[] = [
-    { key: 'customer', to: '/sales/customers/new' },
-    { key: 'priceList', to: '/sales/price-lists/new' },
-    { key: 'credit', to: '/settings/general/selling' },
-    {
+  // An invitation only to who may take the step.
+  const allSteps: (Step | false)[] = [
+    mayAddCustomer && { key: 'customer', to: '/sales/customers/new' },
+    // A project of short forms types prices in its one price table; there is no list to add.
+    mayAddPrices &&
+      (shortEntry
+        ? { key: 'priceList', words: 'prices', to: '/sales/price-lists' }
+        : { key: 'priceList', to: '/sales/price-lists/new' }),
+    maySettle && { key: 'credit', to: '/settings/general/selling' },
+    (booksOff ? maySettle : mayOpenBooks) && {
       key: 'opening',
       to: booksOff ? OPENING_DEBTS_PATH : '/accounting/opening-invoices',
     },
   ];
-  const attention = nothingYet ? (
+  const steps = allSteps.filter((step): step is Step => step !== false);
+  const attention = nothingYet && steps.length ? (
     <StartPanel steps={steps} />
   ) : (
     <section

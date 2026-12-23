@@ -1,5 +1,7 @@
 # Kho: thiết kế màn hình (KD, 15/12/2026)
 
+> **Phạm vi (chủ dự án 2026-12-22):** bố cục trong tệp này chỉ đúng cho bản đủ. Dự án đóng `fullEntry` theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md) và các mẫu ghi ở đó, ở cả màn nhập lẫn màn xem. Luồng, trạng thái và luật nghiệp vụ đúng cho cả hai bản.
+
 Mẫu HTML tĩnh ở `docs/design/mockups/kho/`. Mở thẳng file trong trình duyệt. Thêm `?s=<trạng thái>` để chọn trạng thái,
 `&t=dark` để xem nền tối. Góc phải dưới có bảng chọn trạng thái; ảnh chụp dùng `&shot=1` để ẩn bảng đó. Ảnh chụp ở
 `storage/ui-workflow/kho/mau/<màn>-<trạng thái>-<khổ>.png`. Ảnh tham khảo (ERPNext và 6 mẫu web) ở

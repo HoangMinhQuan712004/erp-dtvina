@@ -43,6 +43,8 @@ import { useFeatureOff } from '#lib/features';
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { compute, NO_CONTEXT } from '../../accounting/invoices/calc.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
+import { ScanInput } from '#components/scan-input';
+import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 import { SerialBanner, SerialDialog, ShortagePanel } from './delivery-draft.js';
 import {
@@ -54,6 +56,11 @@ import {
 import { TakeOrderLines } from './take-order.js';
 import { useDeliveryContext } from './use-delivery-context.js';
 import { PostedEntries } from './posted-entries.js';
+import { OrderOwnCell } from './order-short.js';
+import { LotCell, SerialCell } from './delivery-short.js';
+import { deliveryRowStock, deliveryScan } from './delivery-short-model.js';
+import { useLineStock } from './use-line-stock.js';
+import { useListPrices } from './use-list-prices.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { CurrencyField } from '../../catalogs/currency-field.js';
 import {
@@ -73,12 +80,35 @@ import {
   ORDER_PATH,
   QUOTATION_KEY,
 } from './config.js';
+import { FRAME_FILL_FLUSH } from '#components/document-form/frame-fill';
 import { useRecordSlots } from '#components/record-frame/slots-context';
 import { useAvailability } from './availability.js';
 import { CreditOverBox, CreditUsage } from './credit-box.js';
 import type { CreditStatus } from './credit-status.js';
 import { TakeQuotationLines } from './take-quotation.js';
 import { useSellingDraft } from './use-draft.js';
+import { boxPrice, withDiscount, withPrice } from './quotation-price.js';
+import { useQuotationTaxes } from './quotation-short.js';
+import {
+  SHORT_WIDTH,
+  ShortCredit,
+  ShortFact,
+  ShortFacts,
+  ShortForm,
+  ShortItem,
+  ShortLink,
+  ShortMore,
+  ShortParty,
+  ShortStock,
+  stockWords,
+  ShortSwitch,
+  ShortTable,
+  ShortToolbar,
+  ShortTotals,
+  partyLine,
+  usePartyRecord,
+  shortTaxName,
+} from '#components/short-form';
 
 export interface SellingFieldsProps {
   readonly kind: 'quotation' | 'order' | 'delivery';
@@ -226,10 +256,20 @@ export function SellingFields({
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
   const openRow = useOpenRowControl();
-  const live = Boolean(onChange) && status === 'draft';
-  const after = Boolean(onChange) && status !== 'draft';
-  const { setValues, patchRow, pickCustomer, pickItem, addRow, removeRow } =
-    useSellingDraft(draft, onChange, companyCurrency);
+  // A sent-back document is corrected on the same lines as a draft (the server takes both).
+  const open = status === 'draft' || status === 'returned';
+  const live = Boolean(onChange) && open;
+  const after = Boolean(onChange) && !open;
+  const {
+    setValues,
+    patchRow,
+    pickCustomer,
+    pickItem,
+    addRow,
+    removeRow,
+    duplicateRow,
+    dropTaxes,
+  } = useSellingDraft(draft, onChange, companyCurrency);
   const values = draft.values;
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
   const accountingOff = useFeatureOff('accounting');
@@ -257,6 +297,7 @@ export function SellingFields({
     readonly id: string;
     readonly number: string;
     readonly poNo: string;
+    readonly customerName: string;
   }>();
   useEffect(() => {
     if (kind !== 'delivery' || !orderId) return;
@@ -267,6 +308,7 @@ export function SellingFields({
           id: orderId,
           number: textOf(found.number),
           poNo: textOf(found.poNo),
+          customerName: textOf(found.customerName),
         });
     });
     return () => {
@@ -279,6 +321,11 @@ export function SellingFields({
   const baseMoney = useMoney(companyCurrency, companyCurrency);
   const figure = (value: number | string): string =>
     formatAmount(String(Math.round(numberOf(value) * 1e6) / 1e6), language);
+  // The short quotation's and order's strip says "đ" on the total only.
+  const plainMoney = (value: number): string =>
+    (kind === 'quotation' || kind === 'order') && currency === companyCurrency
+      ? figure(value)
+      : money(value);
 
   const byName = useMemo(
     () => new Map(description.fields.map((field) => [field.name, field])),
@@ -302,15 +349,75 @@ export function SellingFields({
   const running = RUNNING.has(status);
   const quotesOff = useFeatureOff('salesQuotes');
   const shortEntry = useFeatureOff('fullEntry');
+  // The document's tax in the totals strip: "10% cả đơn" (mock don-ban).
+  const wholeTax = (name: string): string => {
+    const rate = shortTaxName(name);
+    return rate === name ? name : t('shortForms.frame.taxWhole', { rate });
+  };
+  const serialsOff = useFeatureOff('serialNumbers');
+  // The short delivery note (delivery-short.tsx): while it is written; a return note keeps the full one.
+  const shortNote =
+    kind === 'delivery' && shortEntry && live && record?.isReturn !== true;
   // "Tồn có thể bán" is for an order not yet confirmed; with Kho off there is no stock to read.
   const showAvailable = kind === 'order' && !noStock && !running;
   const available = useAvailability(
     items.map((row) => row.values.itemCode ?? ''),
     values.setWarehouse ?? '',
     textOf(record?.id) || undefined,
-    showAvailable,
+    // The short order reads each line's own warehouse (`useLineStock`).
+    showAvailable && !(shortEntry && live),
   );
 
+  // The short quotation and the short order (chủ dự án 2026-12-22): every field of a line is a column, the note and the money
+  // stand under the lines.
+  const asColumns = kind !== 'delivery' && shortEntry && live;
+  const shortOrder = kind === 'order' && asColumns;
+  // The quotation, the order and the note being written are drawn in the shared frame of the short forms
+  // (`#components/short-form`, mb-moi-*).
+  const framed = asColumns || shortNote;
+  const party = usePartyRecord('customer', framed ? (values.customer ?? '') : '');
+  const lineStock = useLineStock(
+    items,
+    values.setWarehouse ?? '',
+    textOf(record?.id) || undefined,
+    shortOrder && showAvailable,
+  );
+  useListPrices({
+    active: asColumns && prices,
+    type: kind === 'order' ? 'order' : 'quotation',
+    customer: values.customer ?? '',
+    priceList: values.sellingPriceList ?? '',
+    currency: values.currency ?? '',
+    rows: items,
+    patchRow,
+  });
+  const [dayMissing, setDayMissing] = useState(false);
+  const taxing = useQuotationTaxes({
+    active: asColumns && prices,
+    customer: values.customer ?? '',
+    date: values.transactionDate ?? '',
+    template: values.taxesAndCharges ?? '',
+    itemTemplates: asColumns
+      ? items.map((row) => row.values.itemTaxTemplate ?? '')
+      : [],
+    own: draft.lines.taxes,
+    saved: record,
+    setValues,
+  });
+  const pickTaxTemplate = taxing.pick;
+  const retaxed =
+    asColumns &&
+    record !== undefined &&
+    (values.taxesAndCharges ?? '') !== textOf(record.taxesAndCharges);
+  useEffect(() => {
+    if (retaxed) dropTaxes();
+  });
+  const itemTaxes = taxing.itemTaxTemplates;
+  const previewTaxes = asColumns ? taxing.taxes : undefined;
+  const rowStock = useMemo(
+    () => deliveryRowStock(items, context),
+    [items, context],
+  );
   const figures = useMemo(() => {
     if (!live || !prices) return undefined;
     // The server takes the price list's price when no price was typed: the estimate on screen does the same.
@@ -318,8 +425,12 @@ export function SellingFields({
       ...draft,
       lines: {
         ...draft.lines,
+        ...(previewTaxes ? { taxes: previewTaxes } : {}),
         items: items.map((row) =>
-          row.values.rate || !row.values.priceListRate
+          row.values.rate ||
+          !row.values.priceListRate ||
+          // The package takes the discount off the list price itself.
+          numberOf(row.values.discountPercentage) > 0
             ? row
             : {
                 ...row,
@@ -332,10 +443,10 @@ export function SellingFields({
       ...NO_CONTEXT,
       kind: 'sales',
       roundingMethod: roundingMethod as 'bankers',
-      itemTaxTemplates: {},
+      itemTaxTemplates: itemTaxes,
     });
     return result.ok ? result.computed.calculation : undefined;
-  }, [live, prices, draft, items, roundingMethod]);
+  }, [live, prices, draft, items, roundingMethod, itemTaxes, previewTaxes]);
 
   const errorOf = (index: number, name: string): string | undefined =>
     problems[`lines.items.${index}.${name}`];
@@ -352,13 +463,14 @@ export function SellingFields({
 
   /** The lot and the serials under the name of a delivery line (mock phieu-giao-nhap): "Lô K2611-03, hạn 30/11/2027", "Sê-ri 4 trên 6". */
   const chips = (row: LineDraft): ReactNode => {
-    if (kind !== 'delivery') return null;
+    // The short note says the lot, the serials and what is short in columns of their own.
+    if (kind !== 'delivery' || shortNote) return null;
     const view = context.get(row.key);
     const batch = row.values.batchNo;
     const held = serialsOf(row.values.serialNo);
     const need = serialsNeeded(row);
     const keepsSerials =
-      view?.hasSerialNo === true || (!view && held.length > 0);
+      !serialsOff && (view?.hasSerialNo === true || (!view && held.length > 0));
     const factor = numberOf(row.values.conversionFactor) || 1;
     const shortBy =
       live && view && view.warehouse && view.shortBy > 0
@@ -405,7 +517,8 @@ export function SellingFields({
 
   const itemCell = (row: LineDraft, index: number, id: string): ReactNode => {
     const field = lineField('itemCode');
-    if (!live || !field)
+    // A line the order gave keeps its item.
+    if (!live || !field || (shortNote && row.values.soDetail))
       return (
         <>
           <span className='break-words'>{itemName(row)}</span>
@@ -438,7 +551,8 @@ export function SellingFields({
         refs={refs}
         invalid={Boolean(errorOf(index, 'itemCode'))}
         clearable={false}
-        bare
+        // In the short quotation every cell is a box, a picked item too (approved mock).
+        bare={!asColumns && !shortNote}
         placeholder={t('sales.screens.pickItem')}
       />
     );
@@ -471,6 +585,16 @@ export function SellingFields({
     return Math.floor((stock / factor) * 1e6) / 1e6;
   };
   const availableCell = (row: LineDraft): ReactNode => {
+    if (shortOrder) {
+      const stock = lineStock.get(row.key);
+      return stock ? (
+        <ShortStock
+          onHand={stock.available}
+          qty={numberOf(row.values.qty)}
+          short={stock.short}
+        />
+      ) : null;
+    }
     const value = availableOf(row);
     return value === undefined ? null : (
       <span className='tabular-nums text-muted-foreground'>
@@ -488,6 +612,16 @@ export function SellingFields({
   };
   /** What the row's warehouse holds in the unit of the line, a plain number (the shortage is a word chip under the name, rule 22b). */
   const onHandCell = (row: LineDraft): ReactNode => {
+    if (shortNote) {
+      const stock = rowStock.get(row.key);
+      return stock ? (
+        <ShortStock
+          onHand={stock.onHand}
+          qty={numberOf(row.values.qty)}
+          short={stock.short}
+        />
+      ) : null;
+    }
     const view = context.get(row.key);
     if (!view || !view.warehouse) return null;
     const factor = numberOf(row.values.conversionFactor) || 1;
@@ -509,7 +643,7 @@ export function SellingFields({
   };
 
   const uomCell = (row: LineDraft, id: string): ReactNode => (
-    <div className='min-w-0'>
+    <div className='w-full min-w-0 text-left'>
       {uomControl(row, id)}
       {conversion(row)}
     </div>
@@ -537,22 +671,92 @@ export function SellingFields({
       <span>{unitName(row)}</span>
     );
 
+  // The short forms: "Đơn giá" is the price before "CK (%)", on the screen being typed and the one read.
+  const shortQuote = kind !== 'delivery' && shortEntry;
+  const shownRate = (row: LineDraft): string =>
+    asColumns || shortNote
+      ? boxPrice(row.values)
+      : row.values.rate || row.values.priceListRate || '';
+  const typeRate = (row: LineDraft, next: string): void =>
+    patchRow(row.key, (held) =>
+      asColumns || shortNote ? withPrice(held, next) : { ...held, rate: next },
+    );
   const rateCell = (row: LineDraft, index: number, id: string): ReactNode =>
     live ? (
       <NumberCell
         id={id}
-        value={row.values.rate || row.values.priceListRate || ''}
-        onChange={(next) =>
-          patchRow(row.key, (held) => ({ ...held, rate: next }))
-        }
+        value={shownRate(row)}
+        onChange={(next) => typeRate(row, next)}
         unit='money'
         label={t('sales.screens.rate')}
         invalid={Boolean(errorOf(index, 'rate'))}
         className='pointer-coarse:h-11'
       />
     ) : (
-      <span className='tabular-nums'>{figure(row.values.rate ?? 0)}</span>
+      <span className='tabular-nums'>
+        {figure((shortQuote ? boxPrice(row.values) : row.values.rate) || 0)}
+      </span>
     );
+
+  /** A line field as a cell of the short quotation: "CK (%)", "Thuế", "Mô tả". */
+  const lineCell = (
+    name: string,
+    row: LineDraft,
+    index: number,
+    id: string,
+  ): ReactNode => {
+    const field = lineField(name);
+    if (!field) return null;
+    const invalid = Boolean(errorOf(index, name));
+    if (name === 'discountPercentage')
+      return (
+        <NumberCell
+          id={id}
+          // A saved line with no discount carries 0: the box is left empty.
+          value={
+            numberOf(row.values[name]) === 0 ? '' : (row.values[name] ?? '')
+          }
+          onChange={(next) =>
+            patchRow(row.key, (held) => withDiscount(held, next))
+          }
+          unit='percent'
+          label={t(field.title)}
+          invalid={invalid}
+          className='w-full min-w-0 pointer-coarse:h-11'
+        />
+      );
+    return (
+      <DocControl
+        docType={docKey}
+        field={field}
+        line='items'
+        id={id}
+        label={t(field.title)}
+        value={row.values[name] ?? ''}
+        onChange={(next) =>
+          patchRow(row.key, (held) => ({ ...held, [name]: next }))
+        }
+        head={row.values}
+        refs={refs}
+        invalid={invalid}
+        clearable
+        oneLine={name === 'description'}
+        {...(shortEntry && name === 'itemTaxTemplate'
+          ? { nameAs: shortTaxName }
+          : {})}
+        placeholder={
+          name === 'itemTaxTemplate'
+            ? t(
+                shortNote
+                  ? 'sales.deliveryShort.defaultTax'
+                  : 'shortForms.quotation.followDocument',
+              )
+            : undefined
+        }
+        className='w-full min-w-0 text-left pointer-coarse:h-11'
+      />
+    );
+  };
 
   const amountOfRow = (row: LineDraft): number => {
     if (!live) return numberOf(row.values.amount);
@@ -734,12 +938,163 @@ export function SellingFields({
       : []),
   ];
 
+  if (asColumns) {
+    // # Mặt hàng, Số lượng, ĐVT, Đơn giá, CK, Thuế, Thành tiền, [Tồn sau khi giao, Ngày giao riêng, Kho riêng]; the
+    // description stands under the item's name.
+    const widths: Readonly<Record<string, string>> = {
+      qty: SHORT_WIDTH.qty,
+      uom: SHORT_WIDTH.uom,
+      rate: SHORT_WIDTH.rate,
+      amount: SHORT_WIDTH.amount,
+      available: SHORT_WIDTH.stockAfter,
+    };
+    columns.forEach((column, at) => {
+      columns[at] = {
+        ...column,
+        width: widths[column.key] ?? column.width,
+        wrapHeader: false,
+      };
+    });
+    const priceExtras: DocLineColumn[] = [
+      ...(lineField('discountPercentage')
+        ? [
+            {
+              key: 'discountPercentage',
+              header: t('shortForms.quotation.discount'),
+              role: 'percent' as const,
+              width: SHORT_WIDTH.discount,
+              card: 'pair' as const,
+            },
+          ]
+        : []),
+      ...(lineField('itemTaxTemplate')
+        ? [
+            {
+              key: 'itemTaxTemplate',
+              header: t('shortForms.quotation.tax'),
+              role: 'text' as const,
+              width: SHORT_WIDTH.tax,
+              card: 'pair' as const,
+            },
+          ]
+        : []),
+    ];
+    const at = columns.findIndex((column) => column.key === 'amount');
+    if (at >= 0) columns.splice(at, 0, ...priceExtras);
+    if (shortOrder) {
+      const stockAt = columns.findIndex((column) => column.key === 'available');
+      if (stockAt >= 0) {
+        const [stock] = columns.splice(stockAt, 1);
+        columns.push({
+          ...stock,
+          header: t('salesShort.stockAfter'),
+          align: 'start',
+        });
+      }
+      if (lineField('deliveryDate'))
+        columns.push({
+          key: 'deliveryDate',
+          header: t('shortForms.order.ownDay'),
+          role: 'text',
+          // "Theo ngày chung" beside the calendar mark needs more than the frame's `own` width.
+          width: 'var(--col-own-day,168px)',
+          card: 'pair',
+        });
+      if (!noStock && lineField('warehouse'))
+        columns.push({
+          key: 'warehouse',
+          header: t('shortForms.order.ownWarehouse'),
+          role: 'text',
+          width: SHORT_WIDTH.own,
+          card: 'pair',
+        });
+    }
+  }
+
+  if (shortNote) {
+    // # Mặt hàng, [Còn phải giao], Số lượng, ĐVT, Tồn sau khi giao, [money, hidden], [Lô], [Sê-ri], Kho riêng.
+    const held = new Map(columns.map((column) => [column.key, column]));
+    const next: DocLineColumn[] = [];
+    const keep = (key: string, more: Partial<DocLineColumn> = {}): void => {
+      const column = held.get(key);
+      if (column) next.push({ ...column, wrapHeader: false, ...more });
+    };
+    const money = (
+      key: string,
+      header: string,
+      role: DocLineColumn['role'],
+      width: string,
+    ): void => {
+      if (prices && lineField(key))
+        next.push({
+          key,
+          header,
+          role,
+          width,
+          card: 'pair',
+          defaultHidden: true,
+        });
+    };
+    keep('item');
+    if (items.some((row) => row.values.soDetail))
+      keep('remaining', { width: SHORT_WIDTH.noteQty });
+    keep('qty', { width: SHORT_WIDTH.qty });
+    keep('uom', { width: SHORT_WIDTH.uom });
+    keep('onHand', {
+      width: SHORT_WIDTH.stockAfter,
+      header: t('salesShort.stockAfter'),
+      align: 'start',
+    });
+    keep('rate', { width: SHORT_WIDTH.rate });
+    money(
+      'discountPercentage',
+      t('shortForms.quotation.discount'),
+      'percent',
+      SHORT_WIDTH.discount,
+    );
+    money(
+      'itemTaxTemplate',
+      t('shortForms.quotation.tax'),
+      'text',
+      SHORT_WIDTH.tax,
+    );
+    keep('amount', { width: SHORT_WIDTH.amount });
+    const column = (
+      key: string,
+      header: string,
+      width: string,
+      role: DocLineColumn['role'] = 'text',
+    ): void => {
+      next.push({ key, header, role, width, card: 'pair' });
+    };
+    if (
+      delivering &&
+      lineField('batchNo') &&
+      items.some(
+        (row) => context.get(row.key)?.hasBatchNo || row.values.batchNo,
+      )
+    )
+      column('batchNo', t('sales.deliveryShort.lot'), SHORT_WIDTH.lot);
+    if (
+      !serialsOff &&
+      lineField('serialNo') &&
+      items.some((row) => context.get(row.key)?.hasSerialNo)
+    )
+      column('serialNo', t(lineField('serialNo')!.title), SHORT_WIDTH.own);
+    if (!noStock && lineField('warehouse'))
+      column('warehouse', t('shortForms.order.ownWarehouse'), SHORT_WIDTH.own);
+    columns.splice(0, columns.length, ...next);
+  }
+
   const renderCell = (
     row: LineDraft,
     column: DocLineColumn,
     index: number,
   ): ReactNode => {
     const id = idOf(index, column.key);
+    // A line with no item yet is blank (mock bao-gia).
+    if (framed && !row.values.itemCode && column.key === 'itemTaxTemplate')
+      return null;
     switch (column.key) {
       case 'item':
         return itemCell(row, index, id);
@@ -774,7 +1129,8 @@ export function SellingFields({
               })}
             </span>
           );
-          return numberOf(row.values.returnedQty) >= numberOf(row.values.qty) ? (
+          return numberOf(row.values.returnedQty) >=
+            numberOf(row.values.qty) ? (
             back
           ) : (
             <span className='block text-right'>
@@ -790,6 +1146,64 @@ export function SellingFields({
         return progressCell(row.values.producedQty);
       case 'rate':
         return rateCell(row, index, id);
+      case 'discountPercentage':
+      case 'itemTaxTemplate':
+      case 'description':
+        return lineCell(column.key, row, index, id);
+      case 'batchNo': {
+        const view = context.get(row.key);
+        const place = row.values.warehouse || values.setWarehouse || '';
+        // An item that is not kept by lot has a box that stays shut.
+        return view?.hasBatchNo || row.values.batchNo ? (
+          <LotCell
+            id={id}
+            itemCode={row.values.itemCode ?? ''}
+            warehouse={place}
+            factor={numberOf(row.values.conversionFactor) || 1}
+            unit={unitName(row)}
+            value={row.values.batchNo ?? ''}
+            expiry={view?.batchExpiry}
+            invalid={Boolean(errorOf(index, 'batchNo'))}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, batchNo: next }))
+            }
+          />
+        ) : (
+          <span
+            data-slot='cell-off'
+            aria-disabled
+            className='block h-8 w-full rounded-lg border bg-muted/60 pointer-coarse:h-11'
+          />
+        );
+      }
+      case 'serialNo':
+        return context.get(row.key)?.hasSerialNo ? (
+          <SerialCell id={id} row={row} onScan={() => setScanning(row.key)} />
+        ) : null;
+      case 'deliveryDate':
+      case 'warehouse': {
+        const name = column.key;
+        const field = lineField(name);
+        return field ? (
+          <OrderOwnCell
+            docType={docKey}
+            name={name}
+            row={row}
+            id={id}
+            field={field}
+            headValue={
+              (name === 'warehouse'
+                ? values.setWarehouse
+                : values.deliveryDate) ?? ''
+            }
+            refs={refs}
+            invalid={Boolean(errorOf(index, name))}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, [name]: next }))
+            }
+          />
+        ) : null;
+      }
       case 'amount':
         return row.values.itemCode ? (
           <span className='font-semibold tabular-nums'>
@@ -828,7 +1242,9 @@ export function SellingFields({
           {prices ? (
             <span className='text-muted-foreground'>
               {t('sales.screens.perUnit', {
-                rate: figure(row.values.rate ?? 0),
+                rate: figure(
+                  (shortQuote ? boxPrice(row.values) : row.values.rate) || 0,
+                ),
                 unit,
               })}
             </span>
@@ -1025,6 +1441,14 @@ export function SellingFields({
         value: row.values.description,
       });
     }
+    // "Đơn giá" is the price before the discount, so the read line says the discount that makes the amount.
+    if (!live && shortQuote && numberOf(row.values.discountPercentage) > 0)
+      found.push({
+        key: 'discountPercentage',
+        label: t('shortForms.quotation.discount'),
+        kind: 'info',
+        value: figure(row.values.discountPercentage),
+      });
     return found;
   };
 
@@ -1088,9 +1512,13 @@ export function SellingFields({
         clearable={!options.required}
         oneLine={
           name === 'remarks' ||
+          name === 'contactEmail' ||
           (name === 'shippingAddress' && kind !== 'delivery')
         }
         placeholder={options.placeholder}
+        {...(shortEntry && name === 'taxesAndCharges'
+          ? { nameAs: wholeTax }
+          : {})}
         clamp={1}
         className='w-full min-w-0'
       />
@@ -1261,6 +1689,27 @@ export function SellingFields({
         </div>
       </div>
     ) : null;
+  /** A new day or warehouse of the order: the lines that followed the old one go on following. */
+  const pickHead = (
+    name: 'deliveryDate' | 'setWarehouse',
+    next: string,
+  ): void => {
+    const line = name === 'setWarehouse' ? 'warehouse' : name;
+    const before = values[name] ?? '';
+    for (const row of items)
+      if (row.values[line] && row.values[line] === before)
+        patchRow(row.key, (held) => ({ ...held, [line]: '' }));
+    setValues({ [name]: next });
+  };
+  const dayError =
+    problems.deliveryDate ??
+    (dayMissing && !values.deliveryDate
+      ? t('shortForms.order.dayRequired')
+      : undefined);
+
+  const rowsNow = (): readonly LineDraft[] => draft.lines.items ?? [];
+  const writeRows = (next: readonly LineDraft[]): void =>
+    onChange?.({ ...draft, lines: { ...draft.lines, items: next } });
   const top = deliveryTop ? (
     deliveryTop
   ) : live ? (
@@ -1346,6 +1795,7 @@ export function SellingFields({
         money={baseMoney}
         customer={customerName}
         customerId={customerId}
+        wide={shortOrder}
       />
     ) : null;
   const creditUsage =
@@ -1407,7 +1857,7 @@ export function SellingFields({
                 ? 'sales.returns.goodsReturned'
                 : kind === 'delivery'
                   ? 'sales.screens.delivery.goodsTotal'
-                : 'sales.screens.total',
+                  : 'sales.screens.total',
             )}
             value={money(grand)}
           />
@@ -1624,7 +2074,10 @@ export function SellingFields({
   const shortRows: ShortRow[] = delivering
     ? items.flatMap((row) => {
         const view = context.get(row.key);
-        if (!view || !view.warehouse || !(view.shortBy > 0)) return [];
+        const stock = shortNote ? rowStock.get(row.key) : undefined;
+        if (!view || !view.warehouse) return [];
+        if (!(shortNote ? (stock?.short ?? 0) > 0 : view.shortBy > 0))
+          return [];
         const factor = numberOf(row.values.conversionFactor) || 1;
         const best = [...view.otherWarehouses].sort((a, b) => b.qty - a.qty)[0];
         return [
@@ -1632,9 +2085,18 @@ export function SellingFields({
             key: row.key,
             name: itemName(row),
             unit: unitName(row),
-            onHand: Math.floor((view.onHand / factor) * 1e6) / 1e6,
+            // What is left for this line: the whole stock, less what the lines above took of it.
+            onHand: stock
+              ? Math.max(
+                  Math.round((numberOf(row.values.qty) - stock.short) * 1e6) /
+                    1e6,
+                  0,
+                )
+              : Math.floor((view.onHand / factor) * 1e6) / 1e6,
             qty: numberOf(row.values.qty),
-            short: Math.ceil((view.shortBy / factor) * 1e6) / 1e6,
+            short: stock
+              ? stock.short
+              : Math.ceil((view.shortBy / factor) * 1e6) / 1e6,
             warehouse: view.warehouse,
             warehouseName: warehouses.name(view.warehouse),
             other: best
@@ -1648,9 +2110,6 @@ export function SellingFields({
         ];
       })
     : [];
-  const rowsNow = (): readonly LineDraft[] => draft.lines.items ?? [];
-  const writeRows = (next: readonly LineDraft[]): void =>
-    onChange?.({ ...draft, lines: { ...draft.lines, items: next } });
   const fixShortage = (
     row: ShortRow,
     change: (held: LineDraft) => readonly LineDraft[],
@@ -1702,11 +2161,13 @@ export function SellingFields({
       }
     />
   );
-  const missing = delivering ? missingSerials(items, context, itemName) : [];
+  const missing =
+    delivering && !serialsOff ? missingSerials(items, context, itemName) : [];
   const scanTarget = scanning
     ? items.find((row) => row.key === scanning)
     : undefined;
 
+  const taxTotal = figures ? figures.grandTotal - figures.netTotal : 0;
   const lines = (
     <>
       {creditOver}
@@ -1735,9 +2196,7 @@ export function SellingFields({
                 className={cn(
                   CARD_NAME,
                   row.values.itemCode && '[&_svg]:hidden',
-                  !live &&
-                    prices &&
-                    'flex items-baseline justify-between gap-3',
+                  !live && prices && 'flex items-baseline justify-between gap-3',
                 )}
               >
                 {itemCell(row, index, idOf(index, 'item'))}
@@ -1781,6 +2240,7 @@ export function SellingFields({
               <>
                 {kind === 'order' && !quotesOff && onChange ? (
                   <TakeQuotationLines
+                    short={false}
                     draft={draft}
                     description={description}
                     onChange={onChange}
@@ -1788,6 +2248,7 @@ export function SellingFields({
                 ) : null}
                 {kind === 'delivery' && onChange && !noStock ? (
                   <TakeOrderLines
+                    short={false}
                     draft={draft}
                     description={description}
                     onChange={onChange}
@@ -1835,6 +2296,505 @@ export function SellingFields({
   ) : undefined;
 
   const onPage = useRecordSlots() !== null;
+  if (framed) {
+    const widths: Readonly<Record<string, string>> = {
+      qty: SHORT_WIDTH.qty,
+      uom: SHORT_WIDTH.uom,
+      rate: SHORT_WIDTH.rate,
+      amount: SHORT_WIDTH.amount,
+    };
+    const fact = (
+      name: string,
+      options: {
+        readonly label?: string;
+        readonly required?: boolean;
+        readonly secondary?: boolean;
+        readonly placeholder?: string;
+      } = {},
+    ): ReactNode => {
+      if (!byName.has(name)) return null;
+      const id = fieldId(idPrefix, name);
+      const title = options.label ?? label(name);
+      const date = byName.get(name)?.type === 'date';
+      const typed = [
+        'poNo',
+        'vehicleNo',
+        'contactPerson',
+        'shippingAddress',
+        'remarks',
+      ].includes(name);
+      const error = name === 'deliveryDate' ? dayError : problems[name];
+      return (
+        <ShortFact
+          name={name}
+          label={title}
+          htmlFor={id}
+          required={options.required}
+          secondary={options.secondary}
+          error={error}
+        >
+          {date ? (
+            <DatePicker
+              id={id}
+              label={title}
+              value={values[name] ?? ''}
+              onChange={(next) =>
+                name === 'deliveryDate'
+                  ? pickHead('deliveryDate', next)
+                  : setValues({ [name]: next })
+              }
+              clearable={!options.required}
+              className='w-full min-w-0'
+            />
+          ) : name === 'setWarehouse' ? (
+            control(name, {
+              required: true,
+              onPick: (next) => pickHead('setWarehouse', next),
+            })
+          ) : typed ? (
+            <Input
+              id={id}
+              value={values[name] ?? ''}
+              placeholder={options.placeholder}
+              aria-invalid={Boolean(error) || undefined}
+              onChange={(event) => setValues({ [name]: event.target.value })}
+            />
+          ) : (
+            control(name, {
+              required: options.required,
+              placeholder: options.placeholder,
+            })
+          )}
+        </ShortFact>
+      );
+    };
+    const delivery = kind === 'delivery';
+    const lineRows = items.map((row) => ({ ...row, id: row.key }));
+    const lacking = delivery
+      ? shortRows.length
+      : [...lineStock.values()].filter((stock) => stock.short > 0).length;
+    const count = t('shortForms.frame.items', {
+      count: items.filter((row) => row.values.itemCode).length,
+    });
+    // "Ngày giao" starts empty and is asked for at its own box before anything is sent.
+    const guarded = (go: () => void) => (): void => {
+      if (shortOrder && !values.deliveryDate) {
+        setDayMissing(true);
+        focusDocField('deliveryDate');
+        return;
+      }
+      go();
+    };
+    const owed = numberOf(credit?.outstanding);
+    const limit = numberOf(credit?.limit);
+    const poNo = order?.poNo || values.poNo;
+    return (
+      // On the record's page the form fills the drawer, so its save bar stands at the foot; a create drawer sizes it itself.
+      <div
+        className={
+          onPage ? cn('flex min-w-0 flex-col', FRAME_FILL_FLUSH) : 'contents'
+        }
+      >
+        {scanTarget ? (
+          <SerialDialog
+            row={scanTarget}
+            rows={items}
+            name={itemName(scanTarget)}
+            onRows={writeRows}
+            onClose={() => setScanning(null)}
+          />
+        ) : null}
+        <ShortForm
+          className={`short-sale-${kind}`}
+          strip={errors.length ? <DocErrorStrip errors={errors} /> : undefined}
+          left={
+            <>
+              {delivery && orderId ? (
+                <ShortParty
+                  field='customer'
+                  label={label('customer')}
+                  id={values.customer ?? ''}
+                  name={customerName || order?.customerName}
+                  sub={partyLine(party, (taxId) =>
+                    t('shortForms.frame.taxLine', { taxId }),
+                  )}
+                >
+                  <ShortLink label={t('sales.screens.delivery.order')}>
+                    <RecordLink
+                      to={`${ORDER_PATH}/${orderId}`}
+                      className='text-primary'
+                    >
+                      {order?.number || values.salesOrderNumber || '…'}
+                    </RecordLink>
+                  </ShortLink>
+                  {poNo ? (
+                    <ShortLink label={t('sales.deliveryShort.poNo')}>
+                      {poNo}
+                    </ShortLink>
+                  ) : null}
+                </ShortParty>
+              ) : (
+                <ShortParty
+                  field='customer'
+                  label={label('customer')}
+                  required
+                  id={values.customer ?? ''}
+                  name={party?.name ?? customerName}
+                  control={control('customer', {
+                    required: true,
+                    placeholder: t('shortForms.frame.pickCustomer'),
+                    onPick: (next) => {
+                      pickCustomer(next);
+                      // Another customer, another tax rule.
+                      if (!delivery) pickTaxTemplate('');
+                    },
+                  })}
+                  sub={partyLine(party, (taxId) =>
+                    t('shortForms.frame.taxLine', { taxId }),
+                  )}
+                  error={problems.customer}
+                >
+                  {creditShown && credit && limit > 0 ? (
+                    <ShortCredit
+                      label={t('shortForms.order.owesWithThis')}
+                      used={owed + adds}
+                      adds={adds}
+                      limit={limit}
+                      money={figure}
+                    />
+                  ) : undefined}
+                </ShortParty>
+              )}
+              <ShortFacts>
+                {kind === 'quotation' ? (
+                  <>
+                    {fact('transactionDate', { required: true })}
+                    {fact('validTill')}
+                    {fact('contactEmail', {
+                      label: t('shortForms.quotation.email'),
+                    })}
+                    {fact('remarks', {
+                      placeholder: t('shortForms.quotation.remarksHint'),
+                    })}
+                    {foreign ? fact('currency', { secondary: true }) : null}
+                    {fact('shippingAddress', { secondary: true })}
+                    {fact('contactPerson', { secondary: true })}
+                    {fact('paymentTermsTemplate', { secondary: true })}
+                  </>
+                ) : delivery ? (
+                  <>
+                    {fact('postingDate', { required: true, secondary: true })}
+                    {noStock
+                      ? null
+                      : fact('setWarehouse', {
+                          label: t('sales.deliveryShort.warehouse'),
+                          required: true,
+                        })}
+                    {fact('vehicleNo')}
+                    {fact('contactPerson', {
+                      label: t('sales.deliveryShort.receiver'),
+                      placeholder: t('sales.deliveryShort.receiverHint'),
+                      secondary: true,
+                    })}
+                    {fact('shippingAddress', {
+                      placeholder: t('salesShort.addressHint'),
+                      secondary: true,
+                    })}
+                    {fact('remarks', {
+                      placeholder: t('sales.deliveryShort.remarksHint'),
+                      secondary: true,
+                    })}
+                    {fact('businessLocation', { secondary: true })}
+                    {foreign ? fact('currency', { secondary: true }) : null}
+                  </>
+                ) : (
+                  <>
+                    {fact('transactionDate', {
+                      required: true,
+                      secondary: true,
+                    })}
+                    {fact('deliveryDate', { required: true })}
+                    {noStock
+                      ? null
+                      : fact('setWarehouse', {
+                          label: t('shortForms.order.warehouse'),
+                          required: true,
+                        })}
+                    {fact('poNo', {
+                      label: t('salesShort.poNo'),
+                      placeholder: t('salesShort.poNoHint'),
+                      secondary: true,
+                    })}
+                    {fact('shippingAddress', {
+                      placeholder: t('salesShort.addressHint'),
+                      secondary: true,
+                    })}
+                    {fact('remarks', {
+                      placeholder: t('salesShort.remarksHint'),
+                      secondary: true,
+                    })}
+                    {foreign ? fact('currency', { secondary: true }) : null}
+                  </>
+                )}
+                <ShortMore />
+              </ShortFacts>
+              {delivery && prices && byName.has('printWithoutAmount') ? (
+                <div data-slot='delivery-print' className='contents'>
+                  <ShortSwitch
+                    label={t('salesShort.printWithoutAmount')}
+                    title={t('sales.deliveryShort.printHint')}
+                    checked={values.printWithoutAmount === 'true'}
+                    onCheckedChange={(next) =>
+                      setValues({
+                        printWithoutAmount: next ? 'true' : 'false',
+                      })
+                    }
+                  />
+                </div>
+              ) : null}
+            </>
+          }
+          bar={
+            bar ? (
+              <DocBar
+                shortcuts={!bar.pageSaves}
+                edited={bar.edited}
+                errors={errors.length}
+                onNextError={() => {
+                  const first = errors[0];
+                  if (first) focusDocField(first.field, first.reveal);
+                }}
+                onDiscard={bar.onDiscard}
+                discardOnPhone
+                send={
+                  bar.send
+                    ? { ...bar.send, onSelect: guarded(bar.send.onSelect) }
+                    : undefined
+                }
+                sendInline
+                busy={bar.busy}
+                primary={{
+                  label: t('sales.screens.saveDraft'),
+                  shortcut: 'Ctrl S',
+                  onSelect: guarded(bar.onSave),
+                }}
+              />
+            ) : undefined
+          }
+        >
+          <ShortToolbar
+            title={t(
+              delivery
+                ? 'salesShort.deliveryItems'
+                : shortOrder
+                  ? 'salesShort.orderItems'
+                  : 'shortForms.frame.quotationItems',
+            )}
+            count={
+              lacking > 0
+                ? `${count}, ${t('salesShort.lacking', { count: lacking })}`
+                : count
+            }
+          >
+            {delivering ? (
+              <div>
+                <ScanInput
+                  rows={items}
+                  onRows={writeRows}
+                  fields={{
+                    item: 'itemCode',
+                    qty: 'qty',
+                    uom: 'uom',
+                    stockUom: 'stockUom',
+                    conversionFactor: 'conversionFactor',
+                    batch: 'batchNo',
+                  }}
+                  apply={(rows, match) =>
+                    deliveryScan(rows, match, {
+                      fromOrder: Boolean(orderId),
+                      serials: !serialsOff,
+                      words: (key, more) =>
+                        t(`sales.deliveryShort.scan.${key}`, more),
+                    })
+                  }
+                  onWarehouse={(next) => pickHead('setWarehouse', next)}
+                />
+              </div>
+            ) : null}
+            {shortOrder && !quotesOff && onChange ? (
+              <TakeQuotationLines
+                short
+                draft={draft}
+                description={description}
+                onChange={onChange}
+              />
+            ) : null}
+            {delivery && onChange && !noStock ? (
+              <TakeOrderLines
+                short
+                draft={draft}
+                description={description}
+                onChange={onChange}
+              />
+            ) : null}
+            {addExtra}
+          </ShortToolbar>
+          {creditOver}
+          {delivering ? shortage : null}
+          {delivering ? (
+            <SerialBanner framed missing={missing} onScan={setScanning} />
+          ) : null}
+          {note}
+          <ShortTable>
+            <DocLines<LineDraft & { readonly id: string }>
+              short
+              mode='edit'
+              tableId={`${docKey}.short`}
+              rows={lineRows}
+              columns={columns
+                .filter((column) => column.key !== 'description')
+                .map((column) => ({
+                  ...column,
+                  width: widths[column.key] ?? column.width,
+                  wrapHeader: false,
+                }))}
+              shortCardColumns={delivery ? ['qty'] : undefined}
+              cardSub={(row) => {
+                if (shortOrder) {
+                  const stock = lineStock.get(row.key);
+                  return stock
+                    ? stockWords(t, language, {
+                        onHand: stock.available,
+                        qty: numberOf(row.values.qty),
+                        short: stock.short,
+                      })
+                    : null;
+                }
+                const view = context.get(row.key);
+                if (!delivery || !view?.hasBatchNo) return null;
+                const batch = row.values.batchNo;
+                const day = view.batchExpiry
+                  ? `, ${t('sales.deliveryShort.expires', { date: dayText(view.batchExpiry) })}`
+                  : '';
+                return {
+                  text: batch
+                    ? `${t('sales.deliveryShort.lot')} ${batch}${day}`
+                    : t('sales.deliveryShort.auto'),
+                };
+              }}
+              cardLead={
+                delivery
+                  ? (row) => {
+                      const stock = rowStock.get(row.key);
+                      return stock
+                        ? stockWords(t, language, {
+                            onHand: stock.onHand,
+                            qty: numberOf(row.values.qty),
+                            short: stock.short,
+                          }).text
+                        : null;
+                    }
+                  : undefined
+              }
+              hiddenStayHidden={delivery}
+              renderCell={(row, column, index) =>
+                column.key === 'item' ? (
+                  <ShortItem
+                    itemCode={row.values.itemCode ?? ''}
+                    title={itemName(row)}
+                    description={row.values.description}
+                    descriptionLabel={
+                      lineField('description')
+                        ? t(lineField('description')!.title)
+                        : undefined
+                    }
+                    onDescription={
+                      lineField('description')
+                        ? (next) =>
+                            patchRow(row.key, (held) => ({
+                              ...held,
+                              description: next,
+                            }))
+                        : undefined
+                    }
+                  >
+                    {itemCell(row, index, idOf(index, 'item'))}
+                  </ShortItem>
+                ) : (
+                  renderCell(row, column, index)
+                )
+              }
+              enterFlow={{
+                item: 'item',
+                stops: delivery ? ['qty'] : ['qty', 'rate'],
+                picked: (row) => row.values.itemCode ?? '',
+              }}
+              addLabel={t('shortForms.order.addLine')}
+              addHint={t('shortForms.enterHint')}
+              onAdd={addRow}
+              onRemove={(row) => removeRow(row.id)}
+              onDuplicate={(row) => duplicateRow(row.id)}
+              cellDeps={[
+                t,
+                language,
+                refs,
+                figures,
+                problems,
+                warehouses.rows,
+                uoms.rows,
+                values.currency,
+                values.setWarehouse,
+                values.deliveryDate,
+                context,
+                lineStock,
+                rowStock,
+              ]}
+              openControl={openRow}
+              rowLabel={(_row, index) =>
+                t('sales.screens.rowLabel', { number: index + 1 })
+              }
+              rowTitle={(row) => itemName(row)}
+            />
+          </ShortTable>
+          {prices && !delivery ? (
+            <ShortTotals
+              cells={[
+                {
+                  key: 'net',
+                  label: t('sales.screens.net'),
+                  value: plainMoney(net),
+                },
+                {
+                  key: 'tax',
+                  label: t('doc.vat'),
+                  control: (
+                    <div className='w-48 min-w-0'>
+                      {control('taxesAndCharges', {
+                        onPick: pickTaxTemplate,
+                        placeholder: t('shortForms.quotation.taxTemplate'),
+                      })}
+                    </div>
+                  ),
+                  value: plainMoney(taxTotal),
+                },
+                shortOrder &&
+                  numberOf(values.advancePaid) > 0 && {
+                    key: 'advance',
+                    label: t('shortForms.order.advance'),
+                    value: money(numberOf(values.advancePaid)),
+                  },
+              ]}
+              total={{
+                key: 'total',
+                label: t('sales.screens.total'),
+                value: money(grand),
+              }}
+            />
+          ) : null}
+        </ShortForm>
+      </div>
+    );
+  }
   return (
     <DocumentFrame
       summary={[

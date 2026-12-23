@@ -24,7 +24,9 @@ export const RETURN_KINDS = ['goods', 'discount'] as const;
 export type ReturnKind = (typeof RETURN_KINDS)[number];
 
 /** The kind a return is: anything but `discount` brings goods back. */
-export const returnKindOf = (header: Readonly<Record<string, unknown>>): ReturnKind =>
+export const returnKindOf = (
+  header: Readonly<Record<string, unknown>>,
+): ReturnKind =>
   text(header.returnKind) === 'discount' ? 'discount' : 'goods';
 
 /**
@@ -82,6 +84,9 @@ export async function fillSalesReturn(
     );
     if (!match) continue;
     row.salesInvoiceItem = String(match.id);
+    // A line taxed at its own rate gives that rate back, not the document's (ERPNext copies every field of the row).
+    row.itemTaxTemplate =
+      text(row.itemTaxTemplate) ?? text(match.itemTaxTemplate);
     if (kind === 'discount') {
       // Only the price changes: what the order and the note count as delivered and billed stays.
       row.salesOrder = null;
@@ -112,7 +117,10 @@ export async function fillSalesReturn(
       : null;
     if (issued) put('einvoiceRefDate', issued);
   }
-  if (header.updateOrderInvoiced === undefined || header.updateOrderInvoiced === null)
+  if (
+    header.updateOrderInvoiced === undefined ||
+    header.updateOrderInvoiced === null
+  )
     put('updateOrderInvoiced', true);
   return set;
 }
@@ -139,12 +147,7 @@ export async function checkSalesReturn(
     .where('documentId', '=', againstId)
     .execute<Row>();
   const worth = new Map(originalRows.map((row) => [String(row.id), row]));
-  const earlier = await returnRowsOf(tx, againstId, id);
-  const taken = new Map<string, number>();
-  for (const row of earlier) {
-    const key = text(row.salesInvoiceItem);
-    if (key) taken.set(key, (taken.get(key) ?? 0) - numberOf(row.netAmount));
-  }
+  const taken = await takenOfInvoice(tx, againstId, id);
   for (const [index, row] of rows.entries()) {
     const key = text(row.salesInvoiceItem);
     const line = key ? worth.get(key) : undefined;
@@ -170,6 +173,20 @@ export async function checkSalesReturn(
   }
 }
 
+/** What approved returns and reductions took of each row's net amount, by the row's id (`checkSalesReturn`'s rule). */
+export async function takenOfInvoice(
+  tx: DatabaseConnection,
+  againstId: string,
+  except: string | null = null,
+): Promise<Map<string, number>> {
+  const taken = new Map<string, number>();
+  for (const row of await returnRowsOf(tx, againstId, except)) {
+    const key = text(row.salesInvoiceItem);
+    if (key) taken.set(key, (taken.get(key) ?? 0) - numberOf(row.netAmount));
+  }
+  return taken;
+}
+
 /** The rows of approved returns of an invoice (goods and reductions), not those of the invoice `except`. */
 async function returnRowsOf(
   tx: DatabaseConnection,
@@ -191,7 +208,9 @@ async function returnRowsOf(
     )
     .map((head) => String(head.id));
   if (!ids.length) return [];
-  const kinds = new Map(heads.map((head) => [String(head.id), returnKindOf(head)]));
+  const kinds = new Map(
+    heads.map((head) => [String(head.id), returnKindOf(head)]),
+  );
   const rows = await tx.query
     .selectFrom('salesInvoiceItems')
     .select([
@@ -203,7 +222,10 @@ async function returnRowsOf(
     ])
     .where('documentId', 'in', ids)
     .execute<Row>();
-  return rows.map((row) => ({ ...row, returnKind: kinds.get(String(row.documentId)) }));
+  return rows.map((row) => ({
+    ...row,
+    returnKind: kinds.get(String(row.documentId)),
+  }));
 }
 
 /**
@@ -214,7 +236,10 @@ async function returnRowsOf(
 export async function writeReturnedOfInvoices(
   tx: DatabaseConnection,
   invoiceId: string,
-  options: { readonly include?: string | null; readonly exclude?: string | null } = {},
+  options: {
+    readonly include?: string | null;
+    readonly exclude?: string | null;
+  } = {},
 ): Promise<void> {
   const lines = await tx.query
     .selectFrom('salesInvoiceItems')
@@ -230,7 +255,9 @@ export async function writeReturnedOfInvoices(
   let amount = 0;
   let given = 0;
   for (const line of lines) {
-    const mine = back.filter((row) => String(row.salesInvoiceItem) === String(line.id));
+    const mine = back.filter(
+      (row) => String(row.salesInvoiceItem) === String(line.id),
+    );
     const goods = roundTo(
       mine
         .filter((row) => row.returnKind === 'goods')
@@ -252,7 +279,9 @@ export async function writeReturnedOfInvoices(
   }
   await tx.query
     .updateTable('salesInvoices')
-    .set({ progressReturned: amount > 0 ? roundTo((given / amount) * 100, 2) : 0 })
+    .set({
+      progressReturned: amount > 0 ? roundTo((given / amount) * 100, 2) : 0,
+    })
     .where('id', '=', invoiceId)
     .execute();
 }

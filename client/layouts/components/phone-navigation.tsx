@@ -40,6 +40,7 @@ type Icon = ComponentType<{ readonly className?: string }>;
 export function PhoneNavigation({
   model,
   inbox,
+  work,
   label,
 }: {
   readonly model: PhoneNavigationModel;
@@ -49,6 +50,12 @@ export function PhoneNavigation({
     readonly name: string;
     readonly active: boolean;
     readonly unread: number;
+  };
+  /** "Công việc" with how much waits there. */
+  readonly work?: {
+    readonly path: string;
+    readonly active: boolean;
+    readonly total: number;
   };
   /** The accessible name of the two rows above the column. */
   readonly label: string;
@@ -140,6 +147,29 @@ export function PhoneNavigation({
                   className='rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums'
                 >
                   {unreadText}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
+          {work ? (
+            <Link
+              to={work.path}
+              aria-current={work.active ? 'page' : undefined}
+              aria-label={
+                work.total > 0
+                  ? t('navigation.workCount', { total: capCount(work.total) })
+                  : undefined
+              }
+              className={SHORTCUT}
+              onClick={close}
+            >
+              {t('navigation.work')}
+              {work.total > 0 ? (
+                <span
+                  aria-hidden
+                  className='rounded-full bg-tone-rose-foreground px-1.5 text-xs leading-5 font-semibold text-card tabular-nums'
+                >
+                  {capCount(work.total)}
                 </span>
               ) : null}
             </Link>

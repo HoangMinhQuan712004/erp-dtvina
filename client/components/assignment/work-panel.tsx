@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import {
   useId,
-  useMemo,
   useState,
   type ReactElement,
   type ReactNode,
@@ -43,11 +42,9 @@ import {
   PENDING_SUBMISSION_MESSAGE,
   useSubmissions,
 } from '#hooks/use-submissions';
-import { resolveDocumentLinks, searchPagePath } from '#lib/document-links';
 import { cn } from '#lib/utils';
 
-import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
-import { routeKey } from '../../routing/route-navigation.js';
+import { useWorkLinks } from './use-work-links.js';
 import { DispatchDialog } from './dispatch-dialog.js';
 import {
   itemPath,
@@ -56,39 +53,6 @@ import {
   workTitleParts,
   type WorkDetail,
 } from './model.js';
-
-/** Where "Lập B" and the source's number lead: the module's create page and the record page, as the routes declare. */
-function useWorkLinks(): {
-  readonly create: (item: WorkDetail) => string | undefined;
-  readonly record: (type: string, id: string, number: string | null) => string;
-} {
-  const routes = useRouteTree();
-  const { denied } = useRouteAccess();
-  const links = useMemo(
-    () => resolveDocumentLinks(routes, denied, routeKey),
-    [routes, denied],
-  );
-  return useMemo(
-    () => ({
-      // The create page reads `source` as "Tạo ▾" does, and `workItem` for the lines of a split item and for the
-      // server to mark the item done (`workItemId`).
-      create: (item) => {
-        const path = links.creates.find(
-          (entry) => entry.type === item.target.type,
-        )?.path;
-        return path
-          ? `${path}?${new URLSearchParams({
-              source: `${item.source.type}:${item.source.id}`,
-              workItem: item.id,
-            })}`
-          : undefined;
-      },
-      record: (type, id, number) =>
-        links.recordPath(type, id) ?? searchPagePath(number ?? id, type),
-    }),
-    [links],
-  );
-}
 
 /**
  * One work item in a detail pane (assignment.md, "Hộp thư"): what to create from which document, the unit that gave

@@ -43,7 +43,13 @@ export function AdvanceRow({
   path,
   total,
   idPrefix,
+  words,
+  auto = false,
 }: {
+  /** Another document's words for this row. */
+  readonly words?: string;
+  /** The server takes all there is when it saves (`allocateAdvancesAutomatically`): the box says what that will be. */
+  readonly auto?: boolean;
   readonly rows: readonly LineDraft[];
   readonly draft: () => CatalogDraft;
   readonly onCommit: (draft: CatalogDraft) => void;
@@ -58,7 +64,7 @@ export function AdvanceRow({
   });
   const available = data?.data ?? [];
   if (!rows.length && !available.length) return null;
-  const label = t('purchasingScreens.invoice.side.advance');
+  const label = words ?? t('purchasingScreens.invoice.side.advance');
   const id = `${idPrefix}-advance`;
   const sum = rows.reduce(
     (all, row) => all + amountOf(row.values.allocatedAmount),
@@ -108,7 +114,14 @@ export function AdvanceRow({
         id={id}
         label={label}
         unit='money'
-        value={plain(sum)}
+        value={plain(
+          auto
+            ? Math.min(
+                Math.max(total, 0),
+                available.reduce((all, item) => all + item.unallocatedAmount, 0),
+              )
+            : sum,
+        )}
         onChange={spread}
       />
     </DocField>

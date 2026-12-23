@@ -55,11 +55,13 @@ export async function returnSummary(
 ): Promise<Record<string, unknown>> {
   if (type === 'deliveryNote') {
     const head = await numberedHead(tx, 'deliveryNotes', id);
-    const sourceId = head && flag(head.isReturn) ? text(head.returnAgainst) : id;
+    const sourceId =
+      head && flag(head.isReturn) ? text(head.returnAgainst) : id;
     const source = sourceId
       ? await numberedHead(tx, 'deliveryNotes', sourceId)
       : undefined;
-    if (!source) return { source: null, returns: [], billedBy: [], returnInvoices: [] };
+    if (!source)
+      return { source: null, returns: [], billedBy: [], returnInvoices: [] };
     const notes = await tx.query
       .selectFrom('deliveryNotes')
       .selectAll()
@@ -73,18 +75,32 @@ export async function returnSummary(
       ? await tx.query
           .selectFrom('deliveryNoteItems')
           .selectAll()
-          .where('documentId', 'in', notes.map((one) => String(one.id)))
+          .where(
+            'documentId',
+            'in',
+            notes.map((one) => String(one.id)),
+          )
           .orderBy('sort')
           .execute<Row>()
       : [];
-    const units = await names(tx, 'uoms', lines.map((one) => text(one.uom) ?? ''));
-    const stores = await names(tx, 'warehouses', lines.map((one) => text(one.warehouse) ?? ''));
+    const units = await names(
+      tx,
+      'uoms',
+      lines.map((one) => text(one.uom) ?? ''),
+    );
+    const stores = await names(
+      tx,
+      'warehouses',
+      lines.map((one) => text(one.warehouse) ?? ''),
+    );
     const billedRows = await tx.query
       .selectFrom('salesInvoiceItems')
       .select(['documentId'])
       .where('deliveryNote', '=', String(source.id))
       .execute<Row>();
-    const invoiceIds = [...new Set(billedRows.map((one) => String(one.documentId)))];
+    const invoiceIds = [
+      ...new Set(billedRows.map((one) => String(one.documentId))),
+    ];
     const invoices = invoiceIds.length
       ? await tx.query
           .selectFrom('salesInvoices')
@@ -97,13 +113,19 @@ export async function returnSummary(
     return {
       source: { id: String(source.id), number: text(source.number) },
       returns: notes.map((note) => {
-        const mine = lines.filter((one) => String(one.documentId) === String(note.id));
+        const mine = lines.filter(
+          (one) => String(one.documentId) === String(note.id),
+        );
         return {
           id: String(note.id),
           number: text(note.number),
           date: dateText(note.postingDate),
           reason: text(note.returnReason),
-          warehouse: [...new Set(mine.map((one) => stores.get(text(one.warehouse) ?? '') ?? ''))]
+          warehouse: [
+            ...new Set(
+              mine.map((one) => stores.get(text(one.warehouse) ?? '') ?? ''),
+            ),
+          ]
             .filter(Boolean)
             .join(', '),
           lines: mine.map((one) => ({
@@ -115,7 +137,10 @@ export async function returnSummary(
       }),
       billedBy: invoices
         .filter((one) => !flag(one.isReturn))
-        .map((one): Named => ({ id: String(one.id), number: text(one.number) })),
+        .map((one): Named => ({
+          id: String(one.id),
+          number: text(one.number),
+        })),
       returnInvoices: invoices
         .filter((one) => flag(one.isReturn))
         .map((one) => ({
@@ -138,18 +163,39 @@ export async function returnSummary(
     .where('documentId', '=', id)
     .orderBy('sort')
     .execute<Row>();
-  const units = await names(tx, 'uoms', rows.map((one) => text(one.uom) ?? ''));
-  const sources = [...new Set(rows.map((one) => text(one.deliveryNote) ?? '').filter(Boolean))];
-  const notes = sources.length
-    ? await tx.query
-        .selectFrom('deliveryNotes')
-        .select(['id', 'number'])
-        .where('isReturn', '=', true)
-        .where('returnAgainst', 'in', sources)
-        .where('status', 'in', LIVE)
-        .orderBy('postingDate')
-        .execute<Row>()
-    : [];
+  const units = await names(
+    tx,
+    'uoms',
+    rows.map((one) => text(one.uom) ?? ''),
+  );
+  const sources = [
+    ...new Set(rows.map((one) => text(one.deliveryNote) ?? '').filter(Boolean)),
+  ];
+  // The notes its confirmation made (return-pair.ts); without any, the returns of the notes it bills.
+  const own = await tx.query
+    .selectFrom('deliveryNoteItems')
+    .innerJoin(
+      'deliveryNotes',
+      'deliveryNotes.id',
+      'deliveryNoteItems.documentId',
+    )
+    .select(['deliveryNotes.id as id', 'deliveryNotes.number as number'])
+    .where('deliveryNoteItems.againstSalesInvoice', '=', id)
+    .where('deliveryNotes.isReturn', '=', true)
+    .where('deliveryNotes.status', 'in', LIVE)
+    .execute<Row>();
+  const notes = own.length
+    ? [...new Map(own.map((one) => [String(one.id), one])).values()]
+    : sources.length
+      ? await tx.query
+          .selectFrom('deliveryNotes')
+          .select(['id', 'number'])
+          .where('isReturn', '=', true)
+          .where('returnAgainst', 'in', sources)
+          .where('status', 'in', LIVE)
+          .orderBy('postingDate')
+          .execute<Row>()
+      : [];
   let otherDebt: Record<string, unknown> | null = null;
   if (prices && text(invoice.customer)) {
     const open = await tx.query
@@ -162,7 +208,9 @@ export async function returnSummary(
       .orderBy('postingDate')
       .limit(2)
       .execute<Row>();
-    const one = open.find((row) => String(row.id) !== String(invoice.returnAgainst));
+    const one = open.find(
+      (row) => String(row.id) !== String(invoice.returnAgainst),
+    );
     if (one) {
       const debt = numberOf(one.outstandingAmount);
       otherDebt = {
@@ -178,10 +226,15 @@ export async function returnSummary(
       ? {
           id: String(original.id),
           number: text(original.number),
-          ...(prices ? { outstanding: numberOf(original.outstandingAmount) } : {}),
+          ...(prices
+            ? { outstanding: numberOf(original.outstandingAmount) }
+            : {}),
         }
       : null,
-    notes: notes.map((one): Named => ({ id: String(one.id), number: text(one.number) })),
+    notes: notes.map((one): Named => ({
+      id: String(one.id),
+      number: text(one.number),
+    })),
     discount: text(invoice.returnKind) === 'discount',
     lines: rows.map((one) => ({
       itemName: text(one.itemName),

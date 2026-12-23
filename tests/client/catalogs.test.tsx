@@ -353,14 +353,16 @@ describe('"add" on a catalog', () => {
     await waitFor(() => expect(location()).toBe('/stock/uoms/u2'));
     const [call] = sent('POST', 'documents/uom/records');
     expect(call).toMatchObject({ json: { values: { name: 'Box' } } });
-    // The new record opens read, not as a form: nothing is typed in until "Sửa" is pressed.
+    // A unit is edited in place (`liveEdit`): the new record opens with its boxes, no "Sửa" first.
     const drawer = await screen.findByRole(
       'dialog',
       { name: copy.uom.title },
       LOAD,
     );
     await within(drawer).findByRole('heading', { name: 'Box' }, LOAD);
-    expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull();
+    expect(
+      await within(drawer).findByLabelText(/^Name/u, {}, LOAD),
+    ).toBeInTheDocument();
   });
 
   it('keeps the dialog open and empty for the next one with "Add another"', async () => {
@@ -397,25 +399,15 @@ describe("a catalog record's drawer", () => {
     return { ...view, drawer };
   };
 
-  it('opens as the record read: no box to type in, and "Sửa" turns the same drawer into its form with the cursor on the name', async () => {
-    const { user, drawer } = await open();
-    // Read: the values, no field.
-    expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull();
-    // A unit's conversions are rows of their own, typed directly (MH0a); the record's fields are read.
+  it('opens ready to type, with no "Sửa" and no save bar until something changed', async () => {
+    const { drawer } = await open();
     expect(
-      within(drawer)
-        .queryAllByRole('textbox')
-        .filter((box) => !box.closest('[data-slot="uom-conversions"]')),
-    ).toEqual([]);
-    expect(within(drawer).getAllByText('Piece').length).toBeGreaterThan(0);
-    await user.click(
-      within(drawer).getAllByRole('button', { name: /^Edit/u })[0]!,
-    );
-    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
-    // What was read is what is in the box, and the cursor is in it.
-    expect(name).toHaveValue('Piece');
-    await waitFor(() => expect(name).toHaveFocus());
-    expect(location()).toBe('/stock/uoms/u1');
+      await within(drawer).findByLabelText(/^Name/u, {}, LOAD),
+    ).toHaveValue('Piece');
+    expect(
+      within(drawer).queryByRole('button', { name: /^Edit/u }),
+    ).toBeNull();
+    expect(within(drawer).queryByText(/changed, not saved/u)).toBeNull();
   });
 
   it('turns to its form on "E", but not while typing in a box', async () => {
@@ -428,7 +420,6 @@ describe("a catalog record's drawer", () => {
 
   it('saves the changed field only and keeps the code out of the boxes, then reads again', async () => {
     const { user, drawer } = await open();
-    await user.keyboard('e');
     const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
     // The code never changes, so it is no box. A unit is named by its name (`autoname: field:uom_name`), so its code is not shown.
     expect(within(drawer).queryByLabelText(/^Code/u)).toBeNull();
@@ -447,15 +438,14 @@ describe("a catalog record's drawer", () => {
     expect(sent('PATCH', 'documents/uom/records/u1')[0]).toMatchObject({
       json: { values: { name: 'Piece set' } },
     });
-    // Saved: the drawer reads again.
+    // Saved: the save bar goes, the box stays.
     await waitFor(() =>
-      expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull(),
+      expect(within(drawer).queryByText(/changed, not saved/u)).toBeNull(),
     );
   });
 
-  it('asks before leaving the form with something typed, and Esc steps back to reading instead of closing', async () => {
+  it('asks before leaving the form with something typed, and Esc takes the change back instead of closing', async () => {
     const { user, drawer } = await open();
-    await user.keyboard('e');
     const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
     await user.type(name, 'x');
     await user.keyboard('{Escape}');
@@ -470,7 +460,7 @@ describe("a catalog record's drawer", () => {
       await screen.findByRole('button', { name: 'Discard changes' }),
     );
     await waitFor(() =>
-      expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull(),
+      expect(within(drawer).getByLabelText(/^Name/u)).toHaveValue('Piece'),
     );
     expect(location()).toBe('/stock/uoms/u1');
   });

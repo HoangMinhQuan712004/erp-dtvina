@@ -22,6 +22,8 @@ export const errors = {
   ACCOUNTING_STOCK_ITEM_EXPIRED: '该物料已超过停用日期。',
   ACCOUNTING_STOCK_WAREHOUSE_GROUP: '仓库组不能存放库存，请选择非组仓库。',
   ACCOUNTING_STOCK_RATE_MISSING: '缺少物料的计价单价。',
+  ACCOUNTING_STOCK_RECEIPT_PRICE:
+    '物料 {{item}} 还没有单价。须由可查看成本价的人员填写单价后才能确认本单。',
   ACCOUNTING_STOCK_ACCOUNT_MISSING: '物料或仓库未设置库存科目。',
   ACCOUNTING_STOCK_UNKNOWN_ITEM: '物料不存在。',
   ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE: '仓库不存在。',

@@ -113,7 +113,7 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
 7. **A dialog opened from a heavy page owns its state** (the page holds a ref and calls `ask(go)`, as `PostingConfirm`
    does); never read layout in a `useSyncExternalStore` snapshot without caching.
 8. **A page load makes no request that waits for one it could run beside**; no duplicate request for the same data
-   (record page loads comments and activity beside its bundle; the locale write went from 2 to 1 per load, role reads from 3 to 2).
+   (a record page opens with its bundle and first tab, comments and Nhật ký load when their tab is pressed, only their counts come first; the locale write went from 2 to 1 per load, role reads from 3 to 2).
    The chain every page starts with is measured in "rounds" (`scripts/perf/measure-waterfall.mjs`, `summarize-waterfall.mjs`, added round
    trip with `RTT=0,50,100,200`, `REPS=3` because the count wobbles by one): html, bundle, session, permissions, the page's chunk,
    its API, its list. What shortened it (perf-server.md, "Đợt 4"): the session is asked for by a preload in `index.html` before the

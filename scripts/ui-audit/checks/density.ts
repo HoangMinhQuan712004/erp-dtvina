@@ -6,6 +6,8 @@ import type { CheckContext, Finding, H } from './helpers.ts';
  * 24 an extra small one), 44px under a finger. Never 36 or 40 with a mouse. An error, not a suspicion.
  * Left out: a check, radio or switch (their own sizes), a tab (rule 35), a control that holds more than one line of text (a card-like
  * button or a textarea), and a box taller than 60px that is not a field.
+ * In a short frame (short-form.md, "Sizes") a button is 40px with a mouse as well. A box that has no frame of its own there (in a fact
+ * row, the party card, a cell of the table) is as tall as the row it stands in, which `shortLayout` and `shortTable` measure.
  */
 export function controlHeights(h: H, ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
@@ -51,6 +53,15 @@ export function controlHeights(h: H, ctx: CheckContext): Finding[] {
       continue;
     // A long value that wraps under its label (an address, OptionalRow `wrap`) is as tall as its lines, rule 22: never cut it.
     if (el.matches('[data-wrap-value]')) continue;
+    const short = h.shortOf(el) !== null;
+    if (
+      short &&
+      el.closest(
+        '[data-short-fact], [data-short-party-name], [data-short-amount-box], [data-short-item], [data-short-choice], [data-short-more], [data-short-table] [role=cell]',
+      )
+    )
+      continue;
+    const heights = short && !ctx.touch ? [40, ...allowed] : allowed;
     const r = el.getBoundingClientRect();
     const s = h.style(el);
     const line = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.4;
@@ -62,13 +73,13 @@ export function controlHeights(h: H, ctx: CheckContext): Finding[] {
       /\n/.test((el as HTMLElement).innerText ?? '')
     )
       continue;
-    if (allowed.some((a) => Math.abs(r.height - a) <= 1)) continue;
+    if (heights.some((a) => Math.abs(r.height - a) <= 1)) continue;
     // An icon-only square that is bigger than the scale is still a control: it is reported like the others.
     out.push(
       h.make(
         'density',
         'controlHeights',
-        `${ctx.touch ? 'Chạm' : 'Chuột'}: điều khiển cao ${Math.round(r.height)}px, phải là ${allowed.map((a) => Math.round(a * 10) / 10).join('/')}px`,
+        `${ctx.touch ? 'Chạm' : 'Chuột'}: điều khiển cao ${Math.round(r.height)}px, phải là ${heights.map((a) => Math.round(a * 10) / 10).join('/')}px`,
         el,
       ),
     );
@@ -79,6 +90,7 @@ export function controlHeights(h: H, ctx: CheckContext): Finding[] {
 /**
  * Density rule: the inner margin of a drawer or dialog is 16px, 24px only when it is 64rem wide or more. Measured as the distance
  * from the panel's left edge to the leftmost text or control inside it. An error, not a suspicion.
+ * What stands in a short frame is left out: its two columns have their own padding (22px and 24px), measured by `shortLayout`.
  */
 export function drawerPadding(h: H, _ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
@@ -92,7 +104,8 @@ export function drawerPadding(h: H, _ctx: CheckContext): Finding[] {
     let min = Infinity;
     let at: Element = panel;
     for (const el of Array.from(panel.querySelectorAll<HTMLElement>('*'))) {
-      if (!h.visible(el) || el.closest('[role=tablist]')) continue;
+      if (!h.visible(el) || el.closest('[role=tablist]') || h.shortOf(el))
+        continue;
       const own = h.ownText(el);
       const field = el.matches(
         'input, textarea, select, button, [role=combobox]',

@@ -318,3 +318,45 @@ export async function billableLines(
     };
   });
 }
+
+/**
+ * `billableLines` for many delivery notes in two statements: what each line can be billed and what is billed (the work
+ * list measures a whole page at once, .agents/rules/assignment.md).
+ */
+export async function billedOfNoteLines(
+  tx: DatabaseConnection,
+  noteIds: readonly string[],
+): Promise<
+  { line: string; documentId: string; qty: number; invoiced: number; row: Row }[]
+> {
+  if (!noteIds.length) return [];
+  const lines = await tx.query
+    .selectFrom('deliveryNoteItems')
+    .selectAll()
+    .where('documentId', 'in', [...noteIds])
+    .orderBy('sort')
+    .orderBy('id')
+    .execute<Row>();
+  const billed = await invoiceRowsOf(
+    tx,
+    'dnDetail',
+    lines.map((line) => String(line.id)),
+    null,
+  );
+  return lines.map((line) => {
+    const factor = numberOf(line.conversionFactor) || 1;
+    return {
+      line: String(line.id),
+      documentId: String(line.documentId),
+      qty: roundTo(Math.max(numberOf(line.qty) - numberOf(line.returnedQty), 0), 9),
+      invoiced: roundTo(
+        sumIn(
+          billed.filter((row) => String(row.dnDetail) === String(line.id)),
+          factor,
+        ),
+        9,
+      ),
+      row: line,
+    };
+  });
+}

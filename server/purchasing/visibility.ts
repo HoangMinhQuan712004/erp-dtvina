@@ -28,7 +28,7 @@ export async function payableAccess(
       purchaseReceipt: await of('purchaseReceipt'),
       landedCostVoucher: await of('landedCostVoucher'),
     },
-    prices: !!levels && (levels.get('price') ?? 'edit') !== 'hidden',
+    prices: !!levels && (levels.get('cost') ?? 'edit') !== 'hidden',
   };
 }
 
@@ -68,13 +68,30 @@ export async function reportAccess(
     }
     const levels = await documents.groupLevels(caller, type);
     // An invoice has no price group of its own: the price level of receipts decides, as on the debts screen.
-    prices[key] = type.fieldGroups.some((group) => group.key === 'price')
-      ? (levels.get('price') ?? 'edit') !== 'hidden'
+    prices[key] = type.fieldGroups.some((group) => group.key === 'cost')
+      ? (levels.get('cost') ?? 'edit') !== 'hidden'
       : true;
   }
   if (
-    !registry.get('purchaseInvoice')?.fieldGroups.some((g) => g.key === 'price')
+    !registry.get('purchaseInvoice')?.fieldGroups.some((g) => g.key === 'cost')
   )
     prices.purchaseInvoice = prices.purchaseReceipt;
   return { visible, prices };
+}
+
+/**
+ * Whether the person buys: they make purchase documents (the level "Làm" of Mua hàng). With the buying price they read
+ * what was bought from a supplier on its page, without the reports (owner, 2026-12-23).
+ */
+export async function makesPurchases(
+  documents: DocumentService,
+  registry: DocumentRegistry,
+  caller: DocumentCaller,
+): Promise<boolean> {
+  for (const key of ['purchaseOrder', 'purchaseReceipt', 'purchaseInvoice']) {
+    const type = registry.get(key);
+    if (type && (await documents.roleScope(caller, type, 'create')) !== false)
+      return true;
+  }
+  return false;
 }

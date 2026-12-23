@@ -82,6 +82,7 @@ import {
   totalsOf,
   type CountFilter,
 } from './model.js';
+import { ShortCountFields } from './short.js';
 
 interface ResolvedRow {
   readonly itemCode: string | null;
@@ -105,11 +106,22 @@ export interface CountFieldsProps {
     readonly edited: number;
     readonly onDiscard?: () => void;
     readonly pageSaves?: boolean;
+    readonly send?: { readonly label: string; readonly onSelect: () => void };
   };
   readonly facts?: readonly DocMetaItem[];
   readonly cancelledNote?: ReactNode;
   /** The count itself came from the add form with no warehouse yet: the fetch opens at once. */
   readonly openFetch?: boolean;
+}
+
+/** The short form stands in for a draft being typed where the company runs the short edition. */
+export function CountFields(props: CountFieldsProps): ReactElement {
+  const short = useFeatureOff('fullEntry');
+  return short && props.onChange && props.status === 'draft' ? (
+    <ShortCountFields {...props} />
+  ) : (
+    <FullCountFields {...props} />
+  );
 }
 
 const PURPOSES = ['stockReconciliation', 'openingStock'] as const;
@@ -137,7 +149,7 @@ const timeOf = (draft: CatalogDraft): string =>
  * the difference and its entries worked out as the person types, the progress of the counting, and the two accounts of the shortage
  * and the surplus. The ledger and the posting remain the server's; what shows before confirming is the same figure the server derives.
  */
-export function CountFields({
+function FullCountFields({
   description,
   draft,
   onChange,
@@ -758,7 +770,13 @@ export function CountFields({
       card: 'pair',
     },
   ];
-  const columns = opening ? openingColumns : countColumns;
+  // Without "Giá mua, giá vốn" the description carries no money field: no money column or figure is drawn.
+  const showCost = !!lineField('valuationRate');
+  const columns = (opening ? openingColumns : countColumns).filter(
+    (column) =>
+      showCost ||
+      !['openRate', 'openAmount', 'rate', 'diffValue'].includes(column.key),
+  );
 
   const details = (row: LineDraft, index: number): DocDetail[] => {
     const found: DocDetail[] = [];
@@ -1215,7 +1233,7 @@ export function CountFields({
   const progress = totals.total
     ? Math.round((totals.counted / totals.total) * 100)
     : 0;
-  const differenceGroup = (
+  const differenceGroup = !showCost ? null : (
     <PropertyGroup title={t('stockScreens.count.groups.difference')}>
       {opening ? (
         <FigureRow

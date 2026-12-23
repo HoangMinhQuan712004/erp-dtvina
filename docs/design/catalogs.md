@@ -15,16 +15,16 @@ phân hệ giống bên erpnext đi, xong để nó vào trong đó"; bỏ ý m�
 nghiệp vụ dùng nó; một danh mục dùng ở hai phân hệ thì hiện ở cả hai, dữ liệu chỉ một nơi. Xếp ở mục
 [Menu phân hệ](#menu-phân-hệ). 8 danh mục:
 
-| Khoá (`key`)    | Tên             | Ô nhập riêng (ngoài mã, trạng thái đang dùng)                                                                                                                                                                                                                                             |
-| --------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `uom`           | Đơn vị tính     | tên, ký hiệu, mã chung (CEFACT), mô tả, phải là số nguyên (có/không, mặc định không); "Còn dùng" của ERPNext là trạng thái chung; chưa có Nhóm đơn vị (UOM Category)                                                                                                                                                                                                                                         |
-| `itemGroup`     | Nhóm hàng       | tên                                                                                                                                                                                                                                                                                       |
-| `warehouse`     | Kho             | tên, kho cha, là nhóm, email, điện thoại, di động, địa chỉ dòng 1, dòng 2, thành phố, tỉnh, mã bưu chính (data-3, `warehouse.json` 132 đến 195)                                                                                                                                                                                                                                                                              |
-| `customerGroup` | Nhóm khách hàng | tên, bảng giá mặc định (liên kết bảng giá)                                                                                                                                                                                                                                                |
-| `territory`     | Khu vực         | tên                                                                                                                                                                                                                                                                                       |
-| `item`          | Mặt hàng        | tên, nhóm hàng (bắt buộc), đơn vị tính (bắt buộc), loại: hàng hoá / dịch vụ (bắt buộc, mặc định hàng hoá), giá bán chuẩn (chỉ ở form thêm mới, ≥ 0, VND: tạo dòng giá trong bảng giá bán mặc định và không lưu trên mặt hàng, data-3), chiết khấu tối đa (0 đến 100 %, hai số lẻ), kho mặc định (liên kết kho), mô tả, ghi chú; ảnh là ảnh mới nhất trong Tệp đính kèm                      |
-| `priceList`     | Bảng giá        | tên; bên trong là các dòng giá: mặt hàng (bắt buộc), giá (bắt buộc, ≥ 0)                                                                                                                                                                                                                  |
-| `customer`      | Khách hàng      | tên, loại: công ty / cá nhân (bắt buộc), nhóm khách hàng, khu vực, bảng giá mặc định (liên kết bảng giá), tạm khoá giao dịch (có/không, mặc định không) kèm lý do tạm khoá, mã số thuế, địa chỉ, người liên hệ, điện thoại, email, hạn mức công nợ (≥ 0), số ngày được nợ (số nguyên ≥ 0) |
+| Khoá (`key`)    | Tên             | Ô nhập riêng (ngoài mã, trạng thái đang dùng)                                                                                                                                                                                                                                                                                                              |
+| --------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uom`           | Đơn vị tính     | tên, ký hiệu, mã chung (CEFACT), mô tả, phải là số nguyên (có/không, mặc định không); "Còn dùng" của ERPNext là trạng thái chung; chưa có Nhóm đơn vị (UOM Category)                                                                                                                                                                                       |
+| `itemGroup`     | Nhóm hàng       | tên                                                                                                                                                                                                                                                                                                                                                        |
+| `warehouse`     | Kho             | tên, kho cha, là nhóm, email, điện thoại, di động, địa chỉ dòng 1, dòng 2, thành phố, tỉnh, mã bưu chính (data-3, `warehouse.json` 132 đến 195)                                                                                                                                                                                                            |
+| `customerGroup` | Nhóm khách hàng | tên, bảng giá mặc định (liên kết bảng giá)                                                                                                                                                                                                                                                                                                                 |
+| `territory`     | Khu vực         | tên                                                                                                                                                                                                                                                                                                                                                        |
+| `item`          | Mặt hàng        | tên, nhóm hàng (bắt buộc), đơn vị tính (bắt buộc), loại: hàng hoá / dịch vụ (bắt buộc, mặc định hàng hoá), giá bán chuẩn (chỉ ở form thêm mới, ≥ 0, VND: tạo dòng giá trong bảng giá bán mặc định và không lưu trên mặt hàng, data-3), chiết khấu tối đa (0 đến 100 %, hai số lẻ), kho mặc định (liên kết kho), mô tả, ghi chú; ảnh ở ô ảnh riêng của form |
+| `priceList`     | Bảng giá        | tên; bên trong là các dòng giá: mặt hàng (bắt buộc), giá (bắt buộc, ≥ 0)                                                                                                                                                                                                                                                                                   |
+| `customer`      | Khách hàng      | tên, loại: công ty / cá nhân (bắt buộc), nhóm khách hàng, khu vực, bảng giá mặc định (liên kết bảng giá), tạm khoá giao dịch (có/không, mặc định không) kèm lý do tạm khoá, mã số thuế, địa chỉ, người liên hệ, điện thoại, email, hạn mức công nợ (≥ 0), số ngày được nợ (số nguyên ≥ 0)                                                                  |
 
 Đã cắt cho đơn giản (chủ dự án đồng ý):
 
@@ -320,8 +320,8 @@ danh sách vừa mở, tab Nhật ký tự thêm cuối. Danh mục chỉ khai p
     `GET /api/documents/priceList/records?filter=[items.item eq id]&limit=1&count=true`).
   - Khách hàng: "Hạn mức công nợ" (số, VND) và "Số ngày được nợ".
   - Bảng giá: "Số dòng giá".
-- **Khối của cột phải:** danh mục không có Người phụ trách, Tiến độ, Tiến trình duyệt, Chứng từ liên quan. Bình luận và
-  Tệp đính kèm chỉ ở Mặt hàng, Bảng giá, Khách hàng; năm danh mục đơn giản không có hai thứ này. `RecordPage` hôm nay vẽ
+- **Khối của cột phải:** danh mục không có Người phụ trách, Tiến độ, Tiến trình duyệt, Chứng từ liên quan. Bình luận
+  và Nhật ký là hai tab của mọi danh mục, không ở cột này. `RecordPage` hôm nay vẽ
   mọi khối có dữ liệu, nên thêm một prop `blocks` (danh sách khối được hiện) và `comments: false`; mặc định giữ nguyên cho
   chứng từ.
 - **Menu "…" của đầu ngăn:** Nhân bản (endpoint `duplicate` sẵn có; mở ngăn bản sao), Sao chép liên kết, rồi "Ngừng dùng"
@@ -686,13 +686,9 @@ không. Ô liên kết có index và quan hệ `<field>Record` như mọi cột 
   `maxDiscount` (Chiết khấu tối đa, decimal 0 đến 100, `[5, 2]`, ô nhập có "%"); `defaultWarehouse` (Kho mặc định);
   `description` (Mô tả, text dài). Ba ô cuối ẩn sẵn trong bảng. Nhóm form mới "Giá và kho".
 - **Đơn vị tính:** `wholeNumber` (Phải là số nguyên). Chưa chặn gì; số lượng nhập ở đơn hàng sau này theo ô này.
-- **Ảnh mặt hàng:** khung chưa có kiểu ô ảnh hay tệp. Thêm kiểu mới phải đụng registry, lưu trữ, kiểm tra loại tệp, Excel
-  và quyền; còn khối Tệp đính kèm (`recordAttachments`, đã có upload, quyền, kiểm tra loại tệp) dùng được ngay. Nên
-  ảnh là ảnh đầu tiên trong danh sách tệp của mặt hàng, tức ảnh thêm sau cùng, **vẽ ở đầu tab Thông tin** (80px, vuông
-  bo góc), kèm dòng nói cách đổi. Chỉ tính png, jpg, gif, webp, bmp (trình duyệt vẽ được); TIFF và HEIC vẫn lưu được
-  như tệp. Thêm hay xoá tệp ở khối đính kèm thì ảnh đổi theo (phạm vi `attachments/<loại>/<id>`, không đụng
-  `documents/…`). Hộp "Thêm mới" chưa có ảnh vì bản ghi chưa có id; thêm ảnh sau khi lưu. Danh sách chưa hiện ảnh nhỏ
-  (sẽ cần trả thêm ảnh đại diện trong danh sách; chưa làm).
+- **Ảnh mặt hàng:** một ảnh mỗi mặt hàng, ở ô ảnh của form (`client/pages/catalogs/item-image.tsx`, đường
+  `/documents/item/records/:id/image`, cột `items.imageFileId`): PNG, JPG hoặc WebP, ai xem được mặt hàng thì xem được ảnh,
+  thay ảnh thì xoá ảnh cũ. Ảnh gửi trong bình luận không bao giờ thành ảnh mặt hàng.
 - **Thứ tự đăng ký đổi:** `customerGroup` đăng ký sau `priceList` (đích của ô liên kết phải đăng ký trước).
 - **Chip trạng thái:** thêm `onHold` vào `STATE_TONES` (tông `warning`, nhãn "Tạm khoá") và nhánh trong `stateOf`; bản ghi
   vừa ngừng dùng vừa tạm khoá hiện "Ngừng dùng". Chip cũng hiện ở thẻ điện thoại và đầu ngăn bản ghi khi không còn "Đang
@@ -704,7 +700,7 @@ không. Ô liên kết có index và quan hệ `<field>Record` như mọi cột 
 
 Khách hàng: ô "Bảng giá mặc định" mở được, "Tạm khoá giao dịch" bật thì hiện "Lý do tạm khoá", tắt thì mất; lưu rồi
 danh sách hiện chip "Tạm khoá" màu cảnh báo; ngừng dùng khách đó thì chip là "Ngừng dùng". Mặt hàng: nhập chiết khấu 101
-ra lỗi dưới ô, "12,5" được; ảnh hiện sau khi thêm tệp ảnh ở Tệp đính kèm; bảng mặt hàng vừa 1024px sau khi thêm cột Giá bán
+ra lỗi dưới ô, "12,5" được; ảnh hiện ngay sau khi chọn ở ô ảnh; bảng mặt hàng vừa 1024px sau khi thêm cột Giá bán
 chuẩn.
 
 ### Cần kiểm trên trình duyệt (chưa làm)

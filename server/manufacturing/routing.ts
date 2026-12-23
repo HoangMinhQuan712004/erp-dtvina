@@ -5,6 +5,8 @@ import { numberOf, roundTo } from '../accounting/posting-math.js';
 import { flag, text } from '../accounting/records.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { operatingCostOf } from './bom-cost.js';
+import { isGraph } from './operation-graph.js';
+import { orderedSteps } from './operation-steps.js';
 import type { ManufacturingErrorReason } from './error-reasons.js';
 
 type Row = Record<string, unknown>;
@@ -20,6 +22,7 @@ const PLACES = 9;
 /** What a BOM operation row holds that a person sets: the cost is made from it, so it is left out of a comparison (bom.py:1322). */
 const OPERATION_FIELDS = [
   'sequence',
+  'previousSteps',
   'operationId',
   'workstationId',
   'timeInMins',
@@ -29,6 +32,7 @@ const OPERATION_FIELDS = [
 /** One operation row as a BOM and a routing hold it (the same child in ERPNext, BOM Operation). */
 const operationRow = (row: Row): Row => ({
   sequence: row.sequence ?? null,
+  previousSteps: row.previousSteps ?? null,
   operationId: row.operationId ?? null,
   workstationId: row.workstationId ?? null,
   timeInMins: row.timeInMins ?? 0,
@@ -146,12 +150,21 @@ export function routingRules(): DocumentRules {
         const rate = rates.get(text(row.workstationId) ?? '');
         if (rate !== undefined) row.hourRate = rate;
       }
-      // set_routing_id (routing.py:80).
+      // Operations joined in branches are numbered by their joins (`operation-graph.ts`); the others as set_routing_id
+      // (routing.py:80) numbers them.
+      const ordered = [...(await orderedSteps(tx, rows))].map((row) => ({
+        ...row,
+      }));
+      const graph = isGraph(
+        ordered.map((row) => ({
+          previous: text(row.previousSteps),
+        })),
+      );
       let sequence = 0;
-      rows.forEach((row, index) => {
+      ordered.forEach((row, index) => {
         const given = numberOf(row.sequence);
         if (!given) row.sequence = sequence + 1;
-        else if (sequence && given < sequence)
+        else if (!graph && sequence && given < sequence)
           throw refuse(
             'ACCOUNTING_MFG_ROUTING_SEQUENCE',
             `At row #${index + 1}: the sequence id ${given} cannot be less than previous row sequence id ${sequence}`,
@@ -163,7 +176,7 @@ export function routingRules(): DocumentRules {
           PLACES,
         );
       });
-      replaceLines('operations', rows);
+      replaceLines('operations', ordered);
     },
   };
 }

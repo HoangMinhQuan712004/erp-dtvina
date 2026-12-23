@@ -1,0 +1,33 @@
+/**
+ * A document being typed in a short form ends in an empty line ("Chọn mặt hàng", mocks of 23/12): as soon as the last
+ * one is given its item, another follows. The save of each form already drops a line nothing was typed in.
+ */
+import { useEffect, useRef } from 'react';
+
+export function useTrailingBlank(
+  /** New document, lines typed here (not taken from another document). */
+  active: boolean,
+  /** The item of the last line, '' while it has none; `undefined` while there are no lines. */
+  lastItem: string | undefined,
+  count: number,
+  add: () => void,
+): void {
+  const latest = useRef(add);
+  useEffect(() => {
+    latest.current = add;
+  });
+  // One line a time: not again until the number of lines has changed.
+  const asked = useRef(-1);
+  const seen = useRef(false);
+  useEffect(() => {
+    if (lastItem === undefined) return;
+    // A saved draft opens as it is: a line added on sight would read as an edit.
+    if (!seen.current) {
+      seen.current = true;
+      if (lastItem) asked.current = count;
+    }
+    if (!active || !lastItem || asked.current === count) return;
+    asked.current = count;
+    latest.current();
+  }, [active, lastItem, count]);
+}

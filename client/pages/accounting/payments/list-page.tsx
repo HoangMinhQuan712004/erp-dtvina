@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, type ReactElement } from 'react';
@@ -53,7 +54,10 @@ export function PaymentListPage(): ReactElement {
   // Under Bán hàng (Kế toán off) the page is the money from customers: its own words, no pay or transfer tabs.
   const receipts = listPath === SALES_RECEIPTS;
   const date = useDate();
-  const create = useDocumentCan(PAYMENT_TYPE, 'create').can;
+  const createRight = useDocumentCan(PAYMENT_TYPE, 'create').can;
+  const collects = useMoneySide('collect');
+  const pays = useMoneySide('pay');
+  const create = createRight && (collects || pays);
   const recordHref = useCallback(
     (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
     [listPath],

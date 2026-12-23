@@ -207,6 +207,10 @@ export function useSupplierHead(bundle: RecordPageBundle | undefined) {
         }
       : {}),
     // Someone without any right on purchase documents has no purchasing tabs.
-    ...(failed ? { hiddenTabs: ['debts', 'goods', 'documents'] } : {}),
+    ...(failed
+      ? { hiddenTabs: ['debts', 'goods', 'documents'] }
+      : data && !data.history
+        ? { hiddenTabs: ['goods'] }
+        : {}),
   };
 }

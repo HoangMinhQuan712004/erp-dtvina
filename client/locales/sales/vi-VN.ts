@@ -1,4 +1,4 @@
-import { delivery } from './delivery-vi-VN.js';
+import { delivery, deliveryShort } from './delivery-vi-VN.js';
 import { invoice } from './invoice-vi-VN.js';
 import { returns } from './returns-vi-VN.js';
 import { salesCollectErrors } from './collect-vi-VN.js';
@@ -6,6 +6,13 @@ import { selling } from './selling-vi-VN.js';
 
 /** Từ của riêng Bán hàng (server/sales/access.ts). */
 export const sales = {
+  deliveryShort,
+  customerShort: {
+    noLimit: 'Không giới hạn',
+    keep: 'Giữ loại và nhóm khách hàng',
+    changed_one: 'Đã sửa {{count}} ô',
+    changed_other: 'Đã sửa {{count}} ô',
+  },
   report: {
     customer: 'Khách hàng',
     sliceCountSummary: '{{count}} khách hàng trong khoảng này',
@@ -46,6 +53,8 @@ export const sales = {
     ...salesCollectErrors,
     SALES_CREDIT_LIMIT_EXCEEDED:
       'Khách hàng {{customerName}} vượt hạn mức nợ ({{outstanding}}/{{limit}}). Nhờ người kiểm soát hạn mức nợ xác nhận.',
+    SALES_CREDIT_LIMIT_BLOCKED:
+      'Khách hàng {{customerName}} vượt hạn mức nợ. Nhờ người kiểm soát hạn mức nợ xác nhận.',
     EINVOICE_NUMBER_TAKEN:
       'Số hoá đơn điện tử này đã dùng cho cùng mẫu số và ký hiệu.',
     SALES_SETUP_INCOMPLETE:

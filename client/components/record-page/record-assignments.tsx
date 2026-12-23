@@ -136,7 +136,7 @@ function AssignmentRow({
  * "Thêm vào việc cần làm" (`AssignToDialog`): "Giao cho tôi", the people, "Hoàn thành trước", the priority and the comment.
  * The people are those who may be given this record (`GET …/assignOptions`).
  */
-function AssignDialog({
+export function AssignDialog({
   open,
   onClose,
   type,

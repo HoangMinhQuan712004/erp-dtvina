@@ -29,6 +29,8 @@ export const errors = {
   ACCOUNTING_STOCK_WAREHOUSE_GROUP:
     'A group of warehouses cannot hold stock; choose a warehouse that is not a group.',
   ACCOUNTING_STOCK_RATE_MISSING: 'The valuation rate of the item is missing.',
+  ACCOUNTING_STOCK_RECEIPT_PRICE:
+    '{{item}} has no price yet. Someone who can see cost prices must enter it before this receipt is confirmed.',
   ACCOUNTING_STOCK_ACCOUNT_MISSING:
     'No stock account is set for the item or the warehouse.',
   ACCOUNTING_STOCK_UNKNOWN_ITEM: 'The item does not exist.',

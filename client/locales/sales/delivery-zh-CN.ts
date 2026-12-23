@@ -223,3 +223,40 @@ export const delivery = {
     no: '否',
   },
 } as const;
+
+/** The short delivery note (selling/delivery-short.tsx). */
+export const deliveryShort = {
+  printTitle: '打印时',
+  lot: '批次',
+  auto: '先取最早到期的批次',
+  expires: '到期 {{date}}',
+  findLot: '输入批号',
+  noLot: '没有匹配的批次',
+  defaultTax: '默认',
+  poNo: '客户订单号',
+  warehouse: '发货仓库',
+  receiver: '收货人',
+  receiverHint: '客户方人员',
+  remarksHint: '给送货人的嘱咐',
+  printHint: '开启后打印单不含单价和金额。',
+  scan: {
+    notInOrder: '销售订单中没有 {{name}}。未添加。',
+    otherLot: '{{name}}：各行已指定其他批次。未添加。',
+  },
+  take: {
+    title: '从销售订单提取',
+    ofCustomer: '该客户尚有未发货的订单',
+    onlyRemaining: '仅添加各行尚未发货的部分',
+    mixed: '一张发货单只发给一个客户。请选择同一客户的订单。',
+    count_one: '提取 {{count}} 个订单',
+    count_other: '提取 {{count}} 个订单',
+    choice: {
+      number: '销售订单',
+      customer: '客户',
+      poNo: '客户订单号',
+      date: '下单日期',
+      delivery: '交货日期',
+      delivered: '已发货',
+    },
+  },
+};

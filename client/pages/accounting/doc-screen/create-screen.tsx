@@ -39,6 +39,9 @@ import {
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { landingOf } from '../invoices/edited.js';
+import { useSendAfterSave } from '../../stock/use-send.js';
+import { useShortLineWidth } from '#components/short-line-drawer';
+import { useFeatureOff } from '#lib/features';
 import type { ScreenConfig } from './types.js';
 
 interface Created {
@@ -136,6 +139,10 @@ function CreateForm({
     : (links.listPath(config.key) ?? `/accounting${config.path}`);
   const problemsText = useFormProblems(description);
   const submission = useSubmission();
+  const send = useSendAfterSave(config.key);
+  const short = useFeatureOff('fullEntry') && Boolean(config.shortFrame);
+  const width = useShortLineWidth(config.key, DRAWER_WIDTH.invoice);
+  const sendNext = useRef(false);
   const rootRef = useRef<HTMLFieldSetElement>(null);
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -237,17 +244,20 @@ function CreateForm({
     await finish(created);
   }
 
-  /** The entry is saved: tell the lists, say so, and open it. */
+  /** The entry is saved: tell the lists, say so, and open it (after "Xác nhận" when asked). */
   async function finish(created: Created): Promise<void> {
     announceDataChange({ scopes: [`documents/${config.key}`] });
     savedRef.current = true;
     leave.allow();
-    toaster.show({
-      type: 'success',
-      title: t(config.text.created, {
-        number: created.number ?? '',
-      }),
-    });
+    const sent = sendNext.current && (await send(created.id));
+    sendNext.current = false;
+    if (!sent)
+      toaster.show({
+        type: 'success',
+        title: t(config.text.created, {
+          number: created.number ?? '',
+        }),
+      });
     await navigate(landingOf(listPath, created.id, search), {
       replace: true,
     });
@@ -276,10 +286,14 @@ function CreateForm({
       bare
       expandable
       resizeKey={`documents.${config.key}`}
-      className={DRAWER_WIDTH.invoice}
+      className={width}
     >
       <div
-        className='@container/overlay flex min-h-full flex-col'
+        className={
+          short
+            ? '@container/overlay flex h-full min-h-0 flex-col'
+            : '@container/overlay flex min-h-full flex-col'
+        }
         data-slot='doc-screen-create'
       >
         {leave.dialog}
@@ -303,7 +317,11 @@ function CreateForm({
           ref={rootRef}
           disabled={busy}
           onKeyDown={onKeyDown}
-          className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+          className={
+            short
+              ? 'contents'
+              : '@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+          }
         >
           {config.from?.required && !fromId ? (
             <div
@@ -325,7 +343,21 @@ function CreateForm({
               bar={{
                 onSave: () => void submit(),
                 busy,
-                edited,
+                edited: short ? 0 : edited,
+                send:
+                  short && config.approvable
+                    ? {
+                        label: t(
+                          description.submitLabel === 'submit'
+                            ? 'approval.submit.submit'
+                            : 'approval.submit.confirm',
+                        ),
+                        onSelect: () => {
+                          sendNext.current = true;
+                          void submit();
+                        },
+                      }
+                    : undefined,
                 onDiscard: () => {
                   setTyped(undefined);
                   setProblems({});

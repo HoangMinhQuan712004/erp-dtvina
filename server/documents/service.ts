@@ -114,6 +114,7 @@ import {
   type DocumentType,
   type PickValue,
 } from './registry.js';
+import { lineChanges, lineKeyField } from './line-changes.js';
 import type { DocumentTone } from './tone.js';
 import {
   coerce,
@@ -123,6 +124,12 @@ import {
   type DocumentLineInput,
   type DocumentLinesInput,
 } from './values.js';
+import {
+  assertSourcesInReach,
+  pricedSide,
+  pricesOfSources,
+  unpricedLine,
+} from './source-reach.js';
 import { asSystemWrite, isSystemWrite } from './system-write.js';
 
 // Moved to `values.ts` to break the import cycle with `server/process/documents.ts`; re-exported so every importer of
@@ -298,6 +305,8 @@ export interface DocumentTypeDescription {
   /** The type's identity tone: its own, else its subsystem's, else hashed from its key (`DocumentRegistry.toneOf`). */
   readonly tone: DocumentTone;
   readonly statuses: readonly string[];
+  /** Documents only: what sending a draft on is called. */
+  readonly submitLabel?: 'submit' | 'confirm';
   readonly fields: readonly DescribedField[];
   readonly lines: readonly {
     readonly key: string;
@@ -357,6 +366,8 @@ export interface CatalogLabel {
   readonly number?: string | null;
   /** An account's root (`asset`, `liability`, …): the picker colours its number by it. */
   readonly rootType?: string | null;
+  /** An item's picture (`ItemThumb`), null when it has none. */
+  readonly imageFileId?: string | null;
 }
 
 /** One choice of a person or unit field's picker (build-plan.md, phase 6i). */
@@ -372,6 +383,8 @@ export interface DocumentRefOption {
   readonly number?: string | null;
   /** An account's root type: the picker colours the number by it. */
   readonly rootType?: string | null;
+  /** An item's picture, null when it has none. */
+  readonly imageFileId?: string | null;
 }
 
 /** The field that holds the number a ledger catalog is called by (docs/design/accounting-ui.md, "Tài khoản trong ô chọn"). */
@@ -412,19 +425,6 @@ export interface CreateDocumentInput {
   readonly lines?: DocumentLinesInput;
 }
 
-/**
- * A check of the records a write names by id, run before its transaction: a person may not link a record they cannot read,
- * and the record scope can only be read through the root connection.
- */
-export type DocumentReach = (
-  caller: DocumentCaller,
-  change: {
-    /** The record being edited; absent on a create. */
-    readonly id?: string;
-    readonly values: Readonly<Record<string, unknown>>;
-    readonly lines: DocumentLinesInput | undefined;
-  },
-) => Promise<void>;
 
 type Scope = true | FilterAst;
 
@@ -591,6 +591,13 @@ function isDeadlock(error: unknown): boolean {
  *
  * A record outside the person's scope answers 404, so its existence is not disclosed, and leaves a denied audit row.
  */
+/** The catalogs whose names are read on documents without a right on them ({@link DocumentService.namesOnly}). */
+const NAMED_CATALOGS: ReadonlySet<string> = new Set(['uom', 'warehouse', 'item']);
+
+const PAYMENT_ENTRY = 'paymentEntry';
+/** The two rights a payment's side is told by ({@link DocumentService.roleScope}). */
+const MONEY_SIDES: readonly string[] = ['collect', 'pay'];
+
 export class DocumentService {
   constructor(
     private readonly database: DatabaseManager,
@@ -667,6 +674,7 @@ export class DocumentService {
   }
 
   private readonly beforeApprovals = new Map<string, BeforeApprovalHook[]>();
+  private readonly afterCancels = new Map<string, BeforeApprovalHook[]>();
   private readonly beforeFlowApprovals = new Map<
     string,
     BeforeApprovalHook[]
@@ -698,6 +706,20 @@ export class DocumentService {
     const list = this.beforeApprovals.get(typeKey) ?? [];
     list.push(hook);
     this.beforeApprovals.set(typeKey, list);
+    return () => {
+      const at = list.indexOf(hook);
+      if (at >= 0) list.splice(at, 1);
+    };
+  }
+
+  /**
+   * What goes with a cancelled document, in the step's transaction, after its status has moved: the documents made with it
+   * are cancelled too, or a refusal rolls the cancel back. Returns the removal.
+   */
+  useAfterCancel(typeKey: string, hook: BeforeApprovalHook): () => void {
+    const list = this.afterCancels.get(typeKey) ?? [];
+    list.push(hook);
+    this.afterCancels.set(typeKey, list);
     return () => {
       const at = list.indexOf(hook);
       if (at >= 0) list.splice(at, 1);
@@ -745,14 +767,23 @@ export class DocumentService {
 
   private readonly rules = new Map<string, DocumentRules>();
   private readonly saveChecks = new Set<DocumentSaveCheck>();
-  private readonly reaches = new Map<string, DocumentReach>();
 
-  /** Adds the check of what a type's writes name by id; one per type. Returns the removal. */
-  useReach(typeKey: string, reach: DocumentReach): () => void {
-    this.reaches.set(typeKey, reach);
-    return () => {
-      if (this.reaches.get(typeKey) === reach) this.reaches.delete(typeKey);
-    };
+  /** Every source a write names must be one the caller may open (`source-reach.ts`). */
+  private assertSources(
+    type: DocumentType,
+    caller: DocumentCaller,
+    input: Parameters<typeof assertSourcesInReach>[3],
+  ): Promise<void> {
+    return assertSourcesInReach(
+      {
+        documents: this,
+        registry: this.registry,
+        connection: this.database.connection(),
+      },
+      type,
+      caller,
+      input,
+    );
   }
 
   /**
@@ -874,6 +905,22 @@ export class DocumentService {
     return type;
   }
 
+  /**
+   * Whether the person opens every payment of one side: the view right over every record and that side's right. A person
+   * who only collects reads every customer's receipts, though not every payment there is.
+   */
+  async seesEveryPaymentOf(
+    caller: DocumentCaller,
+    side: 'collect' | 'pay',
+  ): Promise<boolean> {
+    const type = this.registry.get(PAYMENT_ENTRY);
+    if (!type) return false;
+    return (
+      (await this.roleScope(caller, type, side)) !== false &&
+      (await this.grantedScope(caller, type, 'view')) === true
+    );
+  }
+
   /** The record scope the person's roles give an action, `false` without a grant. Memoised per request. */
   async roleScope(
     caller: DocumentCaller,
@@ -882,9 +929,20 @@ export class DocumentService {
   ): Promise<Scope | false> {
     // A write the server makes itself after its route's own check (documents/system-write.ts); never memoised.
     if (isSystemWrite(type.key)) return true;
+    const granted = this.grantedScope(caller, type, action);
+    if (type.key !== PAYMENT_ENTRY || MONEY_SIDES.includes(action))
+      return granted;
+    return this.sided(caller, type, action, await granted);
+  }
+
+  private grantedScope(
+    caller: DocumentCaller,
+    type: DocumentType,
+    action: string,
+  ): Promise<Scope | false> {
     return memoizePerRequest(
       `doc.scope:${caller.userId}:${type.key}:${action}`,
-      async () => {
+      async (): Promise<Scope | false> => {
         const decision = await caller.authz.authorize({
           resource: { type: 'composite', id: type.compositeId },
           action,
@@ -895,6 +953,162 @@ export class DocumentService {
         return readScopeOf(decision.conditions?.database?.[type.collection]);
       },
     );
+  }
+
+  /**
+   * Money in and money out are two rights of a payment (owner, 2026-12-23): `collect` reaches the payments of customers
+   * (and their refunds), `pay` those of suppliers. Holding one narrows every other action to that side; a transfer
+   * between the company's own accounts, and any payment with no party, needs both.
+   */
+  private async sided(
+    caller: DocumentCaller,
+    type: DocumentType,
+    action: string,
+    scope: Scope | false,
+  ): Promise<Scope | false> {
+    if (scope === false) return false;
+    const collect = (await this.roleScope(caller, type, 'collect')) !== false;
+    const pay = (await this.roleScope(caller, type, 'pay')) !== false;
+    if (collect && pay) return scope;
+    if (!collect && !pay) return false;
+    // Create reads no record: the side is checked on the values written ({@link assertMoneySide}).
+    if (action === 'create') return scope;
+    const side = buildFilter((f) =>
+      f.string('partyType').eq(collect ? 'customer' : 'supplier'),
+    );
+    return scope === true
+      ? side
+      : {
+          kind: 'filter',
+          version: 1,
+          root: { kind: 'group', logic: 'and', items: [scope.root, side.root] },
+        };
+  }
+
+  /**
+   * Someone who does not see the price cannot confirm a line that has none (H1): they would hand goods over at 0 without
+   * knowing. Who sees it may confirm a 0, which is on their screen.
+   */
+  private async assertPriced(
+    type: DocumentType,
+    caller: DocumentCaller,
+    id: string,
+  ): Promise<void> {
+    const side = pricedSide(type.key);
+    if (!side || (await this.seesMoney(caller, side))) return;
+    const item = await unpricedLine(this.database.connection(), type, id);
+    if (item !== undefined)
+      throw new DocumentError(
+        'DOCUMENT_PRICE_MISSING',
+        `${item} has no price yet: someone who sees prices must enter it before this is confirmed.`,
+        undefined,
+        undefined,
+        { item },
+      );
+  }
+
+  /**
+   * The side of a payment, and of an invoice paid at once ("Thu tiền luôn", `isPaid`), against the person's rights.
+   * `record` is what the write leaves behind.
+   */
+  private async assertMoneySide(
+    type: DocumentType,
+    caller: DocumentCaller,
+    record: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    const sides: ('collect' | 'pay')[] = [];
+    if (type.key === PAYMENT_ENTRY) {
+      if (record.paymentType === 'internalTransfer') sides.push('collect', 'pay');
+      else if (record.partyType === 'customer') sides.push('collect');
+      else if (record.partyType === 'supplier') sides.push('pay');
+      else if (record.paymentType === 'receive') sides.push('collect');
+      else if (record.paymentType === 'pay') sides.push('pay');
+    } else if (type.key === 'salesInvoice' && record.isPos === true)
+      sides.push('collect');
+    else if (type.key === 'purchaseInvoice' && record.isPaid === true)
+      sides.push('pay');
+    const payment = this.registry.get(PAYMENT_ENTRY);
+    if (!sides.length || !payment || isSystemWrite(type.key)) return;
+    for (const side of sides)
+      if ((await this.roleScope(caller, payment, side)) === false)
+        throw new DocumentError(
+          'ACTION_DENIED',
+          side === 'collect'
+            ? 'You may not collect money from customers.'
+            : 'You may not pay money to suppliers.',
+        );
+  }
+
+  /**
+   * Whether the person reads only the names of this catalog: units, warehouses and items are named on the documents of
+   * whoever writes or reads those documents, without a right on the catalog, which stays out of their menu (owner,
+   * 2026-12-23).
+   */
+  async namesOnly(caller: DocumentCaller, typeKey: string): Promise<boolean> {
+    if (!NAMED_CATALOGS.has(typeKey)) return false;
+    const catalog = this.registry.get(typeKey);
+    if (!catalog || (await this.viewScope(caller, catalog)) !== false)
+      return false;
+    for (const type of this.registry.list())
+      if (
+        catalogFieldsOf(type).some(([, field]) => field.catalog === typeKey) &&
+        (await this.roleScope(caller, type, 'view')) !== false
+      )
+        return true;
+    return false;
+  }
+
+  /** The id, code, name and picture of the records asked for; nothing else of the catalog. */
+  private async nameList(
+    type: DocumentType,
+    query: DocumentListQuery,
+  ): Promise<DocumentPage> {
+    const limit = Math.min(Math.max(query.limit ?? 20, 1), MAX_LIMIT);
+    const columns = [
+      'id',
+      ...['code', 'name', 'imageFileId'].filter(
+        (name) => name in type.fields || name === 'imageFileId',
+      ),
+    ].filter((name) => name !== 'imageFileId' || type.key === 'item');
+    let select = this.database
+      .connection()
+      .query.selectFrom(type.collection)
+      .select(columns);
+    if (query.ids) {
+      if (!query.ids.length)
+        return {
+          items: [],
+          hasMore: false,
+          refs: { users: {}, units: {}, catalogs: {} },
+        };
+      select = select.where('id', 'in', query.ids.slice(0, MAX_LIMIT));
+    }
+    for (const word of searchWords(query.q))
+      select = select.where('searchText', 'like', `%${word}%`);
+    const rows = await select
+      .orderBy('code')
+      .orderBy('id')
+      .limit(limit + 1)
+      .offset(Math.max(query.offset ?? 0, 0))
+      .execute<DocumentRecord>();
+    return {
+      items: rows.slice(0, limit),
+      hasMore: rows.length > limit,
+      refs: { users: {}, units: {}, catalogs: {} },
+    };
+  }
+
+  /** Whether a role of the person views any of these types: what it takes to enter a subsystem and read its home. */
+  async viewsAny(
+    caller: DocumentCaller,
+    keys: readonly string[],
+  ): Promise<boolean> {
+    for (const key of keys) {
+      const type = this.registry.get(key);
+      if (type && (await this.roleScope(caller, type, 'view')) !== false)
+        return true;
+    }
+    return false;
   }
 
   /** Throws `ACTION_DENIED` unless the person's roles let them view the type: the check of a read that is no record list. */
@@ -948,6 +1162,23 @@ export class DocumentService {
     return levels;
   }
 
+  /**
+   * Whether a role of the person shows this money on any type that has it: `price` the selling price, `cost` the buying
+   * price and the cost. For what belongs to no one record: reports, the debts of a party, a home figure.
+   */
+  async seesMoney(
+    caller: DocumentCaller,
+    key: 'price' | 'cost',
+  ): Promise<boolean> {
+    for (const type of this.registry.list())
+      if (
+        type.fieldGroups.some((group) => group.key === key) &&
+        (await this.groupLevels(caller, type)).get(key) !== 'hidden'
+      )
+        return true;
+    return false;
+  }
+
   /** Units whose unfinished work the person coordinates: head and deputy by default (assignment.md). */
   private coordinatedUnits(snapshot: OrgSnapshot, userId: string): string[] {
     // Head, deputies and the dispatchers named on the unit's "Nhận việc" tab (phase 10).
@@ -972,6 +1203,11 @@ export class DocumentService {
         ...units.map((unit) => f.string('workUnits').includes(token(unit))),
       ]),
     );
+  }
+
+  /** Whether a type's part is switched on: nobody opens a type of a part that is off. */
+  async isOn(typeKey: string): Promise<boolean> {
+    return !(await this.features()).types.has(typeKey);
   }
 
   /** Records the person may open: the view scope of their roles OR the automatic sources. */
@@ -1010,6 +1246,8 @@ export class DocumentService {
   ): string[] {
     return [
       ...readColumnsOf(type),
+      // The item's picture travels with the item, so a list needs no request per row (`ItemThumb`).
+      ...(type.key === 'item' ? ['imageFileId'] : []),
       ...type.baseFields,
       ...type.fieldGroups
         .filter((group) => levels.get(group.key) !== 'hidden')
@@ -1336,9 +1574,14 @@ export class DocumentService {
         case 'gte':
           return number.gte(operand);
         case 'lt':
-          return number.lt(operand);
-        case 'lte':
-          return number.lte(operand);
+        case 'lte': {
+          const below =
+            item.op === 'lt' ? number.lt(operand) : number.lte(operand);
+          // A progress nothing has moved yet is stored empty and means 0: "not fully received" includes it.
+          return /^progress[A-Z]/.test(field)
+            ? f.or([number.empty(), below])
+            : below;
+        }
         default:
           return fail();
       }
@@ -1452,6 +1695,37 @@ export class DocumentService {
    * would wait on the transaction's lock (one writer on SQLite).
    */
   /** With Kế toán off a refusal about the books says only that Mua hàng is not set up. */
+  /**
+   * The credit limit refusal gives a person who reads no selling price no figure: only that the customer is over the
+   * limit and who has to confirm (G10).
+   */
+  private async withoutFigures<T>(
+    caller: DocumentCaller,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (
+        !(error instanceof DocumentError) ||
+        error.reason !== 'SALES_CREDIT_LIMIT_EXCEEDED' ||
+        (await this.seesMoney(caller, 'price'))
+      )
+        throw error;
+      const name =
+        typeof error.metadata?.customerName === 'string'
+          ? error.metadata.customerName
+          : '';
+      throw new DocumentError(
+        'SALES_CREDIT_LIMIT_BLOCKED',
+        `Customer ${name} is over the credit limit. A credit controller has to confirm.`,
+        error.field,
+        undefined,
+        { customerName: name },
+      );
+    }
+  }
+
   private async withoutBookWords<T>(
     typeKey: string,
     work: () => Promise<T>,
@@ -1576,9 +1850,13 @@ export class DocumentService {
        * search without a sort), whose order is built page by page.
        */
       readonly idsOnly?: boolean;
+      /** A picker or a screen over HTTP: a caller who only reads names of this catalog gets them ({@link namesOnly}). */
+      readonly names?: boolean;
     } = {},
   ): Promise<DocumentPage> {
     const type = this.type(typeKey);
+    if (options.names && (await this.namesOnly(caller, type.key)))
+      return this.nameList(type, query);
     const scope = await this.viewScope(caller, type);
     if (scope === false)
       throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
@@ -1939,7 +2217,7 @@ export class DocumentService {
    * are looked up.
    */
   /**
-   * The names of the catalog records some values of a type's own fields name, by id: a change log's old and new values
+   * The names of the catalog records some values of a type's own fields (and, under `lines`, of its line fields) name, by id: a change log's old and new values
    * (`{ customer: "<id>" }`), so the Nhật ký tab reads "Thuế GTGT 10%", never the id (owner 2026-12-21). Like
    * `catalogLabels`, no right on the named catalog is asked; only ids the caller's readable rows hold are looked up.
    */
@@ -1951,7 +2229,7 @@ export class DocumentService {
     if (!type || !rows.length) return {};
     const labels = await this.catalogLabels(
       this.database.connection(),
-      { ...type, lines: [] },
+      type,
       rows,
     );
     const names: Record<string, string> = {};
@@ -2007,6 +2285,7 @@ export class DocumentService {
             ...(target.titleField ? [target.titleField] : []),
             ...(numberField ? [numberField] : []),
             ...(key === 'account' ? ['rootType'] : []),
+            ...(key === 'item' ? ['imageFileId'] : []),
           ])
           .where('id', 'in', ids.slice(at, at + 500))
           .execute<Record<string, unknown>>())
@@ -2017,6 +2296,9 @@ export class DocumentService {
             ...(numberField ? { number: textOrNull(row[numberField]) } : {}),
             ...(key === 'account'
               ? { rootType: textOrNull(row.rootType) || null }
+              : {}),
+            ...(key === 'item'
+              ? { imageFileId: textOrNull(row.imageFileId) || null }
               : {}),
           };
       result[key] = labels;
@@ -2071,6 +2353,7 @@ export class DocumentService {
           ...(target.titleField ? [target.titleField] : []),
           ...(NUMBER_FIELD[target.key] ? [NUMBER_FIELD[target.key]] : []),
           ...(target.key === 'account' ? ['rootType'] : []),
+          ...(target.key === 'item' ? ['imageFileId'] : []),
           ...(pick?.fields ?? []),
         ]),
       );
@@ -2119,6 +2402,9 @@ export class DocumentService {
       ...(numberField ? { number: textOrNull(row[numberField]) || null } : {}),
       ...(target.key === 'account'
         ? { rootType: textOrNull(row.rootType) || null }
+        : {}),
+      ...(target.key === 'item'
+        ? { imageFileId: textOrNull(row.imageFileId) || null }
         : {}),
     }));
   }
@@ -2519,6 +2805,14 @@ export class DocumentService {
       subsystem: type.subsystem,
       tone: this.registry.toneOf(type),
       statuses: type.kind === 'document' ? [...DOCUMENT_STATUSES] : [],
+      // What the button of a new document reads: "Gửi duyệt" while a flow takes the type, else "Xác nhận".
+      ...(type.kind === 'document'
+        ? {
+            submitLabel:
+              (await this.engine()?.approvalGate().submitLabel(type.key)) ??
+              ('confirm' as const),
+          }
+        : {}),
       fields: [
         ...common,
         ...business(type.fields, type.groupOf, offered).filter((field) =>
@@ -2673,8 +2967,16 @@ export class DocumentService {
     caller: DocumentCaller,
     typeKey: string,
     id: string,
+    options: { readonly names?: boolean } = {},
   ): Promise<DocumentRecord> {
-    return this.guarded(() => this.getRecord(caller, typeKey, id));
+    return this.guarded(async () => {
+      if (options.names && (await this.namesOnly(caller, typeKey))) {
+        const [found] = (await this.nameList(this.type(typeKey), { ids: [id] }))
+          .items;
+        if (found) return found;
+      }
+      return this.getRecord(caller, typeKey, id);
+    });
   }
 
   private async getRecord(
@@ -3249,7 +3551,9 @@ export class DocumentService {
   create(
     ...args: Parameters<DocumentService['createChecked']>
   ): Promise<DocumentRecord> {
-    return this.withoutBookWords(args[1], () => this.createChecked(...args));
+    return this.withoutFigures(args[0], () =>
+      this.withoutBookWords(args[1], () => this.createChecked(...args)),
+    );
   }
 
   private async createChecked(
@@ -3336,6 +3640,7 @@ export class DocumentService {
       },
       true,
     );
+    await this.assertMoneySide(type, caller, values);
     const snapshot = await this.organization().snapshot();
     const id = randomUUID();
     const now = new Date();
@@ -3397,20 +3702,27 @@ export class DocumentService {
           await this.viewScope(caller, this.type(source.type)),
         );
 
-    await this.reaches.get(type.key)?.(caller, {
-      values: input.values,
-      lines: input.lines,
-    });
+    if (!isSystemWrite(type.key))
+      await this.assertSources(type, caller, {
+        values: input.values,
+        lines: input.lines,
+      });
     const ruleInput = await this.prepareRules(type, caller);
     const checkInput = await this.prepareSaveChecks(type, caller);
     const engine = this.engine();
     // Work assignment: a source with work of this type is done by its assignee (assignment.md, "Ai lập được").
+    // An invoice or a work order has no chain source: the order or note it names is its source for the gate.
+    const workSources = sources.length
+      ? sources
+      : (engine
+          ?.workGate()
+          ?.namedSources?.(type.key, input.values, input.lines) ?? []);
     const work =
-      type.kind === 'document' && sources.length
+      type.kind === 'document' && workSources.length
         ? await engine?.workGate()?.prepareCreate({
             userId: caller.userId,
             type: type.key,
-            sources,
+            sources: workSources,
             ...(input.workItemId ? { workItemId: input.workItemId } : {}),
           })
         : undefined;
@@ -3493,6 +3805,36 @@ export class DocumentService {
                 creating: true,
               })
             : undefined;
+        // Money the person may not write is not taken from them (H1): the source says it, else the price list.
+        const unwritable = isSystemWrite(type.key)
+          ? undefined
+          : withGroups(
+              undefined,
+              type.fieldGroups.filter(
+                (group) => levels.get(group.key) !== 'edit',
+              ),
+            );
+        if (prepared && unwritable && Object.keys(unwritable.lines).length) {
+          const stripped = this.process.withoutLineFields(prepared, unwritable);
+          prepared = await pricesOfSources(
+            { registry: this.registry, connection: tx },
+            type,
+            {
+              ...stripped,
+              lines: Object.fromEntries(
+                Object.entries(stripped.lines).map(([name, rows]) => [
+                  name,
+                  // A table of nothing but money (charges, taxes) is not the person's to fill at all.
+                  ['taxes', 'charges', 'additionalCosts', 'advances'].includes(
+                    name,
+                  ) && unwritable.lines[name]
+                    ? []
+                    : rows,
+                ]),
+              ),
+            },
+          );
+        }
         // A tree catalog takes the tree's lock before any other row, then checks and defaults the parent.
         const placed = await this.placeInTree(tx, type, values);
         // The type's own rules (accounts, cost centres), under the tree's lock and before the values are used.
@@ -3815,7 +4157,9 @@ export class DocumentService {
   update(
     ...args: Parameters<DocumentService['updateChecked']>
   ): Promise<DocumentRecord> {
-    return this.withoutBookWords(args[1], () => this.updateChecked(...args));
+    return this.withoutFigures(args[0], () =>
+      this.withoutBookWords(args[1], () => this.updateChecked(...args)),
+    );
   }
 
   private async updateChecked(
@@ -3852,7 +4196,8 @@ export class DocumentService {
     );
     if (!Object.keys(values).length && !lines)
       throw new DocumentError('INVALID_VALUE', 'Nothing to change.');
-    await this.reaches.get(type.key)?.(caller, { id, values, lines });
+    if (!isSystemWrite(type.key))
+      await this.assertSources(type, caller, { id, values, lines });
     const ruleInput = await this.prepareRules(type, caller);
     const checkInput = await this.prepareSaveChecks(type, caller);
     const levels = await this.groupLevels(caller, type);
@@ -3860,6 +4205,7 @@ export class DocumentService {
     return this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'update');
+        await this.assertMoneySide(type, caller, { ...before, ...values });
         hooks?.check?.(before);
         this.assertGroupsWritable(type, levels, Object.keys(values));
         if (
@@ -3957,8 +4303,11 @@ export class DocumentService {
               }
             : {}),
         });
+        // The lines as they were, for the trail: the write replaces the rows.
+        let was: Record<string, Record<string, unknown>[]> | undefined;
         const writeLines = async () => {
           if (!prepared) return undefined;
+          was = (await this.process.readLines(tx, type, [id])).get(id);
           await this.process.writeLines(tx, type, id, prepared);
           if (type.kind === 'document')
             await this.chain.relinkLines(tx, key, prepared.links);
@@ -4015,6 +4364,19 @@ export class DocumentService {
         // A catalog's lines after its own row, whose lock puts two edits of one record in turn.
         if (type.kind === 'catalog') written = await writeLines();
         await own?.rules.afterUpdate?.(own.context, { id, before, values });
+        const rowChanges = written
+          ? lineChanges(
+              type.lines,
+              was ?? {},
+              written,
+              Object.fromEntries(
+                Object.entries(lines ?? {}).map(([name, rows]) => [
+                  name,
+                  new Set(rows.flatMap((row) => Object.keys(row.values ?? {}))),
+                ]),
+              ),
+            )
+          : undefined;
         await this.audit()?.record(tx, {
           category: 'data',
           action: 'record.update',
@@ -4028,7 +4390,12 @@ export class DocumentService {
               { ...before, ...values },
               Object.keys(values),
             ),
-            ...(written ? { details: { lines: Object.keys(written) } } : {}),
+            ...(rowChanges ? { rows: rowChanges } : {}),
+            // `typed`: what the request carried; the Nhật ký shows those, not what the server worked out from them.
+            details: {
+              typed: Object.keys(input),
+              ...(written ? { lines: Object.keys(written) } : {}),
+            },
           },
         });
         const saved = withoutHidden(
@@ -4198,7 +4565,43 @@ export class DocumentService {
           { ...before, ...values },
           Object.keys(values),
         ),
-        details: { afterApproval: [...new Set(changed)] },
+        ...(patches.length
+          ? {
+              rows: Object.fromEntries(
+                type.lines.flatMap((line) => {
+                  const own = patches.filter(
+                    (patch) => patch.collection === line.collection,
+                  );
+                  return own.length
+                    ? [
+                        [
+                          line.key,
+                          {
+                            added: [],
+                            removed: [],
+                            changed: own.map((patch) => ({
+                              id: patch.rowId,
+                              label:
+                                patch.before.itemName ??
+                                patch.before[lineKeyField(line)],
+                              fields: diffFields(
+                                patch.before,
+                                { ...patch.before, ...patch.set },
+                                Object.keys(patch.set),
+                              ),
+                            })),
+                          },
+                        ],
+                      ]
+                    : [];
+                }),
+              ),
+            }
+          : {}),
+        details: {
+          typed: Object.keys(values),
+          afterApproval: [...new Set(changed)],
+        },
       },
     });
     return withoutHidden(
@@ -4473,6 +4876,10 @@ export class DocumentService {
             userId: caller.userId,
             input: { reason: reason.slice(0, 500), ...posting },
           });
+          await this.join(tx, async () => {
+            for (const hook of this.afterCancels.get(type.key) ?? [])
+              await hook(caller, { id });
+          });
           return;
         }
         const result = await tx.query
@@ -4633,8 +5040,10 @@ export class DocumentService {
   transition(
     ...args: Parameters<DocumentService['transitionChecked']>
   ): Promise<DocumentStep> {
-    return this.withoutBookWords(args[1], () =>
-      againAfterDeadlock(() => this.transitionChecked(...args)),
+    return this.withoutFigures(args[0], () =>
+      this.withoutBookWords(args[1], () =>
+        againAfterDeadlock(() => this.transitionChecked(...args)),
+      ),
     );
   }
 
@@ -4689,6 +5098,18 @@ export class DocumentService {
     );
     if (prior) return prior.data;
     const scopes = await this.scopesFor(caller, type, action);
+    // Permission before any business rule: neither the approval plan nor a hook answers someone who may not act (T2).
+    const acted = await this.forAction(
+      this.database.connection(),
+      scopes,
+      type,
+      id,
+      action,
+    );
+    if (transition === 'submit') {
+      await this.assertMoneySide(type, caller, acted);
+      await this.assertPriced(type, caller, id);
+    }
     // Where Gửi duyệt goes, and the approval run it opens, is the approval flow's to say (phase 9), planned before
     // the transaction: the flow, the levels it takes and their approvers, read through the root connection.
     const plan =
@@ -4742,6 +5163,7 @@ export class DocumentService {
             type: type.key,
             id,
             userId: caller.userId,
+            ...(options.reason?.trim() ? { message: options.reason } : {}),
           });
         return {
           status: String(record.status),

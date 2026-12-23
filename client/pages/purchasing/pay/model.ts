@@ -1,5 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { formatAmount } from '../../catalogs/form-model.js';
+import { ORDER_PATH } from '../config.js';
 /**
  * What the screens of "Trả tiền" read (`server/routes/purchasing-pay.ts`) and the form they keep. The screens work no
  * debt out: what is owed, what stays owed and what cash would lose come from `POST /purchasing/pay/preview`.
@@ -201,6 +202,25 @@ export interface PayForm {
   readonly mode: 'invoices' | 'orders';
 }
 
+/** Whether two forms say the same; which of the two tables is on screen is not part of it. */
+export const sameForm = (a: PayForm, b: PayForm): boolean =>
+  JSON.stringify({ ...a, mode: '' }) === JSON.stringify({ ...b, mode: '' });
+
+export const LINK =
+  'font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5';
+
+/** Where the line's voucher is read; a buying cost voucher has no screen of its own yet. */
+export function linePath(
+  kind: 'invoices' | 'orders',
+  row: { readonly id: string; readonly type?: DebtType | undefined },
+): string | undefined {
+  const id = encodeURIComponent(row.id);
+  if (kind === 'orders') return `${ORDER_PATH}/${id}`;
+  if (row.type === 'buyingCharge') return `/purchasing/purchase-receipts/${id}`;
+  if (row.type === 'landedCostVoucher') return undefined;
+  return `/purchasing/purchase-invoices/${id}`;
+}
+
 export const toNumber = (value: string | undefined): number => {
   const parsed = Number(value ?? '');
   return Number.isFinite(parsed) ? parsed : 0;
@@ -303,9 +323,13 @@ export function sourceLabel(
   },
   cash: string,
 ): string {
-  return source.id === 'cash'
-    ? cash
-    : [source.name, source.accountNo].filter(Boolean).join(' ');
+  if (source.id === 'cash') return cash;
+  // An account named with its number says it once.
+  const number = source.accountNo ?? '';
+  const name = source.name ?? '';
+  return number && name.includes(number)
+    ? name
+    : [name, number].filter(Boolean).join(' ');
 }
 
 /** The form a saved payment fills: its draft being worked on, or the cancelled one being amended. */

@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useExcelExport } from '#components/excel/use-excel-export';
 import { useListData } from '#hooks/use-list-data';
 import { companyToday } from '#lib/company-day';
@@ -142,7 +143,12 @@ export function useStockExport(
       label,
     );
   }, [exporter, filters, i18n.language, label, report]);
-  return { start, dialog: exporter.dialog };
+  // A report has no export right of its own: it takes the one of the type it tells about (the server asks the same).
+  const can = useDocumentCan(
+    report === 'quality' ? 'qualityInspection' : 'item',
+    'export',
+  ).can;
+  return { can, start, dialog: exporter.dialog };
 }
 
 export interface Account {

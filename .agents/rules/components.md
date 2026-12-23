@@ -2,6 +2,8 @@
 
 Read this before adding or changing a component, a shadcn primitive, a UI Library item, or the application's visual design.
 
+**Two frames for a record.** In a project of short forms (`fullEntry` off) the entry and view screens of Bán hàng, Mua hàng, Kho, Tài sản and Sản xuất follow [short-form.md](short-form.md), which wins over this file. This file rules the full edition, the accounting screens, and every list, report and settings page. Comments, Nhật ký and "no Tệp đính kèm" hold for every record in both editions ([record-page.md](record-page.md)).
+
 ## Imports
 
 Use package-local imports such as `#components/ui/button` and `#extensions/nocobase-auth-forms/form-parts`. `package.json#imports` declares their targets, and `components.json` uses the same prefixes for shadcn generation. Keep directory entry points explicitly mapped to their index files. Do not add a Vite alias or TypeScript `paths` mapping for these imports.
@@ -93,7 +95,8 @@ wrap a list in a card.
   across the full card width with the value at the right. A number pushed to the far edge of half a card, away from
   its label, is a defect (owner rejected K57b 2026-12-19, the item's Lô tab at 1024: "Còn … 40", "Giá của lô 100"
   centred under nothing). A table inside a two-column record stays a table and scrolls sideways (record-layout.md
-  rules 22, 34); it is never turned into cards to dodge its width.
+  rules 22, 34); it is never turned into cards to dodge its width. Under 640px of pane a short form draws its lines as
+  cards ([short-form.md](short-form.md), "Widths and the phone").
 
 - `tableId` is required: a stable id such as `settings.users`, under which each person's column order, widths, hidden
   and pinned columns are saved (`userTableSettings`, `GET/PUT/DELETE /api/me/tableSettings/:tableId`, own row only).
@@ -197,9 +200,11 @@ Owner's changes of 2026-11-21 (docs/design/table.md items 1, 2 and 4):
 8. Test: `tests/playwright/accounting-table-figures.test.ts`.
    **States to open:** each invoice list with the "Chưa trả" chip at 1440 and 1024; the tax statement at 1440 with a long party name; the invoice list at 390 dark; run the in-page check "a body cell of a figure column has `scrollWidth > clientWidth`" on every accounting list and report.
 
+**A form's save bar always stands at the foot of its drawer**, however little the form holds, with no extra scrollbar (owner 2026-12-22). In a record page the form takes `FRAME_FILL` (`components/document-form/frame-fill.ts`, what `DocumentFrame` uses); a create drawer makes the form a `flex-1` child of its column, and a `fieldset` around it takes `className='contents'` (a fieldset gives its children no height to fill). Check: the bar's bottom is within 2px of the drawer's at 1440, 1024, 768 and 390, on an empty form and on a form of one line.
+
 ### DataTable look, record layout wave 1a (2026-12-06; replaces the 40px row, the `--muted` head bar and the unframed table of "Data table" above)
 
-`DataTable` is a 1px `--border` frame with 8px corners (on `table-container`, which clips the head), a 30px head bar on `--table-head` with 12px lower-case muted text, cells of 13px with 10px side padding, rows 32px (44px by touch; `height` on a row is a minimum, so a two-line cell grows it), square row ends, and column lines in `--table-column-line` (`--column-line` is now that token, for every table). The rules are scoped to `[data-slot='data-table']` at the end of `client/styles.css`; the line tables of a document and of a catalog are waves 1b and 1c. Test: `tests/client/data-table-look.test.ts`.
+`DataTable` is a 1px `--border` frame with 8px corners (on `table-container`, which clips the head), a 30px head bar on `--table-head` with 12px lower-case muted text, cells of 13px with 10px side padding, rows 32px (44px by touch; `height` on a row is a minimum, so a two-line cell grows it), square row ends, and column lines in `--table-column-line` (`--column-line` is now that token, for every table). The rules are scoped to `[data-slot='data-table']` at the end of `client/styles.css`; the line tables of a document and of a catalog are waves 1b and 1c. **In a short frame, typed or read, the head is 40px and a row 62px**, with an item's name on one line and whole on hover ([short-form.md](short-form.md), "Tables"); lists keep 30px and 32px in both editions. Test: `tests/client/data-table-look.test.ts`.
 
 - **Every status chip carries the dot**: a chip that is not `StatusBadge` (the invoice payment chip, the asset's own states) sets `data-dot=''` itself next to `--badge-status`; a chip drawn without it beside "Nháp" is a defect.
 - **Long text in a ledger cell wraps to two lines, then "…" with the whole text in a tooltip** (`CutText` takes `lines`, default 2; `lines={1}` only for a cell that must stay one row). It is never cut to one line while there is room.
@@ -209,7 +214,7 @@ Owner's changes of 2026-11-21 (docs/design/table.md items 1, 2 and 4):
 1. **Every table draws a 1px `--border` line between each two columns**, from the head bar through the rows to the totals row, and none at the outer left and right edges. The rule lives once in `client/styles.css` ("Column lines"), as a `::after` on `[data-slot='table-head']` and `[data-slot='table-cell']` that are not `:last-child`. A table built from the `Table` primitives or `DataTable` gets it for free.
 2. **A table made of raw `<th>`/`<td>` opts in with `data-column-lines` on the `<table>`** (hand-built ones: the work inbox, the ledger tab) and gives its cells inline padding so text never touches a line. Never switch the lines off on a new table, and never add `border-r`/`border-l` per page: that doubles them.
 3. **A table that draws its own grid** (the permission matrix `grid.tsx`, "Theo module") keeps its group separators and does not opt in.
-4. **Pinned cells keep their own scroll-edge shadow** (`data-pinned`); the line is the cell's own `::after`, so it sits on the pinned ground and does not double with that shadow. The positioning rule is wrapped in `:where()` and skips `.sticky`, `.absolute`, `.fixed` and `[data-pinned]` so it never overrides a cell's own position.
+4. **Pinned cells keep their own scroll-edge shadow** (`data-pinned`); the line is the cell's own `::after`, so it sits on the pinned ground and does not double with that shadow. In a short frame a standing column has no shadow, only the line. The positioning rule is wrapped in `:where()` and skips `.sticky`, `.absolute`, `.fixed` and `[data-pinned]` so it never overrides a cell's own position.
 5. Test: `tests/client/data-table.test.tsx` (slots and the rule) and `tests/playwright/table-sticky-head.test.ts` (head and body lines level, none at the last column).
 6. **A pinned column's head sticks the way its cells do** (owner 2026-12-07, "làm giống bảng ERPNext"): head and body share one `left`, so they stay level while the frame scrolls sideways; the tick box or row number column and the settings button always stick, a column chosen "Dính" sticks after them, and a line table's grid is `w-max min-w-full` inside its scroll frame (a sticky cell is held inside its grid, which was only as wide as the frame). Column widths are 64 to 600px.
 7. **There is no cap on the pinned columns' total width** (ERPNext has none, owner 2026-12-07): the person who pins two wide columns sees the rest scroll under them. Tests: `tests/playwright/pinned-columns.test.ts`, `tests/client/pinned-columns-settings.test.ts`.
@@ -320,14 +325,14 @@ circles only avatars and dots.
 
 ## Mật độ: cỡ chữ, chiều cao, khoảng cách (owner order 2026-12-13, "sao mọi thứ nó cứ to đùng thế")
 
-One density for the whole application, not only for record screens and tables. [record-layout.md](record-layout.md) rules 20 (type scale), 22 (row 32px) and 23 (field 32px) stay the source for documents and tables; this section covers everything they do not name: Settings, /me, Sign-in, Home, Inbox, drawers, dialogs, popovers.
+One density for the whole application, not only for record screens and tables. [record-layout.md](record-layout.md) rules 20 (type scale), 22 (row 32px) and 23 (field 32px) stay the source for documents and tables; this section covers everything they do not name: Settings, /me, Sign-in, Home, Inbox, drawers, dialogs, popovers. **The short frame uses the same scale of text sizes and has its own named heights**, approved by the owner on 2026-12-22 and valid only inside it: button 40, fact row 46, table head 40, table row 62, choice card 62, totals strip 84, the left column's side padding 22 ([short-form.md](short-form.md), "Sizes"). No other height joins that list without his approval.
 
 - **The page's own text is 14px.** `--text-base` is 0.875rem in `default.css` (13px, 0.8125rem, in `compact.css`) and `body` keeps `text-base`, so any text that names no size is 14px. It used to be 17px, which is why every screen that did not set a size (the flow editor, Settings blocks) looked oversized. `html` stays 16px (rem is unchanged) and `--spacing` stays 0.25rem. Never put a size on a screen to get back to 17 or 18: **there is no 17px or 18px text anywhere** (`text-lg` is 18px: do not use it in the application's own screens).
 - **Size by role.** Running text 14. A field label, a hint, secondary text, a chip 12. A block title 14 bold 600. A page or drawer title 20 (`text-20`; the title of a create screen or create drawer was `text-lg`, 18px, until 2026-12-19). A headline figure of an overview `text-28`. Table cells and record property rows keep 13 (rule 20), the purpose line 15, total rows 16. These are the utilities `text-12/13/14/15/16/20/28`; `text-xs/sm/base` mean 12/14/14.
-- **Height by control, with a mouse.** Button, input, select, segmented control 32px (`h-8`, the primitives' default). A small button inside a line 28px (`h-7`). An extra small control or chip 20 to 24px (`h-5` to `h-6`). **No control is 36 or 40px**: `h-9`, `h-10`, `h-11` are not used on a button, input or select unless paired with the touch size below. By touch (`pointer-coarse`) every control is 44px; that comes from the touch block of `client/styles.css` ([Control shape and touch size](#control-shape-and-touch-size-owner-order-2026-11-21)), so a page never adds its own `pointer-coarse:` height.
-- **Spacing only 4, 8, 12, 16, 24px** (`1`, `2`, `3`, `4`, `6`). Between fields in a block 8 to 12; between blocks 16; the inner margin of a block or card 12 to 16; **a drawer's inner margin is 16px, 24px only when the drawer is 64rem wide or more**. No `p-6` or `gap-6` inside a small block, no `p-5`, `gap-5`, `space-y-5`, `mt-7`.
-- **A line of information (label and value on one line) is 32px high**, never 40 to 48px. A suggestion block ("Còn thiếu", the yellow "Chưa có …" strip) is at most about 64px: one line of text and one button.
-- **Checked by the machine** (`scripts/ui-audit/checks/density.ts`, errors not suspicions): `controlHeights` (32/28/24 with a mouse, 44 by touch), `drawerPadding` (16, or 24 from 64rem), `bodyFont` (14, 13 in the compact theme), and `fontSizes` (rule 20's scale, now also inside the flow editor, which it used to skip). `tests/client/theme-density.test.ts` holds the tokens. Run `scripts/ui-audit/mat-do-do.mjs <dir>` for the table of text sizes and control heights of the round-3 screens.
+- **Height by control, with a mouse.** Button, input, select, segmented control 32px (`h-8`, the primitives' default). A small button inside a line 28px (`h-7`). An extra small control or chip 20 to 24px (`h-5` to `h-6`). **No control is 36 or 40px**: `h-9`, `h-10`, `h-11` are not used on a button, input or select unless paired with the touch size below; the 40px button of the short frame is the one exception. By touch (`pointer-coarse`) every control is 44px; that comes from the touch block of `client/styles.css` ([Control shape and touch size](#control-shape-and-touch-size-owner-order-2026-11-21)), so a page never adds its own `pointer-coarse:` height.
+- **Spacing only 4, 8, 12, 16, 24px** (`1`, `2`, `3`, `4`, `6`). Between fields in a block 8 to 12; between blocks 16; the inner margin of a block or card 12 to 16; **a drawer's inner margin is 16px, 24px only when the drawer is 64rem wide or more**; the short frame's columns have 22px (left) and 24px (right). No `p-6` or `gap-6` inside a small block, no `p-5`, `gap-5`, `space-y-5`, `mt-7`.
+- **A line of information (label and value on one line) is 32px high**, never 40 to 48px; in the left column of the short frame it is 46px. A suggestion block ("Còn thiếu", the yellow "Chưa có …" strip) is at most about 64px: one line of text and one button.
+- **Checked by the machine** (`scripts/ui-audit/checks/density.ts`, errors not suspicions): `controlHeights` (32/28/24 with a mouse, 44 by touch), `drawerPadding` (16, or 24 from 64rem), `bodyFont` (14, 13 in the compact theme), and `fontSizes` (rule 20's scale, now also inside the flow editor, which it used to skip). A short frame (`data-short-form`) is measured by its own heights: a finding that asks it for 32px is a wrong check, so correct the check, not the screen. `tests/client/theme-density.test.ts` holds the tokens. Run `scripts/ui-audit/mat-do-do.mjs <dir>` for the table of text sizes and control heights of the round-3 screens.
 
 ## Responsive check (required for every UI change)
 
@@ -359,11 +364,25 @@ This applies to every detail screen of one thing whose changes are audited, both
 unit, a role, a user, a document, a catalog record, and anything added later.
 
 - The change log lives in one tab of its own, named "Nhật ký" (key `log`; never "Lịch sử", "Hoạt động" or
-  "Activity"). It holds the full history, filtered by time range, kind of change and actor, paged by cursor, with one
-  bulk operation drawn as one row (`TrailList` and `groupTrail`, see rule 2 of the review below).
+  "Activity"). It holds the full history, newest first, loading more as the person scrolls.
+- **On a record (every document and every catalog record, both editions, owner 2026-12-22)** it is a `DataTable` of four
+  columns, "Lúc", "Người làm", "Việc" (a label coloured by kind) and "Nội dung", with the column settings at the end of
+  its head. The filters are "Tất cả", "Sửa đổi", "Chứng từ", "Trạng thái" with counts, the person and a range of days, all
+  answered by the server and kept in the page's address.
+  - "Nội dung" says what happened in real words, with a sentence of its own for each kind of work: what another document
+    did is told as that document's work ("PGH-2026-00021 giao 1 Bộ Khuôn ép nắp chai 28mm, đủ") by the person who
+    confirmed it, never "Hệ thống đã chuyển trạng thái từ … sang …". A kind without a sentence takes the common one; no
+    code shows.
+  - An edit has one row per box: the box's name as on the form, the old value struck through, "thành", the new one, all
+    as readable names. Over four boxes, "Xem cả N thay đổi" opens them in place. Only the boxes a person types and one
+    "Tổng cộng" line show; figures the machine works out stay in the store. A line of a table says what was added, removed
+    or changed, and an old row without that detail says "Sửa danh sách hàng".
+  - Money and hidden boxes follow the viewer's information groups, in the sentences too.
+- **On a role, a person, a unit and in the settings' own Nhật ký** it is `TrailList`, filtered by time range, kind of
+  change and actor, paged by cursor, with one bulk operation drawn as one row (`groupTrail`, rule 2 of the review below).
 - The tab drops what the screen already names: a role's Nhật ký does not repeat the role, a person's does not repeat
-  the person, a unit's does not repeat the unit. Its filter bar folds to one "Lọc" button with a count when the toolbar
-  is narrow (rule 2 below: `FoldingFilterBar`, bottom sheet on a phone, popover elsewhere).
+  the person, a unit's does not repeat the unit. The filter bar of a `TrailList` folds to one "Lọc" button with a count when the
+  toolbar is narrow (rule 2 below: `FoldingFilterBar`, bottom sheet on a phone, popover elsewhere).
 - No other tab carries the log. An Overview may show at most three of the latest changes, with a link that opens the
   Nhật ký tab. It never shows a growing list, and never a link to the global audit page in place of the tab.
 - The tab follows the audit permission the record already has. A person who cannot read the record's audit does not
@@ -449,8 +468,8 @@ names.
    unit's "Gồm các cấp dưới"): it stays on the line while the bar's content box is at least 32rem wide, measured on
    `TabToolbar` itself with a `ResizeObserver` (the panel sits in a portal outside the container, and the toolbar's
    inner box shrinks to its children, so measuring it would never let the control back), and below that it moves into the panel,
-   where it counts as a filter while off its default and "Xoá bộ lọc" resets it. Every later log toolbar uses
-   `FoldingFilterBar`; none builds its own fold (round of 2026-11-24, a unit's Nhật ký took three rows at 390).
+   where it counts as a filter while off its default and "Xoá bộ lọc" resets it. Every later toolbar of a
+   `TrailList` uses `FoldingFilterBar`; none builds its own fold (round of 2026-11-24, a unit's Nhật ký took three rows at 390).
 3. **Activity lines are short.** Lead with the object and the change ("Bùi Thanh Sơn: Tổ bán lẻ → Tổ dự án"); the actor
    and the time go on a muted second line, the time relative or with its date, never a bare hh:mm:ss. Clamp a line to
    two rows, and never let a card overflow its column.
@@ -529,7 +548,8 @@ names.
     actions) are ghost buttons with an icon; the change count is itself the button that opens the review, instead of
     a separate "Xem thay đổi"; leaving (Thoát, Bỏ thay đổi) is one secondary button; Lưu is the only primary button
     and keeps its normal width. No row of same-sized outline buttons.
-    Done in the shared `SaveBar` (`#components/list-detail`, `tab-parts.tsx`): a floating card (`rounded-lg border
+    Done in the shared `SaveBar` (`#components/list-detail`, `tab-parts.tsx`), the bar of settings, roles and people (a
+    record of a short form has its foot on the drawer's bottom instead, [short-form.md](short-form.md)): a floating card (`rounded-lg border
 bg-popover shadow-md`) inset by the toolbar's margin (`mx-3 md:mx-5 mb-3`), so its edge lines up with the search;
     on a phone it sticks to the foot of the screen in two fixed lines, the words and tools first and the two end
     buttons splitting the second, the same with and without changes. `MatrixSaveBar`
@@ -594,11 +614,13 @@ it instead of solving it again.
 The owner rejected the record page's side column ("cái bên phải thiết kế xấu quá, tạo cảm giác ui/ux rất khó chịu").
 Screenshots, references and the static mock are in `storage/ui-workflow/record-side-redesign/`; the redesign is
 [docs/design/record-side.md](../../docs/design/record-side.md) (built the same day). These rules apply to every side
-column, side panel and feed, not only `RecordPage`; a new side block uses `SideSection` rather than its own markup.
+column, side panel and feed, not only `RecordPage`; a new side block uses `SideSection` rather than its own markup. A
+short form has no side column at the right: its left column follows [short-form.md](short-form.md), and rules 1 to 4, 8
+and 9 below still hold there.
 
 1. **A block has exactly one heading.** A component placed inside a block never draws its own heading under the
-   block's (Tệp đính kèm showed twice: the block's muted title, then `RecordAttachments`' own bold title and "+").
-   The embedded component either owns the whole block, heading and action included, or draws no heading.
+   block's (a muted title, then the component's own bold title and "+"). The embedded component either owns the whole
+   block, heading and action included, or draws no heading.
 2. **One heading style per column.** Every block of a column uses the same heading size, weight, colour and spacing,
    drawn by one shared component; four styles in one column (muted 500, bold 600, base 600, summary title) is a
    defect.
@@ -608,28 +630,29 @@ column, side panel and feed, not only `RecordPage`; a new side block uses `SideS
 4. **Do not repeat the sticky header.** A side column or summary never repeats the record's name, type or status
    badges that the sticky header already shows.
 5. **An empty block in a narrow column is one muted line.** No icon tile, no title, no two-line description: the large
-   `EmptyState` is for a page or a list's whole body, never for a block under about 400px wide (an empty attachment
-   block took 288px).
-6. **A composer is one line until used.** A comment or reply box at rest is a single-line field with a short
-   placeholder; it grows, and shows its hint and send button, only when focused or holding text. A keyboard hint
-   (Ctrl+Enter) never shows under touch.
-7. **Per-item actions appear on demand.** A feed's or side list's per-item actions (delete a comment, a file's menu)
-   are behind one "⋯"/"⋮" that shows on hover or keyboard focus with a mouse, stays while its menu is open, and is
-   always shown under touch. Never a permanent column of trash icons.
+   `EmptyState` is for a page or a list's whole body, never for a block under about 400px wide.
+6. **The comment box stands at the bottom of the Bình luận tab** (owner 2026-12-22): one line at rest with the picture,
+   file and "Gửi" buttons in view, growing with its text to six lines. Ctrl Enter sends, Enter makes a new line; the
+   keyboard hint never shows under touch. What is half written is kept on the device when the tab or the drawer closes.
+   The thread and its files: [record-page.md](record-page.md).
+7. **Per-item actions appear on demand.** A side list's per-item actions are behind one "⋯"/"⋮" that shows on hover or
+   keyboard focus with a mouse, stays while its menu is open, and is always shown under touch. Never a permanent column
+   of trash icons. A comment is the exception: its reply button is always drawn, on everyone's, and its "⋯" ("Sửa",
+   "Xoá") only on the reader's own.
 8. **A linked item is marked by a fading tint across its block.** The item a notice opens (`?comment=`) gets the
    `--accent` tint over the block's full width, fading after a few seconds; never a coloured ring or rounded frame, and
    never wider than its column (the ring was cut off at the column's edge).
 9. **Suggestion lists float above everything.** A mention or autocomplete list renders in a portal anchored to its
    field, flips to the side with room (above under touch), and is never clipped by a scroll container or pushed below
    the screen (only two of eight names showed under the comment box).
-10. **A sticky side column keeps its top in view.** When a column holds a growing feed, only the feed scrolls; the
+10. **A sticky side column keeps its top in view** (full edition). When a column holds a growing feed, only the feed scrolls; the
     column never scrolls as one long strip that hides the record's properties above it.
-11. **The side column and the main column scroll on their own (owner, 2026-12-05).** With the side column beside the fields, the page's head and tabs stay; the page's body is as tall as the room under them (`--record-viewport-height` minus `--record-sticky-height`) and the main column (`record-main`) and the side column are each a scroll area with `overscroll-contain`: the wheel over one never moves the other or the page. One column (under 48rem of page) and a landscape screen under 35rem tall keep one page scroll. A document frame (`frame='document'`) does the same from 64rem with its own two columns (rule in the document frame section below). Test: `tests/client/two-column-scroll.test.tsx`.
+11. **The side column and the main column scroll on their own (owner, 2026-12-05; full edition).** With the side column beside the fields, the page's head and tabs stay; the page's body is as tall as the room under them (`--record-viewport-height` minus `--record-sticky-height`) and the main column (`record-main`) and the side column are each a scroll area with `overscroll-contain`: the wheel over one never moves the other or the page. One column (under 48rem of page) and a landscape screen under 35rem tall keep one page scroll. A document frame (`frame='document'`) does the same from 64rem with its own two columns (rule in the document frame section below). Test: `tests/client/two-column-scroll.test.tsx`.
 
-States to open for any side column or feed, in addition to the list of 2026-11-24 above: a comment hovered and one
-focused by keyboard; the mention list opened while the box sits low in the column; a long feed scrolled to its end;
-`?comment=` of the last comment; an empty and a six-file attachment block; the read-only viewer; each at 1440 normal
-and expanded, 1024 and 768 with touch, and 390.
+States to open for any side column or feed, in addition to the list of 2026-11-24 above: a comment of one's own and of
+someone else, reached by mouse and by keyboard; the mention list opened from the box at the bottom; a long feed scrolled
+up until it loads more; `?comment=` of the last comment and of one several pages up; a comment with only pictures and one
+with files; the read-only viewer; each at 1440 normal and expanded, 1024 and 768 with touch, and 390.
 
 ## A person picker for one record offers only people who can use the choice (owner decision 2026-11-25)
 
@@ -647,7 +670,8 @@ record from then on (approval.md, assignment.md). A new picker for one record st
 - Every catalog uses the same pages in `client/pages/catalogs/`. Switch one on by adding its entry to
   `CATALOG_CONFIGS` (`config.ts`, data only, imported at startup); routes, menu, document links, drawer widths and page
   permission titles follow from it. A catalog's own components (a line table, a summary that reads more) go in
-  `CATALOG_PARTS` (`parts.ts`). Do not write a page per catalog.
+  `CATALOG_PARTS` (`parts.ts`). Do not write a page per catalog. A project of short forms keeps this configuration and
+  draws the record and the add box by [short-form.md](short-form.md), "Catalogs and centred boxes".
 - **A linked record shows its name only, never its code glued in front** (owner, 2026-11-25: "đừng có ghép mã với tên
   vào mã như thế, khó chịu lắm"). This holds for the picker's value and its options, a field in the drawer, a list
   cell, a filter chip, a price line, the "add several" list, a dialog title, a record drawer's title, the module
@@ -657,15 +681,15 @@ record from then on (approval.md, assignment.md). A new picker for one record st
   its number (131, 3331) in a narrow tabular column left of the name, because accountants call these by number. The
   option's `number` comes apart from `name` (`documents/<type>/options/<field>` and `accounting/options/:kind`); it is
   not glued into `name`. Other catalogs keep the name-only rule.
-- **A record page has no "Người tạo, người sửa cuối" block**: who made and changed a record is the Nhật ký tab's
-  job (owner, 2026-11-25). **A text box never shows the corner resize grip** and grows with its text (`styles.css`
-  base layer); a comment composer is one framed `InputGroup` with the hint and Gửi inside its bottom edge, and a
-  disabled button inside must not grey the box. **Comments are the side column's last block** on a wide record page (narrow: under the
-  fields), and never shown under the Nhật ký tab (owner, 2026-11-25). **An expanded drawer's form fills the width beside the side column**:
-  no `max-w-*` on the form, or the expanded drawer shows an empty band. These four rules hold on every screen of the
-  application, not only the shared record page (owner, 2026-11-25): no "Ngày tạo", "Sửa lần cuối" fact on a detail
-  screen that has a Nhật ký tab (a list's column stays), and no tab, panel or form of an expandable drawer is capped
-  with `max-w-*`.
+- **The people of a record stand in one block and nowhere else.** The full edition ends the property column with
+  `RecordPeopleGroup` (created by, last edited by, owner, "Được giao"); a short form ends its left column with "Phụ trách",
+  "Được giao" and "Người tạo" with the date, by each type's mock (a customer and an item have no "Người tạo"), and who
+  edited last is only in Nhật ký. No "Ngày tạo" or "Sửa lần cuối" fact stands outside that block on a detail screen that
+  has a Nhật ký tab (a list's column stays).
+- **A text box never shows the corner resize grip** and grows with its text (`styles.css` base layer); a disabled button
+  inside a framed box must not grey the box. **An expanded drawer's form fills the width beside the side column**: no
+  tab, panel or form of an expandable drawer is capped with `max-w-*`, or the expanded drawer shows an empty band. These
+  hold on every screen of the application, not only the shared record page (owner, 2026-11-25).
 - `CatalogPicker` (`#components/catalog-picker`) picks one record of a catalog: server search through
   `documents/<type>/options/<field>`, a bottom sheet below 640px, `ids=` to name a value the page does not know,
   `unavailable` for choices another line already took.
@@ -786,7 +810,7 @@ extra, ... })` is the one-step question and replaces `AlertDialog` and the old `
 - Browser check of the rest of the dialogs (2026-11-25, `storage/ui-workflow/dialogs-a/rest/`): opened and checked were the
   invite dialog and its row actions, Đặt uỷ quyền hộ, Vai trò mới, Gán vai trò, the profile's Thu hồi phiên and the
   notification type's Gửi thử cho tôi. The dev database has no document type, so the Excel picker, the numbering and
-  process dialogs, work steps, the approval decision, dispatch and attachments have no button to open them there.
+  process dialogs, work steps, the approval decision and dispatch have no button to open them there.
 
 ## Three colour layers and the identity components (2026-11-21)
 
@@ -836,7 +860,7 @@ columns, `orgUnits.tone` (migration 202611212000) and `erpRoleProfiles.tone` (20
   tints by data attribute (the rail's active cell) instead of a class per tone.
 - The System settings page (`settings-home.tsx`) is a search box over every setting and four blocks of short rows
   (owner, 2026-12-11: no big cards, no counts, no chevron per row); see
-  [shell.md](shell.md#system-settings-the-column-and-the-page-owner-2026-12-11).
+  [shell.md](shell.md#system-settings-the-column-and-the-page-owner-2026-12-12-docsdesigncai-dat-gonmd-mục-1).
 - Home (`client/pages/home/dashboard.tsx`): linked `StatTile`s (unread, to do, and users and units for a viewer who
   may read them) and recent pages and documents, read from `useCommandPalette().pages` and `.recent`.
 - The inbox (`client/extensions/nocobase-inbox/`, [inbox.md](inbox.md)) takes `icon` and `tone` for its header and empty states. A row's
@@ -1218,7 +1242,7 @@ template) at 1440 and 390.
 
 1. **The head of an accounting document draws three chips at most, from `AccountingDocumentBadges`** (`client/components/accounting-document/document-badges.tsx`, used by invoices and journal entries): the document's status; the payment chip only once the document is approved; the posting chip ("Đã ghi sổ") only while posting is pending or failed. A posting that went through is the normal state and says nothing. Never draw a second posting badge on a page.
 2. **A required cell has no "không bắt buộc" and no clear button.** `DatePicker` takes `clearable={false}` and the catalog picker and line cells pass it whenever the field is required by the field table, `mandatory` or `expected`. A cell the field table requires but the server fills in before refusing goes in `expected` (drawn as required, never blocks a draft).
-3. **A read-only list of lines is one `DataTable`** (`LinesSpec.view`, or the cells of the spec that have a `width` when there is no `view`): the main columns, a foot line of totals (`bottomLines`), a click or Enter on a row opens every cell of the line in a dialog; at 390 (the table's own width under `view.from`) it stays cards. See "Read-only line tables in a record's view" below. A shared change here is checked on the journal entry too.
+3. **A read-only list of lines is one `DataTable`** (`LinesSpec.view`, or the cells of the spec that have a `width` when there is no `view`): the main columns, a foot line of totals (`bottomLines`), a click or Enter on a row opens the rest of the line's cells ([line-details.md](line-details.md)); a short form has every cell as a column and nothing to open; at 390 (the table's own width under `view.from`) it stays cards. See "Read-only line tables in a record's view" below. A shared change here is checked on the journal entry too.
 
 **States to open:** an approved partly paid invoice at 1440, 1024, 768 and 390 in both themes; a draft with the posting date switch on and off; a journal entry drawer.
 
@@ -1340,20 +1364,22 @@ Every read-only table of an accounting record is the shared `DataTable`, never a
 
 - **Lines of a record:** `LinesEditor` without `onChange` draws `LinesReadingTable` (`catalogs/lines-reading-table.tsx`) from the spec's `view.cells`, or from the cells that have a `width`. A cell's `drop` becomes `autoHide`, its `need` the column's `fitWidth`, a flexible `width` (`minmax`) makes the column `wrap`. The foot row is the table's `bottomLines` (`data-line="total"`). The table code is `<module>.<catalog>.view.<line key>` (`accounting.salesInvoice.view.items`), so each person's columns are saved under it. A row carries `data-line-slot` (the spec's `rowSlot`) and `data-line-key` for tests: `data-slot` stays the table's own.
 - **Sorting is on the screen only:** the saved order of the lines is never touched; a sort is only how they are drawn.
-- **A click on a row** (2026-12-05, [line-details.md](line-details.md)): the cells that are not columns of the table are the line's details. One to three with a value are a sub-line under the first column (`DocSubline`, no click target); four or more open the read-only panel (`region` "Chi tiết dòng N", a sheet in a record drawer) and the row is framed (`data-selected`, `styles.css`). The row is a tab stop (`rowKeyboard`), Enter or Space does the same. No block under the table, no dialog.
+- **A click on a row** (2026-12-05, [line-details.md](line-details.md); full edition and accounting screens, a short form has every cell as a column): the cells that are not columns of the table are the line's details. One to three with a value are a sub-line under the first column (`DocSubline`, no click target); four or more open the read-only panel (a popup from 640px of screen, a bottom sheet under it) and the row is framed (`data-selected`, `styles.css`). The row is a tab stop (`rowKeyboard`), Enter or Space does the same. No block under the table.
 - **A picker table** (the two lists of the debt reconciliation) is a `DataTable` with `bulkActions={() => []}` for its checkboxes and `onSelectionChange` to hand the ticked records to the page, which counts them in its dock (not in the table's head). Its pair table keeps hand-written rows: it is being edited (an amount to type, a pair to drop) and the pairs are not a stored line, so `LinesEditor` does not fit; this is the editing exception.
 - **A ledger whose lines say whose they are:** the account column of a general ledger and the party column of a party ledger do not leave by width unless the filter names exactly one (`reports/ledger-ranks.ts`); the remarks shrink and leave first.
 - **A phone sheet of filters** ends in a foot of its own (`data-slot="report-filter-foot"`: full width, its own background, a line on top, "Xoá bộ lọc" and "Xong"), outside the part that scrolls.
 
-> **2026-12-05:** the look of a record's head, body and right column is now ruled by [record-layout.md](record-layout.md) (owner's reference screens). Where a rule below draws a totals card, a green "Cân" block, side-column cards, an input grid in a read view or repeats a figure, record-layout.md wins.
+> **2026-12-05:** the look of a record's head, body and right column is now ruled by [record-layout.md](record-layout.md) (owner's reference screens). Where a rule below draws a totals card, a green "Cân" block, side-column cards, an input grid in a read view or repeats a figure, record-layout.md wins. Neither rules the short forms: [short-form.md](short-form.md).
 
 ## The accounting document frame (`client/components/document-form/`, job A of "Làm lại 2", 2026-11-29; `docs/design/accounting-ui.md` "Làm lại 2")
 
 The shared frame of every accounting document screen: the invoices, the payment entries and the journal entry build their form and their view on it, with the same pieces. Import from `#components/document-form`. **Use it** for a document with lines, totals and a lifecycle. **Do not use it** for a catalog record, a user, a role or a setting: those stay on `CatalogFields`, `LinesEditor` and `RecordPage` as they are; nothing in the frame changes them, and the frame does not edit `button.tsx`, `compact.css` or `default.css`.
 
+**Scope: the full edition and the accounting screens.** A short form is not built on this frame. It has the facts in a left column instead of `DocGrid` over the tabs, no right column, one totals strip instead of `DocTotals`, a table that scrolls inside its own frame, and a foot that is there from the moment the form opens ([short-form.md](short-form.md)). It shares `DocLines` (with `short`), `DocBar`, `DocErrorStrip` and `DocDialog`; what is said below of the right column, of scrolling, of locked and empty boxes, of the ▸ panel and of where the total stands (rules 4, 5, 6, 9, 11, 15, 21 and 22) is not for it.
+
 - `DocumentFrame` is the pane (`@container/doc`): slots `strip`, `top`, `lines`, `totals`, `after`, `bar`. Every width rule inside is the pane's width (container queries), never the screen's. From 64rem the totals stand in a right column (20rem); narrower they sit under the lines, right-aligned, 24rem at most. They are drawn once. This holds for `afterAside` too: narrow, the order is lines, totals, then `after`, never the totals above the table being filled in (owner 2026-12-22).
 - **Two columns scroll on their own (owner, 2026-12-05: "2 vùng này … trượt lên xuống độc lập").** From 64rem of pane the frame is as tall as the room under the page's sticky head and tabs (`RecordPage` bounds its body to `--record-viewport-height` minus `--record-sticky-height`, and the tab that holds the frame takes what the strips leave, `:has([data-slot=document-frame])`): the left area (`document-main`: `top`, `lines`, `after`) and the right column (`document-totals-slot`: totals and the line panel) are each a scroll area (`overflow-y-auto overscroll-contain`, named `role=region`), the `bar` stays under both. The wheel over one never moves the page or the other; a scroll position survives typing, a changed total and a fold opened in the other column. Narrower than 64rem, and on a landscape screen under 35rem tall, nothing is bounded: one scroll, the bar sticks to the scroller's foot, as before. The old `sticky top-4` of the totals is gone (a right column taller than the room was cut; now it scrolls). The DOM keeps the left area whole before the right column (Tab order); narrow, `order` puts the totals between the lines and the folds. Choosing a line scrolls the right column to the panel's head only on the panel's arrival and only if the head is out of view (`useRevealDetail`); moving to another line keeps the scroll. A save error's `focusDocField` uses `scrollIntoView`, which scrolls only the column holding the field. Every new accounting document that uses `DocumentFrame` inside `RecordPage frame='document'` has this for free; never give a block inside the frame its own `sticky top-N` or `max-h` scroller (it would nest a third scroll). Tests: `tests/client/two-column-scroll.test.tsx`.
-- **Nothing inside a scrolling column has a scroll area of its own (owner, 2026-12-06: "con trỏ chuột vào vùng đỏ là không lướt lên được").** A nested `overflow-y-auto overscroll-contain` inside a column swallows the wheel when it has nothing left to scroll, so the column stops. The line panel in the right column flows (only the phone's bottom sheet scrolls its own body), and an error block has no `max-h`. A long text or a list inside a column grows the column; if it must scroll, it never carries `overscroll-contain`. Held by `tests/client/two-column-scroll.test.tsx`.
+- **Nothing inside a scrolling column of this frame has a scroll area of its own (owner, 2026-12-06: "con trỏ chuột vào vùng đỏ là không lướt lên được").** A nested `overflow-y-auto overscroll-contain` inside a column swallows the wheel when it has nothing left to scroll, so the column stops. A line's details are a popup or a bottom sheet over the record, which scrolls its own body, and an error block has no `max-h`. A long text or a list inside a column grows the column; if it must scroll, it never carries `overscroll-contain`. Held by `tests/client/two-column-scroll.test.tsx`.
 - **A tab of a document that does not hold the frame takes the page's padding** (`p-4`, `@xl` `p-6`, `RecordPage`), the same edge as the head and the tab strip; a table pressed against the drawer's left edge is a defect. **A `DataTable` shares its container's inner width, not the wrapper's** (`placeOf` in `data-table.tsx`): the 1px frame made the table 2px too wide and showed a sideways scrollbar and ‹ › on a table that fits. Held by `tests/client/ledger-tab-layout.test.ts`.
 - `DocGrid` and `DocField`: the head's fields, four parts a row from 40rem, two below; a field says its `span`. A required field has a small red star (tooltip "Bắt buộc", sr-only text); an optional field says nothing, so there is no "không bắt buộc". A switch is a `DocSwitchField` in a cell, a kind (Bán, Trả hàng, Điều chỉnh tăng) is a `DocKindPicker`, a locked day is `LockedDate` (a `DatePicker` with `lockable`: dashed frame, normal text, a padlock at the end; unlocked it is a plain picker with the time beside it). `DatePicker` without `lockable` is unchanged.
 - `DocSection`: one title line with its count and one action, no lead sentence, no rule above.
@@ -1362,10 +1388,10 @@ The shared frame of every accounting document screen: the invoices, the payment 
 - `DocBar`: sticky at the foot; untouched it shows `summary`, edited "Đã sửa N ô, chưa lưu", with errors "N chỗ cần sửa trước khi lưu" (a click goes to the next); under 64rem the total is in it. The main button is split: the first action and an arrow with the others. Ctrl S and Ctrl Shift S are bound; Esc is written in "Bỏ thay đổi" but left to the drawer's own leave guard.
 - `DocFold`: a closed group shows one line of what it holds at the right; open when it has a value or an error. In view (`view`) there is no fold: an empty group is not drawn, a full one is open without a button.
 - `DocMeta` / `DocView`: a view's meta, a four-column `dl` that leaves out every field with no value (no "Chưa đặt", no "–", no "Không"); `DocView` also holds the cancelled note and a slot under the meta for what a type adds (`afterApproval`).
-- `DocDialog` (on `FormDialog`): sizes `sm` 24rem, `md` 32rem, `lg` 44rem, never a width of its own; a bottom sheet under 640px. Head: small kind line, then a verb as the title. Foot: one row, a note at the left, "Huỷ" (Esc written in it) then the main button (Enter written in it) at the right; Enter presses the main button except in a textarea (Ctrl Enter). A document dialog never opens another dialog; a pick list is a popover on its field.
+- `DocDialog` (on `FormDialog`): sizes `sm` 24rem, `md` 32rem, `lg` 44rem, never a width of its own; a bottom sheet under 640px. Head: small kind line, then a verb as the title. Foot: one row, a note at the left, "Huỷ" (Esc written in it; a drawer's foot says "Bỏ thay đổi" instead) then the main button (Enter written in it) at the right; Enter presses the main button except in a textarea (Ctrl Enter). A document dialog never opens another dialog; a pick list is a popover on its field.
 - `DocErrorStrip` and `focusDocField`: after a refused save, a strip framed on all four sides, "Chưa lưu được, N chỗ cần sửa", and each error a link that scrolls to its `data-doc-field` (or row) and focuses it; a fold or a line's panel that hides the field opens first through the error's `reveal` (a line error opens that line's panel and the refused field there takes the cursor). A business error (`ACCOUNTING_*`) stays in a dialog.
 - Options added by job C: `DocLineColumn.cardHidden` (a column the card layout leaves out because the name cell says it), `renderCell(row, column, index, layout)` (the fourth argument is `'table'` or `'card'`), `DocBar shortcuts={false}` (the page saves with its own Ctrl S), `data-total=<key>` on each `DocTotals` line. A card's name cell takes the whole row (`data-doc-name`) and the figure cells wrap under it, money at least 11.5rem; a table's name track is at least 13rem and a column header wraps instead of overlapping its neighbour. `RecordPageContextValue` carries `save` and `saving`, and `RecordPage` takes `dirtyCount` for the leave question.
-- `RecordPage frame='document'`: no side column and no "Tóm tắt" fold, however wide the page; the body takes no padding of its own (the frame pads itself); the files and the comments close the page. The default (`record`) is unchanged. The totals are not a prop of `RecordPage`: they are the tab's `DocumentFrame` totals slot, because they must sit under the lines on a narrow pane.
+- `RecordPage frame='document'`: no side column and no "Tóm tắt" fold, however wide the page; the body takes no padding of its own (the frame pads itself); Bình luận and Nhật ký are tabs, never blocks at the foot of the page. The default (`record`) is unchanged. The totals are not a prop of `RecordPage`: they are the tab's `DocumentFrame` totals slot, because they must sit under the lines on a narrow pane.
 - `/dev/document-frame` (`client/pages/dev/document-frame.tsx`) draws the frame on made-up invoice data, development only: `client/routes.ts` registers it behind `import.meta.env.DEV` (and not under Vitest), so a production build neither bundles nor registers it. Parameters: `screen=form|view`, `state=empty|editing|error`, `expand=1`, `unlocked=1`, `dialog=sm|md|lg`. Remove it once the invoice screens use the frame.
 
 Rules this frame carries out (the coordinator confirmed them, "Làm lại 2", "Luật đề xuất"):
@@ -1374,13 +1400,13 @@ Rules this frame carries out (the coordinator confirmed them, "Làm lại 2", "L
 2. **Four button tiers**, one look each: the one main button of a place (`default`; split in the bar), supporting buttons `secondary` (no border), quiet buttons `ghost` or `link`, icon buttons `ghost` square with a tooltip and an `aria-label`, 44px under a finger. Filter chips and status labels are not buttons. Neither `button.tsx` nor `compact.css` was changed: the frame uses the variants that exist.
 3. **One dialog standard** (`DocDialog`): three sizes, kind line and verb title, one foot row, Esc and Enter, no dialog on a dialog.
 4. **A line is edited in place**, never in a dialog. Replaced 2026-12-05: the strip under the row is gone; a line's details are a sub-line, the side panel or a sheet ([line-details.md](line-details.md)).
-5. **Required is a star; "không bắt buộc" is never written; a switch lives in a grid cell; a locked field is not grey**: dashed frame, normal text, a padlock.
-6. **The total is always in sight**: the right column from 64rem, the bar under it.
+5. **Required is a star; "không bắt buộc" is never written; a switch lives in a grid cell; a locked field is not grey** (full edition): dashed frame, normal text, a padlock.
+6. **The total is always in sight**: the right column from 64rem, the bar under it; in a short form the totals strip under the table.
 7. **A state that is wrong or failed colours the whole block** (`DocTotals tone`, `DocErrorStrip`), not one word; the journal's balance block (`DocBalance`, rule 21) is built on the same tone.
 8. **One status label on a page** (job B, 2026-11-29). When the type's own badge already says the status (an approved invoice says "Chưa trả", "Đã trả"), `RecordPage singleStatus` leaves the step path out; two labels for one fact were the owner's complaint.
 9. **A line table beside a right column measures its own column, not the pane.** `DocLines` measures the whole pane, so a form with the 20rem totals column passes `layout` from a measure of the left column (`useColumnWidth` in `invoices/form.tsx`; item rows need about 740px). A quantity cell that carries a unit uses `role: 'rate'`: the `quantity` role has a 5.5rem card basis that squeezes number and unit.
 10. **A value a catalog has not named is not printed.** In a view, a catalog reference whose name has not been read is left out, never shown as its raw id.
-11. **A total is drawn once: the save bar shows a figure only where no right column does** (R1-C2, 2026-11-29). `DocBar` has `summary` (any quiet line: a count of rows) and `figures` (a money figure the totals card also holds, such as "Chưa phân bổ"). From 64rem of pane the right column carries the figures, so `figures` is hidden there (`@min-[64rem]/doc:hidden`) and so is the bar's own `total` button; under 64rem the bar carries them. A document never passes a total as `summary`: pass it as `figures` (or `total`), and test in `tests/client/accounting-payment-r1c2.test.tsx`.
+11. **A total is drawn once: the save bar shows a figure only where no right column does** (R1-C2, 2026-11-29; in a short form from 640px of pane the totals strip carries it and the foot does not). `DocBar` has `summary` (any quiet line: a count of rows) and `figures` (a money figure the totals card also holds, such as "Chưa phân bổ"). From 64rem of pane the right column carries the figures, so `figures` is hidden there (`@min-[64rem]/doc:hidden`) and so is the bar's own `total` button; under 64rem the bar carries them. A document never passes a total as `summary`: pass it as `figures` (or `total`), and test in `tests/client/accounting-payment-r1c2.test.tsx`.
 12. **A document number never wraps, and the kind of document is not a column.** The number is `whitespace-nowrap` (`data-slot='document-number'`) with the kind as a small muted line under it in a table, and in front of the due date in a card; a table that has a right column gives the number track at least 9.5rem. A long column name is shortened and the full words go in `DocLineColumn.hint` (the header's tooltip: "Nợ lúc lập", hint "Còn nợ lúc lập phiếu"); a header never wraps (`whitespace-nowrap`).
 13. **A colour follows the meaning, never the sign.** Amounts typed in a line table's cell hide the "VND" suffix (the column says it) so 12 digits fit the cell.
 14. **A placeholder is a short instruction that fits its box, not the field's label**: a date cell says "Chọn ngày", never its own label; the head grid gives a picker two parts of the four, not one.
@@ -1430,17 +1456,19 @@ The coordinator confirmed the six rules below ("Luật đề xuất", 2026-11-29
 - **What an empty box will take** (rule 7 of the design, **built**): the box says "Mặc định công ty" (`catalogForm.inheritedShort`), one line at the head of the fold says "Ô để trống thì dùng mặc định của công ty.", and the real value ("635 Chi phí tài chính") is written once, under the box the cursor is in.
 - **`LinesEditor compact`** (`LinesSpec.compact`, set for the price lines): under `tableFrom` a line is 52px: its first cell as text on the left (two lines at most), its second as a box on the right (8rem), the labels once above; a tap on the name opens the line's sheet (the item, and the cells after the second) and the ⋮ menu is always on the line; a new line opens its sheet. No block under the line. The lines are paged by 12 (10 under 640px) with a numbered pager (`pageSlots`); the search box is there from the first line; Enter in the price box goes to the next line, across pages. A `LinesSpec` that does not set `compact` is unchanged.
 - **A date box says how a day is written** ("dd/mm/yyyy", from `Intl`), never its label again (`DatePicker` no longer falls back to `label`).
-- **An item with no picture draws no picture block** (`ItemImage`): the 80px tile and its sentence pushed the fields down by 100px; the file is added in "Tệp đính kèm".
+- **An item's picture is a box of the item's own form** (`ItemImage`, `ItemPhoto`): one picture an item, chosen, dropped or pasted there by whoever may edit the item, never taken from a comment's file. A reader of an item without a picture sees no block; a line of a short form then shows the default picture of the item's kind ([short-form.md](short-form.md), "Tables").
 - **Touch size without a bigger look** (R4 step 0): the picker's × is a 44px button whose visible chip stays 28px; the record header's list link and status button are 44px tall under a finger by padding paid back with a negative margin, so the header does not grow. Measure the rectangle, not a pseudo-element.
 - **Payments name a return as a return** (`documentKindKey`): an invoice with `is_return` is "Hoá đơn bán trả hàng" / "Hoá đơn mua trả hàng" in the allocation table, the unreconcile box and "Lấy chứng từ còn nợ"; its negative amount owed stays negative. A payment's totals card hides "Tổng đã phân bổ" when it equals the amount and "Chênh lệch" when it is 0 (`totalsShown`).
 
 ## Catalog record drawer: view, edit, delete (job 2 of "Làm lại 4", 2026-11-29)
 
+**Scope:** the reading view, "Sửa" and the create drawer below are the full edition's. A project of short forms has no "Sửa" button: people who may edit type at once and the bar "Đã sửa N ô, chưa lưu" appears after the first change, the others read words, and a record is added in a centred box ([short-form.md](short-form.md), "Catalogs and centred boxes"). The ⋯ menu, the delete dialog and quick create hold in both.
+
 - **A record opens to a reading view, not a form.** `client/pages/catalogs/record-drawer.tsx`: the "Thông tin" tab is a `dl` strip (`CatalogFields` without `onChange`); a field with no value is not drawn (no "–", no "Chưa đặt"), a switch that is off says nothing, a fold with nothing is left out and a fold with content is open without a button. One faint line says how many empty boxes took the default (`catalogForm.view.defaults`). The code is not a box: it sits in the small head line after the type (`RecordPage code`), and a record that exists never shows a code input.
-- **Editing is in place.** The head "Sửa" button (36rem and up) or the key `E` turns the same page into the form (`data-mode="edit"` on `[data-slot="catalog-record"]`), the first box is focused and the data and scroll stay. Under 36rem a sticky bottom bar (`data-slot="catalog-edit-bar"`) carries a full-width "Sửa". Edit mode has a `DocBar` (changes count, errors, "Lưu" Ctrl S, "Bỏ thay đổi" Esc), `RecordPage saveInHeader={false}` so the head has no second Save. Esc with changes asks "Bỏ N thay đổi chưa lưu?" (Stay / Discard); Save returns to the view. No dialog opens for a reading table either; a line opened from it follows [line-details.md](line-details.md) (the panel under the table, `lines-line-panel`, is replaced 2026-12-05).
+- **Editing is in place** (full edition). The head "Sửa" button (36rem and up) or the key `E` turns the same page into the form (`data-mode="edit"` on `[data-slot="catalog-record"]`), the first box is focused and the data and scroll stay. Under 36rem a sticky bottom bar (`data-slot="catalog-edit-bar"`) carries a full-width "Sửa". Edit mode has a `DocBar` (changes count, errors, "Lưu" Ctrl S, "Bỏ thay đổi" Esc), `RecordPage saveInHeader={false}` so the head has no second Save. Esc with changes asks "Bỏ N thay đổi chưa lưu?" (Stay / Discard); Save returns to the view. No dialog opens for a reading table either; a line opened from it follows [line-details.md](line-details.md) (the panel under the table, `lines-line-panel`, is replaced 2026-12-05).
 - **The ⋯ menu is grouped**: print and party reports, a separator (`RecordMenuItem.separatorBefore`), then "Ngừng dùng" and "Xoá". A person without delete permission does not see "Xoá".
 - **The delete dialog follows use** (`delete-dialog.tsx`, `GET /api/documents/:type/records/:id/usage`, same rule as the server's `RECORD_IN_USE`): in use, no "Xoá" button at all, the sentence says where it is used and the one primary button is "Ngừng dùng" (toast with "Hoàn tác" for 8 seconds, `UNDO_MS`); not in use, a destructive "Xoá" and a link "Ngừng dùng thay vì xoá". A refusal from the server on DELETE flips the dialog to the in-use form.
-- **Create** (`create.tsx`): a right drawer at 1440 and a bottom sheet at 390 for `createAs: 'drawer'` types (item, item group among them), the name first, the code faint ("Tự động") while the numbering gives it, a `DocBar` with the create button and "Tạo và thêm tiếp" in its menu; after creating the record opens in the reading view. A dialog-form create keeps its "Thêm tiếp" switch.
+- **Create** (`create.tsx`, full edition): a right drawer at 1440 and a bottom sheet at 390 for `createAs: 'drawer'` types (item, item group among them), the name first, the code faint ("Tự động") while the numbering gives it, a `DocBar` with the create button and "Tạo và thêm tiếp" in its menu; after creating the record opens in the reading view. A dialog-form create keeps its "Thêm tiếp" switch.
 - **Quick create from a picker** (`catalog-picker.tsx`): the "Tạo …" row only appears once something is typed, and the new form opens with that text in the name; the count footer is gone.
 - **Reading-view links are 44px under a finger** (`pointer-coarse:min-h-11` on the `RecordLink` in a value), fold summaries wrap to two lines instead of being cut (`DocFold`), and `CatalogFields` rows are `gap-y-3` with a one-line address box so a customer's edit stays under 0.92 screen at 1440.
 
@@ -1517,6 +1545,8 @@ Ngày hiển thị luôn qua `dayText()` (`client/lib/day-text.ts`): `dd/MM/yyyy
 
 ## Đầu ngăn bản ghi, khung chứng từ và các bước (U11-B12 bước 0)
 
+Áp cho bản đủ và màn kế toán. Đầu ngăn, bố cục điện thoại và dải tiến trình của bản ngắn theo [short-form.md](short-form.md). Riêng luật 44px ở dòng cuối áp cho cả hai bản.
+
 - Đầu ngăn bản ghi (`record-page.tsx`) là lưới 3 cột ở điện thoại: nút mở rộng, tiêu đề, nút đóng ở hàng một; các nút hành động xuống hàng hai, không bao giờ lẻ hàng. Từ `@xl/record` thành một hàng.
 - Khung chứng từ (`DocumentFrame`) có `flex-1` để thanh đáy dính đáy khi form ngắn.
 - Các bước vòng đời lấy từ loại: `process.submitLabel === 'confirm'` bỏ "Chờ duyệt", `process.hasExecution === false` bỏ "Đang thực hiện" và "Hoàn thành" (`statusSteps(..., road)`); bước chứng từ đã đi qua vẫn hiện.
@@ -1529,7 +1559,7 @@ Ba đợt liền, các màn kế toán vẫn để lọt: ngày ISO thô, UUID t
 1. **Ngày luôn qua `dayText()`** (`#lib/day-text`), kể cả trong bảng, thẻ điện thoại, ngăn và xem trước Excel (`valueText` của `components/excel/model.ts` dùng `dayText`, không dùng `dateStyle: 'short'` vì ra "1/11/26"). Hàm chuẩn hoá về dạng lưu `yyyy-mm-dd` đặt tên `isoDay` (`bank/model.ts`), không bao giờ tên `dayText`, để không ai tưởng nó là hàm hiển thị. Ngày kèm giờ ghi `dd/mm/yyyy hh:mm`.
 2. **Dấu `*` không hiện ở chế độ xem.** `DocField` có prop `view`: khi bật, không vẽ `*` và không vẽ hint, bất kể màn truyền gì. `useScreenCells.head` truyền `view={!onChange}`. Một bản ghi chỉ xem thì không còn gì để bắt buộc.
 3. **Chữ hướng dẫn nhập không hiện ở chế độ xem** ("Lãi suất % một năm, tính theo…"). Cùng chỗ: `DocField view` bỏ `hint`. Hint chỉ dành cho ô đang nhập.
-4. **Ô trống bị ẩn ở chế độ xem.** `cells.head` trả `null` khi xem mà ô không có giá trị (đừng vẽ nhãn trên một dấu "—"); `cells.headSwitch` bỏ công tắc đang tắt. Ô mà chính nó là đáp án (một tổng) truyền `keepEmpty`. Mỗi thông tin một lần: khi thẻ tổng đã hiện số tiền thì ô nhập số tiền không hiện lại ở chế độ xem; một dòng trạng thái không nhắc lại con số của thẻ tổng; thanh tiến độ chỉ hiện khi đã trả một phần.
+4. **Ô trống bị ẩn ở chế độ xem** (bản đủ và màn kế toán; khối thông tin của bản ngắn giữ dòng đó và ghi chữ mờ nói ô sẽ theo gì, "Theo địa chỉ của khách", không vẽ dấu gạch). `cells.head` trả `null` khi xem mà ô không có giá trị (đừng vẽ nhãn trên một dấu "—"); `cells.headSwitch` bỏ công tắc đang tắt. Ô mà chính nó là đáp án (một tổng) truyền `keepEmpty`. Mỗi thông tin một lần: khi thẻ tổng đã hiện số tiền thì ô nhập số tiền không hiện lại ở chế độ xem; một dòng trạng thái không nhắc lại con số của thẻ tổng; thanh tiến độ chỉ hiện khi đã trả một phần.
 5. **Liên kết tới chứng từ khác hiện số, không bao giờ hiện id.** Dùng `RecordRefLink` (`#components/record-ref-link`): `number` là `undefined` thì giữ chỗ bằng thanh mờ (id không nháy lên), `''` (không đọc được) thì ghi loại chứng từ ("Hoá đơn bán"), còn lại là số. `useInvoiceNumbers` trả `''` khi lỗi, không trả id.
 6. **Thẻ số không báo "khớp" khi thiếu dữ liệu.** Ô số dư theo sao kê chưa từng nhập thì để trống (không điền "0"), thẻ "Chênh lệch" ghi "Nhập số dư theo sao kê" và không có số, màu trung tính; chỉ có số mới báo xanh "đã khớp nhau" hay vàng. Như `number_card.js` của ERPNext chỉ tính khi có số.
 7. **Một dãy chấm không có chú thích không phải thông tin.** Chứng từ gợi ý khi đối chiếu ngân hàng nêu lý do bằng chữ ("Khớp số tham chiếu", "Khớp số tiền", "Khớp đối tượng"), tính bằng đúng phép so sánh của máy chủ (`MatchReasons`); không khớp gì thì không vẽ gì.
@@ -1735,11 +1765,13 @@ Defects the owner named on the Inbox shot ("ui/ux thấy khó chịu ghê ta"), 
 
 The owner opened a draft sales invoice (HDB-2026-01030, 1780px, drawer expanded) and said "rất nhiều chỗ như này, ui/ux làm kiểu gì mà tởm lợm thế". Every rule below is held by `tests/client/doc-lines-edit-rows.test.tsx` where code can hold it, and by the in-page audit in `storage/ui-workflow/line-edit-sweep/` (the script that found them: a list of the states below, the checks it runs on every table of every screen).
 
-- **An editing row carries no sub-line.** Small text under an input ("Nhóm mặt hàng: [smoke] Nhóm" under the item picker) made that row taller than its neighbours and lifted the picker off the other inputs; `planDetails(details, { editing: true })` sends every read-only text to the panel's "Thông tin", so the sub-line exists only on a table that is read (`DocLines mode='view'`, `LinesReadingTable`).
+A table of a short form follows [short-form.md](short-form.md), "Tables", where it differs: a line there has no ▸ and no panel, a cell has no box of its own, the last column holds copy and bin, and an item's name is one line, whole on hover, with its description under it. What is said below of dragging a column's edge, the settings box and its button holds in both.
+
+- **An editing row carries no sub-line** (full edition). Small text under an input ("Nhóm mặt hàng: [smoke] Nhóm" under the item picker) made that row taller than its neighbours and lifted the picker off the other inputs; `planDetails(details, { editing: true })` sends every read-only text to the panel's "Thông tin", so the sub-line exists only on a table that is read (`DocLines mode='view'`, `LinesReadingTable`).
 - **The actions column is as wide as the buttons it holds, worked out and never typed.** `actionsTrack(count)` is `count * var(--doc-action)` plus gap, cell padding and the column line, and `--doc-action` follows the pointer (28px, 44px under a finger). Since the owner's third review (2026-12-06) the column holds **the bin only**: the arrow that opens a line's panel is a small ▸ **before the line's name**, in the name cell (24px with a mouse, 44px under a finger, its slot reserved even for a line with no panel, so names align). The bin is drawn faint (`opacity-40`) and full on row hover or focus, always full under a finger (`pointer-coarse`).
 - **The name column has priority; nothing crosses a column line.** The quantity column is `minmax(9rem,max-content)` and the cap sits in the unit's own box (`max-w-[8.5rem]`, so about 14rem for the column): a usual unit (up to 16 characters, "[smoke] Cái") is on one line and the row is one line high; only a longer unit wraps (two lines) inside its box and cannot squeeze the item's name (13rem at least, `minmax(13rem,1fr)`); the unit's arrow stays inside its box. A cap in the column's track instead of the box made short units wrap while the name column had 500px to spare (owner 2026-12-06). The guards are `tests/client/doc-lines-edit-rows.test.tsx` (no `max-content` on a column that holds a picker) and `tests/playwright/line-table-cells.test.ts` (no control extends past its cell, measured with `getBoundingClientRect`).
 - **A line whose item is chosen shows its name as text; the picker box is for a new line.** A bare `CatalogPicker` with a value has no frame and no arrow until hover or focus (faint under a finger); an empty one shows the framed picker (record-layout.md rule 23).
-- **Line tables can be arranged by the person** (ERPNext's grid does: `save_column_width`, `GridView` settings; owner 2026-12-06): an edge on every header cell drags the column's width (mouse, touch strip of 24px, Left/Right arrow keys on the focused edge, Shift for a bigger step; `ColumnResizer`), and the button at the header's RIGHT corner (same `Settings2` icon, size and style as a list's, in the actions column's head or over the last column's head) opens the same `ColumnSettingsDialog` as a list (show/hide, order, width, "Về mặc định"; no pinning). Kept per person under `/api/me/tableSettings/:tableId` (the table's `tableId`, else `lines.<column keys>`). The name column and any column marked `required` cannot be hidden; a hidden column's cell stays reachable in the line's panel (group "Cột bị ẩn"), so a required or wrong value is never lost. Under 768px (cards) there is no resizing and every column shows. Held by `tests/client/doc-lines-columns.test.tsx`.
+- **Line tables can be arranged by the person** (ERPNext's grid does: `save_column_width`, `GridView` settings; owner 2026-12-06): an edge on every header cell drags the column's width (mouse, touch strip of 24px, Left/Right arrow keys on the focused edge, Shift for a bigger step; `ColumnResizer`), and the button at the header's RIGHT corner (same `Settings2` icon, size and style as a list's, in the actions column's head or over the last column's head) opens the same `ColumnSettingsDialog` as a list (show/hide, order, width, "Dính", "Về mặc định"). Kept per person under `/api/me/tableSettings/:tableId` (the table's `tableId`, else `lines.<column keys>`). The name column and any column marked `required` cannot be hidden; in the full edition a hidden column's cell stays reachable in the line's panel (group "Cột bị ẩn"), so a required or wrong value is never lost; a short form has no panel, so the column is shown again from the settings. Under 768px (cards) there is no resizing and every column shows. Held by `tests/client/doc-lines-columns.test.tsx`.
 - **A chosen value is never cut by a box the column did not measure.** A unit box fixed at 4.25rem showed "[sm…" for "[smoke] Cái"; the unit's box takes the room its column leaves and wraps (clamp 2) with the tooltip for the rest.
 - **Every input of a row has one height and one centre line.** The picker used `py-1.5`, which made one line 34px beside inputs of 32px (44px under a finger: 46 beside 44); a one-line picker is now exactly the minimum (`py-1` / `py-2.5`), and a cell never adds a line of its own that the others do not have.
 - **A text column that holds a picker or a select is never under 11rem** (`TEXT_COLUMN_MIN_REM`, `trackOf`). An account in a 9rem column wrapped to eleven lines of one word ("Phải / thu / nội / …") and a select showed "Trên số tiền chi ra" as "Trên số tiền chi r…": the cell's box needs the account number, a few letters and the arrow before any word of the name fits.
@@ -1858,6 +1890,9 @@ inside one page.
 
 - A screen has one vertical flow of scroll: the page (or the one pane that is the page). No short box holding the main
   table or list inside it. A table grows with its rows; only a table wider than the screen scrolls sideways.
+  **Exception, the short frame from 900px of pane** (owner 2026-12-22): the drawer does not scroll, the line table takes
+  all the height left and scrolls inside its frame, the totals strip and the foot are always in view, and a wheel over a
+  table that has reached its end is never stuck. Under 900px the whole screen scrolls as one.
 - A sticky head sticks only while the page scrolls and never covers text: it has an opaque background and the row under it
   starts below it.
 - Blocks of one kind use one presentation: all subsystems are cards, or all are rows, never a table for some and a card
@@ -1906,8 +1941,9 @@ On each, check that the left and right edges of every box line up down the form.
   group named after a part the person cannot open. A line with no page to open is left out: every line shown can be pressed.
 - **The "Cần xử lý" cards are drawn only when they hold work the greeting strip does not.** The card "làm trước" counts in `total`
   but is not in `groups`: a heading "1 việc" with a full bar over a line that says there is none is a defect (`home/todo.tsx`).
-- **A saved draft shows its save bar after the first change** (order, receipt, request, quotation, payment, purchase invoice). A refusal
-  with something to show (`page.errors`) and, on a phone, the send step the head no longer holds keep it. A new document keeps its bar.
+- **When a draft shows its bar.** Full edition: after the first change (order, receipt, request, quotation, payment, purchase invoice); a
+  refusal with something to show (`page.errors`) and, on a phone, the send step the head no longer holds keep it, and a new document keeps
+  its bar. Short edition: a document form has its foot from the moment it opens, a saved draft included; a screen that is only read has none.
 - **After a step of a record (Xác nhận, Huỷ, …) the list behind the drawer reads again**: `RecordPage.runStep` announces
   `documents/<type>`; a drawer never leaves "Nháp" on a row whose record moved on.
 - **One word for the purchase chain: "Xác nhận"** on the button, in the question and in the notice, for the order, the receipt and the
@@ -1915,29 +1951,31 @@ On each, check that the left and right edges of every box line up down the form.
 - **Items without Bán hàng say nothing of selling** (`catalogs.item.descriptionBuying[Plain]`, `emptyTextBuying`).
 
 **States to open before calling such a screen done:** Kế toán and Bán hàng off, a new company with no data; each draft of the chain
-opened with no edit (no bar), then after one edit (bar); the list behind a drawer after "Xác nhận".
+opened with no edit (full edition: no bar; short: the foot), then after one edit (bar); the list behind a drawer after "Xác nhận".
 
-**Thanh tiến độ và số trong khối tóm tắt không đổi màu theo ngưỡng** (duyệt ảnh Bán hàng đợt 1, 19/12/2026). Thanh tiến độ, thanh "Đang dùng / Hạn mức" và con số bên cạnh dùng màu chữ thường và `--primary` dù đã đầy hay vượt; chuyện vượt ngưỡng do hộp đỏ phía trên nói, không do thanh hay con số. Chữ "trễ", "đủ" trong thẻ dòng là chỗ duy nhất tô màu trạng thái.
+**Thanh tiến độ và số trong khối tóm tắt không đổi màu theo ngưỡng** (duyệt ảnh Bán hàng đợt 1, 19/12/2026). Thanh tiến độ, thanh "Đang dùng / Hạn mức" và con số bên cạnh dùng màu chữ thường và `--primary` dù đã đầy hay vượt; chuyện vượt ngưỡng do hộp đỏ phía trên nói, không do thanh hay con số. Chữ "trễ", "đủ" trong thẻ dòng là chỗ duy nhất tô màu trạng thái. **Ngoại lệ, màn xem của bản ngắn:** thanh nhỏ của dải tiến trình và trong ô bảng tô theo nghĩa: xanh là đủ, cam là còn thiếu, xám là chưa có; đỏ chỉ khi bị chặn, quá hạn hoặc tồn bằng hay dưới mức tối thiểu. Thanh hạn mức nợ và thanh tổng hợp vẫn là `--primary`.
 
 ## Tự soát trước khi báo xong (điều phối 20/12/2026, sau các lỗi chủ dự án bắt lại nhiều lần)
 
 Mỗi đợt giao diện chạy danh sách này ở 1440, 1140, 1024, 768 và 390 trước khi báo xong. Ghi kết quả từng dòng vào báo cáo; dòng nào không áp thì ghi lý do.
 
-1. Không chữ nào bị cắt: tên, số, nhãn, chữ gợi ý trong ô chọn (luật 22). Bảng cuộn ngang, không cắt.
+1. Không chữ nào bị cắt: tên, số, nhãn, chữ gợi ý trong ô chọn (luật 22). Bảng cuộn ngang, không cắt. Bản ngắn: tên mặt hàng và giá trị ở cột trái được cắt gọn một dòng khi rê chuột xem đủ.
 2. Số lượng và ĐVT là hai cột; cột ĐVT rộng theo nội dung (luật 22b). Ô số chỉ chứa số, không chữ "Không có".
-3. Số màu thường; chỉ chữ trạng thái có màu; thanh tiến độ dùng `--primary`. Ô tiền có dấu phân cách nghìn cả lúc xem và lúc gõ.
+3. Số màu thường; chỉ chữ trạng thái có màu; thanh tiến độ dùng `--primary`, trừ thanh nhỏ ở màn xem bản ngắn (ngoại lệ ngay trên). Ô tiền có dấu phân cách nghìn cả lúc xem và lúc gõ.
 4. Mọi bảng có nút "Cấu hình cột" ở cuối. Làm lại màn không bỏ cột nào đã có (record-layout §10b).
-5. Thẻ điện thoại: dòng 1 tên đậm và số chính kèm đơn vị; sau đó nhãn trái giá trị phải; bỏ dòng rỗng; không số thứ tự trôi nổi.
+5. Thẻ điện thoại: dòng 1 tên đậm và số chính kèm đơn vị; sau đó nhãn trái giá trị phải; bỏ dòng rỗng; không số thứ tự trôi nổi. Bản ngắn: thẻ gọn, chạm mới mở đủ ô.
 6. Không mảng trống trong form: công tắc lẻ trong nhóm chiếm trọn hàng; không tiêu đề nhóm trùng nhãn ô duy nhất.
-7. Ngăn bản ghi ở 1140 và 1165 có thanh cuộn thật: cột phải không tràn, không bị cắt.
+7. Ngăn bản ghi ở 1140 và 1165 có thanh cuộn thật: cột thông tin (bên phải ở bản đủ, bên trái ở bản ngắn) không tràn, không bị cắt.
 8. Ô tiền nằm trong nhóm thông tin "Giá và chi phí" khi chứng từ thuộc kho hoặc sản xuất; chụp thêm một lượt với người không có nhóm.
 9. Thứ tự khối ở 390 theo đúng mẫu đã duyệt.
 10. Bảng đối chiếu mẫu và bản dựng theo từng trạng thái, mỗi dòng có cặp ảnh. Chỉ ghi "Khớp" khi đã đặt hai ảnh cạnh nhau.
-11. ui-audit 0 lỗi. Chụp màn phải chặn `/api/features` trong trình duyệt, không bật tắt công tắc thật trên dev.
+11. ui-audit 0 lỗi; màn bản ngắn (`data-short-form`) đo theo số của [short-form.md](short-form.md), phép đo đòi số cũ thì sửa phép đo. Chụp màn phải chặn `/api/features` trong trình duyệt, không bật tắt công tắc thật trên dev.
 
 ## Thẻ dòng ở chế độ xem trên điện thoại: nhãn bên trái, giá trị bên phải cùng một dòng (chủ dự án, 20/12/2026)
 
-Chủ dự án bắt lỗi ở thẻ dòng 390 của tab Lệnh sản xuất: số thứ tự lơ lửng, nhãn và giá trị xếp lưới hai cột lệch nhau, ĐVT tách khỏi số lượng, nhãn của ô trống vẫn hiện. Cách xếp mặc định của `DocLines` (`cardRow`, `client/components/document-form/doc-lines.tsx`) nay theo mẫu đã duyệt, nên bảng nào không khai thẻ riêng cũng đúng:
+Chủ dự án bắt lỗi ở thẻ dòng 390 của tab Lệnh sản xuất: số thứ tự lơ lửng, nhãn và giá trị xếp lưới hai cột lệch nhau, ĐVT tách khỏi số lượng, nhãn của ô trống vẫn hiện. Cách xếp mặc định của `DocLines` (`cardRow`, `client/components/document-form/doc-lines.tsx`) nay theo mẫu đã duyệt, nên bảng nào không khai thẻ riêng cũng đúng.
+
+Cách xếp này áp cho bản đủ và màn kế toán. Bản ngắn, nhập và xem, dùng thẻ gọn mỗi dòng hàng, chạm mới mở đủ mọi ô ([short-form.md](short-form.md), "Widths and the phone"); ĐVT không gộp như mục 3: thẻ chưa mở ghi ĐVT thành chữ nhỏ mờ cạnh số, thẻ mở ra thì Số lượng và ĐVT là hai ô.
 
 1. **Hàng 1 là tên và số chính** (chủ dự án, 20/12/2026, sửa lại sau khi xem phiếu kho ở 390). Số dòng "1." chữ nhỏ, tên in đậm (`font-semibold`), cùng hàng bên phải là số chính, in đậm, canh phải, `data-card-main`. Số chính là Thành tiền (cột `amount` CUỐI của thẻ, vì trang có thể đặt một cột tiền khác như giá đơn đặt trước nó) khi dòng có tiền và người xem thấy tiền; nếu không (ô tiền trống) thì Số lượng kèm ĐVT. Số đã lên hàng 1 thì không lặp ở dưới; thẻ xem không còn thanh dưới có đường kẻ. Khoảng trên tên là 12px của `p-3`, không thêm đệm. Thẻ có `cardBody` của trang giữ cách xếp riêng. Test: `tests/client/doc-lines-card-main.test.tsx`.
 2. **Mỗi thông tin phụ là một dòng "nhãn bên trái, giá trị bên phải".** Không lưới nhãn trên giá trị dưới. Giá trị canh phải, chữ số `tabular-nums`.
@@ -1956,7 +1994,7 @@ Chủ dự án bắt lỗi ở thẻ dòng 390 của tab Lệnh sản xuất: s�
 
 ### Máy chấm ui-audit tự bắt các lỗi hay lặp lại (20/12/2026)
 
-Năm phép đo mới ở `scripts/ui-audit/checks/repeat.ts`, cộng `cardFacts` (`space.ts`) và các phép có từ trước, bắt dòng 1 đến 7 của danh sách trên bằng máy. Mỗi lỗi ghi đường dẫn phần tử và độ rộng đo:
+Năm phép đo mới ở `scripts/ui-audit/checks/repeat.ts`, cộng `cardFacts` (`space.ts`) và các phép có từ trước, bắt dòng 1 đến 7 của danh sách trên bằng máy. Mỗi lỗi ghi đường dẫn phần tử và độ rộng đo. Ở màn bản ngắn, thanh nhỏ có màu và chữ cắt gọn có `title` không phải lỗi.
 
 - `placeholderCut`: chữ gợi ý trong ô chọn bị cắt, kể cả khi có tooltip (dòng 1).
 - `paneOverflow`: phần tử vượt mép phải của ngăn bản ghi hoặc ô chọn (dòng 7).

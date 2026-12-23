@@ -550,7 +550,7 @@ export const stockUi = {
     groups: { figures: '库存', stock: '仓储', accounting: '会计' },
     hasBatchNo: '按批次管理',
     hasBatchNoHint:
-      '每个批次有自己的批号和价格；出库、调拨和盘点必须选择批次。使用个别计价前必须开启；已有库存单据后不可更改。',
+      '每个批次有自己的批号；出库、调拨和盘点必须选择批次。使用个别计价前必须开启；已有库存单据后不可更改。',
     isStockItem: '管理库存',
     lockedStock: '已有 {{formatted}} 行库存账，不能关闭。',
     defaultWarehouse: '默认仓库',

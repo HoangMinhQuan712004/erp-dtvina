@@ -52,6 +52,9 @@ export interface OpenReturn {
   /** Positive: what the customer is owed. */
   readonly amount: number;
   readonly date: string | null;
+  /** The order the returned goods were sold on, when there is one. */
+  readonly salesOrder: string | null;
+  readonly salesOrderNumber: string | null;
 }
 
 export interface OpenOrder {
@@ -147,6 +150,8 @@ export async function openOf(
       currency: entry.currency,
       amount: Math.abs(entry.outstanding),
       date: labels.get(entry.voucherId)?.postingDate ?? entry.date,
+      salesOrder: labels.get(entry.voucherId)?.salesOrder ?? null,
+      salesOrderNumber: labels.get(entry.voucherId)?.salesOrderNumber ?? null,
     }))
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const ahead = entries.filter(
@@ -444,7 +449,9 @@ export async function listReceipts(
     if (tab === 'cash')
       void query.where((where) => {
         void where
-          .where((own) => {
+          // With Kế toán off no account type is stored: the choice made says it.
+          .where('p.payment_source', 'cash')
+          .orWhere((own) => {
             void own
               .where('p.payment_type', 'receive')
               .where('p.paid_to_account_type', 'cash');
@@ -459,6 +466,11 @@ export async function listReceipts(
       void query.where((where) => {
         void where
           .where((own) => {
+            void own
+              .whereNotNull('p.payment_source')
+              .whereNot('p.payment_source', 'cash');
+          })
+          .orWhere((own) => {
             void own
               .where('p.payment_type', 'receive')
               .where('p.paid_to_account_type', 'bank');
@@ -538,6 +550,7 @@ export async function listReceipts(
       'p.paid_from_account_type as fromType',
       'p.paid_to_account_type as toType',
       'p.bank_account as bankAccount',
+      'p.payment_source as paymentSource',
       'p.paid_amount as amount',
       'p.paid_from_account_currency as fromCurrency',
       'p.paid_to_account_currency as toCurrency',
@@ -570,7 +583,10 @@ export async function listReceipts(
     rows: rows.map((row) => {
       const own = refs.filter((ref) => ref.payment === row.id);
       const refund = row.paymentType === 'pay';
-      const cash = (refund ? row.fromType : row.toType) === 'cash';
+      // With Kế toán off no account is resolved, so the choice the person made says it (`paymentSource`).
+      const cash =
+        row.paymentSource === 'cash' ||
+        (refund ? row.fromType : row.toType) === 'cash';
       return {
         id: String(row.id),
         number: text(row.number),

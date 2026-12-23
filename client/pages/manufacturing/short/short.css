@@ -1,0 +1,383 @@
+/* The short forms of Sản xuất (sx-moi-*): what the shared frame does not draw, the picture, the thing made and its number. */
+.mfg-short [data-mfg-picture] {
+  display: grid;
+  place-items: center;
+  min-height: 168px;
+  border-radius: 14px;
+  background: linear-gradient(
+    140deg,
+    color-mix(in oklab, var(--primary) 9%, var(--card)),
+    color-mix(in oklab, var(--primary) 3%, var(--card))
+  );
+  overflow: hidden;
+}
+.mfg-short [data-mfg-made] {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.mfg-short [data-mfg-made] button[role='combobox'] {
+  height: auto !important;
+  min-height: 34px !important;
+  justify-content: space-between;
+  padding: 0 24px 0 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 1.375rem;
+  font-weight: 750;
+}
+.mfg-short [data-mfg-made] button[role='combobox'] * {
+  white-space: normal;
+  text-align: left;
+}
+.mfg-short [data-mfg-made] b {
+  font-size: 1.375rem;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.mfg-short [data-short-amount-box] {
+  height: 74px;
+  border-radius: 14px;
+  padding: 0 20px;
+}
+.mfg-short [data-short-amount-box] input {
+  font-size: 38px !important;
+}
+.mfg-short [data-short-facts] [data-mfg-switch] {
+  justify-self: end;
+}
+@container doc (min-width: 640px) and (max-width: 1179px) {
+  .mfg-short [data-short-left] > [data-mfg-picture] {
+    min-height: 168px;
+    align-self: stretch;
+  }
+  /* The facts keep one column: the shared strip would give four of them two, which the mock does not. */
+  .mfg-short [data-short-left] > [data-short-facts] {
+    display: block !important;
+    grid-column: auto !important;
+  }
+}
+@container doc (min-width: 900px) and (max-width: 1179px) {
+  /* Three equal columns: the picture over the facts, the thing made, its number. */
+  .mfg-short.mfg-bom [data-short-left] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: 14px;
+  }
+  .mfg-short.mfg-bom [data-short-left] > [data-mfg-picture] {
+    grid-area: 1 / 1;
+  }
+  .mfg-short.mfg-bom [data-short-left] > [data-mfg-made] {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .mfg-short.mfg-bom [data-short-left] > [data-short-amount] {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+  .mfg-short.mfg-bom [data-short-left] > [data-short-facts] {
+    grid-row: 2 !important;
+    grid-column: 1 !important;
+  }
+}
+@media (max-width: 639px) {
+  .mfg-short [data-mfg-picture] {
+    display: none;
+  }
+}
+
+/* The materials are as tall as their rows: the operations stand under them, and the right column scrolls. */
+.mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-short-table] {
+  flex: none;
+  min-height: 0;
+}
+.mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-short-toolbar] {
+  min-height: 24px;
+}
+.mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-short-right] {
+  gap: 12px;
+}
+.mfg-short [data-mfg-made] button[role='combobox'] {
+  font-size: 1.375rem !important;
+  font-weight: 750 !important;
+}
+.mfg-short [data-mfg-made] button[role='combobox'] * {
+  font-size: inherit !important;
+  font-weight: inherit !important;
+}
+.mfg-short [data-flow-card] button[role='combobox'] * {
+  font-size: inherit !important;
+  font-weight: inherit !important;
+}
+
+/* The mock's lines are 54px (the shared frame's are 62px), and the operations stand 24px under them. */
+.mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-short-table] [role='cell'] {
+  height: 54px;
+  min-height: 54px;
+}
+.mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-slot='operations-flow'] {
+  margin-top: 12px;
+}
+/* A unit that cannot change reads like the ones that can: white, its text on the same edge. */
+.mfg-short [data-short-table] [data-doc-cell][data-doc-col='uom'] {
+  background: var(--card) !important;
+}
+.mfg-short [data-short-table] [data-doc-col='uom'] span[title] {
+  padding-left: 1px;
+}
+
+/* The boxes of a 54px line, and a finger's size for the small controls below the desktop. */
+.mfg-short:is(.mfg-bom, .mfg-wo, .mfg-paper) [data-short-table] [data-doc-cell]:not([data-doc-role='name']) :is(input:not([type='checkbox']), [role='combobox'], button[aria-haspopup]) {
+  height: 46px !important;
+}
+@media (pointer: coarse) {
+  .mfg-short [data-mfg-made] button[role='combobox'] {
+    min-height: 44px !important;
+  }
+}
+
+/* Lệnh sản xuất: how far the stock goes, per line and for the whole order. */
+.mfg-short [data-mfg-after] {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+}
+.mfg-short [data-mfg-after] b {
+  color: var(--status-success);
+}
+.mfg-short [data-mfg-after] > i {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--status-success) 25%, var(--card));
+}
+.mfg-short [data-mfg-after] > i > i {
+  display: block;
+  height: 100%;
+  background: var(--status-success);
+}
+.mfg-short [data-mfg-after][data-short] b {
+  color: var(--destructive);
+}
+.mfg-short [data-mfg-after][data-short] > i {
+  background: color-mix(in oklab, var(--destructive) 25%, var(--card));
+}
+.mfg-short [data-mfg-after][data-short] > i > i {
+  background: var(--destructive);
+}
+.mfg-short [data-mfg-enough] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--destructive);
+  font-size: var(--text-13);
+}
+
+/* Xuất, trả, tiêu hao: the order, the scan box, what has been picked. */
+.mfg-short [data-mfg-order] {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--short-frame);
+  border-radius: 13px;
+  background: var(--card);
+}
+.mfg-short [data-mfg-order-item] {
+  display: grid;
+  gap: 6px;
+}
+.mfg-short [data-mfg-scan] {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  min-height: 54px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in oklab, var(--primary) 30%, var(--card));
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--primary) 5%, var(--card));
+  color: var(--primary);
+}
+.mfg-short [data-mfg-scan] > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.mfg-short [data-mfg-scan] input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  background: transparent;
+  color: var(--foreground);
+  outline: none;
+}
+.mfg-short [data-mfg-progress] {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--muted);
+}
+.mfg-short [data-mfg-progress] > i {
+  display: block;
+  height: 100%;
+  background: var(--status-success);
+}
+.mfg-short.mfg-paper [data-short-table] {
+  flex: none;
+  min-height: 0;
+}
+
+/* Nhập thành phẩm: the two figures, how much of what was made is good, the extra costs. */
+.mfg-short [data-mfg-outputs] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.mfg-short [data-mfg-output] {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--short-frame);
+  border-radius: 14px;
+  font-weight: 700;
+}
+.mfg-short [data-mfg-output='good'] {
+  border: 2px solid var(--status-success);
+  color: var(--status-success);
+}
+.mfg-short [data-mfg-output='spoiled'] {
+  color: var(--destructive);
+}
+.mfg-short [data-mfg-output] > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mfg-short [data-mfg-output] > span > i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.mfg-short [data-mfg-output] input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 2.5rem;
+  font-weight: 750;
+  outline: none;
+}
+.mfg-short [data-mfg-output] b {
+  color: var(--muted-foreground);
+}
+.mfg-short [data-mfg-yield] {
+  display: grid;
+  gap: 8px;
+}
+.mfg-short [data-mfg-yield] > i {
+  display: block;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--muted);
+}
+.mfg-short [data-mfg-yield] > i > i {
+  display: block;
+  height: 100%;
+  background: var(--status-success);
+}
+.mfg-short [data-mfg-costs] {
+  display: grid;
+  gap: 8px;
+}
+
+/* The view of a record: progress segments, and the operations by what they are doing. */
+.mfg-short [data-mfg-segments],
+[data-short-left] [data-mfg-segments] {
+  display: flex;
+  gap: 4px;
+}
+[data-short-left] [data-mfg-segments] > i {
+  flex: 1;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--muted);
+}
+[data-short-left] [data-mfg-segments] > i[data-state='completed'] {
+  background: var(--status-success);
+}
+[data-short-left] [data-mfg-segments] > i[data-state='inProgress'] {
+  background: var(--status-warning);
+}
+[data-short-left] [data-mfg-order] {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--short-frame);
+  border-radius: 13px;
+  background: var(--card);
+}
+[data-short-left] [data-mfg-made] > b {
+  font-size: var(--text-20);
+}
+.mfg-short [data-mfg-state='completed'] {
+  border-color: var(--status-success);
+}
+.mfg-short [data-mfg-state='inProgress'] {
+  border: 2px solid var(--status-warning);
+}
+.mfg-short [data-mfg-state='ready'] {
+  border: 2px solid var(--primary);
+}
+.mfg-short [data-mfg-state='waiting'] {
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+.mfg-short [data-mfg-chip] {
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: var(--text-12);
+  font-weight: 700;
+  background: var(--muted);
+}
+.mfg-short [data-mfg-chip='completed'] {
+  color: var(--status-success);
+  background: color-mix(in oklab, var(--status-success) 14%, var(--card));
+}
+.mfg-short [data-mfg-start] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  border-radius: 9px;
+  background: var(--status-success);
+  color: var(--card);
+  font-weight: 700;
+}
+.mfg-short [data-mfg-run] {
+  display: grid;
+  gap: 5px;
+}
+.mfg-short [data-mfg-run] b {
+  color: var(--status-warning);
+}
+.mfg-short [data-mfg-run] > i {
+  display: block;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--muted);
+}
+.mfg-short [data-mfg-run] > i > i {
+  display: block;
+  height: 100%;
+  background: var(--status-warning);
+}

@@ -6,16 +6,21 @@ import {
 
 import { readTermsTemplate } from '../accounting/invoice-store.js';
 import { delinkAdvanceOf } from '../accounting/ledger-sql.js';
-import { numberOf, roundTo } from '../accounting/posting-math.js';
+import { numberOf } from '../accounting/posting-math.js';
 import { dateText, text } from '../accounting/records.js';
 import { readSettings } from '../accounting/settings.js';
 import { readTerms, renderTerms } from '../accounting/terms.js';
-import { factorOf, priceOf, toStock } from '../catalogs/uom.js';
+import { factorOf, toStock } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentRuleContext, DocumentRules } from '../documents/rules.js';
 import { DocumentError } from '../documents/values.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
-import { computeMoney, lineMoney, templateTaxes } from './money.js';
+import {
+  computeMoney,
+  lineMoney,
+  templateTaxes,
+  withItemTaxRows,
+} from './money.js';
 import {
   assertSupplierUsable,
   currencyOf,
@@ -28,6 +33,7 @@ import {
   type PurchasingDeps,
   type Row,
 } from './shared.js';
+import { lastRateIn, listedBuyingPrice } from './list-price.js';
 import { assertQuotationLines, dropUnlinkedQuoted } from './quote-links.js';
 import { assertLinkedLines, dropUnlinkedOrder } from './request-links.js';
 
@@ -84,18 +90,8 @@ export async function buildOrder(
     supplier.priceList ??
     text(settings.buyingPriceList);
   out.buyingPriceList = priceList;
-  const listCurrency = priceList
-    ? text(
-        (
-          await tx.query
-            .selectFrom('priceLists')
-            .select(['currency'])
-            .where('id', '=', priceList)
-            .executeTakeFirst<Row>()
-        )?.currency,
-      )
-    : null;
-  out.priceListCurrency = listCurrency ?? money.currency;
+  // A price list carries no currency of its own: its prices are in the company's.
+  out.priceListCurrency = priceList ? money.company : money.currency;
   out.plcConversionRate = 1;
   out.paymentTermsTemplate =
     text(header.paymentTermsTemplate) ?? supplier.paymentTerms;
@@ -182,13 +178,13 @@ export async function buildOrder(
       );
     row.scheduleDate = scheduleDate;
     const last = await lastBaseRate(tx, item.id);
-    row.lastPurchaseRate =
-      last === null ? null : roundTo((last * factor) / money.conversionRate, 9);
+    row.lastPurchaseRate = lastRateIn(last, factor, money.conversionRate);
     if (!(numberOf(row.priceListRate) > 0) && priceList) {
-      const listed = await priceOf(tx, priceList, item.id, uom);
-      // A price list of another currency cannot be read into the order's.
-      if (listed !== null && out.priceListCurrency === money.currency)
-        row.priceListRate = listed;
+      const listed = await listedBuyingPrice(tx, priceList, item.id, uom, {
+        company: money.company,
+        currency: money.currency,
+      });
+      if (listed !== null) row.priceListRate = listed;
     }
     if (blank(row.rate)) {
       if (numberOf(row.priceListRate) > 0) delete row.rate;
@@ -207,9 +203,9 @@ export async function buildOrder(
   }
   out.scheduleDate = rows.map((row) => String(row.scheduleDate)).sort()[0];
 
-  const taxes = sentTaxes.length
-    ? sentTaxes.map((row) => ({ ...row }))
-    : await templateTaxes(tx, text(header.taxesAndCharges));
+  const taxes = await withItemTaxRows(tx, rows, sentTaxes, () =>
+    templateTaxes(tx, text(header.taxesAndCharges)),
+  );
   const result = await computeMoney(tx, {
     currency: money.currency,
     conversionRate: money.conversionRate,

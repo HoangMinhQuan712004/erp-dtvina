@@ -11,9 +11,14 @@ import { text } from '../accounting/records.js';
 import { readSettings } from '../accounting/settings.js';
 import { readTerms, renderTerms } from '../accounting/terms.js';
 import { getTaxTemplate } from '../accounting/tax-rules.js';
-import { factorOf, priceOf, toStock } from '../catalogs/uom.js';
+import { factorOf, toStock } from '../catalogs/uom.js';
 import { DocumentError } from '../documents/values.js';
-import { computeMoney, lineMoney, templateTaxes } from '../purchasing/money.js';
+import {
+  computeMoney,
+  lineMoney,
+  templateTaxes,
+  withItemTaxRows,
+} from '../purchasing/money.js';
 import { lastBaseRate } from '../purchasing/shared.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import {
@@ -30,6 +35,7 @@ import {
   type Row,
   type SalesDeps,
 } from './shared.js';
+import { listedPrice } from './list-price.js';
 
 /** The rules the head and the lines of a quotation and of a sales order share (docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md 1 and 2). */
 
@@ -153,18 +159,8 @@ export async function buildSalesDocument(
     customer.priceList ??
     text(settings.sellingPriceList);
   out.sellingPriceList = priceList;
-  const listCurrency = priceList
-    ? text(
-        (
-          await tx.query
-            .selectFrom('priceLists')
-            .select(['currency'])
-            .where('id', '=', priceList)
-            .executeTakeFirst<Row>()
-        )?.currency,
-      )
-    : null;
-  out.priceListCurrency = listCurrency ?? money.currency;
+  // A price list carries no currency of its own: its prices are in the company's.
+  out.priceListCurrency = priceList ? money.company : money.currency;
   out.plcConversionRate = 1;
   out.paymentTermsTemplate =
     text(header.paymentTermsTemplate) ?? customer.paymentTerms;
@@ -291,15 +287,7 @@ export async function buildSalesDocument(
       );
     seen.add(key);
     if (!(numberOf(row.priceListRate) > 0) && priceList) {
-      let listed = await priceOf(tx, priceList, item.id, uom);
-      const fallback = text(settings.sellingPriceList);
-      if (
-        listed === null &&
-        settings.fallbackToDefaultPriceList === true &&
-        fallback &&
-        fallback !== priceList
-      )
-        listed = await priceOf(tx, fallback, item.id, uom);
+      const listed = await listedPrice(tx, settings, priceList, item.id, uom);
       // A price list of another currency cannot be read into the document's.
       if (listed !== null && out.priceListCurrency === money.currency)
         row.priceListRate = listed;
@@ -407,9 +395,13 @@ export async function buildSalesDocument(
   if (kind === 'order')
     out.deliveryDate = rows.map((row) => String(row.deliveryDate)).sort()[0];
 
-  const taxes = sentTaxes.length
-    ? sentTaxes.map((row) => ({ ...row }))
-    : await templateTaxes(tx, text(out.taxesAndCharges), 'sales');
+  const taxes = await withItemTaxRows(
+    tx,
+    rows,
+    sentTaxes,
+    () => templateTaxes(tx, text(out.taxesAndCharges), 'sales'),
+    'sales',
+  );
   const result = await computeMoney(tx, {
     kind: 'sales',
     currency: money.currency,
@@ -596,7 +588,11 @@ export async function storedLines(
       .execute<Row>();
   return {
     items: await read(`${prefix}Items`),
-    taxes: await read(`${prefix}Taxes`),
+    // The tables are shared in shape with buying: `category` and `addDeductTax` are not fields of a sales tax row, and a save
+    // that carries the stored rows over would be refused for naming them.
+    taxes: (await read(`${prefix}Taxes`)).map(
+      ({ category: _category, addDeductTax: _addDeductTax, ...row }) => row,
+    ),
     paymentSchedule:
       kind === 'delivery' ? [] : await read(`${prefix}PaymentSchedules`),
     itemWiseTaxDetails: await read(`${prefix}ItemTaxDetails`),

@@ -7,6 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { ShoppingCart, Truck, Upload } from 'lucide-react';
 import { cn } from 'cn';
 
 import { DatePicker } from '#components/date-picker';
@@ -31,6 +32,20 @@ import {
   type DocMetaItem,
 } from '#components/document-form';
 import { ItemUnitSelect } from '#components/item-unit-select';
+import {
+  ShortChoices,
+  ShortFact,
+  ShortFacts,
+  ShortForm,
+  ShortItem,
+  ShortMore,
+  ShortTable,
+  ShortToolbar,
+  SHORT_WIDTH,
+} from '#components/short-form';
+import { shortCompanyName } from '#components/short-form/tax-names';
+import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
+import { Input } from '#components/ui/input';
 import { PropertyGroup, ReadRow } from '#components/record-frame/groups';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
@@ -48,7 +63,7 @@ import { fieldId } from '../../catalogs/noun.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { newLineKey, numberOf } from '../model.js';
 import { OptionalRow } from '../optional-row.js';
-import { useItemFacts, useRecordReader } from '../shared-hooks.js';
+import { useLineStock, useRecordReader } from '../shared-hooks.js';
 import { REQUEST_KEY } from './model.js';
 
 /** A line's name on a phone card: bold, and without the picker's own arrow beside the card's. */
@@ -67,6 +82,8 @@ export interface RequestFieldsProps {
   readonly problems: Readonly<Record<string, string>>;
   readonly refs?: CatalogRefs;
   readonly idPrefix: string;
+  /** A request being made: the cursor starts in "Ngày cần" (short form, mouse and keyboard only). */
+  readonly focusDate?: boolean;
   readonly bar?: {
     readonly onSave: () => void;
     readonly busy?: boolean;
@@ -154,6 +171,17 @@ function useRequestDraft(
       setItems([...items(), { key: newLineKey(items().length), values: {} }]),
     removeRow: (key: string): void =>
       setItems(items().filter((row) => row.key !== key)),
+    /** A copy of the line, under it. */
+    duplicateRow: (key: string): void => {
+      const held = items();
+      const at = held.findIndex((row) => row.key === key);
+      if (at < 0) return;
+      setItems([
+        ...held.slice(0, at + 1),
+        { key: newLineKey(held.length), values: { ...held[at].values } },
+        ...held.slice(at + 1),
+      ]);
+    },
   };
 }
 
@@ -169,6 +197,7 @@ export function RequestFields({
   refs,
   idPrefix,
   bar,
+  focusDate = false,
 }: RequestFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const noStock = useFeatureOff('stock');
@@ -177,18 +206,45 @@ export function RequestFields({
   const uoms = useCatalogRows('uom');
   const openRow = useOpenRowControl();
   const live = Boolean(onChange);
-  const { setValues, patchRow, pickItem, addRow, removeRow } = useRequestDraft(
-    draft,
-    onChange,
-  );
+  // The short form (no full entry): every field of a line is a column, entered with Enter (chủ dự án 2026-12-22).
+  const short = useFeatureOff('fullEntry') && live;
+  const { setValues, patchRow, pickItem, addRow, removeRow, duplicateRow } =
+    useRequestDraft(draft, onChange);
   const values = draft.values;
   const purpose = values.purpose || 'purchase';
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
-  const facts = useItemFacts(
-    items.map((row) => row.values.itemCode ?? ''),
-    values.setWarehouse ?? '',
+  useTrailingBlank(
+    short,
+    items.length ? (items[items.length - 1].values.itemCode ?? '') : undefined,
+    items.length,
+    addRow,
+  );
+  // A line's stock is that of its own warehouse, else the head's; a move looks at where the goods are taken from.
+  const stockPlace = (row: LineDraft): string =>
+    purpose === 'transfer'
+      ? row.values.fromWarehouse || values.setFromWarehouse || ''
+      : row.values.warehouse || values.setWarehouse || '';
+  const stock = useLineStock(
+    items.map((row) => ({
+      itemCode: row.values.itemCode ?? '',
+      warehouse: stockPlace(row),
+    })),
+    purpose !== 'transfer',
     live && !noStock,
   );
+  const factOf = (row: LineDraft) =>
+    stock.get(`${row.values.itemCode ?? ''}@${stockPlace(row)}`);
+  useEffect(() => {
+    if (!focusDate || !short) return;
+    // A finger gets no keyboard it did not ask for.
+    if (window.matchMedia?.('(pointer: coarse)').matches) return;
+    // After the drawer has given its own first focus.
+    const timer = window.setTimeout(
+      () => document.getElementById(fieldId(idPrefix, 'scheduleDate'))?.focus(),
+      150,
+    );
+    return () => window.clearTimeout(timer);
+  }, [focusDate, short, idPrefix]);
   const figure = (value: number | string): string =>
     formatAmount(
       String(Math.round(numberOf(value) * 1e6) / 1e6),
@@ -208,6 +264,9 @@ export function RequestFields({
   const label = (name: string): string => {
     if (name === 'setWarehouse' && purpose === 'issue')
       return t('purchasingScreens.request.issueWarehouse');
+    // Two boxes called "Kho nhận" confused (chủ dự án 2026-12-22): the head's is the common one, the line's its own.
+    if (name === 'setWarehouse' && short)
+      return t('shortForms.request.commonWarehouse');
     const field = byName.get(name);
     return field ? t(field.title) : name;
   };
@@ -237,15 +296,32 @@ export function RequestFields({
         refs={refs}
         invalid={Boolean(errorOf(index, 'itemCode'))}
         clearable={false}
-        bare
+        // In the short form every cell is a box, a picked item too (approved mock).
+        bare={!short}
         placeholder={t('purchasingScreens.pickItem')}
       />
     );
   };
 
   const stockCell = (row: LineDraft): ReactNode => {
-    const fact = facts.get(row.values.itemCode ?? '');
+    const fact = factOf(row);
     if (!fact) return null;
+    // The short table has the unit in its own column, so the stock is a figure in that unit (chủ dự án 2026-12-22).
+    if (short) {
+      const factor = numberOf(row.values.conversionFactor) || 1;
+      return (
+        <span className='flex flex-col items-end leading-tight tabular-nums'>
+          <span>{figure(fact.stockQty / factor)}</span>
+          {(fact.incomingQty ?? 0) > 0 ? (
+            <span className='text-12 whitespace-nowrap text-muted-foreground'>
+              {t('purchasingScreens.order.incoming', {
+                qty: figure((fact.incomingQty ?? 0) / factor),
+              })}
+            </span>
+          ) : null}
+        </span>
+      );
+    }
     return (
       <span className='tabular-nums'>
         {figure(fact.stockQty)}{' '}
@@ -301,12 +377,16 @@ export function RequestFields({
   ): ReactNode => {
     const field = lineField('supplier');
     if (!field) return null;
-    return live ? (
+    const whole = String(
+      refs?.supplier?.[row.values.supplier ?? '']?.name ?? '',
+    );
+    const control = live ? (
       <DocControl
         docType={REQUEST_KEY}
         field={field}
         line='items'
         id={id}
+        {...(short ? { nameAs: shortCompanyName } : {})}
         label={t('purchasingScreens.request.supplier')}
         value={row.values.supplier ?? ''}
         onChange={(next) =>
@@ -316,36 +396,130 @@ export function RequestFields({
         refs={refs}
         invalid={Boolean(errorOf(index, 'supplier'))}
         clearable
-        bare={Boolean(row.values.supplier)}
-        placeholder={t('purchasingScreens.request.supplierHint')}
+        bare={!short && Boolean(row.values.supplier)}
+        placeholder={
+          short
+            ? t('shortForms.request.nearest')
+            : t('purchasingScreens.request.supplierHint')
+        }
         className='w-full min-w-0'
       />
     ) : (
-      <span className='break-words'>
-        {String(refs?.supplier?.[row.values.supplier ?? '']?.name ?? '')}
+      <span className='break-words'>{whole}</span>
+    );
+    return live && short ? (
+      <span className='contents' title={whole || undefined}>
+        {control}
       </span>
+    ) : (
+      control
     );
   };
 
+  // The short table keeps the column while the lines are being picked, so it does not come and go.
   const hasStock =
-    live &&
-    !noStock &&
-    items.some((row) => facts.has(row.values.itemCode ?? ''));
+    live && !noStock && (short || items.some((row) => factOf(row)));
   const buying = purpose === 'purchase';
+
+  const lineTitle = (name: string): string => {
+    // A column is called what the head calls the same thing for this purpose.
+    if (name === 'scheduleDate') return label('scheduleDate');
+    if (name === 'warehouse')
+      return purpose === 'issue'
+        ? label('setWarehouse')
+        : t('shortForms.request.ownWarehouse');
+    if (name === 'fromWarehouse') return label('setFromWarehouse');
+    const field = lineField(name);
+    return field ? t(field.title) : name;
+  };
+  const lineColumn = (
+    name: string,
+    width: string,
+    card: 'pair' | 'full',
+  ): DocLineColumn[] =>
+    lineField(name)
+      ? [{ key: name, header: lineTitle(name), role: 'text', width, card }]
+      : [];
+  /** What an empty box of a line will take from the head (or the item), said faintly in the box itself. */
+  const fallbackOf = (row: LineDraft, name: string): string | undefined => {
+    if (name === 'scheduleDate')
+      return values.scheduleDate
+        ? short
+          ? t('shortForms.request.followDate')
+          : dayText(values.scheduleDate)
+        : undefined;
+    if (name === 'warehouse' && values.setWarehouse && purpose !== 'issue')
+      return t('shortForms.request.followCommon');
+    const id =
+      name === 'fromWarehouse'
+        ? values.setFromWarehouse
+        : name === 'warehouse'
+          ? values.setWarehouse || factOf(row)?.defaultWarehouse
+          : undefined;
+    return id ? warehouses.name(id) : undefined;
+  };
+  const lineCell = (
+    row: LineDraft,
+    name: string,
+    index: number,
+    id: string,
+  ): ReactNode => {
+    const field = lineField(name);
+    if (!field) return null;
+    // The blank line waiting for its item shows no defaults (mau-yeu-cau).
+    if (short && !row.values.itemCode && name !== 'description') return null;
+    const value = row.values[name] ?? '';
+    const change = (next: string): void =>
+      patchRow(row.key, (held) => ({ ...held, [name]: next }));
+    const invalid = Boolean(errorOf(index, name));
+    if (name === 'scheduleDate')
+      return (
+        <DatePicker
+          typable
+          id={id}
+          label={lineTitle(name)}
+          value={value}
+          onChange={change}
+          placeholder={fallbackOf(row, name)}
+          className={cn('w-full min-w-0', invalid && DOC_INVALID_CLASS)}
+        />
+      );
+    return (
+      <DocControl
+        docType={REQUEST_KEY}
+        field={field}
+        line='items'
+        id={id}
+        label={lineTitle(name)}
+        value={value}
+        onChange={change}
+        head={row.values}
+        refs={refs}
+        invalid={invalid}
+        clearable
+        oneLine={name === 'description'}
+        placeholder={fallbackOf(row, name)}
+        className='w-full min-w-0'
+      />
+    );
+  };
 
   const columns: DocLineColumn[] = [
     {
       key: 'item',
       header: t('purchasingScreens.item'),
       role: 'name',
-      width: 'minmax(10.5rem,1fr)',
+      // Room for a whole item name beside the other columns (chủ dự án 2026-12-22); a narrow pane scrolls sideways.
+      width: short ? 'minmax(16.5rem,1fr)' : 'minmax(10.5rem,1fr)',
       keepFloor: true,
     },
     ...(hasStock
       ? [
           {
             key: 'stock',
-            header: t('purchasingScreens.request.stock'),
+            header: short
+              ? t('shortForms.request.stock')
+              : t('purchasingScreens.request.stock'),
             role: 'quantity' as const,
             width: '6rem',
             card: 'pair' as const,
@@ -367,15 +541,32 @@ export function RequestFields({
       width: live ? '6.5rem' : 'minmax(3.5rem,7rem)',
       card: 'pair',
     },
+    ...(short ? lineColumn('scheduleDate', '9.5rem', 'pair') : []),
+    ...(short && purpose === 'transfer'
+      ? lineColumn('fromWarehouse', '13rem', 'pair')
+      : []),
+    ...(short && !noStock ? lineColumn('warehouse', '13rem', 'pair') : []),
     ...(buying
       ? [
           {
             key: 'supplier',
             header: t('purchasingScreens.request.supplier'),
             role: 'text' as const,
-            width: '14rem',
+            width: short ? '13rem' : '14rem',
             card: 'full' as const,
           },
+        ]
+      : []),
+    ...(short
+      ? [
+          ...lineColumn('description', 'minmax(11rem,1fr)', 'full'),
+          ...lineColumn('project', '11rem', 'pair'),
+          ...(noAccounting
+            ? []
+            : [
+                ...lineColumn('costCenter', '11rem', 'pair'),
+                ...lineColumn('expenseAccount', '11rem', 'pair'),
+              ]),
         ]
       : []),
   ];
@@ -396,9 +587,11 @@ export function RequestFields({
       case 'uom':
         return uomCell(row, id);
       case 'supplier':
-        return supplierCell(row, index, id);
+        return short && !row.values.itemCode
+          ? null
+          : supplierCell(row, index, id);
       default:
-        return null;
+        return lineCell(row, column.key, index, id);
     }
   };
 
@@ -407,7 +600,7 @@ export function RequestFields({
 
   const editCard = (row: LineDraft, index: number): ReactNode => (
     <div className='grid gap-2 text-13'>
-      {hasStock && facts.has(row.values.itemCode ?? '') ? (
+      {hasStock && factOf(row) ? (
         <div className='flex flex-wrap justify-between gap-x-3'>
           <span className='text-muted-foreground'>
             {t('purchasingScreens.request.stock')}
@@ -622,27 +815,29 @@ export function RequestFields({
     </div>
   );
 
+  const dateRow = byName.has('transactionDate') ? (
+    <OptionalRow
+      name='transactionDate'
+      label={label('transactionDate')}
+      hint={t('purchasingScreens.request.dateHint')}
+      value={values.transactionDate ? dayText(values.transactionDate) : ''}
+      error={problems.transactionDate}
+      control={
+        <DatePicker
+          id={fieldId(idPrefix, 'transactionDate')}
+          label={label('transactionDate')}
+          value={values.transactionDate ?? ''}
+          onChange={(next) => setValues({ transactionDate: next })}
+          clearable={false}
+          className='w-full min-w-0'
+        />
+      }
+    />
+  ) : null;
+
   const other = live ? (
     <PropertyGroup title={t('purchasingScreens.request.other')}>
-      {byName.has('transactionDate') ? (
-        <OptionalRow
-          name='transactionDate'
-          label={label('transactionDate')}
-          hint={t('purchasingScreens.request.dateHint')}
-          value={values.transactionDate ? dayText(values.transactionDate) : ''}
-          error={problems.transactionDate}
-          control={
-            <DatePicker
-              id={fieldId(idPrefix, 'transactionDate')}
-              label={label('transactionDate')}
-              value={values.transactionDate ?? ''}
-              onChange={(next) => setValues({ transactionDate: next })}
-              clearable={false}
-              className='w-full min-w-0'
-            />
-          }
-        />
-      ) : null}
+      {dateRow}
       <OptionalRow
         name='remarks'
         label={label('remarks')}
@@ -661,7 +856,7 @@ export function RequestFields({
   ) : null;
 
   const lines = (
-    <div data-slot='purchase-request-lines' className='min-w-0'>
+    <div data-slot='purchase-request-lines' className='grid min-w-0 gap-4'>
       <DocLines<LineDraft & { readonly id: string }>
         mode={live ? 'edit' : 'view'}
         rows={items.map((row) => ({ ...row, id: row.key }))}
@@ -693,7 +888,8 @@ export function RequestFields({
           i18n.language,
           refs,
           live,
-          facts,
+          stock,
+          values.setFromWarehouse,
           problems,
           purpose,
           warehouses.rows,
@@ -712,6 +908,308 @@ export function RequestFields({
       />
     </div>
   );
+
+  // The short version: the shared frame of the short forms (mb-moi-yeu-cau-vat-tu).
+  if (short) {
+    const order = [
+      'item',
+      'qty',
+      'uom',
+      'stock',
+      'supplier',
+      'fromWarehouse',
+      'warehouse',
+      'scheduleDate',
+      'project',
+      'costCenter',
+      'expenseAccount',
+    ];
+    const widths: Readonly<Record<string, string>> = {
+      qty: SHORT_WIDTH.qty,
+      uom: SHORT_WIDTH.uom,
+      stock: SHORT_WIDTH.stock,
+      supplier: SHORT_WIDTH.own,
+      fromWarehouse: SHORT_WIDTH.own,
+      warehouse: SHORT_WIDTH.own,
+      scheduleDate: SHORT_WIDTH.own,
+      project: SHORT_WIDTH.own,
+      costCenter: SHORT_WIDTH.own,
+      expenseAccount: SHORT_WIDTH.own,
+    };
+    const framedColumns = order.flatMap((key): DocLineColumn[] => {
+      const column = columns.find((one) => one.key === key);
+      if (!column) return [];
+      return [
+        {
+          ...column,
+          width: widths[key] ?? column.width,
+          ...(key === 'scheduleDate'
+            ? { header: t('shortForms.request.ownDate') }
+            : key === 'stock'
+              ? purpose === 'transfer'
+                ? {
+                    header: t('shortForms.request.sourceStock'),
+                    width: SHORT_WIDTH.stockAfter,
+                  }
+                : { header: t('shortForms.request.onHand') }
+              : key === 'fromWarehouse'
+                ? { header: t('shortForms.request.ownSource') }
+                : key === 'warehouse' && purpose === 'transfer'
+                  ? { header: t('shortForms.request.ownTarget') }
+                  : {}),
+        },
+      ];
+    });
+    const fact = (
+      name: string,
+      required: boolean,
+      node: ReactNode,
+      secondary = false,
+    ): ReactElement | null =>
+      byName.has(name) ? (
+        <ShortFact
+          name={name}
+          label={label(name)}
+          required={required}
+          error={problems[name]}
+          htmlFor={fieldId(idPrefix, name)}
+          secondary={secondary}
+        >
+          {node}
+        </ShortFact>
+      ) : null;
+    const date = (name: string): ReactElement => (
+      <DatePicker
+        typable
+        id={fieldId(idPrefix, name)}
+        label={label(name)}
+        value={values[name] ?? ''}
+        onChange={(next) => setValues({ [name]: next })}
+        clearable={false}
+        className={cn('w-full min-w-0', problems[name] && DOC_INVALID_CLASS)}
+      />
+    );
+    /** "Tồn 320 còn 170": what the source warehouse holds and keeps once this line is moved out. */
+    const leftCell = (row: LineDraft): ReactNode => {
+      const found = factOf(row);
+      if (!found) return null;
+      const held =
+        found.stockQty / (numberOf(row.values.conversionFactor) || 1);
+      const rest = held - numberOf(row.values.qty);
+      const share = held > 0 ? Math.max(0, Math.min(1, rest / held)) : 0;
+      return (
+        <span className='flex w-full min-w-0 flex-col gap-1 tabular-nums'>
+          <span className='flex justify-between gap-2 text-13'>
+            <span className='text-muted-foreground'>
+              {t('shortForms.request.held', { qty: figure(held) })}
+            </span>
+            {numberOf(row.values.qty) > 0 ? (
+              <b
+                className={
+                  rest < 0
+                    ? 'text-destructive'
+                    : 'text-tone-green-foreground'
+                }
+              >
+                {t(
+                  rest < 0
+                    ? 'shortForms.request.lacks'
+                    : 'shortForms.request.stays',
+                  { qty: figure(Math.abs(rest)) },
+                )}
+              </b>
+            ) : null}
+          </span>
+          <span
+            aria-hidden
+            className={cn(
+              'h-2 overflow-hidden rounded-full',
+              rest < 0 ? 'bg-destructive' : 'bg-tone-green-surface',
+            )}
+          >
+            <span
+              className='block h-full rounded-full bg-tone-green-foreground'
+              style={{ width: `${share * 100}%` }}
+            />
+          </span>
+        </span>
+      );
+    };
+    const purposeIcon = {
+      purchase: <ShoppingCart aria-hidden />,
+      transfer: <Truck aria-hidden />,
+      issue: <Upload aria-hidden />,
+    };
+    return (
+      <ShortForm
+        className='short-buy-request'
+        strip={errors.length ? <DocErrorStrip errors={errors} /> : undefined}
+        left={
+          <>
+            {/* Kho off: only a request to buy, so there is nothing to choose. */}
+            {noStock ? null : (
+              <div data-doc-field='purpose'>
+                <ShortChoices
+                  stacked
+                  required
+                  label={label('purpose')}
+                  value={purpose}
+                  onChange={(next) => setValues({ purpose: next })}
+                  options={(byName.get('purpose')?.options ?? []).map(
+                    (option) => ({
+                      value: option.value,
+                      label: t(option.title),
+                      hint: t(`shortForms.request.hints.${option.value}`),
+                      icon: purposeIcon[
+                        option.value as keyof typeof purposeIcon
+                      ],
+                    }),
+                  )}
+                />
+              </div>
+            )}
+            <ShortFacts>
+              {fact('scheduleDate', true, date('scheduleDate'))}
+              {!noStock && purpose === 'transfer'
+                ? fact('setFromWarehouse', true, control('setFromWarehouse'))
+                : null}
+              {noStock
+                ? null
+                : fact(
+                    'setWarehouse',
+                    purpose !== 'purchase',
+                    control('setWarehouse'),
+                  )}
+              {fact(
+                'remarks',
+                false,
+                <Input
+                  id={fieldId(idPrefix, 'remarks')}
+                  value={values.remarks ?? ''}
+                  onChange={(event) =>
+                    setValues({ remarks: event.target.value })
+                  }
+                  placeholder={t('shortForms.request.remarksHint')}
+                />,
+              )}
+              {fact(
+                'transactionDate',
+                false,
+                date('transactionDate'),
+                true,
+              )}
+              <ShortMore
+                summary={
+                  values.transactionDate
+                    ? dayText(values.transactionDate)
+                    : undefined
+                }
+              />
+            </ShortFacts>
+          </>
+        }
+        bar={
+          bar ? (
+            <DocBar
+              shortcuts={!bar.pageSaves}
+              errors={errors.length}
+              onDiscard={bar.onDiscard}
+              discardOnPhone
+              send={bar.send}
+              sendInline
+              busy={bar.busy}
+              primary={{
+                label: t('purchasingScreens.saveDraft'),
+                shortcut: 'Ctrl S',
+                onSelect: bar.onSave,
+              }}
+            />
+          ) : null
+        }
+      >
+        <ShortToolbar
+          title={t(
+            purpose === 'transfer'
+              ? 'shortForms.frame.transferItems'
+              : 'shortForms.frame.requestItems',
+          )}
+          count={t('shortForms.frame.items', {
+            count: items.filter((row) => row.values.itemCode).length,
+          })}
+        />
+        <ShortTable>
+          <DocLines<LineDraft & { readonly id: string }>
+            mode='edit'
+            short
+            shortCardColumns={['qty']}
+            shortCardUnitPick
+            tableId='purchasing.requestLines'
+            rows={items.map((row) => ({ ...row, id: row.key }))}
+            columns={framedColumns}
+            renderCell={(row, column, index) =>
+              column.key === 'item' ? (
+                <ShortItem
+                  itemCode={row.values.itemCode ?? ''}
+                  title={itemName(row)}
+                  description={
+                    row.values.description === itemName(row)
+                      ? ''
+                      : row.values.description
+                  }
+                  descriptionLabel={t(
+                    'purchasingScreens.details.description',
+                  )}
+                  onDescription={
+                    lineField('description')
+                      ? (next) =>
+                          patchRow(row.key, (held) => ({
+                            ...held,
+                            description: next,
+                          }))
+                      : undefined
+                  }
+                >
+                  {itemCell(row, index, idOf(index, 'item'))}
+                </ShortItem>
+              ) : column.key === 'stock' && purpose === 'transfer' ? (
+                leftCell(row)
+              ) : (
+                renderCell(row, column, index)
+              )
+            }
+            enterFlow={{
+              item: 'item',
+              stops: ['qty'],
+              picked: (row) => row.values.itemCode ?? '',
+            }}
+            addHint={t('shortForms.enterHint')}
+            cellDeps={[
+              t,
+              i18n.language,
+              refs,
+              stock,
+              values.setFromWarehouse,
+              problems,
+              purpose,
+              warehouses.rows,
+              uoms.rows,
+              values.scheduleDate,
+              values.setWarehouse,
+            ]}
+            addLabel={t('purchasingScreens.addLine')}
+            onAdd={addRow}
+            onDuplicate={(row) => duplicateRow(row.id)}
+            onRemove={(row) => removeRow(row.id)}
+            openControl={openRow}
+            rowLabel={(_row, index) =>
+              t('purchasingScreens.rowLabel', { number: index + 1 })
+            }
+            rowTitle={(row) => itemName(row)}
+          />
+        </ShortTable>
+      </ShortForm>
+    );
+  }
 
   return (
     <DocumentFrame

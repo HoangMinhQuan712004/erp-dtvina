@@ -1,0 +1,2324 @@
+/*
+ * The one look of the short forms (mb-moi-*). Unlayered on purpose: it sets the look of controls that carry their own
+ * utility classes. Tokens only.
+ */
+[data-short-form] {
+  --short-quiet: color-mix(in oklab, var(--muted) 45%, var(--card));
+  --short-frame: var(--border);
+  --short-hair: var(--table-column-line);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+[data-slot='purchase-create-drawer']:has([data-short-form]),
+[data-slot='payment-create-drawer']:has([data-short-form]) {
+  height: 100%;
+  min-height: 0;
+}
+/* The invoice's own create drawer (accounting/invoices/create.tsx): bounded too, so a phone keeps the total over the
+   buttons. */
+[data-slot='invoice-create-drawer']:has(.short-sale-invoice, .short-buy-invoice) {
+  height: 100%;
+  min-height: 0;
+}
+[data-slot='invoice-create-drawer']:has(.short-sale-invoice, .short-buy-invoice) > div:last-child {
+  min-height: 0;
+}
+[data-short-body] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+[data-short-strip]:not(:empty) {
+  padding: 0 16px;
+}
+[data-short-columns] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+[data-short-left] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+  padding: 16px;
+  min-width: 0;
+  background: var(--short-quiet);
+}
+[data-short-right] {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px;
+}
+[data-short-form] > [data-slot='doc-bar'] {
+  flex: none;
+}
+
+/* ---- Left column blocks ------------------------------------------------------------------------------------------ */
+[data-short-party],
+[data-short-facts],
+[data-short-amount] {
+  min-width: 0;
+}
+[data-short-party],
+[data-short-facts] {
+  border: 1px solid var(--short-frame);
+  border-radius: 14px;
+  background: var(--card);
+}
+[data-short-party] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 116px;
+  padding: 14px 6px 14px 14px;
+}
+[data-short-party][data-invalid],
+[data-short-amount][data-invalid] [data-short-amount-box] {
+  border-color: var(--destructive);
+}
+[data-short-party-head] {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+[data-short-avatar] {
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  font-size: var(--text-16);
+  font-weight: 700;
+}
+[data-short-avatar][data-empty] {
+  border: 1px dashed var(--short-frame);
+  color: var(--muted-foreground);
+}
+[data-short-avatar] svg {
+  width: 22px;
+  height: 22px;
+}
+[data-short-party-text] {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+[data-short-label] {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+[data-short-star] {
+  color: var(--destructive);
+}
+[data-short-party-name] {
+  font-size: var(--text-16);
+  font-weight: 650;
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-short-party-plain] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+[data-short-sub] {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+}
+[data-short-clear] {
+  display: grid;
+  flex: none;
+  align-self: flex-start;
+  place-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+[data-short-clear]:hover {
+  background: var(--muted);
+}
+[data-short-clear] svg {
+  width: 17px;
+  height: 17px;
+}
+[data-short-party-extra] {
+  display: grid;
+  gap: 8px;
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px solid var(--short-hair);
+  font-size: var(--text-14);
+}
+[data-short-link] {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+[data-short-link] > span {
+  color: var(--muted-foreground);
+}
+[data-short-link] > b {
+  min-width: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+[data-short-facts] {
+  overflow: hidden;
+}
+[data-short-fact] {
+  display: grid;
+  grid-template-columns: 122px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 14px;
+}
+[data-short-fact] + [data-short-fact],
+[data-short-more] {
+  border-top: 1px solid var(--short-hair);
+}
+[data-short-info-label] {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-14);
+  line-height: 1.25;
+  /* A long label takes two lines in a narrow column rather than being cut. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+[data-short-fact-value] {
+  min-width: 0;
+  font-weight: 600;
+}
+[data-short-fact] > [data-short-error] {
+  grid-column: 2;
+  padding-bottom: 6px;
+}
+[data-short-error] {
+  color: var(--destructive);
+  font-size: var(--text-13);
+}
+[data-short-fact]:focus-within {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+[data-short-fact][data-invalid] {
+  box-shadow: inset 0 0 0 2px var(--destructive);
+}
+[data-short-switch] [data-short-fact]:first-child {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+[data-short-switch-label] {
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: var(--text-14);
+}
+:root[data-theme] [data-short-switch] [data-slot='switch'][data-size] {
+  width: 38px;
+  height: 22px;
+}
+:root[data-theme] [data-short-switch] [data-slot='switch'][data-size] [data-slot='switch-thumb'] {
+  width: 18px;
+  height: 18px;
+}
+:root[data-theme] [data-short-switch] [data-slot='switch'][data-size] [data-slot='switch-thumb'][data-checked] {
+  translate: 18px 0;
+  transform: none;
+}
+/* The × of a picker stays at the middle of its box and, for a mouse, shows when the box is pointed at or focused. */
+[data-short-form] [data-slot='picker-clear'] {
+  top: 50%;
+  translate: 0 -50%;
+}
+@media (pointer: fine) {
+  [data-short-form] :not(:hover):not(:focus-within) > [data-slot='picker-clear'] {
+    opacity: 0;
+  }
+}
+
+/* A control standing in a row or in the party card has no box of its own. */
+[data-short-fact-value] :is(input:not([type='checkbox']), textarea, [data-slot='input-group'], [role='combobox'], button[aria-haspopup]),
+[data-short-party-name] :is(input, [role='combobox'], button[aria-haspopup]) {
+  width: 100%;
+  padding-inline: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+[data-short-fact-value] [data-slot='input-group'] input {
+  padding-inline: 0;
+}
+[data-short-fact-value] :is(input, textarea)::placeholder {
+  font-weight: 400;
+}
+[data-short-fact-value] :is(input, [role='combobox'], button[aria-haspopup]) {
+  height: 44px;
+  text-overflow: ellipsis;
+}
+[data-short-fact-value] :is(input, textarea)::placeholder {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+[data-short-party-name] :is([role='combobox'], button[aria-haspopup]) {
+  height: auto !important;
+  min-height: 24px;
+  font-size: var(--text-16);
+  font-weight: 650;
+  text-align: left;
+  white-space: normal;
+}
+[data-short-party-name] :is([role='combobox'], button[aria-haspopup]) * {
+  overflow: visible;
+  white-space: normal;
+}
+
+[data-short-amount] {
+  display: grid;
+  gap: 6px;
+}
+[data-short-amount-box] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 62px;
+  padding: 0 16px;
+  border: 2px solid var(--primary);
+  border-radius: 12px;
+  background: var(--card);
+}
+[data-short-amount-box] input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: var(--text-28) !important;
+  font-weight: 750;
+  text-align: left;
+}
+[data-short-unit] {
+  color: var(--muted-foreground);
+  font-size: var(--text-14);
+}
+
+/* ---- Right column ------------------------------------------------------------------------------------------------ */
+[data-short-toolbar] {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-height: 40px;
+}
+[data-short-title] {
+  font-size: var(--text-16);
+  font-weight: 700;
+  white-space: nowrap;
+}
+[data-short-count] {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+  white-space: nowrap;
+}
+[data-short-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+  min-width: 0;
+}
+[data-short-actions] :is(button, input) {
+  height: 40px;
+}
+[data-short-notices] {
+  flex: none;
+  border: 1px solid var(--tone-amber-border);
+  border-radius: 13px;
+  background: var(--tone-amber-surface);
+  color: var(--tone-amber-foreground);
+  font-size: var(--text-14);
+}
+[data-short-notices='danger'] {
+  border-color: var(--tone-rose-border);
+  background: var(--tone-rose-surface);
+  color: var(--tone-rose-foreground);
+}
+[data-short-notices='info'] {
+  border-color: var(--tone-blue-border);
+  background: var(--tone-blue-surface);
+  color: var(--tone-blue-foreground);
+}
+[data-short-notice] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+}
+[data-short-notice] + [data-short-notice] {
+  border-top: 1px solid color-mix(in oklab, currentColor 18%, transparent);
+}
+[data-short-notice-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--foreground);
+}
+
+[data-short-choices] {
+  display: grid;
+  flex: none;
+  gap: 10px;
+}
+[data-short-choices-label] {
+  font-size: var(--text-15);
+  font-weight: 700;
+}
+[data-short-choice-list] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+[data-short-choice] {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 62px;
+  height: auto;
+  padding: 8px 16px;
+  border: 1px solid var(--short-frame);
+  border-radius: 13px;
+  background: var(--card);
+  text-align: left;
+}
+[data-short-choice][aria-checked='true'] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 5%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+[data-short-choice]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+[data-short-choice] > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+[data-short-dot] {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid var(--muted-foreground);
+  border-radius: 50%;
+}
+[aria-checked='true'] > [data-short-dot] {
+  border: 6px solid var(--primary);
+}
+[data-short-choice-text] {
+  display: grid;
+  min-width: 0;
+}
+[data-short-choice-text] b {
+  font-size: var(--text-15);
+  font-weight: 650;
+}
+[data-short-choice-text] small {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+}
+[data-short-choices='stacked'] [data-short-choice-list] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+[data-short-choices='stacked'] [data-short-choice] {
+  min-height: 46px;
+}
+[data-short-choices='stacked'] [data-short-choice-text] {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+[data-short-plan] {
+  flex: none;
+  padding: 10px 16px;
+  border: 1px solid var(--tone-blue-border);
+  border-radius: 13px;
+  background: var(--tone-blue-surface);
+  font-size: var(--text-14);
+}
+
+[data-short-totals] {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: 84px;
+  overflow-x: auto;
+  border: 1px solid var(--tone-blue-border);
+  border-radius: 15px;
+  background: color-mix(in oklab, var(--primary) 5%, var(--card));
+}
+[data-short-total] {
+  display: grid;
+  flex: none;
+  grid-template-rows: 18px 38px;
+  gap: 4px;
+  align-content: center;
+  align-items: center;
+  min-width: 150px;
+  padding: 0 20px;
+}
+[data-short-total] + [data-short-total] {
+  border-left: 1px solid var(--tone-blue-border);
+}
+[data-short-total-label] {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+  font-weight: 600;
+  white-space: nowrap;
+}
+[data-short-total-value] {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: var(--text-16);
+  font-weight: 700;
+  white-space: nowrap;
+}
+[data-short-total-value][data-muted] {
+  color: var(--muted-foreground);
+}
+[data-short-total-value] :is(input, [role='combobox'], button[aria-haspopup]) {
+  height: 36px;
+  background: var(--card);
+  font-size: var(--text-14);
+}
+[data-short-middle] {
+  flex: 1 1 0;
+}
+/* A cell whose box is not there yet takes no room. */
+[data-short-total]:has([data-slot='foot-advance']:empty) {
+  display: none;
+}
+[data-short-grand] {
+  margin-left: auto;
+  text-align: right;
+  min-width: 250px;
+}
+[data-short-grand] > b {
+  font-size: var(--text-28);
+  font-weight: 750;
+  line-height: 38px;
+  white-space: nowrap;
+}
+[data-short-more] {
+  display: none;
+}
+/* An invoice may hold six figures (tiền hàng, chiết khấu, thuế, tổng, trả trước, còn phải thu): they close up so the
+   last one stays in sight. */
+.short-sale-invoice [data-short-total],
+.short-buy-invoice [data-short-total] {
+  min-width: 0;
+  padding: 0 12px;
+}
+
+:root[data-theme] [data-short-form] > [data-slot='doc-bar'] div {
+  column-gap: 12px;
+}
+.short-sale-invoice [data-slot='short-tax'] > [data-doc-field] {
+  width: auto;
+  min-width: 76px;
+}
+
+@container doc (min-width: 900px) {
+  [data-short-form]:is(.short-sale-invoice, .short-buy-invoice, .short-sale-order, .short-sale-quotation) [data-short-total] {
+    min-width: 0;
+    padding-inline: 18px;
+  }
+}
+
+/* ---- The line table ---------------------------------------------------------------------------------------------- */
+[data-short-table] {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+[data-short-table] > *:not([data-slot='doc-lines-shell']) {
+  min-width: 0;
+}
+[data-short-table] [data-slot='doc-lines-shell'] {
+  --doc-index: 40px;
+  --record-sticky-height: 0px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+[data-short-table] [data-slot='doc-lines-head'] {
+  flex: none;
+  background: var(--short-quiet);
+}
+/* As tall as its rows: the sideways bar then stands right under them, where it is seen (mb-moi-phieu-nhan). */
+[data-short-table] [data-slot='doc-lines'][data-layout='table'] {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+[data-short-table] [role='columnheader'] {
+  height: 40px;
+  min-height: 40px !important;
+  padding-block: 0;
+  background: var(--short-quiet);
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+[data-short-table] [data-pin-edge] {
+  box-shadow: none !important;
+}
+[data-short-table] [role='cell'] {
+  height: 62px;
+  min-height: 62px;
+  align-items: center;
+  overflow: hidden;
+  font-size: var(--text-14);
+}
+[data-short-table] [data-doc-cell] {
+  padding: 0 14px;
+}
+[data-short-table] [data-doc-cell] > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']):has(input, [role='combobox'], button[aria-haspopup]) {
+  align-items: stretch;
+  padding: 0;
+}
+/* A box in the table has no frame of its own: the cell is the box. */
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']) :is(input:not([type='checkbox']), [data-slot='input-group'], [role='combobox'], button[aria-haspopup]) {
+  width: 100%;
+  height: 60px !important;
+  padding-inline: 14px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+}
+/* A date in a line: the calendar at the right edge here too, never over the day typed. */
+[data-short-table] [data-doc-cell] [data-slot='date-picker'] > button[aria-haspopup]:has(> span) > svg {
+  order: 2;
+  margin-left: auto;
+}
+[data-short-table] [data-doc-cell] [data-slot='date-picker']:has(> input) > button[aria-haspopup] {
+  left: auto;
+  right: 8px;
+  width: 24px;
+  height: 24px !important;
+  padding-inline: 0;
+  top: calc(50% - 12px);
+  translate: none;
+}
+[data-short-table] [data-doc-cell] [data-slot='date-picker']:has(> input) > input {
+  padding-right: 36px !important;
+}
+@media (pointer: coarse) {
+  [data-short-table] [data-doc-cell] [data-slot='date-picker']:has(> input) > button[aria-haspopup] {
+    right: 0;
+    width: 44px;
+    height: 44px !important;
+    top: calc(50% - 22px);
+  }
+  [data-short-table] [data-doc-cell] [data-slot='date-picker']:has(> input) > input {
+    padding-right: 44px !important;
+  }
+}
+[data-short-table] [data-doc-cell] [data-slot='input-group'] input {
+  height: 60px !important;
+  padding-inline: 0 !important;
+  /* The group is padded already: a second inset would cut a long price. */
+}
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']) div {
+  min-width: 0;
+}
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']):has(input, [role='combobox'], button[aria-haspopup]) div {
+  height: 100%;
+}
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']) input {
+  font-weight: 650;
+}
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']) input::placeholder {
+  font-weight: 400;
+}
+/* Read, worked out or not applying: a quiet ground. */
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']):not(:has(input:not(:disabled), textarea, [role='combobox']:not(:disabled), button:not(:disabled))),
+[data-short-table] [role='cell']:not([data-doc-cell]):first-child {
+  background: var(--short-quiet);
+}
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']):has(input:not(:disabled), [role='combobox']:not(:disabled), button[aria-haspopup]:not(:disabled)):hover {
+  background: color-mix(in oklab, var(--primary) 5%, var(--card));
+}
+[data-short-table] [data-doc-cell]:focus-within {
+  box-shadow: inset 0 0 0 2px var(--primary) !important;
+}
+[data-short-table] [data-doc-cell]:has([aria-invalid='true'], [data-slot='choice-field'][data-invalid]) {
+  box-shadow: inset 0 0 0 2px var(--destructive) !important;
+}
+[data-short-table] [data-doc-role='amount'] {
+  font-weight: 700;
+}
+[data-short-table] [data-short-actions-cell] {
+  justify-content: center;
+  gap: 4px;
+  padding: 0;
+}
+[data-short-table] [data-slot='doc-line-add'] > div {
+  min-height: 46px;
+  padding-inline: 16px;
+}
+[data-short-table] [data-slot='doc-line-add'] {
+  border-top: 1px solid var(--short-hair);
+}
+
+/* The item cell. */
+[data-short-item] {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+[data-short-thumb] {
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px dashed var(--short-frame);
+  color: var(--muted-foreground);
+}
+[data-short-thumb] svg {
+  width: 22px;
+  height: 22px;
+}
+[data-short-item-text] {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+[data-short-item-text] :is([role='combobox'], button[aria-haspopup]) {
+  width: 100%;
+  height: 24px !important;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: var(--text-15);
+  font-weight: 600;
+  text-align: left;
+}
+[data-short-item-text] > :is(span, div):not([data-short-item]) {
+  min-width: 0;
+}
+[data-short-item-text] small,
+[data-short-description] {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-short-item-text] small[data-tone='danger'] {
+  color: var(--destructive);
+}
+[data-short-item-text] small[data-tone='warn'] {
+  color: var(--status-warning);
+}
+[data-short-description] {
+  width: 100%;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+[data-short-description]::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.8;
+}
+[data-short-item-name] {
+  overflow: hidden;
+  font-size: var(--text-15);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- Widths of the pane (khung-man-that.md) ---------------------------------------------------------------------- */
+/* 640 to 1180: no left column. The left blocks are a strip over the table; the whole body scrolls under the foot. */
+@container doc (min-width: 640px) and (max-width: 1179px) {
+  [data-short-left] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+    align-items: start;
+    padding: 16px 20px 17px;
+    border-bottom: 1px solid var(--border);
+  }
+  [data-short-left] > * {
+    align-self: start;
+  }
+  /* A block of more than three rows takes two columns and lays its rows in two. */
+  [data-short-facts]:has(> [data-short-fact] ~ [data-short-fact] ~ [data-short-fact] ~ [data-short-fact]) {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+  [data-short-right] {
+    padding: 16px 20px 15px;
+  }
+  [data-short-table] {
+    flex: 1 0 auto;
+    min-height: 228px;
+  }
+  [data-short-totals] {
+    position: sticky;
+    z-index: 9;
+    bottom: 15px;
+  }
+}
+/* Three columns from 900, but a payment keeps two. */
+@container doc (min-width: 900px) and (max-width: 1179px) {
+  [data-short-left]:not(:has(> [data-short-amount])) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container doc (min-width: 1180px) {
+  [data-short-columns] {
+    display: grid;
+    grid-template-columns: 336px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  [data-short-left] {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 18px;
+    border-right: 1px solid var(--border);
+  }
+  [data-short-right] {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 22px;
+  }
+  [data-short-table] {
+    flex: 1 0 0;
+    min-height: 260px;
+  }
+}
+@container doc (min-width: 1500px) {
+  [data-short-columns] {
+    grid-template-columns: 372px minmax(0, 1fr);
+  }
+  [data-short-left] {
+    padding: 20px 22px;
+  }
+  [data-short-right] {
+    padding: 20px 24px;
+  }
+}
+
+/* The item's name is read before anything else: the other columns keep their widths and the table scrolls. */
+[data-short-table] {
+  --short-name: 240px;
+}
+@container doc (min-width: 900px) {
+  [data-short-table] {
+    --short-name: 280px;
+  }
+}
+/* The compact table of a pane under 1500px. A width the person set by hand still wins (it is written on the column). */
+@container doc (min-width: 640px) and (max-width: 1499px) {
+  [data-short-fact] {
+    grid-template-columns: 117px minmax(0, 1fr);
+    padding-inline: 12px;
+  }
+  [data-short-table] {
+    --short-name: 190px;
+    --short-actions: 60px;
+    --col-qty: 78px;
+    --col-uom: 66px;
+    --col-rate: 100px;
+    --col-discount: 52px;
+    --col-tax: 118px;
+    --col-amount: 106px;
+    --col-tax-amount: 92px;
+    --col-stock-after: 150px;
+    --col-stock: 92px;
+    --col-last-rate: 104px;
+    --col-lot: 178px;
+    --col-own: 137px;
+    --col-own-day: 147px;
+    --col-reason: 128px;
+    --col-note: 130px;
+    --col-note-qty: 100px;
+    --col-return-this: 100px;
+    --col-taken: 76px;
+    --col-shortage: 108px;
+    --col-reduce-this: 108px;
+    --col-after: 92px;
+  }
+  [data-short-table] [data-slot='doc-lines-shell'] {
+    --doc-index: 34px;
+  }
+  [data-short-table] [data-doc-cell] {
+    padding-inline: 10px;
+  }
+  [data-short-table] [role='columnheader'] {
+    padding-inline: 10px;
+  }
+  [data-short-table] [data-doc-cell]:not([data-doc-role='name']):has(input, [role='combobox'], button[aria-haspopup]) {
+    padding: 0;
+  }
+  [data-short-table] [data-doc-cell]:not([data-doc-role='name']) :is(input:not([type='checkbox']), [data-slot='input-group'], [role='combobox'], button[aria-haspopup]) {
+    padding-inline: 10px;
+  }
+  [data-short-table] [data-short-item] > :first-child {
+    width: 36px !important;
+    height: 36px !important;
+  }
+}
+@container doc (min-width: 1180px) and (max-width: 1499px) {
+  [data-short-form]:is(.short-sale-invoice, .short-sale-order, .short-sale-quotation) [data-short-table] {
+    --short-name: 222px;
+  }
+}
+@container doc (min-width: 640px) and (max-width: 1179px) {
+  [data-short-table] {
+    --short-actions: 44px;
+    --short-actions-one: 44px;
+  }
+  [data-short-table] [data-slot='doc-lines-shell'] {
+    --doc-index: 30px;
+  }
+}
+/* Under 900 the money of a line and its buttons stay at the right while the table scrolls sideways. */
+@container doc (min-width: 640px) and (max-width: 899px) {
+  [data-short-table] [data-layout='table'] [data-doc-col='amount'],
+  [data-short-table] [data-slot='doc-lines-head'] [data-doc-col='amount'],
+  [data-short-table] [data-layout='table'] [data-doc-col='back'],
+  [data-short-table] [data-slot='doc-lines-head'] [data-doc-col='back'] {
+    position: sticky;
+    z-index: 6;
+    right: var(--short-actions, 44px);
+    border-left: 1px solid var(--border);
+    background: var(--short-quiet);
+  }
+}
+/* Two 44px buttons side by side under a finger. */
+@media (pointer: coarse) {
+  @container doc (min-width: 1180px) {
+    [data-short-table] {
+      --short-actions: 96px;
+    }
+  }
+}
+/* Without a description the name may take two lines; with one it is one line (whole on hover), except under a finger. */
+[data-short-item]:not([data-described]) [data-slot='catalog-picker'],
+[data-short-item]:not([data-described]) [data-short-item-name] {
+  height: auto !important;
+  min-height: 24px;
+}
+[data-short-item]:not([data-described]) [data-slot='catalog-picker'] span,
+[data-short-item]:not([data-described]) [data-short-item-name] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 18px;
+  white-space: normal;
+}
+@media (pointer: coarse) {
+  [data-short-item][data-described] [data-slot='catalog-picker'] {
+    height: auto !important;
+    min-height: 24px;
+  }
+  [data-short-item][data-described] [data-slot='catalog-picker'] span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 18px;
+    white-space: normal;
+  }
+}
+
+/* The second buttons: white, grey border, black words, so only the main one is blue. Over the theme's blue outline. */
+:root[data-theme] [data-short-form] :is([data-short-actions], [data-short-notice-actions], [data-slot='doc-bar'])
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not([aria-invalid='true'], [role='combobox']) {
+  border-color: var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+}
+:root[data-theme] [data-short-form] :is([data-short-actions], [data-short-notice-actions], [data-slot='doc-bar'])
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not([aria-invalid='true'], [role='combobox']):hover {
+  background-color: var(--muted);
+}
+
+/* A date: the day first, the calendar at the right edge. */
+[data-short-fact-value] [data-slot='date-picker'] button[aria-haspopup] > svg {
+  order: 2;
+  margin-left: auto;
+}
+[data-short-fact-value] [data-slot='date-picker']:has(button + button, div + button) > button[aria-haspopup] {
+  padding-right: 0 !important;
+}
+[data-short-fact-value] [data-slot='date-picker'] > button:not([aria-haspopup]) {
+  right: 22px;
+}
+[data-short-fact-value] [data-slot='date-picker']:has(> input) > button {
+  right: 0;
+  left: auto;
+}
+[data-short-fact-value] [data-slot='date-picker'] > input {
+  padding-left: 0 !important;
+  padding-right: 32px !important;
+}
+
+/* Nothing chosen reads as nothing typed: thin and grey. */
+[data-short-fact-value] .text-muted-foreground,
+[data-short-fact-value] [data-placeholder] {
+  font-weight: 400;
+}
+
+/* ---- Phone -------------------------------------------------------------------------------------------------------- */
+@container doc (max-width: 639px) {
+  [data-short-left] {
+    gap: 12px;
+    padding: 12px;
+    background: transparent;
+  }
+  [data-short-right] {
+    gap: 12px;
+    padding: 0 12px 12px;
+  }
+  [data-short-fact] {
+    min-height: 46px;
+  }
+  [data-short-fact][data-secondary] {
+    display: none;
+  }
+  [data-short-facts]:has([data-short-more].is-open) [data-secondary],
+  [data-short-fact][data-secondary][data-invalid] {
+    display: grid;
+  }
+  [data-short-more] {
+    display: grid;
+    grid-template-columns: 122px minmax(0, 1fr) 16px;
+    column-gap: 10px;
+    align-items: center;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 14px;
+    text-align: left;
+  }
+  [data-short-more-value] {
+    overflow: hidden;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  [data-short-chevron] {
+    width: 8px;
+    height: 8px;
+    border: solid var(--muted-foreground);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+  }
+  [data-short-actions] :is(button, input),
+  [data-short-clear],
+  [data-short-total-value] :is(input, [role='combobox'], button[aria-haspopup]) {
+    min-height: 44px;
+  }
+  [data-short-clear] {
+    width: 44px;
+  }
+  [data-short-choice-list] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  [data-short-choices='stacked'] [data-short-choice-list] {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--muted);
+  }
+  [data-short-choices='stacked'] [data-short-choice] {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 6px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    text-align: center;
+  }
+  [data-short-choices='stacked'] [data-short-choice][aria-checked='true'] {
+    border-color: var(--border);
+    background: var(--card);
+  }
+  [data-short-choices='stacked'] :is([data-short-dot], small, [data-short-choice] > svg) {
+    display: none;
+  }
+  [data-short-totals] {
+    position: sticky;
+    z-index: 9;
+    bottom: -12px;
+    flex-direction: column;
+    height: auto;
+    margin: 0 -12px -12px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: color-mix(in oklab, var(--primary) 5%, var(--card));
+  }
+  /* The phone shows the last figure; a box that must be filled ("10% cả đơn") stays. */
+  [data-short-total]:not([data-short-grand], :has(input, button)) {
+    display: none;
+  }
+  [data-short-total] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 6px 14px;
+  }
+  [data-short-total] + [data-short-total] {
+    border-left: 0;
+  }
+  [data-short-grand] {
+    min-width: 0;
+    margin-left: 0;
+  }
+  [data-short-grand] > b {
+    margin-left: auto;
+    font-size: var(--text-28);
+  }
+
+  /* A line is a compact card (`DocLines short`). */
+  [data-short-table] [data-short-card] {
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--card);
+    padding: 12px;
+  }
+  [data-short-table] [data-short-card-head] {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+  }
+  [data-short-table] [data-short-card-head] > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  [data-short-table] [data-short-card-head] :is([role='combobox'], button[aria-haspopup]) {
+    height: 44px !important;
+  }
+  [data-short-table] [data-short-card-main] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: flex-end;
+    margin-top: 10px;
+  }
+  [data-short-table] [data-short-card-field] {
+    display: grid;
+    flex: 1 1 96px;
+    gap: 2px;
+    min-width: 0;
+    font-size: var(--text-14);
+  }
+  [data-short-table] [data-short-card-field] > span:first-child {
+    color: var(--muted-foreground);
+    font-size: var(--text-13);
+  }
+  /* A closed card says the unit beside the number, small and quiet: it is not part of the figure typed. */
+  [data-short-table] [data-short-card-unit] {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-height: 44px;
+    color: var(--muted-foreground);
+    font-size: var(--text-13);
+  }
+  [data-short-table] [data-short-card-unit] :is([role='combobox'], button[aria-haspopup]) {
+    height: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: inherit;
+    font-size: inherit;
+    opacity: 1;
+  }
+  [data-short-table] [data-short-card-unit] svg {
+    display: none;
+  }
+  [data-short-table] [data-short-card-value] {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  [data-short-table] [data-short-card-value] > * {
+    flex: 1;
+    min-width: 0;
+  }
+  [data-short-table] [data-short-card-value] :is(input, [role='combobox'], button[aria-haspopup]) {
+    width: 100%;
+    height: 44px !important;
+  }
+}
+
+/* Pickers: the arrow stands in the middle of the box; a name is one line, whole in its tooltip. */
+[data-short-form] [data-slot='catalog-picker'] > svg {
+  top: 50% !important;
+  right: 12px;
+  transform: translateY(-50%);
+}
+[data-short-item-text] [data-slot='catalog-picker'] {
+  padding-right: 20px !important;
+}
+[data-short-item-text] [data-slot='catalog-picker'] > svg {
+  right: 0;
+}
+[data-short-item-text] [data-slot='catalog-picker'] span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-short-fact-value] [data-slot='catalog-picker'] > svg {
+  right: 0;
+}
+
+/* The foot: 40px buttons, 44px under a finger. */
+:root[data-theme] [data-short-form] > [data-slot='doc-bar'] {
+  column-gap: 12px;
+}
+:root[data-theme] [data-short-form] > [data-slot='doc-bar'] button {
+  gap: 10px;
+  height: 40px;
+  padding-inline: 18px;
+  font-size: var(--text-14);
+}
+@media (pointer: coarse) {
+  [data-short-form] > [data-slot='doc-bar'] button {
+    height: 44px;
+  }
+}
+
+/* A narrower right column: the strip closes up before anything runs out of it. */
+@container doc (max-width: 1179px) {
+  [data-short-total] {
+    min-width: 0;
+    padding-inline: 14px;
+  }
+  [data-short-grand] {
+    min-width: 190px;
+  }
+}
+/* Under 900 the strip is tighter. */
+@container doc (min-width: 640px) and (max-width: 899px) {
+  [data-short-total] {
+    padding-inline: 13px;
+  }
+  [data-short-grand] {
+    min-width: 0;
+  }
+  [data-short-grand] > b {
+    font-size: 23px;
+  }
+  [data-short-total-value] :is(input) {
+    width: 98px;
+  }
+}
+@container doc (max-width: 639px) {
+  [data-short-item-text] [data-slot='catalog-picker'],
+  [data-short-card-head] [data-short-item-text] [data-slot='catalog-picker'] {
+    min-height: 0 !important;
+    height: 44px !important;
+    padding-block: 0 !important;
+  }
+  [data-short-description] {
+    height: 44px;
+    font-size: var(--text-16);
+  }
+  [data-short-item] {
+    min-height: 44px;
+  }
+}
+
+/* A card's boxes have their own frame (the table's cells do not). */
+@container doc (max-width: 639px) {
+  [data-short-table] [data-short-card] [data-short-card-value][data-doc-cell]:has(input, [role='combobox'], button[aria-haspopup]) :is(input, [role='combobox'], button[aria-haspopup]) {
+    height: 44px !important;
+    padding-inline: 12px;
+    border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+    background: var(--card) !important;
+    font-size: var(--text-16);
+  }
+  [data-short-table] [data-short-card] [data-short-card-value][data-doc-cell] {
+    background: transparent !important;
+    box-shadow: none !important;
+    font-weight: 700;
+  }
+}
+
+[data-short-card-head] [data-slot='catalog-picker'] > svg {
+  display: none;
+}
+
+/* "22/12/2026, 17:40": the date takes the row, the time keeps the room of five figures. */
+[data-short-fact-value] > div:has([data-short-time]) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+[data-short-fact-value] > div:has([data-short-time]) > [data-slot='date-picker'] {
+  flex: 1 0 108px;
+  width: auto;
+}
+[data-short-fact-value] [data-short-time] {
+  display: flex;
+  flex: none;
+}
+[data-short-fact-value] [data-short-time] input {
+  width: 48px;
+}
+
+/* Never three lines in a cell: a name that took two says "Thêm mô tả" only while the cell is being used. */
+[data-short-item][data-two-lines] [data-short-description]:not(:focus):placeholder-shown {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* A box with nothing in it says so faintly. */
+[data-short-fact-value] [data-slot='date-picker'] button .text-muted-foreground,
+[data-short-fact-value] input::placeholder {
+  font-weight: 400;
+}
+
+/* The arrow of the party's picker stands after the name, never over it. */
+[data-short-party-name] :is([role='combobox'], button[aria-haspopup]) {
+  padding-right: 24px !important;
+}
+
+[data-short-actions] > div:has(> [data-slot='scan-input']) {
+  width: 362px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* "Chọn mặt hàng" is one line on a sale (its mocks give the name 222px or more); a purchase keeps the whole words. */
+[data-short-form] [data-short-item-text] [data-slot='catalog-picker'] {
+  padding-right: 18px !important;
+}
+[data-short-form] [data-short-item-text] [data-slot='catalog-picker'] > svg {
+  right: 2px;
+}
+[class*='short-sale-'] [data-short-item] [data-slot='catalog-picker'] .text-muted-foreground {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap !important;
+}
+
+/* "Lấy từ …" beside the scan box (mock hoa-don-ban). */
+:root[data-theme] [data-short-actions] > div:has(> [data-slot='scan-input']) ~ * button,
+:root[data-theme] [data-short-actions]:has([data-slot='scan-input']) > button {
+  gap: 10px;
+  height: 40px;
+  padding-inline: 16px;
+  font-size: var(--text-14);
+}
+
+/* A box that cannot be typed in is a grey cell, not a box in a cell. */
+[data-short-table] [data-slot='cell-off'] {
+  border: 0;
+  background: transparent;
+}
+
+[data-short-actions]:has([data-slot='scan-input']) {
+  flex: 1 1 320px;
+  max-width: 100%;
+}
+[data-short-actions] > div:has(> [data-slot='scan-input']) {
+  flex: 0 1 362px;
+}
+
+/* ---- Sales: the credit bar of the party card, the stock bar of a line, the boxes over the lines. ------------------- */
+[data-short-credit] {
+  display: grid;
+  gap: 6px;
+}
+/* "Hạn mức …" left, "còn …" right: one row, the words never broken (mb-moi-don-ban). */
+[data-short-credit] :is(b, span) {
+  white-space: nowrap;
+}
+[data-short-credit] [data-short-link] > span:last-child {
+  color: var(--muted-foreground);
+}
+[data-short-credit] [data-short-link] > span:last-child > b {
+  color: var(--foreground);
+  font-weight: 600;
+}
+[data-short-meter] {
+  display: flex;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--muted);
+}
+[data-short-meter] > i {
+  background: color-mix(in oklab, var(--muted-foreground) 55%, var(--card));
+}
+[data-short-meter] > i[data-adds] {
+  background: var(--primary);
+}
+[data-short-stock] {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  font-weight: 400;
+  font-size: var(--text-13);
+  font-variant-numeric: tabular-nums;
+}
+[data-short-stock] > span {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+[data-short-stock] > span > span {
+  color: var(--muted-foreground);
+}
+[data-short-stock] b {
+  font-weight: 650;
+  color: var(--status-success);
+}
+/* The bar takes the bright green of a level bar (the item's page), the figures keep the text's darker one. */
+[data-short-stock] {
+  --short-ok: var(--bar-ok, var(--status-success));
+}
+[data-short-stock][data-lacks] b {
+  color: var(--destructive);
+}
+[data-short-stock] > i {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--short-ok) 24%, var(--card));
+}
+[data-short-stock] > i > i {
+  display: block;
+  height: 100%;
+  background: var(--short-ok);
+}
+[data-short-stock][data-lacks] > i {
+  background: color-mix(in oklab, var(--destructive) 22%, var(--card));
+}
+[data-short-stock][data-lacks] > i > i {
+  background: var(--destructive);
+}
+[data-short-right] > [data-slot='credit-box'] {
+  flex: none;
+  margin: 0;
+  border-radius: 13px;
+}
+
+/* On a phone the figures and their boxes scroll with the page, only the last one stays over the buttons. */
+@container doc (max-width: 639px) {
+  :is([data-slot='pay-totals'], [data-short-totals]) {
+    display: contents;
+  }
+  :is([data-slot='pay-totals'], [data-short-totals])
+    > [data-short-total] {
+    flex: none;
+    border: 1px solid var(--tone-blue-border);
+    border-radius: 13px;
+    background: color-mix(in oklab, var(--primary) 5%, var(--card));
+  }
+  :is([data-slot='pay-totals'], [data-short-totals])
+    > [data-short-grand] {
+    position: sticky;
+    z-index: 9;
+    bottom: -12px;
+    margin: 0 -12px -12px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+}
+
+/* A list table inside the frame (what a payment pays) stands as tall as the line tables. */
+[data-short-form] [data-slot='data-table'] thead th {
+  height: 40px;
+}
+[data-short-form] [data-slot='data-table'] tbody td {
+  height: 62px;
+}
+
+@media (pointer: coarse) {
+  [data-short-clear] {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* The two-line name must not take the finger's 44px from a phone card. */
+@container doc (max-width: 639px) {
+  [data-short-item]:not([data-described]) [data-slot='catalog-picker'],
+  [data-short-item][data-described] [data-slot='catalog-picker'] {
+    min-height: 44px !important;
+  }
+}
+
+/* ---- The payment (mb-moi-tra-tien, mb-moi-luc-moi-mo). ------------------------------------------------------------- */
+/* "Hoá đơn còn nợ / Trả trước đơn mua": one grey track, the chosen one white. */
+[data-short-form] [data-slot='segmented-buttons'].short-tabs {
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--muted);
+}
+[data-short-form] [data-slot='segmented-buttons'].short-tabs > label {
+  margin: 0;
+  min-height: 32px;
+  padding-inline: 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+[data-short-form] [data-slot='segmented-buttons'].short-tabs > label:has(input:checked) {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 3px color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+/* The quick choices: buttons apart, the chosen one tinted. */
+[data-short-seg='quick'] [data-slot='segmented-buttons'] {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-short-seg='quick'] [data-slot='segmented-buttons'] > label {
+  margin: 0;
+  min-height: 40px;
+  padding-inline: 16px;
+  border-radius: var(--radius-control);
+  font-weight: 600;
+}
+@media (pointer: coarse) {
+  [data-short-form] [data-slot='segmented-buttons'] > label {
+    min-height: 44px !important;
+  }
+}
+
+/* What is paid: a framed table that takes the height left, "Trả lần này" a plain white cell. */
+.short-pay-table > * {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+/* The frame of the list, stretched to the height left (DataTable draws it around the scroller). */
+.short-pay-table [data-slot^='pay-lines'] > div {
+  flex: 1;
+}
+.short-pay-table [data-slot='data-table'] {
+  flex: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--card);
+}
+.short-pay-table [data-slot='table-container'] {
+  height: 100%;
+  border-radius: 14px;
+}
+[data-short-form] [data-slot^='pay-lines'] tbody td input[inputmode] {
+  /* With the cell's padding the row stays 62px, like every other row of a short form. */
+  height: 54px;
+  padding-inline: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-weight: 700;
+}
+[data-short-form] [data-slot^='pay-lines'] tbody td:focus-within:has(input[inputmode]) {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+/* Nobody chosen yet: the search, the list, rows of 62 with initials. */
+[data-short-search] > svg {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 14px;
+  width: 17px;
+  height: 17px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+[data-short-owed] [data-short-search] [data-slot='catalog-picker'] {
+  height: 44px;
+  padding-left: 40px;
+  border-radius: 11px;
+}
+[data-short-owed] > div:first-child [data-slot='select-trigger'] {
+  width: 100%;
+  height: 44px;
+  border-radius: 11px;
+}
+[data-short-owed] [data-slot='data-table'] thead th {
+  height: 40px;
+}
+[data-short-owed] [data-slot='data-table'] tbody td {
+  height: 62px;
+}
+:root[data-theme] [data-short-owed] .group\/button.border-border.bg-background[data-owed-pay]:is(.px-4) {
+  border-color: var(--tone-blue-border);
+  background: var(--card);
+  color: var(--primary);
+}
+[data-short-owed] [data-short-search] [data-slot='catalog-picker'] > svg {
+  top: 50% !important;
+  right: 12px;
+  transform: translateY(-50%);
+}
+
+/* A finger takes the name's 44px; the description keeps the 18px left of the 62px row. */
+@media (pointer: coarse) {
+  [data-short-table] [role='cell'] [data-short-item] [data-slot='catalog-picker'] {
+    min-height: 44px !important;
+  }
+  [data-short-table] [role='cell'] [data-short-item-text] {
+    gap: 0;
+  }
+}
+
+/* A draft opened on its record fills the room under the head and tabs (`min-height: 0` above would undo the class). */
+[data-slot='record-page'] [data-short-form] {
+  min-height: calc(var(--record-viewport-height, 100dvh) - var(--record-sticky-height, 0px));
+}
+/* There the record page scrolls, not the columns: without this the last figure of a phone has nothing to stick to. */
+@container doc (max-width: 639px) {
+  [data-slot='record-page'] [data-short-columns] {
+    overflow: visible;
+  }
+  /* The bar of a record stands in the same scroll: the figure stops above it (65px, one row of 44px buttons). */
+  [data-slot='record-page'] :is([data-slot='pay-totals'], [data-short-totals]) > [data-short-grand] {
+    bottom: 65px;
+  }
+}
+/* The cell already says "Trừ tiền đã trả trước": the box's own label stays for readers only. */
+[data-slot='foot-advance'] [data-slot='doc-field'] > div:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The scan box stands beside the buttons at the right, faintly blue (mb-moi-hoa-don-ban, -phieu-giao). */
+[data-short-actions] > div:has(> [data-short-scan]) {
+  width: min(362px, 100%);
+}
+[data-short-scan] input {
+  border-color: var(--tone-blue-border);
+  background: color-mix(in oklab, var(--primary) 5%, var(--card));
+}
+[data-short-scan] input + svg,
+[data-short-scan] input ~ kbd {
+  pointer-events: none;
+}
+[data-short-scan] input {
+  padding-right: 4.25rem;
+}
+/* Narrow: the title and the other buttons keep one line, the box takes the next one whole. */
+@container doc (max-width: 899px) {
+  [data-short-actions]:has([data-short-scan]) {
+    display: contents;
+  }
+  [data-short-actions]:has([data-short-scan]) > :not(:has(> [data-short-scan])) {
+    margin-left: auto;
+  }
+  [data-short-actions] > div:has(> [data-short-scan]) {
+    order: 1;
+  }
+}
+@container doc (max-width: 639px) {
+  [data-short-actions] > div:has(> [data-short-scan]) {
+    width: 100%;
+  }
+}
+/* A phone with a camera: one button across, the code is typed in its box. */
+@media (pointer: coarse) {
+  @container doc (max-width: 639px) {
+    [data-short-scan] > div:first-child > div:first-child {
+      display: none;
+    }
+    [data-short-scan] [data-slot='scan-camera'] {
+      width: 100%;
+      border-color: transparent;
+      background: color-mix(in oklab, var(--primary) 10%, var(--card));
+      color: var(--primary);
+      font-weight: 700;
+    }
+  }
+}
+
+/* "Cách trả" of a return is one row of two words at every width, without a heading. */
+[data-slot='return-kind'] [data-short-choices-label] {
+  display: none;
+}
+[data-slot='return-kind'] [data-short-choice-list] {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--muted);
+}
+[data-slot='return-kind'] [data-short-choice] {
+  flex: 1;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+}
+[data-slot='return-kind'] [data-short-choice][aria-checked='true'] {
+  border-color: var(--border);
+  background: var(--card);
+}
+[data-slot='return-kind'] [data-short-choice-text] {
+  flex: none;
+}
+[data-slot='return-kind'] :is([data-short-dot], small) {
+  display: none;
+}
+@media (pointer: coarse) {
+  [data-slot='return-kind'] [data-short-choice] {
+    min-height: 44px;
+  }
+}
+
+/* The receipt's list: the head of a line table, a quiet ground under what is only read, "Thu lần này" white. */
+.short-pay-sales [data-slot='data-table'] thead th {
+  height: 40px;
+  font-size: var(--text-13);
+}
+.short-pay-sales [data-slot='data-table'] tbody td[data-column]:not([data-column='payNow']) {
+  background: var(--short-quiet);
+}
+.short-pay-sales [data-slot='data-table'] tbody td {
+  height: 62px;
+}
+@container doc (min-width: 640px) and (max-width: 899px) {
+  /* "Số tiền thu" starts and ends with the customer's card beside it. */
+  .sales-pay [data-short-left] > [data-short-amount] {
+    grid-template-rows: auto minmax(0, 1fr);
+    align-self: stretch;
+  }
+  .sales-pay [data-short-amount-box] {
+    height: auto;
+  }
+}
+
+/* A closed line card on a phone (mb-moi-dt-ban): quantity with its unit, price and amount on one row, no words over them. */
+@container doc (max-width: 639px) {
+  [data-short-table] [data-short-card-head] + [data-short-card-main] {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-field] {
+    flex: 1 1 0;
+  }
+  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-field] > span:first-child {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-field][data-doc-col='amount'],
+  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-field][data-doc-col='back'] {
+    justify-items: end;
+    text-align: right;
+  }
+  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-unit] {
+    justify-content: flex-end;
+    width: 40px;
+    margin-left: -50px;
+    pointer-events: none;
+  }
+  [data-short-table] [data-short-card-field]:has(+ [data-short-card-unit]) input {
+    padding-right: 46px !important;
+  }
+}
+
+/* A picker in a cell keeps room for its arrow. */
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']) button[data-slot='catalog-picker'] {
+  padding-inline: 8px 20px !important;
+}
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']) button[data-slot='catalog-picker'] > svg {
+  right: 4px;
+}
+/* Narrow: the name has the room of the arrow. */
+@container doc (max-width: 1179px) {
+  [data-short-form] [data-short-item-text] [data-slot='catalog-picker'] > svg {
+    display: none !important;
+  }
+  [data-short-form] [data-short-item-text] [data-slot='catalog-picker'] {
+    padding-right: 0 !important;
+  }
+}
+/* The empty last line is blank: no grey cells, no buttons. */
+[data-short-table] [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row])) > *,
+[data-short-table] [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row])) :is([data-doc-cell], [role='cell']) {
+  background: var(--card) !important;
+}
+[data-short-table] [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row])) [data-short-actions-cell] > *,
+[data-short-table] [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row])) [data-slot='cell-off'] {
+  visibility: hidden;
+}
+[data-short-table] [data-slot='doc-line-add'] button > svg {
+  width: 18px;
+  height: 18px;
+}
+[data-short-scan] kbd {
+  font-family: inherit;
+}
+[data-short-total-value] b {
+  font-weight: 700;
+}
+[data-short-credit] b {
+  font-weight: 650;
+}
+/* Keys on the foot's buttons (mock hoa-don-ban). */
+[data-short-form] > [data-slot='doc-bar'] button kbd {
+  padding-inline: 7px;
+}
+:is(.short-sale-invoice, .short-buy-invoice) [data-slot='short-tax'] button[data-slot='catalog-picker'],
+[data-short-form]:is(.short-sale-order, .short-sale-quotation) [data-short-total-value] button[aria-haspopup] {
+  padding-left: 11px;
+  font-weight: 600;
+}
+[data-short-fact-value] input:placeholder-shown,
+[data-short-fact-value] textarea:placeholder-shown {
+  font-weight: 400;
+}
+/* A unit that cannot be changed stands where the picker's words would (mock don-ban). */
+[data-short-table] [data-doc-col='uom'] > div > span {
+  padding-inline: 0;
+}
+[data-short-form]:is(.short-sale-order, .short-sale-quotation) [data-short-total-value] > div:has([aria-haspopup]) {
+  width: 127px;
+}
+/* The strip under 1180px: the party card is as tall as its words, a toolbar with no button as its title (mock bao-gia). */
+@container doc (min-width: 640px) and (max-width: 1179px) {
+  [data-short-party] {
+    min-height: 0;
+    padding-block: 12px;
+  }
+  [data-short-toolbar]:has([data-short-actions]:empty) {
+    min-height: 24px;
+  }
+}
+[data-short-form]:is(.short-sale-order, .short-sale-quotation) [data-short-total-value] button[aria-haspopup] {
+  padding-right: 22px;
+}
+@container doc (min-width: 900px) and (max-width: 1179px) {
+  [data-short-toolbar]:has([data-short-actions]:empty) {
+    min-height: 35px;
+  }
+}
+/* The toolbar's boxes stand at the right edge of the line (mock phieu-giao). */
+[data-short-actions] {
+  justify-content: flex-end;
+}
+/* "Tự lấy lô hết hạn trước" is one quiet line. */
+[data-short-table] [data-doc-col='batchNo'] :is([role='combobox'], button[aria-haspopup]) {
+  font-size: var(--text-13);
+  white-space: nowrap;
+}
+[data-short-table] [data-doc-col='batchNo'] :is([role='combobox'], button[aria-haspopup]) span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The customer return: "Trả hết" as large as the mock's. */
+:root[data-theme] [data-slot='return-all'] {
+  gap: 8px;
+  height: 40px;
+  padding-inline: 16px;
+}
+
+/* The customer receipt, as its mock: rows in 14px, large tick boxes, the unit beside the amount, plain figures taken off. */
+.short-pay-sales [data-slot='data-table'] tbody td {
+  font-size: var(--text-14);
+}
+:root[data-theme] .sales-pay [data-slot='checkbox'] {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.sales-pay [data-short-unit] {
+  font-size: var(--text-16);
+  font-weight: 550;
+}
+.sales-pay [data-slot='pay-credits'] input {
+  font-weight: 600;
+}
+@container doc (min-width: 640px) and (max-width: 899px) {
+  .sales-pay [data-short-actions] {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}
+
+/* A return's row is read but for its quantity: the cell of the row's buttons stands on the same quiet ground. */
+[data-slot='sales-return-short'] [data-short-table] [data-layout='table'] [data-short-actions-cell] {
+  background: var(--short-quiet);
+}
+
+/* Thuế GTGT of the short purchase invoice (mau-that/hoa-don-mua): a box as wide as "10%", then the money. */
+.short-buy-invoice [data-slot='short-tax'] > [data-doc-field='taxesAndCharges'] {
+  width: auto;
+  min-width: 76px;
+  max-width: 176px;
+}
+.short-buy-invoice [data-slot='short-tax'] > .w-32 {
+  width: 118px;
+}
+.short-buy-invoice [data-slot='short-tax'] label {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* The tax of a line is a figure the server works out: quiet, not bold. */
+.short-buy-invoice [data-slot='line-tax'] {
+  font-weight: 400;
+}
+/* A day's ✕ shows like a picker's: only while the box is pointed at or worked in. */
+@media (pointer: fine) {
+  .short-buy-invoice [data-short-fact-value] [data-slot='date-picker']:not(:hover):not(:focus-within) > button:not([aria-haspopup]) {
+    visibility: hidden;
+  }
+}
+.short-buy-invoice [data-slot='short-tax'] > [data-doc-field='taxesAndCharges'] {
+  flex: none;
+}
+/* Under 900 "Được khấu trừ" takes a line of its own under the tax boxes and the strip grows (khung-man-that.md). */
+@container doc (min-width: 640px) and (max-width: 899px) {
+  .short-buy-invoice [data-short-totals] {
+    height: auto;
+    min-height: 84px;
+  }
+  .short-buy-invoice [data-short-middle] {
+    grid-template-rows: 18px auto;
+    padding-block: 8px;
+  }
+  .short-buy-invoice [data-slot='short-tax'] {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .short-buy-invoice [data-slot='short-tax'] > .w-32 {
+    width: 98px;
+  }
+  .short-buy-invoice [data-slot='short-tax'] label {
+    flex-basis: 100%;
+    min-height: 24px;
+  }
+}
+
+/* The customer's debt stands as far from the card's right edge as its words from the left. */
+[data-short-party] [data-short-credit] {
+  margin-right: 8px;
+}
+
+/* Đơn mua at 1440 has one column more than the pane holds at 190px a name (mau-that/don-mua draws it narrower). */
+@container doc (min-width: 1180px) and (max-width: 1499px) {
+  [data-short-form].short-buy-order [data-short-table] {
+    --short-name: 175px;
+  }
+}
+
+/* Stock after the delivery: the two figures stay whole inside their column; when they cannot share a line the second
+ * one drops under the first instead of being cut at the edge. */
+[data-short-table] [data-doc-cell][data-doc-col='onHand'] {
+  padding-inline: 8px 2px !important;
+}
+[data-short-stock] > span {
+  flex-wrap: wrap;
+  column-gap: 5px;
+}
+/* "Theo hoá đơn" reads in full at the approved column width. */
+[data-short-table]
+  [data-doc-cell][data-doc-col='itemTaxTemplate']:not([data-doc-role='name'])
+  button[data-slot='catalog-picker'] {
+  padding-right: 16px !important;
+}
+/* A unit of three letters ("Tấm") stays on one line beside its number. */
+[data-short-unit],
+[data-short-table] [data-short-card-unit] {
+  white-space: nowrap;
+}
+/* A line with nothing missing keeps the column's usual right margin; only "thiếu …" runs to the edge. */
+[data-short-stock]:not([data-lacks]) {
+  padding-right: 8px;
+}
+
+/* "Mục đích" of a material request beside the table (mau-that/yeu-cau-vat-tu): a small label and three cards, no dot. */
+@container doc (min-width: 640px) {
+  [data-doc-field='purpose'] [data-short-choices-label] {
+    color: var(--muted-foreground);
+    font-size: var(--text-13);
+    font-weight: 600;
+    padding-left: 16px;
+  }
+  [data-doc-field='purpose'] [data-short-choices='stacked'] [data-short-choice] {
+    min-height: 56px;
+  }
+  [data-doc-field='purpose'] [data-short-dot] {
+    display: none;
+  }
+}
+/* "Theo ngày chung" whole in its column. */
+[data-short-table] [data-doc-col='scheduleDate'] :is(input::placeholder, button .text-muted-foreground) {
+  font-size: var(--text-13);
+  font-weight: 400;
+}
+
+/* "Lấy từ …" is one button on every form: 16px sides, the icon 9px from its words (mocks). */
+:root[data-theme] [data-short-form] [data-short-actions] button.group\/button:has(> svg) {
+  padding-inline: 16px !important;
+  column-gap: 9px !important;
+}
+/* The item cell of a mouse screen (mocks): the name 14px in a 20px line, its description right under it, one arrow in
+ * the middle of the cell. A finger keeps the 44px name. */
+@media (pointer: fine) {
+  [data-short-table] [data-short-item] {
+    position: relative;
+  }
+  [data-short-table] [data-short-item-text] {
+    gap: 0;
+  }
+  [data-short-table] [data-short-item-text] :is([role='combobox'], button[aria-haspopup]) {
+    position: static;
+    height: auto !important;
+    min-height: 20px;
+    font-size: var(--text-14);
+    line-height: 18px;
+  }
+  [data-short-table] [data-short-item-name] {
+    font-size: var(--text-14);
+  }
+}
+/* "Theo đơn", "Theo hoá đơn", "Theo kho chung": the faded words of a box that follows the header read at 13px. */
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']) :is(button, [role='combobox']) .text-muted-foreground:not(svg) {
+  font-size: var(--text-13);
+}
+
+/* Đơn mua (mau-that/don-mua): the tax box is as wide as the sale order's, its words bold, "Chọn mặt hàng" on one line. */
+.short-buy-order [data-slot='short-tax'] > [data-doc-field='taxesAndCharges'] {
+  width: 127px;
+  min-width: 0;
+}
+.short-buy-order [data-slot='short-tax'] button[data-slot='catalog-picker'],
+.short-buy-order [data-slot='short-tax'] button[data-slot='catalog-picker'] * {
+  padding-left: 11px;
+  font-weight: 600;
+}
+.short-buy-order [data-slot='short-tax'] button[data-slot='catalog-picker'] * {
+  padding-left: 0;
+}
+/* The blank line's "Chọn mặt hàng" and its chevron fit on one line beside the picture. */
+.short-buy-order [data-short-item] [data-slot='catalog-picker'],
+[data-slot='purchase-receipt-lines'] [data-short-item] [data-slot='catalog-picker'] {
+  gap: 2px;
+  padding-inline-end: 0;
+}
+
+/* ---- The phone (mb-moi-dt-ban, mb-moi-dt-mua). -------------------------------------------------------------------- */
+@container doc (max-width: 639px) {
+  /* The party card says words, no bar; what only explains the source opens with "Thông tin khác". */
+  [data-short-credit] > [data-short-link]:first-child,
+  [data-short-credit] > [data-short-meter] {
+    display: none;
+  }
+  [data-slot='sales-return-short']:not(:has([data-short-more].is-open)) [data-short-party-extra],
+  [data-slot='sales-return-short']:not(:has([data-short-more].is-open)) [data-short-party-rows],
+  [data-short-left]:not(:has([data-short-more].is-open)) [data-slot='delivery-print'] > *,
+  [data-short-left]:not(:has([data-short-more].is-open)) [data-short-switch] [data-secondary] {
+    display: none !important;
+  }
+  [data-short-left]:has([data-short-more].is-open) [data-short-switch] [data-secondary] {
+    display: grid;
+  }
+
+  /* The title row: the count at the right, the actions as blue words beside it. */
+  /* The count stands at the right, or beside the title when the row also holds "Lấy từ …". */
+  [data-short-toolbar]:not(:has([data-short-actions] button:not([data-slot='scan-camera']))) [data-short-count] {
+    margin-left: auto;
+  }
+  :root[data-theme] [data-short-form] [data-short-actions] > :not(:has(> [data-short-scan])) button.group\/button,
+  :root[data-theme] [data-short-form] [data-short-actions] > button.group\/button {
+    min-height: 44px;
+    padding-inline: 0 !important;
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none;
+    color: var(--primary) !important;
+    font-weight: 700;
+  }
+  :root[data-theme] [data-short-form] [data-short-actions] button.group\/button:not([data-slot='scan-camera']):has(> svg) > svg {
+    display: none;
+  }
+  /* "Quét mã": one pale blue button across, under the title. */
+  [data-short-actions] > div:has(> [data-short-scan]) {
+    order: 1;
+    width: 100%;
+  }
+  :root[data-theme] [data-short-form] [data-short-scan] button[data-slot='scan-camera'] {
+    width: 100%;
+    min-height: 48px;
+    border-color: transparent !important;
+    background: color-mix(in oklab, var(--primary) 10%, var(--card)) !important;
+    color: var(--primary) !important;
+    font-weight: 700;
+    font-size: var(--text-15);
+  }
+  :root[data-theme] [data-short-form] [data-short-scan] button[data-slot='scan-camera'] > svg {
+    display: inline;
+  }
+
+  /* A line card: the picture at the card's edge, the name and its one line 18px apart. */
+  [data-short-table] [data-short-card-head] > [data-doc-cell] {
+    padding: 0 !important;
+  }
+  [data-short-table] [data-short-card] [data-short-item-text] {
+    gap: 0;
+  }
+  [data-short-table] [data-short-card] [data-short-item-text] :is([role='combobox'], button[aria-haspopup]) {
+    height: 44px !important;
+    min-height: 44px !important;
+    margin-block: -11px;
+    font-size: var(--text-15);
+  }
+  [data-short-table] [data-short-card] [data-short-item-text] small {
+    line-height: 18px;
+  }
+  [data-short-table] [data-short-card] [data-short-item-text] [data-short-description] {
+    height: 44px;
+  }
+  /* The unit stands inside the quantity box. */
+  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-unit] {
+    padding-inline: 4px 10px;
+    box-sizing: border-box;
+    width: 50px;
+    margin-left: -60px;
+  }
+  [data-short-table] [data-short-card-field]:has(+ [data-short-card-unit]) input {
+    padding-right: 40px !important;
+  }
+  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-unit] > * {
+    width: auto !important;
+    margin-left: auto;
+  }
+  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-unit][data-pick] {
+    pointer-events: auto;
+  }
+  [data-short-table] [data-short-card-head] + [data-short-card-main][data-card-labels] {
+    align-items: flex-end;
+  }
+  [data-short-table] [data-short-card-head] + [data-short-card-main][data-card-labels] > [data-short-card-field] > span:first-child {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    color: var(--muted-foreground);
+    font-size: var(--text-12);
+  }
+  /* No price on the form: the words at the left, the box at the right. */
+  [data-short-card-lead] {
+    flex: 1 1 0;
+    min-width: 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-13);
+  }
+  [data-short-table] [data-short-card-lead] ~ [data-short-card-field] {
+    flex: 0 0 118px;
+  }
+
+  /* The last figure: 52px, its words and number in the middle. */
+  :is([data-slot='pay-totals'], [data-short-totals]) > [data-short-grand] {
+    flex-wrap: nowrap;
+    min-height: 52px;
+    padding-block: 8px;
+  }
+  :is([data-slot='pay-totals'], [data-short-totals]) > [data-short-grand] {
+    bottom: 0;
+  }
+  [data-short-grand] > b {
+    line-height: 1.2;
+  }
+  [data-short-grand] [data-short-total-label] {
+    font-weight: 500;
+  }
+  /* "Lưu nháp" narrow, the main action the rest. */
+  :root[data-theme] [data-short-form] > [data-slot='doc-bar'] button {
+    min-height: 48px;
+    font-size: var(--text-15);
+  }
+  :root[data-theme] [data-short-form] [data-slot='doc-line-add'] button {
+    min-height: 44px;
+    color: var(--primary);
+    font-weight: 700;
+  }
+  [data-short-form] > [data-slot='doc-bar'] div:has(> [data-slot='doc-bar-primary']):not(:last-child) {
+    flex: 0 0 105px;
+  }
+}
+
+/* A day that follows the head stands whole in its cell (mau-yeu-cau: "Theo ngày chung", 13px, not bold). */
+[data-short-table] [data-doc-col='scheduleDate'] [data-slot='date-picker'] > button[aria-haspopup] {
+  padding-inline-end: 0;
+  font-size: 13px;
+}
+[data-short-table] [data-doc-col='scheduleDate'] [data-slot='date-picker'] > button[aria-haspopup] > span.text-muted-foreground {
+  font-weight: 400;
+}
+
+/* Phiếu nhận (mau-that/phieu-nhan): a reason typed is plain words; the column titles stay on one line. */
+[data-slot='purchase-receipt-lines'] [data-doc-col='reason'] input {
+  font-weight: 500;
+}
+[data-slot='purchase-receipt-lines'] [data-short-table] [role='columnheader'] {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+/* A phone has a back arrow at the left of the title, no icon tile and no ✕ (mocks). The head stands outside the form's
+ * container, so this asks the screen's width. */
+@media (max-width: 639px) {
+  [data-slot='route-overlay-body'] div:has(> * [data-short-form], > [data-short-form]) > header:first-child > [data-slot='icon-tile'] {
+    display: none;
+  }
+  [data-slot='route-overlay-body'] div:has(> * [data-short-form], > [data-short-form]) > header:first-child > [data-slot='dialog-close'] {
+    order: -1;
+    position: static;
+    width: 44px;
+    height: 44px;
+    margin-inline: -10px -6px;
+  }
+  [data-slot='route-overlay-body'] div:has(> * [data-short-form], > [data-short-form]) > header:first-child > [data-slot='dialog-close'] > svg {
+    display: none;
+  }
+  [data-slot='route-overlay-body'] div:has(> * [data-short-form], > [data-short-form]) > header:first-child > [data-slot='dialog-close']::before {
+    width: 10px;
+    height: 10px;
+    margin-left: 4px;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: rotate(45deg);
+    content: '';
+  }
+}
+
+/* "đang về 12.500" under Tồn hiện có stays whole (the purchase forms' stock column is wider than the table's 92px). */
+@container doc (min-width: 640px) and (max-width: 1499px) {
+  [data-short-form]:is(.short-buy-order, .short-buy-request) [data-short-table] {
+    --col-stock: 100px;
+  }
+  [data-short-form].short-buy-order [data-short-table] {
+    --col-qty: 74px;
+    --col-amount: 102px;
+  }
+  [data-short-form]:is(.short-buy-order, .short-buy-request) [data-short-table] [data-doc-cell][data-doc-col='stock'] {
+    padding-inline: 5px;
+  }
+}
+
+/* The blank line's words are lighter than a picked name, so they stay on one line (mau-that: "Chọn mặt hàng"). */
+[data-short-form] [data-short-item]:not([data-described]) [data-slot='catalog-picker'] .text-muted-foreground {
+  font-weight: 500;
+  font-size: 13px;
+}
+
+/* Ngày và giờ trên một dòng, cao bằng các dòng khác (mau-that/phieu-nhan, tra-hang-ncc). */
+[data-short-form]:is(.short-buy-receipt, .short-buy-return) [data-short-fact-value] > div:has([data-short-time]) {
+  flex-wrap: nowrap;
+}
+:is(.short-buy-receipt, .short-buy-return) [data-short-fact-value] > div:has([data-short-time]) > [data-slot='date-picker'] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+:is(.short-buy-receipt, .short-buy-return) [data-short-fact-value] > div:has([data-short-time]) > [data-slot='date-picker'] button[aria-haspopup] > svg {
+  display: none;
+}
+/* A reason not yet asked for is a blank cell, not a grey one; the name keeps the mock's room. */
+[data-short-form].short-buy-receipt [data-short-table] [data-layout='table'] [data-doc-row] [data-doc-cell][data-doc-col='reason'][data-doc-role='text'] {
+  background: transparent;
+}
+@container doc (min-width: 1180px) and (max-width: 1499px) {
+  [data-short-form].short-buy-receipt [data-short-table] {
+    --short-name: 206px;
+  }
+}
+/* The blank line's "Chọn mặt hàng" reaches further into the cell, to stay on one line. */
+[data-short-form]:is(.short-buy-order, .short-buy-receipt) [data-short-item]:not([data-described]) [data-slot='catalog-picker']:has(.text-muted-foreground) {
+  margin-inline-end: -6px;
+  letter-spacing: -0.2px;
+}

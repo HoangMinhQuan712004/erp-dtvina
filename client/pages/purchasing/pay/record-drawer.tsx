@@ -5,7 +5,10 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
-import type { SubmitGate } from '#components/approval/submit-actions';
+import {
+  useSubmitStep,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import {
@@ -23,12 +26,14 @@ import { useFeatureOff } from '#lib/features';
 import { textOf } from '../../catalogs/form-model.js';
 import { PAYMENT_PATH } from '../config.js';
 import { usePurchaseDefaults } from '../shared-hooks.js';
+import { PayEditForm } from './edit-form.js';
 import { PayFields } from './fields.js';
 import {
   bodyOf,
   formOfDetail,
   missingOf,
   PAYMENT_ENTRY,
+  sameForm,
   type PayForm,
   type PaymentDetail,
 } from './model.js';
@@ -50,6 +55,7 @@ function DraftTab({
   onData,
   problems,
   saveRef,
+  gate,
 }: {
   readonly page: RecordPageContextValue;
   readonly detail: PaymentDetail;
@@ -64,7 +70,15 @@ function DraftTab({
   }) => void;
   readonly problems: Readonly<Record<string, string>>;
   readonly saveRef: () => void;
+  readonly gate: SubmitGate;
 }): ReactElement {
+  const { t } = useTranslation();
+  const step = useSubmitStep({
+    type: PAYMENT_ENTRY,
+    recordId: textOf(page.bundle.record.id),
+    gate,
+    onChanged: page.reload,
+  });
   const stored = formOfDetail(detail, companyCurrency);
   const form = kept ?? stored;
   const data = usePayData(form, onEdit, { companyCurrency, active: true });
@@ -76,8 +90,9 @@ function DraftTab({
     onData({ foreign, needRate, cashLoses });
   }, [onData, foreign, needRate, cashLoses]);
   return (
-    <div data-slot='payment-info-tab'>
-      <PayFields
+    // Marked as a document frame: the record page then gives the tab no padding, and the form fills it exactly.
+    <div data-slot='document-frame'>
+      <PayEditForm
         form={form}
         data={data}
         onChange={onEdit}
@@ -89,18 +104,23 @@ function DraftTab({
           label,
         }))}
         idPrefix='payment'
-        bar={
-          // After the first change, or while a refusal has something to show.
-          kept || Object.keys(problems).length
+        inRecord
+        bar={{
+          busy: page.saving,
+          pageSaves: true,
+          onSave: saveRef,
+          onDiscard: () => onEdit(undefined),
+          send: step?.canSubmit
             ? {
-                edited: kept ? 1 : 0,
-                busy: page.saving,
-                pageSaves: true,
-                onSave: saveRef,
-                onDiscard: () => onEdit(undefined),
+                label: cashLoses
+                  ? t('purchasingPay.payCashAnyway')
+                  : step.label,
+                disabled: step.busy,
+                weak: cashLoses,
+                onSelect: step.send,
               }
-            : undefined
-        }
+            : undefined,
+        }}
       />
     </div>
   );
@@ -124,6 +144,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const search = usePageSearch();
   const submission = useSubmission();
   const noAccounting = useFeatureOff('accounting');
+  const shortEntry = useFeatureOff('fullEntry');
   const { companyCurrency } = usePurchaseDefaults();
   const listTo = `${PAYMENT_PATH}${withoutRecordTab(search)}`;
   const [bundle, setBundle] = useState<RecordPageBundle>();
@@ -153,9 +174,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const form =
     edits && (edits.stamp === stamp || !stamp) ? edits.form : undefined;
   const stored = detail ? formOfDetail(detail, companyCurrency) : undefined;
-  const dirty = Boolean(
-    form && stored && JSON.stringify(form) !== JSON.stringify(stored),
-  );
+  const dirty = Boolean(form && stored && !sameForm(form, stored));
 
   const write = useCallback(
     async (next: PayForm, confirmCash: boolean): Promise<void> => {
@@ -255,7 +274,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={PAYMENT_ENTRY}
       recordId={id}
-      width={DRAWER_WIDTH.invoice}
+      width={shortEntry ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
       propertyColumn
       saveInHeader={false}
       icon={Banknote}
@@ -279,7 +298,6 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         'approval',
         'assignments',
         'owner',
-        'attachments',
       ]}
       comments
       createItems={() => []}
@@ -308,15 +326,10 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
                 onData={setFacts}
                 problems={problems}
                 saveRef={() => void page.save()}
+                gate={gate}
               />
             ) : (
-              <PayFields
-                form={formOfDetail(detail, companyCurrency)}
-                detail={detail}
-                companyCurrency={companyCurrency}
-                problems={{}}
-                idPrefix='payment'
-              />
+              <PayFields detail={detail} companyCurrency={companyCurrency} />
             );
           },
         },
@@ -336,6 +349,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         },
       ]}
       submitGate={gate}
+      // A draft's "Xác nhận" stands in the form's own foot, at every width.
+      submitInBarOnPhone={status === 'draft'}
+      submitInBar={status === 'draft'}
       headerPrintLabel={
         status && status !== 'draft' && status !== 'cancelled'
           ? t('purchasingPay.print')
