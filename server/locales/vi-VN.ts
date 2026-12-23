@@ -116,6 +116,10 @@ const viVN: AppServerResource = {
   },
   recordComments: {
     notices: {
+      reply: {
+        title: '{{author}} trả lời bạn: {{type}} {{number}}',
+        body: '{{author}} trả lời bình luận của bạn về {{type}} {{number}}.',
+      },
       mention: {
         title: '{{author}} nhắc đến bạn: {{type}} {{number}}',
         body: '{{author}} nhắc đến bạn trong một bình luận về {{type}} {{number}}.',

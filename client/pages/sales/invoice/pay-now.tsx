@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import type { ReactElement } from 'react';
 
 import { DocField } from '#components/document-form';
@@ -34,13 +35,15 @@ export function SalePayNow({
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
   const values = kit.values;
+  const collects = useMoneySide('collect');
   const paying = values.isPos === 'true' && values.isReturn !== 'true';
   const sources =
     useListData<{ data: readonly PaySource[] }>('sales/invoicePaymentSources', {
       active: Boolean(kit.field('isPos')) && paying,
       remember: true,
     }).data?.data ?? [];
-  if (!kit.field('isPos') || values.isReturn === 'true') return null;
+  if (!collects || !kit.field('isPos') || values.isReturn === 'true')
+    return null;
   const cash = t('sales.screens.invoice.pay.cash');
   const label = t('sales.screens.invoice.pay.source');
   const id = `${idPrefix}-paymentSource`;

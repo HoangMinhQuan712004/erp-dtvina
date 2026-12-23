@@ -1,0 +1,220 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-base-to-string --
+   Raw knex rows, narrowed where they are read (as in `panels.ts`). */
+import type { DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
+
+import { numberOf, roundTo } from '../accounting/posting-math.js';
+import { dateText } from '../accounting/records.js';
+import { projectedOf, projectedParts } from '../purchasing/projected.js';
+import { reorderNeed } from '../purchasing/reorder-need.js';
+import type { ItemPanel } from './panels.js';
+
+/**
+ * What the item's "Tổng quan" shows (owner, 2026-12-22; mock mau-xem-mat-hang), over the figures of the panel: one card a
+ * warehouse that holds the item or watches it, and the ten latest movements.
+ */
+
+const RECENT = 10;
+/** A lot expiring within this many days is said on its warehouse's card. */
+const SOON_DAYS = 30;
+
+export interface OverviewWarehouse {
+  readonly warehouse: string;
+  readonly warehouseName: string;
+  readonly qty: number;
+  readonly value: number;
+  readonly rate: number;
+  readonly lastVoucherType: string | null;
+  readonly lastVoucherNo: string | null;
+  readonly lastVoucherNumber: string | null;
+  /** The reorder row of the warehouse; `null` when it has none with numbers. */
+  readonly level: number | null;
+  readonly max: number | null;
+  /** On the way: ordered, billed, in transit or asked for. */
+  readonly incoming: number;
+  /** What the run would ask for now. */
+  readonly need: number;
+  /** Lots with stock here, and how many of them expire soon. */
+  readonly lots: number;
+  readonly expiring: number;
+}
+
+export interface OverviewMovement {
+  readonly id: string;
+  readonly date: string | null;
+  readonly voucherType: string;
+  readonly voucherNo: string;
+  readonly voucherNumber: string | null;
+  /** The type of entry of a stock entry, by the company's own name ("Xuất dùng"). */
+  readonly voucherKind: string | null;
+  readonly warehouseName: string;
+  readonly qty: number;
+  readonly after: number;
+}
+
+export interface ItemOverview {
+  readonly warehouses: readonly OverviewWarehouse[];
+  readonly recent: readonly OverviewMovement[];
+}
+
+export async function itemOverview(
+  connection: DatabaseConnection,
+  panel: ItemPanel,
+  today: string,
+): Promise<ItemOverview> {
+  const knex = await connection.client<Knex>();
+  const item = panel.itemCode;
+  const reorders = await knex('item_reorders')
+    .where({ document_id: item })
+    .orderBy('sort')
+    .select('warehouse', 'warehouse_group', 'reorder_level', 'reorder_qty', 'max_level');
+  const parts = reorders.length ? await projectedParts(connection) : [];
+  const projected = projectedOf(parts);
+  const coming = new Map<string, number>();
+  for (const part of parts)
+    if (
+      part.item === item &&
+      part.warehouse &&
+      ['purchase', 'billed', 'transit', 'requested'].includes(part.kind)
+    )
+      coming.set(part.warehouse, (coming.get(part.warehouse) ?? 0) + part.qty);
+  const houses = await knex('warehouses').select('id', 'name', 'is_group', 'lft', 'rgt');
+  const house = new Map(houses.map((row) => [String(row.id), row]));
+  const isGroup = (value: unknown) =>
+    value === true || value === 1 || value === '1';
+  /** The warehouses a row adds up: its own, or every warehouse under its group. */
+  const places = (warehouse: string, group: unknown): string[] => {
+    const parent = group ? house.get(String(group)) : undefined;
+    if (!parent) return [warehouse];
+    return houses
+      .filter(
+        (one) =>
+          !isGroup(one.is_group) &&
+          numberOf(one.lft) > numberOf(parent.lft) &&
+          numberOf(one.rgt) < numberOf(parent.rgt),
+      )
+      .map((one) => String(one.id));
+  };
+
+  const lots = new Map<string, { lots: number; expiring: number }>();
+  if (panel.hasBatchNo) {
+    const soon = new Date(`${today}T00:00:00Z`);
+    soon.setUTCDate(soon.getUTCDate() + SOON_DAYS);
+    const until = soon.toISOString().slice(0, 10);
+    const rows = await knex('stock_batch_bins as b')
+      .leftJoin('batches as l', function () {
+        this.on('l.item_code', 'b.item_code').andOn('l.name', 'b.batch_no');
+      })
+      .where('b.item_code', item)
+      .where('b.actual_qty', '>', 0)
+      .select('b.warehouse as warehouse', 'l.expiry_date as expiry');
+    for (const row of rows) {
+      const held = lots.get(String(row.warehouse)) ?? { lots: 0, expiring: 0 };
+      held.lots += 1;
+      const expiry = dateText(row.expiry);
+      if (expiry && expiry <= until) held.expiring += 1;
+      lots.set(String(row.warehouse), held);
+    }
+  }
+
+  const balances = new Map(panel.balances.map((row) => [row.warehouse, row]));
+  const levels = new Map<string, { level: number; max: number; need: number; incoming: number }>();
+  for (const row of reorders) {
+    const warehouse = String(row.warehouse);
+    const limits = {
+      level: numberOf(row.reorder_level),
+      max: numberOf(row.max_level),
+      qty: numberOf(row.reorder_qty),
+    };
+    if (!(limits.level > 0) && !(limits.max > 0) && !(limits.qty > 0)) continue;
+    const under = places(warehouse, row.warehouse_group);
+    const expected = roundTo(
+      under.reduce((sum, place) => sum + (projected.get(`${item}|${place}`) ?? 0), 0),
+      9,
+    );
+    const incoming = under.reduce((sum, place) => sum + (coming.get(place) ?? 0), 0);
+    // A warehouse with a row for buying and one for moving shows the first; both are on the "Khai báo" table.
+    if (levels.has(warehouse)) continue;
+    levels.set(warehouse, {
+      level: limits.level,
+      // A row from before the maximum tops up by its quantity: its bar ends at minimum plus that.
+      max: limits.max > 0 ? limits.max : roundTo(limits.level + limits.qty, 9),
+      need: reorderNeed(limits, expected),
+      incoming: Math.max(0, roundTo(incoming, 9)),
+    });
+  }
+
+  const ids = [...new Set([...balances.keys(), ...levels.keys()])];
+  const warehouses = ids
+    .map((id): OverviewWarehouse => {
+      const balance = balances.get(id);
+      const level = levels.get(id);
+      return {
+        warehouse: id,
+        warehouseName: balance?.warehouseName ?? String(house.get(id)?.name ?? id),
+        qty: balance?.qty ?? 0,
+        value: balance?.value ?? 0,
+        rate: balance?.rate ?? 0,
+        lastVoucherType: balance?.lastVoucherType ?? null,
+        lastVoucherNo: balance?.lastVoucherNo ?? null,
+        lastVoucherNumber: balance?.lastVoucherNumber ?? null,
+        level: level?.level ?? null,
+        max: level?.max ?? null,
+        incoming: level?.incoming ?? 0,
+        need: level?.need ?? 0,
+        lots: lots.get(id)?.lots ?? 0,
+        expiring: lots.get(id)?.expiring ?? 0,
+      };
+    })
+    // Watched warehouses first (what needs doing), then by name.
+    .sort(
+      (a, b) =>
+        Number(b.need > 0) - Number(a.need > 0) ||
+        a.warehouseName.localeCompare(b.warehouseName, 'vi'),
+    );
+
+  const moves = await knex('stock_ledger_entries')
+    .where({ item_code: item, is_cancelled: false })
+    .orderBy([
+      { column: 'posting_datetime', order: 'desc' },
+      { column: 'seq', order: 'desc' },
+    ])
+    .limit(RECENT)
+    .select(
+      'id',
+      'posting_date',
+      'voucher_type',
+      'voucher_no',
+      'voucher_number',
+      'warehouse',
+      'actual_qty',
+      'qty_after_transaction',
+    );
+  const entries = moves
+    .filter((row) => row.voucher_type === 'stockEntry')
+    .map((row) => String(row.voucher_no));
+  const kinds = new Map<string, string>(
+    entries.length
+      ? (
+          await knex('stock_entries as e')
+            .join('stock_entry_types as k', 'k.id', 'e.stock_entry_type')
+            .whereIn('e.id', entries)
+            .select('e.id as id', 'k.name as name')
+        ).map((row) => [String(row.id), String(row.name)])
+      : [],
+  );
+  return {
+    warehouses,
+    recent: moves.map((row) => ({
+      id: String(row.id),
+      date: dateText(row.posting_date),
+      voucherType: String(row.voucher_type),
+      voucherNo: String(row.voucher_no),
+      voucherNumber: (row.voucher_number as string | null) ?? null,
+      voucherKind: kinds.get(String(row.voucher_no)) ?? null,
+      warehouseName: String(house.get(String(row.warehouse))?.name ?? ''),
+      qty: numberOf(row.actual_qty),
+      after: numberOf(row.qty_after_transaction),
+    })),
+  };
+}

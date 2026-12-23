@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   Banknote,
@@ -40,6 +41,7 @@ import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
+import { PurchaseViewLeft, PurchaseViewMain } from '../view/purchase-view.js';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import { PAYMENT_ENTRY } from '../pay/model.js';
@@ -70,6 +72,8 @@ import {
   numberOf,
   orderShown,
   relatedDocuments,
+  inheritingChanges,
+  inheritingDraft,
 } from '../model.js';
 import { ShownChip } from '../shared.js';
 import { useMoney, usePurchaseDefaults } from '../shared-hooks.js';
@@ -96,6 +100,11 @@ interface Pending {
 }
 
 const RUNNING = new Set(['approved', 'active']);
+/** What an empty box of a line takes from the head (short form). */
+const INHERITED = [
+  ['scheduleDate', 'scheduleDate'],
+  ['warehouse', 'setWarehouse'],
+] as const;
 
 /** "Lê Văn Khoa đang ghi phiếu nhận …": a receipt still in draft, so the buyer neither chases nor writes a second one. */
 const NUMBER_HERE = '\u0000';
@@ -181,6 +190,7 @@ function InfoTab({
   });
   const { t } = useTranslation();
   const noStock = useFeatureOff('stock');
+  const shortEntry = useFeatureOff('fullEntry');
   const warehouses = useCatalogRows('warehouse');
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
@@ -195,7 +205,10 @@ function InfoTab({
   const record = page.bundle.record;
   if (!description) return <Skeleton className='h-40 w-full' />;
   const stamp = textOf(record.updatedAt);
-  const stored = draftOf(description, record);
+  const stored =
+    shortEntry && ['draft', 'returned'].includes(textOf(record.status))
+      ? inheritingDraft(draftOf(description, record), INHERITED)
+      : draftOf(description, record);
   const kept =
     edits &&
     (edits.stamp === stamp ||
@@ -330,9 +343,11 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
   const submission = useSubmission();
   const canReceive = useDocumentCan(RECEIPT_KEY, 'create').can;
   const canBill = useDocumentCan('purchaseInvoice', 'create').can;
-  const canPay = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const canPayRight = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const canPay = useMoneySide('pay') && canPayRight;
   const canSubmit = useDocumentCan(ORDER_KEY, 'submit').can;
   const noStock = useFeatureOff('stock');
+  const shortEntry = useFeatureOff('fullEntry');
   const defaults = usePurchaseDefaults();
   const uoms = useCatalogRows('uom');
   const [edits, setEdits] = useState<Edits>();
@@ -348,10 +363,68 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
     textOf(bundle?.record.currency),
     defaults.companyCurrency,
   );
+  // A project of short forms opens a confirmed order on its view; a draft opens the entry form.
+  const viewing =
+    shortEntry &&
+    bundle !== undefined &&
+    !['draft', 'returned'].includes(textOf(bundle.record.status));
+
+  /** The next things to do, the main one last. */
+  const nextSteps = (current: Record<string, unknown>): RecordStep[] => {
+    const status = textOf(current.status);
+    const open = (pathname: string) => () =>
+      void navigate({
+        pathname,
+        search: `?order=${encodeURIComponent(id)}`,
+      });
+    const steps: RecordStep[] = [];
+    // Money ahead of the invoices: the payment opens on this order.
+    if (
+      canPay &&
+      RUNNING.has(status) &&
+      numberOf(current.progressInvoiced) < 100 &&
+      numberOf(current.advancePaid) < numberOf(current.grandTotal)
+    )
+      steps.push({
+        key: 'pay',
+        label: t('purchasingPay.pay'),
+        icon: Banknote,
+        onSelect: open(`${PAYMENT_PATH}/new`),
+      });
+    if (
+      canBill &&
+      (RUNNING.has(status) || status === 'completed') &&
+      numberOf(current.progressInvoiced) < 100
+    )
+      steps.push({
+        key: 'bill',
+        label: t('purchasingScreens.invoice.make'),
+        icon: ReceiptText,
+        onSelect: open('/purchasing/purchase-invoices/new'),
+      });
+    if (
+      canReceive &&
+      !noStock &&
+      RUNNING.has(status) &&
+      numberOf(current.progressReceived) < 100
+    )
+      steps.push({
+        key: 'receive',
+        label: t('purchasingScreens.order.receive'),
+        icon: PackageCheck,
+        onSelect: open(`${RECEIPT_PATH}/new`),
+      });
+    return steps;
+  };
 
   const save = useCallback(async () => {
     if (!description || !edits) return;
-    const body = changesOf(description, edits.base, edits.draft);
+    const body = inheritingChanges(
+      description,
+      edits.base,
+      edits.draft,
+      shortEntry ? INHERITED : [],
+    );
     if (!body) return;
     const path = recordPath(ORDER_KEY, id);
     try {
@@ -374,7 +447,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
     }
     setEdits({ ...edits, base: edits.draft });
     announceDataChange({ scopes: [`documents/${ORDER_KEY}`] });
-  }, [api, description, edits, id, problems, submission]);
+  }, [api, description, edits, id, problems, shortEntry, submission]);
 
   /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
   const gate: SubmitGate = {
@@ -449,15 +522,19 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
           </>
         )}
         singleStatus={() => true}
-        blocks={[
-          'quickActions',
-          'approval',
-          'assignments',
-          'owner',
-          'attachments',
-        ]}
+        blocks={['quickActions', 'approval', 'assignments', 'owner']}
         comments
-        createItems={() => []}
+        createItems={(current) =>
+          viewing
+            ? nextSteps(current.record)
+                .slice(0, -1)
+                .map((step) => ({
+                  key: step.key,
+                  label: step.label,
+                  onSelect: step.onSelect,
+                }))
+            : []
+        }
         fieldLabel={(name) => {
           const field = description
             ? formFields(description).find((item) => item.name === name)
@@ -489,7 +566,9 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: t('purchasingScreens.lines'),
+            label: viewing
+              ? t('shortForms.purchaseView.goods')
+              : t('purchasingScreens.lines'),
             count:
               edits?.draft.lines.items?.length ??
               (bundle ? storedLines.length : undefined),
@@ -501,6 +580,7 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
             ],
             content: (page) => {
               pageRef.current = page;
+              if (viewing) return <PurchaseViewMain kind='order' page={page} />;
               return (
                 <InfoTab
                   page={page}
@@ -522,52 +602,10 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
             content: (page) => <PurchaseLinksTab bundle={page.bundle} />,
           },
         ]}
+        // The view has one main button, the next thing to do; the others stand under "Tạo".
         stateSteps={(page) => {
-          const current = page.bundle.record;
-          const status = textOf(current.status);
-          const open = (pathname: string) => () =>
-            void navigate({
-              pathname,
-              search: `?order=${encodeURIComponent(id)}`,
-            });
-          const steps: RecordStep[] = [];
-          // Money ahead of the invoices: the payment opens on this order.
-          if (
-            canPay &&
-            RUNNING.has(status) &&
-            numberOf(current.progressInvoiced) < 100 &&
-            numberOf(current.advancePaid) < numberOf(current.grandTotal)
-          )
-            steps.push({
-              key: 'pay',
-              label: t('purchasingPay.pay'),
-              icon: Banknote,
-              onSelect: open(`${PAYMENT_PATH}/new`),
-            });
-          if (
-            canBill &&
-            (RUNNING.has(status) || status === 'completed') &&
-            numberOf(current.progressInvoiced) < 100
-          )
-            steps.push({
-              key: 'bill',
-              label: t('purchasingScreens.invoice.make'),
-              icon: ReceiptText,
-              onSelect: open('/purchasing/purchase-invoices/new'),
-            });
-          if (
-            canReceive &&
-            !noStock &&
-            RUNNING.has(status) &&
-            numberOf(current.progressReceived) < 100
-          )
-            steps.push({
-              key: 'receive',
-              label: t('purchasingScreens.order.receive'),
-              icon: PackageCheck,
-              onSelect: open(`${RECEIPT_PATH}/new`),
-            });
-          return steps;
+          const steps = nextSteps(page.bundle.record);
+          return viewing ? steps.slice(-1) : steps;
         }}
         submitGate={gate}
         submitInBarOnPhone
@@ -581,6 +619,18 @@ function OrderRecord({ id }: { readonly id: string }): ReactElement {
         onSave={save}
         onDiscard={() => setEdits(undefined)}
         watch={[`documents/${ORDER_KEY}`, `documents/${RECEIPT_KEY}`]}
+        {...(viewing
+          ? {
+              shortView: true,
+              propertyColumn: false,
+              sideColumn: false,
+              frame: 'record' as const,
+              leftColumn: (current: RecordPageContextValue) => (
+                <PurchaseViewLeft kind='order' page={current} />
+              ),
+              typeLabel: () => 'shortForms.view.types.purchaseOrder',
+            }
+          : {})}
       />
       {closing && bundle ? (
         <CloseOrderDialog

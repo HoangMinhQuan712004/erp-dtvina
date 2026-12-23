@@ -119,6 +119,12 @@ const reconLineField = named('stockReconciliationItem');
 const reconLineMoney = (name: string): DocumentFieldDefinition =>
   reconLineField(name, { type: 'decimal', digits: decimal });
 
+/** Rates and values of a stock voucher: the group "Giá mua, giá vốn". */
+const costGroup = (
+  fields: readonly string[],
+  lines: Readonly<Record<string, readonly string[]>>,
+) => ({ key: 'cost', title: 'docs.groups.cost', highRisk: true, fields, lines });
+
 /** "Before submit": a voucher with no row asks nothing of the ledger. Shown on the disabled button with its reason. */
 const needsRows =
   (line: string, message: string): ProcessRule =>
@@ -262,6 +268,23 @@ const stockEntry = (): DocumentTypeDefinition => ({
       default: false,
     }),
   },
+  fieldGroups: [
+    costGroup(
+      ['totalIncomingValue', 'totalOutgoingValue', 'valueDifference', 'totalAdditionalCosts', 'totalAmount'],
+      {
+        [STOCK_ENTRY_ITEMS]: [
+          'basicRate',
+          'basicAmount',
+          'additionalCost',
+          'amount',
+          'valuationRate',
+          // Receiving at no value is a decision about cost too.
+          'allowZeroValuationRate',
+        ],
+        [STOCK_ENTRY_COSTS]: ['amount', 'baseAmount'],
+      },
+    ),
+  ],
   lines: [
     {
       key: STOCK_ENTRY_ITEMS,
@@ -440,6 +463,17 @@ const stockReconciliation = (): DocumentTypeDefinition => ({
     scanMode: reconField('scanMode', { type: 'boolean', default: false }),
     remarks: reconField('remarks', { type: 'text', searchable: true }),
   },
+  fieldGroups: [
+    costGroup(['differenceAmount'], {
+      [STOCK_RECONCILIATION_ITEMS]: [
+        'valuationRate',
+        'amount',
+        'currentValuationRate',
+        'currentAmount',
+        'amountDifference',
+      ],
+    }),
+  ],
   lines: [
     {
       key: STOCK_RECONCILIATION_ITEMS,

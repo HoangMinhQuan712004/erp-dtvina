@@ -21,7 +21,8 @@ export function returnFacts(
   }: {
     readonly type: ReturnSource['type'];
     readonly supplierName: string | null;
-    readonly source: { readonly id: string; readonly number: string | null };
+    /** Absent: the form's "Trả từ" box already names the document. */
+    readonly source?: { readonly id: string; readonly number: string | null };
     readonly orders: ReturnSource['orders'];
     readonly warehouses: readonly (string | null)[];
   },
@@ -35,18 +36,22 @@ export function returnFacts(
       value: supplierName ?? '',
       strong: true,
     },
-    {
-      key: 'source',
-      label: t(`purchasingReturns.from.${type}`),
-      value: (
-        <Link
-          to={`${path}/${encodeURIComponent(source.id)}`}
-          className={LINK_CLASS}
-        >
-          {source.number}
-        </Link>
-      ),
-    },
+    ...(source
+      ? [
+          {
+            key: 'source',
+            label: t(`purchasingReturns.from.${type}`),
+            value: (
+              <Link
+                to={`${path}/${encodeURIComponent(source.id)}`}
+                className={LINK_CLASS}
+              >
+                {source.number}
+              </Link>
+            ),
+          },
+        ]
+      : []),
     ...(orders.length
       ? [
           {

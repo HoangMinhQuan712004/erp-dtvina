@@ -27,6 +27,8 @@ export const errors = {
   ACCOUNTING_STOCK_WAREHOUSE_GROUP:
     'Kho nhóm không chứa hàng; hãy chọn một kho không phải kho nhóm.',
   ACCOUNTING_STOCK_RATE_MISSING: 'Thiếu đơn giá vốn của mặt hàng.',
+  ACCOUNTING_STOCK_RECEIPT_PRICE:
+    'Mặt hàng {{item}} chưa có đơn giá. Người có quyền xem giá vốn phải điền đơn giá rồi mới xác nhận được phiếu.',
   ACCOUNTING_STOCK_ACCOUNT_MISSING:
     'Chưa đặt tài khoản kho cho mặt hàng hoặc kho.',
   ACCOUNTING_STOCK_UNKNOWN_ITEM: 'Mặt hàng không tồn tại.',

@@ -1,0 +1,582 @@
+/**
+ * The overview of a subsystem on the short screens: the process as cards, and under it the work of the step picked
+ * (de-bai-tong-quan.md). The server says every count, filter, row and button; nothing is worked out here.
+ */
+import { useTranslation } from '@nocobase/i18n/client';
+import { ChevronRight, Plus } from 'lucide-react';
+import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { cn } from 'cn';
+
+import { ItemThumb } from '#components/item-photo/item-thumb';
+import { Button } from '#components/ui/button';
+import { Skeleton } from '#components/ui/skeleton';
+import { useListData } from '#hooks/use-list-data';
+import { dayText } from '#lib/day-text';
+
+import { formatAmount } from '../../pages/catalogs/form-model.js';
+import './board.css';
+
+interface Row {
+  readonly step: string;
+  readonly id: string;
+  readonly number: string;
+  readonly date: string | null;
+  readonly late: number;
+  readonly party: string | null;
+  readonly item: {
+    readonly id: string;
+    readonly name: string;
+    readonly imageFileId: string | null;
+    readonly more: number;
+  } | null;
+  readonly qty: number | null;
+  readonly uom: string | null;
+  readonly amount?: number;
+  readonly total?: number;
+  readonly paid?: number;
+  readonly received?: { readonly done: number; readonly of: number };
+  readonly note?: string;
+  readonly warehouse?: string;
+  readonly to: string;
+  readonly action: { readonly key: string; readonly to: string } | null;
+}
+
+interface Step {
+  readonly key: string;
+  readonly count: number;
+  readonly late: number;
+  readonly filter: readonly object[];
+  readonly list?: string;
+}
+
+interface Board {
+  readonly today: string;
+  readonly total: number;
+  readonly late: number;
+  readonly steps: readonly Step[];
+  readonly open: string;
+  readonly rows: readonly Row[];
+  readonly start: readonly unknown[] | null;
+}
+
+export type Column =
+  | 'date'
+  | 'party'
+  | 'item'
+  | 'qty'
+  | 'uom'
+  | 'usedFor'
+  | 'received'
+  | 'value'
+  | 'total'
+  | 'paid'
+  | 'outstanding'
+  | 'reason'
+  | 'record';
+
+export interface StepView {
+  readonly list: string;
+  /** Grid column of the 9-column flow. */
+  readonly column: string;
+  readonly side?: boolean;
+  readonly wide?: boolean;
+  /** Said under the date: days left or late. */
+  readonly due?: boolean;
+  readonly dateTitle: string;
+  readonly columns: readonly Column[];
+  readonly titles?: Partial<Record<Column, string>>;
+}
+
+const NUMERIC: ReadonlySet<Column> = new Set([
+  'qty',
+  'value',
+  'total',
+  'paid',
+  'outstanding',
+]);
+
+const WIDTHS: Partial<Record<Column, string>> = {
+  date: 'w-27',
+  party: 'w-64',
+  qty: 'w-28',
+  uom: 'w-15',
+  usedFor: 'w-48',
+  received: 'w-36',
+  value: 'w-36',
+  total: 'w-36',
+  paid: 'w-36',
+  outstanding: 'w-36',
+  reason: 'w-44',
+};
+
+const DAY = 86_400_000;
+
+function DateChip({
+  row,
+  today,
+  dueStep,
+}: {
+  readonly row: Row;
+  readonly today: string;
+  readonly dueStep: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  if (!row.date) return <span>—</span>;
+  const days = Math.round((Date.parse(row.date) - Date.parse(today)) / DAY);
+  const [, month, day] = row.date.split('-');
+  return (
+    <span
+      title={dayText(row.date)}
+      className={cn(
+        'flex h-11.5 w-22 flex-col items-center justify-center rounded-[9px] bg-muted',
+        dueStep && days < 0 && 'bg-destructive/10 text-destructive',
+        dueStep &&
+          days === 0 &&
+          'bg-tone-amber-surface text-tone-amber-foreground',
+      )}
+    >
+      <b className='text-[15px] leading-5 tabular-nums'>
+        {day}/{month}
+      </b>
+      {dueStep ? (
+        <span className='text-xs leading-4'>
+          {days < 0
+            ? t('homeBoard.lateDays', { count: -days })
+            : days === 0
+              ? t('homeBoard.today')
+              : t('homeBoard.inDays', { count: days })}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function ItemCell({ row }: { readonly row: Row }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <span className='flex min-w-0 items-center gap-3'>
+      {row.item ? (
+        <ItemThumb
+          itemId={row.item.id}
+          fileId={row.item.imageFileId}
+          size={44}
+          className='rounded-[10px]'
+        />
+      ) : null}
+      <span className='min-w-0'>
+        <span
+          className='line-clamp-2 font-semibold sm:line-clamp-1'
+          title={row.item?.name}
+        >
+          {row.item?.name ?? row.number}
+        </span>
+        <span className='block truncate text-[13px] text-muted-foreground'>
+          {row.number}
+          {row.item?.more
+            ? `, ${t('homeBoard.more', { count: row.item.more })}`
+            : ''}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+export function ModuleBoard({
+  module,
+  steps: STEPS,
+  art,
+  createStep,
+  createPath,
+  scopes,
+  fallback,
+}: {
+  readonly module: 'purchasing' | 'sales';
+  readonly steps: Readonly<Record<string, StepView>>;
+  readonly art: Readonly<Record<string, ReactElement>>;
+  /** The step whose name the "new" button says, and the form it opens. */
+  readonly createStep: string;
+  readonly createPath: string;
+  readonly scopes: readonly string[];
+  /** Shown to a company with nothing yet, or when the board cannot be read. */
+  readonly fallback: ReactElement;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('step') ?? '';
+  const known = asked === 'late' || asked in STEPS;
+  const read = useListData<{ data: Board }>(
+    `${module}/home/board${known ? `?step=${asked}` : ''}`,
+    {
+      keepPreviousData: true,
+      scopes: [...scopes],
+    },
+  );
+  const board = read.data?.data;
+  // On a phone the cards are a strip to swipe: it opens on the step picked.
+  const flow = useRef<HTMLDivElement>(null);
+  const shown = board?.open;
+  useEffect(() => {
+    const strip = flow.current;
+    const card = strip?.querySelector('[aria-pressed=true]');
+    if (!strip || !card || strip.scrollWidth <= strip.clientWidth) return;
+    const at = card.getBoundingClientRect();
+    const box = strip.getBoundingClientRect();
+    strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
+  }, [shown]);
+  // Nothing bought yet, or a board this person may not read: the page with the first steps.
+  if ((board?.start && board.total === 0) || (!board && read.error))
+    return fallback;
+
+  const number = (value: number): string =>
+    formatAmount(String(Math.round(value * 1000) / 1000), i18n.language);
+  const money = (value: number | undefined): string =>
+    value === undefined
+      ? ''
+      : formatAmount(String(Math.round(value)), i18n.language);
+  const pick = (step: string): void =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set('step', step);
+        return next;
+      },
+      { replace: true },
+    );
+  const open = board?.open ?? '';
+  const view = STEPS[open];
+  const listOf = (step: Step): string =>
+    step.list ??
+    `${STEPS[step.key].list}?${new URLSearchParams({ filter: JSON.stringify(step.filter) }).toString()}`;
+  const words = (step: string, word: 'name' | 'word' | 'title'): string =>
+    t(`homeBoard.${module}.${step}.${word}`);
+  const opened = board?.steps.find((step) => step.key === open);
+  // The late rows come from several steps: they share the columns every step has.
+  const columns: readonly Column[] =
+    view?.columns ?? (['date', 'party', 'item', 'qty', 'uom'] as const);
+  const title = (column: Column): string =>
+    column === 'date'
+      ? t(`homeBoard.columns.${view?.dateTitle ?? 'due'}`)
+      : column === 'party'
+        ? t(`homeBoard.columns.${module === 'sales' ? 'customer' : 'supplier'}`)
+        : t(`homeBoard.columns.${view?.titles?.[column] ?? column}`);
+
+  const cell = (row: Row, column: Column): ReactNode => {
+    switch (column) {
+      case 'date':
+        return (
+          <DateChip
+            row={row}
+            today={board!.today}
+            dueStep={STEPS[row.step]?.due === true}
+          />
+        );
+      case 'item':
+        return <ItemCell row={row} />;
+      case 'record':
+        return row.number;
+      case 'party':
+        return (
+          <span className='block min-w-0'>
+            <span
+              className={cn(
+                'block truncate',
+                !row.party && 'text-tone-amber-foreground',
+              )}
+            >
+              {row.party ?? t('homeBoard.notChosen')}
+            </span>
+            {view?.columns.includes('item') ? null : (
+              <span className='block truncate text-[13px] text-muted-foreground'>
+                {row.number}
+              </span>
+            )}
+          </span>
+        );
+      case 'qty':
+        return (
+          <b className='tabular-nums'>
+            {row.qty === null ? '' : number(row.qty)}
+          </b>
+        );
+      case 'uom':
+        return <span className='text-muted-foreground'>{row.uom}</span>;
+      case 'usedFor':
+        return row.warehouse;
+      case 'received':
+        return row.received ? (
+          <span className='block'>
+            <span className='text-[13px] tabular-nums'>
+              {number(row.received.done)} / {number(row.received.of)}
+            </span>
+            <span className='mt-1 block h-1.75 overflow-hidden rounded bg-muted'>
+              <span
+                className='block h-full bg-primary'
+                style={{
+                  width: `${Math.min(100, (row.received.done / (row.received.of || 1)) * 100)}%`,
+                }}
+              />
+            </span>
+          </span>
+        ) : null;
+      case 'value':
+        return <span className='tabular-nums'>{money(row.amount)}</span>;
+      case 'total':
+        return <span className='tabular-nums'>{money(row.total)}</span>;
+      case 'paid':
+        return <span className='tabular-nums'>{money(row.paid)}</span>;
+      case 'outstanding':
+        return <b className='tabular-nums'>{money(row.amount)}</b>;
+      case 'reason':
+        return <span className='line-clamp-2'>{row.note}</span>;
+    }
+  };
+
+  const action = (row: Row, first: boolean): ReactNode =>
+    row.action ? (
+      <Button
+        type='button'
+        variant={first ? 'default' : 'ghost'}
+        className={cn(
+          'h-9 w-full pointer-coarse:h-11 @max-[700px]/board:h-11',
+          !first &&
+            'font-semibold text-primary @max-[700px]/board:border @max-[700px]/board:border-border',
+        )}
+        onClick={(event) => {
+          event.stopPropagation();
+          void navigate(row.action!.to);
+        }}
+      >
+        {t(`homeBoard.actions.${row.action.key}`)}
+      </Button>
+    ) : null;
+
+  return (
+    <div className='module-board' data-module={module}>
+      <div className='mb-inner'>
+        <div className='mb-4 flex min-h-10 items-center justify-between gap-3'>
+          <h1 className='text-xl font-bold tracking-tight @min-[700px]/board:text-[28px] @min-[700px]/board:leading-9'>
+            {board ? (
+              <>
+                {t('homeBoard.waiting', { count: board.total })}
+                {board.late ? (
+                  <>
+                    {', '}
+                    <button
+                      type='button'
+                      aria-pressed={open === 'late'}
+                      className='rounded-[9px] text-destructive pointer-coarse:min-h-11 aria-pressed:bg-destructive/10 aria-pressed:px-2'
+                      onClick={() => pick('late')}
+                    >
+                      {t('homeBoard.late', { count: board.late })}
+                    </button>
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <Skeleton className='h-7 w-56' />
+            )}
+          </h1>
+          <Button
+            type='button'
+            variant='outline'
+            className='h-10 rounded-[10px] bg-card px-4 text-primary @max-[700px]/board:size-11 @max-[700px]/board:px-0'
+            onClick={() => void navigate(createPath)}
+          >
+            <Plus data-icon='inline-start' />
+            <span className='@max-[700px]/board:sr-only'>
+              {words(createStep, 'name')}
+            </span>
+          </Button>
+        </div>
+
+        <div ref={flow} className='mb-flow'>
+          {board
+            ? board.steps.flatMap((step) => {
+                const at = STEPS[step.key];
+                const card = (
+                  <button
+                    key={step.key}
+                    type='button'
+                    aria-pressed={open === step.key}
+                    className={cn(
+                      'mb-card',
+                      at.side ? 'mb-side-step' : 'mb-main-step',
+                      at.wide && 'mb-wide',
+                      open === 'late' && step.late > 0 && 'border-destructive',
+                    )}
+                    style={{ gridColumn: at.column, gridRow: at.side ? 3 : 1 }}
+                    onClick={() => pick(step.key)}
+                  >
+                    <span className='mb-art'>{art[step.key]}</span>
+                    <span className='mb-words'>
+                      <span className='mb-name'>{words(step.key, 'name')}</span>
+                      <span className='mb-count'>
+                        <b>{step.count}</b>
+                        {words(step.key, 'word')}
+                      </span>
+                    </span>
+                    {step.late ? (
+                      <span className='mb-late-tag bg-destructive/10 text-destructive'>
+                        {t('homeBoard.lateTag', { count: step.late })}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+                return card;
+              })
+            : Object.keys(STEPS).map((key) =>
+                STEPS[key].side ? null : (
+                  <Skeleton
+                    key={key}
+                    className='mb-card'
+                    style={{ gridColumn: STEPS[key].column, gridRow: 1 }}
+                  />
+                ),
+              )}
+          {[2, 4, 6, 8].map((column) => (
+            <span
+              key={column}
+              aria-hidden
+              className='mb-join'
+              style={{ gridColumn: column }}
+            />
+          ))}
+          {[3, 5, 7].map((column) => (
+            <span
+              key={column}
+              aria-hidden
+              className='mb-drop'
+              style={{ gridColumn: column }}
+            />
+          ))}
+          <span
+            aria-hidden
+            className='mb-join'
+            data-dotted
+            style={{ gridColumn: 8 }}
+          />
+        </div>
+
+        {board ? (
+          <section className='overflow-hidden rounded-2xl border bg-card shadow-sm'>
+            <header className='flex min-h-13.5 items-center gap-3 border-b py-2 pr-4.5 pl-3.5'>
+              {view ? (
+                <span className='size-9 shrink-0 [&_svg]:size-full'>
+                  {art[open]}
+                </span>
+              ) : null}
+              <h2 className='min-w-0 flex-1 text-base font-semibold'>
+                {view ? words(open, 'title') : t('homeBoard.lateAll')}
+              </h2>
+              {open === 'late' ? (
+                <Button type='button' variant='ghost' onClick={() => pick('')}>
+                  {t('homeBoard.clear')}
+                </Button>
+              ) : opened ? (
+                <Link
+                  to={listOf(opened)}
+                  className='inline-flex items-center gap-1 text-sm font-semibold text-primary pointer-coarse:min-h-11'
+                >
+                  {t('homeBoard.open')}
+                  <ChevronRight className='size-4' />
+                </Link>
+              ) : null}
+            </header>
+            {board.rows.length === 0 ? (
+              <p className='p-6 text-center text-muted-foreground'>
+                {t('homeBoard.empty')}
+              </p>
+            ) : (
+              <>
+                <table className='w-full table-fixed text-sm @max-[700px]/board:hidden'>
+                  <thead className='bg-muted/60 text-xs text-muted-foreground'>
+                    <tr className='h-9'>
+                      {columns.map((column) => (
+                        <th
+                          key={column}
+                          className={cn(
+                            'border-r border-(--table-column-line) px-3.5 text-left font-semibold',
+                            WIDTHS[column],
+                            NUMERIC.has(column) && 'text-right',
+                          )}
+                        >
+                          {title(column)}
+                        </th>
+                      ))}
+                      <th className='w-37' />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {board.rows.map((row, index) => (
+                      <tr
+                        key={`${row.step}:${row.id}`}
+                        className='h-16 cursor-pointer border-t hover:bg-(--hover)'
+                        onClick={() => void navigate(row.to)}
+                      >
+                        {columns.map((column) => (
+                          <td
+                            key={column}
+                            className={cn(
+                              'overflow-hidden border-r border-(--table-column-line) px-3.5',
+                              NUMERIC.has(column) && 'text-right',
+                            )}
+                          >
+                            {column === 'item' || column === 'record' ? (
+                              <Link
+                                to={row.to}
+                                className='block min-w-0'
+                                onClick={(event) => event.stopPropagation()}
+                              >
+                                {cell(row, column)}
+                              </Link>
+                            ) : (
+                              cell(row, column)
+                            )}
+                          </td>
+                        ))}
+                        <td className='px-2.5'>{action(row, index === 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <ul className='space-y-2.75 p-3 @min-[700px]/board:hidden'>
+                  {board.rows.map((row, index) => (
+                    <li key={`${row.step}:${row.id}`}>
+                      <div className='space-y-2 rounded-[14px] border p-3'>
+                        <Link to={row.to} className='block space-y-2'>
+                          <span className='flex items-center justify-between gap-2'>
+                            {cell(row, 'date')}
+                            {/* A step about money says the money, even when the row has goods. */}
+                            {row.qty !== null &&
+                            STEPS[row.step]?.columns.includes('qty') ? (
+                              <span>
+                                {cell(row, 'qty')} {row.uom}
+                              </span>
+                            ) : (
+                              <b className='tabular-nums'>
+                                {money(row.amount)}
+                              </b>
+                            )}
+                          </span>
+                          <ItemCell row={row} />
+                          <span className='block truncate text-[13px] text-muted-foreground'>
+                            {row.party ?? t('homeBoard.notChosen')}
+                          </span>
+                        </Link>
+                        {action(row, index === 0)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        ) : (
+          <Skeleton className='h-72 w-full rounded-2xl' />
+        )}
+      </div>
+    </div>
+  );
+}

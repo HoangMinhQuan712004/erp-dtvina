@@ -648,3 +648,43 @@ export async function previewVoucher(
   }
   throw new Error('The preview did not finish.');
 }
+
+/** The keys under which the answers of a voucher carry a buying price or a cost. */
+const COST_KEYS = [
+  'stockValueDifference',
+  'valuationRate',
+  'stockValue',
+  'estimatedRate',
+  'basicRate',
+  'basicAmount',
+  'additionalCost',
+  'additionalCosts',
+  'amount',
+  'currentValuationRate',
+  'currentAmount',
+  'amountDifference',
+  'totalIncomingValue',
+  'totalOutgoingValue',
+  'valueDifference',
+  'totalAdditionalCosts',
+  'totalAmount',
+  'differenceAmount',
+];
+
+/**
+ * An answer of a voucher route for a person without "Giá mua, giá vốn": the money is taken out, key and all, and the
+ * ledger entries with it. `keys` names what else is money in this answer.
+ */
+export function withoutCost<T>(value: T, keys: readonly string[] = []): T {
+  const gone = new Set([...COST_KEYS, ...keys]);
+  const strip = (part: unknown): unknown => {
+    if (Array.isArray(part)) return part.map(strip);
+    if (!part || typeof part !== 'object' || part instanceof Date) return part;
+    return Object.fromEntries(
+      Object.entries(part)
+        .filter(([key]) => !gone.has(key))
+        .map(([key, inner]) => [key, key === 'entries' ? [] : strip(inner)]),
+    );
+  };
+  return strip(value) as T;
+}

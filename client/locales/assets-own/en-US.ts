@@ -29,7 +29,7 @@ export const assetsOwn = {
   repair: { group: 'Repairer and cost', infoTab: 'Repair details' },
   maintenanceGroup: 'Maintenance',
   homeText: 'Equipment cards, moves, repairs and maintenance.',
-  homeTextNoCare: 'Equipment cards, moves and repairs.',
+  homeTextNoCare: 'Equipment cards and moves.',
   classGroup: 'Classification',
   reports: {
     excel: 'Export Excel',

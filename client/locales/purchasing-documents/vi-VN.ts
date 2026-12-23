@@ -220,6 +220,7 @@ export const errors = {
   PURCHASING_REORDER_DUPLICATE:
     'Kho {{warehouse}} đã có mức đặt lại cho loại này.',
   PURCHASING_REORDER_QTY_REQUIRED: 'Nhập lượng mỗi lần đặt.',
+  PURCHASING_REORDER_MAX: 'Tối đa phải lớn hơn tối thiểu.',
   PURCHASING_REORDER_GROUP: 'Nhóm kho phải chứa kho đặt về.',
   PURCHASING_REORDER_FROM: 'Chọn kho lấy hàng, khác kho đặt về.',
   PURCHASING_RFQ_NO_ITEMS: 'Chưa có dòng hàng nào.',
@@ -436,6 +437,7 @@ export const purchasingDocs = {
       onHandQty: 'Tồn khi lập',
       reorderLevel: 'Mức đặt lại',
       reorderQty: 'Lượng mỗi lần đặt',
+      maxLevel: 'Tối đa',
       projectedQty: 'Tồn dự kiến khi lập',
       orderedQty: 'Đã đặt',
       receivedQty: 'Đã nhận',
@@ -734,6 +736,7 @@ export const catalogFields = {
   warehouse: 'Kho đặt về',
   reorderLevel: 'Mức đặt lại',
   reorderQty: 'Lượng mỗi lần đặt',
+  maxLevel: 'Tối đa',
   purpose: 'Lập yêu cầu loại',
   fromWarehouse: 'Lấy từ kho',
 };

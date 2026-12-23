@@ -11,7 +11,10 @@ import {
 import { useNavigate, useParams } from 'react-router';
 
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
-import type { SubmitGate } from '#components/approval/submit-actions';
+import {
+  useSubmitStep,
+  type SubmitGate,
+} from '#components/approval/submit-actions';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -83,12 +86,16 @@ function useReturnView(type: ReturnType, id: string) {
 }
 
 function InfoTab({
+  type,
   page,
   view,
   source,
   edits,
   onEdit,
+  gate,
 }: {
+  readonly gate: SubmitGate;
+  readonly type: ReturnType;
   readonly page: RecordPageContextValue;
   readonly view: ReturnView | undefined;
   readonly source: ReturnSource | undefined;
@@ -96,6 +103,13 @@ function InfoTab({
   readonly onEdit: (edits: Edits | undefined) => void;
 }): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
+  // A draft is confirmed from the foot of its own form; the head holds no button for it.
+  const step = useSubmitStep({
+    type,
+    recordId: textOf(page.bundle.record.id),
+    gate,
+    onChanged: page.reload,
+  });
   const errors = page.errors;
   const seenRef = useRef(errors);
   useEffect(() => {
@@ -119,8 +133,10 @@ function InfoTab({
       : undefined;
   const draft = kept?.draft ?? stored;
   return (
-    <div ref={rootRef} data-slot='purchase-return-info-tab'>
+    // `document-frame` tells the record page that the tab is all form: no padding, so the bar touches the drawer's foot.
+    <div ref={rootRef} data-slot='document-frame'>
       <ReturnForm
+        inRecord
         source={source!}
         draft={draft}
         onChange={
@@ -144,6 +160,13 @@ function InfoTab({
                 busy: page.saving,
                 edited: editedCells(kept?.base ?? stored, draft),
                 pageSaves: true,
+                send: step?.canSubmit
+                  ? {
+                      label: step.label,
+                      disabled: step.busy,
+                      onSelect: step.send,
+                    }
+                  : undefined,
                 onDiscard: () => {
                   onEdit(undefined);
                   page.replaceErrors({});
@@ -339,7 +362,6 @@ function ReturnRecord({
           'approval',
           'assignments',
           'owner',
-          'attachments',
         ]}
         comments
         createItems={() => []}
@@ -375,6 +397,8 @@ function ReturnRecord({
                   source={source}
                   edits={edits}
                   onEdit={setEdits}
+                  gate={gate}
+                  type={type}
                 />
               );
             },
@@ -452,6 +476,9 @@ function ReturnRecord({
         ]}
         stateActionsLast
         submitGate={gate}
+        {...(isEditable(status)
+          ? { submitInBar: true, submitInBarOnPhone: true }
+          : {})}
         fillActionsOnPhone
         frame='document'
         {...(noLedger ? {} : { ledgerType: type })}

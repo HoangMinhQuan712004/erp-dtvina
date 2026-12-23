@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { FileSpreadsheet, Printer } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useExcelExport } from '#components/excel/use-excel-export';
 import { Button } from '#components/ui/button';
 
@@ -26,6 +27,7 @@ export function ExportButtons({
   const toaster = useToaster();
   const exporter = useExcelExport();
   const [busy, setBusy] = useState<Format | null>(null);
+  const can = useDocumentCan('asset', 'export').can;
   const run = (format: Format): void => {
     const language = i18n.language.startsWith('vi')
       ? 'vi'
@@ -54,6 +56,7 @@ export function ExportButtons({
       )
       .finally(() => setBusy(null));
   };
+  if (!can) return <></>;
   return (
     <>
       <Button

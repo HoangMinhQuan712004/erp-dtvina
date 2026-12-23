@@ -17,6 +17,7 @@ import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
+import { useShortLineWidth } from '#components/short-line-drawer';
 import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
@@ -24,6 +25,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { AmendNote } from '#components/amend-note';
 import { AMEND_PARAM, useAmendDraft } from '#hooks/use-amend-draft';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -50,6 +52,8 @@ import {
   type InvoiceForm,
 } from './draft.js';
 import { useBuyingListLock } from '../../purchasing/invoice/buying-list-model.js';
+import { usesShortInvoice } from '../../purchasing/invoice/invoice-short-model.js';
+import { usesShortSale } from '../../sales/invoice/short/model.js';
 import { useInvoiceSettings } from './engine.js';
 import { editedCells, landingOf, rebase } from './edited.js';
 import { InvoiceForm as InvoiceFormView } from './form.js';
@@ -72,7 +76,7 @@ function CreateHead({
   action,
 }: {
   readonly kind: InvoiceKind;
-  readonly eyebrow: string;
+  readonly eyebrow?: string;
   readonly title: string;
   /** "Xác nhận" / "Gửi duyệt" of a purchase invoice not saved yet. */
   readonly action?: ReactNode;
@@ -84,7 +88,9 @@ function CreateHead({
       {controls?.start}
       <HeadTile icon={kind.icon} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
-        <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        {eyebrow ? (
+          <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        ) : null}
         <h2 className='font-heading text-xl font-semibold break-words'>
           {title}
         </h2>
@@ -397,6 +403,22 @@ function CreateForm({
   // With a mouse, a new direct purchase starts in the item of its one row (`sua-mh2d-1.md` A), a sale at its customer, whose
   // prices, terms and tax the rows follow. Not under a finger: the keyboard would cover the head.
   const shownDraft = Boolean(description && draft && ready);
+  // A short invoice keeps its send step in the bar at the foot, beside "Lưu nháp"; the head holds no button.
+  const shortEntry = useFeatureOff('fullEntry');
+  const width = useShortLineWidth(kind.type, DRAWER_WIDTH.invoice);
+  const sendsFromBar =
+    shortEntry &&
+    Boolean(
+      draft &&
+      (kind.key === 'purchase'
+        ? usesShortInvoice(draft.values)
+        : usesShortSale(draft.values)),
+    );
+  const sendLabel = t(
+    formSettings.data?.data.submitLabel === 'submit'
+      ? 'approval.submit.submit'
+      : 'approval.submit.confirm',
+  );
   useEffect(() => {
     if (!shownDraft || !(direct || kind.key === 'sales')) return;
     if (!window.matchMedia?.('(pointer: fine)').matches) return;
@@ -431,19 +453,21 @@ function CreateForm({
       bare
       expandable
       resizeKey={`documents.${kind.type}`}
-      className={DRAWER_WIDTH.invoice}
+      className={width}
     >
+      {/* No record page says the viewport here and the drawer's head stands above the form: the frame takes the column's
+          rest (flex) instead of a height worked out from the screen, which scrolled an empty form by the head's height. */}
       <div
-        className='flex min-h-full flex-col'
+        className='flex min-h-full flex-col [--record-viewport-height:0px]'
         data-slot='invoice-create-drawer'
       >
         {leave.dialog}
         <CreateHead
           kind={kind}
-          eyebrow={t(`${kind.copy}.new`)}
+          eyebrow={sendsFromBar ? undefined : t(`${kind.copy}.new`)}
           title={title}
           action={
-            formSettings.data && draft ? (
+            formSettings.data && draft && !sendsFromBar ? (
               <Button
                 type='button'
                 className='pointer-coarse:min-h-11'
@@ -451,73 +475,83 @@ function CreateForm({
                 onClick={() => void submit(true)}
               >
                 <Send aria-hidden />
-                {t(
-                  formSettings.data.data.submitLabel === 'submit'
-                    ? 'approval.submit.submit'
-                    : 'approval.submit.confirm',
-                )}
+                {sendLabel}
               </Button>
             ) : null
           }
         />
         <AmendNote draft={amend.draft} />
-        <fieldset
-          ref={rootRef}
-          disabled={busy}
-          onKeyDown={onKeyDown}
-          className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
-        >
-          {description && draft && ready ? (
-            <InvoiceFormView
-              kind={kind}
-              description={description}
-              draft={draft}
-              onChange={edit}
-              problems={problems}
-              idPrefix={`${kind.key}-new`}
-              failure={failure}
-              strip={
-                form !== 'regular' ? (
-                  <p
-                    data-slot='against-note'
-                    className='mb-4 rounded-lg border bg-muted/40 px-3 py-2 text-sm'
-                  >
-                    {t(`accountingInvoice.against.${form}`, {
-                      number:
-                        typeof original.data?.data.number === 'string'
-                          ? original.data.data.number
-                          : '',
-                    })}
-                  </p>
-                ) : undefined
-              }
-              save={{
-                primary: {
-                  label:
-                    kind.key === 'purchase'
-                      ? t('purchasingScreens.saveDraft')
-                      : t('sales.screens.invoice.bar.saveDraft'),
-                  onSelect: () => void submit(),
-                  shortcut: 'Ctrl S',
-                  // The head holds the one bold button.
-                  ...(formSettings.data ? { variant: 'outline' as const } : {}),
-                },
-                busy,
-                edited,
-                onDiscard: () => {
-                  setTyped(undefined);
-                  setBrought(undefined);
-                  setProblems({});
-                  setFailure(undefined);
-                },
-              }}
-            />
-          ) : (
-            <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
-              <Skeleton className='h-24 w-full' />
-            </div>
-          )}
-        </fieldset>
+        <div className='@container/overlay flex min-w-0 flex-1 flex-col'>
+          {/* `contents`: a fieldset gives its children no height to fill. */}
+          <fieldset
+            ref={rootRef}
+            disabled={busy}
+            onKeyDown={onKeyDown}
+            className='contents'
+          >
+            {description && draft && ready ? (
+              <InvoiceFormView
+                kind={kind}
+                description={description}
+                draft={draft}
+                onChange={edit}
+                problems={problems}
+                idPrefix={`${kind.key}-new`}
+                failure={failure}
+                strip={
+                  form !== 'regular' ? (
+                    <p
+                      data-slot='against-note'
+                      className='mb-4 rounded-lg border bg-muted/40 px-3 py-2 text-sm'
+                    >
+                      {t(`accountingInvoice.against.${form}`, {
+                        number:
+                          typeof original.data?.data.number === 'string'
+                            ? original.data.data.number
+                            : '',
+                      })}
+                    </p>
+                  ) : undefined
+                }
+                save={{
+                  primary: {
+                    label:
+                      kind.key === 'purchase'
+                        ? t('purchasingScreens.saveDraft')
+                        : t('sales.screens.invoice.bar.saveDraft'),
+                    onSelect: () => void submit(),
+                    shortcut: 'Ctrl S',
+                    // The head holds the one bold button.
+                    ...(formSettings.data
+                      ? { variant: 'outline' as const }
+                      : {}),
+                  },
+                  busy,
+                  // A new invoice has nothing saved to differ from: the short foot says no "Đã sửa".
+                  edited: shortEntry ? 0 : edited,
+                  send:
+                    sendsFromBar && formSettings.data
+                      ? {
+                          label: sendLabel,
+                          disabled: busy || listLocked,
+                          onSelect: () => void submit(true),
+                        }
+                      : undefined,
+                  onDiscard: () => {
+                    setTyped(undefined);
+                    setBrought(undefined);
+                    setProblems({});
+                    setFailure(undefined);
+                  },
+                }}
+              />
+            ) : (
+              <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
+                <Skeleton className='h-24 w-full' />
+              </div>
+            )}
+          </fieldset>
+        </div>
       </div>
     </RouteDrawer>
   );

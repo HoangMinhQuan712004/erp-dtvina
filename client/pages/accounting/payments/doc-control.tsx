@@ -57,6 +57,8 @@ export interface DocControlProps {
   /** A cell of a table: no frame until hovered. */
   readonly bare?: boolean;
   readonly placeholder?: string;
+  /** As `CatalogPicker.nameAs`, for a catalog field. */
+  readonly nameAs?: (name: string) => string;
   /** The document type the field belongs to (its option endpoints); the payment entry unless another screen borrows the control. */
   readonly docType?: string;
 }
@@ -83,6 +85,7 @@ export function DocControl({
   className,
   bare,
   placeholder,
+  nameAs,
   docType = PAYMENT_TYPE,
 }: DocControlProps): ReactElement {
   const { t } = useTranslation();
@@ -145,6 +148,7 @@ export function DocControl({
         bare={bare}
         placeholder={placeholder}
         className={className}
+        {...(nameAs ? { nameAs } : {})}
         {...(clamp ? { clamp } : {})}
       />
     );

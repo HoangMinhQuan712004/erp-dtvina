@@ -57,6 +57,41 @@ describe('applyScan (K57a)', () => {
     expect(second.rows).toHaveLength(1);
   });
 
+  it('counts on an order line with a warehouse of its own rather than adding a line in the common one', () => {
+    const ordered = [
+      {
+        key: 'o1',
+        values: {
+          itemCode: 'item-1',
+          uom: 'case',
+          qty: '',
+          warehouse: 'own',
+          purchaseOrderItem: 'poi-1',
+        },
+      },
+    ];
+    const anyWarehouse = (row: { values: Record<string, string> }) =>
+      Boolean(row.values.purchaseOrderItem);
+    const done = applyScan(ordered, match(), fields, {
+      warehouse: 'w1',
+      anyWarehouse,
+    });
+    expect(done.added).toBe(false);
+    expect(done.rows).toHaveLength(1);
+    expect(done.rows[0]?.values).toMatchObject({ qty: '1', warehouse: 'own' });
+    // A line of the scanned warehouse still comes first.
+    const both = [
+      ...ordered,
+      {
+        key: 'o2',
+        values: { itemCode: 'item-1', uom: 'case', warehouse: 'w1' },
+      },
+    ];
+    expect(
+      applyScan(both, match(), fields, { warehouse: 'w1', anyWarehouse }).line,
+    ).toBe(2);
+  });
+
   it('makes another line for another unit of the same item', () => {
     const first = applyScan([], match(), fields, { now: 1 });
     const second = applyScan(

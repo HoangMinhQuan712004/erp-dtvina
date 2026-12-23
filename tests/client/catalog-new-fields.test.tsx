@@ -216,44 +216,41 @@ describe('the state of a record', () => {
 });
 
 describe("an item's picture", () => {
-  const file = (id: string, ext: string, mimeType: string) => ({
-    id,
-    filename: `${id}.${ext}`,
-    ext,
-    mimeType,
-    size: 10,
-    uploadedBy: { id: 'p1', name: 'Lan' },
-    createdAt: '2026-11-25T03:00:00.000Z',
-    contentUrl: `/main/api/documents/item/records/i1/attachments/${id}/content`,
-  });
-  const show = (items: unknown[]) =>
-    renderWithApp(<ItemImage recordId='i1' name='Pen' />, {
-      namespace: packageMetadata.name,
-      namespaces: { [packageMetadata.name]: enUS },
-      fetch: answerApi((call) =>
-        call.path === 'documents/item/records/i1/attachments'
-          ? { data: { items } }
-          : new Response(null, { status: 404 }),
-      ),
+  const show = (record: Record<string, unknown>, editable = false) =>
+    renderWithApp(
+      <ItemImage
+        recordId='i1'
+        name='Pen'
+        record={record}
+        editable={editable}
+      />,
+      {
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: enUS },
+        fetch: answerApi(() => new Response(null, { status: 404 })),
+      },
+    );
+
+  it('is the file the item names', async () => {
+    await show({ imageFileId: 'front' });
+    const image = await screen.findByRole('img', {
+      name: enUS.itemPhoto.label,
     });
-
-  it('is the first image among the files, skipping what a browser does not draw', async () => {
-    await show([
-      file('sheet', 'pdf', 'application/pdf'),
-      file('scan', 'tiff', 'image/tiff'),
-      file('front', 'png', 'image/png'),
-      file('older', 'jpg', 'image/jpeg'),
-    ]);
-    const image = await screen.findByRole('img', { name: 'Pen' });
-    expect(image).toHaveAttribute('src', expect.stringContaining('/front/'));
-    expect(screen.getByText(copy.item.imageSet)).toBeInTheDocument();
+    expect(image).toHaveAttribute(
+      'src',
+      expect.stringContaining('/records/i1/image/front'),
+    );
   });
 
-  it('draws nothing when there is no image: the fields start at the top', async () => {
-    await show([file('sheet', 'pdf', 'application/pdf')]);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByText(copy.item.imageNone)).toBeNull();
-    expect(screen.queryByRole('img')).toBeNull();
+  it('draws nothing without a picture for one who may not change it', async () => {
+    await show({});
     expect(document.querySelector('[data-slot=item-image]')).toBeNull();
+  });
+
+  it('offers the box to one who may change the item', async () => {
+    await show({}, true);
+    expect(
+      await screen.findByRole('button', { name: enUS.itemPhoto.add }),
+    ).toBeInTheDocument();
   });
 });

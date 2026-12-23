@@ -1,4 +1,5 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
@@ -248,8 +249,10 @@ export default function ReceivablesPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const canPay = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const canPayRight = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const canPay = useMoneySide('collect') && canPayRight;
   const excel = useExcelExport();
+  const canExport = useDocumentCan('salesInvoice', 'export').can;
   const phone = useIsMobile();
   const search = usePageSearch();
   const canOpening = useCan({
@@ -878,7 +881,7 @@ export default function ReceivablesPage(): ReactElement {
       { ...(q ? { search: q } : {}), language: i18n.language },
       t('salesCollect.payables.title'),
     );
-  const exportButton = (
+  const exportButton = !canExport ? null : (
     <Button
       type='button'
       variant='secondary'
@@ -1039,7 +1042,7 @@ export default function ReceivablesPage(): ReactElement {
                   <MoreHorizontal aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end' className='w-auto'>
-                  {phone ? (
+                  {phone && canExport ? (
                     <DropdownMenuItem
                       disabled={!data?.total}
                       onClick={exportList}

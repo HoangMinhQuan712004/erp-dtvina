@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Inbox, Search } from 'lucide-react';
+import { Inbox, ListChecks, Search } from 'lucide-react';
 import { BrandLogo } from '#components/brand-logo';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 import {
@@ -59,6 +59,7 @@ import { useModuleDrawer } from './app-sidebar.js';
  */
 export function ModuleRail({
   inbox,
+  work,
   rail,
   selectedKey,
   settings = [],
@@ -78,6 +79,12 @@ export function ModuleRail({
     readonly path: string;
     readonly active: boolean;
     readonly unread: number;
+  };
+  /** "Công việc", under the inbox, with how much waits there. */
+  readonly work?: {
+    readonly path: string;
+    readonly active: boolean;
+    readonly total: number;
   };
 }): ReactElement {
   const { t } = useTranslation();
@@ -135,7 +142,7 @@ export function ModuleRail({
           <RailLink
             active={inbox.active}
             current={inbox.active}
-            dot={inbox.unread > 0}
+            count={inbox.unread > 0 ? unreadText : undefined}
             tone={SHELL_PAGE_TONES.inbox}
             label={
               inbox.unread > 0
@@ -150,6 +157,22 @@ export function ModuleRail({
             <Inbox aria-hidden />
           </RailLink>
         </>
+      ) : null}
+      {work ? (
+        <RailLink
+          active={work.active}
+          current={work.active}
+          count={work.total > 0 ? capCount(work.total) : undefined}
+          tone='blue'
+          label={
+            work.total > 0
+              ? t('navigation.workCount', { total: capCount(work.total) })
+              : t('navigation.work')
+          }
+          to={work.path}
+        >
+          <ListChecks aria-hidden />
+        </RailLink>
       ) : null}
       <nav
         aria-label={t('navigation.modules', { defaultValue: 'Modules' })}
@@ -307,6 +330,7 @@ function RailLink({
   captioned = false,
   cell,
   children,
+  count,
   current = false,
   dot = false,
   label,
@@ -326,6 +350,8 @@ function RailLink({
   /** The link opens the page on screen, not just the module holding it. */
   readonly current?: boolean;
   readonly dot?: boolean;
+  /** A number on the icon's corner: what waits behind it. */
+  readonly count?: string | undefined;
   readonly label: string;
   readonly onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   readonly side?: 'right' | 'bottom';
@@ -367,6 +393,11 @@ function RailLink({
       >
         {children}
         {dot ? <span aria-hidden className='app-rail-dot' /> : null}
+        {count ? (
+          <span aria-hidden className='app-rail-count'>
+            {count}
+          </span>
+        ) : null}
       </TooltipTrigger>
       <TooltipContent side={side} sideOffset={8}>
         {label}

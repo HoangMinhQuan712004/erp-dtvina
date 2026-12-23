@@ -7,8 +7,16 @@ import {
   useState,
   type ReactElement,
   type ReactNode,
+  useMemo,
 } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
+
+import {
+  firstApproverOf,
+  SendStrip,
+  useSendPreview,
+} from '#components/approval/send-strip';
+import { AboveBarContext } from '#components/short-form/above-bar';
 
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -17,6 +25,11 @@ import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { HeadTile } from '#components/head-tile';
 import { IconTile } from '#components/icon-tile';
 import { RouteDrawer } from '#components/route-drawer';
+import {
+  SHORT_FRAME_TYPES,
+  useShortLineWidth,
+} from '#components/short-line-drawer';
+import { useFeatureOff } from '#lib/features';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -80,7 +93,7 @@ function CreateHead({
   action,
 }: {
   readonly icon: LucideIcon;
-  readonly eyebrow: string;
+  readonly eyebrow?: string;
   readonly title: string;
   readonly tone?: 'blue' | 'amber';
   readonly action?: ReactNode;
@@ -96,7 +109,9 @@ function CreateHead({
         <HeadTile icon={Icon} tone='blue' size={40} />
       )}
       <div className='min-w-0 flex-1'>
-        <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        {eyebrow ? (
+          <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        ) : null}
         <h2 className='font-heading text-xl font-semibold break-words'>
           {title}
         </h2>
@@ -136,11 +151,15 @@ export function PurchaseCreateDrawer({
   confirm,
   onScreen,
   initialDraft,
+  shortTitle,
+  headAction,
 }: {
   readonly typeKey: string;
+  /** A short form that is not the type's own (a return): the shared frame's head with this title. */
+  readonly shortTitle?: string;
   readonly listPath: string;
   readonly icon: LucideIcon;
-  readonly eyebrow: string;
+  readonly eyebrow?: string;
   readonly title: string;
   readonly description: DocumentTypeDescription | undefined;
   /** The values a new draft starts with; `undefined` while they are still being read. */
@@ -151,6 +170,11 @@ export function PurchaseCreateDrawer({
     draft: CatalogDraft,
   ) => Record<string, unknown>;
   readonly children: (props: CreateFormProps) => ReactElement;
+  /** A button of the page in the head, beside the close button ("Chép từ định mức khác"). */
+  readonly headAction?: (form: {
+    readonly draft: CatalogDraft;
+    readonly onChange: (draft: CatalogDraft) => void;
+  }) => ReactNode;
   /** A message over the form (the source could not be read). */
   readonly notice?: string;
   readonly tone?: 'blue' | 'amber';
@@ -160,6 +184,8 @@ export function PurchaseCreateDrawer({
     readonly disabled?: boolean;
     /** On a phone the button moves from the head to the form's own bar (`bar.send`). */
     readonly inBarOnPhone?: boolean;
+    /** The button stands in the form's own bar at every width; the head holds none. */
+    readonly inBar?: boolean;
   };
   /** Where the server's refusals stand, for a form that does not send every row it shows. */
   readonly onScreen?: (
@@ -173,6 +199,29 @@ export function PurchaseCreateDrawer({
   const api = useApiClient();
   const phone = useIsMobile();
   const toaster = useToaster();
+  const width = useShortLineWidth(typeKey, DRAWER_WIDTH.invoice);
+  // The shared frame of the short forms (mb-moi-*): "… mới" as the title, no eyebrow, the send button in the bar.
+  const shortEntry = useFeatureOff('fullEntry');
+  const framed =
+    shortEntry && (Boolean(shortTitle) || SHORT_FRAME_TYPES.has(typeKey));
+  const heading = framed
+    ? (shortTitle ??
+      t(`shortForms.titles.${typeKey}`, { defaultValue: title }))
+    : title;
+  const sendAction =
+    confirm ??
+    (framed
+      ? {
+          label: t(
+            description?.submitLabel === 'submit'
+              ? 'approval.submit.submit'
+              : 'approval.submit.confirm',
+          ),
+          inBar: true,
+          inBarOnPhone: true,
+          disabled: false,
+        }
+      : undefined);
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
@@ -216,6 +265,20 @@ export function PurchaseCreateDrawer({
           : undefined
       : undefined;
   const draft = typed ?? base;
+  // "Gửi đi sẽ qua ai": asked again only when a header value changes.
+  const header = useMemo(() => {
+    if (description?.submitLabel !== 'submit' || !draft) return undefined;
+    const { lines: _lines, ...values } = createBody(description, draft) as Record<
+      string,
+      unknown
+    >;
+    return values;
+  }, [description, draft]);
+  const preview = useSendPreview(typeKey, header);
+  const approver = firstApproverOf(preview);
+  const sendName = approver
+    ? t('docRoad.sendTo', { name: approver })
+    : undefined;
   const edited = draft && base ? editedCells(base, draft) : 0;
   const dirty = typed !== undefined && edited > 0;
   const leave = usePageLeave(dirty && !busy, busy, () => setTyped(undefined), {
@@ -340,15 +403,18 @@ export function PurchaseCreateDrawer({
     submitRef.current = () => submit();
   });
 
-  const sendInBar = Boolean(phone && confirm?.inBarOnPhone);
+  // With a button of the page in the head, "Xác nhận" stands in the foot.
+  const sendInBar = Boolean(
+    headAction || sendAction?.inBar || (phone && sendAction?.inBarOnPhone),
+  );
 
   return (
     <RouteDrawer
-      title={title}
+      title={heading}
       bare
       expandable
       resizeKey={`documents.${typeKey}`}
-      className={DRAWER_WIDTH.invoice}
+      className={width}
     >
       <div
         className='@container/overlay flex min-h-full flex-col'
@@ -357,19 +423,27 @@ export function PurchaseCreateDrawer({
         {leave.dialog}
         <CreateHead
           icon={Icon}
-          eyebrow={eyebrow}
-          title={title}
+          eyebrow={framed ? undefined : eyebrow}
+          title={heading}
           tone={tone}
           action={
-            confirm && draft && !sendInBar ? (
+            headAction && draft ? (
+              headAction({
+                draft,
+                onChange: (next) => {
+                  setTyped(next);
+                  setProblems({});
+                },
+              })
+            ) : sendAction && draft && !sendInBar ? (
               <Button
                 type='button'
                 className='pointer-coarse:min-h-11'
-                disabled={busy || confirm.disabled}
+                disabled={busy || sendAction.disabled}
                 onClick={() => void submit(true)}
               >
                 <Send data-icon='inline-start' />
-                {confirm.label}
+                {sendName ?? sendAction.label}
               </Button>
             ) : null
           }
@@ -396,9 +470,14 @@ export function PurchaseCreateDrawer({
               void submit();
             }
           }}
-          className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+          // No box of its own: a fieldset does not hand a flex-grown height to its children, so the form would not
+          // reach the drawer's foot without the screen-height rule that made an empty form scroll (document-form.tsx).
+          className='contents'
         >
           {description && draft ? (
+            <AboveBarContext.Provider
+              value={preview ? <SendStrip preview={preview} /> : null}
+            >
             <CreateBody
               render={children}
               draft={draft}
@@ -409,16 +488,17 @@ export function PurchaseCreateDrawer({
               problems={problems}
               bar={{
                 send:
-                  sendInBar && confirm
+                  sendInBar && sendAction
                     ? {
-                        label: confirm.label,
-                        disabled: confirm.disabled,
+                        label: sendName ?? sendAction.label,
+                        disabled: sendAction.disabled || preview?.blocked,
                         onSelect: () => void submit(true),
                       }
                     : undefined,
                 onSave: () => void submit(),
                 busy,
-                edited,
+                // A new document has nothing saved to differ from: the short foot says no "Đã sửa".
+                edited: shortEntry ? 0 : edited,
                 onDiscard: () => {
                   setTyped(undefined);
                   setProblems({});
@@ -426,6 +506,7 @@ export function PurchaseCreateDrawer({
                 },
               }}
             />
+            </AboveBarContext.Provider>
           ) : (
             <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
               <Skeleton className='h-24 w-full' />

@@ -54,12 +54,24 @@ export function useDayFormat() {
     return {
       format: (date: Date) => format.format(date),
       pattern: order.map((part) => letters[part]).join(separator),
-      /** A typed day in that order, with any mark between the parts; `undefined` when it is not a real day. */
+      /**
+       * A typed day in that order, with any mark between the parts; `undefined` when it is not a real day. The year may be
+       * left out ("28/12", or four digits "2812"): it is this year (chủ dự án 2026-12-22).
+       */
       parse: (text: string): Date | undefined => {
-        const numbers = text.match(/\d+/gu);
-        if (!numbers || numbers.length !== 3) return undefined;
-        const value: Record<Part, number> = { day: 0, month: 0, year: 0 };
-        order.forEach((part, index) => {
+        let numbers = text.match(/\d+/gu);
+        const short = order.filter((part) => part !== 'year');
+        if (numbers?.length === 1 && numbers[0].length === 4)
+          numbers = [numbers[0].slice(0, 2), numbers[0].slice(2)];
+        if (!numbers || (numbers.length !== 2 && numbers.length !== 3))
+          return undefined;
+        const parts = numbers.length === 2 ? short : order;
+        const value: Record<Part, number> = {
+          day: 0,
+          month: 0,
+          year: new Date().getFullYear(),
+        };
+        parts.forEach((part, index) => {
           value[part] = Number(numbers[index]);
         });
         if (value.year < 100) value.year += 2000;

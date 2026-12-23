@@ -267,7 +267,10 @@ function DocumentSummary({
       (field) =>
         !field.ref &&
         document[field.name] != null &&
-        document[field.name] !== '',
+        document[field.name] !== '' &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/iu.test(
+          String(document[field.name]),
+        ),
     )
     .slice(0, SUMMARY_FIELDS);
   if (!fields.length) return null;
@@ -284,6 +287,9 @@ function DocumentSummary({
       <dl className='grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[minmax(8rem,auto)_1fr]'>
         {fields.map((field) => (
           <FieldRow
+            named={task.fields?.find(
+              (other) => other.name === field.name.replace(/Name$/u, ''),
+            )}
             key={field.name}
             field={field}
             value={document[field.name]}
@@ -297,15 +303,18 @@ function DocumentSummary({
 function FieldRow({
   field,
   value,
+  named = field,
 }: {
   readonly field: DocumentFieldInfo;
   readonly value: unknown;
+  /** The field whose label it reads under: `supplierName` holds the words of `supplier`. */
+  readonly named?: DocumentFieldInfo | undefined;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   return (
     <>
       <dt className='text-muted-foreground break-words'>
-        {fieldLabel(field, t)}
+        {fieldLabel(named, t)}
       </dt>
       <dd className='min-w-0 break-words'>
         {isMoneyField(field) && Number.isFinite(Number(value))

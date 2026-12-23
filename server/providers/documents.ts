@@ -168,6 +168,19 @@ export default class DocumentsProvider extends ServiceProvider<Application> {
           audit.registerObjectType({
             type: type.key,
             fieldGroups: Object.fromEntries(type.groupOf),
+            lineFieldGroups: Object.fromEntries(
+              type.lines.map((line) => [
+                line.key,
+                Object.fromEntries(
+                  type.fieldGroups.flatMap((group) =>
+                    (group.lines?.[line.key] ?? []).map((field) => [
+                      field,
+                      group.key,
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
             // Its rows belong to the type's subsystem and module (audit.md, "Theo phân hệ và module").
             subsystem: type.subsystem,
             module: documentModule(type.key),

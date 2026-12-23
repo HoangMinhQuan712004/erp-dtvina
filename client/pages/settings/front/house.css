@@ -1,0 +1,134 @@
+/*
+ * Colours of the drawing on the front page of System settings (approved 2026-12-23). They are the only colours in the
+ * app that are not theme tokens, and they are declared here alone, a set for each scheme.
+ */
+.settings-house {
+  --h-D: #0b4a6f;
+  --h-M: #1286c4;
+  --h-M2: #4fb3e4;
+  --h-L: #aedcf3;
+  --h-P: #e4f4fc;
+  --h-bg: #e9f5fc;
+  --h-ln: #8fc4e0;
+  --h-bd: #d2e6f1;
+  --h-tint: #edf7fc;
+  --h-w: #fff;
+  --h-red: #dc2626;
+  --h-cell: #fff;
+  --h-op: 0.13;
+  --h-dop: 0.5;
+  --h-steel: #334155;
+  --h-slot: #64748b;
+  --h-tx: #0b3a57;
+  --h-a: #fcd669;
+  --h-a2: #f7b733;
+  --h-a3: #e0941b;
+  --h-night: #3d4d63;
+  --h-led: #4ade80;
+  --h-good: #16a34a;
+  --h-teal: #0f9488;
+  --h-violet: #7c3aed;
+  --h-off: #64748b;
+  --h-tip: #0f172a;
+  --h-tip-text: #fff;
+  --h-ink: #0f172a;
+  --h-coin: #8a4b06;
+  --h-lamp-window: #fff4cf;
+  --h-warn: #f59e0b;
+  /* binders on the shelf */
+  --h-blue: #2f6bed;
+  --h-orange: #f0620f;
+  --h-amber: #e58a0c;
+  /* the machine of the Tài sản room */
+  --h-cnc-body: #94a3b8;
+  --h-cnc-screen: #e5edf8;
+  --h-cnc-panel: #475569;
+  --h-cnc-light: #a78bfa;
+
+  --m-buy-D: #1e3a8a;
+  --m-buy-M: #2f6bed;
+  --m-buy-M2: #6c9bf8;
+  --m-buy-L: #b6cdfb;
+  --m-buy-P: #e8f0ff;
+  --m-sales-D: #9a3412;
+  --m-sales-M: #f0620f;
+  --m-sales-M2: #fb8a3c;
+  --m-sales-L: #fdc79b;
+  --m-sales-P: #fff0e4;
+  --m-stock-D: #115e59;
+  --m-stock-M: #0f9488;
+  --m-stock-M2: #2db8aa;
+  --m-stock-L: #a3e0d7;
+  --m-stock-P: #e4f6f3;
+  --m-mfg-D: #8a4209;
+  --m-mfg-M: #e58a0c;
+  --m-mfg-M2: #f7ae3b;
+  --m-mfg-L: #fad79c;
+  --m-mfg-P: #fff3da;
+  --m-asset-D: #4c1d95;
+  --m-asset-M: #7c3aed;
+  --m-asset-M2: #9d6bf5;
+  --m-asset-L: #d2bdfb;
+  --m-asset-P: #f1eafe;
+  --m-acc-D: #155e75;
+  --m-acc-M: #0891b2;
+  --m-acc-M2: #22b8d4;
+  --m-acc-L: #a5e3ee;
+  --m-acc-P: #e3f7fb;
+}
+
+.dark .settings-house {
+  --h-D: #1c6f9f;
+  --h-M: #2a9ad6;
+  --h-M2: #63bfea;
+  --h-L: #9bd3ee;
+  --h-P: #12303f;
+  --h-bg: #0d2434;
+  --h-ln: #4a86a8;
+  --h-bd: #1f3d50;
+  --h-tint: #10283a;
+  --h-w: #e6eef7;
+  --h-red: #f87171;
+  --h-cell: #0f172a;
+  --h-op: 0.2;
+  --h-dop: 0.05;
+  --h-steel: #4a5b73;
+  --h-slot: #7e90a8;
+  --h-tx: #e8f1f9;
+}
+
+/* A room or an object that opens a page lifts a little under the pointer. */
+.settings-house .house-hit {
+  cursor: pointer;
+  outline: none;
+}
+.settings-house .house-hit .house-glow {
+  opacity: 0;
+}
+.settings-house .house-hit:hover .house-glow,
+.settings-house .house-hit[data-lit='true'] .house-glow {
+  opacity: 0.75;
+}
+.settings-house .house-hit:focus-visible .house-focus {
+  stroke: var(--ring);
+  stroke-width: 3;
+}
+.settings-house .house-tip {
+  opacity: 0;
+}
+.settings-house .house-hit:hover .house-tip,
+.settings-house .house-hit:focus-visible .house-tip {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-house .house-lift {
+    transition: transform 0.15s;
+  }
+  .settings-house .house-glow,
+  .settings-house .house-tip {
+    transition: opacity 0.15s;
+  }
+  .settings-house .house-hit:hover .house-lift {
+    transform: translateY(-2px);
+  }
+}

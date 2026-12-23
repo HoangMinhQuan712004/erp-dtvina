@@ -16,7 +16,7 @@ export const inboxPage = {
   readAll: 'Mark all as read',
   more: 'More actions',
   tabs: {
-    todo: 'To do',
+    todo: 'To approve',
     unread: 'Unread',
     all: 'All',
     done: 'Done',
@@ -113,6 +113,8 @@ export const inboxPage = {
     sentAt: 'Sent at',
     lineName: 'Item',
     lineQty: 'Quantity',
+    lineUom: 'Unit',
+    waitsForYou: '{{type}} waits for your approval',
     lineAmount: 'Amount',
     moreLines_one: '{{count}} more line',
     moreLines_other: '{{count}} more lines',

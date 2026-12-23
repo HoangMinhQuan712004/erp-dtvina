@@ -19,7 +19,8 @@ import {
   routingChangedAlone,
   routingOperations,
 } from './routing.js';
-import { readManufacturingSettings } from './settings.js';
+import { orderedSteps } from './operation-steps.js';
+import { readManufacturingSettings, type ShortEntry } from './settings.js';
 
 type Row = Record<string, unknown>;
 
@@ -199,7 +200,9 @@ export async function buildBom(
         .where('id', 'in', stationIds)
         .execute<Row>())
         stations.set(String(row.id), { hourRate: numberOf(row.hourRate) });
-    for (const [index, raw] of operationsIn.entries()) {
+    for (const [index, raw] of (
+      await orderedSteps(tx, operationsIn)
+    ).entries()) {
       const operationId = text(raw.operationId);
       if (!operationId)
         throw refuse(
@@ -370,7 +373,9 @@ const stripped = (rows: readonly Row[]): Row[] =>
   });
 
 /** The rules of a BOM: what a save fills in and checks. A BOM past draft is not rewritten (the framework refuses the edit). */
-export function bomRules(): DocumentRules {
+export function bomRules(
+  shortEntry: ShortEntry = () => Promise.resolve(false),
+): DocumentRules {
   const stored = (
     tx: DatabaseConnection,
     collection: 'bomItems' | 'bomOperations',
@@ -393,7 +398,10 @@ export function bomRules(): DocumentRules {
       // validate_operations_enabled_in_manufacturing_settings (bom.py:829-839): "With operations" cannot be turned on while the switch
       // is off; a BOM that already had it on keeps it, whatever the switch says now.
       if (flag(header.withOperations) && !flag(before?.withOperations)) {
-        if (!(await readManufacturingSettings(tx)).enableOperationsAndJobCards)
+        if (
+          !(await shortEntry(tx)) &&
+          !(await readManufacturingSettings(tx)).enableOperationsAndJobCards
+        )
           throw refuse(
             'ACCOUNTING_MFG_BOM_OPERATIONS_OFF',
             'Cannot enable With Operations as Enable Operations & Job Cards is disabled in Manufacturing Settings.',

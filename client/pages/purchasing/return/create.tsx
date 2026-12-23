@@ -1,27 +1,19 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Search as SearchIcon, Undo2 } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Undo2 } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
-import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
-import { dayText } from '#lib/day-text';
 import { useVisibleDescription } from '#lib/visible-type';
 import { useFeatureOff } from '#lib/features';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
-import { textOf } from '../../catalogs/form-model.js';
 import { PurchaseCreateDrawer } from '../create-drawer.js';
-import { useSettled } from '../shared-hooks.js';
+import { ReturnPicker } from './picker.js';
 import { ReturnForm } from './form.js';
 import {
   draftOfSource,
@@ -34,98 +26,6 @@ import {
   type ReturnType,
 } from './model.js';
 
-interface Found {
-  readonly items: readonly Record<string, unknown>[];
-  readonly refs?: {
-    readonly catalogs?: Readonly<
-      Record<string, Readonly<Record<string, { readonly name?: string }>>>
-    >;
-  };
-}
-
-/** The approved receipts or invoices of a search, to pick the one the goods came with. */
-function SourceList({
-  type,
-  q,
-}: {
-  readonly type: ReturnType;
-  readonly q: string;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const [params] = useSearchParams();
-  const read = useListData<{ data: Found }>(
-    `documents/${type}/records?${new URLSearchParams({
-      filter: JSON.stringify([
-        {
-          field: 'status',
-          op: 'in',
-          value: ['approved', 'active', 'completed'],
-        },
-      ]),
-      sort: '-createdAt',
-      limit: '30',
-      ...(q ? { q } : {}),
-    }).toString()}`,
-    { keepPreviousData: true },
-  );
-  if (!read.data && !read.error) return <Skeleton className='h-24 w-full' />;
-  const rows = (read.data?.data.items ?? []).filter(
-    (row) => row.isReturn !== true,
-  );
-  const supplier = (row: Record<string, unknown>): string =>
-    textOf(row.supplierName) ||
-    textOf(
-      read.data?.data.refs?.catalogs?.supplier?.[textOf(row.supplier)]?.name,
-    );
-  const kept = new URLSearchParams(params);
-  kept.delete('returnType');
-  kept.delete('returnOf');
-  return (
-    <section className='grid gap-2'>
-      <h3 className='text-14 font-semibold'>
-        {t(`purchasingReturns.pick.${type}`)}
-      </h3>
-      {rows.length ? (
-        <ul className='divide-y rounded-lg border' data-slot={`pick-${type}`}>
-          {rows.map((row) => {
-            const [pathname = '', query = ''] = newReturnPath(
-              type,
-              textOf(row.id),
-            ).split('?');
-            const search = new URLSearchParams(kept);
-            for (const [name, value] of new URLSearchParams(query))
-              search.set(name, value);
-            return (
-              <li key={textOf(row.id)}>
-                <Link
-                  to={{ pathname, search: `?${search}` }}
-                  className='flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-3 py-2 text-13 hover:bg-muted'
-                >
-                  <span className='font-semibold tabular-nums'>
-                    {textOf(row.number)}
-                  </span>
-                  <span className='min-w-0 flex-1 truncate'>
-                    {supplier(row)}
-                  </span>
-                  <span className='text-muted-foreground tabular-nums'>
-                    {row.postingDate
-                      ? dayText(textOf(row.postingDate).slice(0, 10))
-                      : ''}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className='text-13 text-muted-foreground'>
-          {t('purchasingReturns.pick.empty')}
-        </p>
-      )}
-    </section>
-  );
-}
-
 function PlainDrawer({
   children,
 }: {
@@ -137,7 +37,10 @@ function PlainDrawer({
       title={t('purchasingReturns.newTitle')}
       className={DRAWER_WIDTH.invoice}
     >
-      <div className='grid content-start gap-4' data-slot='return-pick'>
+      <div
+        className='grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4'
+        data-slot='return-pick'
+      >
         {children}
       </div>
     </RouteDrawer>
@@ -146,30 +49,15 @@ function PlainDrawer({
 
 /** "Lập phiếu trả": first the document the goods came with. */
 function PickSource(): ReactElement {
-  const { t } = useTranslation();
-  const [typed, setTyped] = useState('');
-  const q = useSettled(typed.trim());
   const receipts = useDocumentCan('purchaseReceipt', 'create').can;
   const invoices = useDocumentCan('purchaseInvoice', 'create').can;
   return (
     <PlainDrawer>
-      <p className='text-13 text-muted-foreground'>
-        {t('purchasingReturns.pick.text')}
-      </p>
-      <InputGroup>
-        <InputGroupAddon>
-          <SearchIcon aria-hidden />
-        </InputGroupAddon>
-        <InputGroupInput
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          placeholder={t('purchasingReturns.pick.search')}
-          aria-label={t('purchasingReturns.pick.search')}
-          className='pointer-coarse:min-h-11'
+      {receipts || invoices ? (
+        <ReturnPicker
+          supplierSource={`documents/${receipts ? 'purchaseReceipt' : 'purchaseInvoice'}/options/supplier`}
         />
-      </InputGroup>
-      {receipts ? <SourceList type='purchaseReceipt' q={q} /> : null}
-      {invoices ? <SourceList type='purchaseInvoice' q={q} /> : null}
+      ) : null}
     </PlainDrawer>
   );
 }
@@ -236,7 +124,15 @@ function NewReturn({
     `purchasing/returns/source?${new URLSearchParams({ type, id }).toString()}`,
   );
   const source = read.data?.data;
-  const [refused, setRefused] = useState(false);
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Back to the picking table; typed work is asked about by the drawer's own leave question.
+  const reselect = (): void => {
+    const kept = new URLSearchParams(params);
+    kept.delete('returnType');
+    kept.delete('returnOf');
+    void navigate({ search: kept.size ? `?${kept}` : '' });
+  };
   const oneDate = useFeatureOff('fullEntry');
   if (read.error)
     return (
@@ -253,9 +149,10 @@ function NewReturn({
       typeKey={type}
       listPath={`${RETURNS_PATH}/${type}`}
       icon={Undo2}
-      tone='amber'
-      eyebrow={t('purchasingReturns.kind')}
+      tone={oneDate ? 'blue' : 'amber'}
       title={t('purchasingReturns.newTitle')}
+      // The short form's drawer names itself by the type ("Phiếu nhận mới"): a return keeps its own name.
+      shortTitle={oneDate ? t('purchasingReturns.newTitle') : undefined}
       description={description}
       initial={undefined}
       initialDraft={source ? draftOfSource(source) : undefined}
@@ -263,8 +160,7 @@ function NewReturn({
       onScreen={onScreen}
       confirm={{
         label: t(`approval.submit.${source?.submitLabel ?? 'confirm'}`),
-        disabled: refused,
-        inBarOnPhone: true,
+        inBar: true,
       }}
     >
       {(form) => (
@@ -275,7 +171,7 @@ function NewReturn({
           problems={form.problems}
           bar={form.bar}
           idPrefix='purchase-return-new'
-          onRefused={setRefused}
+          onReselect={reselect}
         />
       )}
     </PurchaseCreateDrawer>

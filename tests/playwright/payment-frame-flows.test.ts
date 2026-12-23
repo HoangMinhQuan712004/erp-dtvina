@@ -341,12 +341,10 @@ test('draft: confirm, then the approved screen reads once', async ({
   expect(count).toBe(1);
 });
 
-test('approved: files and comments are tabs', async ({ page }) => {
+test('approved: comments are a tab', async ({ page }) => {
   await signIn(page);
   await openPayment(page);
-  await page.getByRole('tab', { name: /Tệp đính kèm/u }).click();
-  await expect(page.locator('[data-slot=record-attachments]')).toBeVisible();
-  console.log('STEP tab "Tệp đính kèm" opened its block');
+  await expect(page.getByRole('tab', { name: /Tệp đính kèm/u })).toHaveCount(0);
   await page.getByRole('tab', { name: /Bình luận/u }).click();
   await expect(page.locator('[data-slot=record-comments]')).toBeVisible();
   console.log('STEP tab "Bình luận" opened its block');

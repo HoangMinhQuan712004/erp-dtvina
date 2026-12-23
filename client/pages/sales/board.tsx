@@ -1,0 +1,97 @@
+/** The overview of Bán hàng on the short screens: its steps, their places and their columns. */
+import type { ReactElement } from 'react';
+
+import { SALES_ART } from '#components/module-board/art-sales';
+import { ModuleBoard, type StepView } from '#components/module-board/board';
+
+import { SalesHome } from './home.js';
+import {
+  DELIVERY_PATH,
+  ORDER_PATH,
+  QUOTATION_PATH,
+} from './selling/config.js';
+
+const INVOICES = '/sales/sales-invoices';
+
+const SCOPES = [
+  'documents/quotation',
+  'documents/salesOrder',
+  'documents/deliveryNote',
+  'documents/salesInvoice',
+  'documents/paymentEntry',
+];
+
+const STEPS: Readonly<Record<string, StepView>> = {
+  quotations: {
+    list: QUOTATION_PATH,
+    column: '1',
+    dateTitle: 'validUntil',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'value'],
+  },
+  orders: {
+    list: ORDER_PATH,
+    column: '3',
+    due: true,
+    dateTitle: 'deliverBy',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'received'],
+    titles: { qty: 'toDeliver', received: 'delivered' },
+  },
+  deliveries: {
+    list: DELIVERY_PATH,
+    column: '5',
+    dateTitle: 'deliveredOn',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'value'],
+  },
+  invoices: {
+    list: INVOICES,
+    column: '7',
+    dateTitle: 'invoicedOn',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'value'],
+  },
+  collect: {
+    list: INVOICES,
+    column: '9',
+    due: true,
+    dateTitle: 'collectBy',
+    columns: ['date', 'party', 'total', 'paid', 'outstanding'],
+    titles: { paid: 'collected', outstanding: 'toCollect' },
+  },
+  deposits: {
+    list: ORDER_PATH,
+    column: '3',
+    side: true,
+    dateTitle: 'deliverBy',
+    columns: ['date', 'party', 'item', 'value', 'paid'],
+    titles: { paid: 'deposit' },
+  },
+  returns: {
+    list: '/sales/returns',
+    column: '5 / 8',
+    side: true,
+    wide: true,
+    dateTitle: 'returnedOn',
+    columns: ['date', 'party', 'item', 'qty', 'uom'],
+  },
+  refunds: {
+    list: '/sales/returns',
+    column: '9',
+    side: true,
+    dateTitle: 'returnedOn',
+    columns: ['date', 'party', 'item', 'value'],
+    titles: { value: 'toRefund' },
+  },
+};
+
+export function SalesBoard(): ReactElement {
+  return (
+    <ModuleBoard
+      module='sales'
+      steps={STEPS}
+      art={SALES_ART}
+      createStep='orders'
+      createPath={`${ORDER_PATH}/new`}
+      scopes={SCOPES}
+      fallback={<SalesHome />}
+    />
+  );
+}

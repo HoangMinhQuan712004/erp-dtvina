@@ -1,4 +1,4 @@
-import { delivery } from './delivery-en-US.js';
+import { delivery, deliveryShort } from './delivery-en-US.js';
 import { invoice } from './invoice-en-US.js';
 import { returns } from './returns-en-US.js';
 import { salesCollectErrors } from './collect-en-US.js';
@@ -6,6 +6,13 @@ import { selling } from './selling-en-US.js';
 
 /** Bán hàng's own words (server/sales/access.ts). */
 export const sales = {
+  deliveryShort,
+  customerShort: {
+    noLimit: 'No limit',
+    keep: 'Keeps the type and the customer group',
+    changed_one: 'Changed {{count}} box',
+    changed_other: 'Changed {{count}} boxes',
+  },
   report: {
     customer: 'Customer',
     sliceCountSummary: '{{count}} customers in this range',
@@ -46,6 +53,8 @@ export const sales = {
     ...salesCollectErrors,
     SALES_CREDIT_LIMIT_EXCEEDED:
       'Customer {{customerName}} is over the credit limit ({{outstanding}}/{{limit}}). A credit controller has to confirm.',
+    SALES_CREDIT_LIMIT_BLOCKED:
+      'Customer {{customerName}} is over the credit limit. A credit controller has to confirm.',
     EINVOICE_NUMBER_TAKEN:
       'This electronic invoice number is already used for the same template and series.',
     SALES_SETUP_INCOMPLETE:

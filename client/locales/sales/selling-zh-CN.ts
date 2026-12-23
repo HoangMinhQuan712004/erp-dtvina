@@ -259,7 +259,7 @@ export const selling = {
     qty: '数量',
     rate: '单价',
     removeLine: '删除第 {{number}} 行',
-    rowError: '第 {{number}} 行',
+    rowError: '第 {{row}} 行，{{field}}：{{message}}',
     rowLabel: '第 {{number}} 行',
     saveDraft: '保存草稿',
     saveFirstFailed: '无法保存草稿。请检查有错误的字段后重试。',
@@ -514,6 +514,10 @@ export const selling = {
       customer: {
         title: '添加客户',
         hint: '手工录入或从 Excel 导入',
+      },
+      prices: {
+        title: '填写销售价',
+        hint: '在价格表中为每个物料填写价格',
       },
       priceList: {
         title: '设置销售价目表',

@@ -19,6 +19,7 @@ export function PersonCell({
   onChange,
   disabled,
   invalid,
+  placeholder,
 }: {
   /** The people of the field: `documents/<type>/options/<field>`, which also names a person by id. */
   readonly source: string;
@@ -31,6 +32,7 @@ export function PersonCell({
   readonly onChange?: (value: string) => void;
   readonly disabled?: boolean;
   readonly invalid?: boolean;
+  readonly placeholder?: string;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -74,7 +76,7 @@ export function PersonCell({
           ? [{ id: value, name: name || t('accounting.assetUi.person') }]
           : []
       }
-      placeholder={t('accounting.assetUi.pickPerson')}
+      placeholder={placeholder ?? t('accounting.assetUi.pickPerson')}
       clearLabel={t('accounting.assetUi.clearPerson')}
       disabled={disabled}
       invalid={invalid}

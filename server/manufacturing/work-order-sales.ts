@@ -2,10 +2,12 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { AccountingError } from '../accounting/errors.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
-import { flag, text } from '../accounting/records.js';
+import { dateText, flag, text } from '../accounting/records.js';
+import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
 import { defaultBomOf, explodeBom } from './bom-explode.js';
+import { deliveryDateOf, shortOf } from './work-order-needs.js';
 import { WORK_ORDER } from './work-order-types.js';
 
 type Row = Record<string, unknown>;
@@ -189,8 +191,51 @@ const today = (): string =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 /**
- * `make_raw_material_request`: the BOMs of the chosen lines taken apart for the whole of each line, the stock on hand in all warehouses
- * taken off, and what is still missing asked for in a draft request to buy. Nothing missing makes no request. ERPNext submits the
+ * The day the materials of each line are wanted: the start (else the end) of the work orders made for it, else its delivery date,
+ * never before today. Also the ids of those work orders.
+ */
+async function wantedDays(
+  tx: DatabaseConnection,
+  orderId: string,
+  lineIds: readonly string[],
+  day: string,
+): Promise<{ days: Map<string, string>; workOrders: Set<string> }> {
+  const rows = lineIds.length
+    ? await tx.query
+        .selectFrom('workOrders')
+        .select([
+          'id',
+          'salesOrderLineId',
+          'plannedStartDate',
+          'expectedEndDate',
+          'status',
+        ])
+        .where('salesOrderLineId', 'in', [...lineIds])
+        .where('status', 'not in', ['cancelled', 'closed'])
+        .execute<Row>()
+    : [];
+  const days = new Map<string, string>();
+  for (const lineId of lineIds) {
+    const starts = rows
+      .filter((row) => String(row.salesOrderLineId) === lineId)
+      .flatMap(
+        (row) =>
+          dateText(row.plannedStartDate) ??
+          dateText(row.expectedEndDate) ??
+          [],
+      )
+      .sort();
+    const wanted =
+      starts[0] ?? (await deliveryDateOf(tx, orderId, lineId)) ?? day;
+    days.set(lineId, wanted > day ? wanted : day);
+  }
+  return { days, workOrders: new Set(rows.map((row) => String(row.id))) };
+}
+
+/**
+ * `make_raw_material_request`: the BOMs of the chosen lines taken apart for the whole of each line, what is usable in all warehouses
+ * (`stock/usable.ts`; the claims of the work orders of these lines are this same need, so not taken off) taken off, and what is still
+ * missing asked for in a draft request to buy. Nothing missing makes no request. ERPNext submits the
  * request; here it is left a draft for the person to confirm, the way the approval of the application decides.
  */
 export async function makeRawMaterialRequest(
@@ -212,8 +257,11 @@ export async function makeRawMaterialRequest(
       uomId: string;
       qty: number;
       warehouse: string | null;
+      day: string;
     }
   >();
+  const day = today();
+  const { days, workOrders } = await wantedDays(tx, orderId, lineIds, day);
   for (const [index, lineId] of lineIds.entries()) {
     const item = items.get(lineId);
     if (!item)
@@ -226,42 +274,42 @@ export async function makeRawMaterialRequest(
     for (const row of explosion.materials) {
       if (!row.includeItemInManufacturing) continue;
       const held = need.get(row.itemId);
+      const wanted = days.get(lineId) ?? day;
       need.set(row.itemId, {
         itemId: row.itemId,
         itemName: row.itemName,
         uomId: row.stockUomId,
         qty: roundTo((held?.qty ?? 0) + row.stockQty, 9),
         warehouse: held?.warehouse ?? row.sourceWarehouseId ?? item.warehouseId,
+        day: held && held.day < wanted ? held.day : wanted,
       });
     }
   }
-  const ids = [...need.keys()];
-  const onHand = new Map<string, number>();
-  if (ids.length)
-    for (const row of await tx.query
-      .selectFrom('stockBins')
-      .select(['itemCode', 'actualQty'])
-      .where('itemCode', 'in', ids)
-      .execute<Row>())
-      onHand.set(
-        String(row.itemCode),
-        (onHand.get(String(row.itemCode)) ?? 0) + numberOf(row.actualQty),
-      );
+  const parts = await usableParts(tx, [...need.keys()]);
   const rows = [...need.values()]
     .map((row) => ({
       ...row,
-      missing: roundTo(row.qty - (onHand.get(row.itemId) ?? 0), 9),
+      // No day cut-off: what is already ordered is not asked for again, however late it comes.
+      missing: shortOf(
+        row.qty,
+        figuresOf(
+          partsFor(parts, {
+            item: row.itemId,
+            warehouse: null,
+            exclude: workOrders,
+          }),
+        ).usable,
+      ),
     }))
     .filter((row) => row.missing > 0);
   if (!rows.length) return { made: null, rows: 0 };
-  const day = today();
   const documents = deps.documents();
   const created = await documents.join(tx, () =>
     documents.create(caller, MATERIAL_REQUEST, {
       values: {
         purpose: 'purchase',
         transactionDate: day,
-        scheduleDate: day,
+        scheduleDate: rows.map((row) => row.day).sort()[0],
         remarks: `Từ đơn bán hàng ${text(order.number) ?? orderId}`,
       },
       lines: {
@@ -274,7 +322,7 @@ export async function makeRawMaterialRequest(
             conversionFactor: 1,
             stockUom: row.uomId,
             stockQty: row.missing,
-            scheduleDate: day,
+            scheduleDate: row.day,
             ...(row.warehouse ? { warehouse: row.warehouse } : {}),
           },
         })),

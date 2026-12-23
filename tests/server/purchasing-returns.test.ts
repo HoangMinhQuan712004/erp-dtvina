@@ -263,6 +263,65 @@ describe('returns of an invoice whose tax a cash payment lost', () => {
   });
 });
 
+describe('the figures of a return while part of the tax was lost to cash', () => {
+  test('match what saving books', async ({ app, testApp }) => {
+    const base = await world(app, testApp);
+    const w = {
+      ...base,
+      supplier: await create(base.admin, 'supplier', { name: 'NCC nửa mặt' }),
+    };
+    const { id } = await stocked(app, w, 10, 1_000_000);
+    const paid = await call(
+      w.admin,
+      '/purchasing/pay',
+      send({
+        supplier: w.supplier,
+        source: 'cash',
+        date: today,
+        amount: 5_500_000,
+        allocations: [{ type: 'purchaseInvoice', id, amount: 5_500_000 }],
+        confirmCash: true,
+      }),
+    );
+    expect(paid.body.error).toBeUndefined();
+    const source = await call(
+      w.admin,
+      `/purchasing/returns/source?type=purchaseInvoice&id=${id}`,
+    );
+    const [line] = (source.body.data as { lines: { sourceLineId: string }[] })
+      .lines;
+    const preview = await call(
+      w.admin,
+      '/purchasing/returns/preview',
+      send({
+        type: 'purchaseInvoice',
+        id,
+        lines: [{ sourceLineId: line.sourceLineId, qty: 5 }],
+      }),
+    );
+    // Half the tax was made a cost: it comes off now with the goods, the other half with the adjustment invoice.
+    expect(preview.body.data).toMatchObject({
+      money: {
+        goods: 5_000_000,
+        tax: 500_000,
+        taxLater: 250_000,
+        takenOff: 5_250_000,
+        left: 250_000,
+        owedBack: 0,
+      },
+    });
+    const back = await invoiceReturn(app, w, id, 5);
+    expect(await owed(app, id)).toBe(250_000);
+    const view = await call(
+      w.admin,
+      `/purchasing/returns/purchaseInvoice/${back}`,
+    );
+    expect(view.body.data).toMatchObject({
+      money: { goods: 5_000_000, tax: 500_000, taxLater: 250_000 },
+    });
+  });
+});
+
 describe('returns from a receipt not billed yet', () => {
   test('takes the goods out and the debt down; cancel puts it back', async ({
     app,

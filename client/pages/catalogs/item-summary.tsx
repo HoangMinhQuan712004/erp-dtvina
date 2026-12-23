@@ -17,6 +17,8 @@ import type { CatalogPlace } from './modules.js';
 export function useItemSummary(
   bundle: RecordPageBundle | undefined,
   place: CatalogPlace,
+  /** The count the screen's own read already answered (`null`: not theirs to see); left out, it is asked here. */
+  known?: { readonly total: number; readonly capped: boolean } | null,
 ): readonly RecordSummaryItem[] {
   const { t, i18n } = useTranslation();
   const links = useCatalogLinks(place.module);
@@ -34,9 +36,19 @@ export function useItemSummary(
       limit: 1,
       count: 'true',
     }),
-    { active: id !== '' && !noPriceLists, scopes: ['documents/priceList'] },
+    {
+      active: known === undefined && id !== '' && !noPriceLists,
+      scopes: ['documents/priceList'],
+    },
   );
-  const total = counted.data?.data.total;
+  const total =
+    known === undefined
+      ? counted.data?.data.total
+      : noPriceLists
+        ? undefined
+        : known?.total;
+  const capped =
+    known === undefined ? counted.data?.data.totalCapped : known?.capped;
   if (!id || total === undefined) return [];
   // Rule 7: a derived cell says the meaning, not a zero.
   const text =
@@ -44,7 +56,7 @@ export function useItemSummary(
       ? t('catalogs.summary.priceListsNone')
       : t('catalogs.summary.priceListsCount', {
           count: total,
-          formattedCount: `${total.toLocaleString(i18n.language)}${counted.data?.data.totalCapped ? '+' : ''}`,
+          formattedCount: `${total.toLocaleString(i18n.language)}${capped ? '+' : ''}`,
         });
   const list = links.listPath('priceList');
   return [

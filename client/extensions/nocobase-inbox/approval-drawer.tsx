@@ -1,8 +1,14 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { AlertCircle, CheckIcon, ClockIcon, RotateCcw } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { ApprovalDecisionBar } from '#components/approval/decision-bar';
+import {
+  asksApproval,
+  useDocumentRoad,
+} from '#components/approval/road-model';
+import { RoadStrip } from '#components/approval/road-view';
 import { formatMoney, isMoneyField } from '#components/approval/money';
 import {
   formatValue,
@@ -24,8 +30,10 @@ import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
+import { useCatalogRows } from '../../pages/stock/catalog-rows.js';
 import { dueWords, readLines } from './row-format.js';
 import type { InboxRow } from './rows.js';
+import { useDocumentHref } from './use-document-href.js';
 
 /** At most this many particulars of the document under the amount: the gist, not the document page. */
 const PARTICULARS = 4;
@@ -52,12 +60,15 @@ export function ApprovalDrawerContent({
   onDecided,
   head,
   pane = false,
+  bar,
 }: {
   /**
    * The two-column pane (inbox.md rule 21): the head is drawn at the top of the scrolling column, which sits on the
    * pane's soft ground and is at most 760 px wide, instead of being a fixed bar above the scroller.
    */
   readonly pane?: boolean;
+  /** The drawer's ‹ › × row below 1024 px: the pane's own head stands under it. */
+  readonly bar?: ReactNode;
   readonly row: InboxRow;
   readonly approved: boolean;
   readonly hasNext: boolean;
@@ -124,6 +135,7 @@ export function ApprovalDrawerContent({
       onDecided={onDecided}
       head={head}
       pane={pane}
+      bar={bar}
       reload={detail.reload}
     />
   );
@@ -157,8 +169,10 @@ function Loaded({
   onDecided,
   head,
   pane,
+  bar,
   reload,
 }: {
+  readonly bar: ReactNode;
   readonly pane: boolean;
   readonly task: TaskDetail;
   readonly row: InboxRow;
@@ -181,6 +195,10 @@ function Loaded({
   const levels = round?.levels ?? [];
   const counted = levels.filter((level) => level.skipReason === null);
   const lines = readLines(record.data?.data);
+  const uoms = useCatalogRows('uom', pane && lines.length > 0);
+  // The pane draws the document as the mockup does (dv-q8-hop-thu): the road across, the lines, the buttons below.
+  const { road } = useDocumentRoad(task.type, task.recordId, pane);
+  const withRoad = pane && asksApproval(road?.rounds[0]);
 
   const money = (task.fields ?? []).find(
     (field) =>
@@ -197,11 +215,20 @@ function Loaded({
         !field.ref &&
         task.document?.[field.name] != null &&
         task.document[field.name] !== '' &&
+        // A reference the approver cannot name is an id: it says nothing (the name stands in its own field).
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/iu.test(
+          String(task.document[field.name]),
+        ) &&
         !isMoneyField(field),
     )
     .slice(0, PARTICULARS);
 
   const waiting = task.status === 'pending' && !approved;
+  const typeName = t(task.typeTitle, { defaultValue: task.typeTitle });
+  const party = String(
+    task.document?.supplierName ?? task.document?.customerName ?? '',
+  );
+  const docHref = useDocumentHref();
   const [now] = useState(Date.now);
   const due = dueWords(
     task.dueAt,
@@ -229,23 +256,56 @@ function Loaded({
     <div className={cn('flex h-full min-h-0 flex-col', pane && 'bg-muted/40')}>
       {pane ? null : head(subtitle)}
       <div className='min-h-0 flex-1 overflow-y-auto'>
+        {pane && bar ? (
+          <div className='sticky top-0 z-10 bg-muted'>{bar}</div>
+        ) : null}
         <div
           className={
             pane
-              ? 'mx-auto w-full max-w-[47.5rem] px-5 py-6 max-lg:px-4 max-lg:pt-2 max-lg:pb-6 xl:px-8 xl:py-7'
+              ? '@container px-9 py-6 max-xl:px-5 max-lg:px-4 max-lg:pt-2'
               : undefined
           }
         >
-        {pane ? head(subtitle) : null}
+        {pane ? (
+          <div
+            data-slot='inbox-approval-head'
+            className='mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-1'
+          >
+            <div className='grid min-w-0 gap-1'>
+              <h2 className='text-20 leading-snug font-semibold tracking-tight wrap-anywhere'>
+                {waiting
+                  ? t('inboxPage.drawer.waitsForYou', { type: typeName })
+                  : typeName}
+              </h2>
+              <p className='flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground'>
+                <Link
+                  to={docHref(task.type, task.recordId) ?? ''}
+                  className='font-semibold text-primary tabular-nums hover:underline'
+                >
+                  {task.number ?? t('inboxPage.row.openDocument')}
+                </Link>
+                {party ? <span>{party}</span> : null}
+              </p>
+            </div>
+            {amount !== null && Number.isFinite(amount) ? (
+              <span
+                data-testid='inbox-drawer-amount'
+                className='text-3xl leading-tight font-semibold tracking-tight tabular-nums'
+              >
+                {formatMoney(amount, language)}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <div
           className={
             pane
-              ? 'grid content-start gap-5 rounded-xl border bg-card p-5'
+              ? 'grid content-start gap-4'
               : 'grid content-start gap-5 p-5 md:px-6'
           }
         >
-          <div className='grid gap-2'>
-            {amount !== null && Number.isFinite(amount) ? (
+          <div className='grid gap-2 empty:hidden'>
+            {!pane && amount !== null && Number.isFinite(amount) ? (
               <div className='grid gap-1'>
                 <span className='text-[0.8125rem] text-muted-foreground'>
                   {t('inboxPage.drawer.total')}
@@ -258,10 +318,14 @@ function Loaded({
                 </span>
               </div>
             ) : null}
-            <div className='flex flex-wrap items-center gap-2'>
-              <StatusBadge tone={taskTone(approved ? 'approved' : task.status)}>
-                {t(taskStatusKey(approved ? 'approved' : task.status))}
-              </StatusBadge>
+            <div className='flex flex-wrap items-center gap-2 empty:hidden'>
+              {withRoad && waiting ? null : (
+                <StatusBadge
+                  tone={taskTone(approved ? 'approved' : task.status)}
+                >
+                  {t(taskStatusKey(approved ? 'approved' : task.status))}
+                </StatusBadge>
+              )}
               {task.kind !== 'original' ? (
                 <StatusBadge tone='info'>
                   {t(`approval.kinds.${task.kind}`, {
@@ -278,7 +342,15 @@ function Loaded({
             </div>
           </div>
 
-          <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] items-center gap-x-4 gap-y-2.5 text-sm'>
+          {withRoad && road ? <RoadStrip road={road} /> : null}
+
+          <dl
+            className={cn(
+              'grid grid-cols-[minmax(6rem,auto)_1fr] items-center gap-x-4 gap-y-2.5 text-sm',
+              pane && 'rounded-xl border bg-card px-4 py-3',
+              withRoad && !task.delegatedFrom && 'hidden',
+            )}
+          >
             <dt className='text-muted-foreground'>
               {t('inboxPage.drawer.sender')}
             </dt>
@@ -296,7 +368,7 @@ function Loaded({
             {particulars.map((field) => (
               <Particular
                 key={field.name}
-                label={fieldLabel(field, t)}
+                label={fieldLabel(namedBy(task.fields, field), t)}
                 value={formatValue(
                   task.document?.[field.name],
                   field.type,
@@ -332,13 +404,21 @@ function Loaded({
           {lines.length > 0 ? (
             <div
               data-testid='inbox-drawer-lines'
-              className='overflow-hidden rounded-[10px] border text-sm'
+              className='overflow-hidden rounded-[10px] border bg-card text-sm'
             >
-              <div className='grid grid-cols-[1fr_5rem_8rem] gap-2 bg-muted px-3.5 py-2 text-xs text-muted-foreground'>
+              <div
+                className={cn(
+                  'grid gap-2 bg-muted px-3.5 py-2 text-xs text-muted-foreground',
+                  pane
+                    ? 'grid-cols-[1fr_5rem_4rem_8rem]'
+                    : 'grid-cols-[1fr_5rem_8rem]',
+                )}
+              >
                 <span>{t('inboxPage.drawer.lineName')}</span>
                 <span className='text-right'>
                   {t('inboxPage.drawer.lineQty')}
                 </span>
+                {pane ? <span>{t('inboxPage.drawer.lineUom')}</span> : null}
                 <span className='text-right'>
                   {t('inboxPage.drawer.lineAmount')}
                 </span>
@@ -347,12 +427,18 @@ function Loaded({
                 {lines.slice(0, 8).map((line) => (
                   <li
                     key={line.key}
-                    className='grid grid-cols-[1fr_5rem_8rem] gap-2 px-3.5 py-2.5'
+                    className={cn(
+                      'grid gap-2 px-3.5 py-2.5',
+                      pane
+                        ? 'grid-cols-[1fr_5rem_4rem_8rem]'
+                        : 'grid-cols-[1fr_5rem_8rem]',
+                    )}
                   >
                     <span className='min-w-0 break-words'>{line.name}</span>
                     <span className='text-right tabular-nums'>
                       {line.qty ?? ''}
                     </span>
+                    {pane ? <span>{uoms.name(line.uom)}</span> : null}
                     <span className='text-right tabular-nums'>
                       {line.amount !== null
                         ? formatMoney(line.amount, language)
@@ -369,7 +455,7 @@ function Loaded({
             </div>
           ) : null}
 
-          {levels.length > 0 ? (
+          {!withRoad && levels.length > 0 ? (
             <ol
               data-testid='inbox-drawer-levels'
               aria-label={t('approval.progress.title')}
@@ -398,6 +484,19 @@ function Loaded({
         key={task.taskId}
         task={task}
         sticky
+        leading={
+          pane ? (
+            <Button
+              variant='outline'
+              className='!border-border !text-foreground pointer-coarse:min-h-11'
+              nativeButton={false}
+              data-action='open-target'
+              render={<Link to={docHref(task.type, task.recordId) ?? ''} />}
+            >
+              {t('inboxPage.row.openDocument')}
+            </Button>
+          ) : undefined
+        }
         deferApprove={onApprove}
         hasNext={hasNext}
         approved={approved}
@@ -408,6 +507,17 @@ function Loaded({
       />
     </div>
   );
+}
+
+/** `supplierName` holds the words of `supplier`: it reads under that field's label. */
+function namedBy(
+  fields: TaskDetail['fields'],
+  field: NonNullable<TaskDetail['fields']>[number],
+): NonNullable<TaskDetail['fields']>[number] {
+  const owner = field.name.replace(/Name$/u, '');
+  return owner === field.name
+    ? field
+    : (fields?.find((other) => other.name === owner) ?? field);
 }
 
 function Particular({

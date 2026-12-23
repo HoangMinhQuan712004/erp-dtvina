@@ -10,6 +10,7 @@ import { readSettingsGroup } from '../settings/erp-settings.js';
 import { APPROVED, invoiceRowsOf } from './capture.js';
 import { spreadOverReceipts } from './order-receipts.js';
 import { countedQty, payableAccount } from './receipt.js';
+import type { DocumentCaller } from '../documents/service.js';
 import {
   lineField,
   readItems,
@@ -25,23 +26,29 @@ import {
 
 export interface InvoiceRights {
   readonly overrideRate: boolean;
-  /** May receive more than the order into stock (Thiết lập mua hàng, `overReceiptRole`). */
+  /**
+   * May receive more than the order into stock: the role of Thiết lập mua hàng (`overReceiptRole`), and in a project of
+   * short forms whoever may confirm the invoice.
+   */
   readonly overReceipt: boolean;
 }
 
 /** Read before the write transaction: roles come from the organisation snapshot. */
 export async function invoiceRights(
   deps: PurchasingDeps,
-  userId: string,
+  caller: DocumentCaller,
 ): Promise<InvoiceRights> {
   const settings = await readSettingsGroup(deps.connection(), 'buying');
   const holds = async (value: unknown): Promise<boolean> => {
     const role = text(value);
-    return role && userId ? deps.holdsRole(userId, role) : false;
+    return role && caller.userId ? deps.holdsRole(caller.userId, role) : false;
   };
+  const short = (await deps.closed(deps.connection())).has('fullEntry');
   return {
     overrideRate: await holds(settings.overrideRateRole),
-    overReceipt: await holds(settings.overReceiptRole),
+    overReceipt: short
+      ? await deps.canConfirm(caller, 'purchaseInvoice')
+      : await holds(settings.overReceiptRole),
   };
 }
 

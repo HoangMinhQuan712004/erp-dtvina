@@ -74,6 +74,12 @@ test('the item group "Giá và chi phí": a person without it sees no item price
     'view',
     'update',
     'group.price.edit',
+    'group.cost.edit',
+  ]);
+  const seller = await person(app, testApp, w, [
+    'view',
+    'update',
+    'group.price.edit',
   ]);
 
   // The record: the admin and a holder read both; the worker has neither key.
@@ -84,6 +90,18 @@ test('the item group "Giá và chi phí": a person without it sees no item price
     expect('standardPrice' in seen).toBe(true);
     expect('valuationRate' in seen).toBe(true);
   }
+  // The selling price alone: the standard price, not the valuation rate, and no stock value in the panel.
+  const sold = (await call(seller, `/documents/item/records/${item}`)).body
+    .data as unknown as Record<string, unknown>;
+  expect('standardPrice' in sold).toBe(true);
+  expect('valuationRate' in sold).toBe(false);
+  expect(
+    (
+      (await call(seller, `/stock/items/${item}/panel`)).body.data as unknown as {
+        priced?: boolean;
+      }
+    ).priced,
+  ).toBe(false);
   const seen = await call(worker, `/documents/item/records/${item}`);
   expect(seen.status).toBe(200);
   const record = seen.body.data as unknown as Record<string, unknown>;

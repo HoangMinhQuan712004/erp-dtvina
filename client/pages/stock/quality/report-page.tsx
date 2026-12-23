@@ -141,10 +141,12 @@ export function StockQualityReportPage(): ReactElement {
         compact
         inlineActions
         actions={
-          <Button variant='secondary' onClick={() => void exporter.start()} className='max-md:hidden'>
+          exporter.can ? (
+            <Button variant='secondary' onClick={() => void exporter.start()} className='max-md:hidden'>
             <FileSpreadsheet aria-hidden />
             {t('stockReports.common.excel')}
           </Button>
+          ) : null
         }
       />
       <div className='flex flex-wrap items-end gap-3'>

@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DocBar } from '#components/document-form';
@@ -28,6 +28,8 @@ import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 import { TouchSwitch } from '#components/touch-switch';
+import { useFeatureOff } from '#lib/features';
+import { useDraftPhoto, useSendAfterCreate } from '#components/item-photo';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -40,6 +42,11 @@ import type { CatalogConfig } from './config.js';
 import { useCatalogConfig } from './visible-config.js';
 import { focusFirstInvalid, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
+import { ItemShortDialog } from './item-short-dialog.js';
+import { ItemShortForm } from './item-short.js';
+import { CustomerShortForm } from './customer-short.js';
+import { PartyKindPicker } from './party-short.js';
+import { SupplierShortForm } from './supplier-short.js';
 import { CATALOG_PARTS } from './parts.js';
 import {
   createBody,
@@ -51,6 +58,8 @@ import {
   untouchedProblems,
   type CatalogDraft,
 } from './form-model.js';
+import { GroupDialog } from './group-dialog/index.js';
+import { isGroupCatalog } from './group-dialog/model.js';
 import { useCatalogLinks } from './links.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { readSettingDefaults, SETTING_DEFAULTS } from './setting-defaults.js';
@@ -108,6 +117,19 @@ function CreateForm({
   const problemsText = useFormProblems(description);
   const submission = useSubmission();
   const rootRef = useRef<HTMLFieldSetElement>(null);
+  // The short item form (chủ dự án 2026-12-22): a dialog of two columns with its own head and foot.
+  const shortEntry = useFeatureOff('fullEntry');
+  const shortItem = shortEntry && config.key === 'item';
+  const shortSupplier = shortEntry && config.key === 'supplier';
+  const shortCustomer = shortEntry && config.key === 'customer';
+  const PartyForm = shortCustomer
+    ? CustomerShortForm
+    : shortSupplier
+      ? SupplierShortForm
+      : undefined;
+  // The picture is held here until the item exists, then sent; only the short item form has the box.
+  const photo = useDraftPhoto();
+  const sendPhotoOf = useSendAfterCreate();
   const dialog = config.createAs === 'dialog';
   const tone = catalogModule(place.module).tone;
   // "Thêm con" on a tree's row names the parent in the address: it fills the parent field and the field stays fixed.
@@ -278,6 +300,8 @@ function CreateForm({
     setBusy(false);
     if (!created) return;
     announceDataChange({ scopes: [`documents/${config.key}`] });
+    if (shortItem)
+      sendPhotoOf(created.id, draft.values.name?.trim() ?? '', photo.file);
     const record = {
       pathname: `${listPath}/${encodeURIComponent(created.id)}`,
       search,
@@ -292,6 +316,7 @@ function CreateForm({
           onClick: () => void navigate(record),
         },
       });
+      photo.clear();
       reset({
         ...defaults,
         ...Object.fromEntries(
@@ -392,7 +417,34 @@ function CreateForm({
           <AlertTitle>{failure}</AlertTitle>
         </Alert>
       ) : null}
-      {description && draft ? (
+      {description && draft && PartyForm ? (
+        <PartyForm
+          place={place}
+          config={config}
+          description={description}
+          draft={draft}
+          onChange={edit}
+          problems={problems}
+          mode='create'
+          idPrefix={`catalog-new-${place.key}`}
+          autoFocus={touch ? undefined : 'name'}
+          kindInHead
+        />
+      ) : description && draft && shortItem ? (
+        <ItemShortForm
+          place={place}
+          config={config}
+          description={description}
+          draft={draft}
+          onChange={edit}
+          problems={problems}
+          mode='create'
+          idPrefix={`catalog-new-${place.key}`}
+          autoFocus={touch ? undefined : 'name'}
+          kindInHead
+          photo={photo.box()}
+        />
+      ) : description && draft ? (
         <CatalogFields
           place={place}
           config={config}
@@ -413,7 +465,82 @@ function CreateForm({
       {draft && Preview ? <Preview draft={draft} /> : null}
     </fieldset>
   );
-  const guard = () => dirtyRef.current && dirty;
+  const guard = () => (dirtyRef.current && dirty) || Boolean(photo.file);
+
+  // A group of a short project has a box of its own (`group-dialog/`).
+  if (shortEntry && isGroupCatalog(config.key))
+    return description ? (
+      <GroupDialog
+        config={config}
+        tone={tone}
+        description={description}
+        initialParent={under ?? undefined}
+        onClose={() =>
+          void navigate({ pathname: listPath, search }, { replace: true })
+        }
+      />
+    ) : (
+      <span hidden />
+    );
+
+  const kindField = shortCustomer ? 'customerType' : 'supplierType';
+  const partyKind =
+    PartyForm && description
+      ? formFields(description).find((field) => field.name === kindField)
+      : undefined;
+
+  if (shortItem || PartyForm)
+    return (
+      <ItemShortDialog
+        config={config}
+        tone={tone}
+        description={description}
+        draft={draft}
+        onChange={edit}
+        dirty={guard}
+        busy={busy}
+        changed={[...changed, ...changedLines]}
+        errorCount={errorCount}
+        onNextError={() => focusFirstInvalid(rootRef.current)}
+        onUndo={() => reset(start)}
+        keptNote={
+          again.length
+            ? t('catalogForm.create.keep', { fields: again.join(', ') })
+            : ''
+        }
+        onSubmit={(more) => void submit(more)}
+        {...(shortCustomer
+          ? {
+              foot: {
+                note: t('sales.customerShort.keep'),
+                changedText: t('sales.customerShort.changed', {
+                  count: changed.length + changedLines.length,
+                }),
+              },
+            }
+          : {})}
+        {...(PartyForm
+          ? {
+              className: 'sm:max-w-[62.5rem]',
+              picker:
+                partyKind && draft ? (
+                  <PartyKindPicker
+                    field={partyKind}
+                    value={draft.values[kindField] ?? ''}
+                    onChange={(next) =>
+                      edit({
+                        ...draft,
+                        values: { ...draft.values, [kindField]: next },
+                      })
+                    }
+                  />
+                ) : null,
+            }
+          : {})}
+      >
+        {body}
+      </ItemShortDialog>
+    );
 
   if (dialog)
     return (
@@ -537,5 +664,11 @@ export function CatalogCreatePage({
   readonly place: CatalogPlace;
 }): ReactElement {
   const config = useCatalogConfig(place.key);
+  const listPath =
+    useCatalogLinks(place.module).listPath(config.key) ??
+    `/${place.module}${place.path}`;
+  // A project of short forms types prices in one table; there is no price list to add.
+  if (useFeatureOff('fullEntry') && place.key === 'priceList')
+    return <Navigate to={listPath} replace />;
   return <CatalogCreate place={place} config={config} />;
 }

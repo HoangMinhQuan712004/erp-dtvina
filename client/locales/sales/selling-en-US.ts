@@ -275,7 +275,7 @@ export const selling = {
     qty: 'Quantity',
     rate: 'Rate',
     removeLine: 'Remove line {{number}}',
-    rowError: 'Line {{number}}',
+    rowError: 'Line {{row}}, {{field}}: {{message}}',
     rowLabel: 'Line {{number}}',
     saveDraft: 'Save draft',
     saveFirstFailed:
@@ -541,6 +541,10 @@ export const selling = {
       customer: {
         title: 'Add customers',
         hint: 'Type them in or import from Excel',
+      },
+      prices: {
+        title: 'Enter selling prices',
+        hint: 'Type a price for each item in the price list',
       },
       priceList: {
         title: 'Set a selling price list',

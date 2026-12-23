@@ -11,8 +11,8 @@ import {
  */
 export interface WorkGate {
   /**
-   * In the transaction of every step, after the document moved: a source reaching its step makes work; a source
-   * cancelled or closed cancels its unfinished work; a document below cancelled gives its item back to its assignee.
+   * In the transaction of every step, after the document moved: a source cancelled or closed cancels its
+   * unfinished work.
    */
   afterStep(
     tx: DatabaseConnection,
@@ -26,6 +26,20 @@ export interface WorkGate {
     },
   ): Promise<void>;
   /**
+   * At the very end of every step, after the ledger and the type wrote what follows from it: a source reaching its step
+   * makes work, and work is measured again against what is now confirmed below.
+   */
+  settled?(
+    tx: DatabaseConnection,
+    step: Parameters<WorkGate['afterStep']>[1],
+  ): Promise<void>;
+  /** The sources a document without a chain names by field (a sales invoice's order or note). */
+  namedSources?(
+    type: string,
+    values: Readonly<Record<string, unknown>>,
+    lines?: Readonly<Record<string, unknown>>,
+  ): readonly { readonly type: string; readonly id: string }[];
+  /**
    * Before the transaction of a document created from `sources`: when a source has work of this type, only its
    * assignee (or a dispatcher of the unit holding it) may create it. Throws `DocumentError('WORK_NOT_ASSIGNED')`;
    * returns what `created` needs, or undefined when no work is involved.
@@ -36,7 +50,7 @@ export interface WorkGate {
     readonly sources: readonly { readonly type: string; readonly id: string }[];
     readonly workItemId?: string;
   }): Promise<WorkCreatePlan | undefined>;
-  /** In the transaction of the creation, after the document was saved: its item is done. */
+  /** In the transaction of the creation, after the document was saved: the creator has its item, still open. */
   created(
     tx: DatabaseConnection,
     plan: WorkCreatePlan,

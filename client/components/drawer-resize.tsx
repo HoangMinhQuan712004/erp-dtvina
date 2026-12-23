@@ -13,6 +13,7 @@ import {
   type ReactElement,
 } from 'react';
 
+import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { Button } from '#components/ui/button';
 import {
   Tooltip,
@@ -165,7 +166,12 @@ export function useDrawerSize({
   }, [expanded, viewport]);
 
   const minWidth = Math.min(DRAWER_MIN_WIDTH, defaultWidth);
-  const maxWidth = Math.max(minWidth, viewport - DRAWER_GUTTER);
+  // A short document's line table takes 95% of the screen (chủ dự án 2026-12-22), more than the gutter leaves.
+  const maxWidth = Math.max(
+    minWidth,
+    viewport - DRAWER_GUTTER,
+    className?.includes(DRAWER_WIDTH.shortLines) ? defaultWidth : 0,
+  );
   const clamp = useCallback(
     (value: number) =>
       Math.round(Math.min(maxWidth, Math.max(minWidth, value))),
@@ -320,8 +326,7 @@ export function DrawerResizeHandle({
         // The handle is the panel's own child.
         const panel = event.currentTarget.parentElement;
         if (panel)
-          panel.style.maxWidth =
-            next !== size.defaultWidth ? `${next}px` : '';
+          panel.style.maxWidth = next !== size.defaultWidth ? `${next}px` : '';
         event.currentTarget.setAttribute('aria-valuenow', String(next));
       }}
       onPointerUp={(event) => end(event, true)}

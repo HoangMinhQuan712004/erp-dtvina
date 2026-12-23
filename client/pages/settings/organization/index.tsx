@@ -127,7 +127,12 @@ export default function OrganizationPage(): ReactElement {
   const missing = Boolean(units && requested && !selected);
   const search = params.get('q') ?? '';
 
-  const [filters, setFilters] = useState<TreeFilters>(NO_FILTERS);
+  // `?f=nohead` opens with the units without a head picked out, as the front page of System settings links here.
+  const [filters, setFilters] = useState<TreeFilters>(() =>
+    params.get('f') === 'nohead'
+      ? { ...NO_FILTERS, noHead: true }
+      : NO_FILTERS,
+  );
   // Until the person opens or closes a branch, the first two levels are open with the chain down to the selected
   // unit, worked out while rendering so the tree never shows folded first.
   const [touched, setTouched] = useState<ReadonlySet<string> | null>(null);

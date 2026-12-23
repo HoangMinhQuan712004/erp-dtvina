@@ -292,7 +292,7 @@ function PaperRecord({
         </>
       )}
       singleStatus={() => true}
-      blocks={['quickActions', 'approval', 'assignments', 'owner', 'attachments']}
+      blocks={['quickActions', 'approval', 'assignments', 'owner']}
       comments
       createItems={() => []}
       fieldLabel={(name) => {

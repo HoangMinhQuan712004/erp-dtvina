@@ -352,7 +352,7 @@ const salesOrder = (stock: StockSwitch): DocumentTypeDefinition => ({
     poDate: o.date('poDate', { noCopy: true }),
     setWarehouse: o.cat('setWarehouse', 'warehouse'),
     skipDeliveryNote: o.flag('skipDeliveryNote', { filterable: true, noCopy: true }),
-    advancePaid: o.num('advancePaid', { noCopy: true }),
+    advancePaid: o.num('advancePaid', { filterable: true, noCopy: true }),
     bypassCreditLimitCheck: o.flag('bypassCreditLimitCheck'),
   },
   fieldGroups: [priceGroup(['advancePaid'])],
@@ -466,7 +466,7 @@ const salesOrder = (stock: StockSwitch): DocumentTypeDefinition => ({
 /** The money of a delivery note: who does not hold the group "Giá" sees none of it (owner decision 20/12/2026: the shop floor sees no price). */
 const deliveryPrices: DocumentFieldGroup = {
   key: 'price',
-  title: 'sales.docs.groups.deliveryPrice',
+  title: 'sales.docs.groups.price',
   highRisk: true,
   fields: [
     ...TOTAL_FIELDS,
@@ -479,13 +479,21 @@ const deliveryPrices: DocumentFieldGroup = {
     'discountAmount',
     'baseDiscountAmount',
     'additionalDiscountPercentage',
-    'costOfGoods',
   ],
   lines: {
-    items: [...LINE_PRICE_FIELDS, 'incomingRate'],
+    items: [...LINE_PRICE_FIELDS],
     taxes: [...TAX_PRICE_FIELDS],
     itemWiseTaxDetails: ['rate', 'amount', 'taxableAmount'],
   },
+};
+
+/** The cost of the goods that left: the group "Giá vốn", apart from the selling prices. */
+const deliveryCost: DocumentFieldGroup = {
+  key: 'cost',
+  title: 'docs.groups.cost',
+  highRisk: true,
+  fields: ['costOfGoods'],
+  lines: { items: ['incomingRate'] },
 };
 
 /** The default of `printWithoutAmount` is the note's own box: "In không thể hiện tiền" (delivery_note.json `print_without_amount`). */
@@ -568,7 +576,7 @@ const deliveryNote = (): DocumentTypeDefinition => {
       partyAccountCurrency: d.str('partyAccountCurrency', 8),
       costOfGoods: d.num('costOfGoods', { noCopy: true }),
     },
-    fieldGroups: [deliveryPrices],
+    fieldGroups: [deliveryPrices, deliveryCost],
     lines: [
       {
         key: 'items',

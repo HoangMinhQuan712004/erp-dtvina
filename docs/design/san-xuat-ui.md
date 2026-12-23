@@ -1,5 +1,7 @@
 # Sản xuất lõi: màn hình và mẫu cần vẽ
 
+> **Phạm vi (chủ dự án 2026-12-22):** bố cục trong tệp này chỉ đúng cho bản đủ. Dự án đóng `fullEntry` theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md) và các mẫu ghi ở đó, ở cả màn nhập lẫn màn xem. Luồng, trạng thái và luật nghiệp vụ đúng cho cả hai bản.
+
 Đi kèm `san-xuat.md` và `san-xuat-fields/`. Khuôn: `ban-hang-ui.md`, `mua-hang-ui.md`, `record-layout.md`, `line-details.md`. Mẫu đặt ở `docs/design/mockups/san-xuat/`, mỗi màn vẽ bản TẮT Kế toán trước (mặc định), bản bật Kế toán chỉ vẽ phần khác. Bốn khổ 1440, 1024, 768, 390 với cảm ứng. Mẫu dùng tham số trạng thái `?s=`.
 
 Quy tắc chung: số lượng và ĐVT luôn hai cột riêng (`record-layout.md` 22b); dòng nhiều chi tiết dùng dòng phụ, bảng bên hoặc sheet điện thoại, không dải dưới dòng (`line-details.md`); mỗi chứng từ có tab "Nhật ký"; bảng dùng DataTable; thẻ không có viền một bên; không ngăn thông tin bằng dấu chấm giữa.

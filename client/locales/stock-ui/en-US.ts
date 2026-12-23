@@ -594,7 +594,7 @@ export const stockUi = {
     },
     hasBatchNo: 'Kept by batch',
     hasBatchNoHint:
-      'Each batch has its own number and price; issues, transfers and counts must pick a batch. Needed before specific identification is used; fixed once the item has stock entries.',
+      'Each batch has its own number; issues, transfers and counts must pick a batch. Needed before specific identification is used; fixed once the item has stock entries.',
     isStockItem: 'Keep in stock',
     lockedStock:
       '{{formatted}} stock ledger rows exist, so this cannot be turned off.',

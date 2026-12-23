@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { companyToday } from '../accounting/company-today.js';
 import { documentServiceToken } from '../documents/service.js';
 import { reachFor } from '../stock/reports-reach.js';
+import { withoutCost } from '../stock/voucher-figures.js';
 import type { Reach } from '../stock/reports-shared.js';
 import { peekLotNumber } from '../stock/lot-numbering.js';
 import {
@@ -194,17 +195,21 @@ export const stockTraceabilityRoutes: AppApiRouteContribution<Application> =
             message: 'The first day is after the last.',
           });
         const reach = await reachOf(context);
+        const report = await translate(() =>
+          batchBalance(database(), reach, {
+            from,
+            to,
+            itemCode: query.itemCode,
+            warehouse: query.warehouse,
+            batchNo: query.batchNo,
+            hideEmpty: query.hideEmpty ?? true,
+          }),
+        );
+        // The value of a lot is its cost: whoever sees none gets the quantities only (G5).
         return context.json({
-          data: await translate(() =>
-            batchBalance(database(), reach, {
-              from,
-              to,
-              itemCode: query.itemCode,
-              warehouse: query.warehouse,
-              batchNo: query.batchNo,
-              hideEmpty: query.hideEmpty ?? true,
-            }),
-          ),
+          data: (await documents().seesMoney(callerOf(context), 'cost'))
+            ? report
+            : withoutCost(report, ['closingValue']),
         });
       },
     );

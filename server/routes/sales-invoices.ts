@@ -17,7 +17,15 @@ import {
   documentServiceToken,
   type DocumentCaller,
 } from '../documents/service.js';
+import { itemTaxRowsOf } from '../purchasing/money.js';
 import { readCompany } from '../accounting/company.js';
+import {
+  readPartyAccount,
+  readPartyGroup,
+} from '../accounting/invoice-store.js';
+import { specOfType } from '../accounting/invoice-types.js';
+import { advanceEntries } from '../accounting/payments.js';
+import { text } from '../accounting/records.js';
 import { paySources } from '../purchasing/pay.js';
 import { salesDeps } from '../sales/deps.js';
 import { invoiceNotices } from '../sales/invoice-notices.js';
@@ -59,6 +67,94 @@ export const salesInvoiceRoutes: AppApiRouteContribution<Application> =
       '/sales/invoicePaymentSources',
       auth.required(),
       authz.middleware(),
+    );
+    router.use('/sales/customerAdvances', auth.required(), authz.middleware());
+    router.use('/sales/itemTaxRows', auth.required(), authz.middleware());
+
+    /** Whether the person may read the money of a sales invoice (the "Giá" group, on the types that have it). */
+    const seesMoney = async (caller: DocumentCaller): Promise<boolean> => {
+      await documents().assertCanView(caller, 'salesInvoice');
+      const type = documents().type('salesInvoice');
+      return (
+        (await documents().groupLevels(caller, type)).get('price') !== 'hidden'
+      );
+    };
+
+    router.get(
+      '/sales/itemTaxRows',
+      describeRoute({
+        tags,
+        summary: 'The rows of an item tax template as a sale reads them',
+        description:
+          'For the figures of a sales invoice being typed: a template kept on the deductible VAT account is answered on the output VAT account, as saving reads it. Needs view on the sales invoice.',
+        operationId: 'getSalesItemTaxRows',
+        responses: { '200': dataResponse(z.array(Data)), ...errors },
+      }),
+      apiValidator('query', z.object({ template: z.string().min(1).max(64) })),
+      async (context) => {
+        const caller = callerOf(context);
+        const { template } = context.req.valid('query');
+        const data = await translate(async () => {
+          await documents().assertCanView(caller, 'salesInvoice');
+          return itemTaxRowsOf(database(), template, 'sales');
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/sales/customerAdvances',
+      describeRoute({
+        tags,
+        summary: 'What a customer has paid ahead, before the invoice is saved',
+        description:
+          'The same rows as `GET /api/sales/invoices/{id}/advances`, for an invoice not saved yet: the approved receipts of `customer` with an unallocated amount, and those that name one of `orders`. Empty when the caller may not see prices. Needs view on the sales invoice.',
+        operationId: 'listSalesCustomerAdvances',
+        responses: { '200': dataResponse(z.array(Data)), ...errors },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          customer: z.string().min(1).max(64),
+          orders: z
+            .string()
+            .max(7_000)
+            .transform((value) =>
+              value.split(',').filter(Boolean).slice(0, 100),
+            )
+            .optional(),
+        }),
+      ),
+      async (context) => {
+        const caller = callerOf(context);
+        const query = context.req.valid('query');
+        const data = await translate(async () => {
+          const spec = specOfType('salesInvoice');
+          if (!spec || !(await seesMoney(caller))) return [];
+          // Reading the customer is the check of the person's record scope.
+          await documents().get(caller, 'customer', query.customer);
+          const connection = database();
+          const company = await readCompany(connection);
+          const customer = await connection.query
+            .selectFrom('customers')
+            .select(['customerGroup'])
+            .where('id', '=', query.customer)
+            .executeTakeFirst<Record<string, unknown>>();
+          const groupId = text(customer?.customerGroup);
+          const account =
+            (await readPartyAccount(connection, spec, query.customer)) ??
+            (groupId
+              ? (await readPartyGroup(connection, spec, groupId))?.account
+              : null) ??
+            company.defaultReceivableAccount;
+          if (!account) return [];
+          return advanceEntries(connection, spec, query.customer, account, {
+            currency: company.defaultCurrency,
+            orders: query.orders,
+          });
+        });
+        return context.json({ data });
+      },
     );
 
     /** The ids among `ids` of documents of `type` the caller's scope holds. */

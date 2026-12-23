@@ -1,7 +1,9 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { companyToday } from '../accounting/company-today.js';
 import { numberOf } from '../accounting/posting-math.js';
+import { dateText } from '../accounting/records.js';
 import { entryContext, type ContextView } from '../stock/voucher-figures.js';
 
 /** One row of a delivery note draft as the screen asks about it. `qty` is in the stock unit. */
@@ -33,7 +35,10 @@ export interface DeliveryContextView extends ContextView {
  */
 export async function deliveryContext(
   connection: DatabaseConnection,
-  input: { readonly lines: readonly DeliveryContextLine[]; readonly excludeId?: string | null },
+  input: {
+    readonly lines: readonly DeliveryContextLine[];
+    readonly excludeId?: string | null;
+  },
 ): Promise<{ readonly lines: readonly DeliveryContextView[] }> {
   if (!input.lines.length) return { lines: [] };
   const knex = await connection.client<Knex>();
@@ -45,11 +50,23 @@ export async function deliveryContext(
     })),
     excludeId: null,
   });
-  const details = [...new Set(input.lines.map((line) => line.soDetail).filter((id): id is string => !!id))];
+  const details = [
+    ...new Set(
+      input.lines
+        .map((line) => line.soDetail)
+        .filter((id): id is string => !!id),
+    ),
+  ];
   const owed = new Map<string, { remaining: number; uom: string | null }>();
   if (details.length) {
-    const rows: { id: string; qty: unknown; delivered_qty: unknown; uom: string | null }[] =
-      await knex('sales_order_items').whereIn('id', details).select('id', 'qty', 'delivered_qty', 'uom');
+    const rows: {
+      id: string;
+      qty: unknown;
+      delivered_qty: unknown;
+      uom: string | null;
+    }[] = await knex('sales_order_items')
+      .whereIn('id', details)
+      .select('id', 'qty', 'delivered_qty', 'uom');
     for (const row of rows)
       owed.set(String(row.id), {
         remaining: Math.max(numberOf(row.qty) - numberOf(row.delivered_qty), 0),
@@ -57,21 +74,28 @@ export async function deliveryContext(
       });
   }
   const codes = [...new Set(input.lines.map((line) => line.itemCode))];
-  const flagRows: { id: string; has_serial_no: unknown; has_batch_no: unknown }[] = await knex('items')
+  const flagRows: {
+    id: string;
+    has_serial_no: unknown;
+    has_batch_no: unknown;
+  }[] = await knex('items')
     .whereIn('id', codes)
     .select('id', 'has_serial_no', 'has_batch_no');
   const flags = new Map(flagRows.map((row) => [String(row.id), row] as const));
   const lots = input.lines.filter((line) => line.batchNo);
   const expiry = new Map<string, string | null>();
   if (lots.length) {
-    const rows: { item_code: string; name: string; expiry_date: unknown }[] = await knex('batches')
-      .whereIn('item_code', [...new Set(lots.map((line) => line.itemCode))])
-      .whereIn('name', [...new Set(lots.map((line) => String(line.batchNo)))])
-      .select('item_code', 'name', 'expiry_date');
+    const rows: { item_code: string; name: string; expiry_date: unknown }[] =
+      await knex('batches')
+        .whereIn('item_code', [...new Set(lots.map((line) => line.itemCode))])
+        .whereIn('name', [...new Set(lots.map((line) => String(line.batchNo)))])
+        .select('item_code', 'name', 'expiry_date');
     for (const row of rows)
       expiry.set(
         `${row.item_code}|${row.name}`,
-        row.expiry_date ? new Date(row.expiry_date as string).toISOString().slice(0, 10) : null,
+        row.expiry_date
+          ? new Date(row.expiry_date as string).toISOString().slice(0, 10)
+          : null,
       );
   }
   const on = (value: unknown): boolean => value === true || value === 1;
@@ -87,8 +111,56 @@ export async function deliveryContext(
         remainingUom: left?.uom ?? null,
         hasSerialNo: on(flag?.has_serial_no),
         hasBatchNo: on(flag?.has_batch_no),
-        batchExpiry: line?.batchNo ? (expiry.get(`${view.itemCode}|${line.batchNo}`) ?? null) : null,
+        batchExpiry: line?.batchNo
+          ? (expiry.get(`${view.itemCode}|${line.batchNo}`) ?? null)
+          : null,
       };
     }),
   };
+}
+
+/** A lot the line may take: what the warehouse holds of it, in the stock unit. No cost: the person who writes a note need not see it. */
+export interface DeliveryLot {
+  readonly batchNo: string;
+  readonly expiryDate: string | null;
+  readonly qty: number;
+}
+
+/**
+ * The lots of an item with stock in a warehouse, the one that expires first on top. A lot past its expiry date is left out: the
+ * confirmation of a note refuses it (the same rule as `suggestBatches`).
+ */
+export async function deliveryLots(
+  connection: DatabaseConnection,
+  item: string,
+  warehouse: string,
+): Promise<readonly DeliveryLot[]> {
+  const knex = await connection.client<Knex>();
+  const rows = (await knex('stock_batch_bins as s')
+    .join('batches as b', function join() {
+      this.on('b.item_code', 's.item_code').andOn('b.name', 's.batch_no');
+    })
+    .where({ 's.item_code': item, 's.warehouse': warehouse })
+    .where('s.actual_qty', '>', 0)
+    .where('b.active', true)
+    .select('s.batch_no', 's.actual_qty', 'b.expiry_date')
+    .limit(500)) as {
+    batch_no: string;
+    actual_qty: unknown;
+    expiry_date: unknown;
+  }[];
+  const today = companyToday();
+  return rows
+    .map((row) => ({
+      batchNo: String(row.batch_no),
+      expiryDate: dateText(row.expiry_date) || null,
+      qty: numberOf(row.actual_qty),
+    }))
+    .filter((lot) => !lot.expiryDate || lot.expiryDate >= today)
+    .sort(
+      (a, b) =>
+        (a.expiryDate ?? '9999-12-31').localeCompare(
+          b.expiryDate ?? '9999-12-31',
+        ) || a.batchNo.localeCompare(b.batchNo),
+    );
 }

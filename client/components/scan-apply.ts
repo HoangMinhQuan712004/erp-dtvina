@@ -20,6 +20,11 @@ export function applyScan(
     readonly inStockUnit?: boolean;
     readonly newLine?: (match: ScanMatch) => Readonly<Record<string, string>>;
     readonly now?: number;
+    /**
+     * Lines that take a scan whatever their warehouse, when no line of the scanned warehouse does (the lines an order
+     * gave a receipt: one with its own warehouse is still the line those goods are for).
+     */
+    readonly anyWarehouse?: (row: LineDraft) => boolean;
   } = {},
 ): {
   readonly rows: readonly LineDraft[];
@@ -33,11 +38,12 @@ export function applyScan(
   const uom = options.inStockUnit
     ? (match.stockUom ?? '')
     : (match.uom ?? match.stockUom ?? '');
-  const there = rows.findIndex((row) => {
+  const same = (row: LineDraft, anyWarehouse: boolean): boolean => {
     if ((row.values[fields.item] ?? '') !== (match.itemCode ?? '')) return false;
     const rowUom = row.values[fields.uom] || row.values[fields.stockUom ?? ''];
     if (uom && rowUom && rowUom !== uom) return false;
     if (
+      !anyWarehouse &&
       fields.warehouse &&
       options.warehouse &&
       row.values[fields.warehouse] &&
@@ -51,7 +57,12 @@ export function applyScan(
     )
       return false;
     return true;
-  });
+  };
+  let there = rows.findIndex((row) => same(row, false));
+  if (there < 0 && options.anyWarehouse)
+    there = rows.findIndex(
+      (row) => options.anyWarehouse!(row) && same(row, true),
+    );
   const marks: Record<string, string> = {
     ...(fields.barcode && match.barcode ? { [fields.barcode]: match.barcode } : {}),
     ...(fields.scanned ? { [fields.scanned]: 'true' } : {}),

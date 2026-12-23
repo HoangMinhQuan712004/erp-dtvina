@@ -330,7 +330,7 @@ function writtenInLine(
     : sent;
 }
 
-function linesOf(
+export function linesOf(
   description: DocumentTypeDescription,
   draft: CatalogDraft,
 ): Record<

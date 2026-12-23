@@ -202,6 +202,7 @@ export const errors = {
   PURCHASING_REORDER_WAREHOUSE: '请选择补货入库仓库。',
   PURCHASING_REORDER_DUPLICATE: '仓库 {{warehouse}} 已有该类型的补货点。',
   PURCHASING_REORDER_QTY_REQUIRED: '请填写每次订购量。',
+  PURCHASING_REORDER_MAX: '最高库存必须大于最低库存。',
   PURCHASING_REORDER_GROUP: '仓库组必须包含补货入库仓库。',
   PURCHASING_REORDER_FROM: '请选择与入库仓库不同的调出仓库。',
   PURCHASING_RFQ_NO_ITEMS: '尚无物料行。',
@@ -417,6 +418,7 @@ export const purchasingDocs = {
       onHandQty: '生成时库存',
       reorderLevel: '补货点',
       reorderQty: '每次订购量',
+      maxLevel: '最高库存',
       projectedQty: '生成时预计库存',
       orderedQty: '已订购',
       receivedQty: '已到货',
@@ -714,6 +716,7 @@ export const catalogFields = {
   warehouse: '补货入库仓库',
   reorderLevel: '补货点',
   reorderQty: '每次订购量',
+  maxLevel: '最高库存',
   purpose: '申请类型',
   fromWarehouse: '从仓库调出',
 };

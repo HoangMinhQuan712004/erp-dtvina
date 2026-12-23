@@ -203,7 +203,7 @@ Lấy từ ERPNext: người bán chỉ nhận tiền hàng, thuế đứng ngo�
 |---|---|---|
 | [29] | lấy dòng hoá đơn bán thuế suất 0% | đúng. Lưu ý: dòng bán không có thuế nào cũng rơi vào [29]; hàng không chịu thuế phải gắn mẫu thuế "Không chịu thuế" |
 | Thời điểm | ngày hạch toán hoá đơn | đúng nếu người dùng ghi chậm nhất ngày làm việc sau ngày thông quan (Nghị định 181 Điều 15 khoản 1) |
-| Điều kiện khấu trừ đầu vào của hàng xuất khẩu | hợp đồng, hoá đơn, tờ khai, thanh toán qua ngân hàng (Điều 27) | hồ sơ, đính kèm tệp; app không cần thêm ô |
+| Điều kiện khấu trừ đầu vào của hàng xuất khẩu | hợp đồng, hoá đơn, tờ khai, thanh toán qua ngân hàng (Điều 27) | hồ sơ, tệp gửi trong bình luận; app không cần thêm ô |
 | Thuế xuất khẩu | không nhập được trên hoá đơn bán (dòng thuế 3333 sẽ cộng vào phải thu khách) | không thiếu luật: lập phiếu kế toán Nợ 511 / Có 3333 (TT99 TK 333 mục 3.3.2.a cho phép ghi doanh thu gồm thuế rồi ghi giảm; TT133 Điều 41 mục 1.3 cũng vậy). Nộp: Nợ 3333 / Có 112 |
 | Tỷ giá doanh thu | tỷ giá hoá đơn, người dùng sửa được; lãi lỗ tỷ giá vào 515, 635 | đúng; phần khách trả trước theo tỷ giá ngày nhận tiền (mục 9.1) |
 

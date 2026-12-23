@@ -34,6 +34,7 @@ import { useErpSettings } from '#hooks/use-erp-settings';
 import { useFeatureOff } from '#lib/features';
 
 import { useNoMoney } from '../price-group.js';
+import { BomShortForm } from './short.js';
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
@@ -111,7 +112,7 @@ export interface BomFieldsProps {
 }
 
 /** What a person's choice brings with it: the item's unit on the head and on a material row, a station's default for an operation. */
-function useBomDraft(
+export function useBomDraft(
   draft: CatalogDraft,
   onChange: ((next: CatalogDraft) => void) | undefined,
 ) {
@@ -172,7 +173,8 @@ function useBomDraft(
   /** The rows of a routing as a BOM's operations (bom.js 742-751: choosing the routing again replaces them). */
   const fillFromRouting = (id: string): void => {
     void record('routing', id).then((found) => {
-      const taken = found?.operations;
+      const taken = (found?.lines as { operations?: unknown } | undefined)
+        ?.operations;
       if (
         !Array.isArray(taken) ||
         nowRef.current.values.routingId !== id ||
@@ -185,6 +187,7 @@ function useBomDraft(
           key: newLineKey(index),
           values: {
             sequence: textOf(row.sequence) || String(index + 1),
+            previousSteps: textOf(row.previousSteps),
             operationId: textOf(row.operationId),
             workstationId: textOf(row.workstationId),
             timeInMins: textOf(row.timeInMins),
@@ -231,7 +234,16 @@ function useBomDraft(
  * Định mức being written or read (mockups/san-xuat/bom.html): the head and the materials in one tab, the operations in
  * the other, the cost in the frame's right column. Money (the rate and amount of a row, the cost) shows with Kế toán on only.
  */
-export function BomFields({
+export function BomFields(props: BomFieldsProps): ReactElement {
+  // A project of short forms writes a BOM in the shared short frame, operations included.
+  const short = useFeatureOff('fullEntry');
+  const { onChange, part } = props;
+  if (short && onChange && part !== 'operations')
+    return <BomShortForm {...props} onChange={onChange} />;
+  return <BomFullFields {...props} />;
+}
+
+function BomFullFields({
   description,
   draft,
   onChange,

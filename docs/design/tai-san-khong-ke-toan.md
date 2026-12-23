@@ -150,9 +150,8 @@ phải vẫn đạt (không cấp cho `authenticated:*`).
 
 **4.2a. Ba thứ chủ nêu mà thẻ chưa có.** `asset.json` của ERPNext không có ô số sê-ri hay hãng (chỉ có `image`, kiểm bằng cách đọc danh
 sách `fieldname`). Chủ yêu cầu rõ nên thêm hai cột chuỗi `serialNumber` (số sê-ri, 64) và `manufacturer` (hãng, 140) vào thẻ, hiện
-cả khi Kế toán bật (ô của riêng erp2, ghi trong "chỗ lệch ERPNext", mục 8). Ảnh đại diện là cột `image` (mục 11); giấy tờ: thẻ dùng khối tệp đính kèm có sẵn của trang bản
-ghi (`.agents/rules/record-page.md`, `files.md`); ảnh chính của thẻ `image` (ERPNext có, `allow_on_submit`) **erp2 chưa có**; có thể dựng bằng cách lấy tệp
-ảnh đầu của khối đính kèm làm ảnh đại diện, không thêm cột. Cần chủ xác nhận (mục 11, câu 3).
+cả khi Kế toán bật (ô của riêng erp2, ghi trong "chỗ lệch ERPNext", mục 8). Ảnh đại diện là cột `image` (mục 11); giấy tờ gửi trong bình luận
+của thẻ (`.agents/rules/record-page.md`, `files.md`).
 
 ### 4.3 Sửa chữa (`asset-adjust-types.ts:92-160`)
 
@@ -317,9 +316,9 @@ dòng hàng tồn: chỉ chừa chỗ. Cụ thể: bảng `invoices` của sửa
    giá, khai xong khoá như ERPNext; không khấu hao bù kỳ trước; giữ lịch sử điều chuyển và bảo trì.
 2. **Đường `/fixed-assets/…`** được đồng ý; đường cũ chuyển hướng; sửa test và Playwright dùng đường cũ; kiểm
    `tests/client/client-routes.test.ts` và `page-permission-titles`.
-3. **Cột mới** `serialNumber`, `manufacturer`, `repairedBy` và `image` (ảnh đại diện như ERPNext, không lấy từ tệp đính kèm), bằng migration mới.
+3. **Cột mới** `serialNumber`, `manufacturer`, `repairedBy` và `image` (ảnh đại diện như ERPNext, không lấy từ tệp của bình luận), bằng migration mới.
 4. **Nhắc tới hạn** dùng cơ chế giao việc sẵn có (Assign To, "Việc của tôi") và thông báo Hộp thư đi kèm cơ chế đó; không thêm email.
-   Mục 4.2a: ảnh đại diện là cột `image`, không phải tệp đính kèm đầu tiên.
+   Mục 4.2a: ảnh đại diện là cột `image`.
 
 ## Phụ lục TS0 (2026-12-19): xuất và in hai báo cáo, mẫu in
 

@@ -139,6 +139,7 @@ export function ReportFrame({
     params,
     title,
   );
+  const offered = excel && exporter.can;
   const runExport = (): void => {
     setBusy(true);
     exporter
@@ -196,7 +197,7 @@ export function ReportFrame({
         ) : null}
         {inline}
         <span className='flex-1' aria-hidden />
-        {excel ? (
+        {offered ? (
           <Button
             type='button'
             variant='secondary'
@@ -210,7 +211,7 @@ export function ReportFrame({
             {t('purchasingReports.common.excel')}
           </Button>
         ) : null}
-        {onRefresh || excel ? (
+        {onRefresh || offered ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -236,7 +237,7 @@ export function ReportFrame({
                   {t('purchasingReports.common.refresh')}
                 </DropdownMenuItem>
               ) : null}
-              {excel ? (
+              {offered ? (
                 <DropdownMenuItem
                   className='pointer-coarse:min-h-11 sm:hidden'
                   disabled={busy}

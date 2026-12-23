@@ -47,6 +47,12 @@ export function requiredInFold(h: H, _ctx: CheckContext): Finding[] {
       // A tab that is not the active one is hidden on purpose.
       if (p.matches('[role=tabpanel], [data-slot=tabs-content]')) return null;
       if (p.matches('[hidden], [data-state=closed], [data-closed]')) return p;
+      // A phone folds the secondary facts of a short frame behind "Thông tin khác": a required one may not be among them.
+      if (
+        p.matches('[data-short-form] [data-short-fact][data-secondary]') &&
+        h.style(p).display === 'none'
+      )
+        return p;
       if (p.tagName === 'DETAILS' && !(p as HTMLDetailsElement).open) return p;
       const s = h.style(p);
       if (
@@ -108,11 +114,18 @@ export function requiredInFold(h: H, _ctx: CheckContext): Finding[] {
   return out;
 }
 
-/** Rule 25: files and comments are tabs with a count, never blocks of the body or the property column; "Được giao" is a row of the "Người" group. */
+/**
+ * Rule 25, both editions (owner 2026-12-22): a record has NO "Tệp đính kèm", neither a tab nor a block; a file is sent with a comment.
+ * Comments are a tab with a count, never a block of the body or of the property column. "Được giao" is a row of the "Người" group,
+ * which ends the property column, or the left column of a short frame.
+ */
 export function filesAndComments(h: H, ctx: CheckContext): Finding[] {
   if (ctx.kind !== 'record') return [];
   const out: Finding[] = [];
   const { main, side } = h.columns();
+  // The table row of a short money form may be choice tabs ("Hoá đơn", "Thu trước"): they are not the record's tabs.
+  const NOT_TABS =
+    '[data-slot=quick-tabs], [data-short-toolbar] [role=tablist]';
   const FILES = /^(Tệp đính kèm|Attachments|Files)/i;
   const COMMENTS = /^(Bình luận|Comments)/i;
   // The tab a panel belongs to: its own label.
@@ -120,27 +133,41 @@ export function filesAndComments(h: H, ctx: CheckContext): Finding[] {
     const id = panel?.getAttribute('aria-labelledby');
     return id ? h.text(document.getElementById(id) ?? panel!) : '';
   };
-  const blocks: [string, RegExp, string][] = [
-    ['[data-slot=record-attachments]', FILES, 'Khối "Tệp đính kèm"'],
-    ['[data-slot=record-comments]', COMMENTS, 'Khối "Bình luận"'],
-  ];
-  for (const [selector, re, name] of blocks) {
-    for (const el of h.all2(selector)) {
-      const panel = el.closest('[role=tabpanel]');
-      if (!panel || !re.test(panelLabel(panel))) {
+  for (const el of h.all2('[data-slot=record-attachments]'))
+    out.push(
+      h.make(
+        '25',
+        'files',
+        `Khối "Tệp đính kèm" đã bỏ khỏi mọi bản ghi mà vẫn còn (ở ${side?.contains(el) ? 'cột phải' : 'thân'}): tệp đi theo bình luận`,
+        el,
+      ),
+    );
+  for (const el of h.all2('[data-slot=record-comments]')) {
+    const panel = el.closest('[role=tabpanel]');
+    if (!panel || !COMMENTS.test(panelLabel(panel)))
+      out.push(
+        h.make(
+          '25',
+          'files',
+          `Khối "Bình luận" nằm ngoài tab của nó (ở ${side?.contains(el) ? 'cột phải' : 'thân'})`,
+          el,
+        ),
+      );
+  }
+  for (const el of h.all2('[data-slot=record-assignments]')) {
+    // The "Người" group (`record-people`) holds "Được giao" as one of its rows, in the main column of the new frame too.
+    if (h.shortOf(el)) {
+      if (!el.closest('[data-short-left]'))
         out.push(
           h.make(
             '25',
             'files',
-            `${name} nằm ngoài tab của nó (ở ${side?.contains(el) ? 'cột phải' : 'thân'})`,
+            'Khối "Được giao" của bản ngắn phải nằm trong khối người ở cuối cột trái',
             el,
           ),
         );
-      }
+      continue;
     }
-  }
-  for (const el of h.all2('[data-slot=record-assignments]')) {
-    // The "Người" group (`record-people`) holds "Được giao" as one of its rows, in the main column of the new frame too.
     if (main?.contains(el) && !el.closest('[data-slot=record-people]')) {
       out.push(
         h.make(
@@ -152,10 +179,8 @@ export function filesAndComments(h: H, ctx: CheckContext): Finding[] {
       );
     }
   }
-  // The tabs of a record are in the fixed order: main, business tabs, Tệp đính kèm, Bình luận, Nhật ký; each says its count.
-  const list = h
-    .all2('[role=tablist]')
-    .find((t) => !t.matches('[data-slot=quick-tabs]'));
+  // The tabs of a record are in the fixed order: main, business tabs, linked documents, Bình luận, Nhật ký; each says its count.
+  const list = h.all2('[role=tablist]').find((t) => !t.matches(NOT_TABS));
   const tabs = list
     ? Array.from(list.querySelectorAll<HTMLElement>('[role=tab]')).filter(
         h.visible,
@@ -167,7 +192,9 @@ export function filesAndComments(h: H, ctx: CheckContext): Finding[] {
     const file = idx(FILES);
     const comment = idx(COMMENTS);
     const log = idx(/^(Nhật ký|Log|History)/i);
-    const order = [file, comment, log].filter((i) => i >= 0);
+    const links = idx(/^(Chứng từ|Liên kết|Links|Linked documents)(\s*\d+)?$/i);
+    // A first tab named "Chứng từ" is the main one, not the linked documents.
+    const order = [links > 0 ? links : -1, comment, log].filter((i) => i >= 0);
     if (order.some((v, i) => i > 0 && v < order[i - 1])) {
       out.push(
         h.make('25', 'tabs', `Thứ tự tab sai: ${names.join(' | ')}`, tabs[0], {
@@ -175,13 +202,13 @@ export function filesAndComments(h: H, ctx: CheckContext): Finding[] {
         }),
       );
     }
-    if (file < 0)
+    if (file >= 0)
       out.push(
         h.make(
           '25',
           'tabs',
-          `Thiếu tab "Tệp đính kèm" (các tab: ${names.join(', ')})`,
-          tabs[0],
+          `Tab "${names[file]}" đã bỏ khỏi mọi bản ghi mà vẫn còn: tệp đi theo bình luận`,
+          tabs[file],
         ),
       );
     if (comment < 0)
@@ -197,7 +224,7 @@ export function filesAndComments(h: H, ctx: CheckContext): Finding[] {
     for (const t of tabs) {
       const name = h.text(t);
       if (
-        /^(Thanh toán|Bút toán|Tệp đính kèm|Bình luận|Nhật ký|Lịch sử|Payments|Ledger|Attachments|Comments|Log)$/i.test(
+        /^(Thanh toán|Bút toán|Bình luận|Nhật ký|Lịch sử|Payments|Ledger|Comments|Log)$/i.test(
           name,
         )
       ) {
@@ -212,7 +239,10 @@ export function filesAndComments(h: H, ctx: CheckContext): Finding[] {
   return out;
 }
 
-/** Rule 17: the same figure (4 digits or more) or date printed in two places that are not column heads, inputs or two lines of tables. */
+/**
+ * Rule 17: the same figure (4 digits or more) or date printed in two places that are not column heads, inputs or two lines of tables.
+ * The progress strip of a short frame (`data-short-progress`) may repeat a figure of the table or of the totals strip.
+ */
 export function printedTwice(h: H, _ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
   const re = /(\d{1,3}(?:[.,\s]\d{3})+|\d{4,}|\d{1,2}\/\d{1,2}\/\d{4})/g;
@@ -221,7 +251,7 @@ export function printedTwice(h: H, _ctx: CheckContext): Finding[] {
   const scopes = [main, side].filter(Boolean) as HTMLElement[];
   if (scopes.length === 0) {
     const body = h.scope.querySelector<HTMLElement>(
-      '[data-slot=document-frame], [data-slot=record-page]',
+      '[data-slot=document-frame], [data-slot=record-page], [data-short-form]',
     );
     if (body) scopes.push(body);
   }
@@ -234,7 +264,7 @@ export function printedTwice(h: H, _ctx: CheckContext): Finding[] {
       // amount repeated there is correct, so the row is skipped by its field name.
       if (
         el.closest(
-          'th, thead, [role=columnheader], input, textarea, [data-slot=date-picker], [data-slot=catalog-picker], [data-slot=select-trigger], [data-slot=input-group], [data-slot=date-range-field], table, [role=grid], [role=row], [data-slot=doc-lines], [data-slot=data-table], [data-slot=record-activity], [data-slot=record-comments-list], [role=tablist], [data-slot=record-header], [data-slot=record-code], [data-slot=doc-bar], [data-slot=doc-detail-slot], [data-slot=doc-line-details], [data-doc-field=autoRemark], [data-doc-field=remark]',
+          'th, thead, [role=columnheader], input, textarea, [data-slot=date-picker], [data-slot=catalog-picker], [data-slot=select-trigger], [data-slot=input-group], [data-slot=date-range-field], table, [role=grid], [role=row], [data-slot=doc-lines], [data-slot=data-table], [data-slot=record-activity], [data-slot=record-comments-list], [role=tablist], [data-slot=record-header], [data-slot=record-code], [data-slot=doc-bar], [data-slot=doc-detail-slot], [data-slot=doc-line-details], [data-doc-field=autoRemark], [data-doc-field=remark], [data-short-form] [data-short-progress]',
         )
       )
         continue;
@@ -398,6 +428,8 @@ export function editRows(h: H, ctx: CheckContext): Finding[] {
   if (ctx.mode !== 'edit') return [];
   const out: Finding[] = [];
   for (const sub of h.all2('[data-slot=doc-lines] [data-slot=doc-subline]')) {
+    // The item cell of a short frame has one quiet line under the name ("Thêm mô tả"); no other cell has.
+    if (h.shortOf(sub) && sub.closest('[data-short-item]')) continue;
     out.push(
       h.make(
         '23',

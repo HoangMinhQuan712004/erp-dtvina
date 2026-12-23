@@ -139,6 +139,8 @@ export interface CatalogParts {
     readonly name: string;
     /** The record as the server holds it (an auto repeat's last error). */
     readonly record?: Readonly<Record<string, unknown>>;
+    /** The viewer may change this record. */
+    readonly editable?: boolean;
   }>;
   /** Tabs after "Thông tin" and before "Nhật ký" (an auto repeat's schedule and runs, a subscription's invoices). */
   readonly tabs?: (t: (key: string) => string) => readonly RecordTab[];

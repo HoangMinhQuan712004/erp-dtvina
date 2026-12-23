@@ -17,7 +17,11 @@ import * as stockK57b from './stock-k57b/en-US.js';
 import * as stockK57c from './stock-k57c/en-US.js';
 import { features } from './features/en-US.js';
 import { purchasing } from './purchasing/en-US.js';
-import { sales, invoiceFields as salesInvoiceFields, invoiceOptions as salesInvoiceOptions } from './sales/en-US.js';
+import {
+  sales,
+  invoiceFields as salesInvoiceFields,
+  invoiceOptions as salesInvoiceOptions,
+} from './sales/en-US.js';
 import { assetsOwn } from './assets-own/en-US.js';
 import * as purchasingDocuments from './purchasing-documents/en-US.js';
 import * as purchasingInvoices from './purchasing-invoices/en-US.js';
@@ -77,6 +81,16 @@ import * as accountingImport from './accounting-invoice/import-en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
 import * as accountingPayment from './accounting-payment/en-US.js';
 import * as catalogForm from './catalog-form/en-US.js';
+import * as shortForms from './short-forms/en-US.js';
+import * as homeBoard from './home-board/en-US.js';
+import * as stockShort from './stock-short/en-US.js';
+import * as groupForm from './group-form/en-US.js';
+import * as priceBoard from './price-board/en-US.js';
+import * as salesShort from './short-forms/sales-en-US.js';
+import * as receiptShort from './receipt-short/en-US.js';
+import * as muaForm from './mua-form/en-US.js';
+import * as invoiceShort from './invoice-short/en-US.js';
+import * as saleInvoiceShort from './sale-invoice-short/en-US.js';
 import * as accountingJournal from './accounting-journal/en-US.js';
 import * as accountingClosing from './accounting-closing/en-US.js';
 import * as listToolbar from './list-toolbar/en-US.js';
@@ -88,6 +102,7 @@ import * as printWords from './print/en-US.js';
 import { moduleMap } from './module-map/en-US.js';
 import { ownPages, pageTabs } from './cai-dat-gon/en-US.js';
 import { soatLam } from './soat-lam/en-US.js';
+import { docRoad, workPage, workSteps } from './work-steps/en-US.js';
 import { chungTu } from './lam-lai-chung-tu/en-US.js';
 import {
   conditionEditor,
@@ -104,6 +119,7 @@ import {
 import notificationSettings from './notification-settings/en-US.js';
 import systemStatus from './system-status/en-US.js';
 import settingsAttention, { companyPage } from './settings-attention/en-US.js';
+import settingsFront from './settings-front/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -115,7 +131,17 @@ const enUS = {
   features,
   purchasing,
   sales,
-  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, homeTextNoCare: assetsOwn.homeTextNoCare, maintenanceGroup: assetsOwn.maintenanceGroup },
+  assetsOwn: {
+    permissions: assetsOwn.permissions,
+    reports: assetsOwn.reports,
+    image: assetsOwn.image,
+    declare: assetsOwn.declare,
+    repair: assetsOwn.repair,
+    classGroup: assetsOwn.classGroup,
+    homeText: assetsOwn.homeText,
+    homeTextNoCare: assetsOwn.homeTextNoCare,
+    maintenanceGroup: assetsOwn.maintenanceGroup,
+  },
   purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
@@ -218,7 +244,8 @@ const enUS = {
         title: 'Everything waiting for you is in the Inbox',
         body: 'Payment requests, vouchers, invoices: open them, approve many at once.',
         // Shown when the installation has no Accounting (`/public/brand` `books` is false): no words of the books.
-        bodyPlain: 'Orders, vouchers and requests waiting for you: open them, approve many at once.',
+        bodyPlain:
+          'Orders, vouchers and requests waiting for you: open them, approve many at once.',
       },
       finance: {
         tag: 'Accounting',
@@ -230,8 +257,10 @@ const enUS = {
         title: 'Stock and sales share one catalogue',
         body: 'Set up goods, customers and warehouses once; sales orders and stock vouchers use them.',
         tagPlain: 'Sales, purchasing, stock, production',
-        titlePlain: 'Sales, purchasing, stock and production share one catalogue',
-        bodyPlain: 'Set up goods, customers, suppliers and warehouses once; sales orders, stock vouchers and work orders use them.',
+        titlePlain:
+          'Sales, purchasing, stock and production share one catalogue',
+        bodyPlain:
+          'Set up goods, customers, suppliers and warehouses once; sales orders, stock vouchers and work orders use them.',
       },
     },
   },
@@ -241,6 +270,8 @@ const enUS = {
     moduleHome: 'Home',
     modules: 'Modules',
     homeLink: 'Go to the home page',
+    work: 'Work',
+    workCount: 'Work, {{total}} waiting',
     inbox: 'Inbox',
     inboxUnread: 'Inbox, {{total}} unread',
     // Application change: phone navigation in two tiers (.agents/rules/shell.md#phone-navigation).
@@ -767,6 +798,7 @@ const enUS = {
         delete: 'Delete',
         export: 'Export',
         comment: 'Comment',
+        commentEdit: 'Edit comment',
         commentDelete: 'Delete comment',
         assign: 'Assign to a person',
         assignClose: 'Complete an assignment',
@@ -949,9 +981,24 @@ const enUS = {
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
+  shortForms: shortForms.messages,
+  homeBoard: homeBoard.messages,
+  stockShort: stockShort.messages,
+  priceBoard: priceBoard.messages,
+  groupForm: groupForm.messages,
+  salesShort: salesShort.messages,
+  receiptShort: receiptShort.messages,
+  muaForm: muaForm.messages,
+  invoiceShort: invoiceShort.messages,
+  saleInvoiceShort: saleInvoiceShort.messages,
   catalogForm: {
     ...catalogForm.messages,
-    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups, ...stockK57a.formGroups, ...stockK57b.formGroups },
+    groups: {
+      ...catalogForm.messages.groups,
+      ...catalogMasters.formGroups,
+      ...stockK57a.formGroups,
+      ...stockK57b.formGroups,
+    },
     image: catalogMasters.formImage,
   },
   accountingJournal: accountingJournal.messages,
@@ -1117,6 +1164,98 @@ const enUS = {
   k57: stockK57a.k57,
   k57b: stockK57b.k57b,
   stockQuality: stockK57c.stockQuality,
+  itemView: {
+    overviewTab: 'Overview',
+    declareTab: 'Details',
+    barcodeTab: 'Barcodes',
+    unset: 'Not set',
+    group: 'Item group',
+    uom: 'Unit of measure',
+    buying: 'Standard buying price',
+    selling: 'Standard selling price',
+    defaultWarehouse: 'Default warehouse',
+    locked: 'Locked: the item has stock entries',
+    onHand: 'On hand',
+    value: 'Stock value',
+    rate: 'Average rate',
+    warehouses: 'Stock by warehouse',
+    warehouseCount_one: '{{count}} warehouse',
+    warehouseCount_other: '{{count}} warehouses',
+    none: 'Not in any warehouse yet',
+    showAll: 'Show all {{count}}',
+    min: 'Minimum {{qty}}',
+    max: 'Maximum {{qty}}',
+    short: 'Below the minimum, {{qty}} {{unit}} more needed',
+    enough: 'Enough stock',
+    incoming: '{{qty}} {{unit}} on the way',
+    expiring_one: '{{count}} expiring soon',
+    expiring_other: '{{count}} expiring soon',
+    cardValue: 'Value {{value}}',
+    endOfLife: 'Not used from',
+    sumGroup: 'Add up group',
+    owner: 'Owner',
+    needMore: '{{qty}} more needed',
+    holding: '{{qty}} on hand',
+    general: 'General',
+    code: 'Code',
+    fixed: 'cannot change',
+    stockRules: 'Stock keeping',
+    moved_one: '{{count}} stock movement, cannot be turned off',
+    moved_other: '{{count}} stock movements, cannot be turned off',
+    nextBatch: 'Next batch number {{batch}}',
+    levelsNote: 'at or below the minimum, top up to the maximum',
+    now: 'Now',
+    ledger: 'Stock ledger',
+    retry: 'Try again',
+    recent: {
+      title: 'Recent stock movements',
+      count_one: 'The {{count}} latest',
+      count_other: 'The {{count}} latest',
+      empty: 'No stock movement yet',
+      in: 'In',
+      out: 'Out',
+      after: 'Balance',
+      date: 'Date',
+      voucher: 'Voucher',
+      warehouse: 'Warehouse',
+      unit: 'Unit',
+      left: '{{qty}} {{unit}} left',
+    },
+    voucher: {
+      stockEntry: 'Stock entry',
+      stockReconciliation: 'Stock count',
+      salesInvoice: 'Sales invoice',
+      purchaseInvoice: 'Purchase invoice',
+      purchaseReceipt: 'Purchase receipt',
+      deliveryNote: 'Delivery note',
+    },
+    barcode: {
+      scan: 'Scan or type a barcode to add it',
+      fills: 'One scan fills',
+      equals: 'that is {{qty}} {{unit}}',
+    },
+  },
+  itemPhoto: {
+    label: 'Item picture',
+    add: 'Add picture',
+    drop: 'Drop it here',
+    change: 'Change picture',
+    changeOther: 'Choose another picture',
+    remove: 'Remove picture',
+    none: 'No picture',
+    uploading: 'Uploading the picture',
+    camera: 'Take a photo',
+    library: 'Choose from library',
+    failed: 'The picture was not uploaded.',
+    retry: 'Upload again',
+    savedWithoutPhoto: '{{name}} is saved, but the picture was not uploaded.',
+    removeFailed: 'The picture was not removed. Try again.',
+    problem: {
+      type: 'Use a PNG, JPG or WebP picture.',
+      heic: 'This device cannot read HEIC pictures. Choose a JPG or PNG.',
+      unreadable: 'This picture file cannot be read.',
+    },
+  },
   catalogs: {
     ...stockCore.unitCatalogs,
     ...stockK57a.catalogs,
@@ -1237,9 +1376,6 @@ const enUS = {
       descriptionBuyingPlain:
         'The goods and services you buy, each with one unit of measure.',
       emptyTextBuying: 'Add an item to use it on purchase orders.',
-      imageSet: 'The picture is the newest image among the attached files.',
-      imageNone:
-        'No picture yet. Add an image in the Attachments block to use it as the picture.',
     },
     priceList: {
       title: 'Price lists',
@@ -2157,6 +2293,7 @@ const enUS = {
       closed: 'Closed',
       cancelled: 'Cancelled',
     },
+    groups: { price: 'Selling price', cost: 'Buying price and cost' },
     groupLevels: {
       hidden: 'Hidden',
       view: 'View',
@@ -2822,6 +2959,8 @@ const enUS = {
         'Nothing has been done from this document yet. Cancel it instead of closing it.',
       RULE_REJECTED: 'The rules of this document type do not allow this now.',
       TRANSITION_NOT_FOUND: 'This document type has no such step.',
+      DOCUMENT_PRICE_MISSING:
+        '{{item}} has no price yet. Someone who sees prices must enter it before this can be confirmed.',
       LINE_NOT_ALLOWED:
         'A line names a source line this document is not created from.',
       QUANTITY_EXCEEDED:
@@ -2882,6 +3021,7 @@ const enUS = {
   // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
   systemStatus,
   settingsAttention,
+  settingsFront,
   companyPage,
   org: {
     title: 'Organization',
@@ -3885,6 +4025,7 @@ const enUS = {
     },
     paymentEntry: {
       title: 'Payment entry',
+      actions: { collect: 'Collect from customers', pay: 'Pay suppliers' },
       lines: {
         references: 'References',
         deductions: 'Deductions',
@@ -5371,6 +5512,9 @@ const enUS = {
       approved: 'Approved.',
       rejected: 'Rejected.',
       failed: 'That did not go through. Try again.',
+      sendBack: 'Send back',
+      sendBackTitle: 'Send this document back',
+      sentBack: 'Sent back.',
       rejectTitle: 'Reject this document',
       returnTo: {
         submitter: 'It goes back to the person who sent it.',
@@ -6757,7 +6901,6 @@ const enUS = {
       approval: 'Approval progress',
       related: 'Related documents',
       owner: 'Owner',
-      attachments: 'Attachments',
     },
     progress: {
       part: '{{title}} made',
@@ -6799,41 +6942,174 @@ const enUS = {
       changed: '{{name}} is now the owner',
       failed: 'The owner could not be changed.',
     },
+    when: {
+      today: 'today, {{time}}',
+      yesterday: 'yesterday, {{time}}',
+      date: '{{date}}, {{time}}',
+    },
     comments: {
       title: 'Comments',
       label: 'Write a comment',
-      placeholder: 'Write a comment',
-      hintShort: 'Type @ to mention',
-      hint: 'Ctrl+Enter to send. A mentioned person who may view this record gets a notice.',
+      placeholder:
+        'Write a comment, type @ to mention, paste pictures with Ctrl V',
+      placeholderShort: 'Write a comment',
       send: 'Send',
       failed: 'The comment was not sent. Try again.',
       loadFailed: 'Comments could not be loaded.',
       empty: 'No comments yet.',
-      more: 'Show older comments',
-      mentionList: 'People to mention',
+      older: 'Show older comments',
+      more: 'Show more',
+      mentionList: 'People you can mention',
       mentionHidden: 'Some people match but cannot view this record.',
-      delete: 'Delete comment',
+      edit: 'Edit',
+      delete: 'Delete',
+      save: 'Save',
+      edited: ', edited',
+      editFailed: 'Not saved. Try again.',
       actions: 'Comment actions',
+      open: 'Open {{name}}',
       deleted: 'Comment deleted',
       deleteFailed: 'The comment could not be deleted.',
       deleteTitle: 'Delete this comment?',
-      deleteDescription: 'It is removed for everyone who views this record.',
+      deleteDescription:
+        'The comment, its pictures and files are deleted for everyone who views this record.',
+      filter: 'Filter comments',
+      filters: {
+        all: 'All',
+        media: 'Photos, videos',
+        files: 'Files',
+      },
+      noFiles: 'No files yet.',
+      sentBy: '{{author}}, {{time}}',
+      reply: {
+        action: 'Reply',
+        cancel: 'Cancel',
+        gone: 'This message was deleted',
+      },
+      attach: {
+        more: 'Add a picture or file',
+        media: 'Add a picture or video',
+        file: 'Add a file',
+        photo: 'Take a photo',
+        video: 'Record a video',
+        library: 'Choose from library',
+      },
+      upload: {
+        sending: 'Sending {{percent}}%',
+        retry: 'Send again',
+        remove: 'Remove {{name}}',
+        tooMany:
+          'A comment holds at most {{count}} pictures, videos and files.',
+        errors: {
+          HEIC_UNREADABLE:
+            'This HEIC picture cannot be read. Convert it to JPEG.',
+          FILE_TOO_LARGE: 'Over {{size}} MB',
+          FILE_TYPE_NOT_ALLOWED: 'File type not accepted',
+          TOO_MANY_PENDING: 'Too many files waiting',
+          FAILED: 'Sending failed',
+        },
+      },
+      viewer: {
+        previous: 'Previous',
+        next: 'Next',
+        close: 'Close',
+        download: 'Download',
+        cannotPlay: 'This browser cannot play the video. Download it to watch.',
+        position: '{{author}}, {{time}}, {{index}} of {{count}}',
+      },
+      drop: {
+        title: 'Drop here to add to your comment',
+        hint: 'Pictures and videos up to 100 MB, PDF, Word, Excel up to 20 MB',
+      },
     },
     log: {
       tab: 'Log',
-      range: 'Time range',
+      range: 'Any date',
       kind: 'Kind',
-      anyKind: 'Every kind',
       kinds: {
-        record: 'Record changes',
-        approval: 'Approval',
-        work: 'Work',
+        all: 'All',
+        edit: 'Edits',
+        document: 'Documents',
+        status: 'Status',
       },
-      actor: 'Done by',
-      anyActor: 'Anyone',
+      actor: 'Person',
+      more: 'More filters',
+      anyActor: 'Everyone',
       clear: 'Clear filters',
       noMatch: 'No change matches the filters.',
-      repeated: '({{count}} times)',
+      columns: {
+        when: 'When',
+        actor: 'Person',
+        work: 'What',
+        content: 'Details',
+      },
+      tags: {
+        invoice: 'Invoice',
+        delivery: 'Delivery',
+        receipt: 'Receipt',
+        payment: 'Payment',
+        production: 'Production',
+        stock: 'Stock',
+        job: 'Operation',
+        order: 'Order',
+        document: 'Document',
+        create: 'Created',
+        confirm: 'Confirmed',
+        cancel: 'Cancelled',
+        status: 'Status',
+        edit: 'Edited',
+        print: 'Print',
+        email: 'Email',
+        owner: 'Owner',
+        assign: 'Assignment',
+        approval: 'Approval',
+        work: 'Work',
+        other: 'Other',
+      },
+      sentences: {
+        delivery: '{{number}} delivered {{what}}',
+        receipt: '{{number}} received {{what}}',
+        invoice: 'Invoiced {{number}}',
+        order: 'Ordered {{number}}',
+        payment: {
+          receive: '{{number}} collected money',
+          pay: '{{number}} paid money',
+          internalTransfer: '{{number}} transferred money',
+        },
+        production: 'Work order {{number}}, {{what}}',
+        stock: '{{number}} {{verb}} {{what}}',
+        job: '{{number}} finished operation {{operation}}',
+        confirmed: 'Confirmed {{type}} {{number}}',
+        confirm: 'Confirmed {{type}} {{number}}',
+        moved: 'Moved {{type}} {{number}} to {{status}}',
+        cancel: 'Cancelled {{type}} {{number}}',
+        create: 'Created {{type}} {{number}}',
+        createFrom: 'Created {{type}} {{number}} from {{source}}',
+      },
+      purposes: {
+        materialReceipt: 'received into stock',
+        materialIssue: 'issued',
+        materialTransfer: 'transferred',
+        other: 'recorded',
+      },
+      moreItems: ' and {{count}} more items',
+      moreItems_one: ' and {{count}} more item',
+      full: ', complete',
+      rest: ', {{qty}} left',
+      becomes: 'to',
+      changedHidden: 'changed',
+      lineAdded: 'Line added',
+      lineRemoved: 'Line removed',
+      moreLines: 'and {{count}} more line changes',
+      moreLines_one: 'and {{count}} more line change',
+      linesChanged: 'Item list edited',
+      saved: 'Record saved',
+      all: 'Show all {{count}} changes',
+      fewer: 'Show less',
+      aDocument: 'document',
+      unnumbered: '(no number yet)',
+      otherField: 'Other field',
+      otherChange: 'another change',
     },
     activity: {
       title: 'Activity',
@@ -6850,7 +7126,10 @@ const enUS = {
       emailSent: 'sent the {{what}} to {{to}}',
       printed: 'printed it',
       printedWith: 'printed it with the {{template}} template',
-      emailWhat: { quotation: 'quotation', requestForQuotation: 'request for quotation' },
+      emailWhat: {
+        quotation: 'quotation',
+        requestForQuotation: 'request for quotation',
+      },
       invoiceHold: 'held the invoice from payment',
       invoiceHoldUntil: 'held the invoice from payment until {{date}}',
       invoiceHoldReason: 'held the invoice from payment, reason: {{reason}}',
@@ -6863,8 +7142,6 @@ const enUS = {
       causedBy: 'Because of',
       onObject: 'On',
       reason: 'Reason: {{reason}}',
-      systemRun_one: '{{count}} automatic step',
-      systemRun_other: '{{count}} automatic steps',
       emptyValue: '(empty)',
       changedValue: 'a new value',
       yes: 'Yes',
@@ -6876,6 +7153,7 @@ const enUS = {
           view: 'viewed the record',
           export: 'exported the record',
           comment: 'commented',
+          commentEdit: 'edited a comment',
           commentDelete: 'deleted a comment',
           assign: 'assigned this record to someone',
           assignClose: 'completed an assignment',
@@ -6938,43 +7216,10 @@ const enUS = {
   },
   // Assign To (docs/design/assign-to.md).
   todo: todoWords,
+  workSteps,
+  workPage,
+  docRoad,
   inboxPage: inboxPageWords,
-  recordAttachments: {
-    title: 'Attachments',
-    add: 'Add files',
-    limit: 'Up to {{size}} MB per file',
-    loading: 'Loading files',
-    loadFailed: 'The files could not be loaded.',
-    retry: 'Retry',
-    emptyLineEditable: 'No files yet. Press + or drop files here.',
-    emptyLineTouch: 'No files yet. Press + to attach.',
-    emptyLineReadOnly: 'No files yet.',
-    showMore: 'Show {{count}} more files',
-    uploading: 'Uploading {{name}}',
-    uploadFailed: 'Could not attach {{name}}.',
-    removeFailed: 'Could not remove the file.',
-    previewName: 'Preview {{name}}',
-    actions: 'Actions for {{name}}',
-    preview: 'Preview',
-    download: 'Download',
-    remove: 'Remove',
-    removeTitle: 'Remove this file?',
-    removeDescription: '“{{name}}” is removed from this record for everyone.',
-    removeConfirm: 'Remove',
-    cancel: 'Cancel',
-    unknownUser: 'Unknown user',
-    errors: {
-      NOT_EDITABLE: 'Files can change only while the record can be edited.',
-      FILE_TYPE_NOT_ALLOWED:
-        '{{name}} cannot be attached: only PDF, Word, Excel and PowerPoint without macros, images, text, CSV and archives are allowed, and the content must match the file extension.',
-      FILE_TOO_LARGE: '{{name}} is larger than {{size}} MB.',
-      ATTACHMENTS_FULL: 'This record already holds the most files it can.',
-      ACTION_DENIED: 'You may not change the files of this record.',
-      ATTACHMENT_NOT_FOUND: 'This file is no longer attached.',
-      DOC_NOT_FOUND:
-        'This record no longer exists or you can no longer see it.',
-    },
-  },
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
   print: printWords.print,

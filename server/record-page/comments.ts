@@ -23,6 +23,12 @@ import type {
 } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import {
+  MAX_COMMENT_FILES,
+  type CommentFileCounts,
+  type CommentFileService,
+  type CommentFileView,
+} from './comment-files.js';
+import {
   recordPath,
   type MentionNotice,
   type MentionNotifier,
@@ -43,12 +49,20 @@ export const MENTION_CANDIDATES = 20;
 export const MENTION_SUGGESTIONS = 8;
 /** At most this many matches are scanned, MENTION_CANDIDATES at a time, until enough people who may view are found. */
 export const MENTION_SCAN = 200;
+/** "Back to this comment" reads from the newest down to it: at most this many in one answer. */
+export const MAX_THROUGH = 1000;
+/** The words of a quoted comment shown above its reply. */
+const EXCERPT = 120;
 
 export type RecordCommentErrorReason =
   | 'COMMENT_NOT_FOUND'
   | 'NOT_COMMENT_AUTHOR'
   | 'MENTION_NOT_FOUND'
-  | 'INVALID_CURSOR';
+  | 'INVALID_CURSOR'
+  | 'EMPTY_COMMENT'
+  | 'FILE_NOT_PENDING'
+  | 'TOO_MANY_FILES'
+  | 'REPLY_NOT_FOUND';
 
 export class RecordCommentError extends Error {
   constructor(
@@ -68,8 +82,18 @@ export interface RecordComment {
   readonly mentions: readonly { readonly id: string; readonly name: string }[];
   readonly createdAt: string;
   readonly updatedAt: string;
-  /** Written by the caller: the page offers Xoá. */
+  /** When the author last changed it ("đã sửa"); null when never. */
+  readonly editedAt: string | null;
+  /** Written by the caller: the page offers Sửa and Xoá. */
   readonly mine: boolean;
+  readonly files: readonly CommentFileView[];
+  /** The comment this one answers; `deleted` when it has been deleted since. */
+  readonly replyTo: {
+    readonly id: string;
+    readonly author: string;
+    readonly excerpt: string;
+    readonly deleted: boolean;
+  } | null;
 }
 
 /** What a person picker tied to one record answers: who may be chosen, and whether some matches were left out. */
@@ -81,6 +105,8 @@ export interface PersonSuggestions {
 export interface RecordCommentPage {
   readonly items: readonly RecordComment[];
   readonly nextCursor: string | null;
+  /** The record's comments, its pictures and videos, its other files: the chips of the tab (first page only). */
+  readonly counts?: { readonly all: number } & CommentFileCounts;
 }
 
 interface CommentRow {
@@ -90,7 +116,20 @@ interface CommentRow {
   readonly mentions: string | null;
   readonly createdAt: Date | string;
   readonly updatedAt: Date | string;
+  readonly editedAt: Date | string | null;
+  readonly replyToId: string | null;
 }
+
+const COMMENT_COLUMNS = [
+  'id',
+  'authorId',
+  'body',
+  'mentions',
+  'createdAt',
+  'updatedAt',
+  'editedAt',
+  'replyToId',
+] as const;
 
 const iso = (value: Date | string) => new Date(value).toISOString();
 
@@ -139,6 +178,9 @@ export interface RecordCommentDependencies {
    * are sent after the commit.
    */
   readonly outbox?: () => NoticeOutbox | undefined;
+  readonly files: () => CommentFileService;
+  /** Says a record's comments changed, after the commit, so open pages read them again. */
+  readonly changed?: (type: string, recordId: string) => void;
 }
 
 export class RecordCommentService {
@@ -185,19 +227,46 @@ export class RecordCommentService {
     );
   }
 
-  /** Newest first, `limit` at a time; pass `nextCursor` back as `cursor`. 404 outside the view scope. */
+  /**
+   * Newest first, `limit` at a time; pass `nextCursor` back as `cursor`. `through` reads from the newest down to that
+   * comment in one answer (going back to a quoted comment or a notice's link). 404 outside the view scope.
+   */
   async list(
     caller: DocumentCaller,
     type: string,
     recordId: string,
-    input: { readonly cursor?: string; readonly limit?: number } = {},
+    input: {
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly through?: string;
+    } = {},
   ): Promise<RecordCommentPage> {
     await this.deps.documents().get(caller, type, recordId);
-    const limit = Math.min(Math.max(input.limit ?? 20, 1), MAX_COMMENT_PAGE);
-    let query = this.deps.database
-      .connection()
-      .query.selectFrom(COMMENTS_TABLE)
-      .select(['id', 'authorId', 'body', 'mentions', 'createdAt', 'updatedAt'])
+    const connection = this.deps.database.connection();
+    let limit = Math.min(Math.max(input.limit ?? 20, 1), MAX_COMMENT_PAGE);
+    if (input.through && !input.cursor) {
+      const target = await connection.query
+        .selectFrom(COMMENTS_TABLE)
+        .select(['createdAt'])
+        .where('id', '=', input.through)
+        .where('type', '=', type)
+        .where('recordId', '=', recordId)
+        .executeTakeFirst<{ createdAt: Date | string }>();
+      if (target) {
+        const newer = await connection.query
+          .selectFrom(COMMENTS_TABLE)
+          .select((eb) => [eb.fn.countAll().as('n')])
+          .where('type', '=', type)
+          .where('recordId', '=', recordId)
+          .where('deletedAt', 'is', null)
+          .where('createdAt', '>=', new Date(target.createdAt))
+          .executeTakeFirst<{ n: number | string }>();
+        limit = Math.min(Math.max(limit, Number(newer?.n ?? 0)), MAX_THROUGH);
+      }
+    }
+    let query = connection.query
+      .selectFrom(COMMENTS_TABLE)
+      .select([...COMMENT_COLUMNS])
       .where('type', '=', type)
       .where('recordId', '=', recordId)
       .where('deletedAt', 'is', null)
@@ -218,52 +287,141 @@ export class RecordCommentService {
     }
     const rows = await query.execute<CommentRow>();
     const page = rows.slice(0, limit);
-    const names = await this.names(
-      page.flatMap((row) => [row.authorId, ...fromTokens(row.mentions)]),
-    );
+    const items = await this.views(type, recordId, page, caller.userId);
+    const counts = input.cursor
+      ? undefined
+      : {
+          all: await this.count(type, recordId),
+          ...(await this.deps.files().counts(type, recordId)),
+        };
     return {
-      items: page.map((row) => this.view(row, names, caller.userId)),
+      items,
       nextCursor:
         rows.length > limit && page.length
           ? encodeCursor(page[page.length - 1])
           : null,
+      ...(counts ? { counts } : {}),
     };
   }
 
+  /** The comments of one page: one read each for the names, the files and the quoted comments. */
+  private async views(
+    type: string,
+    recordId: string,
+    page: readonly CommentRow[],
+    viewerId: string,
+  ): Promise<RecordComment[]> {
+    const quotedIds = [
+      ...new Set(page.flatMap((row) => (row.replyToId ? [row.replyToId] : []))),
+    ];
+    const quoted = quotedIds.length
+      ? await this.deps.database
+          .connection()
+          .query.selectFrom(COMMENTS_TABLE)
+          .select(['id', 'authorId', 'body', 'deletedAt'])
+          .where('id', 'in', quotedIds)
+          .execute<{
+            id: string;
+            authorId: string;
+            body: string;
+            deletedAt: Date | string | null;
+          }>()
+      : [];
+    const names = await this.names([
+      ...page.flatMap((row) => [row.authorId, ...fromTokens(row.mentions)]),
+      ...quoted.map((row) => row.authorId),
+    ]);
+    const files = await this.deps.files().ofComments(
+      type,
+      recordId,
+      page.map((row) => row.id),
+    );
+    // A quoted comment with no words is named by its first file.
+    const silent = quoted
+      .filter((row) => !row.deletedAt && !row.body)
+      .map((row) => row.id);
+    const quotedFiles = await this.deps.files().ofComments(type, recordId, silent);
+    const quotes = new Map(
+      quoted.map((row) => [
+        row.id,
+        {
+          id: row.id,
+          author: names.get(row.authorId) ?? '',
+          excerpt: row.deletedAt
+            ? ''
+            : (row.body || quotedFiles.get(row.id)?.[0]?.filename || '')
+                .replace(/\s+/gu, ' ')
+                .slice(0, EXCERPT),
+          deleted: Boolean(row.deletedAt),
+        },
+      ]),
+    );
+    return page.map((row) => ({
+      ...this.view(row, names, viewerId),
+      files: files.get(row.id) ?? [],
+      replyTo: row.replyToId ? (quotes.get(row.replyToId) ?? null) : null,
+    }));
+  }
+
   /**
-   * Writes a comment under the caller's operation key: the comment and its audit row in one transaction with the
-   * receipt, so a retried click answers the first comment again (`replayed`) instead of writing a second one. The
-   * people named are told by notices written with the comment and sent in a job after the commit, only on the first
-   * execution.
+   * Writes a comment under the caller's operation key: the comment, the files it takes and its audit row in one
+   * transaction with the receipt, so a retried click answers the first comment again (`replayed`) instead of writing a
+   * second one. The people named and the person answered are told by notices written with the comment and sent in a job
+   * after the commit, only on the first execution.
    */
   async create(
     caller: DocumentCaller,
     type: string,
     recordId: string,
-    input: { readonly body: string; readonly mentions?: readonly string[] },
+    input: {
+      readonly body: string;
+      readonly mentions?: readonly string[];
+      readonly fileIds?: readonly string[];
+      readonly replyToId?: string;
+    },
     operationKey: string,
   ): Promise<{ comment: RecordComment; replayed: boolean }> {
     const documents = this.deps.documents();
     // The view scope first (404 and the denied row outside it), then the input, then the write.
     const record = await documents.get(caller, type, recordId);
     const body = input.body.trim();
-    const mentionIds = [...new Set(input.mentions ?? [])].sort();
-    const people = await this.people(mentionIds);
-    const missing = mentionIds.filter((id) => !people.has(id));
-    if (missing.length)
+    const fileIds = [...new Set(input.fileIds ?? [])];
+    if (!body && !fileIds.length)
       throw new RecordCommentError(
-        'MENTION_NOT_FOUND',
-        `No enabled person ${missing.join(', ')}.`,
-        'mentions',
+        'EMPTY_COMMENT',
+        'A comment holds words or a file.',
+        'body',
       );
-    // Names come before the transaction: on SQLite it holds the only connection.
-    const names = await this.names([caller.userId, ...mentionIds]);
-    const label = recordLabel(record);
+    if (fileIds.length > MAX_COMMENT_FILES)
+      throw new RecordCommentError(
+        'TOO_MANY_FILES',
+        `A comment holds at most ${MAX_COMMENT_FILES} files.`,
+        'fileIds',
+      );
+    const mentionIds = [...new Set(input.mentions ?? [])].sort();
+    await this.assertPeople(mentionIds);
     const connection = this.deps.database.connection();
+    const replyTo = input.replyToId
+      ? await connection.query
+          .selectFrom(COMMENTS_TABLE)
+          .select(['id', 'authorId'])
+          .where('id', '=', input.replyToId)
+          .where('type', '=', type)
+          .where('recordId', '=', recordId)
+          .where('deletedAt', 'is', null)
+          .executeTakeFirst<{ id: string; authorId: string }>()
+      : undefined;
+    if (input.replyToId && !replyTo)
+      throw new RecordCommentError(
+        'REPLY_NOT_FOUND',
+        'The comment answered is gone.',
+        'replyToId',
+      );
+    const label = recordLabel(record);
     const principal = `${this.deps.appName}:${caller.userId}`;
     const operation = `recordComments.create:${type}:${recordId}`;
-    // Who is told, judged before the transaction for the same reason; the notices are written with the comment. A retry
-    // finds its receipt first (one indexed read) and judges nobody: it tells nobody either.
+    // Who is told, judged before the transaction: on SQLite it holds the only connection. A retry finds its receipt
+    // first (one indexed read) and judges nobody: it tells nobody either.
     const retry = await connection.query
       .selectFrom(mutationReceiptCollection)
       .select(['id'])
@@ -271,33 +429,58 @@ export class RecordCommentService {
       .executeTakeFirst();
     const told = retry
       ? undefined
-      : await this.mentionTargets(caller, type, recordId, mentionIds);
+      : await this.mentionTargets(caller, type, recordId, [
+          ...new Set([
+            ...mentionIds,
+            ...(replyTo ? [replyTo.authorId] : []),
+          ]),
+        ]);
+    const author = (await this.names([caller.userId])).get(caller.userId) ?? '';
     const outbox = this.deps.outbox?.();
-    const result = await executeIdempotentMutation<RecordComment>({
+    const id = randomUUID();
+    const result = await executeIdempotentMutation<{ id: string }>({
       connection,
       key: operationKey,
       principal,
       operation,
-      input: { body, mentions: mentionIds },
+      input: {
+        body,
+        mentions: mentionIds,
+        files: fileIds,
+        replyTo: input.replyToId ?? null,
+      },
       // The view scope was checked above, for the first attempt and for a replay alike.
       authorize: () => undefined,
       // A replayed comment is one on the record the caller may still view, written by the caller.
       authorizeReplay: () => undefined,
       execute: async (tx: DatabaseConnection) => {
         const now = new Date();
-        const id = randomUUID();
-        const row: CommentRow = {
-          id,
-          authorId: caller.userId,
-          body,
-          mentions: mentionIds.length ? toTokens(mentionIds) : null,
-          createdAt: now,
-          updatedAt: now,
-        };
         await tx.query
           .insertInto(COMMENTS_TABLE)
-          .values({ ...row, type, recordId, deletedAt: null })
+          .values({
+            id,
+            type,
+            recordId,
+            authorId: caller.userId,
+            body,
+            mentions: mentionIds.length ? toTokens(mentionIds) : null,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: null,
+            editedAt: null,
+            replyToId: replyTo?.id ?? null,
+          })
           .execute();
+        if (
+          !(await this.deps
+            .files()
+            .take(tx, caller, type, recordId, id, fileIds))
+        )
+          throw new RecordCommentError(
+            'FILE_NOT_PENDING',
+            'A file is no longer waiting to be sent; upload it again.',
+            'fileIds',
+          );
         // The comment's id, never its text: the audit trail outlives a deleted comment.
         await this.deps.audit()?.record(tx, {
           category: 'data',
@@ -309,25 +492,172 @@ export class RecordCommentService {
             details: { commentId: id, mentions: mentionIds.length },
           },
         });
-        const comment = this.view(row, names, caller.userId);
         if (outbox && told)
           await outbox.write(
             tx,
             'comment',
             `comment:${id}`,
-            this.mentionNotices(told, type, recordId, label, comment),
+            this.mentionNotices(told, type, recordId, label, {
+              id,
+              author,
+              replyToUserId: replyTo?.authorId,
+              mentionIds,
+            }),
           );
-        return comment;
+        return { id };
       },
     });
     if (!result.replayed && !outbox && told)
       await this.deps.notifier.deliver(
-        this.mentionNotices(told, type, recordId, label, result.data),
+        this.mentionNotices(told, type, recordId, label, {
+          id: result.data.id,
+          author,
+          replyToUserId: replyTo?.authorId,
+          mentionIds,
+        }),
       );
-    return { comment: result.data, replayed: result.replayed };
+    if (!result.replayed) this.deps.changed?.(type, recordId);
+    return {
+      comment: await this.one(caller, type, recordId, result.data.id),
+      replayed: result.replayed,
+    };
   }
 
-  /** Xoá: the author only (403 otherwise), softly; the audit row keeps the comment's id. */
+  /** One comment as the page shows it; 404 when it is gone. */
+  private async one(
+    caller: DocumentCaller,
+    type: string,
+    recordId: string,
+    commentId: string,
+  ): Promise<RecordComment> {
+    const row = await this.own(type, recordId, commentId);
+    return (await this.views(type, recordId, [row], caller.userId))[0];
+  }
+
+  private async own(
+    type: string,
+    recordId: string,
+    commentId: string,
+  ): Promise<CommentRow> {
+    const row = await this.deps.database
+      .connection()
+      .query.selectFrom(COMMENTS_TABLE)
+      .select([...COMMENT_COLUMNS])
+      .where('id', '=', commentId)
+      .where('type', '=', type)
+      .where('recordId', '=', recordId)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst<CommentRow>();
+    if (!row)
+      throw new RecordCommentError(
+        'COMMENT_NOT_FOUND',
+        `Comment ${commentId} was not found.`,
+      );
+    return row;
+  }
+
+  private async assertPeople(ids: readonly string[]): Promise<void> {
+    const people = await this.people(ids);
+    const missing = ids.filter((id) => !people.has(id));
+    if (missing.length)
+      throw new RecordCommentError(
+        'MENTION_NOT_FOUND',
+        `No enabled person ${missing.join(', ')}.`,
+        'mentions',
+      );
+  }
+
+  /**
+   * Sửa: the author only. The words and the people named change, and files may be taken off (`keepFileIds`); only the
+   * people newly named are told. The audit row says the comment was edited, never what it says.
+   */
+  async edit(
+    caller: DocumentCaller,
+    type: string,
+    recordId: string,
+    commentId: string,
+    input: {
+      readonly body: string;
+      readonly mentions?: readonly string[];
+      readonly keepFileIds?: readonly string[];
+    },
+  ): Promise<RecordComment> {
+    const record = await this.deps.documents().get(caller, type, recordId);
+    const row = await this.own(type, recordId, commentId);
+    if (row.authorId !== caller.userId)
+      throw new RecordCommentError(
+        'NOT_COMMENT_AUTHOR',
+        'Only the author changes a comment.',
+      );
+    const body = input.body.trim();
+    const mentionIds = [...new Set(input.mentions ?? [])].sort();
+    await this.assertPeople(mentionIds);
+    const current =
+      (await this.deps.files().ofComments(type, recordId, [commentId])).get(
+        commentId,
+      ) ?? [];
+    const keep = input.keepFileIds
+      ? current
+          .map((file) => file.id)
+          .filter((id) => input.keepFileIds!.includes(id))
+      : current.map((file) => file.id);
+    if (!body && !keep.length)
+      throw new RecordCommentError(
+        'EMPTY_COMMENT',
+        'A comment holds words or a file.',
+        'body',
+      );
+    const before = new Set(fromTokens(row.mentions));
+    const fresh = mentionIds.filter((id) => !before.has(id));
+    const told = fresh.length
+      ? await this.mentionTargets(caller, type, recordId, fresh)
+      : undefined;
+    const author = (await this.names([caller.userId])).get(caller.userId) ?? '';
+    const label = recordLabel(record);
+    const outbox = this.deps.outbox?.();
+    const notices = () =>
+      this.mentionNotices(told!, type, recordId, label, {
+        id: commentId,
+        author,
+        mentionIds,
+      });
+    await this.deps.database.connection().transaction(async (tx) => {
+      const now = new Date();
+      await tx.query
+        .updateTable(COMMENTS_TABLE)
+        .set({
+          body,
+          mentions: mentionIds.length ? toTokens(mentionIds) : null,
+          updatedAt: now,
+          editedAt: now,
+        })
+        .where('id', '=', commentId)
+        .where('deletedAt', 'is', null)
+        .execute();
+      await this.deps.files().removeOfComment(tx, commentId, keep);
+      await this.deps.audit()?.record(tx, {
+        category: 'data',
+        action: 'record.commentEdit',
+        objectType: type,
+        objectId: recordId,
+        ...(label ? { objectLabel: label } : {}),
+        changes: { details: { commentId } },
+      });
+      if (outbox && told)
+        await outbox.write(
+          tx,
+          'comment',
+          // A scope of its own per edit: the first comment's notices are already sent.
+          `comment:${commentId}:edit:${now.getTime()}`,
+          notices(),
+        );
+    });
+    if (!outbox && told) await this.deps.notifier.deliver(notices());
+    this.deps.changed?.(type, recordId);
+    return this.one(caller, type, recordId, commentId);
+  }
+
+  /** Xoá: the author only (403 otherwise), softly, with the comment's files; the audit row keeps the comment's id. */
   async remove(
     caller: DocumentCaller,
     type: string,
@@ -335,27 +665,14 @@ export class RecordCommentService {
     commentId: string,
   ): Promise<void> {
     const record = await this.deps.documents().get(caller, type, recordId);
-    const connection = this.deps.database.connection();
-    const row = await connection.query
-      .selectFrom(COMMENTS_TABLE)
-      .select(['id', 'authorId'])
-      .where('id', '=', commentId)
-      .where('type', '=', type)
-      .where('recordId', '=', recordId)
-      .where('deletedAt', 'is', null)
-      .executeTakeFirst<{ id: string; authorId: string }>();
-    if (!row)
-      throw new RecordCommentError(
-        'COMMENT_NOT_FOUND',
-        `Comment ${commentId} was not found.`,
-      );
+    const row = await this.own(type, recordId, commentId);
     if (row.authorId !== caller.userId)
       throw new RecordCommentError(
         'NOT_COMMENT_AUTHOR',
         'Only the author deletes a comment.',
       );
     const label = recordLabel(record);
-    await connection.transaction(async (tx) => {
+    await this.deps.database.connection().transaction(async (tx) => {
       const now = new Date();
       await tx.query
         .updateTable(COMMENTS_TABLE)
@@ -363,6 +680,7 @@ export class RecordCommentService {
         .where('id', '=', commentId)
         .where('deletedAt', 'is', null)
         .execute();
+      await this.deps.files().removeOfComment(tx, commentId);
       await this.deps.audit()?.record(tx, {
         category: 'data',
         action: 'record.commentDelete',
@@ -372,6 +690,7 @@ export class RecordCommentService {
         changes: { details: { commentId } },
       });
     });
+    this.deps.changed?.(type, recordId);
   }
 
   /**
@@ -573,13 +892,21 @@ export class RecordCommentService {
     return { people, hiddenMatches };
   }
 
-  /** The mention notices of one new comment, one per person told. */
+  /**
+   * The notices of one comment, one per person told: a mention, or "answered you" for the person answered and not also
+   * named. Never two for one person.
+   */
   private mentionNotices(
     told: { readonly userIds: readonly string[]; readonly typeTitle: string },
     type: string,
     recordId: string,
     label: string | undefined,
-    comment: RecordComment,
+    comment: {
+      readonly id: string;
+      readonly author: string;
+      readonly replyToUserId?: string;
+      readonly mentionIds: readonly string[];
+    },
   ): MentionNotice[] {
     return told.userIds.map((userId) => ({
       key: `comment:${comment.id}:mention:${userId}`,
@@ -588,7 +915,11 @@ export class RecordCommentService {
       variables: {
         type: told.typeTitle,
         number: label ?? '',
-        author: comment.author.name,
+        author: comment.author,
+        ...(userId === comment.replyToUserId &&
+        !comment.mentionIds.includes(userId)
+          ? { reply: true }
+          : {}),
       },
       path: recordPath(type, recordId, comment.id),
     }));
@@ -633,7 +964,7 @@ export class RecordCommentService {
     row: CommentRow,
     names: ReadonlyMap<string, string>,
     viewerId: string,
-  ): RecordComment {
+  ): Omit<RecordComment, 'files' | 'replyTo'> {
     return {
       id: row.id,
       author: { id: row.authorId, name: names.get(row.authorId) ?? '' },
@@ -644,6 +975,7 @@ export class RecordCommentService {
       })),
       createdAt: iso(row.createdAt),
       updatedAt: iso(row.updatedAt),
+      editedAt: row.editedAt ? iso(row.editedAt) : null,
       mine: row.authorId === viewerId,
     };
   }

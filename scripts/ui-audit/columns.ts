@@ -11,9 +11,13 @@ export const columnStats = { scrollers: 0, dialogs: 0 };
 
 const KINDS = [
   ['data-table', '[data-slot=data-table]'],
-  ['doc-lines', '[data-slot=doc-lines]'],
+  // The head of a line table (with the settings button) and its body are two boxes in one shell.
+  ['doc-lines', '[data-slot=doc-lines-shell]'],
   ['catalog-lines', '[data-slot=catalog-lines], [data-slot=catalog-edit-bar]'],
 ] as const;
+
+/** The button that opens "Cấu hình cột": a list's and a line table's. */
+const GEAR = '[data-slot=data-table-settings], [data-slot=doc-lines-settings]';
 
 type GearProbe = {
   kind: string;
@@ -37,48 +41,51 @@ type Rect = { x: number; y: number; w: number; h: number };
 
 /** (a) For each table with a sideways scroll, scroll it to both ends and read where the gear sits against the frame. */
 export async function gearCheck(page: Page): Promise<Finding[]> {
-  const probes: GearProbe[] = await page.evaluate((kinds) => {
-    const out: GearProbe[] = [];
-    const seen = new Set<Element>();
-    for (const [kind, selector] of kinds) {
-      document.querySelectorAll<HTMLElement>(selector).forEach((box, index) => {
-        if (seen.has(box)) return;
-        seen.add(box);
-        const gear = box.querySelector<HTMLElement>(
-          '[data-slot=data-table-settings]',
-        );
-        if (!gear) return;
-        const all = [box, ...box.querySelectorAll<HTMLElement>('*')];
-        const scroller = all.find((el) => {
-          const o = getComputedStyle(el).overflowX;
-          return (
-            (o === 'auto' || o === 'scroll') &&
-            el.scrollWidth > el.clientWidth + 2 &&
-            el.clientWidth > 100
-          );
-        });
-        const tag = `${kind}#${index}`;
-        box.setAttribute('data-audit-box', tag);
-        out.push({
-          kind,
-          index,
-          selector: `[data-audit-box="${tag}"]`,
-          scrolls: Boolean(scroller),
-          right: { inFrame: true, gear: null, frame: null, covers: [] },
-          left: { inFrame: true, gear: null, frame: null, covers: [] },
-        });
-        if (scroller) scroller.setAttribute('data-audit-scroller', tag);
-      });
-    }
-    return out;
-  }, KINDS);
+  const probes: GearProbe[] = await page.evaluate(
+    ([kinds, gearSelector]) => {
+      const out: GearProbe[] = [];
+      const seen = new Set<Element>();
+      for (const [kind, selector] of kinds) {
+        document
+          .querySelectorAll<HTMLElement>(selector)
+          .forEach((box, index) => {
+            if (seen.has(box)) return;
+            seen.add(box);
+            const gear = box.querySelector<HTMLElement>(gearSelector);
+            if (!gear) return;
+            const all = [box, ...box.querySelectorAll<HTMLElement>('*')];
+            const scroller = all.find((el) => {
+              const o = getComputedStyle(el).overflowX;
+              return (
+                (o === 'auto' || o === 'scroll') &&
+                el.scrollWidth > el.clientWidth + 2 &&
+                el.clientWidth > 100
+              );
+            });
+            const tag = `${kind}#${index}`;
+            box.setAttribute('data-audit-box', tag);
+            out.push({
+              kind,
+              index,
+              selector: `[data-audit-box="${tag}"]`,
+              scrolls: Boolean(scroller),
+              right: { inFrame: true, gear: null, frame: null, covers: [] },
+              left: { inFrame: true, gear: null, frame: null, covers: [] },
+            });
+            if (scroller) scroller.setAttribute('data-audit-scroller', tag);
+          });
+      }
+      return out;
+    },
+    [KINDS, GEAR] as const,
+  );
   const out: Finding[] = [];
   for (const probe of probes) {
     if (!probe.scrolls) continue;
     columnStats.scrollers += 1;
     for (const side of ['right', 'left'] as const) {
       const read = await page.evaluate(
-        async ([sel, edge]) => {
+        async ([sel, edge, gearSelector]) => {
           const box = document.querySelector<HTMLElement>(sel)!;
           const tag = box.getAttribute('data-audit-box')!;
           const scroller = document.querySelector<HTMLElement>(
@@ -87,9 +94,7 @@ export async function gearCheck(page: Page): Promise<Finding[]> {
           scroller.scrollLeft = edge === 'right' ? scroller.scrollWidth : 0;
           // The gear follows the scroll by the scroll event (`--gear-shift`), which fires a frame later: read after it.
           await new Promise((resolve) => setTimeout(resolve, 150));
-          const gear = box.querySelector<HTMLElement>(
-            '[data-slot=data-table-settings]',
-          )!;
+          const gear = box.querySelector<HTMLElement>(gearSelector)!;
           const g = gear.getBoundingClientRect();
           const f = scroller.getBoundingClientRect();
           const fb = box.getBoundingClientRect();
@@ -152,7 +157,7 @@ export async function gearCheck(page: Page): Promise<Finding[]> {
             covers,
           };
         },
-        [probe.selector, side] as const,
+        [probe.selector, side, GEAR] as const,
       );
       probe[side] = read;
     }
@@ -194,9 +199,7 @@ export async function gearCheck(page: Page): Promise<Finding[]> {
 export async function dialogCheck(page: Page): Promise<Finding[]> {
   const out: Finding[] = [];
   for (const [kind, selector] of KINDS) {
-    const gear = page
-      .locator(`${selector.split(',')[0]} [data-slot=data-table-settings]`)
-      .first();
+    const gear = page.locator(selector.split(',')[0]!).locator(GEAR).first();
     if (!(await gear.count()) || !(await gear.isVisible().catch(() => false)))
       continue;
     const before = await page.locator('[role=dialog]').count();

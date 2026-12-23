@@ -3,9 +3,12 @@
  * [key, Tiếng Việt, English, 中文] so the three languages always carry the same keys. `manufacturing/{vi-VN,en-US,zh-CN}.ts` merge
  * the result into their own words (`mergeLocale`).
  */
+import { SHORT_ROWS } from './short.js';
+
 type Row = readonly [key: string, vi: string, en: string, zh: string];
 
 const ROWS: readonly Row[] = [
+  ...SHORT_ROWS,
   // Field titles of the three papers (their registry types: server/manufacturing/material-types.ts) ----------------------
   ...[
     'manufactureTransfer',

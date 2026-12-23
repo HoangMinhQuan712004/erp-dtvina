@@ -1,10 +1,26 @@
 import { useApiClient } from '@nocobase/app-client';
 import { BarcodeTag } from '#components/barcode-tag';
 import { ScanInput } from '#components/scan-input';
+import {
+  ShortFact,
+  ShortFacts,
+  ShortForm,
+  ShortItem,
+  ShortLink,
+  ShortMore,
+  ShortParty,
+  ShortTable,
+  ShortToolbar,
+  SHORT_WIDTH,
+  partyLine,
+  usePartyRecord,
+} from '#components/short-form';
+import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -55,6 +71,7 @@ import { CurrencyField } from '../../catalogs/currency-field.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import {
   formatAmount,
+  isBlankLine,
   textOf,
   type CatalogDraft,
   type LineDraft,
@@ -80,6 +97,15 @@ import {
   useRecordReader,
   useDraftCommit,
 } from '../shared-hooks.js';
+import {
+  byFinger,
+  fillAccepted,
+  isShortCell,
+  markScanned,
+  shortColumns,
+  useFirstCount,
+} from './receipt-short-model.js';
+import { ShortCell } from './receipt-short.js';
 
 /** On a phone the head's fields stand two to a row, the supplier on a row of its own (mock, 390). */
 const PHONE_PAIRS =
@@ -210,6 +236,15 @@ export function ReceiptFields({
   const [nowTime] = useState(() => new Date().toTimeString().slice(0, 5));
   const record = useRecordReader();
   const live = Boolean(onChange) && status === 'draft';
+  // A project of short forms writes the receipt as one wide table (receipt-short.tsx); a confirmed one reads as before.
+  // Its words are the project's after the receipt is confirmed too ("Kho nhận chung", "ĐVT").
+  const shortWords = useFeatureOff('fullEntry');
+  const short = shortWords && live;
+  const party = usePartyRecord(
+    'supplier',
+    short ? (draft.values.supplier ?? '') : '',
+  );
+  const linesRef = useRef<HTMLDivElement>(null);
   const values = draft.values;
   const items = useMemo(() => draft.lines.items ?? [], [draft.lines]);
   const { latest, commit } = useDraftCommit(draft, onChange);
@@ -274,6 +309,23 @@ export function ReceiptFields({
       lines: { ...latest().lines, items: next },
     });
 
+  /** The common warehouse changed: the lines that followed it keep following it. */
+  const pickHeadWarehouse = (id: string): void => {
+    const before = latest().values.setWarehouse;
+    if (!short || !before) return setValue('setWarehouse', id);
+    commit({
+      values: { ...latest().values, setWarehouse: id },
+      lines: {
+        ...latest().lines,
+        items: (latest().lines.items ?? []).map((row) =>
+          row.values.warehouse === before
+            ? { ...row, values: { ...row.values, warehouse: '' } }
+            : row,
+        ),
+      },
+    });
+  };
+
   /** What the order line still waits for, in the line's unit, after the lines above take their part. */
   const remainingOf = (
     rows: readonly LineDraft[],
@@ -320,7 +372,11 @@ export function ReceiptFields({
   ): void => {
     const rows = (latest().lines.items ?? []).map((row) => {
       if (row.key !== key) return row;
-      return { ...row, values: change(row.values) };
+      const next = change(row.values);
+      return {
+        ...row,
+        values: short ? fillAccepted(row.values, next, !recordId) : next,
+      };
     });
     setRows(
       rows.map((row) => {
@@ -433,9 +489,17 @@ export function ReceiptFields({
         id={id}
         value={row.values[name] ?? ''}
         onChange={(next) =>
-          patchRow(row.key, (held) => ({ ...held, [name]: next }))
+          patchRow(row.key, (held) => ({
+            ...held,
+            [name]: next,
+            ...(short && name === 'qty'
+              ? { qtyTyped: 'true', qtyAuto: '' }
+              : {}),
+          }))
         }
         unit='number'
+        // From an order Enter steps down the box's own column.
+        column={short && fromOrder ? name : undefined}
         label={title}
         invalid={Boolean(errorOf(index, name))}
         // The column keeps its own width: an input's intrinsic width would widen it and squeeze the item's name.
@@ -485,7 +549,8 @@ export function ReceiptFields({
           refs={refs}
           invalid={Boolean(errorOf(index, 'itemCode'))}
           clearable={false}
-          bare
+          bare={!short}
+          {...(short ? { clamp: 3 as const, className: 'w-full min-w-0' } : {})}
           placeholder={t('purchasingScreens.pickItem')}
         />
         {assetChip(row)}
@@ -528,6 +593,29 @@ export function ReceiptFields({
     index: number,
   ): ReactNode => {
     const id = fieldId(idPrefix, `items-${index}-${column.key}`);
+    // The blank line waiting for its item shows no defaults (mau-phieu-nhan).
+    if (short && column.key === 'warehouse' && !row.values.itemCode)
+      return null;
+    if (short && isShortCell(column.key, row, batchItems, serialItems))
+      return (
+        <ShortCell
+          row={row}
+          column={column}
+          index={index}
+          context={{
+            values,
+            refs,
+            idPrefix,
+            batchItems,
+            serialItems,
+            isAsset: isAssetRow(row) && !assetStockOff,
+            lineField,
+            errorOf: (name) => errorOf(index, name),
+            set: (name, value) =>
+              patchRow(row.key, (held) => ({ ...held, [name]: value })),
+          }}
+        />
+      );
     switch (column.key) {
       case 'item':
         return itemCell(row, index, id);
@@ -656,6 +744,11 @@ export function ReceiptFields({
         return (
           <span className='flex flex-col items-end leading-tight tabular-nums'>
             <span>{figure(left)}</span>
+            {short && converted(row) ? (
+              <span className='text-12 text-muted-foreground'>
+                {figure(inStock(row, left))} {stockUnit(row)}
+              </span>
+            ) : null}
           </span>
         );
       }
@@ -738,7 +831,7 @@ export function ReceiptFields({
   const direct = live && items.some((row) => !row.values.purchaseOrderItem);
   const fromOrder = items.some((row) => Boolean(row.values.purchaseOrderItem));
 
-  const columns: DocLineColumn[] = [
+  const fullColumns: DocLineColumn[] = [
     {
       key: 'item',
       header: t('purchasingScreens.item'),
@@ -800,7 +893,9 @@ export function ReceiptFields({
     // Owner 2026-12-19 (record-layout.md 22b): the unit is its own column in the read view too.
     {
       key: 'uom',
-      header: t('purchasingScreens.receipt.unit'),
+      header: t(
+        shortWords ? 'receiptShort.unit' : 'purchasingScreens.receipt.unit',
+      ),
       role: 'text' as const,
       // Read view: at least 8rem, and as wide as the longest unit name (rule 22, no cut text): the same minmax(least, max-content) track as the accounting line tables.
       width: 'minmax(4.5rem,6rem)',
@@ -896,6 +991,22 @@ export function ReceiptFields({
         ]
       : []),
   ];
+  const columns: DocLineColumn[] = short
+    ? shortColumns(
+        t,
+        {
+          fromOrder,
+          prices: prices && direct,
+          batch: showBatch,
+          dates: showDates,
+          serial: showSerial,
+          quality: Boolean(quality),
+          asset: showAsset,
+          expense: !noAccounting && Boolean(lineField('expenseAccount')),
+        },
+        columnTitle,
+      )
+    : fullColumns;
 
   /** One fact of a read line: label at the start, value at the end of the same line (components.md, "Thẻ dòng"). */
   const fact = (key: string, label: string, value: ReactNode): ReactNode => (
@@ -983,7 +1094,12 @@ export function ReceiptFields({
         {node}
       </div>
     ) : (
-      <div className='flex min-h-8 w-full items-center justify-end in-data-[card-role]:justify-start pointer-coarse:min-h-11'>
+      <div
+        className={cn(
+          'flex min-h-8 w-full items-center justify-end in-data-[card-role]:justify-start pointer-coarse:min-h-11',
+          short && key === 'after' && 'justify-start',
+        )}
+      >
         {node}
       </div>
     );
@@ -1114,7 +1230,9 @@ export function ReceiptFields({
     )
       found.push({
         key: 'warehouse',
-        label: label('setWarehouse'),
+        label: shortWords
+          ? t('receiptShort.lineWarehouse')
+          : label('setWarehouse'),
         kind: 'info',
         value: warehouses.name(row.values.warehouse),
       });
@@ -1307,11 +1425,13 @@ export function ReceiptFields({
                       </span>
                       <span className='text-12 text-muted-foreground'>
                         {locked
-                          ? role
-                            ? t('purchasingScreens.receipt.over.needRole', {
-                                role: roleName(role),
-                              })
-                            : t('purchasingScreens.receipt.over.noRole')
+                          ? shortWords
+                            ? t('receiptShort.needConfirm')
+                            : role
+                              ? t('purchasingScreens.receipt.over.needRole', {
+                                  role: roleName(role),
+                                })
+                              : t('purchasingScreens.receipt.over.noRole')
                           : t(`purchasingScreens.receipt.over.${choice}Hint`, {
                               qty: figure(over),
                               total: figure(row.values.qty ?? 0),
@@ -1385,68 +1505,54 @@ export function ReceiptFields({
   };
 
   const needsSupplier = live && !fromOrder;
-  const top = live ? (
-    <div className='grid min-w-0 gap-1'>
-      {facts?.length ? <DocView facts meta={facts} /> : null}
-      <div data-slot='purchase-receipt-fields' className={BAND_FRAME}>
-        <div className={cn(BAND_ROW, PHONE_PAIRS)}>
-          {needsSupplier
-            ? cell('supplier', { required: true, onPick: pickSupplier })
-            : null}
-          {needsSupplier ? cell('setWarehouse', { required: true }) : null}
-          {cell('supplierDeliveryNote', {
-            title: t('purchasingScreens.receipt.deliveryNote'),
-          })}
-          {cell('deliveredBy')}
-          <DocField
-            name='postingDate'
-            label={label('postingDate')}
-            required
-            error={problems.postingDate}
-            htmlFor={fieldId(idPrefix, 'postingDate')}
-          >
-            {/* The day and the hour of arrival share one cell; the hour is typed in 24 hours. */}
-            <div className='flex min-w-0 items-start gap-1.5'>
-              <DatePicker
-                id={fieldId(idPrefix, 'postingDate')}
-                label={label('postingDate')}
-                value={values.postingDate ?? ''}
-                onChange={(next) => {
-                  setValue('postingDate', next);
-                  setValue('setPostingTime', 'true');
-                }}
-                clearable={false}
-                className={cn(
-                  'min-w-0 flex-1',
-                  problems.postingDate && DOC_INVALID_CLASS,
-                )}
-              />
-              <TimeInput
-                id={fieldId(idPrefix, 'postingTime')}
-                label={t('purchasingScreens.receipt.time')}
-                // 3.5rem, not the usual 4rem: in a head of three columns at 768 the day beside it is no longer cut.
-                className='w-14'
-                value={(values.postingTime ?? '').slice(0, 5) || nowTime}
-                onChange={(next) => {
-                  setValue('postingTime', next);
-                  setValue('setPostingTime', 'true');
-                }}
-              />
-            </div>
-          </DocField>
-          {needsSupplier && (manyCurrencies || foreign)
-            ? cell('currency')
-            : null}
-          {needsSupplier && foreign ? cell('conversionRate') : null}
-        </div>
+  const dayBox = (
+    <DocField
+      name='postingDate'
+      label={label('postingDate')}
+      required
+      error={problems.postingDate}
+      htmlFor={fieldId(idPrefix, 'postingDate')}
+    >
+      {/* The day and the hour of arrival share one cell; the hour is typed in 24 hours. */}
+      <div className='flex min-w-0 items-start gap-1.5'>
+        <DatePicker
+          id={fieldId(idPrefix, 'postingDate')}
+          label={label('postingDate')}
+          value={values.postingDate ?? ''}
+          onChange={(next) => {
+            setValue('postingDate', next);
+            setValue('setPostingTime', 'true');
+          }}
+          clearable={false}
+          className={cn(
+            'min-w-0 flex-1',
+            problems.postingDate && DOC_INVALID_CLASS,
+          )}
+        />
+        <TimeInput
+          id={fieldId(idPrefix, 'postingTime')}
+          label={t('purchasingScreens.receipt.time')}
+          // 3.5rem, not the usual 4rem: in a head of three columns at 768 the day beside it is no longer cut. The short
+          // form has the room for every digit (the owner saw "16:5").
+          className={short ? 'w-[4.625rem]' : 'w-14'}
+          value={(values.postingTime ?? '').slice(0, 5) || nowTime}
+          onChange={(next) => {
+            setValue('postingTime', next);
+            setValue('setPostingTime', 'true');
+          }}
+        />
       </div>
-    </div>
-  ) : (
-    <div data-slot='purchase-receipt-fields' className='min-w-0'>
-      <DocView facts meta={facts ?? []} />
-    </div>
+    </DocField>
   );
-
+  const deliveryNoteBox = cell('supplierDeliveryNote', {
+    title: t('purchasingScreens.receipt.deliveryNote'),
+  });
+  const moneyBoxes = (
+    <>
+      {needsSupplier && (manyCurrencies || foreign) ? cell('currency') : null}
+      {needsSupplier && foreign ? cell('conversionRate') : null}
+    </>
+  );
   const held = live
     ? []
     : items
@@ -1470,8 +1576,25 @@ export function ReceiptFields({
     const left = remainingOf(items, row);
     return left !== undefined && numberOf(row.values.qty) >= left - 1e-9;
   });
+  const coveredFact: DocMetaItem[] =
+    short && linkedLines.length
+      ? [
+          {
+            key: 'covered',
+            label: t('receiptShort.covered'),
+            value: (
+              <span data-slot='receipt-covered' className='tabular-nums'>
+                {t('receiptShort.coveredValue', {
+                  done: coveredLines.length,
+                  all: linkedLines.length,
+                })}
+              </span>
+            ),
+          },
+        ]
+      : [];
   const covered =
-    live && linkedLines.length ? (
+    !short && live && linkedLines.length ? (
       <PropertyGroup title={t('k57.receipt.covered.title')}>
         <ReadRow label={t('k57.receipt.covered.label')}>
           <span className='tabular-nums'>
@@ -1483,6 +1606,28 @@ export function ReceiptFields({
         </ReadRow>
       </PropertyGroup>
     ) : null;
+
+  const top = live ? (
+    <div className='grid min-w-0 gap-1'>
+      {facts?.length ? <DocView facts meta={facts} /> : null}
+      <div data-slot='purchase-receipt-fields' className={BAND_FRAME}>
+        <div className={cn(BAND_ROW, PHONE_PAIRS)}>
+          {needsSupplier
+            ? cell('supplier', { required: true, onPick: pickSupplier })
+            : null}
+          {needsSupplier ? cell('setWarehouse', { required: true }) : null}
+          {deliveryNoteBox}
+          {cell('deliveredBy')}
+          {dayBox}
+          {moneyBoxes}
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div data-slot='purchase-receipt-fields' className='min-w-0'>
+      <DocView facts meta={facts ?? []} />
+    </div>
+  );
 
   const totals = !live ? (
     <>
@@ -1539,6 +1684,11 @@ export function ReceiptFields({
     (covered ?? undefined)
   );
 
+  useFirstCount(linesRef, short && fromOrder, items.length > 0);
+  const lineCount = short
+    ? items.filter((row) => !isBlankLine(row)).length
+    : items.length;
+
   const delivery =
     !live && (values.supplierDeliveryNote || values.deliveredBy) ? (
       <PropertyGroup title={t('purchasingScreens.receipt.delivery')}>
@@ -1553,62 +1703,112 @@ export function ReceiptFields({
       </PropertyGroup>
     ) : null;
 
+  const scanBox = live ? (
+    <div className={cn('empty:hidden', short && '[&_input]:h-11')}>
+      <ScanInput
+        rows={items}
+        onRows={(rows) => setRows(short ? markScanned(items, rows) : rows)}
+        anyWarehouse={(row) => Boolean(row.values.purchaseOrderItem)}
+        after={(rows, line) => {
+          const row = rows[line - 1];
+          const left = row ? remainingOf(rows, row) : undefined;
+          if (left === undefined) return undefined;
+          const short = round(left - numberOf(row.values.qty));
+          return short > 0
+            ? t('k57.receipt.scanShort', {
+                count: figure(short),
+              })
+            : t('k57.receipt.scanEnough');
+        }}
+        fields={{
+          item: 'itemCode',
+          qty: 'qty',
+          uom: 'uom',
+          stockUom: 'stockUom',
+          conversionFactor: 'conversionFactor',
+          warehouse: 'warehouse',
+          batch: 'batchNo',
+          barcode: 'barcode',
+          scanned: 'hasItemScanned',
+        }}
+        warehouse={
+          values.setWarehouse
+            ? {
+                id: values.setWarehouse,
+                name: warehouses.name(values.setWarehouse),
+              }
+            : undefined
+        }
+        hideWarehouse={short}
+        onWarehouse={pickHeadWarehouse}
+      />
+    </div>
+  ) : null;
+  const qualityBanner = quality ? (
+    <QualityBanner
+      quality={quality}
+      names={(index) => items[index]?.values.itemName ?? ''}
+      onDrop={
+        live
+          ? (index) =>
+              setRows(items.filter((_, position) => position !== index))
+          : undefined
+      }
+    />
+  ) : null;
+  const lineDeps = [
+    t,
+    language,
+    refs,
+    live,
+    status,
+    orderLines,
+    rules,
+    problems,
+    batchItems,
+    warehouses.rows,
+    uoms.rows,
+    values.setWarehouse,
+    quality,
+    values.currency,
+    short,
+  ];
+  const addLine = (): void => {
+    // Read now: a figure typed just before Enter reaches the draft when its box loses the cursor.
+    const held = latest().lines.items ?? [];
+    setRows([...held, { key: newLineKey(held.length), values: {} }]);
+  };
+  useTrailingBlank(
+    short && !fromOrder,
+    items.length ? (items[items.length - 1].values.itemCode ?? '') : undefined,
+    items.length,
+    addLine,
+  );
+  /** A copy of the line, under it. */
+  const duplicateLine = (key: string): void => {
+    const held = latest().lines.items ?? [];
+    const at = held.findIndex((row) => row.key === key);
+    if (at < 0) return;
+    setRows([
+      ...held.slice(0, at + 1),
+      { key: newLineKey(held.length), values: { ...held[at].values } },
+      ...held.slice(at + 1),
+    ]);
+  };
+
   const lines = (
     <>
-      <div data-slot='purchase-receipt-lines' className='grid min-w-0 gap-3'>
+      <div
+        ref={linesRef}
+        data-slot='purchase-receipt-lines'
+        className='grid min-w-0 gap-3'
+      >
         {notices}
         {showAsset && !live && recordId ? (
           <ReceiptAssetCards receiptId={recordId} active />
         ) : null}
-        {live ? (
-          <ScanInput
-            rows={items}
-            onRows={setRows}
-            after={(rows, line) => {
-              const row = rows[line - 1];
-              const left = row ? remainingOf(rows, row) : undefined;
-              if (left === undefined) return undefined;
-              const short = round(left - numberOf(row.values.qty));
-              return short > 0
-                ? t('k57.receipt.scanShort', {
-                    count: figure(short),
-                  })
-                : t('k57.receipt.scanEnough');
-            }}
-            fields={{
-              item: 'itemCode',
-              qty: 'qty',
-              uom: 'uom',
-              stockUom: 'stockUom',
-              conversionFactor: 'conversionFactor',
-              warehouse: 'warehouse',
-              batch: 'batchNo',
-              barcode: 'barcode',
-              scanned: 'hasItemScanned',
-            }}
-            warehouse={
-              values.setWarehouse
-                ? {
-                    id: values.setWarehouse,
-                    name: warehouses.name(values.setWarehouse),
-                  }
-                : undefined
-            }
-            onWarehouse={(id) => setValue('setWarehouse', id)}
-          />
-        ) : null}
-        {quality ? (
-          <QualityBanner
-            quality={quality}
-            names={(index) => items[index]?.values.itemName ?? ''}
-            onDrop={
-              live
-                ? (index) =>
-                    setRows(items.filter((_, position) => position !== index))
-                : undefined
-            }
-          />
-        ) : null}
+        {scanBox}
+        {qualityBanner}
         <DocLines<LineDraft & { readonly id: string }>
           mode={live ? 'edit' : 'view'}
           rows={items.map((row) => ({ ...row, id: row.key }))}
@@ -1642,33 +1842,11 @@ export function ReceiptFields({
           }
           cardMain={(row) => (live ? null : cardMain(row))}
           renderDetails={(row, index) => details(row, index)}
-          cellDeps={[
-            t,
-            language,
-            refs,
-            live,
-            status,
-            orderLines,
-            rules,
-            problems,
-            batchItems,
-            warehouses.rows,
-            uoms.rows,
-            values.setWarehouse,
-            quality,
-          ]}
+          cellDeps={lineDeps}
           addLabel={
             live && !fromOrder ? t('purchasingScreens.addLine') : undefined
           }
-          onAdd={
-            live && !fromOrder
-              ? () =>
-                  setRows([
-                    ...items,
-                    { key: newLineKey(items.length), values: {} },
-                  ])
-              : undefined
-          }
+          onAdd={live && !fromOrder ? addLine : undefined}
           onRemove={
             live
               ? (row) => setRows(items.filter((item) => item.key !== row.id))
@@ -1706,8 +1884,8 @@ export function ReceiptFields({
       send={bar.send}
       busy={bar.busy}
       summary={
-        items.length > 0
-          ? t('purchasingScreens.lineCount', { count: items.length })
+        lineCount > 0
+          ? t('purchasingScreens.lineCount', { count: lineCount })
           : undefined
       }
       primary={{
@@ -1717,6 +1895,341 @@ export function ReceiptFields({
       }}
     />
   ) : undefined;
+
+  // The short version: the shared frame of the short forms (mb-moi-phieu-nhan).
+  if (short) {
+    const lots = ['batch', 'mfgDate', 'expDate', 'serial'];
+    const writing = ['reason', 'rate', 'amount', 'warehouse'];
+    // From an order the lot is the next thing typed (mb-moi-mua-khac); written directly, the reason and the price are.
+    const order = [
+      'item',
+      'remaining',
+      'documentQty',
+      'qty',
+      'rejectedQty',
+      'uom',
+      'after',
+      ...(fromOrder ? [...lots, ...writing] : [...writing, ...lots]),
+      'quality',
+      'assetCategory',
+      'assetLocation',
+      'expenseAccount',
+    ];
+    const widths: Readonly<Record<string, string>> = {
+      remaining: SHORT_WIDTH.noteQty,
+      documentQty: SHORT_WIDTH.noteQty,
+      qty: SHORT_WIDTH.qty,
+      rejectedQty: SHORT_WIDTH.qty,
+      uom: SHORT_WIDTH.uom,
+      after: SHORT_WIDTH.after,
+      batch: SHORT_WIDTH.lot,
+      mfgDate: SHORT_WIDTH.own,
+      expDate: SHORT_WIDTH.own,
+      serial: SHORT_WIDTH.own,
+      reason: SHORT_WIDTH.reason,
+      rate: SHORT_WIDTH.rate,
+      amount: SHORT_WIDTH.amount,
+      warehouse: SHORT_WIDTH.own,
+      quality: SHORT_WIDTH.own,
+      assetCategory: SHORT_WIDTH.own,
+      assetLocation: SHORT_WIDTH.own,
+      expenseAccount: SHORT_WIDTH.own,
+    };
+    const framedColumns = order.flatMap((key): DocLineColumn[] => {
+      const column = columns.find((one) => one.key === key);
+      return column ? [{ ...column, width: widths[key] ?? column.width }] : [];
+    });
+    const supplierFact = facts?.find((item) => item.key === 'supplier');
+    const warehouseFact = facts?.find((item) => item.key === 'warehouse');
+    const links = [
+      ...(facts ?? []).filter(
+        (item) => item.key !== 'supplier' && item.key !== 'warehouse',
+      ),
+      ...coveredFact,
+    ].filter((item) => item.value !== '' && item.value != null);
+    const filled = items.filter((row) => !isBlankLine(row));
+    const rejected = filled.filter(
+      (row) => numberOf(row.values.rejectedQty) > 0,
+    ).length;
+    const missing = linkedLines.length - coveredLines.length;
+    const count = [
+      t('shortForms.frame.items', { count: filled.length }),
+      fromOrder && missing > 0
+        ? t('shortForms.receipt.stillShort', { count: missing })
+        : !fromOrder && rejected > 0
+          ? t('shortForms.receipt.rejected', { count: rejected })
+          : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const fact = (
+      name: string,
+      title: string,
+      node: ReactNode,
+      options: {
+        readonly required?: boolean;
+        readonly secondary?: boolean;
+      } = {},
+    ): ReactElement | null =>
+      byName.has(name) ? (
+        <ShortFact
+          name={name}
+          label={title}
+          required={options.required}
+          secondary={options.secondary}
+          error={problems[name]}
+          htmlFor={fieldId(idPrefix, name)}
+        >
+          {node}
+        </ShortFact>
+      ) : null;
+    const headControl = (
+      name: string,
+      more: {
+        readonly required?: boolean;
+        readonly onPick?: (next: string) => void;
+        readonly placeholder?: string;
+      } = {},
+    ): ReactElement | null => {
+      const field = byName.get(name);
+      if (!field) return null;
+      const id = fieldId(idPrefix, name);
+      return name === 'currency' ? (
+        <CurrencyField
+          id={id}
+          label={label(name)}
+          value={values.currency ?? ''}
+          invalid={Boolean(problems[name])}
+          clearable={false}
+          onChange={more.onPick ?? ((next) => setValue(name, next))}
+        />
+      ) : (
+        <DocControl
+          docType={RECEIPT_KEY}
+          field={field}
+          id={id}
+          label={label(name)}
+          value={values[name] ?? ''}
+          onChange={more.onPick ?? ((next) => setValue(name, next))}
+          head={values}
+          refs={refs}
+          invalid={Boolean(problems[name])}
+          clearable={!more.required}
+          placeholder={more.placeholder}
+          oneLine={name === 'remarks'}
+          clamp={1}
+          className='w-full min-w-0'
+        />
+      );
+    };
+    const supplierName = String(
+      party?.name ?? (supplierFact?.value as string | undefined) ?? '',
+    );
+    return (
+      <ShortForm
+        className='short-buy-receipt'
+        strip={errors.length ? <DocErrorStrip errors={errors} /> : undefined}
+        left={
+          <>
+            <ShortParty
+              field={needsSupplier ? 'supplier' : undefined}
+              label={t('purchasingScreens.supplier')}
+              required={needsSupplier}
+              id={values.supplier}
+              name={supplierName}
+              control={
+                needsSupplier
+                  ? headControl('supplier', {
+                      required: true,
+                      onPick: pickSupplier,
+                    })
+                  : undefined
+              }
+              sub={partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
+              error={needsSupplier ? problems.supplier : undefined}
+            >
+              {links.length
+                ? links.map((item) => (
+                    <ShortLink key={item.key} label={item.label}>
+                      {item.value}
+                    </ShortLink>
+                  ))
+                : undefined}
+            </ShortParty>
+            <ShortFacts>
+              <ShortFact
+                name='postingDate'
+                label={label('postingDate')}
+                required
+                htmlFor={fieldId(idPrefix, 'postingDate')}
+                error={problems.postingDate}
+              >
+                <div className='flex min-w-0 items-center gap-1'>
+                  <DatePicker
+                    id={fieldId(idPrefix, 'postingDate')}
+                    label={label('postingDate')}
+                    value={values.postingDate ?? ''}
+                    onChange={(next) => {
+                      setValue('postingDate', next);
+                      setValue('setPostingTime', 'true');
+                    }}
+                    clearable={false}
+                    className={cn(
+                      'w-full min-w-0',
+                      problems.postingDate && DOC_INVALID_CLASS,
+                    )}
+                  />
+                  <span data-short-time>
+                    <TimeInput
+                      id={fieldId(idPrefix, 'postingTime')}
+                      label={t('purchasingScreens.receipt.time')}
+                      value={(values.postingTime ?? '').slice(0, 5) || nowTime}
+                      onChange={(next) => {
+                        setValue('postingTime', next);
+                        setValue('setPostingTime', 'true');
+                      }}
+                    />
+                  </span>
+                </div>
+              </ShortFact>
+              {needsSupplier ? (
+                fact(
+                  'setWarehouse',
+                  t('receiptShort.headWarehouse'),
+                  headControl('setWarehouse', {
+                    required: true,
+                    onPick: pickHeadWarehouse,
+                  }),
+                  { required: true },
+                )
+              ) : warehouseFact ? (
+                <ShortFact label={t('receiptShort.headWarehouse')}>
+                  <span>{warehouseFact.value}</span>
+                </ShortFact>
+              ) : null}
+              {fact(
+                'supplierDeliveryNote',
+                t('shortForms.receipt.deliveryNote'),
+                headControl('supplierDeliveryNote', {
+                  placeholder: t('shortForms.receipt.deliveryNoteHint'),
+                }),
+              )}
+              {fact(
+                'deliveredBy',
+                label('deliveredBy'),
+                headControl('deliveredBy'),
+                { secondary: true },
+              )}
+              {needsSupplier && (manyCurrencies || foreign)
+                ? fact('currency', label('currency'), headControl('currency'), {
+                    secondary: true,
+                  })
+                : null}
+              {needsSupplier && foreign
+                ? fact(
+                    'conversionRate',
+                    label('conversionRate'),
+                    headControl('conversionRate'),
+                    { secondary: true },
+                  )
+                : null}
+              <ShortMore />
+            </ShortFacts>
+          </>
+        }
+        bar={
+          bar ? (
+            <DocBar
+              shortcuts={!bar.pageSaves}
+              errors={errors.length}
+              onDiscard={bar.onDiscard}
+              discardOnPhone
+              send={bar.send}
+              sendInline
+              busy={bar.busy}
+              primary={{
+                label: t('purchasingScreens.saveDraft'),
+                shortcut: 'Ctrl S',
+                onSelect: bar.onSave,
+              }}
+            />
+          ) : null
+        }
+      >
+        <ShortToolbar title={t('shortForms.frame.receiptItems')} count={count}>
+          {scanBox}
+        </ShortToolbar>
+        {notices}
+        {qualityBanner}
+        <div
+          ref={linesRef}
+          data-slot='purchase-receipt-lines'
+          className='contents'
+        >
+          <ShortTable>
+            <DocLines<LineDraft & { readonly id: string }>
+              mode='edit'
+              short
+              shortCardColumns={['documentQty', 'qty', 'rejectedQty']}
+              shortCardLabels
+              tableId='purchasing.receiptLines'
+              rows={items.map((row) => ({ ...row, id: row.key }))}
+              columns={framedColumns}
+              renderCell={(row, column, index) =>
+                column.key === 'item' ? (
+                  <ShortItem
+                    itemCode={row.values.itemCode ?? ''}
+                    title={itemName(row)}
+                  >
+                    {itemCell(
+                      row,
+                      index,
+                      fieldId(idPrefix, `items-${index}-item`),
+                    )}
+                  </ShortItem>
+                ) : (
+                  renderCell(row, column, index)
+                )
+              }
+              // After the item the cursor goes to "Số đạt", then the price, then the next line.
+              enterFlow={
+                !fromOrder && !byFinger()
+                  ? {
+                      item: 'item',
+                      stops: ['qty', 'rate'],
+                      picked: (row) => row.values.itemCode ?? '',
+                    }
+                  : undefined
+              }
+              addHint={t('receiptShort.addHint')}
+              renderDetails={(row, index) => details(row, index)}
+              cellDeps={lineDeps}
+              addLabel={!fromOrder ? t('purchasingScreens.addLine') : undefined}
+              onAdd={!fromOrder ? addLine : undefined}
+              onDuplicate={(row) => duplicateLine(row.id)}
+              onRemove={(row) =>
+                setRows(items.filter((item) => item.key !== row.id))
+              }
+              openControl={openRow}
+              rowLabel={(_row, index) =>
+                t('purchasingScreens.rowLabel', { number: index + 1 })
+              }
+              rowTitle={(row) => itemName(row)}
+            />
+          </ShortTable>
+        </div>
+        {charges}
+        {below ? (
+          <div
+            data-slot='receipt-people'
+            className='hidden flex-wrap items-start gap-x-10 text-13 @min-[64rem]/record:flex'
+          >
+            {below}
+          </div>
+        ) : null}
+      </ShortForm>
+    );
+  }
 
   return (
     <DocumentFrame

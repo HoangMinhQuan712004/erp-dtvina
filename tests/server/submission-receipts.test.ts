@@ -265,7 +265,7 @@ test('an upload retried stores one file; a numbering pattern retried is added on
     operationKey(),
   );
   const id = (made.body.data as { id: string }).id;
-  const target = `/documents/A/records/${id}/attachments`;
+  const target = `/documents/A/records/${id}/commentFiles`;
   const file = () =>
     new File(['Biên bản'], 'bien-ban.txt', { type: 'text/plain' });
   const stored = () =>

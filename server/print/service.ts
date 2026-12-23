@@ -824,10 +824,25 @@ export class PrintService {
     const manage = await this.can(actor, 'manage');
     if (!manage) await this.require(actor, 'print');
     const framework = await this.documentFramework();
-    const rows = await this.rows({ ...filter, activeOnly: !manage });
+    let rows = await this.rows({ ...filter, activeOnly: !manage });
+    // Whoever may not see the selling price is not offered the delivery note with amounts (it would only be refused).
+    if (!manage && filter.key === 'deliveryNote' && !(await this.priced(actor)))
+      rows = rows.filter(
+        (template) => template.whenField === 'printWithoutAmount',
+      );
     return framework
       ? rows.filter((template) => !otherRegime(template, framework))
       : rows;
+  }
+
+  /** Whether the person is sent the money of a delivery note slip, which is the cost the goods left at. */
+  private async priced(actor: PrintActor): Promise<boolean> {
+    const documents = this.deps.documents();
+    const levels = await documents.groupLevels(
+      { authz: actor.authz, userId: actor.userId },
+      documents.type('deliveryNote'),
+    );
+    return levels.get('cost') !== 'hidden';
   }
 
   async get(actor: PrintActor, id: string): Promise<TemplateView> {
@@ -1595,7 +1610,17 @@ export class PrintService {
           : value;
       return text(held) === template.whenValue;
     };
-    const fits = active.filter(applies);
+    // A delivery note with amounts carries the cost: whoever is not sent it gets the form without (K2).
+    const blind =
+      (data.vt as { priced?: unknown } | undefined)?.priced === false;
+    const fits = active
+      .filter(applies)
+      .filter(
+        (template) =>
+          !blind ||
+          template.targetKey !== 'deliveryNote' ||
+          template.whenField === 'printWithoutAmount',
+      );
     return (
       fits.find((template) => template.isDefault && template.whenField) ??
       fits.find((template) => template.isDefault) ??
@@ -1634,7 +1659,7 @@ export class PrintService {
     )
       throw new PrintError(
         'PRICE_GROUP_REQUIRED',
-        'The template with amounts needs the Giá group.',
+        'The template with amounts needs the buying price and cost.',
       );
     return this.deps.renderer.render({
       format: template.format,
@@ -2282,11 +2307,17 @@ export class PrintService {
         resource: { type: 'settings', id: 'purchasing.reports' },
         action: 'view',
       });
+    // A stock book is a book of values: it also needs the right to see cost.
     if (stockBookTarget(key))
-      return actor.authz.can({
-        resource: { type: 'settings', id: 'stock.ledger' },
-        action: 'read',
-      });
+      return (
+        (await actor.authz.can({
+          resource: { type: 'settings', id: 'stock.ledger' },
+          action: 'read',
+        })) &&
+        (await this.deps
+          .documents()
+          .seesMoney({ authz: actor.authz, userId: actor.userId }, 'cost'))
+      );
     return actor.authz.can({
       resource: { type: 'settings', id: 'accounting.reports' },
       action: 'view',

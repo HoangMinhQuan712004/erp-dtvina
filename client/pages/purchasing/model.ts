@@ -1,7 +1,13 @@
 import type { RecordPageBundle } from '#components/record-page/model';
 import { ORDER_KEY } from './config.js';
+import type { DocumentTypeDescription } from '#components/document-list';
 import type { CatalogDraft, LineDraft } from '../catalogs/form-model.js';
-import { isBlankLine, textOf } from '../catalogs/form-model.js';
+import {
+  changesOf,
+  isBlankLine,
+  linesOf,
+  textOf,
+} from '../catalogs/form-model.js';
 
 /** A figure as the form holds it; anything that is not a number is nothing. */
 export const numberOf = (value: unknown): number => {
@@ -155,4 +161,54 @@ export function withSources(made: {
       : {}),
     lines: { ...made.lines, items },
   };
+}
+
+/** A line field an empty box takes from the head: `[line field, head field]`. */
+export type InheritedFields = readonly (readonly [string, string])[];
+
+/**
+ * A stored draft as the short form holds it: the server writes the head's value on every line that left a box empty, so a line
+ * that says what the head says is empty again, reads faded and follows the head when the head changes (chủ dự án 2026-12-22).
+ */
+export function inheritingDraft(
+  draft: CatalogDraft,
+  fields: InheritedFields,
+): CatalogDraft {
+  return {
+    ...draft,
+    lines: {
+      ...draft.lines,
+      items: (draft.lines.items ?? []).map((row) => ({
+        ...row,
+        values: {
+          ...row.values,
+          ...Object.fromEntries(
+            fields
+              .filter(
+                ([line, head]) =>
+                  row.values[line] && row.values[line] === draft.values[head],
+              )
+              .map(([line]) => [line, '']),
+          ),
+        },
+      })),
+    },
+  };
+}
+
+/**
+ * `changesOf` of such a draft: when the head's value changed, the lines go too, or the server would keep the old value it
+ * wrote on the lines that follow the head.
+ */
+export function inheritingChanges(
+  description: DocumentTypeDescription,
+  base: CatalogDraft,
+  draft: CatalogDraft,
+  fields: InheritedFields,
+): ReturnType<typeof changesOf> {
+  const body = changesOf(description, base, draft);
+  const moved = fields.some(([, head]) => body?.values && head in body.values);
+  return moved
+    ? { ...body, lines: { ...body?.lines, ...linesOf(description, draft) } }
+    : body;
 }

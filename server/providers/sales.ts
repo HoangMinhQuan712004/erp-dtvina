@@ -50,6 +50,11 @@ import {
   salesOrderReference,
   writeSalesAdvancePaid,
 } from '../sales/advance.js';
+import {
+  cancelPairedNotes,
+  guardPairedNote,
+  pairReturnNotes,
+} from '../sales/return-pair.js';
 import { appText } from './audit.js';
 
 /**
@@ -105,6 +110,7 @@ export default class SalesProvider extends ServiceProvider<Application> {
         : null;
     const stock = container.resolve(stockLedgerServiceToken);
     const invoiceDeps = { ...deps, stock: () => stock };
+    const pairDeps = { connection: deps.connection, documents: () => documents };
     // With the stock off nothing is delivered, so a line is done when it is invoiced.
     const stockOff = async (tx: Parameters<typeof deps.closed>[0]) =>
       (await deps.closed(tx)).has('stock');
@@ -143,6 +149,11 @@ export default class SalesProvider extends ServiceProvider<Application> {
         'salesInvoice',
         salesInvoiceApproval(invoiceDeps),
       ),
+      // A return invoice brings the goods back with it, and the pair is cancelled together (return-pair.ts).
+      documents.useBeforeApproval('salesInvoice', pairReturnNotes(pairDeps)),
+      documents.useBeforeFlowApproval('salesInvoice', pairReturnNotes(pairDeps)),
+      documents.useAfterCancel('salesInvoice', cancelPairedNotes(pairDeps)),
+      documents.useAfterCancel(DELIVERY_NOTE, guardPairedNote(pairDeps)),
       useStockGlComposer('salesInvoice', salesInvoiceComposer()),
       useInvoicePostingHooks(salesStockHooks(invoiceDeps, engine)),
       // Every step of an order: the credit limit needs `plan.bypassCredit`, which only the posting path reads before the transaction.

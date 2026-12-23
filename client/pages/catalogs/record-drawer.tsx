@@ -6,6 +6,9 @@ import {
   Pencil,
   RotateCcw,
   UsersRound,
+  Banknote,
+  ClipboardList,
+  FileText,
 } from 'lucide-react';
 import {
   useCallback,
@@ -15,7 +18,7 @@ import {
   type ReactElement,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DocBar } from '#components/document-form';
@@ -47,17 +50,27 @@ import { subjectOf, useCatalogActions } from './actions.js';
 import { canDisableCatalog, type CatalogConfig } from './config.js';
 import { focusFirstInvalid, invalidForm, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
+import { ItemShortForm } from './item-short.js';
+import { ItemRecord } from './item-view/index.js';
+import { changedCount, errorsAfter, type Edits } from './edit-state.js';
+import { CustomerShortForm } from './customer-short.js';
+import { SupplierShortForm } from './supplier-short.js';
+import { useFeatureOff } from '#lib/features';
+import { useDocumentCan } from '../../routing/document-view-access.js';
+import { CustomerOverview } from './customer-overview.js';
+import { ItemPhoto } from '#components/item-photo';
 import { readingOrder } from './field-layout.js';
 import {
   changesOf,
   draftOf,
   formFields,
-  movedProblems,
   problemsOf,
   textOf,
   type CatalogDraft,
 } from './form-model.js';
 import { RecordPeopleGroup } from '#components/record-page/record-people';
+import { isGroupCatalog } from './group-dialog/model.js';
+import { GroupRecord } from './group-dialog/route.js';
 import { useCatalogLinks } from './links.js';
 import { STATE_TONES, stateOf } from './list-model.js';
 import type { CatalogPlace } from './modules.js';
@@ -65,28 +78,9 @@ import { CATALOG_PARTS, type CatalogHead } from './parts.js';
 import { useVisibleDescription } from '#lib/visible-type';
 import { useCatalogConfig, visibleCatalogConfig } from './visible-config.js';
 
-/** A form being edited, and the version of the record it started from. */
-interface Edits {
-  readonly stamp: string;
-  readonly base: CatalogDraft;
-  readonly draft: CatalogDraft;
-}
-
 const noSummary = () => [];
 const noHead = (): CatalogHead => ({});
 const noSideFields = (): readonly string[] => [];
-
-/** How many boxes and line tables an edit has changed since the record was read. */
-function changedCount(
-  description: DocumentTypeDescription,
-  edits: Edits | undefined,
-): number {
-  const body = edits && changesOf(description, edits.base, edits.draft);
-  return body
-    ? Object.keys(body.values ?? {}).length +
-        Object.keys(body.lines ?? {}).length
-    : 0;
-}
 
 /** The first box the cursor goes to when a record opens for editing: the name, never a code that cannot change. */
 function firstBox(config: CatalogConfig): string | undefined {
@@ -128,6 +122,16 @@ function InfoTab({
   readonly onLeaveEdit: (discard: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // A project of short forms edits an item in the same two columns it was added in.
+  const shortEntry = useFeatureOff('fullEntry');
+  const shortItem = shortEntry && config.key === 'item';
+  const PartyForm = !shortEntry
+    ? undefined
+    : config.key === 'customer'
+      ? CustomerShortForm
+      : config.key === 'supplier'
+        ? SupplierShortForm
+        : undefined;
   const rootRef = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
   const errors = page.errors;
@@ -163,23 +167,8 @@ function InfoTab({
       base: kept?.base ?? stored,
       draft: next,
     });
-    // A field changed to something that passes the form's own check drops the error of the last save; a line's error
-    // follows its line.
-    const found = problemsOf(description, next, (field) => field.name, config);
-    const moved = movedProblems(page.errors, draft, next);
-    const still = Object.fromEntries(
-      Object.entries(moved).filter(
-        ([path]) =>
-          found[path] ||
-          !(path.startsWith('lines.')
-            ? next.lines !== draft.lines
-            : next.values[path] !== draft.values[path]),
-      ),
-    );
-    if (
-      Object.keys(still).join() !== Object.keys(page.errors).join() ||
-      Object.keys(moved).length !== Object.keys(page.errors).length
-    ) {
+    const still = errorsAfter(page.errors, description, config, draft, next);
+    if (still) {
       rewrittenRef.current = still;
       page.replaceErrors(still);
     }
@@ -220,11 +209,12 @@ function InfoTab({
           : undefined
       }
     >
-      {Lead && !only ? (
+      {Lead && !only && !(shortItem && editing && canEdit) ? (
         <Lead
           recordId={String(record.id)}
           name={textOf(record.name)}
           record={record}
+          editable={canEdit}
         />
       ) : null}
       {only
@@ -233,21 +223,63 @@ function InfoTab({
             return Top ? <Top key={line} problems={page.errors} /> : null;
           })
         : null}
-      <CatalogFields
-        place={place}
-        config={config}
-        description={description}
-        draft={draft}
-        onChange={editing && canEdit ? edit : undefined}
-        problems={page.errors}
-        refs={page.bundle.refs?.catalogs}
-        mode='edit'
-        idPrefix={`catalog-${place.key}`}
-        recordId={String(record.id)}
-        autoFocus={editing && !live && !only ? firstBox(config) : undefined}
-        linesOnly={only}
-        linesExcept={only ? undefined : Object.keys(config.lineTabs ?? {})}
-      />
+      {PartyForm && editing && canEdit ? (
+        <PartyForm
+          place={place}
+          config={config}
+          description={description}
+          draft={draft}
+          onChange={edit}
+          problems={page.errors}
+          refs={page.bundle.refs?.catalogs}
+          mode='edit'
+          idPrefix={`catalog-${place.key}`}
+          recordId={String(record.id)}
+        />
+      ) : shortItem && editing && canEdit ? (
+        <ItemShortForm
+          place={place}
+          config={config}
+          description={description}
+          draft={draft}
+          onChange={edit}
+          problems={page.errors}
+          refs={page.bundle.refs?.catalogs}
+          mode='edit'
+          idPrefix={`catalog-${place.key}`}
+          recordId={String(record.id)}
+          photo={
+            <ItemPhoto
+              key={String(record.id)}
+              itemId={String(record.id)}
+              imageFileId={textOf(record.imageFileId) || null}
+            />
+          }
+          barcodes={
+            only?.includes('barcodes')
+              ? 'only'
+              : config.lineTabs?.barcodes
+                ? 'none'
+                : undefined
+          }
+        />
+      ) : (
+        <CatalogFields
+          place={place}
+          config={config}
+          description={description}
+          draft={draft}
+          onChange={editing && canEdit ? edit : undefined}
+          problems={page.errors}
+          refs={page.bundle.refs?.catalogs}
+          mode='edit'
+          idPrefix={`catalog-${place.key}`}
+          recordId={String(record.id)}
+          autoFocus={editing && !live && !only ? firstBox(config) : undefined}
+          linesOnly={only}
+          linesExcept={only ? undefined : Object.keys(config.lineTabs ?? {})}
+        />
+      )}
       {only
         ? only.map((line) => {
             const Note = CATALOG_PARTS[config.key]?.LineTabNote?.[line];
@@ -340,6 +372,7 @@ function CatalogRecord({
   const search = usePageSearch();
   const hideCode = hidesCode(config);
   const type = config.key;
+  // A project of short forms attaches nothing to what it declares (chủ dự án 2026-12-22); documents keep their files.
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${type}`,
   );
@@ -363,7 +396,6 @@ function CatalogRecord({
     onDeleted: async () => {
       // What was typed goes with the record: leaving asks nothing.
       // The leave question reads `dirty` as rendered, so it is cleared on screen before the drawer closes.
-      // eslint-disable-next-line @eslint-react/dom-no-flush-sync
       flushSync(() => {
         setEdits(undefined);
         setDeleted(true);
@@ -451,6 +483,13 @@ function CatalogRecord({
       ].flatMap((item) => (item.to ? [{ ...item, to: item.to }] : []))
     : [];
 
+  // A customer of a project of short forms opens on what they owe, with the next things to do in the head.
+  const partyHome = useFeatureOff('fullEntry') && type === 'customer';
+  const quotingOff = useFeatureOff('salesQuotes');
+  const sellingOff = useFeatureOff('salesOrdering');
+  const canQuote = useDocumentCan('quotation', 'create').can && !quotingOff;
+  const canOrder = useDocumentCan('salesOrder', 'create').can && !sellingOff;
+  const canCollect = useDocumentCan('paymentEntry', 'create').can;
   const useSummary = CATALOG_PARTS[type]?.useSummary ?? noSummary;
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const useSideFields = CATALOG_PARTS[type]?.useSideFields ?? noSideFields;
@@ -577,7 +616,6 @@ function CatalogRecord({
           ...(config.drawer === 'simple' ? [] : (['assignments'] as const)),
           ...(config.noOwner ? [] : (['owner'] as const)),
           // Files and comments are tabs of every record screen (rule 25), the simple catalogs included.
-          'attachments',
         ]}
         comments
         // Only a catalog with numbers of its own has a side column; otherwise one column and "Người" closes the body.
@@ -593,13 +631,45 @@ function CatalogRecord({
             ? t(field.title)
             : t(`documents.columns.${name}`, { defaultValue: name });
         }}
+        {...(partyHome
+          ? {
+              stateSteps: (page: RecordPageContextValue) => {
+                if (page.bundle.record.active === false) return [];
+                const to = (path: string) => () =>
+                  void navigate(`${path}?customer=${encodeURIComponent(id)}`);
+                return [
+                  ...(canQuote
+                    ? [{ key: 'quote', label: t('shortForms.view.makeQuote'), icon: FileText, onSelect: to('/sales/quotations/new') }]
+                    : []),
+                  ...(canOrder
+                    ? [{ key: 'order', label: t('shortForms.view.makeOrder'), icon: ClipboardList, onSelect: to('/sales/orders/new') }]
+                    : []),
+                  ...(canCollect
+                    ? [{ key: 'collect', label: t('shortForms.view.collect'), icon: Banknote, onSelect: to('/sales/receipts/new') }]
+                    : []),
+                ];
+              },
+              fillActionsOnPhone: true,
+            }
+          : {})}
         tabs={firstTabFirst(
           [
+            ...(partyHome
+              ? [
+                  {
+                    value: 'overview',
+                    label: t('shortForms.view.overview'),
+                    content: () => <CustomerOverview customerId={id} />,
+                  },
+                ]
+              : []),
             {
               value: 'info',
-              label: config.mainLines
-                ? t(config.mainLines.tab)
-                : t('catalogs.common.infoTab'),
+              label: partyHome
+                ? t('shortForms.view.declared')
+                : config.mainLines
+                  ? t(config.mainLines.tab)
+                  : t('catalogs.common.infoTab'),
               count: config.mainLines
                 ? (edits?.draft.lines[config.mainLines.line]?.length ??
                   (description
@@ -817,6 +887,30 @@ export function CatalogRecordPage({
 }): ReactElement {
   const { id = '' } = useParams();
   const config = useCatalogConfig(place.key);
+  // A project of short forms reads and edits an item on a screen of its own.
+  const shortEntry = useFeatureOff('fullEntry');
+  const listPath =
+    useCatalogLinks(place.module).listPath(config.key) ??
+    `/${place.module}${place.path}`;
+  // A project of short forms has one price table and no page of a price list.
+  if (shortEntry && place.key === 'priceList')
+    return <Navigate to={listPath} replace />;
+  // A group of a short project is edited in the same box that adds it.
+  if (shortEntry && isGroupCatalog(place.key))
+    return (
+      <GroupRecord
+        place={place}
+        config={config}
+        listPath={listPath}
+        fallback={
+          <CatalogRecord key={id} place={place} config={config} id={id} />
+        }
+      />
+    );
   // Another record is another form: nothing typed follows along.
-  return <CatalogRecord key={id} place={place} config={config} id={id} />;
+  return shortEntry && place.key === 'item' ? (
+    <ItemRecord key={id} place={place} config={config} id={id} />
+  ) : (
+    <CatalogRecord key={id} place={place} config={config} id={id} />
+  );
 }

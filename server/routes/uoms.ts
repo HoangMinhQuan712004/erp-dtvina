@@ -32,7 +32,8 @@ import {
   operationReceipt,
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
-import { translate } from './documents.js';
+import { documentServiceToken } from '../documents/service.js';
+import { callerOf, translate } from './documents.js';
 
 /**
  * `/api/documents/uom/conversions` (the common table of conversions, shown on a unit's record) and `/api/documents/item/units`
@@ -260,12 +261,18 @@ export const uomRoutes: AppApiRouteContribution<Application> = defineApiRoutes(
       }),
       apiValidator('query', UnitsQuery),
       async (context) => {
-        await may(context, [
-          ['item', 'view'],
-          ['stockEntry', 'view'],
-          ['stockEntry', 'create'],
-          ['priceList', 'view'],
-        ]);
+        // Whoever reads item names on their documents reads the units those lines may be written in.
+        if (
+          !(await app.container
+            .resolve(documentServiceToken)
+            .namesOnly(callerOf(context), 'item'))
+        )
+          await may(context, [
+            ['item', 'view'],
+            ['stockEntry', 'view'],
+            ['stockEntry', 'create'],
+            ['priceList', 'view'],
+          ]);
         const { ids } = context.req.valid('query');
         return context.json({
           data: await translate(() => itemUnits(database(), ids)),

@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Banknote, CircleAlert, Send } from 'lucide-react';
+import { Banknote, CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
@@ -9,10 +9,10 @@ import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
 import { AMEND_PARAM } from '#hooks/use-amend-draft';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { prefetchRemembered, useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
 import {
   isPendingSubmission,
   PENDING_SUBMISSION_MESSAGE,
@@ -23,7 +23,7 @@ import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import { today } from '../../accounting/invoices/draft.js';
 import { PAYMENT_PATH } from '../config.js';
 import { usePurchaseDefaults } from '../shared-hooks.js';
-import { PayFields } from './fields.js';
+import { PayEditForm } from './edit-form.js';
 import {
   amountOfRows,
   bodyOf,
@@ -31,6 +31,7 @@ import {
   missingOf,
   PAYMENT_ENTRY,
   plainNumber,
+  sameForm,
   type PayForm,
   type PaymentDetail,
   type PayOpen,
@@ -112,42 +113,16 @@ function filled(
   return { ...next, amount: amountOfRows(next) };
 }
 
-function CreateHead({
-  label,
-  weak,
-  busy,
-  onConfirm,
-}: {
-  readonly label: string;
-  /** Cash that loses the deduction: the button is not the recommended one. */
-  readonly weak: boolean;
-  readonly busy: boolean;
-  readonly onConfirm: () => void;
-}): ReactElement {
+function CreateHead(): ReactElement {
   const { t } = useTranslation();
   const controls = useDrawerHeadControls();
   return (
-    <header className='sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
+    <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
       {controls?.start}
       <HeadTile icon={Banknote} tone='green' size={40} />
-      <div className='min-w-0 flex-1'>
-        <p className='text-xs text-muted-foreground'>
-          {t('purchasingPay.eyebrow')}
-        </p>
-        <h2 className='font-heading text-xl font-semibold break-words'>
-          {t('purchasingPay.newTitle')}
-        </h2>
-      </div>
-      <Button
-        type='button'
-        variant={weak ? 'outline' : 'default'}
-        className='order-last w-full pointer-coarse:min-h-11 sm:order-none sm:w-auto'
-        disabled={busy}
-        onClick={onConfirm}
-      >
-        <Send aria-hidden className='size-4' />
-        {label}
-      </Button>
+      <h2 className='min-w-0 flex-1 font-heading text-xl font-semibold break-words'>
+        {t('purchasingPay.newTitle')}
+      </h2>
       {controls?.end}
     </header>
   );
@@ -178,6 +153,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     return kept.size ? `?${kept}` : '';
   });
   const { companyCurrency } = usePurchaseDefaults();
+  const short = useFeatureOff('fullEntry');
   const submission = useSubmission();
   const rootRef = useRef<HTMLFieldSetElement>(null);
 
@@ -210,7 +186,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     active: true,
     onFill: (next) => {
       setForm(next);
-      if (JSON.stringify(form) === JSON.stringify(base)) setBase(next);
+      if (sameForm(form, base)) setBase(next);
     },
   });
 
@@ -240,7 +216,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     setBase(next);
   }
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(base);
+  const dirty = !sameForm(form, base);
   const edited = dirty ? 1 : 0;
   const submitRef = useRef<(draft: boolean) => Promise<void>>(
     async () => undefined,
@@ -337,21 +313,15 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
       bare
       expandable
       resizeKey='purchasing.payments'
-      className={DRAWER_WIDTH.invoice}
+      // The short form is as wide as the other short forms.
+      className={short ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
     >
       <div
         className='@container/overlay flex min-h-full flex-col'
         data-slot='payment-create-drawer'
       >
         {leave.dialog}
-        <CreateHead
-          label={t(
-            cashLoses ? 'purchasingPay.payCashAnyway' : 'purchasingPay.confirm',
-          )}
-          weak={cashLoses}
-          busy={busy}
-          onConfirm={() => void submit(false)}
-        />
+        <CreateHead />
         {failure ? (
           <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
             <Alert variant='destructive'>
@@ -360,13 +330,9 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
             </Alert>
           </div>
         ) : null}
-        <fieldset
-          ref={rootRef}
-          disabled={busy}
-          className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
-        >
-          <PayFields
-            standalone
+        {/* `contents`: a fieldset gives its children no height to fill, so the form is a child of the column itself. */}
+        <fieldset ref={rootRef} disabled={busy} className='contents'>
+          <PayEditForm
             form={form}
             data={data}
             onChange={(next) => {
@@ -381,13 +347,21 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
             }))}
             idPrefix='pay-new'
             bar={{
-              edited,
               busy,
               onSave: () => void submit(true),
               onDiscard: () => {
                 setForm(base);
                 setProblems({});
                 setFailure(undefined);
+              },
+              send: {
+                label: t(
+                  cashLoses
+                    ? 'purchasingPay.payCashAnyway'
+                    : 'purchasingPay.confirm',
+                ),
+                weak: cashLoses,
+                onSelect: () => void submit(false),
               },
             }}
           />

@@ -37,6 +37,9 @@ export interface Overview {
       readonly net: number | null;
     };
   } | null;
+  /** Whether the tab "Hàng mua" is for this person, and whether its rows open the report behind it. */
+  readonly history: boolean;
+  readonly historyLinks: boolean;
   readonly counts: {
     readonly debts: number | null;
     readonly items: number;

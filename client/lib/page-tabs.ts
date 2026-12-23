@@ -51,14 +51,6 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
     ],
   },
   {
-    key: 'inbox',
-    title: 'pageTabs.inbox.title',
-    tabs: [
-      { page: 'inbox', title: 'pageTabs.inbox.inbox' },
-      { page: 'todos', title: 'pageTabs.inbox.todos' },
-    ],
-  },
-  {
     key: 'print',
     headless: true,
     title: 'pageTabs.print.title',

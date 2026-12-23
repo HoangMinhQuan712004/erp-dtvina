@@ -645,7 +645,6 @@ function CostingRecord({ id }: { readonly id: string }): ReactElement {
         'approval',
         'assignments',
         'owner',
-        'attachments',
       ]}
       comments
       createItems={() => []}

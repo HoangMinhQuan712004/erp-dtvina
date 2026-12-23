@@ -96,6 +96,8 @@ export interface LineRow {
   readonly key: string;
   readonly name: string;
   readonly qty: string | null;
+  /** The id of the line's unit, for a caller that has the catalog at hand. */
+  readonly uom: string | null;
   readonly amount: number | null;
 }
 
@@ -136,6 +138,7 @@ export function readLines(record: unknown): readonly LineRow[] {
       const amount = Number(firstOf(raw, AMOUNT_FIELDS));
       mapped.push({
         key: typeof raw.id === 'string' ? raw.id : `line-${index}`,
+        uom: String(firstOf(raw, ['uom', 'stockUom']) ?? '') || null,
         name: String(name),
         qty: qty === undefined ? null : String(Number(qty)),
         amount: Number.isFinite(amount) ? amount : null,

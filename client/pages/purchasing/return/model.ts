@@ -54,6 +54,7 @@ export interface SourceLine {
   readonly warehouseName: string | null;
   /** The warehouse the goods are taken out of (the serials of a line are picked there). */
   readonly warehouse?: string | null;
+  readonly batchNo?: string | null;
   readonly received: number;
   readonly returnable: number;
   readonly onHand: number | null;

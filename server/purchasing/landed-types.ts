@@ -35,8 +35,8 @@ const li = fieldsOf('landedCostItem');
 
 /** "Giá": what the goods cost before and after. The charges themselves are typed by whoever paid them. */
 const prices: DocumentFieldGroup = {
-  key: 'price',
-  title: 'purchasingDocs.groups.price',
+  key: 'cost',
+  title: 'docs.groups.cost',
   fields: ['totalToStock', 'totalToIssued', 'booking'],
   lines: {
     items: [

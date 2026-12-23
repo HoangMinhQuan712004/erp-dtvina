@@ -84,7 +84,6 @@ export const catalogFields = {
   selling: 'Selling',
   buying: 'Buying',
   terms: 'Terms',
-  copyAttachmentsToTransaction: 'Copy attachments to the invoice',
   country: 'Country',
 };
 

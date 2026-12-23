@@ -29,6 +29,7 @@ import {
   workItemsOf,
 } from '../manufacturing/work-order-sales.js';
 import { WORK_ORDER } from '../manufacturing/work-order-types.js';
+import { featuresServiceToken } from '../features/service.js';
 import {
   bomUsage,
   previewWorkOrder,
@@ -59,6 +60,17 @@ const Preview = z
     itemId: id.optional(),
     qty: z.coerce.number().finite().gt(0).max(1e12),
     sourceWarehouseId: id.optional(),
+    plannedStartDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/u)
+      .optional(),
+    expectedEndDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/u)
+      .optional(),
+    salesOrderId: id.optional(),
+    salesOrderLineId: id.optional(),
+    workOrderId: id.optional(),
   })
   .strict();
 const WorkItems = z
@@ -120,7 +132,7 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'What a work order would hold before it is saved',
         description:
-          'The materials the BOM asks for `qty` (the default BOM of `itemId` when no `bomId`), the stock each has where it is taken from and what is short, and the operations with their times. Needs create on the work order.',
+          'The materials the BOM asks for `qty` (the default BOM of `itemId` when no `bomId`), what is usable of each where it is taken from (`GET /stock/usable`) and what is short, and the operations with their times. What is due after the start day (else the end day, else the delivery date of `salesOrderId`) does not count. Needs create on the work order.',
         operationId: 'previewWorkOrder',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),
@@ -133,7 +145,21 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         const caller = callerOf(context);
         const data = await translate(async () => {
           await need(caller, WORK_ORDER, 'create');
-          return previewWorkOrder(database(), query);
+          // The delivery date of a sales order is told only to who may open that order.
+          const seen =
+            query.salesOrderId &&
+            (await documents().canView(caller, 'salesOrder', query.salesOrderId));
+          return previewWorkOrder(database(), {
+            ...query,
+            salesOrderId: seen ? query.salesOrderId : undefined,
+            shortEntry:
+              app.container.has(featuresServiceToken) &&
+              (
+                await app.container
+                  .resolve(featuresServiceToken)
+                  .closed(database())
+              ).has('fullEntry'),
+          });
         });
         return context.json({ data });
       },

@@ -16,7 +16,7 @@ import { ORDER_KEY } from '../config.js';
 type Values = Readonly<Record<string, string>>;
 
 /** The columns of a tax template's rows that are worked out, not copied onto a document (server `templateTaxes`). */
-const TAX_COLUMNS = [
+export const TAX_COLUMNS = [
   'category',
   'addDeductTax',
   'chargeType',
@@ -39,6 +39,11 @@ export function useOrderDraft(
   draft: CatalogDraft,
   onChange: ((next: CatalogDraft) => void) | undefined,
   companyCurrency: string,
+  /**
+   * The short order form: a chosen template's rows are not copied onto the draft. The server takes them from the template
+   * (it keeps their accounts, which a project without the books never shows) and the screen reads its own copy to add up.
+   */
+  { serverRows = false }: { readonly serverRows?: boolean } = {},
 ) {
   const api = useApiClient();
   const reads = useBuyingReads();
@@ -120,7 +125,9 @@ export function useOrderDraft(
 
   const pickTemplate = (id: string): void => {
     setValues({ taxesAndCharges: id });
-    void fillTaxes(id);
+    if (serverRows)
+      commit((held) => ({ ...held, lines: { ...held.lines, taxes: [] } }));
+    else void fillTaxes(id);
   };
 
   /** The template a tax rule picks for the supplier and the day, as the purchase invoice asks it. */
@@ -224,6 +231,17 @@ export function useOrderDraft(
     setItems([...items(), { key: newLineKey(items().length), values: {} }]);
   const removeRow = (key: string): void =>
     setItems(items().filter((row) => row.key !== key));
+  /** A copy of the line, under it. */
+  const duplicateRow = (key: string): void => {
+    const held = items();
+    const at = held.findIndex((row) => row.key === key);
+    if (at < 0) return;
+    setItems([
+      ...held.slice(0, at + 1),
+      { key: newLineKey(held.length), values: { ...held[at]!.values } },
+      ...held.slice(at + 1),
+    ]);
+  };
 
   return {
     rateMissing,
@@ -236,6 +254,7 @@ export function useOrderDraft(
     pickTemplate,
     addRow,
     removeRow,
+    duplicateRow,
   };
 }
 

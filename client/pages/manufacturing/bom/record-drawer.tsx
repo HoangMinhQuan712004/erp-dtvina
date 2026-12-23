@@ -58,6 +58,7 @@ import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useNoMoney } from '../price-group.js';
 import { WORK_ORDER_KEY, WORK_ORDER_PATH } from '../work-order/model.js';
 import { BomFields, type BomPart } from './fields.js';
+import { BomViewLeft, BomViewMain } from './view.js';
 import { BomWorkOrdersTab } from './work-orders-tab.js';
 import { useBomWorkOrders } from './work-orders.js';
 import { BOM_KEY, BOM_PATH, stageOf } from './model.js';
@@ -223,6 +224,8 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
   const accounting = !useNoMoney(description, 'totalCost');
   const listTo = `${BOM_PATH}${withoutRecordTab(search)}`;
   const canMake = useDocumentCan(WORK_ORDER_KEY, 'create').can;
+  // Stopping, resuming, the default and the cost update all write the BOM.
+  const canEdit = useDocumentCan('bom', 'update').can;
   const orders = useBomWorkOrders(id);
   const problems = useFormProblems(description);
   const submission = useSubmission();
@@ -332,13 +335,33 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
   const withOperations = edits
     ? edits.draft.values.withOperations === 'true'
     : bundle?.record.withOperations === true;
+  // A project of short forms opens a BOM that can no longer be typed in on the screen that reads it.
+  const short = useFeatureOff('fullEntry');
+  const viewing =
+    short &&
+    bundle !== undefined &&
+    !EDITABLE.has(textOf(bundle.record.status));
+  const usage = useBomUsage(id, viewing && Boolean(bundle?.record.approvedAt));
 
   return (
     <DocumentRecordDrawer
       type={BOM_KEY}
       recordId={id}
       width={DRAWER_WIDTH.invoice}
-      propertyColumn
+      propertyColumn={!viewing}
+      {...(viewing
+        ? {
+            shortView: true,
+            sideColumn: false,
+            leftColumn: (page: RecordPageContextValue) => (
+              <BomViewLeft
+                page={page}
+                description={description}
+                usage={usage}
+              />
+            ),
+          }
+        : {})}
       saveInHeader={false}
       icon={ListTree}
       tone='amber'
@@ -365,7 +388,6 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
         'approval',
         'assignments',
         'owner',
-        'attachments',
       ]}
       comments
       createItems={() => []}
@@ -380,8 +402,10 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
       tabs={[
         {
           value: 'materials',
-          label: t('manufacturingScreens.bom.parts.materials'),
-          count: countOf(items),
+          label: viewing
+            ? t('manufacturingShort.view.bomTab')
+            : t('manufacturingScreens.bom.parts.materials'),
+          count: viewing ? undefined : countOf(items),
           fields: [
             ...(description
               ? formFields(description).map((field) => field.name)
@@ -390,6 +414,8 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
           ],
           content: (page) => {
             pageRef.current = page;
+            if (viewing)
+              return <BomViewMain page={page} description={description} />;
             return (
               <BomTab
                 part='materials'
@@ -407,7 +433,8 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
           label: t('manufacturingScreens.bom.parts.operations'),
           count: countOf(operations),
           // Operations are a tab only for a BOM that has them (mock "Không có công đoạn").
-          hidden: !withOperations,
+          // The screen that reads it draws them under the materials.
+          hidden: !withOperations || viewing,
           fields: ['lines.operations'],
           content: (page) => (
             <BomTab
@@ -458,7 +485,7 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
         );
       }}
       menuItems={({ record }) => {
-        if (textOf(record.status) !== 'approved') return [];
+        if (!canEdit || textOf(record.status) !== 'approved') return [];
         const active = record.isActive !== false;
         return [
           // ERPNext "Update Cost" (bom.js:369-376): only where there is a cost to renew.
@@ -517,7 +544,7 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
       submitInBarOnPhone
       stateActionsLast
       fillActionsOnPhone
-      frame='document'
+      frame={viewing ? 'record' : 'document'}
       dirtyCount={
         description && edits ? editedCells(edits.base, edits.draft) : 0
       }

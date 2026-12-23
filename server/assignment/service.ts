@@ -30,8 +30,19 @@ import {
 } from '../organization/tree.js';
 import type { ProcessPartDefinition } from '../process/declaration.js';
 import type { ProcessEngine } from '../process/engine.js';
+import { belowOf } from '../process/progress.js';
 import type { WorkCreatePlan, WorkGate } from '../process/work.js';
 import type { WorkNotice, WorkNoticeKind, WorkNotifier } from './notify.js';
+import {
+  measureOf,
+  sourcesOfDocument,
+  sourcesInValues,
+  WORK_STEPS,
+  type Measure,
+  type MeasureContext,
+  type Ref,
+  type WorkStepDeclaration,
+} from './steps.js';
 import { viewerTokens } from './viewers.js';
 import {
   receiptCall,
@@ -77,12 +88,27 @@ export type WorkErrorReason =
   | 'STEP_INVALID'
   | 'STEP_CONFLICT';
 
+/** A step that exists here: a built-in one (steps.ts), or an execution part a type declares `work` on. */
+export interface DeclaredStep {
+  readonly id: string;
+  readonly type: DocumentType;
+  readonly partKey: string;
+  readonly targetType: string;
+  readonly title: string;
+  readonly on: string;
+  readonly splitLines: boolean;
+  readonly may?: (values: Record<string, unknown>) => boolean;
+  readonly measure: WorkStepDeclaration['measure'];
+}
+
 /** A refusal the routes turn into an `ApiError` with this reason. */
 export class WorkError extends Error {
   constructor(
     readonly reason: WorkErrorReason,
     message: string,
     readonly field?: string,
+    /** What the screen may say beside the message (who took the work). */
+    readonly details?: Readonly<Record<string, unknown>>,
   ) {
     super(message);
     this.name = 'WorkError';
@@ -92,6 +118,8 @@ export class WorkError extends Error {
 export interface WorkDependencies {
   /** Types switched off: their tasks are not listed or opened (.agents/rules/features.md). */
   readonly closedTypes?: () => Promise<ReadonlySet<string>>;
+  /** Short edition: nothing creates a hand ToDo any more, so none is counted on "Công việc". */
+  readonly handTodosOff?: () => Promise<boolean>;
   readonly database: DatabaseManager;
   readonly registry: DocumentRegistry;
   readonly organization: () => OrganizationService;
@@ -99,6 +127,8 @@ export interface WorkDependencies {
   readonly audit: () => AuditService | undefined;
   readonly engine: () => ProcessEngine;
   readonly notifier: WorkNotifier;
+  /** What the built-in steps need to measure what is left (steps.ts). */
+  readonly measures?: MeasureContext;
   /** Where a change's notices wait for their job (perf-background.md, B1); without it they are sent after the commit. */
   readonly outbox?: NoticeOutbox;
 }
@@ -158,6 +188,8 @@ export interface WorkItem {
   seq: number;
   arrivedAt: Date;
   assignedAt: Date | null;
+  /** Who gave it to the assignee; null when the machine did, or they took it themselves. */
+  assignedById: string | null;
   dueAt: Date | null;
   escalateAt: Date | null;
   remindedAt: Date | null;
@@ -229,6 +261,7 @@ function itemOf(row: Record<string, unknown>): WorkItem {
     seq: Number(row.seq ?? 0),
     arrivedAt: date(row.arrivedAt) ?? new Date(0),
     assignedAt: date(row.assignedAt),
+    assignedById: scalar(row.assignedById),
     dueAt: date(row.dueAt),
     escalateAt: date(row.escalateAt),
     remindedAt: date(row.remindedAt),
@@ -256,6 +289,7 @@ function mutable(item: WorkItem): Record<string, unknown> {
     seq: item.seq,
     arrivedAt: item.arrivedAt,
     assignedAt: item.assignedAt,
+    assignedById: item.assignedById,
     dueAt: item.dueAt,
     escalateAt: item.escalateAt,
     remindedAt: item.remindedAt,
@@ -307,29 +341,138 @@ export class AssignmentService implements WorkGate {
   // Steps (Quy trình › Phân việc)
   // ---------------------------------------------------------------------------------------------------------------
 
-  /** The parts of registered types that can make work, by step id `<sourceType>.<partKey>`. */
-  private declaredSteps(
-    sourceType?: string,
-  ): { id: string; type: DocumentType; part: ProcessPartDefinition }[] {
-    const result: {
-      id: string;
-      type: DocumentType;
-      part: ProcessPartDefinition;
-    }[] = [];
-    for (const type of this.deps.registry.list()) {
-      if (type.kind !== 'document') continue;
-      if (sourceType && type.key !== sourceType) continue;
-      for (const part of type.processModel.parts)
-        if (part.work && this.deps.registry.get(part.type))
-          result.push({ id: `${type.key}.${part.key}`, type, part });
+  /** The steps whose two types are registered, by step id `<sourceType>.<partKey>`. */
+  declaredSteps(sourceType?: string): DeclaredStep[] {
+    const { registry } = this.deps;
+    const result = new Map<string, DeclaredStep>();
+    for (const step of WORK_STEPS) {
+      const type = registry.get(step.sourceType);
+      if (type?.kind !== 'document' || !registry.get(step.targetType)) continue;
+      const id = `${step.sourceType}.${step.partKey}`;
+      result.set(id, {
+        id,
+        type,
+        partKey: step.partKey,
+        targetType: step.targetType,
+        title: step.title,
+        on: 'approved',
+        splitLines: Boolean(step.splitLines),
+        ...(step.may ? { may: step.may } : {}),
+        measure: step.measure,
+      });
     }
-    return result;
+    for (const type of registry.list()) {
+      if (type.kind !== 'document') continue;
+      for (const part of type.processModel.parts) {
+        const id = `${type.key}.${part.key}`;
+        if (!part.work || !registry.get(part.type) || result.has(id)) continue;
+        result.set(id, {
+          id,
+          type,
+          partKey: part.key,
+          targetType: part.type,
+          title: part.title,
+          on: part.work.on ?? 'approved',
+          splitLines: Boolean(part.work.splitLines),
+          measure: (tx, ids) => this.measurePart(tx, type, part, ids),
+        });
+      }
+    }
+    return [...result.values()].filter(
+      (step) => !sourceType || step.type.key === sourceType,
+    );
   }
 
-  private declared(stepId: string): {
-    type: DocumentType;
-    part: ProcessPartDefinition;
-  } {
+  /**
+   * A part a type declares: by the line quantity it tracks, counting only the documents below that are confirmed; a part
+   * that tracks none is done once one of them is.
+   */
+  private async measurePart(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    part: ProcessPartDefinition,
+    ids: readonly string[],
+  ): Promise<Map<string, Measure>> {
+    const tracked = this.deps.registry.get(part.type)?.processModel.from[
+      type.key
+    ]?.lines;
+    const table = tracked
+      ? type.lines.find((line) => line.key === tracked.from)
+      : undefined;
+    const below = await belowOf(
+      tx,
+      ids.map((id) => docKey(type.key, id)),
+      { type: part.type },
+    );
+    const rows =
+      tracked && table
+        ? await tx.query
+            .selectFrom(table.collection)
+            .selectAll()
+            .where('documentId', 'in', [...ids])
+            .execute<Record<string, unknown>>()
+        : [];
+    return new Map(
+      ids.map((id) => {
+        const own = below.filter(
+          (row) => row.sourceKey === docKey(type.key, id),
+        );
+        if (!tracked || !table) {
+          const done = own.some((row) => row.counted > 0) ? 1 : 0;
+          return [id, { done, left: 1 - done, lines: [] }];
+        }
+        return [
+          id,
+          measureOf(
+            rows
+              .filter((row) => String(row.documentId) === id)
+              .map((row) => {
+                const qty = Number(row[tracked.quantity.from] ?? 0);
+                const done = own
+                  .filter((item) => item.sourceLineId === String(row.id))
+                  .reduce((sum, item) => sum + item.done, 0);
+                return {
+                  lineId: String(row.id),
+                  name: scalar(row.itemName) ?? String(row.id),
+                  qty,
+                  done,
+                  left: Math.max(qty - done, 0),
+                  uomId: null,
+                };
+              }),
+          ),
+        ];
+      }),
+    );
+  }
+
+  /** What is done and left of each source for one step, as the step counts it. */
+  async measure(
+    stepId: string,
+    sourceIds: readonly string[],
+  ): Promise<ReadonlyMap<string, Measure>> {
+    const step = this.declaredSteps().find((item) => item.id === stepId);
+    return step
+      ? step.measure(
+          this.database.connection(),
+          [...new Set(sourceIds)],
+          this.measures,
+        )
+      : new Map();
+  }
+
+  /** What one item has done and has left: the whole source, or only the lines it was split to. */
+  restrict(measure: Measure, lineIds: string[] | null): Measure {
+    if (!lineIds || !measure.lines.length) return measure;
+    const own = new Set(lineIds);
+    return measureOf(measure.lines.filter((line) => own.has(line.lineId)));
+  }
+
+  private get measures(): MeasureContext {
+    return this.deps.measures ?? { stockOff: () => Promise.resolve(false) };
+  }
+
+  private declared(stepId: string): DeclaredStep {
     const found = this.declaredSteps().find((step) => step.id === stepId);
     if (!found)
       throw new WorkError('STEP_NOT_FOUND', `No work step ${stepId}.`);
@@ -358,7 +501,8 @@ export class AssignmentService implements WorkGate {
       .execute<Record<string, unknown>>();
     const byId = new Map(rows.map((row) => [String(row.id), row]));
     const snapshot = await this.deps.organization().snapshot();
-    return declared.map(({ id, type, part }) => {
+    return declared.map((step) => {
+      const { id, type } = step;
       const row = byId.get(id);
       const unit = scalar(row?.targetUnitId);
       return {
@@ -371,11 +515,11 @@ export class AssignmentService implements WorkGate {
             : null,
         id,
         sourceType: type.key,
-        partKey: part.key,
-        targetType: part.type,
-        title: part.title,
-        on: part.work?.on ?? 'approved',
-        splitLines: Boolean(part.work?.splitLines),
+        partKey: step.partKey,
+        targetType: step.targetType,
+        title: step.title,
+        on: step.on,
+        splitLines: step.splitLines,
         ...(row ? settingsOf(row) : DEFAULT_SETTINGS),
         version: Number(row?.version ?? 0),
         updatedAt: row ? (date(row.updatedAt)?.toISOString() ?? null) : null,
@@ -507,14 +651,14 @@ export class AssignmentService implements WorkGate {
           .where('version', '=', version)
           .execute();
       else {
-        const { part } = this.declared(stepId);
+        const step = this.declared(stepId);
         await tx.query
           .insertInto(WORK_TABLES.steps)
           .values({
             id: stepId,
             sourceType: type.key,
-            partKey: part.key,
-            targetType: part.type,
+            partKey: step.partKey,
+            targetType: step.targetType,
             ...values,
           })
           .execute();
@@ -750,11 +894,14 @@ export class AssignmentService implements WorkGate {
       .where('id', '=', item.id)
       .where('seq', '=', seen)
       .execute();
-    if ((result.updatedCount ?? 1) === 0)
-      throw new WorkError(
-        'ITEM_TAKEN',
-        'Someone else acted on this work meanwhile.',
-      );
+    if ((result.updatedCount ?? 1) === 0) {
+      const now = await change.tx.query
+        .selectFrom(WORK_TABLES.items)
+        .select(['assigneeId'])
+        .where('id', '=', item.id)
+        .executeTakeFirst<{ assigneeId: string | null }>();
+      throw await this.taken(change, now?.assigneeId ?? null);
+    }
     change.sources.set(docKey(item.sourceType, item.sourceId), {
       type: item.sourceType,
       id: item.sourceId,
@@ -908,6 +1055,7 @@ export class AssignmentService implements WorkGate {
     item.holderUnitId = unitId;
     item.assigneeId = null;
     item.assignedAt = null;
+    item.assignedById = null;
     if (!item.unitPath.includes(unitId)) item.unitPath.push(unitId);
     item.arrivedAt = change.now;
     item.dueAt = due.dueAt;
@@ -943,6 +1091,7 @@ export class AssignmentService implements WorkGate {
     item.assigneeId = userId;
     if (!item.unitPath.includes(unitId)) item.unitPath.push(unitId);
     item.assignedAt = change.now;
+    item.assignedById = change.actorId === userId ? null : change.actorId;
     item.dueAt = due.dueAt;
     item.escalateAt = due.escalateAt;
     item.remindedAt = null;
@@ -1092,30 +1241,69 @@ export class AssignmentService implements WorkGate {
   ): Promise<void> {
     const type = this.deps.registry.get(step.type);
     if (!type || type.kind !== 'document') return;
-    const makes = type.processModel.parts.filter(
-      (part) => part.work && (part.work.on ?? 'approved') === step.to,
-    );
-    const ends = step.to === 'cancelled' || step.to === 'closed';
-    const below = step.to === 'cancelled' && type.sources.length > 0;
-    if (!makes.length && !ends && !below) return;
+    if (step.to !== 'cancelled' && step.to !== 'closed') return;
     // Inside the step's transaction: the version is read through it, never through the root connection; the tree
     // comes from memory while that version is current (perf-database.md, 3a).
     const snapshot = await this.deps.organization().snapshotFor(tx);
     const change = this.newChange(tx, snapshot, null);
-    for (const part of makes) await this.make(change, type, part, step);
-    if (ends) await this.cancelOf(change, step.type, step.id, step.to);
-    if (below) await this.reopenFor(change, step.type, step.id);
+    await this.cancelOf(change, step.type, step.id, step.to);
     await this.finish(change);
   }
 
-  /** A source reached a step: its item, once, sent where the step says. */
-  private async make(
-    change: Change,
-    type: DocumentType,
-    part: ProcessPartDefinition,
+  /**
+   * At the very end of a step, when the ledger and the type have written their columns: a source reaching its step makes
+   * work, a source reopened takes its work back, and whatever this document took from is measured again.
+   */
+  async settled(
+    tx: DatabaseConnection,
     step: Parameters<WorkGate['afterStep']>[1],
   ): Promise<void> {
-    const stepId = `${type.key}.${part.key}`;
+    const type = this.deps.registry.get(step.type);
+    if (!type || type.kind !== 'document') return;
+    const declared = this.declaredSteps();
+    const own = declared.filter((item) => item.type.key === type.key);
+    const makes = own.filter((item) => item.on === step.to);
+    const reopened = step.from === 'closed' && step.to !== 'cancelled';
+    const below = declared.some((item) => item.targetType === type.key);
+    const refs: Ref[] = below
+      ? await sourcesOfDocument(tx, this.deps.registry, type.key, step.id)
+      : [];
+    // A return takes from a document of its own type, and through it from that one's sources.
+    for (const ref of [...refs])
+      if (ref.type === type.key)
+        refs.push(
+          ...(await sourcesOfDocument(
+            tx,
+            this.deps.registry,
+            ref.type,
+            ref.id,
+          )),
+        );
+    if (own.length) refs.push({ type: type.key, id: step.id });
+    if (!makes.length && !refs.length) return;
+    const snapshot = await this.deps.organization().snapshotFor(tx);
+    const change = this.newChange(tx, snapshot, null);
+    for (const item of makes) await this.make(change, item, step);
+    if (reopened) await this.revive(change, type.key, step.id);
+    const done = new Set<string>();
+    for (const ref of refs) {
+      const key = docKey(ref.type, ref.id);
+      if (done.has(key)) continue;
+      done.add(key);
+      // The step that just made the work measured it already.
+      if (makes.length && key === docKey(type.key, step.id)) continue;
+      await this.sync(change, ref);
+    }
+    await this.finish(change);
+  }
+
+  /** A source reached a step: its item, once, when something is left to do, sent where the step says. */
+  private async make(
+    change: Change,
+    declared: DeclaredStep,
+    step: Parameters<WorkGate['afterStep']>[1],
+  ): Promise<void> {
+    const { type, id: stepId } = declared;
     const settings = await this.currentStep(change.tx, stepId);
     if (!settings?.enabled) return;
     const existing = await change.tx.query
@@ -1127,6 +1315,10 @@ export class AssignmentService implements WorkGate {
       .executeTakeFirst();
     // A source coming back to the step (a document below cancelled) does not make its work again.
     if (existing) return;
+    const measure = (
+      await declared.measure(change.tx, [step.id], this.measures)
+    ).get(step.id);
+    if (!measure || measure.left <= 0) return;
     change.settings.set(settings.versionId, settings);
     const number =
       typeof step.record.number === 'string' && step.record.number
@@ -1139,7 +1331,7 @@ export class AssignmentService implements WorkGate {
       sourceType: type.key,
       sourceId: step.id,
       sourceNumber: number,
-      targetType: part.type,
+      targetType: declared.targetType,
       lineIds: null,
       status: 'queued',
       queueKind: 'dispatch',
@@ -1149,6 +1341,7 @@ export class AssignmentService implements WorkGate {
       seq: 0,
       arrivedAt: change.now,
       assignedAt: null,
+      assignedById: null,
       dueAt: null,
       escalateAt: null,
       remindedAt: null,
@@ -1174,6 +1367,123 @@ export class AssignmentService implements WorkGate {
       how: routed.how,
       ...(routed.to ? { assigneeId: routed.to } : {}),
     });
+  }
+
+  /** A source opened again after being closed: what its closing cancelled is work again; `sync` judges what is left. */
+  private async revive(
+    change: Change,
+    typeKey: string,
+    id: string,
+  ): Promise<void> {
+    const rows = await change.tx.query
+      .selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('sourceType', '=', typeKey)
+      .where('sourceId', '=', id)
+      .where('status', '=', 'cancelled')
+      .execute<Record<string, unknown>>();
+    for (const item of rows.map(itemOf)) {
+      await this.lockItem(change.tx, item.id);
+      item.cancelledAt = null;
+      await this.restore(change, item);
+      await this.save(change, item);
+      await this.record(change, item, 'work.reopen', {});
+    }
+  }
+
+  /** An item no longer done or cancelled: its person's again, else back in the queue of the unit that held it. */
+  private async restore(change: Change, item: WorkItem): Promise<void> {
+    const unit = item.holderUnitId;
+    const person = item.assigneeId ?? item.doneById;
+    item.doneAt = null;
+    item.doneById = null;
+    if (person && unit) await this.give(change, item, unit, person);
+    else if (unit) await this.enqueue(change, item, unit, 'dispatch');
+  }
+
+  /**
+   * Measures one source again: work with nothing left is done (cancelled when nothing was ever done), done work with
+   * something left again — a cancelled or returned document below — is open.
+   */
+  private async sync(change: Change, ref: Ref): Promise<void> {
+    const found = await change.tx.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['id'])
+      .where('sourceType', '=', ref.type)
+      .where('sourceId', '=', ref.id)
+      .where('status', '<>', 'cancelled')
+      .executeTakeFirst();
+    if (!found) return;
+    const type = this.deps.registry.get(ref.type);
+    if (!type) return;
+    await this.deps.engine().lock(change.tx, [docKey(ref.type, ref.id)]);
+    const source = await change.tx.query
+      .selectFrom(type.collection)
+      .select(['status'])
+      .where('id', '=', ref.id)
+      .executeTakeFirst<{ status: string }>();
+    if (!source || source.status === 'cancelled' || source.status === 'closed')
+      return;
+    const rows = await change.tx.query
+      .selectFrom(WORK_TABLES.items)
+      .selectAll()
+      .where('sourceType', '=', ref.type)
+      .where('sourceId', '=', ref.id)
+      .where('status', '<>', 'cancelled')
+      .orderBy('createdAt')
+      .orderBy('id')
+      .execute<Record<string, unknown>>();
+    const steps = new Map(
+      this.declaredSteps(ref.type).map((step) => [step.id, step]),
+    );
+    const measures = new Map<string, Measure | undefined>();
+    for (const item of rows.map(itemOf)) {
+      const step = steps.get(item.stepId);
+      if (!step) continue;
+      if (!measures.has(step.id))
+        measures.set(
+          step.id,
+          (await step.measure(change.tx, [ref.id], this.measures)).get(ref.id),
+        );
+      const whole = measures.get(step.id);
+      if (!whole) continue;
+      const measure = this.restrict(whole, item.lineIds);
+      const open = OPEN.includes(item.status);
+      if (open && measure.left > 0) continue;
+      if (!open && measure.left <= 0) continue;
+      await this.lockItem(change.tx, item.id);
+      if (!open) {
+        await this.restore(change, item);
+        await this.save(change, item);
+        await this.record(change, item, 'work.reopen', {
+          left: measure.left,
+        });
+        continue;
+      }
+      const finished = measure.done > 0;
+      item.status = finished ? 'done' : 'cancelled';
+      if (finished) {
+        item.doneById = item.assigneeId;
+        item.doneAt = change.now;
+      } else item.cancelledAt = change.now;
+      item.queueKind = null;
+      item.dueAt = null;
+      item.escalateAt = null;
+      await this.save(change, item);
+      await this.record(
+        change,
+        item,
+        finished ? 'work.done' : 'work.cancel',
+        item.downstreamType && item.downstreamId
+          ? {
+              downstream: {
+                type: item.downstreamType,
+                id: item.downstreamId,
+              },
+            }
+          : {},
+      );
+    }
   }
 
   /** The unfinished work generated from one source document. */
@@ -1218,58 +1528,50 @@ export class AssignmentService implements WorkGate {
     }
   }
 
-  /** A document below was cancelled or deleted: its item is the assignee's again (assignment.md). */
-  private async reopenFor(
-    change: Change,
-    typeKey: string,
-    id: string,
-  ): Promise<void> {
-    const rows = await change.tx.query
-      .selectFrom(WORK_TABLES.items)
-      .selectAll()
-      .where('downstreamType', '=', typeKey)
-      .where('downstreamId', '=', id)
-      .where('status', '=', 'done')
-      .execute<Record<string, unknown>>();
-    for (const row of rows.map(itemOf)) {
-      await this.lockItem(change.tx, row.id);
-      const settings = await this.settingsFor(change, row.stepVersionId);
-      const due = this.deadline(change.now, settings.workDueHours);
-      row.status = 'assigned';
-      row.assigneeId = row.assigneeId ?? row.doneById;
-      row.downstreamType = null;
-      row.downstreamId = null;
-      row.doneAt = null;
-      row.doneById = null;
-      row.dueAt = due.dueAt;
-      row.escalateAt = due.escalateAt;
-      row.remindedAt = null;
-      row.escalatedAt = null;
-      await this.save(change, row);
-      await this.record(change, row, 'work.reopen', {
-        downstream: { type: typeKey, id },
-      });
-    }
-  }
-
+  /** A draft below was deleted: the item no longer points at it. A draft never counted, so nothing else moves. */
   async removed(
     tx: DatabaseConnection,
     document: { readonly type: string; readonly id: string },
   ): Promise<void> {
-    const found = await tx.query
+    const rows = await tx.query
       .selectFrom(WORK_TABLES.items)
-      .select(['id'])
+      .selectAll()
       .where('downstreamType', '=', document.type)
       .where('downstreamId', '=', document.id)
-      .executeTakeFirst();
-    if (!found) return;
+      .execute<Record<string, unknown>>();
+    if (!rows.length) return;
     const change = this.newChange(
       tx,
       await this.deps.organization().snapshotFor(tx),
       null,
     );
-    await this.reopenFor(change, document.type, document.id);
+    for (const item of rows.map(itemOf)) {
+      await this.lockItem(tx, item.id);
+      item.downstreamType = null;
+      item.downstreamId = null;
+      await this.save(change, item);
+    }
     await this.finish(change);
+  }
+
+  /** The sources a document being typed names by field, for the gate of types without a chain (invoices, work orders). */
+  namedSources(
+    type: string,
+    values: Readonly<Record<string, unknown>>,
+    lines?: Readonly<Record<string, unknown>>,
+  ): readonly Ref[] {
+    if (values.isReturn === true) return [];
+    const targets = new Set(
+      this.declaredSteps()
+        .filter((step) => step.targetType === type)
+        .map((step) => step.type.key),
+    );
+    return sourcesInValues(
+      this.deps.registry,
+      type,
+      values as Record<string, unknown>,
+      lines,
+    ).filter((ref) => targets.has(ref.type));
   }
 
   /** Whether the person may create `target` from this item: its assignee, or a dispatcher of the unit queuing it. */
@@ -1369,6 +1671,8 @@ export class AssignmentService implements WorkGate {
         .where('id', '=', id)
         .executeTakeFirst<Record<string, unknown>>();
       const item = row ? itemOf(row) : undefined;
+      // The document confirmed at once may have finished the item already.
+      if (item?.status === 'done' && item.assigneeId === plan.userId) continue;
       if (
         !item ||
         !OPEN.includes(item.status) ||
@@ -1378,28 +1682,18 @@ export class AssignmentService implements WorkGate {
           'WORK_NOT_ASSIGNED',
           'This work was given to someone else meanwhile.',
         );
+      // The item stays open until what it asks for is confirmed; creating only takes it and remembers the draft.
       const self = item.status === 'queued';
-      if (self && item.holderUnitId) {
-        item.unitPath = item.unitPath.includes(item.holderUnitId)
-          ? item.unitPath
-          : [...item.unitPath, item.holderUnitId];
-        item.assignedAt = change.now;
-      }
-      item.status = 'done';
-      item.queueKind = null;
-      item.assigneeId = plan.userId;
+      if (self && item.holderUnitId)
+        await this.give(change, item, item.holderUnitId, plan.userId);
       item.downstreamType = document.type;
       item.downstreamId = document.id;
-      item.doneById = plan.userId;
-      item.doneAt = change.now;
-      item.dueAt = null;
-      item.escalateAt = null;
       await this.save(change, item);
-      await this.record(change, item, 'work.done', {
-        downstream: { type: document.type, id: document.id },
-        ...(document.number ? { downstreamNumber: document.number } : {}),
-        ...(self ? { self: true } : {}),
-      });
+      if (self)
+        await this.record(change, item, 'work.selfAssign', {
+          unitId: item.holderUnitId,
+          downstream: { type: document.type, id: document.id },
+        });
     }
     await this.finish(change);
   }
@@ -1492,14 +1786,24 @@ export class AssignmentService implements WorkGate {
       );
   }
 
-  private assertQueued(item: WorkItem): void {
-    if (item.status !== 'queued')
-      throw new WorkError(
-        item.status === 'assigned' ? 'ITEM_TAKEN' : 'ITEM_NOT_OPEN',
-        item.status === 'assigned'
-          ? 'Someone has already taken this work.'
-          : 'This work is no longer open.',
-      );
+  /** `ITEM_TAKEN` names who has it, so the second to press is told who was first. */
+  private async taken(change: Change, assigneeId: string | null) {
+    const name = assigneeId ? await this.nameOf(change, assigneeId) : null;
+    return new WorkError(
+      'ITEM_TAKEN',
+      name
+        ? `${name} has already taken this work.`
+        : 'Someone else acted on this work meanwhile.',
+      undefined,
+      name ? { takenById: assigneeId, takenByName: name } : undefined,
+    );
+  }
+
+  private async assertQueued(change: Change, item: WorkItem): Promise<void> {
+    if (item.status === 'queued') return;
+    if (item.status === 'assigned')
+      throw await this.taken(change, item.assigneeId);
+    throw new WorkError('ITEM_NOT_OPEN', 'This work is no longer open.');
   }
 
   /** "Chia cho…": to a member (or dispatcher) of the unit holding it, or to a sub-unit, which takes it its own way. */
@@ -1508,6 +1812,8 @@ export class AssignmentService implements WorkGate {
     itemIds: readonly string[],
     target: { readonly userId?: string; readonly unitId?: string },
     receipt?: OperationReceipt,
+    /** "Người làm" changed on work already given: the person holding it is told it was taken back. */
+    reassign = false,
   ): Promise<void> {
     if (!target.userId === !target.unitId)
       throw new WorkError(
@@ -1517,17 +1823,22 @@ export class AssignmentService implements WorkGate {
     const { call, prior } = await this.workCall(
       'dispatch',
       userId,
-      { itemIds, ...target },
+      { itemIds, ...target, ...(reassign ? { reassign } : {}) },
       receipt,
     );
     if (prior) return;
     await this.changeUnder(call, userId, async (change) => {
       for (const id of [...new Set(itemIds)]) {
         const item = await this.lockedItem(change, id);
-        this.assertQueued(item);
+        const held =
+          reassign && target.userId && item.status === 'assigned'
+            ? item.assigneeId
+            : null;
+        if (!held) await this.assertQueued(change, item);
         this.assertDispatcher(change.snapshot, userId, item.holderUnitId);
         const unit = item.holderUnitId!;
         if (target.userId) {
+          if (held === target.userId) continue;
           const allowed = new Set([
             ...directMembers(change.snapshot, unit),
             ...dispatchersOf(change.snapshot, unit),
@@ -1543,10 +1854,18 @@ export class AssignmentService implements WorkGate {
               'The person is not an active member of the unit.',
               'userId',
             );
+          if (held)
+            await this.notice(
+              change,
+              { ...item, seq: item.seq + 1 },
+              'takenBack',
+              [held],
+              { actorName: await this.nameOf(change, userId) },
+            );
           await this.give(change, item, unit, target.userId);
           await this.save(change, item);
           await this.record(change, item, 'work.dispatch', {
-            from: unit,
+            from: held ? { userId: held } : unit,
             to: { userId: target.userId },
           });
         } else {
@@ -1589,7 +1908,7 @@ export class AssignmentService implements WorkGate {
     await this.changeUnder(call, userId, async (change) => {
       for (const id of [...new Set(itemIds)]) {
         const item = await this.lockedItem(change, id);
-        this.assertQueued(item);
+        await this.assertQueued(change, item);
         this.assertDispatcher(change.snapshot, userId, item.holderUnitId);
         await this.give(change, item, item.holderUnitId!, userId);
         await this.save(change, item);
@@ -1616,7 +1935,7 @@ export class AssignmentService implements WorkGate {
         !directMembers(change.snapshot, item.holderUnitId).includes(userId)
       )
         throw new WorkError('ITEM_NOT_FOUND', 'This work is not yours.');
-      this.assertQueued(item);
+      await this.assertQueued(change, item);
       const unit = item.holderUnitId;
       if (
         item.queueKind !== 'pool' ||
@@ -1628,6 +1947,8 @@ export class AssignmentService implements WorkGate {
           'Only a member of a shared queue may claim its work.',
         );
       await this.give(change, item, unit, userId);
+      // Taken by the person, not handed out by the machine: the road says "Tự nhận".
+      item.assignedById = userId;
       await this.save(change, item);
       await this.record(change, item, 'work.claim', { unitId: unit });
     });
@@ -1730,22 +2051,18 @@ export class AssignmentService implements WorkGate {
     connection: DatabaseConnection,
     item: WorkItem,
   ): Promise<{ id: string; position: number }[]> {
-    const target = this.deps.registry.get(item.targetType);
-    const source = this.deps.registry.get(item.sourceType);
-    const from = target?.processModel.from[item.sourceType]?.lines?.from;
-    const table = source?.lines.find((line) => line.key === from);
-    if (!table) return [];
-    const rows = await connection.query
-      .selectFrom(table.collection)
-      .selectAll()
-      .where('documentId', '=', item.sourceId)
-      .orderBy('sort')
-      .orderBy('id')
-      .execute<Record<string, unknown>>();
+    const step = this.declaredSteps(item.sourceType).find(
+      (candidate) => candidate.id === item.stepId,
+    );
+    const measure = step
+      ? (await step.measure(connection, [item.sourceId], this.measures)).get(
+          item.sourceId,
+        )
+      : undefined;
     const own = item.lineIds ? new Set(item.lineIds) : undefined;
     // `position`: the line's place among all the source's lines, 1-based, which is how people name it ("Dòng 2").
-    return rows
-      .map((row, index) => ({ id: String(row.id), position: index + 1 }))
+    return (measure?.lines ?? [])
+      .map((row, index) => ({ id: row.lineId, position: index + 1 }))
       .filter((row) => !own || own.has(row.id));
   }
 
@@ -1765,13 +2082,12 @@ export class AssignmentService implements WorkGate {
     if (prior) return prior.data;
     return this.changeUnder(call, userId, async (change) => {
       const item = await this.lockedItem(change, itemId);
-      this.assertQueued(item);
+      await this.assertQueued(change, item);
       this.assertDispatcher(change.snapshot, userId, item.holderUnitId);
-      const source = this.deps.registry.get(item.sourceType);
-      const part = source?.processModel.parts.find(
-        (candidate) => candidate.type === item.targetType,
+      const step = this.declaredSteps(item.sourceType).find(
+        (candidate) => candidate.id === item.stepId,
       );
-      if (!part?.work?.splitLines)
+      if (!step?.splitLines)
         throw new WorkError(
           'LINES_INVALID',
           'This work cannot be split by lines.',
@@ -1822,9 +2138,7 @@ export class AssignmentService implements WorkGate {
     const { dispatch, pool } = this.queueUnits(snapshot, userId);
     const closed = [...((await this.deps.closedTypes?.()) ?? [])];
     // One grouped statement: mine on (assigneeId, status), the queues on (holderUnitId, status).
-    let items = this.database
-      .connection()
-      .query.selectFrom(WORK_TABLES.items);
+    let items = this.database.connection().query.selectFrom(WORK_TABLES.items);
     if (closed.length)
       items = items
         .where('sourceType', 'not in', closed)
@@ -1863,6 +2177,64 @@ export class AssignmentService implements WorkGate {
     return { assigned: of('assigned'), queue: of('queued') };
   }
 
+  /**
+   * The number on "Công việc": my open work and ToDo, what waits for my decision, and work of my units nobody has
+   * (only for who may give or take it). One statement.
+   */
+  async badge(userId: string): Promise<{
+    mine: number;
+    approvals: number;
+    unclaimed: number;
+    total: number;
+  }> {
+    const snapshot = await this.deps.organization().snapshot();
+    const { dispatch, pool } = this.queueUnits(snapshot, userId);
+    const closed = [...((await this.deps.closedTypes?.()) ?? [])];
+    const knex = await this.database.connection().client<Knex>();
+    const work = () => {
+      const query = knex(ITEMS_TABLE).count('*');
+      if (closed.length)
+        void query
+          .whereNotIn('source_type', closed)
+          .whereNotIn('target_type', closed);
+      return query;
+    };
+    const todos = knex('todos')
+      .count('*')
+      .where({ allocated_to: userId, status: 'open' });
+    const approvals = knex('approval_tasks')
+      .count('*')
+      .where({ assignee_id: userId, status: 'pending' });
+    if (await this.deps.handTodosOff?.()) void todos.whereRaw('1 = 0');
+    if (closed.length) {
+      void todos.whereNotIn('reference_type', closed);
+      void approvals.whereNotIn('type', closed);
+    }
+    const unclaimed = work()
+      .where('status', 'queued')
+      .where((where) => {
+        void where.whereIn('holder_unit_id', dispatch).orWhere((inner) => {
+          void inner
+            .whereIn('holder_unit_id', pool)
+            .where('queue_kind', 'pool');
+        });
+      });
+    const rows = await knex.select<Record<string, unknown>[]>(
+      work().where({ assignee_id: userId, status: 'assigned' }).as('assigned'),
+      todos.as('todos'),
+      approvals.as('approvals'),
+      unclaimed.as('unclaimed'),
+    );
+    const of = (key: string) => Number(rows[0]?.[key] ?? 0);
+    const mine = of('assigned') + of('todos');
+    return {
+      mine,
+      approvals: of('approvals'),
+      unclaimed: of('unclaimed'),
+      total: mine + of('approvals') + of('unclaimed'),
+    };
+  }
+
   /** Units whose queue the person works: the ones they dispatch, and the shared queues they are a member of. */
   queueUnits(
     snapshot: OrgSnapshot,
@@ -1882,7 +2254,7 @@ export class AssignmentService implements WorkGate {
   async list(
     userId: string,
     options: {
-      readonly view: 'mine' | 'queue' | 'done';
+      readonly view: 'mine' | 'queue' | 'done' | 'unit' | 'unitDone';
       readonly unitId?: string;
       readonly limit?: number;
       readonly cursor?: string;
@@ -1902,7 +2274,18 @@ export class AssignmentService implements WorkGate {
       query = query
         .where('assigneeId', '=', userId)
         .where('status', 'in', ['done', 'cancelled']);
-    else {
+    else if (options.view === 'unit' || options.view === 'unitDone') {
+      // Everything a unit holds ("việc của phòng"): for its dispatchers, and for the members of a shared queue, who
+      // see who has what (mockup dv-q13).
+      this.assertUnitReader(snapshot, userId, options.unitId ?? null);
+      query = query
+        .where('holderUnitId', '=', options.unitId!)
+        .where(
+          'status',
+          'in',
+          options.view === 'unit' ? [...OPEN] : ['done', 'cancelled'],
+        );
+    } else {
       const units = this.queueUnits(snapshot, userId);
       const wanted = options.unitId;
       const dispatch = units.dispatch.filter((id) => !wanted || id === wanted);
@@ -1963,7 +2346,13 @@ export class AssignmentService implements WorkGate {
     userId: string,
     unitId: string,
   ): Promise<{
-    people: { id: string; name: string; open: number; dispatcher: boolean }[];
+    people: {
+      id: string;
+      name: string;
+      open: number;
+      dispatcher: boolean;
+      role: 'head' | 'deputy' | 'dispatcher' | 'member';
+    }[];
     units: { id: string; title: string; mode: string }[];
   }> {
     const snapshot = await this.deps.organization().snapshot();
@@ -2000,6 +2389,14 @@ export class AssignmentService implements WorkGate {
           name: person.name,
           open: counts.get(person.id) ?? 0,
           dispatcher: dispatchers.includes(person.id),
+          role:
+            snapshot.units.get(unitId)?.headId === person.id
+              ? ('head' as const)
+              : snapshot.deputies.get(unitId)?.includes(person.id)
+                ? ('deputy' as const)
+                : dispatchers.includes(person.id)
+                  ? ('dispatcher' as const)
+                  : ('member' as const),
         }))
         .sort((a, b) => a.name.localeCompare(b.name, 'vi')),
       units: (snapshot.children.get(unitId) ?? [])
@@ -2010,6 +2407,110 @@ export class AssignmentService implements WorkGate {
           mode: intakeOf(snapshot, id).mode,
         })),
     };
+  }
+
+  /** The unit's work is read by its dispatchers, and by the members of a shared queue. */
+  private assertUnitReader(
+    snapshot: OrgSnapshot,
+    userId: string,
+    unitId: string | null,
+  ): void {
+    if (
+      unitId &&
+      intakeOf(snapshot, unitId).mode === 'pool' &&
+      directMembers(snapshot, unitId).includes(userId)
+    )
+      return;
+    this.assertDispatcher(snapshot, userId, unitId);
+  }
+
+  /**
+   * The tabs of "Công việc": each unit the person gives work in or shares a queue of, with what waits there. A unit that
+   * no step sends work to and that holds nothing has no tab.
+   */
+  async tabs(userId: string): Promise<
+    {
+      id: string;
+      title: string;
+      role: 'dispatch' | 'pool';
+      mode: IntakeMode;
+      queued: number;
+      open: number;
+    }[]
+  > {
+    const snapshot = await this.deps.organization().snapshot();
+    const { dispatch, pool } = this.queueUnits(snapshot, userId);
+    const shared = pool.filter(
+      (id) => intakeOf(snapshot, id).mode === 'pool',
+    );
+    const ids = [...new Set([...dispatch, ...shared])];
+    if (!ids.length) return [];
+    const closed = [...((await this.deps.closedTypes?.()) ?? [])];
+    let items = this.database.connection().query.selectFrom(WORK_TABLES.items);
+    if (closed.length)
+      items = items
+        .where('sourceType', 'not in', closed)
+        .where('targetType', 'not in', closed);
+    const rows = await items
+      .select((eb) => ['holderUnitId', 'status', eb.fn.countAll().as('count')])
+      .where('holderUnitId', 'in', ids)
+      .where('status', 'in', [...OPEN])
+      .groupBy(['holderUnitId', 'status'])
+      .execute<{ holderUnitId: string; status: string; count: unknown }>();
+    const fed = new Set(
+      (await this.steps())
+        .filter((step) => step.enabled && step.targetUnitId)
+        .map((step) => step.targetUnitId),
+    );
+    const count = (unit: string, status?: string) =>
+      rows
+        .filter(
+          (row) =>
+            row.holderUnitId === unit && (!status || row.status === status),
+        )
+        .reduce((sum, row) => sum + Number(row.count), 0);
+    return ids
+      .filter((id) => fed.has(id) || count(id) > 0)
+      .map((id) => ({
+        id,
+        title: snapshot.units.get(id)!.title,
+        role: dispatch.includes(id) ? ('dispatch' as const) : ('pool' as const),
+        mode: intakeOf(snapshot, id).mode,
+        queued: count(id, 'queued'),
+        open: count(id),
+      }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+  }
+
+  /**
+   * "Chia từng món": every line of an item's source for its step that still has something left, with the open piece
+   * holding it. For the dispatchers of the unit holding the item, and whoever holds a piece.
+   */
+  async splitLinesOf(userId: string, itemId: string) {
+    const item = await this.visibleItem(userId, itemId);
+    const measure = (await this.measure(item.stepId, [item.sourceId])).get(
+      item.sourceId,
+    );
+    const pieces = (
+      await this.database
+        .connection()
+        .query.selectFrom(WORK_TABLES.items)
+        .selectAll()
+        .where('sourceType', '=', item.sourceType)
+        .where('sourceId', '=', item.sourceId)
+        .where('stepId', '=', item.stepId)
+        .where('status', 'in', [...OPEN])
+        .execute<Record<string, unknown>>()
+    ).map(itemOf);
+    return (measure?.lines ?? [])
+      .filter((line) => line.left > 0)
+      .map((line) => ({
+        line,
+        piece: pieces.find(
+          (piece) => !piece.lineIds || piece.lineIds.includes(line.lineId),
+        ),
+      }))
+      .filter((row) => row.piece);
   }
 
   /** One item for the Inbox: what the person may do with it now, its lines and the source's state. */
@@ -2025,8 +2526,8 @@ export class AssignmentService implements WorkGate {
           .where('id', '=', item.sourceId)
           .executeTakeFirst<{ status: string }>()
       : undefined;
-    const part = source?.processModel.parts.find(
-      (candidate) => candidate.type === item.targetType,
+    const step = this.declaredSteps(item.sourceType).find(
+      (candidate) => candidate.id === item.stepId,
     );
     const dispatcher =
       !!item.holderUnitId &&
@@ -2041,7 +2542,7 @@ export class AssignmentService implements WorkGate {
     return {
       item,
       sourceStatus,
-      splitLines: Boolean(part?.work?.splitLines),
+      splitLines: Boolean(step?.splitLines),
       lines,
       actions: {
         create:
@@ -2056,7 +2557,7 @@ export class AssignmentService implements WorkGate {
         split:
           item.status === 'queued' &&
           dispatcher &&
-          Boolean(part?.work?.splitLines) &&
+          Boolean(step?.splitLines) &&
           lines.length > 1,
         claim:
           item.status === 'queued' &&

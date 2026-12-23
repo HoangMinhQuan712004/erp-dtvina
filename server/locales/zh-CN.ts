@@ -115,6 +115,10 @@ const zhCN: AppServerResource = {
   },
   recordComments: {
     notices: {
+      reply: {
+        title: '{{author}} 回复了你:{{type}} {{number}}',
+        body: '{{author}} 回复了你在 {{type}} {{number}} 上的评论。',
+      },
       mention: {
         title: '{{author}} 提到了您：{{type}} {{number}}',
         body: '{{author}} 在 {{type}} {{number}} 的评论中提到了您。',

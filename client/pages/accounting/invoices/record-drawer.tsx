@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { invoiceWord } from '#components/accounting-document/invoice-words';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -102,6 +103,19 @@ import { InvoicePaymentsTab } from './payments-tab.js';
 import { paymentsOf } from './payments-of.js';
 import { InvoiceView } from './view.js';
 import { INVOICE_KINDS, checkConfigOf, type InvoiceKind } from './kinds.js';
+import { usesShortInvoice } from '../../purchasing/invoice/invoice-short-model.js';
+import {
+  inheritingChanges,
+  inheritingDraft,
+} from '../../purchasing/model.js';
+import { usesShortSale } from '../../sales/invoice/short/model.js';
+import { InvoiceViewLeft, InvoiceViewMain } from '../../sales/invoice/invoice-view.js';
+import {
+  PurchaseViewLeft,
+  PurchaseViewMain,
+} from '../../purchasing/view/purchase-view.js';
+import { ReturnDraftTab } from '../../sales/return/draft.js';
+import { useReturnDraft } from '../../sales/return/use-draft.js';
 import {
   onTheWay,
   touchesStock,
@@ -118,6 +132,9 @@ import { newReturnPath as newSalesReturnPath } from '../../sales/return/model.js
 import { StatusBadge } from '#components/status-badge';
 
 /** A form being edited, and the version of the record it started from. */
+/** The line's field and the head's it follows while the two are the same. */
+const COMMON_WAREHOUSE = [['warehouse', 'setWarehouse']] as const;
+
 interface Edits {
   readonly stamp: string;
   readonly base: CatalogDraft;
@@ -155,6 +172,7 @@ function InfoTab({
   readonly paymentsNode: HTMLElement | null;
 }): ReactElement {
   const phone = useIsMobile();
+  const shortEntry = useFeatureOff('fullEntry');
   const step = useSubmitStep({
     type: kind.type,
     recordId: textOf(page.bundle.record.id),
@@ -179,7 +197,14 @@ function InfoTab({
   if (!description) return <Skeleton className='h-40 w-full' />;
   const record = page.bundle.record;
   const stamp = textOf(record.updatedAt);
-  const stored = withPseudo(draftOf(description, record));
+  // A line of a short sales draft in the common warehouse is empty again, so it follows the head (`inheritingDraft`).
+  const stored =
+    kind.key === 'sales' && shortEntry
+      ? inheritingDraft(
+          withPseudo(draftOf(description, record)),
+          COMMON_WAREHOUSE,
+        )
+      : withPseudo(draftOf(description, record));
   const kept =
     edits &&
     (edits.stamp === stamp ||
@@ -258,7 +283,11 @@ function InfoTab({
             afterFirstEdit: true,
             pageSaves: true,
             send:
-              kind.key === 'purchase' && phone && step?.canSubmit
+              // A short invoice sends itself from the bar at every width: its head holds no button.
+              (kind.key === 'purchase'
+                ? phone || (shortEntry && usesShortInvoice(draft.values))
+                : shortEntry && usesShortSale(draft.values)) &&
+              step?.canSubmit
                 ? {
                     label: step.label,
                     disabled: step.busy,
@@ -497,7 +526,10 @@ function InvoiceRecord({
   // The hold is its own write on an approved invoice, so it follows the type's update right, not the page's edit right.
   const canHold = useDocumentCan(kind.type, 'update').can;
   // "Ghi nhận thanh toán" makes a payment entry; "Gỡ đối trừ" is the reconciliation tool's own permission.
-  const canPay = useDocumentCan(PAYMENT_TYPE, 'create').can;
+  const createPayment = useDocumentCan(PAYMENT_TYPE, 'create').can;
+  const canPay =
+    useMoneySide(kind.type === 'salesInvoice' ? 'collect' : 'pay') &&
+    createPayment;
   // "Tạo" menu of ERPNext: the dunning (an overdue sales invoice) and the payment request (an invoice still owed).
   const canDun = useDocumentCan('dunning', 'create').can;
   const canAsk = useDocumentCan('paymentRequest', 'create').can;
@@ -518,8 +550,23 @@ function InvoiceRecord({
     description !== undefined &&
     edits !== undefined &&
     changesOf(description, edits.base, edits.draft) !== undefined;
+  // A draft sales return opens again in the short return form, which saves its own way.
+  const returned = useReturnDraft(
+    'salesInvoice',
+    id,
+    kind.key === 'sales' ? bundle?.record : undefined,
+    problems,
+  );
   const status = bundle ? textOf(bundle.record.status) : '';
   const isDraft = status === 'draft' || status === 'returned';
+  // A project of short forms opens a confirmed sales invoice on its view (`sales/invoice/invoice-view.tsx`).
+  const phone = useIsMobile();
+  // A buying list keeps its own screen.
+  const viewing =
+    shortEntry &&
+    Boolean(bundle) &&
+    !isDraft &&
+    bundle?.record.purchaseKind !== 'buyingList';
   const number = bundle ? textOf(bundle.record.number) : '';
 
   // The credit limit, said while the invoice is still a draft (previewMode of the accounting settings).
@@ -538,7 +585,15 @@ function InvoiceRecord({
 
   const save = useCallback(async () => {
     if (!description || !edits) return;
-    const body = changesOf(description, edits.base, edits.draft);
+    const body =
+      kind.key === 'sales' && shortEntry
+        ? inheritingChanges(
+            description,
+            edits.base,
+            edits.draft,
+            COMMON_WAREHOUSE,
+          )
+        : changesOf(description, edits.base, edits.draft);
     if (!body) return;
     const found = problems.local(
       problemsOf(
@@ -571,7 +626,7 @@ function InvoiceRecord({
     setEdits({ ...edits, base: edits.draft });
     setRefused(undefined);
     announceDataChange({ scopes: [`documents/${kind.type}`] });
-  }, [api, description, edits, id, kind, problems, submission, t]);
+  }, [api, description, edits, id, kind, problems, shortEntry, submission, t]);
 
   // ---- "Duyệt": ask before posting, with the cautions in front of the person.
   const postingRef = useRef<PostingConfirmHandle>(null);
@@ -620,12 +675,15 @@ function InvoiceRecord({
     [bundle, description, edits, problems, setSearchParams],
   );
 
+  const unsaved = returned.active ? returned.dirty : dirty;
+  const saveNow = returned.active ? returned.save : save;
+
   const gate: SubmitGate = {
     before: (go) => {
       void (async () => {
-        if (dirty) {
+        if (unsaved) {
           try {
-            await save();
+            await saveNow();
           } catch (error) {
             if (!showErrors(error))
               toaster.show({
@@ -640,7 +698,12 @@ function InvoiceRecord({
         postingRef.current?.ask(go);
       })();
     },
-    onError: showErrors,
+    onError: (error) => {
+      const page = pageRef.current;
+      return page && returned.active
+        ? returned.showError(page, error)
+        : showErrors(error);
+    },
   };
 
   const creditText = useCreditText();
@@ -752,7 +815,20 @@ function InvoiceRecord({
         width={DRAWER_WIDTH.invoice}
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34): one column under
         // 64rem of the drawer's width, two from there, so no `sideFromPx`.
-        propertyColumn
+        propertyColumn={!viewing}
+        {...(viewing
+          ? {
+              shortView: true,
+              sideColumn: false,
+              leftColumn: (current: RecordPageContextValue) =>
+                kind.key === 'sales' ? (
+                  <InvoiceViewLeft page={current} />
+                ) : (
+                  <PurchaseViewLeft kind='invoice' page={current} />
+                ),
+              headerPrintLabel: t('print.button'),
+            }
+          : {})}
         ledgerType={booksOff ? undefined : kind.type}
         saveInHeader={false}
         // Rule 38: the title a person typed, on one line cut with CutText.
@@ -768,7 +844,13 @@ function InvoiceRecord({
         typeLabel={({ record }) =>
           kind.key === 'purchase' && record.purchaseKind === 'buyingList'
             ? 'purchasingScreens.invoice.buyingList.kind'
-            : undefined
+            : viewing
+              ? record.isReturn === true
+                ? 'shortForms.view.types.returnInvoice'
+                : kind.key === 'sales'
+                  ? 'shortForms.view.types.invoice'
+                  : 'shortForms.view.types.purchaseInvoice'
+              : undefined
         }
         icon={kind.icon}
         list={{ label: t(`${kind.copy}.title`), to: listTo }}
@@ -819,7 +901,6 @@ function InvoiceRecord({
           'assignments',
           'related',
           'owner',
-          'attachments',
         ]}
         comments
         fieldLabel={(name) => {
@@ -833,8 +914,17 @@ function InvoiceRecord({
         tabs={[
           {
             value: 'info',
-            label: t('accountingInvoice.tabs.items'),
+            label: t(
+              viewing
+                ? bundle?.record.isReturn === true
+                  ? 'shortForms.view.goodsBack'
+                  : kind.key === 'sales'
+                    ? 'shortForms.view.goods'
+                    : 'shortForms.purchaseView.goods'
+                : 'accountingInvoice.tabs.items',
+            ),
             count:
+              (returned.active ? returned.count : undefined) ??
               edits?.draft.lines.items?.length ??
               (description && bundle
                 ? draftOf(description, bundle.record).lines.items?.length
@@ -847,6 +937,21 @@ function InvoiceRecord({
             ],
             content: (page) => {
               pageRef.current = page;
+              if (viewing)
+                return kind.key === 'sales' ? (
+                  <InvoiceViewMain page={page} />
+                ) : (
+                  <PurchaseViewMain kind='invoice' page={page} />
+                );
+              if (returned.active)
+                return (
+                  <ReturnDraftTab
+                    edit={returned}
+                    type='salesInvoice'
+                    page={page}
+                    gate={gate}
+                  />
+                );
               return (
                 <InfoTab
                   kind={kind}
@@ -931,6 +1036,7 @@ function InvoiceRecord({
           // Returning goods that went into stock is a later step (the server refuses it).
           if (
             permissions.duplicate &&
+            (!viewing || phone) &&
             record.isReturn !== true &&
             !(kind.key === 'purchase' && touchesStock(goods))
           )
@@ -1044,10 +1150,26 @@ function InvoiceRecord({
             owed !== 0 &&
             (kind.key !== 'purchase' || owed < 0) &&
             record.onHold !== true;
+          // The view keeps the customer's return beside the money.
+          const showReturn =
+            viewing &&
+            kind.key === 'sales' &&
+            !phone &&
+            record.isReturn !== true;
           // Nothing to offer (a paid invoice): no node at all, so the head knows its action row holds only "…".
-          if (!showPay && !showRecord) return null;
+          if (!showPay && !showRecord && !showReturn) return null;
           return (
             <>
+              {showReturn ? (
+                <Button
+                  variant='outline'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => void navigate(newSalesReturnPath('salesInvoice', id))}
+                >
+                  <Undo2 aria-hidden />
+                  {t('shortForms.view.makeReturn')}
+                </Button>
+              ) : null}
               {/* Create > Payment (sales_invoice.js:96, purchase_invoice.js:121-127, hidden while the purchase invoice is on hold):
                   opens the full payment entry form prefilled from this invoice; the person looks, edits and saves it. */}
               {/* A supplier is paid on Mua hàng's own payment screen, with Kế toán on or off. */}
@@ -1091,7 +1213,7 @@ function InvoiceRecord({
           );
         }}
         submitGate={gate}
-        frame='document'
+        frame={viewing ? 'record' : 'document'}
         // A buying list's maker and signer are the first rows of the one "Người" group.
         peopleLead={(current) =>
           kind.key === 'purchase' &&
@@ -1120,15 +1242,44 @@ function InvoiceRecord({
               stateActionsLast: true,
               fillActionsOnPhone: true,
               submitInBarOnPhone: true,
+              submitInBar:
+                shortEntry &&
+                bundle !== undefined &&
+                usesShortInvoice({
+                  purchaseKind: textOf(bundle.record.purchaseKind),
+                  returnAgainst: textOf(bundle.record.returnAgainst),
+                  isReturn: textOf(bundle.record.isReturn),
+                  isDebitNote: textOf(bundle.record.isDebitNote),
+                }),
             }
+          : {})}
+        {...(returned.active
+          ? { submitInBar: true, submitInBarOnPhone: true }
+          : {})}
+        {...(kind.key === 'sales' &&
+        shortEntry &&
+        bundle !== undefined &&
+        usesShortSale({
+          returnAgainst: textOf(bundle.record.returnAgainst),
+          isReturn: textOf(bundle.record.isReturn),
+          isDebitNote: textOf(bundle.record.isDebitNote),
+        })
+          ? { submitInBar: true, submitInBarOnPhone: true }
           : {})}
         singleStatus={({ record }) => record.status === 'approved'}
         dirtyCount={
-          description && edits ? editedCells(edits.base, edits.draft) : 0
+          returned.active
+            ? returned.dirtyCount
+            : description && edits
+              ? editedCells(edits.base, edits.draft)
+              : 0
         }
-        dirty={dirty}
-        onSave={save}
-        onDiscard={() => setEdits(undefined)}
+        dirty={unsaved}
+        onSave={saveNow}
+        onDiscard={() => {
+          setEdits(undefined);
+          returned.discard();
+        }}
         watch={[`documents/${kind.type}`]}
       />
       <PostingConfirm

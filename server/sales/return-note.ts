@@ -57,10 +57,7 @@ async function headOf(
     .executeTakeFirst<Row>();
 }
 
-async function linesOfNote(
-  tx: DatabaseConnection,
-  id: string,
-): Promise<Row[]> {
+async function linesOfNote(tx: DatabaseConnection, id: string): Promise<Row[]> {
   return tx.query
     .selectFrom('deliveryNoteItems')
     .selectAll()
@@ -107,7 +104,7 @@ export async function readReturnSource(
 }
 
 /** The rows of approved return notes that name one of `ids` (`dnDetail`), not those of the note `except`. */
-async function returnRowsOf(
+export async function returnRowsOf(
   tx: DatabaseConnection,
   ids: readonly string[],
   except: string | null,
@@ -126,6 +123,8 @@ async function returnRowsOf(
       'deliveryNoteItems.dnDetail as dnDetail',
       'deliveryNoteItems.qty as qty',
       'deliveryNoteItems.serialNo as serialNo',
+      'deliveryNoteItems.batchNo as batchNo',
+      'deliveryNoteItems.conversionFactor as conversionFactor',
     ])
     .where('deliveryNoteItems.dnDetail', 'in', [...ids])
     .where('deliveryNotes.isReturn', '=', true)
@@ -134,6 +133,54 @@ async function returnRowsOf(
   return except
     ? rows.filter((row) => String(row.documentId) !== except)
     : rows;
+}
+
+/** One batch a row left the warehouse with, in stock units. */
+export interface Lot {
+  readonly delivered: number;
+  readonly returned: number;
+}
+
+/**
+ * The batches each row of a delivery (a note, or an invoice that took the goods out) left the warehouse with, by the row's id, from the
+ * stock ledger: a row whose batches were picked by expiry holds none itself. `returned` counts the approved return notes.
+ */
+export async function lotsOfVoucher(
+  tx: DatabaseConnection,
+  voucherId: string,
+  except: string | null = null,
+): Promise<Map<string, Map<string, Lot>>> {
+  const out = new Map<string, Map<string, Lot>>();
+  const entries = await tx.query
+    .selectFrom('stockLedgerEntries')
+    .select(['voucherDetailNo', 'batchNo', 'actualQty'])
+    .where('voucherNo', '=', voucherId)
+    .where('isCancelled', '=', false)
+    .execute<Row>();
+  for (const entry of entries) {
+    const batch = text(entry.batchNo);
+    const detail = text(entry.voucherDetailNo);
+    const qty = -numberOf(entry.actualQty);
+    if (!batch || !detail || !(qty > 0)) continue;
+    const lots = out.get(detail) ?? new Map<string, Lot>();
+    const lot = lots.get(batch) ?? { delivered: 0, returned: 0 };
+    lots.set(batch, { ...lot, delivered: roundTo(lot.delivered + qty, 9) });
+    out.set(detail, lots);
+  }
+  for (const row of await returnRowsOf(tx, [...out.keys()], except)) {
+    const lots = out.get(String(row.dnDetail));
+    const lot = lots?.get(text(row.batchNo) ?? '');
+    if (lots && lot)
+      lots.set(String(row.batchNo), {
+        ...lot,
+        returned: roundTo(
+          lot.returned -
+            numberOf(row.qty) * (numberOf(row.conversionFactor) || 1),
+          9,
+        ),
+      });
+  }
+  return out;
 }
 
 /** What one row of the source note still gives back, in the unit of that row. */
@@ -277,6 +324,8 @@ export async function buildReturnNote(
     tx,
     [...lines.values()].map((one) => String(one.line.itemCode)),
   );
+  const sold = await lotsOfVoucher(tx, sourceId, except);
+  const lotTaken = new Map<string, number>();
   const taken = new Map<string, number>();
   const serialsTaken = new Map<string, Set<string>>();
   const rows: Row[] = [];
@@ -366,6 +415,36 @@ export async function buildReturnNote(
       serialsTaken.set(lineId, used);
       serialNo = serialText(picked);
     }
+    // The batch that comes back is one the row left with; picked by hand when it left with several.
+    let batchNo = text(line.batchNo);
+    const lots = sold.get(lineId);
+    if (!batchNo && lots?.size) {
+      batchNo = lots.size === 1 ? [...lots.keys()][0] : text(raw.batchNo);
+      const lot = batchNo ? lots.get(batchNo) : undefined;
+      if (!lot)
+        refuse(
+          'SALES_RETURN_BATCH',
+          `${name}: choose the batch that comes back, from the ones delivered.`,
+          lineField(index, 'batchNo'),
+          { item: name },
+        );
+      const factor = numberOf(line.conversionFactor) || 1;
+      const key = `${lineId}\u0001${batchNo}`;
+      const held = lotTaken.get(key) ?? 0;
+      const free = roundTo(lot.delivered - lot.returned - held, 9);
+      if (typed * factor > free + EPSILON)
+        refuse(
+          'SALES_RETURN_QTY_EXCEEDS',
+          `${name}: only ${roundTo(free / factor, 9)} of batch ${batchNo} can still be returned.`,
+          lineField(index, 'qty'),
+          {
+            item: name,
+            remaining: roundTo(free / factor, 9),
+            delivered: roundTo(lot.delivered / factor, 9),
+          },
+        );
+      lotTaken.set(key, held + typed * factor);
+    }
     rows.push({
       ...raw,
       itemCode: line.itemCode,
@@ -377,7 +456,7 @@ export async function buildReturnNote(
       stockUom: line.stockUom,
       qty: typed,
       warehouse,
-      batchNo: text(line.batchNo),
+      batchNo,
       serialNo,
       priceListRate: line.priceListRate,
       discountPercentage: line.discountPercentage,
@@ -399,8 +478,14 @@ export async function buildReturnNote(
     });
   }
   if (!rows.length)
-    refuse('SALES_NO_ITEMS', 'Type what comes back on at least one row.', 'lines');
+    refuse(
+      'SALES_NO_ITEMS',
+      'Type what comes back on at least one row.',
+      'lines',
+    );
 
+  // A day chosen other than today stands when the return is approved (`returnNoteVoucher`); today takes the real time.
+  const chosen = day !== companyToday();
   const base: Row = { ...header, postingDate: day };
   for (const name of HEAD_FROM_SOURCE) base[name] = source[name] ?? null;
   // The additional discount of a fixed sum is not carried: a return takes the rows' own prices.
@@ -417,13 +502,15 @@ export async function buildReturnNote(
     taxes,
     rights,
   );
+  if (chosen) built.header.setPostingTime = true;
   for (const row of built.items) {
     negate(row, NEGATED_ROW);
     row.loaded = false;
     row.returnedQty = 0;
   }
   for (const row of built.taxes) negate(row, NEGATED_TAX);
-  for (const row of built.itemWiseTaxDetails) negate(row, ['amount', 'taxableAmount']);
+  for (const row of built.itemWiseTaxDetails)
+    negate(row, ['amount', 'taxableAmount']);
   negate(built.header, NEGATED_HEAD);
   built.header.inWords = null;
   built.header.baseInWords = null;
@@ -475,6 +562,8 @@ export async function assertReturnable(
     tx,
     rows.map((row) => String(row.itemCode)),
   );
+  const sold = await lotsOfVoucher(tx, sourceId, id);
+  const lotAdded = new Map<string, number>();
   const added = new Map<string, number>();
   for (const [index, row] of rows.entries()) {
     const found = lines.get(text(row.dnDetail) ?? '');
@@ -502,10 +591,26 @@ export async function assertReturnable(
         lineField(index, 'qty'),
         { item: name, remaining: found.remaining, delivered: found.delivered },
       );
-    if (
-      items.get(String(row.itemCode))?.isStockItem &&
-      !text(row.warehouse)
-    )
+    const batch = text(row.batchNo);
+    const lot = batch ? sold.get(String(found.line.id))?.get(batch) : undefined;
+    if (lot) {
+      const factor = numberOf(found.line.conversionFactor) || 1;
+      const key = `${String(found.line.id)}\u0001${batch}`;
+      const held = (lotAdded.get(key) ?? 0) + typed * factor;
+      lotAdded.set(key, held);
+      if (held > lot.delivered - lot.returned + EPSILON)
+        refuse(
+          'SALES_RETURN_QTY_EXCEEDS',
+          `${name}: more of batch ${batch} than was delivered and not yet returned.`,
+          lineField(index, 'qty'),
+          {
+            item: name,
+            remaining: roundTo((lot.delivered - lot.returned) / factor, 9),
+            delivered: roundTo(lot.delivered / factor, 9),
+          },
+        );
+    }
+    if (items.get(String(row.itemCode))?.isStockItem && !text(row.warehouse))
       refuse(
         'SALES_RETURN_NEEDS_WAREHOUSE',
         `Choose the warehouse the ${name} goes back to.`,

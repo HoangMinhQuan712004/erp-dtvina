@@ -11,6 +11,8 @@ import {
 
 import type { CatalogOption } from '#components/catalog-picker';
 import { useMediaQuery } from '#components/list-detail/layout';
+import { useFeatureOff } from '#lib/features';
+import { useDraftPhoto, useSendAfterCreate } from '#components/item-photo';
 import type { DocumentTypeDescription } from '#components/document-list';
 import {
   FormDialog,
@@ -29,7 +31,13 @@ import {
 
 import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from './config.js';
 import { focusFirstInvalid, useFormProblems } from './errors.js';
+import { GroupDialog } from './group-dialog/index.js';
+import { isGroupCatalog } from './group-dialog/model.js';
 import { CatalogFields } from './fields.js';
+import { Footer, ShortHead } from './item-short-dialog.js';
+import { CustomerShortForm } from './customer-short.js';
+import { PartyKindPicker } from './party-short.js';
+import { SupplierShortForm } from './supplier-short.js';
 import {
   createBody,
   draftOf,
@@ -74,6 +82,9 @@ export default function QuickCreateDialog({
   const submission = useSubmission();
   const problemsText = useFormProblems(description);
   const rootRef = useRef<HTMLFieldSetElement>(null);
+  // An item added from a picker takes its picture here too; it is sent once the item exists.
+  const photo = useDraftPhoto();
+  const sendPhotoOf = useSendAfterCreate();
   const config = useCatalogConfig(target);
   const module = CATALOG_SUBSYSTEM[target];
   const tone = catalogModule(module).tone;
@@ -90,17 +101,27 @@ export default function QuickCreateDialog({
   const [busy, setBusy] = useState(false);
   // A catalog with a short list (`config.quick`) opens on it plus every required field; "Nhập đầy đủ" shows the whole form
   // (owner 2026-12-21: adding an item from a quotation asked for twelve boxes and three tables).
-  const [full, setFull] = useState(!config.quick);
-  const only = full
+  // A short party form has its ten boxes on one screen, so its dialog is the whole form, not the short list.
+  const shortEntry = useFeatureOff('fullEntry');
+  const PartyForm = !shortEntry
     ? undefined
-    : [
-        ...new Set([
-          ...(config.quick ?? []),
-          ...formFields(description)
-            .filter((field) => field.required)
-            .map((field) => field.name),
-        ]),
-      ];
+    : target === 'customer'
+      ? CustomerShortForm
+      : target === 'supplier'
+        ? SupplierShortForm
+        : undefined;
+  const [full, setFull] = useState(!config.quick);
+  const only =
+    full || PartyForm
+      ? undefined
+      : [
+          ...new Set([
+            ...(config.quick ?? []),
+            ...formFields(description)
+              .filter((field) => field.required)
+              .map((field) => field.name),
+          ]),
+        ];
 
   const touch = useMediaQuery('(pointer: coarse)');
   // The name is filled in already, so the cursor goes to the first required field still empty.
@@ -156,6 +177,7 @@ export default function QuickCreateDialog({
         type: 'success',
         title: t('catalogs.picker.created', { name: made }),
       });
+      if (target === 'item') sendPhotoOf(created.id, made, photo.file);
       onCreated({
         id: created.id,
         code: created.code,
@@ -190,6 +212,12 @@ export default function QuickCreateDialog({
   function onKeyDown(event: KeyboardEvent): void {
     if (event.key !== 'Enter') return;
     event.stopPropagation();
+    // The short form's foot is its own, so `Ctrl Enter` is bound here.
+    if (PartyForm && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      void submit();
+      return;
+    }
     if (
       event.defaultPrevented ||
       event.ctrlKey ||
@@ -203,13 +231,119 @@ export default function QuickCreateDialog({
     void submit();
   }
 
+  const kindField = target === 'customer' ? 'customerType' : 'supplierType';
+  const partyKind = PartyForm
+    ? formFields(description).find((field) => field.name === kindField)
+    : undefined;
+  const change = (next: CatalogDraft): void => {
+    setDraft(next);
+    setProblems((held) => untouchedProblems(held, draft, next));
+  };
+  const undo = (): void => {
+    setDraft(initial);
+    setProblems({});
+    setFailure(undefined);
+  };
+  const alert = failure ? (
+    <Alert variant='destructive'>
+      <CircleAlert />
+      <AlertTitle>{failure}</AlertTitle>
+    </Alert>
+  ) : null;
+
+  if (shortEntry && isGroupCatalog(target))
+    return (
+      <GroupDialog
+        config={config}
+        tone={tone}
+        description={description}
+        initialName={name}
+        once
+        onClose={onClose}
+        onSaved={onCreated}
+      />
+    );
+
+  if (PartyForm)
+    return (
+      <FormDialog
+        open
+        onClose={onClose}
+        size='lg'
+        className='sm:max-w-[62.5rem]'
+        dirty={changed.length > 0}
+        busy={busy}
+        header={
+          <ShortHead config={config} tone={tone}>
+            {partyKind ? (
+              <PartyKindPicker
+                field={partyKind}
+                value={draft.values[kindField] ?? ''}
+                onChange={(next) =>
+                  change({
+                    ...draft,
+                    values: { ...draft.values, [kindField]: next },
+                  })
+                }
+              />
+            ) : null}
+          </ShortHead>
+        }
+        footer={
+          <Footer
+            busy={busy}
+            changed={changed}
+            errorCount={Object.keys(problems).length}
+            onNextError={() => focusFirstInvalid(rootRef.current)}
+            onUndo={undo}
+            keptNote=''
+            primary={t(`catalogs.${target}.new`)}
+            onSubmit={() => void submit()}
+            again={false}
+            split={
+              target === 'customer'
+                ? {
+                    note: '',
+                    changedText: t('sales.customerShort.changed', {
+                      count: changed.length,
+                    }),
+                  }
+                : undefined
+            }
+          />
+        }
+      >
+        <fieldset
+          ref={rootRef}
+          disabled={busy}
+          onKeyDown={onKeyDown}
+          data-slot='quick-create'
+          className='-mx-4 -my-5 min-w-0 sm:-mx-(--overlay-pad)'
+        >
+          {alert ? <div className='px-4 pt-4 sm:px-6'>{alert}</div> : null}
+          <PartyForm
+            place={{ module, key: target, name: target, path: '' }}
+            config={config}
+            description={description}
+            draft={draft}
+            onChange={change}
+            problems={problems}
+            mode='create'
+            idPrefix={`catalog-quick-${target}`}
+            autoFocus={touch ? undefined : firstEmpty}
+            kindInHead
+          />
+        </fieldset>
+      </FormDialog>
+    );
+
   return (
     <FormDialog
       open
       onClose={onClose}
       // Wide enough for the four-part grid (36rem of its own): name and code on one row, group, kind and unit on the next.
       size='lg'
-      dirty={changed.length > 0}
+      dirty={changed.length > 0 || !!photo.file}
       busy={busy}
       header={
         <OverlayHeader
@@ -227,11 +361,7 @@ export default function QuickCreateDialog({
             onClick: () => void submit(),
           }}
           changed={changed}
-          onUndo={() => {
-            setDraft(initial);
-            setProblems({});
-            setFailure(undefined);
-          }}
+          onUndo={undo}
           errorCount={Object.keys(problems).length}
         />
       }
@@ -243,21 +373,14 @@ export default function QuickCreateDialog({
         data-slot='quick-create'
         className='flex min-w-0 flex-col gap-4'
       >
-        {failure ? (
-          <Alert variant='destructive'>
-            <CircleAlert />
-            <AlertTitle>{failure}</AlertTitle>
-          </Alert>
-        ) : null}
+        {alert}
+        {target === 'item' ? photo.box() : null}
         <CatalogFields
           place={{ module, key: target, name: target, path: '' }}
           config={config}
           description={description}
           draft={draft}
-          onChange={(next) => {
-            setDraft(next);
-            setProblems((held) => untouchedProblems(held, draft, next));
-          }}
+          onChange={change}
           problems={problems}
           mode='create'
           idPrefix={`catalog-quick-${target}`}

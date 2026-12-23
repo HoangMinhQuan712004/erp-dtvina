@@ -14,6 +14,7 @@ import {
   type FlowGraph,
   type FlowIssue,
   type RoutePlan,
+  type ApproverSource,
 } from '@erp2/approval-graph';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { SYSTEM_ACTOR } from '@nocobase/lifecycle';
@@ -93,6 +94,7 @@ import {
   type RunState,
   type TaskRow,
 } from './state.js';
+import { changesOf, snapshotOf } from './changes.js';
 
 export const APPROVAL_TABLES = {
   flows: 'approvalFlows',
@@ -341,6 +343,35 @@ function versionOf(row: Record<string, unknown>): VersionRow {
   };
 }
 
+/** What would refuse Gửi duyệt, gathered by a reading of the path (`prepareSubmit` with `report`). */
+export interface PlanReport {
+  readonly problems: {
+    /** The place of the step in the plan; null when it is not one step's. */
+    readonly level: number | null;
+    readonly node: string | null;
+    readonly code: 'APPROVERS_NOT_FOUND' | 'APPROVAL_REFUSED';
+    readonly message: string;
+  }[];
+}
+
+function refuse(
+  report: PlanReport | undefined,
+  level: number | null,
+  node: string | null,
+  code: 'APPROVERS_NOT_FOUND',
+  message: string,
+): void {
+  if (!report)
+    throw new DocumentError(
+      code,
+      message,
+      undefined,
+      undefined,
+      node ? { node } : undefined,
+    );
+  report.problems.push({ level, node, code, message });
+}
+
 function runOf(row: Record<string, unknown>): RunRow {
   return {
     id: String(row.id),
@@ -471,6 +502,117 @@ export class ApprovalService implements ApprovalGate {
         this.versionCache.set(version.id, version);
         result.set(version.id, version);
       }
+    }
+    return result;
+  }
+
+  /** The header fields any active flow of the type reads: the screen asks for the path again when one of them changes. */
+  async flowFields(typeKey: string): Promise<string[]> {
+    const connection = this.database.connection();
+    const flows = (await this.flowRows(connection, typeKey)).filter(
+      (flow) => flow.active,
+    );
+    const versions = await this.versionsById(
+      connection,
+      flows.map((flow) => flow.versionId),
+    );
+    const fields = new Set<string>();
+    const sources = (list: readonly ApproverSource[]) => {
+      for (const source of list)
+        if (source.kind === 'field') fields.add(source.field);
+        else if (
+          source.kind === 'head' ||
+          source.kind === 'deputy' ||
+          source.kind === 'headChain'
+        )
+          fields.add('unitId');
+    };
+    for (const version of versions.values()) {
+      for (const node of version.graph?.nodes ?? []) {
+        if (node.kind === 'step') sources(node.who);
+        if (node.kind !== 'condition') continue;
+        if (node.rule.kind === 'ranges') fields.add(node.rule.field);
+        for (const branch of node.branches)
+          for (const condition of branch.when ?? [])
+            fields.add(condition.field);
+      }
+      if (version.graph) continue;
+      for (const condition of version.definition.conditions)
+        fields.add(condition.field);
+      for (const level of version.definition.levels) {
+        for (const condition of level.conditions) fields.add(condition.field);
+        for (const group of level.groups) sources(group.sources);
+      }
+    }
+    return [...fields];
+  }
+
+  /** What each round of a document keeps besides its steps: its flow version, the return and the resubmission. */
+  async roundNotes(typeKey: string, recordId: string) {
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.runs)
+      .selectAll()
+      .where('type', '=', typeKey)
+      .where('recordId', '=', recordId)
+      .orderBy('round', 'desc')
+      .execute<Record<string, unknown>>();
+    return rows.map(runOf).map((run) => ({
+      runId: run.id,
+      versionId: run.state.flow.versionId,
+      message: run.state.message ?? null,
+      changes: run.state.changes ?? null,
+      returned: run.state.returned
+        ? {
+            byId: run.state.returned.byId,
+            at: run.state.returned.at,
+            reason: run.state.returned.reason,
+            lineIds: run.state.returned.lineIds,
+          }
+        : null,
+    }));
+  }
+
+  /** The diagrams of these flow versions, as each run took them (a flow of the first shape has none). */
+  async versionGraphs(
+    versionIds: readonly string[],
+  ): Promise<ReadonlyMap<string, FlowGraph | null>> {
+    const versions = await this.versionsById(this.database.connection(), [
+      ...new Set(versionIds),
+    ]);
+    return new Map(
+      [...versions].map(([id, version]) => [id, version.graph ?? null]),
+    );
+  }
+
+  /** Whom each person's tasks go to today, and until when ("Duyệt thay … tới …"). One read. */
+  async delegatesNow(
+    typeKey: string,
+    userIds: readonly string[],
+    submitterId: string,
+  ): Promise<ReadonlyMap<string, { userId: string; until: string }>> {
+    const result = new Map<string, { userId: string; until: string }>();
+    const people = [...new Set(userIds)];
+    if (!people.length) return result;
+    const now = new Date();
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.delegations)
+      .select(['fromUserId', 'toUserId', 'types', 'endsAt'])
+      .where('fromUserId', 'in', people)
+      .where('cancelledAt', 'is', null)
+      .where('startsAt', '<=', now)
+      .where('endsAt', '>', now)
+      .orderBy('createdAt')
+      .execute<Record<string, unknown>>();
+    for (const row of rows) {
+      const types = json(row.types);
+      if (Array.isArray(types) && !types.includes(typeKey)) continue;
+      if (String(row.toUserId) === submitterId) continue;
+      result.set(String(row.fromUserId), {
+        userId: String(row.toUserId),
+        until: new Date(row.endsAt as string).toISOString(),
+      });
     }
     return result;
   }
@@ -927,12 +1069,12 @@ export class ApprovalService implements ApprovalGate {
     typeKey: string,
     ids: readonly string[],
   ): Promise<
-    Map<string, { readonly id: string; readonly name: string; readonly until: string }>
-  > {
-    const out = new Map<
+    Map<
       string,
-      { id: string; name: string; until: string }
-    >();
+      { readonly id: string; readonly name: string; readonly until: string }
+    >
+  > {
+    const out = new Map<string, { id: string; name: string; until: string }>();
     if (!ids.length) return out;
     const now = new Date();
     const rows = await this.database
@@ -1000,13 +1142,14 @@ export class ApprovalService implements ApprovalGate {
             for (const id of source.userIds) users.add(id);
         }
     if (!roles.size && !users.size) return {};
-    const snapshot = roles.size ? await this.deps.organization().snapshot() : undefined;
+    const snapshot = roles.size
+      ? await this.deps.organization().snapshot()
+      : undefined;
     const held = new Map<string, string[]>();
     for (const role of roles)
-      held.set(
-        role,
-        [...(await roleHolders(this.deps.authz(), snapshot!, role))],
-      );
+      held.set(role, [
+        ...(await roleHolders(this.deps.authz(), snapshot!, role)),
+      ]);
     for (const id of users) held.set(`user:${id}`, [id]);
     const shown = [...held.values()].flatMap((ids) => ids.slice(0, 3));
     const names = await this.names(shown);
@@ -1131,8 +1274,7 @@ export class ApprovalService implements ApprovalGate {
         summary: summaryOf(graph),
         issues: {
           errors: issues.filter((issue) => issue.level === 'error').length,
-          warnings: issues.filter((issue) => issue.level === 'warning')
-            .length,
+          warnings: issues.filter((issue) => issue.level === 'warning').length,
         },
         savedAt: flow.updatedAt,
       });
@@ -1196,9 +1338,7 @@ export class ApprovalService implements ApprovalGate {
    * Who is still counted on: the people a "người cụ thể" source names in the current flows and the people with a
    * pending task, by id. The tab Uỷ quyền looks for locked accounts among them (`GET /approvals/admin/lockedApprovers`).
    */
-  async approverLoads(): Promise<
-    ReadonlyMap<string, ApproverLoad>
-  > {
+  async approverLoads(): Promise<ReadonlyMap<string, ApproverLoad>> {
     const connection = this.database.connection();
     const loads = new Map<string, ApproverLoad>();
     const load = (id: string): ApproverLoad => {
@@ -1941,20 +2081,31 @@ export class ApprovalService implements ApprovalGate {
     readonly graph: FlowGraph;
     readonly previous: RunRow | undefined;
     readonly resumeAt: number | undefined;
+    readonly report?: PlanReport;
   }): Promise<ApprovalPlan> {
     const { snapshot, context, previous } = input;
     const plan = routeOf(input.graph, input.record, (unit, root) =>
       isWithin(snapshot, unit, root),
     );
-    if (plan.refused)
-      throw new DocumentError(
-        'APPROVAL_REFUSED',
+    if (plan.refused) {
+      const message =
         plan.refused.message ??
-          'The approval flow does not let this document be sent.',
-        undefined,
-        undefined,
-        { node: plan.refused.node, branch: plan.refused.branch },
-      );
+        'The approval flow does not let this document be sent.';
+      if (!input.report)
+        throw new DocumentError(
+          'APPROVAL_REFUSED',
+          message,
+          undefined,
+          undefined,
+          { node: plan.refused.node, branch: plan.refused.branch },
+        );
+      input.report.problems.push({
+        level: null,
+        node: plan.refused.node,
+        code: 'APPROVAL_REFUSED',
+        message,
+      });
+    }
     // Resume: what stays as it was, by the place of each step in the new plan.
     const kept = new Map<number, RunLevel>();
     let restartReason: 'pathChanged' | undefined;
@@ -2020,12 +2171,12 @@ export class ApprovalService implements ApprovalGate {
         eligible,
       );
       if (!members.length && node.whenEmpty === 'error')
-        throw new DocumentError(
+        refuse(
+          input.report,
+          index,
+          node.id,
           'APPROVERS_NOT_FOUND',
           `Step “${node.title}”: nobody can approve it.`,
-          undefined,
-          undefined,
-          { node: node.id },
         );
       const groups: RunGroup[] = [
         {
@@ -2053,12 +2204,12 @@ export class ApprovalService implements ApprovalGate {
         parallel.whenAllEmpty === 'error' &&
         inside.every((level) => level.skipReason === 'empty')
       )
-        throw new DocumentError(
+        refuse(
+          input.report,
+          null,
+          parallel.node,
           'APPROVERS_NOT_FOUND',
           `Parallel node ${parallel.node}: nobody can approve any branch.`,
-          undefined,
-          undefined,
-          { node: parallel.node },
         );
     }
     return {
@@ -2092,6 +2243,8 @@ export class ApprovalService implements ApprovalGate {
     readonly type: string;
     readonly record: Readonly<Record<string, unknown>>;
     readonly userId: string;
+    /** For reading the path before sending: what would refuse Gửi duyệt is collected here instead of thrown. */
+    readonly report?: PlanReport;
   }): Promise<ApprovalPlan> {
     const type = this.deps.registry.get(input.type);
     const recordId = String(input.record.id);
@@ -2173,6 +2326,7 @@ export class ApprovalService implements ApprovalGate {
         graph: chosen.graph,
         previous,
         resumeAt,
+        ...(input.report ? { report: input.report } : {}),
       });
     const definitions = chosen.definition.levels;
     // One directory read for everybody any running level could name.
@@ -2207,7 +2361,10 @@ export class ApprovalService implements ApprovalGate {
       for (const [g, group] of definition.groups.entries()) {
         const members = await groupMembers(group, context, eligible);
         if (!members.length && group.whenEmpty === 'error')
-          throw new DocumentError(
+          refuse(
+            input.report,
+            levels.length,
+            null,
             'APPROVERS_NOT_FOUND',
             `Level “${definition.title}”, group ${g + 1}: nobody can approve it.`,
           );
@@ -2222,7 +2379,10 @@ export class ApprovalService implements ApprovalGate {
       }
       if (groups.every((group) => group.status === 'skipped')) {
         if (definition.whenEmpty === 'error')
-          throw new DocumentError(
+          refuse(
+            input.report,
+            levels.length,
+            null,
             'APPROVERS_NOT_FOUND',
             `Level “${definition.title}”: nobody can approve it.`,
           );
@@ -2473,6 +2633,7 @@ export class ApprovalService implements ApprovalGate {
         flow: approval.flow,
         levels: approval.levels,
         ...(approval.route ? { route: approval.route } : {}),
+        ...(await this.resubmission(tx, type, step)),
       },
       level: null,
       active: null,
@@ -2500,6 +2661,28 @@ export class ApprovalService implements ApprovalGate {
     // `progress` opens every step with nothing before it.
     await this.progress(work);
     await this.finish(work);
+  }
+
+  /** The message of a resubmission and what changed since the round before sent it back. */
+  private async resubmission(
+    tx: DatabaseConnection,
+    type: DocumentType,
+    step: { readonly id: string; readonly message?: string },
+  ): Promise<Pick<RunState, 'message' | 'changes'>> {
+    const message = step.message?.trim().slice(0, 500);
+    const previous = await this.latestRun(tx, type.key, step.id);
+    const returned = previous?.state.returned;
+    return {
+      ...(message ? { message } : {}),
+      ...(returned
+        ? {
+            changes: changesOf(
+              returned.snapshot,
+              await snapshotOf(tx, type, step.id),
+            ),
+          }
+        : {}),
+    };
   }
 
   /** Rút lại: only the submitter, and only while nobody at any level decided (approval.md, "Luật chung"). */
@@ -3250,11 +3433,42 @@ export class ApprovalService implements ApprovalGate {
       level.status !== 'active' ||
       task.pass !== level.pass
     )
-      throw new ApprovalError(
-        'TASK_NOT_PENDING',
-        'This task has been decided or is no longer needed.',
-      );
+      throw await this.notPending(work, task);
     return { task, level };
+  }
+
+  /** `TASK_NOT_PENDING`, naming who decided the step when somebody did, so a second approver is told who was first. */
+  private async notPending(
+    work: Work,
+    task: TaskRow | undefined,
+  ): Promise<ApprovalError> {
+    const decided = task
+      ? await work.tx.query
+          .selectFrom(APPROVAL_TABLES.tasks)
+          .select(['assigneeId'])
+          .where('runId', '=', work.run.id)
+          .where('level', '=', task.level)
+          .where('status', 'in', ['approved', 'rejected'])
+          .orderBy('decidedAt', 'desc')
+          .limit(1)
+          .executeTakeFirst<{ assigneeId: string }>()
+      : undefined;
+    const by = decided ? String(decided.assigneeId) : null;
+    const page = by
+      ? await this.deps
+          .users()
+          ?.withConnection(work.tx)
+          .list({ userIds: [by], pageSize: 1, kind: 'all' })
+      : undefined;
+    const name = page?.items[0]?.name;
+    return new ApprovalError(
+      'TASK_NOT_PENDING',
+      name
+        ? `${name} has already decided this step.`
+        : 'This task has been decided or is no longer needed.',
+      undefined,
+      name ? { decidedById: by, decidedByName: name } : undefined,
+    );
   }
 
   private async markTask(
@@ -3277,10 +3491,7 @@ export class ApprovalService implements ApprovalGate {
       .execute();
     // Two clicks on one task: the second finds it decided ("chỉ một lần có hiệu lực").
     if ((result.updatedCount ?? 1) === 0)
-      throw new ApprovalError(
-        'TASK_NOT_PENDING',
-        'This task has been decided or is no longer needed.',
-      );
+      throw await this.notPending(work, task);
     task.status = status;
   }
 
@@ -3354,6 +3565,8 @@ export class ApprovalService implements ApprovalGate {
     input: {
       readonly reason: string;
       readonly returnTo?: number | 'submitter';
+      /** The lines the submitter is asked to fix, by line id. */
+      readonly lineIds?: readonly string[];
     },
     receipt?: OperationReceipt,
   ): Promise<void> {
@@ -3390,6 +3603,14 @@ export class ApprovalService implements ApprovalGate {
           );
       }
       work.returnedBy = userId;
+      // What the document was like when it was sent back, so the next round can tell what changed.
+      work.run.state.returned = {
+        byId: userId,
+        at: work.now.toISOString(),
+        reason,
+        lineIds: [...new Set(input.lineIds ?? [])],
+        snapshot: await snapshotOf(work.tx, work.type, work.run.recordId),
+      };
       await this.decide(
         work,
         task,
@@ -4372,7 +4593,10 @@ export class ApprovalService implements ApprovalGate {
   ): Promise<
     readonly {
       readonly flow: FlowRow;
-      readonly steps: readonly { readonly node: string; readonly title: string }[];
+      readonly steps: readonly {
+        readonly node: string;
+        readonly title: string;
+      }[];
       readonly graph: FlowGraph;
     }[]
   > {
@@ -4445,7 +4669,10 @@ export class ApprovalService implements ApprovalGate {
       .groupBy('type')
       .execute<{ type: string; n: number | string }>();
     const sameTypes = [
-      ...new Set([...plan.map(({ flow }) => flow.type), ...rows.map((row) => row.type)]),
+      ...new Set([
+        ...plan.map(({ flow }) => flow.type),
+        ...rows.map((row) => row.type),
+      ]),
     ];
     const peers = sameTypes.length
       ? await connection.query
@@ -5063,8 +5290,10 @@ export class ApprovalService implements ApprovalGate {
       const runs = (await query.execute<Record<string, unknown>>()).map(runOf);
       const page = runs.slice(0, limit);
       const pending = page.filter((run) => run.status === 'running');
+      const shown = await this.shownWith(page);
       return {
         items: page.map((run) => ({
+          ...shown(run),
           runId: run.id,
           type: run.type,
           typeTitle: this.deps.registry.get(run.type)?.title ?? run.type,
@@ -5130,6 +5359,7 @@ export class ApprovalService implements ApprovalGate {
     const tasks = (await query.execute<Record<string, unknown>>()).map(taskOf);
     const page = tasks.slice(0, limit);
     const runs = await this.runsById(page.map((task) => task.runId));
+    const shown = await this.shownWith([...runs.values()]);
     const names = await this.names([
       ...[...runs.values()].map((run) => run.submitterId),
       ...page.flatMap((task) => [
@@ -5143,6 +5373,7 @@ export class ApprovalService implements ApprovalGate {
         const run = runs.get(task.runId);
         const level = run?.state.levels[task.level];
         return {
+          ...(run ? shown(run) : {}),
           taskId: task.id,
           kind: task.kind,
           status: task.status,
@@ -5152,7 +5383,13 @@ export class ApprovalService implements ApprovalGate {
           number: run?.number ?? null,
           round: run?.round ?? null,
           runStatus: run?.status ?? null,
-          level: level ? { index: level.index, title: level.title } : null,
+          level: level
+            ? {
+                index: level.index,
+                title: level.title,
+                returnTo: level.returnTo,
+              }
+            : null,
           submitter: run
             ? { id: run.submitterId, name: names.get(run.submitterId) ?? null }
             : null,
@@ -5180,6 +5417,83 @@ export class ApprovalService implements ApprovalGate {
         tasks.length > limit
           ? encodeCursor(iso(page.at(-1)![order]), page.at(-1)!.id)
           : null,
+    };
+  }
+
+  /**
+   * What a row of "Công việc › Duyệt" shows beside its task: who the document is with (customer, supplier, else the
+   * unit) and the way it goes, the sender first, then each step with the first person of it. One query per document
+   * type, one for the unit names, one for the people.
+   */
+  private async shownWith(
+    runs: readonly RunRow[],
+  ): Promise<(run: RunRow) => Record<string, unknown>> {
+    const byType = new Map<string, string[]>();
+    for (const run of runs)
+      byType.set(run.type, [...(byType.get(run.type) ?? []), run.recordId]);
+    const parties = new Map<string, { party?: string; unitId?: string }>();
+    for (const [key, ids] of byType) {
+      const type = this.deps.registry.get(key);
+      if (!type) continue;
+      const fields = ['customerName', 'supplierName', 'unitId'].filter(
+        (field) => field in type.fields,
+      );
+      if (!fields.length) continue;
+      const rows = await this.database
+        .connection()
+        .query.selectFrom(type.collection)
+        .select(['id', ...fields])
+        .where('id', 'in', [...new Set(ids)])
+        .execute<Record<string, unknown>>();
+      for (const row of rows) {
+        const party = (row.customerName || row.supplierName) as
+          string | null;
+        const unitId = row.unitId as string | null;
+        parties.set(row.id as string, {
+          ...(party ? { party } : {}),
+          ...(unitId ? { unitId } : {}),
+        });
+      }
+    }
+    const snapshot = await this.deps.organization().snapshot();
+    const people = await this.names(
+      runs.flatMap((run) => [
+        run.submitterId,
+        ...run.state.levels.flatMap((level) =>
+          level.groups.flatMap((group) => group.members),
+        ),
+      ]),
+    );
+    const person = (id: string) => ({ id, name: people.get(id) ?? null });
+    return (run) => {
+      const found = parties.get(run.recordId);
+      return {
+        party:
+          found?.party ??
+          (found?.unitId
+            ? (snapshot.units.get(found.unitId)?.title ?? null)
+            : null),
+        steps: [
+          { status: 'done', who: person(run.submitterId), more: 0 },
+          ...run.state.levels
+            .filter((level) => level.status !== 'skipped')
+            .map((level) => {
+              const members = level.groups.flatMap((group) => group.members);
+              return {
+                status:
+                  level.status === 'passed' || level.status === 'carried'
+                    ? 'done'
+                    : level.status === 'active'
+                      ? 'current'
+                      : level.status === 'rejected'
+                        ? 'rejected'
+                        : 'later',
+                who: members[0] ? person(members[0]) : null,
+                more: Math.max(members.length - 1, 0),
+              };
+            }),
+        ],
+      };
     };
   }
 

@@ -15,7 +15,7 @@ import type {
   PostingLine,
 } from '../accounting/posting-types.js';
 import { dateText, flag, text } from '../accounting/records.js';
-import { factorOf, priceOf, toStock } from '../catalogs/uom.js';
+import { factorOf, toStock } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentCaller } from '../documents/service.js';
 import type { NumberingService } from '../numbering/service.js';
@@ -68,6 +68,7 @@ import {
   type PurchasingDeps,
   type Row,
 } from './shared.js';
+import { lastRateIn, listedBuyingPrice } from './list-price.js';
 
 /**
  * The rules of the goods receipt (docs/design/mua-hang-fields/dot-1-don-va-nhan.md, mục 4 và 5, and the coordinator's
@@ -90,16 +91,21 @@ export interface ReceiptCallerRights {
 export async function receiptRights(
   connection: DatabaseConnection,
   deps: PurchasingDeps,
-  userId: string,
+  caller: DocumentCaller,
 ): Promise<ReceiptCallerRights> {
   const settings = await readSettingsGroup(connection, 'buying');
   const holds = async (role: unknown): Promise<boolean> => {
     const key = text(role);
-    return key ? deps.holdsRole(userId, key) : false;
+    return key ? deps.holdsRole(caller.userId, key) : false;
   };
+  // A project of short forms has no role setting for it (chủ dự án 2026-12-22): whoever may confirm the receipt may take
+  // the surplus into stock.
+  const short = (await deps.closed(connection)).has('fullEntry');
   return {
     overrideRate: await holds(settings.overrideRateRole),
-    overReceipt: await holds(settings.overReceiptRole),
+    overReceipt: short
+      ? await deps.canConfirm(caller, 'purchaseReceipt')
+      : await holds(settings.overReceiptRole),
   };
 }
 
@@ -229,7 +235,12 @@ async function buildReceipt(
         lineField(index, 'itemCode'),
       );
     if (asset) {
-      await applyReceiptAssetRow(tx, row, await readItemRow(tx, item.id), index);
+      await applyReceiptAssetRow(
+        tx,
+        row,
+        await readItemRow(tx, item.id),
+        index,
+      );
       row.isFixedAsset = true;
     } else row.isFixedAsset = false;
     if (!item.isPurchaseItem)
@@ -423,21 +434,17 @@ async function buildReceipt(
       }
     }
     if (rate === null && priceList) {
-      const listed = await priceOf(tx, priceList, item.id, uom);
-      if (listed !== null) {
-        const currency = await tx.query
-          .selectFrom('priceLists')
-          .select(['currency'])
-          .where('id', '=', priceList)
-          .executeTakeFirst<Row>();
-        if ((text(currency?.currency) ?? money.company) === money.currency)
-          rate = listed;
-      }
+      rate = await listedBuyingPrice(tx, priceList, item.id, uom, {
+        company: money.company,
+        currency: money.currency,
+      });
     }
     if (rate === null && settings.autoFillLastRate === true) {
-      const last = await lastBaseRate(tx, item.id);
-      if (last !== null)
-        rate = roundTo((last * factor) / money.conversionRate, 9);
+      rate = lastRateIn(
+        await lastBaseRate(tx, item.id),
+        factor,
+        money.conversionRate,
+      );
     }
     row.rate = rate ?? 0;
     row.priceListRate = null;
@@ -542,7 +549,7 @@ export function receiptRules(
   return {
     // Roles are read through the organisation snapshot, which may not be read inside the write transaction.
     prepare: async (caller): Promise<ReceiptPrepared> => ({
-      ...(await receiptRights(deps.connection(), deps, caller.userId)),
+      ...(await receiptRights(deps.connection(), deps, caller)),
       canPay: await canPay(caller),
     }),
     lines: async (

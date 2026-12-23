@@ -52,6 +52,7 @@ import {
   WORK_ORDER_KEY,
 } from './model.js';
 import { ProgressBar } from './parts.js';
+import { WorkOrderShortForm } from './short.js';
 
 export type WorkOrderPart = 'materials' | 'operations' | 'all';
 
@@ -146,7 +147,17 @@ function OneLine({
  * quantity: the server builds them, so a draft shows what the BOM would give (the preview) and a saved order shows its own rows.
  * Money (a rate, a cost) shows only with Kế toán on and the information group "Giá và chi phí" (`useNoMoney`).
  */
-export function WorkOrderFields({
+/** With the full entry off a new or draft order is the short form (`short.tsx`); every other case is the screen below. */
+export function WorkOrderFields(props: WorkOrderFieldsProps): ReactElement {
+  const short = useFeatureOff('fullEntry');
+  return short && props.onChange && props.part !== 'operations' ? (
+    <WorkOrderShortForm {...props} />
+  ) : (
+    <WorkOrderFullFields {...props} />
+  );
+}
+
+function WorkOrderFullFields({
   description,
   draft,
   onChange,

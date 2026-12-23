@@ -1,0 +1,95 @@
+/** The overview of Mua hàng on the short screens: its steps, their places and their columns. */
+import type { ReactElement } from 'react';
+
+import { BUY_ART } from '#components/module-board/art-buy';
+import { ModuleBoard, type StepView } from '#components/module-board/board';
+
+import { ORDER_PATH, PAYMENT_PATH, RECEIPT_PATH } from './config.js';
+import { PurchasingHome } from './home.js';
+import { INVOICE_PATH } from './invoice/goods-model.js';
+import { REQUEST_PATH } from './request/model.js';
+
+const SCOPES = [
+  'documents/materialRequest',
+  'documents/purchaseOrder',
+  'documents/purchaseReceipt',
+  'documents/purchaseInvoice',
+  'documents/paymentEntry',
+];
+
+/** Each step's list, its place in the drawing (grid column of the 9-column flow) and its columns. */
+const STEPS: Readonly<Record<string, StepView>> = {
+  requests: {
+    list: REQUEST_PATH,
+    column: '1',
+    due: true,
+    dateTitle: 'needBy',
+    columns: ['date', 'item', 'qty', 'uom', 'usedFor', 'party'],
+    titles: { qty: 'toOrder' },
+  },
+  orders: {
+    list: ORDER_PATH,
+    column: '3',
+    due: true,
+    dateTitle: 'due',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'received'],
+    titles: { qty: 'toReceive' },
+  },
+  receipts: {
+    list: RECEIPT_PATH,
+    column: '5',
+    dateTitle: 'receivedOn',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'value'],
+  },
+  invoices: {
+    list: INVOICE_PATH,
+    column: '7',
+    dateTitle: 'invoicedOn',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'value'],
+  },
+  pay: {
+    list: INVOICE_PATH,
+    column: '9',
+    due: true,
+    dateTitle: 'payBy',
+    columns: ['date', 'party', 'total', 'paid', 'outstanding'],
+  },
+  prepaid: {
+    list: ORDER_PATH,
+    column: '3',
+    side: true,
+    dateTitle: 'due',
+    columns: ['date', 'party', 'item', 'value', 'paid'],
+    titles: { paid: 'prepaid' },
+  },
+  rejects: {
+    list: RECEIPT_PATH,
+    column: '5 / 8',
+    side: true,
+    wide: true,
+    dateTitle: 'receivedOn',
+    columns: ['date', 'party', 'item', 'qty', 'uom', 'reason'],
+  },
+  refunds: {
+    list: PAYMENT_PATH,
+    column: '9',
+    side: true,
+    dateTitle: 'returnedOn',
+    columns: ['date', 'party', 'record', 'value'],
+    titles: { value: 'owed' },
+  },
+};
+
+export function PurchasingBoard(): ReactElement {
+  return (
+    <ModuleBoard
+      module='purchasing'
+      steps={STEPS}
+      art={BUY_ART}
+      createStep='orders'
+      createPath={`${ORDER_PATH}/new`}
+      scopes={SCOPES}
+      fallback={<PurchasingHome />}
+    />
+  );
+}

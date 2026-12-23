@@ -517,7 +517,7 @@ async function person(
         type !== 'uom' &&
         type !== 'warehouse' &&
         type !== 'operation'
-          ? [price === 'edit' ? 'group.price.edit' : 'group.price.view']
+          ? [price === 'edit' ? 'group.cost.edit' : 'group.cost.view']
           : []),
       ].map((action) => ({
         action,

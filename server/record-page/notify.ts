@@ -2,6 +2,7 @@ import type {
   NotificationService,
   NotificationTemplateDefinition,
 } from '@nocobase/app-plugin-notification/server';
+import { clientWord } from '../shared/client-words.js';
 import type { WebPushService } from '@nocobase/app-plugin-notification-web-push/server';
 import type { I18nRuntime } from '@nocobase/i18n';
 
@@ -35,6 +36,8 @@ export interface MentionVariables {
   /** The record's number, its code for a catalog record, or nothing. */
   readonly number: string;
   readonly author: string;
+  /** The person told is answered, not named. */
+  readonly reply?: boolean;
 }
 
 export interface MentionNotice {
@@ -51,14 +54,15 @@ export function renderMention(
   variables: MentionVariables,
   t: Translate,
 ): { title: string; body: string } {
+  const kind = variables.reply ? 'reply' : 'mention';
   const vars = {
     type: variables.type,
     number: variables.number,
     author: variables.author,
   };
   return {
-    title: t('recordComments.notices.mention.title', vars),
-    body: t('recordComments.notices.mention.body', vars),
+    title: t(`recordComments.notices.${kind}.title`, vars),
+    body: t(`recordComments.notices.${kind}.body`, vars),
   };
 }
 
@@ -121,7 +125,9 @@ export class MentionNotifier {
   async typeTitle(titleKey: string, typeKey: string): Promise<string> {
     const t = await this.translator();
     const text = t(titleKey);
-    return text && text !== titleKey ? text : typeKey;
+    if (text && text !== titleKey) return text;
+    // The title of a catalog or a document type is among the client's words, which the server files do not repeat.
+    return (await clientWord(this.deps.locale, titleKey)) ?? typeKey;
   }
 
   /**
@@ -279,7 +285,10 @@ export function mentionTemplateDefinition(
 
 /** The kind of System settings › Thông báo (notification-settings.md). */
 export function mentionScenario(): ScenarioSpec {
-  const variable = (name: keyof MentionVariables, fallback: string) => ({
+  const variable = (
+    name: Exclude<keyof MentionVariables, 'reply'>,
+    fallback: string,
+  ) => ({
     name,
     description: text(`recordComments.templates.variables.${name}`, fallback),
     sample: SAMPLE[name],

@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Banknote, CircleAlert, Send } from 'lucide-react';
+import { Banknote, CircleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
@@ -8,8 +8,8 @@ import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
+import { useFeatureOff } from '#lib/features';
 import { Alert, AlertTitle } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
 import { AMEND_PARAM } from '#hooks/use-amend-draft';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { prefetchRemembered, useListData } from '#hooks/use-list-data';
@@ -49,44 +49,31 @@ interface Preset {
   readonly refund: boolean;
 }
 
-function CreateHead({
-  label,
-  refund,
-  weak,
-  busy,
-  onConfirm,
-}: {
-  readonly label: string;
-  readonly refund: boolean;
-  /** Cash that loses the deduction: the button is not the recommended one. */
-  readonly weak: boolean;
-  readonly busy: boolean;
-  readonly onConfirm: () => void;
-}): ReactElement {
+function CreateHead({ refund }: { readonly refund: boolean }): ReactElement {
   const { t } = useTranslation();
   const controls = useDrawerHeadControls();
+  // A project of short forms names the screen once, as its other documents do (mb-moi-thu-tien).
+  const short = useFeatureOff('fullEntry');
   return (
     <header className='sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
       {controls?.start}
-      <HeadTile icon={Banknote} tone='green' size={40} />
+      <HeadTile icon={Banknote} tone={short ? 'amber' : 'green'} size={40} />
       <div className='min-w-0 flex-1'>
-        <p className='text-xs text-muted-foreground'>
-          {t('salesCollect.eyebrow')}
-        </p>
+        {short ? null : (
+          <p className='text-xs text-muted-foreground'>
+            {t('salesCollect.eyebrow')}
+          </p>
+        )}
         <h2 className='font-heading text-xl font-semibold break-words'>
-          {t(refund ? 'salesCollect.refundTitle' : 'salesCollect.newTitle')}
+          {t(
+            short
+              ? 'salesShort.receiptTitle'
+              : refund
+                ? 'salesCollect.refundTitle'
+                : 'salesCollect.newTitle',
+          )}
         </h2>
       </div>
-      <Button
-        type='button'
-        variant={weak ? 'outline' : 'default'}
-        className='order-last w-full pointer-coarse:min-h-11 sm:order-none sm:w-auto'
-        disabled={busy}
-        onClick={onConfirm}
-      >
-        <Send aria-hidden className='size-4' />
-        {label}
-      </Button>
       {controls?.end}
     </header>
   );
@@ -118,6 +105,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     return kept.size ? `?${kept}` : '';
   });
   const { companyCurrency } = useSalesDefaults();
+  const short = useFeatureOff('fullEntry');
   const submission = useSubmission();
   const rootRef = useRef<HTMLFieldSetElement>(null);
 
@@ -136,6 +124,10 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
   const [form, setForm] = useState<PayForm>(() => ({
     ...emptyForm(today()),
     customer: preset.customer,
+    // Paying back with nobody named: the list is of who is owed for returns.
+    ...(preset.refund && !preset.customer && !preset.invoice
+      ? { mode: 'refund' as const }
+      : {}),
   }));
   // The form as the screen filled it: what "Bỏ thay đổi" returns to and leaving compares against.
   const [base, setBase] = useState<PayForm>(form);
@@ -191,6 +183,11 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
       });
   }
 
+  // Returns that cover the ticked invoices: no money comes in.
+  const noMoney =
+    form.mode !== 'refund' &&
+    toNumber(form.amount) <= 0 &&
+    creditsOf(form).length > 0;
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
   const edited = dirty ? 1 : 0;
   const submitRef = useRef<(draft: boolean) => Promise<void>>(
@@ -210,7 +207,7 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
     savedRef.current = false;
     // Returns that cancel the invoices exactly take no money: no receipt, a credit note of the books (ERPNext, Payment Reconciliation).
     const offset =
-      form.mode === 'invoices' &&
+      form.mode !== 'refund' &&
       toNumber(form.amount) <= 0 &&
       creditsOf(form).length > 0 &&
       Object.keys(form.invoices).length > 0;
@@ -333,26 +330,15 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
       bare
       expandable
       resizeKey='sales.receipts'
-      className={DRAWER_WIDTH.invoice}
+      // The short form is as wide as the other documents' (mb-moi-thu-tien).
+      className={short ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
     >
       <div
         className='@container/overlay flex min-h-full flex-col'
         data-slot='payment-create-drawer'
       >
         {leave.dialog}
-        <CreateHead
-          refund={form.mode === 'refund'}
-          label={t(
-            form.mode === 'refund'
-              ? 'salesCollect.confirmRefund'
-              : toNumber(form.amount) <= 0 && creditsOf(form).length
-                ? 'salesCollect.confirmOffset'
-                : 'salesCollect.confirm',
-          )}
-          weak={false}
-          busy={busy}
-          onConfirm={() => void submit(false)}
-        />
+        <CreateHead refund={form.mode === 'refund'} />
         {failure ? (
           <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
             <Alert variant='destructive'>
@@ -385,6 +371,17 @@ function CreateDrawer({ preset }: { readonly preset: Preset }): ReactElement {
               edited,
               busy,
               onSave: () => void submit(true),
+              send: {
+                label: t(
+                  form.mode === 'refund'
+                    ? 'salesCollect.confirmRefund'
+                    : noMoney
+                      ? 'salesCollect.confirmOffset'
+                      : 'salesCollect.confirm',
+                ),
+                onSelect: () => void submit(false),
+                only: noMoney,
+              },
               onDiscard: () => {
                 setForm(base);
                 setProblems({});

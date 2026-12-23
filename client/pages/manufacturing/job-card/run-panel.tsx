@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleStop, Pause, Play, Timer } from 'lucide-react';
+import { Check, CircleStop, Pause, Play, Timer } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import { DocDialog } from '#components/document-form';
@@ -17,6 +17,7 @@ import {
   JOB_CARD_KEY,
   leftOf,
   logsBody,
+  logsOf,
   durationText,
   minutesBetween,
   openLog,
@@ -38,8 +39,11 @@ const clock = (moment: string, language: string): string =>
  */
 export function JobCardRunPanel({
   page,
+  wide = false,
 }: {
   readonly page: RecordPageContextValue;
+  /** The strip of the screen of short forms (`xem-phieu-cong-doan`): all the time worked, its bar, then the buttons. */
+  readonly wide?: boolean;
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -57,9 +61,9 @@ export function JobCardRunPanel({
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!open) return;
-    const timer = setInterval(() => setNow(Date.now()), 20000);
+    const timer = setInterval(() => setNow(Date.now()), wide ? 1000 : 20000);
     return () => clearInterval(timer);
-  }, [open]);
+  }, [open, wide]);
   if (!takesRuns(record)) return null;
 
   const text = (key: string, options?: Record<string, unknown>): string =>
@@ -149,80 +153,16 @@ export function JobCardRunPanel({
   const count = (record.lines as Record<string, readonly unknown[]> | undefined)
     ?.timeLogs?.length ?? 0;
 
-  return (
-    <section
-      data-slot='job-card-run'
-      className='grid min-w-0 gap-3 rounded-lg border bg-card p-3'
-    >
-      {open ? (
-        <div className='flex min-w-0 items-center gap-3 rounded-lg border border-(--status-warning) bg-(--status-warning)/10 px-3 py-2'>
-          <Timer className='size-6 shrink-0 text-(--status-warning)' aria-hidden />
-          <div className='min-w-0'>
-            <p className='text-xl font-semibold tabular-nums'>
-              {durationText(minutes, (key, options) =>
-                t(`manufacturingScreens.workOrder.duration.${key}`, options),
-              )}
-            </p>
-            <p className='text-13 text-muted-foreground'>
-              {text('since', {
-                number: count,
-                time: clock(from, i18n.language),
-              })}
-            </p>
-          </div>
-        </div>
-      ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? null : (
-        <p className='text-13 text-muted-foreground'>
-          {paused ? text('pausedHint') : text('startHint')}
-        </p>
-      )}
-      <div className='flex flex-wrap gap-2'>
-        {open ? (
-          <>
-            <Button
-              type='button'
-              variant='outline'
-              className='pointer-coarse:min-h-11 flex-1'
-              disabled={busy}
-              onClick={() => void pause()}
-            >
-              <Pause data-icon='inline-start' />
-              {text('pause')}
-            </Button>
-            <Button
-              type='button'
-              className='pointer-coarse:min-h-11 flex-[2]'
-              disabled={busy}
-              onClick={() => {
-                const first = plain(left);
-                setGood(first);
-                setLoss('0');
-                setPending(plain(rest(first)));
-                setEnding(true);
-              }}
-            >
-              <CircleStop data-icon='inline-start' />
-              {text('end')}
-            </Button>
-          </>
-        ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? (
-          // Everything the card is for is made (or counted as loss or left for another card): there is nothing to start.
-          <p className='text-13 text-muted-foreground' data-slot='job-card-run-done'>
-            {text('allDone')}
-          </p>
-        ) : (
-          <Button
-            type='button'
-            className='pointer-coarse:min-h-11 w-full'
-            disabled={busy}
-            onClick={() => void start()}
-          >
-            <Play data-icon='inline-start' />
-            {paused ? text('resume') : text('start')}
-          </Button>
-        )}
-      </div>
-      <DocDialog
+  const allDone = left <= 0 && numberOf(record.totalCompletedQty) > 0;
+  const askEnd = (): void => {
+    const first = plain(left);
+    setGood(first);
+    setLoss('0');
+    setPending(plain(rest(first)));
+    setEnding(true);
+  };
+  const endDialog = (
+    <DocDialog
         open={ending}
         onClose={() => setEnding(false)}
         size='sm'
@@ -296,7 +236,191 @@ export function JobCardRunPanel({
             })}
           </p>
         </div>
-      </DocDialog>
+    </DocDialog>
+  );
+  if (wide) {
+    const logs = logsOf(record);
+    const before = logs.reduce(
+      (sum, log) =>
+        sum +
+        (textOf(log.toTime)
+          ? numberOf(log.timeInMins) ||
+            minutesBetween(textOf(log.fromTime), textOf(log.toTime))
+          : 0),
+      0,
+    );
+    const seconds = Math.max(
+      0,
+      Math.floor(
+        before * 60 + (from ? (now - new Date(from).getTime()) / 1000 : 0),
+      ),
+    );
+    const two = (value: number): string => String(value).padStart(2, '0');
+    const planned = numberOf(record.timeRequired);
+    const worked = seconds / 60;
+    const time = (value: number): string =>
+      durationText(value, (key, options) =>
+        t(`manufacturingScreens.workOrder.duration.${key}`, options),
+      );
+    const short = (key: string, options?: Record<string, unknown>): string =>
+      t(`manufacturingShort.view.${key}`, options);
+    return (
+      <section
+        data-slot='job-card-run'
+        className='flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3 rounded-[10px] border bg-card px-5 py-4'
+      >
+        <div>
+          <p className='text-13 text-muted-foreground'>{short('worked')}</p>
+          <p className='text-[2.25rem] leading-tight font-bold tabular-nums'>
+            {`${Math.floor(seconds / 3600)}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`}
+          </p>
+        </div>
+        <div className='grid min-w-48 flex-1 gap-1.5'>
+          <p className='flex justify-between gap-3 text-sm'>
+            <b className={open ? 'text-(--status-warning)' : ''}>
+              {allDone
+                ? short('done')
+                : open
+                  ? short('running')
+                  : paused
+                    ? short('paused')
+                    : short('notStarted')}
+            </b>
+            {planned > 0 ? (
+              <span className='text-muted-foreground'>
+                {planned > worked
+                  ? short('planLeft', {
+                      planned: time(planned),
+                      left: time(planned - worked),
+                    })
+                  : short('planned', { planned: time(planned) })}
+              </span>
+            ) : null}
+          </p>
+          <span aria-hidden className='h-2 overflow-hidden rounded-full bg-muted'>
+            <span
+              className='block h-full bg-(--status-warning)'
+              style={{
+                width: `${planned > 0 ? Math.min((worked / planned) * 100, 100) : 0}%`,
+              }}
+            />
+          </span>
+          {open ? (
+            <p className='text-13 text-muted-foreground'>
+              {text('since', { number: count, time: clock(from, i18n.language) })}
+            </p>
+          ) : null}
+        </div>
+        {allDone ? null : (
+          <div className='flex gap-3 max-sm:w-full'>
+            {open ? (
+              <>
+                <Button
+                  type='button'
+                  variant='outline'
+                  className='h-12 px-5 max-sm:flex-1'
+                  disabled={busy}
+                  onClick={() => void pause()}
+                >
+                  <Pause data-icon='inline-start' />
+                  {text('pause')}
+                </Button>
+                <Button
+                  type='button'
+                  className='h-12 bg-(--status-success) px-5 text-white hover:bg-(--status-success)/90 max-sm:flex-1'
+                  disabled={busy}
+                  onClick={askEnd}
+                >
+                  <Check data-icon='inline-start' />
+                  {short('finish')}
+                </Button>
+              </>
+            ) : (
+              <Button
+                type='button'
+                className='h-12 px-6 max-sm:flex-1'
+                disabled={busy}
+                onClick={() => void start()}
+              >
+                <Play data-icon='inline-start' />
+                {paused ? text('resume') : text('start')}
+              </Button>
+            )}
+          </div>
+        )}
+        {endDialog}
+      </section>
+    );
+  }
+
+  return (
+    <section
+      data-slot='job-card-run'
+      className='grid min-w-0 gap-3 rounded-lg border bg-card p-3'
+    >
+      {open ? (
+        <div className='flex min-w-0 items-center gap-3 rounded-lg border border-(--status-warning) bg-(--status-warning)/10 px-3 py-2'>
+          <Timer className='size-6 shrink-0 text-(--status-warning)' aria-hidden />
+          <div className='min-w-0'>
+            <p className='text-xl font-semibold tabular-nums'>
+              {durationText(minutes, (key, options) =>
+                t(`manufacturingScreens.workOrder.duration.${key}`, options),
+              )}
+            </p>
+            <p className='text-13 text-muted-foreground'>
+              {text('since', {
+                number: count,
+                time: clock(from, i18n.language),
+              })}
+            </p>
+          </div>
+        </div>
+      ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? null : (
+        <p className='text-13 text-muted-foreground'>
+          {paused ? text('pausedHint') : text('startHint')}
+        </p>
+      )}
+      <div className='flex flex-wrap gap-2'>
+        {open ? (
+          <>
+            <Button
+              type='button'
+              variant='outline'
+              className='pointer-coarse:min-h-11 flex-1'
+              disabled={busy}
+              onClick={() => void pause()}
+            >
+              <Pause data-icon='inline-start' />
+              {text('pause')}
+            </Button>
+            <Button
+              type='button'
+              className='pointer-coarse:min-h-11 flex-[2]'
+              disabled={busy}
+              onClick={askEnd}
+            >
+              <CircleStop data-icon='inline-start' />
+              {text('end')}
+            </Button>
+          </>
+        ) : left <= 0 && numberOf(record.totalCompletedQty) > 0 ? (
+          // Everything the card is for is made (or counted as loss or left for another card): there is nothing to start.
+          <p className='text-13 text-muted-foreground' data-slot='job-card-run-done'>
+            {text('allDone')}
+          </p>
+        ) : (
+          <Button
+            type='button'
+            className='pointer-coarse:min-h-11 w-full'
+            disabled={busy}
+            onClick={() => void start()}
+          >
+            <Play data-icon='inline-start' />
+            {paused ? text('resume') : text('start')}
+          </Button>
+        )}
+      </div>
+      {endDialog}
     </section>
   );
 }

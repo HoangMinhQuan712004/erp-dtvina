@@ -234,7 +234,6 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
         'approval',
         'assignments',
         'owner',
-        'attachments',
       ]}
       comments
       fieldLabel={(name) => {

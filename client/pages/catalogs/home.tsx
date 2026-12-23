@@ -24,7 +24,10 @@ import {
 import { textOf } from './form-model.js';
 import { AccountingHome } from '../accounting/home/index.js';
 import { StockHome } from '../stock/reports/home-page.js';
+import { PurchasingBoard } from '../purchasing/board.js';
+import { useFeatureOff } from '#lib/features';
 import { PurchasingHome } from '../purchasing/home.js';
+import { SalesBoard } from '../sales/board.js';
 import { SalesHome } from '../sales/home.js';
 import { ManufacturingHome } from '../manufacturing/home.js';
 import { INVOICE_KINDS } from '../accounting/invoices/kinds.js';
@@ -315,11 +318,13 @@ export function CatalogModulePage({
   // empty there: the address itself says whether this is the home.
   const atHome = useMatch(`/${module}`) !== null;
   const child = useOutlet();
+  const short = useFeatureOff('fullEntry');
   if (!atHome) return <>{child}</>;
   // The Kế toán module has a home of its own (figures of the books, documents, tools, reports): `accounting/home`.
   if (module === 'stock') return <StockHome module={catalogModule(module)} />;
-  if (module === 'purchasing') return <PurchasingHome />;
-  if (module === 'sales') return <SalesHome />;
+  if (module === 'purchasing')
+    return short ? <PurchasingBoard /> : <PurchasingHome />;
+  if (module === 'sales') return short ? <SalesBoard /> : <SalesHome />;
   if (module === 'manufacturing') return <ManufacturingHome />;
   return module === 'accounting' ? (
     <AccountingHome module={catalogModule(module)} />

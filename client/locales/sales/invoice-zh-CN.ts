@@ -19,6 +19,7 @@ export const invoice = {
         incomingRate: '成本单价',
         deliveredQty: '已发货',
         expenseAccount: '成本科目',
+        returnReason: '退货原因',
         returnKind: '退回方式',
         einvoiceRefNumber: '被调整发票号',
         einvoiceRefSeries: '被调整发票系列',
@@ -42,6 +43,11 @@ export const invoice = {
       '单据 {{number}} 未确认、已取消或本身是退货单，不能据此退货。',
     SALES_RETURN_REASON: '请填写退货原因。',
     SALES_RETURN_DATE: '退货日期不能早于原单据日期。',
+    SALES_RETURN_PAIR:
+      '此退货单与退货发票 {{number}} 一起生成：取消发票时本单一并取消。',
+    SALES_RETURN_BATCH: '{{item}}：请在已发出的批次中选择退回的批次。',
+    SALES_RETURN_FLOW:
+      '发货单需走审批流程：请先建立退货单，审批通过后再确认退货发票。',
     SALES_RETURN_SERIALS: '{{item}}：请在已发出的序列号中选择 {{qty}} 个。',
     SALES_RETURN_DISCOUNT_EXCEEDS:
       '{{item}}：折让不能超过该行剩余价值（{{remaining}}）。',

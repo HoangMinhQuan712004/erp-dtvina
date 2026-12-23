@@ -47,7 +47,9 @@ export function helpers() {
   const dialogs = Array.from(
     document.querySelectorAll<HTMLElement>('[role=dialog]'),
   ).filter((d) =>
-    d.querySelector('[data-slot=record-page], [data-slot=document-frame]'),
+    d.querySelector(
+      '[data-slot=record-page], [data-slot=document-frame], [data-short-form]',
+    ),
   );
   const scope: HTMLElement = dialogs[dialogs.length - 1] ?? document.body;
   const all = (selector: string, root: ParentNode = scope): HTMLElement[] =>
@@ -170,6 +172,43 @@ export function helpers() {
     main: scope.querySelector<HTMLElement>('[data-slot=record-main]'),
     side: scope.querySelector<HTMLElement>('[data-slot=record-side]'),
   });
+  /**
+   * The short frame (`.agents/rules/short-form.md`) the element stands in, or null: `data-short-form` on the entry frame,
+   * `data-short-form="view"` on the view frame. Every exception of the short edition is asked through this, so a screen of the
+   * full edition is never measured more loosely.
+   */
+  const shortOf = (el: Element) => el.closest<HTMLElement>('[data-short-form]');
+  const shortFrame = scope.querySelector<HTMLElement>('[data-short-form]');
+  /** In a short frame: a text cut on purpose whose whole text shows on hover (a `title` that holds it, or `CutText`). */
+  const wholeOnHover = (el: Element): boolean => {
+    const frame = shortOf(el);
+    if (!frame) return false;
+    if (el.closest('[data-slot=cut-text], [data-cut-text]')) return true;
+    const own = text(el);
+    for (let p: Element | null = el; p && p !== frame; p = p.parentElement) {
+      const title = (p.getAttribute('title') ?? '').replace(/\s+/g, ' ').trim();
+      if (title && title.includes(own)) return true;
+    }
+    return false;
+  };
+  /**
+   * The table head of a short frame is 40px and its gear takes a finger's 44px: the button's empty rim is what overflows. True when every
+   * letter of the head still stands inside it.
+   */
+  const onlyHitAreaCut = (el: Element): boolean => {
+    if (!shortOf(el) || !el.matches('[data-slot=doc-lines-head]')) return false;
+    const box = el.getBoundingClientRect();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.height > 0 && (r.top < box.top - 1 || r.bottom > box.bottom + 1))
+        return false;
+    }
+    return true;
+  };
   const rootColors = () => {
     // Every custom property declared by the loaded stylesheets, read as the running theme resolves it.
     const names = new Set<string>();
@@ -227,6 +266,10 @@ export function helpers() {
     make,
     inPage,
     columns,
+    shortOf,
+    shortFrame,
+    wholeOnHover,
+    onlyHitAreaCut,
     rootColors,
     rgba,
     CSS,

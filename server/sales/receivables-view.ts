@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import type { PartyReach } from '../documents/party-reach.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { flag, text } from '../accounting/records.js';
 import { inChunks } from '../purchasing/payables.js';
@@ -123,6 +124,7 @@ export async function receivableSummary(
     readonly today: string;
     readonly companyCurrency: string;
     readonly visible: VisibleInvoices;
+    readonly reach?: PartyReach;
     readonly filters: ReceivableFilters;
   },
 ): Promise<ReceivableView> {
@@ -132,6 +134,7 @@ export async function receivableSummary(
     companyCurrency: input.companyCurrency,
     customer: filters.customer,
     visible: input.visible,
+    ...(input.reach ? { reach: input.reach } : {}),
   });
   const names = await customerNames(
     connection,
@@ -277,7 +280,7 @@ export function receivableRows(
   }
   const rows: InvoiceRow[] = view.entries
     // Money received ahead is not an invoice: it shows on its customer's line, and as money to take off on a receipt.
-    .filter((entry) => entry.kind !== 'advance')
+    .filter((entry) => entry.listed && entry.kind !== 'advance')
     .map((entry) => {
       const label = view.labels.get(entry.voucherId);
       const total = label?.grandTotal ?? 0;

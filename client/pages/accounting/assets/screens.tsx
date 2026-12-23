@@ -136,6 +136,7 @@ export const MOVEMENT_SCREEN: ScreenConfig = {
   approvable: true,
   mainCount: (draft) => (draft.lines[MOVEMENT_LINES] ?? []).length,
   Fields: MovementFields,
+  shortFrame: true,
   initial: () => ({ transactionDate: companyNow() }),
   from: {
     param: 'fromAsset',

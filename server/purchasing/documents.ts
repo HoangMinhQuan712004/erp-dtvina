@@ -110,8 +110,8 @@ const ri = fieldsOf('receiptItem');
 
 /** Nhóm thông tin "Giá": who does not hold it sees no price, total or tax, and cannot type one. */
 const orderPrices: DocumentFieldGroup = {
-  key: 'price',
-  title: 'purchasingDocs.groups.price',
+  key: 'cost',
+  title: 'docs.groups.cost',
   fields: [
     ...TOTAL_FIELDS,
     'roundingAdjustment',
@@ -158,8 +158,8 @@ export const CHARGE_SPLITS = ['amount', 'qty'] as const;
 const rc = fieldsOf('receiptCharge');
 
 const receiptPrices: DocumentFieldGroup = {
-  key: 'price',
-  title: 'purchasingDocs.groups.price',
+  key: 'cost',
+  title: 'docs.groups.cost',
   fields: ['returnExchange', ...TOTAL_FIELDS, 'advanceAmount'],
   lines: {
     items: [
@@ -243,7 +243,7 @@ const purchaseOrder = (): DocumentTypeDefinition => ({
     baseRoundedTotal: o.num('baseRoundedTotal'),
     inWords: o.txt('inWords'),
     baseInWords: o.txt('baseInWords'),
-    advancePaid: o.num('advancePaid', { noCopy: true }),
+    advancePaid: o.num('advancePaid', { filterable: true, noCopy: true }),
     partyAccountCurrency: o.str('partyAccountCurrency', 8),
   },
   fieldGroups: [orderPrices],

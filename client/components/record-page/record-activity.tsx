@@ -1,18 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Bot, ChevronRight } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { ListFilter } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { usePeriodPresets } from '#components/data-table';
+import { DataTable, usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
+import { PHONE_QUERY, useMediaQuery } from '#components/list-detail/layout';
 import { PersonAvatar } from '#components/person-avatar';
-import { RecordLink } from '#components/record-link';
+import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '#components/ui/collapsible';
 import {
   Select,
   SelectContent,
@@ -20,188 +17,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
-import { relativeTime } from '#extensions/nocobase-inbox/model';
+import { cn } from '#lib/utils';
 
-import { useRecordPage } from './context.js';
+import { ActivityContent } from './activity-content.js';
+import { activityTag, upper } from './activity-tag.js';
+import { stamp } from './comment-time.js';
+import { FeedChips } from './feed-chips.js';
+import {
+  activityActor,
+  recordPath,
+  type ActivityPage,
+  type RecordActivity,
+} from './model.js';
+import { useFillHeight } from './use-fill-height.js';
 import {
   useFeedFirstPage,
   usePagedFeed,
   type FeedFirstPage,
 } from './use-paged-feed.js';
-import {
-  activityActor,
-  activityActionSentence,
-  activityCause,
-  activityLines,
-  foldActivity,
-  recordPath,
-  type RecordActivity,
-} from './model.js';
-
-function ActivityRow({
-  activity,
-}: {
-  readonly activity: RecordActivity;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  const { bundle, fieldLabel, linkTo } = useRecordPage();
-  const actor = activityActor(activity, t);
-  const lines = activityLines(activity, t, fieldLabel, bundle.refs, i18n.language);
-  const cause = activityCause(activity);
-  const system = activity.actor.type === 'system';
-  return (
-    <li className='flex min-w-0 gap-3' data-slot='record-activity-row'>
-      {system ? (
-        <span
-          aria-hidden
-          className='grid size-6 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground'
-        >
-          <Bot className='size-3.5' />
-        </span>
-      ) : (
-        <PersonAvatar
-          id={activity.actor.id ?? activity.id}
-          name={activity.actor.name ?? undefined}
-          size={24}
-          decorative
-        />
-      )}
-      <div className='grid min-w-0 flex-1 gap-0.5 text-sm'>
-        {lines.map((line) => (
-          <p key={line.key} className='break-words'>
-            <span className='font-medium'>{actor}</span> {line.text}
-          </p>
-        ))}
-        {activity.object &&
-        !(
-          activity.object.type === bundle.type.key &&
-          activity.object.id === String(bundle.record.id)
-        ) ? (
-          <p className='text-muted-foreground'>
-            {t('recordPage.activity.onObject')}{' '}
-            {activity.object.forbidden || !activity.object.id ? (
-              t('recordPage.related.forbidden')
-            ) : (
-              <RecordLink
-                to={linkTo(
-                  activity.object.type,
-                  activity.object.id,
-                  activity.object.number,
-                )}
-              >
-                {activity.object.number ?? activity.object.id}
-              </RecordLink>
-            )}
-          </p>
-        ) : null}
-        {cause ? (
-          <p className='text-muted-foreground'>
-            {t('recordPage.activity.causedBy')}{' '}
-            {cause.forbidden || !cause.id ? (
-              t('recordPage.related.forbidden')
-            ) : (
-              <RecordLink to={linkTo(cause.type, cause.id, cause.number)}>
-                {cause.number ?? cause.id}
-              </RecordLink>
-            )}
-          </p>
-        ) : null}
-        {activity.reason ? (
-          <p className='text-muted-foreground break-words'>
-            {t('recordPage.activity.reason', { reason: activity.reason })}
-          </p>
-        ) : null}
-        <time
-          dateTime={activity.occurredAt}
-          title={new Date(activity.occurredAt).toLocaleString(i18n.language)}
-          className='text-xs text-muted-foreground'
-        >
-          {relativeTime(activity.occurredAt, i18n.language)}
-        </time>
-      </div>
-    </li>
-  );
-}
-
-/** A run of automatic steps folded into one line; opened, its rows. */
-function SystemRun({
-  items,
-}: {
-  readonly items: readonly RecordActivity[];
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <li data-slot='record-activity-run'>
-      <Collapsible>
-        <CollapsibleTrigger className='flex min-h-8 items-center gap-2 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
-          <ChevronRight className='size-4 transition-transform' aria-hidden />
-          {t('recordPage.activity.systemRun', { count: items.length })}
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <ul className='mt-3 grid gap-3'>
-            {items.map((item) => (
-              <ActivityRow key={item.id} activity={item} />
-            ))}
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
-    </li>
-  );
-}
-
-/** One person repeating one action in a burst, folded into one line that opens to its rows. */
-function RepeatRun({
-  items,
-}: {
-  readonly items: readonly RecordActivity[];
-}): ReactElement {
-  const { t } = useTranslation();
-  const first = items[0];
-  const system = first.actor.type === 'system';
-  return (
-    <li data-slot='record-activity-repeat'>
-      <Collapsible>
-        <div className='flex min-w-0 gap-3'>
-          {system ? null : (
-            <PersonAvatar
-              id={first.actor.id ?? first.id}
-              name={first.actor.name ?? undefined}
-              size={24}
-              decorative
-            />
-          )}
-          <CollapsibleTrigger className='flex min-h-6 min-w-0 items-start gap-1 rounded-md text-left text-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-90'>
-            <ChevronRight
-              className='mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform'
-              aria-hidden
-            />
-            <span className='min-w-0 break-words'>
-              <span className='font-medium'>{activityActor(first, t)}</span>{' '}
-              {activityActionSentence(first.action, t)}{' '}
-              <span className='text-muted-foreground'>
-                {t('recordPage.log.repeated', { count: items.length })}
-              </span>
-            </span>
-          </CollapsibleTrigger>
-        </div>
-        <CollapsibleContent>
-          <ul className='mt-3 grid gap-3 pl-9'>
-            {items.map((item) => (
-              <ActivityRow key={item.id} activity={item} />
-            ))}
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
-    </li>
-  );
-}
 
 /** The address keys of the Nhật ký filters, kept by a shared link. */
 type LogParam = 'logFrom' | 'logTo' | 'logKind' | 'logActor';
-/** The kinds the server filters by: the first part of the audit action. */
-const LOG_KINDS = ['record', 'approval', 'work'] as const;
+/** The chips the server filters by (`ACTIVITY_KINDS`). */
+const LOG_KINDS = ['edit', 'document', 'status'] as const;
 
 /** The start (or, with `end`, the last millisecond) of a `yyyy-mm-dd` day in local time, as ISO. */
 function dayBoundary(day: string, end: boolean): string | undefined {
@@ -217,13 +56,44 @@ function dayBoundary(day: string, end: boolean): string | undefined {
   return Number.isNaN(value.getTime()) ? undefined : value.toISOString();
 }
 
+function Actor({
+  activity,
+}: {
+  readonly activity: RecordActivity;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <span className='flex min-w-0 items-center gap-2 font-semibold'>
+      {activity.actor.type === 'system' ? null : (
+        <PersonAvatar
+          id={activity.actor.id ?? activity.id}
+          name={activity.actor.name ?? undefined}
+          size={32}
+          decorative
+        />
+      )}
+      <span className='min-w-0 break-words'>{activityActor(activity, t)}</span>
+    </span>
+  );
+}
+
+function Tag({
+  activity,
+}: {
+  readonly activity: RecordActivity;
+}): ReactElement {
+  const { t } = useTranslation();
+  const tag = activityTag(activity);
+  return (
+    <ToneChip tone={tag.tone}>{t(`recordPage.log.tags.${tag.key}`)}</ToneChip>
+  );
+}
+
 /**
- * "Nhật ký" (components.md, "A record's change log is its own Nhật ký tab"; record-page.md): the last tab of every
- * record page, which `RecordPage` adds itself. What happened to the record, newest first, read from the audit trail
- * twenty rows at a time, filtered by time, kind (the first part of the action) and the person who did it, all in the
- * address. A field of an information group the viewer may not see reads "đã đổi …" without values; three or more
- * automatic steps in a row, and one person repeating one action in a burst, fold into one line. Unfiltered, it shows the
- * first page `RecordPage` read beside its bundle; the people for the filter are read once the tab is opened.
+ * "Nhật ký" (components.md, "A record's change log is its own Nhật ký tab"; de-bai-binh-luan-nhat-ky.md, owner
+ * 2026-12-22): the last tab of every record page. A table of when, who, what kind and what happened, newest first, more
+ * read on scrolling down; chips with the server's counts, the person and the dates, all kept in the address. Unfiltered,
+ * it shows the first page `RecordPage` read beside its bundle.
  */
 export function RecordLogTab({
   type,
@@ -241,7 +111,12 @@ export function RecordLogTab({
   /** The tab is the one shown: only then are the people of the filter read. */
   readonly open: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [moreFilters, setMoreFilters] = useState(false);
+  // A phone shows three chips; "Trạng thái" goes with the person and the dates behind the filter button.
+  const phone = useMediaQuery(PHONE_QUERY);
+  const rootRef = useRef<HTMLElement>(null);
+  const height = useFillHeight(rootRef, open);
   const [params, setParams] = useSearchParams();
   const presets = usePeriodPresets({ periodGroups: ['past', 'current'] });
   const path = `${recordPath(type, recordId)}/activity`;
@@ -260,10 +135,13 @@ export function RecordLogTab({
     [fromDay, toDay, kind, actor],
   );
   const filtered = Object.values(query).some(Boolean);
+  const panel =
+    moreFilters || Boolean(actor || fromDay || toDay) || kind === 'status';
   const own = useFeedFirstPage<RecordActivity>(path, query, filtered);
+  const shown = filtered ? own : first;
   const feed = usePagedFeed<RecordActivity>(
     path,
-    filtered ? own : first,
+    shown,
     refreshKey,
     filtered ? query : undefined,
   );
@@ -271,7 +149,9 @@ export function RecordLogTab({
     `${path}/actors`,
     { active: open, keepPreviousData: true },
   );
-  const { items, next, loading } = feed;
+  const { items, next, loading, loadMore } = feed;
+  const page: ActivityPage | undefined = shown.data?.data;
+  const titles = page?.titles;
   const set = (values: Partial<Record<LogParam, string>>) =>
     setParams(
       (current) => {
@@ -287,140 +167,262 @@ export function RecordLogTab({
     { value: 'all', label: t('recordPage.log.anyActor') },
     ...(people.data?.data ?? []).map((person) => ({
       value: person.id,
-      label: person.name ?? person.id,
+      label: person.name ?? t('recordPage.activity.someone'),
     })),
-    // A person in the address who is not among the choices (a shared link) still reads by id.
+    // A person in the address who is not among the choices (a shared link).
     ...(actor && !people.data?.data.some((person) => person.id === actor)
-      ? [{ value: actor, label: actor }]
+      ? [{ value: actor, label: t('recordPage.activity.someone') }]
       : []),
   ];
-  const kindItems = [
-    { value: 'all', label: t('recordPage.log.anyKind') },
-    ...LOG_KINDS.map((value) => ({
-      value,
-      label: t(`recordPage.log.kinds.${value}`),
-    })),
+
+  // Scrolling to the end reads the next rows; the button stays for the keyboard and where there is no observer.
+  const endRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef(loadMore);
+  useEffect(() => {
+    moreRef.current = loadMore;
+  });
+  useEffect(() => {
+    const end = endRef.current;
+    if (
+      !open ||
+      !next ||
+      loading ||
+      !end ||
+      feed.moreFailed ||
+      typeof IntersectionObserver === 'undefined'
+    )
+      return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) return;
+        observer.disconnect();
+        void moreRef.current();
+      },
+      { rootMargin: '0px 0px 200px 0px' },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [open, next, loading, feed.moreFailed]);
+
+  const columns: ColumnDef<RecordActivity>[] = [
+    {
+      id: 'when',
+      header: t('recordPage.log.columns.when'),
+      enableSorting: false,
+      meta: {
+        label: t('recordPage.log.columns.when'),
+        plain: true,
+        minWidth: 120,
+      },
+      cell: ({ row }) => (
+        <time
+          dateTime={row.original.occurredAt}
+          title={new Date(row.original.occurredAt).toLocaleString(
+            i18n.language,
+          )}
+          className='whitespace-nowrap'
+        >
+          {upper(stamp(row.original.occurredAt, t, i18n.language))}
+        </time>
+      ),
+    },
+    {
+      id: 'actor',
+      header: t('recordPage.log.columns.actor'),
+      enableSorting: false,
+      meta: { label: t('recordPage.log.columns.actor'), minWidth: 144 },
+      cell: ({ row }) => <Actor activity={row.original} />,
+    },
+    {
+      id: 'work',
+      header: t('recordPage.log.columns.work'),
+      enableSorting: false,
+      meta: { label: t('recordPage.log.columns.work'), minWidth: 96 },
+      cell: ({ row }) => <Tag activity={row.original} />,
+    },
+    {
+      id: 'content',
+      header: t('recordPage.log.columns.content'),
+      enableSorting: false,
+      meta: {
+        label: t('recordPage.log.columns.content'),
+        wrap: true,
+        minWidth: 200,
+      },
+      cell: ({ row }) => (
+        <div className='min-w-0 break-words whitespace-normal'>
+          <ActivityContent activity={row.original} titles={titles} />
+        </div>
+      ),
+    },
   ];
 
   return (
     <section
+      ref={rootRef}
       aria-label={t('recordPage.log.tab')}
       data-slot='record-activity'
-      className='grid gap-4'
+      className='flex min-w-0 flex-col gap-3'
+      style={!phone && height ? { height } : undefined}
     >
       <div
         data-slot='record-log-filters'
-        className='flex flex-wrap items-center gap-2'
+        className='flex flex-wrap items-center justify-between gap-2'
       >
-        <DateRangeField
-          className='w-full @xl/record:w-56'
-          label={t('recordPage.log.range')}
-          from={fromDay}
-          to={toDay}
-          presets={presets}
-          onChange={(start, end) => set({ logFrom: start, logTo: end })}
-        />
-        <Select
-          items={kindItems}
-          value={kind ?? 'all'}
-          onValueChange={(value) =>
-            set({ logKind: value && value !== 'all' ? String(value) : '' })
-          }
-        >
-          <SelectTrigger
-            aria-label={t('recordPage.log.kind')}
-            className='min-w-0 flex-1 @xl/record:w-44 @xl/record:flex-none'
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {kindItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          items={actorItems}
-          value={actor || 'all'}
-          onValueChange={(value) =>
-            set({ logActor: value && value !== 'all' ? String(value) : '' })
-          }
-        >
-          <SelectTrigger
-            aria-label={t('recordPage.log.actor')}
-            className='min-w-0 flex-1 @xl/record:w-52 @xl/record:flex-none'
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {actorItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {filtered ? (
+        <div className='flex w-full min-w-0 items-center gap-2 sm:w-auto'>
+          <FeedChips
+            label={t('recordPage.log.kind')}
+            value={kind ?? 'all'}
+            chips={(['all', ...LOG_KINDS] as const)
+              .filter((key) => !phone || key !== 'status')
+              .map((key) => ({
+                key,
+                label: t(`recordPage.log.kinds.${key}`),
+                count: page?.counts?.[key],
+              }))}
+            onChange={(key) => set({ logKind: key === 'all' ? '' : key })}
+          />
+          {/* A phone keeps person and dates behind one button (mock xem-binh-luan-dt); a chosen one stays in sight. */}
           <Button
-            variant='ghost'
-            onClick={() =>
-              set({ logFrom: '', logTo: '', logKind: '', logActor: '' })
+            variant='outline'
+            size='icon'
+            className='size-11 shrink-0 md:hidden'
+            aria-label={t('recordPage.log.more')}
+            aria-expanded={moreFilters}
+            onClick={() => setMoreFilters(!moreFilters)}
+          >
+            <ListFilter aria-hidden />
+          </Button>
+        </div>
+        <div
+          className={cn(
+            'w-full min-w-0 flex-wrap items-center gap-2 md:flex md:w-auto',
+            panel ? 'flex' : 'hidden',
+          )}
+        >
+          {phone ? (
+            <Button
+              variant={kind === 'status' ? 'secondary' : 'outline'}
+              className='min-h-11'
+              aria-pressed={kind === 'status'}
+              onClick={() =>
+                set({ logKind: kind === 'status' ? '' : 'status' })
+              }
+            >
+              {t('recordPage.log.kinds.status')}
+            </Button>
+          ) : null}
+          <Select
+            items={actorItems}
+            value={actor || 'all'}
+            onValueChange={(value) =>
+              set({ logActor: value && value !== 'all' ? String(value) : '' })
             }
           >
-            {t('recordPage.log.clear')}
-          </Button>
-        ) : null}
-      </div>
-      {items === null ? (
-        feed.failed ? (
-          <div
-            role='alert'
-            className='flex flex-wrap items-center gap-3 text-sm'
-          >
-            <span className='text-muted-foreground'>
-              {t('recordPage.activity.loadFailed')}
-            </span>
-            <Button variant='outline' size='sm' onClick={feed.retry}>
-              {t('recordPage.retry')}
+            <SelectTrigger
+              aria-label={t('recordPage.log.actor')}
+              className='min-w-0 flex-1 sm:w-48 sm:flex-none pointer-coarse:min-h-11'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {actorItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <DateRangeField
+            className='min-w-0 flex-1 sm:w-52 sm:flex-none'
+            label={t('recordPage.log.range')}
+            from={fromDay}
+            to={toDay}
+            presets={presets}
+            onChange={(start, end) => set({ logFrom: start, logTo: end })}
+          />
+          {filtered ? (
+            <Button
+              variant='ghost'
+              onClick={() =>
+                set({ logFrom: '', logTo: '', logKind: '', logActor: '' })
+              }
+            >
+              {t('recordPage.log.clear')}
             </Button>
-          </div>
-        ) : (
-          <div className='grid gap-3' aria-busy='true'>
-            <Skeleton className='h-8 w-full' />
-            <Skeleton className='h-8 w-full' />
-          </div>
-        )
-      ) : items.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {filtered
-            ? t('recordPage.log.noMatch')
-            : t('recordPage.activity.empty')}
-        </p>
+          ) : null}
+        </div>
+      </div>
+      {items === null && feed.failed ? (
+        <div role='alert' className='flex flex-wrap items-center gap-3 text-sm'>
+          <span className='text-muted-foreground'>
+            {t('recordPage.activity.loadFailed')}
+          </span>
+          <Button variant='outline' size='sm' onClick={feed.retry}>
+            {t('recordPage.retry')}
+          </Button>
+        </div>
       ) : (
-        <ul className='grid gap-3'>
-          {foldActivity(items).map((entry) =>
-            entry.kind === 'row' ? (
-              <ActivityRow key={entry.item.id} activity={entry.item} />
-            ) : entry.kind === 'run' ? (
-              <SystemRun key={entry.items[0].id} items={entry.items} />
-            ) : (
-              <RepeatRun key={entry.items[0].id} items={entry.items} />
-            ),
+        // The table is the box that fills the pane (mock xem-nhat-ky): a 40px head that stays and rows of 48px or
+        // more. A finger's 44px column gear gets a 44px head to stand in.
+        <div
+          data-slot='record-log-box'
+          className={cn(
+            'min-w-0 md:min-h-0 md:flex-1 md:overflow-auto md:rounded-xl md:border',
+            'md:[&_[data-slot=table-container]]:overflow-visible md:[&_[data-slot=table-container]]:border-0!',
+            'md:[&_[data-slot=table-header]]:sticky md:[&_[data-slot=table-header]]:top-0 md:[&_[data-slot=table-header]]:z-10',
+            'md:[&_[data-slot=table-head]]:h-[40px]! md:[&_[data-slot=data-table-filler]]:h-[40px]!',
+            'md:pointer-coarse:[&_[data-slot=table-head]]:h-[44px]! md:pointer-coarse:[&_[data-slot=data-table-filler]]:h-[44px]!',
+            'md:[&_[data-slot=table-body]_[data-slot=table-row]]:h-[48px]!',
           )}
-        </ul>
-      )}
-      {next ? (
-        <Button
-          variant='outline'
-          className='w-full'
-          disabled={loading}
-          onClick={() => void feed.loadMore()}
         >
-          {t('recordPage.activity.more')}
-        </Button>
-      ) : null}
+          <DataTable
+            tableId='record.log'
+            tableLabel={t('recordPage.log.tab')}
+            columns={columns}
+            data={items ?? []}
+            getRowId={(row) => row.id}
+            pagination={false}
+            loading={items === null}
+            emptyMessage={
+              filtered
+                ? t('recordPage.log.noMatch')
+                : t('recordPage.activity.empty')
+            }
+            renderCard={(row) => (
+              <div
+                className='grid min-w-0 gap-2 rounded-xl border p-3'
+                data-slot='record-activity-row'
+              >
+                <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                  <Tag activity={row.original} />
+                  <Actor activity={row.original} />
+                  <time
+                    dateTime={row.original.occurredAt}
+                    className='ml-auto text-xs text-muted-foreground'
+                  >
+                    {upper(stamp(row.original.occurredAt, t, i18n.language))}
+                  </time>
+                </div>
+                <div className='text-sm'>
+                  <ActivityContent activity={row.original} titles={titles} />
+                </div>
+              </div>
+            )}
+          />
+          <div ref={endRef} />
+          {next ? (
+            <Button
+              variant='outline'
+              className='w-full pointer-coarse:min-h-11 max-md:mt-3 md:rounded-none md:border-x-0 md:border-b-0'
+              disabled={loading}
+              onClick={() => void loadMore()}
+            >
+              {t('recordPage.activity.more')}
+            </Button>
+          ) : null}
+        </div>
+      )}
     </section>
   );
 }

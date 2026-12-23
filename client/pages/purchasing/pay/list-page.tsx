@@ -1,4 +1,5 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
   ColumnDef,
@@ -89,7 +90,8 @@ export function PaymentListPage(): ReactElement {
   const api = useApiClient();
   const toaster = useToaster();
   const search = usePageSearch();
-  const create = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const createRight = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const create = useMoneySide('pay') && createRight;
   const canExport = useExcelTypes().data?.find(
     (item) => item.key === PAYMENT_ENTRY,
   )?.export;

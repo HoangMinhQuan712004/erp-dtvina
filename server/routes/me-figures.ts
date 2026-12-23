@@ -332,6 +332,8 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
           .query.selectFrom('userTableSettings')
           .select(['tableId', 'config', 'updatedAt'])
           .where('userId', '=', me.userId)
+          // The jobs put off on the front page of System settings live here too; they are not a table.
+          .where('tableId', '!=', 'page.settingsHome')
           .orderBy('updatedAt', 'desc')
           .limit(500)
           .execute<{ tableId: string; config: unknown; updatedAt: unknown }>();

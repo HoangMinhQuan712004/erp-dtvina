@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import ExcelJS from 'exceljs';
 
+import type { PartyReach } from '../documents/party-reach.js';
 import { readCompany } from '../accounting/company.js';
 import { todayOf } from '../accounting/invoice-build.js';
 import { precisionOf } from '../accounting/posting-math.js';
@@ -101,6 +102,7 @@ export async function payablesWorkbook(
   connection: DatabaseConnection,
   request: PayablesExportRequest,
   access: { readonly visible: Visible; readonly prices: boolean },
+  reach?: PartyReach,
 ): Promise<{ readonly rows: number; readonly bytes: Buffer }> {
   const words = WORDS[request.language];
   const today = todayOf();
@@ -110,6 +112,7 @@ export async function payablesWorkbook(
     companyCurrency: currency,
     supplier: request.supplier,
     visible: access.visible,
+    ...(reach ? { reach } : {}),
   });
   const names = await supplierNames(
     connection,

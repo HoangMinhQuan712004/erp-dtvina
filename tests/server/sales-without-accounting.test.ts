@@ -108,6 +108,8 @@ async function stranger(
   testApp: Parameters<typeof signIn>[0],
   admin: Session,
   grants: string[],
+  /** Rights on document types, over every record. */
+  types: Readonly<Record<string, readonly string[]>> = {},
 ): Promise<Session> {
   const tag = randomUUID().replaceAll('-', '').slice(0, 8);
   const username = `u${tag}`;
@@ -123,7 +125,7 @@ async function stranger(
     }),
   );
   expect(made.status).toBe(201);
-  if (grants.length) {
+  if (grants.length || Object.keys(types).length) {
     const authz = (
       (
         app as unknown as {
@@ -138,10 +140,19 @@ async function stranger(
     )(authorizationToken);
     await authz.permissionSets.create({
       key: `s${tag}`,
-      grants: grants.map((id) => ({
-        resource: { type: 'settings', id },
-        actions: [{ action: 'view' }],
-      })),
+      grants: [
+        ...grants.map((id) => ({
+          resource: { type: 'settings', id },
+          actions: [{ action: 'view' }],
+        })),
+        ...Object.entries(types).map(([type, actions]) => ({
+          resource: { type: 'composite', id: `doc.${type}` },
+          actions: actions.map((action) => ({
+            action,
+            policy: { type: 'composite', scopes: { records: 'erp.all' } },
+          })),
+        })),
+      ],
     });
     await authz.permissionSets.assign({
       permissionSet: `s${tag}`,
@@ -449,9 +460,23 @@ test('with Kế toán off the receivable reports export to Excel and print, unde
         )
       ).status,
     ).toBe(403);
-    const reader = await stranger(app as never, testApp, w.admin, [
+    // The report alone takes no file out: that needs the export right and the money of the invoices it lists.
+    const viewer = await stranger(app as never, testApp, w.admin, [
       'sales.reports',
     ]);
+    expect(
+      (await call(viewer, '/sales/reports/export', keyed(body))).status,
+    ).toBe(403);
+    const reader = await stranger(
+      app as never,
+      testApp,
+      w.admin,
+      ['sales.reports'],
+      {
+        salesInvoice: ['view', 'export', 'group.price.view'],
+        paymentEntry: ['view', 'collect'],
+      },
+    );
     expect(
       (await call(reader, '/sales/reports/export', keyed(body))).status,
     ).toBe(202);

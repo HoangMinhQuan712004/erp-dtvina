@@ -14,7 +14,11 @@ import { recordPath, type ReturnRow, type ReturnType } from './model.js';
 const LINK =
   'font-medium text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5';
 
-function Box({ children }: { readonly children: ReactElement | readonly ReactElement[] }): ReactElement {
+function Box({
+  children,
+}: {
+  readonly children: ReactElement | readonly ReactElement[];
+}): ReactElement {
   return (
     <div
       data-slot='return-notice'
@@ -61,14 +65,26 @@ interface Summary {
     readonly date: string | null;
     readonly reason: string | null;
     readonly warehouse: string;
-    readonly lines: readonly { itemName: string | null; qty: number; uomName: string | null }[];
+    readonly lines: readonly {
+      itemName: string | null;
+      qty: number;
+      uomName: string | null;
+    }[];
   })[];
   readonly billedBy?: readonly Named[];
-  readonly returnInvoices?: readonly (Named & { offsetOriginal: boolean; total?: number })[];
+  readonly returnInvoices?: readonly (Named & {
+    offsetOriginal: boolean;
+    total?: number;
+  })[];
   readonly original?: (Named & { outstanding?: number }) | null;
   readonly notes?: readonly Named[];
   readonly discount?: boolean;
-  readonly lines?: readonly { itemName: string | null; qty: number; uomName: string | null; amount?: number }[];
+  readonly lines?: readonly {
+    itemName: string | null;
+    qty: number;
+    uomName: string | null;
+    amount?: number;
+  }[];
   readonly otherDebt?: (Named & { outstanding: number; left: number }) | null;
 }
 
@@ -84,12 +100,24 @@ const MARK = String.fromCharCode(1);
 
 /** A sentence from a locale key whose {{link}} / {{link2}} stand for links: the text between them stays text. */
 function sentence(text: string, links: readonly ReactNode[]): ReactNode {
-  return text.split(new RegExp(`${MARK}(\\d)${MARK}`)).map((part, index) =>
-    index % 2 ? <span key={`link-${part}`}>{links[Number(part)]}</span> : part,
-  );
+  return text
+    .split(new RegExp(`${MARK}(\\d)${MARK}`))
+    .map((part, index) =>
+      index % 2 ? (
+        <span key={`link-${part}`}>{links[Number(part)]}</span>
+      ) : (
+        part
+      ),
+    );
 }
 
-function NumberLink({ type, row }: { readonly type: ReturnType; readonly row: Named }): ReactElement {
+function NumberLink({
+  type,
+  row,
+}: {
+  readonly type: ReturnType;
+  readonly row: Named;
+}): ReactElement {
   return (
     <Link to={recordPath(type, row.id)} className={LINK}>
       {row.number ?? ''}
@@ -98,10 +126,18 @@ function NumberLink({ type, row }: { readonly type: ReturnType; readonly row: Na
 }
 
 function itemsText(
-  lines: readonly { itemName: string | null; qty: number; uomName: string | null }[],
+  lines: readonly {
+    itemName: string | null;
+    qty: number;
+    uomName: string | null;
+  }[],
 ): string {
   return lines
-    .map((one) => `${one.qty} ${one.uomName ?? ''} ${one.itemName ?? ''}`.replace(/\s+/g, ' ').trim())
+    .map((one) =>
+      `${one.qty} ${one.uomName ?? ''} ${one.itemName ?? ''}`
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
     .join(', ');
 }
 
@@ -128,16 +164,32 @@ export function ReturnOfNotice({
     const invoice = summary.returnInvoices?.[0];
     const billed = summary.billedBy?.[0];
     parts.push(
-      sentence(t('sales.returns.notice.noteOf', { link: link(0), reason: textOf(record.returnReason) || '-' }), [
-        summary.source ? <NumberLink key='s' type='deliveryNote' row={summary.source} /> : '',
-      ]),
+      sentence(
+        t('sales.returns.notice.noteOf', {
+          link: link(0),
+          reason: textOf(record.returnReason) || '-',
+        }),
+        [
+          summary.source ? (
+            <NumberLink key='s' type='deliveryNote' row={summary.source} />
+          ) : (
+            ''
+          ),
+        ],
+      ),
     );
     if (billed && invoice)
       parts.push(
-        sentence(t('sales.returns.notice.noteBilled', { link: link(0), link2: link(1) }), [
-          <NumberLink key='b' type='salesInvoice' row={billed} />,
-          <NumberLink key='r' type='salesInvoice' row={invoice} />,
-        ]),
+        sentence(
+          t('sales.returns.notice.noteBilled', {
+            link: link(0),
+            link2: link(1),
+          }),
+          [
+            <NumberLink key='b' type='salesInvoice' row={billed} />,
+            <NumberLink key='r' type='salesInvoice' row={invoice} />,
+          ],
+        ),
       );
     else if (summary.source && !billed)
       parts.push(t('sales.returns.notice.noteNotBilled'));
@@ -149,18 +201,38 @@ export function ReturnOfNotice({
         ? sentence(
             t('sales.returns.notice.invoiceDiscount', {
               link: link(0),
-              amount: money(summary.lines?.reduce((sum, one) => sum + (one.amount ?? 0), 0) ?? 0),
-            }),
-            [original ? <NumberLink key='o' type='salesInvoice' row={original} /> : ''],
-          )
-        : sentence(
-            t(note ? 'sales.returns.notice.invoiceOf' : 'sales.returns.notice.invoiceOfNoNote', {
-              link: link(0),
-              items: itemsText(summary.lines ?? []),
-              link2: link(1),
+              amount: money(
+                summary.lines?.reduce(
+                  (sum, one) => sum + (one.amount ?? 0),
+                  0,
+                ) ?? 0,
+              ),
             }),
             [
-              original ? <NumberLink key='o' type='salesInvoice' row={original} /> : '',
+              original ? (
+                <NumberLink key='o' type='salesInvoice' row={original} />
+              ) : (
+                ''
+              ),
+            ],
+          )
+        : sentence(
+            t(
+              note
+                ? 'sales.returns.notice.invoiceOf'
+                : 'sales.returns.notice.invoiceOfNoNote',
+              {
+                link: link(0),
+                items: itemsText(summary.lines ?? []),
+                link2: link(1),
+              },
+            ),
+            [
+              original ? (
+                <NumberLink key='o' type='salesInvoice' row={original} />
+              ) : (
+                ''
+              ),
               note ? <NumberLink key='n' type='deliveryNote' row={note} /> : '',
             ],
           ),
@@ -176,7 +248,8 @@ export function ReturnOfNotice({
       parts.push(
         sentence(
           t('sales.returns.notice.debt', {
-            customer: textOf(record.customerName) || t('sales.returns.notice.customer'),
+            customer:
+              textOf(record.customerName) || t('sales.returns.notice.customer'),
             link: link(0),
             amount: money(summary.otherDebt.outstanding),
             left: money(summary.otherDebt.left),
@@ -191,7 +264,10 @@ export function ReturnOfNotice({
         {parts.map((part, index) => (
           // The sentences of one banner are built in a fixed order and never reorder.
           // eslint-disable-next-line @eslint-react/no-array-index-key
-          <span key={index}>{index ? ' ' : ''}{part}</span>
+          <span key={index}>
+            {index ? ' ' : ''}
+            {part}
+          </span>
         ))}
       </>
     </Box>
@@ -249,7 +325,9 @@ export function ReturnedNotice({
               }),
               [<NumberLink key='n' type='deliveryNote' row={one} />],
             )}{' '}
-            {one.warehouse ? t('sales.returns.notice.backTo', { warehouse: one.warehouse }) : null}
+            {one.warehouse
+              ? t('sales.returns.notice.backTo', { warehouse: one.warehouse })
+              : null}
             {invoice && index === (summary.returns?.length ?? 1) - 1 ? (
               <>
                 {' '}

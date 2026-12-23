@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '#components/ui/dialog';
+import { Input } from '#components/ui/input';
 
 /**
  * The reader: the browser's own BarcodeDetector where it reads Code 128 (Chrome on Android), otherwise the zxing reader shipped with
@@ -147,13 +148,22 @@ export function ScanCamera({
   disabled,
   inline = false,
   continuous = false,
+  iconOnly = false,
+  label,
+  typing = false,
 }: {
+  /** The button's words; left out, "Camera". */
+  readonly label?: string;
+  /** The dialog also takes a code typed by hand. */
+  readonly typing?: boolean;
   readonly onCode: (code: string) => void;
   readonly disabled?: boolean;
   /** The camera runs in a frame in the page (no button, no dialog), from the first draw until the page leaves; for the van's scan screen. */
   readonly inline?: boolean;
   /** Keeps reading after a code: the same code is given again only after 2.5 seconds out of sight. The default reads one code and stops. */
   readonly continuous?: boolean;
+  /** The button is the camera alone, for a box that has no room for its word (a barcode cell). */
+  readonly iconOnly?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -199,7 +209,8 @@ export function ScanCamera({
               const now = Date.now();
               const seen = lastRef.current;
               lastRef.current = { code: value, at: now };
-              if (value !== seen.code || now - seen.at > 2500) giveRef.current(value);
+              if (value !== seen.code || now - seen.at > 2500)
+                giveRef.current(value);
               again();
               return;
             }
@@ -271,7 +282,11 @@ export function ScanCamera({
         }}
       >
         <Camera aria-hidden />
-        {t('k57.camera.button')}
+        {iconOnly ? (
+          <span className='sr-only'>{t('k57.camera.button')}</span>
+        ) : (
+          (label ?? t('k57.camera.button'))
+        )}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className='max-w-md'>
@@ -292,6 +307,24 @@ export function ScanCamera({
               <AimFrame />
             </div>
           )}
+          {typing ? (
+            <Input
+              data-slot='scan-typed'
+              className='h-11 text-base'
+              autoComplete='off'
+              enterKeyHint='done'
+              aria-label={t('k57.scan.label')}
+              placeholder={t('shortForms.frame.scanHint')}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                const code = event.currentTarget.value.trim();
+                if (!code) return;
+                setOpen(false);
+                onCode(code);
+              }}
+            />
+          ) : null}
         </DialogContent>
       </Dialog>
     </>

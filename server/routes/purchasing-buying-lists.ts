@@ -109,7 +109,7 @@ export const purchasingBuyingListRoutes: AppApiRouteContribution<Application> =
       const supplierLevels = await documents().groupLevels(caller, supplier);
       return {
         visible,
-        prices: (levels.get('price') ?? 'edit') !== 'hidden',
+        prices: (levels.get('cost') ?? 'edit') !== 'hidden',
         identity:
           (levels.get('identity') ?? 'edit') !== 'hidden' &&
           (supplierLevels.get('identity') ?? 'edit') !== 'hidden',

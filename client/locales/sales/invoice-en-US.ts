@@ -19,6 +19,7 @@ export const invoice = {
         incomingRate: 'Cost rate',
         deliveredQty: 'Delivered',
         expenseAccount: 'Cost of goods account',
+        returnReason: 'Return reason',
         returnKind: 'Kind of return',
         einvoiceRefNumber: 'Adjusted invoice number',
         einvoiceRefSeries: 'Adjusted invoice series',
@@ -47,6 +48,12 @@ export const invoice = {
     SALES_RETURN_REASON: 'Enter the reason for the return.',
     SALES_RETURN_DATE:
       'The return cannot be dated before the document it returns.',
+    SALES_RETURN_PAIR:
+      'This return note was made with return invoice {{number}}: cancel the invoice and the note goes with it.',
+    SALES_RETURN_BATCH:
+      '{{item}}: choose the batch that comes back, from the ones delivered.',
+    SALES_RETURN_FLOW:
+      'Delivery notes go through an approval flow: make the return note first and confirm the return invoice once it is approved.',
     SALES_RETURN_SERIALS:
       '{{item}}: name {{qty}} serial numbers among the ones delivered.',
     SALES_RETURN_DISCOUNT_EXCEEDS:

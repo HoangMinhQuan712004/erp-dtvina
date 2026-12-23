@@ -262,7 +262,10 @@ async function shopFloor(
           type: 'composite',
           id: registry.get('deliveryNote')!.compositeId,
         },
-        actions: ['view', ...(price ? ['group.price.view'] : [])].map(
+        actions: [
+          'view',
+          ...(price ? ['group.price.view', 'group.cost.view'] : []),
+        ].map(
           (action) => ({ action, policy: all }),
         ),
       },
@@ -306,9 +309,12 @@ test('whoever lacks the group Giá sees no money on a delivery note and cannot p
   const ledger = (await call(blind, `/sales/deliveryNotes/${id}/ledger`)).body
     .data as { rows: Row[] };
   expect(ledger.rows.length).toBeGreaterThan(0);
-  expect(ledger.rows.every((row) => row.stockValueDifference === null)).toBe(
-    true,
-  );
+  // The column is not there at all, rather than empty.
+  expect(
+    ledger.rows.every(
+      (row) => !('stockValueDifference' in row) && !('valuationRate' in row),
+    ),
+  ).toBe(true);
   const listed = (await call(blind, '/documents/deliveryNote/records')).body
     .data as unknown as Row[];
   expect(JSON.stringify(listed)).not.toContain('"grandTotal":');
@@ -356,6 +362,23 @@ test('whoever lacks the group Giá sees no money on a delivery note and cannot p
               .error?.reason,
     };
   };
+  // The template with amounts is not even offered to the person without the price; they get the one without first.
+  const offered = async (who: typeof blind) =>
+    (
+      JSON.parse(
+        await (
+          await who.fetch('/print/templates?kind=document&key=deliveryNote')
+        ).text(),
+      ) as { data: Row[] }
+    ).data;
+  const forBlind = await offered(blind);
+  expect(forBlind.length).toBeGreaterThan(0);
+  expect(
+    forBlind.every((one) => one.whenField === 'printWithoutAmount'),
+  ).toBe(true);
+  expect(
+    (await offered(sighted)).some((one) => one.id === priced!.id),
+  ).toBe(true);
   const refused = await printWith(blind, String(priced!.id));
   expect(refused.status).not.toBe(200);
   expect(refused.reason).toBe('PRICE_GROUP_REQUIRED');

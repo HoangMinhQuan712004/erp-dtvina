@@ -70,7 +70,11 @@ export interface AuditChanges {
         readonly changed: readonly {
           readonly id: string;
           readonly fields: AuditChanges['fields'];
+          /** What names the line to a person, such as its item. */
+          readonly label?: unknown;
         }[];
+        /** Changes past the ones kept. */
+        readonly more?: number;
       }
     >
   >;
@@ -175,6 +179,10 @@ export interface AuditObjectType {
   readonly type: string;
   /** Field name → information group key. */
   readonly fieldGroups?: Readonly<Record<string, string>>;
+  /** The same for the fields of each line table, by relation name; a table without an entry reads `fieldGroups`. */
+  readonly lineFieldGroups?: Readonly<
+    Record<string, Readonly<Record<string, string>>>
+  >;
   /** The subsystem and module of its rows (document types: the type's subsystem, `doc.<key>`). */
   readonly subsystem?: string;
   readonly module?: string;
@@ -1161,6 +1169,63 @@ export class AuditService {
       .slice(0, limit);
   }
 
+  /**
+   * Every row a query matches, newest first, with what is needed to sort it into a record's Nhật ký: at most `limit`.
+   * One read, whatever the number of rows.
+   */
+  async trail(query: AuditQuery, limit = 5000): Promise<AuditEventRow[]> {
+    const rows = await this.filtered(query)
+      .select([
+        'id',
+        'occurredAt',
+        'action',
+        'actorType',
+        'actorId',
+        'actorName',
+        'objectType',
+        'objectId',
+        'changes',
+      ])
+      .orderBy(`${AUDIT_TABLE}.occurredAt`, 'desc')
+      .orderBy(`${AUDIT_TABLE}.id`, 'desc')
+      .limit(limit)
+      .execute<Record<string, unknown>>();
+    return rows.map((row) => normalizeRow(row));
+  }
+
+  /** These rows, masked for the viewer, in one read; in the order of `ids`. */
+  async byIds(
+    ids: readonly string[],
+    visible: AuditGroupVisibility,
+  ): Promise<AuditEventRow[]> {
+    if (!ids.length) return [];
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(AUDIT_TABLE)
+      .selectAll()
+      .where('id', 'in', [...ids])
+      .execute<Record<string, unknown>>();
+    const asked = new Map<string, Promise<boolean>>();
+    const once: AuditGroupVisibility = (type, group) => {
+      const key = `${type}\u0000${group}`;
+      if (!asked.has(key))
+        asked.set(key, Promise.resolve(visible(type, group)));
+      return asked.get(key)!;
+    };
+    const found = new Map(
+      await Promise.all(
+        rows.map(async (row) => {
+          const masked = await this.mask(normalizeRow(row), once);
+          return [masked.id, masked] as const;
+        }),
+      ),
+    );
+    return ids.flatMap((id) => {
+      const row = found.get(id);
+      return row ? [row] : [];
+    });
+  }
+
   /** Whether a module has any row: one index probe (module, time). */
   async hasModule(module: string): Promise<boolean> {
     const row = await this.database
@@ -1194,10 +1259,17 @@ export class AuditService {
     row: AuditEventRow,
     visible: AuditGroupVisibility,
   ): Promise<AuditEventRow> {
-    const groups = row.objectType
-      ? this.objectTypes.get(row.objectType)?.fieldGroups
+    const registered = row.objectType
+      ? this.objectTypes.get(row.objectType)
       : undefined;
-    if (!groups || !row.changes || !row.objectType) return row;
+    const groups = registered?.fieldGroups ?? {};
+    const lineGroups = registered?.lineFieldGroups;
+    if (
+      (!registered?.fieldGroups && !lineGroups) ||
+      !row.changes ||
+      !row.objectType
+    )
+      return row;
     const objectType = row.objectType;
     const allowed = new Map<string, boolean>();
     const canSee = async (group: string) => {
@@ -1205,11 +1277,14 @@ export class AuditService {
         allowed.set(group, await visible(objectType, group));
       return allowed.get(group)!;
     };
-    const hideFields = async (fields: AuditChanges['fields']) => {
+    const hideFields = async (
+      fields: AuditChanges['fields'],
+      of: Readonly<Record<string, string>> = groups,
+    ) => {
       if (!fields) return fields;
       const result: Record<string, { from: unknown; to: unknown }> = {};
       for (const [name, change] of Object.entries(fields)) {
-        const group = groups[name];
+        const group = of[name];
         result[name] =
           group && !(await canSee(group))
             ? { from: { hidden: group }, to: { hidden: group } }
@@ -1219,36 +1294,41 @@ export class AuditService {
     };
     const hideRecord = async (
       record: Readonly<Record<string, unknown>> | undefined,
+      of: Readonly<Record<string, string>> = groups,
     ) => {
       if (!record) return record;
       const result: Record<string, unknown> = {};
       for (const [name, value] of Object.entries(record)) {
-        const group = groups[name];
+        const group = of[name];
         result[name] =
           group && !(await canSee(group)) ? { hidden: group } : value;
       }
       return result;
     };
     const rows: Record<string, NonNullable<AuditChanges['rows']>[string]> = {};
-    for (const [relation, change] of Object.entries(row.changes.rows ?? {}))
+    for (const [relation, change] of Object.entries(row.changes.rows ?? {})) {
+      const of = lineGroups?.[relation] ?? groups;
       rows[relation] = {
         added: await Promise.all(
           change.added.map((item) =>
-            hideRecord(item as Record<string, unknown>),
+            hideRecord(item as Record<string, unknown>, of),
           ),
         ),
         removed: await Promise.all(
           change.removed.map((item) =>
-            hideRecord(item as Record<string, unknown>),
+            hideRecord(item as Record<string, unknown>, of),
           ),
         ),
         changed: await Promise.all(
           change.changed.map(async (item) => ({
-            id: item.id,
-            fields: await hideFields(item.fields),
+            ...item,
+            fields: await hideFields(item.fields, of),
           })),
         ),
+        ...(change.more ? { more: change.more } : {}),
       };
+    }
+
     return {
       ...row,
       changes: {

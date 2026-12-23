@@ -271,6 +271,7 @@ export const AUDIT_ACTIONS = {
     'print.render',
     // Phase 11 (docs/design/record-page.md): comments on the record page.
     'record.comment',
+    'record.commentEdit',
     'record.commentDelete',
     // Assign To (docs/design/assign-to.md): a record given to a person, completed, taken back.
     'record.assign',

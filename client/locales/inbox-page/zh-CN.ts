@@ -16,7 +16,7 @@ export const inboxPage = {
   readAll: '全部已读',
   more: '更多操作',
   tabs: {
-    todo: '待处理',
+    todo: '待审批',
     unread: '未读',
     all: '全部',
     done: '已处理',
@@ -112,6 +112,8 @@ export const inboxPage = {
     sentAt: '提交时间',
     lineName: '物品',
     lineQty: '数量',
+    lineUom: '单位',
+    waitsForYou: '{{type}}等待您审批',
     lineAmount: '金额',
     moreLines_one: '还有 {{count}} 行',
     moreLines_other: '还有 {{count}} 行',

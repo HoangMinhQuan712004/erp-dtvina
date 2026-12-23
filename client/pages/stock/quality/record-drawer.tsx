@@ -293,7 +293,6 @@ function QualityRecord({ id }: { readonly id: string }): ReactElement {
         'assignments',
         'related',
         'owner',
-        'attachments',
       ]}
       comments
       fieldLabel={(name) => {

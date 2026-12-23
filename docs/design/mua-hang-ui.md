@@ -1,5 +1,7 @@
 # Mua hàng: thiết kế màn hình (16/12/2026)
 
+> **Phạm vi (chủ dự án 2026-12-22):** bố cục trong tệp này chỉ đúng cho bản đủ. Dự án đóng `fullEntry` theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md) và các mẫu ghi ở đó, ở cả màn nhập lẫn màn xem. Luồng, trạng thái và luật nghiệp vụ đúng cho cả hai bản.
+
 Mẫu HTML tĩnh ở `docs/design/mockups/mua-hang/`. Mở thẳng file trong trình duyệt, thêm `?s=<trạng thái>` để chọn trạng
 thái, `&t=dark` để xem nền tối, `&shot=1` để ẩn bảng chọn trạng thái. Ảnh chụp ở
 `storage/ui-workflow/mua-hang/mau/<màn>-<trạng thái>-<khổ>.png` (nền tối có đuôi `-toi`), ảnh tham khảo ở `storage/ui-workflow/mua-hang/refs/`.

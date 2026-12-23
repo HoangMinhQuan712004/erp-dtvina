@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckCheck, FilePlus2, Mail, ReceiptText } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -348,7 +349,8 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
   );
 
   // ---- The state and the buttons of an approved notice.
-  const canPay = useDocumentCan('paymentEntry', 'create').can;
+  const canPayRight = useDocumentCan('paymentEntry', 'create').can;
+  const canPay = useMoneySide('collect') && canPayRight;
   const { run: resolve, busy: resolving } = useRunJob({
     path: `accounting/dunnings/${encodeURIComponent(recordId ?? '')}/resolve`,
     scope: `documents/${DUNNING_KEY}`,

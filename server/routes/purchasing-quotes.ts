@@ -209,7 +209,7 @@ export const purchasingQuoteRoutes: AppApiRouteContribution<Application> =
       const type = typeOf(SUPPLIER_QUOTATION);
       if (!type) return false;
       const levels = await documents().groupLevels(caller, type);
-      return (levels.get('price') ?? 'edit') !== 'hidden';
+      return (levels.get('cost') ?? 'edit') !== 'hidden';
     };
     const orderingState = async (connection: DatabaseConnection) => {
       const off = await closed(connection);

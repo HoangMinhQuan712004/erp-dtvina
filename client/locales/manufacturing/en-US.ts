@@ -109,6 +109,14 @@ const core = {
       ACCOUNTING_MFG_BOM_ROW_OPERATION: 'The operation row has no operation.',
       ACCOUNTING_MFG_BOM_ROW_WORKSTATION:
         'The operation row has no workstation.',
+      ACCOUNTING_MFG_OPERATION_CYCLE:
+        'The operations form a loop: {{operation}} and {{other}} wait for each other.',
+      ACCOUNTING_MFG_OPERATION_UNKNOWN:
+        '{{operation}} comes after an operation that is not there.',
+      ACCOUNTING_MFG_OPERATION_SELF:
+        '{{operation}} cannot come after itself.',
+      ACCOUNTING_MFG_OPERATION_TWICE:
+        '{{operation}} is joined twice with {{other}}.',
       ACCOUNTING_MFG_BOM_ROW_TIME:
         'The time of an operation must be above 0 minutes.',
       ACCOUNTING_MFG_BOM_ITEM_OPERATION:

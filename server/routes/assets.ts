@@ -34,7 +34,7 @@ import {
 } from '../shared/operation-receipt.js';
 import { excelServiceToken } from '../excel/service.js';
 import { callerOf, translate } from './documents.js';
-import { actorOf } from './excel.js';
+import { excelTranslate, actorOf } from './excel.js';
 
 const tags = ['Assets'];
 const DOMAIN = 'assets';
@@ -199,7 +199,7 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
         const body = context.req.valid('json');
         const actor = actorOf(context);
         const receipt = operationReceipt(context, app.appName, actor.userId);
-        const task = await translate(() =>
+        const task = await excelTranslate(() =>
           app.container
             .resolve(excelServiceToken)
             .startAssetExport(actor, body, receipt),

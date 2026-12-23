@@ -140,47 +140,48 @@ Standard Repository writes require an operation key through the registered submi
 
 ## Index
 
-| Read                                                                     | When                                                                                                                   |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| [.agents/rules/architecture.md](.agents/rules/architecture.md)           | Designing any route, job, cache, list, notice, table or client data loading; layering, multi-process and scale rules   |
-| [.agents/rules/workspace.md](.agents/rules/workspace.md)                 | Adding internal packages or changing workspace development and validation                                              |
-| [.agents/rules/components.md](.agents/rules/components.md)               | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                            |
-| [.agents/rules/shell.md](.agents/rules/shell.md)                         | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                             |
-| [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md)   | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform           |
-| [.agents/rules/inbox.md](.agents/rules/inbox.md)                         | The Inbox page, its rows, drawer, the 5-second approval window, bulk approve, `inbox/search`, the one unread number    |
-| [.agents/rules/organization.md](.agents/rules/organization.md)           | Reading or changing units, heads, deputies, members, or anything that walks the organisation tree                      |
-| [.agents/rules/org-chart.md](.agents/rules/org-chart.md)                 | The whole-tree chart, a unit's Overview, Sub-units and Intake tabs, the chart fixture and how to measure it            |
-| [.agents/rules/documents.md](.agents/rules/documents.md)                 | Declaring a document type or catalog, its table and migration, chains, data scopes or information groups               |
-| [.agents/rules/audit.md](.agents/rules/audit.md)                         | Writing audit rows, adding an audited action or module, the audit list's filters, sorts and cursors                    |
-| [.agents/rules/numbering.md](.agents/rules/numbering.md)                 | Numbering documents and catalog codes, patterns, counters, typed numbers, or the numbering settings API                |
-| [.agents/rules/process.md](.agents/rules/process.md)                     | Declaring a type's process, execution parts, parameters, follow-up actions, steps or progress, and the approval seam   |
-| [.agents/rules/approval.md](.agents/rules/approval.md)                   | Approval flows, runs, tasks, delegation, approval APIs, notices, the sweep, approval screens and their components      |
-| [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md) | Deleting, disabling, searching or inviting accounts, account guards, role keys, bulk role changes, the trail           |
-| [.agents/rules/personal-settings.md](.agents/rules/personal-settings.md) | Any /me page: Hồ sơ, Giao diện, Thông báo, Agent, Kiểm tra bảo mật, Thiết bị, API key; the /me home redirect           |
-| [.agents/rules/permission-matrix.md](.agents/rules/permission-matrix.md) | A role's Quyền tab, Lưới/Tổng quan, "Theo module", the moduleAccess API, matrix editing, history and performance       |
-| [.agents/rules/record-page.md](.agents/rules/record-page.md)             | Building a record's page, its tabs, side blocks, comments, activity, attachments, or the page bundle endpoint          |
-| [.agents/rules/import-export.md](.agents/rules/import-export.md)         | Excel export of a list or the audit trail, the import template, imports, previews, undo, Excel history, settings       |
-| [.agents/rules/files.md](.agents/rules/files.md)                         | Any endpoint that receives or sends a stored file, upload limits, Range/304, a proxy sending files (Caddy)             |
-| [.agents/rules/notifications.md](.agents/rules/notifications.md)         | Notices to many people, the notification jobs backend, concurrency and retry, the patched Web Push transport           |
-| [.agents/rules/assignment.md](.agents/rules/assignment.md)               | Work assignment: work steps, unit intake, work items, the queue, "Lập B", the work sweep and its notices               |
-| [.agents/rules/assign-to.md](.agents/rules/assign-to.md)                 | Assigning a record by hand (Assign To, ToDo): the block, "Việc của tôi", the share, notices, `assignInternal`          |
-| [.agents/rules/redis-plugins.md](.agents/rules/redis-plugins.md)         | Application-owned Redis backends (locks, jobs, queues, realtime): registration, config, limits, tests                  |
-| [.agents/rules/database.md](.agents/rules/database.md)                   | The patched `@nocobase/db` (shared Collection resolutions), raw DDL, or upgrading `@nocobase/db`                       |
-| [.agents/rules/print.md](.agents/rules/print.md)                         | Printing on Word/Excel templates: template store, tags, PDF conversion, the Print button, permissions, admin module    |
-| [.agents/rules/accounting.md](.agents/rules/accounting.md)               | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader and its build |
-| [.agents/rules/features.md](.agents/rules/features.md)                   | Adding a type, `/accounting` path or job; switching subsystems or items off; [báo giá, đơn bán](.agents/rules/sales.md) |
-| [.agents/rules/stock.md](.agents/rules/stock.md)                         | The stock core: ledger, bins, valuation methods, repost job, stock closing, stock entries, the method gate             |
-| [.agents/rules/manufacturing.md](.agents/rules/manufacturing.md) | Sản xuất: trạm, công đoạn, thiết lập, chứng từ |
-| [.agents/rules/purchasing.md](.agents/rules/purchasing.md)               | Mua hàng without Kế toán: API, permissions, fields, books; [bảng kê, reports](.agents/rules/purchasing-buying-list.md) |
-| [.agents/rules/i18n-vi.md](.agents/rules/i18n-vi.md)                     | Vietnamese text: the words that may stay English, the Vietnamese name of each business term, the scans                 |
-| [.agents/rules/record-layout.md](.agents/rules/record-layout.md)         | Any screen or table of one record or its lines (read FIRST, wins over older rules): head, tabs, no folds, keep-list    |
-| [.agents/rules/line-details.md](.agents/rules/line-details.md)           | A table line with more than its columns: the sub-line, the side detail panel, the phone sheet; never a strip under it  |
-| [.agents/rules/agents.md](.agents/rules/agents.md) | AI assistant: chat permission, ✦ |
+| Read                                                                     | When                                                                                                           |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| [.agents/rules/architecture.md](.agents/rules/architecture.md)           | Designing any route, job, cache, list, notice, table or client data loading; layers, multi-process and scale   |
+| [.agents/rules/workspace.md](.agents/rules/workspace.md)                 | Adding internal packages or changing workspace development and validation                                      |
+| [.agents/rules/components.md](.agents/rules/components.md)               | Adding or changing a component, a shadcn primitive, a UI Library item, or the visual design                    |
+| [.agents/rules/shell.md](.agents/rules/shell.md)                         | Changing layouts, the header, sidebar, breadcrumbs, the account menu or loading indicators                     |
+| [.agents/rules/build-and-deploy.md](.agents/rules/build-and-deploy.md)   | Changing the build, packing a deployment, the Docker image, `CDN_BASE_URL`, or building for another platform   |
+| [.agents/rules/inbox.md](.agents/rules/inbox.md)                         | The Inbox page: rows, drawer, the 5-second approval window, bulk approve, `inbox/search`, the unread number    |
+| [.agents/rules/organization.md](.agents/rules/organization.md)           | Reading or changing units, heads, deputies, members, or anything that walks the organisation tree              |
+| [.agents/rules/org-chart.md](.agents/rules/org-chart.md)                 | The whole-tree chart, a unit's Overview, Sub-units and Intake tabs, the chart fixture and how to measure it    |
+| [.agents/rules/documents.md](.agents/rules/documents.md)                 | Declaring a document type or catalog, its table and migration, chains, data scopes or information groups       |
+| [.agents/rules/audit.md](.agents/rules/audit.md)                         | Writing audit rows, adding an audited action or module, the audit list's filters, sorts and cursors            |
+| [.agents/rules/numbering.md](.agents/rules/numbering.md)                 | Numbering documents and catalog codes, patterns, counters, typed numbers, or the numbering settings API        |
+| [.agents/rules/process.md](.agents/rules/process.md)                     | A type's process: execution parts, parameters, follow-up actions, steps or progress, and the approval seam     |
+| [.agents/rules/approval.md](.agents/rules/approval.md)                   | Approval flows, runs, tasks, delegation, APIs, notices, the sweep, approval screens and their components       |
+| [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md) | Deleting, disabling, searching or inviting accounts, account guards, role keys, bulk role changes, the trail   |
+| [.agents/rules/personal-settings.md](.agents/rules/personal-settings.md) | Any /me page: Hồ sơ, Giao diện, Thông báo, Agent, Kiểm tra bảo mật, Thiết bị, API key; the /me home redirect   |
+| [.agents/rules/permission-matrix.md](.agents/rules/permission-matrix.md) | A role's Quyền tab, Lưới/Tổng quan, "Theo module", the moduleAccess API, matrix editing, history, performance  |
+| [.agents/rules/record-page.md](.agents/rules/record-page.md)             | Building a record's page, its tabs, side blocks, comments and their files, activity, the page bundle endpoint  |
+| [.agents/rules/import-export.md](.agents/rules/import-export.md)         | Excel export of a list or the audit trail, import template, imports, previews, undo, Excel history, settings   |
+| [.agents/rules/files.md](.agents/rules/files.md)                         | Any endpoint that receives or sends a stored file, upload limits, Range/304, a proxy sending files (Caddy)     |
+| [.agents/rules/notifications.md](.agents/rules/notifications.md)         | Notices to many people, the notification jobs backend, concurrency and retry, the patched Web Push transport   |
+| [.agents/rules/assignment.md](.agents/rules/assignment.md)               | Work assignment: work steps, unit intake, work items, the queue, "Lập B", the work sweep and its notices       |
+| [.agents/rules/assign-to.md](.agents/rules/assign-to.md)                 | Assigning a record by hand (Assign To, ToDo): the block, "Việc của tôi", the share, notices, `assignInternal`  |
+| [.agents/rules/redis-plugins.md](.agents/rules/redis-plugins.md)         | Application-owned Redis backends (locks, jobs, queues, realtime): registration, config, limits, tests          |
+| [.agents/rules/database.md](.agents/rules/database.md)                   | The patched `@nocobase/db` (shared Collection resolutions), raw DDL, or upgrading `@nocobase/db`               |
+| [.agents/rules/print.md](.agents/rules/print.md)                         | Printing on Word/Excel templates: template store, tags, PDF, the Print button, permissions, admin module       |
+| [.agents/rules/accounting.md](.agents/rules/accounting.md)               | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader       |
+| [.agents/rules/features.md](.agents/rules/features.md)                   | A new type, `/accounting` path or job; subsystems or items off; [báo giá, đơn bán](.agents/rules/sales.md)     |
+| [.agents/rules/stock.md](.agents/rules/stock.md)                         | The stock core: ledger, bins, valuation methods, repost job, stock closing, stock entries, the method gate     |
+| [.agents/rules/manufacturing.md](.agents/rules/manufacturing.md)         | Sản xuất: trạm, công đoạn, thiết lập, chứng từ |
+| [.agents/rules/purchasing.md](.agents/rules/purchasing.md)               | Mua hàng without Kế toán: API, permissions, fields, books; [bảng kê](.agents/rules/purchasing-buying-list.md)  |
+| [.agents/rules/i18n-vi.md](.agents/rules/i18n-vi.md)                     | Vietnamese text: the words that may stay English, the Vietnamese name of each business term, the scans         |
+| [.agents/rules/record-layout.md](.agents/rules/record-layout.md)         | Any screen or table of one record or its lines (read FIRST, wins over older rules): head, tabs, keep-list      |
+| [.agents/rules/short-form.md](.agents/rules/short-form.md)               | `fullEntry` off: entry and view screens of Bán hàng, Mua hàng, Kho, Tài sản, Sản xuất (FIRST, wins there)      |
+| [.agents/rules/line-details.md](.agents/rules/line-details.md)           | A line with more than its columns (full edition): the sub-line, the popup, the phone sheet; never a strip      |
+| [.agents/rules/agents.md](.agents/rules/agents.md)                       | AI assistant: chat permission, ✦ |
 | [.agents/rules/project.md](.agents/rules/project.md) | THIS repo (erp-qt-mold): what is off/on, own files, syncing from the core, what to fix in erp2 |
-| [.agents/rules/system-status.md](.agents/rules/system-status.md) | System status page: the six checks and thresholds, the 10-minute job, alerts, the backup script's row |
+| [.agents/rules/system-status.md](.agents/rules/system-status.md)         | System status page: the six checks and thresholds, the 10-minute job, alerts, the backup script's row          |
 | [.agents/rules/technical-screens.md](.agents/rules/technical-screens.md) | Auth, API keys, schedules, file storage, jobs screens; checklist after a plugin upgrade |
-| [.agents/rules/settings-figures.md](.agents/rules/settings-figures.md) | The server numbers of System settings (stuck documents, push coverage, company log, lock preview, role usage) |
-| [.agents/rules/performance.md](.agents/rules/performance.md)             | Before building any page, list, form, report or endpoint: the optimisation methods, tools, guard tests, budget         |
+| [.agents/rules/settings-figures.md](.agents/rules/settings-figures.md)   | The server numbers of System settings (stuck documents, push coverage, company log, lock preview, role usage)  |
+| [.agents/rules/performance.md](.agents/rules/performance.md)             | Before building any page, list, form, report or endpoint: the optimisation methods, tools, guard tests, budget |
 
 ## Visible and manageable role assignments
 

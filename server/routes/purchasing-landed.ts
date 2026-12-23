@@ -50,7 +50,8 @@ import {
 import { paySources } from '../purchasing/pay.js';
 import { today, type Row } from '../purchasing/shared.js';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
-import { voucherLedger } from '../stock/voucher-figures.js';
+import {
+  withoutCost, voucherLedger } from '../stock/voucher-figures.js';
 import { purchasingDocs } from '../../client/locales/purchasing-documents/vi-VN.js';
 import { callerOf, translate } from './documents.js';
 import { actorOf } from './excel.js';
@@ -147,7 +148,7 @@ export const purchasingLandedRoutes: AppApiRouteContribution<Application> =
     const rightsOf = async (caller: DocumentCaller) => ({
       prices:
         (await documents().groupLevels(caller, typeOf(LANDED_COST))).get(
-          'price',
+          'cost',
         ) !== 'hidden',
       books: await books(),
     });
@@ -356,7 +357,8 @@ export const purchasingLandedRoutes: AppApiRouteContribution<Application> =
           } catch (error) {
             if (error !== rollback) throw error;
           }
-          return found as Record<string, unknown>;
+          const answer = found as Record<string, unknown>;
+          return rights.prices ? answer : withoutCost(answer);
         });
         return context.json({ data });
       },
@@ -457,7 +459,7 @@ export const purchasingLandedRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The stock ledger rows of a buying cost voucher',
         description:
-          'The value-only rows the voucher wrote to the stock ledger, empty for a draft. Needs view on the voucher; the money needs the "Giá" group.',
+          'The value-only rows the voucher wrote to the stock ledger, empty for a draft. Needs view on the voucher; the money needs the "Giá mua, giá vốn" group.',
         operationId: 'getLandedCostLedger',
         responses: { '200': dataResponse(Data), ...errors },
       }),
@@ -473,18 +475,9 @@ export const purchasingLandedRoutes: AppApiRouteContribution<Application> =
             type: LANDED_COST,
             id: recordId,
           });
-          return {
-            rows: found.rows.map((row) =>
-              priced
-                ? { ...row }
-                : {
-                    ...row,
-                    stockValueDifference: null,
-                    valuationRate: null,
-                    stockValue: null,
-                  },
-            ),
-          };
+          return priced
+            ? { rows: found.rows }
+            : withoutCost({ rows: found.rows });
         });
         return context.json({ data });
       },

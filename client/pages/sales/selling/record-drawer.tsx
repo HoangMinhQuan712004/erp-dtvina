@@ -5,8 +5,10 @@ import {
   FileText,
   Mail,
   PencilLine,
+  Receipt,
   ThumbsDown,
   Truck,
+  Undo2,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -66,6 +68,7 @@ import {
 import { useMoney } from '../../purchasing/shared-hooks.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { today } from '../../accounting/invoices/draft.js';
+import { SellingViewLeft, SellingViewMain } from './selling-view.js';
 import { ReturnedNotice, ReturnOfNotice, ReturnSourceLink } from '../return/notice.js';
 import { CancelledNotice, UnbilledNotice } from './unbilled-notice.js';
 import { StockLedgerTab } from '../../stock/ledger-tab.js';
@@ -88,6 +91,8 @@ import {
   UpdateItemsDialog,
   type CloseLine,
 } from './dialogs.js';
+import { ReturnDraftTab } from '../return/draft.js';
+import { useReturnDraft } from '../return/use-draft.js';
 import { SellingFields } from './fields.js';
 import { SendQuotationDialog } from './send-dialog.js';
 import { deliveryShown, orderShown, quotationShown } from './model.js';
@@ -504,6 +509,13 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   const [losing, setLosing] = useState(false);
   const [sending, setSending] = useState(false);
   const pageRef = useRef<RecordPageContextValue>(undefined);
+  // A draft return opens again in the short return form, which saves its own way.
+  const returned = useReturnDraft(
+    'deliveryNote',
+    id,
+    kind === 'delivery' ? bundle?.record : undefined,
+    problems,
+  );
   // "Tạo ▾" of an order: what other modules register (`#lib/create-menu`), the delivery note first.
   const { createItems: orderCreateItems, dialog: createDialog } = useCreateMenuState(ORDER_KEY, t);
   const noAccounting = useFeatureOff('accounting');
@@ -547,6 +559,30 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
 
   const record = bundle?.record;
   const status = textOf(record?.status);
+  // A project of short forms opens a sent order on its view (`order-view.tsx`); a draft opens the entry form.
+  const shortEntry = useFeatureOff('fullEntry');
+  // A draft return opens again in the short return form.
+  const viewing =
+    shortEntry &&
+    Boolean(record) &&
+    !['draft', 'returned'].includes(status) &&
+    (kind === 'delivery' || record?.isReturn !== true);
+  const viewingBack = viewing && record?.isReturn === true;
+  const { createItems: noteCreateItems, dialog: noteDialog } = useCreateMenuState(DELIVERY_KEY, t);
+  // The view's one main button is the next thing to do: deliver, else invoice. The rest stays in "Tạo".
+  const offered =
+    viewing && record && !viewingBack
+      ? kind === 'order'
+        ? orderCreateItems({ record })
+        : kind === 'delivery'
+          ? noteCreateItems({ record })
+          : []
+      : [];
+  const next =
+    offered.find((item) => item.key === 'deliveryNote') ??
+    offered.find((item) => item.key === 'salesInvoice');
+  // Beside it, a delivery note keeps "Khách trả hàng" in the head.
+  const beside = kind === 'delivery' ? offered.find((item) => item !== next) : undefined;
   // Over the limit: the button of the credit controller reads "Vẫn xác nhận", as a choice not recommended.
   const grand = numberOf(record?.baseGrandTotal);
   const over =
@@ -554,13 +590,16 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
     credit?.controller === true &&
     goesOver(credit, grand * ((100 - numberOf(record?.progressInvoiced)) / 100));
 
+  const unsaved = returned.active ? returned.dirty : dirty;
+  const saveNow = returned.active ? returned.save : save;
+
   /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
   const gate: SubmitGate = {
     before: (go) => {
       void (async () => {
-        if (dirty) {
+        if (unsaved) {
           try {
-            await save();
+            await saveNow();
           } catch {
             toaster.show({ type: 'error', title: t('sales.screens.saveFirstFailed') });
             return;
@@ -571,6 +610,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
     },
     onError: (error) => {
       const page = pageRef.current;
+      if (page && returned.active) return returned.showError(page, error);
       if (!page || !description || !bundle) return false;
       const draft = edits?.draft ?? draftOf(description, bundle.record);
       const shown = problems.server(error, draft);
@@ -606,11 +646,22 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         type={spec.key}
         recordId={id}
         width={DRAWER_WIDTH.invoice}
-        propertyColumn
+        propertyColumn={!viewing}
+        {...(viewing
+          ? {
+              shortView: true,
+              sideColumn: false,
+              leftColumn: (current: RecordPageContextValue) => (
+                <SellingViewLeft kind={kind} page={current} />
+              ),
+              headerPrintLabel: t('print.button'),
+            }
+          : {})}
         saveInHeader={false}
         // The mock of a cancelled note has no "Sửa đổi" and the menu no "Tạo bản sao": a note is made from its order again.
         copyable={kind !== 'delivery'}
         icon={Icon}
+        {...(viewing ? { typeLabel: () => `shortForms.view.types.${viewingBack ? 'returnNote' : kind}` } : {})}
         tone='blue'
         list={{ label: t(`sales.screens.${kind}.title`), to: listTo }}
         recordHref={(other) => `${spec.path}/${encodeURIComponent(other)}${search}`}
@@ -631,9 +682,14 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
           </>
         )}
         singleStatus={() => true}
-        blocks={['quickActions', 'approval', 'assignments', 'owner', 'attachments']}
+        blocks={['quickActions', 'approval', 'assignments', 'owner']}
         comments
-        createItems={kind === 'order' ? orderCreateItems : () => []}
+        createItems={
+          kind === 'order'
+            ? (current) =>
+                orderCreateItems(current).filter((item) => item.key !== next?.key)
+            : () => []
+        }
         fieldLabel={(name) => {
           const field = description
             ? formFields(description).find((item) => item.name === name)
@@ -676,8 +732,15 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         tabs={[
           {
             value: 'info',
-            label: t('sales.screens.lines'),
+            label: t(
+              viewingBack
+                ? 'shortForms.view.goodsBack'
+                : viewing
+                  ? 'shortForms.view.goods'
+                  : 'sales.screens.lines',
+            ),
             count:
+              (returned.active ? returned.count : undefined) ??
               edits?.draft.lines.items?.length ??
               (bundle ? storedLines.length : undefined),
             fields: [
@@ -686,6 +749,16 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
             ],
             content: (page) => {
               pageRef.current = page;
+              if (viewing) return <SellingViewMain kind={kind} page={page} />;
+              if (returned.active)
+                return (
+                  <ReturnDraftTab
+                    edit={returned}
+                    type='deliveryNote'
+                    page={page}
+                    gate={gate}
+                  />
+                );
               return (
                 <InfoTab
                   kind={kind}
@@ -778,22 +851,59 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
               icon: Mail,
               onSelect: () => setSending(true),
             });
+          if (beside)
+            steps.push({
+              key: 'beside',
+              label: t('shortForms.view.makeReturn'),
+              icon: Undo2,
+              onSelect: () => {
+                if (beside.to) void navigate(beside.to);
+                else beside.onSelect?.();
+              },
+            });
+          if (next)
+            steps.push({
+              key: 'next',
+              label: t(
+                next.key === 'deliveryNote'
+                  ? 'shortForms.view.makeDelivery'
+                  : 'shortForms.view.makeInvoice',
+              ),
+              icon: next.key === 'deliveryNote' ? Truck : Receipt,
+              onSelect: () => {
+                if (next.to) void navigate(next.to);
+                else next.onSelect?.();
+              },
+            });
+          // The last step is the main button: a quotation is ordered, sending it stands beside.
+          if (viewing) steps.sort((a, b) => Number(a.key === 'order') - Number(b.key === 'order'));
           return steps;
         }}
         submitGate={gate}
         submitInBarOnPhone
+        {...(returned.active ? { submitInBar: true } : {})}
         stateActionsLast
         fillActionsOnPhone
-        frame='document'
+        frame={viewing ? 'record' : 'document'}
         {...(kind === 'delivery' && !noAccounting && prices ? { ledgerType: DELIVERY_KEY } : {})}
         {...(kind === 'delivery' && status !== 'draft' && status !== 'cancelled' ? { headerPrintLabel: t('sales.screens.delivery.print') } : {})}
-        dirtyCount={description && edits ? editedCells(edits.base, edits.draft) : 0}
-        dirty={dirty}
-        onSave={save}
-        onDiscard={() => setEdits(undefined)}
+        dirtyCount={
+          returned.active
+            ? returned.dirtyCount
+            : description && edits
+              ? editedCells(edits.base, edits.draft)
+              : 0
+        }
+        dirty={unsaved}
+        onSave={saveNow}
+        onDiscard={() => {
+          setEdits(undefined);
+          returned.discard();
+        }}
         watch={[`documents/${spec.key}`, `documents/${ORDER_KEY}`, `documents/${QUOTATION_KEY}`]}
       />
       {createDialog}
+      {noteDialog}
       {closing && bundle ? (
         <CloseOrderDialog
           recordId={id}

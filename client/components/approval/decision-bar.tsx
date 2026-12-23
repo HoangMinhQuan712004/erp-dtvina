@@ -10,7 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useId, useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import {
   DangerLead,
@@ -20,6 +20,8 @@ import {
   TileLead,
 } from '#components/overlay';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
+import { useListData } from '#hooks/use-list-data';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +62,7 @@ export function ApprovalDecisionBar({
   deferApprove,
   hasNext = false,
   approved = false,
+  leading,
 }: {
   readonly task: TaskDetail;
   /**
@@ -70,6 +73,8 @@ export function ApprovalDecisionBar({
   readonly deferApprove?: (comment: string, andNext: boolean) => void;
   readonly hasNext?: boolean;
   readonly approved?: boolean;
+  /** Stands at the start of the buttons ("Mở đơn" in the Inbox pane), even when there is nothing to decide. */
+  readonly leading?: ReactNode;
   /** After a decision (or after finding someone decided first): read the task and the progress again. */
   readonly onDecided: () => void;
   readonly sticky?: boolean;
@@ -90,12 +95,14 @@ export function ApprovalDecisionBar({
   const [confirming, setConfirming] = useState<CommentAction | null>(null);
   const compact = variant === 'compact';
   const { actions } = task;
+  // "Trả lại" sends the document back; "Từ chối" is only the step that ends it (`returnTo: end`).
+  const ends = task.level?.returnTo === 'end';
   const consult = actions.answer;
   const decides = actions.approve || actions.reject || consult;
   const extras = (
     ['consult', 'addAfter', 'addWith', 'transfer'] as const
   ).filter((name) => actions[name]);
-  if (!decides && !extras.length) return null;
+  if (!decides && !extras.length && !leading) return null;
 
   async function send(
     action: string,
@@ -185,6 +192,7 @@ export function ApprovalDecisionBar({
           compact ? 'justify-start' : 'justify-end',
         )}
       >
+        {leading ? <span className='me-auto'>{leading}</span> : null}
         {extras.length ? (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -193,7 +201,7 @@ export function ApprovalDecisionBar({
                   variant='outline'
                   className={cn(
                     'pointer-coarse:min-h-11',
-                    !compact && 'me-auto',
+                    !compact && !leading && 'me-auto',
                   )}
                   disabled={busy}
                 />
@@ -245,7 +253,7 @@ export function ApprovalDecisionBar({
             onClick={() => setRejecting(true)}
           >
             <X aria-hidden />
-            {t('approval.decide.reject')}
+            {t(ends ? 'approval.decide.reject' : 'approval.decide.sendBack')}
           </Button>
         ) : null}
         {actions.approve && approved ? (
@@ -290,7 +298,13 @@ export function ApprovalDecisionBar({
         busy={busy}
         onOpenChange={setRejecting}
         onReject={async (json) => {
-          if (await send('reject', json, 'approval.decide.rejected'))
+          if (
+            await send(
+              'reject',
+              json,
+              ends ? 'approval.decide.rejected' : 'approval.decide.sentBack',
+            )
+          )
             setRejecting(false);
         }}
       />
@@ -426,6 +440,64 @@ function ExtraIcon({ name }: { readonly name: PeopleAction }): ReactElement {
   return <Icon aria-hidden />;
 }
 
+/** Which lines to fix: a tick per line of the document, none needed. */
+function ReturnLines({
+  task,
+  chosen,
+  onChange,
+}: {
+  readonly task: TaskDetail;
+  readonly chosen: readonly string[];
+  readonly onChange: (ids: readonly string[]) => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const record = useListData<{
+    data: {
+      lines?: { items?: readonly Record<string, unknown>[] };
+    };
+  }>(
+    `documents/${encodeURIComponent(task.type)}/records/${encodeURIComponent(task.recordId)}`,
+  );
+  const lines = record.data?.data.lines?.items ?? [];
+  if (!lines.length) return null;
+  return (
+    <fieldset className='grid gap-2'>
+      <legend className='mb-1 text-sm font-medium'>
+        {t('docRoad.linesToFix')}
+      </legend>
+      <ul className='grid max-h-40 gap-1 overflow-y-auto'>
+        {lines.map((line, index) => {
+          const id = String(line.id);
+          const name =
+            (typeof line.itemName === 'string' && line.itemName) ||
+            (typeof line.description === 'string' && line.description) ||
+            '';
+          return (
+            <li key={id}>
+              <label className='flex min-h-8 items-center gap-2.5 text-sm pointer-coarse:min-h-11'>
+                <Checkbox
+                  checked={chosen.includes(id)}
+                  onCheckedChange={(value) =>
+                    onChange(
+                      value === true
+                        ? [...chosen, id]
+                        : chosen.filter((other) => other !== id),
+                    )
+                  }
+                />
+                <span className='tabular-nums text-muted-foreground'>
+                  {index + 1}
+                </span>
+                <span className='truncate'>{name}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
 function RejectDialog({
   open,
   task,
@@ -448,6 +520,8 @@ function RejectDialog({
   const [target, setTarget] = useState('submitter');
   const [tried, setTried] = useState(false);
   const choose = task.returnTargets.length > 0;
+  // The lines the sender should fix; the server keeps them with the round and the sender sees them marked.
+  const [lineIds, setLineIds] = useState<readonly string[]>([]);
   const missing = !reason.trim();
   // A new opening starts from the carried reason, not from what the last one left.
   const [wasOpen, setWasOpen] = useState(open);
@@ -457,6 +531,7 @@ function RejectDialog({
       setReason(initialReason);
       setTarget('submitter');
       setTried(false);
+      setLineIds([]);
     }
   }
   return (
@@ -468,7 +543,11 @@ function RejectDialog({
       header={
         <OverlayHeader
           lead={<DangerLead />}
-          title={t('approval.decide.rejectTitle')}
+          title={t(
+            task.level?.returnTo === 'end'
+              ? 'approval.decide.rejectTitle'
+              : 'approval.decide.sendBackTitle',
+          )}
         />
       }
       footer={
@@ -478,7 +557,11 @@ function RejectDialog({
             { defaultValue: t('approval.decide.returnTo.submitter') },
           )}
           primary={{
-            label: t('approval.decide.reject'),
+            label: t(
+              task.level?.returnTo === 'end'
+                ? 'approval.decide.reject'
+                : 'approval.decide.sendBack',
+            ),
             form: `${reasonId}-form`,
             destructive: true,
             busy,
@@ -495,6 +578,7 @@ function RejectDialog({
           if (missing) return;
           void onReject({
             reason: reason.trim(),
+            ...(lineIds.length ? { lineIds } : {}),
             ...(choose
               ? {
                   returnTo:
@@ -524,6 +608,9 @@ function RejectDialog({
             </p>
           ) : null}
         </div>
+        {open && task.level?.returnTo !== 'end' ? (
+          <ReturnLines task={task} chosen={lineIds} onChange={setLineIds} />
+        ) : null}
         {choose ? (
           <div className='grid gap-2'>
             <Label htmlFor={targetId}>{t('approval.decide.sendBackTo')}</Label>

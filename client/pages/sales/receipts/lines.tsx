@@ -30,6 +30,8 @@ export interface PayLine {
   readonly type?: DebtType | undefined;
   readonly number: string | null;
   readonly einvoiceNumber?: string | null;
+  /** The order a return to pay back was sold on. */
+  readonly order?: { readonly id: string; readonly number: string | null };
   /** The invoice's day, or the order's. */
   readonly date: string | null;
   /** The day to pay by, or the day the goods are needed. */
@@ -55,7 +57,14 @@ export interface PayLinesProps {
   readonly currency?: string;
 }
 
-function Due({ row }: { readonly row: PayLine }): ReactElement {
+export function Due({
+  row,
+  always,
+}: {
+  readonly row: PayLine;
+  /** The short form says the days left of a debt not yet close too, quietly. */
+  readonly always?: boolean;
+}): ReactElement {
   const { t } = useTranslation();
   // A line with nothing left to pay (a saved receipt of a debt paid in full) says nothing about a due day (qt-mold, item 15).
   const open = Math.abs(row.left ?? row.figure) > 0;
@@ -76,13 +85,17 @@ function Due({ row }: { readonly row: PayLine }): ReactElement {
             ? t('salesCollect.dueToday')
             : t('salesCollect.daysLeft', { count: soon })}
         </span>
+      ) : always && soon !== undefined && soon !== null && soon > 7 ? (
+        <span className='text-12 text-muted-foreground'>
+          {t('salesCollect.daysLeft', { count: soon })}
+        </span>
       ) : null}
     </span>
   );
 }
 
 /** On a phone the day to pay by and how late it is, in one sentence. */
-function DueLine({ row }: { readonly row: PayLine }): ReactElement | null {
+export function DueLine({ row }: { readonly row: PayLine }): ReactElement | null {
   const { t } = useTranslation();
   if (!row.dueDate) return null;
   // A line with nothing left to pay (a saved receipt of a debt paid in full) says nothing about a due day (qt-mold, item 15).

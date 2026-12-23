@@ -1,0 +1,378 @@
+/* The view of a record in a project of short forms (`view.tsx`, mock `mau-that/xem-*`). Everything is scoped to
+ * `[data-short-form='view']`, the mark `RecordPage shortView` puts on its outermost element. */
+
+/* The mark is on the record page itself: it flows as that page does, not as the entry frame's column. */
+[data-slot='record-page'][data-short-form='view'] {
+  display: block;
+  min-height: 100%;
+}
+
+/* ---- The two columns -------------------------------------------------------------------------------------------- */
+[data-short-form='view'] [data-short-columns] {
+  display: grid;
+  flex: 1;
+  align-content: stretch;
+  min-height: 0;
+  /* The record page scrolls: no box of the entry frame may scroll or the sticky tabs measure from it. */
+  overflow: visible;
+}
+@container record (min-width: 56.25rem) {
+  [data-short-form='view'] [data-short-columns] {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+}
+@container record (min-width: 73.75rem) {
+  [data-short-form='view'] [data-short-columns] {
+    grid-template-columns: 372px minmax(0, 1fr);
+  }
+}
+[data-short-form='view'] [data-short-left] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px 18px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 40%, var(--card));
+}
+@container record (min-width: 56.25rem) {
+  [data-short-form='view'] [data-short-left] {
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+  }
+}
+/* The entry frame pads and scrolls its right column; here the record page scrolls and the parts pad themselves. */
+[data-short-form='view'] [data-short-right] {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  overflow: visible;
+  padding: 0;
+}
+[data-short-form='view'] [data-short-right] > [data-slot='record-strip'] {
+  padding: 16px 6px 0;
+}
+@media (max-width: 639px) {
+  /* The one main button stands at the foot of the screen; the head keeps back, the number and "…". */
+  [data-short-form='view'] [data-slot='record-header-actions'] > :is(button, a):not([data-record-more]) {
+    position: fixed;
+    right: 16px;
+    bottom: 12px;
+    left: 16px;
+    z-index: 30;
+    height: 48px;
+    justify-content: center;
+  }
+  [data-short-form='view'] [data-short-right] {
+    padding-bottom: 76px;
+  }
+  /* "Thông tin khác" opens the rest of the facts. */
+  [data-short-form='view'] [data-short-facts]:not(:has([data-short-more].is-open)) [data-secondary] {
+    display: none;
+  }
+  [data-short-form='view'] [data-short-more] {
+    display: flex;
+    min-height: 44px;
+  }
+}
+[data-short-form='view'] [data-short-right] [data-slot='record-body'] {
+  flex: 1;
+}
+[data-short-form='view'] [data-slot='view-main'] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 22px;
+}
+[data-short-form='view'] [data-slot='view-main'] [data-short-table] {
+  flex: 1;
+}
+
+/* The record page pads its tabs; the view pads its own parts, so the table has the pane's width. */
+[data-short-form='view'] [data-short-right] [data-slot='record-main'] {
+  gap: 0;
+  padding: 0;
+}
+[data-short-form='view'] [data-short-right] [data-slot='record-main'] > [data-slot='tabs-content']:not(:has([data-slot='view-main'])) {
+  padding: 16px 22px;
+}
+
+/* ---- Read facts ------------------------------------------------------------------------------------------------- */
+[data-short-form='view'] [data-view-value] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+[data-short-form='view'] [data-view-value] small {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+  font-weight: 400;
+}
+[data-short-form='view'] [data-view-empty] {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+}
+/* The record's people, boxed as the facts are. */
+[data-short-form='view'] [data-short-left] [data-slot='record-people'] {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+[data-short-form='view'] [data-short-left] [data-slot='record-people'] > h2 {
+  display: none;
+}
+
+/* ---- Progress --------------------------------------------------------------------------------------------------- */
+[data-short-progress] {
+  display: grid;
+  flex: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--card);
+}
+[data-short-progress] > li {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  padding: 14px 18px;
+}
+[data-short-progress] > li + li {
+  border-left: 1px solid var(--border);
+}
+[data-view-step-head],
+[data-view-step-figures] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+[data-view-step-name] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+}
+[data-view-step-name] > svg {
+  width: 16px;
+  height: 16px;
+}
+[data-view-step-link] {
+  color: var(--primary);
+  font-size: var(--text-13);
+  font-weight: 700;
+}
+[data-view-step-link][data-tone='danger'] {
+  color: var(--destructive);
+}
+[data-view-step-link][data-tone='plain'] {
+  color: var(--muted-foreground);
+}
+[data-view-step-figures] > b {
+  font-size: var(--text-15);
+}
+[data-view-step-figures] > small {
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+}
+@container record (max-width: 39.9rem) {
+  [data-short-progress] {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-short-progress] > li:nth-child(odd) {
+    border-left: 0;
+  }
+  [data-short-progress] > li:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* ---- Bars ------------------------------------------------------------------------------------------------------- */
+[data-view-bar] {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--muted);
+}
+[data-view-bar] > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+[data-view-bar][data-tone='done'] > i {
+  background: var(--bar-ok, var(--status-success));
+}
+[data-view-bar][data-tone='part'] > i {
+  background: var(--status-warning);
+}
+[data-view-done] {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+[data-view-done] > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-13);
+}
+[data-view-done] b {
+  color: var(--muted-foreground);
+  font-weight: 700;
+}
+[data-view-done][data-tone='done'] b {
+  color: var(--tone-green-foreground);
+}
+[data-view-done][data-tone='part'] b {
+  color: var(--tone-amber-foreground);
+}
+
+/* A read table: white cells, no box and no grey ground. */
+[data-short-form='view'] [data-short-table] [data-doc-row],
+[data-short-form='view'] [data-short-table] [data-doc-row] > *,
+[data-short-form='view'] [data-short-table] [data-doc-cell],
+[data-short-form='view'] [data-short-table] [role='cell'] {
+  background: var(--card) !important;
+}
+[data-short-form='view'] [data-slot='view-item'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+[data-short-form='view'] [data-slot='view-item'] > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+[data-short-form='view'] [data-slot='view-item'] b {
+  font-size: var(--text-14);
+  line-height: 20px;
+}
+[data-short-form='view'] [data-slot='view-item'] small {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The head on a phone: back, the number on one line, the state under it; one button at the foot. ------------- */
+@media (max-width: 639px) {
+  [data-short-form='view'] [data-slot='record-header'] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  [data-short-form='view'] [data-slot='record-header'] > div:has(h1) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  [data-short-form='view'] [data-slot='record-header'] h1 {
+    display: block;
+  }
+  [data-short-form='view'] [data-slot='record-type-word'] {
+    display: none;
+  }
+  [data-short-form='view'] [data-slot='record-header-actions'] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  [data-short-form='view'] [data-slot='record-header-close'] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  /* The close button reads as "back" here. */
+  [data-short-form='view'] [data-slot='record-header-close'] svg {
+    display: none;
+  }
+  [data-short-form='view'] [data-slot='record-header-close'] :is(button, a)::before {
+    width: 20px;
+    height: 20px;
+    background: currentcolor;
+    content: '';
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 19-7-7 7-7M19 12H5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
+
+/* The entry form's phone card hides the debt and pins its total at the foot; a view shows the debt and lets the total be. */
+@container doc (max-width: 639px) {
+  [data-short-form='view'] [data-short-credit] > [data-short-link]:first-child {
+    display: flex;
+  }
+  [data-short-form='view'] [data-short-credit] > [data-short-meter] {
+    display: flex;
+  }
+  [data-slot='record-page'][data-short-form='view'] [data-short-totals] > [data-short-grand] {
+    position: static;
+    margin: 0;
+    border-width: 1px;
+    border-radius: 13px;
+  }
+}
+
+/* ---- The drawer at a desk: 336px of facts until it is very wide, the table to the foot, quiet side buttons. ----- */
+@container record (min-width: 73.75rem) and (max-width: 93.69rem) {
+  [data-short-form='view'] [data-short-columns] {
+    grid-template-columns: 336px minmax(0, 1fr);
+  }
+}
+@media (min-width: 640px) {
+  [data-slot='record-page'][data-short-form='view'] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-short-form='view'] :is([data-slot='record-body'], [data-slot='record-main'], [data-slot='tabs-content']:not([hidden])) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  [data-short-form='view'] [data-slot='record-header-actions'] > [data-record-more] {
+    order: 1;
+  }
+  [data-short-form='view'] [data-slot='record-header-actions'] > [data-slot='record-print-button'] {
+    order: 2;
+  }
+  [data-short-form='view'] [data-slot='record-header-actions'] > :is(button, a):not([data-record-more], [data-slot='record-print-button']) {
+    order: 4;
+  }
+}
+[data-slot='record-page'][data-short-form='view'] [data-slot='record-header-actions'] > :is(button, a):not(.bg-primary) {
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+}
+[data-short-form='view'] [data-slot='record-header'] [data-slot='badge'] {
+  border-radius: 6px;
+}
+[data-short-form='view'] [data-slot='record-header'] [data-slot='badge'][data-dot]::before {
+  display: none;
+}
+
+/* The narrow column: the limit and what is left of it take two lines rather than leave the card. */
+[data-short-form='view'] [data-short-left] {
+  padding-inline: 16px;
+}
+[data-short-form='view'] [data-short-credit] > [data-short-link]:last-child {
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+/* A figure that is read, not typed: the box of the facts, no input's ring. */
+[data-short-form='view'] [data-short-amount] [data-short-amount-box] {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: none;
+}

@@ -3,6 +3,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { stepsOf } from './job-card.js';
+import { directPredecessors, graphLoss, isGraph } from './operation-graph.js';
 import { dateText } from '../accounting/records.js';
 import { COUNTED_STATUSES } from '../process/declaration.js';
 import { readStockContext } from '../stock/context.js';
@@ -60,6 +62,18 @@ export const remainingQty = (order: Order): number =>
  */
 export function upstreamLossOf(order: Order): number {
   if (!order.head.withOperations) return 0;
+  const steps = stepsOf(order.operations);
+  if (isGraph(steps))
+    return roundTo(
+      graphLoss(
+        directPredecessors(steps),
+        order.operations.map((row) => ({
+          completed: numberOf(row.completedQty),
+          loss: numberOf(row.processLossQty),
+        })),
+      ).end,
+      9,
+    );
   const bySequence = new Map<number, Row[]>();
   for (const operation of order.operations) {
     const key = numberOf(operation.sequence);

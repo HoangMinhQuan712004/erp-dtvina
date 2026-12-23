@@ -19,7 +19,6 @@ import {
   syncPaymentSuppliers,
 } from '../purchasing/cash-hooks.js';
 import { releaseChargePayments } from '../purchasing/charge-release.js';
-import { buyingReach, REACH_SPECS } from '../purchasing/reach.js';
 import { slipNumberTaken } from '../purchasing/payment-slips.js';
 import { DocumentChain } from '../documents/chain.js';
 import { documentRegistryToken } from '../documents/registry.js';
@@ -144,16 +143,6 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
       );
     };
     numbering().useReserved('paymentEntry', slipNumberTaken);
-    for (const key of Object.keys(REACH_SPECS))
-      documents.useReach(
-        key,
-        buyingReach(key, {
-          documents: () => documents,
-          registry,
-          connection: () =>
-            container.resolve(databaseManagerToken).connection(),
-        }),
-      );
     const losses = cashLossHooks(cash);
     const receipts = cashLossReceipts(cash);
     const landedSteps = landedStepHandler(posting, {

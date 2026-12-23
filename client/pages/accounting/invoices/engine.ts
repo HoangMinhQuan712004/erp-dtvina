@@ -20,6 +20,8 @@ import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { NO_CONTEXT, recalculate, type CalcContext } from './calc.js';
+import { useFeatureOff } from '#lib/features';
+import { usesShortInvoice } from '../../purchasing/invoice/invoice-short-model.js';
 import { deferredFromItem, deferredSideOf, endFromStart } from './deferred.js';
 import { today } from './draft.js';
 import { followImport, isImportTaxed } from './import-form.js';
@@ -62,6 +64,7 @@ interface SettingsData {
   readonly enableDiscountAccounting?: boolean;
   readonly previewMode?: boolean;
   readonly unlinkPaymentOnCancellationOfInvoice?: boolean;
+  readonly addTaxesFromItemTaxTemplate?: boolean;
 }
 
 interface CompanyData {
@@ -193,6 +196,7 @@ export function useInvoiceEngine({
   company,
 }: InvoiceEngineOptions): InvoiceEngine {
   const api = useApiClient();
+  const shortEntry = useFeatureOff('fullEntry');
   // A purchase invoice asks Mua hàng's routes when the accounting ones are closed to it (Kế toán off, or no right to them).
   const reads = useBuyingReads();
   const sellReads = useSellingReads();
@@ -233,8 +237,16 @@ export function useInvoiceEngine({
       itemTaxTemplates: itemTax,
       terms,
       manualSchedule: manual,
+      addItemTaxRows: Boolean(settings.addTaxesFromItemTaxTemplate),
     }),
-    [kind.key, settings.roundingMethod, itemTax, terms, manual],
+    [
+      kind.key,
+      settings.roundingMethod,
+      settings.addTaxesFromItemTaxTemplate,
+      itemTax,
+      terms,
+      manual,
+    ],
   );
   const ctxRef = useRef(context);
   const changeRef = useRef(onChange);
@@ -355,13 +367,22 @@ export function useInvoiceEngine({
     if (!wanted) return;
     let live = true;
     for (const id of new Set(wanted.split(','))) {
-      void record('itemTaxTemplate', id).then((found) => {
+      // The rows as the save reads them: the VAT account of the invoice's side only.
+      const rows = api
+        .request<{ data: Record_[] }>({
+          path:
+            kind.key === 'sales'
+              ? 'sales/itemTaxRows'
+              : 'purchasing/itemTaxRows',
+          query: { template: id },
+        })
+        .then((answer) => answer.data)
+        .catch(() => undefined);
+      void rows.then((found) => {
         if (!live || !found) return;
-        const rows =
-          ((found.lines ?? {}) as Record<string, Record_[]>).taxes ?? [];
         setItemTax((held) => ({
           ...held,
-          [id]: rows.map((row) => ({
+          [id]: found.map((row) => ({
             taxType: text(row.taxType),
             taxRate: num(row.taxRate),
             notApplicable: row.notApplicable === true,
@@ -372,10 +393,10 @@ export function useInvoiceEngine({
     return () => {
       live = false;
     };
-  }, [wanted, record]);
+  }, [wanted, api, kind.key]);
 
   // When what the calculation reads arrives (the terms, an item tax template), the figures follow.
-  const readyKey = `${terms.length}:${Object.keys(itemTax).join(',')}`;
+  const readyKey = `${terms.length}:${Object.keys(itemTax).join(',')}:${settings.addTaxesFromItemTaxTemplate ? 1 : 0}`;
   const seenReadyRef = useRef(readyKey);
   useEffect(() => {
     if (seenReadyRef.current === readyKey) return;
@@ -469,7 +490,13 @@ export function useInvoiceEngine({
           ? text(defaults?.sellingCostCenter)
           : text(defaults?.buyingCostCenter);
       let listed: string | undefined;
-      const list = draftRef.current.values[kind.priceListField];
+      // The short purchase invoice asks the server, with the rule of the other buying forms (`use-buying-prices.ts`).
+      const list =
+        kind.key === 'purchase' &&
+        shortEntry &&
+        usesShortInvoice(draftRef.current.values)
+          ? undefined
+          : draftRef.current.values[kind.priceListField];
       if (list) {
         const prices = await record('priceList', list);
         const rows = Object.values(
@@ -505,7 +532,8 @@ export function useInvoiceEngine({
         values.uomDiffers = '';
         values.itemGroup = text(found.itemGroup);
         // Bán hàng dot 6: the tax-industry group of the item, which the row may change while the invoice states its tax plainly.
-        if (kind.key === 'sales') values.taxIndustryGroup = text(found.taxIndustryGroup);
+        if (kind.key === 'sales')
+          values.taxIndustryGroup = text(found.taxIndustryGroup);
         values.qty = values.qty || '1';
         values.conversionFactor = '1';
         values.priceListRate = listed ?? '';
@@ -539,7 +567,7 @@ export function useInvoiceEngine({
         true,
       );
     },
-    [kind, company, record, finish],
+    [kind, company, record, finish, shortEntry],
   );
 
   /**

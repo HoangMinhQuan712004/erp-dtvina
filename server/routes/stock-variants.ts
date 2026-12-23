@@ -148,8 +148,8 @@ export const stockVariantRoutes: AppApiRouteContribution<Application> =
               .resolve(documentServiceToken)
               .groupLevels(callerOf(context), registered)
           : undefined;
-        // The average cost is the item's money: without its group "Giá và chi phí" the column is left out.
-        const priced = !!levels && (levels.get('price') ?? 'edit') !== 'hidden';
+        // The average cost is the item's money: without its group "Giá mua, giá vốn" the column is left out.
+        const priced = !!levels && (levels.get('cost') ?? 'edit') !== 'hidden';
         return context.json({
           data: priced
             ? report

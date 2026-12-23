@@ -177,6 +177,8 @@ export interface RecordPageBundle {
     readonly hasRuns: boolean;
   };
   readonly commentCount: number;
+  /** The Nhật ký's count, from a screen whose own read carries it; otherwise the first page of the log says it. */
+  readonly activityCount?: number;
   /** The record's open ToDo (Assign To), oldest first. */
   readonly assignments: readonly RecordTodo[];
 }
@@ -194,6 +196,28 @@ export interface RecordTodo {
   readonly mine: boolean;
 }
 
+export interface CommentFile {
+  readonly id: string;
+  readonly filename: string;
+  readonly ext: string;
+  readonly mimeType: string;
+  readonly size: number;
+  readonly kind: 'image' | 'video' | 'file';
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly duration: number | null;
+  /** The authorized download, with the application's base path. */
+  readonly url: string;
+  readonly thumbUrl: string | null;
+}
+
+/** A file of the "Ảnh, video" or "Tệp" view. */
+export interface ListedCommentFile extends CommentFile {
+  readonly commentId: string;
+  readonly author: PersonRef;
+  readonly createdAt: string;
+}
+
 export interface RecordComment {
   readonly id: string;
   readonly author: PersonRef;
@@ -201,7 +225,43 @@ export interface RecordComment {
   readonly mentions: readonly PersonRef[];
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly editedAt: string | null;
   readonly mine: boolean;
+  readonly files: readonly CommentFile[];
+  readonly replyTo: {
+    readonly id: string;
+    readonly author: string;
+    readonly excerpt: string;
+    readonly deleted: boolean;
+  } | null;
+}
+
+/** A comment's file as the file preview dialog reads it. */
+export function previewRecord(file: CommentFile) {
+  return {
+    id: file.id,
+    disk: '',
+    key: '',
+    filename: file.filename,
+    ext: file.ext,
+    mimeType: file.mimeType,
+    size: file.size,
+    createdAt: '',
+    updatedAt: '',
+    contentUrl: file.url,
+  };
+}
+
+export interface CommentCounts {
+  readonly all: number;
+  readonly media: number;
+  readonly files: number;
+}
+
+export interface CommentPage {
+  readonly items: readonly RecordComment[];
+  readonly nextCursor: string | null;
+  readonly counts?: CommentCounts;
 }
 
 export type ActivityFieldChange =
@@ -222,8 +282,12 @@ export interface RecordActivity {
   } | null;
   readonly changes: {
     readonly fields?: Readonly<Record<string, ActivityFieldChange>>;
+    /** Line rows added, removed and changed, by line table. */
+    readonly rows?: Readonly<Record<string, ActivityLineRows>>;
     readonly details?: Readonly<Record<string, unknown>>;
   } | null;
+  /** What the step of a document did, for its own sentence. */
+  readonly work?: ActivityWork;
   /** The document that caused an automatic step; `forbidden` when the viewer may not view it. */
   readonly cause?: ActivityDocument | null;
   /** The other document a linked row is about, when it is not this record. */
@@ -233,6 +297,62 @@ export interface RecordActivity {
   readonly people?: Readonly<Record<string, string>>;
   /** The catalog records a change names, by id (the server reads them for this row). */
   readonly names?: Readonly<Record<string, string>>;
+}
+
+export interface ActivityLineRows {
+  readonly added: readonly Readonly<Record<string, unknown>>[];
+  readonly removed: readonly Readonly<Record<string, unknown>>[];
+  readonly changed: readonly {
+    readonly id: string;
+    readonly label?: unknown;
+    readonly fields?: Readonly<Record<string, ActivityFieldChange>>;
+  }[];
+  /** Changes past the ones kept. */
+  readonly more?: number;
+}
+
+export interface ActivityWork {
+  readonly tag:
+    | 'invoice'
+    | 'delivery'
+    | 'receipt'
+    | 'payment'
+    | 'production'
+    | 'stock'
+    | 'job'
+    | 'order'
+    | 'document';
+  readonly typeTitle: string;
+  readonly amount?: {
+    readonly value: number;
+    readonly currency: string | null;
+  };
+  readonly quantity?: {
+    readonly qty: number;
+    readonly uom: string | null;
+    readonly item: string;
+  };
+  /** How many more lines besides the one named. */
+  readonly more?: number;
+  /** What the record shown still waits for; 0 is all of it. */
+  readonly rest?: number;
+  readonly direction?: 'receive' | 'pay' | 'internalTransfer';
+  readonly purpose?: string;
+  readonly operation?: string;
+}
+
+export type ActivityKindCounts = Readonly<
+  Record<'all' | 'edit' | 'document' | 'status', number>
+>;
+
+export interface ActivityPage extends Paged<RecordActivity> {
+  readonly counts?: ActivityKindCounts;
+  /** Translation keys for what the rows name. */
+  readonly titles?: {
+    readonly types: Readonly<Record<string, string>>;
+    readonly fields: Readonly<Record<string, string>>;
+    readonly lines: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  };
 }
 
 export interface Paged<T> {
@@ -380,6 +500,8 @@ export function activityValue(
     // A catalog record (a customer, a tax template) by its name, never its id (owner 2026-12-21).
     const named = names?.[value];
     if (named) return named;
+    // A day reads dd/mm/yyyy.
+    if (/^\d{4}-\d{2}-\d{2}$/u.test(value)) return dayOf(value);
     // An amount the database keeps as a decimal ("73250000.00") reads as the number it is.
     if (/^-?\d+\.\d+$/u.test(value)) return readNumber(Number(value), language);
     // Never cut with "…" (rule 22): the row wraps the whole value (`break-words`).
@@ -417,6 +539,7 @@ const ACTIVITY_SENTENCES: ReadonlySet<string> = new Set([
   'record.view',
   'record.export',
   'record.comment',
+  'record.commentEdit',
   'record.commentDelete',
   'record.attach',
   'record.detach',
@@ -595,7 +718,7 @@ export function activityLines(
         known ||
         t('recordPage.activity.other', {
           action: t(`audit.actions.${activity.action}`, {
-            defaultValue: activity.action,
+            defaultValue: t('recordPage.log.otherChange'),
           }),
         }),
     },
@@ -614,115 +737,11 @@ export function activityActor(activity: RecordActivity, t: Translate): string {
     : name;
 }
 
-/** The document that caused an automatic step: from the row's cause, or from `changes.details.cause`. */
-export function activityCause(
-  activity: RecordActivity,
-): ActivityDocument | null {
-  // The server resolves the cause and hides one the viewer may not view; the raw details are not read here.
-  return activity.cause ?? null;
-}
-
 export interface ActivityDocument {
   readonly type: string;
   readonly id: string | null;
   readonly number: string | null;
   readonly forbidden: boolean;
-}
-
-/**
- * Runs of system rows between people's rows fold into one line (Linear, Attio): what the people did stays readable.
- * Returns the activity as entries, each one row or a run of at least `min` system rows.
- */
-export function foldSystemRuns(
-  items: readonly RecordActivity[],
-  min = 3,
-): (
-  | { kind: 'row'; item: RecordActivity }
-  | { kind: 'run'; items: RecordActivity[] }
-)[] {
-  const result: (
-    | { kind: 'row'; item: RecordActivity }
-    | { kind: 'run'; items: RecordActivity[] }
-  )[] = [];
-  let run: RecordActivity[] = [];
-  const flush = () => {
-    if (run.length >= min) result.push({ kind: 'run', items: run });
-    else for (const item of run) result.push({ kind: 'row', item });
-    run = [];
-  };
-  for (const item of items) {
-    if (item.actor.type === 'system') run.push(item);
-    else {
-      flush();
-      result.push({ kind: 'row', item });
-    }
-  }
-  flush();
-  return result;
-}
-
-/** One person's rows of one action closer than this to the row before fold into one line (a bulk upload, a burst of edits). */
-export const ACTIVITY_RUN_GAP_MS = 60_000;
-
-export type ActivityEntry =
-  | { readonly kind: 'row'; readonly item: RecordActivity }
-  /** At least three automatic steps in a row. */
-  | { readonly kind: 'run'; readonly items: RecordActivity[] }
-  /** At least two rows of one person doing one action, each within `ACTIVITY_RUN_GAP_MS` of the one before. */
-  | { readonly kind: 'repeat'; readonly items: RecordActivity[] };
-
-/**
- * The Nhật ký tab's lines (components.md, "A record's change log is its own Nhật ký tab"): runs of automatic steps as
- * `foldSystemRuns` folds them, and one person repeating one action in a burst (five files attached, a dozen work items
- * dispatched) as one line that opens to its rows, as the permission trail groups one bulk change (`groupTrail`).
- */
-export function foldActivity(
-  items: readonly RecordActivity[],
-  gapMs = ACTIVITY_RUN_GAP_MS,
-): ActivityEntry[] {
-  const result: ActivityEntry[] = [];
-  let person: RecordActivity[] = [];
-  const flushPerson = () => {
-    if (person.length >= 2) result.push({ kind: 'repeat', items: person });
-    else for (const item of person) result.push({ kind: 'row', item });
-    person = [];
-  };
-  let system: RecordActivity[] = [];
-  const flushSystem = () => {
-    result.push(...foldSystemRuns(system));
-    system = [];
-  };
-  for (const item of items) {
-    if (item.actor.type === 'system') {
-      flushPerson();
-      system.push(item);
-      continue;
-    }
-    flushSystem();
-    const last = person[person.length - 1];
-    const joins =
-      last !== undefined &&
-      last.actor.id !== null &&
-      last.actor.id === item.actor.id &&
-      last.action === item.action &&
-      (last.onBehalfOf?.id ?? null) === (item.onBehalfOf?.id ?? null) &&
-      Math.abs(Date.parse(last.occurredAt) - Date.parse(item.occurredAt)) <=
-        gapMs;
-    if (!joins) flushPerson();
-    person.push(item);
-  }
-  flushPerson();
-  flushSystem();
-  return result;
-}
-
-/** The sentence of an action without its details, for a folded line: "đã đính kèm tệp", "đã làm: Sửa bản ghi". */
-export function activityActionSentence(action: string, t: Translate): string {
-  return ACTIVITY_SENTENCES.has(action)
-    ? t(`recordPage.activity.actions.${action}`)
-    : t('recordPage.activity.other', {
-        action: t(`audit.actions.${action}`, { defaultValue: action }),
-      });
 }
 
 /**

@@ -85,6 +85,7 @@ import {
   carryHeadWarehouse,
 } from './model.js';
 import { useEntryContext } from './use-entry-context.js';
+import { ShortEntryFields } from './short.js';
 import { BarcodeTag } from '#components/barcode-tag';
 import { ScanInput } from '#components/scan-input';
 
@@ -106,6 +107,11 @@ export interface EntryFieldsProps {
     readonly onDiscard?: () => void;
     readonly pageSaves?: boolean;
     readonly primaryLabel?: string;
+    /** "Xác nhận" of a new voucher, in the short form's foot. */
+    readonly send?: {
+      readonly label: string;
+      readonly onSelect: () => void;
+    };
   };
   /** The facts of an approved voucher's head (the source of a receipt, the transfer's chips). */
   readonly facts?: readonly DocMetaItem[];
@@ -134,7 +140,17 @@ const stored = (row: LineDraft, name: string): number =>
  * whole voucher. The server remains the only place a stock figure is worked out: what this screen shows before confirming is an estimate
  * and says so ("tạm", "Theo giá vốn lúc 10:42").
  */
-export function EntryFields({
+export function EntryFields(props: EntryFieldsProps): ReactElement {
+  // A project of short forms writes a draft in the shared frame (short.tsx); a confirmed voucher reads as before.
+  const short = useFeatureOff('fullEntry');
+  return short && props.onChange && props.status === 'draft' ? (
+    <ShortEntryFields {...props} />
+  ) : (
+    <FullEntryFields {...props} />
+  );
+}
+
+function FullEntryFields({
   description,
   draft,
   onChange,
@@ -717,7 +733,9 @@ export function EntryFields({
     }
   };
 
-  const columns: DocLineColumn[] = [
+  // Without "Giá mua, giá vốn" the description carries no money field: no money column, block or total is drawn.
+  const showCost = !!lineField('basicRate');
+  const allColumns: DocLineColumn[] = [
     {
       key: 'item',
       header: t('stockScreens.entry.lines.item'),
@@ -838,6 +856,11 @@ export function EntryFields({
       card: 'pair',
     },
   ];
+  const columns = showCost
+    ? allColumns
+    : allColumns.filter(
+        (column) => !['basicRate', 'cost', 'rate', 'amount'].includes(column.key),
+      );
 
   // ---- The detail of a line (docs/design/kho-ui.md, mục 1, bước 6; line-details.md) --------------------------------------
   const details = (row: LineDraft, index: number): DocDetail[] => {
@@ -1148,7 +1171,7 @@ export function EntryFields({
     twoStep && status === 'approved' ? Math.min(100, Math.max(0, done)) : null;
   const money1 = (value: number): string =>
     `${money(Math.round(value))} ${t('stockScreens.currency')}`;
-  const valueGroup = (
+  const valueGroup = !showCost ? null : (
     <PropertyGroup title={t('stockScreens.entry.groups.value')}>
       <FigureRow
         big
@@ -1448,7 +1471,7 @@ export function EntryFields({
           />
         </div>
       </DocSection>
-      {purpose === 'materialReceipt' && (live || costs.length) ? (
+      {showCost && purpose === 'materialReceipt' && (live || costs.length) ? (
         <DocSection
           title={t('stockScreens.entry.costs.title')}
           count={costs.length}

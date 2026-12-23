@@ -24,6 +24,11 @@ import { isResourceClosed, visibleAdminOptions } from '../features/authz.js';
 import { featuresServiceToken } from '../features/service.js';
 import { hiddenFromRoleTable } from '../features/subsystem.js';
 import { DOCUMENT_IDENTITY_TONES } from '../documents/tone.js';
+import {
+  LEVEL_SUBSYSTEMS,
+  LEVELS,
+  MONEY_SIDES,
+} from '../permissions/levels.js';
 import { ORG_SETTINGS } from '../providers/organization.js';
 import { PERMISSION_LOG_SETTINGS } from '../providers/permissions.js';
 import { CODE_RULE } from '../shared/codes.js';
@@ -201,6 +206,22 @@ const SaveRole = z
     matrix: Matrix,
   })
   .strict();
+const SubsystemLevelInput = z
+  .object({
+    level: z.enum(LEVELS),
+    scope: scope.nullable(),
+    sides: z.array(z.enum(MONEY_SIDES)).max(2).optional(),
+  })
+  .strict();
+const SaveRoleLevels = z
+  .object({
+    expectedRevision: z.string().min(1).max(64),
+    prices: z.object({ sell: z.boolean(), buy: z.boolean() }).strict().optional(),
+    subsystems: z
+      .partialRecord(z.enum(LEVEL_SUBSYSTEMS), SubsystemLevelInput)
+      .optional(),
+  })
+  .strict();
 // Each field left out keeps what the role has (a tab never writes back what it read earlier).
 const Assignments = z
   .object({
@@ -366,6 +387,9 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
     const authz = app.container.resolve(authorizationToken);
     const service = () => app.container.resolve(permissionAdminServiceToken);
     const features = () => app.container.resolve(featuresServiceToken);
+    /** A role as answered: no level reads the types of a switched-off part. */
+    const roleDetail = async (key: string) =>
+      service().getRole(key, (await features().closed()).types);
 
     router.use('/erp/permissions/*', auth.required(), authz.middleware());
 
@@ -506,7 +530,9 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
             ],
           });
         const actor = await actorOf(context);
-        const role = await translate(() => service().createRole(actor, input));
+        const role = await translate(async () =>
+          roleDetail((await service().createRole(actor, input)).key),
+        );
         return context.json({ data: role }, 201);
       },
     );
@@ -525,7 +551,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { key } = context.req.valid('param');
         return context.json({
-          data: await translate(() => service().getRole(key)),
+          data: await translate(() => roleDetail(key)),
         });
       },
     );
@@ -552,7 +578,44 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         const input = context.req.valid('json');
         const actor = await actorOf(context);
         return context.json({
-          data: await translate(() => service().saveRole(actor, key, input)),
+          data: await translate(async () => {
+            await service().saveRole(actor, key, input);
+            return roleDetail(key);
+          }),
+        });
+      },
+    );
+
+    router.put(
+      '/erp/permissions/roles/:key/levels',
+      requires({ resource: ROLES, action: 'update' }),
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'Apply the levels of some subsystems, or the prices seen',
+        description:
+          'Each subsystem named is rewritten to its level (`none`, `view`, `work`, `manage`); the others keep what they have. `prices` alone changes only which prices are seen. The role detail answers `levels`, where grants that match no level read as `custom`. 409 ROLE_CONFLICT when `expectedRevision` is not the stored revision.',
+        operationId: 'saveErpRoleLevels',
+        responses: {
+          '200': dataResponse(Any),
+          '409': apiErrorResponse(409),
+          ...errors,
+        },
+      }),
+      apiValidator('param', KeyParams),
+      apiValidator('json', SaveRoleLevels),
+      async (context) => {
+        const { key } = context.req.valid('param');
+        const input = context.req.valid('json');
+        const actor = await actorOf(context);
+        return context.json({
+          data: await translate(async () =>
+            service().applyRoleLevels(
+              actor,
+              key,
+              input,
+              (await features().closed()).types,
+            ),
+          ),
         });
       },
     );

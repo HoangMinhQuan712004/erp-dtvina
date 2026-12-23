@@ -1,3 +1,4 @@
+import type { DatabaseConnection } from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -6,11 +7,19 @@ import {
 import type { RecordTodo, TodoService } from '../todo/service.js';
 import type { ApprovalService } from '../approval/service.js';
 import type { AssignmentService } from '../assignment/service.js';
-import type {
-  AuditEventRow,
-  AuditGroupVisibility,
-  AuditService,
+import {
+  AuditCursorError,
+  type AuditChanges,
+  type AuditEventRow,
+  type AuditGroupVisibility,
+  type AuditService,
 } from '../audit/service.js';
+import { COMPUTED_FIELDS, TOTAL_FIELDS } from '../documents/line-changes.js';
+import {
+  describeWork,
+  remainingAfter,
+  type ActivityWork,
+} from './activity-work.js';
 import {
   CANCELLABLE_STATUSES,
   EDITABLE_STATUSES,
@@ -160,18 +169,30 @@ export interface Activity {
   readonly cause?: ActivityDocument;
   /** Set on a row about another document that names this one (its cause); absent on the record's own rows. */
   readonly object?: ActivityDocument;
+  /** What the step did, when the row is a step of a document. */
+  readonly work?: ActivityWork;
 }
 
 export interface ActivityPage {
   readonly items: readonly Activity[];
   readonly nextCursor: string | null;
+  /** The rows of each chip under the person and dates chosen. */
+  readonly counts: Readonly<Record<ActivityKind | 'all', number>>;
+  /** Translation keys for what the rows name: the types of other documents, this type's fields and line fields. */
+  readonly titles?: ActivityTitles;
+}
+
+export interface ActivityTitles {
+  readonly types: Readonly<Record<string, string>>;
+  readonly fields: Readonly<Record<string, string>>;
+  readonly lines: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 export const MAX_ACTIVITY_PAGE = 50;
 export const MAX_ACTIVITY_ACTORS = 50;
 
-/** The kinds of the Nhật ký filter: the first part of an audit action (`record.update`, `approval.approve`, `work.done`). */
-export const ACTIVITY_KINDS = ['record', 'approval', 'work'] as const;
+/** The chips of the Nhật ký: changes to the record, steps of the documents made from it, its own steps. */
+export const ACTIVITY_KINDS = ['edit', 'document', 'status'] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 /** A page of a record's activity and the filters of its Nhật ký tab. */
@@ -191,6 +212,7 @@ const isStatus = (value: unknown, list: readonly DocumentStatus[]) =>
   typeof value === 'string' && (list as readonly string[]).includes(value);
 
 export interface RecordPageDependencies {
+  readonly connection: () => DatabaseConnection;
   readonly documents: () => DocumentService;
   readonly registry: () => DocumentRegistry;
   readonly comments: () => RecordCommentService;
@@ -380,11 +402,14 @@ export class RecordPageService {
   }
 
   /**
-   * "Hoạt động": the record's audit rows and the rows of other documents that name it (an automatic step it caused),
-   * newest first, successful ones only: a refusal is a security matter for the audit page, not for everyone who may
-   * view the record. Values of information groups the viewer lacks are masked exactly as on the audit page. A row
-   * about another document the viewer may not open is left out, and a cause the viewer may not open keeps only its
-   * type, so the page never names a record its viewer could not find.
+   * "Nhật ký": the record's audit rows and the rows of other documents that name it (a step of a document made from
+   * it, an automatic step it caused), newest first, successful ones only: a refusal is a security matter for the audit
+   * page. Comments are not in it: they have their own tab. An automatic step of the record is left out when the step
+   * that caused it is listed. Values of information groups the viewer lacks are masked exactly as on the audit page;
+   * a row about a document the viewer may not open is left out.
+   *
+   * The whole trail is read once, light, to filter, count and page it; only the rows of the page are read in full, so
+   * the number of queries does not grow with the number of rows.
    */
   async activity(
     caller: DocumentCaller,
@@ -394,75 +419,97 @@ export class RecordPageService {
     input: ActivityQuery = {},
   ): Promise<ActivityPage> {
     const documents = this.deps.documents();
-    await documents.get(caller, typeKey, id);
+    const record = await documents.get(caller, typeKey, id);
     const audit = this.deps.audit();
-    if (!audit) return { items: [], nextCursor: null };
-    const page = await audit.list(
-      {
-        objectType: typeKey,
-        objectId: id,
-        includeLinked: true,
-        results: ['success'],
-        sort: 'time',
-        order: 'desc',
-        // The filters of the Nhật ký tab; a cursor carries them, so the next page reads under the same ones.
-        ...(input.kind ? { actionPrefix: `${input.kind}.` } : {}),
-        ...(input.actorId ? { actorId: input.actorId } : {}),
-        ...(input.from ? { from: input.from } : {}),
-        ...(input.to ? { to: input.to } : {}),
-        ...(input.cursor ? { cursor: input.cursor } : {}),
-        limit: Math.min(Math.max(input.limit ?? 20, 1), MAX_ACTIVITY_PAGE),
-      },
+    if (!audit)
+      return {
+        items: [],
+        nextCursor: null,
+        counts: { all: 0, edit: 0, document: 0, status: 0 },
+      };
+    const trail = await this.trailOf(caller, typeKey, id);
+    const matching = trail.rows.filter(
+      (row) =>
+        (!input.actorId || row.actorId === input.actorId) &&
+        (!input.from || new Date(row.occurredAt) >= input.from) &&
+        (!input.to || new Date(row.occurredAt) <= input.to),
+    );
+    const counts = { all: matching.length, edit: 0, document: 0, status: 0 };
+    for (const row of matching) {
+      const kind = kindOf(row, typeKey, id);
+      if (kind) counts[kind] += 1;
+    }
+    const wanted = input.kind
+      ? matching.filter((row) => kindOf(row, typeKey, id) === input.kind)
+      : matching;
+    // A cursor belongs to the filters it was made under.
+    const filters = JSON.stringify([
+      input.kind ?? null,
+      input.actorId ?? null,
+      input.from?.toISOString() ?? null,
+      input.to?.toISOString() ?? null,
+    ]);
+    const after = input.cursor
+      ? decodeActivityCursor(input.cursor, filters)
+      : undefined;
+    const rest = after
+      ? wanted.filter(
+          (row) =>
+            row.occurredAt < after.occurredAt ||
+            (row.occurredAt === after.occurredAt && row.id < after.id),
+        )
+      : wanted;
+    const limit = Math.min(Math.max(input.limit ?? 20, 1), MAX_ACTIVITY_PAGE);
+    const chosen = rest.slice(0, limit);
+    const last = chosen.at(-1);
+    const rows = await audit.byIds(
+      chosen.map((row) => row.id),
       visible,
     );
+    const { reference, open } = trail;
     const own = (row: { objectType: string | null; objectId: string | null }) =>
       row.objectType === typeKey && row.objectId === id;
-    // Every other document the page names, by type: one visibility read per type, never one per row.
-    const named = new Map<string, Set<string>>();
-    const name = (type: unknown, recordId: unknown) => {
-      if (typeof type !== 'string' || typeof recordId !== 'string') return;
-      if (type === typeKey && recordId === id) return;
-      if (!named.has(type)) named.set(type, new Set());
-      named.get(type)!.add(recordId);
-    };
-    for (const row of page.data) {
-      if (!own(row)) name(row.objectType, row.objectId);
-      const cause = causeOf(row);
-      if (cause) name(cause.type, cause.id);
-      for (const item of documentsIn(row)) name(item.type, item.id);
-    }
-    const open = new Set<string>([`${typeKey}:${id}`]);
-    // The number of every document the page names, so a cause stored without one (an automatic step of an older row) still shows
-    // "LSX-2026-00190", never the id (owner, 2026-12-21: no raw codes where a name belongs).
-    const numbers = new Map<string, string | null>();
-    for (const [type, ids] of named) {
-      const registered = this.deps.registry().get(type);
-      if (!registered) continue;
-      for (const [item, number] of await documents.viewableNumbers(
-        caller,
-        registered,
-        [...ids],
-      )) {
-        open.add(`${type}:${item}`);
-        numbers.set(`${type}:${item}`, number);
-      }
-    }
-    const reference = (
-      type: string,
-      recordId: string,
-      number: string | null,
-    ): ActivityDocument =>
-      open.has(`${type}:${recordId}`)
-        ? {
-            type,
-            id: recordId,
-            number: number ?? numbers.get(`${type}:${recordId}`) ?? null,
-            forbidden: false,
-          }
-        : { type, id: null, number: null, forbidden: true };
-    const items: Activity[] = [];
-    for (const row of page.data) {
-      if (!own(row) && !open.has(`${row.objectType}:${row.objectId}`)) continue;
+    const work = await describeWork(
+      {
+        connection: this.deps.connection,
+        registry: this.deps.registry,
+        documents: this.deps.documents,
+      },
+      rows.flatMap((row) =>
+        row.objectType &&
+        row.objectId &&
+        open.has(`${row.objectType}:${row.objectId}`) &&
+        !causeOf(row) &&
+        (row.action === 'record.transition' || row.action === 'record.cancel')
+          ? [{ row: row.id, type: row.objectType, id: row.objectId }]
+          : [],
+      ),
+      visible,
+    );
+    const remaining = await remainingAfter(
+      {
+        connection: this.deps.connection,
+        registry: this.deps.registry,
+        documents: this.deps.documents,
+      },
+      {
+        type: typeKey,
+        id,
+        ...(record.lines
+          ? { lines: record.lines as Readonly<Record<string, unknown>> }
+          : {}),
+      },
+      // Oldest first.
+      trail.rows
+        .filter((row) => !own(row) && countedStep(row) !== undefined)
+        .map((row) => ({
+          row: row.id,
+          key: `${row.objectType}:${row.objectId}`,
+          cancelled: countedStep(row) === 'cancelled',
+        }))
+        .reverse(),
+    );
+    const items: Activity[] = rows.map((row) => {
       const cause = causeOf(row);
       const activity = activityOf(row);
       // The sources a record was made from and the record it duplicates, checked like the cause.
@@ -495,8 +542,12 @@ export class RecordPageService {
               },
             }
           : activity;
-      items.push({
-        ...rewritten,
+      const done = work.get(row.id);
+      const left = remaining.get(row.id);
+      return {
+        ...(row.action === 'record.update'
+          ? enteredChanges(rewritten)
+          : rewritten),
         ...(cause
           ? { cause: reference(cause.type, cause.id, cause.number) }
           : {}),
@@ -509,28 +560,186 @@ export class RecordPageService {
                 row.objectLabel,
               ),
             }),
-      });
-    }
-    // A change of a catalog field holds ids: one read per catalog names them all, old values included.
+        ...(done
+          ? { work: left === undefined ? done : { ...done, rest: left } }
+          : {}),
+      };
+    });
+    // A change of a catalog field holds ids: one read per catalog names them all, old values and line values included.
     const changed: Record<string, unknown>[] = [];
-    for (const item of items)
+    const lineValues: Record<string, Record<string, unknown>[]> = {};
+    for (const item of items) {
       for (const [field, change] of Object.entries(item.changes?.fields ?? {}))
-        if (change && typeof change === 'object')
-          for (const value of [change.from, change.to])
-            if (typeof value === 'string' && value) changed.push({ [field]: value });
+        for (const value of valuesOfChange(change))
+          changed.push({ [field]: value });
+      for (const [table, found] of Object.entries(lineRows(item))) {
+        const list = (lineValues[table] ??= []);
+        for (const entry of [...found.added, ...found.removed])
+          list.push(entry as Record<string, unknown>);
+        for (const entry of found.changed)
+          for (const [field, change] of Object.entries(entry.fields ?? {}))
+            for (const value of valuesOfChange(change))
+              list.push({ [field]: value });
+      }
+    }
+    if (Object.keys(lineValues).length) changed.push({ lines: lineValues });
     const names = await documents.catalogNames(typeKey, changed);
     const withNames = items.map((item) => {
-      const own: Record<string, string> = {};
+      const used: Record<string, string> = {};
+      const note = (value: unknown) => {
+        if (typeof value === 'string' && names[value])
+          used[value] = names[value];
+      };
       for (const change of Object.values(item.changes?.fields ?? {}))
-        if (change && typeof change === 'object')
-          for (const value of [change.from, change.to])
-            if (typeof value === 'string' && names[value])
-              own[value] = names[value];
-      return Object.keys(own).length ? { ...item, names: own } : item;
+        valuesOfChange(change).forEach(note);
+      for (const found of Object.values(lineRows(item))) {
+        for (const entry of [...found.added, ...found.removed])
+          Object.values(entry as Record<string, unknown>).forEach(note);
+        for (const entry of found.changed) {
+          note(entry.label);
+          for (const change of Object.values(entry.fields ?? {}))
+            valuesOfChange(change).forEach(note);
+        }
+      }
+      return Object.keys(used).length ? { ...item, names: used } : item;
     });
     return {
       items: await this.namedOwners(typeKey, withNames),
-      nextCursor: page.nextCursor,
+      titles: this.titlesOf(typeKey, items),
+      nextCursor:
+        rest.length > limit && last
+          ? Buffer.from(
+              JSON.stringify([last.occurredAt, last.id, filters]),
+            ).toString('base64url')
+          : null,
+      counts,
+    };
+  }
+
+  /**
+   * The rows the Nhật ký of a record lists, light and newest first, and how to name the documents in them: one read of
+   * the trail and one visibility read per type named.
+   */
+  private async trailOf(caller: DocumentCaller, typeKey: string, id: string) {
+    const documents = this.deps.documents();
+    const all = await this.deps.audit()!.trail({
+      objectType: typeKey,
+      objectId: id,
+      includeLinked: true,
+      results: ['success'],
+      withoutActions: COMMENT_ACTIONS,
+    });
+    const own = (row: { objectType: string | null; objectId: string | null }) =>
+      row.objectType === typeKey && row.objectId === id;
+    // Every other document named, by type: one visibility read per type, never one per row.
+    const named = new Map<string, Set<string>>();
+    const name = (type: unknown, recordId: unknown) => {
+      if (typeof type !== 'string' || typeof recordId !== 'string') return;
+      if (type === typeKey && recordId === id) return;
+      if (!named.has(type)) named.set(type, new Set());
+      named.get(type)!.add(recordId);
+    };
+    for (const row of all) {
+      if (!own(row)) name(row.objectType, row.objectId);
+      const cause = causeOf(row);
+      if (cause) name(cause.type, cause.id);
+      for (const item of documentsIn(row)) name(item.type, item.id);
+    }
+    const open = new Set<string>([`${typeKey}:${id}`]);
+    // The number of every document named, so a cause stored without one still shows its number, never the id.
+    const numbers = new Map<string, string | null>();
+    for (const [type, ids] of named) {
+      const registered = this.deps.registry().get(type);
+      if (!registered) continue;
+      for (const [item, number] of await documents.viewableNumbers(
+        caller,
+        registered,
+        [...ids],
+      )) {
+        open.add(`${type}:${item}`);
+        numbers.set(`${type}:${item}`, number);
+      }
+    }
+    const reference = (
+      type: string,
+      recordId: string,
+      number: string | null,
+    ): ActivityDocument =>
+      open.has(`${type}:${recordId}`)
+        ? {
+            type,
+            id: recordId,
+            number: number ?? numbers.get(`${type}:${recordId}`) ?? null,
+            forbidden: false,
+          }
+        : { type, id: null, number: null, forbidden: true };
+    const listed = new Set(
+      all
+        .filter((row) => !own(row))
+        .map((row) => `${row.objectType}:${row.objectId}`),
+    );
+    // "PGH-… giao 1 Bộ, đủ" says it all: the drafting of a document below, once it is confirmed, is not listed.
+    const confirmed = new Set(
+      all
+        .filter((row) => !own(row) && countedStep(row) === 'approved')
+        .map((row) => `${row.objectType}:${row.objectId}`),
+    );
+    const rows = all.filter((row) => {
+      if (!own(row)) {
+        const key = `${row.objectType}:${row.objectId}`;
+        if (!open.has(key)) return false;
+        return !(
+          confirmed.has(key) &&
+          (row.action === 'record.create' ||
+            row.action === 'record.update' ||
+            (row.action === 'record.transition' &&
+              countedStep(row) === undefined))
+        );
+      }
+      if (row.action === 'record.update') return saysSomething(row);
+      // "PGH-… giao 1 Bộ, đủ" says it; "Hệ thống chuyển trạng thái" beside it would say it twice.
+      const cause = causeOf(row);
+      return !(
+        row.action === 'record.transition' &&
+        row.actorType === 'system' &&
+        cause &&
+        listed.has(`${cause.type}:${cause.id}`) &&
+        open.has(`${cause.type}:${cause.id}`)
+      );
+    });
+    return { rows, open, reference };
+  }
+
+  private titlesOf(
+    typeKey: string,
+    items: readonly Activity[],
+  ): ActivityTitles {
+    const registry = this.deps.registry();
+    const own = registry.get(typeKey);
+    const titled = (
+      fields: Readonly<Record<string, { readonly title: string }>>,
+    ) =>
+      Object.fromEntries(
+        Object.entries(fields).map(([name, field]) => [name, field.title]),
+      );
+    const types: Record<string, string> = own ? { [typeKey]: own.title } : {};
+    for (const item of items) {
+      const details = item.changes?.details;
+      const sources: readonly unknown[] = Array.isArray(details?.sources)
+        ? (details.sources as readonly unknown[])
+        : [];
+      for (const found of [item.object, item.cause, ...sources]) {
+        const type = (found as ActivityDocument | undefined)?.type;
+        const title = type ? registry.get(type)?.title : undefined;
+        if (type && title) types[type] = title;
+      }
+    }
+    return {
+      types,
+      fields: own ? titled(own.fields) : {},
+      lines: Object.fromEntries(
+        (own?.lines ?? []).map((line) => [line.key, titled(line.fields)]),
+      ),
     };
   }
 
@@ -567,9 +776,8 @@ export class RecordPageService {
   }
 
   /**
-   * The people who changed the record, for the "Người làm" filter of its Nhật ký (at most `MAX_ACTIVITY_ACTORS`, by
-   * name). Only the record's own successful rows: a linked row about a document the viewer may not open never names its
-   * actor here. Needs the right to view the record, as the activity does.
+   * The people in the record's Nhật ký, for its "Người làm" filter (at most `MAX_ACTIVITY_ACTORS`, by name): those of
+   * the rows it lists, so a document the viewer may not open never names its actor here.
    */
   async activityActors(
     caller: DocumentCaller,
@@ -577,13 +785,140 @@ export class RecordPageService {
     id: string,
   ): Promise<{ id: string; name: string | null }[]> {
     await this.deps.documents().get(caller, typeKey, id);
-    const audit = this.deps.audit();
-    if (!audit) return [];
-    return audit.actors(
-      { objectType: typeKey, objectId: id, results: ['success'] },
-      MAX_ACTIVITY_ACTORS,
-    );
+    if (!this.deps.audit()) return [];
+    const found = new Map<string, string | null>();
+    for (const row of (await this.trailOf(caller, typeKey, id)).rows)
+      if (row.actorType !== 'system' && row.actorId && !found.get(row.actorId))
+        found.set(row.actorId, row.actorName);
+    return [...found]
+      .map(([actorId, name]) => ({ id: actorId, name }))
+      .sort((x, y) => (x.name ?? x.id).localeCompare(y.name ?? y.id))
+      .slice(0, MAX_ACTIVITY_ACTORS);
   }
+}
+
+/** Comments have their own tab. */
+const COMMENT_ACTIONS = [
+  'record.comment',
+  'record.commentEdit',
+  'record.commentDelete',
+];
+
+const EDIT_ACTIONS: ReadonlySet<string> = new Set([
+  'record.update',
+  'record.changeOwner',
+  'record.attach',
+  'record.detach',
+]);
+
+function kindOf(
+  row: AuditEventRow,
+  typeKey: string,
+  id: string,
+): ActivityKind | undefined {
+  if (row.objectType !== typeKey || row.objectId !== id) return 'document';
+  if (EDIT_ACTIONS.has(row.action) || row.action.startsWith('record.assign'))
+    return 'edit';
+  return /^(?:record|approval|work)\./u.test(row.action)
+    ? 'status'
+    : undefined;
+}
+
+/** An approval or cancellation, what counts towards a line being delivered or received. */
+function countedStep(
+  row: AuditEventRow,
+): 'approved' | 'cancelled' | undefined {
+  if (row.action === 'record.cancel') return 'cancelled';
+  if (row.action !== 'record.transition') return undefined;
+  return row.changes?.fields?.status?.to === 'approved'
+    ? 'approved'
+    : undefined;
+}
+
+/**
+ * A change without the values the server works out: what the request carried, and one total. A row written before the
+ * request's fields were kept loses only the values known to be worked out.
+ */
+function enteredFields<T>(
+  fields: Readonly<Record<string, T>>,
+  typed: unknown,
+): Record<string, T> {
+  const sent = Array.isArray(typed) ? new Set(typed.map(String)) : undefined;
+  const total = TOTAL_FIELDS.find((name) => name in fields);
+  return Object.fromEntries(
+    Object.entries(fields).filter(
+      ([name]) =>
+        // What the request carried was entered, whatever its name (a catalog's own `amount`).
+        name === total || (sent ? sent.has(name) : !COMPUTED_FIELDS.has(name)),
+    ),
+  );
+}
+
+/** Whether a saved change has anything to show: a value, a line, or (older rows) a changed line table. */
+function saysSomething(row: AuditEventRow): boolean {
+  const changes = row.changes;
+  if (!changes) return false;
+  const { typed, lines, afterApproval } = changes.details ?? {};
+  if (Object.keys(changes.rows ?? {}).length || afterApproval) return true;
+  if (!typed && Array.isArray(lines) && lines.length) return true;
+  return Object.keys(enteredFields(changes.fields ?? {}, typed)).length > 0;
+}
+
+function enteredChanges(activity: Activity): Activity {
+  const changes = activity.changes;
+  if (!changes) return activity;
+  const { typed, lines, ...details } = changes.details ?? {};
+  const kept = {
+    ...details,
+    // Only an old row, with no line detail, says which tables changed.
+    ...(!typed && !changes.rows && lines ? { lines } : {}),
+  };
+  return {
+    ...activity,
+    changes: {
+      ...(changes.fields
+        ? { fields: enteredFields(changes.fields, typed) }
+        : {}),
+      ...(changes.rows ? { rows: changes.rows } : {}),
+      ...(Object.keys(kept).length ? { details: kept } : {}),
+    },
+  };
+}
+
+type LineRows = NonNullable<AuditChanges['rows']>;
+
+const lineRows = (item: Activity): LineRows =>
+  (item.changes?.rows ?? {}) as LineRows;
+
+function valuesOfChange(change: unknown): string[] {
+  if (!change || typeof change !== 'object') return [];
+  const { from, to } = change as { from?: unknown; to?: unknown };
+  return [from, to].filter(
+    (value): value is string => typeof value === 'string' && value !== '',
+  );
+}
+
+function decodeActivityCursor(
+  cursor: string,
+  filters: string,
+): {
+  occurredAt: string;
+  id: string;
+} {
+  try {
+    const [occurredAt, id, made] = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8'),
+    ) as unknown[];
+    if (
+      typeof occurredAt === 'string' &&
+      typeof id === 'string' &&
+      made === filters
+    )
+      return { occurredAt, id };
+  } catch {
+    // Not ours: refused below.
+  }
+  throw new AuditCursorError();
 }
 
 /** The document whose step caused an automatic one (`changes.details.cause`, server/process/engine.ts). */

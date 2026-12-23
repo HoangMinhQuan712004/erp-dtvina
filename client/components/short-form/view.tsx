@@ -1,0 +1,147 @@
+/**
+ * The pieces of the view of a record in a project of short forms (`de-bai-man-xem.md`, mock `mau-that/xem-*`): the screen a
+ * record opens on. `RecordPage` with `shortView` draws the head and the two columns; a page fills them with these and with the
+ * blocks of the entry frame (`ShortParty`, `ShortCredit`, `ShortFacts`, `ShortTable`, `ShortTotals`).
+ */
+import { type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { cn } from 'cn';
+
+import './short-view.css';
+import { ShortFact } from './left.js';
+
+/** One read fact. With no value, faded words say why (never a dash). */
+export function ViewFact({
+  label,
+  children,
+  empty,
+  aside,
+  secondary,
+}: {
+  readonly label: ReactNode;
+  readonly children?: ReactNode;
+  /** The faded words of an empty value. */
+  readonly empty?: ReactNode;
+  /** A quiet word beside the value ("còn 14 ngày"). */
+  readonly aside?: ReactNode;
+  readonly secondary?: boolean;
+}): ReactElement | null {
+  const blank = children === undefined || children === null || children === '';
+  if (blank && !empty) return null;
+  return (
+    <ShortFact label={label} secondary={secondary}>
+      {blank ? (
+        <span data-view-empty>{empty}</span>
+      ) : (
+        <span data-view-value>
+          {children}
+          {aside ? <small>{aside}</small> : null}
+        </span>
+      )}
+    </ShortFact>
+  );
+}
+
+export type ViewTone = 'done' | 'part' | 'none';
+
+export interface ViewStep {
+  readonly key: string;
+  readonly icon: ReactNode;
+  readonly label: ReactNode;
+  /** At the right of the label: the document it made, or "Chưa thu". */
+  readonly link?: {
+    readonly text: ReactNode;
+    readonly to?: string;
+    readonly tone?: 'danger' | 'plain';
+  };
+  readonly title: ReactNode;
+  readonly aside?: ReactNode;
+  /** 0 to 100. */
+  readonly percent: number;
+  readonly tone: ViewTone;
+}
+
+const toneOfPercent = (percent: number): ViewTone =>
+  percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none';
+// eslint-disable-next-line react-refresh/only-export-components -- tested beside the strip
+export { toneOfPercent };
+
+/** The bar of a step or of a cell: green when whole, amber in part, grey with nothing. */
+export function ViewBar({
+  percent,
+  tone = toneOfPercent(percent),
+}: {
+  readonly percent: number;
+  readonly tone?: ViewTone;
+}): ReactElement {
+  return (
+    <span aria-hidden data-view-bar data-tone={tone}>
+      <i style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
+    </span>
+  );
+}
+
+/** The progress strip over the lines: one block per step of the chain. Its amounts may repeat the totals strip. */
+export function ViewProgress({
+  steps,
+  label,
+}: {
+  readonly steps: readonly ViewStep[];
+  readonly label: string;
+}): ReactElement | null {
+  if (!steps.length) return null;
+  return (
+    <ol data-short-progress aria-label={label}>
+      {steps.map((step) => (
+        <li key={step.key} data-step={step.key}>
+          <span data-view-step-head>
+            <span data-view-step-name>
+              {step.icon}
+              {step.label}
+            </span>
+            {step.link ? (
+              step.link.to ? (
+                <Link to={step.link.to} data-view-step-link>
+                  {step.link.text}
+                </Link>
+              ) : (
+                <span data-view-step-link data-tone={step.link.tone}>
+                  {step.link.text}
+                </span>
+              )
+            ) : null}
+          </span>
+          <span data-view-step-figures>
+            <b>{step.title}</b>
+            {step.aside ? <small>{step.aside}</small> : null}
+          </span>
+          <ViewBar percent={step.percent} tone={step.tone} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A cell of a line: what was done, what is left, and the bar ("6.000  còn 4.000"). */
+export function ViewDone({
+  done,
+  left,
+  percent,
+  className,
+}: {
+  readonly done: ReactNode;
+  readonly left: ReactNode;
+  readonly percent: number;
+  readonly className?: string;
+}): ReactElement {
+  const tone = toneOfPercent(percent);
+  return (
+    <span data-view-done data-tone={tone} className={cn(className)}>
+      <span>
+        <span>{done}</span>
+        <b>{left}</b>
+      </span>
+      <ViewBar percent={percent} tone={tone} />
+    </span>
+  );
+}

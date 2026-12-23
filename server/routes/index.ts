@@ -65,7 +65,9 @@ import { organizationRoutes } from './organization.js';
 import { permissionModuleRoutes } from './permission-modules.js';
 import { permissionRoutes } from './permissions.js';
 import { processRoutes } from './process.js';
-import { recordAttachmentRoutes } from './record-attachments.js';
+import { itemImageRoutes } from './item-image.js';
+import { priceBoardRoutes } from './price-board.js';
+import { commentFileRoutes } from './comment-files.js';
 import { recordPageRoutes } from './record-page.js';
 import { todoRoutes } from './todo.js';
 import { inboxRoutes } from './inbox.js';
@@ -84,6 +86,7 @@ import { systemStatusRoutes } from './system-status.js';
 import { schedulerRecentRunsRoutes } from './scheduler-recent-runs.js';
 import { technicalFiguresRoutes } from './technical-figures.js';
 import { settingsFiguresRoutes } from './settings-figures.js';
+import { settingsFrontRoutes } from './settings-front.js';
 import { publicBrandRoutes } from './public-brand.js';
 import { purchasingRoutes } from './purchasing.js';
 import { salesRoutes } from './sales.js';
@@ -94,6 +97,7 @@ import { salesReceivableRoutes } from './sales-receivables.js';
 import { salesOpeningDebtRoutes } from './sales-opening-debts.js';
 import { manufacturingRoutes } from './manufacturing.js';
 import { manufacturingProductionRoutes } from './manufacturing-production.js';
+import { stockUsableRoutes } from './stock-usable.js';
 import { purchasingOrderRoutes } from './purchasing-orders.js';
 import { purchasingDebtRoutes } from './purchasing-debts.js';
 import { purchasingInvoiceRoutes } from './purchasing-invoices.js';
@@ -123,7 +127,9 @@ const routes: readonly AppRouteContribution<Application>[] = [
   documentRoutes,
   excelRoutes,
   printRoutes,
-  recordAttachmentRoutes,
+  commentFileRoutes,
+  itemImageRoutes,
+  priceBoardRoutes,
   recordPageRoutes,
   todoRoutes,
   searchRoutes,
@@ -143,6 +149,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   schedulerRecentRunsRoutes,
   technicalFiguresRoutes,
   settingsFiguresRoutes,
+  settingsFrontRoutes,
   notificationSettingsRoutes,
   accountingRoutes,
   erpSettingsRoutes,
@@ -200,6 +207,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   salesOpeningDebtRoutes,
   manufacturingRoutes,
   manufacturingProductionRoutes,
+  stockUsableRoutes,
   purchasingOrderRoutes,
   purchasingDebtRoutes,
   purchasingInvoiceRoutes,

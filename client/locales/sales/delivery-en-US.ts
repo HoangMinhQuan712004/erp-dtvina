@@ -228,3 +228,40 @@ export const delivery = {
     no: 'No',
   },
 } as const;
+
+/** The short delivery note (selling/delivery-short.tsx). */
+export const deliveryShort = {
+  printTitle: 'When printing',
+  lot: 'Lot',
+  auto: 'Take the lot that expires first',
+  expires: 'expires {{date}}',
+  findLot: 'Type a lot number',
+  noLot: 'No lot matches',
+  defaultTax: 'Default',
+  poNo: "Customer's order number",
+  warehouse: 'Issue warehouse',
+  receiver: 'Receiver',
+  receiverHint: 'Person at the customer',
+  remarksHint: 'A word for the driver',
+  printHint: 'When on, the printed note has no prices and amounts.',
+  scan: {
+    notInOrder: '{{name}} is not on the sales order. Not added.',
+    otherLot: '{{name}}: the lines already name other lots. Not added.',
+  },
+  take: {
+    title: 'Take from sales orders',
+    ofCustomer: 'Orders of this customer with goods still to deliver',
+    onlyRemaining: 'Only what each line still owes is added',
+    mixed: 'A note goes to one customer. Choose orders of one customer.',
+    count_one: 'Take {{count}} order',
+    count_other: 'Take {{count}} orders',
+    choice: {
+      number: 'Sales order',
+      customer: 'Customer',
+      poNo: "Customer's order number",
+      date: 'Order date',
+      delivery: 'Delivery date',
+      delivered: 'Delivered',
+    },
+  },
+};

@@ -1,6 +1,8 @@
 # Bán hàng: Báo giá và Đơn bán (đợt 1, 2026-12-19)
 
-Đặc tả: `docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md`; nền: `dot-0-nen.md`; mẫu duyệt: `docs/design/mockups/ban-hang/`. Phiếu giao (đợt 2) và hoá đơn (đợt 3) chưa nằm ở đây.
+Đặc tả: `docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md`; nền: `dot-0-nen.md`; mẫu duyệt: `docs/design/mockups/ban-hang/`.
+
+Bố cục màn nhập và màn xem ở tệp này (cột phải và thứ tự nhóm, dải ô đầu trang, dòng sự kiện, thanh tiến độ, thẻ dòng ở 390) là của bản đủ. Dự án đóng `fullEntry` theo [short-form.md](short-form.md) và mẫu ở đó. Số liệu, quyền, luật nghiệp vụ và lệnh đúng cho cả hai bản.
 
 ## Máy chủ
 
@@ -23,7 +25,7 @@
   (`accounting/opening/page.tsx`, `debts='sales' | 'purchase'`). Mỗi dòng thành một hoá đơn đầu kỳ đã duyệt.
 - Sơ đồ trang chủ: làn `quoteToCash` (báo giá, đơn, hoá đơn, thu tiền, công nợ) trước làn thuê bao, ở `client/lib/module-process.ts`. Khi có Phiếu giao hàng (đợt 2) thêm nút giữa đơn và hoá đơn.
 - Thứ tự menu ở `client/lib/module-map.ts`; đổi tên hiển thị chỉ qua locale, không đổi route id hay quyền.
-- Trên trang bản ghi, khối tổng tiền đi vào ô thuộc tính (sau thân) để một cột thì Hàng hoá đứng trước (quy tắc 34); bảng dòng dùng `field-sizing: content` cho ô số lượng.
+- Bản đủ: trên trang bản ghi, khối tổng tiền đi vào ô thuộc tính (sau thân) để một cột thì Hàng hoá đứng trước (quy tắc 34); bảng dòng dùng `field-sizing: content` cho ô số lượng.
 - Chụp Kế toán tắt: `scripts/ui-audit/ban-hang-dot1-shots.mjs <thư mục> <cỡ> tat` (chặn `/api/features`). Nếu Bán hàng biến mất khỏi menu thì Vite dev đang phục vụ `server/features/manifest.ts` cũ: khởi động lại `erp2-dev`.
 
 ## Gửi báo giá cho khách (đợt 1, 2026-12-19)
@@ -49,10 +51,10 @@ thông báo `erp2.sales.quotation` trong Thiết lập hệ thống › Thông b
 
 - Đầu đơn: Khách hàng, Ngày đặt, Ngày giao, Kho giao (dấu * khi Kho bật; máy chủ vẫn chỉ đòi kho cho dòng hàng tồn kho, lấy kho mặc định của mặt hàng nếu có), Số đơn của khách. Bản đọc ở 390 thêm Báo giá nguồn.
 - Cột "Tồn có thể bán" đứng trước Số lượng, chỉ khi Kho bật và đơn chưa xác nhận. `GET /api/sales/availability?items=&warehouse=&exclude=` (`server/sales/availability.ts`): tồn kho (`stock_bins`) trừ phần chưa giao của các đơn đã xác nhận khác, tính theo đơn vị kho, chia hệ số cho đơn vị dòng. Không giữ chỗ cứng. Kho giao lấy từ đầu đơn.
-- Hộp "Vượt hạn mức nợ" nằm đầu thân, trên bảng dòng, bề rộng cả thân (`credit-box.tsx`, `CreditOverBox`): Hoá đơn còn nợ, Đơn đã xác nhận chưa lập hoá đơn (liên kết số đơn), Phiếu giao chưa lập hoá đơn (chỉ hiện khi có, đợt 2), Đơn này, Cộng so với hạn mức; câu hoá đơn quá hạn, tên người giữ vai trò kiểm soát hạn mức, nút "Thu tiền <khách>" mở `/sales/receipts/new?party=<id>` (trang Thu tiền nhận `party`). Số liệu từ `creditStatus.detail` (`server/sales/credit-detail.ts`) và `controllers`. Cột phải có nhóm "Hạn mức nợ của khách" (`CreditUsage`: Đang dùng kèm thanh, Hạn mức, Còn được nợ).
-- Cột phải theo thứ tự mock: Tiến độ, Tiền, Thanh toán (Điều khoản, Đã thu trước), Hạn mức nợ của khách, Giao hàng (Địa chỉ giao, Người liên hệ, Email người liên hệ), Khác (Ngày đơn của khách, Mẫu thuế, Ghi chú), rồi nhóm Người dùng chung của mọi bản ghi (quy tắc 25 của `record-layout.md`: Người tạo, Người sửa cuối, Người phụ trách, Được giao). Thanh tiến độ dùng `bg-primary`.
+- Hộp "Vượt hạn mức nợ" nằm đầu thân, trên bảng dòng, bề rộng cả thân (`credit-box.tsx`, `CreditOverBox`): Hoá đơn còn nợ, Đơn đã xác nhận chưa lập hoá đơn (liên kết số đơn), Phiếu giao chưa lập hoá đơn (chỉ hiện khi có, đợt 2), Đơn này, Cộng so với hạn mức; câu hoá đơn quá hạn, tên người giữ vai trò kiểm soát hạn mức, nút "Thu tiền <khách>" mở `/sales/receipts/new?party=<id>` (trang Thu tiền nhận `party`). Số liệu từ `creditStatus.detail` (`server/sales/credit-detail.ts`) và `controllers`. Bản đủ: cột phải có nhóm "Hạn mức nợ của khách" (`CreditUsage`: Đang dùng kèm thanh, Hạn mức, Còn được nợ).
+- Bản đủ, cột phải theo thứ tự mock: Tiến độ, Tiền, Thanh toán (Điều khoản, Đã thu trước), Hạn mức nợ của khách, Giao hàng (Địa chỉ giao, Người liên hệ, Email người liên hệ), Khác (Ngày đơn của khách, Mẫu thuế, Ghi chú), rồi nhóm Người dùng chung của mọi bản ghi (quy tắc 25 của `record-layout.md`: Người tạo, Người sửa cuối, Người phụ trách, Được giao). Thanh tiến độ dùng `bg-primary`.
 - Nút "Lấy dòng từ báo giá" cạnh "Thêm dòng hàng" (`take-quotation.tsx`): chọn báo giá còn hiệu lực của khách, thêm phần chưa đặt, mỗi dòng ghi `quotation` và `quotationItem` để "Đã đặt" của báo giá chạy theo.
-- Thẻ dòng ở 390: tên và thành tiền một hàng; số lượng kèm ĐVT và "giá một ĐVT"; tiến độ "Đã giao 8, hẹn 18/12, trễ 1 ngày" và "Hoá đơn 0", hoặc "Giao đủ", "Hoá đơn đủ". Chỉ chữ "trễ" và "đủ" mang màu trạng thái.
+- Bản đủ, thẻ dòng ở 390: tên và thành tiền một hàng; số lượng kèm ĐVT và "giá một ĐVT"; tiến độ "Đã giao 8, hẹn 18/12, trễ 1 ngày" và "Hoá đơn 0", hoặc "Giao đủ", "Hoá đơn đủ". Chỉ chữ "trễ" và "đủ" mang màu trạng thái.
 - Trang chủ rỗng: khối "Bắt đầu" (Thêm khách hàng, Đặt bảng giá bán, Đặt hạn mức nợ cho khách, Nhập công nợ đầu kỳ; dòng cuối bỏ khi Kế toán tắt) ở chỗ "Cần chú ý".
 - Chụp: `ban-hang-dot1-shots.mjs <thư mục> <cỡ> bat|tat|kho` (kho: Kho tắt, cũng chặn `/api/features`).
 
@@ -70,7 +72,7 @@ Spec: `docs/design/ban-hang-fields/dot-2-giao-hang.md`. Loại `deliveryNote` (P
 
 ### Mục "Tạo ▾" cho module khác
 
-`client/lib/create-menu.ts`: `registerCreateMenuEntry({key, from, creates, feature?, label, visible?, to})` thêm một mục vào "Tạo ▾" của bản ghi loại `from`; trả về hàm gỡ. Mỗi mục có công tắc module (`feature`, qua `useFeatures`), quyền tạo loại `creates` (`canAccess`) và điều kiện `visible(record)` riêng. Màn bản ghi lấy danh sách bằng `useCreateMenuState(from, t)` (trả `{ createItems, dialog }`; ngăn đơn bán đã dùng, vẽ `dialog` một lần trong cây); `useCreateMenu(from, t)` chỉ trả các mục có link.
+`client/lib/create-menu.ts`: `registerCreateMenuEntry({key, from, creates, feature?, label, visible?, to})` thêm một mục vào "Tạo ▾" của bản ghi loại `from`; trả về hàm gỡ. Mỗi mục có công tắc module (`feature`, qua `useFeatures`), quyền tạo loại `creates` (`canAccess`) và điều kiện `visible(record)` riêng. Chỉ liệt kê việc làm được lúc này; không có việc nào thì không vẽ nút "Tạo". Màn bản ghi lấy danh sách bằng `useCreateMenuState(from, t)` (trả `{ createItems, dialog }`; ngăn đơn bán đã dùng, vẽ `dialog` một lần trong cây); `useCreateMenu(from, t)` chỉ trả các mục có link.
 
 **Mục mở hộp thoại ngay trên đơn (ERPNext mở hộp thoại "Make" trên chính đơn).** Thay `to` bằng `dialog`: một component lazy nhận `{ orderId, recordId, record, onClose }` (kiểu `CreateMenuDialogProps`), được vẽ ngay trên ngăn bản ghi nên người dùng vẫn thấy đơn bán. Mục cũ dùng `to` vẫn chạy. Ví dụ của Sản xuất:
 

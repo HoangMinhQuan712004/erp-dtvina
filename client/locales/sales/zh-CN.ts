@@ -1,10 +1,17 @@
-import { delivery } from './delivery-zh-CN.js';
+import { delivery, deliveryShort } from './delivery-zh-CN.js';
 import { invoice } from './invoice-zh-CN.js';
 import { returns } from './returns-zh-CN.js';
 import { salesCollectErrors } from './collect-zh-CN.js';
 import { selling } from './selling-zh-CN.js';
 
 export const sales = {
+  deliveryShort,
+  customerShort: {
+    noLimit: '不限额',
+    keep: '保留类型和客户组',
+    changed_one: '已修改 {{count}} 项',
+    changed_other: '已修改 {{count}} 项',
+  },
   report: {
     customer: '客户',
     sliceCountSummary: '此区间内有 {{count}} 位客户',
@@ -45,6 +52,8 @@ export const sales = {
     ...salesCollectErrors,
     SALES_CREDIT_LIMIT_EXCEEDED:
       '客户 {{customerName}} 超出信用额度（{{outstanding}}/{{limit}}）。需信用控制人确认。',
+    SALES_CREDIT_LIMIT_BLOCKED:
+      '客户 {{customerName}} 超出信用额度。需信用控制人确认。',
     EINVOICE_NUMBER_TAKEN: '该电子发票号码已用于相同的模板和符号。',
     SALES_SETUP_INCOMPLETE: '销售尚未设置完成。请管理员检查公司设置。',
   },

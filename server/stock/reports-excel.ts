@@ -698,6 +698,19 @@ function withoutCounterColumn(table: Table, w: Record<string, string>): Table {
   };
 }
 
+/** Every money column is written in the money format: without "Giá mua, giá vốn" the sheet has none of them. */
+function withoutMoneyColumns(table: Table): Table {
+  const cut = <T>(list: readonly T[]): T[] =>
+    list.filter((_, index) => table.formats[index] !== MONEY);
+  return {
+    ...table,
+    head: cut(table.head),
+    formats: cut(table.formats),
+    widths: cut(table.widths),
+    rows: table.rows.map((row) => cut(row)),
+  };
+}
+
 export async function stockReportWorkbook(
   connection: DatabaseConnection,
   report: StockReportKey,
@@ -705,12 +718,14 @@ export async function stockReportWorkbook(
   reach: Reach,
   language: Language,
   booksOff = false,
+  money = true,
 ): Promise<{ bytes: Buffer; name: string; rows: number }> {
   const w = WORDS[language];
   const full = await table(connection, report, filters, reach, w, booksOff);
   // The detail book's column of the accounts opposite, and the line naming the stock account.
-  const content =
+  const shown =
     booksOff && report === 'book' ? withoutCounterColumn(full, w) : full;
+  const content = money ? shown : withoutMoneyColumns(shown);
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(content.title.slice(0, 31));
   const title = sheet.addRow([content.title]);

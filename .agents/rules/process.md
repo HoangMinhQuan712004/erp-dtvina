@@ -61,6 +61,11 @@ nullable, with an index, since the list filters and sorts by it). A line table t
 
 > The type page, step and case drawers, the design drawer and `stepStats` described below are replaced by the branch diagram: see `approval.md`, "Flow screen: the branch diagram". Read what follows as history.
 
+## Work after a step
+
+The engine calls the work gate's `settled` after every transition, so a remaining quantity is measured again
+([assignment.md](assignment.md)). A feature never marks work done itself.
+
 ## Approval flows (phase 9)
 
 The approval engine is the registered `ApprovalGate` (`server/process/approval.ts`); see

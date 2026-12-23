@@ -39,7 +39,18 @@ export async function checkReorderLevels(
         { warehouse: name },
       );
     seen.add(key);
-    if (numberOf(row.reorderLevel) > 0 && !(numberOf(row.reorderQty) > 0))
+    const max = numberOf(row.maxLevel);
+    if (max > 0 && !(max > numberOf(row.reorderLevel)))
+      refuse(
+        'PURCHASING_REORDER_MAX',
+        `Row ${index + 1}: the maximum must be above the minimum.`,
+        at('maxLevel'),
+      );
+    if (
+      numberOf(row.reorderLevel) > 0 &&
+      !(max > 0) &&
+      !(numberOf(row.reorderQty) > 0)
+    )
       refuse(
         'PURCHASING_REORDER_QTY_REQUIRED',
         'Enter the quantity to order each time.',

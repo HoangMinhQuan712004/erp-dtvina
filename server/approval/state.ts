@@ -56,6 +56,8 @@ export interface RunLevel {
   groups: RunGroup[];
 }
 
+import type { DocumentChanges, DocumentSnapshot } from './changes.js';
+
 export interface RunState {
   readonly flow: {
     readonly id: string;
@@ -69,6 +71,17 @@ export interface RunState {
     /** Why a resume started from the top: the step that rejected is no longer on the path. */
     readonly restartReason?: 'pathChanged';
   };
+  /** Set when this round was sent back: by whom, why, which lines to fix, and the document as it was then. */
+  returned?: {
+    readonly byId: string;
+    readonly at: string;
+    readonly reason: string;
+    readonly lineIds: readonly string[];
+    readonly snapshot: DocumentSnapshot;
+  };
+  /** On a round sent again: the submitter's note and what changed since it was returned. */
+  readonly message?: string;
+  readonly changes?: DocumentChanges;
 }
 
 export function levelOf(

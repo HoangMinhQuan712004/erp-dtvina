@@ -13,6 +13,7 @@ import {
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { scanBeep } from '#components/scan-beep';
+import { ShortNotices } from '#components/short-form';
 import { ScanCamera } from '#components/scan-camera';
 
 import type { LineDraft } from '../../catalogs/form-model.js';
@@ -28,14 +29,50 @@ import {
 export function SerialBanner({
   missing,
   onScan,
+  framed = false,
 }: {
   readonly missing: readonly MissingSerial[];
   readonly onScan: (key: string) => void;
+  /** The box for notices of a short form. */
+  readonly framed?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   const first = missing[0];
   if (!first) return null;
   const left = first.need - first.have;
+  if (framed)
+    return (
+      <ShortNotices
+        items={[
+          {
+            key: 'serial',
+            slot: 'serial-banner',
+            tone: 'warn',
+            title: t('sales.screens.delivery.draft.serialMissing', {
+              name: first.name,
+              count: left,
+            }),
+            text: `${t('sales.screens.delivery.draft.serialHint', { count: first.need })}${
+              missing.length > 1
+                ? ` ${t('sales.screens.delivery.draft.serialOthers', { count: missing.length - 1 })}`
+                : ''
+            }`,
+            actions: (
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='pointer-coarse:min-h-11'
+                onClick={() => onScan(first.key)}
+              >
+                <ScanLine aria-hidden />
+                {t('sales.screens.delivery.draft.scan')}
+              </Button>
+            ),
+          },
+        ]}
+      />
+    );
   return (
     <div
       data-slot='serial-banner'
@@ -44,7 +81,10 @@ export function SerialBanner({
       <ScanLine aria-hidden className='size-4 shrink-0' />
       <p className='min-w-0 flex-1 basis-64'>
         <span className='font-semibold'>
-          {t('sales.screens.delivery.draft.serialMissing', { name: first.name, count: left })}
+          {t('sales.screens.delivery.draft.serialMissing', {
+            name: first.name,
+            count: left,
+          })}
         </span>{' '}
         {t('sales.screens.delivery.draft.serialHint', { count: first.need })}
         {missing.length > 1
@@ -104,7 +144,9 @@ export function SerialDialog({
       return;
     }
     scanBeep('ok');
-    onRows(rows.map((one) => (one.key === row.key ? withSerial(one, text) : one)));
+    onRows(
+      rows.map((one) => (one.key === row.key ? withSerial(one, text) : one)),
+    );
     setLast(text);
   };
   return (
@@ -119,7 +161,14 @@ export function SerialDialog({
           title={name}
         />
       }
-      footer={<OverlayFooter primary={{ label: t('sales.screens.delivery.draft.done'), onClick: onClose }} />}
+      footer={
+        <OverlayFooter
+          primary={{
+            label: t('sales.screens.delivery.draft.done'),
+            onClick: onClose,
+          }}
+        />
+      }
     >
       <FormSection>
         <div className='flex flex-wrap items-center gap-2'>
@@ -168,14 +217,22 @@ export function SerialDialog({
           </p>
         ) : null}
         <div className='flex flex-wrap items-baseline gap-2 pt-2'>
-          <span className='font-semibold'>{t('sales.screens.delivery.draft.scanned')}</span>
+          <span className='font-semibold'>
+            {t('sales.screens.delivery.draft.scanned')}
+          </span>
           <span className='text-13 text-muted-foreground tabular-nums'>
-            {t('sales.screens.delivery.draft.serialOf', { have: held.length, need })}
+            {t('sales.screens.delivery.draft.serialOf', {
+              have: held.length,
+              need,
+            })}
           </span>
         </div>
         <div className='flex flex-wrap gap-1.5 rounded-lg border px-3 py-2'>
           {held.map((serial) => (
-            <span key={serial} className='rounded bg-muted px-1.5 py-0.5 font-mono text-12'>
+            <span
+              key={serial}
+              className='rounded bg-muted px-1.5 py-0.5 font-mono text-12'
+            >
               {serial}
             </span>
           ))}
@@ -200,7 +257,10 @@ export function ShortagePanel({
   onLater,
   onSplit,
   onMove,
+  framed = false,
 }: {
+  /** The box for notices of a short form: the three ways out as buttons under the sentence. */
+  readonly framed?: boolean;
   readonly row: ShortRow | undefined;
   readonly figure: (value: number) => string;
   readonly onLater: (row: ShortRow) => void;
@@ -210,6 +270,8 @@ export function ShortagePanel({
   const { t } = useTranslation();
   if (!row) return null;
   const covers = row.other && row.other.qty >= row.short;
+  // "Giao cả N từ kho khác" only when that warehouse holds the whole line, not only what is missing.
+  const coversAll = row.other && row.other.qty >= row.qty;
   const words = (key: string, extra: Record<string, unknown> = {}): string =>
     t(`sales.screens.delivery.draft.short.${key}`, {
       name: row.name,
@@ -227,7 +289,20 @@ export function ShortagePanel({
     title: string,
     detail: string,
     run: () => void,
-  ): ReactElement => (
+  ): ReactElement =>
+    framed ? (
+      <Button
+        key={key}
+        type='button'
+        variant='outline'
+        size='sm'
+        className='h-auto min-h-8 whitespace-normal pointer-coarse:min-h-11'
+        title={detail}
+        onClick={run}
+      >
+        {title}
+      </Button>
+    ) : (
     <button
       key={key}
       type='button'
@@ -238,12 +313,44 @@ export function ShortagePanel({
       onClick={run}
     >
       <span className='flex items-start gap-2 font-semibold'>
-        <span aria-hidden className='mt-0.5 size-4 shrink-0 rounded-full border-2 border-muted-foreground/60' />
+        <span
+          aria-hidden
+          className='mt-0.5 size-4 shrink-0 rounded-full border-2 border-muted-foreground/60'
+        />
         {title}
       </span>
       <span className='pl-6 text-muted-foreground'>{detail}</span>
     </button>
   );
+  const options = (
+    <>
+      {option('later', words('later'), words('laterDetail'), () =>
+        onLater(row),
+      )}
+      {covers
+        ? option('split', words('split'), words('splitDetail'), () =>
+            onSplit(row),
+          )
+        : null}
+      {coversAll
+        ? option('move', words('move'), words('moveDetail'), () => onMove(row))
+        : null}
+    </>
+  );
+  if (framed)
+    return (
+      <ShortNotices
+        items={[
+          {
+            key: 'shortage',
+            slot: 'shortage-panel',
+            tone: 'danger',
+            title: row.other ? words('head', {}) : words('headNone'),
+            actions: options,
+          },
+        ]}
+      />
+    );
   return (
     <div
       data-slot='shortage-panel'
@@ -253,15 +360,7 @@ export function ShortagePanel({
         <PackageX aria-hidden className='mt-0.5 size-4 shrink-0' />
         {row.other ? words('head', {}) : words('headNone')}
       </p>
-      <div className='grid gap-2 @min-[40rem]:grid-cols-3'>
-        {option('later', words('later'), words('laterDetail'), () => onLater(row))}
-        {covers
-          ? option('split', words('split'), words('splitDetail'), () => onSplit(row))
-          : null}
-        {covers
-          ? option('move', words('move'), words('moveDetail'), () => onMove(row))
-          : null}
-      </div>
+      <div className='grid gap-2 @min-[40rem]:grid-cols-3'>{options}</div>
     </div>
   );
 }

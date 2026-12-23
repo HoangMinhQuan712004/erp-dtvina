@@ -1,5 +1,7 @@
 # Chi tiết của một dòng trong bảng (2026-12-05)
 
+> **Phạm vi (chủ dự án 2026-12-22):** tệp này đúng cho bản đủ và màn kế toán. Dự án đóng `fullEntry` vẽ màn nhập và màn xem của Bán hàng, Mua hàng, Kho, Tài sản, Sản xuất theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md). Bình luận, Nhật ký và việc không có thẻ Tệp đính kèm áp cho mọi bản ghi của cả hai bản: [`.agents/rules/record-page.md`](../../.agents/rules/record-page.md).
+
 **Chủ dự án duyệt phương án B ngày 2026-12-05** ("phương án bạn đưa ra rất hay") và cho thay toàn bộ; luật dùng chung ở [`.agents/rules/line-details.md`](../../.agents/rules/line-details.md). Tài liệu thiết kế, chưa đụng code. Việc bàn: cách xem và sửa phần chi tiết của một dòng bảng ("Các dòng bút toán", "Dòng hàng", "Phân bổ vào chứng từ"…). Ảnh chụp ở `storage/ui-workflow/line-details/` (staging, image `65877ed5`; ảnh tham khảo ở `refs/`; bản phác ở `mockups/`). Bản phác HTML: `docs/design/mockups/line-details.html` (`?v=desk`, `?v=desk-edit`, `?v=phone`).
 
 ## Kết quả ngắn

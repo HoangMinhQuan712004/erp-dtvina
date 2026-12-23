@@ -247,6 +247,7 @@ export function ReportFrame({
           />
         ) : null}
         <span className='flex-1' aria-hidden />
+        {exporter.can ? (
         <Button
           type='button'
           variant='secondary'
@@ -259,6 +260,7 @@ export function ReportFrame({
           <FileSpreadsheet aria-hidden />
           {t('stockReports.common.excel')}
         </Button>
+        ) : null}
         {menu ? (
           <DropdownMenu>
             <DropdownMenuTrigger

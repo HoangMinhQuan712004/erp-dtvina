@@ -189,7 +189,12 @@ export function compositeOf(type: DocumentType) {
     type.kind === 'document'
       ? [DATA_SCOPES.all, DATA_SCOPES.unit, DATA_SCOPES.personal]
       : [DATA_SCOPES.all, DATA_SCOPES.personal];
-  const read = [...readColumnsOf(type), ...type.baseFields];
+  const read = [
+    ...readColumnsOf(type),
+    // The item's picture travels with the item (`ItemThumb`).
+    ...(type.key === 'item' ? ['imageFileId'] : []),
+    ...type.baseFields,
+  ];
   const scoped = (
     title: unknown,
     scopeOptions: readonly string[],

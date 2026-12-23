@@ -285,6 +285,10 @@ export const SALES_HEADER_FIELDS: Readonly<
     filterable: true,
     noCopy: true,
   }),
+  returnReason: {
+    ...sales('returnReason', { type: 'string', maxLength: 255 }),
+    noCopy: true,
+  },
   einvoiceRefNumber: {
     ...sales('einvoiceRefNumber', { type: 'string', maxLength: 20 }),
     noCopy: true,

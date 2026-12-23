@@ -51,18 +51,10 @@ export function RecordTabStrip({
   useLayoutEffect(() => {
     measure();
   }, [measure, tabs.length]);
-  useEffect(() => {
-    const node = scrollerRef.current;
-    if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    if (node.firstElementChild) observer.observe(node.firstElementChild);
-    void document.fonts?.ready.then(measure);
-    return () => observer.disconnect();
-  }, [measure]);
-  useEffect(() => {
-    // The selected tab ends up wholly inside the strip and clear of the 48px fades (rule 35). `scrollIntoView` with `nearest`
-    // stopped at the edge itself, under the fade, and could nudge the page as well, so the strip's own scroll is set here.
+  // The selected tab ends up wholly inside the strip and clear of the 48px fades (rule 35). `scrollIntoView` with
+  // `nearest` stopped at the edge itself, under the fade, and could nudge the page as well, so the strip's own scroll is
+  // set here.
+  const show = useCallback(() => {
     const scroller = scrollerRef.current;
     const active = scroller?.querySelector<HTMLElement>('[data-active]');
     if (!scroller || !active) return;
@@ -76,7 +68,24 @@ export function RecordTabStrip({
       scroller.scrollLeft = start - FADE;
     else if (end - scroller.scrollLeft > box.width - FADE)
       scroller.scrollLeft = end - box.width + FADE;
-  }, [value, tabs.length]); // a tab that shows late (permission answer) moves the selected one, so scroll again
+  }, []);
+  useEffect(() => {
+    const node = scrollerRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    // A strip that changes size (a turned phone, a drawer still opening, a count that widens a tab) shows it again.
+    const settle = () => {
+      show();
+      measure();
+    };
+    const observer = new ResizeObserver(settle);
+    observer.observe(node);
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
+    void document.fonts?.ready.then(settle);
+    return () => observer.disconnect();
+  }, [measure, show]);
+  useEffect(() => {
+    show();
+  }, [show, value, tabs.length]); // a tab that shows late (permission answer) moves the selected one
   // The fade is a mask on the scroller itself, so it follows the background whatever it is (no painted gradient).
   const mask = `linear-gradient(to right, ${
     fade.left ? 'transparent, #000 48px' : '#000, #000'

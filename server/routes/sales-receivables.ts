@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { excelTranslate } from './excel.js';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -17,6 +18,7 @@ import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { partyReach } from '../documents/party-reach.js';
 import { readCompany } from '../accounting/company.js';
 import { creditLimitOf } from '../accounting/credit-limit.js';
 import { todayOf } from '../accounting/invoice-build.js';
@@ -26,6 +28,7 @@ import { documentServiceToken } from '../documents/service.js';
 import { excelServiceToken } from '../excel/service.js';
 import { weekEndOf } from '../purchasing/payables.js';
 import { SALES_REPORTS } from '../sales/access.js';
+import { cursorAt } from '../sales/receivables.js';
 import {
   receivableRows,
   receivableSummary,
@@ -72,6 +75,10 @@ const ReceivablesQuery = z
     search: z.string().max(140).optional(),
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(200).optional(),
+    /** A numbered page of `limit` lines, in place of a cursor. */
+    page: z.coerce.number().int().min(1).max(100_000).optional(),
+    /** `view=customer`: only who still owes (`debt`), or only who is still owed for returns (`refund`). */
+    owing: z.enum(['debt', 'refund']).optional(),
   })
   .strict();
 
@@ -113,8 +120,7 @@ export const salesReceivableRoutes: AppApiRouteContribution<Application> =
       if (!type) return new Set();
       const caller = callerOf(context);
       const scope = await documents().roleScope(caller, type, 'view');
-      if (typeof scope === 'boolean')
-        return scope ? true : new Set<string>();
+      if (typeof scope === 'boolean') return scope ? true : new Set<string>();
       const found = await documents().list(
         caller,
         'salesInvoice',
@@ -156,12 +162,32 @@ export const salesReceivableRoutes: AppApiRouteContribution<Application> =
           today,
           companyCurrency: company.defaultCurrency,
           visible: await visibleInvoices(context),
+          reach: await partyReach(
+            connection(),
+            documents(),
+            callerOf(context),
+            'customer',
+          ),
           filters,
         });
         const places = precisionOf(company.defaultCurrency);
-        const page = receivableRows(view, {
+        const owing = query.owing;
+        const shown = owing
+          ? {
+              ...view,
+              entries: view.entries.filter((entry) =>
+                owing === 'refund'
+                  ? entry.kind === 'return'
+                  : entry.kind === 'debt',
+              ),
+            }
+          : view;
+        const page = receivableRows(shown, {
           view: query.view ?? 'customer',
-          cursor: query.cursor,
+          cursor:
+            query.page && query.page > 1
+              ? cursorAt((query.page - 1) * (query.limit ?? 50))
+              : query.cursor,
           limit: query.limit ?? 50,
           places,
         });
@@ -237,13 +263,15 @@ export const salesReceivableRoutes: AppApiRouteContribution<Application> =
         ).authz;
         const { userId } = callerOf(context);
         const receipt = operationReceipt(context, app.appName, userId);
-        const task = await app.container
+        const task = await excelTranslate(() =>
+          app.container
           .resolve(excelServiceToken)
           .startReceivablesExport(
             { userId, authz: authorization },
             context.req.valid('json'),
             receipt,
-          );
+          ),
+        );
         markReplayed(context, receipt);
         return context.json({ data: task });
       },

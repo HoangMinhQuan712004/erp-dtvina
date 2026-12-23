@@ -112,18 +112,17 @@ async function draftInvoices(
   ];
 }
 
-/** What can be returned from a receipt or an invoice now, line by line. */
-export async function returnSource(
+/**
+ * The one place that says whether a receipt or an invoice can still give goods back, and why not. The source of a new
+ * return reads it, and so does the list the person picks from (`return-sources.ts`): the two can never disagree.
+ */
+export async function returnability(
   tx: DatabaseConnection,
   type: ReturnSourceType,
-  id: string,
-  options: { readonly prices: boolean; readonly postingDate?: string },
+  head: Row,
+  postingDate: string,
 ) {
-  const postingDate = options.postingDate ?? today();
-  const head = (await headRow(tx, `${type}s`, id))!;
-  const supplier = String(head.supplier);
-  const company = (await readCompany(tx)).defaultCurrency;
-  const currency = text(head.currency) ?? company;
+  const id = String(head.id);
   let lines: Row[];
   let orderNumbers: string[] = [];
   let reason: string | null = null;
@@ -211,6 +210,39 @@ export async function returnSource(
     }
     if (!goods) reason ??= 'PURCHASING_RETURN_SOURCE';
   }
+  // Judged in the unit of each line: what rounds down to nothing there cannot be typed either.
+  const nothing = lines.every(
+    (line) =>
+      !(inUnit(numberOf(line.returnable), numberOf(line.factor) || 1) > 0),
+  );
+  const billedElsewhere =
+    type === 'purchaseReceipt' && nothing && invoices.length > 0;
+  reason ??= billedElsewhere
+    ? 'PURCHASING_RETURN_INVOICED'
+    : nothing
+      ? 'PURCHASING_RETURN_OVER'
+      : null;
+  return { lines, orderNumbers, invoices, reason };
+}
+
+/** What can be returned from a receipt or an invoice now, line by line. */
+export async function returnSource(
+  tx: DatabaseConnection,
+  type: ReturnSourceType,
+  id: string,
+  options: { readonly prices: boolean; readonly postingDate?: string },
+) {
+  const postingDate = options.postingDate ?? today();
+  const head = (await headRow(tx, `${type}s`, id))!;
+  const supplier = String(head.supplier);
+  const company = (await readCompany(tx)).defaultCurrency;
+  const currency = text(head.currency) ?? company;
+  const { lines, orderNumbers, invoices, reason } = await returnability(
+    tx,
+    type,
+    head,
+    postingDate,
+  );
   const uoms = await namesOf(
     tx,
     'uoms',
@@ -238,14 +270,6 @@ export async function returnSource(
           : inUnit(numberOf(line.orderShort), factor),
     };
   });
-  const nothing = shown.every((line) => !(line.returnable > 0));
-  const billedElsewhere =
-    type === 'purchaseReceipt' && nothing && invoices.length > 0;
-  reason ??= billedElsewhere
-    ? 'PURCHASING_RETURN_INVOICED'
-    : nothing
-      ? 'PURCHASING_RETURN_OVER'
-      : null;
   const owed = options.prices
     ? await owedOf(tx, type, id, supplier, currency)
     : null;
@@ -352,6 +376,9 @@ export async function returnPreview(
   const direct = flag(head.vatDirect);
   let goods = 0;
   let tax = 0;
+  // The part of the tax still claimed: what waits for the supplier's adjustment invoice. Tax a cash payment made a cost
+  // was never claimed, so it comes back with the goods at once, as saving books it.
+  let claimed = 0;
   const lines = [];
   for (const line of source.lines as Row[]) {
     const one = typed.find((row) => row.sourceLineId === line.sourceLineId);
@@ -379,7 +406,11 @@ export async function returnPreview(
       )) {
         const value = (part.amount * share) / rate;
         if (part.vat && direct) goods += roundTo(value, places);
-        else tax += roundTo(value * (part.vat ? kept : 1), places);
+        else {
+          const whole = roundTo(value, places);
+          tax += whole;
+          claimed += part.vat ? roundTo(whole * kept, places) : whole;
+        }
       }
     const before = numberOf(line.orderShort);
     lines.push({
@@ -394,12 +425,14 @@ export async function returnPreview(
   }
   goods = roundTo(goods, places);
   tax = roundTo(tax, places);
+  claimed = roundTo(claimed, places);
   // Without an adjustment invoice in hand, the supplier's tax comes off later.
   const later =
     input.type === 'purchaseInvoice' &&
     (input.adjustmentBy ?? 'supplier') === 'supplier' &&
     !input.billNo;
-  const now = roundTo(goods + (later ? 0 : tax), places);
+  const taxLater = later ? claimed : 0;
+  const now = roundTo(goods + tax - taxLater, places);
   const owed = source.owed;
   return {
     error,
@@ -411,7 +444,7 @@ export async function returnPreview(
             owed,
             goods,
             tax: input.type === 'purchaseInvoice' ? tax : 0,
-            taxLater: later ? tax : 0,
+            taxLater,
             takenOff: roundTo(Math.min(now, Math.max(owed, 0)), places),
             left: roundTo(Math.max(owed - now, 0), places),
             owedBack: roundTo(Math.max(now - Math.max(owed, 0), 0), places),

@@ -12,15 +12,26 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { cn } from 'cn';
 
 import { scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '#components/ui/input-group';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '#components/ui/input-group';
 import { useAuthorizationClient } from '@nocobase/app-plugin-authorization/client';
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 import { canAccess } from '../../../routing/document-view-access.js';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -28,10 +39,16 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { useRecordReader } from '../../purchasing/shared-hooks.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { DELIVERY_KEY } from './config.js';
-import { loadLines, phoneOf, type LoadLine, type LoadNote } from './delivery-load-model.js';
+import {
+  loadLines,
+  phoneOf,
+  type LoadLine,
+  type LoadNote,
+} from './delivery-load-model.js';
 import { dayText } from '#lib/day-text';
 
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
 
 /**
  * A note as the van's screen reads it: the record, then what the server says of each line (does its item keep serials, when does its lot
@@ -40,14 +57,27 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 function useNoteReader(): (id: string) => Promise<LoadNote | undefined> {
   const read = useRecordReader();
   const api = useApiClient();
+  // With "Số sê-ri" off no line keeps serial numbers, whatever the item was flagged with.
+  const serialsOff = useFeatureOff('serialNumbers');
   return useCallback(
     async (id: string) => {
       const record = await read(DELIVERY_KEY, id);
       if (!record) return undefined;
       const rows = loadLines(record);
-      const items = ((record.lines as { items?: readonly Record<string, unknown>[] } | undefined)?.items ?? []);
+      const items =
+        (
+          record.lines as
+            { items?: readonly Record<string, unknown>[] } | undefined
+        )?.items ?? [];
       try {
-        const answer = await api.request<{ data: { lines: readonly { hasSerialNo?: boolean; batchExpiry?: string | null }[] } }>({
+        const answer = await api.request<{
+          data: {
+            lines: readonly {
+              hasSerialNo?: boolean;
+              batchExpiry?: string | null;
+            }[];
+          };
+        }>({
           path: 'sales/deliveryContext',
           method: 'POST',
           json: {
@@ -60,12 +90,15 @@ function useNoteReader(): (id: string) => Promise<LoadNote | undefined> {
             })),
           },
         });
-        return { record, lines: loadLines(record, answer.data.lines) };
+        const context = serialsOff
+          ? answer.data.lines.map((line) => ({ ...line, hasSerialNo: false }))
+          : answer.data.lines;
+        return { record, lines: loadLines(record, context) };
       } catch {
         return { record, lines: rows };
       }
     },
-    [api, read],
+    [api, read, serialsOff],
   );
 }
 
@@ -91,7 +124,10 @@ function useCanUpdate(): boolean {
   return can;
 }
 
-function useNote(id: string): { readonly note: LoadNote | undefined; readonly reload: () => void } {
+function useNote(id: string): {
+  readonly note: LoadNote | undefined;
+  readonly reload: () => void;
+} {
   const readNote = useNoteReader();
   const [note, setNote] = useState<LoadNote | undefined>();
   const [tick, setTick] = useState(0);
@@ -107,8 +143,10 @@ function useNote(id: string): { readonly note: LoadNote | undefined; readonly re
   return { note, reload: () => setTick((value) => value + 1) };
 }
 
-const TODO_TONE = 'border-tone-cyan-border bg-tone-cyan-surface text-tone-cyan-foreground';
-const DONE_TONE = 'border-tone-green-border bg-tone-green-surface text-tone-green-foreground';
+const TODO_TONE =
+  'border-tone-cyan-border bg-tone-cyan-surface text-tone-cyan-foreground';
+const DONE_TONE =
+  'border-tone-green-border bg-tone-green-surface text-tone-green-foreground';
 
 /**
  * "Giao hôm nay" on a phone (mock phieu-giao-hom-nay-390): the day's notes as cards for the person who drives the van: customer, where to,
@@ -128,11 +166,17 @@ export function DeliveryToday({
   const filter = encodeURIComponent(
     JSON.stringify([
       { field: 'postingDate', op: 'eq', value: day },
-      { field: 'status', op: 'in', value: ['draft', 'approved', 'active', 'completed'] },
+      {
+        field: 'status',
+        op: 'in',
+        value: ['draft', 'approved', 'active', 'completed'],
+      },
       { field: 'isReturn', op: 'eq', value: false },
     ]),
   );
-  const list = useListData<{ data: { items: readonly Record<string, unknown>[] } }>(
+  const list = useListData<{
+    data: { items: readonly Record<string, unknown>[] };
+  }>(
     `documents/${DELIVERY_KEY}/records?filter=${filter}&sort=postingTime&limit=50`,
     { scopes: [`documents/${DELIVERY_KEY}`] },
   );
@@ -167,13 +211,18 @@ export function DeliveryToday({
   const warehouses = useCatalogRows('warehouse');
   const todo = notes.filter((one) => text(one.status) === 'draft');
   const done = notes.length - todo.length;
-  const driver = notes.find((one) => text(one.vehicleNo) || text(one.driverName));
-  const dayLabel = new Date(`${day}T00:00:00`).toLocaleDateString(i18n.language, {
-    weekday: 'long',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  const driver = notes.find(
+    (one) => text(one.vehicleNo) || text(one.driverName),
+  );
+  const dayLabel = new Date(`${day}T00:00:00`).toLocaleDateString(
+    i18n.language,
+    {
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    },
+  );
   const first = todo[0] ? text(todo[0].id) : '';
   return (
     <div data-slot='delivery-today' className='grid gap-4 p-3'>
@@ -182,11 +231,19 @@ export function DeliveryToday({
           <Truck aria-hidden className='size-5' />
         </span>
         <div className='min-w-0'>
-          <h1 className='text-xl font-semibold'>{t('sales.screens.delivery.load.title')}</h1>
+          <h1 className='text-xl font-semibold'>
+            {t('sales.screens.delivery.load.title')}
+          </h1>
           <p className='text-13 text-muted-foreground'>
             {dayLabel}
             {driver
-              ? `, ${[text(driver.vehicleNo) && t('sales.screens.delivery.load.vehicle', { vehicle: text(driver.vehicleNo) }), text(driver.driverName)]
+              ? `, ${[
+                  text(driver.vehicleNo) &&
+                    t('sales.screens.delivery.load.vehicle', {
+                      vehicle: text(driver.vehicleNo),
+                    }),
+                  text(driver.driverName),
+                ]
                   .filter(Boolean)
                   .join(', ')}`
               : ''}
@@ -195,15 +252,18 @@ export function DeliveryToday({
       </div>
       <p className='flex flex-wrap gap-x-5 gap-y-1 text-15'>
         <span>
-          <strong className='text-xl'>{todo.length}</strong> {t('sales.screens.delivery.load.todo')}
+          <strong className='text-xl'>{todo.length}</strong>{' '}
+          {t('sales.screens.delivery.load.todo')}
         </span>
         <span>
-          <strong className='text-xl'>{done}</strong> {t('sales.screens.delivery.load.done')}
+          <strong className='text-xl'>{done}</strong>{' '}
+          {t('sales.screens.delivery.load.done')}
         </span>
       </p>
       {waiting ? (
         <p className='text-15'>
-          <strong className='text-xl'>{waiting}</strong> {t('sales.screens.delivery.load.waiting')}
+          <strong className='text-xl'>{waiting}</strong>{' '}
+          {t('sales.screens.delivery.load.waiting')}
         </p>
       ) : null}
       {notes.length === 0 && list.data ? (
@@ -216,9 +276,13 @@ export function DeliveryToday({
         const delivered = text(one.status) !== 'draft';
         const detail = full.get(id);
         const phone = phoneOf(text(one.contactPerson));
-        const lacking = detail ? detail.lines.filter((line) => line.missing > 0) : [];
+        const lacking = detail
+          ? detail.lines.filter((line) => line.missing > 0)
+          : [];
         const lacks = lacking.reduce((sum, line) => sum + line.missing, 0);
-        const prepared = detail ? detail.lines.filter((line) => line.loaded).length : 0;
+        const prepared = detail
+          ? detail.lines.filter((line) => line.loaded).length
+          : 0;
         return (
           <section
             key={id}
@@ -229,15 +293,27 @@ export function DeliveryToday({
             )}
           >
             <div className='flex items-start justify-between gap-2'>
-              <h2 className='min-w-0 text-base font-semibold break-words'>{text(one.customerName)}</h2>
-              <StatusBadge size='sm' className={delivered ? DONE_TONE : TODO_TONE}>
-                {t(`sales.screens.delivery.load.${delivered ? 'statusDone' : 'statusTodo'}`)}
+              <h2 className='min-w-0 text-base font-semibold break-words'>
+                {text(one.customerName)}
+              </h2>
+              <StatusBadge
+                size='sm'
+                className={delivered ? DONE_TONE : TODO_TONE}
+              >
+                {t(
+                  `sales.screens.delivery.load.${delivered ? 'statusDone' : 'statusTodo'}`,
+                )}
               </StatusBadge>
             </div>
             {text(one.shippingAddress) ? (
               <p className='flex items-start gap-2 text-13'>
-                <MapPin aria-hidden className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
-                <span className='min-w-0 break-words'>{text(one.shippingAddress)}</span>
+                <MapPin
+                  aria-hidden
+                  className='mt-0.5 size-4 shrink-0 text-muted-foreground'
+                />
+                <span className='min-w-0 break-words'>
+                  {text(one.shippingAddress)}
+                </span>
               </p>
             ) : null}
             <p className='flex flex-wrap gap-x-4 text-13 text-muted-foreground'>
@@ -249,7 +325,9 @@ export function DeliveryToday({
               </span>
               {detail ? (
                 <span>
-                  <strong className='font-semibold text-foreground'>{detail.lines.length}</strong>{' '}
+                  <strong className='font-semibold text-foreground'>
+                    {detail.lines.length}
+                  </strong>{' '}
                   {t('sales.screens.delivery.load.lineWord')}
                 </span>
               ) : null}
@@ -258,7 +336,9 @@ export function DeliveryToday({
             {delivered ? (
               <p className='text-13 font-medium text-tone-green-foreground'>
                 {t('sales.screens.delivery.load.deliveredAt', {
-                  time: text(one.statusChangedAt).slice(11, 16) || text(one.postingTime).slice(0, 5),
+                  time:
+                    text(one.statusChangedAt).slice(11, 16) ||
+                    text(one.postingTime).slice(0, 5),
                 })}
               </p>
             ) : lacks > 0 ? (
@@ -278,7 +358,12 @@ export function DeliveryToday({
             ) : null}
             <div className='grid grid-cols-2 gap-2'>
               {phone ? (
-                <Button variant='outline' className='h-11' nativeButton={false} render={<a href={`tel:${phone}`} />}>
+                <Button
+                  variant='outline'
+                  className='h-11'
+                  nativeButton={false}
+                  render={<a href={`tel:${phone}`} />}
+                >
                   <Phone aria-hidden />
                   {t('sales.screens.delivery.load.call')}
                 </Button>
@@ -334,7 +419,9 @@ export function DeliveryLoad({
   const lacking = lines.filter((line) => line.missing > 0);
   const lacks = lacking.reduce((sum, line) => sum + line.missing, 0);
   const phone = phoneOf(text(record.contactPerson));
-  const scanLine = scanning ? lines.find((line) => line.id === scanning) : undefined;
+  const scanLine = scanning
+    ? lines.find((line) => line.id === scanning)
+    : undefined;
 
   const tick = async (line: LoadLine): Promise<void> => {
     setProblem('');
@@ -385,13 +472,23 @@ export function DeliveryLoad({
   return (
     <div data-slot='delivery-load' className='grid gap-4 p-3 pb-28'>
       <div className='flex items-center gap-3'>
-        <Button variant='outline' size='icon' className='size-11' aria-label={t('navigation.back')} onClick={onBack}>
+        <Button
+          variant='outline'
+          size='icon'
+          className='size-11'
+          aria-label={t('navigation.back')}
+          onClick={onBack}
+        >
           <ArrowLeft aria-hidden />
         </Button>
         <div className='min-w-0'>
-          <p className='text-13 text-muted-foreground'>{t('sales.screens.delivery.new')}</p>
+          <p className='text-13 text-muted-foreground'>
+            {t('sales.screens.delivery.new')}
+          </p>
           <p className='flex flex-wrap items-center gap-2'>
-            <span className='text-xl font-semibold tabular-nums'>{text(record.number)}</span>
+            <span className='text-xl font-semibold tabular-nums'>
+              {text(record.number)}
+            </span>
             {isDraft ? (
               <StatusBadge size='sm' className={TODO_TONE}>
                 {t('docs.statuses.draft')}
@@ -404,8 +501,13 @@ export function DeliveryLoad({
         <h2 className='text-base font-semibold'>{text(record.customerName)}</h2>
         {text(record.shippingAddress) ? (
           <p className='flex items-start gap-2 text-13'>
-            <MapPin aria-hidden className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
-            <span className='min-w-0 break-words'>{text(record.shippingAddress)}</span>
+            <MapPin
+              aria-hidden
+              className='mt-0.5 size-4 shrink-0 text-muted-foreground'
+            />
+            <span className='min-w-0 break-words'>
+              {text(record.shippingAddress)}
+            </span>
           </p>
         ) : null}
         <p className='flex flex-wrap gap-x-4 text-13 text-muted-foreground'>
@@ -417,20 +519,32 @@ export function DeliveryLoad({
           </span>
           <span>{warehouses.name(record.setWarehouse)}</span>
           {text(record.salesOrderNumber) ? (
-            <span>{t('sales.screens.delivery.load.order', { number: text(record.salesOrderNumber) })}</span>
+            <span>
+              {t('sales.screens.delivery.load.order', {
+                number: text(record.salesOrderNumber),
+              })}
+            </span>
           ) : null}
         </p>
         {phone ? (
-          <a href={`tel:${phone}`} className='flex min-h-11 items-center gap-2 text-13 text-primary'>
+          <a
+            href={`tel:${phone}`}
+            className='flex min-h-11 items-center gap-2 text-13 text-primary'
+          >
             <Phone aria-hidden className='size-4' />
             {text(record.contactPerson)}
           </a>
         ) : null}
       </section>
       <p className='flex items-baseline gap-2'>
-        <span className='text-base font-semibold'>{t('sales.screens.delivery.load.loadHead')}</span>
+        <span className='text-base font-semibold'>
+          {t('sales.screens.delivery.load.loadHead')}
+        </span>
         <span className='text-13 text-muted-foreground tabular-nums'>
-          {t('sales.screens.delivery.load.progress', { done: loaded, total: lines.length })}
+          {t('sales.screens.delivery.load.progress', {
+            done: loaded,
+            total: lines.length,
+          })}
         </span>
       </p>
       <ul className='grid gap-2.5'>
@@ -439,7 +553,9 @@ export function DeliveryLoad({
             key={line.id}
             className={cn(
               'grid gap-2 rounded-xl border p-3',
-              line.loaded ? 'border-tone-green-border bg-tone-green-surface/50' : 'bg-card',
+              line.loaded
+                ? 'border-tone-green-border bg-tone-green-surface/50'
+                : 'bg-card',
             )}
           >
             <div className='flex items-start gap-3'>
@@ -452,20 +568,33 @@ export function DeliveryLoad({
                 onClick={() => void tick(line)}
                 className={cn(
                   'grid size-11 shrink-0 place-items-center rounded-lg border',
-                  line.loaded ? 'border-transparent bg-tone-green-foreground text-background' : 'bg-background',
+                  line.loaded
+                    ? 'border-transparent bg-tone-green-foreground text-background'
+                    : 'bg-background',
                 )}
               >
                 {line.loaded ? <Check aria-hidden className='size-5' /> : null}
               </button>
-              <p className='min-w-0 flex-1 text-base font-medium break-words'>{line.name}</p>
+              <p className='min-w-0 flex-1 text-base font-medium break-words'>
+                {line.name}
+              </p>
               <p className='shrink-0 text-right tabular-nums'>
                 <span className='text-xl font-semibold'>{line.qty}</span>{' '}
-                <span className='text-13 text-muted-foreground'>{uoms.name(line.uomId)}</span>
+                <span className='text-13 text-muted-foreground'>
+                  {uoms.name(line.uomId)}
+                </span>
               </p>
             </div>
             {line.batch ? (
               <span className='w-fit rounded bg-muted px-1.5 py-0.5 text-12 text-muted-foreground tabular-nums'>
-                {line.expiry ? t('sales.screens.delivery.draft.lotExpiry', { batch: line.batch, date: dayText(line.expiry) }) : t('sales.screens.delivery.draft.lot', { batch: line.batch })}
+                {line.expiry
+                  ? t('sales.screens.delivery.draft.lotExpiry', {
+                      batch: line.batch,
+                      date: dayText(line.expiry),
+                    })
+                  : t('sales.screens.delivery.draft.lot', {
+                      batch: line.batch,
+                    })}
               </span>
             ) : null}
             {line.serials.length > 0 ? (
@@ -480,13 +609,19 @@ export function DeliveryLoad({
                 ))}
                 {line.missing > 0 ? (
                   <span className='rounded border border-dashed px-1.5 py-0.5 font-mono text-12 text-muted-foreground'>
-                    {t('sales.screens.delivery.load.serialLeft', { count: line.missing })}
+                    {t('sales.screens.delivery.load.serialLeft', {
+                      count: line.missing,
+                    })}
                   </span>
                 ) : null}
               </span>
             ) : null}
             {draft && line.missing > 0 ? (
-              <Button variant='outline' className='h-11' onClick={() => setScanning(line.id)}>
+              <Button
+                variant='outline'
+                className='h-11'
+                onClick={() => setScanning(line.id)}
+              >
                 <ScanBarcode aria-hidden />
                 {t('sales.screens.delivery.load.scanMissing')}
               </Button>
@@ -501,7 +636,10 @@ export function DeliveryLoad({
             {t('sales.screens.delivery.load.saveDraft')}
           </Button>
           {lacks > 0 ? (
-            <Button className='h-11 flex-1' onClick={() => setScanning(lacking[0].id)}>
+            <Button
+              className='h-11 flex-1'
+              onClick={() => setScanning(lacking[0].id)}
+            >
               <ScanBarcode aria-hidden />
               {t('sales.screens.delivery.load.scanLeft', { count: lacks })}
             </Button>
@@ -551,14 +689,28 @@ function SerialScan({
       setProblem('');
       let serial = raw;
       try {
-        const found = await api.request<{ data: { matches?: readonly { kind: string; serialNo: string | null; itemCode: string | null }[] } }>({
+        const found = await api.request<{
+          data: {
+            matches?: readonly {
+              kind: string;
+              serialNo: string | null;
+              itemCode: string | null;
+            }[];
+          };
+        }>({
           path: `stock/scan?code=${encodeURIComponent(raw)}`,
         });
-        const hit = found.data.matches?.find((match) => match.kind === 'serial' && match.serialNo);
+        const hit = found.data.matches?.find(
+          (match) => match.kind === 'serial' && match.serialNo,
+        );
         if (hit?.serialNo) {
           if (hit.itemCode && hit.itemCode !== line.itemCode) {
             scanBeep('error');
-            setProblem(t('sales.screens.delivery.load.otherItem', { serial: hit.serialNo }));
+            setProblem(
+              t('sales.screens.delivery.load.otherItem', {
+                serial: hit.serialNo,
+              }),
+            );
             return;
           }
           serial = hit.serialNo;
@@ -566,7 +718,9 @@ function SerialScan({
       } catch {
         // A code the lookup cannot read is kept as typed; the server checks the serials when the note is confirmed.
       }
-      if (latest.current.some((one) => one.toLowerCase() === serial.toLowerCase())) {
+      if (
+        latest.current.some((one) => one.toLowerCase() === serial.toLowerCase())
+      ) {
         scanBeep('error');
         return;
       }
@@ -592,7 +746,13 @@ function SerialScan({
   return (
     <div data-slot='delivery-scan' className='grid gap-4 p-3 pb-28'>
       <div className='flex items-center gap-3'>
-        <Button variant='outline' size='icon' className='size-11' aria-label={t('actions.close')} onClick={onClose}>
+        <Button
+          variant='outline'
+          size='icon'
+          className='size-11'
+          aria-label={t('actions.close')}
+          onClick={onClose}
+        >
           <X aria-hidden />
         </Button>
         <div className='min-w-0'>
@@ -616,9 +776,14 @@ function SerialScan({
           data-slot='scan-last'
           className='flex items-start gap-2 rounded-lg border bg-card p-3 text-13'
         >
-          <CircleCheck aria-hidden className='mt-0.5 size-5 shrink-0 text-primary' />
+          <CircleCheck
+            aria-hidden
+            className='mt-0.5 size-5 shrink-0 text-primary'
+          />
           <span>
-            <strong>{t('sales.screens.delivery.load.justScanned', { serial: last })}</strong>{' '}
+            <strong>
+              {t('sales.screens.delivery.load.justScanned', { serial: last })}
+            </strong>{' '}
             {left > 0
               ? t('sales.screens.delivery.load.serialLeft', { count: left })
               : t('sales.screens.delivery.load.serialDone')}
@@ -626,14 +791,22 @@ function SerialScan({
         </p>
       ) : null}
       <p className='flex items-baseline gap-2'>
-        <span className='text-base font-semibold'>{t('sales.screens.delivery.load.scanned')}</span>
+        <span className='text-base font-semibold'>
+          {t('sales.screens.delivery.load.scanned')}
+        </span>
         <span className='text-13 text-muted-foreground tabular-nums'>
-          {t('sales.screens.delivery.load.progress', { done: serials.length, total: line.needed })}
+          {t('sales.screens.delivery.load.progress', {
+            done: serials.length,
+            total: line.needed,
+          })}
         </span>
       </p>
       <div className='flex flex-wrap gap-1.5 rounded-xl border p-3'>
         {serials.map((serial) => (
-          <span key={serial} className='rounded bg-muted px-1.5 py-0.5 font-mono text-12 text-muted-foreground'>
+          <span
+            key={serial}
+            className='rounded bg-muted px-1.5 py-0.5 font-mono text-12 text-muted-foreground'
+          >
             {serial}
           </span>
         ))}
@@ -669,4 +842,3 @@ function SerialScan({
     </div>
   );
 }
-

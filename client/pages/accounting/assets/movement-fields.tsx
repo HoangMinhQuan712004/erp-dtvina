@@ -24,6 +24,8 @@ import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { AssetPicker, type PickedAsset } from './asset-picker.js';
 import { MOVEMENT_KEY, MOVEMENT_LINES, PURPOSE_CELLS } from './model.js';
 import { PersonCell } from './people.js';
+import { ShortMovementFields } from './movement-short.js';
+import { useFeatureOff } from '#lib/features';
 
 type Row = LineDraft & { readonly id: string };
 
@@ -131,6 +133,15 @@ export function shownColumns(purpose: string): readonly ColumnField[] {
  * approved movement.
  */
 export function MovementFields(props: ScreenFieldsProps): ReactElement {
+  const short = useFeatureOff('fullEntry');
+  return short && props.onChange ? (
+    <ShortMovementFields {...props} />
+  ) : (
+    <FullMovementFields {...props} />
+  );
+}
+
+function FullMovementFields(props: ScreenFieldsProps): ReactElement {
   const { t } = useTranslation();
   const {
     description,

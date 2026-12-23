@@ -39,6 +39,7 @@ export interface ExplodedMaterial {
 export interface ExplodedOperation {
   readonly id: string;
   readonly sequence: number;
+  readonly previousSteps: string | null;
   readonly operationId: string;
   readonly workstationId: string;
   readonly timeInMins: number;
@@ -140,6 +141,7 @@ export async function explodeBom(
     operations: operations.map((row) => ({
       id: String(row.id),
       sequence: numberOf(row.sequence),
+      previousSteps: text(row.previousSteps),
       operationId: String(row.operationId),
       workstationId: String(row.workstationId),
       timeInMins: scaled(row.timeInMins),

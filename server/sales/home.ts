@@ -92,10 +92,13 @@ export async function salesHome(
   ): Promise<Row[]> =>
     (await documents.list(caller, type, { filter, limit, sort: [SORTS[type] ?? 'updatedAt'] }))
       .items;
-  const priced = async (type: string): Promise<boolean> => {
+  const priced = async (
+    type: string,
+    money: 'price' | 'cost' = 'price',
+  ): Promise<boolean> => {
     const found = registry.get(type);
     if (!found) return false;
-    return ((await documents.groupLevels(caller, found)).get('price') ?? 'edit') !== 'hidden';
+    return ((await documents.groupLevels(caller, found)).get(money) ?? 'edit') !== 'hidden';
   };
   const result: { -readonly [K in keyof HomeFigures]: HomeFigures[K] } = {};
   if (!off.ordering && (await may('salesOrder'))) {
@@ -172,7 +175,7 @@ export async function salesHome(
             0,
           )
         : null,
-      cost: showMoney
+      cost: (await priced('deliveryNote', 'cost'))
         ? unbilled.reduce((sum, row) => sum + numberOf(row.costOfGoods), 0)
         : null,
     };

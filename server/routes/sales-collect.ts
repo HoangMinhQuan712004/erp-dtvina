@@ -414,6 +414,32 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
     }
 
     router.get(
+      '/sales/collect/sources',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Where the money of a receipt can land',
+        description:
+          'The cash and the bank accounts, read before a customer is chosen. Needs create on the payment entry.',
+        operationId: 'listSalesCollectSources',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      async (context) => {
+        await need(context, 'create');
+        const company = await readCompany(connection());
+        return context.json({
+          data: {
+            sources: await paymentSources(
+              connection(),
+              company.defaultCurrency,
+            ),
+          },
+        });
+      },
+    );
+
+    router.get(
       '/sales/collect/open',
       auth.required(),
       authz.middleware(),
@@ -1350,9 +1376,11 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
               .execute<Record<string, unknown>>()
           : [];
         const sources = await paymentSources(connection(), found.company);
+        // With Kế toán off no account is resolved, so the choice the person made says it (`paymentSource`).
         const cash =
+          record.paymentSource === 'cash' ||
           (refund ? record.paidFromAccountType : record.paidToAccountType) ===
-          'cash';
+            'cash';
         const source = sources.find((one) =>
           cash ? one.id === 'cash' : one.id === record.bankAccount,
         );

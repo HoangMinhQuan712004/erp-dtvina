@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import type { ReactElement, ReactNode } from 'react';
 
 import { DocField } from '#components/document-form';
@@ -10,6 +11,31 @@ import { ChoiceField } from '../../catalogs/inputs.js';
 import type { CatalogDraft } from '../../catalogs/form-model.js';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { sourceName, usePaySources } from './pay-sources.js';
+
+/** "Trả tiền luôn": where it can be paid from, whether it is on, and turning it (the form and the short form). */
+// eslint-disable-next-line react-refresh/only-export-components -- the short form turns it the same way
+export function usePayNow(
+  kit: FieldKit,
+  draft: () => CatalogDraft,
+  onChange: (draft: CatalogDraft) => void,
+) {
+  const sources = usePaySources(Boolean(kit.field('paymentSource')));
+  const paying = kit.values.isPaid === 'true';
+  const toggle = (): void => {
+    const now = draft();
+    const on = now.values.isPaid !== 'true';
+    onChange({
+      ...now,
+      values: {
+        ...now.values,
+        isPaid: on ? 'true' : 'false',
+        paymentSource: on ? now.values.paymentSource || 'cash' : '',
+        paidAmount: '',
+      },
+    });
+  };
+  return { sources, paying, toggle };
+}
 
 /**
  * "Thanh toán" of a purchase invoice draft (mockups/mua-hang/hoa-don.html): pay at once and from where, the day it is due
@@ -32,28 +58,15 @@ export function PayNowGroup({
   readonly children?: ReactNode;
 }): ReactElement {
   const { t, i18n } = useTranslation();
-  const sources = usePaySources(Boolean(kit.field('paymentSource')));
+  const { sources, paying, toggle } = usePayNow(kit, draft, onChange);
+  const pays = useMoneySide('pay');
   const values = kit.values;
-  const paying = values.isPaid === 'true';
   const cash = t('purchasingScreens.invoice.pay.cash');
   const label = t('purchasingScreens.invoice.pay.source');
   const id = `${idPrefix}-paymentSource`;
-  const toggle = (): void => {
-    const now = draft();
-    const on = now.values.isPaid !== 'true';
-    onChange({
-      ...now,
-      values: {
-        ...now.values,
-        isPaid: on ? 'true' : 'false',
-        paymentSource: on ? now.values.paymentSource || 'cash' : '',
-        paidAmount: '',
-      },
-    });
-  };
   return (
     <PropertyGroup title={t('purchasingScreens.invoice.pay.title')}>
-      {kit.field('isPaid') ? (
+      {pays && kit.field('isPaid') ? (
         <div
           data-doc-field='isPaid'
           className='flex min-h-8 items-center justify-between gap-3 pointer-coarse:min-h-11'

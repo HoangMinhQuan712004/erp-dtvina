@@ -17,7 +17,11 @@ import * as stockK57b from './stock-k57b/vi-VN.js';
 import * as stockK57c from './stock-k57c/vi-VN.js';
 import { features } from './features/vi-VN.js';
 import { purchasing } from './purchasing/vi-VN.js';
-import { sales, invoiceFields as salesInvoiceFields, invoiceOptions as salesInvoiceOptions } from './sales/vi-VN.js';
+import {
+  sales,
+  invoiceFields as salesInvoiceFields,
+  invoiceOptions as salesInvoiceOptions,
+} from './sales/vi-VN.js';
 import { assetsOwn } from './assets-own/vi-VN.js';
 import * as purchasingDocuments from './purchasing-documents/vi-VN.js';
 import * as purchasingInvoices from './purchasing-invoices/vi-VN.js';
@@ -77,6 +81,16 @@ import * as accountingImport from './accounting-invoice/import-vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
 import * as accountingPayment from './accounting-payment/vi-VN.js';
 import * as catalogForm from './catalog-form/vi-VN.js';
+import * as shortForms from './short-forms/vi-VN.js';
+import * as homeBoard from './home-board/vi-VN.js';
+import * as stockShort from './stock-short/vi-VN.js';
+import * as groupForm from './group-form/vi-VN.js';
+import * as priceBoard from './price-board/vi-VN.js';
+import * as salesShort from './short-forms/sales-vi-VN.js';
+import * as receiptShort from './receipt-short/vi-VN.js';
+import * as muaForm from './mua-form/vi-VN.js';
+import * as invoiceShort from './invoice-short/vi-VN.js';
+import * as saleInvoiceShort from './sale-invoice-short/vi-VN.js';
 import * as accountingJournal from './accounting-journal/vi-VN.js';
 import * as accountingClosing from './accounting-closing/vi-VN.js';
 import * as listToolbar from './list-toolbar/vi-VN.js';
@@ -88,6 +102,7 @@ import * as printWords from './print/vi-VN.js';
 import { moduleMap } from './module-map/vi-VN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/vi-VN.js';
 import { soatLam } from './soat-lam/vi-VN.js';
+import { docRoad, workPage, workSteps } from './work-steps/vi-VN.js';
 import { chungTu } from './lam-lai-chung-tu/vi-VN.js';
 import {
   conditionEditor,
@@ -104,6 +119,7 @@ import {
 import notificationSettings from './notification-settings/vi-VN.js';
 import systemStatus from './system-status/vi-VN.js';
 import settingsAttention, { companyPage } from './settings-attention/vi-VN.js';
+import settingsFront from './settings-front/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
@@ -118,7 +134,17 @@ const viVN: AppResource = {
   features,
   purchasing,
   sales,
-  assetsOwn: { permissions: assetsOwn.permissions, reports: assetsOwn.reports, image: assetsOwn.image, declare: assetsOwn.declare, repair: assetsOwn.repair, classGroup: assetsOwn.classGroup, homeText: assetsOwn.homeText, homeTextNoCare: assetsOwn.homeTextNoCare, maintenanceGroup: assetsOwn.maintenanceGroup },
+  assetsOwn: {
+    permissions: assetsOwn.permissions,
+    reports: assetsOwn.reports,
+    image: assetsOwn.image,
+    declare: assetsOwn.declare,
+    repair: assetsOwn.repair,
+    classGroup: assetsOwn.classGroup,
+    homeText: assetsOwn.homeText,
+    homeTextNoCare: assetsOwn.homeTextNoCare,
+    maintenanceGroup: assetsOwn.maintenanceGroup,
+  },
   purchasingDocs: purchasingDocuments.purchasingDocs,
   // The template's own copy; see `./en-US.ts`.
   ...systemViVN,
@@ -167,7 +193,8 @@ const viVN: AppResource = {
         title: 'Mọi thứ chờ bạn duyệt nằm ở Hộp thư',
         body: 'Đề nghị thanh toán, phiếu chi, hoá đơn: mở ra xem, duyệt một lần cho nhiều phiếu.',
         // Shown when the installation has no Kế toán (`/public/brand` `books` is false): no words of the books.
-        bodyPlain: 'Đơn hàng, phiếu và đề nghị chờ duyệt: mở ra xem, duyệt một lần cho nhiều phiếu.',
+        bodyPlain:
+          'Đơn hàng, phiếu và đề nghị chờ duyệt: mở ra xem, duyệt một lần cho nhiều phiếu.',
       },
       finance: {
         tag: 'Kế toán',
@@ -180,7 +207,8 @@ const viVN: AppResource = {
         body: 'Hàng hoá, khách hàng, kho bãi khai một lần, đơn bán và phiếu kho cùng dùng.',
         tagPlain: 'Bán, mua, kho, sản xuất',
         titlePlain: 'Bán, mua, kho và sản xuất dùng chung danh mục',
-        bodyPlain: 'Hàng hoá, khách hàng, nhà cung cấp, kho bãi khai một lần; đơn bán, phiếu kho và lệnh sản xuất cùng dùng.',
+        bodyPlain:
+          'Hàng hoá, khách hàng, nhà cung cấp, kho bãi khai một lần; đơn bán, phiếu kho và lệnh sản xuất cùng dùng.',
       },
     },
   },
@@ -189,6 +217,8 @@ const viVN: AppResource = {
     moduleHome: 'Trang chủ',
     modules: 'Phân hệ',
     homeLink: 'Về trang chủ',
+    work: 'Công việc',
+    workCount: 'Công việc, {{total}} việc',
     inbox: 'Hộp thư',
     inboxUnread: 'Hộp thư, {{total}} chưa đọc',
     phoneTitle: 'Điều hướng',
@@ -713,6 +743,7 @@ const viVN: AppResource = {
         delete: 'Xoá',
         export: 'Xuất',
         comment: 'Bình luận',
+        commentEdit: 'Sửa bình luận',
         commentDelete: 'Xoá bình luận',
         assign: 'Giao cho một người',
         assignClose: 'Hoàn thành việc được giao',
@@ -896,9 +927,24 @@ const viVN: AppResource = {
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
+  shortForms: shortForms.messages,
+  homeBoard: homeBoard.messages,
+  stockShort: stockShort.messages,
+  priceBoard: priceBoard.messages,
+  groupForm: groupForm.messages,
+  salesShort: salesShort.messages,
+  receiptShort: receiptShort.messages,
+  muaForm: muaForm.messages,
+  invoiceShort: invoiceShort.messages,
+  saleInvoiceShort: saleInvoiceShort.messages,
   catalogForm: {
     ...catalogForm.messages,
-    groups: { ...catalogForm.messages.groups, ...catalogMasters.formGroups, ...stockK57a.formGroups, ...stockK57b.formGroups },
+    groups: {
+      ...catalogForm.messages.groups,
+      ...catalogMasters.formGroups,
+      ...stockK57a.formGroups,
+      ...stockK57b.formGroups,
+    },
     image: catalogMasters.formImage,
   },
   accountingJournal: accountingJournal.messages,
@@ -1064,6 +1110,98 @@ const viVN: AppResource = {
   k57: stockK57a.k57,
   k57b: stockK57b.k57b,
   stockQuality: stockK57c.stockQuality,
+  itemView: {
+    overviewTab: 'Tổng quan',
+    declareTab: 'Khai báo',
+    barcodeTab: 'Mã vạch',
+    unset: 'Chưa đặt',
+    group: 'Nhóm hàng',
+    uom: 'Đơn vị tính',
+    buying: 'Giá mua chuẩn',
+    selling: 'Giá bán chuẩn',
+    defaultWarehouse: 'Kho mặc định',
+    locked: 'Đã khoá: mặt hàng đã có nhập xuất',
+    onHand: 'Đang có',
+    value: 'Giá trị tồn',
+    rate: 'Đơn giá bình quân',
+    warehouses: 'Tồn theo kho',
+    warehouseCount_one: '{{count}} kho',
+    warehouseCount_other: '{{count}} kho',
+    none: 'Chưa có ở kho nào',
+    showAll: 'Xem tất cả {{count}} kho',
+    min: 'Tối thiểu {{qty}}',
+    max: 'Tối đa {{qty}}',
+    short: 'Dưới tối thiểu, cần thêm {{qty}} {{unit}}',
+    enough: 'Đủ hàng',
+    incoming: 'đang về {{qty}} {{unit}}',
+    expiring_one: '{{count}} lô sắp hết hạn',
+    expiring_other: '{{count}} lô sắp hết hạn',
+    cardValue: 'Giá trị {{value}}',
+    endOfLife: 'Ngừng dùng từ',
+    sumGroup: 'Cộng nhóm kho',
+    owner: 'Phụ trách',
+    needMore: 'Cần thêm {{qty}}',
+    holding: 'đang có {{qty}}',
+    general: 'Thông tin chung',
+    code: 'Mã',
+    fixed: 'không đổi được',
+    stockRules: 'Quản lý kho',
+    moved_one: 'Đã có {{count}} lần nhập xuất, không tắt được',
+    moved_other: 'Đã có {{count}} lần nhập xuất, không tắt được',
+    nextBatch: 'Số lô kế tiếp {{batch}}',
+    levelsNote: 'xuống dưới tối thiểu thì bổ sung cho đủ tối đa',
+    now: 'Hiện nay',
+    ledger: 'Xem sổ kho',
+    retry: 'Thử lại',
+    recent: {
+      title: 'Nhập xuất gần đây',
+      count_one: '{{count}} lần gần nhất',
+      count_other: '{{count}} lần gần nhất',
+      empty: 'Chưa có nhập xuất',
+      in: 'Nhập',
+      out: 'Xuất',
+      after: 'Tồn',
+      date: 'Ngày',
+      voucher: 'Chứng từ',
+      warehouse: 'Kho',
+      unit: 'Đơn vị',
+      left: 'còn {{qty}} {{unit}}',
+    },
+    voucher: {
+      stockEntry: 'Phiếu kho',
+      stockReconciliation: 'Kiểm kê',
+      salesInvoice: 'Hoá đơn bán',
+      purchaseInvoice: 'Hoá đơn mua',
+      purchaseReceipt: 'Phiếu nhận hàng',
+      deliveryNote: 'Phiếu giao hàng',
+    },
+    barcode: {
+      scan: 'Quét hoặc gõ mã vạch để thêm',
+      fills: 'Quét một lần thì điền',
+      equals: 'bằng {{qty}} {{unit}}',
+    },
+  },
+  itemPhoto: {
+    label: 'Ảnh mặt hàng',
+    add: 'Thêm ảnh',
+    drop: 'Thả vào đây',
+    change: 'Đổi ảnh',
+    changeOther: 'Chọn ảnh khác',
+    remove: 'Bỏ ảnh',
+    none: 'Chưa có ảnh',
+    uploading: 'Đang tải ảnh',
+    camera: 'Chụp ảnh',
+    library: 'Chọn từ thư viện',
+    failed: 'Chưa tải được ảnh.',
+    retry: 'Tải lại ảnh',
+    savedWithoutPhoto: 'Đã lưu mặt hàng {{name}}, nhưng ảnh chưa tải được.',
+    removeFailed: 'Chưa bỏ được ảnh. Hãy thử lại.',
+    problem: {
+      type: 'Chỉ nhận ảnh PNG, JPG hoặc WebP.',
+      heic: 'Máy này không đọc được ảnh HEIC. Hãy chọn ảnh JPG hoặc PNG.',
+      unreadable: 'Không đọc được tệp ảnh này.',
+    },
+  },
   catalogs: {
     ...stockCore.unitCatalogs,
     ...stockK57a.catalogs,
@@ -1183,9 +1321,6 @@ const viVN: AppResource = {
       descriptionBuyingPlain:
         'Hàng hoá và dịch vụ bạn mua, mỗi mặt hàng một đơn vị tính.',
       emptyTextBuying: 'Thêm mặt hàng để dùng trên đơn mua.',
-      imageSet: 'Ảnh đại diện là ảnh mới nhất trong Tệp đính kèm.',
-      imageNone:
-        'Chưa có ảnh. Thêm một ảnh ở khối Tệp đính kèm để làm ảnh đại diện.',
     },
     priceList: {
       title: 'Bảng giá',
@@ -2089,6 +2224,7 @@ const viVN: AppResource = {
       closed: 'Đã đóng',
       cancelled: 'Đã huỷ',
     },
+    groups: { price: 'Giá bán', cost: 'Giá mua, giá vốn' },
     groupLevels: {
       hidden: 'Ẩn',
       view: 'Xem',
@@ -2750,6 +2886,8 @@ const viVN: AppResource = {
       RULE_REJECTED:
         'Luật của loại chứng từ này chưa cho làm việc này lúc này.',
       TRANSITION_NOT_FOUND: 'Loại chứng từ này không có bước đó.',
+      DOCUMENT_PRICE_MISSING:
+        'Chưa có giá cho mặt hàng {{item}}. Cần người xem được giá điền rồi mới xác nhận được.',
       LINE_NOT_ALLOWED:
         'Một dòng trỏ tới dòng nguồn không thuộc chứng từ nguồn của chứng từ này.',
       QUANTITY_EXCEEDED: 'Số lượng vượt quá phần còn lại của dòng nguồn.',
@@ -2804,6 +2942,7 @@ const viVN: AppResource = {
   // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
   systemStatus,
   settingsAttention,
+  settingsFront,
   companyPage,
   org: {
     title: 'Tổ chức',
@@ -3812,6 +3951,7 @@ const viVN: AppResource = {
     },
     paymentEntry: {
       title: 'Chứng từ thanh toán',
+      actions: { collect: 'Thu tiền khách', pay: 'Chi tiền nhà cung cấp' },
       lines: {
         references: 'Phân bổ',
         deductions: 'Khấu trừ',
@@ -5276,6 +5416,9 @@ const viVN: AppResource = {
       approved: 'Đã duyệt.',
       rejected: 'Đã từ chối.',
       failed: 'Chưa thực hiện được. Thử lại.',
+      sendBack: 'Trả lại',
+      sendBackTitle: 'Trả lại chứng từ này',
+      sentBack: 'Đã trả lại.',
       rejectTitle: 'Từ chối chứng từ này',
       returnTo: {
         submitter: 'Chứng từ trả về người gửi.',
@@ -6705,7 +6848,6 @@ const viVN: AppResource = {
       approval: 'Tiến trình duyệt',
       related: 'Chứng từ liên quan',
       owner: 'Người phụ trách',
-      attachments: 'Tệp đính kèm',
     },
     progress: {
       part: 'Đã lập {{title}}',
@@ -6744,41 +6886,171 @@ const viVN: AppResource = {
       changed: '{{name}} đã là người phụ trách',
       failed: 'Không đổi được người phụ trách.',
     },
+    when: {
+      today: 'hôm nay, {{time}}',
+      yesterday: 'hôm qua, {{time}}',
+      date: '{{date}}, {{time}}',
+    },
     comments: {
       title: 'Bình luận',
       label: 'Viết bình luận',
-      placeholder: 'Viết bình luận',
-      hintShort: 'Gõ @ để nhắc tên',
-      hint: 'Ctrl+Enter để gửi. Người được nhắc tên nhận thông báo nếu họ được xem bản ghi này.',
+      placeholder: 'Viết bình luận, gõ @ để nhắc tên, dán ảnh bằng Ctrl V',
+      placeholderShort: 'Viết bình luận',
       send: 'Gửi',
       failed: 'Chưa gửi được bình luận. Thử lại.',
       loadFailed: 'Không tải được bình luận.',
       empty: 'Chưa có bình luận.',
-      more: 'Xem bình luận cũ hơn',
+      older: 'Xem bình luận cũ hơn',
+      more: 'Xem thêm',
       mentionList: 'Người có thể nhắc tên',
       mentionHidden: 'Một số người khớp tên nhưng không xem được bản ghi này.',
-      delete: 'Xoá bình luận',
+      edit: 'Sửa',
+      delete: 'Xoá',
+      save: 'Lưu',
+      edited: ', đã sửa',
+      editFailed: 'Chưa lưu được. Thử lại.',
       actions: 'Tác vụ của bình luận',
+      open: 'Mở {{name}}',
       deleted: 'Đã xoá bình luận',
       deleteFailed: 'Không xoá được bình luận.',
       deleteTitle: 'Xoá bình luận này?',
-      deleteDescription: 'Bình luận bị xoá với mọi người xem bản ghi này.',
+      deleteDescription:
+        'Bình luận cùng ảnh và tệp của nó bị xoá với mọi người xem bản ghi này.',
+      filter: 'Lọc bình luận',
+      filters: {
+        all: 'Tất cả',
+        media: 'Ảnh, video',
+        files: 'Tệp',
+      },
+      noFiles: 'Chưa có tệp nào.',
+      sentBy: '{{author}}, {{time}}',
+      reply: {
+        action: 'Trả lời',
+        cancel: 'Thôi',
+        gone: 'Câu này đã xoá',
+      },
+      attach: {
+        more: 'Thêm ảnh hoặc tệp',
+        media: 'Thêm ảnh hoặc video',
+        file: 'Thêm tệp',
+        photo: 'Chụp ảnh',
+        video: 'Quay video',
+        library: 'Chọn từ thư viện',
+      },
+      upload: {
+        sending: 'Đang gửi {{percent}}%',
+        retry: 'Gửi lại',
+        remove: 'Bỏ {{name}}',
+        tooMany: 'Mỗi bình luận tối đa {{count}} ảnh, video và tệp.',
+        errors: {
+          HEIC_UNREADABLE: 'Không đọc được ảnh HEIC. Đổi sang JPEG.',
+          FILE_TOO_LARGE: 'Quá {{size}} MB',
+          FILE_TYPE_NOT_ALLOWED: 'Loại tệp không nhận',
+          TOO_MANY_PENDING: 'Quá nhiều tệp đang chờ',
+          FAILED: 'Gửi hỏng',
+        },
+      },
+      viewer: {
+        previous: 'Ảnh trước',
+        next: 'Ảnh sau',
+        close: 'Đóng',
+        download: 'Tải về',
+        cannotPlay: 'Trình duyệt này không phát được video. Tải về để xem.',
+        position: '{{author}}, {{time}}, {{index}} trên {{count}}',
+      },
+      drop: {
+        title: 'Thả vào đây để thêm vào bình luận',
+        hint: 'Ảnh, video tới 100 MB, PDF, Word, Excel tới 20 MB',
+      },
     },
     log: {
       tab: 'Nhật ký',
-      range: 'Khoảng thời gian',
+      range: 'Mọi ngày',
       kind: 'Loại',
-      anyKind: 'Mọi loại',
       kinds: {
-        record: 'Sửa bản ghi',
-        approval: 'Duyệt',
-        work: 'Công việc',
+        all: 'Tất cả',
+        edit: 'Sửa đổi',
+        document: 'Chứng từ',
+        status: 'Trạng thái',
       },
       actor: 'Người làm',
-      anyActor: 'Mọi người làm',
+      more: 'Lọc theo người, ngày',
+      anyActor: 'Mọi người',
       clear: 'Xoá bộ lọc',
       noMatch: 'Không có thay đổi nào khớp bộ lọc.',
-      repeated: '({{count}} lần)',
+      columns: {
+        when: 'Lúc',
+        actor: 'Người làm',
+        work: 'Việc',
+        content: 'Nội dung',
+      },
+      tags: {
+        invoice: 'Hoá đơn',
+        delivery: 'Giao hàng',
+        receipt: 'Nhận hàng',
+        payment: 'Thu chi',
+        production: 'Sản xuất',
+        stock: 'Kho',
+        job: 'Công đoạn',
+        order: 'Đơn',
+        document: 'Chứng từ',
+        create: 'Tạo',
+        confirm: 'Xác nhận',
+        cancel: 'Huỷ',
+        status: 'Trạng thái',
+        edit: 'Sửa',
+        print: 'In',
+        email: 'Gửi thư',
+        owner: 'Phụ trách',
+        assign: 'Giao việc',
+        approval: 'Duyệt',
+        work: 'Công việc',
+        other: 'Khác',
+      },
+      sentences: {
+        delivery: '{{number}} giao {{what}}',
+        receipt: '{{number}} nhận {{what}}',
+        invoice: 'Lập hoá đơn {{number}}',
+        order: 'Lập đơn {{number}}',
+        payment: {
+          receive: '{{number}} thu tiền',
+          pay: '{{number}} trả tiền',
+          internalTransfer: '{{number}} chuyển tiền',
+        },
+        production: 'Lập lệnh sản xuất {{number}}, {{what}}',
+        stock: '{{number}} {{verb}} {{what}}',
+        job: '{{number}} xong công đoạn {{operation}}',
+        confirmed: 'Xác nhận {{type}} {{number}}',
+        confirm: 'Xác nhận {{type}} {{number}}',
+        moved: 'Chuyển {{type}} {{number}} sang {{status}}',
+        cancel: 'Huỷ {{type}} {{number}}',
+        create: 'Tạo {{type}} {{number}}',
+        createFrom: 'Tạo {{type}} {{number}} từ {{source}}',
+      },
+      purposes: {
+        materialReceipt: 'nhập kho',
+        materialIssue: 'xuất kho',
+        materialTransfer: 'chuyển kho',
+        other: 'ghi kho',
+      },
+      moreItems: ' và {{count}} mặt hàng khác',
+      moreItems_one: ' và {{count}} mặt hàng khác',
+      full: ', đủ',
+      rest: ', còn {{qty}}',
+      becomes: 'thành',
+      changedHidden: 'đã đổi',
+      lineAdded: 'Thêm dòng',
+      lineRemoved: 'Bỏ dòng',
+      moreLines: 'và {{count}} thay đổi dòng khác',
+      moreLines_one: 'và {{count}} thay đổi dòng khác',
+      linesChanged: 'Sửa danh sách hàng',
+      saved: 'Đã lưu bản ghi',
+      all: 'Xem cả {{count}} thay đổi',
+      fewer: 'Thu gọn',
+      aDocument: 'chứng từ',
+      unnumbered: '(chưa có số)',
+      otherField: 'Ô khác',
+      otherChange: 'thay đổi khác',
     },
     activity: {
       title: 'Hoạt động',
@@ -6795,7 +7067,10 @@ const viVN: AppResource = {
       emailSent: 'đã gửi {{what}} cho {{to}}',
       printed: 'đã in',
       printedWith: 'đã in theo mẫu {{template}}',
-      emailWhat: { quotation: 'báo giá', requestForQuotation: 'yêu cầu báo giá' },
+      emailWhat: {
+        quotation: 'báo giá',
+        requestForQuotation: 'yêu cầu báo giá',
+      },
       invoiceHold: 'đã giữ thanh toán hoá đơn',
       invoiceHoldUntil: 'đã giữ thanh toán hoá đơn tới ngày {{date}}',
       invoiceHoldReason: 'đã giữ thanh toán hoá đơn, lý do: {{reason}}',
@@ -6808,8 +7083,6 @@ const viVN: AppResource = {
       causedBy: 'Do chứng từ',
       onObject: 'Trên chứng từ',
       reason: 'Lý do: {{reason}}',
-      systemRun_one: '{{count}} bước tự động',
-      systemRun_other: '{{count}} bước tự động',
       emptyValue: '(trống)',
       changedValue: 'giá trị mới',
       yes: 'Có',
@@ -6821,6 +7094,7 @@ const viVN: AppResource = {
           view: 'đã xem bản ghi',
           export: 'đã xuất bản ghi',
           comment: 'đã bình luận',
+          commentEdit: 'đã sửa một bình luận',
           commentDelete: 'đã xoá một bình luận',
           assign: 'đã giao chứng từ này cho một người',
           assignClose: 'đã hoàn thành việc được giao',
@@ -6882,43 +7156,10 @@ const viVN: AppResource = {
   },
   // Assign To (docs/design/assign-to.md).
   todo: todoWords,
+  workSteps,
+  workPage,
+  docRoad,
   inboxPage: inboxPageWords,
-  recordAttachments: {
-    title: 'Tệp đính kèm',
-    add: 'Thêm tệp',
-    limit: 'Mỗi tệp tối đa {{size}} MB',
-    loading: 'Đang tải danh sách tệp',
-    loadFailed: 'Không tải được danh sách tệp.',
-    retry: 'Thử lại',
-    emptyLineEditable: 'Chưa có tệp. Bấm + hoặc thả tệp vào đây.',
-    emptyLineTouch: 'Chưa có tệp. Bấm + để đính kèm.',
-    emptyLineReadOnly: 'Chưa có tệp.',
-    showMore: 'Xem thêm {{count}} tệp',
-    uploading: 'Đang tải lên {{name}}',
-    uploadFailed: 'Không đính kèm được {{name}}.',
-    removeFailed: 'Không gỡ được tệp.',
-    previewName: 'Xem {{name}}',
-    actions: 'Thao tác với {{name}}',
-    preview: 'Xem',
-    download: 'Tải xuống',
-    remove: 'Gỡ tệp',
-    removeTitle: 'Gỡ tệp này?',
-    removeDescription:
-      '“{{name}}” sẽ bị gỡ khỏi bản ghi, không ai còn thấy nữa.',
-    removeConfirm: 'Gỡ tệp',
-    cancel: 'Huỷ',
-    unknownUser: 'Không rõ người tải',
-    errors: {
-      NOT_EDITABLE: 'Chỉ thay đổi tệp được khi bản ghi còn sửa được.',
-      FILE_TYPE_NOT_ALLOWED:
-        'Không đính kèm được {{name}}: chỉ nhận PDF, Word, Excel, PowerPoint không có macro, ảnh, văn bản, CSV và tệp nén; nội dung tệp phải đúng với đuôi tệp.',
-      FILE_TOO_LARGE: '{{name}} lớn hơn {{size}} MB.',
-      ATTACHMENTS_FULL: 'Bản ghi này đã đủ số tệp tối đa.',
-      ACTION_DENIED: 'Bạn không có quyền thay đổi tệp của bản ghi này.',
-      ATTACHMENT_NOT_FOUND: 'Tệp này không còn trong bản ghi.',
-      DOC_NOT_FOUND: 'Bản ghi không còn hoặc bạn không còn được xem.',
-    },
-  },
   // Phase 12 (.agents/rules/import-export.md): xuất, nhập Excel, lịch sử và cài đặt.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
   print: printWords.print,

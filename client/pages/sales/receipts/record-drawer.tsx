@@ -24,6 +24,7 @@ import { textOf } from '../../catalogs/form-model.js';
 import { PAYMENT_PATH } from './paths.js';
 import { useSalesDefaults } from '../selling/defaults.js';
 import { PayFields } from './fields.js';
+import { ReceiptViewLeft, ReceiptViewMain } from './receipt-view.js';
 import {
   bodyOf,
   formOfDetail,
@@ -122,6 +123,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const search = usePageSearch();
   const submission = useSubmission();
   const noAccounting = useFeatureOff('accounting');
+  const short = useFeatureOff('fullEntry');
   const { companyCurrency } = useSalesDefaults();
   const listTo = `${PAYMENT_PATH}${withoutRecordTab(search)}`;
   const [bundle, setBundle] = useState<RecordPageBundle>();
@@ -150,6 +152,9 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const form =
     edits && (edits.stamp === stamp || !stamp) ? edits.form : undefined;
   const stored = detail ? formOfDetail(detail, companyCurrency) : undefined;
+  // A project of short forms opens a confirmed receipt on its view.
+  const viewing =
+    short && Boolean(detail) && detail?.kind === 'receipt' && Boolean(status) && status !== 'draft';
   const dirty = Boolean(
     form && stored && JSON.stringify(form) !== JSON.stringify(stored),
   );
@@ -258,8 +263,17 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
     <DocumentRecordDrawer
       type={PAYMENT_ENTRY}
       recordId={id}
-      width={DRAWER_WIDTH.invoice}
-      propertyColumn
+      width={short ? DRAWER_WIDTH.shortLines : DRAWER_WIDTH.invoice}
+      propertyColumn={!viewing}
+      {...(viewing
+        ? {
+            shortView: true,
+            sideColumn: false,
+            leftColumn: () => (
+              <ReceiptViewLeft detail={detail!} companyCurrency={companyCurrency} />
+            ),
+          }
+        : {})}
       saveInHeader={false}
       icon={Banknote}
       tone='green'
@@ -268,7 +282,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         `${PAYMENT_PATH}/${encodeURIComponent(other)}${search}`
       }
       amendPath={`${PAYMENT_PATH}/new`}
-      typeLabel='salesCollect.eyebrow'
+      typeLabel={() => (viewing ? 'shortForms.view.types.receipt' : 'salesCollect.eyebrow')}
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
@@ -282,7 +296,6 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         'approval',
         'assignments',
         'owner',
-        'attachments',
       ]}
       comments
       createItems={() => []}
@@ -299,6 +312,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           count: paid,
           content: (page) => {
             if (!detail) return <Skeleton className='h-40 w-full' />;
+            if (viewing)
+              return <ReceiptViewMain detail={detail} companyCurrency={companyCurrency} />;
             return page.editable &&
               textOf(page.bundle.record.status) === 'draft' ? (
               <DraftTab
@@ -347,7 +362,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           : undefined
       }
       fillActionsOnPhone
-      frame='document'
+      frame={viewing ? 'record' : 'document'}
       {...(noAccounting ? {} : { ledgerType: PAYMENT_ENTRY })}
       dirtyCount={dirty ? 1 : 0}
       dirty={dirty}

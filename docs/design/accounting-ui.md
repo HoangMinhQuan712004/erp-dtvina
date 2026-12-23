@@ -993,7 +993,7 @@ ngay dưới bảng**, thuế, lịch thanh toán, rồi phần phụ.
   Ngăn 968px (1024) dành cho bảng 920px, đủ chỗ cho cột số rộng 132px. Dưới 40rem thành thẻ.
 - **Khối tổng dưới bảng, căn phải**, rộng tối đa 24rem (từ ngăn rộng 64rem thì khối chuyển lên cột phải, dính khi cuộn và có thêm "Các lần
   thanh toán"). Hoá đơn đã duyệt: Đã thanh toán, thanh tiến độ, Còn nợ; mỗi lần thanh toán là một dòng liên kết mở ngăn chứng từ thanh toán.
-- Thuế và phí: một bảng, tên phần một lần. Lịch thanh toán, tiền trả trước đã cấn: phần riêng chỉ khi có dòng. Cột phải có Tệp đính kèm và Bình luận là hai thẻ gập một dòng ("Chưa có"), không còn khối to chiếm chỗ.
+- Thuế và phí: một bảng, tên phần một lần. Lịch thanh toán, tiền trả trước đã cấn: phần riêng chỉ khi có dòng. Bình luận là tab, không có thẻ Tệp đính kèm; cột phải không có hai khối này.
 - **Bút toán** là tab riêng: bảng tài khoản (số hiệu đậm màu gốc), đối tượng, Nợ, Có, dòng "Tổng cộng, cân" một lần; dưới 40rem ẩn cột Đối tượng.
   **Nhật ký** là tab riêng (luật chung của app); trong Chi tiết không có "ba thay đổi gần nhất" vì hoá đơn chưa có Tổng quan.
 - Đã huỷ: một dải xám đỏ đầu thân ("Hoá đơn đã huỷ ngày …, bút toán gốc và đảo xem ở tab Bút toán, Nhân bản để lập lại"), số tiền giữ nguyên, nhãn Đã huỷ.
@@ -1958,13 +1958,13 @@ Hết "Giá bán chuẩn" nửa hàng và "Chiết khấu" nửa hàng: **ba ô 
 1440, drawer xem (ngăn 1010px; cột phải 280px từ ngăn 60rem)
 ┌ [tile] Mặt hàng MH00071                      [Sửa E] [⋯]  |  [<] [>] [⤢] [×] ┐
 │        Đào tạo sử dụng phần mềm quản lý                                       │
-│ [Thông tin] [Nhật ký]                                                         │
+│ [Thông tin] [Bình luận 0] [Nhật ký]                                           │
 ├──────────────────────────────────────────────────────────────┬───────────────┤
 │ Loại      Nhóm hàng        Đơn vị tính   Giá bán chuẩn      │ Có trong bảng │
 │ Dịch vụ   Dịch vụ tư vấn   Giờ           600.000 ₫          │ giá        2  │
 │ Kho mặc định               Được bán                          │ Phụ trách  A  │
-│ Kho trung tâm Hà Nội       [Được bán]                        │ Tệp đính kèm  │
-│ Mặc định kế toán                                             │ Bình luận     │
+│ Kho trung tâm Hà Nội       [Được bán]                        │ Được giao     │
+│ Mặc định kế toán                                             │               │
 │ TK doanh thu 511 …    TK chi phí 6417 …                      │               │
 │ TTCP bán …            TTCP mua …                             │               │
 │ 3 ô để trống, dùng mặc định của công ty.                     │               │
@@ -1989,9 +1989,9 @@ Hết "Giá bán chuẩn" nửa hàng và "Chiết khấu" nửa hàng: **ba ô 
 ```
 
 - **Đầu ngăn** (mẫu "Làm lại 2"): ô biểu tượng 36px màu theo phân hệ, dòng nhỏ "Mặt hàng MH00071", tên 20px (ở 390 tối đa hai dòng), **không** nhãn "Đang dùng"; nếu ngừng dùng: nhãn "Ngừng dùng" ngay sau tên. Bên phải ở xem: nút chính **Sửa**, ⋯ (Nhân bản, Sao chép liên kết, Ngừng dùng, ngăn cách, Xoá chữ đỏ), ngăn cách, trước, sau, mở rộng, đóng. Ở sửa và tạo: chỉ mở rộng và đóng.
-- **Ảnh mặt hàng**: hết khối ảnh 80px kèm câu dẫn. Ô biểu tượng của đầu ngăn là ảnh mặt hàng khi có (36px); thêm ảnh ở thẻ "Tệp đính kèm" của cột phải như hiện nay (đã có); không có chữ "Chưa có ảnh…" ở thân.
-- **Cột phải** (từ ngăn 60rem, dính khi cuộn): "Có trong bảng giá 2" (liên kết), "Người phụ trách", "Tệp đính kèm" và "Bình luận" là hai dòng gập một dòng ("Chưa có" và dấu +), hết hai khối to. Dưới 60rem: bốn dòng này nằm dưới thân.
-- **Tab**: "Thông tin" và "Nhật ký" (luật chung của app: Nhật ký là tab riêng), không thêm tab.
+- **Ảnh mặt hàng**: hết khối ảnh 80px kèm câu dẫn. Ô biểu tượng của đầu ngăn là ảnh mặt hàng khi có (36px); chọn ảnh ở ô ảnh của form; không có chữ "Chưa có ảnh…" ở thân.
+- **Cột phải** (từ ngăn 60rem, dính khi cuộn): "Có trong bảng giá 2" (liên kết), "Người phụ trách", "Được giao". Dưới 60rem: các dòng này nằm dưới thân.
+- **Tab**: "Thông tin", "Bình luận" và "Nhật ký" (luật chung của app), không thêm tab.
 - **Thanh lưu dưới** (`DocBar`): trái "Đã sửa N ô, chưa lưu" (khi chưa sửa: không có thanh; chế độ xem không có thanh, trừ thanh dưới có "Sửa" ở 390); phải "Bỏ thay đổi" (nhẹ, `Esc`) và nút chính **Lưu** (`Ctrl S`); ở form mới nút chính tách đôi: **Tạo mặt hàng** và mũi tên mở "Tạo và thêm tiếp" (thay công tắc "Thêm tiếp" hiện nay; giữ các ô `keepOnCreateMore` cho lần sau, chân trái ghi "Giữ ô Loại, Nhóm hàng, Đơn vị cho lần sau").
 - **Form mới là ngăn, không là hộp.** Hộp tạo hiện nay (`createAs: 'dialog'` cho Mặt hàng, Nhóm hàng, Tài khoản, Trung tâm chi phí, Năm tài chính, Kho, Đơn vị tính, Ngân hàng, Hình thức thanh toán) và ngăn (`createAs: 'drawer'`) **gộp**: danh mục **ít hơn bảy ô và không có bảng con** (Đơn vị tính, Kho, Nhóm khách, Khu vực, Nhóm nhà cung cấp, Trung tâm chi phí, Ngân hàng, Hình thức thanh toán, Năm tài chính, Tài khoản, Nhóm hàng) mở **hộp `md`** (32rem, lưới hai cột, chân một hàng); mọi danh mục còn lại mở **ngăn**. `createAs` thành giá trị suy ra từ số ô, không khai tay (giữ cấu hình để ghi đè).
 - **Lỗi khi tạo hoặc lưu** (mẫu Làm lại 2): dải đầu thân nền đỏ nhạt viền `--destructive`: "Chưa tạo được, 3 chỗ cần sửa" kèm liên kết tới từng ô; ô lỗi viền đỏ, câu lỗi một dòng dưới ô; thanh dưới "3 chỗ cần sửa trước khi tạo" màu `--destructive`; nhóm gập chứa ô lỗi tự mở. Mã trùng: câu lỗi dưới ô Mã, nút "Dùng mã kế tiếp" (nút nhẹ).
@@ -2799,7 +2799,7 @@ Mở trong `RouteDrawer` cỡ lớn nhất, nội dung là `RecordPage`.
 ┌──────────────────────────────────────────────────────────────────────────────────┐
 │ HĐ-2026-00316  [Trả một phần] Quá hạn           [Ghi nhận thanh toán] [⋯]  [⤢] [×]│
 │ Hanbit Coffee Distribution Co.                                                   │
-│ [Chi tiết] [Thanh toán] [Bút toán] [Nhật ký]                                     │
+│ [Chi tiết] [Thanh toán] [Bút toán] [Bình luận] [Nhật ký]                         │
 ├──────────────────────────────────────────────────────┬───────────────────────────┤
 │ phần chính (form hoặc xem)                           │ Số tiền                   │
 │                                                      │  Tổng thanh toán 33.000.000│
@@ -2808,8 +2808,7 @@ Mở trong `RouteDrawer` cỡ lớn nhất, nội dung là `RecordPage`.
 │                                                      │  Hạn 18/12/2026  Quá hạn   │
 │                                                      │ Đối tượng                 │
 │                                                      │ Liên quan                 │
-│                                                      │ Tệp đính kèm              │
-│                                                      │ Bình luận                 │
+│                                                      │ Người                     │
 └──────────────────────────────────────────────────────┴───────────────────────────┘
 
 1024: ngăn rộng gần hết màn, cột phải giữ 320 px nếu thân ngăn còn đủ chỗ cho bảng dòng ở dạng bảng; không đủ thì

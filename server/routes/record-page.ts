@@ -27,6 +27,7 @@ import {
   recordCommentServiceToken,
   type RecordCommentErrorReason,
 } from '../record-page/comments.js';
+import { MAX_COMMENT_FILES } from '../record-page/comment-files.js';
 import {
   ACTIVITY_KINDS,
   MAX_ACTIVITY_ACTORS,
@@ -34,6 +35,7 @@ import {
   recordPageServiceToken,
 } from '../record-page/service.js';
 import { groupVisibility } from './audit.js';
+import { CommentFileSchema } from './comment-files.js';
 import { callerOf, translate as translateDocuments } from './documents.js';
 import { TodoSchema } from './todo.js';
 
@@ -45,6 +47,10 @@ const STATUS: Record<
   NOT_COMMENT_AUTHOR: 'PERMISSION_DENIED',
   MENTION_NOT_FOUND: 'INVALID_ARGUMENT',
   INVALID_CURSOR: 'INVALID_ARGUMENT',
+  EMPTY_COMMENT: 'INVALID_ARGUMENT',
+  FILE_NOT_PENDING: 'INVALID_ARGUMENT',
+  TOO_MANY_FILES: 'INVALID_ARGUMENT',
+  REPLY_NOT_FOUND: 'INVALID_ARGUMENT',
 };
 
 /** The documents service's refusals as the record routes answer them, then the comments' own. */
@@ -99,21 +105,41 @@ const ActivityQuery = pageQuery(MAX_ACTIVITY_PAGE).extend({
   from: z.iso.datetime({ offset: true }).optional(),
   to: z.iso.datetime({ offset: true }).optional(),
 });
+const commentText = z
+  .string()
+  .trim()
+  .max(MAX_COMMENT_LENGTH)
+  .meta({ description: 'Plain text, trimmed; at most 4 000 characters.' });
+const mentionIds = z
+  .array(z.string().min(1).max(64))
+  .max(MAX_MENTIONS)
+  .optional()
+  .meta({ description: 'Ids of the enabled people named with @.' });
+const fileIds = z.array(z.uuid()).max(MAX_COMMENT_FILES).optional();
 const CommentInput = z
   .object({
-    body: z
-      .string()
-      .trim()
-      .min(1)
-      .max(MAX_COMMENT_LENGTH)
-      .meta({ description: 'Plain text, trimmed; at most 4 000 characters.' }),
-    mentions: z
-      .array(z.string().min(1).max(64))
-      .max(MAX_MENTIONS)
-      .optional()
-      .meta({ description: 'Ids of the enabled people named with @.' }),
+    body: commentText,
+    mentions: mentionIds,
+    fileIds: fileIds.meta({
+      description:
+        'Files uploaded to `commentFiles` and not sent yet; the body may then be empty.',
+    }),
+    replyToId: z.string().min(1).max(64).optional(),
   })
   .strict();
+const CommentEdit = z
+  .object({
+    body: commentText,
+    mentions: mentionIds,
+    keepFileIds: fileIds.meta({
+      description:
+        'The files of the comment that stay; leave out to keep them all.',
+    }),
+  })
+  .strict();
+const CommentsQuery = pageQuery(MAX_COMMENT_PAGE).extend({
+  through: z.string().min(1).max(64).optional(),
+});
 
 const Person = z.object({ id: z.string(), name: z.string() });
 const CommentSchema = z
@@ -124,7 +150,17 @@ const CommentSchema = z
     mentions: z.array(Person),
     createdAt: z.string(),
     updatedAt: z.string(),
+    editedAt: z.string().nullable(),
     mine: z.boolean(),
+    files: z.array(CommentFileSchema),
+    replyTo: z
+      .object({
+        id: z.string(),
+        author: z.string(),
+        excerpt: z.string(),
+        deleted: z.boolean(),
+      })
+      .nullable(),
   })
   .meta({ ref: 'RecordComment' });
 const RelatedItem = z
@@ -223,6 +259,29 @@ const ActivitySchema = z
     object: ActivityDocument.optional(),
     // Names of the people a change of owner names (by id), so the row reads "từ Lan sang Minh" without a directory read.
     people: z.record(z.string(), z.string()).optional(),
+    // Names of the catalog records the changes name, by id.
+    names: z.record(z.string(), z.string()).optional(),
+    work: z
+      .object({
+        tag: z.string(),
+        typeTitle: z.string(),
+        amount: z
+          .object({ value: z.number(), currency: z.string().nullable() })
+          .optional(),
+        quantity: z
+          .object({
+            qty: z.number(),
+            uom: z.string().nullable(),
+            item: z.string(),
+          })
+          .optional(),
+        more: z.number().optional(),
+        rest: z.number().optional(),
+        direction: z.string().optional(),
+        purpose: z.string().optional(),
+        operation: z.string().optional(),
+      })
+      .optional(),
   })
   .meta({ ref: 'RecordActivity' });
 
@@ -291,20 +350,27 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Documents'],
         summary: "List a record's comments",
-        description: `Newest first, \`limit\` at a time (default 20, at most ${MAX_COMMENT_PAGE}); pass \`nextCursor\` back as \`cursor\`, null on the last page. Deleted comments are left out. \`mine\` marks the caller's own. Needs the right to view the record (404 outside it).`,
+        description: `Newest first, \`limit\` at a time (default 20, at most ${MAX_COMMENT_PAGE}); pass \`nextCursor\` back as \`cursor\`, null on the last page. \`through\` answers from the newest down to that comment (a quoted comment, a notice's link). The first page carries \`counts\`: comments, pictures and videos, other files. Deleted comments are left out. \`mine\` marks the caller's own. Needs the right to view the record (404 outside it). Changes are announced on the realtime topic \`record-comments:<type>:<id>\`.`,
         operationId: 'listRecordComments',
         responses: {
           '200': dataResponse(
             z.object({
               items: z.array(CommentSchema),
               nextCursor: z.string().nullable(),
+              counts: z
+                .object({
+                  all: z.number(),
+                  media: z.number(),
+                  files: z.number(),
+                })
+                .optional(),
             }),
           ),
           ...errors,
         },
       }),
       apiValidator('param', RecordParams),
-      apiValidator('query', pageQuery(MAX_COMMENT_PAGE)),
+      apiValidator('query', CommentsQuery),
       async (context) => {
         const { type, id } = context.req.valid('param');
         const query = context.req.valid('query');
@@ -320,7 +386,7 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Documents'],
         summary: 'Comment on a record',
-        description: `Anyone who may view the record may comment on it (404 outside the view scope). \`mentions\` names at most ${MAX_MENTIONS} enabled people (400 \`MENTION_NOT_FOUND\` otherwise); each one but the author who may view the record is told in the Inbox (and by browser push), with who wrote and on which record, never the text. Requires an \`Idempotency-Key\` header (400 \`OPERATION_KEY_REQUIRED\`): the same key answers the first comment again with \`Idempotency-Replayed: true\`.`,
+        description: `Anyone who may view the record may comment on it (404 outside the view scope). The comment takes the waiting files named by \`fileIds\` (at most 10; 400 \`FILE_NOT_PENDING\`) and may then have an empty body (400 \`EMPTY_COMMENT\` with neither). \`replyToId\` answers a comment: its author is told once, also when named. \`mentions\` names at most ${MAX_MENTIONS} enabled people (400 \`MENTION_NOT_FOUND\` otherwise); each one but the author who may view the record is told in the Inbox (and by browser push), with who wrote and on which record, never the text. Requires an \`Idempotency-Key\` header (400 \`OPERATION_KEY_REQUIRED\`): the same key answers the first comment again with \`Idempotency-Replayed: true\`.`,
         operationId: 'createRecordComment',
         responses: {
           '201': dataResponse(CommentSchema, 'The comment.'),
@@ -455,13 +521,35 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.patch(
+      `${BASE}/comments/:commentId`,
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Change one of your comments',
+        description:
+          'Only the author (403 `NOT_COMMENT_AUTHOR`). The words, the people named, and which of its files stay. Only people newly named are told. The audit trail records that it was edited, never its text.',
+        operationId: 'editRecordComment',
+        responses: { '200': dataResponse(CommentSchema), ...errors },
+      }),
+      apiValidator('param', CommentParams),
+      apiValidator('json', CommentEdit),
+      async (context) => {
+        const { type, id, commentId } = context.req.valid('param');
+        const input = context.req.valid('json');
+        const comment = await translate(() =>
+          comments().edit(callerOf(context), type, id, commentId, input),
+        );
+        return context.json({ data: comment });
+      },
+    );
+
     router.delete(
       `${BASE}/comments/:commentId`,
       describeRoute({
         tags: ['Documents'],
         summary: 'Delete one of your comments',
         description:
-          'Only the author deletes a comment (403 `NOT_COMMENT_AUTHOR`); it disappears from the list, and the audit trail keeps its id. 404 outside the view scope or for a comment that is not there.',
+          'Only the author deletes a comment (403 `NOT_COMMENT_AUTHOR`); it disappears from the list with its files, and the audit trail keeps its id. 404 outside the view scope or for a comment that is not there.',
         operationId: 'deleteRecordComment',
         responses: { '204': emptyResponse('Deleted.'), ...errors },
       }),
@@ -480,13 +568,26 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Documents'],
         summary: "A record's activity",
-        description: `The audit rows of the record and of the documents whose automatic step it caused, successful ones only, newest first, \`limit\` at a time (default 20, at most ${MAX_ACTIVITY_PAGE}); pass \`nextCursor\` back as \`cursor\` with the same filters. Filters of the Nhật ký tab: \`kind\` (${ACTIVITY_KINDS.join(', ')}: the first part of the action), \`actorId\`, and \`from\`/\`to\` (ISO date-times, inclusive). A field of an information group the caller lacks reads \`hidden\`. \`cause\` is the document that caused an automatic step; \`object\` the other document a row is about. A document the caller may not open is \`forbidden\`, without id or number, and a row about one is left out. Needs the right to view the record only (404 outside it).`,
+        description: `The audit rows of the record and of the documents below it or whose automatic step it caused, successful ones only and without comments, newest first, \`limit\` at a time (default 20, at most ${MAX_ACTIVITY_PAGE}); pass \`nextCursor\` back as \`cursor\` with the same filters. Filters of the Nhật ký tab: \`kind\` (${ACTIVITY_KINDS.join(', ')}), \`actorId\`, and \`from\`/\`to\` (ISO date-times, inclusive); \`counts\` are the rows of each kind under the last three. An edit lists the fields the person sent and the lines added, removed and changed (\`changes.rows\`). A field of an information group the caller lacks reads \`hidden\`. \`cause\` is the document that caused an automatic step; \`object\` the other document a row is about; \`work\` what that step did. A document the caller may not open is \`forbidden\`, without id or number, and a row about one is left out. Needs the right to view the record only (404 outside it).`,
         operationId: 'listRecordActivity',
         responses: {
           '200': dataResponse(
             z.object({
               items: z.array(ActivitySchema),
               nextCursor: z.string().nullable(),
+              counts: z.object({
+                all: z.number(),
+                edit: z.number(),
+                document: z.number(),
+                status: z.number(),
+              }),
+              titles: z
+                .object({
+                  types: z.record(z.string(), z.string()),
+                  fields: z.record(z.string(), z.string()),
+                  lines: z.record(z.string(), z.record(z.string(), z.string())),
+                })
+                .optional(),
             }),
           ),
           ...errors,

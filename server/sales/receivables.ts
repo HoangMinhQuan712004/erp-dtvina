@@ -1,9 +1,15 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { reachesParty, type PartyReach } from '../documents/party-reach.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { dateText, flag, text } from '../accounting/records.js';
-import { addDays, daysBetween, inChunks, weekEndOf } from '../purchasing/payables.js';
+import {
+  addDays,
+  daysBetween,
+  inChunks,
+  weekEndOf,
+} from '../purchasing/payables.js';
 import type { Row } from './shared.js';
 
 /**
@@ -40,10 +46,7 @@ export const RECEIVABLE_BUCKETS: readonly ReceivableBucket[] = [
 export const isOverdueBucket = (bucket: ReceivableBucket | null): boolean =>
   bucket !== null && bucket.startsWith('overdue');
 
-export function receivableBucket(
-  due: string,
-  today: string,
-): ReceivableBucket {
+export function receivableBucket(due: string, today: string): ReceivableBucket {
   if (due < today) {
     const late = daysBetween(due, today);
     if (late <= 30) return 'overdue1_30';
@@ -58,6 +61,8 @@ export function receivableBucket(
 }
 
 export interface ReceivableEntry {
+  /** Whether the person may open the voucher: a party's debt counts it either way (`party-reach.ts`). */
+  readonly listed: boolean;
   readonly customer: string;
   readonly currency: string;
   readonly kind: ReceivableKind;
@@ -82,6 +87,8 @@ export interface EntryInput {
   readonly companyCurrency: string;
   readonly customer?: string | undefined;
   readonly visible: VisibleInvoices;
+  /** Given: whose debts are read, each in full; `visible` and `vouchers` then only say what is listed. */
+  readonly reach?: PartyReach;
 }
 
 /** The open vouchers of customers: the ledger of those `receivable_open_items` names, in one grouped statement. */
@@ -150,12 +157,14 @@ export async function receivableEntries(
   for (const row of rows) {
     const voucherType = String(row.type);
     const voucherId = String(row.id);
-    if (
-      voucherType === 'salesInvoice' &&
-      input.visible !== true &&
-      !input.visible.has(voucherId)
-    )
-      continue;
+    const visible =
+      voucherType === 'salesInvoice'
+        ? input.visible
+        : (input.reach?.vouchers ?? true);
+    const listed = visible === true || visible.has(voucherId);
+    if (input.reach) {
+      if (!reachesParty(input.reach, String(row.party))) continue;
+    } else if (!listed) continue;
     const currency = text(row.currency) ?? input.companyCurrency;
     const doc = roundTo(numberOf(row.doc), precisionOf(currency));
     const base = roundTo(numberOf(row.base), basePlaces);
@@ -169,6 +178,7 @@ export async function receivableEntries(
     const due = kind === 'debt' ? (dateText(row.due) ?? date) : null;
     const left = due ? daysBetween(input.today, due) : null;
     out.push({
+      listed,
       customer: String(row.party),
       currency,
       kind,
@@ -281,7 +291,9 @@ export async function receivableLabels(
 export async function customerNames(
   connection: DatabaseConnection,
   ids: readonly string[],
-): Promise<Map<string, { name: string; group: string | null; territory: string | null }>> {
+): Promise<
+  Map<string, { name: string; group: string | null; territory: string | null }>
+> {
   const out = new Map<
     string,
     { name: string; group: string | null; territory: string | null }
@@ -362,7 +374,12 @@ export const roundFigures = (
 
 /** The words under "Đến hết tuần này": what is late, else what falls first. */
 export type DueNote =
-  | { readonly kind: 'overdue'; readonly amount: number; readonly days: number; readonly invoices: number }
+  | {
+      readonly kind: 'overdue';
+      readonly amount: number;
+      readonly days: number;
+      readonly invoices: number;
+    }
   | { readonly kind: 'due'; readonly date: string; readonly daysLeft: number }
   | null;
 
@@ -437,6 +454,10 @@ export function customerLines(
   );
 }
 
+/** The cursor of the page that starts after `offset` rows. */
+export const cursorAt = (offset: number): string =>
+  Buffer.from(`o${offset}`).toString('base64url');
+
 /**
  * The page after `cursor` of rows kept in a fixed order. The cursor is opaque to the client: it says how far the last page went, so
  * a row that is paid between two pages only moves the rest up, and a bad cursor answers `null` (the caller refuses it).
@@ -448,13 +469,15 @@ export function pageAfter<T>(
 ): { rows: T[]; next: string | null } | null {
   let from = 0;
   if (cursor) {
-    const match = /^o(\d{1,9})$/u.exec(Buffer.from(cursor, 'base64url').toString());
+    const match = /^o(\d{1,9})$/u.exec(
+      Buffer.from(cursor, 'base64url').toString(),
+    );
     if (!match) return null;
     from = Number(match[1]);
   }
   const end = from + limit;
   return {
     rows: rows.slice(from, end),
-    next: end < rows.length ? Buffer.from(`o${end}`).toString('base64url') : null,
+    next: end < rows.length ? cursorAt(end) : null,
   };
 }

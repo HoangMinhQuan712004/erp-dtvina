@@ -63,6 +63,8 @@ const STATUS: Record<
   PURCHASING_SETUP_INCOMPLETE: 'FAILED_PRECONDITION',
   SALES_SETUP_INCOMPLETE: 'FAILED_PRECONDITION',
   SALES_CREDIT_LIMIT_EXCEEDED: 'ABORTED',
+  SALES_CREDIT_LIMIT_BLOCKED: 'ABORTED',
+  DOCUMENT_PRICE_MISSING: 'FAILED_PRECONDITION',
   PURCHASING_PAYMENT_KIND: 'INVALID_ARGUMENT',
   PURCHASING_ITEM_TAX_ONE_RATE: 'INVALID_ARGUMENT',
   FIELD_NOT_FILTERABLE: 'INVALID_ARGUMENT',
@@ -590,6 +592,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
                 active: z.boolean().optional(),
                 number: z.string().nullable().optional(),
                 rootType: z.string().nullable().optional(),
+                imageFileId: z.string().nullable().optional(),
               }),
             ),
           ),
@@ -715,7 +718,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
               ? query.count === 'true'
               : (query.offset ?? 0) === 0,
             includeCancelled: query.includeCancelled === 'true',
-          }),
+          }, { names: true }),
         );
         // Opt-in: the rows' comment counts in one grouped read, never one per row.
         const commentCounts =
@@ -761,7 +764,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { type, id } = context.req.valid('param');
         const record = await translate(() =>
-          documents().get(callerOf(context), type, id),
+          documents().get(callerOf(context), type, id, { names: true }),
         );
         return context.json({
           data: record,

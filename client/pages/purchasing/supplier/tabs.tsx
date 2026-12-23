@@ -425,7 +425,13 @@ export function SupplierGoodsTab({
 }): ReactElement {
   const { t } = useTranslation();
   const supplier = String(page.bundle.record.id);
-  const report = useBuyingReport('itemHistory', { supplier });
+  const overview = useSupplierOverview(supplier).data;
+  // Asked only when the server says this person reads it: nothing is fetched to be refused.
+  const report = useBuyingReport(
+    'itemHistory',
+    { supplier },
+    { active: overview?.history === true },
+  );
   const rows = report.rows;
   if (report.loading && !report.data)
     return <Skeleton className='h-24 w-full' />;
@@ -442,7 +448,9 @@ export function SupplierGoodsTab({
         rows={rows}
         months={(report.data?.columns ?? []).map(columnKey)}
         openTo={(row) =>
-          `${HISTORY_PATH}/${encodeURIComponent(String(row.id))}`
+          overview?.historyLinks
+            ? `${HISTORY_PATH}/${encodeURIComponent(String(row.id))}`
+            : undefined
         }
         cheaperTo={() => undefined}
       />

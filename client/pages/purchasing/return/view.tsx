@@ -96,7 +96,9 @@ export function ReturnDetails({
       case 'qty':
         return <span className='tabular-nums'>{figure(line.qty)}</span>;
       case 'uom':
-        return <span className='text-muted-foreground'>{line.uomName ?? ''}</span>;
+        return (
+          <span className='text-muted-foreground'>{line.uomName ?? ''}</span>
+        );
       case 'rate':
         return (
           <span className='tabular-nums'>

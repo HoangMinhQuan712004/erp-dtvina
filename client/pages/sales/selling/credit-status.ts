@@ -19,6 +19,8 @@ export interface CreditStatus {
   readonly available: number | null;
   readonly over: number;
   readonly controller: boolean;
+  /** Counted at delivery and invoice, not at the order. */
+  readonly bypass?: boolean;
 }
 
 /** What the customer owes against the limit (`GET /api/sales/creditStatus`); nothing while the customer has no limit. */

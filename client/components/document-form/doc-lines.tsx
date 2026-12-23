@@ -1,5 +1,14 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight, Keyboard, Plus, Settings2, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Ellipsis,
+  Keyboard,
+  Plus,
+  Settings2,
+  Trash2,
+} from 'lucide-react';
 import {
   Fragment,
   memo,
@@ -35,8 +44,24 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import {
+  ShortCardContext,
+  type CardSub,
+} from '../short-form/card-line.js';
 import type { OpenRowControl } from './open-row-control.js';
 import { actionsTrack, trackOf } from './doc-lines-track.js';
+import {
+  SHORT_ACTIONS_ONE_PX,
+  SHORT_ONE_BUTTON_BELOW_PX,
+  SHORT_ACTIONS_PX,
+  SHORT_NAME_MIN_PX,
+} from '#components/short-form/widths';
 import {
   arrangeLineColumns,
   clampLineWidth,
@@ -62,9 +87,13 @@ export type DocLineRole =
 export interface DocLineColumn {
   readonly key: string;
   readonly header: string;
+  /** A red star after the header: every line returned must fill it. */
+  readonly markRequired?: boolean;
   /** What a short header stands for; the header's tooltip ("Nợ lúc lập": "Còn nợ lúc lập phiếu"). */
   readonly hint?: string;
   readonly role: DocLineRole;
+  /** Heading and cell from the left edge, whatever the role says (a bar with its own two ends). */
+  readonly align?: 'start';
   /** The CSS track of the column; a sensible default by role (spec: qty 128, rate 112, percent 64, amount 132). */
   readonly width?: string;
   /** The card of a narrow pane leaves this column out (the name's cell says it in words instead, given `layout`). */
@@ -168,11 +197,13 @@ function CardFact({
  * empty one leaves no label behind (components.md, "Thẻ dòng"; seen 20/12/2026 on the stock count).
  */
 function EditCardCell({
+  column,
   role,
   header,
   className,
   children,
 }: {
+  readonly column: string;
   readonly role: DocLineRole;
   readonly header: string;
   readonly className: string;
@@ -185,23 +216,36 @@ function EditCardCell({
     const box = ref.current;
     const value = valueRef.current;
     if (!box || !value) return;
-    const hasControl = Boolean(
-      value.querySelector(
-        'input, select, textarea, button, [role=combobox], [role=switch], [role=checkbox]',
-      ),
-    );
-    const text = (value.textContent ?? '').trim();
-    const empty =
-      !hasControl &&
-      !value.querySelector('svg, img') &&
-      (text === '' || text === '-' || text === '—');
-    box.style.display = empty ? 'none' : '';
-    setPlain((was) => (was === !hasControl ? was : !hasControl));
+    const read = (): void => {
+      const hasControl = Boolean(
+        value.querySelector(
+          'input, select, textarea, button, [role=combobox], [role=switch], [role=checkbox]',
+        ),
+      );
+      const text = (value.textContent ?? '').trim();
+      const empty =
+        !hasControl &&
+        !value.querySelector('svg, img') &&
+        (text === '' || text === '-' || text === '—');
+      box.style.display = empty ? 'none' : '';
+      setPlain((was) => (was === !hasControl ? was : !hasControl));
+    };
+    read();
+    // A cell that loads its own list (the unit of an item) draws its control later, without this card drawing again.
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(read);
+    observer.observe(value, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => observer.disconnect();
   });
   return (
     <div
       ref={ref}
       data-doc-cell
+      data-doc-col={column}
       data-card-role={role}
       className={cn(
         'min-w-0',
@@ -279,7 +323,46 @@ function useWideEnough(
   return force ?? wide;
 }
 
+/**
+ * Fast entry with Enter (chủ dự án 2026-12-22), declared per type: after a pick the cursor goes to the first of `stops`; Enter
+ * walks them, then goes to the item of the next line, adding a line after the last one. A line with nothing picked adds no
+ * line. Tab is unchanged, and a picker's own Enter still picks.
+ */
+export interface DocEnterFlow<Row> {
+  /** The column the item is picked in. */
+  readonly item: string;
+  /** The columns Enter walks through after the item, in order. */
+  readonly stops: readonly string[];
+  /** What was picked on a line ('' for none). */
+  readonly picked: (row: Row) => string;
+}
+
 export interface DocLinesProps<Row extends DocLineRow> {
+  readonly enterFlow?: DocEnterFlow<Row>;
+  /** A hidden column is just hidden (the short forms: no arrow and no panel on a line). Only for columns never required. */
+  readonly hiddenStayHidden?: boolean;
+  /**
+   * Every field of a line is a column (chủ dự án 2026-12-22, the short quotation): no ▸ and no panel of the page's own, the table
+   * scrolls sideways down to 40rem with the name pinned, and below that each line is a card holding every field. A column the
+   * person hides still goes to the line's panel.
+   */
+  readonly detailsAsColumns?: boolean;
+  /**
+   * The table of a short form (`#components/short-form`, inside `ShortTable`): column widths stand as declared
+   * (`SHORT_WIDTH`), the last column holds copy and bin, a phone line is a compact card that opens on a touch. Implies
+   * `detailsAsColumns`.
+   */
+  readonly short?: boolean;
+  /** The columns a compact phone card shows before it is opened (with `short`). */
+  readonly shortCardColumns?: readonly string[];
+  /** The unit inside the quantity box of a phone card can be tapped to choose another. */
+  readonly shortCardUnitPick?: boolean;
+  /** The boxes of a phone card say their column's title above them (Phiếu nhận: three numbers side by side). */
+  readonly shortCardLabels?: boolean;
+  /** The line under the name of a closed short card on a phone. */
+  readonly cardSub?: (row: Row, index: number) => CardSub | null | undefined;
+  /** A quiet figure left of the quantity box of a short card with no price. */
+  readonly cardLead?: (row: Row, index: number) => ReactNode;
   /** `edit`: cells are controls, rows can be added and removed. `view`: text, one row open at a time, nothing to change. */
   readonly mode: 'edit' | 'view';
   readonly rows: readonly Row[];
@@ -311,6 +394,8 @@ export interface DocLinesProps<Row extends DocLineRow> {
   /** The label of the add row ("Thêm mặt hàng"); without `onAdd` the row is not drawn. */
   readonly addLabel?: string;
   readonly onAdd?: () => void;
+  /** What the add row says beside its button when the table takes keys of its own ("Enter xuống dòng mới"). */
+  readonly addHint?: string;
   /** Another way to add rows, on the add row's line ("Lấy từ phiếu nhận"). */
   readonly addExtra?: ReactNode;
   /** Why a row cannot be added yet ("Chọn khách hàng trước"): shown in place of the add button. */
@@ -411,14 +496,24 @@ interface RowSlotProps {
 export function DocLines<Row extends DocLineRow>({
   mode,
   rows,
-  columns: allColumns,
+  columns: declaredColumns,
+  detailsAsColumns: asColumns = false,
+  short = false,
+  shortCardColumns,
+  shortCardUnitPick,
+  shortCardLabels,
+  cardSub,
+  cardLead,
   renderCell,
-  renderDetails: ownDetails,
+  renderDetails: declaredDetails,
   tableId,
   onDiscardRow,
   detailsLocked,
   addLabel,
   onAdd,
+  addHint,
+  enterFlow,
+  hiddenStayHidden,
   addExtra,
   addBlockedReason,
   onDuplicate,
@@ -458,12 +553,36 @@ export function DocLines<Row extends DocLineRow>({
     };
   });
   const editing = mode === 'edit';
+  const detailsAsColumns = asColumns || short;
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const ownDetails = detailsAsColumns ? undefined : declaredDetails;
+  const allColumns = useMemo(
+    () =>
+      detailsAsColumns
+        ? declaredColumns.map((column) =>
+            column.role === 'name'
+              ? { ...column, defaultPinned: true }
+              : column.role === 'rate' && !short
+                ? // Room for 11 digits and their dots inside the box ("99.999.999.999"): the box does not grow with it.
+                  { ...column, width: 'minmax(10.5rem,max-content)' }
+                : column,
+          )
+        : declaredColumns,
+    [declaredColumns, detailsAsColumns, short],
+  );
   const wide = useWideEnough(
     rootRef,
-    editing ? EDIT_CARD_BELOW_PX : VIEW_CARD_BELOW_PX,
+    editing && !detailsAsColumns ? EDIT_CARD_BELOW_PX : VIEW_CARD_BELOW_PX,
     layout === undefined ? undefined : layout === 'table',
   );
   const cards = !wide;
+  // A short form in a narrow pane keeps one button per line: copy and remove are in its menu (khung-man-that.md).
+  const narrow =
+    !useWideEnough(
+      rootRef,
+      SHORT_ONE_BUTTON_BELOW_PX,
+      layout === undefined ? undefined : true,
+    ) && short;
   // The person's arrangement of the columns (width, order, hidden), as a list's: never in a card, which shows every column.
   const settingsId = lineTableId(allColumns, tableId);
   const { settings: savedColumns, save: saveColumns } =
@@ -568,10 +687,10 @@ export function DocLines<Row extends DocLineRow>({
   };
   /** A hidden column's cell is not gone: it stands in the line's panel, so a required or wrong value can still be reached. */
   const renderDetails =
-    ownDetails || hiddenColumns.length
+    ownDetails || (hiddenColumns.length && !hiddenStayHidden)
       ? (row: Row, index: number): readonly DocDetail[] => [
           ...(ownDetails?.(row, index) ?? []),
-          ...hiddenColumns.map((column): DocDetail =>
+          ...(hiddenStayHidden ? [] : hiddenColumns).map((column): DocDetail =>
             mode === 'edit'
               ? {
                   key: `column-${column.key}`,
@@ -674,7 +793,12 @@ export function DocLines<Row extends DocLineRow>({
 
   const dataColumns = columns;
   const trackWithWidth = (column: DocLineColumn, at: number): string =>
-    widthOf(column) ?? trackOf(column, at === 0);
+    widthOf(column) ??
+    (short
+      ? column.role === 'name'
+        ? `minmax(var(--short-name,${SHORT_NAME_MIN_PX}px),1fr)`
+        : (column.width ?? trackOf(column, at === 0))
+      : trackOf(column, at === 0));
   // Every column at a width the person set leaves nothing to stretch, so the head's ground and the rows would stop short of the
   // frame's right edge (owner 2026-12-07: the head bar shorter than the body). The last column then takes what is left.
   const baseTracks = dataColumns.map(trackWithWidth);
@@ -682,6 +806,8 @@ export function DocLines<Row extends DocLineRow>({
     // `minmax(7.5rem,max-content)` (a figure column) stretches once its maximum is `auto`; a plain width gets `1fr` as its maximum.
     const figure = /^minmax\((.+),max-content\)$/u.exec(track);
     if (figure) return `minmax(${figure[1]},auto)`;
+    // A short form's width is a variable of the pane (`--col-qty`, short-form.css).
+    if (track.startsWith('var(')) return `minmax(${track},1fr)`;
     return /^[\d.]+(px|rem)$/u.test(track) ? `minmax(${track},1fr)` : track;
   };
   const dataTracks = baseTracks.some((track) => track.includes('fr'))
@@ -691,14 +817,19 @@ export function DocLines<Row extends DocLineRow>({
       );
   // The last column holds the bin only; the way into a line's panel is the small arrow BEFORE the name (owner 2026-12-05).
   const actionButtons = editing && onRemove ? 1 : 0;
-  const actionsColumn = actionButtons > 0;
+  const actionsColumn =
+    actionButtons > 0 || (short && editing && !!onDuplicate);
   // The settings button owns a last column of its own in every table, so it can stay at the table's right edge while the
   // columns scroll sideways (owner 2026-12-06: "dính cái cấu hình cột vào cuối bảng").
   const trailing = 1;
   const template = [
     'var(--doc-index,2.25rem)',
     ...dataTracks,
-    actionsTrack(Math.max(actionButtons, 1)),
+    short
+      ? editing && onDuplicate
+        ? `var(--short-actions,${SHORT_ACTIONS_PX}px)`
+        : `var(--short-actions-one,${SHORT_ACTIONS_ONE_PX}px)`
+      : actionsTrack(Math.max(actionButtons, 1)),
   ].join(' ');
 
   // The head grid copies the body grid's resolved column widths (px). Read when the sizer cells or the grid change size, in the
@@ -775,6 +906,52 @@ export function DocLines<Row extends DocLineRow>({
     onAdd?.();
   }, [onAdd, rows.length]);
 
+  const cellControl = (rowId: string, column: string): HTMLElement | null => {
+    const escaped =
+      typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(rowId) : rowId;
+    const cell = rootRef.current?.querySelector<HTMLElement>(
+      `[data-doc-row="${escaped}"] [data-doc-col="${column}"]`,
+    );
+    return (
+      cell?.querySelector<HTMLElement>('[role="combobox"]') ??
+      cell?.querySelector<HTMLElement>(
+        'input,textarea,select,button:not([data-doc-expander])',
+      ) ??
+      null
+    );
+  };
+  // What each line had picked at the last render: a new pick on a line sends the cursor on.
+  const pickedRef = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (!enterFlow || !editing) return;
+    let changed: string | undefined;
+    for (const row of rows) {
+      const now = enterFlow.picked(row);
+      const was = pickedRef.current.get(row.id);
+      if (was !== undefined && now && now !== was) changed = row.id;
+      pickedRef.current.set(row.id, now);
+    }
+    if (changed === undefined) return;
+    const rowId = changed;
+    let tries = 0;
+    // The picker hands the focus back to its own button a few frames after the pick; only then does the cursor move.
+    const step = (): void => {
+      const trigger = cellControl(rowId, enterFlow.item);
+      const active = document.activeElement;
+      const next = enterFlow.stops[0]
+        ? cellControl(rowId, enterFlow.stops[0])
+        : null;
+      tries += 1;
+      if (
+        next &&
+        (active === trigger || (tries > 30 && active === document.body))
+      )
+        next.focus();
+      else if (tries <= 30) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const target = event.target as HTMLElement;
     const rowNode = target.closest<HTMLElement>('[data-doc-row]');
@@ -808,6 +985,32 @@ export function DocLines<Row extends DocLineRow>({
       return;
     }
     if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
+      const column =
+        target.closest<HTMLElement>('[data-doc-col]')?.dataset.docCol;
+      const at = column && enterFlow ? enterFlow.stops.indexOf(column) : -1;
+      if (
+        enterFlow &&
+        editing &&
+        row &&
+        at >= 0 &&
+        target instanceof HTMLInputElement &&
+        !event.defaultPrevented
+      ) {
+        event.preventDefault();
+        const following = enterFlow.stops
+          .slice(at + 1)
+          .map((key) => cellControl(row.id, key))
+          .find((control) => control);
+        if (following) following.focus();
+        else if (rows[index + 1])
+          cellControl(rows[index + 1].id, enterFlow.item)?.focus();
+        else if (onAdd && enterFlow.picked(row)) {
+          // The typed figure reaches the form before the new line is made.
+          target.blur();
+          add();
+        }
+        return;
+      }
       if (target.matches('[data-doc-next]')) {
         const nexts = Array.from(
           rootRef.current?.querySelectorAll<HTMLElement>('[data-doc-next]') ??
@@ -883,6 +1086,53 @@ export function DocLines<Row extends DocLineRow>({
         <Trash2 />
       </IconAction>
     ) : null;
+
+  const copier = (row: Row, index: number): ReactNode =>
+    short && editing && onDuplicate ? (
+      <IconAction
+        className='opacity-60 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
+        label={t('doc.lines.duplicate')}
+        suffix={rowName(row, index)}
+        shortcut='Ctrl D'
+        onClick={() => latestRef.current.onDuplicate?.(row, index)}
+      >
+        <Copy />
+      </IconAction>
+    ) : null;
+
+  const lineMenu = (row: Row, index: number): ReactNode => (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            className='text-muted-foreground pointer-coarse:size-11'
+            data-slot='doc-line-menu'
+            aria-label={`${t('doc.lines.more')} ${rowName(row, index)}`}
+          />
+        }
+      >
+        <Ellipsis />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto'>
+        <DropdownMenuItem
+          onClick={() => latestRef.current.onDuplicate?.(row, index)}
+        >
+          <Copy />
+          {t('doc.lines.duplicate')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          variant='destructive'
+          onClick={() => latestRef.current.onRemove?.(row, index)}
+        >
+          <Trash2 />
+          {t('doc.lines.remove')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   /** The name cell's extras: the sub-line and, while an after-approval cell is typed and not saved, "Đã sửa". */
   const nameExtras = (row: Row, plan: DocDetailsPlan): ReactNode => (
@@ -997,11 +1247,15 @@ export function DocLines<Row extends DocLineRow>({
                 <Plus data-icon='inline-start' />
                 {addLabel ?? t('doc.lines.add')}
               </Button>
-              {addExtra}
+              {detailsAsColumns && !cards ? null : addExtra}
               {!cards ? (
                 <span className='text-xs text-muted-foreground'>
-                  {t('doc.lines.addHint')}
+                  {addHint ?? t('doc.lines.addHint')}
                 </span>
+              ) : null}
+              {/* A short form puts the other way of adding rows at the right end of the row (mau-don-mua). */}
+              {detailsAsColumns && !cards && addExtra ? (
+                <span className='ml-auto flex'>{addExtra}</span>
               ) : null}
             </>
           )}
@@ -1124,6 +1378,101 @@ export function DocLines<Row extends DocLineRow>({
       />
     ) : null;
 
+  /** A phone line of a short form: name, the main boxes, the rest behind the arrow. */
+  const shortCardRow = (row: Row, index: number): ReactNode => {
+    const name = columns.find((column) => column.role === 'name');
+    const isOpen = expanded.has(row.id) || Boolean(rowErrors?.[row.id]);
+    const main = shortCardColumns ?? ['qty', 'rate', 'amount'];
+    const unit = columns.find((column) => column.key === 'uom');
+    const field = (column: DocLineColumn): ReactNode => {
+      const content = renderCell(row, column, index, 'card');
+      if (content === null || content === false) return null;
+      return (
+        <div key={column.key} data-short-card-field data-doc-col={column.key}>
+          <span>{column.header}</span>
+          <div data-short-card-value data-doc-cell data-doc-role={column.role}>
+            {content}
+          </div>
+        </div>
+      );
+    };
+    return (
+      <div
+        data-doc-row={row.id}
+        data-short-card
+        data-open={isOpen || undefined}
+        data-invalid={rowErrors?.[row.id] ? true : undefined}
+      >
+        <div data-short-card-head>
+          <div
+            data-doc-cell
+            data-doc-first
+            data-doc-col={name?.key}
+            data-doc-role='name'
+          >
+            <ShortCardContext.Provider
+              value={{ open: isOpen, sub: cardSub?.(row, index) }}
+            >
+              {name ? renderCell(row, name, index, 'card') : null}
+            </ShortCardContext.Provider>
+          </div>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            className='size-11 shrink-0 text-muted-foreground'
+            aria-label={`${t('doc.lines.expand')} ${rowName(row, index)}`}
+            aria-expanded={isOpen}
+            onClick={() =>
+              setExpanded((held) => {
+                const next = new Set(held);
+                if (!next.delete(row.id)) next.add(row.id);
+                return next;
+              })
+            }
+          >
+            <ChevronDown className={cn(isOpen && 'rotate-180')} />
+          </Button>
+        </div>
+        <div data-short-card-main data-card-labels={shortCardLabels || undefined}>
+          {!isOpen && cardLead ? (
+            <span data-short-card-lead>{cardLead(row, index)}</span>
+          ) : null}
+          {columns
+            .filter((column) => main.includes(column.key))
+            .flatMap((column) => [
+              field(column),
+              !isOpen &&
+              column.key === 'qty' &&
+              unit &&
+              !main.includes('uom') ? (
+                <div
+                  key='unit'
+                  data-short-card-unit
+                  data-pick={shortCardUnitPick || undefined}
+                  inert={!shortCardUnitPick}
+                >
+                  {renderCell(row, unit, index, 'card')}
+                </div>
+              ) : null,
+            ])}
+        </div>
+        {isOpen ? (
+          <div data-short-card-main>
+            {columns
+              .filter((column) => column !== name && !main.includes(column.key))
+              .map(field)}
+            <div className='ml-auto flex gap-1'>
+              {copier(row, index)}
+              {remover(row, index)}
+            </div>
+          </div>
+        ) : null}
+        {errorLine(row)}
+      </div>
+    );
+  };
+
   if (cards) {
     return (
       <div
@@ -1131,6 +1480,8 @@ export function DocLines<Row extends DocLineRow>({
         data-slot='doc-lines'
         data-layout='card'
         data-mode={mode}
+        data-line-columns={detailsAsColumns || undefined}
+        data-short={short || undefined}
         onKeyDown={onKeyDown}
         // One column that may shrink to the pane (`minmax(0,1fr)`): a word that cannot break (an id, a key) must not widen the cards past
         // the right edge (owner 2026-12-05, a journal line card at 390 lost its right border).
@@ -1139,8 +1490,11 @@ export function DocLines<Row extends DocLineRow>({
         {rows.map((row, index) => (
           <RowSlot
             key={row.id}
-            sig={signature(row, index)}
-            render={() => cardRow(row, index)}
+            // A compact card also depends on whether it is opened.
+            sig={short ? null : signature(row, index)}
+            render={() =>
+              short ? shortCardRow(row, index) : cardRow(row, index)
+            }
           />
         ))}
         {addRow}
@@ -1266,6 +1620,7 @@ export function DocLines<Row extends DocLineRow>({
               data-doc-cell
               data-doc-first
               data-doc-name
+              data-doc-col={name?.key}
               className={cn(
                 'min-w-0 flex-1 text-sm',
                 // A name that is read is the card's title: bold, on the same baseline as the number and the main figure.
@@ -1353,6 +1708,7 @@ export function DocLines<Row extends DocLineRow>({
                 return (
                   <EditCardCell
                     key={column.key}
+                    column={column.key}
                     role={column.role}
                     header={column.header}
                     className={cn(
@@ -1409,6 +1765,7 @@ export function DocLines<Row extends DocLineRow>({
           colKey={column.key}
           className={cn(
             ALIGN[column.role],
+            column.align === 'start' && 'justify-start text-left',
             column.wrapHeader && 'whitespace-normal',
           )}
           title={column.hint}
@@ -1417,6 +1774,9 @@ export function DocLines<Row extends DocLineRow>({
           edge={edgeId === column.key}
         >
           {column.header}
+          {column.markRequired ? (
+            <span className='text-destructive'>{'\u00a0*'}</span>
+          ) : null}
           <ColumnResizer
             label={`${t('doc.lines.columns.resize')} ${column.header}`}
             measure={(node) => node.offsetWidth}
@@ -1446,6 +1806,7 @@ export function DocLines<Row extends DocLineRow>({
   return (
     <div
       data-slot='doc-lines-shell'
+      data-line-columns={detailsAsColumns || undefined}
       role='table'
       data-scroll-back={scrolled || undefined}
       className={cn(
@@ -1480,7 +1841,11 @@ export function DocLines<Row extends DocLineRow>({
         role='rowgroup'
         onKeyDown={onKeyDown}
         data-scroll-back={scrolled || undefined}
-        className='[container-type:inline-size] overflow-x-auto rounded-b-xl'
+        // A short form's table often holds more columns than its pane: the bar stays drawn (`.scroll-shown`, styles.css).
+        className={cn(
+          '[container-type:inline-size] overflow-x-auto rounded-b-xl',
+          short && 'scroll-shown',
+        )}
       >
         <div
           ref={gridRef}
@@ -1551,6 +1916,7 @@ export function DocLines<Row extends DocLineRow>({
                         <Cell
                           key={column.key}
                           data-doc-cell
+                          data-doc-col={column.key}
                           data-doc-role={column.role}
                           data-doc-first={
                             column.role === 'name' ? true : undefined
@@ -1564,6 +1930,8 @@ export function DocLines<Row extends DocLineRow>({
                             column.role !== 'name' &&
                               column.role !== 'amount' &&
                               'tabular-nums',
+                            column.align === 'start' &&
+                              'justify-start text-left',
                           )}
                           error={!!rowErrors?.[row.id]}
                           edge={edge(at + 1)}
@@ -1573,9 +1941,14 @@ export function DocLines<Row extends DocLineRow>({
                         >
                           {column.role === 'name' ? (
                             <div className='flex min-w-0 items-start gap-0.5'>
-                              <span className='flex h-8 w-6 shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11'>
-                                {expander(row, index, plan)}
-                              </span>
+                              {/* A short form has no ▸, so no room is kept for one (chủ dự án 2026-12-22). */}
+                              {detailsAsColumns &&
+                              (!hiddenColumns.length || hiddenStayHidden) &&
+                              !plan.panel ? null : (
+                                <span className='flex h-8 w-6 shrink-0 items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11'>
+                                  {expander(row, index, plan)}
+                                </span>
+                              )}
                               <div className='flex min-w-0 flex-1 flex-col'>
                                 {tableCell(row, column, index)}
                                 {nameExtras(row, plan)}
@@ -1588,12 +1961,20 @@ export function DocLines<Row extends DocLineRow>({
                       ))}
                       <Cell
                         className='justify-end gap-0.5 px-1'
+                        data-short-actions-cell={short || undefined}
                         error={!!rowErrors?.[row.id]}
                         edge={edge(columns.length + 1)}
                         pin='right'
                         column
                       >
-                        {actionsColumn ? remover(row, index) : null}
+                        {narrow && editing && onDuplicate && onRemove ? (
+                          lineMenu(row, index)
+                        ) : (
+                          <>
+                            {copier(row, index)}
+                            {actionsColumn ? remover(row, index) : null}
+                          </>
+                        )}
                       </Cell>
                     </div>
                     {errorLine(row)}
@@ -1825,7 +2206,8 @@ function Cell({
         'flex min-h-11 items-start border-t px-2 py-1',
         pin !== undefined && 'sticky z-[5] bg-card',
         column && 'border-l border-(--column-line)',
-        error && 'bg-destructive/5',
+        // A pinned cell keeps its solid ground, else the columns passing under it would show through.
+        error && pin === undefined && 'bg-destructive/5',
         edge && 'bg-accent',
         className,
       )}

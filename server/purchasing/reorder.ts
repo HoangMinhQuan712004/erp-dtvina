@@ -11,6 +11,7 @@ import { asSystemWrite } from '../documents/system-write.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { timeNow } from '../stock/voucher-common.js';
 import { projectedQuantities } from './projected.js';
+import { reorderNeed } from './reorder-need.js';
 import { MATERIAL_REQUEST, type RequestPurpose } from './request-types.js';
 import type { PurchasingDeps, Row } from './shared.js';
 
@@ -87,6 +88,7 @@ export async function reorderGroups(
       'r.warehouse_group as warehouseGroup',
       'r.reorder_level as reorderLevel',
       'r.reorder_qty as reorderQty',
+      'r.max_level as maxLevel',
       'r.purpose as purpose',
       'r.from_warehouse as fromWarehouse',
       'f.active as fromActive',
@@ -123,9 +125,13 @@ export async function reorderGroups(
 
   const needed: { row: Row; need: number; expected: number }[] = [];
   for (const row of rows) {
-    const level = numberOf(row.reorderLevel);
-    let qty = numberOf(row.reorderQty);
-    if (!(level > 0) && !(qty > 0)) continue;
+    const levels = {
+      level: numberOf(row.reorderLevel),
+      max: numberOf(row.maxLevel),
+      qty: numberOf(row.reorderQty),
+    };
+    if (!(levels.level > 0) && !(levels.qty > 0) && !(levels.max > 0))
+      continue;
     const places = text(row.warehouseGroup)
       ? (under.get(String(row.warehouseGroup)) ?? [])
       : [String(row.warehouse)];
@@ -137,9 +143,8 @@ export async function reorderGroups(
       ),
       9,
     );
-    if (expected > level + EPSILON) continue;
-    if (expected + qty <= level + EPSILON) qty += level - expected;
-    if (qty > EPSILON) needed.push({ row, need: roundTo(qty, 9), expected });
+    const need = reorderNeed(levels, expected);
+    if (need > 0) needed.push({ row, need, expected });
   }
   if (!needed.length) return [];
 
@@ -208,7 +213,8 @@ export async function reorderGroups(
       fromWarehouse: from,
       scheduleDate: addDays(day, numberOf(row.leadTimeDays)),
       reorderLevel: numberOf(row.reorderLevel),
-      reorderQty: numberOf(row.reorderQty),
+      // A row with a maximum has no quantity of its own: the line keeps what was asked for, in the stock unit.
+      reorderQty: numberOf(row.maxLevel) > 0 ? need : numberOf(row.reorderQty),
       projectedQty: expected,
     });
   }

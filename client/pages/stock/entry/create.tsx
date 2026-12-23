@@ -1,7 +1,13 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { AmendNote } from '#components/amend-note';
@@ -37,6 +43,13 @@ import { useCatalogRows } from '../catalog-rows.js';
 import { today } from '../../accounting/invoices/draft.js';
 import { ENTRY_KEY, ENTRY_PATH } from '../voucher-config.js';
 import { EntryFields } from './fields.js';
+import { useSendAfterSave } from '../use-send.js';
+import { withAutoLots } from './auto-lots.js';
+import { entryTypeFor, isTransit } from './short-model.js';
+import { EntryTypeSwitch } from './type-switch.js';
+import { useShortLineWidth } from '#components/short-line-drawer';
+import { useFeatureOff } from '#lib/features';
+import { useBatchTracked } from '../use-batch-tracked.js';
 import { editedCells } from './model.js';
 import { useVisibleDescription } from '#lib/visible-type';
 
@@ -56,15 +69,17 @@ function CreateHead({
   eyebrow,
   title,
   purpose,
+  action,
 }: {
-  readonly eyebrow: string;
+  readonly eyebrow?: string;
   readonly title: string;
   readonly purpose: string;
+  readonly action?: ReactNode;
 }): ReactElement {
   const controls = useDrawerHeadControls();
   const tone = purpose ? toneOf(purpose) : catalogModule('stock').tone;
   return (
-    <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
+    <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 max-sm:flex-wrap sm:px-6'>
       {controls?.start}
       {purpose ? (
         <IconTile icon={iconOf(purpose)} tone={tone} size={40} />
@@ -72,11 +87,14 @@ function CreateHead({
         <HeadTile icon={iconOf(purpose)} tone={tone} size={40} />
       )}
       <div className='min-w-0 flex-1'>
-        <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        {eyebrow ? (
+          <p className='text-xs text-muted-foreground'>{eyebrow}</p>
+        ) : null}
         <h2 className='font-heading text-xl font-semibold break-words'>
           {title}
         </h2>
       </div>
+      {action}
       {controls?.end}
     </header>
   );
@@ -101,6 +119,9 @@ function CreateForm({
   });
   const problemsText = useFormProblems(description);
   const submission = useSubmission();
+  const send = useSendAfterSave(ENTRY_KEY);
+  const short = useFeatureOff('fullEntry');
+  const width = useShortLineWidth(ENTRY_KEY, DRAWER_WIDTH.invoice);
   const rootRef = useRef<HTMLFieldSetElement>(null);
   const [typed, setTyped] = useState<CatalogDraft>();
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -125,6 +146,7 @@ function CreateForm({
         if (!live) return;
         setReceived({
           ...data.header,
+          outgoingStockEntry: receiveId,
           postingDate: today(),
           lines: { items: data.items },
         });
@@ -144,7 +166,13 @@ function CreateForm({
   }, [api, receiveId, t]);
 
   const amend = useAmendDraft(ENTRY_KEY);
-  const initial =
+  const types = useCatalogRows('stockEntryType');
+  // The short form opens on "Nhập kho".
+  const startType = entryTypeFor(types.rows, 'materialReceipt', {
+    transit: false,
+    disposal: false,
+  });
+  let initial =
     description && !amend.pending
       ? amend.draft
         ? draftOf(description, amend.draft.record)
@@ -152,10 +180,21 @@ function CreateForm({
           ? received
             ? draftOf(description, received)
             : undefined
-          : draftOf(description, undefined, { postingDate: today() })
+          : draftOf(description, undefined, {
+              postingDate: today(),
+              ...(short && startType ? { stockEntryType: startType } : {}),
+            })
       : undefined;
+  // A new short voucher opens with one line to type in; a line left blank is not saved.
+  if (short && initial && !amend.draft && !receiveId && !initial.lines.items?.length)
+    initial = {
+      ...initial,
+      lines: { ...initial.lines, items: [{ key: 'first-items', values: {} }] },
+    };
   const draft = typed ?? initial;
-  const types = useCatalogRows('stockEntryType');
+  const tracked = useBatchTracked(
+    (draft?.lines.items ?? []).map((row) => row.values.itemCode ?? ''),
+  );
   const typeId = draft ? String(draft.values.stockEntryType ?? '') : '';
   const found = types.byId.get(typeId)?.purpose;
   const purpose = typeof found === 'string' ? found : '';
@@ -177,26 +216,44 @@ function CreateForm({
     summary: t('doc.leave.title', { count: edited }),
   });
 
-  async function submit(): Promise<void> {
+  /** The short form's trailing empty line is not a line of the voucher. */
+  const written = (held: CatalogDraft): CatalogDraft =>
+    short
+      ? {
+          ...held,
+          lines: {
+            ...held.lines,
+            items: (held.lines.items ?? []).filter(
+              (row) => row.values.itemCode || row.values.qty,
+            ),
+          },
+        }
+      : held;
+
+  async function submit(sendOn = false): Promise<void> {
     if (!description || !draft || busy) return;
     setFailure(undefined);
     savedRef.current = false;
     const found = problemsText.local(
-      problemsOf(description, draft, (field) => t(field.title), HEAD_RULES),
+      problemsOf(description, written(draft), (field) => t(field.title), HEAD_RULES),
     );
     setProblems(found);
     if (Object.keys(found).length) {
       setTimeout(() => focusFirstInvalid(rootRef.current));
       return;
     }
+    setBusy(true);
     const path = `documents/${ENTRY_KEY}/records`;
-    const made = createBody(description, draft);
+    const ready =
+      short && purpose !== 'materialReceipt' && !receiveId
+        ? await withAutoLots(api, written(draft), tracked)
+        : written(draft);
+    const made = createBody(description, ready);
     const body = amend.draft
       ? { ...made, amendedFrom: amend.draft.id }
       : receiveId
         ? { ...made, values: { ...made.values, outgoingStockEntry: receiveId } }
         : made;
-    setBusy(true);
     let created: Created | undefined;
     try {
       created = await submission.run({ path, body }, (key, signal) =>
@@ -232,10 +289,11 @@ function CreateForm({
     announceDataChange({ scopes: [`documents/${ENTRY_KEY}`] });
     savedRef.current = true;
     leave.allow();
-    toaster.show({
-      type: 'success',
-      title: t('stockScreens.entry.created', { number: created.number ?? '' }),
-    });
+    if (!sendOn || !(await send(created.id)))
+      toaster.show({
+        type: 'success',
+        title: t('stockScreens.entry.created', { number: created.number ?? '' }),
+      });
     await navigate(
       { pathname: `${ENTRY_PATH}/${encodeURIComponent(created.id)}`, search },
       { replace: true, state: location.state as unknown },
@@ -243,29 +301,57 @@ function CreateForm({
   }
 
   useEffect(() => {
-    submitRef.current = submit;
+    submitRef.current = () => submit();
   });
 
-  const title = receiveId
-    ? t('stockScreens.entry.receiveTitle')
-    : t('stockScreens.entry.newTitle');
+  const title = short
+    ? t(
+        `stockShort.titles.${receiveId ? 'receive' : purpose || 'materialReceipt'}`,
+      )
+    : receiveId
+      ? t('stockScreens.entry.receiveTitle')
+      : t('stockScreens.entry.newTitle');
   return (
     <RouteDrawer
       title={title}
       bare
       expandable
       resizeKey={`documents.${ENTRY_KEY}`}
-      className={DRAWER_WIDTH.invoice}
+      className={width}
     >
       <div
-        className='@container/overlay flex min-h-full flex-col'
+        className={
+          short
+            ? '@container/overlay flex h-full min-h-0 flex-col'
+            : '@container/overlay flex min-h-full flex-col'
+        }
         data-slot='stock-entry-create-drawer'
       >
         {leave.dialog}
         <CreateHead
-          eyebrow={t('stockScreens.entry.new')}
+          eyebrow={short ? undefined : t('stockScreens.entry.new')}
           title={title}
           purpose={purpose}
+          action={
+            short && !receiveId && draft ? (
+              <EntryTypeSwitch
+                purpose={purpose}
+                onChange={(next) => {
+                  const type = entryTypeFor(types.rows, next, {
+                    transit:
+                      next === 'materialTransfer' &&
+                      isTransit(types.byId.get(typeId)),
+                    disposal: false,
+                  });
+                  if (type)
+                    edit({
+                      ...draft,
+                      values: { ...draft.values, stockEntryType: type },
+                    });
+                }}
+              />
+            ) : null
+          }
         />
         {failure || receiveFailure ? (
           <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
@@ -289,7 +375,11 @@ function CreateForm({
               void submit();
             }
           }}
-          className='@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+          className={
+            short
+              ? 'contents'
+              : '@container/overlay flex min-h-0 min-w-0 flex-1 flex-col'
+          }
         >
           {description && draft ? (
             <EntryFields
@@ -302,7 +392,17 @@ function CreateForm({
               bar={{
                 onSave: () => void submit(),
                 busy,
-                edited,
+                edited: short ? 0 : edited,
+                send: short
+                  ? {
+                      label: t(
+                        description.submitLabel === 'submit'
+                          ? 'approval.submit.submit'
+                          : 'approval.submit.confirm',
+                      ),
+                      onSelect: () => void submit(true),
+                    }
+                  : undefined,
                 onDiscard: () => {
                   setTyped(undefined);
                   setProblems({});

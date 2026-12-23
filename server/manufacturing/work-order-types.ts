@@ -163,6 +163,10 @@ export function workOrderType(): DocumentType {
         title: 'manufacturing.workOrder.lines.operations',
         fields: {
           sequence: f('sequence', { type: 'integer', min: 1 }),
+          previousSteps: f('previousSteps', {
+            type: 'string',
+            maxLength: 500,
+          }),
           operationId: cat('operationId', 'operation', {
             required: true,
             filterable: false,

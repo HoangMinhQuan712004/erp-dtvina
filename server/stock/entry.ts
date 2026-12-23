@@ -39,6 +39,7 @@ import {
   timeText,
   type Row,
 } from './voucher-common.js';
+import { lastBaseRate } from '../purchasing/shared.js';
 import {
   assertLinkedLines,
   dropUnlinkedEntry,
@@ -150,6 +151,36 @@ export async function estimatedRate(
     .first('valuation_rate', 'actual_qty');
   const rate = numberOf(bin?.valuation_rate);
   return rate > 0 ? rate : fallback;
+}
+
+/**
+ * The rate of an "other receipt" whose maker typed none, in the order of ERPNext's `get_valuation_rate`: the last one in the
+ * warehouse, then in any other, then the item's own valuation rate, then the last purchase price. 0 when there is none.
+ */
+export async function receiptRate(
+  tx: DatabaseConnection,
+  itemCode: string,
+  warehouse: string,
+  ownRate: number,
+): Promise<number> {
+  const knex = await tx.client<Knex>();
+  const lastIn = async (where: Record<string, unknown>): Promise<number> =>
+    numberOf(
+      (
+        await knex('stock_ledger_entries')
+          .where({ item_code: itemCode, is_cancelled: false, ...where })
+          .andWhere('valuation_rate', '>', 0)
+          .orderBy('posting_datetime', 'desc')
+          .orderBy('seq', 'desc')
+          .first('valuation_rate')
+      )?.valuation_rate,
+    );
+  return (
+    (await lastIn({ warehouse })) ||
+    (await lastIn({})) ||
+    ownRate ||
+    ((await lastBaseRate(tx, itemCode)) ?? 0)
+  );
 }
 
 const unitKey = (row: Row): string =>
@@ -338,7 +369,22 @@ export async function deriveEntry(
         places + 3,
       );
     } else {
-      row.basicRate = roundTo(numberOf(row.basicRate), places + 3);
+      const target = text(row.tWarehouse);
+      let rate = numberOf(row.basicRate);
+      if (
+        !(rate > 0) &&
+        purpose === 'materialReceipt' &&
+        !flag(row.allowZeroValuationRate) &&
+        code &&
+        target
+      )
+        rate = await receiptRate(
+          tx,
+          code,
+          target,
+          numberOf(itemInfo.get(code)?.valuationRate),
+        );
+      row.basicRate = roundTo(rate, places + 3);
     }
     row.basicAmount = roundTo(qty * numberOf(row.basicRate), places);
     row.additionalCost = 0;
@@ -496,9 +542,10 @@ export async function assertEntryPostable(
       !(numberOf(row.basicRate) > 0)
     )
       throw stockError(
-        'ACCOUNTING_STOCK_RATE_MISSING',
-        'The rate of a receipt is required unless the row allows a zero valuation rate.',
+        'ACCOUNTING_STOCK_RECEIPT_PRICE',
+        `${text(row.itemName) ?? 'An item'} has no price yet: someone who sees the cost price must enter it before this receipt is confirmed.`,
         at('basicRate'),
+        { item: text(row.itemName) ?? '' },
       );
   }
   if (outgoing) await assertReceiptOf(tx, outgoing, header, items);

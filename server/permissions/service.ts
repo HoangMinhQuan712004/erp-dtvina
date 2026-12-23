@@ -72,6 +72,15 @@ import {
   unitScopesNameRole,
   usesUnitScope,
 } from './matrix.js';
+import {
+  applyLevels,
+  deriveLevels,
+  homeOf,
+  LevelError,
+  type LevelChange,
+  type LevelSubsystem,
+  type RoleLevels,
+} from './levels.js';
 
 /** Role descriptions live beside the plugin's Permission Sets (migration 202611211400). */
 export const ROLE_PROFILES = 'erpRoleProfiles';
@@ -130,6 +139,8 @@ function fromPlugin(error: unknown, key: string): unknown {
     name === 'PermissionSetLastAssignmentError'
   )
     return new PermissionAdminError('ROLE_PROTECTED', (error as Error).message);
+  if (error instanceof LevelError)
+    return new PermissionAdminError('MATRIX_INVALID', error.message);
   if (error instanceof MatrixError)
     return new PermissionAdminError(
       'MATRIX_INVALID',
@@ -231,6 +242,8 @@ export interface RoleLastEdit {
 }
 
 export interface RoleDetail extends RoleSummary {
+  /** The level of each subsystem and the prices seen, read from the stored grants (levels.ts). */
+  readonly levels: RoleLevels;
   /** Null when the trail holds no row for the role (older than the trail, or no audit service). */
   readonly lastEdit: RoleLastEdit | null;
   readonly matrix: RoleMatrix;
@@ -251,6 +264,8 @@ export interface RoleDeleteImpact {
 }
 
 export interface CatalogType {
+  /** The subsystem of the role levels the type is listed under; absent for a type no level gives. */
+  readonly levelSubsystem?: LevelSubsystem;
   readonly key: string;
   readonly title: string;
   readonly kind: 'document' | 'catalog';
@@ -560,6 +575,7 @@ export class PermissionAdminService {
         title: type.title,
         kind: type.kind,
         subsystem: type.subsystem,
+        ...(homeOf(type.key) ? { levelSubsystem: homeOf(type.key) } : {}),
         actions: plainActionsOf(type).map((name) => {
           const custom = type.actions.find((action) => action.name === name);
           return {
@@ -814,7 +830,11 @@ export class PermissionAdminService {
     return set;
   }
 
-  async getRole(key: string): Promise<RoleDetail> {
+  async getRole(
+    key: string,
+    /** Types of switched-off parts: no level reads them. */
+    closed: ReadonlySet<string> = new Set(),
+  ): Promise<RoleDetail> {
     const set = await this.setOf(key);
     const assignments = await this.sets.listAssignments(key);
     const profiles = await this.profiles([key]);
@@ -832,6 +852,10 @@ export class PermissionAdminService {
       ),
       lastEdit: await this.lastEdit(key),
       matrix: matrixFromGrants(this.registry.list(), set.grants),
+      levels: deriveLevels(
+        this.registry.list().filter((type) => !closed.has(type.key)),
+        set.grants,
+      ),
     };
   }
 
@@ -966,6 +990,48 @@ export class PermissionAdminService {
       matrix: RoleMatrix;
     },
   ): Promise<RoleDetail> {
+    return this.writeRole(actor, key, input, (types, current) =>
+      grantsOfMatrix(types, input.matrix, current, key),
+    );
+  }
+
+  /** "Áp mức": writes the levels of some subsystems, or the prices seen, over what the role has (levels.ts). */
+  async applyRoleLevels(
+    actor: PermissionActor,
+    key: string,
+    input: { expectedRevision: string } & LevelChange,
+    closed: ReadonlySet<string> = new Set(),
+  ): Promise<RoleDetail> {
+    if (key === MEMBER_ROLE)
+      throw new PermissionAdminError(
+        'ROLE_PROTECTED',
+        'The member role takes no level.',
+      );
+    await this.writeRole(actor, key, input, (types, current) =>
+      applyLevels(
+        types.filter((type) => !closed.has(type.key)),
+        current,
+        input,
+        key,
+      ),
+    );
+    return this.getRole(key, closed);
+  }
+
+  private async writeRole(
+    actor: PermissionActor,
+    key: string,
+    input: {
+      expectedRevision: string;
+      title?: string;
+      description?: string | null;
+      tone?: string | null;
+    },
+    grantsFor: (
+      types: ReturnType<DocumentRegistry['list']>,
+      current: readonly StoredGrant[],
+    ) => StoredGrant[],
+  ): Promise<RoleDetail> {
     const set = await this.setOf(key);
     const protection = this.sets.protection(key);
     if (protection && !protection.allow.includes('update'))
@@ -977,10 +1043,7 @@ export class PermissionAdminService {
     const current = set.grants as readonly StoredGrant[];
     try {
       // Grants this page keeps as they were (types left out) name the role too.
-      const grants = bindUnitScopes(
-        grantsOfMatrix(types, input.matrix, current, key),
-        key,
-      ).grants;
+      const grants = bindUnitScopes(grantsFor(types, current), key).grants;
       const diff = diffMatrix(
         matrixFromGrants(types, current),
         matrixFromGrants(types, grants),

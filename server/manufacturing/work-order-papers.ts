@@ -1,10 +1,13 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { numberOf, roundTo } from '../accounting/posting-math.js';
+import { dateText } from '../accounting/records.js';
+import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
 import { defaultEntryRows, pendingLossQty } from './finished-goods.js';
-import { readOrder, text, type Row } from './material-common.js';
+import { readOrder, text } from './material-common.js';
 import { pendingTransferRows, returnableRows } from './material-issue.js';
 import { readManufacturingSettings } from './settings.js';
+import { deliveryDateOf, shortOf } from './work-order-needs.js';
 
 /**
  * What the overview of a work order shows and what a paper starts with (docs/design/san-xuat-fields/dot-5-nhap-thanh-pham.md): read from
@@ -24,6 +27,11 @@ export interface MaterialView {
   readonly pending: number;
   readonly sourceWarehouseId: string | null;
   readonly onHand: number;
+  /** "Còn dùng được" for this order: the other claims taken off, its own not. May be below nothing. */
+  readonly usable: number;
+  /** Due after the order's start (else end) day, so not in `usable`, and the first of those days. */
+  readonly late: number;
+  readonly lateDate: string | null;
   readonly short: number;
 }
 
@@ -32,22 +40,21 @@ export async function overviewOf(
   orderId: string,
 ): Promise<Record<string, unknown>> {
   const order = await readOrder(tx, orderId);
-  const ids = [...new Set(order.items.map((row) => String(row.itemId)))];
-  const bins = ids.length
-    ? await tx.query
-        .selectFrom('stockBins')
-        .select(['itemCode', 'warehouse', 'actualQty'])
-        .where('itemCode', 'in', ids)
-        .execute<Row>()
-    : [];
-  const held = (itemId: string, warehouse: string | null): number =>
-    bins
-      .filter(
-        (bin) =>
-          String(bin.itemCode) === itemId &&
-          (!warehouse || String(bin.warehouse) === warehouse),
+  const parts = await usableParts(tx, [
+    ...new Set(order.items.map((row) => String(row.itemId))),
+  ]);
+  const own = new Set([orderId]);
+  const start = dateText(order.head.plannedStartDate);
+  const end = dateText(order.head.expectedEndDate);
+  const salesOrderId = text(order.head.salesOrderId);
+  const salesDay = salesOrderId
+    ? await deliveryDateOf(
+        tx,
+        salesOrderId,
+        text(order.head.salesOrderLineId) ?? undefined,
       )
-      .reduce((sum, bin) => sum + numberOf(bin.actualQty), 0);
+    : null;
+  const needBy = start ?? end ?? salesDay;
   const materials: MaterialView[] = order.items
     .filter((row) => row.includeItemInManufacturing !== false)
     .map((row) => {
@@ -56,7 +63,14 @@ export async function overviewOf(
       const required = numberOf(row.requiredStockQty);
       const transferred = numberOf(row.transferredQty);
       const pending = Math.max(roundTo(required - transferred, 9), 0);
-      const onHand = roundTo(held(String(row.itemId), warehouse), 9);
+      const figures = figuresOf(
+        partsFor(parts, {
+          item: String(row.itemId),
+          warehouse,
+          exclude: own,
+        }),
+        needBy,
+      );
       return {
         id: String(row.id),
         itemId: String(row.itemId),
@@ -68,8 +82,11 @@ export async function overviewOf(
         returned: numberOf(row.returnedQty),
         pending,
         sourceWarehouseId: warehouse,
-        onHand,
-        short: Math.max(roundTo(pending - onHand, 9), 0),
+        onHand: figures.onHand,
+        usable: figures.usable,
+        late: figures.late,
+        lateDate: figures.lateDate,
+        short: shortOf(pending, figures.usable),
       };
     });
   const qty = numberOf(order.head.qty);
@@ -84,6 +101,9 @@ export async function overviewOf(
     fgWarehouseId: text(order.head.fgWarehouseId),
     // Whether the consumption paper is in use ("Tiêu hao nguyên liệu"): the order's "Tạo" offers it only then.
     materialConsumption: (await readManufacturingSettings(tx)).materialConsumption,
+    needBy,
+    // "theo đơn": the expected end is still the delivery date of the sales order.
+    expectedEndFromOrder: !!end && end === salesDay,
     materials,
     shortages: materials.filter((row) => row.short > 0),
   };

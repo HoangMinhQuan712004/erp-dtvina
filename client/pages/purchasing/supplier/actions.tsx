@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { Banknote, ShoppingBasket } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
@@ -18,7 +19,8 @@ export function SupplierActions({
 }): ReactElement {
   const { t } = useTranslation();
   const order = useDocumentCan(ORDER_KEY, 'create').can;
-  const pay = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const payRight = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const pay = useMoneySide('pay') && payRight;
   const query = `supplier=${encodeURIComponent(String(page.bundle.record.id))}`;
   return (
     <>

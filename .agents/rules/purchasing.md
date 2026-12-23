@@ -1,7 +1,10 @@
 # Mua hàng without Kế toán
 
 Design: `docs/design/mua-hang.md`, `docs/design/mua-hang-fields/`. The switching itself: [features.md](features.md).
-Bảng kê thu mua and the buying reports: [purchasing-buying-list.md](purchasing-buying-list.md).
+Bảng kê thu mua and the buying reports: [purchasing-buying-list.md](purchasing-buying-list.md). The layouts of entry and
+view screens in this file (head band, side column, optional rows, head print button, line cards) are the full edition's.
+With `fullEntry` off those screens follow [short-form.md](short-form.md); figures, permissions, rules and commands hold
+in both.
 
 - Mua hàng needs no other part. The money types (payment entry and request, terms, mode of payment, banks, purchase and item
   tax templates, currencies) are shared with Kế toán (`MONEY_TYPES` in `server/features/manifest.ts`). A type that needs
@@ -45,11 +48,11 @@ Spec `docs/design/mua-hang-fields/dot-1-don-va-nhan.md` (the coordinator's decis
 
 ### Screens (`client/pages/purchasing/`, mocks `docs/design/mockups/mua-hang/`)
 
-- One field frame per type (`order/fields.tsx`, `receipt/fields.tsx`) for add, draft and read, inside `DocumentFrame`.
+- Full edition: one field frame per type (`order/fields.tsx`, `receipt/fields.tsx`) for add, draft and read, inside `DocumentFrame`.
   `noSide` drops the 20rem column when a draft receipt shows no money.
 - A line on a phone is the name in the card head and the rest in `DocLines` `cardBody`. A field few orders fill is an
   `OptionalRow` (`optional-row.tsx`): label left, dashed hint until pressed.
-- `RecordPage` `stateActionsLast`, `headerPrintLabel` and `fillActionsOnPhone` are off by default; only these screens use them.
+- Full edition: `RecordPage` `stateActionsLast`, `headerPrintLabel` and `fillActionsOnPhone` are off by default; only these screens use them.
 - `useDrawerHeadControls` must run in a component rendered inside `RouteDrawer` (`create-drawer.tsx`, `CreateHead`):
   calling it in the component that renders the drawer loops ("Maximum update depth exceeded").
 - A quantity input in a line is `w-0 min-w-full`: its intrinsic width would widen the column and squeeze the item's name.
@@ -60,7 +63,7 @@ Spec `docs/design/mua-hang-fields/dot-1-don-va-nhan.md` (the coordinator's decis
   own is in `pages/purchasing/invoice/`: `goods-model.ts` (the `invoices/:id/goods` read and the line columns),
   `goods.tsx` (the questions above the lines), `sources.tsx` with `source-lines.ts`, `pay-now.tsx` with
   `pay-sources.ts` (`paymentSource`; "Trả tiền" opens `/purchasing/payments/new?invoice=`), `links.tsx` (the type has no source chain), `list-marks.tsx`.
-- The purchase form is one layout for new, draft and approved: head band (direct: supplier, bill number and date,
+- Full edition: the purchase form is one layout for new, draft and approved: head band (direct: supplier, bill number and date,
   `updateStock`, warehouse; from an order or receipt: `source-facts.tsx` then the dates), money and accounting in the
   side column (`side-groups.tsx`), every other field an `OptionalRow` of "Khác" (`side-optional.tsx`), no folds. A
   field added to the invoice needs a place in one of these. With Kế toán off no word or account of it is drawn.
@@ -195,6 +198,10 @@ Spec `docs/design/mua-hang-fields/dot-2-hoa-don-va-tra-tien.md` (the coordinator
   one union statement; keep it so (5 000 items). Machine requests are made by actor `system` and sent for approval at
   once; a refused send leaves a draft, which still counts. Messages: `reorder-notify.ts` through the notice outbox
   (source `reorder`), `reorderNotifiedAt` marks what was told.
+- Max level (owner 2026-12-22, `itemReorders.maxLevel`): a row with a max asks `max − projected` when projected is at
+  or under the min, rounded to units as before; a row without one keeps the old rule. One function for the job and the
+  item screen: `server/purchasing/reorder-need.ts`. A set min needs a max or a `reorderQty`, max > min
+  (`PURCHASING_REORDER_MAX`). The short forms save `reorderQty = max − min` on a max row (`reorder-values.ts`).
 - Switch: item `materialRequests` (under Mua hàng). Off: routes, type, job and the link and reorder fields go; orders,
   receipts and entries work, and an approval is no longer checked against a request. Kho off: purpose purchase only,
   nothing is reordered.
@@ -314,7 +321,7 @@ A return is a goods receipt or a purchase invoice with `isReturn` and `returnAga
   adds it to the tab's count.
 - A step of the approval process reads the record again but announces no data change: the return page reloads its view when
   the record's status changes.
-- Line table: a `text` column is at least 11rem, which pushes the last column out of the drawer at 1440, so "Lý do" is a
+- Line table, full edition: a `text` column is at least 11rem, which pushes the last column out of the drawer at 1440, so "Lý do" is a
   `rate` column on the form and sits under the item name on the view.
 - Pay screen: `credits` (what the supplier owes on returns) are taken off the amount; the payables and supplier pages show
   the returned part of what is owed (`returned`).
@@ -386,7 +393,7 @@ A return is a goods receipt or a purchase invoice with `isReturn` and `returnAga
   Client: `client/pages/purchasing/landed/` (list, create, record drawer, `form.tsx`, `result-table.tsx`, `charges.tsx`;
   `purchasingLanded*` routes under Mua hàng; locale `purchasingLanded`). The receipt shows its typed charges through
   `receipt-charges.tsx` (one button when empty, amount or quantity split only; no invoice link, no manual split there). The
-  "⋯" menu of a receipt and of a purchase invoice opens a new voucher through `entry.ts`; the Links tab lists vouchers.
+  "⋯" menu of a receipt and of a purchase invoice opens a new voucher through `entry.ts`; the "Chứng từ" tab lists vouchers.
 - Migrations `202612210100`, `202612210110`, `202612210120`, `202612210130`, `202612210140`, `202612210150`, `202612210160`.
   Tests: `tests/server/purchasing-landed*.test.ts` (`-postgres` runs only on PostgreSQL; `-debts` paying, scope, units, cash, slips).
 - Measured 2026-12-18, PostgreSQL, 5 receipts of 40 lines: preview 0.55 s (322 statements), save 0.54 s (98), confirm

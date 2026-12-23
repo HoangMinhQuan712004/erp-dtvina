@@ -16,7 +16,7 @@ export const inboxPage = {
   readAll: 'Đọc hết',
   more: 'Thêm thao tác',
   tabs: {
-    todo: 'Cần xử lý',
+    todo: 'Cần duyệt',
     unread: 'Chưa đọc',
     all: 'Tất cả',
     done: 'Đã xử lý',
@@ -113,6 +113,8 @@ export const inboxPage = {
     sentAt: 'Gửi lúc',
     lineName: 'Mặt hàng',
     lineQty: 'Số lượng',
+    lineUom: 'ĐVT',
+    waitsForYou: '{{type}} chờ bạn duyệt',
     lineAmount: 'Thành tiền',
     moreLines_one: 'Còn {{count}} dòng nữa',
     moreLines_other: 'Còn {{count}} dòng nữa',

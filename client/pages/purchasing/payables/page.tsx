@@ -1,4 +1,5 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type {
@@ -136,12 +137,14 @@ export default function PayablesPage(): ReactElement {
   // With Kế toán off nothing on the screen speaks of the books.
   const noAccounting = useFeatureOff('accounting');
   const search = usePageSearch();
-  const canPay = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const canPayRight = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const canPay = useMoneySide('pay') && canPayRight;
   const canOpening = useCan({
     resource: { type: 'settings', id: 'purchasing.settings' },
     action: 'update',
   }).can;
   const excel = useExcelExport();
+  const canExport = useDocumentCan('purchaseInvoice', 'export').can;
   const phone = useIsMobile();
   const [view, setView] = useState<View>('supplier');
   const [typed, setTyped] = useState('');
@@ -698,7 +701,7 @@ export default function PayablesPage(): ReactElement {
       { ...(q ? { search: q } : {}), language: i18n.language },
       t('purchasingPay.payables.title'),
     );
-  const exportButton = (
+  const exportButton = !canExport ? null : (
     <Button
       type='button'
       variant='secondary'
@@ -778,7 +781,7 @@ export default function PayablesPage(): ReactElement {
                   <MoreHorizontal aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end' className='w-auto'>
-                  {phone ? (
+                  {phone && canExport ? (
                     <DropdownMenuItem
                       disabled={!data?.total}
                       onClick={exportList}

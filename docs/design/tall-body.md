@@ -1,5 +1,7 @@
 # Phần thân của màn bản ghi phải cao nhất (chủ dự án duyệt 2026-12-08, luật 38)
 
+> **Phạm vi (chủ dự án 2026-12-22):** tệp này đúng cho bản đủ và màn kế toán. Dự án đóng `fullEntry` vẽ màn nhập và màn xem của Bán hàng, Mua hàng, Kho, Tài sản, Sản xuất theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md). Bình luận, Nhật ký và việc không có thẻ Tệp đính kèm áp cho mọi bản ghi của cả hai bản: [`.agents/rules/record-page.md`](../../.agents/rules/record-page.md).
+
 Chủ dự án, 2026-12-07, trên chứng từ thanh toán nháp PT-2026-00415: "phần thông tin ở đây diện tích phải dài nhất ấy chứ không phải nó ngắn ngủn như này", rồi "mọi module đều phải như thế". Phần thân ở đây là khung dưới dải tab, gồm bảng dòng bên trái và cột thuộc tính bên phải.
 
 Chủ dự án duyệt 2026-12-08 ("tôi đã feedback như thế rồi"); luật 38 trong `.agents/rules/record-layout.md`.

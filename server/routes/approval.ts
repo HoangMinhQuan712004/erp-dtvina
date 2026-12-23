@@ -124,6 +124,8 @@ const RejectInput = z
     returnTo: z
       .union([z.literal('submitter'), z.number().int().min(0).max(100)])
       .optional(),
+    /** The lines to fix, by line id; the screen marks them for the submitter. */
+    lineIds: z.array(id).max(1000).optional(),
   })
   .strict();
 const PeopleInput = z
@@ -1083,7 +1085,6 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         });
       },
     );
-
 
     return router;
   });

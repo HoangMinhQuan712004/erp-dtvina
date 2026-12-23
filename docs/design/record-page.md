@@ -1,5 +1,7 @@
 # Khuôn chung cho trang chi tiết
 
+> **Phạm vi (chủ dự án 2026-12-22):** tệp này đúng cho bản đủ và màn kế toán. Dự án đóng `fullEntry` vẽ màn nhập và màn xem của Bán hàng, Mua hàng, Kho, Tài sản, Sản xuất theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md). Bình luận, Nhật ký và việc không có thẻ Tệp đính kèm áp cho mọi bản ghi của cả hai bản: [`.agents/rules/record-page.md`](../../.agents/rules/record-page.md).
+
 Trạng thái: đã làm (giai đoạn 11, 2026-11-21) thành component `RecordPage`; chưa trang thật nào dùng vì chưa có loại
 chứng từ thật (xem [build-decisions.md](build-decisions.md) giai đoạn 11). Khuôn này hiện trong ngăn bên phải mở từ danh sách, không phải một trang riêng: ngăn co giãn được, bố cục theo bề rộng của ngăn, nút "Mở trang đầy đủ" phóng ngăn ra hết vùng nội dung (chủ dự án, 2026-11-22; [drawer.md](drawer.md#chứng-từ-và-danh-mục-ngăn-là-trang-của-bản-ghi)). Mọi trang mở một bản ghi đều dùng chung khuôn này: chứng từ (bản ghi nghiệp vụ có trạng
 thái, đi qua duyệt) và danh mục (bản ghi dùng chung, không có trạng thái duyệt). Mỗi loại bản ghi chỉ khai báo phần riêng của nó: tên các tab, nội dung tóm tắt
@@ -45,15 +47,14 @@ mới.
 ┌──────────────────────────────────────────────────────────────┬────────────────────┐
 │ Chứng từ A / A-001  [Đang thực hiện]  [Tạo ▾] ‹ › … [Chính]  │                    │  ← header, ghim
 ├──────────────────────────────────────────────────────────────┤  CỘT PHẢI (ghim)   │
-│ Chi tiết | Tab 2 | Tab 3 | Thêm thông tin                     │                    │  ← hàng tab, ghim
+│ Chi tiết | Tab 2 | Chứng từ | Bình luận 4 | Nhật ký 9        │                    │  ← hàng tab, ghim
 ├──────────────────────────────────────────────────────────────┤  Tóm tắt           │
 │                                                              │  Thao tác nhanh    │
 │  nội dung tab (cuộn)                                         │  Tiến độ           │
 │                                                              │  Tiến trình duyệt  │
 │                                                              │  Chứng từ liên quan│
 │                                                              │  Người phụ trách   │
-│  ── Bình luận ──                                             │  Tệp đính kèm      │
-│  ── Hoạt động ──                                             │  Tạo / sửa cuối    │
+│                                                              │  Được giao         │
 └──────────────────────────────────────────────────────────────┴────────────────────┘
 ```
 
@@ -91,7 +92,7 @@ mới.
 
 Cột này đã được dựng lại ngày 2026-11-25 theo [record-side.md](record-side.md); phần dưới đây là nội dung, bố cục chi tiết nằm ở đó.
 
-Cột này chứa những thông tin hay xem và những thao tác hay dùng, để lúc nào cũng thấy mà không phải cuộn. Cột rộng 320px (288px khi trang rộng 768 tới dưới 960px). Khi có bình luận, phần trên đứng yên và chỉ danh sách bình luận cuộn; không có bình luận thì cột tự cuộn riêng nếu dài hơn màn hình.
+Cột này chứa những thông tin hay xem và những thao tác hay dùng, để lúc nào cũng thấy mà không phải cuộn. Cột rộng 320px (288px khi trang rộng 768 tới dưới 960px). Cột tự cuộn riêng nếu dài hơn màn hình.
 
 1. **Thuộc tính** (trước đây là "Tóm tắt"; chủ dự án bỏ tên, loại, nhãn trạng thái khỏi cột vì header dính đã hiện, 2026-11-25): vài con số hay xem, do mỗi loại bản ghi tự khai báo, theo dòng "nhãn giá trị", kèm dòng Người phụ trách (mục 6). Ví dụ
    một chứng từ: một trường số tiền, một trường ngày hạn. Một danh mục: vài con số cộng dồn từ các chứng từ liên quan tới nó. ERPNext không có phần này. Mình thêm vì
@@ -106,21 +107,20 @@ Cột này chứa những thông tin hay xem và những thao tác hay dùng, đ
    chưa xong cũng hiện ở đây, ví dụ "Lập B: đang ở Tổ 1, chờ chia" ([assignment.md](assignment.md#giao-diện)). Xem
    [process.md](process.md#chuỗi-chứng-từ).
 6. **Người phụ trách:** thay cho "Chỉ định" của ERPNext. Có nút đổi người phụ trách, nếu người xem có thao tác "Đổi người phụ trách"; dùng được tới khi chứng từ kết thúc (Hoàn tất, Đã đóng, Đã huỷ).
-7. **Tệp đính kèm:** danh sách tệp và nút "+" để thêm.
-8. ~~**Người tạo, người sửa cuối**~~ — bỏ (chủ dự án, 2026-11-25: "có tab nhật kí rồi mà"); ai tạo, ai sửa xem ở tab Nhật ký. Bình luận là khối cuối của cột phải (màn hẹp: dưới các ô), không hiện dưới tab Nhật ký (chủ dự án, 2026-11-25).
+7. **Người:** Người tạo, Người sửa cuối, Người phụ trách, Được giao, là nhóm cuối của cột ([record-layout.md](record-layout.md) mục 4c). Bản ngắn: Phụ trách, Được giao, Người tạo kèm ngày ở cuối cột trái; ai sửa cuối chỉ xem ở Nhật ký.
 
 Không làm "Thẻ" và "Chia sẻ": ai được xem bản ghi nào đã do phân quyền quyết định.
 
-### Dưới nội dung tab
+### Bình luận và Nhật ký (hai tab)
 
-- **Bình luận:** trao đổi nội bộ về bản ghi, có nhắc tên (@người dùng).
+- **Bình luận:** trao đổi nội bộ về bản ghi, có nhắc tên (@người dùng), trả lời, sửa câu của mình, ảnh, video và tệp gửi kèm. Cũ ở trên, mới ở dưới, ô viết sát đáy.
   Quyết định chủ dự án 2026-11-25: gợi ý @ chỉ gồm người xem được bản ghi đó (cùng một hàm kiểm với lúc gửi thông báo); nếu có người khớp tên nhưng bị loại thì cuối danh sách có dòng mờ báo điều đó.
   Cùng quyết định: ô chọn người phụ trách mới chỉ gợi ý người sẽ xem được bản ghi khi làm chủ (đang xem được, hoặc một vai trò xem loại này); đổi người phụ trách sang người khác bị server từ chối. Ô giao việc và chuyển duyệt không đổi vì người được chọn tự có quyền xem.
-- **Hoạt động:** tạo, sửa trường nào từ giá trị gì sang giá trị gì, chuyển trạng thái, ai làm, lúc nào. Bước tự chuyển
-  ghi người làm là "Hệ thống", kèm chứng từ đã làm nó chuyển. Việc kéo theo bị lỗi hẳn, các thao tác duyệt (duyệt, từ chối, thêm người, chuyển, cho ý
+- **Nhật ký:** bảng Lúc, Người làm, Việc, Nội dung; lọc theo Tất cả, Sửa đổi, Chứng từ, Trạng thái, theo người và khoảng
+  ngày. Nói bằng việc thật: bước tự chuyển ghi chứng từ đã gây ra và đã làm gì, người làm là người xác nhận chứng từ đó. Việc kéo theo bị lỗi hẳn, các thao tác duyệt (duyệt, từ chối, thêm người, chuyển, cho ý
   kiến), và mỗi lần sinh, chia, nhận, trả lại, chia lại, xong, huỷ việc ([assignment.md](assignment.md#ghi-lại)) cũng
   hiện ở đây.
-- Hai phần này hiện dưới mọi tab, như ERPNext.
+- Mỗi phần là một tab có số đếm, chỉ tải khi mở tab.
 
 ### Xem và sửa
 
@@ -131,14 +131,14 @@ Không làm "Thẻ" và "Chia sẻ": ai được xem bản ghi nào đã do phâ
 ### Màn hình hẹp
 
 - Khi khung chứa hẹp (ngăn hẹp, hoặc màn hình dưới `md`; tính theo bề rộng của ngăn, không theo màn hình), cột phải chuyển thành khối tóm tắt gập được, nằm ngay dưới header. Thuộc tính (có người phụ trách), Thao tác nhanh, Tiến độ, Tiến trình
-  duyệt và Chứng từ liên quan nằm trong khối đó, theo đúng thứ tự của cột phải; dòng khi đóng luôn nêu người phụ trách. Tệp đính kèm và Bình luận ra khỏi khối gập, đứng ở cuối cột chính (tệp trước, bình luận sau; không hiện dưới tab Nhật ký).
+  duyệt và Chứng từ liên quan nằm trong khối đó, theo đúng thứ tự của cột phải; dòng khi đóng luôn nêu người phụ trách.
 - Hàng tab cuộn ngang được, vẫn dính dưới header.
 
 ## Cần làm thêm ở server để có khuôn này
 
-- Bảng bình luận dùng chung cho mọi loại bản ghi: loại, mã bản ghi, người viết, nội dung, thời gian.
-- Nhật ký hoạt động: dùng kho nhật ký chung ở [audit.md](audit.md), mục Hoạt động chỉ là cách xem lọc theo chứng từ.
-- Tệp đính kèm dùng plugin File sẵn có.
+- Bảng bình luận dùng chung cho mọi loại bản ghi: loại, mã bản ghi, người viết, nội dung, thời gian, câu được trả lời, lúc sửa. Tệp của
+  bình luận nằm ở bảng `recordAttachments`, đường tải có kiểm quyền riêng ([files.md](../../.agents/rules/files.md)).
+- Nhật ký hoạt động: dùng kho nhật ký chung ở [audit.md](audit.md), tab Nhật ký chỉ là cách xem lọc theo chứng từ.
 - Người phụ trách là một trường của từng loại bản ghi, dùng luôn cho phạm vi "Cá nhân" trong phân quyền. Lúc tạo, Người
   phụ trách mặc định là người tạo; lập từ chứng từ nguồn hay nhân bản cũng lấy theo người lập.
 

@@ -93,7 +93,7 @@ async function viewer(
           ...(prices
             ? [
                 {
-                  action: 'group.price.view',
+                  action: 'group.cost.view',
                   policy: { type: 'composite', scopes: { records: 'erp.all' } },
                 },
               ]

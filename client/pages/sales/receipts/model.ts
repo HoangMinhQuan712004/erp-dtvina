@@ -81,6 +81,8 @@ export interface Credit {
   readonly currency: string;
   readonly amount: number;
   readonly date: string | null;
+  readonly salesOrder?: string | null;
+  readonly salesOrderNumber?: string | null;
 }
 
 export interface Allocation {
@@ -211,6 +213,8 @@ export interface PayForm {
   readonly referenceNo: string;
   readonly referenceDate: string;
   readonly payerName: string;
+  /** The return ticks of the other side: paying back and taking off keep their own while the person looks at the other. */
+  readonly stash?: Readonly<Record<string, string>>;
   /** What the receipt is for: invoices owed, or orders collected ahead. */
   readonly mode: 'invoices' | 'orders' | 'refund';
 }
@@ -441,4 +445,31 @@ export function missingOf(
 export function useAmountText(): (value: number) => string {
   const { i18n } = useTranslation();
   return (value: number) => formatAmount(plainNumber(value), i18n.language);
+}
+
+/**
+ * The other list of the same customer. Ticks on invoices and orders stay, and one receipt takes both; paying returns back
+ * is a voucher of its own, so its ticks are kept apart from the returns taken off.
+ */
+export function switchMode(
+  form: PayForm,
+  mode: PayForm['mode'],
+  open: PayOpen,
+  currency: string,
+): PayForm {
+  if (mode === form.mode) return form;
+  const refunding = mode === 'refund';
+  if (!refunding && form.mode !== 'refund') return { ...form, mode };
+  const every = Object.fromEntries(
+    open.credits
+      .filter((one) => one.currency === currency)
+      .map((one) => [one.invoiceId, plainNumber(one.amount)]),
+  );
+  const next: PayForm = {
+    ...form,
+    mode,
+    credits: form.stash ?? (refunding ? every : {}),
+    stash: form.credits,
+  };
+  return { ...next, amount: amountOfRows(next) };
 }

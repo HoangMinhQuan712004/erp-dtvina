@@ -52,7 +52,11 @@ const PAGE_SIZE = 50;
 /** One chip for a return: the draft and the cancelled ones as everywhere, a confirmed one in the colour of its kind. */
 function ReturnChip({ row }: { readonly row: ReturnRow }): ReactElement {
   const { t } = useTranslation();
-  if (row.status === 'draft' || row.status === 'cancelled' || row.status === 'review')
+  if (
+    row.status === 'draft' ||
+    row.status === 'cancelled' ||
+    row.status === 'review'
+  )
     return (
       <StatusBadge size='sm' status={row.status}>
         {t(`sales.returns.status.${row.status}`, { defaultValue: row.status })}
@@ -63,7 +67,9 @@ function ReturnChip({ row }: { readonly row: ReturnRow }): ReactElement {
       size='sm'
       className='border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground'
     >
-      {t(`sales.returns.kind.${row.type === 'deliveryNote' ? 'note' : row.returnKind}Chip`)}
+      {t(
+        `sales.returns.kind.${row.type === 'deliveryNote' ? 'note' : row.returnKind}Chip`,
+      )}
     </StatusBadge>
   );
 }
@@ -110,7 +116,8 @@ export function ReturnListPage(): ReactElement {
   });
   const found = read.data?.data;
   const first = (): void => setPage((held) => ({ ...held, pageIndex: 0 }));
-  const prices = found?.rows.some((row) => row.grandTotal !== undefined) ?? false;
+  const prices =
+    found?.rows.some((row) => row.grandTotal !== undefined) ?? false;
   const figure = useCallback(
     (value: number | undefined): string =>
       value === undefined ? '' : formatAmount(String(value), i18n.language),
@@ -156,7 +163,11 @@ export function ReturnListPage(): ReactElement {
         { fitWidth: 300, minWidth: 180 },
         (row) => row.customerName ?? '',
         (row) => (
-          <CutText lines={1} text={row.customerName ?? ''} className='block max-w-full' />
+          <CutText
+            lines={1}
+            text={row.customerName ?? ''}
+            className='block max-w-full'
+          />
         ),
       ),
       column(
@@ -170,7 +181,9 @@ export function ReturnListPage(): ReactElement {
         { fitWidth: 110, minWidth: 100 },
         (row) => row.date ?? '',
         (row) => (
-          <span className='tabular-nums'>{row.date ? dayText(row.date) : ''}</span>
+          <span className='tabular-nums'>
+            {row.date ? dayText(row.date) : ''}
+          </span>
         ),
       ),
       ...(prices
@@ -202,7 +215,11 @@ export function ReturnListPage(): ReactElement {
         { fitWidth: 220, minWidth: 160, autoHide: 2 },
         (row) => row.returnReason ?? '',
         (row) => (
-          <CutText lines={1} text={row.returnReason ?? ''} className='block max-w-full' />
+          <CutText
+            lines={1}
+            text={row.returnReason ?? ''}
+            className='block max-w-full'
+          />
         ),
       ),
     ];
@@ -231,13 +248,17 @@ export function ReturnListPage(): ReactElement {
             <ReturnChip row={record} />
           </div>
           <div className='flex justify-between gap-x-3'>
-            <span className='min-w-0 break-words'>{record.customerName ?? ''}</span>
+            <span className='min-w-0 break-words'>
+              {record.customerName ?? ''}
+            </span>
             <span className='font-semibold whitespace-nowrap tabular-nums'>
               {figure(record.grandTotal)}
             </span>
           </div>
           <div className='flex justify-between gap-x-3 text-13 text-muted-foreground'>
-            <span className='min-w-0 break-words'>{record.returnReason ?? ''}</span>
+            <span className='min-w-0 break-words'>
+              {record.returnReason ?? ''}
+            </span>
             <span className='whitespace-nowrap tabular-nums'>
               {record.date ? dayText(record.date) : ''}
             </span>
@@ -249,7 +270,9 @@ export function ReturnListPage(): ReactElement {
   );
 
   const onPage: OnChangeFn<PaginationState> = (updater) =>
-    setPage((held) => (typeof updater === 'function' ? updater(held) : updater));
+    setPage((held) =>
+      typeof updater === 'function' ? updater(held) : updater,
+    );
 
   return (
     <PageContainer className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 space-y-0 sm:space-y-0'>
@@ -263,7 +286,9 @@ export function ReturnListPage(): ReactElement {
                 label: t('sales.returns.list.make'),
                 icon: Plus,
                 labelOnPhone: true,
-                render: <Link to={{ pathname: `${RETURNS_PATH}/new`, search }} />,
+                render: (
+                  <Link to={{ pathname: `${RETURNS_PATH}/new`, search }} />
+                ),
               }
             : undefined
         }

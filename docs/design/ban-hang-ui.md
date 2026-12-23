@@ -1,5 +1,7 @@
 # Bán hàng — màn hình và trạng thái
 
+> **Phạm vi (chủ dự án 2026-12-22):** bố cục trong tệp này chỉ đúng cho bản đủ. Dự án đóng `fullEntry` theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md) và các mẫu ghi ở đó, ở cả màn nhập lẫn màn xem. Luồng, trạng thái và luật nghiệp vụ đúng cho cả hai bản.
+
 Danh sách màn của lõi Bán hàng, theo cách mô tả của [mua-hang-ui.md](mua-hang-ui.md). Đặc tả trường ở [ban-hang-fields/](ban-hang-fields/); luồng và luật ở [ban-hang.md](ban-hang.md). Mẫu HTML sẽ đặt ở `docs/design/mockups/ban-hang/`, mở bằng `?s=<trạng thái>`, ảnh ở `storage/ui-workflow/ban-hang/mau/`, bốn khổ 1440 / 1024 / 768 / 390, **mặc định vẽ bản tắt Kế toán**. Mọi bảng theo `record-layout.md` (cột "Số lượng" và "ĐVT" tách riêng, §22b; dòng có nhiều thông tin hơn cột theo `line-details.md`); lọc, cột, chiều rộng theo DataTable chung; điện thoại: danh sách thành thẻ (`renderCard`).
 
 Cách đọc: mỗi màn ghi Đến để làm gì, Khuôn (có sẵn trong Mua hàng hay phải vẽ mới), Trạng thái (`?s=`), và chỗ khác Mua hàng.

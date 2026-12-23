@@ -424,7 +424,10 @@ export interface ExcelDependencies {
     request: PurchaseReportExportRequest,
     caller: DocumentCaller,
   ) => Promise<{ readonly rows: number; readonly bytes: Uint8Array }>;
-  readonly stockReport?: (request: StockExportRequest) => Promise<{
+  readonly stockReport?: (
+    request: StockExportRequest,
+    money: boolean,
+  ) => Promise<{
     readonly bytes: Uint8Array;
     readonly name: string;
     readonly rows: number;
@@ -1185,6 +1188,9 @@ export class ExcelService {
         'ACTION_DENIED',
         'This report is not one of Bán hàng.',
       );
+    await this.assertExportOf(actor, ['salesInvoice', 'salesOrder', 'deliveryNote']);
+    if (!(await this.deps.documents().seesMoney(this.caller(actor), 'price')))
+      throw new ExcelError('ACTION_DENIED', 'You may not read the money of this report.');
     const call = receiptCall(receipt, {
       operation: `excel.export:${SALES_REPORT_EXPORT}:${request.report}`,
       input: request,
@@ -1227,6 +1233,9 @@ export class ExcelService {
       resource: { type: 'settings', id: 'purchasing.reports' },
       action: 'view',
     });
+    await this.assertExportOf(actor, ['purchaseInvoice']);
+    if (!(await this.deps.documents().seesMoney(this.caller(actor), 'cost')))
+      throw new ExcelError('ACTION_DENIED', 'You may not read the money of this report.');
     const call = receiptCall(receipt, {
       operation: `excel.export:${PAYABLES_EXPORT}`,
       input: request,
@@ -1262,6 +1271,9 @@ export class ExcelService {
       resource: { type: 'settings', id: 'sales.reports' },
       action: 'view',
     });
+    await this.assertExportOf(actor, ['salesInvoice']);
+    if (!(await this.deps.documents().seesMoney(this.caller(actor), 'price')))
+      throw new ExcelError('ACTION_DENIED', 'You may not read the money of this report.');
     const call = receiptCall(receipt, {
       operation: `excel.export:${RECEIVABLES_EXPORT}`,
       input: request,
@@ -1293,6 +1305,7 @@ export class ExcelService {
     request: ReturnsExportRequest,
     receipt?: OperationReceipt,
   ): Promise<ExcelTask> {
+    await this.assertExportOf(actor, ['purchaseReceipt', 'purchaseInvoice']);
     const call = receiptCall(receipt, {
       operation: `excel.export:${RETURNS_EXPORT}`,
       input: request,
@@ -1328,6 +1341,9 @@ export class ExcelService {
       resource: { type: 'settings', id: 'purchasing.reports' },
       action: 'view',
     });
+    await this.assertExportOf(actor, ['purchaseOrder', 'purchaseReceipt', 'purchaseInvoice']);
+    if (!(await this.deps.documents().seesMoney(this.caller(actor), 'cost')))
+      throw new ExcelError('ACTION_DENIED', 'You may not read the money of this report.');
     const call = receiptCall(receipt, {
       operation: `excel.export:${PURCHASE_REPORT_EXPORT}:${request.report}`,
       input: request,
@@ -1371,6 +1387,7 @@ export class ExcelService {
             action: 'read',
           },
     );
+    await this.assertExportOf(actor, [request.report === 'quality' ? 'qualityInspection' : 'item']);
     const call = receiptCall(receipt, {
       operation: `excel.export:${STOCK_REPORT_EXPORT}:${request.report}`,
       input: request,
@@ -1411,6 +1428,7 @@ export class ExcelService {
       resource: { type: 'settings', id: 'assets.reports' },
       action: 'view',
     });
+    await this.assertExportOf(actor, ['asset']);
     const call = receiptCall(receipt, {
       operation: `excel.export:${ASSET_REPORT_EXPORT}:${request.report}:${request.format}`,
       input: request,
@@ -1477,6 +1495,23 @@ export class ExcelService {
         .filter((column) => !column.hidden)
         .map((column) => ({ key: column.key, label: column.label })),
     };
+  }
+
+  /** A report has no export right of its own: it needs the one of a type it tells about. */
+  private async assertExportOf(
+    actor: ExcelActor,
+    keys: readonly string[],
+  ): Promise<void> {
+    const documents = this.deps.documents();
+    for (const key of keys) {
+      const type = documents.type(key);
+      const decision = await actor.authz.authorize({
+        resource: { type: 'composite', id: type.compositeId },
+        action: 'export',
+      });
+      if (decision.effect !== 'deny') return;
+    }
+    throw new ExcelError('ACTION_DENIED', `You may not export ${keys.join(' or ')}.`);
   }
 
   private async assertAction(
@@ -2082,7 +2117,10 @@ export class ExcelService {
     const key = `excel/exports/${id}.xlsx`;
     let rows: number;
     try {
-      const file = await build(request);
+      const money = await this.deps
+        .documents()
+        .seesMoney(this.caller(actor), 'cost');
+      const file = await build(request, money);
       rows = file.rows;
       await this.deps.disk().put(key, file.bytes);
     } catch (error) {

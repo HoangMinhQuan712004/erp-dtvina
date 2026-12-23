@@ -1,10 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShoppingBasket } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
+import { useMediaQuery } from '#components/list-detail/layout';
 import { useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import { today } from '../../accounting/invoices/draft.js';
@@ -46,19 +48,37 @@ export function OrderCreatePage(): ReactElement {
       }}
     >
       {(form) => (
-        <OrderFields
-          description={description!}
-          draft={form.draft}
-          onChange={form.onChange}
-          problems={form.problems}
-          idPrefix='purchase-order-new'
-          status='draft'
-          bar={form.bar}
-          addExtra={
-            <TakeRequests draft={form.draft} onChange={form.onChange} />
-          }
-        />
+        <>
+          <FirstBox />
+          <OrderFields
+            description={description!}
+            draft={form.draft}
+            onChange={form.onChange}
+            problems={form.problems}
+            idPrefix='purchase-order-new'
+            status='draft'
+            bar={form.bar}
+            addExtra={
+              <TakeRequests draft={form.draft} onChange={form.onChange} />
+            }
+          />
+        </>
       )}
     </PurchaseCreateDrawer>
   );
+}
+
+/** The short order opens with the cursor on the supplier; a touch screen stays still, or the keyboard would cover the form. */
+function FirstBox(): null {
+  const short = useFeatureOff('fullEntry');
+  const touch = useMediaQuery('(pointer: coarse)');
+  useEffect(() => {
+    if (!short || touch) return;
+    const timer = setTimeout(
+      () => document.getElementById('purchase-order-new-supplier')?.focus(),
+      60,
+    );
+    return () => clearTimeout(timer);
+  }, [short, touch]);
+  return null;
 }

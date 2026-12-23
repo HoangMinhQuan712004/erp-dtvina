@@ -173,7 +173,7 @@ chạy… khi các trang đó được bật) và mọi bảng sau này tự có
    (viền, cao bằng nút bên cạnh) trên thanh công cụ ngay sau công tắc Cây|Bảng, không đặt trong tiêu đề cột vì ở đó chúng bị
    đọc thành nút sắp xếp và dấu ✕. Ô đệm (filler) của hàng tiêu đề cũng nền `--muted`, nếu không thanh tiêu đề đứt
    đoạn cạnh bánh răng, rõ nhất ở nền tối. Ô dính bên phải theo mọi màu nền của dòng (hover, chọn, tô nổi, con trỏ bàn phím).
-3. **Dính cột chỉ bật trong hộp "Cấu hình cột"** (bánh răng, mục 4). Mặc định không cột dữ liệu nào dính. Cách dính
+3. **Dính cột chỉ bật trong hộp "Cấu hình cột"** (bánh răng, mục 4). Mặc định không cột dữ liệu nào dính (bảng dòng hàng của bản ngắn thì #, Mặt hàng và cột cuối đứng yên sẵn, không bóng: [short-form.md](../../.agents/rules/short-form.md#tables)). Cách dính
    theo đúng ERPNext (đã thao tác thử, xem bên dưới): cột được đánh dấu **giữ nguyên vị trí** trong bảng; khi cuộn
    ngang tới, nó dừng lại ở mép trái, ngay sau các cột đã dính, còn các cột đứng trước nó trôi đi. Cột đang dính có nền
    như dòng của nó và một vạch mảnh ở mép giáp vùng cuộn. Không phải cột dữ liệu nên dính sẵn, như ERPNext:

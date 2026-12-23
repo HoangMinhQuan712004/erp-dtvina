@@ -20,6 +20,7 @@ import type { AuditService } from '../audit/service.js';
 import type { DocumentChain } from '../documents/chain.js';
 import {
   docKey,
+  parseDocKey,
   type DocumentRegistry,
   type DocumentType,
 } from '../documents/registry.js';
@@ -668,6 +669,32 @@ export class ProcessEngine {
   }
 
   /**
+   * The documents this one came from, at any depth, and for a payment also what it pays: their Nhật ký says it was
+   * confirmed or cancelled ("PGH-2026-00021 giao 1 Bộ…" on the order).
+   */
+  private async upstream(
+    tx: DatabaseConnection,
+    type: string,
+    id: string,
+  ): Promise<{ type: string; id: string }[]> {
+    const keys = [docKey(type, id)];
+    if (type === 'paymentEntry') {
+      const paid = await tx.query
+        .selectFrom('paymentEntryReferences')
+        .select(['referenceDoctype', 'referenceName'])
+        .where('documentId', '=', id)
+        .execute<{ referenceDoctype: string; referenceName: string }>();
+      keys.push(
+        ...paid.map((row) => docKey(row.referenceDoctype, row.referenceName)),
+      );
+    }
+    const found = await this.chain.ancestors(tx, keys);
+    return [...new Set([...keys.slice(1), ...found.map((r) => r.ancestorKey)])]
+      .filter((key) => key !== keys[0])
+      .map(parseDocKey);
+  }
+
+  /**
    * After every step, in its transaction: the registry's copy of the status, the audit row ("Hệ thống" with the
    * document that caused it, for the automatic ones), and when the document started or stopped counting below its
    * sources, those sources. A resumed document is moved on to where what is below it puts it.
@@ -704,9 +731,14 @@ export class ProcessEngine {
           ...(cause ? { cause: { ...cause } } : {}),
         },
       },
-      ...(cause && cause.type !== type.key
-        ? { links: [{ type: cause.type, id: cause.id }] }
-        : {}),
+      links: [
+        ...(cause && cause.type !== type.key
+          ? [{ type: cause.type, id: cause.id }]
+          : []),
+        ...(context.to === 'approved' || transition === 'cancel'
+          ? await this.upstream(tx, type.key, id)
+          : []),
+      ],
     });
     await this.approval().afterStep?.(tx, {
       type: type.key,
@@ -753,6 +785,14 @@ export class ProcessEngine {
     )
       await this.settle(tx, await directSources(tx, key), self);
     if (transition === 'resume') await this.settle(tx, [key], self);
+    await this.work()?.settled?.(tx, {
+      type: type.key,
+      id,
+      transition,
+      from: context.from,
+      to: context.to,
+      record: context.record,
+    });
   }
 
   /** The type and id of a lifecycle run's record, from its lifecycle name `doc.<type>.v<n>`. */

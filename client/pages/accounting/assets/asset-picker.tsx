@@ -25,6 +25,7 @@ export interface PickedAsset {
   readonly totalAssetCost: string;
   readonly valueAfterDepreciation: string;
   readonly assetQuantity: string;
+  readonly serialNumber: string;
   /** The names the answer holds for the people and the locations of the card. */
   readonly names: {
     readonly users: Readonly<Record<string, string>>;
@@ -111,6 +112,7 @@ export function AssetPicker({
   item,
   scope,
   onPick,
+  placeholder,
 }: {
   readonly id: string;
   readonly label: string;
@@ -127,6 +129,8 @@ export function AssetPicker({
   /** Which cards the picker lists (`PICKER_FILTERS`); left out, the ones a movement may take. */
   readonly scope?: keyof typeof PICKER_FILTERS;
   readonly onPick: (asset: PickedAsset | undefined) => void;
+  /** The closed field's words while nothing is chosen. */
+  readonly placeholder?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -173,6 +177,7 @@ export function AssetPicker({
                 totalAssetCost: text(row.totalAssetCost),
                 valueAfterDepreciation: text(row.valueAfterDepreciation),
                 assetQuantity: text(row.assetQuantity),
+                serialNumber: text(row.serialNumber),
                 names: {
                   users: data.refs?.users ?? {},
                   location: Object.fromEntries(
@@ -220,7 +225,7 @@ export function AssetPicker({
   const loading = open && result?.query !== search && !failed;
   const summary = value
     ? valueLabel
-    : t('accounting.assetMovementScreen.pickAsset');
+    : (placeholder ?? t('accounting.assetMovementScreen.pickAsset'));
 
   return (
     <Combobox

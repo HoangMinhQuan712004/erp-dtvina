@@ -22,6 +22,11 @@ export interface PurchasingDeps {
   ) => Promise<{ has(key: FeatureKey): boolean }>;
   /** Whether the person holds the role of this key. */
   readonly holdsRole: (userId: string, role: string) => Promise<boolean>;
+  /** Whether the person's roles let them confirm documents of this type, whatever the record scope. */
+  readonly canConfirm: (
+    caller: DocumentCaller,
+    type: string,
+  ) => Promise<boolean>;
   /** The numbering of records, for a supplier a buying list makes (`buying-list.ts`); absent where nothing is numbered. */
   readonly numbering?: () => NumberingService;
   /** The audit trail, for the supplier a buying list makes or corrects (`buying-list.ts`); absent where nothing is audited. */
@@ -218,4 +223,40 @@ export async function lastBaseRate(
   if (!row) return null;
   const rate = numberOf(row.baseRate);
   return rate > 0 ? rate / (numberOf(row.conversionFactor) || 1) : null;
+}
+
+/** {@link lastBaseRate} of many items in one read, by item; an item never received is left out. */
+export async function lastBaseRates(
+  tx: DatabaseConnection,
+  itemIds: readonly string[],
+): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!itemIds.length) return out;
+  const rows = await tx.query
+    .selectFrom('purchaseReceiptItems')
+    .innerJoin(
+      'purchaseReceipts',
+      'purchaseReceipts.id',
+      'purchaseReceiptItems.documentId',
+    )
+    .select([
+      'purchaseReceiptItems.itemCode as itemCode',
+      'purchaseReceiptItems.baseRate as baseRate',
+      'purchaseReceiptItems.conversionFactor as conversionFactor',
+    ])
+    .where('purchaseReceiptItems.itemCode', 'in', [...itemIds])
+    .where('purchaseReceipts.status', 'in', ['approved', 'active', 'completed'])
+    .orderBy('purchaseReceipts.postingDate', 'desc')
+    .orderBy('purchaseReceipts.createdAt', 'desc')
+    .execute<Row>();
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const item = String(row.itemCode);
+    // The newest receipt of an item answers for it, with a price or without one.
+    if (seen.has(item)) continue;
+    seen.add(item);
+    const rate = numberOf(row.baseRate);
+    if (rate > 0) out.set(item, rate / (numberOf(row.conversionFactor) || 1));
+  }
+  return out;
 }

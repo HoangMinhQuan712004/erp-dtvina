@@ -282,7 +282,7 @@ describe('Bán hàng round 5 with Kế toán off', () => {
         api.mock.calls.some(([call]) => call.path === 'sales/collect/preview'),
       ).toBe(true);
     });
-    const all = await screen.findByRole('button', { name: /Collect all/u });
+    const all = await screen.findByRole('radio', { name: 'All' });
     await user.click(all);
     await waitFor(() => {
       const posted = api.mock.calls.filter(

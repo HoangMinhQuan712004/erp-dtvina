@@ -31,6 +31,8 @@ interface BatchCellProps {
   readonly taken?: ReadonlyMap<string, { readonly qty: number; readonly line: number }>;
   /** Tells the screen the lot now chosen (its stock and its one price), or null when none is: the row's stock and rate come from it. */
   readonly onResolve?: (lot: { readonly qty: number; readonly unitCost: number } | null) => void;
+  /** What the empty box of a picking voucher says (the short form: the lots take themselves). */
+  readonly placeholder?: string;
 }
 
 /** The Lô cell of a voucher line: a text box that suggests the item's lots (with stock and price) and, on a receipt, accepts a new number. */
@@ -46,6 +48,7 @@ export function BatchCell({
   unit = '',
   taken,
   onResolve,
+  placeholder,
 }: BatchCellProps): ReactElement {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
@@ -91,7 +94,7 @@ export function BatchCell({
           items={shown.map((option) => ({ value: option.batchNo, label: option.batchNo }))}
         >
           <SelectTrigger id={id} aria-label={label} aria-invalid={invalid || undefined} className='w-full pointer-coarse:h-11'>
-            <SelectValue placeholder={t('stockScreens.entry.batch.pickPlaceholder')} />
+            <SelectValue placeholder={placeholder ?? t('stockScreens.entry.batch.pickPlaceholder')} />
           </SelectTrigger>
           <SelectContent className='min-w-72'>
             {shown.map((option) => {

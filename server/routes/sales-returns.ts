@@ -22,10 +22,14 @@ import {
 } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import {
+  lotsOfVoucher,
+  type Lot,
   readReturnSource,
   returnableNoteLines,
   SOURCE_STATUSES,
 } from '../sales/return-note.js';
+import { listReturnSources } from '../sales/return-sources.js';
+import { takenOfInvoice } from '../sales/return-invoice.js';
 import { returnSummary } from '../sales/return-summary.js';
 import type { Row } from '../sales/shared.js';
 import { callerOf, translate } from './documents.js';
@@ -56,6 +60,68 @@ const ListQuery = z
   .strict();
 
 const KEYS = ['deliveryNote', 'salesInvoice'] as const;
+const PreviewBody = z
+  .object({
+    values: Data,
+    lines: z
+      .object({
+        items: z
+          .array(z.object({ values: Data }).strict())
+          .min(1)
+          .max(500),
+      })
+      .strict(),
+  })
+  .strict();
+
+/** Thrown to leave the transaction of a preview with its figures, so nothing it wrote stays. */
+class Previewed extends Error {
+  constructor(readonly figures: Record<string, unknown>) {
+    super('previewed');
+  }
+}
+const SourcesQuery = z
+  .object({
+    search: z.string().max(140).optional(),
+    customer: id.optional(),
+    page: z.coerce.number().int().min(1).max(100_000).optional(),
+    pageSize: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .strict();
+
+/** A row's batch when it left with one, or the batches to pick from, in the row's unit. */
+function lotsOfLine(
+  line: Row,
+  lots: ReadonlyMap<string, Lot> | undefined,
+): Record<string, unknown> {
+  const own = text(line.batchNo);
+  if (own) return { batchNo: own };
+  if (!lots?.size) return {};
+  if (lots.size === 1) return { batchNo: [...lots.keys()][0] };
+  const factor = numberOf(line.conversionFactor) || 1;
+  return {
+    lots: [...lots].map(([batchNo, lot]) => ({
+      batchNo,
+      delivered: roundTo(lot.delivered / factor, 9),
+      returned: roundTo(lot.returned / factor, 9),
+    })),
+  };
+}
+
+/** The rate of a row whose item has its own tax rates; undefined when it follows the invoice's. */
+function taxRateOf(value: unknown): number | undefined {
+  let rates: unknown = value;
+  if (typeof rates === 'string')
+    try {
+      rates = JSON.parse(rates);
+    } catch {
+      return undefined;
+    }
+  const list = Object.values((rates ?? {}) as Record<string, unknown>);
+  return list.length
+    ? list.reduce<number>((sum, one) => sum + numberOf(one), 0)
+    : undefined;
+}
 
 /**
  * Trả hàng bán: what the screens read beyond the document routes (docs/design/ban-hang-fields/dot-4-tra-hang.md 6).
@@ -83,6 +149,17 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
     ) => {
       const record = await documents().get(caller, type, recordId);
       return { record, prices: record.grandTotal !== undefined };
+    };
+    /** Whether the person reads the money of this type at all (the "Giá" group). */
+    const readsMoney = async (
+      caller: DocumentCaller,
+      key: (typeof KEYS)[number],
+    ): Promise<boolean> => {
+      const type = typeOf(key);
+      return Boolean(
+        type &&
+        (await documents().groupLevels(caller, type)).get('price') !== 'hidden',
+      );
     };
     const mayCreate = async (
       caller: DocumentCaller,
@@ -121,6 +198,102 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
       return out;
     };
 
+    /** The summary names only documents the person may open: a link to one they may not is left out. */
+    const onlyViewable = async (
+      caller: DocumentCaller,
+      summary: Record<string, unknown>,
+    ): Promise<Record<string, unknown>> => {
+      const named: Record<(typeof KEYS)[number], Set<string>> = {
+        deliveryNote: new Set(),
+        salesInvoice: new Set(),
+      };
+      const lists = [
+        ['source', 'deliveryNote'],
+        ['returns', 'deliveryNote'],
+        ['notes', 'deliveryNote'],
+        ['billedBy', 'salesInvoice'],
+        ['returnInvoices', 'salesInvoice'],
+        ['original', 'salesInvoice'],
+        ['otherDebt', 'salesInvoice'],
+      ] as const;
+      const idsOf = (value: unknown): string[] =>
+        (Array.isArray(value) ? value : value ? [value] : []).map((one) =>
+          String((one as { id: unknown }).id),
+        );
+      for (const [name, key] of lists)
+        for (const one of idsOf(summary[name])) named[key].add(one);
+      const seenIds = {
+        deliveryNote: await documents().viewable(caller, 'deliveryNote', [
+          ...named.deliveryNote,
+        ]),
+        salesInvoice: await documents().viewable(caller, 'salesInvoice', [
+          ...named.salesInvoice,
+        ]),
+      };
+      const out = { ...summary };
+      for (const [name, key] of lists) {
+        const value = summary[name];
+        const may = (one: unknown): boolean =>
+          seenIds[key].has(String((one as { id: unknown }).id));
+        if (Array.isArray(value)) out[name] = value.filter(may);
+        else if (value && !may(value)) out[name] = null;
+      }
+      return out;
+    };
+
+    /** Number and day of the documents of one type that the caller may open. */
+    const namedOf = async (
+      caller: ReturnType<typeof callerOf>,
+      type: 'salesOrder' | 'deliveryNote',
+      ids: readonly string[],
+    ): Promise<{ id: string; number: string; date: string | null }[]> => {
+      const open = await documents().viewable(caller, type, [...ids]);
+      if (!open.size) return [];
+      const rows = await database()
+        .query.selectFrom(type === 'salesOrder' ? 'salesOrders' : 'deliveryNotes')
+        .select(
+          type === 'salesOrder'
+            ? ['id', 'number', 'transactionDate']
+            : ['id', 'number', 'postingDate'],
+        )
+        .where('id', 'in', [...open])
+        .orderBy('number')
+        .execute<Row>();
+      return rows.map((row) => ({
+        id: String(row.id),
+        number: String(row.number),
+        date: dateText(row.postingDate ?? row.transactionDate) || null,
+      }));
+    };
+    /** The expiry day of the batches the rows name, by "item|batch". */
+    const expiryOf = async (
+      lines: readonly {
+        itemCode: string | null;
+        batchNo?: string;
+        lots?: readonly { batchNo: string }[];
+      }[],
+    ): Promise<Map<string, string>> => {
+      const named = lines.flatMap((line) =>
+        [line.batchNo, ...(line.lots ?? []).map((lot) => lot.batchNo)]
+          .filter((batch): batch is string => Boolean(batch))
+          .map((batch) => [line.itemCode ?? '', batch] as const),
+      );
+      if (!named.length) return new Map();
+      const rows = await database()
+        .query.selectFrom('batches')
+        .select(['itemCode', 'name', 'expiryDate'])
+        .where('itemCode', 'in', [...new Set(named.map(([item]) => item))])
+        .where('name', 'in', [...new Set(named.map(([, batch]) => batch))])
+        .execute<Row>();
+      return new Map(
+        rows.flatMap((row) => {
+          const day = dateText(row.expiryDate);
+          return day
+            ? [[`${String(row.itemCode)}|${String(row.name)}`, day] as const]
+            : [];
+        }),
+      );
+    };
     router.get(
       '/sales/returns/source',
       describeRoute({
@@ -137,6 +310,13 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         const data = await translate(async () => {
           const { prices } = await seen(caller, query.type, query.id);
+          // Whether one confirmation can bring the goods back too (return-pair.ts).
+          const note = typeOf('deliveryNote');
+          const returnsGoods = Boolean(
+            note &&
+            (await documents().roleScope(caller, note, 'create')) !== false &&
+            (await documents().roleScope(caller, note, 'submit')) !== false,
+          );
           const found = await database().transaction(
             async (tx: DatabaseConnection) => {
               if (query.type === 'deliveryNote') {
@@ -157,6 +337,9 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                 const lines = source
                   ? [...(await returnableNoteLines(tx, source, null)).values()]
                   : [];
+                const sold = source
+                  ? await lotsOfVoucher(tx, query.id)
+                  : new Map<string, never>();
                 return {
                   type: query.type,
                   id: query.id,
@@ -164,6 +347,8 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                   customer: text(head.customer),
                   customerName: text(head.customerName),
                   postingDate: dateText(head.postingDate),
+                  orderIds: text(head.salesOrder) ? [text(head.salesOrder)] : [],
+                  noteIds: [] as string[],
                   reason:
                     reason ??
                     (lines.some((one) => one.remaining > 0)
@@ -179,6 +364,7 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                     returned: one.returned,
                     remaining: one.remaining,
                     serials: one.serials,
+                    ...lotsOfLine(one.line, sold.get(String(one.line.id))),
                     ...(prices ? { rate: numberOf(one.line.rate) } : {}),
                   })),
                 };
@@ -201,6 +387,20 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                 .orderBy('sort')
                 .orderBy('id')
                 .execute<Row>();
+              const taken = prices
+                ? await takenOfInvoice(tx, query.id)
+                : new Map<string, number>();
+              // The batches the goods left with: on the invoice itself, else on the note each row bills.
+              const sold = new Map(await lotsOfVoucher(tx, query.id));
+              for (const note of new Set(
+                rows.flatMap((row) => text(row.deliveryNote) ?? []),
+              )) {
+                const lots = await lotsOfVoucher(tx, note);
+                for (const row of rows) {
+                  const found = lots.get(text(row.dnDetail) ?? '');
+                  if (found) sold.set(String(row.id), found);
+                }
+              }
               return {
                 type: query.type,
                 id: query.id,
@@ -208,8 +408,19 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                 customer: text(head.customer),
                 customerName: text(head.customerName),
                 postingDate: dateText(head.postingDate),
+                orderIds: [
+                  ...new Set(rows.flatMap((row) => text(row.salesOrder) ?? [])),
+                ],
+                noteIds: [
+                  ...new Set(
+                    rows.flatMap((row) => text(row.deliveryNote) ?? []),
+                  ),
+                ],
                 updateStock: flag(head.updateStock),
-                outstanding: prices ? numberOf(head.outstandingAmount) : undefined,
+                returnsGoods,
+                outstanding: prices
+                  ? numberOf(head.outstandingAmount)
+                  : undefined,
                 reason,
                 lines: rows.map((row) => ({
                   sourceLineId: String(row.id),
@@ -218,6 +429,8 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                   uom: text(row.uom),
                   warehouse: text(row.warehouse),
                   sold: numberOf(row.qty),
+                  delivery: Boolean(text(row.dnDetail)),
+                  ...lotsOfLine(row, sold.get(String(row.id))),
                   returned: numberOf(row.returnedQty),
                   remaining: roundTo(
                     numberOf(row.qty) - numberOf(row.returnedQty),
@@ -227,6 +440,14 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                     ? {
                         rate: numberOf(row.rate),
                         netAmount: numberOf(row.netAmount),
+                        reducible: roundTo(
+                          Math.max(
+                            numberOf(row.netAmount) -
+                              (taken.get(String(row.id)) ?? 0),
+                            0,
+                          ),
+                          6,
+                        ),
                       }
                     : {}),
                 })),
@@ -249,11 +470,49 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
               .where('id', 'in', ids)
               .execute<Row>())
               names.set(String(unit.id), String(unit.name));
+          const { orderIds, noteIds, ...rest } = found as typeof found & {
+            orderIds: string[];
+            noteIds: string[];
+          };
+          // The documents the sale came from, only those the caller may open.
+          const orders = await namedOf(caller, 'salesOrder', orderIds);
+          const notes = await namedOf(caller, 'deliveryNote', noteIds);
+          // When the goods left: the notes' days; the day of the source itself when it took them out.
+          const days =
+            query.type === 'deliveryNote' || rest.updateStock
+              ? [rest.postingDate]
+              : notes.map((one) => one.date);
+          const expiry = await expiryOf(rest.lines);
           return {
-            ...found,
-            lines: (found.lines as Array<{ uom: string | null }>).map((line) => ({
+            ...rest,
+            orders,
+            notes,
+            deliveredOn: [...new Set(days.filter(Boolean))],
+            lines: (
+              rest.lines as Array<{
+                uom: string | null;
+                itemCode: string | null;
+                batchNo?: string;
+                lots?: readonly { batchNo: string }[];
+              }>
+            ).map((line) => ({
               ...line,
               uomName: line.uom ? (names.get(line.uom) ?? null) : null,
+              ...(line.batchNo
+                ? {
+                    expiryDate: expiry.get(
+                      `${line.itemCode}|${line.batchNo}`,
+                    ),
+                  }
+                : {}),
+              ...(line.lots
+                ? {
+                    lots: line.lots.map((lot) => ({
+                      ...lot,
+                      expiryDate: expiry.get(`${line.itemCode}|${lot.batchNo}`),
+                    })),
+                  }
+                : {}),
             })),
             canCreate: await mayCreate(caller, query.type),
           };
@@ -301,35 +560,26 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
           };
           const none = (table: 'deliveryNotes' | 'salesInvoices'): boolean =>
             table === 'deliveryNotes' && query.tab === 'owed';
-          const count = async (
-            table: 'deliveryNotes' | 'salesInvoices',
-          ): Promise<number> =>
-            none(table)
-              ? 0
-              : numberOf(
-                  (
-                    await filtered(table)
-                      .select((eb) => [eb.fn.countAll().as('n')])
-                      .executeTakeFirst<Row>()
-                  )?.n,
-                );
+          // The person's data scope holds here too: only the ids of the returns they may open are counted and paged.
           const pick = async (
+            key: (typeof KEYS)[number],
             table: 'deliveryNotes' | 'salesInvoices',
-          ): Promise<Row[]> =>
-            none(table)
-              ? []
-              : filtered(table)
-                  .selectAll()
-                  .orderBy('postingDate', 'desc')
-                  .orderBy('id', 'desc')
-                  .limit(page * size)
-                  .execute<Row>();
-          const total =
-            (may.deliveryNote ? await count('deliveryNotes') : 0) +
-            (may.salesInvoice ? await count('salesInvoices') : 0);
-          const notes = may.deliveryNote ? await pick('deliveryNotes') : [];
-          const invoices = may.salesInvoice ? await pick('salesInvoices') : [];
-          const rows = [
+          ): Promise<Row[]> => {
+            if (!may[key] || none(table)) return [];
+            const found = await filtered(table)
+              .select(['id', 'status', 'postingDate'])
+              .execute<Row>();
+            const mine = await documents().viewable(
+              caller,
+              key,
+              found.map((row) => String(row.id)),
+            );
+            return found.filter((row) => mine.has(String(row.id)));
+          };
+          const notes = await pick('deliveryNote', 'deliveryNotes');
+          const invoices = await pick('salesInvoice', 'salesInvoices');
+          const total = notes.length + invoices.length;
+          const paged = [
             ...notes.map((row) => ({ row, type: 'deliveryNote' as const })),
             ...invoices.map((row) => ({ row, type: 'salesInvoice' as const })),
           ]
@@ -338,18 +588,58 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                 Number(b.row.status === 'draft') -
                 Number(a.row.status === 'draft');
               if (draft) return draft;
-              const day = String(dateText(b.row.postingDate) ?? '').localeCompare(
-                String(dateText(a.row.postingDate) ?? ''),
-              );
+              const day = String(
+                dateText(b.row.postingDate) ?? '',
+              ).localeCompare(String(dateText(a.row.postingDate) ?? ''));
               return day || String(b.row.id).localeCompare(String(a.row.id));
             })
             .slice((page - 1) * size, page * size);
+          const full = new Map<string, Row>();
+          for (const [type, table] of [
+            ['deliveryNote', 'deliveryNotes'],
+            ['salesInvoice', 'salesInvoices'],
+          ] as const) {
+            const ids = paged
+              .filter((one) => one.type === type)
+              .map((one) => String(one.row.id));
+            if (!ids.length) continue;
+            for (const row of await database()
+              .query.selectFrom(table)
+              .selectAll()
+              .where('id', 'in', ids)
+              .execute<Row>())
+              full.set(String(row.id), row);
+          }
+          const money = {
+            deliveryNote: await readsMoney(caller, 'deliveryNote'),
+            salesInvoice: await readsMoney(caller, 'salesInvoice'),
+          };
+          // A note made with a return invoice carries no money of its own here: one return is one sum (return-pair.ts).
+          const paired = new Set<string>();
+          const noteIds = paged
+            .filter((one) => one.type === 'deliveryNote')
+            .map((one) => String(one.row.id));
+          if (noteIds.length && money.salesInvoice)
+            for (const row of await database()
+              .query.selectFrom('deliveryNoteItems')
+              .innerJoin(
+                'salesInvoices',
+                'salesInvoices.id',
+                'deliveryNoteItems.againstSalesInvoice',
+              )
+              .select(['deliveryNoteItems.documentId as id'])
+              .where('deliveryNoteItems.documentId', 'in', noteIds)
+              .where('salesInvoices.isReturn', '=', true)
+              .where('salesInvoices.status', 'in', [...SOURCE_STATUSES])
+              .execute<Row>())
+              paired.add(String(row.id));
           return {
             page,
             pageSize: size,
             total,
-            rows: rows.map(({ row, type }) => {
-              const prices = row.grandTotal !== undefined && row.grandTotal !== null;
+            rows: paged.map(({ row: brief, type }) => {
+              const row = full.get(String(brief.id))!;
+              const prices = money[type] && !paired.has(String(row.id));
               return {
                 id: String(row.id),
                 type,
@@ -378,6 +668,39 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/sales/returns/sources',
+      describeRoute({
+        tags,
+        summary: 'Sales a customer may still give goods back from',
+        description:
+          'Confirmed delivery notes and sales invoices with something left to return, newest first, searched by number, customer, item or batch and paged. Only the types the caller may create a return of, and only documents within their data scope; no money. 403 when they may create neither.',
+        operationId: 'listSalesReturnSources',
+        responses: { '200': dataResponse(Data), ...errors },
+      }),
+      apiValidator('query', SourcesQuery),
+      async (context) => {
+        const caller = callerOf(context);
+        const query = context.req.valid('query');
+        const data = await translate(async () => {
+          const types: (typeof KEYS)[number][] = [];
+          for (const key of KEYS)
+            if (await mayCreate(caller, key)) types.push(key);
+          if (!types.length)
+            throw new DocumentError(
+              'ACTION_DENIED',
+              'You may not create sales returns.',
+            );
+          return listReturnSources(database(), documents(), caller, types, {
+            ...query,
+            page: query.page ?? 1,
+            pageSize: query.pageSize ?? 30,
+          });
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
       '/sales/returns/summary',
       describeRoute({
         tags,
@@ -393,9 +716,79 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         const data = await translate(async () => {
           const { prices } = await seen(caller, query.type, query.id);
-          return database().transaction((tx: DatabaseConnection) =>
-            returnSummary(tx, query.type, query.id, prices),
+          const summary = await database().transaction(
+            (tx: DatabaseConnection) =>
+              returnSummary(tx, query.type, query.id, prices),
           );
+          return onlyViewable(caller, summary);
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/sales/returns/preview',
+      describeRoute({
+        tags,
+        summary: 'The money a return invoice would have',
+        description:
+          'Works the return invoice out exactly as saving it does (discount, tax, rounding) and writes nothing. Needs create on sales invoices; the figures are left out without the price fields.',
+        operationId: 'previewSalesReturn',
+        responses: { '200': dataResponse(Data), ...errors },
+      }),
+      apiValidator('json', PreviewBody),
+      async (context) => {
+        const caller = callerOf(context);
+        const body = context.req.valid('json');
+        const data = await translate(async () => {
+          try {
+            await database().transaction(async (tx: DatabaseConnection) =>
+              documents().join(tx, async () => {
+                const made = await documents().create(caller, 'salesInvoice', {
+                  values: { ...body.values, isReturn: true },
+                  lines: body.lines,
+                });
+                const record = await documents().get(
+                  caller,
+                  'salesInvoice',
+                  String(made.id),
+                );
+                if (record.grandTotal === undefined) throw new Previewed({});
+                const rows = await tx.query
+                  .selectFrom('salesInvoiceItems')
+                  .selectAll()
+                  .where('documentId', '=', String(made.id))
+                  .execute<Row>();
+                const taxes = await tx.query
+                  .selectFrom('salesInvoiceTaxes')
+                  .selectAll()
+                  .where('documentId', '=', String(made.id))
+                  .execute<Row>();
+                const common = taxes.reduce(
+                  (sum, row) => sum + numberOf(row.rate),
+                  0,
+                );
+                const total = Math.abs(
+                  numberOf(record.roundedTotal) || numberOf(record.grandTotal),
+                );
+                const net = Math.abs(numberOf(record.netTotal));
+                throw new Previewed({
+                  total,
+                  net,
+                  tax: roundTo(total - net, 6),
+                  lines: rows.map((row) => ({
+                    sourceLineId: text(row.salesInvoiceItem),
+                    amount: Math.abs(numberOf(row.amount)),
+                    taxRate: taxRateOf(row.itemTaxRate) ?? common,
+                  })),
+                });
+              }),
+            );
+          } catch (error) {
+            if (error instanceof Previewed) return error.figures;
+            throw error;
+          }
+          return {};
         });
         return context.json({ data });
       },

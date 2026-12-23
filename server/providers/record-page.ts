@@ -11,6 +11,7 @@ import type { Application } from '@nocobase/app-server/application';
 import type { AppIdentityConfig } from '@nocobase/app-server/config';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
+import { realtimeServiceToken } from '@nocobase/app-server/realtime';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider, type ServiceToken } from '@nocobase/service-provider';
 
@@ -29,6 +30,8 @@ import {
   RecordCommentService,
   recordCommentServiceToken,
 } from '../record-page/comments.js';
+import { commentFileServiceToken } from '../record-page/comment-files.js';
+import { commentTopics } from '../record-page/realtime.js';
 import {
   mentionTemplateDefinition,
   MentionNotifier,
@@ -48,6 +51,7 @@ import { TodoService, todoServiceToken } from '../todo/service.js';
 export default class RecordPageProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/record-page';
   private readonly releases: (() => void)[] = [];
+  private topics?: ReturnType<typeof commentTopics>;
 
   override register(): void {
     const container = this.app.container;
@@ -89,6 +93,8 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
         notifier,
         appName: this.app.appName,
         outbox: () => optional(noticeOutboxToken),
+        files: () => container.resolve(commentFileServiceToken),
+        changed: (type, recordId) => this.topics?.changed(type, recordId),
       });
     });
     // Assign To (docs/design/assign-to.md): its notices ride the comment notifier's channels and translator.
@@ -128,6 +134,8 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
       recordPageServiceToken,
       () =>
         new RecordPageService({
+          connection: () =>
+            container.resolve(databaseManagerToken).connection(),
           documents: () => container.resolve(documentServiceToken),
           registry: () => container.resolve(documentRegistryToken),
           comments: () => container.resolve(recordCommentServiceToken),
@@ -156,6 +164,17 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
 
   override async boot(): Promise<void> {
     const container = this.app.container;
+    if (container.has(realtimeServiceToken)) {
+      const logger = container.has(loggingToken)
+        ? container.resolve(loggingToken).getLogger('record-comments')
+        : undefined;
+      this.topics = commentTopics(
+        container.resolve(realtimeServiceToken),
+        (userId, type, id) =>
+          container.resolve(recordCommentServiceToken).mayView(userId, type, id),
+        (bindings, message) => logger?.warn(bindings, message),
+      );
+    }
     // The notice outbox's rows of comments go back to the mention notifier (perf-background.md, B1).
     if (container.has(noticeOutboxToken)) {
       const mentions = container.resolve(recordCommentServiceToken).notifier;
@@ -214,5 +233,7 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
 
   override async shutdown(): Promise<void> {
     for (const release of this.releases.splice(0)) release();
+    this.topics?.close();
+    this.topics = undefined;
   }
 }

@@ -209,6 +209,64 @@ export const purchasingInvoiceRoutes: AppApiRouteContribution<Application> =
     };
 
     router.get(
+      '/purchasing/invoices/billCheck',
+      describeRoute({
+        tags,
+        summary:
+          'Whether a supplier’s invoice number is already on another invoice',
+        description:
+          'Looks among the supplier’s draft and approved invoices (returns aside) for the same number, whatever its case or surrounding spaces. A warning for the form: nothing is refused. Needs view on the purchase invoice; the other invoice’s id and number are given only when the caller’s scope holds it.',
+        operationId: 'checkPurchaseInvoiceBillNo',
+        responses: { '200': dataResponse(Data), ...errors },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          supplier: z.string().min(1).max(64),
+          billNo: z.string().max(140),
+          except: z.string().max(64).optional(),
+        }),
+      ),
+      async (context) => {
+        const caller = callerOf(context);
+        const { supplier, billNo, except } = context.req.valid('query');
+        const data = await translate(async () => {
+          await documents().assertCanView(caller, INVOICE);
+          const wanted = billNo.trim().toLowerCase();
+          if (!wanted) return { duplicate: null };
+          // The supplier's own invoices are few (index on `supplier`), so the numbers are compared here: the database's
+          // `lower` does not fold Vietnamese letters on every dialect.
+          const rows = await database()
+            .query.selectFrom('purchaseInvoices')
+            .select(['id', 'number', 'billNo', 'status', 'isReturn'])
+            .where('supplier', '=', supplier)
+            .where('billNo', 'is not', null)
+            .execute<Record<string, unknown>>();
+          const same = rows.filter(
+            (row) =>
+              String(row.id) !== except &&
+              row.status !== 'cancelled' &&
+              !flag(row.isReturn) &&
+              String(row.billNo).trim().toLowerCase() === wanted,
+          );
+          if (!same.length) return { duplicate: null };
+          const open = await visible(
+            caller,
+            INVOICE,
+            same.map((row) => String(row.id)),
+          );
+          const shown = same.find((row) => open.has(String(row.id)));
+          return {
+            duplicate: shown
+              ? { id: String(shown.id), number: text(shown.number) ?? '' }
+              : {},
+          };
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
       '/purchasing/invoices/paymentSources',
       describeRoute({
         tags,

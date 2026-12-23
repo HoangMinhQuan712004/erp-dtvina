@@ -1,0 +1,204 @@
+<!doctype html>
+<!-- The short frame with every defect its own checks know (scripts/ui-audit/checks/short.ts and shortform.ts), and the ones the other
+     checks must still catch inside it. fixture-short-clean.html is the same frame done right. `?view` shows the view of a record. -->
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>audit fixture, short frame, defects</title>
+    <link rel="stylesheet" href="fixture-short.css" />
+    <style>
+      [data-short-columns] {
+        grid-template-columns: 340px minmax(0, 1fr);
+      }
+      [data-short-left] {
+        padding: 20px 16px;
+        gap: 10px;
+      }
+      [data-short-fact] {
+        height: 32px;
+      }
+      [role='columnheader'] {
+        height: 30px;
+      }
+      [role='cell'] {
+        height: 48px;
+      }
+      [data-short-totals] {
+        height: 60px;
+      }
+      [data-short-choice-list] {
+        grid-template-columns: 1fr 2fr;
+      }
+      [data-short-choice] {
+        height: 48px;
+      }
+      [data-slot='doc-lines'] {
+        overscroll-behavior: contain;
+      }
+      /* The table does not give up its height: the right column has to scroll, and the strip and the foot leave the screen. */
+      .long {
+        flex: none;
+        height: 1000px;
+      }
+    </style>
+  </head>
+  <body>
+    <div role="dialog" id="entry" class="drawer" style="overflow-y: auto">
+      <div data-slot="record-above"><input aria-label="Ngày" /></div>
+      <div data-slot="document-frame" data-short-form style="flex: none">
+        <div data-short-columns>
+          <div data-short-left>
+            <section data-short-party>
+              <span data-short-party-plain
+                >Công ty trách nhiệm hữu hạn Nhựa Đại Phát chi nhánh miền Bắc
+                tại khu công nghiệp Quang Minh, huyện Mê Linh, thành phố Hà
+                Nội</span
+              >
+            </section>
+            <div data-short-facts>
+              <div data-short-fact>
+                <span>Người nhận</span>
+                <div data-short-fact-value>-</div>
+              </div>
+              <div data-short-fact title="Lô 12, khu công nghiệp">
+                <span>Tiền cọc</span>
+                <div
+                  data-short-fact-value
+                  class="cut"
+                  title="1.234.567.890"
+                  style="width: 40px"
+                >
+                  1.234.567.890
+                </div>
+              </div>
+              <div
+                data-short-fact
+                data-secondary
+                data-slot="doc-field"
+                style="display: none"
+              >
+                <label for="kho">Kho giao <span>*</span></label>
+                <div data-short-fact-value><input id="kho" /></div>
+              </div>
+            </div>
+          </div>
+          <div data-short-right>
+            <div data-short-toolbar>
+              <h3>Mặt hàng</h3>
+              <button style="height: 36px">Nút cao 36</button>
+            </div>
+            <div data-short-table class="long">
+              <div data-slot="doc-lines-shell" role="table">
+                <div data-slot="doc-lines-head" role="rowgroup">
+                  <div class="grid" role="row">
+                    <div role="columnheader">#</div>
+                    <div role="columnheader" data-doc-col="item">Mặt hàng</div>
+                    <div role="columnheader" data-doc-col="qty">Số lượng</div>
+                    <div role="columnheader" data-doc-col="uom">ĐVT</div>
+                    <div role="columnheader" data-doc-col="amount">
+                      Thành tiền
+                    </div>
+                    <div role="columnheader" data-doc-col="note">Ghi chú</div>
+                    <div role="columnheader"></div>
+                  </div>
+                </div>
+                <div data-slot="doc-lines" data-layout="table" data-mode="edit">
+                  <!-- 30 lines, filled by the script below. -->
+                </div>
+              </div>
+            </div>
+            <div data-short-choices="row">
+              <div data-short-choice-list>
+                <button data-short-choice>Giá chưa gồm thuế</button>
+                <button data-short-choice>Giá đã gồm thuế</button>
+              </div>
+            </div>
+            <div data-short-totals>
+              <div data-short-total><b>8.800.000</b></div>
+            </div>
+          </div>
+        </div>
+        <div data-slot="doc-bar"><button class="b40">Lưu nháp</button></div>
+      </div>
+    </div>
+
+    <div role="dialog" id="view" class="drawer">
+      <div data-short-form="view">
+        <div class="head" data-slot="record-header">
+          <h1>DBH-2026-00021</h1>
+          <span data-slot="badge" data-dot>Đang giao</span>
+          <span data-slot="badge" data-dot>Chưa thu</span>
+        </div>
+        <div data-short-columns>
+          <div data-short-left>
+            <section data-short-party>Công ty Nhựa Đại Phát</section>
+            <section>Người phụ trách: Lan</section>
+          </div>
+          <div data-short-right>
+            <div role="tablist">
+              <button class="b40" role="tab" aria-selected="true">
+                Mặt hàng 1
+              </button>
+              <button class="b40" role="tab">Tệp đính kèm 2</button>
+              <button class="b40" role="tab">Nhật ký</button>
+              <button class="b40" role="tab">Bình luận</button>
+              <button class="b40" role="tab">Chứng từ 1</button>
+            </div>
+            <div data-slot="record-attachments">Khối tệp cũ</div>
+            <span data-slot="record-assignments">Được giao ở cột phải</span>
+            <p>Giao hàng: 8.800.000</p>
+            <div data-slot="data-table">
+              <table>
+                <thead>
+                  <tr style="height: 30px">
+                    <th>Mặt hàng</th>
+                    <th style="box-shadow: 4px 0 6px rgb(0 0 0 / 20%)">
+                      Số lượng
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style="height: 32px">
+                    <td>Nắp chai</td>
+                    <td style="background: var(--muted)">5</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div data-short-totals>
+              <div data-short-total><b>8.800.000</b></div>
+            </div>
+          </div>
+        </div>
+        <div data-slot="doc-bar"><button class="b40">Lưu</button></div>
+      </div>
+    </div>
+    <script>
+      const view = new URLSearchParams(location.search).has('view');
+      document.getElementById(view ? 'entry' : 'view').remove();
+      const body = document.querySelector('[data-slot=doc-lines]');
+      if (body) {
+        const row = (i) => `
+          <div class="grid" role="row" data-doc-row="${i}">
+            <div role="cell" style="box-shadow: 4px 0 6px rgb(0 0 0 / 20%)">${i}</div>
+            <div role="cell" data-doc-cell data-doc-col="item" data-doc-role="name">
+              <div data-short-item>
+                <span class="thumb" style="width: 24px; height: 24px"></span>
+                <div data-short-item-text>
+                  <span data-short-item-name class="cut">Khuôn ép nắp chai 28 mm tám lòng, thép 2083, kèm bộ gia nhiệt</span>
+                </div>
+              </div>
+            </div>
+            <div role="cell" data-doc-cell data-doc-col="qty" data-doc-role="quantity"><input value="2" style="height: 32px; border: 1px solid var(--border)" /></div>
+            <div role="cell" data-doc-cell data-doc-col="uom" data-doc-role="text">Bộ<span data-slot="doc-subline"> phụ</span></div>
+            <div role="cell" data-doc-cell data-doc-col="amount" data-doc-role="amount">4.000</div>
+            <div role="cell" data-doc-cell data-doc-col="note" data-doc-role="text" style="background: var(--muted)"><input /></div>
+            <div role="cell"></div>
+          </div>`;
+        body.innerHTML = Array.from({ length: 30 }, (_, i) => row(i + 1)).join(
+          '',
+        );
+      }
+    </script>
+  </body>
+</html>

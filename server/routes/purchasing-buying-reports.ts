@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { excelTranslate } from './excel.js';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -14,7 +15,7 @@ import {
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { Knex } from 'knex';
 import { z } from 'zod';
 
@@ -37,7 +38,7 @@ import { PURCHASING_REPORTS } from '../purchasing/access.js';
 import { reportOptions } from '../stock/reports-options.js';
 import { reachFor } from '../stock/reports-reach.js';
 import { EVERYTHING } from '../stock/reports-shared.js';
-import { reportAccess } from '../purchasing/visibility.js';
+import { makesPurchases, reportAccess } from '../purchasing/visibility.js';
 import {
   markReplayed,
   operationReceipt,
@@ -131,8 +132,24 @@ export const purchasingBuyingReportRoutes: AppApiRouteContribution<Application> 
       (context.var as { authz: AuthorizationContext }).authz;
 
     router.use('/purchasing/reports/*', auth.required(), authz.middleware());
-    router.use('/purchasing/reports/*', async (context, next) => {
+    router.use('/purchasing/reports/*', async (context: Context, next) => {
+      // The history of one supplier is also read by whoever buys and sees the buying price (the supplier page's tab).
+      const supplierHistory =
+        context.req.method === 'GET' &&
+        context.req.path.endsWith('/purchasing/reports/itemHistory') &&
+        !!context.req.query('supplier');
       if (
+        !(
+          supplierHistory &&
+          (await app.container
+            .resolve(documentServiceToken)
+            .seesMoney(callerOf(context), 'cost')) &&
+          (await makesPurchases(
+            app.container.resolve(documentServiceToken),
+            app.container.resolve(documentRegistryToken),
+            callerOf(context),
+          ))
+        ) &&
         !(await authzOf(context).can({
           resource: { type: 'settings', id: PURCHASING_REPORTS.id },
           action: 'view',
@@ -260,13 +277,15 @@ export const purchasingBuyingReportRoutes: AppApiRouteContribution<Application> 
         const { language, ...filters } = context.req.valid('json');
         const caller = callerOf(context);
         const receipt = operationReceipt(context, app.appName, caller.userId);
-        const task = await app.container
+        const task = await excelTranslate(() =>
+          app.container
           .resolve(excelServiceToken)
           .startPurchaseReportExport(
             { userId: caller.userId, authz: authzOf(context) },
             { report, filters, language },
             receipt,
-          );
+          ),
+        );
         markReplayed(context, receipt);
         return context.json({ data: task });
       },

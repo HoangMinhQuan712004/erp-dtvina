@@ -1,521 +1,364 @@
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import { UploadCloud } from 'lucide-react';
 import {
+  useCallback,
   useEffect,
-  useId,
+  useLayoutEffect,
   useRef,
   useState,
-  type KeyboardEvent,
+  type DragEvent,
   type ReactElement,
   type RefObject,
 } from 'react';
 import { useSearchParams } from 'react-router';
-import { cn } from 'cn';
 
-import { PersonAvatar } from '#components/person-avatar';
-import { RowActions } from '#components/row-actions';
-import { Button } from '#components/ui/button';
 import { ConfirmDialog } from '#components/overlay';
+import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupTextarea,
-} from '#components/ui/input-group';
-import { relativeTime } from '#extensions/nocobase-inbox/model';
+import { FilePreviewDialog } from '#extensions/nocobase-file-component-ui/index';
+import { useListData } from '#hooks/use-list-data';
+import { cn } from '#lib/utils';
 
 import {
-  commentParts,
-  keptMentions,
-  mentionQuery,
+  CommentComposer,
+  type ComposerHandle,
+  type ReplyTarget,
+} from './comment-composer.js';
+import { CommentItem, FileCard, MediaTile } from './comment-item.js';
+import { stamp } from './comment-time.js';
+import { useCommentThread } from './comment-thread.js';
+import { CommentViewer, type ViewedFile } from './comment-viewer.js';
+import { FeedChips } from './feed-chips.js';
+import {
+  previewRecord,
   recordPath,
-  type PersonRef,
+  type CommentFile,
+  type ListedCommentFile,
   type RecordComment,
 } from './model.js';
-import { hoverReveal, SideSection } from './side-section.js';
-import { usePagedFeed, type FeedFirstPage } from './use-paged-feed.js';
+import { useFillHeight } from './use-fill-height.js';
+import type { FeedFirstPage } from './use-paged-feed.js';
 
-const MAX_LENGTH = 4000;
-const SEARCH_DELAY_MS = 250;
+type Filter = 'all' | 'media' | 'files';
 
-/**
- * People to mention on this record: only those who may view it (the server judges each one by the check that sends
- * the notice). `hidden` is true when someone matched the typed name but cannot view the record.
- */
-function useMentionOptions(
-  type: string,
-  recordId: string,
-  query: string | null,
-): { readonly people: readonly PersonRef[]; readonly hidden: boolean } {
-  const api = useApiClient();
-  const [found, setFound] = useState<{
-    people: readonly PersonRef[];
-    hidden: boolean;
-  }>({ people: [], hidden: false });
+/** The nearest ancestor that scrolls, or the page. */
+function scrollerOf(node: HTMLElement): Element {
+  for (let at = node.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      at.scrollHeight > at.clientHeight
+    )
+      return at;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
+
+const viewed = (comment: RecordComment): ViewedFile[] =>
+  comment.files
+    .filter((file) => file.kind !== 'file')
+    .map((file) => ({
+      ...file,
+      author: comment.author.name,
+      createdAt: comment.createdAt,
+    }));
+
+/** The pane is too narrow for the column of who and when (under `@2xl`): each comment is a bubble with its own menu. */
+function useCompact(ref: RefObject<HTMLElement | null>): boolean {
+  const [compact, setCompact] = useState(false);
   useEffect(() => {
-    if (query === null) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void api
-        .request<{ data: { people: PersonRef[]; hiddenMatches: boolean } }>({
-          path: `${recordPath(type, recordId)}/mentionOptions`,
-          query: query ? { search: query } : {},
-          signal: controller.signal,
-        })
-        .then(
-          (response) =>
-            setFound({
-              people: response.data.people.slice(0, 8),
-              hidden: response.data.hiddenMatches === true,
-            }),
-          () => {
-            if (!controller.signal.aborted)
-              setFound({ people: [], hidden: false });
-          },
-        );
-    }, SEARCH_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [api, type, recordId, query]);
-  return query === null ? { people: [], hidden: false } : found;
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const width = node.clientWidth;
+      const rem =
+        parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      // A hidden tab measures 0: keep what it was.
+      if (width) setCompact(width < 42 * rem);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ref]);
+  return compact;
 }
 
-/** Whether the main pointer is a finger: the mention list then opens upward, clear of the on-screen keyboard. */
-function usesTouch(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches
-  );
-}
-
-/**
- * The "@" suggestions: a floating list anchored to the comment box, as wide as the box, below it with a mouse and above
- * it under touch, flipping when there is no room, never clipped by the column or the screen (components.md, rule 9).
- * The caret stays in the text box: the list takes no focus and `aria-activedescendant` names the active row.
- */
-function MentionPopup({
-  anchor,
-  open,
-  id,
-  options,
-  active,
-  hidden,
-  onPick,
-}: {
-  readonly anchor: RefObject<HTMLElement | null>;
-  readonly open: boolean;
-  readonly id: string;
-  readonly options: readonly PersonRef[];
-  readonly active: number;
-  readonly hidden: boolean;
-  readonly onPick: (person: PersonRef) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <PopoverPrimitive.Root open={open}>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Positioner
-          anchor={anchor}
-          side={usesTouch() ? 'top' : 'bottom'}
-          align='start'
-          sideOffset={4}
-          className='isolate z-50'
-        >
-          <PopoverPrimitive.Popup
-            id={id}
-            role='listbox'
-            data-slot='record-mention-list'
-            aria-label={t('recordPage.comments.mentionList')}
-            initialFocus={false}
-            finalFocus={false}
-            className='z-50 max-h-64 w-(--anchor-width) min-w-60 overflow-y-auto rounded-lg bg-popover p-1 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden'
-          >
-            {options.map((person, index) => (
-              <div
-                key={person.id}
-                id={`${id}-${index}`}
-                role='option'
-                aria-selected={index === active}
-                className={cn(
-                  'flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 pointer-coarse:min-h-11',
-                  index === active && 'bg-accent',
-                )}
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  onPick(person);
-                }}
-              >
-                <PersonAvatar
-                  id={person.id}
-                  name={person.name}
-                  size={24}
-                  decorative
-                />
-                <span className='min-w-0 break-words'>{person.name}</span>
-              </div>
-            ))}
-            {hidden ? (
-              <div
-                role='option'
-                aria-selected={false}
-                aria-disabled
-                className='flex min-h-9 items-center px-2 text-muted-foreground'
-              >
-                {t('recordPage.comments.mentionHidden')}
-              </div>
-            ) : null}
-          </PopoverPrimitive.Popup>
-        </PopoverPrimitive.Positioner>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
-  );
-}
-
-/**
- * The box to write a comment, with "@" to name a person who then gets a notice. At rest it is one line; focused or
- * holding text it opens to three lines with the hint and Gửi (components.md, rule 6).
- */
-function Composer({
+/** "Ảnh, video" and "Tệp": every file of the record's comments, with who sent it; a press goes to the message. */
+function FilesView({
   type,
   recordId,
-  onPosted,
+  kind,
+  refreshKey,
+  onGo,
+  onOpen,
 }: {
   readonly type: string;
   readonly recordId: string;
-  readonly onPosted: (comment: RecordComment) => void;
+  readonly kind: 'media' | 'file';
+  readonly refreshKey: unknown;
+  readonly onGo: (commentId: string) => void;
+  readonly onOpen: (
+    files: readonly ListedCommentFile[],
+    file: ListedCommentFile,
+  ) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApiClient();
-  const toaster = useToaster();
-  const id = useId();
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  const anchorRef = useRef<HTMLDivElement>(null);
-  const [body, setBody] = useState('');
-  const [focused, setFocused] = useState(false);
-  const [picked, setPicked] = useState<PersonRef[]>([]);
-  const [mention, setMention] = useState<{
-    start: number;
-    query: string;
+  const path = `${recordPath(type, recordId)}/commentFiles`;
+  const list = useListData<{
+    data: { items: ListedCommentFile[]; nextCursor: string | null };
+  }>(`${path}?kind=${kind}&limit=40`, { keepPreviousData: true });
+  const { reload } = list;
+  const seen = useRef(refreshKey);
+  useEffect(() => {
+    if (seen.current === refreshKey) return;
+    seen.current = refreshKey;
+    reload();
+  }, [refreshKey, reload]);
+  const [more, setMore] = useState<{
+    base: unknown;
+    items: ListedCommentFile[];
+    next: string | null;
   } | null>(null);
-  const [active, setActive] = useState(0);
-  // One operation key per comment: a retried send after a lost answer posts it once (submission.md).
-  const submission = useSubmission();
-  const busy = submission.submitting;
-  const expanded = focused || body !== '';
-  const { people: options, hidden } = useMentionOptions(
-    type,
-    recordId,
-    mention?.query ?? null,
-  );
-  const open = mention !== null && (options.length > 0 || hidden);
-
-  const track = (text: string, caret: number) => {
-    const next = mentionQuery(text, caret);
-    setMention(next);
-    setActive(0);
-  };
-  const pick = (person: PersonRef) => {
-    const node = textRef.current;
-    if (!mention || !node) return;
-    const caret = node.selectionStart ?? body.length;
-    const inserted = `@${person.name} `;
-    const next = body.slice(0, mention.start) + inserted + body.slice(caret);
-    setBody(next);
-    setPicked((old) =>
-      old.some((item) => item.id === person.id) ? old : [...old, person],
+  const base = list.data?.data;
+  const own = more && more.base === base ? more : null;
+  const items = base ? [...base.items, ...(own?.items ?? [])] : null;
+  const next = own ? own.next : (base?.nextCursor ?? null);
+  if (!items)
+    return list.error ? (
+      <p role='alert' className='text-sm text-muted-foreground'>
+        {t('recordPage.comments.loadFailed')}{' '}
+        <Button variant='outline' size='sm' onClick={reload}>
+          {t('recordPage.retry')}
+        </Button>
+      </p>
+    ) : (
+      <Skeleton className='h-32 w-full' />
     );
-    setMention(null);
-    const at = mention.start + inserted.length;
-    requestAnimationFrame(() => {
-      node.focus();
-      node.setSelectionRange(at, at);
-    });
-  };
-  async function post(): Promise<void> {
-    const text = body.trim();
-    if (!text || busy) return;
-    const input = {
-      body: text,
-      mentions: keptMentions(text, picked).map((person) => person.id),
-    };
-    try {
-      const comment = await submission.run(
-        { type, recordId, input },
-        (idempotencyKey) =>
-          api
-            .request<{ data: RecordComment }>({
-              path: `${recordPath(type, recordId)}/comments`,
-              method: 'POST',
-              headers: { 'Idempotency-Key': idempotencyKey },
-              json: input,
-            })
-            .then(({ data }) => data),
-      );
-      if (!comment) return;
-      setBody('');
-      setPicked([]);
-      setMention(null);
-      onPosted(comment);
-    } catch {
-      toaster.show({ type: 'error', title: t('recordPage.comments.failed') });
-    }
-  }
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (open && options.length > 0) {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        setActive((old) => (old + step + options.length) % options.length);
-        return;
-      }
-      if (event.key === 'Enter' || event.key === 'Tab') {
-        event.preventDefault();
-        const person = options[active];
-        if (person) pick(person);
-        return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setMention(null);
-        return;
-      }
-    }
-    // An empty box folds back to one line; the drawer around it keeps its own Esc for when nothing is focused here.
-    if (event.key === 'Escape' && body === '') {
-      event.stopPropagation();
-      event.currentTarget.blur();
-      return;
-    }
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      void post();
-    }
-  };
-  const listId = `${id}-mentions`;
+  const meta = (file: ListedCommentFile) => (
+    <button
+      type='button'
+      className='min-h-8 min-w-0 truncate text-left text-xs text-muted-foreground underline-offset-2 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11'
+      onClick={() => onGo(file.commentId)}
+    >
+      {t('recordPage.comments.sentBy', {
+        author: file.author.name,
+        time: stamp(file.createdAt, t, i18n.language),
+      })}
+    </button>
+  );
   return (
-    <div className='mb-2 grid shrink-0 gap-2'>
-      <label htmlFor={`${id}-body`} className='sr-only'>
-        {t('recordPage.comments.label')}
-      </label>
-      <div ref={anchorRef} className='relative'>
-        {/* One framed box. The disabled Gửi inside must not grey the whole box (the group dims itself on any disabled child). */}
-        <InputGroup className='has-disabled:bg-transparent has-disabled:opacity-100 dark:has-disabled:bg-input/30'>
-          <InputGroupTextarea
-            ref={textRef}
-            id={`${id}-body`}
-            value={body}
-            maxLength={MAX_LENGTH}
-            rows={expanded ? 3 : 1}
-            placeholder={t('recordPage.comments.placeholder')}
-            role='combobox'
-            aria-autocomplete='list'
-            aria-expanded={open}
-            aria-controls={open ? listId : undefined}
-            aria-activedescendant={open ? `${listId}-${active}` : undefined}
-            aria-describedby={`${id}-hint`}
-            className={
-              expanded
-                ? 'max-h-60 min-h-20'
-                : 'max-h-8 min-h-8 pointer-coarse:max-h-11 pointer-coarse:min-h-11'
-            }
-            onChange={(event) => {
-              setBody(event.target.value);
-              track(
-                event.target.value,
-                event.target.selectionStart ?? event.target.value.length,
-              );
-            }}
-            onFocus={() => setFocused(true)}
-            onKeyDown={onKeyDown}
-            onBlur={() => {
-              setFocused(false);
-              setTimeout(() => setMention(null), 150);
-            }}
-          />
-          {/* The long sentence is for screen readers only; the visible hint is the short one. */}
-          <p id={`${id}-hint`} className='sr-only'>
-            {t('recordPage.comments.hint')}
-          </p>
-          {expanded ? (
-            <InputGroupAddon
-              align='block-end'
-              className='justify-between gap-2'
+    <div className='grid gap-3' data-slot={`comment-${kind}-view`}>
+      {!items.length ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('recordPage.comments.noFiles')}
+        </p>
+      ) : kind === 'media' ? (
+        <ul className='grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,180px)]'>
+          {items.map((file) => (
+            <li key={file.id} className='grid min-w-0'>
+              <MediaTile file={file} onOpen={() => onOpen(items, file)} />
+              {meta(file)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className='divide-y rounded-xl border'>
+          {items.map((file) => (
+            <li
+              key={file.id}
+              className='flex min-w-0 flex-wrap items-center justify-between gap-2 p-2'
             >
-              <p
-                aria-hidden
-                className='text-xs font-normal text-muted-foreground pointer-coarse:invisible'
-              >
-                {t('recordPage.comments.hintShort')}
-              </p>
-              <Button
-                size='sm'
-                className='ms-auto'
-                title='Ctrl+Enter'
-                // Mouse down must not take the focus off the box before the click lands.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => void post()}
-                disabled={busy || !body.trim()}
-              >
-                {t('recordPage.comments.send')}
-              </Button>
-            </InputGroupAddon>
-          ) : null}
-        </InputGroup>
-        <MentionPopup
-          anchor={anchorRef}
-          open={open}
-          id={listId}
-          options={options}
-          active={active}
-          hidden={hidden}
-          onPick={pick}
-        />
-      </div>
+              <FileCard file={file} onOpen={() => onOpen(items, file)} />
+              {meta(file)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {next ? (
+        <Button
+          variant='ghost'
+          className='justify-self-center'
+          onClick={() => {
+            void api
+              .request<{
+                data: { items: ListedCommentFile[]; nextCursor: string | null };
+              }>({ path, query: { kind, limit: 40, cursor: next } })
+              .then(({ data }) =>
+                setMore({
+                  base,
+                  items: [...(own?.items ?? []), ...data.items],
+                  next: data.nextCursor,
+                }),
+              )
+              .catch(() => undefined);
+          }}
+        >
+          {t('recordPage.comments.more')}
+        </Button>
+      ) : null}
     </div>
   );
 }
 
-/** How long the tint of a linked comment stays before it fades (components.md, rule 8). */
-const TARGET_TINT_MS = 2400;
-
-function CommentItem({
-  comment,
-  onDelete,
-  target = false,
-}: {
-  readonly comment: RecordComment;
-  readonly onDelete: (comment: RecordComment) => void;
-  /** The comment a notice links to (`?comment=<id>`): scrolled to, focused and tinted once it has loaded. */
-  readonly target?: boolean;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  const ref = useRef<HTMLLIElement>(null);
-  const [faded, setFaded] = useState(false);
-  useEffect(() => {
-    if (!target || !ref.current) return;
-    ref.current.scrollIntoView?.({ block: 'center' });
-    ref.current.focus({ preventScroll: true });
-    const timer = setTimeout(() => setFaded(true), TARGET_TINT_MS);
-    return () => clearTimeout(timer);
-  }, [target]);
-  return (
-    <li
-      ref={ref}
-      id={`comment-${comment.id}`}
-      tabIndex={target ? -1 : undefined}
-      data-target={target || undefined}
-      data-faded={target && faded ? true : undefined}
-      className={cn(
-        'group/item min-w-0 py-2 outline-none',
-        // The tint runs the full width of the block: the list's own padding is taken back, so it is never cut off.
-        target &&
-          '-mx-4 bg-accent px-4 transition-colors duration-700 motion-reduce:transition-none',
-        target && faded && 'bg-transparent',
-      )}
-      data-slot='record-comment'
-    >
-      <div className='flex min-h-7 min-w-0 items-center gap-2'>
-        <PersonAvatar
-          id={comment.author.id}
-          name={comment.author.name}
-          size={24}
-          decorative
-        />
-        <span className='min-w-0 truncate text-sm font-semibold'>
-          {comment.author.name}
-        </span>
-        <time
-          dateTime={comment.createdAt}
-          title={new Date(comment.createdAt).toLocaleString(i18n.language)}
-          className='shrink-0 text-xs text-muted-foreground'
-        >
-          {relativeTime(comment.createdAt, i18n.language)}
-        </time>
-        {comment.mine ? (
-          <div className={cn('ms-auto', hoverReveal)}>
-            <RowActions
-              label={t('recordPage.comments.actions')}
-              actions={[
-                {
-                  key: 'delete',
-                  label: t('recordPage.comments.delete'),
-                  destructive: true,
-                  onClick: () => onDelete(comment),
-                },
-              ]}
-            />
-          </div>
-        ) : null}
-      </div>
-      <p className='ps-8 text-sm leading-6 whitespace-pre-wrap break-words'>
-        {commentParts(comment.body, comment.mentions).map((part) =>
-          part.kind === 'text' ? (
-            <span key={part.at}>{part.text}</span>
-          ) : (
-            <span key={part.at} className='font-medium text-primary'>
-              @{part.person.name}
-            </span>
-          ),
-        )}
-      </p>
-    </li>
-  );
-}
-
 /**
- * "Bình luận" under every tab but Nhật ký (record-page.md): internal talk about the record, newest first, twenty at a
- * time. Anyone who may view the record may comment; "@" names a person, who gets an Inbox notice when they may view it.
- * In the side column the heading and the box stay put and only the list scrolls (`record-comments-list`).
+ * "Bình luận" of a record (de-bai-binh-luan-nhat-ky.md, owner 2026-12-22): the talk about it, oldest above and newest
+ * below, with pictures, videos and files; the box to write at the bottom. Anyone who may view the record may read and
+ * write. Older messages load on scrolling up, and others' appear as they are written.
  */
 export function RecordComments({
   type,
   recordId,
   canComment,
-  count,
   first,
-  placement = 'main',
+  open,
   onTotal,
 }: {
   readonly type: string;
   readonly recordId: string;
   readonly canComment: boolean;
-  /** `'side'`: the last block of the wide page's side column; `'main'`: a block of the narrow page's main column. */
-  readonly placement?: 'side' | 'main' | 'tab';
   /** The first page, read by `RecordPage` beside its bundle (`useFeedFirstPage`). */
   readonly first: FeedFirstPage<RecordComment>;
-  /** The number the page bundle counted, for the heading before the list loads. */
-  readonly count?: number;
-  /** Told the number after every comment sent or deleted here, so the "Bình luận N" tab follows the block. */
+  /** The tab is the one shown. */
+  readonly open: boolean;
+  /** Told the number of comments, for the tab's count. */
   readonly onTotal?: (total: number) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const [searchParams] = useSearchParams();
-  const targetId = searchParams.get('comment');
-  const side = placement === 'side';
-  const feed = usePagedFeed<RecordComment>(
-    `${recordPath(type, recordId)}/comments`,
-    first,
-  );
-  const { items, next, loading } = feed;
+  const linked = searchParams.get('comment');
+  const thread = useCommentThread(type, recordId, first);
+  const { items, next, counts, refresh, loadMore } = thread;
+  const [filter, setFilter] = useState<Filter>('all');
+  const [reply, setReply] = useState<ReplyTarget | null>(null);
   const [doomed, setDoomed] = useState<RecordComment | null>(null);
-  // Comments sent or deleted here since the page bundle counted; a new count from the bundle starts again.
-  const [delta, setDelta] = useState(0);
-  const [counted, setCounted] = useState(count);
-  if (counted !== count) {
-    setCounted(count);
-    setDelta(0);
-  }
-  const total = count === undefined ? undefined : count + delta;
+  const [target, setTarget] = useState<string | null>(linked);
+  const [dragging, setDragging] = useState(false);
+  const [viewing, setViewing] = useState<{
+    files: readonly ViewedFile[];
+    index: number | null;
+  }>({ files: [], index: null });
+  const [preview, setPreview] = useState<CommentFile | null>(null);
+  const composer = useRef<ComposerHandle>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  // The list that scrolls, with the box to write under it at the foot of the pane.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const height = useFillHeight(rootRef, open);
+  const compact = useCompact(rootRef);
+  const atEnd = useRef(true);
+  const placed = useRef(false);
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  const toEnd = useCallback(() => {
+    requestAnimationFrame(() => {
+      const box = boxRef.current;
+      if (box) box.scrollTop = box.scrollHeight;
+      // Under a tall band above the tabs the pane itself has to move for the foot to show.
+      rootRef.current?.scrollIntoView?.({ block: 'nearest' });
+    });
+  }, []);
+
+  const total = counts?.all;
   useEffect(() => {
     if (total !== undefined) onTotal?.(total);
   }, [total, onTotal]);
+
+  // A linked, quoted or filed comment: read down to it when it is not loaded, then bring it into view.
+  useEffect(() => {
+    if (!open || !target || !items || filter !== 'all') return;
+    if (!items.some((item) => item.id === target)) {
+      void refresh(target);
+      return;
+    }
+    const node = document.getElementById(`comment-${target}`);
+    node?.scrollIntoView?.({ block: 'center' });
+    node?.focus({ preventScroll: true });
+    placed.current = true;
+    const timer = setTimeout(() => setTarget(null), 2400);
+    return () => clearTimeout(timer);
+  }, [open, target, items, filter, refresh]);
+
+  // The tab opens at the end, and stays there when a new message comes while the person is at the end.
+  const newest = items?.[0]?.id;
+  useEffect(() => {
+    if (!open || newest === undefined || target || filter !== 'all') return;
+    if (!placed.current || atEnd.current) {
+      placed.current = true;
+      toEnd();
+    }
+  }, [open, newest, filter, target, toEnd]);
+  useEffect(() => {
+    if (height && placed.current && atEnd.current) toEnd();
+  }, [height, toEnd]);
+
+  // Scrolling up reads older ones, and what was on screen stays where it was.
+  useEffect(() => {
+    const top = topRef.current;
+    if (!open || !next || !top || typeof IntersectionObserver === 'undefined')
+      return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting || !placed.current) return;
+        const eldest = rootRef.current?.querySelector<HTMLElement>(
+          '[data-slot=record-comment]',
+        );
+        if (eldest)
+          anchor.current = {
+            id: eldest.id,
+            top: eldest.getBoundingClientRect().top,
+          };
+        void loadMore();
+      },
+      { root: boxRef.current, rootMargin: '100px 0px 0px 0px' },
+    );
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, [open, next, loadMore]);
+  useLayoutEffect(() => {
+    const kept = anchor.current;
+    if (!kept || !rootRef.current) return;
+    const node = document.getElementById(kept.id);
+    if (!node) return;
+    const delta = node.getBoundingClientRect().top - kept.top;
+    if (delta) scrollerOf(node).scrollTop += delta;
+    anchor.current = null;
+  }, [items?.length]);
+  useEffect(() => {
+    const end = endRef.current;
+    if (!end || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        atEnd.current = Boolean(entries[0]?.isIntersecting);
+      },
+      { root: boxRef.current },
+    );
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, []);
+
+  const goTo = (commentId: string) => {
+    setFilter('all');
+    setTarget(commentId);
+  };
+  const openMedia = (fileId: string) => {
+    const files = [...(items ?? [])].reverse().flatMap(viewed);
+    const index = files.findIndex((file) => file.id === fileId);
+    if (index >= 0) setViewing({ files, index });
+  };
+  const openListed = (
+    files: readonly ListedCommentFile[],
+    file: ListedCommentFile,
+  ) => {
+    if (file.kind === 'file') return setPreview(file);
+    const media = files.map((item) => ({ ...item, author: item.author.name }));
+    setViewing({
+      files: media,
+      index: media.findIndex((item) => item.id === file.id),
+    });
+  };
 
   async function remove(comment: RecordComment): Promise<void> {
     try {
@@ -523,8 +366,7 @@ export function RecordComments({
         path: `${recordPath(type, recordId)}/comments/${encodeURIComponent(comment.id)}`,
         method: 'DELETE',
       });
-      feed.remove(comment.id);
-      setDelta((old) => old - 1);
+      await refresh();
       toaster.show({
         type: 'success',
         title: t('recordPage.comments.deleted'),
@@ -539,31 +381,68 @@ export function RecordComments({
     }
   }
 
+  const dropping = canComment && filter === 'all';
+  const drop = dropping
+    ? {
+        onDragOver: (event: DragEvent) => {
+          if (!event.dataTransfer.types.includes('Files')) return;
+          event.preventDefault();
+          setDragging(true);
+        },
+        onDragLeave: (event: DragEvent<HTMLElement>) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+            setDragging(false);
+        },
+        onDrop: (event: DragEvent) => {
+          setDragging(false);
+          if (!event.dataTransfer.files.length) return;
+          event.preventDefault();
+          composer.current?.add([...event.dataTransfer.files]);
+        },
+      }
+    : {};
+  const chips: readonly [Filter, number | undefined][] = [
+    ['all', counts?.all],
+    ['media', counts?.media],
+    ['files', counts?.files],
+  ];
+
   return (
-    <SideSection
-      dataSlot='record-comments'
-      placement={placement}
-      title={t('recordPage.comments.title')}
-      count={total}
-      className={cn(side && 'flex min-h-0 flex-1 flex-col')}
+    <section
+      ref={rootRef}
+      data-slot='record-comments'
+      aria-label={t('recordPage.comments.title')}
+      className='@container relative flex min-h-96 min-w-0 flex-col gap-3'
+      style={height ? { height, minHeight: 0 } : undefined}
+      {...drop}
     >
-      {canComment ? (
-        <Composer
-          type={type}
-          recordId={recordId}
-          onPosted={(comment) => {
-            feed.prepend(comment);
-            setDelta((old) => old + 1);
-          }}
-        />
-      ) : null}
+      <FeedChips
+        label={t('recordPage.comments.filter')}
+        value={filter}
+        chips={chips.map(([key, count]) => ({
+          key,
+          label: t(`recordPage.comments.filters.${key}`),
+          count,
+        }))}
+        onChange={setFilter}
+      />
+
       <div
-        data-slot='record-comments-list'
-        // The list's padding is the block's own, so a tinted comment can run to the column's edges.
-        className={cn(side && '-mx-4 min-h-0 flex-1 overflow-y-auto px-4')}
+        ref={boxRef}
+        data-slot='comment-list'
+        className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto @2xl:rounded-xl @2xl:border'
       >
-        {items === null ? (
-          feed.failed ? (
+        {filter !== 'all' ? (
+          <FilesView
+            type={type}
+            recordId={recordId}
+            kind={filter === 'media' ? 'media' : 'file'}
+            refreshKey={`${counts?.media}:${counts?.files}`}
+            onGo={goTo}
+            onOpen={openListed}
+          />
+        ) : items === null ? (
+          thread.failed ? (
             <div
               role='alert'
               className='flex flex-wrap items-center gap-3 text-sm'
@@ -571,49 +450,115 @@ export function RecordComments({
               <span className='text-muted-foreground'>
                 {t('recordPage.comments.loadFailed')}
               </span>
-              <Button variant='outline' size='sm' onClick={feed.retry}>
+              <Button variant='outline' size='sm' onClick={thread.retry}>
                 {t('recordPage.retry')}
               </Button>
             </div>
           ) : (
             <div className='grid gap-3' aria-busy='true'>
-              <Skeleton className='h-12 w-full' />
-              <Skeleton className='h-12 w-full' />
+              <Skeleton className='h-16 w-full' />
+              <Skeleton className='h-16 w-full' />
             </div>
           )
-        ) : items.length === 0 ? (
-          <p className='text-sm text-muted-foreground'>
-            {t('recordPage.comments.empty')}
-          </p>
         ) : (
-          <ul className='flex flex-col'>
-            {items.map((comment) => (
-              <CommentItem
-                key={comment.id}
-                comment={comment}
-                onDelete={setDoomed}
-                target={comment.id === targetId}
-              />
-            ))}
-          </ul>
+          <>
+            <div ref={topRef} className='-mb-3' />
+            {next ? (
+              <Button
+                variant='ghost'
+                size='sm'
+                className='self-center'
+                disabled={thread.loading}
+                onClick={() => void loadMore()}
+              >
+                {t('recordPage.comments.older')}
+              </Button>
+            ) : null}
+            {thread.moreFailed ? (
+              <p role='alert' className='text-sm text-muted-foreground'>
+                {t('recordPage.comments.loadFailed')}
+              </p>
+            ) : null}
+            {items.length === 0 ? (
+              <p className='m-auto px-4 py-8 text-center text-sm text-muted-foreground'>
+                {t('recordPage.comments.empty')}
+              </p>
+            ) : (
+              <ul className='flex shrink-0 flex-col gap-3 @2xl:gap-0'>
+                {[...items].reverse().map((comment) => (
+                  <CommentItem
+                    key={comment.id}
+                    type={type}
+                    recordId={recordId}
+                    comment={comment}
+                    canComment={canComment}
+                    compact={compact}
+                    target={comment.id === target}
+                    onReply={() => {
+                      setReply({
+                        id: comment.id,
+                        author: comment.author.name,
+                        excerpt:
+                          comment.body || (comment.files[0]?.filename ?? ''),
+                      });
+                      composer.current?.focus();
+                    }}
+                    onDelete={() => setDoomed(comment)}
+                    onEdited={() => void refresh()}
+                    onQuote={goTo}
+                    onOpenMedia={openMedia}
+                    onOpenFile={setPreview}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
         )}
-        {next ? (
-          <Button
-            variant='ghost'
-            size='sm'
-            className='w-full'
-            disabled={loading}
-            onClick={() => void feed.loadMore()}
-          >
-            {t('recordPage.comments.more')}
-          </Button>
-        ) : null}
-        {feed.moreFailed ? (
-          <p role='alert' className='text-sm text-muted-foreground'>
-            {t('recordPage.comments.loadFailed')}
-          </p>
-        ) : null}
+        <div ref={endRef} className='shrink-0' />
       </div>
+
+      {canComment ? (
+        <div className={cn('shrink-0', filter !== 'all' && 'hidden')}>
+          <CommentComposer
+            ref={composer}
+            type={type}
+            recordId={recordId}
+            reply={reply}
+            onCancelReply={() => setReply(null)}
+            onRestoreReply={setReply}
+            onPosted={() => {
+              atEnd.current = true;
+              void refresh().then(toEnd);
+            }}
+          />
+        </div>
+      ) : null}
+
+      {dragging ? (
+        <div
+          data-slot='comment-drop'
+          className='pointer-events-none absolute inset-0 z-20 grid place-content-center justify-items-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary/10 px-4 text-center'
+        >
+          <UploadCloud className='size-8 text-primary' aria-hidden />
+          <p className='font-semibold'>{t('recordPage.comments.drop.title')}</p>
+          <p className='text-sm text-muted-foreground'>
+            {t('recordPage.comments.drop.hint')}
+          </p>
+        </div>
+      ) : null}
+
+      <CommentViewer
+        files={viewing.files}
+        index={viewing.index}
+        onIndex={(index) => setViewing((old) => ({ ...old, index }))}
+      />
+      <FilePreviewDialog
+        files={preview ? [previewRecord(preview)] : []}
+        open={preview !== null}
+        onOpenChange={(value) => {
+          if (!value) setPreview(null);
+        }}
+      />
       <ConfirmDialog
         open={doomed !== null}
         onClose={() => setDoomed(null)}
@@ -624,6 +569,6 @@ export function RecordComments({
         confirmLabel={t('recordPage.comments.delete')}
         onConfirm={() => doomed && void remove(doomed)}
       />
-    </SideSection>
+    </section>
   );
 }

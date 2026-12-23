@@ -1155,6 +1155,8 @@ export const HEAD_SURFACE = {
     'toDate',
     // Returns to a supplier: the return screen will show them.
     'returnDocumentNo',
+    // Why a customer returns: asked by the short return form (`sales/return/`).
+    'returnReason',
     'collectedBy',
     'adjustmentBy',
     'adjustmentReceivedDate',

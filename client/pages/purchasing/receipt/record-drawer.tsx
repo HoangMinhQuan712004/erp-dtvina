@@ -34,6 +34,7 @@ import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
+import { PurchaseViewLeft, PurchaseViewMain } from '../view/purchase-view.js';
 import { useVisibleDescription } from '#lib/visible-type';
 
 import {
@@ -142,6 +143,7 @@ function InfoTab({
   const { t } = useTranslation();
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
+  const shortEntry = useFeatureOff('fullEntry');
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
   const seenRef = useRef(errors);
@@ -217,7 +219,11 @@ function InfoTab({
       ? [
           {
             key: 'warehouse',
-            label: t('purchasingScreens.warehouse'),
+            label: t(
+              shortEntry
+                ? 'receiptShort.headWarehouse'
+                : 'purchasingScreens.warehouse',
+            ),
             value: warehouses.name(record.setWarehouse),
           },
         ]
@@ -354,6 +360,13 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
     edits !== undefined &&
     changesOf(description, edits.base, edits.draft) !== undefined;
   const status = textOf(bundle?.record.status);
+  // A project of short forms opens a confirmed receipt on its view; a draft opens the entry form.
+  const shortFrame = useFeatureOff('fullEntry');
+  const viewing =
+    shortFrame &&
+    bundle !== undefined &&
+    !['draft', 'returned'].includes(status) &&
+    !isGoodsReturn(bundle.record);
   const ledger = useStockLedgerRows(
     'receipts',
     id,
@@ -467,13 +480,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
           </>
         )}
         singleStatus={() => true}
-        blocks={[
-          'quickActions',
-          'approval',
-          'assignments',
-          'owner',
-          'attachments',
-        ]}
+        blocks={['quickActions', 'approval', 'assignments', 'owner']}
         comments
         createItems={() => []}
         menuItems={({ record }) => [
@@ -503,7 +510,9 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
         tabs={[
           {
             value: 'info',
-            label: t('purchasingScreens.lines'),
+            label: viewing
+              ? t('shortForms.purchaseView.goodsIn')
+              : t('purchasingScreens.lines'),
             count:
               edits?.draft.lines.items?.length ??
               (bundle ? lines.length : undefined),
@@ -515,6 +524,8 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
             ],
             content: (page) => {
               pageRef.current = page;
+              if (viewing)
+                return <PurchaseViewMain kind='receipt' page={page} />;
               return (
                 <InfoTab
                   page={page}
@@ -570,6 +581,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
           },
         ]}
         stateActions={(page) =>
+          !viewing &&
           canBill &&
           ['approved', 'active'].includes(textOf(page.bundle.record.status)) &&
           numberOf(page.bundle.record.progressInvoiced) < 100 ? (
@@ -606,6 +618,63 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
         onSave={save}
         onDiscard={() => setEdits(undefined)}
         watch={[`documents/${RECEIPT_KEY}`]}
+        {...(viewing
+          ? {
+              shortView: true,
+              propertyColumn: false,
+              sideColumn: false,
+              frame: 'record' as const,
+              leftColumn: (current: RecordPageContextValue) => (
+                <PurchaseViewLeft kind='receipt' page={current} />
+              ),
+              typeLabel: () => 'shortForms.view.types.purchaseReceipt',
+              // Rejected goods still held are handed back from here; the invoice is the main button.
+              stateSteps: (current: RecordPageContextValue) => {
+                const billable =
+                  canBill &&
+                  ['approved', 'active'].includes(
+                    textOf(current.bundle.record.status),
+                  ) &&
+                  numberOf(current.bundle.record.progressInvoiced) < 100;
+                // Beside the invoice; alone it would read as the next thing to do, so then it stays in ⋯.
+                const giveBack =
+                  canReturn && held.length
+                    ? () => setReturning(true)
+                    : billable &&
+                        !noReturns &&
+                        mayReturn &&
+                        current.bundle.record.isReturn !== true
+                      ? () => void navigate(newReturnPath(RECEIPT_KEY, id))
+                      : null;
+                return [
+                  ...(giveBack
+                    ? [
+                        {
+                          key: 'giveBack',
+                          label: t('homeBoard.actions.giveBack'),
+                          icon: Undo2,
+                          onSelect: giveBack,
+                        },
+                      ]
+                    : []),
+                  ...(billable
+                    ? [
+                        {
+                          key: 'bill',
+                          label: t('purchasingScreens.invoice.make'),
+                          icon: ReceiptText,
+                          onSelect: () =>
+                            void navigate({
+                              pathname: '/purchasing/purchase-invoices/new',
+                              search: `?receipt=${encodeURIComponent(id)}`,
+                            }),
+                        },
+                      ]
+                    : []),
+                ];
+              },
+            }
+          : {})}
       />
       {returning && bundle ? (
         <ReturnDialog

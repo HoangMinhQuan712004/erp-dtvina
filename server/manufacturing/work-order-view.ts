@@ -1,8 +1,15 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { numberOf, roundTo } from '../accounting/posting-math.js';
+import { numberOf } from '../accounting/posting-math.js';
 import { text } from '../accounting/records.js';
+import {
+  figuresOf,
+  partsFor,
+  usableParts,
+  type UsableFigures,
+} from '../stock/usable.js';
 import { buildWorkOrder } from './work-order.js';
+import { deliveryDateOf, shortOf } from './work-order-needs.js';
 
 type Row = Record<string, unknown>;
 
@@ -21,14 +28,25 @@ export interface WorkOrderPreview {
     readonly itemId: string;
     readonly itemName: string;
     readonly requiredQty: number;
+    /** The same need in the stock unit, the one `onHand` and `usable` are counted in. */
+    readonly requiredStockQty: number;
+    readonly stockUomId: string | null;
     readonly uomId: string;
     readonly operationId: string | null;
     readonly sourceWarehouseId: string | null;
     readonly onHand: number;
+    /** "Còn dùng được" and its sums (`stock/usable.ts`); may be below nothing. */
+    readonly usable: number;
+    readonly figures: UsableFigures;
     readonly short: number;
   }[];
+  /** The day the materials are wanted: what arrives later is not counted (`figures.late`). */
+  readonly needBy: string | null;
+  /** The delivery date of the sales order named, which the new order takes as its expected end ("theo đơn"). */
+  readonly salesDeliveryDate: string | null;
   readonly operations: readonly {
     readonly sequence: number;
+    readonly previousSteps: string | null;
     readonly operationId: string;
     readonly workstationId: string;
     readonly timeInMins: number;
@@ -42,6 +60,13 @@ export async function previewWorkOrder(
     readonly itemId?: string;
     readonly qty: number;
     readonly sourceWarehouseId?: string;
+    readonly plannedStartDate?: string;
+    readonly expectedEndDate?: string;
+    readonly salesOrderId?: string;
+    readonly salesOrderLineId?: string;
+    /** The draft being looked at: its own claims are left out. */
+    readonly workOrderId?: string;
+    readonly shortEntry?: boolean;
   },
 ): Promise<WorkOrderPreview> {
   const built = await buildWorkOrder(
@@ -52,47 +77,52 @@ export async function previewWorkOrder(
       qty: input.qty,
       sourceWarehouseId: input.sourceWarehouseId,
     },
-    { preview: true },
+    { preview: true, shortEntry: input.shortEntry },
   );
-  const ids = [...new Set(built.items.map((row) => String(row.itemId)))];
-  const bins = ids.length
-    ? await tx.query
-        .selectFrom('stockBins')
-        .select(['itemCode', 'warehouse', 'actualQty'])
-        .where('itemCode', 'in', ids)
-        .execute<Row>()
-    : [];
-  const held = (itemId: string, warehouse: string | null): number =>
-    bins
-      .filter(
-        (bin) =>
-          String(bin.itemCode) === itemId &&
-          (!warehouse || String(bin.warehouse) === warehouse),
-      )
-      .reduce((sum, bin) => sum + numberOf(bin.actualQty), 0);
+  const salesDeliveryDate = input.salesOrderId
+    ? await deliveryDateOf(tx, input.salesOrderId, input.salesOrderLineId)
+    : null;
+  const needBy =
+    input.plannedStartDate ?? input.expectedEndDate ?? salesDeliveryDate;
+  const parts = await usableParts(tx, [
+    ...new Set(built.items.map((row) => String(row.itemId))),
+  ]);
+  const own = new Set(input.workOrderId ? [input.workOrderId] : []);
   return {
     itemId: String(built.header.itemId),
     itemName: String(built.header.itemName),
     uomId: String(built.header.uomId),
     bomId: String(built.header.bomId),
     withOperations: Boolean(built.header.withOperations),
+    needBy,
+    salesDeliveryDate,
     materials: built.items.map((row) => {
       const warehouse = text(row.sourceWarehouseId);
       const need = numberOf(row.requiredStockQty);
-      const onHand = roundTo(held(String(row.itemId), warehouse), 9);
+      const picked = partsFor(parts, {
+        item: String(row.itemId),
+        warehouse,
+        exclude: own,
+      });
+      const figures = figuresOf(picked, needBy);
       return {
         itemId: String(row.itemId),
         itemName: String(row.itemName),
         requiredQty: numberOf(row.requiredQty),
+        requiredStockQty: need,
+        stockUomId: text(row.stockUomId),
         uomId: String(row.uomId),
         operationId: text(row.operationId),
         sourceWarehouseId: warehouse,
-        onHand,
-        short: Math.max(roundTo(need - onHand, 9), 0),
+        onHand: figures.onHand,
+        usable: figures.usable,
+        figures,
+        short: shortOf(need, figures.usable),
       };
     }),
     operations: built.operations.map((row) => ({
       sequence: numberOf(row.sequence),
+      previousSteps: text(row.previousSteps),
       operationId: String(row.operationId),
       workstationId: String(row.workstationId),
       timeInMins: numberOf(row.timeInMins),

@@ -18,14 +18,25 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { partyReach, reachesParty } from '../documents/party-reach.js';
 import { accountingMailerToken } from '../accounting/accounting-mail.js';
-import { creditLimitOf, customerOutstanding } from '../accounting/credit-limit.js';
+import {
+  bypassesOrderCheck,
+  creditLimitOf,
+  customerOutstanding,
+} from '../accounting/credit-limit.js';
 import { readCompany } from '../accounting/company.js';
 import { numberOf } from '../accounting/posting-math.js';
 import { readSettings } from '../accounting/settings.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
+import { featuresServiceToken } from '../features/service.js';
+import { todayOf } from '../accounting/invoice-build.js';
+import { buildBoard } from '../home-board/board.js';
+import { salesSteps } from '../sales/board.js';
+import { partyTaxMatches } from '../documents/tax-matches.js';
+import { inheritedCreditLimit } from '../accounting/credit-limit.js';
 import { printServiceToken } from '../print/service.js';
 import { processEngineToken } from '../process/engine.js';
 import { SALES_SETTINGS } from '../sales/access.js';
@@ -38,6 +49,8 @@ import {
 import { salesDeps } from '../sales/deps.js';
 import { DELIVERY_NOTE, QUOTATION, SALES_ORDER } from '../sales/documents.js';
 import { sellableQuantities } from '../sales/availability.js';
+import { linePrices } from '../sales/list-price.js';
+import { orderViewMoney } from '../sales/view-figures.js';
 import { controllerNames, creditDetail } from '../sales/credit-detail.js';
 import { settingsFigures } from '../sales/figures.js';
 import { salesHome } from '../sales/home.js';
@@ -49,7 +62,7 @@ import {
   type QuotationSendDeps,
 } from '../sales/quotation-send.js';
 import { deliveryLedger } from '../sales/delivery.js';
-import { deliveryContext } from '../sales/delivery-context.js';
+import { deliveryContext, deliveryLots } from '../sales/delivery-context.js';
 import { setLineLoaded, setLineSerials } from '../sales/delivery-load.js';
 import { rightsOf } from '../sales/rules.js';
 import {
@@ -128,6 +141,18 @@ const principalOf = (context: Context): string =>
  * (docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md). `sales/orders` closes with "Đặt hàng trước khi giao", `sales/quotations`
  * with "Báo giá" (features/manifest.ts); every route here owns its authentication and its own check.
  */
+const BOARD_STEPS = [
+  'late',
+  'quotations',
+  'orders',
+  'deliveries',
+  'invoices',
+  'collect',
+  'deposits',
+  'returns',
+  'refunds',
+] as const;
+
 export const salesSellingRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
     const router = new Hono();
@@ -177,8 +202,129 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
     router.use('/sales/quotations/*', auth.required(), authz.middleware());
     router.use('/sales/deliveryNotes/*', auth.required(), authz.middleware());
     router.use('/sales/home', auth.required(), authz.middleware());
+    router.use('/sales/home/board', auth.required(), authz.middleware());
+    router.use('/sales/customers/*', auth.required(), authz.middleware());
     router.use('/sales/settingsFigures', auth.required(), authz.middleware());
     router.use('/sales/creditStatus', auth.required(), authz.middleware());
+
+    router.get(
+      '/sales/customers/taxMatches',
+      describeRoute({
+        tags,
+        summary: 'Customers that already carry a tax code',
+        description:
+          'Compared without spaces and dashes. `exclude` leaves out the customer being edited. At most five, only those the caller may see. Needs view on customers.',
+        operationId: 'listSalesCustomerTaxMatches',
+        responses: {
+          '200': dataResponse(
+            z.array(z.object({ id: z.string(), name: z.string() })),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({ taxId: z.string().min(1).max(64), exclude: id.optional() }),
+      ),
+      async (context) => {
+        const query = context.req.valid('query');
+        const data = await translate(() =>
+          partyTaxMatches(
+            database(),
+            deps.documents(),
+            callerOf(context),
+            { type: 'customer', table: 'customers' },
+            query.taxId,
+            query.exclude,
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/sales/customers/creditDefault',
+      describeRoute({
+        tags,
+        summary:
+          'The credit limit a customer of a group has without one of their own',
+        description:
+          "The limit of the customer group `group`, else the company's, in the order the approval check reads them; `null` when neither sets one. Needs create or update on customers.",
+        operationId: 'getSalesCustomerCreditDefault',
+        responses: {
+          '200': dataResponse(z.object({ limit: z.number().nullable() })),
+          ...errors,
+        },
+      }),
+      apiValidator('query', z.object({ group: id.optional() })),
+      async (context) => {
+        const query = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const type = deps.registry.get('customer');
+          if (
+            !type ||
+            ((await deps.documents().roleScope(caller, type, 'create')) ===
+              false &&
+              (await deps.documents().roleScope(caller, type, 'update')) ===
+                false)
+          )
+            throw forbidden();
+          const limit = await inheritedCreditLimit(
+            database(),
+            query.group ?? null,
+          );
+          return { limit: limit || null };
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/sales/home/board',
+      apiValidator('query', z.object({ step: z.enum(BOARD_STEPS).optional() })),
+      describeRoute({
+        tags,
+        summary: 'The overview of Bán hàng: what waits at each step',
+        description:
+          'Each step counts exactly the list and filter it names, by the view scope of the person; a step they may not see is left out and money follows their price level.',
+        operationId: 'getSalesHomeBoard',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        const today = todayOf();
+        const closed = await app.container
+          .resolve(featuresServiceToken)
+          .closed();
+        const board = await buildBoard(
+          {
+            documents: app.container.resolve(documentServiceToken),
+            registry: app.container.resolve(documentRegistryToken),
+            connection: app.container.resolve(databaseManagerToken).connection(),
+          },
+          callerOf(context),
+          salesSteps(today).filter(
+            (def) => !def.features.some((key) => closed.has(key as never)),
+          ),
+          today,
+          context.req.valid('query').step,
+        );
+        if (!board)
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'sales',
+            message: 'You may not view any sales document.',
+          });
+        // A company with nothing waiting yet gets the page with the first steps.
+        return context.json({
+          data: { ...board, start: board.total ? null : [] },
+        });
+      },
+    );
 
     router.get(
       '/sales/home',
@@ -188,9 +334,30 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         description:
           'Orders waiting to be delivered and invoiced, quotations open and about to end, orders on hold: each counted over the records the caller may see, and left out when its part is switched off or the caller may not see the type.',
         operationId: 'getSalesHome',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       async (context) => {
+        if (
+          !(await deps
+            .documents()
+            .viewsAny(callerOf(context), [
+              'quotation',
+              'salesOrder',
+              'deliveryNote',
+              'salesInvoice',
+              'customer',
+              'priceList',
+            ]))
+        )
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'documents',
+            message: 'You do not work in Bán hàng.',
+          });
         const off = await closed();
         const data = await translate(async () => {
           const figures = await salesHome(
@@ -220,7 +387,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         description:
           'One block each for the order numbers of invoices, quotations about to end, selling prices under cost and the credit limits. A block with nothing to say, or whose part is switched off, is left out. Needs `sales.settings` read.',
         operationId: 'getSalesSettingsFigures',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       async (context) => {
         if (
@@ -240,6 +410,72 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.use('/sales/linePrices', auth.required(), authz.middleware());
+    router.get(
+      '/sales/linePrices',
+      describeRoute({
+        tags,
+        summary: 'The selling prices the save would put on new lines',
+        description:
+          'For each `item:unit` pair of `lines` (comma-separated, at most 200; the unit may be left empty for the stock unit): the price of the customer’s price list, read as the save of a quotation or an order reads it (a sales invoice asks the same while it is written). `priceList` and `currency` are the document’s own, when it has them. Needs view or create on the document of `type`; without view of its "price" group the answer is empty.',
+        operationId: 'getSalesLinePrices',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.number())),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          type: z.enum(['quotation', 'order', 'invoice']),
+          customer: id,
+          priceList: id.optional(),
+          currency: z.string().max(8).optional(),
+          lines: z.string().max(14000),
+        }),
+      ),
+      async (context) => {
+        const query = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const type = deps.registry.get(
+            query.type === 'order'
+              ? SALES_ORDER
+              : query.type === 'invoice'
+                ? 'salesInvoice'
+                : QUOTATION,
+          );
+          const documents = deps.documents();
+          if (
+            !type ||
+            ((await documents.roleScope(caller, type, 'view')) === false &&
+              (await documents.roleScope(caller, type, 'create')) === false)
+          )
+            throw forbidden();
+          if (
+            (await documents.groupLevels(caller, type)).get('price') ===
+            'hidden'
+          )
+            return {};
+          const lines = query.lines
+            .split(',')
+            .filter(Boolean)
+            .slice(0, 200)
+            .map((pair) => {
+              const [item = '', uom = ''] = pair.split(':');
+              return { item, uom };
+            });
+          return linePrices(database(), {
+            customer: query.customer,
+            priceList: query.priceList,
+            currency: query.currency,
+            lines,
+          });
+        });
+        return context.json({ data });
+      },
+    );
+
     router.use('/sales/availability', auth.required(), authz.middleware());
     router.get(
       '/sales/availability',
@@ -247,9 +483,12 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'What may still be sold of some items',
         description:
-          'For each item: what the warehouse holds, less what the other confirmed orders still owe (their quantity not yet delivered), in stock units. Without a warehouse every warehouse counts. `exclude` is the order being looked at. Needs view on the sales order.',
+          'For each item: what is usable of it (on hand, on the way and being made, less what the other confirmed orders are still owed and the confirmed work orders still have to take), never below nothing, in stock units. Without a warehouse every warehouse counts. `exclude` is the order being looked at; what is due after `needBy` (else that order’s delivery date) does not count. The parts of the figure are `GET /stock/usable`. Needs view on the sales order.',
         operationId: 'getSalesAvailability',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator(
         'query',
@@ -257,6 +496,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           items: z.string().max(4000),
           warehouse: id.optional(),
           exclude: id.optional(),
+          needBy: day.optional(),
         }),
       ),
       async (context) => {
@@ -269,8 +509,16 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             (await deps.documents().roleScope(caller, type, 'view')) === false
           )
             throw forbidden();
-          const items = [...new Set(query.items.split(',').filter(Boolean))].slice(0, 200);
-          return sellableQuantities(database(), items, query.warehouse, query.exclude);
+          const items = [
+            ...new Set(query.items.split(',').filter(Boolean)),
+          ].slice(0, 200);
+          return sellableQuantities(
+            database(),
+            items,
+            query.warehouse,
+            query.exclude,
+            query.needBy,
+          );
         });
         return context.json({ data });
       },
@@ -285,15 +533,24 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         description:
           'Hàng lên xe: sets `loaded` on one line of a draft delivery note and answers how many lines are loaded of how many. Needs update on that very note; a note that is not a draft answers 400.',
         operationId: 'postSalesDeliveryLoad',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
-      apiValidator('json', z.object({ id, lineId: id, loaded: z.boolean() }).strict()),
+      apiValidator(
+        'json',
+        z.object({ id, lineId: id, loaded: z.boolean() }).strict(),
+      ),
       async (context) => {
         const body = context.req.valid('json');
         const caller = callerOf(context);
         const data = await translate(async () => {
           const type = deps.registry.get(DELIVERY_NOTE);
-          if (!type || !(await deps.documents().canAct(caller, type, body.id, 'update')))
+          if (
+            !type ||
+            !(await deps.documents().canAct(caller, type, body.id, 'update'))
+          )
             throw forbidden();
           const progress = await setLineLoaded(database(), body);
           if (!progress)
@@ -318,12 +575,19 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         description:
           'The scan screen of Hàng lên xe: replaces the serials of one line of a draft note; a line that holds as many as it takes out is loaded at once. Needs update on that very note; a note that is not a draft answers 400.',
         operationId: 'postSalesDeliverySerials',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator(
         'json',
         z
-          .object({ id, lineId: id, serials: z.array(z.string().max(140)).max(2000) })
+          .object({
+            id,
+            lineId: id,
+            serials: z.array(z.string().max(140)).max(2000),
+          })
           .strict(),
       ),
       async (context) => {
@@ -331,7 +595,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         const caller = callerOf(context);
         const data = await translate(async () => {
           const type = deps.registry.get(DELIVERY_NOTE);
-          if (!type || !(await deps.documents().canAct(caller, type, body.id, 'update')))
+          if (
+            !type ||
+            !(await deps.documents().canAct(caller, type, body.id, 'update'))
+          )
             throw forbidden();
           const kept = await setLineSerials(database(), body);
           if (!kept)
@@ -356,7 +623,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         description:
           'For each row: what the warehouse holds, the cost an issue is estimated at (`provisional` when the ledger settles it at posting), the quantity short, and what the order line still owes. One call per draft. Needs view on the delivery note.',
         operationId: 'postSalesDeliveryContext',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator(
         'json',
@@ -394,6 +664,39 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.use('/sales/deliveryLots', auth.required(), authz.middleware());
+    router.get(
+      '/sales/deliveryLots',
+      describeRoute({
+        tags,
+        summary: 'The lots a line of a delivery note may take',
+        description:
+          'The lots of `item` with stock in `warehouse`, the one that expires first on top, expired lots left out; quantities in the stock unit, no cost. Needs create or update on the delivery note.',
+        operationId: 'getSalesDeliveryLots',
+        responses: {
+          '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
+          ...errors,
+        },
+      }),
+      apiValidator('query', z.object({ item: id, warehouse: id })),
+      async (context) => {
+        const query = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const type = deps.registry.get(DELIVERY_NOTE);
+          const documents = deps.documents();
+          if (
+            !type ||
+            ((await documents.roleScope(caller, type, 'create')) === false &&
+              (await documents.roleScope(caller, type, 'update')) === false)
+          )
+            throw forbidden();
+          return deliveryLots(database(), query.item, query.warehouse);
+        });
+        return context.json({ data });
+      },
+    );
+
     router.get(
       '/sales/creditStatus',
       describeRoute({
@@ -402,12 +705,12 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         description:
           'The limit, what is owed now (the books, the orders not invoiced and the deliveries not invoiced), what is left, and whether the caller holds the credit controller role (the button "Vẫn xác nhận"). Needs view on the sales order.',
         operationId: 'getSalesCreditStatus',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
-      apiValidator(
-        'query',
-        z.object({ customer: id, exclude: id.optional() }),
-      ),
+      apiValidator('query', z.object({ customer: id, exclude: id.optional() })),
       async (context) => {
         const query = context.req.valid('query');
         const caller = callerOf(context);
@@ -419,21 +722,62 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           )
             throw forbidden();
           const connection = database();
+          const documents = deps.documents();
+          const reach = await partyReach(
+            connection,
+            documents,
+            caller,
+            'customer',
+          );
+          if (!reachesParty(reach, query.customer)) throw forbidden();
           const limit = await creditLimitOf(connection, query.customer);
-          const outstanding = await customerOutstanding(connection, query.customer, query.exclude
-            ? { exclude: { type: 'salesOrder', id: query.exclude } }
-            : {});
+          const outstanding = await customerOutstanding(
+            connection,
+            query.customer,
+            query.exclude
+              ? { exclude: { type: 'salesOrder', id: query.exclude } }
+              : {},
+          );
           const rights = await rightsOf(sales, principalOf(context));
           // The lines of the box, and who may still confirm: the people who hold the credit controller role.
           const role = (await readSettings(connection)).creditController;
-          const holders = role && sales.holders ? await sales.holders(role) : [];
+          const holders =
+            role && sales.holders ? await sales.holders(role) : [];
+          const detail = await creditDetail(
+            connection,
+            query.customer,
+            query.exclude,
+          );
+          // The figures are the whole debt; the orders named are those the person may open.
+          const opened =
+            detail.orders.length &&
+            (await documents.roleScope(caller, type, 'view')) !== true
+              ? await documents.list(
+                  caller,
+                  SALES_ORDER,
+                  { ids: detail.orders.map((order) => order.id) },
+                  { idsOnly: true },
+                )
+              : undefined;
           return {
-            detail: await creditDetail(connection, query.customer, query.exclude),
+            detail: opened
+              ? {
+                  ...detail,
+                  orders: detail.orders.filter((order) =>
+                    opened.items.some((item) => item.id === order.id),
+                  ),
+                }
+              : detail,
+            // Counted at delivery and invoice, not at the order (`bypass_credit_limit_check`).
+            bypass: await bypassesOrderCheck(connection, query.customer),
             controllers: await controllerNames(connection, holders),
             limit,
             outstanding,
             available: limit > 0 ? Math.max(limit - outstanding, 0) : null,
-            over: limit > 0 && outstanding > limit ? numberOf(outstanding - limit) : 0,
+            over:
+              limit > 0 && outstanding > limit
+                ? numberOf(outstanding - limit)
+                : 0,
             controller: rights.creditController,
           };
         });
@@ -447,16 +791,56 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The stock ledger rows of a delivery note',
         description:
-          'The rows the note wrote to the stock ledger, empty for a draft. Needs view on the note; the money needs the "Giá" group.',
+          'The rows the note wrote to the stock ledger, empty for a draft. Needs view on the note; the money needs the "Giá mua, giá vốn" group.',
         operationId: 'getSalesDeliveryNoteLedger',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator('param', Params),
       async (context) => {
         const { id: noteId } = context.req.valid('param');
         const data = await translate(() =>
-          deliveryLedger(database(), deps.documents(), callerOf(context), noteId),
+          deliveryLedger(
+            database(),
+            deps.documents(),
+            callerOf(context),
+            noteId,
+          ),
         );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/sales/orders/:id/viewFigures',
+      describeRoute({
+        tags,
+        summary: 'The money of the progress strip of a sales order',
+        description:
+          'Billed, still to bill, collected and due. Needs view on the order; the figures are left out without view of its "price" group or of sales invoices.',
+        operationId: 'getSalesOrderViewFigures',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      async (context) => {
+        const { id: orderId } = context.req.valid('param');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const documents = deps.documents();
+          await documents.get(caller, SALES_ORDER, orderId);
+          const type = deps.registry.get(SALES_ORDER);
+          const priced =
+            type !== undefined &&
+            (await documents.groupLevels(caller, type)).get('price') !==
+              'hidden' &&
+            (await documents.viewsAny(caller, ['salesInvoice']));
+          return priced ? orderViewMoney(database(), orderId) : {};
+        });
         return context.json({ data });
       },
     );
@@ -468,7 +852,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         summary: 'Correct the lines of an approved sales order',
         description: `\`lines\` is the whole new list: a kept line names its \`id\` (the fields left out stay), a line left out is removed, a line without id is added. The item and unit of a kept line cannot change; quantities not below what was delivered or invoiced; a delivered or invoiced line is not removed; the price of an invoiced line stays. Needs view and submit on the order. Refusals are \`SALES_*\`.${RECEIPT_NOTE}`,
         operationId: 'salesOrderUpdateItems',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator('param', Params),
       apiValidator('json', UpdateItems),
@@ -476,7 +863,11 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         const { id: orderId } = context.req.valid('param');
         const body = context.req.valid('json');
         const caller = callerOf(context);
-        const receipt = operationReceipt(context, app.appName, principalOf(context));
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
         const data = await translate(async () => {
           const rights = await rightsOf(sales, principalOf(context));
           await receipted(
@@ -484,7 +875,8 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             receipt,
             `sales.order.updateItems:${orderId}`,
             body,
-            (tx) => updateOrderItems(tx, deps, caller, orderId, body.lines, rights),
+            (tx) =>
+              updateOrderItems(tx, deps, caller, orderId, body.lines, rights),
             () => assertMayCorrect(deps, caller, SALES_ORDER, orderId),
           );
           return deps.documents().get(caller, SALES_ORDER, orderId);
@@ -501,7 +893,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         summary: 'Mark an open quotation lost',
         description: `\`reasons\` is at least one of the reasons the screen offers; \`note\` is free text. Only an approved quotation that no order was made from. Needs view and submit on the quotation. Refusals are \`SALES_QUOTATION_*\`.${RECEIPT_NOTE}`,
         operationId: 'salesQuotationMarkLost',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator('param', Params),
       apiValidator('json', Lost),
@@ -509,7 +904,11 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         const { id: quotationId } = context.req.valid('param');
         const body = context.req.valid('json');
         const caller = callerOf(context);
-        const receipt = operationReceipt(context, app.appName, principalOf(context));
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
         const data = await translate(async () => {
           await receipted(
             database(),
@@ -532,9 +931,12 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'What the box that sends a quotation to the customer shows',
         description:
-          'The customer and the contact, the customer\'s email, the subject and the words of the letter, whether the mailbox is ready (`mail`: `notConfigured` or `switchedOff`, the PDF can still be taken) and whether the quotation may be sent now (`send`). Needs view and submit on the quotation.',
+          "The customer and the contact, the customer's email, the subject and the words of the letter, whether the mailbox is ready (`mail`: `notConfigured` or `switchedOff`, the PDF can still be taken) and whether the quotation may be sent now (`send`). Needs view and submit on the quotation.",
         operationId: 'getSalesQuotationMail',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator('param', Params),
       async (context) => {
@@ -556,7 +958,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         description:
           'One email to each address in `to`, with the PDF of the default print template attached and the Reply-To set to the email of the person who sends. Only an approved quotation, not lost and not expired. Needs view and submit on the quotation. Requires an `Idempotency-Key` header: the same key emails once. Refusals are `SALES_MAIL_*`, `SALES_QUOTATION_*`.',
         operationId: 'sendSalesQuotation',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator('param', Params),
       apiValidator('json', SendQuotation),
@@ -584,7 +989,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           'The file that would be emailed, to print and send by hand; it works with the mail not set up. Needs view and submit on the quotation, which must be approved, not lost and not expired.',
         operationId: 'getSalesQuotationFile',
         responses: {
-          '200': { description: 'The PDF.', content: { 'application/pdf': {} } },
+          '200': {
+            description: 'The PDF.',
+            content: { 'application/pdf': {} },
+          },
           ...errors,
         },
       }),

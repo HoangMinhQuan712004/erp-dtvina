@@ -57,7 +57,12 @@ import {
 import { ENTRY_PATH } from '../../stock/voucher-config.js';
 import { ORDER_KEY, ORDER_PATH } from '../config.js';
 import { PurchaseLinksTab } from '../links-tab.js';
-import { editedCells, relatedDocuments } from '../model.js';
+import {
+  editedCells,
+  inheritingChanges,
+  inheritingDraft,
+  relatedDocuments,
+} from '../model.js';
 import { RequestFields } from './fields.js';
 import {
   REQUEST_KEY,
@@ -73,6 +78,12 @@ import { RequestChip } from './status.js';
 /** The route of the requests for quotation; "Hỏi giá" is offered only once that page exists. */
 const RFQ_ROUTE = ['purchasingRfqs'];
 const EDITABLE = new Set(['draft', 'returned', 'review']);
+/** What an empty box of a line takes from the head (short form). */
+const INHERITED = [
+  ['scheduleDate', 'scheduleDate'],
+  ['warehouse', 'setWarehouse'],
+  ['fromWarehouse', 'setFromWarehouse'],
+] as const;
 const PROGRESS = new Set([
   'approved',
   'active',
@@ -139,6 +150,7 @@ function InfoTab({
   });
   const { t } = useTranslation();
   const noStock = useFeatureOff('stock');
+  const shortEntry = useFeatureOff('fullEntry');
   const rootRef = useRef<HTMLDivElement>(null);
   const errors = page.errors;
   const seenRef = useRef(errors);
@@ -200,7 +212,10 @@ function InfoTab({
   }
 
   const stamp = textOf(record.updatedAt);
-  const stored = draftOf(description, record);
+  const stored =
+    shortEntry && EDITABLE.has(textOf(record.status))
+      ? inheritingDraft(draftOf(description, record), INHERITED)
+      : draftOf(description, record);
   const kept =
     edits &&
     (edits.stamp === stamp ||
@@ -271,6 +286,7 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
   const description = useVisibleDescription(REQUEST_KEY, described.data?.data);
   const listTo = `${REQUEST_PATH}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
+  const shortEntry = useFeatureOff('fullEntry');
   const submission = useSubmission();
   const action = useSubmission();
   const canSupply = useDocumentCan(ORDER_KEY, 'create').can;
@@ -299,7 +315,12 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
 
   const save = useCallback(async () => {
     if (!description || !edits) return;
-    const body = changesOf(description, edits.base, edits.draft);
+    const body = inheritingChanges(
+      description,
+      edits.base,
+      edits.draft,
+      shortEntry ? INHERITED : [],
+    );
     if (!body) return;
     const path = recordPath(REQUEST_KEY, id);
     try {
@@ -322,7 +343,7 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
     }
     setEdits({ ...edits, base: edits.draft });
     announceDataChange({ scopes: [`documents/${REQUEST_KEY}`] });
-  }, [api, description, edits, id, problems, submission]);
+  }, [api, description, edits, id, problems, shortEntry, submission]);
 
   /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
   const gate: SubmitGate = {
@@ -448,7 +469,6 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
         'approval',
         'assignments',
         'owner',
-        'attachments',
       ]}
       comments
       createItems={() => []}

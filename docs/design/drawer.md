@@ -1,5 +1,7 @@
 # Ngăn bên phải: mở bản ghi và co giãn
 
+> **Phạm vi (chủ dự án 2026-12-22):** tệp này đúng cho bản đủ và màn kế toán. Dự án đóng `fullEntry` vẽ màn nhập và màn xem của Bán hàng, Mua hàng, Kho, Tài sản, Sản xuất theo [`.agents/rules/short-form.md`](../../.agents/rules/short-form.md). Bình luận, Nhật ký và việc không có thẻ Tệp đính kèm áp cho mọi bản ghi của cả hai bản: [`.agents/rules/record-page.md`](../../.agents/rules/record-page.md).
+
 Trạng thái: chủ dự án "làm đi" (2026-11-22). Đã làm cả bốn phần: hết khựng, co giãn, các module mở bản ghi bằng ngăn,
 ngăn của chứng từ và danh mục. Chỗ lệch so với thiết kế ghi ở [Đã làm và chỗ lệch](#đã-làm-và-chỗ-lệch-2026-11-22).
 
@@ -102,7 +104,7 @@ Hiện trạng (đọc từ các `routes.ts`, 2026-11-22):
 chính là trang của bản ghi. Không có trang chi tiết thứ hai.
 
 1. **Ngăn chứa toàn bộ trang của bản ghi** theo khuôn [record-page.md](record-page.md): header với nút chính và ‹ ›, các
-   tab, cột tóm tắt, bình luận, hoạt động, tệp đính kèm. Xem và sửa đều ở trong ngăn.
+   tab, cột tóm tắt, bình luận, nhật ký. Xem và sửa đều ở trong ngăn.
 2. **Bố cục theo bề rộng của ngăn.** Ngăn hẹp thì mọi phần xếp một cột, cột tóm tắt thành khối gập được dưới header (như
    "Màn hình hẹp" của record-page.md). Kéo ngăn đủ rộng thì cột tóm tắt hiện bên phải như trang đầy đủ.
 3. **Nút "Mở rộng hết cỡ"** ở đầu ngăn mở rộng chính ngăn đó, và nó vẫn là ngăn (chủ dự án quyết định 2026-11-24, thay

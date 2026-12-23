@@ -2,11 +2,12 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { AccountingError } from '../accounting/errors.js';
 import { numberOf, roundTo } from '../accounting/posting-math.js';
-import { flag, text } from '../accounting/records.js';
+import { dateText, flag, text } from '../accounting/records.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { defaultBomOf, explodeBom, type Explosion } from './bom-explode.js';
 import type { ManufacturingErrorReason } from './error-reasons.js';
-import { readManufacturingSettings } from './settings.js';
+import { readManufacturingSettings, type ShortEntry } from './settings.js';
+import { deliveryDateOf } from './work-order-needs.js';
 
 type Row = Record<string, unknown>;
 
@@ -46,7 +47,11 @@ export async function buildWorkOrder(
   tx: DatabaseConnection,
   headerIn: Row,
   /** `preview`: the new order's screen asks what the BOM would give before any warehouse is chosen; the warehouses are not asked. */
-  options: { readonly preview?: boolean } = {},
+  options: {
+    readonly preview?: boolean;
+    /** `fullEntry` off: the operations of the BOM are copied whatever the setting says. */
+    readonly shortEntry?: boolean;
+  } = {},
 ): Promise<BuiltWorkOrder> {
   const out: Row = {};
   const qty = numberOf(headerIn.qty);
@@ -148,12 +153,13 @@ export async function buildWorkOrder(
 
   // The operations: copied from the BOM (operations.py:274), the time for `qty`.
   const copyOperations =
-    settings.enableOperationsAndJobCards &&
+    (settings.enableOperationsAndJobCards || options.shortEntry === true) &&
     explosion.withOperations &&
     explosion.operations.length > 0;
   const operations: Row[] = copyOperations
     ? explosion.operations.map((row, index) => ({
         sequence: index + 1,
+        previousSteps: row.previousSteps,
         operationId: row.operationId,
         workstationId: row.workstationId,
         timeInMins: stored(row.timeInMins),
@@ -293,7 +299,9 @@ const RECOMPUTE = [
 ];
 
 /** The rules of a work order: what a save fills in and checks. An order past draft is not rewritten (the framework refuses the edit). */
-export function workOrderRules(): DocumentRules {
+export function workOrderRules(
+  shortEntry: ShortEntry = () => Promise.resolve(false),
+): DocumentRules {
   return {
     beforeCreate: (_context, values) => {
       values.postingDate ??= today();
@@ -302,8 +310,24 @@ export function workOrderRules(): DocumentRules {
     lines: async ({ tx }, { before, values, lines, replaceLines }) => {
       if (before && !lines && !RECOMPUTE.some((name) => name in values)) return;
       const header: Row = { ...before, ...values };
-      const built = await buildWorkOrder(tx, header);
+      const built = await buildWorkOrder(tx, header, {
+        shortEntry: await shortEntry(tx),
+      });
       await assertSalesOrderServes(tx, header, String(built.header.itemId));
+      // "Hạn đi theo": a new order for a sales order, with no end day of its own, ends on the order's delivery date.
+      const orderId = text(header.salesOrderId);
+      if (
+        orderId &&
+        !dateText(header.expectedEndDate) &&
+        (!before || 'salesOrderId' in values)
+      ) {
+        const day = await deliveryDateOf(
+          tx,
+          orderId,
+          text(header.salesOrderLineId) ?? undefined,
+        );
+        if (day) values.expectedEndDate = day;
+      }
       Object.assign(values, built.header, {
         salesOrderId: text(header.salesOrderId),
         salesOrderLineId: text(header.salesOrderLineId),

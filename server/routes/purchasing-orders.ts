@@ -24,6 +24,7 @@ import { processEngineToken } from '../process/engine.js';
 import {
   assertMayCorrect,
   itemFacts,
+  lineStock,
   pendingReceipts,
   receiptLedger,
   receiptRulesFor,
@@ -32,6 +33,8 @@ import {
   updateOrderItems,
   type CommandDeps,
 } from '../purchasing/commands.js';
+import { itemTaxRowsOf } from '../purchasing/money.js';
+import { orderTaxRows, supplierTaxMatches } from '../purchasing/order-form.js';
 import { PURCHASE_ORDER, PURCHASE_RECEIPT } from '../purchasing/documents.js';
 import { accountingServiceToken } from '../accounting/service.js';
 import {
@@ -40,6 +43,7 @@ import {
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
 import { receipted } from '../stock/receipted.js';
+import { purchasingDeps } from '../purchasing/deps.js';
 import { callerOf, translate } from './documents.js';
 
 const tags = ['Purchasing'];
@@ -115,6 +119,8 @@ export const purchasingOrderRoutes: AppApiRouteContribution<Application> =
             : new Set(),
         holdsRole: (userId, role) =>
           app.container.resolve(accountingServiceToken).holdsRole(userId, role),
+        canConfirm: (caller, type) =>
+          purchasingDeps(app.container).canConfirm(caller, type),
       },
       get registry() {
         return app.container.resolve(documentRegistryToken);
@@ -168,6 +174,158 @@ export const purchasingOrderRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.use('/purchasing/lineStock', auth.required(), authz.middleware());
+
+    router.get(
+      '/purchasing/lineStock',
+      describeRoute({
+        tags,
+        summary:
+          'Stock beside the lines of a request, each in its own warehouse',
+        description:
+          "For the material request. `pairs` is a comma-separated list of `itemId@warehouseId` (the warehouse may be empty: all warehouses, or the item's default one with `itemDefault=true`), at most 100. Needs view on the purchase order.",
+        operationId: 'listPurchasingLineStock',
+        responses: {
+          '200': dataResponse(z.array(z.record(z.string(), z.unknown()))),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          pairs: z.string().min(1).max(13000),
+          itemDefault: z.enum(['true', 'false']).optional(),
+        }),
+      ),
+      async (context) => {
+        const query = context.req.valid('query');
+        const pairs = query.pairs
+          .split(',')
+          .slice(0, 100)
+          .map((pair) => {
+            const [itemCode = '', warehouse = ''] = pair.split('@');
+            return { itemCode, warehouse };
+          })
+          .filter((pair) => pair.itemCode);
+        const data = await translate(() =>
+          lineStock(
+            database(),
+            deps,
+            callerOf(context),
+            pairs,
+            query.itemDefault === 'true',
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.use('/purchasing/orderTaxRows', auth.required(), authz.middleware());
+    router.use('/purchasing/itemTaxRows', auth.required(), authz.middleware());
+    router.use(
+      '/purchasing/supplierTaxMatches',
+      auth.required(),
+      authz.middleware(),
+    );
+
+    router.get(
+      '/purchasing/itemTaxRows',
+      describeRoute({
+        tags,
+        summary: 'The rows of an item tax template as a purchase reads them',
+        description:
+          'For the figures of a purchase invoice being typed: only the rows of the purchase side, as saving reads the template. Needs view on the purchase invoice.',
+        operationId: 'getPurchasingItemTaxRows',
+        responses: { '200': dataResponse(z.array(z.unknown())), ...errors },
+      }),
+      apiValidator('query', z.object({ template: id })),
+      async (context) => {
+        const { template } = context.req.valid('query');
+        const data = await translate(async () => {
+          await deps
+            .documents()
+            .assertCanView(callerOf(context), 'purchaseInvoice');
+          return itemTaxRowsOf(database(), template, 'purchase');
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/purchasing/orderTaxRows',
+      describeRoute({
+        tags,
+        summary: 'Tax rows the order form works its totals out with',
+        description:
+          'The rows of the purchase tax template `template` and of the item tax templates `itemTemplates` (comma-separated, at most 100). Accounts are opaque marks, equal for equal accounts. Needs view on the purchase order.',
+        operationId: 'getPurchasingOrderTaxRows',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          template: id.optional(),
+          itemTemplates: z.string().max(6500).optional(),
+        }),
+      ),
+      async (context) => {
+        const query = context.req.valid('query');
+        const data = await translate(() =>
+          orderTaxRows(
+            database(),
+            deps,
+            callerOf(context),
+            query.template,
+            (query.itemTemplates ?? '')
+              .split(',')
+              .filter(Boolean)
+              .slice(0, 100),
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/purchasing/supplierTaxMatches',
+      describeRoute({
+        tags,
+        summary: 'Suppliers that already carry a tax code',
+        description:
+          'Compared without spaces and dashes. `exclude` leaves out the supplier being edited. At most five. Needs view on suppliers.',
+        operationId: 'listPurchasingSupplierTaxMatches',
+        responses: {
+          '200': dataResponse(
+            z.array(z.object({ id: z.string(), name: z.string() })),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          taxId: z.string().min(1).max(64),
+          exclude: id.optional(),
+        }),
+      ),
+      async (context) => {
+        const query = context.req.valid('query');
+        const data = await translate(() =>
+          supplierTaxMatches(
+            database(),
+            deps,
+            callerOf(context),
+            query.taxId,
+            query.exclude,
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
     router.get(
       '/purchasing/receipts/rules',
       describeRoute({
@@ -183,12 +341,7 @@ export const purchasingOrderRoutes: AppApiRouteContribution<Application> =
       }),
       async (context) => {
         const data = await translate(() =>
-          receiptRulesFor(
-            database(),
-            deps,
-            callerOf(context),
-            principalOf(context),
-          ),
+          receiptRulesFor(database(), deps, callerOf(context)),
         );
         return context.json({ data });
       },
@@ -200,7 +353,7 @@ export const purchasingOrderRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The stock ledger rows of a goods receipt',
         description:
-          'The rows the receipt wrote to the stock ledger, empty for a draft. Needs view on the receipt; the money needs the "Giá" group.',
+          'The rows the receipt wrote to the stock ledger, empty for a draft. Needs view on the receipt; the money needs the "Giá mua, giá vốn" group.',
         operationId: 'getPurchaseReceiptLedger',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),

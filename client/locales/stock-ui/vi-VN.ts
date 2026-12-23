@@ -584,7 +584,7 @@ export const stockUi = {
     groups: { figures: 'Tồn kho', stock: 'Kho', accounting: 'Kế toán' },
     hasBatchNo: 'Quản lý theo lô',
     hasBatchNoHint:
-      'Mỗi lô có một số lô và một giá riêng; phiếu xuất, chuyển và kiểm kê phải chọn lô. Cần bật trước khi dùng giá đích danh; đã có phiếu kho thì không đổi được.',
+      'Mỗi lô có một số lô; phiếu xuất, chuyển và kiểm kê phải chọn lô. Cần bật trước khi dùng giá đích danh; đã có phiếu kho thì không đổi được.',
     isStockItem: 'Quản lý tồn kho',
     lockedStock: 'Đã có {{formatted}} dòng sổ kho, không tắt được.',
     defaultWarehouse: 'Kho mặc định',

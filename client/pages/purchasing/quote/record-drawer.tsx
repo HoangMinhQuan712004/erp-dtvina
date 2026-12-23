@@ -169,7 +169,6 @@ function QuotationRecord({ id }: { readonly id: string }): ReactElement {
           'approval',
           'assignments',
           'owner',
-          'attachments',
         ]}
         comments
         createItems={() => []}

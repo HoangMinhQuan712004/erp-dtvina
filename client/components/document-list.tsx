@@ -113,6 +113,8 @@ export interface DocumentTypeDescription {
   readonly title: string;
   readonly subsystem: string;
   readonly statuses: readonly string[];
+  /** Documents only: what sending a draft on is called. */
+  readonly submitLabel?: 'submit' | 'confirm';
   readonly fields: readonly DescribedField[];
   readonly lines: readonly {
     readonly key: string;

@@ -26,7 +26,10 @@ import {
   type PurchasingDeps,
   type Row,
 } from './shared.js';
-import { voucherLedger } from '../stock/voucher-figures.js';
+import {
+  voucherLedger,
+  withoutCost,
+} from '../stock/voucher-figures.js';
 import { readSettingsGroup } from '../settings/erp-settings.js';
 import { orderQuotationCorrected } from './quote-links.js';
 import { orderRequestCorrected } from './request-links.js';
@@ -154,7 +157,7 @@ export async function updateOrderItems(
   const stored = await storedOrderLines(tx, id);
   const byId = new Map(stored.items.map((row) => [String(row.id), row]));
   const access = await deps.documents().fieldAccess(caller, PURCHASE_ORDER);
-  const mayPrice = (access.levels.get('price') ?? 'edit') === 'edit';
+  const mayPrice = (access.levels.get('cost') ?? 'edit') === 'edit';
 
   const items: Row[] = input.map((line, index) => {
     const kept = line.id ? byId.get(line.id) : undefined;
@@ -485,7 +488,7 @@ export async function itemFacts(
 ): Promise<ItemFact[]> {
   await deps.documents().assertCanView(caller, PURCHASE_ORDER);
   const access = await deps.documents().fieldAccess(caller, PURCHASE_ORDER);
-  const priced = (access.levels.get('price') ?? 'edit') !== 'hidden';
+  const priced = (access.levels.get('cost') ?? 'edit') !== 'hidden';
   const items = await connection.query
     .selectFrom('items')
     .select(['id', 'uom'])
@@ -497,24 +500,7 @@ export async function itemFacts(
     .where('itemCode', 'in', [...itemCodes]);
   if (warehouse) bins = bins.where('warehouse', '=', warehouse);
   const onHand = await bins.execute<Row>();
-  let open = connection.query
-    .selectFrom('purchaseOrderItems')
-    .innerJoin(
-      'purchaseOrders',
-      'purchaseOrders.id',
-      'purchaseOrderItems.documentId',
-    )
-    .select([
-      'purchaseOrderItems.itemCode as itemCode',
-      'purchaseOrderItems.qty as qty',
-      'purchaseOrderItems.receivedQty as receivedQty',
-      'purchaseOrderItems.conversionFactor as conversionFactor',
-    ])
-    .where('purchaseOrderItems.itemCode', 'in', [...itemCodes])
-    .where('purchaseOrders.status', 'in', ['approved', 'active']);
-  if (warehouse)
-    open = open.where('purchaseOrderItems.warehouse', '=', warehouse);
-  const waiting = await open.execute<Row>();
+  const waiting = await openOrderLines(connection, itemCodes, warehouse);
   const sum = (rows: readonly Row[], id: string, of: (row: Row) => number) =>
     roundTo(
       rows
@@ -529,14 +515,111 @@ export async function itemFacts(
       itemCode: id,
       stockQty: sum(onHand, id, (row) => numberOf(row.actualQty)),
       stockUom: text(item.uom),
-      incomingQty: sum(
-        waiting,
-        id,
-        (row) =>
-          Math.max(numberOf(row.qty) - numberOf(row.receivedQty), 0) *
-          (numberOf(row.conversionFactor) || 1),
-      ),
+      incomingQty: sum(waiting, id, stillToCome),
       ...(priced ? { lastBaseRate: await lastBaseRate(connection, id) } : {}),
+    });
+  }
+  return out;
+}
+
+const stillToCome = (row: Row): number =>
+  Math.max(numberOf(row.qty) - numberOf(row.receivedQty), 0) *
+  (numberOf(row.conversionFactor) || 1);
+
+/** The lines of approved orders not yet received in full. */
+async function openOrderLines(
+  connection: DatabaseConnection,
+  itemCodes: readonly string[],
+  warehouse: string | undefined,
+): Promise<Row[]> {
+  let open = connection.query
+    .selectFrom('purchaseOrderItems')
+    .innerJoin(
+      'purchaseOrders',
+      'purchaseOrders.id',
+      'purchaseOrderItems.documentId',
+    )
+    .select([
+      'purchaseOrderItems.itemCode as itemCode',
+      'purchaseOrderItems.warehouse as warehouse',
+      'purchaseOrderItems.qty as qty',
+      'purchaseOrderItems.receivedQty as receivedQty',
+      'purchaseOrderItems.conversionFactor as conversionFactor',
+    ])
+    .where('purchaseOrderItems.itemCode', 'in', [...itemCodes])
+    .where('purchaseOrders.status', 'in', ['approved', 'active']);
+  if (warehouse)
+    open = open.where('purchaseOrderItems.warehouse', '=', warehouse);
+  return open.execute<Row>();
+}
+
+export interface LineStock {
+  readonly itemCode: string;
+  /** The warehouse asked for; `''` when the line and the head named none. */
+  readonly warehouse: string;
+  /** On hand in the item's stock unit: in `warehouse`, else in the item's own (when asked), else in all of them. */
+  readonly stockQty: number;
+  /** Still to come on approved orders, stock unit, for the same warehouse. */
+  readonly incomingQty: number;
+  readonly stockUom: string | null;
+  readonly defaultWarehouse: string | null;
+}
+
+/**
+ * The stock beside each line of a request, each in its own warehouse, in one request (chủ dự án 2026-12-22).
+ * `itemDefault`: a pair without a warehouse counts the item's default warehouse, as the save fills the line with it.
+ */
+export async function lineStock(
+  connection: DatabaseConnection,
+  deps: CommandDeps,
+  caller: DocumentCaller,
+  pairs: readonly { readonly itemCode: string; readonly warehouse: string }[],
+  itemDefault: boolean,
+): Promise<LineStock[]> {
+  await deps.documents().assertCanView(caller, PURCHASE_ORDER);
+  const codes = [...new Set(pairs.map((pair) => pair.itemCode))];
+  const items = await connection.query
+    .selectFrom('items')
+    .select(['id', 'uom', 'defaultWarehouse'])
+    .where('id', 'in', codes)
+    .execute<Row>();
+  const bins = await connection.query
+    .selectFrom('stockBins')
+    .select(['itemCode', 'warehouse', 'actualQty'])
+    .where('itemCode', 'in', codes)
+    .execute<Row>();
+  const waiting = await openOrderLines(connection, codes, undefined);
+  const out: LineStock[] = [];
+  for (const pair of pairs) {
+    const item = items.find((row) => String(row.id) === pair.itemCode);
+    if (!item) continue;
+    const own = text(item.defaultWarehouse);
+    const at = pair.warehouse || (itemDefault ? own : null);
+    out.push({
+      itemCode: pair.itemCode,
+      warehouse: pair.warehouse,
+      stockQty: roundTo(
+        bins
+          .filter(
+            (row) =>
+              String(row.itemCode) === pair.itemCode &&
+              (!at || String(row.warehouse) === at),
+          )
+          .reduce((total, row) => total + numberOf(row.actualQty), 0),
+        6,
+      ),
+      incomingQty: roundTo(
+        waiting
+          .filter(
+            (row) =>
+              String(row.itemCode) === pair.itemCode &&
+              (!at || String(row.warehouse) === at),
+          )
+          .reduce((total, row) => total + stillToCome(row), 0),
+        6,
+      ),
+      stockUom: text(item.uom),
+      defaultWarehouse: own,
     });
   }
   return out;
@@ -596,7 +679,6 @@ export async function receiptRulesFor(
   connection: DatabaseConnection,
   deps: CommandDeps,
   caller: DocumentCaller,
-  userId: string,
 ): Promise<{
   readonly overReceiptAllowance: number;
   readonly overReceiptRole: string | null;
@@ -604,7 +686,7 @@ export async function receiptRulesFor(
 }> {
   await deps.documents().assertCanView(caller, PURCHASE_RECEIPT);
   const settings = await readSettingsGroup(connection, 'buying');
-  const rights = await receiptRights(connection, deps.purchasing, userId);
+  const rights = await receiptRights(connection, deps.purchasing, caller);
   return {
     overReceiptAllowance: numberOf(settings.overReceiptAllowance),
     overReceiptRole: text(settings.overReceiptRole),
@@ -623,13 +705,8 @@ export async function receiptLedger(
   if (!(await documents.canView(caller, PURCHASE_RECEIPT, id)))
     throw forbidden();
   const access = await documents.fieldAccess(caller, PURCHASE_RECEIPT);
-  const priced = (access.levels.get('price') ?? 'edit') !== 'hidden';
+  const priced = (access.levels.get('cost') ?? 'edit') !== 'hidden';
   const found = await voucherLedger(connection, { type: PURCHASE_RECEIPT, id });
-  return {
-    rows: found.rows.map((row) =>
-      priced
-        ? { ...row }
-        : { ...row, stockValueDifference: null, valuationRate: null },
-    ),
-  };
+  const rows = found.rows.map((row): Row => ({ ...row }));
+  return priced ? { rows } : withoutCost({ rows });
 }

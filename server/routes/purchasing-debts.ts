@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { excelTranslate } from './excel.js';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -17,6 +18,7 @@ import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { partyReach, reachesParty } from '../documents/party-reach.js';
 import { readCompany } from '../accounting/company.js';
 import { todayOf } from '../accounting/invoice-build.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
@@ -27,6 +29,9 @@ import { featuresServiceToken } from '../features/service.js';
 import { PURCHASING_REPORTS } from '../purchasing/access.js';
 import { boughtHistory, boughtItems } from '../purchasing/bought.js';
 import { homeAttention, startSteps } from '../purchasing/home.js';
+import { purchasingSteps } from '../purchasing/board.js';
+import { listReturns } from '../purchasing/return-list.js';
+import { buildBoard, type ExtraStep } from '../home-board/board.js';
 import { requestAttention } from '../purchasing/request-view.js';
 import {
   addDays,
@@ -47,6 +52,7 @@ import {
   operationReceipt,
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
+import { makesPurchases } from '../purchasing/visibility.js';
 import { callerOf } from './documents.js';
 
 const tags = ['Purchasing'];
@@ -67,6 +73,8 @@ const PayablesQuery = z
     supplier: z.string().max(64).optional(),
     search: z.string().max(140).optional(),
     currency: z.string().max(16).optional(),
+    /** Only the suppliers with an invoice or cost still owed (the supplier view). */
+    owing: z.literal('true').optional(),
     page: page.optional(),
     pageSize: pageSize.optional(),
   })
@@ -86,6 +94,18 @@ const ItemsQuery = z
     pageSize: pageSize.optional(),
   })
   .strict();
+
+const BOARD_STEPS = [
+  'late',
+  'requests',
+  'orders',
+  'receipts',
+  'invoices',
+  'pay',
+  'prepaid',
+  'rejects',
+  'refunds',
+] as const;
 
 const forbidden = (message: string) =>
   new ApiError({
@@ -148,7 +168,7 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
       const type = typeOf(key);
       if (!type) return false;
       const levels = await documents().groupLevels(callerOf(context), type);
-      return (levels.get('price') ?? 'edit') !== 'hidden';
+      return (levels.get('cost') ?? 'edit') !== 'hidden';
     }
 
     async function payables(
@@ -168,6 +188,12 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
         companyCurrency: currency,
         supplier,
         visible: await visibility(context),
+        reach: await partyReach(
+          connection(),
+          documents(),
+          callerOf(context),
+          'supplier',
+        ),
       });
       return { entries, today, currency, prices };
     }
@@ -247,7 +273,7 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
         };
         if (view === 'invoice') {
           const debts = entries
-            .filter((entry) => entry.kind === 'debt')
+            .filter((entry) => entry.listed && entry.kind === 'debt')
             .sort(
               (a, b) =>
                 String(a.dueDate).localeCompare(String(b.dueDate)) ||
@@ -281,13 +307,14 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
             },
           });
         }
-        const rows = supplierLines(entries, names, places).map(
-          ({ own, base, ...row }) => ({
-            ...row,
-            ...unpriced(own, prices),
-            base: unpriced(base, prices),
-          }),
-        );
+        const lines = supplierLines(entries, names, places);
+        const rows = (
+          query.owing ? lines.filter((line) => line.own.debt > 0) : lines
+        ).map(({ own, base, ...row }) => ({
+          ...row,
+          ...unpriced(own, prices),
+          base: unpriced(base, prices),
+        }));
         return context.json({
           data: { ...head, total: rows.length, rows: slice(rows) },
         });
@@ -316,13 +343,15 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
         ).authz;
         const { userId } = callerOf(context);
         const receipt = operationReceipt(context, app.appName, userId);
-        const task = await app.container
+        const task = await excelTranslate(() =>
+          app.container
           .resolve(excelServiceToken)
           .startPayablesExport(
             { userId, authz: authorization },
             context.req.valid('json'),
             receipt,
-          );
+          ),
+        );
         markReplayed(context, receipt);
         return context.json({ data: task });
       },
@@ -419,7 +448,19 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
           paymentEntry: await paid(),
         };
         let debts = null;
-        if (await may(context, PURCHASING_REPORTS.id, 'view')) {
+        // No debt is said of a supplier out of reach, nor to a person who reads no buying price.
+        if (
+          (await may(context, PURCHASING_REPORTS.id, 'view')) &&
+          reachesParty(
+            await partyReach(
+              connection(),
+              documents(),
+              callerOf(context),
+              'supplier',
+            ),
+            supplier.id,
+          )
+        ) {
           const found = await payables(context, supplier.id);
           const { currency, prices } = found;
           const places = precisionOf(currency);
@@ -446,7 +487,7 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
           });
           const of = (kind: PayableEntry['kind']) =>
             found.entries
-              .filter((entry) => entry.kind === kind)
+              .filter((entry) => entry.listed && entry.kind === kind)
               .sort((a, b) =>
                 String(a.dueDate ?? a.date).localeCompare(
                   String(b.dueDate ?? b.date),
@@ -499,9 +540,20 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
               .where('id', '=', bank.bank)
               .executeTakeFirst<{ name: string }>()
           : undefined;
+        const reports = await may(context, PURCHASING_REPORTS.id, 'view');
         return context.json({
           data: {
             supplier,
+            // The tab "Hàng mua": prices of past purchases, for whoever buys or reads the reports, and sees the price.
+            history:
+              (await seesPrice(context, 'purchaseReceipt')) &&
+              (reports ||
+                (await makesPurchases(
+                  documents(),
+                  app.container.resolve(documentRegistryToken),
+                  callerOf(context),
+                ))),
+            historyLinks: reports,
             payee: bank?.bankAccountNo
               ? {
                   bank: bankName?.name ?? bank.name,
@@ -599,6 +651,91 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
             ...row,
             price: prices ? row.price : null,
           })),
+        });
+      },
+    );
+
+    router.get(
+      '/purchasing/home/board',
+      auth.required(),
+      authz.middleware(),
+      apiValidator('query', z.object({ step: z.enum(BOARD_STEPS).optional() })),
+      describeRoute({
+        tags,
+        summary: 'The overview of Mua hàng: what waits at each step',
+        description:
+          'Each step counts exactly the list and filter it names, by the view scope of the person; a step they may not see is left out and money follows their price level. `start` is set while nothing was bought yet. Needs view on a purchase document.',
+        operationId: 'getPurchasingHomeBoard',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      async (context) => {
+        await mayPurchases(context);
+        const caller = callerOf(context);
+        const closed = await app.container
+          .resolve(featuresServiceToken)
+          .closed();
+        const today = todayOf();
+        const currency = (await readCompany(connection())).defaultCurrency;
+        const extras: ExtraStep[] = [];
+        const invoiceScope = await visibleOf(context, 'purchaseInvoice');
+        const seesMoney = await seesPrice(context, 'purchaseInvoice');
+        if (
+          !closed.has('purchaseReturns') &&
+          invoiceScope !== false &&
+          seesMoney
+        ) {
+          const owed = await listReturns(connection(), {
+            visible: await visibility(context),
+            prices: true,
+            tab: 'owed',
+            page: 1,
+            pageSize: 5,
+          });
+          extras.push({
+            key: 'refunds',
+            counted: true,
+            count: owed.total,
+            list: '/purchasing/returns?tab=owed',
+            rows: owed.rows.map((row) => ({
+              step: 'refunds',
+              id: row.id,
+              number: row.number ?? '',
+              date: row.date,
+              late: 0,
+              party: row.supplierName,
+              item: null,
+              qty: null,
+              uom: null,
+              ...(row.amount === undefined ? {} : { amount: row.amount }),
+              to: `/purchasing/returns/${row.type}/${row.id}`,
+              action: {
+                key: 'takeBack',
+                to: `/purchasing/returns/${row.type}/${row.id}`,
+              },
+            })),
+          });
+        }
+        const board = await buildBoard(
+          {
+            documents: documents(),
+            registry: app.container.resolve(documentRegistryToken),
+            connection: connection(),
+          },
+          caller,
+          purchasingSteps(today).filter(
+            (def) => !def.features.some((key) => closed.has(key as never)),
+          ),
+          today,
+          context.req.valid('query').step,
+          extras,
+        );
+        if (!board) throw forbidden('You may not view any purchase document.');
+        return context.json({
+          data: {
+            ...board,
+            currency,
+            start: await startSteps(connection()),
+          },
         });
       },
     );
