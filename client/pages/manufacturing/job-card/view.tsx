@@ -35,6 +35,13 @@ export function JobCardViewLeft({
     `documents/workOrder/records/${encodeURIComponent(orderId)}`,
     { active: orderId !== '' },
   ).data?.data;
+  // A worker may not read the order itself: its number then comes from the card's own links, or the row is left out.
+  const orderNumber =
+    order?.number ??
+    textOf(
+      page.bundle.related.ancestors.find((other) => other.type === 'workOrder')
+        ?.number,
+    );
   const text = (key: string): string => t(`manufacturingShort.view.${key}`);
   const figure = (value: unknown): string =>
     formatAmount(
@@ -90,13 +97,13 @@ export function JobCardViewLeft({
         </dl>
       </div>
       <ShortFacts>
-        {orderId ? (
+        {orderNumber ? (
           <ViewFact label={t('manufacturingScreens.jobCard.order')}>
             <Link
               className='text-primary whitespace-nowrap pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
               to={`${WORK_ORDER_PATH}/${encodeURIComponent(orderId)}`}
             >
-              {order?.number ?? t('manufacturingScreens.jobCard.order')}
+              {orderNumber}
             </Link>
           </ViewFact>
         ) : null}

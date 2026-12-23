@@ -5,7 +5,8 @@
  * level and reading it back gives the same level.
  *
  * Money is one answer for the whole role ("Thấy giá nào"): `sell` is the group `price`, `buy` the group `cost`. Other
- * information groups (a supplier's identity number) are not part of any level and are left as they are.
+ * information groups are not part of any level and are left as they are, except that writing a Mua hàng type gives its
+ * identity group (a supplier's and a seller's identity number), read back as no difference either way.
  */
 import { DATA_SCOPES, RECORDS_SCOPE } from '../documents/access.js';
 import type { DocumentType } from '../documents/registry.js';
@@ -441,6 +442,18 @@ const priceGroups = (prices: Prices): Readonly<Record<string, boolean>> => ({
   cost: prices.buy,
 });
 
+/** A role that gets a Mua hàng type gets its identity numbers with it. A grant already there stays as it is. */
+function withIdentity(
+  type: DocumentType,
+  actions: Wanted,
+  groups: Map<string, GroupLevel>,
+): void {
+  if (homeOf(type.key) !== 'purchasing' || !actions.size) return;
+  if (!type.fieldGroups.some((item) => item.key === 'identity')) return;
+  if (!groups.has('identity'))
+    groups.set('identity', groupLevelFor(actions));
+}
+
 /** "Sửa" where the person writes the type, "Xem" where they only read it. */
 const groupLevelFor = (actions: Wanted): GroupLevel =>
   actions.has('create') || actions.has('update') ? 'edit' : 'view';
@@ -468,6 +481,25 @@ function matches(
     if (groupLevelFor(expected) === 'edit' && level !== 'edit') return false;
   }
   return true;
+}
+
+/**
+ * Whether a subsystem is the one a mismatched type counts against. A type two subsystems share (Phiếu nhận hàng) that only
+ * lacks actions counts against those whose level asks for them; one with actions nobody asks for counts against both.
+ */
+function answersFor(
+  held: Wanted,
+  wanted: Wanted | undefined,
+  own: Wanted | undefined,
+): boolean {
+  const lacking = [...(wanted ?? [])].filter(
+    ([action, scope]) => !held.has(action) || held.get(action) !== scope,
+  );
+  const extra = [...held.keys()].some((action) => !wanted?.has(action));
+  if (extra || !lacking.length) return true;
+  return lacking.some(
+    ([action, scope]) => own?.has(action) && own.get(action) === scope,
+  );
 }
 
 function covers(held: Held, wanted: Wanted): boolean {
@@ -631,6 +663,11 @@ export function deriveLevels(
           held.get(typeKey)!,
           expected.get(typeKey),
           prices,
+        ) &&
+        answersFor(
+          held.get(typeKey)!.actions,
+          expected.get(typeKey),
+          given.get(key)!.get(typeKey),
         ),
     );
     const report = LEVEL_TABLE[key].reports;
@@ -757,6 +794,7 @@ export function applyLevels(
       if (sees && type.fieldGroups.some((item) => item.key === group))
         groups.set(group, groupLevelFor(actions));
     }
+    if (rewrite) withIdentity(type, actions, groups);
     written.add(type.compositeId);
     const grant = writtenGrant(type, actions, groups, role);
     if (grant) result.push(grant);
@@ -859,6 +897,7 @@ function applyTypes(
       if (sees && type.fieldGroups.some((item) => item.key === group))
         groups.set(group, groupLevelFor(actions));
     }
+    withIdentity(type, actions, groups);
     written.add(type.compositeId);
     const grant = writtenGrant(type, actions, groups, role);
     if (grant) result.push(grant);

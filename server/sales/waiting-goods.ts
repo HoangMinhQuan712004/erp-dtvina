@@ -83,6 +83,7 @@ export async function waitingGoods(
         order: String(head.id),
         number: textOf(head.number) || null,
         deliveryDate: dateText(head.deliveryDate),
+        itemCode: textOf(line.itemCode),
         itemName: items.get(String(line.itemCode)) ?? textOf(line.itemCode),
         uom: uoms.get(String(line.uom)) ?? '',
         left: roundTo(left, 6),

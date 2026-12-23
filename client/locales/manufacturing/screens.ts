@@ -227,7 +227,7 @@ const ROWS: readonly Row[] = [
   ],
   [
     'manufacturingScreens.paper.new.return',
-    'Trả nguyên liệu',
+    'Trả nguyên liệu về kho',
     'Return materials',
     '退料',
   ],

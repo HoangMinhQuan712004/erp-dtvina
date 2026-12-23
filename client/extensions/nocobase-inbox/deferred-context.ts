@@ -9,7 +9,8 @@ export interface DeferredApproval {
   readonly title: string;
   readonly comment: string;
   /** What this approval sends on, said in the undo toast (dv-r6). */
-  readonly after?: string;
+  /** A promise when the road was not loaded yet at the click: the toast is said again once it arrives. */
+  readonly after?: string | Promise<string | undefined>;
 }
 
 export interface DeferredApi {

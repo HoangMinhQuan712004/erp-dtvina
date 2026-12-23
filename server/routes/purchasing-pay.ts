@@ -730,8 +730,12 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             chequeNo: body.referenceNo ?? null,
             chequeDate: body.referenceDate ?? null,
             payeeName: body.payeeName ?? null,
-            ...(body.remarks
-              ? { remarks: body.remarks, customRemarks: true }
+            // In a project of short forms "Ghi chú" is what a person typed: the payment rules write no sentence of their own.
+            ...(body.remarks ||
+            (await app.container.resolve(featuresServiceToken).closed()).has(
+              'fullEntry',
+            )
+              ? { remarks: body.remarks ?? '', customRemarks: true }
               : {}),
           };
           // The payment requests of these invoices are named on the rows, so paying settles them.

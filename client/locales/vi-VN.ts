@@ -228,6 +228,14 @@ const viVN: AppResource = {
     unreadMessages: 'có thư chưa đọc',
   },
   // Vùng chứa các thông báo nổi: Base UI tự gắn nhãn tiếng Anh nên primitive truyền nhãn này.
+  rightRefusal: {
+    named:
+      'Bạn không có quyền “{{right}}” nên không làm được việc này. Quản trị viên làm được việc này.',
+    unnamed:
+      'Bạn đang cấp một quyền mà chính bạn không có. Quản trị viên làm được việc này.',
+    administrator: 'Chỉ quản trị viên làm được việc này.',
+    level: { view: 'Xem', edit: 'Sửa' },
+  },
   operationClock: {
     skewed:
       'Giờ trên máy này lệch với máy chủ. Mở cài đặt ngày giờ của máy, bật tự động rồi lưu lại.',
@@ -739,6 +747,7 @@ const viVN: AppResource = {
         transition: 'Đổi trạng thái',
         attach: 'Đính kèm tệp',
         detach: 'Gỡ tệp đính kèm',
+        image: 'Đổi ảnh',
         view: 'Xem',
         cancel: 'Huỷ',
         changeOwner: 'Đổi người phụ trách',
@@ -2240,6 +2249,7 @@ const viVN: AppResource = {
         'Giờ trên máy này lệch với máy chủ. Mở cài đặt ngày giờ của máy, bật tự động rồi lưu lại.',
       WORK_NOT_ASSIGNED: 'Việc này đã giao cho người khác.',
       WORK_NOT_ASSIGNED_held: 'Việc này đang giao cho {{holder}}.',
+      WORK_NOT_ASSIGNED_waiting: 'Đang chờ trưởng phòng chia việc này.',
       REF_NOT_FOUND: 'Bản ghi đã chọn không còn nữa.',
       REF_INACTIVE: 'Bản ghi đã chọn đã ngừng dùng.',
       DUPLICATE_LINE: 'Giá trị này đã có ở một dòng phía trên.',
@@ -3344,8 +3354,6 @@ const viVN: AppResource = {
       MOVE_TARGET_INVALID:
         'Không thể chuyển đơn vị vào chính nó hoặc đặt cạnh chính nó.',
       PRIMARY_NOT_UNIQUE: 'Chỉ đánh dấu một đơn vị chính.',
-      ROLE_PROTECTED:
-        'Không lưu được: thay đổi này đưa cho người khác hoặc cho bạn một vai trò có quyền mà chính bạn không có.',
       UNIT_IN_USE:
         'Đơn vị này đã được dùng nên chỉ lưu trữ được, không xoá được.',
       TRANSFER_TARGET_INVALID:
@@ -5481,6 +5489,8 @@ const viVN: AppResource = {
       },
     },
     taskStatus: {
+      youReturned: 'Bạn đã trả lại',
+      youApproved: 'Bạn đã duyệt',
       pending: 'Chờ duyệt',
       waiting: 'Chưa tới lượt',
       approved: 'Đã duyệt',
@@ -5957,6 +5967,11 @@ const viVN: AppResource = {
         name: 'Việc bị huỷ',
         trigger: 'Chứng từ nguồn bị huỷ hoặc đóng',
         recipients: 'Người đang giữ việc',
+      },
+      supplied: {
+        name: 'Đã có hàng cho việc',
+        trigger: 'Hàng về làm cho việc đang chờ hàng làm được',
+        recipients: 'Người đang giữ việc, chưa có thì người nhận được việc',
       },
       dispatchOverdue: {
         name: 'Quá hạn chia',
@@ -7108,6 +7123,7 @@ const viVN: AppResource = {
           assignCancel: 'đã bỏ giao việc của một người',
           attach: 'đã đính kèm một tệp',
           detach: 'đã gỡ một tệp',
+          image: 'đã đổi ảnh',
         },
         approval: {
           approve: 'đã duyệt',

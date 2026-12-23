@@ -6,8 +6,6 @@ import { Link } from 'react-router';
 import type { DocLineColumn } from '#components/document-form';
 import { ItemThumb } from '#components/item-photo';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import { ShortFacts } from '#components/short-form';
-import { ViewFact } from '#components/short-form/view';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 
@@ -19,6 +17,8 @@ import { useViewText, ViewLines } from './view-parts.js';
 interface Move {
   readonly date: string;
   readonly voucherType: string;
+  /** Of a stock entry: receipt, issue or transfer. */
+  readonly purpose?: string | null;
   readonly voucherId: string;
   readonly voucherNumber: string | null;
   readonly warehouseName: string;
@@ -79,20 +79,22 @@ export function LotViewLeft({
   const amount = (value: number): string => `${text.qty(value)} ${unit}`;
   return (
     <>
-      <div className='flex items-center gap-3'>
-        <ItemThumb
-          fileId={typeof picture === 'string' ? picture : undefined}
-          itemId={itemCode}
-          size={64}
-        />
+      <div className='grid gap-3'>
+        <div className='flex h-44 items-center justify-center rounded-xl bg-muted/60'>
+          <ItemThumb
+            fileId={typeof picture === 'string' ? picture : undefined}
+            itemId={itemCode}
+            size={96}
+          />
+        </div>
         <div className='min-w-0'>
           <Link
             to={`/stock/items/${encodeURIComponent(itemCode)}`}
-            className='block font-semibold break-words hover:underline'
+            className='block text-lg font-bold break-words hover:underline'
           >
             {subject.itemName}
           </Link>
-          <span className='text-13 text-muted-foreground'>
+          <span className='text-13 font-semibold text-primary'>
             {subject.itemNumber}
           </span>
         </div>
@@ -122,14 +124,6 @@ export function LotViewLeft({
           </div>
         </div>
       </section>
-      <ShortFacts>
-        <ViewFact label={t('stockShort.mfg')} empty={t('stockShort.view.none')}>
-          {subject.manufacturingDate ? dayText(subject.manufacturingDate) : ''}
-        </ViewFact>
-        <ViewFact label={t('stockShort.exp')} empty={t('stockShort.view.none')}>
-          {subject.expiryDate ? dayText(subject.expiryDate) : ''}
-        </ViewFact>
-      </ShortFacts>
     </>
   );
 }
@@ -174,6 +168,7 @@ export function LotViewMain({
     values: {
       number: move.voucherNumber ?? '',
       type: move.voucherType,
+      purpose: move.purpose ?? '',
       id: move.voucherId,
       date: move.date,
       warehouse: move.warehouseName,
@@ -182,101 +177,147 @@ export function LotViewMain({
       left: String(move.remaining),
     },
   }));
-  const unit = trace?.subject?.uomName ?? '';
 
   return (
     <div data-slot='view-main' className='flex flex-col gap-6'>
       <section className='flex flex-col gap-2'>
-        <h3 className='font-bold'>{t('stockShort.view.lotWhere')}</h3>
-        <ViewLines
-          tableId='view.lot.stock'
-          shortCardColumns={priced ? ['left', 'value'] : ['left']}
-          rows={stockRows}
-          columns={[
-            column('warehouse', t('stockShort.view.warehouse'), 'name'),
-            column('left', t('stockShort.view.onHand'), 'quantity'),
-            column('uom', t('k57b.unitColumn'), 'text'),
-            ...(priced
-              ? [column('value', t('stockShort.view.value'), 'amount')]
-              : []),
-          ]}
-          nameOf={(row) => row.values.warehouse ?? ''}
-          cell={(row, key) => {
-            if (key === 'left')
-              return (
-                <b className='tabular-nums'>{text.qty(row.values.left)}</b>
-              );
-            if (key === 'value')
-              return (
-                <span className='tabular-nums'>
-                  {text.money(row.values.value)}
-                </span>
-              );
-            return <span className='font-semibold'>{row.values[key]}</span>;
-          }}
+        <Heading
+          title={t('stockShort.view.lotWhere')}
+          note={
+            trace ? t('stockShort.view.lotPlaces', { count: held.length }) : ''
+          }
         />
+        {trace && stockRows.length === 0 ? (
+          <Nothing>{t('stockShort.view.lotNoStock')}</Nothing>
+        ) : null}
+        {stockRows.length ? (
+          <ViewLines
+            tableId='view.lot.stock'
+            shortCardColumns={priced ? ['left', 'value'] : ['left']}
+            rows={stockRows}
+            columns={[
+              column('warehouse', t('stockShort.view.warehouse'), 'name'),
+              column('left', t('stockShort.view.onHand'), 'quantity'),
+              column('uom', t('k57b.unitColumn'), 'text', '5rem'),
+              ...(priced
+                ? [column('value', t('stockShort.view.value'), 'amount')]
+                : []),
+            ]}
+            nameOf={(row) => row.values.warehouse ?? ''}
+            cell={(row, key) => {
+              if (key === 'left')
+                return (
+                  <b className='tabular-nums'>{text.qty(row.values.left)}</b>
+                );
+              if (key === 'value')
+                return (
+                  <span className='tabular-nums'>
+                    {text.money(row.values.value)}
+                  </span>
+                );
+              return <span className='font-semibold'>{row.values[key]}</span>;
+            }}
+          />
+        ) : null}
       </section>
       <section className='flex flex-col gap-2'>
-        <h3 className='font-bold'>{t('stockShort.view.lotMoves')}</h3>
-        <ViewLines
-          tableId='view.lot.moves'
-          shortCardColumns={['in', 'out', 'left']}
-          rows={moveRows}
-          columns={[
-            column('number', t('stockShort.view.voucherColumn'), 'name'),
-            column('date', t('stockShort.date'), 'text'),
-            column('warehouse', t('stockShort.view.warehouse'), 'text'),
-            column('in', t('stockShort.view.in'), 'quantity'),
-            column('out', t('stockShort.view.out'), 'quantity'),
-            column('left', t('stockShort.view.lotLeft'), 'quantity'),
-          ]}
-          nameOf={(row) => row.values.number ?? ''}
-          cell={(row, key) => {
-            if (key === 'number') {
-              const path = voucherPath(
-                row.values.type ?? '',
-                row.values.id ?? '',
-              );
-              return (
-                <span className='flex flex-col'>
-                  {path ? (
-                    <Link to={path} className='font-semibold text-primary'>
-                      {row.values.number}
-                    </Link>
-                  ) : (
-                    <b>{row.values.number}</b>
-                  )}
-                  <span className='text-12 text-muted-foreground'>
-                    {t(`stockShort.view.voucher.${row.values.type}`, {
-                      defaultValue: '',
-                    })}
-                  </span>
-                </span>
-              );
-            }
-            if (key === 'date') return dayText(row.values.date ?? '');
-            if (key === 'in')
-              return row.values.in ? (
-                <b className='text-tone-green-foreground tabular-nums'>
-                  {text.qty(row.values.in)}
-                </b>
-              ) : null;
-            if (key === 'out')
-              return row.values.out ? (
-                <b className='text-tone-orange-foreground tabular-nums'>
-                  {text.qty(row.values.out)}
-                </b>
-              ) : null;
-            if (key === 'left')
-              return (
-                <b className='tabular-nums'>
-                  {text.qty(row.values.left)} {unit}
-                </b>
-              );
-            return row.values[key];
-          }}
+        <Heading
+          title={t('stockShort.view.lotMoves')}
+          note={
+            trace
+              ? t('stockShort.view.lotLatest', { count: moveRows.length })
+              : ''
+          }
         />
+        {trace && moveRows.length === 0 ? (
+          <Nothing>{t('stockShort.view.lotNoMoves')}</Nothing>
+        ) : null}
+        {moveRows.length ? (
+          <ViewLines
+            tableId='view.lot.moves'
+            shortCardColumns={['in', 'out', 'left']}
+            rows={moveRows}
+            columns={[
+              column('number', t('stockShort.view.voucherColumn'), 'name'),
+              column('date', t('stockShort.date'), 'text'),
+              column('warehouse', t('stockShort.view.warehouse'), 'text'),
+              column('in', t('stockShort.view.in'), 'quantity'),
+              column('out', t('stockShort.view.out'), 'quantity'),
+              column('left', t('stockShort.view.lotLeft'), 'quantity'),
+            ]}
+            nameOf={(row) => row.values.number ?? ''}
+            cell={(row, key) => {
+              if (key === 'number') {
+                const path = voucherPath(
+                  row.values.type ?? '',
+                  row.values.id ?? '',
+                );
+                return (
+                  <span className='flex flex-col'>
+                    {path ? (
+                      <Link to={path} className='font-semibold text-primary'>
+                        {row.values.number}
+                      </Link>
+                    ) : (
+                      <b>{row.values.number}</b>
+                    )}
+                    <span className='text-12 text-muted-foreground'>
+                      {t(
+                        row.values.purpose
+                          ? `stockShort.titles.${row.values.purpose}`
+                          : `stockShort.view.voucher.${row.values.type}`,
+                        { defaultValue: '' },
+                      )}
+                    </span>
+                  </span>
+                );
+              }
+              if (key === 'date') return dayText(row.values.date ?? '');
+              if (key === 'in')
+                return row.values.in ? (
+                  <b className='text-tone-green-foreground tabular-nums'>
+                    {text.qty(row.values.in)}
+                  </b>
+                ) : null;
+              if (key === 'out')
+                return row.values.out ? (
+                  <b className='text-tone-orange-foreground tabular-nums'>
+                    {text.qty(row.values.out)}
+                  </b>
+                ) : null;
+              if (key === 'left')
+                return (
+                  <b className='tabular-nums'>{text.qty(row.values.left)}</b>
+                );
+              return row.values[key];
+            }}
+          />
+        ) : null}
       </section>
     </div>
+  );
+}
+
+function Heading({
+  title,
+  note,
+}: {
+  readonly title: string;
+  readonly note: string;
+}): ReactElement {
+  return (
+    <h3 className='flex flex-wrap items-baseline gap-x-2 font-bold'>
+      {title}
+      <span className='text-13 font-normal text-muted-foreground'>{note}</span>
+    </h3>
+  );
+}
+
+/** An empty table says why in a sentence, never an empty frame. */
+function Nothing({ children }: { readonly children: string }): ReactElement {
+  return (
+    <p className='rounded-xl border border-dashed p-4 text-sm text-muted-foreground'>
+      {children}
+    </p>
   );
 }

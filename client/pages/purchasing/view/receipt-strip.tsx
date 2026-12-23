@@ -8,7 +8,12 @@ import { Banknote, ClipboardList, PackageCheck, Receipt } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import type { RecordPageContextValue } from '#components/record-page/context';
-import { ViewProgress, type ViewStep } from '#components/short-form/view';
+import {
+  billedWords,
+  lineWords,
+  ViewProgress,
+  type ViewStep,
+} from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
 
 import { textOf } from '../../catalogs/form-model.js';
@@ -194,12 +199,12 @@ export function ReceiptStrip({
     label: t('shortForms.purchaseView.receive'),
     link: { text: t('shortForms.view.thisNote'), tone: 'plain' },
     title:
-      full === lines.length
-        ? t('shortForms.view.wholeItems', { count: lines.length })
-        : t('shortForms.view.wholeLines', {
-            done: full,
-            total: lines.length,
-          }),
+      lineWords(t, {
+      done: full,
+      total: lines.length,
+      percent: receivedShare,
+      nothing: 'received',
+    }),
     aside:
       full < lines.length
         ? t('shortForms.view.rest', { amount: number(lines.length - full) })
@@ -216,7 +221,7 @@ export function ReceiptStrip({
     link: named(invoices, INVOICE_PATH, ''),
     title: prices
       ? number(billed)
-      : t('shortForms.view.billedPercent', { percent: billedShare }),
+      : billedWords(t, billedShare),
     aside:
       prices && grand > billed
         ? t('shortForms.view.rest', { amount: number(grand - billed) })

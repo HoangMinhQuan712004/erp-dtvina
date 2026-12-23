@@ -1029,7 +1029,7 @@ export class PermissionAdminService {
       );
     // A copy's "Cùng đơn vị" names the copy, so the source's "tại đơn vị" limits never apply to it.
     const grants = bindUnitScopes(source?.grants ?? [], input.key).grants;
-    await assertCanGrant(addedRights([], grants as readonly StoredGrant[]));
+    await assertCanGrant(addedRights([], grants));
     try {
       await this.database.connection().transaction(async (tx) => {
         await this.sets.withTransaction(tx).create({

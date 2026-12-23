@@ -10,10 +10,14 @@ export const messages = {
     firstSale: { title: 'Lập đơn bán đầu tiên', text: 'Ghi hàng khách đặt' },
   },
   waiting: '{{count}} việc đang chờ',
+  waitingShort: '{{count}} việc',
   late: '{{count}} việc trễ',
   lateTag: '{{count}} trễ',
   lateAll: 'Việc trễ ở mọi bước',
   clear: 'Bỏ lọc',
+  openOrders: 'Mở danh sách lệnh',
+  stillLeft: 'còn {{qty}}',
+  notStarted: 'chưa làm',
   open: 'Mở danh sách',
   empty: 'Không còn việc nào ở bước này.',
   today: 'hôm nay',
@@ -62,13 +66,13 @@ export const messages = {
   sales: {
     quotations: {
       name: 'Báo giá',
-      word: 'khách chưa chốt',
+      word: 'chờ khách chốt',
       title: 'Báo giá đang chờ khách',
     },
     orders: { name: 'Đơn bán', word: 'chờ giao', title: 'Đơn bán chờ giao' },
     deliveries: {
       name: 'Phiếu giao',
-      word: 'chưa lập hoá đơn',
+      word: 'chờ hoá đơn',
       title: 'Đã giao, chưa lập hoá đơn',
     },
     invoices: {
@@ -78,7 +82,7 @@ export const messages = {
     },
     collect: {
       name: 'Thu tiền',
-      word: 'tới hạn',
+      word: 'cần thu',
       title: 'Hoá đơn tới hạn thu',
     },
     deposits: { name: 'Đặt cọc', word: 'đơn đã cọc', title: 'Đơn đã nhận cọc' },
@@ -89,7 +93,7 @@ export const messages = {
     },
     refunds: {
       name: 'Hoàn tiền',
-      word: 'còn phải hoàn',
+      word: 'khách chờ',
       title: 'Tiền còn phải hoàn cho khách',
     },
   },
@@ -213,6 +217,7 @@ export const messages = {
     },
   },
   columns: {
+    product: 'Sản phẩm',
     warehouse: 'Kho',
     onHand: 'Còn',
     level: 'Mức tồn hoặc hạn dùng',
@@ -271,6 +276,7 @@ export const messages = {
     reason: 'Lý do',
   },
   actions: {
+    viewOrder: 'Xem lệnh',
     restock: 'Nhập lại kho',
     move: 'Chuyển kho',
     openLot: 'Mở lô',

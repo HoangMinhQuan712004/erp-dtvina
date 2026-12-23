@@ -750,3 +750,13 @@
     display: none;
   }
 }
+
+/* A phone: the count and its words on one line; the card grows with them. */
+@container board (max-width: 699px) {
+  .mb-card .mb-count {
+    white-space: nowrap;
+  }
+  .mb-main-step {
+    min-width: max-content;
+  }
+}

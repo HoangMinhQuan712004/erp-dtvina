@@ -125,7 +125,8 @@ export function EntryShortForm({
 
   // What the BOM asks for this many, by item; the lines follow it until one is touched.
   const [standard, setStandard] = useState<Readonly<Record<string, number>>>({});
-  const touched = useRef(false);
+  // A draft opened again (no order to pick) holds its own lines: the BOM's never write over them.
+  const touched = useRef(orderPicker === undefined);
   useEffect(() => {
     if (!orderId || !(made > 0)) return undefined;
     const stop = new AbortController();
@@ -407,7 +408,9 @@ export function EntryShortForm({
               {text('order')}
               <span data-short-star>{'\u00a0*'}</span>
             </span>
-            {orderPicker}
+            {orderPicker ?? (
+              <b className='whitespace-nowrap'>{textOf(order?.number)}</b>
+            )}
             {order ? (
               <span className='text-13 text-muted-foreground'>
                 {text('notIn', {

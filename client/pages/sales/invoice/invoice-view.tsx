@@ -11,7 +11,6 @@ import type { RecordPageContextValue } from '#components/record-page/context';
 import { RecordPeopleGroup } from '#components/record-page/record-people';
 import {
   partyLine,
-  ShortCredit,
   ShortFacts,
   ShortItem,
   ShortMore,
@@ -36,6 +35,9 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { ReturnSourceLink } from '../return/notice.js';
 import { DELIVERY_PATH, ORDER_PATH } from '../selling/config.js';
 import { useCreditStatus } from '../selling/credit-status.js';
+import { documentTax } from '../selling/document-tax.js';
+import { CustomerDebt } from '../selling/view-bits.js';
+import { ReturnMade } from './return-made.js';
 import { daysSince } from '../selling/days.js';
 import { useSalesDefaults } from '../selling/defaults.js';
 
@@ -63,7 +65,12 @@ export function InvoiceViewLeft({
   const record = page.bundle.record;
   const customerId = textOf(record.customer);
   const party = usePartyRecord('customer', customerId);
-  const credit = useCreditStatus(customerId, textOf(record.id), true);
+  const credit = useCreditStatus(
+    customerId,
+    textOf(record.id),
+    linesOf(page).some((line) => line.rate !== undefined),
+    true,
+  );
   const defaults = useSalesDefaults();
   const money = useMoney(textOf(record.currency), defaults.companyCurrency);
   const due = textOf(record.dueDate).slice(0, 10);
@@ -77,17 +84,17 @@ export function InvoiceViewLeft({
           party?.name ??
           (refName(page, 'customer', customerId) || textOf(record.customerName))
         }
-        sub={partyLine(party, (taxId) =>
-          t('shortForms.frame.taxLine', { taxId }),
-        )}
+        // A return says what is left to pay once it is counted, in place of the tax code.
+        sub={
+          record.isReturn === true && credit
+            ? t('shortForms.view.stillOwes', { amount: money(credit.owed) })
+            : partyLine(party, (taxId) =>
+                t('shortForms.frame.taxLine', { taxId }),
+              )
+        }
       >
-        {credit && credit.limit > 0 ? (
-          <ShortCredit
-            label={t('shortForms.view.debt')}
-            used={credit.outstanding}
-            limit={credit.limit}
-            money={money}
-          />
+        {credit && record.isReturn !== true ? (
+          <CustomerDebt credit={credit} />
         ) : null}
       </ShortParty>
       <ShortFacts>
@@ -122,7 +129,11 @@ export function InvoiceViewLeft({
           {refName(page, 'warehouse', record.setWarehouse)}
         </ViewFact>
         <ViewFact label={t('shortForms.view.email')} secondary>
-          {textOf(record.contactEmail)}
+          {textOf(record.contactEmail) ? (
+            <span className='block min-w-0 truncate' title={textOf(record.contactEmail)}>
+              {textOf(record.contactEmail)}
+            </span>
+          ) : null}
         </ViewFact>
         <ViewFact label={t('shortForms.view.contact')} secondary>
           {refName(page, 'contact', record.contactPerson)}
@@ -130,7 +141,11 @@ export function InvoiceViewLeft({
         <ViewFact label={t('shortForms.view.address')} secondary>
           {textOf(record.shippingAddress)}
         </ViewFact>
-        <ViewFact label={t('shortForms.view.remarks')} secondary>
+        <ViewFact
+          label={t('shortForms.view.remarks')}
+          empty={t('shortForms.view.noRemarks')}
+          secondary
+        >
           {textOf(record.remarks)}
         </ViewFact>
         <ViewFact label={t('shortForms.view.terms')} secondary>
@@ -243,6 +258,24 @@ export function InvoiceViewMain({
     role: DocLineColumn['role'],
     width: string,
   ): DocLineColumn => ({ key, header, role, width });
+  // The tax of each line, as the books worked it out (rows are counted from 1).
+  const lineTaxes =
+    (
+      record.lines as
+        Record<string, Record<string, unknown>[]> | undefined
+    )?.itemWiseTaxDetails ?? [];
+  const taxOf = (line: Line): number => {
+    const row = String(lines.indexOf(line) + 1);
+    return lineTaxes
+      .filter((detail) => textOf(detail.itemRow) === row)
+      .reduce((sum, detail) => sum + numberOf(detail.amount), 0);
+  };
+  const noTax = t('shortForms.view.noTax');
+  const tax = documentTax(page, number, noTax);
+  const taxWidth =
+    tax === noTax && lines.every((line) => !textOf(line.itemTaxTemplate))
+      ? 'var(--col-tax-view,136px)'
+      : 'var(--col-tax-view,58px)';
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('sales.screens.item'), role: 'name' },
     figure('qty', t('sales.screens.qty'), 'quantity', 'var(--col-qty,84px)'),
@@ -265,8 +298,18 @@ export function InvoiceViewMain({
             'tax',
             t('shortForms.view.tax'),
             'text',
-            'var(--col-tax-view,58px)',
+            taxWidth,
           ),
+          ...(lineTaxes.length
+            ? [
+                figure(
+                  'taxAmount',
+                  t('shortForms.view.taxAmount'),
+                  'amount',
+                  'var(--col-tax-amount,100px)',
+                ),
+              ]
+            : []),
           figure(
             'amount',
             t('sales.screens.amount'),
@@ -294,18 +337,28 @@ export function InvoiceViewMain({
         );
       }
       case 'qty':
-        return number(line.qty);
+        return <b className='font-bold'>{number(line.qty)}</b>;
       case 'uom':
         return uoms.name(line.uom);
       case 'rate':
-        return number(numberOf(line.priceListRate) || numberOf(line.rate));
+        return (
+          <span className='font-normal'>
+            {number(numberOf(line.priceListRate) || numberOf(line.rate))}
+          </span>
+        );
       case 'discount':
         return numberOf(line.discountPercentage) > 0
           ? number(line.discountPercentage)
           : '';
       case 'tax':
-        return shortTaxName(
-          refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+        return (
+          shortTaxName(
+            refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+          ) || tax
+        );
+      case 'taxAmount':
+        return (
+          <span className='font-normal'>{number(taxOf(line))}</span>
         );
       case 'amount':
         return number(line.amount);
@@ -331,6 +384,7 @@ export function InvoiceViewMain({
           }
         />
       </ShortTable>
+      {returned && prices && !cancelled ? <ReturnMade page={page} /> : null}
       {prices ? (
         <ShortTotals
           cells={[
@@ -349,6 +403,22 @@ export function InvoiceViewMain({
                 value: number(collected),
               },
           ]}
+          middle={
+            returned && !cancelled ? (
+              <>
+                <span data-short-total-label>{t('shortForms.view.wayBack')}</span>
+                <b>
+                  {t(
+                    record.updateOutstandingForSelf === false
+                      ? 'shortForms.view.wayDeduct'
+                      : due < 0
+                        ? 'shortForms.view.wayRefund'
+                        : 'shortForms.view.wayDone',
+                  )}
+                </b>
+              </>
+            ) : undefined
+          }
           total={
             returned
               ? {

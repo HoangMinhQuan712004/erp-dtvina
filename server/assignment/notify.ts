@@ -27,6 +27,7 @@ export const WORK_NOTICE_KINDS = [
   'dispatchOverdue',
   'workOverdue',
   'escalated',
+  'supplied',
 ] as const;
 export type WorkNoticeKind = (typeof WORK_NOTICE_KINDS)[number];
 
@@ -45,6 +46,7 @@ export const WORK_CHANNELS: Readonly<
   dispatchOverdue: ['inbox', 'push', 'email'],
   workOverdue: ['inbox', 'push', 'email'],
   escalated: ['inbox', 'push', 'email'],
+  supplied: ['inbox', 'push'],
 };
 
 export const workScenarioId = (kind: WorkNoticeKind): string =>
@@ -297,6 +299,11 @@ const SCENARIO_NAMES: Record<WorkNoticeKind, [string, string, string]> = {
     'Overdue work escalated',
     'Work is still not dispatched or done one deadline after the reminder',
     'The head of the unit above (dispatch) or the dispatchers (work)',
+  ],
+  supplied: [
+    'Goods ready for the work',
+    'Goods come in and work that waited for them can be done',
+    'The person assigned, else who may take it',
   ],
 };
 

@@ -425,6 +425,30 @@ export function TrailList({
       last: index === Math.max(lines.length, 1) - 1,
     }));
   });
+  const shownRows = gathered(changeRows, (key, many) => ({
+    what: many[0].group!,
+    to: (
+      <button
+        type='button'
+        aria-expanded={open.has(key)}
+        onClick={() => toggle(key)}
+        className='inline-flex min-h-8 items-center gap-1 text-left font-medium outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring'
+      >
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground transition-transform',
+            open.has(key) && 'rotate-90',
+          )}
+        />
+        {word('history.manyTypes', {
+          change: many[0].to as string,
+          count: many.length,
+        })}
+      </button>
+    ),
+    names: open.has(key) ? many.map((line) => line.what).join(', ') : undefined,
+  }));
   const day = new Intl.DateTimeFormat(i18n.language, {
     day: '2-digit',
     month: '2-digit',
@@ -440,13 +464,16 @@ export function TrailList({
   const changesView = (
     <>
       <ul className='flex flex-col divide-y rounded-lg border md:hidden'>
-        {changeRows.map((line) => (
+        {shownRows.map((line) => (
           <li
             key={line.key}
             className='flex flex-col gap-1 px-3 py-2.5 text-14'
           >
             <span className='font-semibold'>{line.what}</span>
             <span>{line.to}</span>
+            {line.names ? (
+              <span className='text-13'>{line.names}</span>
+            ) : null}
             {line.item.kind === 'group' && open.has(line.item.id)
               ? names(line.item)
               : null}
@@ -467,7 +494,7 @@ export function TrailList({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {changeRows.map((line) => (
+            {shownRows.map((line) => (
               <Fragment key={line.key}>
                 <TableRow>
                   <TableCell className='whitespace-nowrap font-medium tabular-nums'>
@@ -483,7 +510,14 @@ export function TrailList({
                   <TableCell className='whitespace-normal font-semibold'>
                     {line.what}
                   </TableCell>
-                  <TableCell className='whitespace-normal'>{line.to}</TableCell>
+                  <TableCell className='whitespace-normal'>
+                    {line.to}
+                    {line.names ? (
+                      <span className='block text-13 text-muted-foreground'>
+                        {line.names}
+                      </span>
+                    ) : null}
+                  </TableCell>
                 </TableRow>
                 {line.item.kind === 'group' && open.has(line.item.id) ? (
                   <TableRow className='hover:bg-transparent'>
@@ -617,6 +651,47 @@ export function TrailList({
 }
 
 type T = ReturnType<typeof useTranslation>['t'];
+
+interface ShownLine {
+  readonly key: string;
+  readonly what: string;
+  readonly to: ReactNode;
+  readonly group?: string;
+  readonly names?: string;
+  readonly item: TrailItem;
+  readonly row: LogRow;
+}
+
+/**
+ * The same change made to several types of one subsystem, by one person in one minute, as one line that opens to the
+ * types (a save of seventeen types is not seventeen lines).
+ */
+function gathered(
+  lines: readonly ShownLine[],
+  summary: (
+    key: string,
+    many: readonly ShownLine[],
+  ) => Pick<ShownLine, 'what' | 'to' | 'names'>,
+): ShownLine[] {
+  const groups = new Map<string, ShownLine[]>();
+  for (const line of lines) {
+    const key =
+      line.group && typeof line.to === 'string'
+        ? [
+            line.row.occurredAt.slice(0, 16),
+            line.row.actorId,
+            line.group,
+            line.to,
+          ].join('|')
+        : line.key;
+    const found = groups.get(key);
+    if (found) found.push(line);
+    else groups.set(key, [line]);
+  }
+  return [...groups].map(([key, many]) =>
+    many.length === 1 ? many[0] : { ...many[0], key, ...summary(key, many) },
+  );
+}
 
 /** A detail value as text; anything but a string or a number reads as empty. */
 const str = (value: unknown): string =>

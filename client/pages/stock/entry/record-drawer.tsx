@@ -8,7 +8,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { CutText } from '#components/cut-text';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -56,6 +56,7 @@ import { StockLedgerTab } from '../ledger-tab.js';
 import { EntryLinksTab } from '../links-tab.js';
 import { useEntryLinks } from './links.js';
 import { useCatalogRows } from '../catalog-rows.js';
+import { noCostErrors, noCostOf, type NoCost } from '../no-cost.js';
 import { TransitChip } from './chips.js';
 import { PrintButton } from '#components/print/print-button';
 import { iconOf, toneOf } from './purpose.js';
@@ -111,6 +112,19 @@ function InfoTab({
     version: 0,
   });
   const short = useFeatureOff('fullEntry');
+  // The create form lands here when the confirmation was refused for a missing cost: say it on the line, once.
+  const refused = (useLocation().state as { noCost?: NoCost } | null)?.noCost;
+  const said = useRef(false);
+  useEffect(() => {
+    if (!refused || !description || said.current) return;
+    said.current = true;
+    page.replaceErrors(
+      noCostErrors(
+        refused,
+        t('stockShort.view.noCost', { item: refused.item }),
+      ),
+    );
+  }, [refused, description, page, t]);
   if (!description) return <Skeleton className='h-40 w-full' />;
   if (short && textOf(record.status) !== 'draft')
     return <EntryViewMain page={page} description={description} />;
@@ -230,11 +244,7 @@ function InfoTab({
             ].join(', '),
           },
         )}
-        editingStamp={new Date().toLocaleTimeString('en-GB', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        })}
+        editingStamp={clockNow()}
         bar={
           page.editable
             ? {
@@ -314,6 +324,10 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
   }, [api, description, edits, id, problems, submission, t]);
 
   /** "Xác nhận": the draft is saved first, then the server posts it; a refusal (stock short, a frozen day) is shown at its cell. */
+  const priced = (shape: DocumentTypeDescription): boolean =>
+    shape.lines.some((line) =>
+      line.fields.some((field) => field.name === 'basicRate'),
+    );
   const gate: SubmitGate = {
     before: (go) => {
       void (async () => {
@@ -335,7 +349,14 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
       const page = pageRef.current;
       if (!page || !description || !bundle) return false;
       const draft = edits?.draft ?? draftOf(description, bundle.record);
-      const shown = problems.server(error, draft);
+      // A price box this person does not have: the sentence goes on the item of the line instead.
+      const unpriced = priced(description) ? undefined : noCostOf(error);
+      const shown = unpriced
+        ? noCostErrors(
+            unpriced,
+            t('stockShort.view.noCost', { item: unpriced.item }),
+          )
+        : problems.server(error, draft);
       if (!Object.keys(shown).length) return false;
       page.replaceErrors(shown);
       return true;
@@ -394,8 +415,20 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
           textOf(current.record.transitStatus) ? (
             <TransitChip
               size='sm'
+              label={
+                short && textOf(current.record.transitStatus) === 'inTransit'
+                  ? t('stockShort.view.onTheWay')
+                  : undefined
+              }
               status={textOf(current.record.transitStatus) as TransitStatus}
             />
+          ) : null}
+          {viewing &&
+          textOf(current.record.status) === 'approved' &&
+          textOf(current.record.purpose) === 'materialIssue' ? (
+            <StatusBadge size='sm' tone='success'>
+              {t('stockShort.view.issued')}
+            </StatusBadge>
           ) : null}
           {current.record.isOpening === true ? (
             <StatusBadge tone='neutral' size='sm'>
@@ -404,6 +437,13 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
           ) : null}
         </>
       )}
+      // The badge above already says where the goods are: no second "Đã xác nhận".
+      singleStatus={({ record }) =>
+        short &&
+        textOf(record.status) === 'approved' &&
+        (textOf(record.purpose) === 'materialIssue' ||
+          Boolean(textOf(record.transitStatus)))
+      }
       blocks={[
         'quickActions',
         'progress',
@@ -480,7 +520,9 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
         },
         {
           value: 'links',
-          label: t('stockScreens.entry.links.tab'),
+          label: viewing
+            ? t('stockShort.view.documents')
+            : t('stockScreens.entry.links.tab'),
           count: links.ready
             ? (links.source ? 1 : 0) + links.receipts.length
             : undefined,
@@ -569,6 +611,14 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
     />
   );
 }
+
+/** The clock as the head of a draft shows it. */
+const clockNow = (): string =>
+  new Date().toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 
 function BundleReport({
   bundle,

@@ -11,18 +11,18 @@
 [data-short-form='view'] [data-short-columns] {
   display: grid;
   flex: 1;
-  align-content: stretch;
+  /* One column: the tabs stand right under the facts, the spare height is not shared between the two. */
+  align-content: start;
   min-height: 0;
   /* The record page scrolls: no box of the entry frame may scroll or the sticky tabs measure from it. */
   overflow: visible;
 }
-@container record (min-width: 56.25rem) {
-  [data-short-form='view'] [data-short-columns] {
-    grid-template-columns: 300px minmax(0, 1fr);
-  }
-}
+/* Two columns only where the entry frames have them (short-form.css, 1180px = 73.75rem): under it the blocks stand over
+ * the table, which then has the whole pane. A lower threshold here left the table under 640px (cards) while the facts
+ * followed the strip's rules in a 300px column. Every rule of this pair of columns uses this one threshold. */
 @container record (min-width: 73.75rem) {
   [data-short-form='view'] [data-short-columns] {
+    align-content: stretch;
     grid-template-columns: 372px minmax(0, 1fr);
   }
 }
@@ -35,10 +35,38 @@
   border-bottom: 1px solid var(--border);
   background: color-mix(in oklab, var(--muted) 40%, var(--card));
 }
-@container record (min-width: 56.25rem) {
+@container record (min-width: 73.75rem) {
   [data-short-form='view'] [data-short-left] {
     border-right: 1px solid var(--border);
     border-bottom: 0;
+  }
+}
+/* The strip over the table, as the entry frames lay it (short-form.css). */
+@container doc (min-width: 640px) and (max-width: 1179px) {
+  [data-short-form='view'] [data-short-left] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@container doc (min-width: 900px) and (max-width: 1179px) {
+  [data-short-form='view']
+    [data-short-left]:not(:has(> [data-short-amount])) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* A read table is only words and figures: it gives up air before it scrolls a column under the pinned one. */
+@container doc (min-width: 640px) and (max-width: 1179px) {
+  [data-short-form='view'] [data-short-table] {
+    --short-name: 140px;
+    --col-tax: 100px;
+    --col-discount: 44px;
+    --col-done: 104px;
+  }
+  [data-short-form='view']
+    [data-short-table]
+    :is([data-doc-cell], [role='columnheader']) {
+    padding-inline: 8px;
   }
 }
 /* The entry frame pads and scrolls its right column; here the record page scrolls and the parts pad themselves. */
@@ -133,14 +161,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  gap: 2px 4px;
   min-width: 0;
   overflow-wrap: anywhere;
   font-weight: 600;
 }
 [data-short-form='view'] [data-view-value] small {
   color: var(--muted-foreground);
-  font-size: var(--text-13);
+  font-size: var(--text-12);
   font-weight: 400;
 }
 [data-short-form='view'] [data-view-empty] {
@@ -355,6 +383,14 @@
     border-width: 1px;
     border-radius: 13px;
   }
+  /* Long words beside a large figure: the figure goes under them instead of past the card's edge. */
+  [data-slot='record-page'][data-short-form='view']
+    [data-short-totals]
+    > [data-short-grand] {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 2px;
+  }
 }
 
 /* ---- The drawer at a desk: 336px of facts until it is very wide, the table to the foot, quiet side buttons. ----- */
@@ -473,5 +509,28 @@
   [data-short-form='view'] [data-slot='record-header'] [data-slot='record-code-inline'] {
     display: block;
     margin-left: 0;
+  }
+}
+
+/* The comments tab of a phone ends in its own box for writing: the screen's main button does not stand on it (mock
+ * xem-binh-luan-dt). The other tabs keep the button. */
+@media (max-width: 639px) {
+  [data-slot='record-page'][data-short-form='view']:has(
+      [data-slot='comment-composer']
+    )
+    [data-slot='record-header-actions']
+    > :is(button, a):not([data-record-more]) {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  /* The box stands at the foot while the list scrolls above it. */
+  [data-slot='record-page'][data-short-form='view']
+    div:has(> [data-slot='comment-composer']) {
+    position: sticky;
+    z-index: 20;
+    bottom: 0;
+    padding-block: 8px;
+    background: var(--card);
   }
 }

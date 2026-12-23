@@ -397,8 +397,10 @@ export const FEATURES: readonly FeatureDefinition[] = [
       // Sản xuất dot 1 (dot-1-bom.md, decision 7): money of a BOM. Still computed and stored; only read and client writes are cut.
       // The routing's rows carry a station's hourly rate and the cost made from it: money, hidden with the books.
       routing: { lines: { operations: ['hourRate', 'operatingCost'] } },
+      // The total ("Giá thành") and the money of a finished goods receipt stay with Kế toán off: the owner's mocks draw them, and the
+      // price group "Giá và chi phí" alone decides who reads them.
       bom: {
-        fields: ['currency', 'rawMaterialCost', 'operatingCost', 'totalCost'],
+        fields: ['currency', 'rawMaterialCost', 'operatingCost'],
         lines: {
           items: ['rate', 'amount'],
           operations: ['hourRate', 'operatingCost'],
@@ -422,10 +424,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
         },
       },
       // Dots 3 to 6: the money of the papers, of the job card's hour and of the period costing (with Kế toán off the costing is closed).
-      manufactureTransfer: {
-        fields: ['totalAmount'],
-        lines: { items: ['rate', 'amount'] },
-      },
+      // A material issue keeps its cost with Kế toán off: it is the stock's own valuation, and the price group "Giá và chi phí"
+      // alone decides who reads it (the owner's mock `xem-xuat-nguyen-lieu`).
       manufactureConsumption: {
         fields: ['totalAmount'],
         lines: { items: ['rate', 'amount'] },
@@ -437,12 +437,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
           'totalAdditionalCosts',
           'operatingCost',
           'consumptionValue',
-          'totalAmount',
         ],
-        lines: {
-          items: ['rate', 'amount'],
-          costs: ['amount', 'expenseAccountId'],
-        },
+        lines: { costs: ['expenseAccountId'] },
       },
       jobCard: { fields: ['hourRate'] },
     },
@@ -1555,6 +1551,11 @@ export const FEATURES: readonly FeatureDefinition[] = [
           // A card names its machine itself (`assetRules`, a card without an item); `isFixedAsset` stays: it is the short
           // form's "Là máy móc, thiết bị" (receipt of a machine, `assetStock`).
           'assetCategory',
+          // Kiểm hàng and the tax industry group belong to the full edition (the features stay).
+          'inspectionRequiredBeforePurchase',
+          'inspectionRequiredBeforeDelivery',
+          'qualityInspectionTemplate',
+          'taxIndustryGroup',
         ],
       },
       batch: {

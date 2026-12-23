@@ -50,6 +50,7 @@ import { useStockLedgerRows } from '../../stock/ledger-rows.js';
 import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
 import { WORK_ORDER_KEY, WORK_ORDER_PATH } from '../work-order/model.js';
 import { PaperViewLeft, PaperViewLinks, PaperViewMain } from './view.js';
+import { StatusBadge } from '#components/status-badge';
 import { PaperChip } from './status.js';
 import { PaperFields } from './fields.js';
 import {
@@ -61,6 +62,33 @@ import {
 } from './model.js';
 
 const EDITABLE = new Set(['draft', 'returned', 'review']);
+
+/** The short form of an issue ticks its lines: a saved line is a ticked one. */
+function ticked(draft: CatalogDraft): CatalogDraft {
+  return {
+    ...draft,
+    lines: {
+      ...draft.lines,
+      items: (draft.lines.items ?? []).map((row) => ({
+        ...row,
+        values: { ...row.values, picked: '1' },
+      })),
+    },
+  };
+}
+
+/** What a save writes of a ticked draft: the lines still ticked. */
+function written(draft: CatalogDraft): CatalogDraft {
+  return {
+    ...draft,
+    lines: {
+      ...draft.lines,
+      items: (draft.lines.items ?? []).filter(
+        (row) => row.values.picked === '1',
+      ),
+    },
+  };
+}
 
 interface Edits {
   readonly stamp: string;
@@ -113,6 +141,7 @@ function PaperTab({
   }, [errors]);
   const record = page.bundle.record;
   const status = textOf(record.status);
+  const ticks = useFeatureOff('fullEntry') && type !== ENTRY_KEY;
   const order = useListData<{ data: { number?: string } }>(
     `documents/${WORK_ORDER_KEY}/records/${encodeURIComponent(textOf(record.workOrderId))}`,
     { active: textOf(record.workOrderId) !== '' },
@@ -120,11 +149,16 @@ function PaperTab({
   if (!description) return <Skeleton className='h-40 w-full' />;
 
   const stamp = textOf(record.updatedAt);
-  const stored = draftOf(description, record);
+  const saved = draftOf(description, record);
+  const stored = ticks ? ticked(saved) : saved;
   const kept =
     edits &&
     (edits.stamp === stamp ||
-      changesOf(description, edits.base, edits.draft) !== undefined)
+      changesOf(
+        description,
+        edits.base,
+        ticks ? written(edits.draft) : edits.draft,
+      ) !== undefined)
       ? edits
       : undefined;
   const draft = kept?.draft ?? stored;
@@ -202,14 +236,17 @@ function PaperRecord({
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const pageRef = useRef<RecordPageContextValue>(undefined);
+  const ticks = useFeatureOff('fullEntry') && type !== ENTRY_KEY;
+  const sent = edits && (ticks ? written(edits.draft) : edits.draft);
   const dirty =
     description !== undefined &&
     edits !== undefined &&
-    changesOf(description, edits.base, edits.draft) !== undefined;
+    changesOf(description, edits.base, sent!) !== undefined;
 
   const save = useCallback(async () => {
     if (!description || !edits) return;
-    const body = changesOf(description, edits.base, edits.draft);
+    const writing = ticks ? written(edits.draft) : edits.draft;
+    const body = changesOf(description, edits.base, writing);
     if (!body) return;
     const target = recordPath(type, id);
     try {
@@ -229,12 +266,12 @@ function PaperRecord({
       if (!saved) return;
     } catch (error) {
       settleSubmission(submission, error);
-      const failed = problems.server(error, edits.draft);
+      const failed = problems.server(error, writing);
       throw Object.keys(failed).length ? invalidForm(failed, error) : error;
     }
     setEdits({ ...edits, base: edits.draft });
     announceDataChange({ scopes: [`documents/${type}`] });
-  }, [api, description, edits, id, problems, submission, type]);
+  }, [api, description, edits, id, problems, submission, ticks, type]);
 
   /** "Xác nhận": the draft is saved first; a refusal is shown at its cell. */
   const gate: SubmitGate = {
@@ -286,7 +323,11 @@ function PaperRecord({
   const rows = Array.isArray(held?.items) ? held.items.length : undefined;
   const kind = bundle ? kindOfRecord(bundle.record) : 'transfer';
   const Icon =
-    type === ENTRY_KEY ? PackageCheck : kind === 'return' ? Undo2 : PackageMinus;
+    type === ENTRY_KEY
+      ? PackageCheck
+      : kind === 'return'
+        ? Undo2
+        : PackageMinus;
   const title = t(`manufacturingScreens.paper.title.${type}`);
 
   return (
@@ -307,10 +348,24 @@ function PaperRecord({
           {type === TRANSFER_KEY &&
           !(short && kindOfRecord(current.record) === 'transfer') ? (
             <span className='text-sm text-muted-foreground'>
-              {t(`manufacturingScreens.paper.kind.${kindOfRecord(current.record)}`)}
+              {t(
+                `manufacturingScreens.paper.kind.${kindOfRecord(current.record)}`,
+              )}
             </span>
           ) : null}
-          <PaperChip status={textOf(current.record.status) || 'draft'} />
+          {short &&
+          (type === ENTRY_KEY ||
+            (type === TRANSFER_KEY &&
+              kindOfRecord(current.record) === 'transfer')) &&
+          textOf(current.record.status) === 'approved' ? (
+            <StatusBadge size='sm' tone='success'>
+              {type === ENTRY_KEY
+                ? t('manufacturingShort.paperView.received')
+                : t('stockShort.view.issued')}
+            </StatusBadge>
+          ) : (
+            <PaperChip status={textOf(current.record.status) || 'draft'} />
+          )}
         </>
       )}
       singleStatus={() => true}

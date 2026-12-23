@@ -23,10 +23,7 @@ import {
   type TaskItem,
   type TaskPage,
 } from '#components/approval/model';
-import {
-  WORK_QUERY,
-  type WorkItem,
-} from '#components/assignment/model';
+import type { WorkItem } from '#components/assignment/model';
 import type { InboxItem } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 
 import { APPROVAL_QUERY } from '../../pages/approval/inbox-model.js';
@@ -39,7 +36,7 @@ export function useUnreadCount(): number | undefined {
   return typeof unread.data === 'number' ? unread.data : undefined;
 }
 
-/** How many approvals and work items wait on the viewer, from the two indexed counts. */
+/** How many approvals wait on the viewer. Work is not listed here, so it is not counted here: it lives on "Công việc". */
 export function useTodoCount(): number | undefined {
   const api = useApiClient();
   const approvals = useQuery({
@@ -52,23 +49,8 @@ export function useTodoCount(): number | undefined {
     staleTime: SOON,
     retry: false,
   });
-  const work = useQuery({
-    queryKey: [...WORK_QUERY, 'count'],
-    queryFn: ({ signal }) =>
-      api.request<{ data: { assigned: number; queue: number } }>({
-        path: 'work/count',
-        signal,
-      }),
-    staleTime: SOON,
-    retry: false,
-  });
-  if (!approvals.data && !approvals.isError) return undefined;
-  if (!work.data && !work.isError) return undefined;
-  return (
-    (approvals.data?.data.pending ?? 0) +
-    (work.data?.data.assigned ?? 0) +
-    (work.data?.data.queue ?? 0)
-  );
+  if (approvals.isError) return 0;
+  return approvals.data?.data.pending;
 }
 
 export interface InboxCounts {
@@ -188,9 +170,7 @@ export function useInboxData(input: {
     found: q.length >= SEARCH_MIN ? (found ?? NONE) : NONE,
     // The messages decide the first screen; approvals and work fill in as they arrive and a failure of either leaves
     // the rest usable (their section is then empty rather than the whole page an error).
-    loaded:
-      pages.data !== undefined &&
-      !tasks.isPending,
+    loaded: pages.data !== undefined && !tasks.isPending,
     failed: pages.isError && pages.data === undefined,
     searching: q.length >= SEARCH_MIN && search.isFetching,
     hasMore: Boolean(pages.hasNextPage),
@@ -198,7 +178,6 @@ export function useInboxData(input: {
     fetchMore: () => void pages.fetchNextPage(),
     retry: () => void pages.refetch(),
     refreshing:
-      (pages.isFetching && !pages.isFetchingNextPage) ||
-      tasks.isFetching,
+      (pages.isFetching && !pages.isFetchingNextPage) || tasks.isFetching,
   };
 }

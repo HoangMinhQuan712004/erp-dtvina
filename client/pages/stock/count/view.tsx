@@ -10,11 +10,7 @@ import { SHORT_WIDTH, ShortFacts, ShortTotals } from '#components/short-form';
 import { ViewFact } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
 
-import {
-  draftOf,
-  textOf,
-  type LineDraft,
-} from '../../catalogs/form-model.js';
+import { draftOf, textOf, type LineDraft } from '../../catalogs/form-model.js';
 import { useCatalogRows } from '../catalog-rows.js';
 import { useViewText, viewItem, ViewLines } from '../view-parts.js';
 import { figuresOf, numberOf, totalsOf, type CountState } from './model.js';
@@ -106,16 +102,12 @@ export function CountViewLeft({
         </ViewFact>
         <ViewFact
           label={t(
-            opening
-              ? 'stockShort.count.startAt'
-              : 'stockShort.count.countedAt',
+            opening ? 'stockShort.count.startAt' : 'stockShort.count.countedAt',
           )}
         >
           {`${dayText(textOf(record.postingDate))} ${textOf(record.postingTime).slice(0, 5)}`.trim()}
         </ViewFact>
-        <ViewFact
-          label={t('stockVouchers.stockReconciliation.fields.purpose')}
-        >
+        <ViewFact label={t('stockVouchers.stockReconciliation.fields.purpose')}>
           {t(`stockVouchers.options.purpose.${textOf(record.purpose)}`, {
             defaultValue: textOf(record.purpose),
           })}
@@ -174,7 +166,14 @@ export function CountViewMain({
     (row) =>
       row.values.warehouse && row.values.warehouse !== record.setWarehouse,
   )
-    ? [column('warehouse', t('stockShort.count.place'), 'text', SHORT_WIDTH.own)]
+    ? [
+        column(
+          'warehouse',
+          t('stockShort.count.place'),
+          'text',
+          SHORT_WIDTH.own,
+        ),
+      ]
     : [];
   const item = column('item', t('stockScreens.entry.lines.item'), 'name');
   const uom = column('uom', t('k57b.unitColumn'), 'text', '64px');
@@ -350,14 +349,14 @@ export function CountViewMain({
             'over',
             t('stockShort.view.over'),
             totals.over.lines,
-            priced ? text.money(totals.over.value) : '',
+            priced && totals.over.value ? text.money(totals.over.value) : '',
             'text-tone-amber-foreground',
           )}
           {tile(
             'short',
             t('stockShort.view.short'),
             totals.short.lines,
-            priced ? text.money(totals.short.value) : '',
+            priced && totals.short.value ? text.money(totals.short.value) : '',
             'text-destructive',
           )}
         </div>
@@ -372,29 +371,32 @@ export function CountViewMain({
           opening ? ['counted', 'rate'] : ['book', 'counted', 'diff']
         }
       />
-      <ShortTotals
-        total={
-          priced
-            ? {
-                key: 'total',
-                label: t(
-                  opening
-                    ? 'stockShort.count.openingTotal'
-                    : 'stockShort.count.net',
-                ),
-                value: `${
-                  opening
-                    ? text.money(openingValueOf(rows))
-                    : signedText(totals.net, text.money(totals.net))
-                } ${t('stockScreens.currency')}`,
-              }
-            : {
-                key: 'total',
-                label: t('stockShort.count.progress'),
-                value: `${totals.counted} / ${totals.total}`,
-              }
-        }
-      />
+      {/* A priced count says its difference once, in the card at the left. */}
+      {opening || !priced ? (
+        <ShortTotals
+          total={
+            priced
+              ? {
+                  key: 'total',
+                  label: t(
+                    opening
+                      ? 'stockShort.count.openingTotal'
+                      : 'stockShort.count.net',
+                  ),
+                  value: `${
+                    opening
+                      ? text.money(openingValueOf(rows))
+                      : signedText(totals.net, text.money(totals.net))
+                  } ${t('stockScreens.currency')}`,
+                }
+              : {
+                  key: 'total',
+                  label: t('stockShort.count.progress'),
+                  value: `${totals.counted} / ${totals.total}`,
+                }
+          }
+        />
+      ) : null}
     </div>
   );
 }

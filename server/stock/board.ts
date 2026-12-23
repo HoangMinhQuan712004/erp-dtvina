@@ -465,7 +465,6 @@ export async function stockExtras(
   const extras: ExtraStep[] = [];
   if (reach) extras.push(await levelStep(deps, reach, today, closed));
   if (!closed.has('manufacturing')) {
-    // ponytail: the whole board of Sản xuất is worked out for two of its steps; split it when a workshop feels it.
     const made = await manufacturingExtras(deps, caller, today, closed, true);
     const issue = made.find((step) => step.key === 'issue');
     const receive = made.find((step) => step.key === 'receive');

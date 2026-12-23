@@ -8,6 +8,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
+import { ItemThumb } from '#components/item-photo';
 import {
   ShortFacts,
   ShortParty,
@@ -21,6 +22,7 @@ import { dayText } from '#lib/day-text';
 
 import { today } from '../../accounting/invoices/draft.js';
 import { textOf } from '../../catalogs/form-model.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { ORDER_PATH } from '../config.js';
 import { INVOICE_PATH } from '../invoice/goods-model.js';
 import { useSupplierOverview } from './model.js';
@@ -49,6 +51,7 @@ interface ArrivingRow {
   readonly order: string;
   readonly number: string | null;
   readonly scheduleDate: string | null;
+  readonly itemCode: string;
   readonly itemName: string;
   readonly uom: string;
   readonly left: number;
@@ -95,6 +98,7 @@ function ArrivingGoods({
   const { t } = useTranslation();
   const number = useNumber();
   const [limit, setLimit] = useState(PAGE);
+  const items = useCatalogRows('item').byId;
   const read = useListData<{
     data: { rows: readonly ArrivingRow[]; total: number; orders: number };
   }>(
@@ -182,11 +186,19 @@ function ArrivingGoods({
             ) : column.key === 'date' ? (
               needed(row)
             ) : column.key === 'goods' ? (
-              t('shortForms.purchaseView.shortItem', {
-                item: row.itemName,
-                amount: number(row.left),
-                uom: row.uom,
-              })
+              <span className='flex min-w-0 items-center gap-2.5'>
+                <ItemThumb
+                  itemId={row.itemCode}
+                  fileId={textOf(items.get(row.itemCode)?.imageFileId) || null}
+                  size={32}
+                  className='rounded-[8px]'
+                />
+                {t('shortForms.purchaseView.shortItem', {
+                  item: row.itemName,
+                  amount: number(row.left),
+                  uom: row.uom,
+                })}
+              </span>
             ) : (
               <b>{number(row.value ?? 0)}</b>
             )
@@ -239,8 +251,8 @@ export function SupplierShortOverview({
     figure('due', t('homeBoard.columns.payBy'), 'text', '9rem'),
     ...(rows.some((row) => row.grandTotal !== null)
       ? [
-          figure('total', t('shortForms.view.invoiceTotal'), 'amount', '9rem'),
-          figure('paid', t('homeBoard.columns.paid'), 'amount', '8rem'),
+          figure('total', t('shortForms.view.invoiceTotal'), 'quantity', '9rem'),
+          figure('paid', t('homeBoard.columns.paid'), 'quantity', '8rem'),
         ]
       : []),
     figure('left', t('shortForms.view.stillDue'), 'amount', '9rem'),
@@ -279,7 +291,9 @@ export function SupplierShortOverview({
               className={
                 row.overdueDays > 0
                   ? 'text-13 font-semibold text-destructive'
-                  : 'text-13 text-muted-foreground'
+                  : row.daysLeft !== null && row.daysLeft <= 7
+                    ? 'text-13 font-semibold text-(--status-warning)'
+                    : 'text-13 text-muted-foreground'
               }
             >
               {row.overdueDays > 0
@@ -299,7 +313,7 @@ export function SupplierShortOverview({
           ? ''
           : number(Math.max(row.grandTotal - row.outstanding, 0));
       case 'left':
-        return <b>{number(row.outstanding)}</b>;
+        return number(row.outstanding);
       default:
         return '';
     }
@@ -362,10 +376,12 @@ export function SupplierViewLeft({
   supplierId,
   record,
   group,
+  owner,
 }: {
   readonly supplierId: string;
   readonly record: Readonly<Record<string, unknown>>;
   readonly group: string;
+  readonly owner: string;
 }): ReactElement {
   const { t } = useTranslation();
   const number = useNumber();
@@ -383,32 +399,40 @@ export function SupplierViewLeft({
   const payee = overview?.payee;
   return (
     <>
-      {contact ? (
-        <ShortParty
-          label={t('shortForms.view.contact')}
-          id={supplierId}
-          name={contact}
-          sub=''
-        />
-      ) : null}
-      {phone || email ? (
-        <ShortFacts>
-          {phone ? (
-            <ViewFact label={t('shortForms.purchaseView.phone')}>
-              <a href={`tel:${phone}`} className='text-primary'>
-                {phone}
-              </a>
-            </ViewFact>
-          ) : null}
-          {email ? (
-            <ViewFact label={t('shortForms.purchaseView.email')}>
-              <a href={`mailto:${email}`} className='text-primary'>
-                {email}
-              </a>
-            </ViewFact>
-          ) : null}
-        </ShortFacts>
-      ) : null}
+      <ShortParty
+        label={t(
+          contact ? 'shortForms.view.contact' : 'homeBoard.columns.supplier',
+        )}
+        id={supplierId}
+        name={contact || textOf(record.name)}
+      >
+        {phone || email ? (
+          <div className='mr-2 grid gap-1'>
+            {phone ? (
+              <div data-short-link>
+                <span>{t('shortForms.view.phone')}</span>
+                <a
+                  href={`tel:${phone.replace(/\s+/gu, '')}`}
+                  className='font-bold text-primary pointer-coarse:py-3'
+                >
+                  {phone}
+                </a>
+              </div>
+            ) : null}
+            {email ? (
+              <div data-short-link>
+                <span>{t('shortForms.view.mail')}</span>
+                <a
+                  href={`mailto:${email}`}
+                  className='min-w-0 truncate font-bold text-primary pointer-coarse:py-3'
+                >
+                  {email}
+                </a>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </ShortParty>
       {data ? (
         <PartyDebtCard
           label={t('shortForms.purchaseView.toPay')}
@@ -435,20 +459,25 @@ export function SupplierViewLeft({
           ) : null}
         </PartyDebtCard>
       ) : null}
-      <ShortFacts>
-        <ViewFact label={t('shortForms.view.taxId')}>
-          {textOf(record.taxId)}
-        </ViewFact>
-        <ViewFact label={t('shortForms.view.address')}>
-          {textOf(record.address)}
-        </ViewFact>
-        <ViewFact label={t('shortForms.purchaseView.group')}>{group}</ViewFact>
-        {payee ? (
-          <ViewFact label={t('shortForms.purchaseView.payee')}>
-            {[payee.bank, payee.accountNo].filter(Boolean).join(' ')}
+      {[record.taxId, record.address, group, owner, payee].some(Boolean) ? (
+        <ShortFacts>
+          <ViewFact label={t('shortForms.view.taxId')}>
+            {textOf(record.taxId)}
           </ViewFact>
-        ) : null}
-      </ShortFacts>
+          <ViewFact label={t('shortForms.view.partyAddress')}>
+            {textOf(record.address)}
+          </ViewFact>
+          <ViewFact label={t('shortForms.purchaseView.group')}>
+            {group}
+          </ViewFact>
+          <ViewFact label={t('shortForms.view.assignee')}>{owner}</ViewFact>
+          {payee ? (
+            <ViewFact label={t('shortForms.purchaseView.payee')}>
+              {[payee.bank, payee.accountNo].filter(Boolean).join(' ')}
+            </ViewFact>
+          ) : null}
+        </ShortFacts>
+      ) : null}
     </>
   );
 }

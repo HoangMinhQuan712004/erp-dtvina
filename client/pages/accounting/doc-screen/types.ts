@@ -80,6 +80,8 @@ export interface ScreenConfig {
   readonly base?: string;
   /** The translation key of the type's title (the list's heading, the breadcrumb). */
   readonly titleKey: string;
+  /** The word a project of short forms uses for the type instead ("Thiết bị" for a fixed asset). */
+  readonly shortTitleKey?: string;
   readonly text: {
     readonly new: string;
     readonly newTitle: string;

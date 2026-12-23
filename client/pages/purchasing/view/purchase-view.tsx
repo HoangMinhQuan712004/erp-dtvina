@@ -3,6 +3,8 @@
  * (`de-bai-man-xem.md`, lượt 2, mocks `mau-that/xem-{don-mua,phieu-nhan,hoa-don-mua}`): the supplier, their debt and the
  * facts at the left; the progress strip, the read table and the totals. The record drawers put both into `RecordPage`.
  */
+import { Link } from 'react-router';
+import { cn } from 'cn';
 import { RequestWorkOrders, WorkOrderTag } from '../order/work-order-tag.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -31,6 +33,8 @@ import {
   ViewDone,
   ViewFact,
   ViewProgress,
+  billedWords,
+  lineWords,
   type ViewStep,
 } from '#components/short-form/view';
 import { useListData } from '#hooks/use-list-data';
@@ -96,8 +100,12 @@ export function PurchaseViewLeft({
     `purchasing/payables?view=supplier&supplier=${encodeURIComponent(supplier)}`,
     { active: Boolean(supplier) },
   ).data?.data.rows.find(
-    (row) => row.supplier === supplier && row.currency === currency,
+    (row) =>
+      row.supplier === supplier &&
+      (!currency || row.currency === currency),
   );
+  // Only for those who see the price of what is bought.
+  const showsPrices = linesOf(page).some((line) => line.rate !== undefined);
   const number = (value: number): string =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
       value,
@@ -134,19 +142,45 @@ export function PurchaseViewLeft({
         sub={partyLine(party, (taxId) =>
           t('shortForms.frame.taxLine', { taxId }),
         )}
-      />
-      {owed && owed.debt > 0 ? (
-        <ShortFacts>
-          <ViewFact label={t('shortForms.purchaseView.owedTo')}>
-            {number(owed.debt)}
-          </ViewFact>
-          {owed.overdue > 0 ? (
-            <ViewFact label={t('shortForms.purchaseView.overdue')}>
-              <span className='text-destructive'>{number(owed.overdue)}</span>
-            </ViewFact>
-          ) : null}
-        </ShortFacts>
-      ) : null}
+      >
+        {showsPrices && owed && owed.debt > 0 ? (
+          <div data-slot='supplier-owed' className='grid gap-1.5'>
+            <div data-short-link className='flex-wrap gap-x-2'>
+              <span>{t('shortForms.purchaseView.owedTo')}</span>
+              <b className='tabular-nums'>{number(owed.debt)}</b>
+            </div>
+            <div
+              data-short-meter
+              role='progressbar'
+              aria-label={t('shortForms.purchaseView.overdue')}
+              aria-valuenow={share(owed.overdue, owed.debt)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <i
+                className='bg-destructive!'
+                style={{ width: `${share(owed.overdue, owed.debt)}%` }}
+              />
+              <i data-adds style={{ flex: 1 }} />
+            </div>
+            <p className='flex flex-wrap items-baseline gap-x-1 text-13 text-muted-foreground'>
+              <span>{t('shortForms.view.overdue')}</span>
+              <b
+                className={cn(
+                  'tabular-nums',
+                  owed.overdue > 0 ? 'text-destructive' : 'text-foreground',
+                )}
+              >
+                {number(owed.overdue)}
+              </b>
+              <span>{t('shortForms.purchaseView.notDueWord')}</span>
+              <b className='text-foreground tabular-nums'>
+                {number(Math.max(0, owed.debt - owed.overdue))}
+              </b>
+            </p>
+          </div>
+        ) : null}
+      </ShortParty>
       <ShortFacts>
         {kind === 'order' ? (
           <>
@@ -196,7 +230,10 @@ export function PurchaseViewLeft({
             </ViewFact>
           </>
         )}
-        <ViewFact label={t('shortForms.view.remarks')} secondary>
+        <ViewFact
+          label={t('shortForms.view.remarks')}
+          empty={t('shortForms.view.noRemarks')}
+        >
           {textOf(record.remarks)}
         </ViewFact>
         <ViewFact label={t('shortForms.view.terms')} secondary>
@@ -253,6 +290,17 @@ export function PurchaseViewMain({
   );
   const of = (type: string) => related.filter((item) => item.type === type);
   const prices = lines.some((line) => line.rate !== undefined);
+  const lots = useCatalogRows(
+    'batch',
+    lines.some((line) => textOf(line.batchNo) !== ''),
+  );
+  const taxRows =
+    (page.bundle.record.lines as Record<string, Line[]> | undefined)?.taxes ??
+    [];
+  const documentRate =
+    taxRows.length === 1 && taxRows[0]?.chargeType === 'onNetTotal'
+      ? numberOf(taxRows[0].rate)
+      : null;
   const number = (value: unknown): string =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
       numberOf(value),
@@ -324,11 +372,13 @@ export function PurchaseViewMain({
         <PackageCheck aria-hidden />,
         t('shortForms.purchaseView.receive'),
         received,
-        t('shortForms.view.wholeLines', {
+        lineWords(t, {
           done: lines.filter(
             (line) => numberOf(line.receivedQty) >= numberOf(line.qty),
           ).length,
           total: lines.length,
+          percent: received,
+          nothing: 'received',
         }),
         linked('purchaseReceipt', RECEIPT_PATH, documents),
       ),
@@ -364,7 +414,7 @@ export function PurchaseViewMain({
         <Receipt aria-hidden />,
         t('shortForms.view.invoice'),
         billed,
-        t('shortForms.view.billedPercent', { percent: billed }),
+        billedWords(t, billed),
         linked('purchaseInvoice', INVOICE_PATH, documents),
       ),
     );
@@ -403,7 +453,7 @@ export function PurchaseViewMain({
         share(advance, grand),
         number(advance),
         advance > 0
-          ? { text: t('shortForms.order.advance'), tone: 'plain' }
+          ? { text: t('shortForms.purchaseView.prepaidWord'), tone: 'plain' }
           : undefined,
       ),
     );
@@ -418,16 +468,17 @@ export function PurchaseViewMain({
     lines.some((line) =>
       field === 'rejectedQty' ? numberOf(line[field]) > 0 : textOf(line[field]),
     );
-  const done = 'var(--col-done,112px)';
+  const done = 'var(--col-done,128px)';
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('homeBoard.columns.item'), role: 'name' },
+    // An invoice gives the room to its tax money and its store: the lot stands only when a line has one.
     ...(has('batchNo')
       ? [
           figure(
             'lot',
             t('shortForms.view.lot'),
             'text',
-            'var(--col-lot,116px)',
+            'var(--col-lot-view,116px)',
           ),
         ]
       : []),
@@ -481,8 +532,8 @@ export function PurchaseViewMain({
           figure(
             'rate',
             t('shortForms.purchaseView.rate'),
-            'amount',
-            'var(--col-rate,108px)',
+            'quantity',
+            'var(--col-rate,120px)',
           ),
           ...(lines.some((line) => numberOf(line.discountPercentage) > 0)
             ? [
@@ -494,12 +545,27 @@ export function PurchaseViewMain({
                 ),
               ]
             : []),
-          figure(
-            'tax',
-            t('shortForms.view.tax'),
-            'text',
-            'var(--col-tax-view,58px)',
-          ),
+          // A receipt carries no tax of its own: the column stands only when there is something to say.
+          ...(documentRate !== null || has('itemTaxTemplate')
+            ? [
+                figure(
+                  'tax',
+                  t('shortForms.view.tax'),
+                  'percent',
+                  'var(--col-tax-view,58px)',
+                ),
+                ...(kind === 'invoice'
+                  ? [
+                      figure(
+                        'taxAmount',
+                        t('shortForms.purchaseView.taxAmount'),
+                        'amount',
+                        'var(--col-tax-amount,100px)',
+                      ),
+                    ]
+                  : []),
+              ]
+            : []),
           figure(
             'amount',
             t('shortForms.purchaseView.amount'),
@@ -508,7 +574,24 @@ export function PurchaseViewMain({
           ),
         ]
       : []),
+    ...(kind === 'invoice' && (has('warehouse') || record.setWarehouse)
+      ? [
+          figure(
+            'warehouse',
+            t('shortForms.purchaseView.store'),
+            'text',
+            'var(--col-store,104px)',
+          ),
+        ]
+      : []),
   ];
+
+  /** The percent a line is taxed at: its own template says it in its name, else the document's single rate. */
+  const taxRate = (line: Line): number | null => {
+    const name = refName(page, 'itemTaxTemplate', line.itemTaxTemplate);
+    const said = /(\d+(?:[.,]\d+)?)\s*%/u.exec(name)?.[1];
+    return said ? Number(said.replace(',', '.')) : documentRate;
+  };
 
   const doneCell = (line: Line, value: unknown): ReactElement => {
     const qty = numberOf(line.qty);
@@ -546,12 +629,41 @@ export function PurchaseViewMain({
           </ShortItem>
         );
       }
-      case 'lot':
-        return textOf(line.batchNo);
+      case 'lot': {
+        const name = textOf(line.batchNo);
+        const lot = lots.rows.find(
+          (row) =>
+            row.name === name &&
+            (!row.itemCode || row.itemCode === line.itemCode),
+        );
+        if (!lot) return name;
+        const expiry = textOf(lot.expiryDate).slice(0, 10);
+        return (
+          <span className='grid'>
+            <Link
+              to={`/stock/batches/${encodeURIComponent(lot.id)}`}
+              className='font-bold text-primary hover:underline'
+            >
+              {name}
+            </Link>
+            {expiry ? (
+              <small className='text-13 text-muted-foreground'>
+                {t('shortForms.purchaseView.expiresOn', {
+                  date: dayText(expiry),
+                })}
+              </small>
+            ) : null}
+          </span>
+        );
+      }
       case 'qty':
-        return number(line.qty);
+        return <b>{number(line.qty)}</b>;
       case 'rejected':
-        return numberOf(line.rejectedQty) > 0 ? number(line.rejectedQty) : '';
+        return numberOf(line.rejectedQty) > 0 ? (
+          <b className='text-destructive'>{number(line.rejectedQty)}</b>
+        ) : (
+          number(0)
+        );
       case 'uom':
         return uoms.name(line.uom);
       case 'received':
@@ -574,9 +686,25 @@ export function PurchaseViewMain({
         return numberOf(line.discountPercentage) > 0
           ? number(line.discountPercentage)
           : '';
-      case 'tax':
-        return shortTaxName(
-          refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+      case 'tax': {
+        const rate = taxRate(line);
+        return rate === null
+          ? shortTaxName(
+              refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+            )
+          : `${number(rate)}%`;
+      }
+      case 'taxAmount': {
+        const rate = taxRate(line);
+        return rate === null
+          ? ''
+          : number(Math.round((numberOf(line.amount) * rate) / 100));
+      }
+      case 'warehouse':
+        return refName(
+          page,
+          'warehouse',
+          line.warehouse ?? record.setWarehouse,
         );
       case 'amount':
         return number(line.amount);
@@ -670,7 +798,7 @@ export function PurchaseViewMain({
             kind === 'order' &&
               advance > 0 && {
                 key: 'advance',
-                label: t('shortForms.order.advance'),
+                label: t('shortForms.purchaseView.prepaidDone'),
                 value: number(advance),
               },
             kind === 'invoice' &&

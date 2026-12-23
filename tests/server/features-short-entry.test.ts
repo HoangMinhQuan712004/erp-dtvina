@@ -115,6 +115,18 @@ test('only a ceiling closes it: no row on the features page, and what it hides i
   expect(asked).toEqual(['asset.purchaseDate']);
 });
 
+test('the short item form asks neither Kiểm hàng nor the tax industry group', () => {
+  const hidden = closedBy(['fullEntry']).hiddenFields.item?.fields ?? [];
+  expect(hidden).toEqual(
+    expect.arrayContaining([
+      'inspectionRequiredBeforePurchase',
+      'inspectionRequiredBeforeDelivery',
+      'qualityInspectionTemplate',
+      'taxIndustryGroup',
+    ]),
+  );
+});
+
 test('the settings page of features never offers it', async ({ app }) => {
   const settings = await app.container.resolve(featuresServiceToken).settings();
   expect(settings.items.map((item) => item.key)).not.toContain('fullEntry');

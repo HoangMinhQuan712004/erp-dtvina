@@ -32,7 +32,6 @@ import {
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
 import type { RecordStep } from '#components/record-page/record-page';
-import { StatusBadge } from '#components/status-badge';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   useSubmitStep,
@@ -65,6 +64,10 @@ import {
   numberOf,
   relatedDocuments,
 } from '../../purchasing/model.js';
+import { LinkedDocuments, linkedRows } from '../../catalogs/linked-documents.js';
+import { useMoneySide } from '../../../hooks/use-money-side.js';
+import { PAYMENT_ENTRY } from '../receipts/model.js';
+import { PAYMENT_PATH } from '../receipts/paths.js';
 import { useMoney } from '../../purchasing/shared-hooks.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { today } from '../../accounting/invoices/draft.js';
@@ -138,48 +141,12 @@ const PATHS: Readonly<Record<string, string>> = {
 
 function LinksTab({ bundle }: { readonly bundle: RecordPageBundle }): ReactElement {
   const { t } = useTranslation();
-  const related = relatedDocuments(bundle);
-  if (!related.length)
-    return (
-      <p className='py-6 text-center text-13 text-muted-foreground'>
-        {t('sales.screens.links.empty')}
-      </p>
-    );
   return (
-    <dl className='divide-y' data-slot='selling-links'>
-      {related.map((item) => {
-        const path = item.forbidden ? undefined : PATHS[item.type];
-        return (
-          <div
-            key={`${item.type}:${item.id}`}
-            className='flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-13'
-          >
-            <dt className='text-muted-foreground'>
-              {t(item.typeTitle, { defaultValue: item.typeTitle })}
-            </dt>
-            {path && item.id ? (
-              <dd>
-                <Link
-                  to={`${path}/${encodeURIComponent(item.id)}`}
-                  className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
-                >
-                  {item.number ?? ''}
-                </Link>
-              </dd>
-            ) : (
-              <dd className='font-medium'>{item.number ?? ''}</dd>
-            )}
-            {item.status ? (
-              <dd className='ml-auto'>
-                <StatusBadge size='sm'>
-                  {t(`docs.statuses.${item.status}`, { defaultValue: item.status })}
-                </StatusBadge>
-              </dd>
-            ) : null}
-          </div>
-        );
-      })}
-    </dl>
+    <LinkedDocuments
+      rows={linkedRows(relatedDocuments(bundle), PATHS, t)}
+      empty={t('sales.screens.links.empty')}
+      slot='selling-links'
+    />
   );
 }
 
@@ -526,6 +493,9 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
   // "Tạo ▾" of an order: what other modules register (`#lib/create-menu`), the delivery note first.
   const { createItems: orderCreateItems, dialog: createDialog } = useCreateMenuState(ORDER_KEY, t);
   const noAccounting = useFeatureOff('accounting');
+  // "Thu trước" in "Tạo": for who may take a customer's money.
+  const collectRight = useDocumentCan(PAYMENT_ENTRY, 'create').can;
+  const collects = useMoneySide('collect') && collectRight;
   const dirty =
     description !== undefined &&
     edits !== undefined &&
@@ -693,8 +663,23 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         comments
         createItems={
           kind === 'order'
-            ? (current) =>
-                orderCreateItems(current).filter((item) => item.key !== next?.key)
+            ? (current) => [
+                ...orderCreateItems(current).filter((item) => item.key !== next?.key),
+                // What is still to invoice can be paid ahead; after that the money is on the invoice.
+                ...(collects &&
+                viewing &&
+                ['approved', 'active'].includes(textOf(current.record.status)) &&
+                numberOf(current.record.progressInvoiced) < 100 &&
+                numberOf(current.record.advancePaid) < numberOf(current.record.grandTotal)
+                  ? [
+                      {
+                        key: 'advance',
+                        label: t('shortForms.view.advanceReceipt'),
+                        to: `${PAYMENT_PATH}/new?order=${encodeURIComponent(id)}`,
+                      },
+                    ]
+                  : []),
+              ]
             : () => []
         }
         fieldLabel={(name) => {

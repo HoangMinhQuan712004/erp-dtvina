@@ -14,9 +14,9 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 
-import { Conditions } from './conditions.js';
+import { useTakenBranches } from './road-branches.js';
+import { RoadDiagram, type RoadCard } from './road-diagram.js';
 import type { SendPreview } from './send-preview.js';
-import { StepStrip, type StripCell } from './step-strip.js';
 
 export function SendStrip({
   preview,
@@ -25,6 +25,11 @@ export function SendStrip({
 }): ReactElement | null {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
+  const taken = useTakenBranches(
+    preview.type,
+    preview.approval?.graph,
+    preview.approval?.route,
+  );
   const steps =
     preview.approval?.steps.filter((step) => step.status !== 'skipped') ?? [];
   const units = [
@@ -40,68 +45,60 @@ export function SendStrip({
     person ? (
       <PersonAvatar id={person.id} name={person.name} size={24} decorative />
     ) : null;
-  // "Xem quy trình" (mockup dv-q2): every step of the flow, the ones this document skips included.
-  const roadCells: StripCell[] = [
-    {
-      key: 'me',
-      label: t('docRoad.submitter'),
-      lead: face(preview.submitter),
-      name: preview.submitter.name ?? '',
-      note: t('docRoad.youSend'),
-      state: 'done',
-    },
-    ...(preview.approval?.steps ?? []).map((step): StripCell => {
-      const member = step.groups[0]?.members[0] ?? null;
-      const skipped = step.status === 'skipped';
-      return {
-        key: `step:${step.index}`,
-        label: step.title,
-        word: step.index === steps[0]?.index ? t('docRoad.first') : undefined,
-        lead: skipped ? null : face(member),
-        name: skipped
-          ? t('docRoad.notAsked')
-          : (member?.name ?? t('docRoad.nobody')),
-        state: step.index === steps[0]?.index ? 'current' : 'later',
-        // dv-q2: how long this step has, and where a send-back goes.
-        note: skipped ? undefined : (
-          <>
-            {step.dueAfterHours ? (
-              <span className='block truncate'>
-                {t('docRoad.dueHours', { hours: step.dueAfterHours })}
-              </span>
-            ) : null}
-            {step.returnTo ? (
-              <span className='block truncate'>
-                {t(
-                  step.returnTo === 'submitter'
-                    ? 'docRoad.backToYou'
-                    : step.returnTo === 'end'
-                      ? 'docRoad.backEnds'
-                      : step.returnTo === 'choose'
-                        ? 'docRoad.backChosen'
-                        : 'docRoad.backStep',
-                )}
-              </span>
-            ) : null}
-          </>
-        ),
-      };
-    }),
-    ...(units.length
-      ? [
-          {
-            key: 'after',
-            label: t('docRoad.afterApproval'),
-            lead: null,
-            name: units.join(', '),
-            note: [
-              ...new Set(preview.downstream.map((step) => t(step.title))),
-            ].join(', '),
-            state: 'later' as const,
-          },
-        ]
-      : []),
-  ];
+  // "Xem quy trình" (mockup dv-q2): the diagram, each step with its time and where a send-back goes.
+  const start: RoadCard = {
+    key: 'me',
+    label: t('docRoad.submitter'),
+    lead: face(preview.submitter),
+    name: preview.submitter.name ?? '',
+    note: t('docRoad.youSend'),
+    state: 'later',
+  };
+  const stepCards = steps.map((step, at): RoadCard => {
+    const member = step.groups[0]?.members[0] ?? null;
+    return {
+      key: `step:${step.index}`,
+      node: step.node,
+      label: step.title,
+      word: at === 0 ? t('docRoad.first') : undefined,
+      lead: face(member),
+      name: member?.name ?? t('docRoad.nobody'),
+      state: at === 0 ? 'current' : 'later',
+      note: (
+        <>
+          {step.dueAfterHours ? (
+            <span className='block'>
+              {t('docRoad.dueHours', { hours: step.dueAfterHours })}
+            </span>
+          ) : null}
+          {step.returnTo ? (
+            <span className='block'>
+              {t(
+                step.returnTo === 'submitter'
+                  ? 'docRoad.backToYou'
+                  : step.returnTo === 'end'
+                    ? 'docRoad.backEnds'
+                    : step.returnTo === 'choose'
+                      ? 'docRoad.backChosen'
+                      : 'docRoad.backStep',
+              )}
+            </span>
+          ) : null}
+        </>
+      ),
+    };
+  });
+  const end: RoadCard | null = units.length
+    ? {
+        key: 'after',
+        label: t('docRoad.afterApproval'),
+        name: units.join(', '),
+        note: [
+          ...new Set(preview.downstream.map((step) => t(step.title))),
+        ].join(', '),
+        state: 'later',
+      }
+    : null;
   const nodes = [
     {
       key: 'me',
@@ -113,6 +110,7 @@ export function SendStrip({
       const member = step.groups[0]?.members[0];
       return {
         key: `step:${step.index}`,
+        via: step.node ? taken.get(step.node) : undefined,
         person: member ?? null,
         name: member?.name ?? t('docRoad.nobody'),
         under: step.title,
@@ -122,6 +120,7 @@ export function SendStrip({
       ? [
           {
             key: 'after',
+            via: taken.get('end'),
             person: null,
             name: units.join(', '),
             under: [
@@ -141,6 +140,14 @@ export function SendStrip({
           <li key={node.key} className='flex items-center gap-3'>
             {index > 0 ? (
               <span aria-hidden className='h-0.5 w-8 bg-border' />
+            ) : null}
+            {'via' in node && node.via ? (
+              <span
+                data-slot='send-strip-branch'
+                className='rounded-md bg-tone-violet-surface px-2 py-1 text-[0.8125rem] font-semibold text-tone-violet-foreground'
+              >
+                {node.via}
+              </span>
             ) : null}
             {node.person ? (
               <PersonAvatar
@@ -168,15 +175,17 @@ export function SendStrip({
         {t('docRoad.seeRoad')}
       </Button>
       <Dialog open={shown} onOpenChange={setShown}>
-        <DialogContent className='sm:max-w-4xl'>
+        <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-5xl'>
           <DialogHeader>
             <DialogTitle>{t('docRoad.roadTitle')}</DialogTitle>
           </DialogHeader>
-          <StepStrip cells={roadCells} />
-          <Conditions
+          <RoadDiagram
             type={preview.type}
             graph={preview.approval?.graph}
             route={preview.approval?.route}
+            start={start}
+            steps={stepCards}
+            end={end}
           />
         </DialogContent>
       </Dialog>

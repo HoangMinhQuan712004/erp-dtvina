@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 
 import {
   FormDialog,
@@ -64,9 +64,12 @@ function orderLine(request: string, line: ViewLine): LineDraft {
 export function TakeRequests({
   draft,
   onChange,
+  auto = '',
 }: {
   readonly draft: CatalogDraft;
   readonly onChange: (draft: CatalogDraft) => void;
+  /** A request to take at once, without the dialog: the work "Đặt mua" opens the order with it. */
+  readonly auto?: string;
 }): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -82,15 +85,14 @@ export function TakeRequests({
   const found = (read.data?.data.rows ?? []).filter(
     (row) => row.purpose === 'purchase',
   );
-  if (off || !can || !found.length) return null;
   const words = (key: string, values?: Record<string, unknown>): string =>
     t(`purchasingScreens.request.take.${key}`, values ?? {});
 
-  const take = async (): Promise<void> => {
+  const take = async (ids: readonly string[]): Promise<void> => {
     setOpen(false);
     try {
       const views = await Promise.all(
-        chosen.map((id) =>
+        ids.map((id) =>
           api
             .request<{ data: RequestView }>({ path: requestViewPath(id) })
             .then(({ data }) => data),
@@ -124,12 +126,21 @@ export function TakeRequests({
       // The order's "Kho nhận" is filled when the requests agree on one, as the order made from a request carries it.
       const places = new Set(views.map((view) => view.setWarehouse?.id ?? ''));
       const [place] = places;
+      // The order's "Ngày cần hàng" is the earliest day a taken line is needed, unless one was typed.
+      const [soonest] = added
+        .flatMap((line) => line.values.scheduleDate || [])
+        .sort();
       onChange({
         ...draft,
-        values:
-          !draft.values.setWarehouse && places.size === 1 && place
-            ? { ...draft.values, setWarehouse: place }
-            : draft.values,
+        values: {
+          ...draft.values,
+          ...(!draft.values.setWarehouse && places.size === 1 && place
+            ? { setWarehouse: place }
+            : {}),
+          ...(!draft.values.scheduleDate && soonest
+            ? { scheduleDate: soonest }
+            : {}),
+        },
         lines: {
           ...draft.lines,
           items: [
@@ -143,6 +154,17 @@ export function TakeRequests({
     }
   };
 
+  const [autoTaken, setAutoTaken] = useState(false);
+  useEffect(() => {
+    if (!auto || autoTaken) return;
+    // Deferred: the form takes its blank values first, and an effect may not set state at once.
+    const timer = setTimeout(() => {
+      setAutoTaken(true);
+      void take([auto]);
+    }, 0);
+    return () => clearTimeout(timer);
+  });
+  if (off || !can || !found.length) return null;
   return (
     <div>
       <Button
@@ -175,7 +197,7 @@ export function TakeRequests({
               primary={{
                 label: words('add'),
                 disabled: !chosen.length,
-                onClick: () => void take(),
+                onClick: () => void take(chosen),
               }}
             />
           }

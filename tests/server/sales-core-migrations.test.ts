@@ -5,6 +5,7 @@ import { expect } from 'vitest';
 
 import settings from '../../database/main/migrations/202612240100_sales_core_settings.js';
 import shells from '../../database/main/migrations/202612240110_sales_document_shells.js';
+import indexGaps from '../../database/main/migrations/202612250510_sales_index_gaps.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { connectionOf } from './accounting-fx-world.js';
 import { buildWorld } from './purchasing-cases.js';
@@ -30,10 +31,13 @@ test('the Bán hàng dot 0 migrations run down and up, and the columns come back
     connection,
   } as unknown as MigrationContext;
 
+  // The later index migration sits on columns of dot 0: it goes down before them and up after, as the runner does.
+  await indexGaps.down(context);
   await shells.down(context);
   await settings.down(context);
   await settings.up(context);
   await shells.up(context);
+  await indexGaps.up(context);
 
   const selling = await connection.query
     .selectFrom('sellingSettings')

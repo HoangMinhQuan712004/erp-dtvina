@@ -7,7 +7,7 @@ import { useListData } from '#hooks/use-list-data';
 import type { LevelStatus, RunStatus, TaskStatus } from './model.js';
 import type { StepState } from './step-state.js';
 
-import type { RouteGraph, TakenRoute } from './conditions.js';
+import type { RouteGraph, TakenRoute } from './road-branches.js';
 
 export interface RoadPerson {
   readonly id: string;
@@ -26,6 +26,8 @@ export interface RoadTask {
 
 export interface RoadLevel {
   readonly index: number;
+  /** The diagram's step this level stands for. */
+  readonly node?: string | null;
   readonly title: string;
   readonly status: LevelStatus;
   readonly groups: readonly {

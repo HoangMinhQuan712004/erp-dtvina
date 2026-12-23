@@ -280,6 +280,8 @@ export const AUDIT_ACTIONS = {
     // Phase 11: the record's attachments (server/documents/attachments.ts).
     'record.attach',
     'record.detach',
+    // The picture of an item (server/documents/attachments.ts).
+    'record.image',
     // Phase 9: what approvers do on a document, and what the deadline sweep does for them.
     'approval.approve',
     'approval.reject',

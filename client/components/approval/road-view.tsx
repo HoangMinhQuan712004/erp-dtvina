@@ -23,10 +23,10 @@ import {
   type RoadPerson,
   type RoadRound,
 } from './road-model.js';
-import { Conditions } from './conditions.js';
+import { RoadDiagram, type RoadCard } from './road-diagram.js';
 import { fieldLabel } from './field-label.js';
 import { resendNote } from './resend-note.js';
-import { STEP_CARD, STEP_WORD, type StepState } from './step-state.js';
+import type { StepState } from './step-state.js';
 import { StepStrip, type StripCell } from './step-strip.js';
 
 function useWhen(): (at: string | null) => string {
@@ -61,6 +61,7 @@ const lead = (person: RoadPerson | null) => (
 
 interface Box {
   readonly key: string;
+  readonly node?: string | null;
   readonly label: string;
   readonly word: string;
   readonly person: RoadPerson | null;
@@ -94,6 +95,7 @@ function useBoxes(road: DocumentRoad): Box[] {
       const at = levelDecidedAt(level);
       return {
         key: `level:${level.index}`,
+        node: level.node,
         label: level.title,
         word:
           level.status === 'skipped'
@@ -181,10 +183,11 @@ export function ReturnedBanner({
     { active: Boolean(returned?.lineIds.length) },
   );
   if (!returned) return <ChangedBanner road={road} type={type} />;
-  const marked = (record.data?.data.lines?.items ?? []).flatMap((line, index) =>
-    returned.lineIds.includes(String(line.id))
-      ? [`${index + 1}. ${words(line.itemName ?? line.description)}`]
-      : [],
+  const marked = (record.data?.data.lines?.items ?? []).flatMap(
+    (line, index) =>
+      returned.lineIds.includes(String(line.id))
+        ? [`${index + 1}. ${words(line.itemName ?? line.description)}`]
+        : [],
   );
   return (
     <div
@@ -221,42 +224,32 @@ export function RoadTab({
   const when = useWhen();
   const boxes = useBoxes(road);
   const events = roadEvents(road.rounds);
+  const card = (box: Box): RoadCard => ({
+    key: box.key,
+    node: box.node,
+    label: box.label,
+    word: box.word,
+    lead: box.person ? lead(box.person) : undefined,
+    name: box.name,
+    note: box.note,
+    state: box.state,
+  });
   return (
     <div data-slot='road-tab' className='grid min-w-0 gap-4'>
       {boxes.length ? (
-        <ol className='flex flex-wrap items-stretch gap-3 rounded-xl border bg-muted/40 p-4'>
-          {boxes.map((box) => (
-            <li
-              key={box.key}
-              className={cn(
-                'grid min-w-40 flex-1 content-start gap-1 rounded-xl border p-3',
-                STEP_CARD[box.state],
-              )}
-            >
-              <span className='flex items-baseline justify-between gap-2 text-[0.8125rem]'>
-                <span className='truncate text-muted-foreground'>
-                  {box.label}
-                </span>
-                <span className={cn('font-semibold', STEP_WORD[box.state])}>
-                  {box.word}
-                </span>
-              </span>
-              <span className='flex items-center gap-2 font-semibold'>
-                {box.person ? lead(box.person) : null}
-                <span className='truncate'>{box.name}</span>
-              </span>
-              <span className='text-[0.8125rem] text-muted-foreground'>
-                {box.note}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <div className='rounded-xl border bg-card p-3'>
+          <RoadDiagram
+            type={type}
+            graph={road.rounds[0]?.graph}
+            route={road.rounds[0]?.route}
+            start={card(boxes[0])}
+            steps={boxes
+              .filter((box) => box.key.startsWith('level:'))
+              .map(card)}
+            end={boxes.at(-1)?.key === 'after' ? card(boxes.at(-1)!) : null}
+          />
+        </div>
       ) : null}
-      <Conditions
-        type={type}
-        graph={road.rounds[0]?.graph}
-        route={road.rounds[0]?.route}
-      />
       {road.work.length ? (
         <ul className='grid divide-y rounded-xl border bg-card'>
           {road.work.map((item) => (
@@ -281,15 +274,23 @@ export function RoadTab({
         </ul>
       ) : null}
       {events.length ? (
-        <div className='overflow-x-auto rounded-xl border bg-card' data-scroll-x='true'>
+        <div
+          className='overflow-x-auto rounded-xl border bg-card'
+          data-scroll-x='true'
+        >
           <table className='w-full min-w-[36rem] text-sm'>
             <thead className='bg-muted/60 text-left text-[0.8125rem] text-muted-foreground'>
               <tr>
-                {(['at', 'who', 'what', 'text', 'round'] as const).map((key) => (
-                  <th key={key} className='border-r px-3 py-2 font-semibold last:border-r-0'>
-                    {t(`docRoad.columns.${key}`)}
-                  </th>
-                ))}
+                {(['at', 'who', 'what', 'text', 'round'] as const).map(
+                  (key) => (
+                    <th
+                      key={key}
+                      className='border-r px-3 py-2 font-semibold last:border-r-0'
+                    >
+                      {t(`docRoad.columns.${key}`)}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
@@ -380,7 +381,9 @@ function ChangedBanner({
   // Sums and their copies in other currencies follow from the lines: of them only the document's total is said.
   const derived =
     /^(base|net|total|rounded|rounding|inWords)|(amount|Amount|Qty|InWords|Weight|stockQty)$|^(amount|stockQty)$/u;
-  const written = (fields: readonly { field: string; from: unknown; to: unknown }[]) =>
+  const written = (
+    fields: readonly { field: string; from: unknown; to: unknown }[],
+  ) =>
     fields.filter(
       (change) => change.field === 'grandTotal' || !derived.test(change.field),
     );

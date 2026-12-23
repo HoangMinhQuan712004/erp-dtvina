@@ -7,6 +7,7 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
 } from '@nocobase/app-plugin-authentication/testing';
 
+import { printServiceToken } from '../../server/print/service.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 /**
@@ -122,6 +123,7 @@ test('search finds only the viewer’s own messages, refuses signed-out and bad 
 });
 
 test('one search makes the same number of queries for 5 rows and for 400', async ({
+  app,
   testApp,
   connection,
 }) => {
@@ -165,6 +167,9 @@ test('one search makes the same number of queries for 5 rows and for 400', async
     }
     return count;
   };
+  // The shipped print templates are added by a task that starts with the server; on a busy machine it is still running
+  // here and its reads would be counted as the search's.
+  await app.container.resolve(printServiceToken).seed();
   await add(5, 0);
   // The first request of a session reads the session itself; leave it out of the count.
   await mine.fetch('/inbox/search?q=duyet');

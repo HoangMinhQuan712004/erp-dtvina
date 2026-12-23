@@ -43,6 +43,7 @@ import { useCatalogRows } from '../catalog-rows.js';
 import { today } from '../../accounting/invoices/draft.js';
 import { ENTRY_KEY, ENTRY_PATH } from '../voucher-config.js';
 import { EntryFields } from './fields.js';
+import { noCostOf, type NoCost } from '../no-cost.js';
 import { useSendAfterSave } from '../use-send.js';
 import { withAutoLots } from './auto-lots.js';
 import { entryTypeFor, isTransit } from './short-model.js';
@@ -341,16 +342,32 @@ function CreateForm({
     announceDataChange({ scopes: [`documents/${ENTRY_KEY}`] });
     savedRef.current = true;
     leave.allow();
-    if (!sendOn || !(await send(created.id)))
+    // A step refused is not "Đã lập": the refusal is the only word, and the draft stays open behind it.
+    let noCost: NoCost | undefined;
+    if (!sendOn)
       toaster.show({
         type: 'success',
         title: t('stockScreens.entry.created', {
           number: created.number ?? '',
         }),
       });
+    else {
+      const number = created.number ?? '';
+      await send(created.id, (error) => {
+        noCost = noCostOf(error);
+        return noCost
+          ? `${t('stockShort.view.keptDraft', { number })} ${t('stockShort.view.noCost', { item: noCost.item })}`
+          : undefined;
+      });
+    }
     await navigate(
       { pathname: `${ENTRY_PATH}/${encodeURIComponent(created.id)}`, search },
-      { replace: true, state: location.state as unknown },
+      {
+        replace: true,
+        state: noCost
+          ? { ...(location.state as object | null), noCost }
+          : (location.state as unknown),
+      },
     );
   }
 

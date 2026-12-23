@@ -82,6 +82,9 @@ function useWords() {
       ),
     time: (minutes: number): string =>
       durationText(minutes, durationWords),
+    boxTime: (minutes: number): string =>
+      // A step's box holds one line: the hours, without the working days.
+      durationText(minutes, { ...durationWords, days: undefined }),
   };
 }
 
@@ -100,6 +103,8 @@ export function BomViewLeft({
   const uoms = useCatalogRows('uom');
   const routings = useCatalogRows('routing');
   const noMoney = useNoMoney(description, 'totalCost');
+  // The parts of the total go with the books; the total alone is drawn with Kế toán off.
+  const noParts = useNoMoney(description, 'rawMaterialCost');
   const itemId = textOf(record.itemId);
   const operations =
     record.withOperations === true ? linesOf(page, 'operations') : [];
@@ -143,10 +148,12 @@ export function BomViewLeft({
             <ViewFact label={text('cost')}>
               {money(record.totalCost)}
             </ViewFact>
-            <ViewFact label={text('materialCost')} secondary>
-              {money(record.rawMaterialCost)}
-            </ViewFact>
-            {operations.length ? (
+            {noParts ? null : (
+              <ViewFact label={text('materialCost')} secondary>
+                {money(record.rawMaterialCost)}
+              </ViewFact>
+            )}
+            {!noParts && operations.length ? (
               <ViewFact label={text('machineCost')} secondary>
                 {money(record.operatingCost)}
               </ViewFact>
@@ -189,7 +196,7 @@ export function BomViewMain({
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
 }): ReactElement {
-  const { t, text, figure, money, time } = useWords();
+  const { t, text, figure, money, boxTime } = useWords();
   const record = page.bundle.record;
   const items = useCatalogRows('item');
   const uoms = useCatalogRows('uom');
@@ -197,7 +204,7 @@ export function BomViewMain({
   const operationsRead = useCatalogRows('operation');
   const stations = useCatalogRows('workstation');
   const noStock = useFeatureOff('stock');
-  const noMoney = useNoMoney(description, 'totalCost');
+  const noMoney = useNoMoney(description, 'rawMaterialCost');
   const materials = linesOf(page, 'items');
   const operations =
     record.withOperations === true ? linesOf(page, 'operations') : [];
@@ -221,7 +228,7 @@ export function BomViewMain({
           </span>
         </span>
         <span className='flex justify-between gap-2 text-13 tabular-nums'>
-          <b>{time(numberOf(row?.timeInMins))}</b>
+          <b>{boxTime(numberOf(row?.timeInMins))}</b>
           {!noMoney && numberOf(row?.operatingCost) > 0 ? (
             <span className='text-muted-foreground'>
               {money(row?.operatingCost)}

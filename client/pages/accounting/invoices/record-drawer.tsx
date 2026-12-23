@@ -1021,7 +1021,11 @@ function InvoiceRecord({
             mayReturn &&
             record.isReturn !== true &&
             touchesStock(goods) &&
-            ['approved', 'active', 'completed'].includes(textOf(record.status))
+            ['approved', 'active', 'completed'].includes(
+              textOf(record.status),
+            ) &&
+            // The view of a confirmed invoice holds it as a button of its head.
+            !(viewing && !phone && record.status === 'approved')
           )
             items.push({
               key: 'returnGoods',
@@ -1156,10 +1160,31 @@ function InvoiceRecord({
             kind.key === 'sales' &&
             !phone &&
             record.isReturn !== true;
+          const showReturnGoods =
+            viewing &&
+            !phone &&
+            kind.key === 'purchase' &&
+            !noReturns &&
+            mayReturn &&
+            record.isReturn !== true &&
+            touchesStock(goods);
           // Nothing to offer (a paid invoice): no node at all, so the head knows its action row holds only "…".
-          if (!showPay && !showRecord && !showReturn) return null;
+          if (!showPay && !showRecord && !showReturn && !showReturnGoods)
+            return null;
           return (
             <>
+              {showReturnGoods ? (
+                <Button
+                  variant='outline'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() =>
+                    void navigate(newReturnPath('purchaseInvoice', id))
+                  }
+                >
+                  <Undo2 aria-hidden />
+                  {t('purchasingReturns.make')}
+                </Button>
+              ) : null}
               {showReturn ? (
                 <Button
                   variant='outline'

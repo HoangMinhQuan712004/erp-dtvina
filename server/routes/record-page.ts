@@ -172,6 +172,8 @@ const RelatedItem = z
     id: z.string().nullable(),
     number: z.string().nullable(),
     status: z.string().nullable(),
+    date: z.string().nullable(),
+    amount: z.string().nullable(),
     forbidden: z.boolean(),
   })
   .meta({ ref: 'RecordRelatedItem' });

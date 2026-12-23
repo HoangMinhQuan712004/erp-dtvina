@@ -157,8 +157,10 @@ function PaperCreate({
               ...draft,
               lines: {
                 ...draft.lines,
-                items: (draft.lines.items ?? []).filter(
-                  (row) => row.values.picked === '1',
+                items: (draft.lines.items ?? []).filter((row) =>
+                  kind === 'return' || type === 'manufactureConsumption'
+                    ? Boolean(row.values.itemId)
+                    : row.values.picked === '1',
                 ),
               },
             })

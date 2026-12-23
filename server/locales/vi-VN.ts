@@ -88,6 +88,10 @@ const viVN: AppServerResource = {
         title: 'Việc đã huỷ: lập {{target}} từ {{number}}',
         body: '{{source}} {{number}} đã huỷ hoặc đóng, không cần lập {{target}} nữa.',
       },
+      supplied: {
+        title: 'Đã có hàng: {{number}}',
+        body: 'Hàng đã đủ để lập {{target}} từ {{source}} {{number}}.',
+      },
       dispatchOverdue: {
         title: 'Chưa chia việc: lập {{target}} từ {{number}}',
         body: 'Việc lập {{target}} từ {{source}} {{number}} nằm trong hàng chờ của {{unit}} quá hạn chia.',

@@ -1,6 +1,6 @@
 /** The view of a stock voucher that is no longer a draft, in a project of short forms (mau-that/xem-*). */
 import { useTranslation } from '@nocobase/i18n/client';
-import { Truck, Warehouse } from 'lucide-react';
+import { FlaskConical, Trash2, Truck, Warehouse } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -18,6 +18,7 @@ import {
   toneOfPercent,
 } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
+import { useListData } from '#hooks/use-list-data';
 
 import {
   draftOf,
@@ -29,6 +30,23 @@ import { useCatalogRows } from '../catalog-rows.js';
 import { useViewText, viewItem, ViewLines } from '../view-parts.js';
 import { ENTRY_PATH } from '../voucher-config.js';
 import { WarehouseRow } from './short.js';
+import { REQUEST_PATH } from '../../purchasing/request/model.js';
+
+/** A request the lines were taken from, by its number; nothing for who may not read it. */
+function RequestLink({ id }: { readonly id: string }): ReactElement | null {
+  const found = useListData<{ data: { number?: string | null } }>(
+    `documents/materialRequest/records/${encodeURIComponent(id)}`,
+  );
+  const number = textOf(found.data?.data.number);
+  return number ? (
+    <Link
+      to={`${REQUEST_PATH}/${encodeURIComponent(id)}`}
+      className='font-semibold text-primary'
+    >
+      {number}
+    </Link>
+  ) : null;
+}
 
 export function EntryViewLeft({
   page,
@@ -43,10 +61,26 @@ export function EntryViewLeft({
   const types = useCatalogRows('stockEntryType');
   const record = page.bundle.record;
   const purpose = textOf(record.purpose);
-  const from = textOf(record.fromWarehouse);
-  const to = textOf(record.toWarehouse);
-  const place = (id: string): ReactNode => (
-    <span data-short-party-plain>{warehouses.name(id)}</span>
+  // A voucher whose lines carry the warehouses has none in its head: say what the lines say.
+  const rows = (record.lines as { items?: readonly Record<string, unknown>[] })
+    ?.items;
+  const placesOf = (head: unknown, key: 'sWarehouse' | 'tWarehouse') =>
+    textOf(head)
+      ? [textOf(head)]
+      : [...new Set((rows ?? []).map((row) => textOf(row[key])))].filter(
+          Boolean,
+        );
+  const from = placesOf(record.fromWarehouse, 'sWarehouse');
+  const to = placesOf(record.toWarehouse, 'tWarehouse');
+  const requests = [
+    ...new Set((rows ?? []).map((row) => textOf(row.materialRequest))),
+  ].filter(Boolean);
+  const type = types.byId.get(textOf(record.stockEntryType));
+  const disposal = type?.isDisposal === true || type?.isDisposal === 'true';
+  const place = (ids: readonly string[]): ReactNode => (
+    <span data-short-party-plain>
+      {ids.map((id) => warehouses.name(id)).join(', ')}
+    </span>
   );
   return (
     <>
@@ -60,7 +94,7 @@ export function EntryViewLeft({
             >
               <span data-short-party-plain>{t('stockShort.outside')}</span>
             </WarehouseRow>
-          ) : from ? (
+          ) : from.length ? (
             <WarehouseRow
               tone='bg-tone-orange-surface text-tone-orange-foreground'
               icon={<Warehouse />}
@@ -69,7 +103,7 @@ export function EntryViewLeft({
               {place(from)}
             </WarehouseRow>
           ) : null}
-          {to ? (
+          {to.length ? (
             <WarehouseRow
               tone='bg-tone-green-surface text-tone-green-foreground'
               icon={<Warehouse />}
@@ -82,15 +116,37 @@ export function EntryViewLeft({
               {place(to)}
             </WarehouseRow>
           ) : null}
+          {purpose === 'materialIssue' ? (
+            <WarehouseRow
+              tone='bg-tone-green-surface text-tone-green-foreground'
+              icon={disposal ? <Trash2 /> : <FlaskConical />}
+              label={t('stockShort.useFor')}
+            >
+              <span data-short-party-plain>
+                {t(disposal ? 'stockShort.disposal' : 'stockShort.use')}
+              </span>
+            </WarehouseRow>
+          ) : null}
         </div>
       </section>
       <ShortFacts>
         <ViewFact label={t('stockShort.date')}>
           {dayText(textOf(record.postingDate))}
         </ViewFact>
-        <ViewFact label={t('stockVouchers.stockEntry.fields.stockEntryType')}>
-          {textOf(types.byId.get(textOf(record.stockEntryType))?.name)}
-        </ViewFact>
+        {purpose === 'materialIssue' ? null : (
+          <ViewFact label={t('stockVouchers.stockEntry.fields.stockEntryType')}>
+            {textOf(type?.name)}
+          </ViewFact>
+        )}
+        {requests.length ? (
+          <ViewFact label={t('purchasingScreens.request.title')}>
+            <span className='flex flex-wrap gap-x-3'>
+              {requests.map((id) => (
+                <RequestLink key={id} id={id} />
+              ))}
+            </span>
+          </ViewFact>
+        ) : null}
         {source ? (
           <ViewFact
             label={t('stockVouchers.stockEntry.fields.outgoingStockEntry')}
@@ -147,8 +203,14 @@ export function EntryViewMain({
     width?: string,
   ): DocLineColumn => ({ key, header, role, width });
   const own = purpose === 'materialReceipt' ? 'tWarehouse' : 'sWarehouse';
+  // Each line says its warehouse; on a transfer the head names both ends, so only a line that differs does.
+  const moved = purpose === 'materialTransfer';
+  const headPlace = textOf(record.fromWarehouse);
   const columns: DocLineColumn[] = [
     column('item', t('stockScreens.entry.lines.item'), 'name'),
+    ...(has('batchNo')
+      ? [column('batch', t('stockShort.lot'), 'text', SHORT_WIDTH.own)]
+      : []),
     column(
       'qty',
       t('stockVouchers.stockEntryItem.fields.qty'),
@@ -156,13 +218,17 @@ export function EntryViewMain({
       SHORT_WIDTH.qty,
     ),
     column('uom', t('k57b.unitColumn'), 'text', SHORT_WIDTH.uom),
-    ...(has('batchNo')
-      ? [column('batch', t('stockShort.lot'), 'text', SHORT_WIDTH.own)]
-      : []),
     ...(rows.some(
-      (row) => row.values[own] && row.values[own] !== record[own === 'tWarehouse' ? 'toWarehouse' : 'fromWarehouse'],
+      (row) => row.values[own] && (!moved || row.values[own] !== headPlace),
     )
-      ? [column('own', t('stockShort.ownWarehouse'), 'text', SHORT_WIDTH.own)]
+      ? [
+          column(
+            'own',
+            t(moved ? 'stockShort.ownWarehouse' : 'stockShort.view.warehouse'),
+            'text',
+            SHORT_WIDTH.own,
+          ),
+        ]
       : []),
     ...(priced
       ? [

@@ -4,6 +4,7 @@
  * money for those who may see it (the server leaves it out of the record for the others).
  */
 import { useTranslation } from '@nocobase/i18n/client';
+import { Warehouse } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -19,7 +20,7 @@ import { useFeatureOff } from '#lib/features';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
-import { useNoMoney } from '../price-group.js';
+import { WarehouseRow } from '../../stock/entry/short.js';
 import { ItemPicture } from '../short/parts.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
 import { ENTRY_KEY, kindOfRecord, TRANSFER_KEY, type PaperType } from './model.js';
@@ -71,6 +72,21 @@ export function PaperViewLeft({
   const itemId = textOf(record.itemId) || textOf(order?.itemId);
   const entry = type === ENTRY_KEY;
   const transfer = type === TRANSFER_KEY;
+  // Each row may take from its own warehouse: the head's box then says how many there are.
+  const places = (field: string, head: unknown): string => {
+    const ids = [
+      ...new Set(
+        linesOf(record, 'items')
+          .map((row) => textOf(row[field]))
+          .filter(Boolean),
+      ),
+    ];
+    if (ids.length > 1)
+      return t('manufacturingShort.paperView.warehouses', {
+        count: ids.length,
+      });
+    return warehouse(ids[0] ?? head);
+  };
   const day = (value: unknown): string =>
     textOf(value) ? dayText(textOf(value).slice(0, 10)) : '';
   return (
@@ -93,12 +109,61 @@ export function PaperViewLeft({
             : null}
         </span>
       </div>
+      {transfer ? (
+        <section data-short-party>
+          <div className='grid gap-3'>
+            {(
+              [
+                [
+                  'from',
+                  places('sourceWarehouseId', record.fromWarehouseId),
+                  'orange',
+                ],
+                [
+                  'to',
+                  places('targetWarehouseId', record.toWarehouseId),
+                  'green',
+                ],
+              ] as const
+            ).map(([key, name, tone]) =>
+              name ? (
+                <WarehouseRow
+                  key={key}
+                  tone={
+                    tone === 'orange'
+                      ? 'bg-tone-orange-surface text-tone-orange-foreground'
+                      : 'bg-tone-green-surface text-tone-green-foreground'
+                  }
+                  icon={<Warehouse />}
+                  label={
+                    // A return names its warehouses as its form does ("Trả từ", "Về kho").
+                    transfer && kindOfRecord(record) === 'return'
+                      ? t(
+                          `manufacturingShort.paper.${key === 'from' ? 'returnFrom' : 'returnTo'}`,
+                        )
+                      : text(key)
+                  }
+                >
+                  <span data-short-party-plain>{name}</span>
+                </WarehouseRow>
+              ) : null,
+            )}
+          </div>
+        </section>
+      ) : null}
       <ShortFacts>
-        <ViewFact label={text(transfer ? 'from' : 'materialsAt')}>
-          {warehouse(record.fromWarehouseId)}
-        </ViewFact>
-        {transfer || entry ? (
-          <ViewFact label={text(transfer ? 'to' : 'into')}>
+        {transfer ? (
+          <ViewFact label={t('manufacturingShort.paper.kinds')}>
+            {t(`manufacturingShort.paper.kind.${kindOfRecord(record)}`)}
+          </ViewFact>
+        ) : null}
+        {transfer ? null : (
+          <ViewFact label={text('materialsAt')}>
+            {warehouse(record.fromWarehouseId)}
+          </ViewFact>
+        )}
+        {entry ? (
+          <ViewFact label={text('into')}>
             {warehouse(record.toWarehouseId)}
           </ViewFact>
         ) : null}
@@ -162,7 +227,11 @@ export function PaperViewMain({
   const uoms = useCatalogRows('uom');
   const items = useCatalogRows('item');
   const figure = useFigure();
-  const noMoney = useNoMoney(description, 'totalAmount');
+  // Cost is the stock's own valuation, not the books': who may see it is the price group alone (the server leaves the fields
+  // out of the description and of the record for the others), with Kế toán on or off.
+  const noMoney = !description.fields.some(
+    (field) => field.name === 'totalAmount',
+  );
   const noStock = useFeatureOff('stock');
   const entry = type === ENTRY_KEY;
   const returned = type === TRANSFER_KEY && kindOfRecord(record) === 'return';
@@ -192,6 +261,15 @@ export function PaperViewMain({
     0,
   );
 
+  const manySources =
+    !entry &&
+    new Set(
+      rows
+        .map((row) => textOf((row as Row).sourceWarehouseId))
+        .filter(Boolean),
+    ).size > 1;
+  const warehouses = useCatalogRows('warehouse');
+
   const columns: DocLineColumn[] = [
     {
       key: 'item',
@@ -207,6 +285,17 @@ export function PaperViewMain({
             header: text('lot'),
             role: 'text' as const,
             width: 'minmax(6rem,9rem)',
+            card: 'pair' as const,
+          },
+        ]
+      : []),
+    ...(manySources
+      ? [
+          {
+            key: 'from',
+            header: text('from'),
+            role: 'text' as const,
+            width: 'minmax(8rem,12rem)',
             card: 'pair' as const,
           },
         ]
@@ -332,6 +421,10 @@ export function PaperViewMain({
       <ShortTable>
         <DocLines<Row & { readonly id: string }>
           mode='view'
+          short
+          shortCardColumns={
+            noMoney ? ['qty', 'against'] : ['qty', 'against', 'amount']
+          }
           tableId={`documents.${type}.view`}
           rows={rows}
           columns={columns}
@@ -347,6 +440,10 @@ export function PaperViewMain({
                       {items.name(textOf(row.itemId)) || textOf(row.itemName)}
                     </span>
                   </ShortItem>
+                );
+              case 'from':
+                return (
+                  <span>{warehouses.name(textOf(row.sourceWarehouseId))}</span>
                 );
               case 'lot':
                 return <span>{textOf(row.batchNo)}</span>;
@@ -372,7 +469,14 @@ export function PaperViewMain({
                 return null;
             }
           }}
-          cellDeps={[t, i18n.language, order, items.rows, uoms.rows]}
+          cellDeps={[
+            t,
+            i18n.language,
+            order,
+            items.rows,
+            uoms.rows,
+            warehouses.rows,
+          ]}
           rowLabel={(_row, index) => text('row', { number: index + 1 })}
           rowTitle={(row) => items.name(textOf(row.itemId))}
         />

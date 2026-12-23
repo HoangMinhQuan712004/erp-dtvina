@@ -459,6 +459,9 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
           <RequestChip
             stage={stageOf(current.record)}
             purpose={view?.purpose ?? textOf(current.record.purpose)}
+            left={
+              view?.lines.filter((line) => line.orderedQty < line.qty).length
+            }
           />
         </>
       )}
@@ -617,6 +620,7 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
         ? {
             shortView: true,
             sideColumn: false,
+            headerPrintLabel: t('purchasingScreens.printRecord'),
             typeLabel: () => 'shortForms.view.types.materialRequest',
             leftColumn: (current: RecordPageContextValue) => (
               <RequestViewLeft view={view} page={current} />

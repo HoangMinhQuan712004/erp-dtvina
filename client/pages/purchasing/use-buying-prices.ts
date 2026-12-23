@@ -124,7 +124,10 @@ export function useBuyingPrices({
   );
   /** Rows seen here before their item was filled in: a zero there is the calculation's, not something typed. */
   const newRef = useRef(new Set<string>());
+  // A scan adds a row with its item already on it: what was there when the form opened tells it from a saved line.
+  const atOpenRef = useRef<ReadonlySet<string>>(undefined);
   useEffect(() => {
+    const atOpen = (atOpenRef.current ??= new Set(rows.map((row) => row.key)));
     for (const row of rows)
       if (!row.values.itemCode || !row.values.uom) newRef.current.add(row.key);
     if (!active || !supplier) return;
@@ -141,7 +144,8 @@ export function useBuyingPrices({
         before.pair.split(':')[0] === row.values.itemCode;
       const zero =
         before === undefined &&
-        newRef.current.has(row.key) &&
+        (newRef.current.has(row.key) ||
+          (Boolean(row.values.hasItemScanned) && !atOpen.has(row.key))) &&
         numberOf(row.values.rate) === 0;
       if (!otherUnit && !zero && !untouched(row.values, before?.filled)) {
         seenRef.current.set(row.key, { head, pair });

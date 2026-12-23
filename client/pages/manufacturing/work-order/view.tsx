@@ -19,6 +19,7 @@ import {
   SHORT_WIDTH,
 } from '#components/short-form';
 import { ViewDone, ViewFact } from '#components/short-form/view';
+import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
@@ -89,6 +90,9 @@ function useWords() {
       formatAmount(String(Math.round(numberOf(value) * 1000) / 1000), i18n.language),
     time: (minutes: number): string =>
       durationText(minutes, durationWords),
+    boxTime: (minutes: number): string =>
+      // A step's box holds one line: the hours, without the working days.
+      durationText(minutes, { ...durationWords, days: undefined }),
   };
 }
 
@@ -197,14 +201,18 @@ export function WorkOrderViewLeft({
         {orderId ? (
           <ViewFact label={text('salesOrder')}>
             <Link className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center' to={`/sales/orders/${encodeURIComponent(orderId)}`}>
-              {salesOrder?.number ?? text('salesOrder')}
+              {salesOrder?.number ?? (
+                <Skeleton className='inline-block h-4 w-28 align-middle' />
+              )}
             </Link>
           </ViewFact>
         ) : null}
         {bomId ? (
           <ViewFact label={text('bom')}>
             <Link className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center' to={`/manufacturing/boms/${encodeURIComponent(bomId)}`}>
-              {bom?.number ?? text('bom')}
+              {bom?.number ?? (
+                <Skeleton className='inline-block h-4 w-28 align-middle' />
+              )}
             </Link>
           </ViewFact>
         ) : null}
@@ -248,7 +256,7 @@ export function WorkOrderViewMain({
 }: {
   readonly page: RecordPageContextValue;
 }): ReactElement {
-  const { t, text, figure, time } = useWords();
+  const { t, text, figure, boxTime } = useWords();
   const record = page.bundle.record;
   const id = textOf(record.id);
   const status = textOf(record.status);
@@ -338,14 +346,14 @@ export function WorkOrderViewMain({
         <div className='mt-auto border-t px-[11px] py-1.5 text-13'>
           {state === 'completed' ? (
             <span className='text-muted-foreground'>
-              {text('spent', { spent: time(spent), planned: time(planned) })}
+              {text('spent', { spent: boxTime(spent), planned: boxTime(planned) })}
             </span>
           ) : state === 'inProgress' ? (
             <span data-mfg-run>
               <span className='flex justify-between gap-2'>
                 <b>{text('running')}</b>
                 <span className='text-muted-foreground tabular-nums'>
-                  {`${time(spent)} / ${time(planned)}`}
+                  {`${boxTime(spent)} / ${boxTime(planned)}`}
                 </span>
               </span>
               <i aria-hidden>
@@ -365,7 +373,7 @@ export function WorkOrderViewMain({
                   ? text('waitOne', {
                       operation: operationsRead.name(byId.get(waiting[0])?.operationId),
                     })
-                  : time(planned)}
+                  : boxTime(planned)}
             </span>
           )}
         </div>
@@ -484,7 +492,7 @@ export function WorkOrderViewMain({
   };
 
   const whole = (
-    <div data-slot='view-main' className='mfg-short mfg-wo grid min-w-0 content-start gap-4'>
+    <div data-slot='view-main' className='mfg-short mfg-wo grid min-w-0 content-start gap-6 [&>section]:grid [&>section]:content-start [&>section]:gap-3'>
       {overview?.shortages.length ? (
         <div role='status' className='rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm'>
           {overview.shortages.map((row) => (

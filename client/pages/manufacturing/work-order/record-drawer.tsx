@@ -67,6 +67,8 @@ import {
 import { OPEN_STATUSES, WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
 import { WorkOrderChip } from './status.js';
 import { worksOnPhone } from './model.js';
+import { relatedDocuments } from '../../purchasing/model.js';
+import { PapersTab } from './papers-tab.js';
 import { WorkOrderViewLeft, WorkOrderViewMain } from './view.js';
 
 const EDITABLE = new Set(['draft', 'returned', 'review']);
@@ -521,6 +523,12 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
             pageRef.current = page;
             return <WorkOrderViewMain page={page} />;
           },
+        },
+        {
+          value: 'links',
+          label: t('shortForms.view.papers'),
+          count: bundle ? relatedDocuments(bundle).length : undefined,
+          content: (page) => <PapersTab bundle={page.bundle} />,
         },
       ] : [
         {

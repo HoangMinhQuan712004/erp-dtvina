@@ -9,6 +9,7 @@ import type { DocumentRegistry, DocumentType } from '../documents/registry.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import type { AssignmentService, WorkItem } from './service.js';
 import { documentsBelow, type Downstream } from './steps.js';
+import { supplyOf, SUPPLIED_STEPS, type Supply } from './supply.js';
 
 /** A document still being made: opened again instead of creating a second one. */
 export const DRAFT_STATUSES: readonly string[] = [
@@ -30,6 +31,10 @@ export interface SourceSummary {
   /** The name of the unit of `done` and `left` when every line counts in the same one. */
   readonly uom: string | null;
   readonly drafts: readonly Downstream[];
+  /** The first unfinished job card of a work order whose goods are still to come: what the work opens first. */
+  readonly card: Downstream | null;
+  /** Whether the goods of an issue or a delivery are on hand. */
+  readonly supply: Supply | null;
   /** Absent when the caller may not see the price of the source. */
   readonly amount: number | null;
 }
@@ -94,6 +99,22 @@ export async function describeSources(
         targetType,
         drafting.map((doc) => doc.id),
       );
+      const cards =
+        step === 'workOrder.produced'
+          ? await openCards(
+              deps,
+              caller,
+              own.map((item) => item.sourceId),
+            )
+          : new Map<string, Downstream>();
+      const supplied = SUPPLIED_STEPS.find((id) => id === step);
+      const supply = supplied
+        ? await supplyOf(
+            connection,
+            supplied,
+            own.map((item) => item.sourceId),
+          )
+        : new Map<string, Supply>();
       const names = await unitNames(
         connection,
         [...measures.values()].flatMap((value) =>
@@ -125,6 +146,8 @@ export async function describeSources(
             (doc) =>
               DRAFT_STATUSES.includes(doc.status) && openable.has(doc.id),
           ),
+          card: cards.get(item.sourceId) ?? null,
+          supply: supply.get(item.sourceId) ?? null,
           amount:
             amountShown && amount !== null && amount !== undefined
               ? Number(amount)
@@ -134,6 +157,47 @@ export async function describeSources(
     }
   }
   return result;
+}
+
+/** For each work order, the job card of its earliest operation not yet confirmed, among those the caller may see. */
+async function openCards(
+  deps: {
+    readonly database: DatabaseManager;
+    readonly documents: DocumentService;
+  },
+  caller: DocumentCaller,
+  orderIds: readonly string[],
+): Promise<Map<string, Downstream>> {
+  const rows = orderIds.length
+    ? await deps.database
+        .connection()
+        .query.selectFrom('jobCards')
+        .select(['id', 'number', 'status', 'workOrderId'])
+        .where('workOrderId', 'in', [...orderIds])
+        .where('status', 'in', [...DRAFT_STATUSES])
+        .orderBy('sequence')
+        .orderBy('number')
+        .execute<Record<string, unknown>>()
+    : [];
+  const seen = rows.length
+    ? await deps.documents.viewable(
+        caller,
+        'jobCard',
+        rows.map((row) => String(row.id)),
+      )
+    : new Set<string>();
+  const first = new Map<string, Downstream>();
+  for (const row of rows) {
+    const order = String(row.workOrderId);
+    if (first.has(order) || !seen.has(String(row.id))) continue;
+    first.set(order, {
+      id: String(row.id),
+      type: 'jobCard',
+      number: typeof row.number === 'string' ? row.number : null,
+      status: String(row.status),
+    });
+  }
+  return first;
 }
 
 /** A unit of measure's name by its id; a value that is no id is already the name. */

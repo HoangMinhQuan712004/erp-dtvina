@@ -13,6 +13,15 @@ const meNotices = {
       name: 'A person asks the administrators for help',
       trigger: 'A person without a unit presses "Report to administrators"',
     },
+    accountRecipients: 'The owner of the account',
+    passwordReset: {
+      name: 'Somebody else reset your password',
+      trigger: 'Another person sets a new password for the account',
+    },
+    emailChanged: {
+      name: 'Somebody else changed your email',
+      trigger: "Another person changes the account's email",
+    },
     variables: {
       name: 'The name of the key',
       days: 'Days left',
@@ -20,6 +29,14 @@ const meNotices = {
     },
   },
   notices: {
+    passwordReset: {
+      title: 'Your password was reset',
+      body: '{{person}} set a new password for your account and your sessions were ended. If you did not ask for this, tell an administrator.',
+    },
+    emailChanged: {
+      title: 'Your email was changed',
+      body: '{{person}} changed the email of your account and your sessions were ended. If you did not ask for this, tell an administrator.',
+    },
     apiKeyExpiring: {
       title: 'An API key is about to expire',
       body: 'The key "{{name}}" expires in {{days}} days. Renew it so the programs that use it do not stop.',

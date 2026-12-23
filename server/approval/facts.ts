@@ -56,7 +56,7 @@ export async function orderTaskFacts(
   const lines: Record<string, TaskFactLine> = {};
 
   if (type === 'salesOrder') {
-    const wanted = [...new Set(items.flatMap((line) => text(line.item) ?? []))];
+    const wanted = [...new Set(items.flatMap((line) => text(line.itemCode) ?? []))];
     const usable = await sellableQuantities(
       connection,
       wanted,
@@ -65,7 +65,7 @@ export async function orderTaskFacts(
     );
     const left = new Map(Object.entries(usable));
     for (const line of items) {
-      const item = text(line.item) ?? '';
+      const item = text(line.itemCode) ?? '';
       const stock = left.get(item);
       const need =
         numberOf(line.stockQty) ||

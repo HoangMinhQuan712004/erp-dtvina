@@ -336,6 +336,7 @@ const permissionAdmin = {
     },
     assignTo: '{{role}} cho {{subject}}',
     org: {
+      roleGained: 'Nhận thêm vai trò vì vào đơn vị ({{unit}})',
       headAdded: 'Thành trưởng {{unit}}',
       headRemoved: 'Thôi trưởng {{unit}}',
       deputyAdded: 'Thành phó {{unit}}',

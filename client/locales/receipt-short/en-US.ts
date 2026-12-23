@@ -25,7 +25,7 @@ export const messages = {
     start: 'Starts',
     state: 'Status',
     pickPerson: 'Choose a person',
-    waiting: 'Waiting to be put in use',
+    waiting: 'Details to add',
     used: 'In use',
     missing: '{{count}} machines without serial number and custodian',
     use: 'Put {{count}} machines into use',

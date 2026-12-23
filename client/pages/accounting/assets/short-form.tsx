@@ -18,7 +18,10 @@ import { DatePicker } from '#components/date-picker';
 import { useFeatureOff } from '#lib/features';
 import { useSubmitStep } from '#components/approval/submit-actions';
 import { DocBar, DocField } from '#components/document-form';
-import type { CatalogRefs, DocumentTypeDescription } from '#components/document-list';
+import type {
+  CatalogRefs,
+  DocumentTypeDescription,
+} from '#components/document-list';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
@@ -76,11 +79,7 @@ export function ShortAssetForm({
       setDropped(t('assetsOwn.image.unreadable'));
     }
   };
-  const cell = (
-    name: string,
-    node: ReactNode,
-    required = false,
-  ): ReactNode =>
+  const cell = (name: string, node: ReactNode, required = false): ReactNode =>
     field(name) ? (
       <DocField
         name={name}
@@ -94,162 +93,162 @@ export function ShortAssetForm({
     ) : null;
 
   return (
-      <div
-        onKeyDown={onKeyDown}
-        data-slot='asset-short-form'
-        className='grid gap-5 sm:grid-cols-[minmax(0,1fr)_18rem]'
-      >
-        <div className='grid min-w-0 content-start gap-4'>
-          {failure ? (
-            <Alert variant='destructive'>
-              <AlertTitle>{failure}</AlertTitle>
-            </Alert>
-          ) : null}
+    <div
+      onKeyDown={onKeyDown}
+      data-slot='asset-short-form'
+      className='grid gap-5 sm:grid-cols-[minmax(0,1fr)_18rem]'
+    >
+      <div className='grid min-w-0 content-start gap-4'>
+        {failure ? (
+          <Alert variant='destructive'>
+            <AlertTitle>{failure}</AlertTitle>
+          </Alert>
+        ) : null}
+        {cell(
+          'assetName',
+          <Input
+            ref={nameRef}
+            id={`${idPrefix}-assetName`}
+            value={values.assetName ?? ''}
+            aria-invalid={Boolean(problems.assetName) || undefined}
+            className='h-11 text-base'
+            onChange={(event) => set('assetName', event.target.value)}
+          />,
+          true,
+        )}
+        <div className='grid min-w-0 gap-4 sm:grid-cols-2'>
+          {location
+            ? cell(
+                'location',
+                <DocControl
+                  docType={ASSET_KEY}
+                  field={location}
+                  id={`${idPrefix}-location`}
+                  label={label('location')}
+                  value={values.location ?? ''}
+                  onChange={(next) => set('location', next)}
+                  head={values}
+                  refs={refs}
+                  invalid={Boolean(problems.location)}
+                  clearable={false}
+                  className='w-full min-w-0'
+                />,
+                true,
+              )
+            : null}
           {cell(
-            'assetName',
-            <Input
-              ref={nameRef}
-              id={`${idPrefix}-assetName`}
-              value={values.assetName ?? ''}
-              aria-invalid={Boolean(problems.assetName) || undefined}
-              className='h-11 text-base'
-              onChange={(event) => set('assetName', event.target.value)}
+            'availableForUseDate',
+            <DatePicker
+              id={`${idPrefix}-availableForUseDate`}
+              label={label('availableForUseDate')}
+              value={values.availableForUseDate ?? ''}
+              onChange={(next) => set('availableForUseDate', next)}
+              clearable={false}
+              className='w-full'
             />,
             true,
           )}
-          <div className='grid min-w-0 gap-4 sm:grid-cols-2'>
-            {location
-              ? cell(
-                  'location',
-                  <DocControl
-                    docType={ASSET_KEY}
-                    field={location}
-                    id={`${idPrefix}-location`}
-                    label={label('location')}
-                    value={values.location ?? ''}
-                    onChange={(next) => set('location', next)}
-                    head={values}
-                    refs={refs}
-                    invalid={Boolean(problems.location)}
-                    clearable={false}
-                    className='w-full min-w-0'
-                  />,
-                  true,
-                )
-              : null}
-            {cell(
-              'availableForUseDate',
-              <DatePicker
-                id={`${idPrefix}-availableForUseDate`}
-                label={label('availableForUseDate')}
-                value={values.availableForUseDate ?? ''}
-                onChange={(next) => set('availableForUseDate', next)}
-                clearable={false}
-                className='w-full'
-              />,
-              true,
-            )}
-            {cell(
-              'custodian',
-              <PersonCell
-                source='documents/asset/options/custodian'
-                id={`${idPrefix}-custodian`}
-                label={label('custodian')}
-                value={values.custodian ?? ''}
-                names={people}
-                onChange={(next) => set('custodian', next)}
-              />,
-            )}
-            {cell(
-              'department',
-              <UnitCell
-                id={`${idPrefix}-department`}
-                label={label('department')}
-                value={values.department ?? ''}
-                names={units}
-                onChange={(next) => set('department', next)}
-              />,
-            )}
-          </div>
           {cell(
-            'serialNumber',
-            <Input
-              id={`${idPrefix}-serialNumber`}
-              value={values.serialNumber ?? ''}
-              onChange={(event) => set('serialNumber', event.target.value)}
-              className='pointer-coarse:h-11'
+            'custodian',
+            <PersonCell
+              source='documents/asset/options/custodian'
+              id={`${idPrefix}-custodian`}
+              label={label('custodian')}
+              value={values.custodian ?? ''}
+              names={people}
+              onChange={(next) => set('custodian', next)}
+            />,
+          )}
+          {cell(
+            'department',
+            <UnitCell
+              id={`${idPrefix}-department`}
+              label={label('department')}
+              value={values.department ?? ''}
+              names={units}
+              onChange={(next) => set('department', next)}
             />,
           )}
         </div>
-        {field('image') ? (
-          <div
-            data-doc-field='image'
-            className='flex min-w-0 flex-col gap-2 rounded-xl border p-3'
-            onDragOver={(event: DragEvent) => event.preventDefault()}
-            onDrop={(event: DragEvent) => {
-              event.preventDefault();
-              void takeFile(event.dataTransfer.files[0]);
-            }}
-          >
-            <b className='text-14'>{label('image')}</b>
-            <div className='flex min-h-48 flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-3 text-muted-foreground max-sm:min-h-32'>
-              {values.image ? (
-                <img
-                  src={values.image}
-                  alt={label('image')}
-                  className='max-h-48 max-w-full rounded-md object-contain'
-                />
-              ) : (
-                <>
-                  <ImageIcon aria-hidden className='size-8' />
-                  <span className='text-13 max-sm:hidden'>
-                    {t('stockShort.asset.drop')}
-                  </span>
-                </>
-              )}
-              <input
-                ref={fileRef}
-                type='file'
-                accept='image/png,image/jpeg,image/webp'
-                className='sr-only'
-                onChange={(event) => {
-                  void takeFile(event.target.files?.[0]);
-                  event.target.value = '';
-                }}
+        {cell(
+          'serialNumber',
+          <Input
+            id={`${idPrefix}-serialNumber`}
+            value={values.serialNumber ?? ''}
+            onChange={(event) => set('serialNumber', event.target.value)}
+            className='pointer-coarse:h-11'
+          />,
+        )}
+      </div>
+      {field('image') ? (
+        <div
+          data-doc-field='image'
+          className='flex min-w-0 flex-col gap-2 rounded-xl border p-3'
+          onDragOver={(event: DragEvent) => event.preventDefault()}
+          onDrop={(event: DragEvent) => {
+            event.preventDefault();
+            void takeFile(event.dataTransfer.files[0]);
+          }}
+        >
+          <b className='text-14'>{label('image')}</b>
+          <div className='flex min-h-48 flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-3 text-muted-foreground max-sm:min-h-32'>
+            {values.image ? (
+              <img
+                src={values.image}
+                alt={label('image')}
+                className='max-h-48 max-w-full rounded-md object-contain'
               />
-              <div className='flex gap-2'>
+            ) : (
+              <>
+                <ImageIcon aria-hidden className='size-8' />
+                <span className='text-13 max-sm:hidden'>
+                  {t('stockShort.asset.drop')}
+                </span>
+              </>
+            )}
+            <input
+              ref={fileRef}
+              type='file'
+              accept='image/png,image/jpeg,image/webp'
+              className='sr-only'
+              onChange={(event) => {
+                void takeFile(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+            <div className='flex gap-2'>
+              <Button
+                type='button'
+                variant='outline'
+                className='pointer-coarse:h-11'
+                onClick={() => fileRef.current?.click()}
+              >
+                <UploadIcon aria-hidden />
+                {values.image
+                  ? t('assetsOwn.image.change')
+                  : t('assetsOwn.image.choose')}
+              </Button>
+              {values.image ? (
                 <Button
                   type='button'
-                  variant='outline'
+                  variant='ghost'
                   className='pointer-coarse:h-11'
-                  onClick={() => fileRef.current?.click()}
+                  onClick={() => set('image', '')}
                 >
-                  <UploadIcon aria-hidden />
-                  {values.image
-                    ? t('assetsOwn.image.change')
-                    : t('assetsOwn.image.choose')}
+                  <Trash2Icon aria-hidden />
+                  {t('assetsOwn.image.remove')}
                 </Button>
-                {values.image ? (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    className='pointer-coarse:h-11'
-                    onClick={() => set('image', '')}
-                  >
-                    <Trash2Icon aria-hidden />
-                    {t('assetsOwn.image.remove')}
-                  </Button>
-                ) : null}
-              </div>
-              {dropped ? (
-                <p role='alert' className='text-13 text-destructive'>
-                  {dropped}
-                </p>
               ) : null}
             </div>
+            {dropped ? (
+              <p role='alert' className='text-13 text-destructive'>
+                {dropped}
+              </p>
+            ) : null}
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -290,8 +289,7 @@ export function ShortAssetDraft({
     <div className='flex min-h-[calc(100dvh-12rem)] flex-col sm:min-h-[calc(100dvh-8.5rem)] gap-4'>
       {receipt && !stockOff ? (
         <p className='text-14'>
-          {t('stockShort.view.fromReceipt')}{' '}
-          <ReceiptLink id={receipt} />
+          {t('stockShort.view.fromReceipt')} <ReceiptLink id={receipt} />
         </p>
       ) : null}
       <ShortAssetForm
@@ -316,6 +314,7 @@ export function ShortAssetDraft({
               shortcut: 'Ctrl S',
               onSelect: bar.onSave,
             }}
+            sendInline
             send={
               step?.canSubmit
                 ? {

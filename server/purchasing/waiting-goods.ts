@@ -14,6 +14,7 @@ export interface ArrivingLine {
   readonly order: string;
   readonly number: string | null;
   readonly scheduleDate: string | null;
+  readonly itemCode: string;
   readonly itemName: string;
   readonly uom: string;
   readonly left: number;
@@ -111,6 +112,7 @@ export async function arrivingGoods(
         order: String(head.id),
         number: text(head.number),
         scheduleDate: dateText(head.scheduleDate),
+        itemCode: text(line.itemCode) ?? '',
         itemName:
           items.get(String(line.itemCode)) ?? (text(line.itemCode) ?? ''),
         uom: uoms.get(String(line.uom)) ?? '',

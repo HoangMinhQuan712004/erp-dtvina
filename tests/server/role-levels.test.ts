@@ -236,6 +236,40 @@ describe('role levels', () => {
         .sort(),
     );
     expect(actionsOf(unpriced, 'salesOrder')).not.toContain('group.price.edit');
+
+    // Phiếu nhận hàng is shared: what Kho alone lacks on it does not make Mua hàng "Riêng", also after saving Mua hàng.
+    const both = applyLevels(
+      types,
+      [],
+      {
+        subsystems: {
+          stock: stateOf('stock', 'work', 'erp.all'),
+          purchasing: stateOf('purchasing', 'view', 'erp.all'),
+        },
+      },
+      'r',
+    );
+    const receipt = both.map((grant) =>
+      grant.resource.id === 'doc.purchaseReceipt'
+        ? {
+            ...grant,
+            actions: grant.actions.filter((item) => item.action === 'view'),
+          }
+        : grant,
+    );
+    const saved = applyLevels(
+      types,
+      receipt,
+      { subsystems: { purchasing: stateOf('purchasing', 'view', 'erp.all') } },
+      'r',
+    );
+    for (const grants of [receipt, saved]) {
+      const read = deriveLevels(types, grants).subsystems;
+      expect([read.stock.level, read.purchasing.level]).toEqual([
+        'custom',
+        'view',
+      ]);
+    }
   });
 
   test('PUT /erp/permissions/roles/{key}/levels: an administrator, a person without the right, nobody', async ({

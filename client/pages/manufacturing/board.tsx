@@ -26,7 +26,7 @@ const STEPS: Readonly<Record<string, StepView>> = {
     due: true,
     dateTitle: 'deliverBy',
     columns: ['date', 'party', 'item', 'qty', 'uom', 'reason'],
-    titles: { qty: 'toMake', reason: 'bom' },
+    titles: { item: 'product', qty: 'toMake', reason: 'bom' },
   },
   orders: {
     list: WORK_ORDER_PATH,
@@ -34,27 +34,31 @@ const STEPS: Readonly<Record<string, StepView>> = {
     due: true,
     dateTitle: 'doneBy',
     columns: ['date', 'item', 'qty', 'uom', 'received', 'reason'],
-    titles: { qty: 'toMake', received: 'made', reason: 'materials' },
+    titles: { item: 'product', qty: 'toMake', received: 'made', reason: 'materials' },
+    openWords: 'openOrders',
+    leftWords: true,
   },
   issue: {
     list: WORK_ORDER_PATH,
     column: '5',
     dateTitle: 'doneBy',
     columns: ['date', 'item', 'qty', 'uom', 'reason'],
-    titles: { qty: 'toMake', reason: 'materials' },
+    titles: { item: 'product', qty: 'toMake', reason: 'materials' },
+    openWords: 'openOrders',
   },
   jobCards: {
     list: '/manufacturing/job-cards',
     column: '7',
     dateTitle: 'doneBy',
     columns: ['date', 'party', 'item', 'usedFor'],
-    titles: { party: 'operation', usedFor: 'machine' },
+    titles: { item: 'product', party: 'operation', usedFor: 'machine' },
   },
   receive: {
     list: '/manufacturing/entries',
     column: '9',
     dateTitle: 'madeOn',
     columns: ['date', 'item', 'qty', 'uom'],
+    titles: { item: 'product' },
   },
   boms: {
     list: '/manufacturing/boms',
@@ -62,6 +66,7 @@ const STEPS: Readonly<Record<string, StepView>> = {
     side: true,
     dateTitle: 'issuedOn',
     columns: ['date', 'item', 'record'],
+    titles: { item: 'product' },
   },
   short: {
     list: '/purchasing/material-requests',
@@ -77,7 +82,8 @@ const STEPS: Readonly<Record<string, StepView>> = {
     side: true,
     dateTitle: 'doneBy',
     columns: ['date', 'item', 'qty', 'uom'],
-    titles: { qty: 'leftQty' },
+    titles: { item: 'product', qty: 'leftQty' },
+    openWords: 'openOrders',
   },
 };
 

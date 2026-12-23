@@ -5,14 +5,16 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
 
-export function useSendAfterSave(
-  type: string,
-): (id: string) => Promise<boolean> {
+export function useSendAfterSave(type: string): (
+  id: string,
+  /** Other words for a refusal the screen can explain better. */
+  refused?: (error: unknown) => string | undefined,
+) => Promise<boolean> {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const step = useSubmission();
-  return async (id) => {
+  return async (id, refused) => {
     const record = `documents/${type}/records/${encodeURIComponent(id)}`;
     try {
       const { data } = await api.request<{
@@ -46,13 +48,16 @@ export function useSendAfterSave(
       const found = error as {
         reason?: string;
         metadata?: Record<string, unknown>;
+        payload?: { error?: { metadata?: Record<string, unknown> } };
       } | null;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${found?.reason ?? ''}`, {
-          ...found?.metadata,
-          defaultValue: t('approval.submit.failed'),
-        }),
+        title:
+          refused?.(error) ??
+          t(`docs.errors.${found?.reason ?? ''}`, {
+            ...(found?.payload?.error?.metadata ?? found?.metadata),
+            defaultValue: t('approval.submit.failed'),
+          }),
       });
       return false;
     }

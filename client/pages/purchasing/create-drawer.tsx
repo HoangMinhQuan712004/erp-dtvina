@@ -13,15 +13,13 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import {
   firstApproverOf,
+  SendEstimateContext,
   useSendPreview,
 } from '#components/approval/send-preview';
 import { SendStrip } from '#components/approval/send-strip';
-import {
-  AboveBarContext,
-  FootStartContext,
-} from '#components/short-form/above-bar';
+import { AboveBarContext } from '#components/short-form/above-bar';
 
-import { WorkFormBar, WorkReturnButton } from '../work/work-form-bar.js';
+import { WorkFormBar } from '../work/work-form-bar.js';
 
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -272,15 +270,16 @@ export function PurchaseCreateDrawer({
           : undefined
       : undefined;
   const draft = typed ?? base;
-  // "Gửi đi sẽ qua ai": asked again only when a header value changes.
+  // "Gửi đi sẽ qua ai": asked again when a header value or what the lines add up to changes.
+  const [estimate, setEstimate] = useState<Readonly<Record<string, number>>>();
   const header = useMemo(() => {
     if (description?.submitLabel !== 'submit' || !draft) return undefined;
     const { lines: _lines, ...values } = createBody(
       description,
       draft,
     ) as Record<string, unknown>;
-    return values;
-  }, [description, draft]);
+    return { ...values, ...estimate };
+  }, [description, draft, estimate]);
   const preview = useSendPreview(typeKey, header);
   const approver = firstApproverOf(preview);
   const sendName = approver
@@ -483,13 +482,7 @@ export function PurchaseCreateDrawer({
           className='contents'
         >
           {description && draft ? (
-            <FootStartContext.Provider
-              value={
-                params.get('workItem') ? (
-                  <WorkReturnButton itemId={params.get('workItem')!} />
-                ) : null
-              }
-            >
+            <SendEstimateContext.Provider value={setEstimate}>
               <AboveBarContext.Provider
                 value={
                   params.get('workItem') ? (
@@ -528,7 +521,7 @@ export function PurchaseCreateDrawer({
                   }}
                 />
               </AboveBarContext.Provider>
-            </FootStartContext.Provider>
+            </SendEstimateContext.Provider>
           ) : (
             <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
               <Skeleton className='h-24 w-full' />

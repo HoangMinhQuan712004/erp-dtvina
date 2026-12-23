@@ -25,7 +25,7 @@ export const messages = {
     start: '启用日期',
     state: '状态',
     pickPerson: '选择人员',
-    waiting: '待投入使用',
+    waiting: '待补充',
     used: '已投入使用',
     missing: '{{count}} 台设备缺少序列号和保管人',
     use: '将 {{count}} 台设备投入使用',

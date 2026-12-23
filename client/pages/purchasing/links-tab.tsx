@@ -1,12 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
-import { Link } from 'react-router';
 
 import type { RecordPageBundle } from '#components/record-page/model';
-import { StatusBadge } from '#components/status-badge';
 import { useListData } from '#hooks/use-list-data';
 import { useFeatureOff } from '#lib/features';
 
+import {
+  LinkedDocuments,
+  linkedRows,
+  type LinkedRow,
+} from '../catalogs/linked-documents.js';
 import { ORDER_PATH, RECEIPT_PATH } from './config.js';
 import { useLandedEntry } from './landed/entry.js';
 import { LANDED_PATH, statusOfRecord } from './landed/model.js';
@@ -69,98 +72,33 @@ export function PurchaseLinksTab({
       String(bundle.record.id ?? ''),
       source !== undefined,
     )?.vouchers ?? [];
-  if (!related.length && !returns.length && !vouchers.length)
-    return (
-      <p className='py-6 text-center text-13 text-muted-foreground'>
-        {t('purchasingScreens.links.empty')}
-      </p>
-    );
+  const rows: LinkedRow[] = [
+    ...vouchers.map((item) => ({
+      id: `landed:${item.id}`,
+      kind: t('purchasingLanded.kind'),
+      number: item.number ?? '',
+      path: `${LANDED_PATH}/${encodeURIComponent(item.id)}`,
+      status: t(`purchasingLanded.status.${statusOfRecord(item.status)}`),
+    })),
+    ...returns.map((item) => ({
+      id: `return:${item.id}`,
+      kind: t('purchasingReturns.kind'),
+      number: item.number ?? '',
+      path: returnPath(item.type, item.id),
+      status: t(`purchasingReturns.status.${item.status}`),
+    })),
+    // Without Kế toán a payment has no page to open.
+    ...linkedRows(
+      related,
+      noAccounting ? { ...PATHS, paymentEntry: '' } : PATHS,
+      t,
+    ),
+  ];
   return (
-    <dl className='divide-y' data-slot='purchase-links'>
-      {vouchers.map((item) => (
-        <div
-          key={`landed:${item.id}`}
-          className='flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-13'
-        >
-          <dt className='text-muted-foreground'>
-            {t('purchasingLanded.kind')}
-          </dt>
-          <dd>
-            <Link
-              to={`${LANDED_PATH}/${encodeURIComponent(item.id)}`}
-              className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
-            >
-              {item.number}
-            </Link>
-          </dd>
-          <dd className='ml-auto'>
-            <StatusBadge size='sm'>
-              {t(`purchasingLanded.status.${statusOfRecord(item.status)}`)}
-            </StatusBadge>
-          </dd>
-        </div>
-      ))}
-      {returns.map((item) => (
-        <div
-          key={`return:${item.id}`}
-          className='flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-13'
-        >
-          <dt className='text-muted-foreground'>
-            {t('purchasingReturns.kind')}
-          </dt>
-          <dd>
-            <Link
-              to={returnPath(item.type, item.id)}
-              className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
-            >
-              {item.number}
-            </Link>
-          </dd>
-          <dd className='ml-auto'>
-            <StatusBadge size='sm'>
-              {t(`purchasingReturns.status.${item.status}`)}
-            </StatusBadge>
-          </dd>
-        </div>
-      ))}
-      {related.map((item) => {
-        const path =
-          item.forbidden || (noAccounting && item.type === 'paymentEntry')
-            ? undefined
-            : PATHS[item.type];
-        const number = item.number ?? '';
-        return (
-          <div
-            key={`${item.type}:${item.id}`}
-            className='flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-13'
-          >
-            <dt className='text-muted-foreground'>
-              {t(item.typeTitle, { defaultValue: item.typeTitle })}
-            </dt>
-            {path && item.id ? (
-              <dd>
-                <Link
-                  to={`${path}/${encodeURIComponent(item.id)}`}
-                  className='font-medium text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
-                >
-                  {number}
-                </Link>
-              </dd>
-            ) : (
-              <dd className='font-medium'>{number}</dd>
-            )}
-            {item.status ? (
-              <dd className='ml-auto'>
-                <StatusBadge size='sm'>
-                  {t(`docs.statuses.${item.status}`, {
-                    defaultValue: item.status,
-                  })}
-                </StatusBadge>
-              </dd>
-            ) : null}
-          </div>
-        );
-      })}
-    </dl>
+    <LinkedDocuments
+      rows={rows}
+      empty={t('purchasingScreens.links.empty')}
+      slot='purchase-links'
+    />
   );
 }

@@ -437,7 +437,7 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
           .get('purchaseOrder');
         const priced =
           type !== undefined &&
-          (await documents.groupLevels(caller, type)).get('price') !== 'hidden';
+          (await documents.groupLevels(caller, type)).get('cost') !== 'hidden';
         return context.json({
           data: await arrivingGoods(
             connection(),

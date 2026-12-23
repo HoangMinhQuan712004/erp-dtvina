@@ -53,6 +53,11 @@ export interface WorkStepDeclaration {
   /** A translation key of the application namespace. */
   readonly title: string;
   readonly splitLines?: boolean;
+  /**
+   * Whether a source that reached its step can have this work yet. A step with it is made at the step when it already
+   * can, else at the first later paper below that source that finds it can.
+   */
+  readonly ready?: (tx: DatabaseConnection, id: string) => Promise<boolean>;
   /** Whether a source with these header values can ever have this work (the route preview asks before saving). */
   readonly may?: (values: Row) => boolean;
   readonly measure: (
@@ -402,6 +407,9 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
     partKey: 'produced',
     targetType: 'manufactureEntry',
     title: 'workSteps.tasks.manufactureEntry',
+    // An order with operations is the workshop's from the moment its first operation has its materials: the same work
+    // then opens the job cards, and the goods to bring in once they are all done.
+    ready: firstOperationSupplied,
     measure: async (tx, ids) => {
       const heads = await headsOf(tx, 'workOrders', ids);
       return new Map(
@@ -430,6 +438,34 @@ export const WORK_STEPS: readonly WorkStepDeclaration[] = [
     },
   },
 ];
+
+/** Whether the materials of an order's first operation are out: always so without operations or without a transfer. */
+async function firstOperationSupplied(
+  tx: DatabaseConnection,
+  id: string,
+): Promise<boolean> {
+  const [first] = await tx.query
+    .selectFrom('workOrderOperations')
+    .select(['operationId'])
+    .where('documentId', '=', id)
+    .orderBy('sequence')
+    .orderBy('sort')
+    .limit(1)
+    .execute<Row>();
+  if (!first) return true;
+  if (flag((await headsOf(tx, 'workOrders', [id])).get(id)?.skipTransfer))
+    return true;
+  const rows = await rowsOf(tx, 'workOrderItems', [id]);
+  return rows.every(
+    (row) =>
+      row.includeItemInManufacturing === false ||
+      row.includeItemInManufacturing === 0 ||
+      // A material of a later operation is not waited for.
+      (text(row.operationId) !== null &&
+        row.operationId !== first.operationId) ||
+      numberOf(row.transferredQty) >= numberOf(row.requiredStockQty) - 1e-6,
+  );
+}
 
 /** The fields, on a header or a line, by which a document names a source it was made from without a chain link. */
 const REFERENCES: Readonly<Record<string, readonly string[]>> = {

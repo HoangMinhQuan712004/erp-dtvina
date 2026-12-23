@@ -9,6 +9,15 @@ import { Alert, AlertDescription } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 import { ErrorCodeDescription } from '#components/error-code';
 
+/** A refusal whose words already say which right is missing (client/lib/right-refusal.ts). */
+const namesMissingRight = (error: unknown): boolean =>
+  error instanceof ApiClientError &&
+  error.reason === 'ROLE_PROTECTED' &&
+  Boolean(
+    (error.payload as { error?: { metadata?: { missingLevel?: string } } })
+      ?.error?.metadata?.missingLevel,
+  );
+
 export function SettingsError({
   error,
   retry,
@@ -26,8 +35,8 @@ export function SettingsError({
       : undefined;
   const content = (
     <>
-      {error instanceof ListRecoveryError
-        ? error.message
+      {error instanceof ListRecoveryError || namesMissingRight(error)
+        ? (error as Error).message
         : t(
             status === 400
               ? 'settings.invalidRequest'

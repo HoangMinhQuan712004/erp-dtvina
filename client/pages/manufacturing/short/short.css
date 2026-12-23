@@ -177,7 +177,7 @@
   font-size: var(--text-13);
 }
 
-/* Xuất, trả, tiêu hao: the order, the scan box, what has been picked. */
+/* Xuất, trả, tiêu hao: the order, the scan box, what has been picked. The order card carries the picture at its left. */
 .mfg-short [data-mfg-order] {
   display: grid;
   gap: 4px;
@@ -394,7 +394,9 @@
 }
 
 /* The figures of a phone card are text: the popover button is not a field. */
-.mfg-short.mfg-wo [data-short-table] [data-short-card] [data-short-card-value][data-doc-cell] [data-mfg-figures] button[data-mfg-plain][data-slot='popover-trigger'][aria-haspopup] {
+.mfg-short.mfg-wo [data-short-table] [data-short-card] [data-doc-cell] [data-mfg-figures] button[data-mfg-plain][data-slot='popover-trigger'][aria-haspopup] {
+  display: inline !important;
+  min-width: 0 !important;
   width: auto !important;
   height: auto !important;
   min-height: 0 !important;
@@ -423,4 +425,30 @@
 }
 .mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='after'] {
   flex-basis: 100%;
+}
+
+/* Phone: the line against the BOM takes a whole row of the card under the boxes, not a narrow column beside them. */
+.mfg-short
+  [data-short-table]
+  [data-short-card-head]
+  + [data-short-card-main]:has(> [data-doc-col='standard']) {
+  flex-wrap: wrap;
+}
+.mfg-short
+  [data-short-table]
+  [data-short-card-main]
+  > [data-short-card-field][data-doc-col='standard'] {
+  flex: 1 0 100%;
+}
+
+/* The order card of a paper: picture, then the choice and what is made (mock `sx-moi-xuat`). */
+.mfg-short.mfg-paper:not(.mfg-entry) [data-short-left] [data-mfg-order] {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+/* Trả, tiêu hao on a phone card: how far the order went takes its own line, like the stock of an issue. */
+.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='used'] {
+  flex: 1 0 100%;
 }

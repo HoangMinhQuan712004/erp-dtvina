@@ -163,7 +163,7 @@ export const inboxPage = {
   empty: {
     todo: {
       title: 'Hết việc chờ bạn xử lý',
-      description: 'Việc duyệt và việc được giao cho bạn sẽ hiện ở đây.',
+      description: 'Việc cần duyệt hiện ở đây. Việc được giao nằm ở Công việc.',
     },
     unread: {
       title: 'Đã đọc hết',

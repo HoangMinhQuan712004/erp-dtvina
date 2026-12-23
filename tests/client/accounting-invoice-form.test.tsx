@@ -45,6 +45,11 @@ vi.stubGlobal(
 );
 
 let settings: Record<string, unknown> = {};
+// "Trả tiền luôn" is drawn only for someone who may pay suppliers.
+vi.mock('../../client/hooks/use-money-side.js', () => ({
+  useMoneySide: () => true,
+}));
+
 const api = vi.fn(({ path }: ApiCall) => {
   if (path === 'accounting/settings')
     return { data: { roundingMethod: 'bankers', ...settings } };

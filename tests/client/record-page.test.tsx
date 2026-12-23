@@ -1097,6 +1097,9 @@ class FakeUpload {
   onabort: (() => void) | null = null;
   open() {}
   setRequestHeader() {}
+  getResponseHeader() {
+    return null;
+  }
   abort() {}
   send(body: FormData) {
     const file = body.get('file') as File;

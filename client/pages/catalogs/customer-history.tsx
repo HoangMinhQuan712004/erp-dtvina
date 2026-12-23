@@ -174,7 +174,7 @@ export function CustomerGoodsTab({ customerId }: { readonly customerId: string }
         short
         shortCardLabels
         tableId='customer.soldItems'
-        shortCardColumns={priced ? ['qty', 'value'] : ['qty', 'date']}
+        shortCardColumns={priced ? ['qty', 'date', 'value'] : ['qty', 'date']}
         rows={data?.rows ?? []}
         columns={columns}
         renderCell={(row, column) => {
@@ -222,6 +222,7 @@ export function CustomerPapersTab({ customerId }: { readonly customerId: string 
     header,
     role,
     width,
+    cardBare: role === 'text',
   });
   const columns: DocLineColumn[] = [
     { key: 'number', header: t('shortForms.view.paper'), role: 'name' },
@@ -241,9 +242,8 @@ export function CustomerPapersTab({ customerId }: { readonly customerId: string 
       <DocLines<PaperRow>
         mode='view'
         short
-        shortCardLabels
         tableId='customer.papers'
-        shortCardColumns={priced ? ['type', 'amount'] : ['type', 'date']}
+        shortCardColumns={['type', 'date', 'status', 'amount']}
         rows={data?.rows ?? []}
         columns={columns}
         renderCell={(row, column) => {

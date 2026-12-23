@@ -488,8 +488,8 @@ export function DelegationDialog({
 
   function reset(): void {
     const now = new Date();
+    // From this minute: someone leaving now hands over what arrives now, not in five minutes.
     now.setSeconds(0, 0);
-    now.setMinutes(now.getMinutes() + 5);
     const later = new Date(now);
     later.setDate(later.getDate() + 7);
     setFrom([]);
@@ -524,7 +524,6 @@ export function DelegationDialog({
     if (next === 'custom') return;
     const first = new Date();
     first.setSeconds(0, 0);
-    first.setMinutes(first.getMinutes() + 5);
     const last = new Date(first);
     last.setDate(last.getDate() + Number(next));
     setStartsAt(localInput(first));

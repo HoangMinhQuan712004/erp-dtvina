@@ -12,7 +12,7 @@ import { useVisibleDescription } from '#lib/visible-type';
 import { today } from '../../accounting/invoices/draft.js';
 import { ORDER_KEY, ORDER_PATH } from '../config.js';
 import { PurchaseCreateDrawer } from '../create-drawer.js';
-import { requestSources } from '../request/model.js';
+import { REQUEST_KEY, requestSources } from '../request/model.js';
 import { TakeRequests } from '../request/take.js';
 import { usePurchaseDefaults } from '../shared-hooks.js';
 import { OrderFields } from './fields.js';
@@ -27,7 +27,13 @@ export function OrderCreatePage(): ReactElement {
   const defaults = usePurchaseDefaults();
   const [day] = useState(today);
   // "Lập đơn mua" on a supplier's page names the supplier.
-  const supplier = useSearchParams()[0].get('supplier');
+  const [params] = useSearchParams();
+  const supplier = params.get('supplier');
+  // The work "Đặt mua" opens with `?source=materialRequest:<id>`: its lines are taken at once.
+  const source = params.get('source') ?? '';
+  const request = source.startsWith(`${REQUEST_KEY}:`)
+    ? source.slice(REQUEST_KEY.length + 1)
+    : '';
   return (
     <PurchaseCreateDrawer
       typeKey={ORDER_KEY}
@@ -59,7 +65,11 @@ export function OrderCreatePage(): ReactElement {
             status='draft'
             bar={form.bar}
             addExtra={
-              <TakeRequests draft={form.draft} onChange={form.onChange} />
+              <TakeRequests
+                draft={form.draft}
+                onChange={form.onChange}
+                auto={request}
+              />
             }
           />
         </>

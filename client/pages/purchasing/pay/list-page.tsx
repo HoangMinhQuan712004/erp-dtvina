@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useMemo,
   useState,
   type ReactElement,
@@ -36,6 +37,7 @@ import { useToolbarUrlState } from '#components/list-toolbar/use-toolbar-state';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
+import { rememberSequence } from '#components/record-page/model';
 import { Button } from '#components/ui/button';
 import {
   InputGroup,
@@ -172,6 +174,14 @@ export function PaymentListPage(): ReactElement {
     scopes: [`documents/${PAYMENT_ENTRY}`],
   });
   const found = read.data?.data;
+  // The record's ‹ › walk this page of the list, as on the other lists.
+  useEffect(() => {
+    if (found)
+      rememberSequence(
+        PAYMENT_ENTRY,
+        found.rows.map((row) => row.id),
+      );
+  }, [found]);
   const first = (): void => setPage((held) => ({ ...held, pageIndex: 0 }));
 
   const money = useCallback(

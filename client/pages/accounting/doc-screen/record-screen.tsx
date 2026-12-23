@@ -203,6 +203,7 @@ function ScreenRecord({
   const booksOff = useFeatureOff('accounting');
   const short = useFeatureOff('fullEntry');
   const assetsOff = useFeatureOff('fixedAssets');
+  const typeWord = (short && config.shortTitleKey) || config.titleKey;
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const status = textOf(bundle?.record.status);
   // A record that is no longer a draft opens on its view.
@@ -269,7 +270,7 @@ function ScreenRecord({
           <BundleReport bundle={current} onBundle={setBundle} />
         </>
       )}
-      list={{ label: t(config.titleKey), to: listTo }}
+      list={{ label: t(typeWord), to: listTo }}
       recordHref={(other) =>
         `${listPath}/${encodeURIComponent(other)}${search}`
       }
@@ -277,7 +278,7 @@ function ScreenRecord({
         textOf(record.number) ||
         textOf(record.title) ||
         textOf(record.name) ||
-        t(config.titleKey)
+        t(typeWord)
       }
       blocks={[
         'quickActions',

@@ -1,12 +1,17 @@
 /** A trail row as "Đổi gì" and "Thành" lines, for the short edition's Nhật ký of one role (mock `mo-vt-9b-nhat-ky`). */
 import { useTranslation } from '@nocobase/i18n/client';
 
+import { useFeatureOff } from '#lib/features';
+
 import { memberChangeOf, type LogRow } from '../trail-groups.js';
 import { useWord } from './look.js';
+import { COLUMNS, ownsType } from './model.js';
 
 export interface LogLine {
   readonly what: string;
   readonly to: string;
+  /** The subsystem of a document type's line: equal changes of one subsystem are drawn as one. */
+  readonly group?: string;
 }
 
 interface Access {
@@ -37,6 +42,7 @@ export function useLogLines({
 }): (row: LogRow) => LogLine[] {
   const { t } = useTranslation();
   const word = useWord();
+  const short = useFeatureOff('fullEntry');
   const became = (from: string, to: string) =>
     word('history.became', { from, to });
   const scopeWord = (scope: string) =>
@@ -117,9 +123,11 @@ export function useLogLines({
       const { scope: to } = change.after;
       if (from && to && from !== to)
         parts.push(became(scopeWord(from), scopeWord(to)));
+      const column = COLUMNS.find((entry) => ownsType(entry, change.type));
       lines.push({
         what: title(change.type),
         to: parts.join('; ') || word('history.changed'),
+        ...(column ? { group: word(`column.${column}`) } : {}),
       });
     }
     if (!levels || details.ownRows)
@@ -179,11 +187,13 @@ export function useLogLines({
           subject?.type === 'user'
             ? (row.objectLabel ?? '')
             : subject?.type === 'org.unit'
-              ? String(
-                  t('permissionAdmin.trail.subject.unit', {
-                    unit: text(details.unitTitle) || (subject.id ?? ''),
-                  }),
-                )
+              ? short
+                ? text(details.unitTitle) || (subject.id ?? '')
+                : String(
+                    t('permissionAdmin.trail.subject.unit', {
+                      unit: text(details.unitTitle) || (subject.id ?? ''),
+                    }),
+                  )
               : subject?.type === 'org.head'
                 ? String(t('permissionAdmin.trail.subject.head'))
                 : subject?.type === 'org.deputy'

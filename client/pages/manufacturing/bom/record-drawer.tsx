@@ -221,7 +221,7 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
     `documents/${BOM_KEY}`,
   );
   const description = useVisibleDescription(BOM_KEY, described.data?.data);
-  const accounting = !useNoMoney(description, 'totalCost');
+  const accounting = !useNoMoney(description, 'rawMaterialCost');
   const listTo = `${BOM_PATH}${withoutRecordTab(search)}`;
   const canMake = useDocumentCan(WORK_ORDER_KEY, 'create').can;
   // Stopping, resuming, the default and the cost update all write the BOM.
@@ -451,6 +451,7 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
           value: 'workOrders',
           label: t('manufacturingScreens.bom.parts.workOrders'),
           // Only for who may see work orders, and with Sản xuất on; a draft BOM has none to list.
+          count: orders.allowed ? orders.rows.length : undefined,
           hidden: !orders.allowed,
           fields: [],
           content: () => <BomWorkOrdersTab rows={orders.rows} />,

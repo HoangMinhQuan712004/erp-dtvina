@@ -66,6 +66,7 @@ import { useFeatureOff } from '#lib/features';
 
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { CurrencyField } from '../../catalogs/currency-field.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import {
@@ -197,9 +198,11 @@ export function ReceiptFields({
   // Its words are the project's after the receipt is confirmed too ("Kho nhận chung", "ĐVT").
   const shortWords = useFeatureOff('fullEntry');
   const short = shortWords && live;
+  // A storekeeper keeps no suppliers: the name on the receipt is all the card says then.
+  const maySupplier = useDocumentCan('supplier', 'view');
   const party = usePartyRecord(
     'supplier',
-    short ? (draft.values.supplier ?? '') : '',
+    short && maySupplier.can ? (draft.values.supplier ?? '') : '',
   );
   const linesRef = useRef<HTMLDivElement>(null);
   const values = draft.values;

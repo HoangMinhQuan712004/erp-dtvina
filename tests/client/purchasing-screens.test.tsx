@@ -221,7 +221,7 @@ describe('Mua hàng screens', () => {
       0,
     );
     expect(
-      (await screen.findAllByText('Partly received')).length,
+      (await screen.findAllByText('Waiting for the rest')).length,
     ).toBeGreaterThan(0);
     expect((await screen.findAllByText('To bill')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText(/days late/u)).length).toBeGreaterThan(

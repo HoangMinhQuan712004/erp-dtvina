@@ -3,9 +3,10 @@
  * warehouses at the left; a scan box, what has been picked and the lines at the right. Only the lines ticked are written.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { ScanBarcode } from 'lucide-react';
+import { ScanBarcode, Warehouse } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
+import { ItemThumb } from '#components/item-photo';
 import { ScanCamera } from '#components/scan-camera';
 import { DatePicker } from '#components/date-picker';
 import {
@@ -44,14 +45,15 @@ import { newLineKey, numberOf } from '../../purchasing/model.js';
 import { useRecordReader } from '../../purchasing/shared-hooks.js';
 import { BatchCell } from '../../stock/batch-cell.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { WarehouseRow } from '../../stock/entry/short.js';
 import { useBatchTracked } from '../../stock/use-batch-tracked.js';
-import { ItemPicture } from '../short/parts.js';
 import type { PaperFieldsProps } from './fields.js';
 import { followHeadWarehouse, TRANSFER_KEY } from './model.js';
 
 interface Material {
   readonly itemId: string;
   readonly pending: number;
+  readonly required: number;
   readonly transferred: number;
   readonly consumed: number;
   readonly returned: number;
@@ -114,7 +116,11 @@ export function PaperShortForm({
     );
   };
   const named = rows.filter((row) => row.values.itemId);
-  const picked = named.filter((row) => row.values.picked === '1');
+  // A return and a consumption write every line they name (mock `sx-moi-tra-tieu-hao`): only an issue is ticked off.
+  const tickless = consumption || isReturn;
+  const picked = tickless
+    ? named
+    : named.filter((row) => row.values.picked === '1');
 
   const pickItem = (key: string, id: string): void => {
     const taken: Record<string, string> = {
@@ -236,12 +242,22 @@ export function PaperShortForm({
     else run();
   };
 
-  const warehouse = (name: string, label: string): ReactNode => {
+  const warehouse = (
+    name: string,
+    label: string,
+    tone: string,
+  ): ReactNode => {
     const field = byName.get(name);
     const rowField =
       name === 'fromWarehouseId' ? 'sourceWarehouseId' : 'targetWarehouseId';
     return field && !noStock ? (
-      <ShortFact name={name} label={label} error={problems[name]}>
+      <WarehouseRow
+        tone={tone}
+        icon={<Warehouse />}
+        label={label}
+        field={name}
+        error={problems[name]}
+      >
         <DocControl
           docType={type}
           field={field}
@@ -261,7 +277,7 @@ export function PaperShortForm({
           clamp={2}
           className='w-full min-w-0'
         />
-      </ShortFact>
+      </WarehouseRow>
     ) : null;
   };
 
@@ -299,12 +315,10 @@ export function PaperShortForm({
     );
   };
 
-  const tick = !consumption || rows.length > 0;
-  const needHeader = text(isReturn || consumption ? 'excess' : 'need');
   const columns: DocLineColumn[] = [
-    ...(tick
-      ? [{ key: 'tick', header: '', role: 'text' as const, width: '3rem' }]
-      : []),
+    ...(tickless
+      ? []
+      : [{ key: 'tick', header: '', role: 'text' as const, width: '3rem' }]),
     {
       key: 'item',
       header: text('material'),
@@ -312,26 +326,73 @@ export function PaperShortForm({
       width: 'minmax(12rem,1fr)',
       keepFloor: true,
     },
-    { key: 'need', header: needHeader, role: 'quantity', width: SHORT_WIDTH.qty },
+    // How far the order has gone with the item: what was used of what went out, or what was written against the BOM.
+    ...(tickless
+      ? [
+          {
+            key: 'used',
+            header: text(isReturn ? 'usedOfIssued' : 'byStandard'),
+            role: 'text' as const,
+            width: '15rem',
+          },
+        ]
+      : []),
+    ...(consumption && !isReturn
+      ? []
+      : [
+          {
+            key: 'need',
+            header: text(isReturn ? 'surplus' : 'need'),
+            role: 'quantity' as const,
+            width: SHORT_WIDTH.qty,
+          },
+        ]),
     {
       key: 'qty',
-      header: text('qty'),
+      header: text(isReturn ? 'giveQty' : consumption ? 'useQty' : 'qty'),
       role: 'quantity',
       width: SHORT_WIDTH.qty,
       required: true,
     },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
-    ...(noStock
+    ...(consumption && !isReturn
+      ? [{ key: 'lot', header: text('lotColumn'), role: 'text' as const, width: '12rem' }]
+      : []),
+    ...(noStock || tickless
       ? []
       : [
           {
             key: 'after',
-            header: text(isReturn || consumption ? 'afterHeld' : 'after'),
+            header: text('after'),
             role: 'text' as const,
             width: '14.5rem',
           },
         ]),
   ];
+
+  const lotPicker = (row: LineDraft, id: string): ReactNode =>
+    row.values.itemId && batchItems.has(row.values.itemId) ? (
+      <span
+        className={`flex min-w-0 items-center gap-2 text-12 text-muted-foreground ${consumption && !isReturn ? '' : 'pl-12'}`}
+      >
+        {consumption && !isReturn ? null : (
+          <span className='shrink-0'>{text('lot')}</span>
+        )}
+        <BatchCell
+          id={`${id}-lot`}
+          itemCode={row.values.itemId}
+          warehouse={
+            row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''
+          }
+          value={row.values.batchNo ?? ''}
+          onChange={(next) => patch(row.key, { batchNo: next })}
+          canCreate={false}
+          invalid={false}
+          label={text('lot')}
+          unit={uoms.name(row.values.uomId ?? '')}
+        />
+      </span>
+    ) : null;
 
   const cell = (
     row: LineDraft,
@@ -381,26 +442,39 @@ export function PaperShortForm({
                 />
               ) : null}
             </ShortItem>
-            {row.values.itemId && batchItems.has(row.values.itemId) ? (
-              <span className='flex min-w-0 items-center gap-2 pl-12 text-12 text-muted-foreground'>
-                <span className='shrink-0'>{text('lot')}</span>
-                <BatchCell
-                  id={`${id}-lot`}
-                  itemCode={row.values.itemId}
-                  warehouse={
-                    row.values.sourceWarehouseId ?? values.fromWarehouseId ?? ''
-                  }
-                  value={row.values.batchNo ?? ''}
-                  onChange={(next) => patch(row.key, { batchNo: next })}
-                  canCreate={false}
-                  invalid={false}
-                  label={text('lot')}
-                  unit={uoms.name(row.values.uomId ?? '')}
-                />
-              </span>
-            ) : null}
+            {consumption && !isReturn ? null : lotPicker(row, id)}
           </span>
         );
+      case 'lot':
+        return lotPicker(row, id);
+      case 'used': {
+        if (!held) return null;
+        const whole = isReturn ? held.transferred : held.required;
+        const done = held.consumed;
+        return (
+          <span data-mfg-after>
+            <span className='flex justify-between gap-2'>
+              <span className='text-muted-foreground'>
+                {text(isReturn ? 'issuedQty' : 'standardQty', {
+                  qty: figure(whole),
+                })}
+              </span>
+              <span>
+                {text(isReturn ? 'usedQty' : 'writtenQty', {
+                  qty: figure(done),
+                })}
+              </span>
+            </span>
+            <i aria-hidden>
+              <i
+                style={{
+                  width: `${whole > 0 ? (Math.min(done, whole) / whole) * 100 : 0}%`,
+                }}
+              />
+            </i>
+          </span>
+        );
+      }
       case 'need':
         return held ? (
           <span className='tabular-nums'>
@@ -457,23 +531,65 @@ export function PaperShortForm({
       strip={<DocErrorStrip errors={errors} />}
       left={
         <>
-          <div data-mfg-order data-doc-field='workOrderId'>
+          <OrderCard orderId={orderId}>
             <span data-short-label>
               {text('order')}
               <span data-short-star>{'\u00a0*'}</span>
             </span>
             {orderPicker ?? <b>{orderNumber}</b>}
-            {values.itemId ? null : null}
-          </div>
-          <OrderItem orderId={orderId} />
+          </OrderCard>
+          {noStock || (consumption && !isReturn) ? null : (
+            <section data-short-party>
+              <div className='grid gap-3'>
+                {warehouse(
+                  'fromWarehouseId',
+                  text(isReturn ? 'returnFrom' : 'from'),
+                  'bg-tone-orange-surface text-tone-orange-foreground',
+                )}
+                {type === TRANSFER_KEY
+                  ? warehouse(
+                      'toWarehouseId',
+                      text(isReturn ? 'returnTo' : 'to'),
+                      'bg-tone-green-surface text-tone-green-foreground',
+                    )
+                  : null}
+              </div>
+            </section>
+          )}
           <ShortFacts>
-            {warehouse(
-              'fromWarehouseId',
-              text(isReturn || consumption ? 'takeAt' : 'from'),
-            )}
-            {type === TRANSFER_KEY
-              ? warehouse('toWarehouseId', text(isReturn ? 'returnTo' : 'to'))
-              : null}
+            {consumption && !isReturn && !noStock && byName.get('fromWarehouseId') ? (
+              <ShortFact
+                name='fromWarehouseId'
+                label={text('useFrom')}
+                error={problems.fromWarehouseId}
+              >
+                <DocControl
+                  docType={type}
+                  field={byName.get('fromWarehouseId')!}
+                  id={fieldId(idPrefix, 'fromWarehouseId')}
+                  label={text('useFrom')}
+                  value={values.fromWarehouseId ?? ''}
+                  onChange={(next) =>
+                    onChange?.(
+                      followHeadWarehouse(
+                        draft,
+                        'items',
+                        'fromWarehouseId',
+                        'sourceWarehouseId',
+                        next,
+                      ),
+                    )
+                  }
+                  head={values}
+                  refs={refs}
+                  invalid={Boolean(problems.fromWarehouseId)}
+                  clearable={false}
+                  bare
+                  clamp={2}
+                  className='w-full min-w-0'
+                />
+              </ShortFact>
+            ) : null}
             {postingDate ? (
               <ShortFact name='postingDate' label={text('date')}>
                 <DatePicker
@@ -536,6 +652,7 @@ export function PaperShortForm({
         ) : null
       }
     >
+      {isReturn ? null : (
       <form
         data-mfg-scan
         onSubmit={(event) => {
@@ -554,6 +671,7 @@ export function PaperShortForm({
         {/* On a touch screen the shared camera frame reads the code. */}
         <ScanCamera onCode={found} />
       </form>
+      )}
       {unknown !== undefined ? (
         <p className='flex flex-wrap items-center gap-3 text-sm' role='alert'>
           {unknown ? (
@@ -574,6 +692,14 @@ export function PaperShortForm({
           )}
         </p>
       ) : null}
+      {tickless ? (
+        <ShortToolbar
+          title={text(isReturn ? 'surplusTitle' : 'useTitle')}
+          count={
+            isReturn ? text('surplusCount', { count: named.length }) : undefined
+          }
+        />
+      ) : (
       <ShortToolbar
         title={text('picked', { done: picked.length, count: named.length })}
         tabs={
@@ -605,18 +731,19 @@ export function PaperShortForm({
           {text('all')}
         </Button>
       </ShortToolbar>
+      )}
       <ShortTable>
         <DocLines<LineDraft & { readonly id: string }>
           mode='edit'
           short
-          shortCardColumns={['qty', 'uom', 'after']}
+          shortCardColumns={['qty', 'uom', tickless ? 'used' : 'after']}
           tableId={`documents.${type}.items`}
           rows={rows.map((row) => ({ ...row, id: row.key }))}
           columns={columns}
           renderCell={cell}
           cellDeps={[t, i18n.language, refs, items.rows, uoms.rows, overview, batchItems, values.fromWarehouseId, rows]}
           addLabel={text('add')}
-          onAdd={addRow}
+          onAdd={isReturn ? undefined : addRow}
           onRemove={(row) => setRows(rows.filter((held) => held.key !== row.id))}
           rowLabel={(_row, index) => text('row', { number: index + 1 })}
           rowTitle={(row) => items.name(row.values.itemId ?? '')}
@@ -626,8 +753,14 @@ export function PaperShortForm({
   );
 }
 
-/** The picture and name of what the order makes, with how many. */
-function OrderItem({ orderId }: { readonly orderId: string }): ReactElement | null {
+/** The order the paper is for, in one card: the picture of what it makes, the choice, what and how many. */
+function OrderCard({
+  orderId,
+  children,
+}: {
+  readonly orderId: string;
+  readonly children: ReactNode;
+}): ReactElement {
   const items = useCatalogRows('item');
   const uoms = useCatalogRows('uom');
   const { i18n } = useTranslation();
@@ -635,14 +768,25 @@ function OrderItem({ orderId }: { readonly orderId: string }): ReactElement | nu
     `documents/workOrder/records/${encodeURIComponent(orderId)}`,
     { active: orderId !== '' },
   ).data?.data;
-  if (!order) return null;
-  const itemId = textOf(order.itemId);
+  const itemId = textOf(order?.itemId);
+  const picture = items.byId.get(itemId)?.imageFileId;
   return (
-    <div data-mfg-order-item>
-      <ItemPicture itemId={itemId} />
-      <span className='text-13 text-muted-foreground'>
-        {`${items.name(itemId) || textOf(order.itemName)}, ${formatAmount(textOf(order.qty), i18n.language)} ${uoms.name(textOf(order.uomId))}`}
-      </span>
+    <div data-mfg-order data-doc-field='workOrderId'>
+      {order ? (
+        <ItemThumb
+          itemId={itemId}
+          fileId={typeof picture === 'string' ? picture : null}
+          size={64}
+        />
+      ) : null}
+      <div className='grid min-w-0 flex-1 gap-1'>
+        {children}
+        {order ? (
+          <span className='text-13 text-muted-foreground'>
+            {`${items.name(itemId) || textOf(order.itemName)}, ${formatAmount(textOf(order.qty), i18n.language)} ${uoms.name(textOf(order.uomId))}`}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

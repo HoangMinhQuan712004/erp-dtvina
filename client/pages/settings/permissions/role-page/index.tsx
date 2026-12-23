@@ -94,6 +94,7 @@ const SYSTEM = [
   'audit',
   'agents',
   'system',
+  'personalKeys',
 ] as const;
 
 const TABS = ['permissions', 'people', 'log'] as const;
@@ -267,8 +268,14 @@ export default function RolePage({
       const { reason, metadata } = refusalOf(failure);
       const refused = metadata.refusal;
       const title = metadata.type ? types.get(metadata.type)?.title : undefined;
+      // A right the person does not hold: the message already names it (lib/right-refusal.ts). The save bar says it,
+      // so its toast goes.
+      const missing = Boolean(metadata.missingLevel);
+      if (missing) toaster.close('right-refusal');
       setError(
-        (failure as { status?: number }).status === 409
+        missing
+          ? (failure as Error).message
+          : (failure as { status?: number }).status === 409
           ? word('conflict')
           : refused
             ? word(`refusal.${refused}`, {

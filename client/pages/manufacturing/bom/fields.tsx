@@ -259,7 +259,7 @@ function BomFullFields({
 }: BomFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const noStock = useFeatureOff('stock');
-  const noAccounting = useNoMoney(description, 'totalCost');
+  const noAccounting = useNoMoney(description, 'rawMaterialCost');
   const uoms = useCatalogRows('uom');
   const openRow = useOpenRowControl();
   const live = Boolean(onChange);

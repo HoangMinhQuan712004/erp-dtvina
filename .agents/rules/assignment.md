@@ -129,6 +129,19 @@ in `client/pages/settings/audit/model.ts` and a name in the three client locales
   /api/erp/permissions/roles/:key/levels` in the same transaction. Test: `tests/server/work-receivers.test.ts`.
 - A step's "target unit" under Quy trình › Phân việc is stored but no longer decides anything.
 
+## Work that runs on to the next department (2026-12-23)
+
+- A step may declare `ready` (`server/assignment/steps.ts`): its work is made at the step only when it can be done, else
+  at the first later paper below the source that finds it can (`makeWaiting`). `workOrder.produced` waits for the
+  materials of the order's first operation; an order without operations, or without a transfer, is ready at once. While
+  a job card of the order is unconfirmed the work's button is "Làm" and opens the earliest one (`summary.card`).
+- `server/assignment/supply.ts` says whether the goods of `workOrder.issue` and `salesOrder.deliver` are on hand, for a
+  whole page at once (`summary.supply`). An approved paper that brings goods in (`BRINGS_GOODS`) tells the holder, or
+  whoever may take it, once when an open work turns from waiting to ready (kind `supplied`, key without `seq`). Two
+  papers approved at the same instant on PostgreSQL may each see only its own part and both stay silent.
+- Creating the document takes a shared-queue item (`takes`), so nobody has to press "Nhận việc" first. A queue the head
+  shares out is refused with `context: 'waiting'`; a taken item with `context: 'held'` and the holder's name.
+
 ## Submission keys
 
 Every work action requires an `Idempotency-Key` and joins the submission receipt inside its transaction: dispatch,

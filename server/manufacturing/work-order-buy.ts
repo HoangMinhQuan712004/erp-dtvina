@@ -14,6 +14,7 @@ import { dateText } from '../accounting/records.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
 import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
+import { liesAt } from './lies-at.js';
 import { shortOf } from './work-order-needs.js';
 
 /** A stored value as words; the database hands back strings and numbers. */
@@ -171,6 +172,11 @@ export async function makeWorkOrderRequest(
     (row) => row.qty > 0 && (!wanted || wanted.has(row.itemId)),
   );
   if (!rows.length) return { made: null, rows: 0 };
+  const lies = await liesAt(
+    tx,
+    rows.filter((row) => !row.warehouseId).map((row) => row.itemId),
+    text(order.wipWarehouseId),
+  );
   const day = new Date().toLocaleDateString('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
   });
@@ -196,7 +202,9 @@ export async function makeWorkOrderRequest(
             stockQty: row.qty,
             scheduleDate: needed,
             workOrder: orderId,
-            ...(row.warehouseId ? { warehouse: row.warehouseId } : {}),
+            ...(row.warehouseId || lies.has(row.itemId)
+              ? { warehouse: row.warehouseId ?? lies.get(row.itemId) }
+              : {}),
           },
         })),
       },

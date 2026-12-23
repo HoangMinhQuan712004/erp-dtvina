@@ -20,14 +20,19 @@ const TONE: Partial<Record<RequestStage, string>> = {
 export function RequestChip({
   stage,
   purpose,
+  left,
 }: {
   readonly stage: RequestStage;
   readonly purpose: string;
+  /** How many lines still wait to be ordered, where the screen holds the lines. */
+  readonly left?: number;
 }): ReactElement {
   const { t } = useTranslation();
-  const label = t(
-    `purchasingDocs.request.stages.${purpose || 'purchase'}.${stage}`,
-  );
+  const word = purpose || 'purchase';
+  const label =
+    stage === 'partly' && word === 'purchase' && left
+      ? t('purchasingDocs.request.stages.purchase.partlyCount', { count: left })
+      : t(`purchasingDocs.request.stages.${word}.${stage}`);
   const tone = TONE[stage];
   if (tone)
     return (

@@ -11,7 +11,7 @@ import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseManager } from '@nocobase/db';
 
 import { createStandaloneServer } from '../../server/standalone.js';
-import { registerFakeTypes } from './documents-fixture.js';
+import { everyTypeGrant, registerFakeTypes } from './documents-fixture.js';
 
 /**
  * `GET|PUT /api/erp/permissions/moduleAccess` (roles-page-ui.md, mục 7): one module on every role, read and saved in
@@ -99,13 +99,8 @@ function world(
           resource: { type: 'settings', id: 'authorization.permission-sets' },
           actions: ['read', 'update'].map((action) => ({ action })),
         },
-        // The administration rights the saves below give.
-        {
-          resource: LOG,
-          actions: ['read', 'export', 'pluginOnly'].map((action) => ({
-            action,
-          })),
-        },
+        // The administration right the saves below give.
+        { resource: LOG, actions: [{ action: 'read' }] },
       ] as never,
     });
     await authz.permissionSets.assign({
@@ -148,6 +143,7 @@ function world(
       expect(saved.status).toBe(200);
     }
     return {
+      admin,
       quan: await signIn(testApp, {
         username: usernames.quan!,
         password: PASSWORD,
@@ -530,7 +526,7 @@ test("an administration item keeps the actions the client does not list (another
   testApp,
   database,
 }) => {
-  const { quan } = await world(app, testApp, database);
+  const { admin, quan } = await world(app, testApp, database);
   const role = (await (
     await quan.fetch('/erp/permissions/roles/r1')
   ).json()) as {
@@ -542,7 +538,8 @@ test("an administration item keeps the actions the client does not list (another
       };
     };
   };
-  const held = await quan.fetch(
+  // Actions no role administrator holds: a system administrator gives them.
+  const held = await admin.fetch(
     '/erp/permissions/roles/r1',
     send({
       expectedRevision: role.data.revision,
@@ -556,7 +553,7 @@ test("an administration item keeps the actions the client does not list (another
   const query = `resourceType=${LOG.type}&resourceId=${LOG.id}`;
   const view = await read(quan, query);
   expect(row(view, 'r1').access.actions.sort()).toEqual(['pluginOnly', 'read']);
-  const saved = await quan.fetch(
+  const saved = await admin.fetch(
     PATH,
     send({
       resource: LOG,

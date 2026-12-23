@@ -129,7 +129,12 @@ const errors = {
 const Id = z.object({ id }).strict();
 const Kind = z.enum(['document', 'report']);
 const TargetQuery = z
-  .object({ kind: Kind.optional(), key: key.optional() })
+  .object({
+    kind: Kind.optional(),
+    key: key.optional(),
+    /** The list of a record's Print button: what this person can actually print, a manager included. */
+    offered: z.literal('1').optional(),
+  })
   .strict();
 const Labels = z
   .record(
@@ -517,6 +522,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
         const filter = {
           ...(query.kind ? { kind: query.kind } : {}),
           ...(query.key ? { key: query.key } : {}),
+          ...(query.offered ? { offered: true } : {}),
         };
         return context.json({
           data: await printTranslate(() =>

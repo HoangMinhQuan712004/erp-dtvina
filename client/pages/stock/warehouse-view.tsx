@@ -5,14 +5,12 @@ import { cn } from 'cn';
 
 import type { DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
-import { ShortFacts } from '#components/short-form';
-import { ViewBar, ViewFact } from '#components/short-form/view';
+import { ViewBar } from '#components/short-form/view';
 import { useListData } from '#hooks/use-list-data';
 
 import type { LineDraft } from '../catalogs/form-model.js';
 import type { BalanceRow } from './data.js';
 import { useViewText, viewItem, ViewLines, ViewPager } from './view-parts.js';
-import { useWarehousePanel } from './warehouse-panel.js';
 
 const PAGE_SIZE = 20;
 
@@ -53,17 +51,12 @@ export function WarehouseViewLeft({
   const text = useViewText();
   const record = page.bundle.record;
   const id = String(record.id);
-  const panel = useWarehousePanel(id).data?.data;
   const held = useHeld(id, 1);
-  if (!panel || !held) return null;
+  if (!held) return null;
   const below = held.below;
   const priced = held.priced !== false;
-  const address = [record.addressLine1, record.city]
-    .filter((part) => typeof part === 'string' && part)
-    .join(', ');
   return (
-    <>
-      <section data-short-party>
+    <section data-short-party>
         {priced ? (
           <>
             <span className='text-13 font-semibold text-muted-foreground'>
@@ -99,22 +92,7 @@ export function WarehouseViewLeft({
             {below}
           </dd>
         </dl>
-      </section>
-      <ShortFacts>
-        <ViewFact label={t('stockShort.view.whName')}>
-          {typeof record.name === 'string' ? record.name : ''}
-        </ViewFact>
-        <ViewFact
-          label={t('stockShort.view.parent')}
-          empty={t('stockShort.view.none')}
-        >
-          {panel.parentName}
-        </ViewFact>
-        {address ? (
-          <ViewFact label={t('stockShort.view.address')}>{address}</ViewFact>
-        ) : null}
-      </ShortFacts>
-    </>
+    </section>
   );
 }
 

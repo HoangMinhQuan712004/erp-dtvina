@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useRef, useState } from 'react';
 
 import { COMPANY_CURRENCY, useCurrencies } from '#hooks/use-currencies';
+import { useDocumentCan } from '../../routing/document-view-access.js';
 import { useListData } from '#hooks/use-list-data';
 import { useFeatureOff } from '#lib/features';
 
@@ -30,7 +31,9 @@ export function usePurchaseDefaults(): PurchaseDefaults {
 
 /** Whether the company uses a currency besides its own: if not, the currency and rate are not on the face of a document. */
 export function useManyCurrencies(base: string): boolean {
-  const { list } = useCurrencies();
+  // Who may not read the currency catalog (a storekeeper) is not sent to ask for it.
+  const may = useDocumentCan('currency', 'view');
+  const { list } = useCurrencies({ enabled: may.can });
   return list.some((currency) => currency.enabled && currency.code !== base);
 }
 

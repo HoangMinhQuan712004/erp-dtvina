@@ -80,14 +80,14 @@ export function useBuyForOrder(): (
       settleSubmission(submission, error);
       const found = error as {
         reason?: string;
-        metadata?: Record<string, unknown>;
+        payload?: { error?: { metadata?: Record<string, unknown> } };
       } | null;
       toaster.show({
         type: 'error',
         title: isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
           : t(`docs.errors.${found?.reason ?? ''}`, {
-              ...found?.metadata,
+              ...found?.payload?.error?.metadata,
               defaultValue: t('manufacturingShort.buy.failed'),
             }),
       });

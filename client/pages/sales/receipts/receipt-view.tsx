@@ -9,7 +9,6 @@ import { Link } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import {
-  ShortAmount,
   ShortFacts,
   ShortMore,
   ShortParty,
@@ -100,9 +99,13 @@ export function ReceiptViewLeft({
             : t('shortForms.view.stillOwes', { amount: debt(detail.owed) })
         }
       />
-      <ShortAmount label={t(refund ? 'shortForms.view.refundedAmount' : 'shortForms.view.receivedAmount')}>
+      {/* The label sits inside the box with its figure. */}
+      <div data-short-facts className='grid gap-1 px-3.5 py-3'>
+        <span data-short-label>
+          {t(refund ? 'shortForms.view.refundedAmount' : 'shortForms.view.receivedAmount')}
+        </span>
         <b className='text-28 font-bold tabular-nums'>{money(detail.amount)}</b>
-      </ShortAmount>
+      </div>
       <ShortFacts>
         <ViewFact label={t(refund ? 'shortForms.view.refundedOn' : 'shortForms.view.receivedOn')}>
           {detail.date ? dayText(detail.date) : ''}
@@ -169,7 +172,7 @@ export function ReceiptViewMain({
         return (
           <span className='grid'>
             {dayText(row.due)}
-            <small className={late ? 'text-13 font-semibold text-destructive' : 'text-13 text-muted-foreground'}>
+            <small className={late ? 'text-13 font-semibold text-destructive' : 'text-13 font-semibold text-tone-green-foreground'}>
               {late
                 ? t('salesCollect.overdueDays', {
                     count: daysSince(row.due.slice(0, 10), detail.date.slice(0, 10)),
@@ -186,9 +189,13 @@ export function ReceiptViewMain({
       case 'left':
         return Number.isNaN(row.left)
           ? ''
-          : row.left <= 0
-            ? t(refund ? 'shortForms.view.refundedAll' : 'shortForms.view.collectedAll')
-            : number(row.left);
+          : row.left <= 0 ? (
+            <b className='text-tone-green-foreground'>
+              {t(refund ? 'shortForms.view.refundedAll' : 'shortForms.view.collectedAll')}
+            </b>
+          ) : (
+            number(row.left)
+          );
       default:
         return '';
     }

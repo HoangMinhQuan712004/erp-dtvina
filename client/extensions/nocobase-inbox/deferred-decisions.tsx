@@ -155,30 +155,46 @@ export function DeferredApprovalsProvider({
           groups.current.delete(`one:${item.taskId}`);
         void sendGroup(group, false);
       }, UNDO_MS);
-      group.toast = toaster.show({
-        type: 'success',
-        title:
-          group.items.length === 1
-            ? [
-                t('inboxPage.decide.approved', { title: group.items[0].title }),
-                group.items[0].after,
-              ]
-                .filter(Boolean)
-                .join('. ')
-            : t('inboxPage.decide.approvedMany', { count: group.items.length }),
-        duration: UNDO_MS,
-        action: {
-          label: t('inboxPage.decide.undo'),
-          onClick: () => {
-            if (!groups.current.has(group.id)) return;
-            if (group.timer) clearTimeout(group.timer);
-            groups.current.delete(group.id);
-            for (const item of group.items)
-              groups.current.delete(`one:${item.taskId}`);
-            release(group.items.map((item) => item.taskId));
+      const shownAt = Date.now();
+      const show = (after: string | undefined): void => {
+        group.toast = toaster.show({
+          type: 'success',
+          title:
+            group.items.length === 1
+              ? [
+                  t('inboxPage.decide.approved', {
+                    title: group.items[0].title,
+                  }),
+                  after,
+                ]
+                  .filter(Boolean)
+                  .join('. ')
+              : t('inboxPage.decide.approvedMany', {
+                  count: group.items.length,
+                }),
+          duration: UNDO_MS - (Date.now() - shownAt),
+          action: {
+            label: t('inboxPage.decide.undo'),
+            onClick: () => {
+              if (!groups.current.has(group.id)) return;
+              if (group.timer) clearTimeout(group.timer);
+              groups.current.delete(group.id);
+              for (const item of group.items)
+                groups.current.delete(`one:${item.taskId}`);
+              release(group.items.map((item) => item.taskId));
+            },
           },
-        },
-      });
+        });
+      };
+      const said = group.items[0].after;
+      show(typeof said === 'string' ? said : undefined);
+      if (group.items.length === 1 && said instanceof Promise)
+        void said.then((after) => {
+          // Undone or already sent: nothing to say again.
+          if (!after || !groups.current.has(group.id) || !group.toast) return;
+          toaster.close(group.toast);
+          show(after);
+        });
     },
     [release, sendGroup, t, toaster],
   );

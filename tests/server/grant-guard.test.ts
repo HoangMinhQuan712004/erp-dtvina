@@ -41,13 +41,28 @@ const ROLE_ADMIN = [
 const USER_ADMIN = [
   {
     resource: { type: 'user', id: '*' },
-    actions: ['read', 'create', 'update', 'invite', 'assign-role'],
+    actions: [
+      'read',
+      'create',
+      'update',
+      'invite',
+      'assign-role',
+      'reset-password',
+    ],
   },
 ];
 const BOSS = [
   {
     resource: { type: 'settings', id: 'audit.events' },
     actions: [{ action: 'read' }, { action: 'export' }],
+  },
+];
+
+/** Rights of no administration row: a role an administrator puts on a unit reaches whoever is placed there. */
+const WORKER = [
+  {
+    resource: { type: 'settings', id: 'sales.settings' },
+    actions: [{ action: 'read' }],
   },
 ];
 
@@ -227,6 +242,49 @@ test('who only has Users gives no role they do not hold', async ({
     ),
     'invitation',
   );
+  // An ordinary account: password and address may be set, and its sessions end.
+  const session = await signIn(testApp, {
+    username: other.username,
+    password: 'Member-test-123!',
+  });
+  done(
+    await me.fetch(
+      `/users/${other.id}/resetPassword`,
+      send({ password: 'Other-test-456!' }),
+    ),
+    'reset an ordinary account',
+  );
+  expect((await session.fetch('/org/grid')).status).toBe(401);
+  // Not one that holds administration the caller lacks.
+  const rich = await person(admin, 'Rich');
+  done(
+    await admin.fetch(
+      `/users/${rich.id}/roleScopes/app`,
+      send({ value: ['member', 'boss'] }, 'PUT'),
+    ),
+    'admin makes a rich account',
+  );
+  await refused(
+    await me.fetch(
+      `/users/${rich.id}/resetPassword`,
+      send({ password: 'Other-test-456!' }),
+    ),
+    'reset',
+  );
+  await refused(
+    await me.fetch(
+      `/erp/users/${rich.id}`,
+      send({ email: 'taken-over@example.test' }, 'PATCH'),
+    ),
+    'email',
+  );
+  await refused(
+    await me.fetch(
+      `/users/${rich.id}`,
+      send({ email: 'taken-over@example.test' }, 'PATCH'),
+    ),
+    'plugin email',
+  );
   // What they hold themselves they still give.
   done(
     await me.fetch(
@@ -323,6 +381,39 @@ test('who only has Organization gives nobody the role of a unit or seat', async 
     await admin.fetch('/org/units/rich/members'),
   );
   expect(rich.data).toHaveLength(0);
+  // A role of no administration row: others may be placed, oneself may not, and the trail says who received it.
+  done(
+    await admin.fetch(
+      '/authorization/permissionSets',
+      send({ key: 'worker', title: 'Worker', grants: WORKER }),
+    ),
+    'worker role',
+  );
+  done(
+    await admin.fetch(
+      '/erp/permissions/roles/worker/assignments',
+      send({ units: ['seat'] }, 'PUT'),
+    ),
+    'on a unit',
+  );
+  await refused(
+    await me.fetch('/org/units/seat/members', send({ userIds: [me_] })),
+    'oneself',
+  );
+  await refused(
+    await me.fetch('/org/units/seat', send({ headId: me_ }, 'PATCH')),
+    'head of a unit that carries a role',
+  );
+  await refused(
+    await me.fetch('/org/units/seat', send({ deputyIds: [me_] }, 'PATCH')),
+    'deputy of a unit that carries a role',
+  );
+  await addMembers(me, 'seat', [other.id]);
+  const trail = await (
+    await admin.fetch(`/erp/permissions/log?userId=${other.id}`)
+  ).text();
+  expect(trail).toContain('roleGained');
+  expect(trail).toContain('Seat: Worker');
   // The administrator does it.
   await addMembers(admin, 'rich', [me_]);
 });
