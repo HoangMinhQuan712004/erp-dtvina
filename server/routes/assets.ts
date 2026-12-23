@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { ASSET } from '../accounting/asset-types.js';
 import { auditServiceToken } from '../audit/service.js';
 import { assetsBoard } from '../assets/board.js';
+import { cardMoves } from '../assets/card-moves.js';
 import { declareCost } from '../assets/declare-cost.js';
 import { ASSETS_REPORTS } from '../assets/access.js';
 import { assetsByLocation, maintenanceDue } from '../assets/reports.js';
@@ -307,6 +308,34 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
             });
           return board;
         });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/assets/:id/movements',
+      auth.required(),
+      authz.middleware(),
+      apiValidator('param', z.object({ id }).strict()),
+      describeRoute({
+        tags,
+        summary: 'The movements of one card with the places and holders',
+        description:
+          'Newest first, cancelled ones included: where the card was and went, who held it before and after. The card and the movements are read by the view scope of the person. No money.',
+        operationId: 'listAssetCardMovements',
+        responses: { '200': dataResponse(z.array(anyData)), ...errors },
+      }),
+      async (context) => {
+        const data = await translate(() =>
+          cardMoves(
+            {
+              documents: app.container.resolve(documentServiceToken),
+              connection: connection(),
+            },
+            callerOf(context),
+            context.req.valid('param').id,
+          ),
+        );
         return context.json({ data });
       },
     );

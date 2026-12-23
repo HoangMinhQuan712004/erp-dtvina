@@ -414,6 +414,9 @@ async function postingContext(
   const settings = await readSettings(context.connection);
   const header = headerOf(type, context.record);
   const lines = typedLines(type, context.lines as unknown as InvoiceLines);
+  let booksOff = false;
+  for (const hook of hooks)
+    booksOff ||= (await hook.booksOff?.(context.connection)) === true;
   // The invoice is checked again at the moment of approval (ERPNext runs `validate` on submit): what was saved must still hold.
   await checkInvoice(
     {
@@ -421,6 +424,7 @@ async function postingContext(
       spec,
       company,
       settings,
+      booksOff,
       today: todayOf(),
       id: text(context.record.id),
       lifecycle: 'approved',
@@ -436,6 +440,8 @@ async function postingContext(
  * it is cancelled are the payment entry's (`payments.ts`, registered by `providers/payments.ts`).
  */
 export interface InvoicePostingHooks {
+  /** Kế toán off: the check at approval asks what the check on save asked (a machine has no asset category). */
+  readonly booksOff?: (tx: DatabaseConnection) => Promise<boolean>;
   /**
    * Purchase invoices, after the checks and before the entries: joins the lines to what was received and, at the moment of
    * approval, keeps what the entries are built from (`purchasing/capture.ts`). Changes `header` and `lines` in place.

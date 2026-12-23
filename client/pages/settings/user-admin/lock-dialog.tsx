@@ -54,7 +54,11 @@ export function LockAccountDialog(props: {
     action: 'read',
   }).can;
   return short && canReadOrg ? (
-    <HandoverDialog {...props} />
+    <HandoverDialog
+      people={[props.user]}
+      onClose={props.onClose}
+      onDone={props.onDone}
+    />
   ) : (
     <ConsequencesDialog {...props} />
   );

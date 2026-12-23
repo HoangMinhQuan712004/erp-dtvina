@@ -95,6 +95,8 @@ export function voucherPath(type: string, id: string): string | undefined {
   if (type === 'stockEntry') return `${ENTRY_PATH}/${encodeURIComponent(id)}`;
   if (type === 'stockReconciliation')
     return `${COUNT_PATH}/${encodeURIComponent(id)}`;
+  if (type === 'deliveryNote')
+    return `/sales/delivery-notes/${encodeURIComponent(id)}`;
   if (type === 'salesInvoice')
     return `/sales/sales-invoices/${encodeURIComponent(id)}`;
   if (type === 'purchaseInvoice')

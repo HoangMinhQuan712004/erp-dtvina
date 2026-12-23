@@ -72,6 +72,30 @@ test('the sources of a payment and the suppliers owed, before one is chosen', as
   });
   expect(paid.status).toBe(200);
 
+  // A validated payment says what each invoice still owed before it.
+  const part = send({
+    supplier: w.supplier,
+    source: 'cash',
+    date: today,
+    amount: 200_000,
+    allocations: [{ type: 'purchaseInvoice', id: invoice, amount: 200_000 }],
+  });
+  const partly = await call(w.admin, '/purchasing/pay', {
+    ...part,
+    headers: {
+      ...part.headers,
+      'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+    },
+  });
+  expect(partly.status).toBe(200);
+  const detail = await call(
+    w.admin,
+    `/purchasing/payments/${String((partly.body.data as unknown as Row).id)}`,
+  );
+  expect(
+    (detail.body.data as unknown as { invoices: Row[] }).invoices,
+  ).toMatchObject([{ id: invoice, amount: 200_000, before: 700_000 }]);
+
   const sources = await call(w.admin, '/purchasing/pay/sources');
   expect(sources.status).toBe(200);
   expect((sources.body.data as unknown as Row[])[0]).toMatchObject({
@@ -92,8 +116,10 @@ test('the sources of a payment and the suppliers owed, before one is chosen', as
 
   const stranger = await strangerOf(testApp, w);
   expect((await call(stranger, '/purchasing/pay/sources')).status).toBe(403);
-  expect(
-    (await call(stranger, '/purchasing/payables?owing=true')).status,
-  ).toBe(403);
-  expect((await anonymous(testApp, '/purchasing/pay/sources')).status).toBe(401);
+  expect((await call(stranger, '/purchasing/payables?owing=true')).status).toBe(
+    403,
+  );
+  expect((await anonymous(testApp, '/purchasing/pay/sources')).status).toBe(
+    401,
+  );
 });

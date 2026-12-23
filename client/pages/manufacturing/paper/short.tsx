@@ -6,6 +6,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ScanBarcode } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
+import { ScanCamera } from '#components/scan-camera';
 import { DatePicker } from '#components/date-picker';
 import {
   DocBar,
@@ -257,7 +258,7 @@ export function PaperShortForm({
           invalid={Boolean(problems[name])}
           clearable={false}
           bare
-          clamp={1}
+          clamp={2}
           className='w-full min-w-0'
         />
       </ShortFact>
@@ -550,6 +551,8 @@ export function PaperShortForm({
           placeholder={text('scan')}
           enterKeyHint='search'
         />
+        {/* On a touch screen the shared camera frame reads the code. */}
+        <ScanCamera onCode={found} />
       </form>
       {unknown !== undefined ? (
         <p className='flex flex-wrap items-center gap-3 text-sm' role='alert'>
@@ -638,7 +641,7 @@ function OrderItem({ orderId }: { readonly orderId: string }): ReactElement | nu
     <div data-mfg-order-item>
       <ItemPicture itemId={itemId} />
       <span className='text-13 text-muted-foreground'>
-        {`${items.name(itemId) || textOf(order.itemName)}, ${formatAmount(String(order.qty ?? ''), i18n.language)} ${uoms.name(textOf(order.uomId))}`}
+        {`${items.name(itemId) || textOf(order.itemName)}, ${formatAmount(textOf(order.qty), i18n.language)} ${uoms.name(textOf(order.uomId))}`}
       </span>
     </div>
   );

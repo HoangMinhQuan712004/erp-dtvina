@@ -1,13 +1,19 @@
 /**
  * "Cho X nghỉ" (mock `mo-cho-nghi`, `fullEntry` off): one dialog that names who takes over each thing the person leaves
- * behind, then locks the account. The unit heads are changed first (`org/units/:id`), then
- * `POST erp/users/:userId/lock` moves the waiting approvals and the assigned work to the people named.
+ * behind, then locks the account. One call (`POST erp/users/:userId/lock`) saves the new unit heads, the disable and
+ * the handover of work together, then moves the waiting approvals.
  */
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 
 import { FormDialog, OverlayFooter } from '#components/overlay';
 import { OverlayHeader, PersonLead } from '#components/overlay/overlay-header';
@@ -35,6 +41,13 @@ interface Preview {
   readonly work: {
     readonly assigned: number;
     readonly units: readonly { readonly title: string | null }[];
+    readonly kinds: readonly {
+      readonly stepId: string;
+      readonly title: string | null;
+      readonly count: number;
+    }[];
+    /** Who could be given at least one of the items. */
+    readonly eligible: readonly Person[];
   };
 }
 
@@ -103,19 +116,29 @@ function Row({
   );
 }
 
-export function HandoverDialog({
+interface Choice {
+  readonly ready: boolean;
+  readonly nothing: boolean;
+  /** What `POST …/lock` takes: the new heads, who takes the work, who takes the approvals. */
+  readonly query: Readonly<Record<string, string>>;
+}
+
+/** What one leaving person holds, each with who takes it over. */
+function PersonLeave({
   user,
-  onClose,
-  onDone,
+  leaving,
+  named,
+  onChoice,
 }: {
   readonly user: Person;
-  readonly onClose: () => void;
-  readonly onDone: () => void;
+  /** Everyone leaving in this dialog. */
+  readonly leaving: ReadonlySet<string>;
+  /** Several people: each block is headed by its person. */
+  readonly named: boolean;
+  readonly onChoice: (id: string, choice: Choice) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const toaster = useToaster();
-  const submission = useSubmission();
   const canOrg = useCan({
     resource: { type: 'settings', id: 'org.units' },
     action: 'update',
@@ -162,7 +185,7 @@ export function HandoverDialog({
           });
           return [
             id,
-            page.data.filter((row) => row.id !== user.id && !row.disabled),
+            page.data.filter((row) => !leaving.has(row.id) && !row.disabled),
           ] as const;
         }),
     )
@@ -175,11 +198,9 @@ export function HandoverDialog({
     return () => {
       live = false;
     };
-  }, [api, known, user.id, wanted]);
+  }, [api, known, leaving, user.id, wanted]);
 
   const [picked, setPicked] = useState<Readonly<Record<string, string>>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>();
   const word = (key: string, values?: Record<string, unknown>): string =>
     String(t(`shortForms.handover.${key}`, values));
 
@@ -201,10 +222,17 @@ export function HandoverDialog({
     return deputy?.id ?? people[0]?.id ?? NONE;
   };
   const firstSuccessor = headed.length ? successorOf(headed[0]) : NONE;
+  const takers = (plan?.work.eligible ?? []).filter(
+    (person) => !leaving.has(person.id),
+  );
   const workTo =
     picked.work ??
-    (firstSuccessor !== NONE ? firstSuccessor : (everyone[0]?.id ?? NONE));
-  const planned = plan?.approvals.destinations.find((row) => row.user)?.user;
+    (takers.some((person) => person.id === firstSuccessor)
+      ? firstSuccessor
+      : (takers[0]?.id ?? NONE));
+  const planned = plan?.approvals.destinations.find(
+    (row) => row.user && !leaving.has(row.user.id),
+  )?.user;
   const approvalsTo =
     picked.approvals ??
     planned?.id ??
@@ -216,89 +244,35 @@ export function HandoverDialog({
   const pick = (key: string) => (next: string) =>
     setPicked((old) => ({ ...old, [key]: next }));
   const loading = !plan || !members;
-
-  const run = async (): Promise<void> => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const query: Record<string, string> = {};
-      if (plan?.approvals.total && approvalsTo !== NONE)
-        query.approvalsTo = approvalsTo;
-      if (plan?.work.assigned && workTo !== NONE) query.workTo = workTo;
-      if (canOrg)
-        for (const unit of headed) {
-          const next = successorOf(unit);
-          if (next === NONE) continue;
-          await api.request({
-            path: `org/units/${encodeURIComponent(unit.id)}`,
-            method: 'PATCH',
-            json: {
-              headId: next,
-              deputyIds: unit.deputies
-                .map((person) => person.id)
-                .filter((id) => id !== next && id !== user.id),
-            },
-          });
-        }
-      const done = await submission.run(
-        { action: 'lock', id: user.id, ...query },
-        async (key) => {
-          await api.request({
-            path: buildListPath(
-              `erp/users/${encodeURIComponent(user.id)}/lock`,
-              query,
-            ),
-            method: 'POST',
-            headers: { 'Idempotency-Key': key },
-          });
-          return true;
-        },
-      );
-      if (!done) return;
-      toaster.show({
-        type: 'success',
-        title: word('done', { name: user.name }),
-      });
-      onDone();
-    } catch (next) {
-      setError(next);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const nothing =
+  const nothing = Boolean(
     plan &&
     !plan.approvals.total &&
     !plan.work.assigned &&
-    !(canOrg && headed.length);
-  const problem = error ?? failed ?? preview.error;
+    !(canOrg && headed.length),
+  );
+
+  const query: Record<string, string> = {};
+  if (plan?.approvals.total && approvalsTo !== NONE)
+    query.approvalsTo = approvalsTo;
+  if (plan?.work.assigned && workTo !== NONE) query.workTo = workTo;
+  // The new heads travel with the lock: the server saves them with the disable and the handover, or nothing.
+  const heads =
+    canOrg && members
+      ? headed
+          .map((unit) => [unit.id, successorOf(unit)])
+          .filter(([, next]) => next !== NONE)
+          .map((pair) => pair.join(':'))
+      : [];
+  if (heads.length) query.heads = heads.join(',');
+  const said = JSON.stringify({ ready: !loading, nothing, query });
+  useEffect(() => {
+    onChoice(user.id, JSON.parse(said) as Choice);
+  }, [onChoice, said, user.id]);
+  const problem = failed ?? preview.error;
 
   return (
-    <FormDialog
-      open
-      onClose={onClose}
-      busy={busy || submission.submitting}
-      header={
-        <OverlayHeader
-          lead={<PersonLead id={user.id} name={user.name} />}
-          title={word('title', { name: user.name })}
-        />
-      }
-      footer={
-        <OverlayFooter
-          cancelLabel={word('cancel')}
-          cleanText=''
-          primary={{
-            label: nothing ? word('leave') : word('confirm'),
-            onClick: () => void run(),
-            destructive: true,
-            disabled: loading,
-            busy,
-          }}
-        />
-      }
-    >
+    <section aria-label={user.name} className='flex flex-col gap-2'>
+      {named ? <h3 className='text-14 font-bold'>{user.name}</h3> : null}
       {loading && !problem ? (
         <p className='text-sm text-muted-foreground'>{word('checking')}</p>
       ) : null}
@@ -325,15 +299,26 @@ export function HandoverDialog({
           {plan.work.assigned ? (
             <Row
               title={word('work', { count: plan.work.assigned })}
-              note={plan.work.units
-                .map((unit) => unit.title)
+              note={[
+                plan.work.kinds
+                  .map((kind) =>
+                    kind.title
+                      ? `${String(t(kind.title, { defaultValue: kind.title }))} ${kind.count}`
+                      : String(kind.count),
+                  )
+                  .join(', '),
+                plan.work.units
+                  .map((unit) => unit.title)
+                  .filter(Boolean)
+                  .join(', '),
+              ]
                 .filter(Boolean)
-                .join(', ')}
+                .join('. ')}
             >
               <PersonSelect
                 label={word('work', { count: plan.work.assigned })}
                 value={workTo}
-                people={everyone}
+                people={takers}
                 none={word('toQueue')}
                 onChange={pick('work')}
               />
@@ -355,16 +340,139 @@ export function HandoverDialog({
           ) : null}
         </div>
       ) : null}
-      <p className='flex gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground'>
-        <Lock aria-hidden className='size-4 shrink-0' />
-        <span>
-          {sessions.data?.data.length
-            ? word('signedOut', { count: sessions.data.data.length })
-            : word('noLogin')}{' '}
-          {word('kept')}
-        </span>
-      </p>
+      {named && !loading && nothing ? (
+        <p className='text-13 text-muted-foreground'>{word('nothing')}</p>
+      ) : null}
+      {named ? null : (
+        <p className='flex gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground'>
+          <Lock aria-hidden className='size-4 shrink-0' />
+          <span>
+            {sessions.data?.data.length
+              ? word('signedOut', { count: sessions.data.data.length })
+              : word('noLogin')}{' '}
+            {word('kept')}
+          </span>
+        </p>
+      )}
       {problem ? <SettingsError error={problem} inline /> : null}
+    </section>
+  );
+}
+
+export function HandoverDialog({
+  people,
+  onClose,
+  onDone,
+}: {
+  /** One person, or several leaving together: the same dialog, one block each. */
+  readonly people: readonly Person[];
+  readonly onClose: () => void;
+  readonly onDone: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const submission = useSubmission();
+  const word = (key: string, values?: Record<string, unknown>): string =>
+    String(t(`shortForms.handover.${key}`, values));
+  const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(
+    new Map(),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const ids = people.map((person) => person.id).join(',');
+  const leaving = useMemo(() => new Set(ids.split(',')), [ids]);
+  const onChoice = useCallback(
+    (id: string, choice: Choice) =>
+      setChoices((old) => new Map(old).set(id, choice)),
+    [],
+  );
+  const one = people.length === 1 ? people[0] : undefined;
+  const ready = people.every((person) => choices.get(person.id)?.ready);
+  const nothing = people.every((person) => choices.get(person.id)?.nothing);
+
+  const run = async (): Promise<void> => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      // One after another, each in its own transaction: a refusal stops here and says why.
+      for (const person of people) {
+        const query = { ...choices.get(person.id)?.query };
+        const done = await submission.run(
+          { action: 'lock', id: person.id, ...query },
+          async (key) => {
+            await api.request({
+              path: buildListPath(
+                `erp/users/${encodeURIComponent(person.id)}/lock`,
+                query,
+              ),
+              method: 'POST',
+              headers: { 'Idempotency-Key': key },
+            });
+            return true;
+          },
+        );
+        if (!done) return;
+        toaster.show({
+          type: 'success',
+          title: word('done', { name: person.name }),
+        });
+      }
+      onDone();
+    } catch (next) {
+      setError(next);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormDialog
+      open
+      onClose={onClose}
+      busy={busy || submission.submitting}
+      header={
+        <OverlayHeader
+          lead={one ? <PersonLead id={one.id} name={one.name} /> : undefined}
+          title={
+            one
+              ? word('title', { name: one.name })
+              : word('titleMany', { count: people.length })
+          }
+        />
+      }
+      footer={
+        <OverlayFooter
+          cancelLabel={word('cancel')}
+          cleanText=''
+          primary={{
+            label: ready && nothing ? word('leave') : word('confirm'),
+            onClick: () => void run(),
+            destructive: true,
+            disabled: !ready,
+            busy,
+          }}
+        />
+      }
+    >
+      <div className='flex flex-col gap-4'>
+        {people.map((person) => (
+          <PersonLeave
+            key={person.id}
+            user={person}
+            leaving={leaving}
+            named={!one}
+            onChoice={onChoice}
+          />
+        ))}
+        {one ? null : (
+          <p className='flex gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground'>
+            <Lock aria-hidden className='size-4 shrink-0' />
+            <span>{word('keptMany')}</span>
+          </p>
+        )}
+        {error ? <SettingsError error={error} inline /> : null}
+      </div>
     </FormDialog>
   );
 }

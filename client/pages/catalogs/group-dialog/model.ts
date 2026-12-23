@@ -80,3 +80,7 @@ export const isBoxCatalog = (key: string): boolean =>
 
 export const isGroupCatalog = (key: string): boolean =>
   (GROUP_KEYS as readonly string[]).includes(key);
+
+/** The two catalogs a short project adds in a small box of their own (`small-dialog.tsx`). */
+export const isSmallCatalog = (key: string): boolean =>
+  key === 'uom' || key === 'batch';

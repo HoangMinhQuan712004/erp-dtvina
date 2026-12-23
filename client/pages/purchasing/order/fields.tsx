@@ -1612,6 +1612,11 @@ export function OrderFields({
       fact(name, control(name), { secondary: true });
     const taxSelect = prices ? byName.get('taxesAndCharges') : undefined;
     const filled = items.filter((row) => row.values.itemCode).length;
+    // Lines taken from material requests say so beside the title (noi-2).
+    const taken = items.filter(
+      (row) => row.values.itemCode && row.values.materialRequest,
+    );
+    const asked = new Set(taken.map((row) => row.values.materialRequest)).size;
     return (
       <ShortForm
         className='short-buy-order'
@@ -1738,7 +1743,15 @@ export function OrderFields({
       >
         <ShortToolbar
           title={t('shortForms.frame.orderItems')}
-          count={t('shortForms.frame.items', { count: filled })}
+          count={
+            taken.length
+              ? t('shortForms.frame.fromRequests', {
+                  count: filled,
+                  lines: taken.length,
+                  requests: asked,
+                })
+              : t('shortForms.frame.items', { count: filled })
+          }
         >
           {addExtra}
         </ShortToolbar>
@@ -1851,7 +1864,10 @@ export function OrderFields({
                       refs={refs}
                       invalid={Boolean(problems.taxesAndCharges)}
                       placeholder={t('muaForm.noTax')}
-                      className='w-full min-w-0'
+                      className={cn(
+                        'w-full min-w-0',
+                        values.taxesAndCharges && '[&_*]:font-semibold',
+                      )}
                     />
                   </span>
                 ) : undefined,

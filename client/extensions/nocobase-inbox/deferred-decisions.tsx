@@ -6,12 +6,7 @@
  *
  * Only Duyệt waits. Từ chối asks its reason and goes at once; it has no undo.
  */
-import {
-  createUuid,
-  resolveAppUrl,
-  useApiClient,
-  useToaster,
-} from '@nocobase/app-client';
+import { resolveAppUrl, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,6 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { taskPath } from '#components/approval/model';
 import { WORK_QUERY } from '#components/assignment/model';
 import { APPROVAL_QUERY } from '../../pages/approval/inbox-model.js';
@@ -143,7 +139,7 @@ export function DeferredApprovalsProvider({
         id: `g${Date.now()}.${Math.random().toString(36).slice(2)}`,
         items: fresh.map((item) => ({
           ...item,
-          key: `${Date.now()}.${createUuid()}`,
+          key: operationKey(),
         })),
         timer: null,
         toast: null,
@@ -163,7 +159,12 @@ export function DeferredApprovalsProvider({
         type: 'success',
         title:
           group.items.length === 1
-            ? t('inboxPage.decide.approved', { title: group.items[0].title })
+            ? [
+                t('inboxPage.decide.approved', { title: group.items[0].title }),
+                group.items[0].after,
+              ]
+                .filter(Boolean)
+                .join('. ')
             : t('inboxPage.decide.approvedMany', { count: group.items.length }),
         duration: UNDO_MS,
         action: {

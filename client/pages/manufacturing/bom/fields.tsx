@@ -112,6 +112,7 @@ export interface BomFieldsProps {
 }
 
 /** What a person's choice brings with it: the item's unit on the head and on a material row, a station's default for an operation. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the screens of this one feature
 export function useBomDraft(
   draft: CatalogDraft,
   onChange: ((next: CatalogDraft) => void) | undefined,

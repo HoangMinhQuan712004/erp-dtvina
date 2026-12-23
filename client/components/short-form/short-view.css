@@ -55,7 +55,9 @@
 }
 @media (max-width: 639px) {
   /* The one main button stands at the foot of the screen; the head keeps back, the number and "…". */
-  [data-short-form='view'] [data-slot='record-header-actions'] > :is(button, a):not([data-record-more]) {
+  [data-short-form='view']
+    [data-slot='record-header-actions']
+    > :is(button, a):not([data-record-more]) {
     position: fixed;
     right: 16px;
     bottom: 12px;
@@ -64,11 +66,34 @@
     height: 48px;
     justify-content: center;
   }
+  /* A menu of actions is the main button there too: an outline one would let the list show through (mau-tai-san). */
+  [data-short-form='view']
+    [data-slot='record-header-actions']
+    > [data-action='asset-actions'] {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  /* A second button there ("Báo máy ngừng" of a machine) shares the foot with it instead of lying under it. */
+  [data-short-form='view']
+    [data-slot='record-header-actions']:has(> [data-action='asset-actions'])
+    > :is(button, a):not([data-record-more], [data-action='asset-actions']) {
+    right: calc(50% + 4px);
+  }
+  [data-short-form='view']
+    [data-slot='record-header-actions']:has(
+      > :is(button, a):not([data-record-more], [data-action='asset-actions'])
+    )
+    > [data-action='asset-actions'] {
+    left: calc(50% + 4px);
+  }
   [data-short-form='view'] [data-short-right] {
     padding-bottom: 76px;
   }
   /* "Thông tin khác" opens the rest of the facts. */
-  [data-short-form='view'] [data-short-facts]:not(:has([data-short-more].is-open)) [data-secondary] {
+  [data-short-form='view']
+    [data-short-facts]:not(:has([data-short-more].is-open))
+    [data-secondary] {
     display: none;
   }
   [data-short-form='view'] [data-short-more] {
@@ -96,7 +121,10 @@
   gap: 0;
   padding: 0;
 }
-[data-short-form='view'] [data-short-right] [data-slot='record-main'] > [data-slot='tabs-content']:not(:has([data-slot='view-main'])) {
+[data-short-form='view']
+  [data-short-right]
+  [data-slot='record-main']
+  > [data-slot='tabs-content']:not(:has([data-slot='view-main'])) {
   padding: 16px 22px;
 }
 
@@ -299,12 +327,15 @@
   [data-short-form='view'] [data-slot='record-header-close'] svg {
     display: none;
   }
-  [data-short-form='view'] [data-slot='record-header-close'] :is(button, a)::before {
+  [data-short-form='view']
+    [data-slot='record-header-close']
+    :is(button, a)::before {
     width: 20px;
     height: 20px;
     background: currentcolor;
     content: '';
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 19-7-7 7-7M19 12H5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 19-7-7 7-7M19 12H5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
   }
 }
 
@@ -316,7 +347,9 @@
   [data-short-form='view'] [data-short-credit] > [data-short-meter] {
     display: flex;
   }
-  [data-slot='record-page'][data-short-form='view'] [data-short-totals] > [data-short-grand] {
+  [data-slot='record-page'][data-short-form='view']
+    [data-short-totals]
+    > [data-short-grand] {
     position: static;
     margin: 0;
     border-width: 1px;
@@ -335,29 +368,47 @@
     display: flex;
     flex-direction: column;
   }
-  [data-short-form='view'] :is([data-slot='record-body'], [data-slot='record-main'], [data-slot='tabs-content']:not([hidden])) {
+  [data-short-form='view']
+    :is(
+      [data-slot='record-body'],
+      [data-slot='record-main'],
+      [data-slot='tabs-content']:not([hidden])
+    ) {
     display: flex;
     flex: 1;
     flex-direction: column;
   }
-  [data-short-form='view'] [data-slot='record-header-actions'] > [data-record-more] {
+  [data-short-form='view']
+    [data-slot='record-header-actions']
+    > [data-record-more] {
     order: 1;
   }
-  [data-short-form='view'] [data-slot='record-header-actions'] > [data-slot='record-print-button'] {
+  [data-short-form='view']
+    [data-slot='record-header-actions']
+    > [data-slot='record-print-button'] {
     order: 2;
   }
-  [data-short-form='view'] [data-slot='record-header-actions'] > :is(button, a):not([data-record-more], [data-slot='record-print-button']) {
+  [data-short-form='view']
+    [data-slot='record-header-actions']
+    > :is(button, a):not(
+      [data-record-more],
+      [data-slot='record-print-button']
+    ) {
     order: 4;
   }
 }
-[data-slot='record-page'][data-short-form='view'] [data-slot='record-header-actions'] > :is(button, a):not(.bg-primary) {
+[data-slot='record-page'][data-short-form='view']
+  [data-slot='record-header-actions']
+  > :is(button, a):not(.bg-primary) {
   border-color: var(--border) !important;
   color: var(--foreground) !important;
 }
 [data-short-form='view'] [data-slot='record-header'] [data-slot='badge'] {
   border-radius: 6px;
 }
-[data-short-form='view'] [data-slot='record-header'] [data-slot='badge'][data-dot]::before {
+[data-short-form='view']
+  [data-slot='record-header']
+  [data-slot='badge'][data-dot]::before {
   display: none;
 }
 
@@ -398,4 +449,29 @@
   margin-left: auto;
   color: var(--primary);
   font-weight: 700;
+}
+
+/* A finger needs 44px on the step's document link; the negative margin keeps the row as tall as it was. */
+@media (pointer: coarse) {
+  [data-view-delay] > a {
+    padding-block: 13px;
+    margin-block: -13px;
+  }
+  a[data-view-step-link] {
+    display: inline-block;
+    padding-block: 13px;
+    margin-block: -13px;
+    line-height: 18px;
+  }
+}
+
+/* A party's card is as tall as what it says; on a phone its code stands under the name, never pushing it to a second line. */
+[data-short-form='view'] [data-short-party] {
+  min-height: 0;
+}
+@media (max-width: 639px) {
+  [data-short-form='view'] [data-slot='record-header'] [data-slot='record-code-inline'] {
+    display: block;
+    margin-left: 0;
+  }
 }

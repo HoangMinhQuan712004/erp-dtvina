@@ -1,7 +1,8 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useRef, useState } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { announceDataChange } from '#hooks/use-data-changes';
 
 /**
@@ -34,7 +35,7 @@ export function useRunJob(options: {
         path: options.path,
         method: 'POST',
         json: {},
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+        headers: { 'Idempotency-Key': operationKey() },
       });
     } catch (error) {
       const reason = (error as { reason?: string } | null)?.reason;

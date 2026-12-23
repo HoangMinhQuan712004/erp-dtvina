@@ -3,10 +3,12 @@
  * and the totals are each record's own.
  */
 import { useTranslation } from '@nocobase/i18n/client';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import { ShortItem, ShortTable } from '#components/short-form';
+import { Button } from '#components/ui/button';
 
 import { formatAmount, type LineDraft } from '../catalogs/form-model.js';
 
@@ -31,13 +33,63 @@ export function viewItem(code: string, name: string): ReactElement {
   );
 }
 
+/** The pages under a table the server answers a page at a time; nothing when there is one page. */
+export function ViewPager({
+  page,
+  pageSize,
+  total,
+  onPage,
+}: {
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+  readonly onPage: (page: number) => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const pages = Math.ceil(total / pageSize);
+  if (pages <= 1) return null;
+  return (
+    <nav
+      aria-label={t('listToolbar.pager.label')}
+      className='flex items-center justify-end gap-2 text-13 text-muted-foreground'
+    >
+      <span className='tabular-nums'>
+        {t('dataTable.pageOf', { page, pageCount: pages })}
+      </span>
+      <Button
+        variant='outline'
+        size='icon'
+        className='pointer-coarse:size-11'
+        aria-label={t('dataTable.previousPage')}
+        disabled={page <= 1}
+        onClick={() => onPage(page - 1)}
+      >
+        <ChevronLeft aria-hidden />
+      </Button>
+      <Button
+        variant='outline'
+        size='icon'
+        className='pointer-coarse:size-11'
+        aria-label={t('dataTable.nextPage')}
+        disabled={page >= pages}
+        onClick={() => onPage(page + 1)}
+      >
+        <ChevronRight aria-hidden />
+      </Button>
+    </nav>
+  );
+}
+
 export function ViewLines({
   tableId,
   rows,
   columns,
   cell,
   nameOf,
+  shortCardColumns,
 }: {
+  /** The columns a phone's card shows, each under its name; default: the quantity and the money. */
+  readonly shortCardColumns?: readonly string[];
   readonly tableId: string;
   readonly rows: readonly LineDraft[];
   readonly columns: readonly DocLineColumn[];
@@ -51,6 +103,8 @@ export function ViewLines({
         mode='view'
         short
         tableId={tableId}
+        shortCardColumns={shortCardColumns}
+        shortCardLabels={Boolean(shortCardColumns)}
         rows={rows.map((row) => ({ ...row, id: row.key }))}
         columns={[...columns]}
         renderCell={(row, column) => cell(row, column.key)}

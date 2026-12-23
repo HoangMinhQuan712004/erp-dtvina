@@ -44,7 +44,7 @@ function useFigure(): (value: unknown) => string {
   const { i18n } = useTranslation();
   return (value) =>
     formatAmount(
-      String(Math.round(numberOf(value as string) * 1000) / 1000),
+      String(Math.round(numberOf(value) * 1000) / 1000),
       i18n.language,
     );
 }
@@ -178,14 +178,14 @@ export function PaperViewMain({
     const id = textOf(line.itemId) || textOf(line.itemCode);
     const held = asked.get(id) ?? { required: 0, issued: 0 };
     asked.set(id, {
-      required: held.required + numberOf(line.requiredQty as string),
-      issued: held.issued + numberOf(line.transferredQty as string),
+      required: held.required + numberOf(line.requiredQty),
+      issued: held.issued + numberOf(line.transferredQty),
     });
   }
-  const made = numberOf(record.fgCompletedQty as string);
-  const spoiled = numberOf(record.processLossQty as string);
+  const made = numberOf(record.fgCompletedQty);
+  const spoiled = numberOf(record.processLossQty);
   const good = Math.max(made - spoiled, 0);
-  const planned = numberOf(order?.qty as string);
+  const planned = numberOf(order?.qty);
   const unit = uoms.name(textOf(record.uomId) || textOf(order?.uomId));
   const amounts = rows.reduce(
     (sum, row) => sum + numberOf((row as Row).amount as string),
@@ -261,8 +261,8 @@ export function PaperViewMain({
     if (entry) {
       const standard = planned > 0 ? (held.required * made) / planned : 0;
       const more =
-        numberOf(row.qty as string) *
-          (numberOf(row.conversionFactor as string) || 1) -
+        numberOf(row.qty) *
+          (numberOf(row.conversionFactor) || 1) -
         standard;
       return (
         <ViewDone
@@ -395,7 +395,7 @@ export function PaperViewMain({
               {good > 0 ? (
                 <Figure
                   label={text('perUnit', { unit })}
-                  value={figure(numberOf(record.totalAmount as string) / good)}
+                  value={figure(numberOf(record.totalAmount) / good)}
                 />
               ) : null}
             </>

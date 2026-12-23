@@ -66,6 +66,7 @@ import {
 } from './overview.js';
 import { OPEN_STATUSES, WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
 import { WorkOrderChip } from './status.js';
+import { worksOnPhone } from './model.js';
 import { WorkOrderViewLeft, WorkOrderViewMain } from './view.js';
 
 const EDITABLE = new Set(['draft', 'returned', 'review']);
@@ -74,6 +75,27 @@ interface Edits {
   readonly stamp: string;
   readonly base: CatalogDraft;
   readonly draft: CatalogDraft;
+}
+
+/** "Đang làm" as soon as a card of the order runs: the order's own status moves only when a card is confirmed. */
+function LiveChip({
+  id,
+  status,
+}: {
+  readonly id: string;
+  readonly status: DocumentStatus;
+}): ReactElement {
+  const filter = JSON.stringify([
+    { field: 'workOrderId', op: 'eq', value: id },
+    { field: 'workStatus', op: 'in', value: ['inProgress', 'onHold', 'completed'] },
+  ]);
+  const going = useListData<{ data: { items: readonly unknown[] } }>(
+    `documents/${JOB_CARD_KEY}/records?limit=1&count=false&filter=${encodeURIComponent(filter)}`,
+    { active: status === 'approved', scopes: [`documents/${JOB_CARD_KEY}`] },
+  ).data?.data.items.length;
+  return (
+    <WorkOrderChip status={status === 'approved' && going ? 'active' : status} />
+  );
 }
 
 function BundleReport({
@@ -227,12 +249,24 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const [edits, setEdits] = useState<Edits>();
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const short = useFeatureOff('fullEntry');
+  const phone = useIsMobile();
+  // Who may write a bill of materials runs the workshop ("Quản lý"); anyone else opens the order on a phone to work it.
+  const manages = useDocumentCan('bom', 'create').can;
   const navigate = useNavigate();
   // A draft stays the input form; anything past it opens on the view (`view.tsx`).
   const viewing =
     short &&
     bundle !== undefined &&
     !['draft', 'review', 'returned'].includes(textOf(bundle.record.status));
+  const atWork =
+    viewing &&
+    phone &&
+    !manages &&
+    worksOnPhone(
+      bundle.record,
+      (bundle.record.lines as Record<string, readonly unknown[]> | undefined)
+        ?.operations?.length ?? 0,
+    );
   const pageRef = useRef<RecordPageContextValue>(undefined);
   const dirty =
     description !== undefined &&
@@ -312,6 +346,24 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
         1e-9)
     );
   };
+  const waitsForMaterial = (record: Record<string, unknown>): boolean => {
+    const lines = record.lines as
+      | Record<string, readonly Record<string, unknown>[]>
+      | undefined;
+    const operations = lines?.operations ?? [];
+    const made =
+      operations.length > 0 &&
+      Math.min(...operations.map((row) => Number(row.completedQty ?? 0))) >
+        Number(record.producedQty ?? 0);
+    return (
+      !made &&
+      !record.skipTransfer &&
+      (lines?.items ?? []).some(
+        (row) =>
+          Number(row.transferredQty ?? 0) < Number(row.requiredQty ?? 0) - 1e-9,
+      )
+    );
+  };
   const createItems = (current: RecordPageBundle): readonly RecordCreateItem[] => {
     const status = textOf(current.record.status);
     const order = textOf(current.record.id);
@@ -369,6 +421,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       type={WORK_ORDER_KEY}
       recordId={id}
       width={DRAWER_WIDTH.invoice}
+      bareTabs={atWork}
       propertyColumn={!viewing}
       {...(viewing
         ? {
@@ -380,12 +433,13 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
             stateSteps: (current: RecordPageContextValue) => {
               const order = textOf(current.bundle.record.id);
               if (
+                atWork ||
                 !(OPEN_STATUSES as readonly string[]).includes(
                   textOf(current.bundle.record.status),
                 )
               )
                 return [];
-              return [
+              const steps = [
                 ...(allowed.has(TRANSFER_KEY)
                   ? [
                       {
@@ -407,6 +461,11 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                     ]
                   : []),
               ];
+              // The last button is the bold one: "Xuất nguyên liệu" while the order waits for material and has nothing made
+              // that is not yet received; "Nhập thành phẩm" from then on.
+              return waitsForMaterial(current.bundle.record)
+                ? [...steps].reverse()
+                : steps;
             },
           }
         : {})}
@@ -421,7 +480,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       badges={(current) => (
         <>
           <BundleReport bundle={current} onBundle={setBundle} />
-          <WorkOrderChip
+          <LiveChip
+            id={textOf(current.record.id)}
             status={
               (textOf(current.record.status) || 'draft') as DocumentStatus
             }

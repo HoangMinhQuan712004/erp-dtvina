@@ -378,6 +378,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           ? t('purchasingPay.print')
           : undefined
       }
+      printPrimary={viewing}
       fillActionsOnPhone
       frame={viewing ? 'record' : 'document'}
       {...(noAccounting ? {} : { ledgerType: PAYMENT_ENTRY })}

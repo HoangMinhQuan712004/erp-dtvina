@@ -20,7 +20,7 @@ export const messages = {
   rateOf: '{{rate}}% của {{base}}',
   inStock: '= {{qty}} {{unit}}',
   listPrice: 'Giá niêm yết {{amount}}',
-  netAmount: 'Sau chiết khấu {{amount}}',
+  netAmount: 'Sau CK {{amount}}',
   note: 'Ghi chú',
   noteHint: 'Gõ ghi chú',
   billTaken: 'Số hoá đơn này đã nhập ở',

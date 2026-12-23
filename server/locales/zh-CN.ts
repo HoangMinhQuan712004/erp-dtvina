@@ -243,6 +243,12 @@ const zhCN: AppServerResource = {
     },
   },
   accounting: { notices: accountingNotices },
+  manufacturingNotices: {
+    machineStopped: {
+      title: '{{machine}} 已停机',
+      body: '原因：{{reason}}。受影响工单：{{orders}}。',
+    },
+  },
   systemStatus,
   meNotices,
   salesDocs: {

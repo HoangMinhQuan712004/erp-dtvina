@@ -1,6 +1,7 @@
-import { createUuid, useApiClient } from '@nocobase/app-client';
+import { useApiClient } from '@nocobase/app-client';
 import type { FlowGraph, FlowIssue } from '@erp2/approval-graph';
 
+import { operationKey } from '#lib/server-clock';
 import { useListData } from '#hooks/use-list-data';
 
 /** What `GET /approvals/types/:type/flow` answers. */
@@ -145,7 +146,7 @@ export const useSampleDocs = (type: string, enabled: boolean) =>
     enabled ? `process/types/${enc(type)}/sampleDocuments?limit=5` : '',
   );
 
-const key = (): string => `${Date.now()}.${createUuid()}`;
+const key = (): string => operationKey();
 
 /** Saves the whole diagram as the next version (409 FLOW_CONFLICT when someone saved meanwhile, 400 FLOW_INVALID). */
 export function useFlowApi(type: string) {

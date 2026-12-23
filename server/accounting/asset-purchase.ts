@@ -142,9 +142,11 @@ async function followReceiptPrice(
       .executeTakeFirst<Row>();
     const account = line ? await receiptLineAssetAccount(tx, line) : null;
     if (!account) continue;
-    let parts: { account: string; amount: number }[] = [];
+    let parts: { account: string; amount: number }[];
     try {
-      const parsed: unknown = JSON.parse(typeof row.stockSpread === 'string' ? row.stockSpread : '[]');
+      const parsed: unknown = JSON.parse(
+        typeof row.stockSpread === 'string' ? row.stockSpread : '[]',
+      );
       parts = Array.isArray(parsed) ? (parsed as typeof parts) : [];
     } catch {
       parts = [];
@@ -163,12 +165,53 @@ export interface AssetPurchaseDeps {
   readonly log: (message: string, error: unknown) => void;
   /** Kế toán off: a card carries no value, and the fields about value are not there to write. */
   readonly booksOff?: (tx: DatabaseConnection) => Promise<boolean>;
+  /** `fullEntry` closed: a card names its machine itself, so its item is not there to write through the document. */
+  readonly shortForms?: (tx: DatabaseConnection) => Promise<boolean>;
+  /** `assetStock` closed with the books off: a purchase makes no card there. */
+  readonly noCards?: (tx: DatabaseConnection) => Promise<boolean>;
+}
+
+/**
+ * One draft card of a purchase, made as `caller`. What the project closed is left out of the write (the document refuses
+ * a hidden field): the values and accounts with Kế toán off, the item and the day it was bought in the short edition,
+ * which the card still keeps (returns and cancelling read them).
+ */
+export async function createCard(
+  deps: Pick<AssetPurchaseDeps, 'documents' | 'booksOff' | 'shortForms'>,
+  tx: DatabaseConnection,
+  caller: DocumentCaller,
+  planned: Readonly<Record<string, unknown>>,
+): Promise<string> {
+  const values = { ...planned };
+  if ((await deps.booksOff?.(tx)) === true)
+    for (const hidden of [
+      'calculateDepreciation',
+      'netPurchaseAmount',
+      'purchaseAmount',
+      'assetQuantity',
+      'costCenter',
+      ...dimensionFieldnames(),
+    ])
+      delete values[hidden];
+  const kept: Record<string, unknown> = {};
+  if ((await deps.shortForms?.(tx)) === true)
+    for (const hidden of ['itemCode', 'purchaseDate']) {
+      kept[hidden] = values[hidden];
+      delete values[hidden];
+    }
+  const made = await deps.documents().create(caller, ASSET, { values });
+  if (Object.keys(kept).length)
+    await tx.query
+      .updateTable('assets')
+      .set(kept)
+      .where('id', '=', String(made.id))
+      .execute();
+  return String(made.id);
 }
 
 interface Planned {
   readonly values: Record<string, unknown>;
 }
-
 
 /** The rows of an invoice that buy an asset, with the item each names. */
 async function assetRowsOf(
@@ -223,7 +266,9 @@ export async function planAssets(
     invoiceId,
   );
   const planned: Planned[] = [];
-  for (const [index, { row, item }] of (await assetRowsOf(conn, invoiceId)).entries()) {
+  for (const [index, { row, item }] of (
+    await assetRowsOf(conn, invoiceId)
+  ).entries()) {
     if (!item || !flag(item.autoCreateAssets)) continue;
     const name = text(item.name) ?? text(row.itemCode) ?? '';
     // No category: the item was made with Kế toán off, and its cards take their number from "Đánh số chứng từ".
@@ -257,12 +302,14 @@ export async function planAssets(
             (advanced?.shares.get(String(row.id)) ?? 0) +
             importCostOfRow(row)) /
             qty) *
-          per
+            per
         : 0,
       precision,
     );
     // K57d: the cards the goods receipt of this row made are cards of this row too (ERPNext reads `purchase_receipt_item` of the card).
-    const done = made.length + (await receiptCardsOfLine(conn, text(row.purchaseReceiptItem)));
+    const done =
+      made.length +
+      (await receiptCardsOfLine(conn, text(row.purchaseReceiptItem)));
     for (let unit = done; unit < wanted; unit += 1) {
       const values: Record<string, unknown> = {
         assetName: text(row.itemName) ?? name,
@@ -291,18 +338,15 @@ export async function planAssets(
 /** Makes the planned draft cards in the name of `actorId` (`make_asset`); a card that cannot be made fails the call. */
 export async function makeAssets(
   deps: AssetPurchaseDeps,
+  tx: DatabaseConnection,
   invoiceId: string,
   actorId: string,
 ): Promise<string[]> {
   const caller = deps.callerFor(actorId);
   if (!caller) return [];
   const ids: string[] = [];
-  for (const card of await planAssets(deps.database(), invoiceId)) {
-    const made = await deps.documents().create(caller, ASSET, {
-      values: card.values,
-    });
-    ids.push(String(made.id));
-  }
+  for (const card of await planAssets(tx, invoiceId))
+    ids.push(await createCard(deps, tx, caller, card.values));
   return ids;
 }
 
@@ -337,19 +381,25 @@ export async function checkPurchaseReturn(
  * - Cancelled (`update_fixed_asset(delete_asset=True)`, buying_controller.py:1551): an approved card linked to the invoice stops the
  *   cancellation. A draft card is let go of (`purchase_invoice` emptied), and, when the item makes its cards by itself, removed in the same transaction.
  */
-export function assetPurchaseHooks(deps: AssetPurchaseDeps): InvoicePostingHooks {
+export function assetPurchaseHooks(
+  deps: AssetPurchaseDeps,
+): InvoicePostingHooks {
   return {
+    booksOff: deps.booksOff,
     async afterPost(tx, invoice, spec, step) {
       if (spec.kind !== 'purchase' || flag(invoice.isReturn)) return;
       const invoiceId = String(invoice.id);
       if (!(await assetRowsOf(tx, invoiceId)).length) return;
       await followReceiptPrice(tx, invoiceId, 1);
+      if ((await deps.noCards?.(tx)) === true) return;
       await planAssets(tx, invoiceId);
       const actor = step?.actorId ?? text(invoice.updatedById);
       if (!actor) return;
       // `auto_make_assets` (buying_controller.py:1437, in `on_submit`): the cards are made in the invoice's transaction; a card that
       // cannot be made fails the approval.
-      await deps.documents().join(tx, () => makeAssets(deps, invoiceId, actor));
+      await deps
+        .documents()
+        .join(tx, () => makeAssets(deps, tx, invoiceId, actor));
     },
     async afterCancel(tx, invoice, spec) {
       if (spec.kind !== 'purchase') return;
@@ -380,7 +430,8 @@ export function assetPurchaseHooks(deps: AssetPurchaseDeps): InvoicePostingHooks
               .where('id', '=', String(card.itemCode))
               .executeTakeFirst<Row>()
           : undefined;
-        if (item && flag(item.autoCreateAssets)) removable.push(String(card.id));
+        if (item && flag(item.autoCreateAssets))
+          removable.push(String(card.id));
         await tx.query
           .updateTable('assets')
           .set({ purchaseInvoice: null, purchaseInvoiceItem: null })
@@ -393,7 +444,8 @@ export function assetPurchaseHooks(deps: AssetPurchaseDeps): InvoicePostingHooks
       if (!caller) return;
       // `delete_doc("Asset")` (buying_controller.py:1569): in the cancellation's own transaction.
       await deps.documents().join(tx, async () => {
-        for (const id of removable) await deps.documents().remove(caller, ASSET, id);
+        for (const id of removable)
+          await deps.documents().remove(caller, ASSET, id);
       });
     },
   };

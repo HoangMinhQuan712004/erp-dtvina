@@ -900,6 +900,7 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
         frame={viewing ? 'record' : 'document'}
         {...(kind === 'delivery' && !noAccounting && prices ? { ledgerType: DELIVERY_KEY } : {})}
         {...(kind === 'delivery' && status !== 'draft' && status !== 'cancelled' ? { headerPrintLabel: t('sales.screens.delivery.print') } : {})}
+        {...(viewingBack ? { printPrimary: true } : {})}
         dirtyCount={
           returned.active
             ? returned.dirtyCount

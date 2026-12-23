@@ -87,6 +87,15 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
   (SQLite 554 ms). Guard: `tests/server/purchasing-debts-performance.test.ts` (300 ms on PostgreSQL). A new writer of
   `payment_ledger_entries` must move the open items too, or the voucher is missing from the screens.
 
+### Nhớ đệm theo dấu trạng thái
+
+A structure built from several tables and read on nearly every request is kept in the process with a stamp of what it
+was built from, and the stamp is read with ONE statement of scalar subqueries (counts, sums of versions, newest
+timestamps) before the copy is used. Every process sees another's write without a message between them, and no write
+path has to remember to clear anything. Never keep what was built inside a transaction. First use: the roles' work
+queues (`AssignmentService.snapshot`, `queuesStamp`): a count of the menu's number went from a dozen or more
+statements (receivers, open queues, two per role, the locked accounts) to the organisation's version plus the stamp.
+
 ## Browser
 
 Rules and history: [components.md](components.md) "Smooth interaction budget" and "Rows, custom properties and `:has`

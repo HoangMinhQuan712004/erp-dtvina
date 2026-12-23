@@ -1,3 +1,4 @@
+/* eslint-disable react/refs -- the functions passed here read the ref when pressed, not while drawing */
 import { useIsMobile } from '#hooks/use-mobile';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -36,12 +37,14 @@ export interface FlowSizes {
   readonly gapX: number;
   readonly gapY: number;
 }
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the screens of this one feature
 export const EDIT_SIZES: FlowSizes = {
   width: 182,
   height: 98,
   gapX: 48,
   gapY: 16,
 };
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the screens of this one feature
 export const RUN_SIZES: FlowSizes = {
   width: 182,
   height: 130,

@@ -80,6 +80,7 @@ import {
   type Missing,
   type Side,
 } from './model';
+import { PriceExportButton } from './export-button';
 import { PriceTable } from './table';
 
 const PAGE_SIZE = 50;
@@ -95,8 +96,7 @@ interface Conflict {
 function conflictsOf(error: ApiClientError): readonly Conflict[] {
   const text = (
     error.payload as
-      | { error?: { metadata?: { conflicts?: string } } }
-      | undefined
+      { error?: { metadata?: { conflicts?: string } } } | undefined
   )?.error?.metadata?.conflicts;
   try {
     return text ? (JSON.parse(text) as Conflict[]) : [];
@@ -105,11 +105,7 @@ function conflictsOf(error: ApiClientError): readonly Conflict[] {
   }
 }
 
-export function PriceBoard({
-  tone,
-}: {
-  readonly tone: Tone;
-}): ReactElement {
+export function PriceBoard({ tone }: { readonly tone: Tone }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -128,6 +124,8 @@ export function PriceBoard({
   );
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  // The columns the table shows; a phone draws cards, so there it is every column the person may see.
+  const [shownColumns, setShownColumns] = useState<readonly string[]>();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -279,10 +277,7 @@ export function PriceBoard({
       });
     } catch (error) {
       settleSubmission(submission, error);
-      if (
-        error instanceof ApiClientError &&
-        error.reason === 'PRICE_CHANGED'
-      ) {
+      if (error instanceof ApiClientError && error.reason === 'PRICE_CHANGED') {
         keepMineOver(conflictsOf(error));
         read.reload();
       } else
@@ -322,10 +317,7 @@ export function PriceBoard({
   useEffect(() => {
     keys.current = (event) => {
       if (view !== 'board' || event.defaultPrevented) return;
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 's'
-      ) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         void save();
         return;
@@ -421,7 +413,9 @@ export function PriceBoard({
             label: t(`priceBoard.missing.${side}`),
           })),
       ]}
-      className={phone ? 'w-full [&>*]:flex-[1.5] [&>*:first-child]:flex-1' : ''}
+      className={
+        phone ? 'w-full [&>*]:flex-[1.5] [&>*:first-child]:flex-1' : ''
+      }
       itemClassName={
         phone
           ? 'h-[44px] group-data-[spacing=0]/toggle-group:px-1'
@@ -430,23 +424,36 @@ export function PriceBoard({
     />
   );
 
+  // On a phone it stands beside "Lọc", on the row of the search box.
+  const exportButton = (
+    <PriceExportButton
+      levels={levels}
+      columns={phone ? undefined : shownColumns}
+      groups={!noGroups}
+      search={search}
+      group={group === ALL ? undefined : group}
+      missing={missing}
+      phone={phone}
+    />
+  );
+
   return (
     <DiscardScope containerRef={none} dirty={dirty}>
       <div data-price-board className='flex h-full min-h-0 flex-col'>
         <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 md:p-5 lg:p-[29px]'>
           <div className='flex min-h-[36px] items-center gap-[14px]'>
-            {phone ? null : <HeadTile
+            {phone ? null : (
+              <HeadTile
                 icon={Tag}
                 tone={tone}
                 size={40}
                 className='size-[36px] rounded-[10px] [&_svg]:size-[19px]'
-              />}
+              />
+            )}
             <h1 className='min-w-0 font-heading text-xl font-bold'>
               {t('catalogs.priceList.title')}
             </h1>
-            {data && SIDES.some((side) => data.lists[side])
-              ? viewSwitch
-              : null}
+            {data && SIDES.some((side) => data.lists[side]) ? viewSwitch : null}
           </div>
           {denied ? (
             <Alert>
@@ -508,6 +515,7 @@ export function PriceBoard({
                         </DropdownMenuContent>
                       </DropdownMenu>
                     )}
+                    {exportButton}
                   </div>
                 ) : (
                   <>
@@ -536,6 +544,7 @@ export function PriceBoard({
                   </>
                 )}
                 {missingSwitch}
+                {phone ? null : exportButton}
               </div>
               {SIDES.filter((side) => levels[side] === 'unset').map((side) => (
                 <Alert key={side}>
@@ -558,6 +567,7 @@ export function PriceBoard({
                 />
               ) : (
                 <PriceTable
+                  onColumns={setShownColumns}
                   rows={rows}
                   first={(data.page - 1) * data.pageSize + 1}
                   levels={levels}
@@ -601,7 +611,10 @@ export function PriceBoard({
         {showFoot ? (
           <footer className='flex-none border-t border-border bg-card px-4 pt-2.5 pb-[max(1.375rem,env(safe-area-inset-bottom))] md:flex md:h-[58px] md:items-center md:px-5 md:py-0 lg:px-[29px]'>
             {problem ? (
-              <p role='alert' className='mb-2 text-sm text-destructive md:hidden'>
+              <p
+                role='alert'
+                className='mb-2 text-sm text-destructive md:hidden'
+              >
                 {problem}
               </p>
             ) : null}
@@ -693,7 +706,11 @@ function Segments<V extends string>({
 }
 
 /** The change log of the list behind each price; one choice when both sides are the same list. */
-function PriceLog({ lists }: { readonly lists: BoardPage['lists'] }): ReactElement {
+function PriceLog({
+  lists,
+}: {
+  readonly lists: BoardPage['lists'];
+}): ReactElement {
   const { t } = useTranslation();
   const sides = SIDES.filter((side) => lists[side]);
   const [picked, setPicked] = useState<Side>(sides[0] ?? 'buying');

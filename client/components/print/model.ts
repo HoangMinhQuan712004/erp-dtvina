@@ -1,6 +1,5 @@
 import {
   ApiClientError,
-  createUuid,
   useApiClient,
   type ApiClient,
 } from '@nocobase/app-client';
@@ -8,6 +7,7 @@ import { useI18nRuntime, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { saveStream } from '#components/excel/model';
 
 /**
@@ -145,7 +145,7 @@ export type PrintTarget =
 export type PrintLabels = Record<string, Record<string, string>>;
 
 /** An operation key: a millisecond timestamp and a UUID (`.agents/rules/architecture.md`, submission keys). */
-export const newOperationKey = (): string => `${Date.now()}.${createUuid()}`;
+export const newOperationKey = (): string => operationKey();
 
 /** The number a record is printed under: its number when it has one, else the fallback (its type or id). */
 export const documentNumber = (value: unknown, fallback: string): string =>

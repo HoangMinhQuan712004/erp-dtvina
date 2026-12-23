@@ -3,6 +3,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import {
   applyPurchaseAssetRow,
   type AssetPurchaseDeps,
+  createCard,
 } from '../accounting/asset-purchase.js';
 import { ASSET } from '../accounting/asset-types.js';
 import { readCompany } from '../accounting/company.js';
@@ -161,16 +162,6 @@ export async function planReceiptAssets(
         purchaseReceiptItem: String(row.id),
         costCenter: text(row.costCenter) ?? text(head.costCenter),
       };
-      // Those fields are hidden with the books off: writing one is refused.
-      if (booksOff)
-        for (const hidden of [
-          'calculateDepreciation',
-          'netPurchaseAmount',
-          'purchaseAmount',
-          'assetQuantity',
-          'costCenter',
-        ])
-          delete values[hidden];
       for (const dimension of booksOff ? [] : dimensionFieldnames()) {
         if (!(dimension in row) && !(dimension in head)) continue;
         const value = text(row[dimension]) ?? text(head[dimension]);
@@ -193,12 +184,8 @@ export async function makeReceiptAssets(
   if (!caller) return [];
   const ids: string[] = [];
   const booksOff = (await deps.booksOff?.(tx)) === true;
-  for (const card of await planReceiptAssets(tx, receiptId, booksOff)) {
-    const made = await deps.documents().create(caller, ASSET, {
-      values: card.values,
-    });
-    ids.push(String(made.id));
-  }
+  for (const card of await planReceiptAssets(tx, receiptId, booksOff))
+    ids.push(await createCard(deps, tx, caller, card.values));
   return ids;
 }
 
@@ -368,7 +355,10 @@ export async function receiptCardsOfLine(
  * removes the draft cards its items made by themselves (`update_fixed_asset(delete_asset=True)`, :1551). A receipt without asset rows does nothing.
  */
 export async function receiptAssetsAfterStep(
-  deps: Pick<AssetPurchaseDeps, 'documents' | 'callerFor' | 'booksOff'>,
+  deps: Pick<
+    AssetPurchaseDeps,
+    'documents' | 'callerFor' | 'booksOff' | 'shortForms'
+  >,
   tx: DatabaseConnection,
   step: { readonly id: string; readonly cancelling: boolean },
 ): Promise<void> {

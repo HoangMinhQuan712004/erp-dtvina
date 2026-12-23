@@ -112,8 +112,9 @@ export interface WorkCandidates {
   }[];
 }
 
-export const INTAKE_MODES = ['dispatch', 'direct', 'auto', 'pool'] as const;
-export type IntakeMode = (typeof INTAKE_MODES)[number];
+export const INTAKE_MODES = ['dispatch', 'direct', 'pool'] as const;
+/** 'auto' is no longer offered; the server reads it as 'dispatch'. */
+export type IntakeMode = (typeof INTAKE_MODES)[number] | 'auto';
 export const AUTO_MODES = ['roundRobin', 'leastOpen'] as const;
 export type AutoMode = (typeof AUTO_MODES)[number];
 

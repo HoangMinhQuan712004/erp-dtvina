@@ -36,6 +36,7 @@ import { initialPasswordMiddleware } from './users/initial-password.js';
 import { assistantAccessMiddleware } from './agents/chat-access.js';
 import { featuresMiddleware } from './features/http.js';
 import { assignmentGuardMiddleware } from './permissions/assignment-guard.js';
+import { grantGuardMiddleware } from './permissions/grant-guard.js';
 
 export function createApp(runtime: AppRuntimeContext): Application {
   const app = createAppFromRuntime(runtime);
@@ -85,6 +86,8 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addHttpMiddleware(initialPasswordMiddleware);
   // Application change (2026-11-25): a repeated role assignment through the plugin's route is a 409, not a 500.
   app.addHttpMiddleware(assignmentGuardMiddleware);
+  // Application change (2026-12-23): nobody gives a right they do not hold, on any route that writes rights or roles.
+  app.addHttpMiddleware(grantGuardMiddleware);
   // Application change (2026-12-08, .agents/rules/agents.md): chatting with the AI assistant needs "Dùng trợ lý AI".
   app.addHttpMiddleware(assistantAccessMiddleware);
   // Before every route: a path of something switched off answers 404 (.agents/rules/features.md).

@@ -584,6 +584,7 @@ const VOUCHER_TABLE: Readonly<Record<string, { table: string; party: string | nu
   purchaseInvoice: { table: 'purchase_invoices', party: 'supplier' },
   // Bán hàng: the customer is not a supplier, so the number shows and the party stays empty.
   deliveryNote: { table: 'delivery_notes', party: null },
+  salesInvoice: { table: 'sales_invoices', party: null },
 };
 
 interface Moved {

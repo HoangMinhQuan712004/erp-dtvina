@@ -38,6 +38,18 @@ function useNumber(type: ReturnType, id: string): string {
   return textOf(read.data?.data.number);
 }
 
+/** The sales order the returned goods were sold on, when the return itself is linked to no order. */
+export function OrderSourceLink({ id }: { readonly id: string }): ReactElement {
+  const read = useListData<{ data: { number?: unknown } }>(
+    documentPath('salesOrder', id),
+  );
+  return (
+    <Link to={`/sales/orders/${encodeURIComponent(id)}`} className={LINK}>
+      {textOf(read.data?.data.number)}
+    </Link>
+  );
+}
+
 /** The source document of a return as a link: its number is read from the document itself. */
 export function ReturnSourceLink({
   type,

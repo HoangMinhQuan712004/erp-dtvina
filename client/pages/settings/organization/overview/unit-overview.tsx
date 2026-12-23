@@ -75,13 +75,6 @@ const ISSUE_LOOK: Record<
   noUnit: { icon: UserRoundIcon, tone: 'blue' },
 };
 
-const MODE_TONES: Record<string, IdentityTone> = {
-  dispatch: 'blue',
-  direct: 'violet',
-  auto: 'teal',
-  pool: 'amber',
-};
-
 /** The direct sub-units listed before "xem ở tab Đơn vị con". */
 const CHILDREN_SHOWN = 12;
 /** People on one line of Người phụ trách before "+n". */
@@ -97,7 +90,7 @@ const AVATARS_SHOWN = 6;
  * alone: on the left what needs doing, the structure (the direct sub-units, or the members of a unit with nothing
  * below) and the last three changes with "Mở Nhật ký"; on the right who leads, how work comes in and the direct
  * members. Every list line has one shape: icon or avatar, a main line and a muted one, a number, a chevron. Below
- * 680px of content one column, in the order: figures, who leads, what needs doing, structure, intake, changes, members.
+ * 680px of content one column, in the order: figures, who leads, what needs doing, structure, changes, members.
  * `GET /api/org/units/:unitId/overview`, and the first members from `GET /api/org/units/:unitId/members`.
  */
 export function UnitOverview({
@@ -188,7 +181,6 @@ export function UnitOverview({
         </div>
         <div className='contents @min-[680px]:flex @min-[680px]:min-w-0 @min-[680px]:flex-col'>
           <Lead data={data} onGo={onGo} onPerson={onPerson} />
-          <Intake data={data} canEdit={canEdit} onGo={onGo} />
           {hasUnitsBelow ? (
             <DirectMembers
               count={data.counts.direct}
@@ -346,14 +338,12 @@ function Figures({
               })
             : depth,
         },
-        { label: t('orgChart.overview.stat.steps'), value: data.lead.steps },
       ]
     : [
         {
           label: t('orgChart.overview.stat.secondaryLabel'),
           value: counts.secondary,
         },
-        { label: t('orgChart.overview.stat.steps'), value: data.lead.steps },
       ];
   const figures = hasUnitsBelow
     ? all.filter((f, i) => i < 2 || f.value > 0)
@@ -882,54 +872,6 @@ function Lead({
             : null}
         </dd>
       </dl>
-    </Section>
-  );
-}
-
-/** How work comes in: the mode, what it hands to, and the steps sending work here; "Đổi" opens the tab. */
-function Intake({
-  data,
-  canEdit,
-  onGo,
-}: {
-  readonly data: UnitOverviewData;
-  readonly canEdit: boolean;
-  readonly onGo: (go: OverviewGo) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const { intake, steps } = data.lead;
-  const hint =
-    intake.mode === 'direct' && intake.assignee
-      ? intake.assignee.name
-      : intake.mode === 'auto' && intake.autoMode
-        ? t(`assignment.intake.autoModes.${intake.autoMode}.title`, {
-            defaultValue: '',
-          })
-        : '';
-  return (
-    <Section
-      title={t('orgChart.overview.intake')}
-      more={{
-        label: canEdit
-          ? t('orgChart.overview.changeIntake')
-          : t('orgChart.overview.see'),
-        onClick: () => onGo({ open: 'work' }),
-      }}
-      order='order-4'
-    >
-      <div className='flex flex-wrap items-center gap-2'>
-        <ToneChip tone={MODE_TONES[intake.mode] ?? 'blue'}>
-          {t(`assignment.intake.modes.${intake.mode}.title`)}
-        </ToneChip>
-        {hint ? (
-          <span className='text-xs text-muted-foreground'>{hint}</span>
-        ) : null}
-      </div>
-      <p className='text-xs text-muted-foreground'>
-        {steps
-          ? t('orgChart.overview.steps', { count: steps })
-          : t('orgChart.overview.noSteps')}
-      </p>
     </Section>
   );
 }

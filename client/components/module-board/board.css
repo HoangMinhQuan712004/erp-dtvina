@@ -466,33 +466,33 @@
   top: 40px;
   right: 14px;
 }
-[data-step='receive'] {
+.mb-stock-step[data-step='receive'] {
   grid-area: 1 / 1;
 }
-[data-step='finished'] {
+.mb-stock-step[data-step='finished'] {
   grid-area: 3 / 1;
 }
-[data-step='customerReturn'] {
+.mb-stock-step[data-step='customerReturn'] {
   grid-area: 5 / 1;
 }
-[data-step='deliver'] {
+.mb-stock-step[data-step='deliver'] {
   grid-area: 1 / 5;
 }
-[data-step='issue'] {
+.mb-stock-step[data-step='issue'] {
   grid-area: 3 / 5;
 }
-[data-step='supplierReturn'] {
+.mb-stock-step[data-step='supplierReturn'] {
   grid-area: 5 / 5;
 }
-[data-step='stockLevel'] {
+.mb-hub[data-step='stockLevel'] {
   grid-area: 1 / 3 / 4 / 4;
 }
-[data-step='transfer'] {
+.mb-stock-step[data-step='transfer'] {
   grid-area: 5 / 3;
   justify-self: start;
   width: calc(50% - 8px);
 }
-[data-step='count'] {
+.mb-stock-step[data-step='count'] {
   grid-area: 5 / 3;
   justify-self: end;
   width: calc(50% - 8px);

@@ -1,4 +1,4 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowUpRightIcon,
@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
+import { operationKey } from '#lib/server-clock';
 import { formatMoney } from '#components/approval/money';
 import { workRefusal } from '#components/assignment/model';
 import { downloadTaskFile, type ExcelTask } from '#components/excel/model';
@@ -468,7 +469,7 @@ function RowAction({
                 path: `work/items/${encodeURIComponent(work.id)}/claim`,
                 method: 'POST',
                 json: {},
-                headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+                headers: { 'Idempotency-Key': operationKey() },
               })
               .then(() => {
                 toaster.show({

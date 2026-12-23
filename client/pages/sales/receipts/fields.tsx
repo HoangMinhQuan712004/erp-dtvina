@@ -37,6 +37,12 @@ import {
 } from '#components/record-frame/groups';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import { Button } from '#components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
 import { dayText } from '#lib/day-text';
@@ -1427,7 +1433,39 @@ export function PayFields({
             </>
           }
         >
-          {which ? <div data-short-seg='quick'>{which}</div> : null}
+          {which ? (
+            <div
+              data-short-seg='quick'
+              className={form.mode === 'invoices' ? 'hidden @min-[40rem]/doc:block' : undefined}
+            >
+              {which}
+            </div>
+          ) : null}
+          {/* A phone says how many are ticked, with the quick choices behind one link. */}
+          {which && form.mode === 'invoices' ? (
+            <div
+              data-slot='pay-quick-phone'
+              className='flex w-full items-center justify-between gap-3 @min-[40rem]/doc:hidden'
+            >
+              <b className='text-15'>
+                {t('salesShort.chosenInvoices', { count: Object.keys(form.invoices).length })}
+              </b>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button type='button' variant='link' className='pointer-coarse:min-h-11' />}
+                >
+                  {t('salesShort.quickPick')}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end'>
+                  {(['overdue', 'week', 'all'] as const).map((choice) => (
+                    <DropdownMenuItem key={choice} onClick={() => data.choose(choice)}>
+                      {t(`salesCollect.${choice === 'week' ? 'thisWeek' : choice}`)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          ) : null}
         </ShortToolbar>
         <ShortNotices
           items={[

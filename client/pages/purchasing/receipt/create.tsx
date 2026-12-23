@@ -40,7 +40,11 @@ export function ReceiptCreatePage(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const [params] = useSearchParams();
-  const orderId = params.get(FROM_ORDER_PARAM) ?? '';
+  // Work on an order names it the way every work item does, `?source=purchaseOrder:<id>`.
+  const source = params.get('source') ?? '';
+  const orderId =
+    params.get(FROM_ORDER_PARAM) ??
+    (source.startsWith(`${ORDER_KEY}:`) ? source.slice(ORDER_KEY.length + 1) : '');
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${RECEIPT_KEY}`,
   );

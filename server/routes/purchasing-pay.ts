@@ -928,7 +928,12 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           record.status !== 'approved' && record.status !== 'cancelled';
         const refs = await connection()
           .query.selectFrom('paymentEntryReferences')
-          .select(['referenceDoctype', 'referenceName', 'allocatedAmount'])
+          .select([
+            'referenceDoctype',
+            'referenceName',
+            'allocatedAmount',
+            'outstandingAmount',
+          ])
           .where('documentId', '=', id)
           .orderBy('sort')
           .execute<Record<string, unknown>>();
@@ -947,6 +952,13 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           ...paid('buyingCharge'),
           ...paid('landedCostVoucher'),
         ]);
+        // What each line still owed when this payment was validated (kept on the reference itself).
+        const owedBefore = new Map(
+          refs.map((row) => [
+            String(row.referenceName),
+            numberOf(row.outstandingAmount),
+          ]),
+        );
         const onInvoices = new Map(
           [...onReferences].filter(([, amount]) => amount >= 0),
         );
@@ -999,6 +1011,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             dueDate: due,
             outstanding: numberOf(row.outstandingAmount),
             amount: onInvoices.get(String(row.id)) ?? 0,
+            before: draft ? null : (owedBefore.get(String(row.id)) ?? null),
             bucket: due ? bucketOf(due, found.today) : null,
             overdueDays: left !== null && left < 0 ? -left : 0,
             daysLeft: left !== null && left >= 0 ? left : null,
@@ -1028,6 +1041,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             dueDate: debt.dueDate,
             outstanding: debt.outstanding,
             amount: onInvoices.get(debt.id) ?? 0,
+            before: draft ? null : (owedBefore.get(debt.id) ?? null),
             bucket: debt.dueDate ? bucketOf(debt.dueDate, found.today) : null,
             overdueDays: left !== null && left < 0 ? -left : 0,
             daysLeft: left !== null && left >= 0 ? left : null,
@@ -1036,7 +1050,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
         if (draft)
           for (const invoice of found.invoices)
             if (invoice.currency === currency && !onInvoices.has(invoice.id))
-              rows.push({ ...invoice, amount: 0 });
+              rows.push({ ...invoice, amount: 0, before: null });
         rows.sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
 
         const orders = onOrders.size

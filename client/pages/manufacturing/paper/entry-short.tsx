@@ -1,3 +1,4 @@
+/* eslint-disable react/refs -- the functions passed here read the ref when pressed, not while drawing */
 /**
  * Nhập thành phẩm, the short form (sx-moi-nhap): how many came out good and how many spoiled, in two big boxes; the materials follow
  * the BOM until a person touches them; the extra costs under them.
@@ -139,7 +140,7 @@ export function EntryShortForm({
           const need: Record<string, number> = {};
           for (const row of found) {
             const id = textOf(row.itemId);
-            need[id] = (need[id] ?? 0) + numberOf(row.qty as string);
+            need[id] = (need[id] ?? 0) + numberOf(row.qty);
           }
           setStandard(need);
           if (touched.current) return;

@@ -23,6 +23,7 @@ import {
   type RoadPerson,
   type RoadRound,
 } from './road-model.js';
+import { Conditions } from './conditions.js';
 import { fieldLabel } from './field-label.js';
 import { resendNote } from './resend-note.js';
 import { STEP_CARD, STEP_WORD, type StepState } from './step-state.js';
@@ -211,7 +212,9 @@ export function ReturnedBanner({
 
 export function RoadTab({
   road,
+  type,
 }: {
+  readonly type: string;
   readonly road: DocumentRoad;
 }): ReactElement {
   const { t } = useTranslation();
@@ -249,6 +252,11 @@ export function RoadTab({
           ))}
         </ol>
       ) : null}
+      <Conditions
+        type={type}
+        graph={road.rounds[0]?.graph}
+        route={road.rounds[0]?.route}
+      />
       {road.work.length ? (
         <ul className='grid divide-y rounded-xl border bg-card'>
           {road.work.map((item) => (
@@ -371,7 +379,7 @@ function ChangedBanner({
     });
   // Sums and their copies in other currencies follow from the lines: of them only the document's total is said.
   const derived =
-    /^(base|net|total|rounded|rounding)|(amount|Amount|Qty|InWords|Weight|stockQty)$|^(amount|stockQty)$/u;
+    /^(base|net|total|rounded|rounding|inWords)|(amount|Amount|Qty|InWords|Weight|stockQty)$|^(amount|stockQty)$/u;
   const written = (fields: readonly { field: string; from: unknown; to: unknown }[]) =>
     fields.filter(
       (change) => change.field === 'grandTotal' || !derived.test(change.field),

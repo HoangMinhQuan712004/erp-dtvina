@@ -26,7 +26,11 @@ export interface InboxDrawerProps {
   readonly onStep: (step: -1 | 1) => void;
   /** The task is already approved and waits out its undo window. */
   readonly approved: boolean;
-  readonly onApprove: (comment: string, andNext: boolean) => void;
+  readonly onApprove: (
+    comment: string,
+    andNext: boolean,
+    after?: string,
+  ) => void;
   readonly onRead: (row: InboxRow, read: boolean) => void;
   readonly onDelete: (row: InboxRow) => void;
   /** Whether a decision on the next task exists to move to. */

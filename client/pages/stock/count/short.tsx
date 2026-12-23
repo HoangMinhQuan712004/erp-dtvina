@@ -646,12 +646,12 @@ export function ShortCountFields({
         ),
         ...(priced
           ? [
-              column('rate', t('stockShort.rate'), 'rate', '92px'),
+              column('rate', t('stockShort.rate'), 'rate', '112px'),
               column(
                 'newRate',
                 t('stockShort.count.newRate'),
                 'rate',
-                '84px',
+                '96px',
               ),
               column(
                 'diffValue',
@@ -1123,6 +1123,11 @@ export function ShortCountFields({
             tableId={opening ? 'stock.openingLines' : 'stock.countLines'}
             rows={shown.map((row) => ({ ...row, id: row.key }))}
             columns={columns}
+            // A phone's line says book, counted and difference at once, each under its own name (mau xem-kiem-ke).
+            shortCardColumns={
+              opening ? ['counted', 'rate'] : ['book', 'counted', 'diff']
+            }
+            shortCardLabels
             renderCell={renderCell}
             enterFlow={
               opening

@@ -4,6 +4,7 @@
  * instead of its own frame; the sales invoice and the full form are untouched.
  */
 import { useMoneySide } from '../../../hooks/use-money-side.js';
+import { useFeatureOff } from '#lib/features';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -85,6 +86,7 @@ const COLUMN_FIELDS = new Set([
   'description',
   'itemTaxTemplate',
   'warehouse',
+  'assetLocation',
   'batchNo',
   'serialNo',
   'manufacturingDate',
@@ -235,6 +237,10 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
   const batchItems = useBatchTracked(codes);
   const serialItems = useSerialTracked(codes);
   const stocked = values.updateStock === 'true';
+  // A machine takes a place instead of a warehouse (de-bai-noi-phan-he.md B): same column.
+  const assetStockOff = useFeatureOff('assetStock');
+  const hasMachine =
+    !assetStockOff && items.some((row) => row.values.isFixedAsset === 'true');
   const showBatch =
     stocked &&
     (batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo)));
@@ -392,14 +398,25 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
     figure(
       'amount',
       t('accountingInvoice.doc.columns.amount'),
-      SHORT_WIDTH.amount,
+      // With a discount on the invoice every line says "Sau CK …" under its amount, which needs the room.
+      amountOf(values.discountAmount) ? '140px' : SHORT_WIDTH.amount,
     ),
     ...(showLineTax
       ? [figure('taxAmount', t('invoiceShort.lineTax'), SHORT_WIDTH.taxAmount)]
       : []),
     // "Kho riêng" stands before the lot columns, so a lot-tracked line never pushes it out of sight.
-    ...(stocked && has('warehouse')
-      ? [column('warehouse', t('invoiceShort.lineWarehouse'), SHORT_WIDTH.own)]
+    ...((stocked && has('warehouse')) || hasMachine
+      ? [
+          column(
+            'warehouse',
+            t(
+              hasMachine
+                ? 'receiptShort.whereTo'
+                : 'invoiceShort.lineWarehouse',
+            ),
+            SHORT_WIDTH.own,
+          ),
+        ]
       : []),
     ...(showBatch && has('batchNo')
       ? [column('batchNo', title('batchNo'), SHORT_WIDTH.lot)]
@@ -598,6 +615,15 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
         );
       case 'warehouse': {
         if (!row.values.itemCode) return null;
+        if (hasMachine && row.values.isFixedAsset === 'true')
+          return picker(
+            'assetLocation',
+            row,
+            index,
+            row.values.assetLocation ?? '',
+            t('receiptShort.cards.location'),
+          );
+        if (!stocked) return null;
         const own = row.values.warehouse ?? '';
         // A line in the common warehouse reads as following it: the server writes that warehouse into an empty line.
         return picker(

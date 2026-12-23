@@ -433,7 +433,7 @@ const permissionAdmin = {
     ROLE_CONFLICT: 'Someone else just saved this role. Reload and try again.',
     ROLE_IN_USE: 'The role is still assigned, so it cannot be deleted.',
     ROLE_PROTECTED:
-      'This role is managed by the system; only a system administrator gives or takes it.',
+      'Not saved: the system keeps this role, or you are giving a right you do not hold yourself.',
     MATRIX_INVALID:
       'Some permissions are invalid. Reload the role and edit again.',
     USER_NOT_FOUND: 'No such user.',

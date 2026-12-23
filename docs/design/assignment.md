@@ -37,6 +37,15 @@ B-12 được duyệt
 
 Người dùng vẫn làm việc trong Hộp thư và trên trang chứng từ như bình thường.
 
+## Nhận việc theo module, trên vai trò (thay phần "Bốn cách nhận việc" và "Việc gửi về đâu", 2026-12-23)
+
+Mỗi loại phiếu chỉ một vai trò nhận, và vai trò đó phải lập được loại phiếu ấy. Có ba cách: Trưởng phòng chia, Ai
+rảnh thì nhận, Luôn giao một người. Người chia là trưởng, phó phòng của người giữ vai trò; phòng, tổ không có ai thì
+lên phòng cha; cả nhánh không có thì về Quản trị viên. Người được giao thẳng bị khoá hoặc mất vai trò thì việc về
+người chia. Chia tự động đã bỏ. Phòng không còn chọn cách nhận việc; chưa vai trò nào nhận thì không sinh việc.
+
+Hai mục dưới giữ lại làm lịch sử.
+
 ## Bốn cách nhận việc
 
 Mỗi đơn vị chọn một cách:

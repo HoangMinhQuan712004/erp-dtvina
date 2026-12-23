@@ -48,5 +48,8 @@ export const messages = {
     itemGroup: 'Sửa nhóm hàng',
     customerGroup: 'Sửa nhóm khách hàng',
     supplierGroup: 'Sửa nhóm nhà cung cấp',
+    warehouse: 'Sửa kho',
+    uom: 'Sửa đơn vị tính',
+    batch: 'Sửa lô',
   },
 };

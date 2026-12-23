@@ -15,14 +15,14 @@ import type { Tone } from '#components/tone';
 
 import type { InboxKind, InboxRow } from './rows.js';
 
-/** The tone and icon of a type: Duyệt amber, Việc được giao blue, Nhắc đến magenta, Excel teal, Kế toán cyan, Hệ thống violet, "Đã gửi" lime. */
+/** The tone and icon of a type: Duyệt violet (dv-q8), Việc được giao blue, Nhắc đến magenta, Excel teal, Kế toán cyan, Hệ thống violet, "Đã gửi" lime. */
 export function kindIdentity(kind: InboxKind): {
   readonly tone: Tone;
   readonly icon: ReactElement;
 } {
   switch (kind) {
     case 'approval':
-      return { tone: 'amber', icon: <ClipboardCheckIcon /> };
+      return { tone: 'violet', icon: <ClipboardCheckIcon /> };
     case 'work':
       return { tone: 'blue', icon: <ClipboardListIcon /> };
     case 'mention':

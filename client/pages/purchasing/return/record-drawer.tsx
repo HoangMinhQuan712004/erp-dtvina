@@ -491,6 +491,9 @@ function ReturnRecord({
         {...(isEditable(status)
           ? { submitInBar: true, submitInBarOnPhone: true }
           : {})}
+        {...(viewing
+          ? { printPrimary: true, headerPrintLabel: t('purchasingPay.print') }
+          : {})}
         fillActionsOnPhone
         frame={viewing ? 'record' : 'document'}
         {...(viewing

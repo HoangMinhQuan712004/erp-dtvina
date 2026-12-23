@@ -235,3 +235,35 @@ export async function scanCode(
       });
   return matches;
 }
+
+export interface BatchSuggestion {
+  readonly batchNo: string;
+  readonly itemCode: string;
+  readonly itemName: string;
+}
+
+/** The batches whose number holds `text`, newest first: what the scan box offers while a person types a lot number. */
+export async function suggestBatches(
+  tx: DatabaseConnection,
+  text: string,
+): Promise<BatchSuggestion[]> {
+  // The wildcards of LIKE are dropped from what was typed.
+  const typed = text.trim().toLowerCase().replace(/[%_]/gu, '');
+  if (typed.length < 2) return [];
+  const knex = await tx.client<import('knex').Knex>();
+  const rows = (await knex('batches')
+    .whereRaw('lower(name) like ?', [`%${typed}%`])
+    .orderBy('created_at', 'desc')
+    .limit(8)
+    .select('name', 'item_code')) as { name: string; item_code: string }[];
+  const heads = await itemHeads(
+    tx,
+    rows.map((row) => row.item_code),
+  );
+  return rows.flatMap((row) => {
+    const head = heads.get(row.item_code);
+    return head && head.active
+      ? [{ batchNo: row.name, itemCode: head.id, itemName: head.name }]
+      : [];
+  });
+}

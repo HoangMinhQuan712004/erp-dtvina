@@ -16,13 +16,15 @@ const TONE: Record<string, string> = {
 /** The state of the work on a card (Mở, Đang làm, Tạm dừng, Hoàn thành, Huỷ), which the server writes apart from the approval. */
 export function WorkChip({
   status,
+  dot,
 }: {
   readonly status: string;
+  readonly dot?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   if (!status || status === 'cancelled') return null;
   return (
-    <StatusBadge size='sm' className={TONE[status]}>
+    <StatusBadge size='sm' dot={dot} className={TONE[status]}>
       {t(`manufacturing.jobCard.options.workStatus.${status}`)}
     </StatusBadge>
   );

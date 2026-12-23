@@ -74,7 +74,7 @@ export function ItemShortDialog({
       header={
         <ShortHead config={config} tone={tone}>
           {picker ??
-            (kind && draft ? (
+            (kind && draft && draft.values.isFixedAsset !== 'true' ? (
               <ItemKindPicker
                 field={kind}
                 value={draft.values.itemType ?? ''}

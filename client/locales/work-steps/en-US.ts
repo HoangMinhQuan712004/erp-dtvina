@@ -118,6 +118,7 @@ export const workPage = {
     qty: '{{name}}, {{qty}} {{uom}}',
     progress: 'Delivered {{done}}, {{left}} left',
     progressOther: 'Done {{done}}, {{left}} left',
+    progressReceived: '{{done}} received, {{left}} left',
     left: '{{name}}, {{qty}} {{uom}} left',
   },
   party: {
@@ -135,7 +136,7 @@ export const workPage = {
   empty: {
     mineDone: 'Nothing finished yet.',
     mine: 'You are all done.',
-    unit: 'The department has nothing left.',
+    unit: 'No work left.',
     unitDone: 'Nothing finished yet.',
     approvals: 'Nothing is waiting for your approval.',
     sent: 'You have not sent any document.',
@@ -198,7 +199,6 @@ export const workPage = {
   modes: {
     dispatch: 'the head gives it',
     direct: 'always one person',
-    auto: 'shared evenly',
     pool: 'whoever is free',
   },
   toast: {
@@ -216,6 +216,12 @@ export const workPage = {
 
 /** The road of a document on its own page (client/components/approval/road-view.tsx). */
 export const docRoad = {
+  notTaken: 'Not taken: {{branch}}',
+  backChosen: 'The approver picks where it returns',
+  dueHours: '{{hours}} hours to approve',
+  backToYou: 'Sent back to you',
+  backEnds: 'A rejection ends it',
+  backStep: 'Sent back to an earlier step',
   changedBy: '{{name}} changed it and sent it again',
   lineChanged: 'Line {{line}}',
   lineAdded: 'Added line {{line}}',

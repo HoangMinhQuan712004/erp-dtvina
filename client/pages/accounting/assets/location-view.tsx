@@ -92,6 +92,12 @@ export function LocationAssets({ id }: { readonly id: string }): ReactElement {
                     <span className='text-12 text-muted-foreground'>
                       {row.values.serial}
                     </span>
+                    {/* A phone's card draws the name only: the code and the holder stand under it. */}
+                    <span className='text-12 text-muted-foreground sm:hidden'>
+                      {[row.values.number, row.values.holder]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </span>
                   </span>
                 </span>
               );

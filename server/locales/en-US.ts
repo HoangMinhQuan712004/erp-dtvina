@@ -251,6 +251,12 @@ const enUS = {
     },
   },
   accounting: { notices: accountingNotices },
+  manufacturingNotices: {
+    machineStopped: {
+      title: '{{machine}} stopped',
+      body: 'Why: {{reason}}. Orders affected: {{orders}}.',
+    },
+  },
   systemStatus,
   meNotices,
   salesDocs: {

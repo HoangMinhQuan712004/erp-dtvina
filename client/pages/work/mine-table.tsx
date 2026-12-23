@@ -498,7 +498,9 @@ export function MineTable({
             {parts.actions}
           </span>
         </div>
-        {held.item ? <GoodsCell item={held.item} withNote /> : sourceCell(held)}
+        {held.item ? <GoodsCell item={held.item} withNote /> : null}
+        {/* The document's number: a phone has no column for it. */}
+        {sourceCell(held)}
         <div onClick={(event) => event.stopPropagation()}>{doCell(held)}</div>
       </div>
     );

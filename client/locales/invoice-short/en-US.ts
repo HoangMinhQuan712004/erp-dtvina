@@ -20,7 +20,7 @@ export const messages = {
   rateOf: '{{rate}}% of {{base}}',
   inStock: '= {{qty}} {{unit}}',
   listPrice: 'List price {{amount}}',
-  netAmount: 'After discount {{amount}}',
+  netAmount: 'Net {{amount}}',
   note: 'Note',
   noteHint: 'Type a note',
   billTaken: 'This invoice number is already entered on',

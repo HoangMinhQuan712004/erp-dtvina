@@ -200,7 +200,9 @@ export function goodsText(
       ? t(
           item.stepId === 'salesOrder.deliver'
             ? 'workPage.goods.progress'
-            : 'workPage.goods.progressOther',
+            : item.stepId === 'purchaseOrder.receive'
+              ? 'workPage.goods.progressReceived'
+              : 'workPage.goods.progressOther',
           {
             done: numberText(summary.done, language),
             left: numberText(summary.left, language),

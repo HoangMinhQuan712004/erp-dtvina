@@ -95,6 +95,7 @@ export const stockReports = {
     itemsCount: '{{count}} item(s)',
     totalItems: 'Total of {{count}} item(s)',
     totalWarehouses: 'Total of {{count}} warehouse(s)',
+    onlyLow: 'Below level only',
     onlyProvisional: 'Provisional prices only',
     includeZero: 'Items out of stock',
     title: 'Stock balance',

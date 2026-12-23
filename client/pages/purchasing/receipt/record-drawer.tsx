@@ -33,6 +33,7 @@ import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 import { MachineCards } from './machine-cards.js';
+import { ReceiptStrip } from '../view/receipt-strip.js';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 import { PurchaseViewLeft, PurchaseViewMain } from '../view/purchase-view.js';
@@ -554,7 +555,12 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
             label: t('receiptShort.equipment'),
             hidden: !viewing || machines === 0,
             count: machines || undefined,
-            content: () => <MachineCards receiptId={id} />,
+            content: (page) => (
+              <div className='grid content-start gap-3 pt-4'>
+                <ReceiptStrip page={page} />
+                <MachineCards receiptId={id} />
+              </div>
+            ),
           },
           {
             value: 'stockLedger',

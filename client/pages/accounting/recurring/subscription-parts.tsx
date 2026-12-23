@@ -1,4 +1,4 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ChevronDown,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { InvoiceStatusBadge } from '#components/accounting-document/payment-status';
 import { ConfirmDialog } from '#components/overlay';
 import type {
@@ -157,7 +158,7 @@ export function SubscriptionActions({
         path: `accounting/subscriptions/${encodeURIComponent(id)}/${action}`,
         method: 'POST',
         json: {},
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+        headers: { 'Idempotency-Key': operationKey() },
       });
       if (action === 'process' && data?.busy)
         toaster.show({
@@ -383,7 +384,9 @@ function InvoicesTab({
         subscriptionId={String(record.id)}
         startDate={str(record.startDate)}
         endDate={str(record.endDate)}
-        invoiceNumbers={new Map((rows ?? []).map((row) => [row.id, row.number]))}
+        invoiceNumbers={
+          new Map((rows ?? []).map((row) => [row.id, row.number]))
+        }
       />
       <ReadTable
         tableId='accounting.subscription.invoices'

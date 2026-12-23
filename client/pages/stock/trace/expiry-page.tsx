@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, X } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
@@ -49,11 +49,17 @@ export function StockBatchExpiryPage(): ReactElement {
   const language = i18n.language;
   useStockBreadcrumb('k57b.expiry.title');
   const [itemCode, setItemCode] = useState('');
-  const [band, setBand] = useState<'' | 'expired' | 'within30' | 'within90'>('');
+  const [band, setBand] = useState<'' | 'expired' | 'within30' | 'within90'>(
+    '',
+  );
   const items = useCatalogRows('item');
+  // Opened from the overview: only the lots up to the day it warns at; the chip takes the limit off.
+  const [search, setSearch] = useSearchParams();
+  const asked = search.get('to') ?? '';
+  const to = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : '';
   const report = useTraceData<ExpiryData>(
     'stock/trace/expiry',
-    { itemCode, from: '1970-01-01', to: '2999-12-31' },
+    { itemCode, from: '1970-01-01', to: to || '2999-12-31' },
     true,
   );
   const data = report.data?.data;
@@ -80,28 +86,41 @@ export function StockBatchExpiryPage(): ReactElement {
             className='flex min-w-0 flex-col break-words whitespace-normal hover:underline pointer-coarse:min-h-11 pointer-coarse:justify-center'
           >
             <span className='font-medium'>{row.itemName}</span>
-            <span className='text-xs text-muted-foreground'>{row.itemNumber ?? ''}</span>
+            <span className='text-xs text-muted-foreground'>
+              {row.itemNumber ?? ''}
+            </span>
           </Link>
         ),
       }),
       column<ExpiryRow>('batch', t('k57b.expiry.batch'), (row) => row.batchNo),
       column<ExpiryRow>('qty', t('k57b.expiry.qty'), (row) => row.qty, {
         end: true,
-        cell: (row) => `${figure(row.qty, language, 3)} ${row.uomName ?? ''}`.trim(),
+        cell: (row) =>
+          `${figure(row.qty, language, 3)} ${row.uomName ?? ''}`.trim(),
       }),
-      column<ExpiryRow>('expiry', t('k57b.expiry.expiry'), (row) => row.expiryDate, {
-        cell: (row) => dayText(row.expiryDate),
-      }),
+      column<ExpiryRow>(
+        'expiry',
+        t('k57b.expiry.expiry'),
+        (row) => row.expiryDate,
+        {
+          cell: (row) => dayText(row.expiryDate),
+        },
+      ),
       column<ExpiryRow>('left', t('k57b.expiry.left'), (row) => row.daysLeft, {
         cell: (row) => <ExpiryText daysLeft={row.daysLeft} />,
       }),
-      column<ExpiryRow>('cover', t('k57b.expiry.cover'), (row) => row.coverDays ?? -1, {
-        end: true,
-        cell: (row) =>
-          row.coverDays === null
-            ? t('k57b.expiry.noMovement')
-            : t('k57b.expiry.days', { count: row.coverDays }),
-      }),
+      column<ExpiryRow>(
+        'cover',
+        t('k57b.expiry.cover'),
+        (row) => row.coverDays ?? -1,
+        {
+          end: true,
+          cell: (row) =>
+            row.coverDays === null
+              ? t('k57b.expiry.noMovement')
+              : t('k57b.expiry.days', { count: row.coverDays }),
+        },
+      ),
       column<ExpiryRow>('todo', t('k57b.expiry.todo'), (row) => row.todo, {
         width: 200,
         cell: (row) => t(`k57b.expiry.todos.${row.todo}`),
@@ -139,6 +158,16 @@ export function StockBatchExpiryPage(): ReactElement {
           }))}
           wide
         />
+        {to ? (
+          <button
+            type='button'
+            onClick={() => setSearch({}, { replace: true })}
+            className='inline-flex items-center gap-1.5 rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-sm pointer-coarse:min-h-11'
+          >
+            {t('k57b.expiry.upTo', { date: dayText(to) })}
+            <X aria-hidden className='size-4' />
+          </button>
+        ) : null}
         <div role='tablist' className='flex flex-wrap gap-2'>
           {tabs.map((tab) => (
             <button
@@ -160,7 +189,9 @@ export function StockBatchExpiryPage(): ReactElement {
         </div>
       </div>
       {report.loading && !data ? null : rows.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>{t('k57b.expiry.empty')}</p>
+        <p className='text-sm text-muted-foreground'>
+          {t('k57b.expiry.empty')}
+        </p>
       ) : (
         <DataTable
           tableId='stock.reports.batchExpiry'
@@ -173,7 +204,9 @@ export function StockBatchExpiryPage(): ReactElement {
           renderCard={reportCard}
         />
       )}
-      <p className='text-xs text-muted-foreground'>{t('k57b.expiry.footnote')}</p>
+      <p className='text-xs text-muted-foreground'>
+        {t('k57b.expiry.footnote')}
+      </p>
     </PageContainer>
   );
 }

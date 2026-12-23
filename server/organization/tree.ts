@@ -424,13 +424,11 @@ export function isWithin(
 
 /** A unit's intake; `dispatch` for a unit that never chose (assignment.md: "Đơn vị chưa chọn cách nào thì mặc định là Điều phối"). */
 export function intakeOf(snapshot: OrgSnapshot, unitId: string): UnitIntake {
-  return (
-    snapshot.units.get(unitId)?.intake ?? {
-      mode: 'dispatch',
-      assigneeId: null,
-      autoMode: null,
-    }
-  );
+  const stored = snapshot.units.get(unitId)?.intake;
+  // "Máy chia đều" is gone: a unit that had it is read as shared out by its head.
+  return !stored || stored.mode === 'auto'
+    ? { mode: 'dispatch', assigneeId: null, autoMode: null }
+    : stored;
 }
 
 /** The dispatchers of a unit: its head, its deputies and the people named, each once (assignment.md). */

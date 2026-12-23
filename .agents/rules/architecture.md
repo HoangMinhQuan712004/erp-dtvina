@@ -185,6 +185,9 @@ the tree").
   `ApprovalDecisionBar` mounted with `key={task.taskId}`; and `PendingSubmissionError` shown as `submission.pending`,
   never as a generic failure. See
   [submission protection](../skills/nocobase-app-development/references/submission.md).
+- **Operation key (Now)**: the client makes it only with `operationKey()` from `#lib/server-clock`, never
+  `${Date.now()}.${createUuid()}`: the server refuses a key from a device whose clock is wrong. The fetch wrapper there
+  also moves the library's keys onto server time; an XHR upload does it itself (`comment-upload.ts`).
 - **After commit (Now)**: `tx.afterCommit` hands the notice outbox's rows to the jobs backend
   (`server/approval/outbox.ts` `write`) and removes stored files of a deleted record
   (`removeAllOf`, `server/documents/attachments.ts`). `transaction()` resolves only after these callbacks, so the request waits

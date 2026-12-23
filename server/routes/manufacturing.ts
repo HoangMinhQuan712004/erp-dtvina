@@ -26,7 +26,9 @@ import {
   type DocumentCaller,
 } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
+import { noticeOutboxToken } from '../approval/outbox.js';
 import { BOM } from '../manufacturing/bom-types.js';
+import { queueMachineStopped } from '../manufacturing/machine-notify.js';
 import {
   makeRawMaterialRequest,
   makeWorkOrders,
@@ -518,7 +520,22 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
         const caller = callerOf(context);
         const data = await translate(async () => {
           await keeper(caller, id);
-          return database().transaction((tx) => stopMachine(tx, id, body));
+          return database().transaction(async (tx) => {
+            const stopped = await stopMachine(tx, id, body);
+            if (app.container.has(noticeOutboxToken))
+              await queueMachineStopped(
+                tx,
+                app.container.resolve(noticeOutboxToken),
+                {
+                  stationId: id,
+                  machine: stopped.machine,
+                  reason: body.reason,
+                  orders: stopped.orders,
+                  actorId: caller.userId,
+                },
+              );
+            return { moved: stopped.moved };
+          });
         });
         return context.json({ data });
       },

@@ -48,5 +48,8 @@ export const messages = {
     itemGroup: '编辑物料组',
     customerGroup: '编辑客户组',
     supplierGroup: '编辑供应商组',
+    warehouse: '编辑仓库',
+    uom: '编辑单位',
+    batch: '编辑批次',
   },
 };

@@ -1,8 +1,9 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 
+import { operationKey } from '#lib/server-clock';
 import { refusalOf } from '#components/approval/model';
 import { DrawerActions } from '#components/overlay';
 import { cn } from 'cn';
@@ -97,7 +98,7 @@ export default function ProcessParametersDialog({
           ),
           expectedVersion: detail.parameterVersion?.version ?? 0,
         },
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+        headers: { 'Idempotency-Key': operationKey() },
       });
       toaster.show({
         type: 'success',

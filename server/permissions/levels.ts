@@ -36,6 +36,28 @@ export const MONEY_SIDES = ['collect', 'pay'] as const;
 export type MoneySide = (typeof MONEY_SIDES)[number];
 const PAYMENT_ENTRY = 'paymentEntry';
 
+/**
+ * A side of a payment at a strength of its own ("thu Làm, trả Xem"): the right `collect` gives the side every action the
+ * role has on payments, `collect_view` and its siblings only the action named (documents/service.ts, `sided`).
+ */
+export const SIDE_ACTION = /^(collect|pay)_/u;
+export const sideAction = (side: MoneySide, action: string) =>
+  `${side}_${action}`;
+
+/** The actions of a type the role table shows: a payment's sides are rows of their own. */
+export const tableActionsOf = (type: DocumentType): readonly string[] =>
+  plainActionsOf(type).filter(
+    (name) =>
+      !SIDE_ACTION.test(name) &&
+      !(
+        type.key === PAYMENT_ENTRY &&
+        (MONEY_SIDES as readonly string[]).includes(name)
+      ),
+  );
+
+/** "In": held from "Xem" up in any subsystem. */
+const PRINT = { id: 'erp.print', action: 'print' } as const;
+
 interface SubsystemTable {
   /** Created, edited and submitted at "Làm". */
   readonly work: readonly string[];
@@ -44,8 +66,15 @@ interface SubsystemTable {
   readonly viewOnly: readonly string[];
   /** Another subsystem's documents, read for the whole company to make this one's from them. */
   readonly sources: readonly string[];
-  /** The subsystem's reports, a settings item held at every level from "Xem" up. */
-  readonly reports?: { readonly id: string; readonly action: string };
+  /**
+   * The subsystem's reports, a settings item held at every level from "Xem" up. An `optional` one is written with a
+   * level but not needed to read it (roles saved before it was part of the level).
+   */
+  readonly reports?: {
+    readonly id: string;
+    readonly action: string;
+    readonly optional?: boolean;
+  };
   /** The types whose view scope is the subsystem's: the first one registered and open. None is another's source. */
   readonly anchors: readonly string[];
 }
@@ -120,6 +149,7 @@ export const LEVEL_TABLE: Readonly<Record<LevelSubsystem, SubsystemTable>> = {
     addEdit: {},
     viewOnly: ['location'],
     sources: [],
+    reports: { id: 'assets.reports', action: 'view', optional: true },
     anchors: ['asset'],
   },
   money: {
@@ -168,6 +198,14 @@ export interface SubsystemLevel {
   readonly scope: DataScopeValue | null;
   /** Money only: which of collecting and paying. */
   readonly sides?: readonly MoneySide[];
+  /** Money only, when the two sides differ: each side's level. `level` is then the higher of the two. */
+  readonly sideLevels?: Partial<Record<MoneySide, Level>>;
+}
+
+/** One row of "Từng loại": what the role holds of a type, and what its levels would write. */
+export interface TypeRow {
+  readonly actions: readonly string[];
+  readonly expected: readonly string[];
 }
 
 export interface DerivedSubsystem extends Omit<SubsystemLevel, 'level'> {
@@ -181,11 +219,22 @@ export interface DerivedSubsystem extends Omit<SubsystemLevel, 'level'> {
 export interface RoleLevels {
   readonly prices: Prices;
   readonly subsystems: Readonly<Record<LevelSubsystem, DerivedSubsystem>>;
+  /** By type key; a payment has `paymentEntry:collect` and `paymentEntry:pay`. */
+  readonly types: Readonly<Record<string, TypeRow>>;
+}
+
+/** A type set by itself, over its subsystem's level; a payment's side is `paymentEntry:collect` or `:pay`. */
+export interface TypeOverride {
+  readonly actions: readonly string[];
+  /** For a type the role did not see yet. */
+  readonly scope?: DataScopeValue;
 }
 
 export interface LevelChange {
   readonly prices?: Prices;
   readonly subsystems?: Partial<Record<LevelSubsystem, SubsystemLevel>>;
+  /** Applied after the levels. */
+  readonly types?: Readonly<Record<string, TypeOverride>>;
 }
 
 export class LevelError extends Error {
@@ -214,6 +263,68 @@ const addWanted = (
     into.set(action, scope);
 };
 
+const WORK_ACTIONS = ['view', 'create', 'update', 'duplicate', 'submit'];
+const ADD_EDIT_ACTIONS = ['view', 'create', 'update'];
+
+const rankOf = (level: Level) => LEVELS.indexOf(level);
+
+/** The actions a level gives on one type of its subsystem's lists. */
+function actionsAt(
+  level: Level,
+  list: 'work' | 'addEdit' | 'viewOnly',
+  all: readonly string[],
+): readonly string[] {
+  if (level === 'none') return [];
+  if (level === 'manage') return all;
+  const wanted =
+    level === 'work' && list === 'work'
+      ? WORK_ACTIONS
+      : level === 'work' && list === 'addEdit'
+        ? ADD_EDIT_ACTIONS
+        : ['view'];
+  return all.filter((action) => wanted.includes(action));
+}
+
+/**
+ * A payment from what each side may do: the type's actions are both sides together, and a side that does less than that
+ * is given action by action.
+ */
+function paymentWanted(
+  all: readonly string[],
+  sides: Readonly<Partial<Record<MoneySide, readonly string[]>>>,
+  scope: DataScopeValue,
+): Wanted {
+  const together = all.filter((action) =>
+    MONEY_SIDES.some((side) => sides[side]?.includes(action)),
+  );
+  const result: Wanted = new Map();
+  const scopeOf = (action: string) => (action === 'create' ? null : scope);
+  for (const action of together) result.set(action, scopeOf(action));
+  for (const side of MONEY_SIDES) {
+    const own = sides[side];
+    if (!own?.length) continue;
+    if (together.every((action) => own.includes(action)))
+      result.set(side, scope);
+    else
+      for (const action of own)
+        result.set(sideAction(side, action), scopeOf(action));
+  }
+  return result;
+}
+
+/** What each side of a payment may do at its level. */
+function sideActionsAt(
+  state: SubsystemLevel,
+  all: readonly string[],
+): Partial<Record<MoneySide, readonly string[]>> {
+  const result: Partial<Record<MoneySide, readonly string[]>> = {};
+  for (const side of state.sides ?? []) {
+    const level = state.sideLevels?.[side] ?? state.level;
+    result[side] = actionsAt(level, 'work', all);
+  }
+  return result;
+}
+
 /** What one subsystem at one level gives, per registered type. */
 function contribution(
   types: ReadonlyMap<string, DocumentType>,
@@ -226,55 +337,36 @@ function contribution(
   const scope = state.scope ?? DATA_SCOPES.personal;
   const give = (
     typeKey: string,
-    wanted: (all: readonly string[]) => readonly string[],
+    list: 'work' | 'addEdit' | 'viewOnly',
+    level: Level,
     follows: boolean,
   ) => {
     const type = types.get(typeKey);
     if (!type) return;
-    const all = plainActionsOf(type);
     const chosen: DataScopeValue =
       follows && scopeOptionsOf(type).includes(scope) ? scope : DATA_SCOPES.all;
     const into = result.get(typeKey) ?? new Map();
-    for (const action of wanted(all)) {
-      if (!all.includes(action)) continue;
-      // The sides of a payment are chosen, whatever the level.
-      if (
-        typeKey === PAYMENT_ENTRY &&
-        (MONEY_SIDES as readonly string[]).includes(action)
-      )
-        continue;
-      addWanted(into, action, action === 'create' ? null : chosen);
-    }
-    if (typeKey === PAYMENT_ENTRY)
-      for (const side of state.sides ?? []) addWanted(into, side, chosen);
+    const all = tableActionsOf(type);
+    if (typeKey === PAYMENT_ENTRY && list === 'work')
+      for (const [action, reach] of paymentWanted(
+        all,
+        sideActionsAt(state, all),
+        chosen,
+      ))
+        addWanted(into, action, reach);
+    else
+      for (const action of actionsAt(level, list, all))
+        addWanted(into, action, action === 'create' ? null : chosen);
     result.set(typeKey, into);
   };
-  const manage = state.level === 'manage';
-  const work = state.level === 'work' || manage;
-  const every = (all: readonly string[]) => all;
-  for (const typeKey of table.work)
-    give(
-      typeKey,
-      manage
-        ? every
-        : () =>
-            work
-              ? ['view', 'create', 'update', 'duplicate', 'submit']
-              : ['view'],
-      true,
-    );
+  for (const typeKey of table.work) give(typeKey, 'work', state.level, true);
   for (const [typeKey, follows] of Object.entries(table.addEdit))
-    give(
-      typeKey,
-      manage
-        ? every
-        : () => (work ? ['view', 'create', 'update'] : ['view']),
-      follows === 'own',
-    );
+    give(typeKey, 'addEdit', state.level, follows === 'own');
   for (const typeKey of table.viewOnly)
-    give(typeKey, manage ? every : () => ['view'], false);
-  if (work)
-    for (const typeKey of table.sources) give(typeKey, () => ['view'], false);
+    give(typeKey, 'viewOnly', state.level, false);
+  if (rankOf(state.level) >= rankOf('work'))
+    for (const typeKey of table.sources)
+      give(typeKey, 'viewOnly', 'view', false);
   return result;
 }
 
@@ -382,6 +474,90 @@ function covers(held: Held, wanted: Wanted): boolean {
   return [...wanted.keys()].every((action) => held.actions.has(action));
 }
 
+/** What one side of a payment may do: everything the role does on payments, or the actions given one by one. */
+function sideHeld(
+  type: DocumentType,
+  held: Held,
+  side: MoneySide,
+): readonly string[] {
+  return tableActionsOf(type).filter((action) =>
+    held.actions.has(side)
+      ? held.actions.has(action)
+      : held.actions.has(sideAction(side, action)),
+  );
+}
+
+/** The level whose actions on a payment are closest to what a side may do; the lower one on a tie. */
+function sideLevel(
+  held: readonly string[],
+  all: readonly string[],
+): { level: Level; exact: boolean } {
+  let best: Level = 'none';
+  let distance = Number.POSITIVE_INFINITY;
+  for (const level of LEVELS) {
+    const wanted = actionsAt(level, 'work', all);
+    const differs =
+      wanted.filter((action) => !held.includes(action)).length +
+      held.filter((action) => !wanted.includes(action)).length;
+    if (differs < distance) [best, distance] = [level, differs];
+  }
+  return { level: best, exact: distance === 0 };
+}
+
+/** The money column: which sides, and each side's level. */
+function moneyState(
+  types: ReadonlyMap<string, DocumentType>,
+  held: ReadonlyMap<string, Held>,
+): SubsystemLevel {
+  const type = types.get(PAYMENT_ENTRY);
+  const own = held.get(PAYMENT_ENTRY);
+  if (!type || !own) return { level: 'none', scope: null, sides: [] };
+  const all = tableActionsOf(type);
+  const sideLevels: Partial<Record<MoneySide, Level>> = {};
+  for (const side of MONEY_SIDES) {
+    const actions = sideHeld(type, own, side);
+    if (actions.length) sideLevels[side] = sideLevel(actions, all).level;
+  }
+  const sides = MONEY_SIDES.filter((side) => sideLevels[side] !== undefined);
+  const level = sides.reduce<Level>(
+    (high, side) =>
+      rankOf(sideLevels[side]!) > rankOf(high) ? sideLevels[side]! : high,
+    'none',
+  );
+  // With neither side, the highest level the type's own actions reach: it reads as `custom`.
+  const base = sides.length
+    ? level
+    : sideLevel(
+        all.filter((action) => own.actions.has(action)),
+        all,
+      ).level;
+  const differ = sides.some((side) => sideLevels[side] !== base);
+  return {
+    level: base,
+    scope:
+      base === 'none' ? null : (own.actions.get('view') ?? DATA_SCOPES.all),
+    sides,
+    ...(differ ? { sideLevels } : {}),
+  };
+}
+
+/** How many types of a subsystem are not what `given` writes. */
+function distanceFrom(
+  key: LevelSubsystem,
+  held: ReadonlyMap<string, Held>,
+  given: ReadonlyMap<string, Wanted>,
+): number {
+  const own = [...held.keys()].filter((typeKey) => homeOf(typeKey) === key);
+  return [...new Set([...own, ...given.keys()])].filter((typeKey) => {
+    const actions = held.get(typeKey)!.actions;
+    const wanted: Wanted = given.get(typeKey) ?? new Map();
+    return (
+      actions.size !== wanted.size ||
+      [...wanted.keys()].some((action) => !actions.has(action))
+    );
+  }).length;
+}
+
 /** `list` is the open types: what a switched-off part holds is neither read nor written. */
 export function deriveLevels(
   list: readonly DocumentType[],
@@ -400,36 +576,37 @@ export function deriveLevels(
     inTables.some((type) => homeOf(type.key) === key);
   const states = {} as Record<LevelSubsystem, SubsystemLevel>;
   for (const key of LEVEL_SUBSYSTEMS) {
+    if (key === 'money') {
+      states[key] = moneyState(types, held);
+      continue;
+    }
     const anchor = LEVEL_TABLE[key].anchors
       .map((typeKey) => held.get(typeKey))
       .find((item) => item !== undefined);
     const scope = anchor?.actions.get('view') ?? DATA_SCOPES.all;
-    const sides =
-      key === 'money'
-        ? MONEY_SIDES.filter((side) => anchor?.actions.has(side))
-        : undefined;
-    const level = registered(key)
-      ? ([...LEVELS].reverse().find((candidate) => {
-          if (candidate === 'none') return true;
-          const given = contribution(types, key, {
-            level: candidate,
-            scope,
-            sides: [],
-          });
-          const report = LEVEL_TABLE[key].reports;
-          return (
-            (!report || reportHeld(grants, report)) &&
-            [...given].every(([typeKey, wanted]) =>
-              covers(held.get(typeKey)!, wanted),
-            )
-          );
-        }) as Level)
-      : 'none';
-    states[key] = {
-      level,
-      scope: level === 'none' ? null : scope,
-      ...(sides ? { sides } : {}),
-    };
+    let level: Level = 'none';
+    if (registered(key)) {
+      const report = LEVEL_TABLE[key].reports;
+      const givenAt = (candidate: Level) =>
+        contribution(types, key, { level: candidate, scope });
+      const covered = [...LEVELS].reverse().find((candidate) => {
+        if (candidate === 'none') return true;
+        return (
+          (!report || report.optional || reportHeld(grants, report)) &&
+          [...givenAt(candidate)].every(([typeKey, wanted]) =>
+            covers(held.get(typeKey)!, wanted),
+          )
+        );
+      }) as Level;
+      // One action taken from a level leaves it that level with one type of its own, not the level below.
+      let distance = distanceFrom(key, held, givenAt(covered));
+      level = covered;
+      for (const candidate of LEVELS) {
+        const next = distanceFrom(key, held, givenAt(candidate));
+        if (next < distance) [level, distance] = [candidate, next];
+      }
+    }
+    states[key] = { level, scope: level === 'none' ? null : scope };
   }
   const given = new Map(
     LEVEL_SUBSYSTEMS.map((key) => [
@@ -459,6 +636,7 @@ export function deriveLevels(
     const report = LEVEL_TABLE[key].reports;
     if (
       report &&
+      !report.optional &&
       registered(key) &&
       reportHeld(grants, report) !== (state.level !== 'none')
     )
@@ -473,7 +651,25 @@ export function deriveLevels(
       differing,
     };
   }
-  return { prices, subsystems };
+  const rows: Record<string, TypeRow> = {};
+  for (const type of inTables) {
+    const own = held.get(type.key)!;
+    const wanted: Wanted = expected.get(type.key) ?? new Map();
+    const all = tableActionsOf(type);
+    if (type.key === PAYMENT_ENTRY) {
+      for (const side of MONEY_SIDES)
+        rows[`${type.key}:${side}`] = {
+          actions: sideHeld(type, own, side),
+          expected: sideHeld(type, { actions: wanted, groups: own.groups }, side),
+        };
+      continue;
+    }
+    rows[type.key] = {
+      actions: all.filter((action) => own.actions.has(action)),
+      expected: all.filter((action) => wanted.has(action)),
+    };
+  }
+  return { prices, subsystems, types: rows };
 }
 
 /**
@@ -498,6 +694,8 @@ export function applyLevels(
     if (!state.scope) throw new LevelError(`${key} needs a scope.`);
     if (key === 'money' && !state.sides?.length)
       throw new LevelError('Money needs collect, pay or both.');
+    if (state.sideLevels && Object.values(state.sideLevels).includes('none'))
+      throw new LevelError('A side of money with no level is left out.');
   }
   const given: Map<string, Wanted>[] = [];
   const keptCustom = new Set<string>();
@@ -574,13 +772,110 @@ export function applyLevels(
     const report = LEVEL_TABLE[key as LevelSubsystem].reports;
     if (report) next = withReport(next, report, state.level !== 'none');
   }
-  return next;
+  if (Object.keys(changed).length) {
+    const after = deriveLevels(list, next);
+    next = withReport(
+      next,
+      PRINT,
+      LEVEL_SUBSYSTEMS.some((key) => after.subsystems[key].base !== 'none'),
+    );
+  }
+  return change.types
+    ? applyTypes(list, next, change.types, prices, role)
+    : next;
+}
+
+/** "Từng loại": each type named gets exactly these actions; its other information groups stay. */
+function applyTypes(
+  list: readonly DocumentType[],
+  grants: readonly StoredGrant[],
+  overrides: Readonly<Record<string, TypeOverride>>,
+  prices: Prices,
+  role: string,
+): StoredGrant[] {
+  const types = new Map(list.map((type) => [type.key, type]));
+  const derived = deriveLevels(list, grants);
+  const byType = new Map<string, Map<string, TypeOverride>>();
+  for (const [name, override] of Object.entries(overrides)) {
+    const [typeKey = '', side = ''] = name.split(':');
+    const type = types.get(typeKey);
+    const sided = typeKey === PAYMENT_ENTRY;
+    if (
+      !type ||
+      !homeOf(typeKey) ||
+      sided !== (MONEY_SIDES as readonly string[]).includes(side)
+    )
+      throw new LevelError(`No row ${name}.`);
+    const all = tableActionsOf(type);
+    for (const action of override.actions)
+      if (!all.includes(action))
+        throw new LevelError(`${typeKey} has no action ${action}.`);
+    if (override.actions.length && !override.actions.includes('view'))
+      throw new LevelError(`Every action on ${typeKey} needs view.`);
+    for (const dependent of ['duplicate', 'import'])
+      if (
+        override.actions.includes(dependent) &&
+        !override.actions.includes('create')
+      )
+        throw new LevelError(`${dependent} on ${typeKey} needs create.`);
+    const rows = byType.get(typeKey) ?? new Map<string, TypeOverride>();
+    rows.set(side, override);
+    byType.set(typeKey, rows);
+  }
+  const written = new Set<string>();
+  const result: StoredGrant[] = [];
+  for (const [typeKey, rows] of byType) {
+    const type = types.get(typeKey)!;
+    const home = homeOf(typeKey)!;
+    const held = heldOf(type, grants);
+    const follows =
+      LEVEL_TABLE[home].work.includes(typeKey) ||
+      LEVEL_TABLE[home].addEdit[typeKey] === 'own';
+    const asked =
+      [...rows.values()].find((row) => row.scope)?.scope ??
+      derived.subsystems[home].scope ??
+      DATA_SCOPES.personal;
+    const scope =
+      held.actions.get('view') ??
+      (follows && scopeOptionsOf(type).includes(asked)
+        ? asked
+        : DATA_SCOPES.all);
+    let actions: Wanted;
+    if (typeKey === PAYMENT_ENTRY) {
+      const sides: Partial<Record<MoneySide, readonly string[]>> = {};
+      for (const side of MONEY_SIDES)
+        sides[side] = rows.get(side)?.actions ?? sideHeld(type, held, side);
+      actions = paymentWanted(tableActionsOf(type), sides, scope);
+    } else
+      actions = new Map(
+        rows.get('')!.actions.map((action) => [
+          action,
+          action === 'create' ? null : scope,
+        ]),
+      );
+    const groups = new Map(held.groups);
+    for (const [group, sees] of Object.entries(priceGroups(prices))) {
+      groups.delete(group);
+      if (sees && type.fieldGroups.some((item) => item.key === group))
+        groups.set(group, groupLevelFor(actions));
+    }
+    written.add(type.compositeId);
+    const grant = writtenGrant(type, actions, groups, role);
+    if (grant) result.push(grant);
+  }
+  return [
+    ...grants.filter(
+      (grant) =>
+        grant.resource.type !== 'composite' || !written.has(grant.resource.id),
+    ),
+    ...result,
+  ];
 }
 
 /** The grants with a report's action held or not; the item's other actions stay. */
 function withReport(
   grants: readonly StoredGrant[],
-  report: NonNullable<SubsystemTable['reports']>,
+  report: { readonly id: string; readonly action: string },
   held: boolean,
 ): StoredGrant[] {
   const same = (grant: StoredGrant) =>

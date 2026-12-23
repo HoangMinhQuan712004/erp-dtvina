@@ -13,6 +13,7 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
+  useEffect,
 } from 'react';
 
 import {
@@ -204,7 +205,10 @@ export function PriceTable({
   drafts,
   noGroups,
   actions,
+  onColumns,
 }: {
+  /** Told the columns the table shows, for "Xuất Excel". */
+  readonly onColumns?: (columns: readonly string[]) => void;
   readonly rows: readonly BoardRow[];
   /** The number of the first row: pages go on counting. */
   readonly first: number;
@@ -250,10 +254,17 @@ export function PriceTable({
   // Below the wide sizes the group has no column of its own: it is a line under the item's name.
   const columns = offered.filter(
     (column) =>
-      !resolved.hidden.has(column) && !(column === 'group' && size === 'narrow'),
+      !resolved.hidden.has(column) &&
+      !(column === 'group' && size === 'narrow'),
   );
   const groupLine =
     size === 'narrow' && !noGroups && !resolved.hidden.has('group');
+  // "Xuất Excel" takes the columns as shown (the group under the name counts as shown).
+  const exported = offered.filter((column) => !resolved.hidden.has(column));
+  const exportedKey = exported.join();
+  useEffect(() => {
+    onColumns?.(exportedKey.split(','));
+  }, [exportedKey, onColumns]);
   const own = (column: Column): number | undefined =>
     live?.column === column ? live.width : resolved.widths[column];
   const widthOf = (column: Column): number | undefined => {

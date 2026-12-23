@@ -78,6 +78,7 @@ import { registerStockVoucherType, useStockGlComposer } from '../stock/gl.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
 import { booksSwitch } from '../features/books.js';
+import { featuresServiceToken } from '../features/service.js';
 import { receiptAssetsAfterStep } from '../assets/receipt-assets.js';
 
 type Row = Record<string, unknown>;
@@ -278,6 +279,11 @@ export default class PurchasingDocumentsProvider extends ServiceProvider<Applica
             {
               documents: () => documents,
               booksOff: booksSwitch(container).booksOff,
+              shortForms: async (tx) =>
+                container.has(featuresServiceToken) &&
+                (await container.resolve(featuresServiceToken).closed(tx)).has(
+                  'fullEntry',
+                ),
               callerFor: (userId) =>
                 container.has(authorizationToken)
                   ? {

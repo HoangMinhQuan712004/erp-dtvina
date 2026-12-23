@@ -11,6 +11,7 @@ import {
   ChevronRight,
   EyeOff,
   Warehouse,
+  X,
 } from 'lucide-react';
 import {
   useCallback,
@@ -536,6 +537,13 @@ export function StockBalancePage(): ReactElement {
             onChange={(event) => set({ search: event.target.value })}
           />
           <label className='flex items-center justify-between gap-3 text-sm'>
+            {t('stockReports.balance.onlyLow')}
+            <Switch
+              checked={params.tile === 'low'}
+              onCheckedChange={(on) => set({ tile: on ? 'low' : '' })}
+            />
+          </label>
+          <label className='flex items-center justify-between gap-3 text-sm'>
             {t('stockReports.balance.onlyProvisional')}
             <Switch
               checked={params.tile === 'provisional'}
@@ -545,17 +553,31 @@ export function StockBalancePage(): ReactElement {
         </div>
       }
       inline={
-        <Toggle
-          variant='outline'
-          pressed={params.zero === '1'}
-          onPressedChange={(on) => set({ zero: on ? '1' : '' })}
-          aria-label={t('stockReports.balance.includeZero')}
-          data-slot='stock-balance-zero'
-          className='pointer-coarse:min-h-11'
-        >
-          <EyeOff aria-hidden />
-          {t('stockReports.balance.includeZero')}
-        </Toggle>
+        <>
+          {params.tile === 'low' ? (
+            <Toggle
+              variant='outline'
+              pressed
+              onPressedChange={() => set({ tile: '' })}
+              className='pointer-coarse:min-h-11'
+              data-slot='stock-balance-low'
+            >
+              {t('stockReports.balance.onlyLow')}
+              <X aria-hidden />
+            </Toggle>
+          ) : null}
+          <Toggle
+            variant='outline'
+            pressed={params.zero === '1'}
+            onPressedChange={(on) => set({ zero: on ? '1' : '' })}
+            aria-label={t('stockReports.balance.includeZero')}
+            data-slot='stock-balance-zero'
+            className='pointer-coarse:min-h-11'
+          >
+            <EyeOff aria-hidden />
+            {t('stockReports.balance.includeZero')}
+          </Toggle>
+        </>
       }
       strip={strip}
       below={

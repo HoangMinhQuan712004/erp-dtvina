@@ -18,7 +18,6 @@ import {
 import { useTrailingBlank } from '#components/short-form/use-trailing-blank';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -106,6 +105,7 @@ import {
   useFirstCount,
 } from './receipt-short-model.js';
 import { ShortCell } from './receipt-short.js';
+import { useOrderLines } from './use-order-lines.js';
 
 /** On a phone the head's fields stand two to a row, the supplier on a row of its own (mock, 390). */
 const PHONE_PAIRS =
@@ -152,49 +152,6 @@ interface Rules {
   readonly overReceiptAllowance: number;
   readonly overReceiptRole: string | null;
   readonly canOverReceipt: boolean;
-}
-
-interface OrderLineFacts {
-  readonly qty: number;
-  readonly received: number;
-  readonly factor: number;
-}
-
-/** The order lines the receipt takes from, read once per order: what each still waits for. */
-function useOrderLines(
-  orderIds: readonly string[],
-  active: boolean,
-): ReadonlyMap<string, OrderLineFacts> {
-  const record = useRecordReader();
-  const wanted = [...new Set(orderIds.filter(Boolean))].sort().join(',');
-  const [held, setHeld] = useState<ReadonlyMap<string, OrderLineFacts>>(
-    () => new Map(),
-  );
-  useEffect(() => {
-    let live = true;
-    if (!active) return;
-    for (const id of wanted ? wanted.split(',') : [])
-      void record('purchaseOrder', id).then((found) => {
-        if (!live || !found) return;
-        const lines =
-          (found.lines as Record<string, Record<string, unknown>[]> | undefined)
-            ?.items ?? [];
-        setHeld((before) => {
-          const next = new Map(before);
-          for (const line of lines)
-            next.set(textOf(line.id), {
-              qty: numberOf(line.qty),
-              received: numberOf(line.receivedQty),
-              factor: numberOf(line.conversionFactor) || 1,
-            });
-          return next;
-        });
-      });
-    return () => {
-      live = false;
-    };
-  }, [active, wanted, record]);
-  return held;
 }
 
 /**
@@ -517,12 +474,25 @@ export function ReceiptFields({
   /** K57d (mock 4): a fixed-asset line says so under its name, with the reason its warehouse stays empty. */
   const assetChip = (row: LineDraft): ReactNode =>
     isAssetRow(row) && !assetStockOff ? (
-      <span className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-12 text-muted-foreground'>
+      <span
+        className={cn(
+          'flex flex-wrap items-center gap-x-2 gap-y-1 text-12 text-muted-foreground',
+          // In a short form the chip keeps the line inside the row's height.
+          short ? 'my-0.5' : 'mt-1',
+        )}
+      >
         <Badge
           variant='secondary'
-          className='h-auto max-w-full whitespace-normal'
+          className={cn(
+            'max-w-full whitespace-normal',
+            short ? 'h-4.5 py-0' : 'h-auto',
+          )}
         >
-          {t('accounting.assetStockLines.assetChip')}
+          {t(
+            short
+              ? 'receiptShort.equipment'
+              : 'accounting.assetStockLines.assetChip',
+          )}
         </Badge>
         {short ? null : (
           <span>{t('accounting.assetStockLines.notStocked')}</span>

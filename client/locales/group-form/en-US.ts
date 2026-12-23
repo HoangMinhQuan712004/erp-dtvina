@@ -48,5 +48,8 @@ export const messages = {
     itemGroup: 'Edit item group',
     customerGroup: 'Edit customer group',
     supplierGroup: 'Edit supplier group',
+    warehouse: 'Edit warehouse',
+    uom: 'Edit unit',
+    batch: 'Edit lot',
   },
 };

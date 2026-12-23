@@ -13,9 +13,10 @@ import {
 import { RecordLink } from '#components/record-link';
 import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
+import { useFeatureOff } from '#lib/features';
 import { cn } from 'cn';
 
-import { useViaChipLabel, VIA_TONES } from './data.js';
+import { useTitle, useViaChipLabel, VIA_TONES } from './data.js';
 import type { AssignmentVia, RoleRecipient, UnitRef } from './model.js';
 import { useProfileLink } from '../user-admin/profile-link.js';
 
@@ -76,7 +77,9 @@ export function RecipientsTable({
   readonly onClearFilters: () => void;
   readonly actions: RecipientActions;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const short = useFeatureOff('fullEntry');
+  const titleOf = useTitle();
   const chipLabel = useViaChipLabel();
   const canOpenProfile = useCan({ resource: USERS, action: 'read' }).can;
   const profileLink = useProfileLink();
@@ -237,6 +240,131 @@ export function RecipientsTable({
     [chips, name, removeButton, secondary, t],
   );
 
+  // The short edition reads like a staff list (mo-vt-9-nguoi): who, where, what else they hold, since when. How a
+  // person receives the role stays a column to switch on, and is what stands in place of "Bỏ vai trò" when it came
+  // through a group.
+  const otherRoles = useCallback(
+    (person: RoleRecipient) =>
+      person.otherRoles?.length ? (
+        person.otherRoles
+          .map((role) => titleOf(role.title as never, role.key))
+          .join(', ')
+      ) : (
+        <span className='text-muted-foreground'>
+          {t('shortForms.rolePage.holders.none')}
+        </span>
+      ),
+    [t, titleOf],
+  );
+  const day = useCallback(
+    (person: RoleRecipient) =>
+      person.since
+        ? new Intl.DateTimeFormat(i18n.language, {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          }).format(new Date(person.since))
+        : '',
+    [i18n.language],
+  );
+  const position = useCallback(
+    (person: RoleRecipient) =>
+      person.position
+        ? t(`shortForms.userCells.positions.${person.position}`)
+        : '',
+    [t],
+  );
+  const takeAway = useCallback(
+    (person: RoleRecipient) => {
+      const direct = person.via.find((via) => via.kind === 'direct');
+      if (!direct || !editable) return chips(person);
+      return (
+        <Button
+          variant='link'
+          disabled={busy}
+          className='h-auto p-0 font-semibold text-destructive pointer-coarse:min-h-11'
+          aria-label={t('permissionAdmin.assign.remove', { name: person.name })}
+          onClick={() =>
+            onRemove(
+              person,
+              direct.kind === 'direct' ? (direct.units ?? NO_UNITS) : NO_UNITS,
+            )
+          }
+        >
+          {t('shortForms.rolePage.holders.remove')}
+        </Button>
+      );
+    },
+    [busy, chips, editable, onRemove, t],
+  );
+  const shortColumns = useMemo<ColumnDef<RoleRecipient>[]>(() => {
+    const text = (
+      id: string,
+      label: string,
+      cell: (person: RoleRecipient) => React.ReactNode,
+      width: number,
+    ): ColumnDef<RoleRecipient> => ({
+      id,
+      header: label,
+      enableSorting: false,
+      meta: { label, minWidth: width, fitWidth: width },
+      cell: ({ row }) => cell(row.original),
+    });
+    return [
+      columns[0],
+      text(
+        'unit',
+        t('shortForms.userCells.unit'),
+        (person) => person.unit ?? '',
+        140,
+      ),
+      text('position', t('shortForms.userCells.position'), position, 130),
+      text(
+        'otherRoles',
+        t('shortForms.rolePage.holders.otherRoles'),
+        otherRoles,
+        180,
+      ),
+      text('since', t('shortForms.rolePage.holders.since'), day, 120),
+      {
+        ...columns[1],
+        meta: {
+          plain: true,
+          label: t('permissionAdmin.assignees.source'),
+          defaultHidden: true,
+        },
+      },
+      {
+        ...columns[2],
+        meta: { minWidth: 130, fitWidth: 150 },
+        cell: ({ row }) => takeAway(row.original),
+      },
+    ];
+  }, [columns, day, otherRoles, position, t, takeAway]);
+  const shortCard = useCallback(
+    (row: { original: RoleRecipient }) => (
+      <div className='flex flex-col gap-1.5'>
+        <PersonCell
+          id={row.original.userId}
+          name={row.original.name}
+          size={32}
+          primary={name(row.original)}
+          secondary={[row.original.unit, position(row.original)]
+            .filter(Boolean)
+            .join(', ')}
+        />
+        <div className='flex flex-wrap items-center justify-between gap-2 pl-9 text-13'>
+          <span className='text-muted-foreground'>{day(row.original)}</span>
+          {takeAway(row.original)}
+        </div>
+        {row.original.otherRoles?.length ? (
+          <span className='pl-9 text-13'>{otherRoles(row.original)}</span>
+        ) : null}
+      </div>
+    ),
+    [day, name, otherRoles, position, takeAway],
+  );
+
   const renderCard = useCallback(
     (row: { original: RoleRecipient }, card: DataTableCardParts) => (
       <div className='flex items-start gap-2'>
@@ -258,8 +386,12 @@ export function RecipientsTable({
 
   return (
     <DataTable<RoleRecipient>
-      tableId='settings.permissions.recipients'
-      columns={columns}
+      tableId={
+        short
+          ? 'settings.permissions.holders'
+          : 'settings.permissions.recipients'
+      }
+      columns={short ? shortColumns : columns}
       data={rows}
       getRowId={(row) => row.userId}
       manualPagination
@@ -284,7 +416,7 @@ export function RecipientsTable({
           ? 'permissionAdmin.assignees.noMatch'
           : 'permissionAdmin.assignees.noRecipients',
       )}
-      renderCard={renderCard}
+      renderCard={short ? shortCard : renderCard}
     />
   );
 }

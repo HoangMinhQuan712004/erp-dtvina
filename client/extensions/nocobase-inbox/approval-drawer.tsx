@@ -4,10 +4,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { ApprovalDecisionBar } from '#components/approval/decision-bar';
-import {
-  asksApproval,
-  useDocumentRoad,
-} from '#components/approval/road-model';
+import { asksApproval, useDocumentRoad } from '#components/approval/road-model';
 import { RoadStrip } from '#components/approval/road-view';
 import { formatMoney, isMoneyField } from '#components/approval/money';
 import {
@@ -34,6 +31,28 @@ import { useCatalogRows } from '../../pages/stock/catalog-rows.js';
 import { dueWords, readLines } from './row-format.js';
 import type { InboxRow } from './rows.js';
 import { useDocumentHref } from './use-document-href.js';
+
+/** `GET /approvals/tasks/:taskId/facts` (server/approval/facts.ts): a figure the person may not see is absent. */
+interface TaskFacts {
+  readonly lines: Readonly<
+    Record<
+      string,
+      {
+        readonly rate?: number;
+        readonly stock?: number;
+        readonly short?: number;
+      }
+    >
+  >;
+  readonly price?: { readonly item: string; readonly diff: number };
+  readonly boughtFor?: {
+    readonly count: number;
+    readonly orders: readonly { id: string; number: string; open: boolean }[];
+  };
+  readonly owed?: number;
+  readonly limit?: number;
+  readonly over?: number;
+}
 
 /** At most this many particulars of the document under the amount: the gist, not the document page. */
 const PARTICULARS = 4;
@@ -72,7 +91,11 @@ export function ApprovalDrawerContent({
   readonly row: InboxRow;
   readonly approved: boolean;
   readonly hasNext: boolean;
-  readonly onApprove: (comment: string, andNext: boolean) => void;
+  readonly onApprove: (
+    comment: string,
+    andNext: boolean,
+    after?: string,
+  ) => void;
   /** After a decision on this task (a rejection, a consult): the list reads its tasks again. */
   readonly onDecided: () => void;
   /** The drawer's head, given the line under the title (null while it is not known). */
@@ -124,10 +147,11 @@ export function ApprovalDrawerContent({
         </div>
       </Shell>
     );
-  return (
+  const loaded = (facts?: TaskFacts) => (
     <Loaded
       key={task.taskId}
       task={task}
+      facts={facts}
       row={row}
       approved={approved}
       hasNext={hasNext}
@@ -139,6 +163,24 @@ export function ApprovalDrawerContent({
       reload={detail.reload}
     />
   );
+  return task.type === 'salesOrder' || task.type === 'purchaseOrder' ? (
+    <WithFacts key={task.taskId} taskId={task.taskId}>
+      {loaded}
+    </WithFacts>
+  ) : (
+    loaded()
+  );
+}
+
+function WithFacts({
+  taskId,
+  children,
+}: {
+  readonly taskId: string;
+  readonly children: (facts?: TaskFacts) => ReactElement;
+}): ReactElement {
+  const facts = useListData<{ data: TaskFacts }>(`${taskPath(taskId)}/facts`);
+  return children(facts.data?.data);
 }
 
 /** The approval's frame while it loads or fails: the pane's soft ground and 760 px column, or the drawer's plain column. */
@@ -162,6 +204,7 @@ function Shell({
 
 function Loaded({
   task,
+  facts,
   row,
   approved,
   hasNext,
@@ -175,10 +218,15 @@ function Loaded({
   readonly bar: ReactNode;
   readonly pane: boolean;
   readonly task: TaskDetail;
+  readonly facts: TaskFacts | undefined;
   readonly row: InboxRow;
   readonly approved: boolean;
   readonly hasNext: boolean;
-  readonly onApprove: (comment: string, andNext: boolean) => void;
+  readonly onApprove: (
+    comment: string,
+    andNext: boolean,
+    after?: string,
+  ) => void;
   readonly onDecided: () => void;
   readonly head: (subtitle: string | null) => ReactNode;
   readonly reload: () => void;
@@ -225,8 +273,7 @@ function Loaded({
 
   const waiting = task.status === 'pending' && !approved;
   const typeName = t(task.typeTitle, { defaultValue: task.typeTitle });
-  const partyName =
-    task.document?.supplierName ?? task.document?.customerName;
+  const partyName = task.document?.supplierName ?? task.document?.customerName;
   const party = typeof partyName === 'string' ? partyName : '';
   const docHref = useDocumentHref();
   const [now] = useState(Date.now);
@@ -266,218 +313,175 @@ function Loaded({
               : undefined
           }
         >
-        {pane ? (
-          <div
-            data-slot='inbox-approval-head'
-            className='mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-1'
-          >
-            <div className='grid min-w-0 gap-1'>
-              <h2 className='text-20 leading-snug font-semibold tracking-tight wrap-anywhere'>
-                {waiting
-                  ? t('inboxPage.drawer.waitsForYou', { type: typeName })
-                  : typeName}
-              </h2>
-              <p className='flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground'>
-                <Link
-                  to={docHref(task.type, task.recordId) ?? ''}
-                  className='font-semibold text-primary tabular-nums hover:underline'
-                >
-                  {task.number ?? t('inboxPage.row.openDocument')}
-                </Link>
-                {party ? <span>{party}</span> : null}
-              </p>
-            </div>
-            {amount !== null && Number.isFinite(amount) ? (
-              <span
-                data-testid='inbox-drawer-amount'
-                className='text-3xl leading-tight font-semibold tracking-tight tabular-nums'
-              >
-                {formatMoney(amount, language)}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-        <div
-          className={
-            pane
-              ? 'grid content-start gap-4'
-              : 'grid content-start gap-5 p-5 md:px-6'
-          }
-        >
-          <div className='grid gap-2 empty:hidden'>
-            {!pane && amount !== null && Number.isFinite(amount) ? (
-              <div className='grid gap-1'>
-                <span className='text-[0.8125rem] text-muted-foreground'>
-                  {t('inboxPage.drawer.total')}
-                </span>
+          {pane ? (
+            <div
+              data-slot='inbox-approval-head'
+              className='mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-1'
+            >
+              <div className='grid min-w-0 gap-1'>
+                <h2 className='text-20 leading-snug font-semibold tracking-tight wrap-anywhere'>
+                  {waiting
+                    ? t('inboxPage.drawer.waitsForYou', { type: typeName })
+                    : typeName}
+                </h2>
+                <p className='flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground'>
+                  <Link
+                    to={docHref(task.type, task.recordId) ?? ''}
+                    className='font-semibold text-primary tabular-nums hover:underline'
+                  >
+                    {task.number ?? t('inboxPage.row.openDocument')}
+                  </Link>
+                  {party ? <span>{party}</span> : null}
+                </p>
+              </div>
+              {amount !== null && Number.isFinite(amount) ? (
                 <span
                   data-testid='inbox-drawer-amount'
                   className='text-3xl leading-tight font-semibold tracking-tight tabular-nums'
                 >
                   {formatMoney(amount, language)}
                 </span>
-              </div>
-            ) : null}
-            <div className='flex flex-wrap items-center gap-2 empty:hidden'>
-              {withRoad && waiting ? null : (
-                <StatusBadge
-                  tone={taskTone(approved ? 'approved' : task.status)}
-                >
-                  {t(taskStatusKey(approved ? 'approved' : task.status))}
-                </StatusBadge>
-              )}
-              {task.kind !== 'original' ? (
-                <StatusBadge tone='info'>
-                  {t(`approval.kinds.${task.kind}`, {
-                    defaultValue: task.kind,
-                  })}
-                </StatusBadge>
-              ) : null}
-              {due && waiting ? (
-                <StatusBadge tone={due.overdue ? 'danger' : 'warning'}>
-                  <ClockIcon aria-hidden='true' />
-                  {due.text}
-                </StatusBadge>
-              ) : null}
-            </div>
-          </div>
-
-          {withRoad && road ? <RoadStrip road={road} /> : null}
-
-          <dl
-            className={cn(
-              'grid grid-cols-[minmax(6rem,auto)_1fr] items-center gap-x-4 gap-y-2.5 text-sm',
-              pane && 'rounded-xl border bg-card px-4 py-3',
-              withRoad && !task.delegatedFrom && 'hidden',
-            )}
-          >
-            <dt className='text-muted-foreground'>
-              {t('inboxPage.drawer.sender')}
-            </dt>
-            <dd className='flex min-w-0 items-center gap-2'>
-              <PersonAvatar
-                id={task.submitter?.id ?? 'unknown'}
-                name={task.submitter?.name}
-                size={24}
-                decorative
-              />
-              <span className='min-w-0 font-semibold break-words'>
-                {personName(task.submitter, t('approval.progress.someone'))}
-              </span>
-            </dd>
-            {particulars.map((field) => (
-              <Particular
-                key={field.name}
-                label={fieldLabel(namedBy(task.fields, field), t)}
-                value={formatValue(
-                  task.document?.[field.name],
-                  field.type,
-                  language,
-                  t,
-                )}
-              />
-            ))}
-            <dt className='text-muted-foreground'>
-              {t('inboxPage.drawer.sentAt')}
-            </dt>
-            <dd>
-              {new Date(task.submittedAt).toLocaleString(language, {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              })}
-            </dd>
-            {task.delegatedFrom ? (
-              <>
-                <dt className='text-muted-foreground'>
-                  {t('approval.task.onBehalf')}
-                </dt>
-                <dd className='min-w-0 break-words'>
-                  {personName(
-                    task.delegatedFrom,
-                    t('approval.progress.someone'),
-                  )}
-                </dd>
-              </>
-            ) : null}
-          </dl>
-
-          {lines.length > 0 ? (
-            <div
-              data-testid='inbox-drawer-lines'
-              className='overflow-hidden rounded-[10px] border bg-card text-sm'
-            >
-              <div
-                className={cn(
-                  'grid gap-2 bg-muted px-3.5 py-2 text-xs text-muted-foreground',
-                  pane
-                    ? 'grid-cols-[1fr_5rem_4rem_8rem]'
-                    : 'grid-cols-[1fr_5rem_8rem]',
-                )}
-              >
-                <span>{t('inboxPage.drawer.lineName')}</span>
-                <span className='text-right'>
-                  {t('inboxPage.drawer.lineQty')}
-                </span>
-                {pane ? <span>{t('inboxPage.drawer.lineUom')}</span> : null}
-                <span className='text-right'>
-                  {t('inboxPage.drawer.lineAmount')}
-                </span>
-              </div>
-              <ul className='divide-y'>
-                {lines.slice(0, 8).map((line) => (
-                  <li
-                    key={line.key}
-                    className={cn(
-                      'grid gap-2 px-3.5 py-2.5',
-                      pane
-                        ? 'grid-cols-[1fr_5rem_4rem_8rem]'
-                        : 'grid-cols-[1fr_5rem_8rem]',
-                    )}
-                  >
-                    <span className='min-w-0 break-words'>{line.name}</span>
-                    <span className='text-right tabular-nums'>
-                      {line.qty ?? ''}
-                    </span>
-                    {pane ? <span>{uoms.name(line.uom)}</span> : null}
-                    <span className='text-right tabular-nums'>
-                      {line.amount !== null
-                        ? formatMoney(line.amount, language)
-                        : ''}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {lines.length > 8 ? (
-                <p className='border-t px-3.5 py-2 text-xs text-muted-foreground'>
-                  {t('inboxPage.drawer.moreLines', { count: lines.length - 8 })}
-                </p>
               ) : null}
             </div>
           ) : null}
+          <div
+            className={
+              pane
+                ? 'grid content-start gap-4'
+                : 'grid content-start gap-5 p-5 md:px-6'
+            }
+          >
+            <div className='grid gap-2 empty:hidden'>
+              {!pane && amount !== null && Number.isFinite(amount) ? (
+                <div className='grid gap-1'>
+                  <span className='text-[0.8125rem] text-muted-foreground'>
+                    {t('inboxPage.drawer.total')}
+                  </span>
+                  <span
+                    data-testid='inbox-drawer-amount'
+                    className='text-3xl leading-tight font-semibold tracking-tight tabular-nums'
+                  >
+                    {formatMoney(amount, language)}
+                  </span>
+                </div>
+              ) : null}
+              <div className='flex flex-wrap items-center gap-2 empty:hidden'>
+                {withRoad && waiting ? null : (
+                  <StatusBadge
+                    tone={taskTone(approved ? 'approved' : task.status)}
+                  >
+                    {t(taskStatusKey(approved ? 'approved' : task.status))}
+                  </StatusBadge>
+                )}
+                {task.kind !== 'original' ? (
+                  <StatusBadge tone='info'>
+                    {t(`approval.kinds.${task.kind}`, {
+                      defaultValue: task.kind,
+                    })}
+                  </StatusBadge>
+                ) : null}
+                {due && waiting ? (
+                  <StatusBadge tone={due.overdue ? 'danger' : 'warning'}>
+                    <ClockIcon aria-hidden='true' />
+                    {due.text}
+                  </StatusBadge>
+                ) : null}
+              </div>
+            </div>
 
-          {!withRoad && levels.length > 0 ? (
-            <ol
-              data-testid='inbox-drawer-levels'
-              aria-label={t('approval.progress.title')}
-              className='grid gap-3'
+            {withRoad && road ? <RoadStrip road={road} /> : null}
+
+            <dl
+              className={cn(
+                'grid grid-cols-[minmax(6rem,auto)_1fr] items-center gap-x-4 gap-y-2.5 text-sm',
+                pane && 'rounded-xl border bg-card px-4 py-3',
+                withRoad && !task.delegatedFrom && 'hidden',
+              )}
             >
-              {levels.map((level) => (
-                <LevelStep
-                  key={level.index}
-                  level={level}
-                  levels={levels}
-                  mine={task.level?.index === level.index && waiting}
+              <dt className='text-muted-foreground'>
+                {t('inboxPage.drawer.sender')}
+              </dt>
+              <dd className='flex min-w-0 items-center gap-2'>
+                <PersonAvatar
+                  id={task.submitter?.id ?? 'unknown'}
+                  name={task.submitter?.name}
+                  size={24}
+                  decorative
+                />
+                <span className='min-w-0 font-semibold break-words'>
+                  {personName(task.submitter, t('approval.progress.someone'))}
+                </span>
+              </dd>
+              {particulars.map((field) => (
+                <Particular
+                  key={field.name}
+                  label={fieldLabel(namedBy(task.fields, field), t)}
+                  value={formatValue(
+                    task.document?.[field.name],
+                    field.type,
+                    language,
+                    t,
+                  )}
                 />
               ))}
-            </ol>
-          ) : null}
+              <dt className='text-muted-foreground'>
+                {t('inboxPage.drawer.sentAt')}
+              </dt>
+              <dd>
+                {new Date(task.submittedAt).toLocaleString(language, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })}
+              </dd>
+              {task.delegatedFrom ? (
+                <>
+                  <dt className='text-muted-foreground'>
+                    {t('approval.task.onBehalf')}
+                  </dt>
+                  <dd className='min-w-0 break-words'>
+                    {personName(
+                      task.delegatedFrom,
+                      t('approval.progress.someone'),
+                    )}
+                  </dd>
+                </>
+              ) : null}
+            </dl>
 
-          {task.comment && task.status !== 'pending' ? (
-            <blockquote className='rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap'>
-              {task.comment}
-            </blockquote>
-          ) : null}
-        </div>
+            {lines.length > 0 ? (
+              <FactLines
+                lines={lines}
+                facts={facts}
+                uomName={pane ? uoms.name : null}
+              />
+            ) : null}
+            {facts ? (
+              <FactBoxes facts={facts} sales={task.type === 'salesOrder'} />
+            ) : null}
+
+            {!withRoad && levels.length > 0 ? (
+              <ol
+                data-testid='inbox-drawer-levels'
+                aria-label={t('approval.progress.title')}
+                className='grid gap-3'
+              >
+                {levels.map((level) => (
+                  <LevelStep
+                    key={level.index}
+                    level={level}
+                    levels={levels}
+                    mine={task.level?.index === level.index && waiting}
+                  />
+                ))}
+              </ol>
+            ) : null}
+
+            {task.comment && task.status !== 'pending' ? (
+              <blockquote className='rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap'>
+                {task.comment}
+              </blockquote>
+            ) : null}
+          </div>
         </div>
       </div>
       <ApprovalDecisionBar
@@ -497,7 +501,28 @@ function Loaded({
             </Button>
           ) : undefined
         }
-        deferApprove={onApprove}
+        deferApprove={(comment, andNext) => {
+          // Work goes on only when this is the last level still open.
+          const last = !counted.some(
+            (level) =>
+              level.index > (task.level?.index ?? 0) &&
+              level.status !== 'passed' &&
+              level.status !== 'carried',
+          );
+          const sent = last
+            ? (road?.pending ?? []).flatMap((next) =>
+                next.unit
+                  ? [
+                      t('inboxPage.decide.sentOn', {
+                        work: t(next.title).toLocaleLowerCase(i18n.language),
+                        unit: next.unit.title,
+                      }),
+                    ]
+                  : [],
+              )
+            : [];
+          onApprove(comment, andNext, sent.join(', ') || undefined);
+        }}
         hasNext={hasNext}
         approved={approved}
         onDecided={() => {
@@ -506,6 +531,189 @@ function Loaded({
         }}
       />
     </div>
+  );
+}
+
+/** The lines of the document: quantity and amount, and for a sales order what is in stock and, with the price group, the unit price. */
+function FactLines({
+  lines,
+  facts,
+  uomName,
+}: {
+  readonly lines: ReturnType<typeof readLines>;
+  readonly facts: TaskFacts | undefined;
+  readonly uomName: ((id: string | null) => string) | null;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const number = (value: number) =>
+    new Intl.NumberFormat(language, { maximumFractionDigits: 3 }).format(value);
+  const of = (key: string) => facts?.lines[key];
+  const priced = lines.some((line) => of(line.key)?.rate !== undefined);
+  const stocked = lines.some((line) => of(line.key)?.stock !== undefined);
+  const short = (value: number | undefined) =>
+    value ? (
+      <span className='block text-xs font-semibold text-(--status-warning)'>
+        {t('inboxPage.drawer.lineShort', { quantity: number(value) })}
+      </span>
+    ) : null;
+  return (
+    <div
+      data-testid='inbox-drawer-lines'
+      className='overflow-hidden rounded-[10px] border bg-card text-sm'
+    >
+      <div className='flex gap-2 bg-muted px-3.5 py-2 text-xs text-muted-foreground'>
+        <span className='min-w-0 flex-1'>{t('inboxPage.drawer.lineName')}</span>
+        <span className='w-18 text-right'>{t('inboxPage.drawer.lineQty')}</span>
+        {uomName ? (
+          <span className='w-12'>{t('inboxPage.drawer.lineUom')}</span>
+        ) : null}
+        {priced ? (
+          <span className='w-24 text-right @max-2xl:hidden'>
+            {t('inboxPage.drawer.lineRate')}
+          </span>
+        ) : null}
+        {stocked ? (
+          <span className='w-24 text-right @max-2xl:hidden'>
+            {t('inboxPage.drawer.lineStock')}
+          </span>
+        ) : null}
+        <span className='w-30 text-right'>
+          {t('inboxPage.drawer.lineAmount')}
+        </span>
+      </div>
+      <ul className='divide-y'>
+        {lines.slice(0, 8).map((line) => {
+          const fact = of(line.key);
+          return (
+            <li key={line.key} className='flex items-start gap-2 px-3.5 py-2.5'>
+              <span className='min-w-0 flex-1 break-words'>
+                {line.name}
+                {fact ? (
+                  <span className='block text-xs text-muted-foreground tabular-nums @2xl:hidden'>
+                    {fact.rate !== undefined
+                      ? `${t('inboxPage.drawer.lineRate')} ${number(fact.rate)}  `
+                      : ''}
+                    {fact.stock !== undefined
+                      ? `${t('inboxPage.drawer.lineStock')} ${number(fact.stock)}`
+                      : ''}
+                    {short(fact.short)}
+                  </span>
+                ) : null}
+              </span>
+              <span className='w-18 text-right tabular-nums'>
+                {line.qty === null ? '' : number(Number(line.qty))}
+              </span>
+              {uomName ? (
+                <span className='w-12'>{uomName(line.uom)}</span>
+              ) : null}
+              {priced ? (
+                <span className='w-24 text-right tabular-nums @max-2xl:hidden'>
+                  {fact?.rate === undefined ? '' : number(fact.rate)}
+                </span>
+              ) : null}
+              {stocked ? (
+                <span className='w-24 text-right tabular-nums @max-2xl:hidden'>
+                  {fact?.stock === undefined ? '' : number(fact.stock)}
+                  {short(fact?.short)}
+                </span>
+              ) : null}
+              <span className='w-30 text-right tabular-nums'>
+                {line.amount !== null ? formatMoney(line.amount, language) : ''}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {lines.length > 8 ? (
+        <p className='border-t px-3.5 py-2 text-xs text-muted-foreground'>
+          {t('inboxPage.drawer.moreLines', { count: lines.length - 8 })}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The boxes under the lines (dv-q8, dv-r6): only those the server answered. */
+function FactBoxes({
+  facts,
+  sales,
+}: {
+  readonly facts: TaskFacts;
+  readonly sales: boolean;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const money = (value: number) => formatMoney(value, i18n.language);
+  const boxes: { key: string; value: ReactNode; tone?: string }[] = [];
+  if (facts.price)
+    boxes.push({
+      key: 'priceChange',
+      value:
+        facts.price.diff === 0
+          ? t('inboxPage.facts.priceSame')
+          : t(
+              facts.price.diff > 0
+                ? 'inboxPage.facts.priceUp'
+                : 'inboxPage.facts.priceDown',
+              {
+                item: facts.price.item,
+                money: money(Math.abs(facts.price.diff)),
+              },
+            ),
+      ...(facts.price.diff > 0 ? { tone: 'text-(--status-warning)' } : {}),
+    });
+  const first = facts.boughtFor?.orders[0];
+  if (facts.boughtFor && first)
+    boxes.push({
+      key: 'boughtFor',
+      value:
+        facts.boughtFor.count === 1 ? (
+          first.open ? (
+            <Link
+              className='text-primary hover:underline'
+              to={`/manufacturing/work-orders/${first.id}`}
+            >
+              {first.number}
+            </Link>
+          ) : (
+            first.number
+          )
+        ) : (
+          t('inboxPage.facts.workOrders', { quantity: facts.boughtFor.count })
+        ),
+    });
+  if (facts.owed !== undefined)
+    boxes.push({
+      key: sales ? 'customerOwes' : 'weOwe',
+      value: money(facts.owed),
+    });
+  if (facts.limit !== undefined) {
+    boxes.push({ key: 'limit', value: money(facts.limit) });
+    boxes.push({
+      key: 'after',
+      value: facts.over
+        ? t('inboxPage.facts.over', { money: money(facts.over) })
+        : t('inboxPage.facts.within'),
+      ...(facts.over ? { tone: 'text-destructive' } : {}),
+    });
+  }
+  if (!boxes.length) return null;
+  return (
+    <dl
+      data-testid='inbox-drawer-facts'
+      className='grid divide-y rounded-[10px] border bg-card @lg:auto-cols-fr @lg:grid-flow-col @lg:divide-x @lg:divide-y-0'
+    >
+      {boxes.map((box) => (
+        <div key={box.key} className='grid content-start gap-0.5 px-3.5 py-2.5'>
+          <dt className='text-xs text-muted-foreground'>
+            {t(`inboxPage.facts.${box.key}`)}
+          </dt>
+          <dd className={cn('text-sm font-semibold break-words', box.tone)}>
+            {box.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

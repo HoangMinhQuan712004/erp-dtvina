@@ -58,6 +58,8 @@ async function names(
 
 /** What a row says before the names are looked up. */
 interface Draft {
+  /** The part of the step the row stands in; rows are kept together by it. */
+  readonly group?: string;
   readonly id: string;
   readonly number: string;
   readonly date: string | null;
@@ -82,7 +84,11 @@ async function rowsOf(
   today: string,
 ): Promise<StepRow[]> {
   const shown = [...drafts]
-    .sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
+    .sort(
+      (a, b) =>
+        (a.group ?? '').localeCompare(b.group ?? '') ||
+        (a.date ?? '9999').localeCompare(b.date ?? '9999'),
+    )
     .slice(0, ROWS);
   const items = await names(connection, 'items', shown.map((row) => row.itemId));
   const uoms = await names(connection, 'uoms', shown.map((row) => row.uomId));
@@ -109,6 +115,7 @@ async function rowsOf(
       qty: row.qty ?? null,
       uom: row.uomId ? text(uoms.get(row.uomId)?.name) || null : null,
       ...(row.note ? { note: row.note } : {}),
+      ...(row.group ? { group: row.group } : {}),
       ...(row.place ? { warehouse: row.place } : {}),
       ...(row.received ? { received: row.received } : {}),
       to: row.to,
@@ -147,8 +154,8 @@ export async function manufacturingExtras(
       for (const item of page.items)
         records.push(
           read
-            ? ((await documents.get(caller, type, String(item.id))) as Row)
-            : (item as Row),
+            ? ((await documents.get(caller, type, String(item.id))))
+            : (item),
         );
       return { total: page.total ?? records.length, records };
     } catch (error) {
@@ -308,6 +315,7 @@ export async function manufacturingExtras(
         qty,
         uomId: text(order.uomId),
         note: state,
+        group: waits ? 'waiting' : 'running',
         received: { done: made, of: qty },
         to: `/manufacturing/work-orders/${id}`,
         action,

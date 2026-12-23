@@ -18,7 +18,14 @@ import { variantReport } from './variant-views.js';
 export const EXPORT_ROWS = 50_000;
 
 export type StockReportKey =
-  'ledger' | 'balance' | 'book' | 'summary' | 'comparison' | 'variants' | 'batchBalance' | 'quality';
+  | 'ledger'
+  | 'balance'
+  | 'book'
+  | 'summary'
+  | 'comparison'
+  | 'variants'
+  | 'batchBalance'
+  | 'quality';
 type Language = 'vi' | 'en' | 'zh';
 
 const WORDS: Record<Language, Record<string, string>> = {
@@ -294,7 +301,10 @@ async function table(
       warehouse: filters.warehouse,
       group: filters.group,
       view: filters.view === 'warehouse' ? 'warehouse' : 'item',
-      tile: filters.tile === 'provisional' ? 'provisional' : undefined,
+      tile:
+        filters.tile === 'provisional' || filters.tile === 'low'
+          ? filters.tile
+          : undefined,
       search: filters.search,
       includeZero: filters.zero === '1',
       offset: 0,
@@ -517,7 +527,12 @@ async function table(
         String(row.warehouseName),
         String(row.batchNo),
         ...(dated
-          ? [typeof row.expiryDate === 'string' && row.expiryDate ? new Date(`${row.expiryDate}T00:00:00Z`) : null, typeof row.daysLeft === 'number' ? row.daysLeft : null]
+          ? [
+              typeof row.expiryDate === 'string' && row.expiryDate
+                ? new Date(`${row.expiryDate}T00:00:00Z`)
+                : null,
+              typeof row.daysLeft === 'number' ? row.daysLeft : null,
+            ]
           : []),
         Number(row.opening),
         Number(row.qtyIn),
@@ -534,17 +549,41 @@ async function table(
     const data = await qualitySummary(connection, reach, {
       from,
       to,
-      ...(filters.result === 'Accepted' || filters.result === 'Rejected' ? { result: filters.result } : {}),
+      ...(filters.result === 'Accepted' || filters.result === 'Rejected'
+        ? { result: filters.result }
+        : {}),
       ...(filters.itemCode ? { itemCode: filters.itemCode } : {}),
       ...(filters.inspectedBy ? { inspectedBy: filters.inspectedBy } : {}),
     });
     const result = (value: string | null): string =>
-      value === 'Accepted' ? w.qualityAccepted : value === 'Rejected' ? w.qualityRejected : (value ?? '');
+      value === 'Accepted'
+        ? w.qualityAccepted
+        : value === 'Rejected'
+          ? w.qualityRejected
+          : (value ?? '');
     return {
       title: w.quality,
       lines: [`${from} - ${to}`],
-      head: [w.qualityNumber, w.date, w.itemCode, w.item, w.qualityType, w.voucher, w.qualitySample, w.qualityResult],
-      formats: [undefined, DAY, undefined, undefined, undefined, undefined, QTY, undefined],
+      head: [
+        w.qualityNumber,
+        w.date,
+        w.itemCode,
+        w.item,
+        w.qualityType,
+        w.voucher,
+        w.qualitySample,
+        w.qualityResult,
+      ],
+      formats: [
+        undefined,
+        DAY,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        QTY,
+        undefined,
+      ],
       widths: [20, 14, 18, 36, 18, 20, 12, 14],
       rows: data.rows.map((row): Cell[] => [
         row.number ?? '',
@@ -591,12 +630,24 @@ async function table(
         '#,##0',
         MONEY,
       ],
-      widths: [18, 40, 20, ...data.attributes.map(() => 16), 12, 12, 14, 12, 16],
+      widths: [
+        18,
+        40,
+        20,
+        ...data.attributes.map(() => 16),
+        12,
+        12,
+        14,
+        12,
+        16,
+      ],
       rows: data.rows.map((row): Cell[] => [
         row.code,
         row.parent ? `    ${row.name}` : row.name,
         row.itemGroupName,
-        ...data.attributes.map((attribute) => row.attributes[attribute.id] ?? ''),
+        ...data.attributes.map(
+          (attribute) => row.attributes[attribute.id] ?? '',
+        ),
         row.stockUomName,
         row.stockQty,
         row.issuedQty,

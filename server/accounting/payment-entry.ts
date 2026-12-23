@@ -7,7 +7,10 @@ import type {
   DocumentType,
   DocumentTypeDefinition,
 } from '../documents/registry.js';
-import { defineDocumentType } from '../documents/registry.js';
+import {
+  defineDocumentType,
+  DOCUMENT_ACTIONS,
+} from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import type { BooksSwitch } from '../features/books.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
@@ -589,6 +592,14 @@ export function createPaymentEntryType(
     actions: [
       { name: 'collect', title: 'accounting.paymentEntry.actions.collect', highRisk: true },
       { name: 'pay', title: 'accounting.paymentEntry.actions.pay', highRisk: true },
+      // A side at a strength of its own (permissions/levels.ts, `sideAction`): never a row of the role table.
+      ...(['collect', 'pay'] as const).flatMap((side) =>
+        DOCUMENT_ACTIONS.map((action) => ({
+          name: `${side}_${action}`,
+          title: `accounting.paymentEntry.actions.${side}`,
+          highRisk: true,
+        })),
+      ),
     ],
     subsystem: ACCOUNTING_SUBSYSTEM,
     // The pattern of each kind is a conditional pattern the migration made (PT, PC, CT); this one counts what has no kind.

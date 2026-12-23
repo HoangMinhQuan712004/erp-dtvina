@@ -29,6 +29,8 @@ export interface WorkGate {
    * At the very end of every step, after the ledger and the type wrote what follows from it: a source reaching its step
    * makes work, and work is measured again against what is now confirmed below.
    */
+  /** The roles' queues the person shares out: their sources open to them as a unit's do (assignment.md). */
+  roleQueuesOf?(userId: string): Promise<readonly string[]>;
   settled?(
     tx: DatabaseConnection,
     step: Parameters<WorkGate['afterStep']>[1],

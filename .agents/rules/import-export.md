@@ -71,6 +71,10 @@ The design is [docs/design/permissions.md](../../docs/design/permissions.md) sec
 - Settings item `erp.excel`: `read` (everyone's history), `undo` (anyone's import), `update` (the row limit). The hourly
   sweep removes unconfirmed previews after a day and files after 7 days; the task stays in the history.
 
+- "Bảng giá" of the short edition is not a list, so its file is its own route (`GET /api/priceBoard/export`,
+  `server/catalogs/price-board-excel.ts`): built in the request from the board's own read (a side the person may not see
+  has no column), needs `export` on the price list, audited as `excel.export`.
+
 ## Client
 
 - `#components/excel/export-menu`: `ExcelExportMenu` goes in a `DataTable`'s `toolbar` (page shown, all results,

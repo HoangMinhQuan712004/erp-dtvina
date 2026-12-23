@@ -1,15 +1,11 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardList, Pencil } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
-import { Link } from 'react-router';
 
 import {
-  TARGET_RULES,
   useRefreshWork,
   workRefusal,
-  type TargetRule,
   type WorkStep,
 } from '#components/assignment/model';
 import { IconTile } from '#components/icon-tile';
@@ -19,18 +15,9 @@ import {
   OverlayHeader,
   TileLead,
 } from '#components/overlay';
-import { OrgUnitPicker } from '#components/org-unit-picker';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
-import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Skeleton } from '#components/ui/skeleton';
 import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
@@ -44,7 +31,7 @@ import { useProcessCan } from './data.js';
 
 /**
  * "Phân việc" on a type's page in System settings › Quy trình (assignment.md, "Cấu hình"): every execution part of the
- * type that can make work, whether it is on, where the work goes and its two deadlines. Reading needs
+ * type that can make work, whether it is on and its two deadlines (who receives it is set on the role). Reading needs
  * `settings:process` read; editing needs `assignment`. A change is a new version; work already made keeps its own.
  */
 export function WorkSteps({
@@ -101,10 +88,6 @@ export function WorkSteps({
                     }),
                   })}
                 </span>
-                <span className='text-sm break-words'>
-                  {targetText(t, step)}
-                </span>
-                <StepIntake step={step} />
                 <span className='text-sm text-muted-foreground tabular-nums'>
                   {t('assignment.steps.deadlines', {
                     dispatch: hoursText(t, step.dispatchDueHours),
@@ -151,82 +134,14 @@ export function WorkSteps({
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
-/**
- * How the step's receiving unit takes its work (access-redesign.md, "Quy trình › Phân việc"): read from that unit's
- * Nhận việc, with a link there, where it is set. A unit picked per document has no one answer.
- */
-function StepIntake({
-  step,
-}: {
-  readonly step: WorkStep;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const canReadOrg = useCan({
-    resource: { type: 'settings', id: 'org.units' },
-    action: 'read',
-  }).can;
-  if (step.targetRule !== 'fixed')
-    return (
-      <span className='text-sm text-muted-foreground break-words'>
-        {t('assignment.steps.intakePerDocument')}
-      </span>
-    );
-  const fixed = step.targetUnitId;
-  const mode = step.targetUnitIntake;
-  if (!fixed || !mode) return null;
-  return (
-    <span className='flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground'>
-      <span className='break-words'>
-        {t('assignment.steps.intakeOf', {
-          unit: step.targetUnitTitle ?? fixed,
-          mode: t(`assignment.intake.modes.${mode}.title`),
-        })}
-      </span>
-      {canReadOrg ? (
-        <Link
-          to={{
-            pathname: '/settings/organization',
-            search: `?unit=${encodeURIComponent(fixed)}&tab=work`,
-          }}
-          className='inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0'
-        >
-          {t('assignment.steps.openIntake')}
-        </Link>
-      ) : null}
-    </span>
-  );
-}
-
 function hoursText(t: Translate, hours: number | null): string {
   return hours
     ? t('assignment.steps.hours', { count: hours })
     : t('assignment.steps.noDeadline');
 }
 
-function targetText(t: Translate, step: WorkStep): string {
-  if (step.targetRule === 'fixed')
-    return step.targetUnitTitle
-      ? t('assignment.steps.rules.fixedTo', { unit: step.targetUnitTitle })
-      : t('assignment.steps.rules.fixedNone');
-  if (step.targetRule === 'field') {
-    const field = step.unitFields.find(
-      (entry) => entry.name === step.targetField,
-    );
-    return t('assignment.steps.rules.fieldOf', {
-      field: field
-        ? t(field.title, { defaultValue: field.name })
-        : (step.targetField ?? ''),
-    });
-  }
-  return t('assignment.steps.rules.sourceUnit.title');
-}
-
 interface Draft {
   readonly enabled: boolean;
-  readonly targetRule: TargetRule;
-  readonly targetUnitId: string | null;
-  readonly targetUnitTitle: string | null;
-  readonly targetField: string | null;
   readonly dispatchDueHours: string;
   readonly workDueHours: string;
 }
@@ -262,10 +177,6 @@ function StepDialog({
   const [tried, setTried] = useState(false);
   const [draft, setDraft] = useState<Draft>({
     enabled: step.enabled,
-    targetRule: step.targetRule,
-    targetUnitId: step.targetUnitId,
-    targetUnitTitle: step.targetUnitTitle,
-    targetField: step.targetField,
     dispatchDueHours: step.dispatchDueHours
       ? String(step.dispatchDueHours)
       : '',
@@ -275,16 +186,7 @@ function StepDialog({
     setDraft((current) => ({ ...current, ...patch }));
   const dispatchHours = parseHours(draft.dispatchDueHours);
   const workHours = parseHours(draft.workDueHours);
-  const missingUnit = draft.targetRule === 'fixed' && !draft.targetUnitId;
-  const missingField = draft.targetRule === 'field' && !draft.targetField;
-  const invalid =
-    missingUnit ||
-    missingField ||
-    dispatchHours === 'invalid' ||
-    workHours === 'invalid';
-  const rules = TARGET_RULES.filter(
-    (rule) => rule !== 'field' || step.unitFields.length,
-  );
+  const invalid = dispatchHours === 'invalid' || workHours === 'invalid';
 
   const save = async () => {
     setTried(true);
@@ -294,9 +196,10 @@ function StepDialog({
       const path = `work/steps/${encodeURIComponent(step.id)}`;
       const json = {
         enabled: draft.enabled,
-        targetRule: draft.targetRule,
-        targetUnitId: draft.targetRule === 'fixed' ? draft.targetUnitId : null,
-        targetField: draft.targetRule === 'field' ? draft.targetField : null,
+        // Stored for older steps; the role that receives the module decides where work goes.
+        targetRule: 'sourceUnit',
+        targetUnitId: null,
+        targetField: null,
         dispatchDueHours: dispatchHours,
         workDueHours: workHours,
         expectedVersion: step.version,
@@ -373,102 +276,6 @@ function StepDialog({
             {t('assignment.steps.enabled')}
           </Label>
         </div>
-        <fieldset className='grid gap-2'>
-          <legend className='mb-1 text-sm font-medium'>
-            {t('assignment.steps.target')}
-          </legend>
-          <RadioGroup
-            value={draft.targetRule}
-            onValueChange={(value) =>
-              update({ targetRule: value as TargetRule })
-            }
-            className='grid gap-0 divide-y rounded-md border'
-          >
-            {rules.map((rule) => (
-              <div key={rule} className='flex items-start gap-3 p-3'>
-                <RadioGroupItem
-                  id={`${id}-${rule}`}
-                  value={rule}
-                  className='mt-0.5'
-                />
-                <Label
-                  htmlFor={`${id}-${rule}`}
-                  className='grid gap-0.5 leading-snug font-normal'
-                >
-                  <span className='font-medium'>
-                    {t(`assignment.steps.rules.${rule}.title`)}
-                  </span>
-                  <span className='text-muted-foreground'>
-                    {t(`assignment.steps.rules.${rule}.description`)}
-                  </span>
-                </Label>
-              </div>
-            ))}
-          </RadioGroup>
-        </fieldset>
-        {draft.targetRule === 'fixed' ? (
-          <div className='grid gap-1.5'>
-            <Label htmlFor={`${id}-unit`}>{t('assignment.steps.unit')}</Label>
-            <OrgUnitPicker
-              id={`${id}-unit`}
-              label={t('assignment.steps.unit')}
-              value={draft.targetUnitId}
-              valueLabel={draft.targetUnitTitle ?? undefined}
-              onChange={(unit, option) =>
-                update({
-                  targetUnitId: unit,
-                  targetUnitTitle: option?.path ?? null,
-                })
-              }
-              invalid={tried && missingUnit}
-            />
-            {tried && missingUnit ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {t('assignment.steps.unitRequired')}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {draft.targetRule === 'field' ? (
-          <div className='grid gap-1.5'>
-            <Label htmlFor={`${id}-field`}>{t('assignment.steps.field')}</Label>
-            <Select
-              value={draft.targetField ?? ''}
-              onValueChange={(value) =>
-                update({ targetField: value ? String(value) : null })
-              }
-            >
-              <SelectTrigger
-                id={`${id}-field`}
-                className='w-full pointer-coarse:min-h-11'
-                aria-invalid={(tried && missingField) || undefined}
-              >
-                <SelectValue>
-                  {(value: string) => {
-                    const field = step.unitFields.find(
-                      (entry) => entry.name === value,
-                    );
-                    return field
-                      ? t(field.title, { defaultValue: field.name })
-                      : t('assignment.steps.fieldPick');
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {step.unitFields.map((field) => (
-                  <SelectItem key={field.name} value={field.name}>
-                    {t(field.title, { defaultValue: field.name })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {tried && missingField ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {t('assignment.steps.fieldRequired')}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
         <div className='grid gap-3 sm:grid-cols-2'>
           <HoursField
             id={`${id}-dispatch`}

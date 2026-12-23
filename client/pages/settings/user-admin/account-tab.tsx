@@ -46,7 +46,10 @@ export function AccountTab({
   onSaved,
   onDirtyChange,
   actions,
+  children,
 }: {
+  /** Drawn after the account's own rows: the short edition puts sessions and departments on this tab. */
+  readonly children?: ReactNode;
   readonly user: ErpUser;
   /**
    * What the viewer may do with the account, drawn as the "Mật khẩu và đăng nhập" rows (03-ho-so-tai-khoan-1440.png).
@@ -355,6 +358,7 @@ export function AccountTab({
             </div>
           </PropertyGroup>
         ) : null}
+        {children}
       </TabBody>
       {canUpdate && dirty ? (
         <SaveBar

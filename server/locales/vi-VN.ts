@@ -246,6 +246,12 @@ const viVN: AppServerResource = {
     },
   },
   accounting: { notices: accountingNotices },
+  manufacturingNotices: {
+    machineStopped: {
+      title: '{{machine}} đang ngừng',
+      body: 'Vì: {{reason}}. Lệnh bị ảnh hưởng: {{orders}}.',
+    },
+  },
   systemStatus,
   meNotices,
   salesDocs: {

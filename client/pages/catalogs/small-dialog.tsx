@@ -1,6 +1,6 @@
 /**
  * "Thêm đơn vị tính" and "Thêm lô" of a project of short forms (mau-kho-dvt-lo, chủ dự án 2026-12-22): a small box with
- * only what has to be answered. It adds, and is what a picker's "Thêm" opens.
+ * only what has to be answered. It adds, is what a picker's "Thêm" opens, and is what "Sửa" of the record opens, filled in.
  */
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -10,6 +10,7 @@ import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import type { CatalogOption } from '#components/catalog-picker';
 import { DatePicker } from '#components/date-picker';
 import type { DocumentTypeDescription } from '#components/document-list';
+import { recordPath } from '#components/record-page/model';
 import { FormDialog, TileLead } from '#components/overlay';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -21,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Input } from '#components/ui/input';
+import { Kbd } from '#components/ui/kbd';
 import { Switch } from '#components/ui/switch';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -31,11 +33,8 @@ import { DocControl } from '../accounting/payments/doc-control.js';
 import { useCatalogRows } from '../stock/catalog-rows.js';
 import type { CatalogConfig } from './config.js';
 import { useFormProblems } from './errors.js';
-import { createBody } from './form-model.js';
+import { changesOf, createBody, draftOf } from './form-model.js';
 import type { catalogModule } from './modules.js';
-
-export const isSmallCatalog = (key: string): boolean =>
-  key === 'uom' || key === 'batch';
 
 /** The day `days` after `from`, both `yyyy-mm-dd`. */
 function daysAfter(from: string, days: number): string {
@@ -48,6 +47,7 @@ export function SmallDialog({
   config,
   tone,
   description,
+  record,
   initialName,
   once,
   onClose,
@@ -56,6 +56,10 @@ export function SmallDialog({
   readonly config: CatalogConfig;
   readonly tone: ReturnType<typeof catalogModule>['tone'];
   readonly description: DocumentTypeDescription;
+  /** The record being edited; absent when one is added. */
+  readonly record?: Readonly<Record<string, unknown>> & {
+    readonly id: string;
+  };
   readonly initialName?: string;
   /** A picker takes the new record at once, so there is no "and the next one". */
   readonly once?: boolean;
@@ -68,11 +72,16 @@ export function SmallDialog({
   const submission = useSubmission();
   const problemsText = useFormProblems(description);
   const batch = config.key === 'batch';
-  const [name, setName] = useState(initialName ?? '');
-  const [whole, setWhole] = useState(false);
-  const [item, setItem] = useState('');
-  const [made, setMade] = useState('');
-  const [expiry, setExpiry] = useState('');
+  // Read once: a later change by someone else is told at the save, not typed over what is here.
+  const [base] = useState(() =>
+    record ? draftOf(description, record) : undefined,
+  );
+  const was = (field: string): string => base?.values[field] ?? '';
+  const [name, setName] = useState(initialName ?? was('name'));
+  const [whole, setWhole] = useState(was('wholeNumber') === 'true');
+  const [item, setItem] = useState(was('itemCode'));
+  const [made, setMade] = useState(was('manufacturingDate').slice(0, 10));
+  const [expiry, setExpiry] = useState(was('expiryDate').slice(0, 10));
   const [problem, setProblem] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -85,18 +94,29 @@ export function SmallDialog({
     { active: batch && Boolean(item) },
   );
   const life = Number(item ? (found.data?.data.shelfLifeInDays ?? 0) : 0);
-  const usual = life > 0 && made ? daysAfter(made, life) : '';
+  // The item's usual life fills the date of a new lot only; an edit keeps what the lot says.
+  const usual = !record && life > 0 && made ? daysAfter(made, life) : '';
   const taken =
     !batch &&
     name.trim() !== '' &&
     uoms.rows.some(
       (row) =>
+        row.id !== record?.id &&
         String(row.name).trim().toLocaleLowerCase('vi') ===
         name.trim().toLocaleLowerCase('vi'),
     );
-  const title = t(`catalogs.${config.key}.new`);
-  const changed = [name.trim(), whole, item, made, expiry].filter(Boolean)
-    .length;
+  const title = record
+    ? t(`groupForm.editTitle.${config.key}`)
+    : t(`catalogs.${config.key}.new`);
+  const primary = record ? t('groupForm.save') : title;
+  const changed = record
+    ? [
+        name.trim() !== was('name'),
+        whole !== (was('wholeNumber') === 'true'),
+        made !== was('manufacturingDate').slice(0, 10),
+        expiry !== was('expiryDate').slice(0, 10),
+      ].filter(Boolean).length
+    : [name.trim(), whole, item, made, expiry].filter(Boolean).length;
 
   async function submit(again: boolean): Promise<void> {
     if (busy) return;
@@ -114,19 +134,39 @@ export function SmallDialog({
           ...(expiry || usual ? { expiryDate: expiry || usual } : {}),
         }
       : { name: name.trim(), wholeNumber: String(whole) };
-    const draft = { values, lines: {} };
-    const body = createBody(description, {
-      values: { ...config.defaults, ...values },
-      lines: {},
-    });
-    const path = `documents/${config.key}/records`;
+    // An edit sends what differs, a date emptied too.
+    const edited = base
+      ? {
+          values: {
+            ...base.values,
+            ...values,
+            ...(batch ? { manufacturingDate: made, expiryDate: expiry } : {}),
+          },
+          lines: base.lines,
+        }
+      : undefined;
+    const draft = edited ?? { values, lines: {} };
+    const body =
+      base && edited
+        ? changesOf(description, base, edited)
+        : createBody(description, {
+            values: { ...config.defaults, ...values },
+            lines: {},
+          });
+    if (!body) {
+      onClose();
+      return;
+    }
+    const path = record
+      ? recordPath(config.key, record.id)
+      : `documents/${config.key}/records`;
     setBusy(true);
     try {
       const saved = await submission.run({ path, body }, (key, signal) =>
         api
           .request<{ data: { id: string; code: string } }>({
             path,
-            method: 'POST',
+            method: record ? 'PATCH' : 'POST',
             json: body,
             headers: { 'Idempotency-Key': key },
             signal,
@@ -138,10 +178,17 @@ export function SmallDialog({
       announceDataChange({ scopes: [`documents/${config.key}`] });
       toaster.show({
         type: 'success',
-        title: t('catalogs.picker.created', { name: name.trim() }),
+        title: record
+          ? t('groupForm.saved', { name: name.trim() })
+          : t('catalogs.picker.created', { name: name.trim() }),
       });
       onSaved?.(
-        { id: saved.id, code: saved.code, name: name.trim(), active: true },
+        {
+          id: record?.id ?? saved.id,
+          code: saved.code,
+          name: name.trim(),
+          active: true,
+        },
         again,
       );
       if (again) {
@@ -194,7 +241,10 @@ export function SmallDialog({
         </header>
       }
       footer={
-        <div className='flex shrink-0 justify-end gap-3 border-t bg-popover px-6 py-4 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
+        <div className='flex shrink-0 items-center justify-end gap-3 border-t bg-popover px-6 py-4 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
+          <span className='mr-auto text-[13px] text-muted-foreground'>
+            {changed ? t('groupForm.changed', { count: changed }) : null}
+          </span>
           <Button
             type='button'
             variant='ghost'
@@ -202,17 +252,21 @@ export function SmallDialog({
             onClick={onClose}
           >
             {t('settings.cancel')}
+            <Kbd className='max-sm:hidden'>Esc</Kbd>
           </Button>
           <div className='flex'>
             <Button
               type='button'
               disabled={busy}
-              className={`h-10 font-semibold pointer-coarse:h-11 ${once ? '' : 'rounded-r-none'}`}
+              className={`h-10 font-semibold pointer-coarse:h-11 ${once || record ? '' : 'rounded-r-none'}`}
               onClick={() => void submit(false)}
             >
-              {title}
+              {primary}
+              <Kbd className='bg-primary-foreground/20 text-primary-foreground max-sm:hidden'>
+                Ctrl ↵
+              </Kbd>
             </Button>
-            {once ? null : (
+            {once || record ? null : (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -298,6 +352,8 @@ export function SmallDialog({
               head={{}}
               invalid={Boolean(problem.itemCode)}
               className='w-full min-w-0'
+              // A lot never changes its item.
+              disabled={record !== undefined}
             />
             {refused('itemCode')}
           </div>
@@ -305,10 +361,10 @@ export function SmallDialog({
         {batch && dated ? (
           <div className='grid gap-3 sm:grid-cols-2'>
             <div>
-              {label(t('stockShort.mfg'))}
+              {label(t('stockShort.small.mfg'))}
               <DatePicker
                 id='small-made'
-                label={t('stockShort.mfg')}
+                label={t('stockShort.small.mfg')}
                 value={made}
                 onChange={setMade}
                 typable

@@ -47,6 +47,7 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { textOf } from '../../catalogs/form-model.js';
 import { today } from '../../accounting/invoices/draft.js';
 import { daysSince } from './days.js';
+import { useRecipient } from './use-recipient.js';
 import { useSalesDefaults } from './defaults.js';
 import {
   DELIVERY_KEY,
@@ -56,7 +57,7 @@ import {
   QUOTATION_KEY,
   QUOTATION_PATH,
 } from './config.js';
-import { ReturnSourceLink } from '../return/notice.js';
+import { OrderSourceLink, ReturnSourceLink } from '../return/notice.js';
 import { useCreditStatus } from './credit-status.js';
 
 export type ViewKind = 'quotation' | 'order' | 'delivery';
@@ -109,7 +110,13 @@ export function SellingViewLeft({
   const { t } = useTranslation();
   const record = page.bundle.record;
   const customerId = textOf(record.customer);
-  const party = usePartyRecord('customer', customerId);
+  const own = usePartyRecord('customer', customerId);
+  // A delivery is read by people with no right to the customer catalog: the document says who and where.
+  const recipient = useRecipient(
+    'deliveryNotes',
+    kind === 'delivery' ? textOf(record.id) : '',
+  );
+  const party = own ?? recipient;
   const credit = useCreditStatus(customerId, textOf(record.id), kind === 'order');
   const defaults = useSalesDefaults();
   const money = useMoney(textOf(record.currency), defaults.companyCurrency);
@@ -118,7 +125,9 @@ export function SellingViewLeft({
   // The day the document waits for: the delivery of an order, the end of a quotation.
   const day = textOf(kind === 'quotation' ? record.validTill : record.deliveryDate).slice(0, 10);
   const open = ['approved', 'active', 'paused'].includes(textOf(record.status));
-  const left = day && open ? daysSince(today(), day) : null;
+  // A day gone by says by how much it is past, unless everything has already left.
+  const late = day < today();
+  const waiting = day && open && !(late && numberOf(record.progressDelivered) >= 100);
   // A return of goods ("Khách trả hàng") says where it came from and why, in place of the delivery's own facts.
   const back = kind === 'delivery' && record.isReturn === true;
   const related = relatedDocuments(page.bundle).filter((item) => !item.forbidden);
@@ -129,6 +138,9 @@ export function SellingViewLeft({
       </Link>
     ) : null;
   const order = related.find((item) => item.type === 'salesOrder');
+  const soldOn = linesOf(page)
+    .map((line) => textOf(line.againstSalesOrder))
+    .find(Boolean);
   const credited = related.find((item) => item.type === 'salesInvoice' && item.status !== 'cancelled');
   return (
     <>
@@ -155,7 +167,7 @@ export function SellingViewLeft({
             ) : null}
           </ViewFact>
           <ViewFact label={t('shortForms.view.types.order')}>
-            {linked(ORDER_PATH, order?.id, order?.number)}
+            {order?.id ? linked(ORDER_PATH, order.id, order.number) : soldOn ? <OrderSourceLink id={soldOn} /> : null}
           </ViewFact>
           <ViewFact label={t('shortForms.view.returnedAt')}>
             {[dayText(textOf(record.postingDate)), textOf(record.postingTime).slice(0, 5)]
@@ -203,8 +215,10 @@ export function SellingViewLeft({
                 : 'sales.screens.quotation.validTill',
             )}
             aside={
-              left !== null && left >= 0
-                ? t('shortForms.view.daysLeft', { count: left })
+              waiting
+                ? late
+                  ? t('salesCollect.overdueDays', { count: daysSince(day, today()) })
+                  : t('shortForms.view.daysLeft', { count: daysSince(today(), day) })
                 : undefined
             }
           >
@@ -242,20 +256,24 @@ export function SellingViewLeft({
             <ViewFact label={t('shortForms.view.lrNo')} secondary>
               {textOf(record.lrNo)}
             </ViewFact>
-            <ViewFact label={t('shortForms.view.printMoney')} secondary>
-              {record.printWithoutAmount === true
-                ? t('shortForms.view.no')
-                : t('shortForms.view.yes')}
-            </ViewFact>
+            {/* Without the price group there is no print with amounts to speak of. */}
+            {linesOf(page).some((line) => line.rate !== undefined) ? (
+              <ViewFact label={t('shortForms.view.printMoney')} secondary>
+                {record.printWithoutAmount === true
+                  ? t('shortForms.view.no')
+                  : t('shortForms.view.yes')}
+              </ViewFact>
+            ) : null}
           </>
         ) : null}
         {kind === 'quotation' ? null : (
           <ViewFact
             label={t('shortForms.view.address')}
             empty={t('shortForms.view.addressFollows')}
-            secondary
+            secondary={kind !== 'delivery'}
           >
-            {textOf(record.shippingAddress)}
+            {textOf(record.shippingAddress) ||
+              (kind === 'delivery' ? (recipient?.address ?? '') : '')}
           </ViewFact>
         )}
         <ViewFact label={t('shortForms.view.remarks')} secondary>
@@ -368,6 +386,16 @@ export function SellingViewMain({
     );
 
   const back = kind === 'delivery' && record.isReturn === true;
+  const sent = useRecipient(
+    'deliveryNotes',
+    kind === 'delivery' && !back ? textOf(record.id) : '',
+  )?.ordered;
+  const wanted = (sent ?? []).reduce((sum, row) => sum + row.qty, 0);
+  const gone = (sent ?? []).reduce(
+    (sum, row) => sum + Math.min(row.delivered, row.qty),
+    0,
+  );
+  const sentPercent = wanted > 0 ? share(gone, wanted) : 100;
   const steps: ViewStep[] = [];
   if (kind === 'delivery' && !back) {
     const billed = Math.round(numberOf(record.progressInvoiced));
@@ -389,10 +417,21 @@ export function SellingViewMain({
       icon: <Truck aria-hidden />,
       label: t('shortForms.view.delivery'),
       link: { text: t('shortForms.view.thisNote'), tone: 'plain' },
-      title: t('shortForms.view.wholeItems', { count: lines.length }),
-      aside: dayText(textOf(record.postingDate)),
-      percent: 100,
-      tone: 'done',
+      title:
+        sentPercent >= 100
+          ? t('shortForms.view.wholeItems', { count: lines.length })
+          : sent?.length === 1
+            ? t('shortForms.view.sentOf', { done: number(gone), total: number(wanted) })
+            : t('shortForms.view.wholeLines', {
+                done: (sent ?? []).filter((row) => row.delivered >= row.qty).length,
+                total: sent?.length ?? 0,
+              }),
+      aside:
+        sentPercent < 100 && sent?.length === 1
+          ? t('shortForms.view.rest', { amount: number(wanted - gone) })
+          : dayText(textOf(record.postingDate)),
+      percent: sentPercent,
+      tone: sentPercent >= 100 ? 'done' : 'part',
     });
     steps.push({
         key: 'invoice',

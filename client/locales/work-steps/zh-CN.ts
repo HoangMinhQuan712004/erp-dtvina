@@ -118,6 +118,7 @@ export const workPage = {
     qty: '{{name}}，{{qty}} {{uom}}',
     progress: '已送 {{done}}，剩 {{left}}',
     progressOther: '已做 {{done}}，剩 {{left}}',
+    progressReceived: '已收 {{done}}，剩 {{left}}',
     left: '{{name}}，剩 {{qty}} {{uom}}',
   },
   party: {
@@ -135,7 +136,7 @@ export const workPage = {
   empty: {
     mineDone: '尚无完成的任务。',
     mine: '任务都做完了。',
-    unit: '本部门没有任务了。',
+    unit: '没有待办工作了。',
     unitDone: '尚无完成的任务。',
     approvals: '没有待您审批的单据。',
     sent: '您尚未提交单据。',
@@ -198,7 +199,6 @@ export const workPage = {
   modes: {
     dispatch: '主管分派',
     direct: '固定一人',
-    auto: '系统平均分配',
     pool: '谁有空谁领',
   },
   toast: {
@@ -216,6 +216,12 @@ export const workPage = {
 
 /** The road of a document on its own page (client/components/approval/road-view.tsx). */
 export const docRoad = {
+  notTaken: '未走：{{branch}}',
+  backChosen: '由审批人选择退回位置',
+  dueHours: '审批时限 {{hours}} 小时',
+  backToYou: '退回给您',
+  backEnds: '拒绝即结束',
+  backStep: '退回上一步',
   changedBy: '{{name}} 修改后重新提交',
   lineChanged: '第 {{line}} 行',
   lineAdded: '新增第 {{line}} 行',

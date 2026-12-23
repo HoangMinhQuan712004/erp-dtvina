@@ -210,7 +210,8 @@ const idOf = (value: unknown): string =>
       : '';
 
 /** The stock unit first, then the units of the item's conversion table. */
-function unitsOf(record: Record<string, unknown>): string[] {
+// eslint-disable-next-line react-refresh/only-export-components -- the scan screen offers the same units
+export function unitsOf(record: Record<string, unknown>): string[] {
   const lines = (record.lines ?? {}) as {
     uoms?: readonly Record<string, unknown>[];
   };

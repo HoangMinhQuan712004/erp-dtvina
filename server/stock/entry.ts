@@ -8,6 +8,7 @@ import { dateText } from '../accounting/records.js';
 import { factorOf, toStock } from '../catalogs/uom.js';
 import { docKey } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
+import type { DocumentRuleContext } from '../documents/rules.js';
 import { lockEntries } from '../process/progress.js';
 import { readStockContext } from './context.js';
 import {
@@ -615,6 +616,7 @@ async function assertReceiptOf(
 /** The rules of the entry, for `DocumentService.useRules`. */
 export function stockEntryRules(
   connection: () => DatabaseConnection,
+  requestsFollow?: (context: DocumentRuleContext, id: string) => Promise<void>,
 ): DocumentRules {
   return {
     // The series of the number (PNK, PXK, PCK) follows the purpose of the type, which the number is planned before the rules derive.
@@ -705,6 +707,10 @@ export function stockEntryRules(
     afterCreate: async ({ tx }, { id }) => {
       await dropUnlinkedEntry(tx, id);
     },
+    // A saved draft takes lines from a request too: the chain follows what the lines name.
+    afterUpdate: async (context, { id }) => {
+      await requestsFollow?.(context, id);
+    },
     beforeRemove: () => Promise.resolve(),
   };
 }
@@ -738,7 +744,9 @@ export async function nameNewBatch(
     'batch',
     itemCode,
     async (name) =>
-      (await knex('batches').where({ item_code: itemCode, name }).first('id')) !== undefined,
+      (await knex('batches')
+        .where({ item_code: itemCode, name })
+        .first('id')) !== undefined,
   );
 }
 

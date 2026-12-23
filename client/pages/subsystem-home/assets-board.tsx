@@ -6,11 +6,20 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowLeftRight,
+  Armchair,
   ArrowRight,
+  Box,
   ChevronRight,
+  Drill,
   Factory,
+  Fan,
+  Forklift,
   MapPin,
+  Monitor,
+  PaintBucket,
   Plus,
+  Printer,
+  Truck,
 } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -18,6 +27,7 @@ import { cn } from 'cn';
 
 import { ASSET_ART } from '#components/module-board/art-assets';
 import '../../components/module-board/board.css';
+import { PersonAvatar } from '#components/person-avatar';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import {
@@ -44,8 +54,9 @@ interface Place {
     readonly id: string;
     readonly name: string;
     readonly image: string | null;
+    readonly kind: string;
   }[];
-  readonly holders: readonly string[];
+  readonly holders: readonly { readonly id: string; readonly name: string }[];
   readonly moreHolders: number;
 }
 
@@ -57,11 +68,13 @@ interface Paper {
   readonly more: number;
   readonly place: string | null;
   readonly holder: string | null;
+  readonly bought?: boolean;
 }
 
 interface Board {
   readonly inService?: { readonly assets: number; readonly places: number };
   readonly drafts?: number;
+  readonly bought?: number;
   readonly movements?: number;
   readonly open: Step;
   readonly places: readonly Place[];
@@ -86,6 +99,22 @@ const Art = ({
     dangerouslySetInnerHTML={{ __html: svg }}
   />
 );
+
+/** The drawing of a card with no photo, by what its name or category says it is. */
+const MACHINES: readonly (readonly [RegExp, typeof Factory])[] = [
+  [/xe nâng|forklift|叉车/iu, Forklift],
+  [/máy in|printer|打印/iu, Printer],
+  [/máy tính|laptop|computer|电脑/iu, Monitor],
+  [/nén khí|compressor|quạt|điều hoà|điều hòa|空压/iu, Fan],
+  [/khoan|phay|tiện|cnc|drill|钻|铣/iu, Drill],
+  [/(^|\s)xe(\s|$)|ô tô|truck|vehicle|车/iu, Truck],
+  [/khuôn|mold|模/iu, Box],
+  [/khuấy|sơn|mixer|搅拌|喷/iu, PaintBucket],
+  [/bàn|ghế|tủ|desk|chair|家具/iu, Armchair],
+];
+
+const machineOf = (words: string): typeof Factory =>
+  MACHINES.find(([pattern]) => pattern.test(words))?.[1] ?? Factory;
 
 export function AssetsBoard(): ReactElement {
   const { t } = useTranslation();
@@ -115,24 +144,29 @@ export function AssetsBoard(): ReactElement {
       { replace: true },
     );
   const waiting = (board?.drafts ?? 0) + (board?.movements ?? 0);
+  const none = board?.inService?.assets === 0 && waiting === 0;
 
-  const side = (
-    step: 'drafts' | 'movements',
-    count: number,
-  ): ReactElement => (
+  const side = (step: 'drafts' | 'movements', count: number): ReactElement => (
     <button
       type='button'
       aria-pressed={open === step}
       onClick={() => pick(step)}
       className='flex min-w-0 flex-col items-start gap-2 rounded-2xl border bg-card p-4 text-left shadow-sm aria-pressed:border-primary aria-pressed:ring-4 aria-pressed:ring-primary/15'
     >
-      <Art svg={ASSET_ART[step]} className='size-16 @min-[56rem]/board:size-24' />
-      <span className='text-base font-semibold'>
+      <Art
+        svg={ASSET_ART[step]}
+        className='size-16 @min-[56rem]/board:size-24'
+      />
+      <span className='text-16 font-semibold'>
         {t(`stockShort.board.${step}.name`)}
       </span>
       <span className='flex items-baseline gap-2 text-sm text-muted-foreground'>
         <b className='text-2xl text-foreground tabular-nums'>{count}</b>
-        {t('stockShort.board.unconfirmed')}
+        {t(
+          step === 'drafts' && board?.bought
+            ? 'stockShort.board.toUse'
+            : 'stockShort.board.unconfirmed',
+        )}
       </span>
     </button>
   );
@@ -150,7 +184,10 @@ export function AssetsBoard(): ReactElement {
           {asset.image ? (
             <img src={asset.image} alt='' className='size-full object-cover' />
           ) : (
-            <Factory aria-hidden className='size-5' />
+            (() => {
+              const Machine = machineOf(`${asset.name} ${asset.kind}`);
+              return <Machine aria-hidden className='size-5' />;
+            })()
           )}
         </Link>
       ))}
@@ -214,7 +251,7 @@ export function AssetsBoard(): ReactElement {
                   className='aspect-[560/194] w-full px-2 pt-2'
                 />
                 <span className='flex items-baseline justify-between gap-3 border-t px-5 py-3'>
-                  <span className='text-base font-semibold'>
+                  <span className='text-16 font-semibold'>
                     {t('stockShort.board.have')}
                   </span>
                   <span className='flex items-baseline gap-2 text-sm text-muted-foreground'>
@@ -242,11 +279,38 @@ export function AssetsBoard(): ReactElement {
           <Skeleton className='mb-4 h-56 w-full rounded-2xl' />
         )}
 
-        {board ? (
+        {none ? (
+          <section
+            data-slot='assets-none'
+            className='grid justify-items-center gap-3 rounded-2xl border bg-card p-8 text-center shadow-sm'
+          >
+            <Factory aria-hidden className='size-10 text-muted-foreground' />
+            <h2 className='text-16 font-semibold'>
+              {t('stockShort.board.noneTitle')}
+            </h2>
+            <p className='max-w-md text-sm text-muted-foreground'>
+              {t('stockShort.board.noneText')}
+            </p>
+            {canAdd ? (
+              <Button
+                type='button'
+                className='pointer-coarse:h-11'
+                onClick={() => void navigate(`${ASSETS}/new`)}
+              >
+                <Plus data-icon='inline-start' />
+                {t('stockShort.board.add')}
+              </Button>
+            ) : null}
+          </section>
+        ) : board ? (
           <section className='overflow-hidden rounded-2xl border bg-card shadow-sm'>
             <header className='flex min-h-13.5 flex-wrap items-center gap-3 border-b py-2 pr-4.5 pl-3.5'>
-              <h2 className='min-w-0 flex-1 text-base font-semibold'>
-                {t(`stockShort.board.${open}.title`)}
+              <h2 className='min-w-0 flex-1 text-16 font-semibold'>
+                {t(
+                  open === 'drafts' && board.bought
+                    ? 'stockShort.board.toUseTitle'
+                    : `stockShort.board.${open}.title`,
+                )}
               </h2>
               <Link
                 to={
@@ -299,11 +363,23 @@ export function AssetsBoard(): ReactElement {
                           </TableCell>
                           <TableCell>
                             {place.holders.length ? (
-                              <span>
-                                {place.holders.join(', ')}
+                              <span className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                                {place.holders.map((holder) => (
+                                  <span
+                                    key={holder.id}
+                                    className='inline-flex items-center gap-2'
+                                  >
+                                    <PersonAvatar
+                                      id={holder.id}
+                                      name={holder.name}
+                                      size={32}
+                                      decorative
+                                    />
+                                    {holder.name}
+                                  </span>
+                                ))}
                                 {place.moreHolders ? (
                                   <span className='text-muted-foreground'>
-                                    {' '}
                                     {t('stockShort.board.morePeople', {
                                       count: place.moreHolders,
                                     })}
@@ -318,12 +394,14 @@ export function AssetsBoard(): ReactElement {
                           </TableCell>
                           <TableCell className='text-right'>
                             {place.id ? (
-                              <Link
-                                to={placeList(place.id)}
-                                className='font-semibold text-primary'
+                              <Button
+                                variant='outline'
+                                nativeButton={false}
+                                className='pointer-coarse:h-11'
+                                render={<Link to={placeList(place.id)} />}
                               >
                                 {t('stockShort.board.see')}
-                              </Link>
+                              </Button>
                             ) : null}
                           </TableCell>
                         </TableRow>
@@ -343,8 +421,9 @@ export function AssetsBoard(): ReactElement {
                             {place.name ?? t('stockShort.board.noPlace')}
                           </b>
                           <span className='block truncate text-13 text-muted-foreground'>
-                            {place.holders.join(', ') ||
-                              t('stockShort.board.nobody')}
+                            {place.holders
+                              .map((holder) => holder.name)
+                              .join(', ') || t('stockShort.board.nobody')}
                           </span>
                         </span>
                         <b className='text-xl tabular-nums'>{place.count}</b>
@@ -395,7 +474,11 @@ export function AssetsBoard(): ReactElement {
                         )
                       }
                     >
-                      {t('stockShort.board.confirm')}
+                      {t(
+                        row.bought
+                          ? 'stockShort.board.use'
+                          : 'stockShort.board.confirm',
+                      )}
                     </Button>
                   </li>
                 ))}

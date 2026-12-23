@@ -154,7 +154,7 @@ async function stationLoad(
   const ids = [...new Set(stations.filter(Boolean))];
   if (!ids.length) return load;
   const knex = await tx.client<Knex>();
-  const rows = (await knex('work_order_operations as p')
+  const rows: Row[] = await knex('work_order_operations as p')
     .join('work_orders as w', 'w.id', 'p.document_id')
     .whereIn('p.workstation_id', ids)
     .whereIn('w.status', ['approved', 'active'])
@@ -163,7 +163,7 @@ async function stationLoad(
     .select(
       'p.workstation_id as station',
       'w.expected_end_date as due',
-    )) as Row[];
+    );
   for (const row of rows) {
     const id = String(row.station);
     const due = dateText(row.due);

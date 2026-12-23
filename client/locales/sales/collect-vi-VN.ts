@@ -135,6 +135,7 @@ export const salesCollect = {
     exchangeRate: 'Nhập tỷ giá.',
   },
   status: {
+    refunded: 'Đã hoàn',
     draft: 'Nháp',
     paid: 'Đã thu',
     review: 'Chờ duyệt',

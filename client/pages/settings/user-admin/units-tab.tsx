@@ -4,6 +4,7 @@ import { Building2, Plus } from 'lucide-react';
 import { useId, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { useFeatureOff } from '#lib/features';
 import { EmptyState } from '#components/empty-state';
 import { OrgUnitPicker } from '#components/org-unit-picker';
 import { PendingButton } from '#components/pending-button';
@@ -54,6 +55,12 @@ export function UnitsTab({
   readonly onSaved: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const short = useFeatureOff('fullEntry');
+  // The short edition calls a unit a "phòng".
+  const u = (key: string, values?: Record<string, unknown>): string =>
+    String(
+      t(short ? `shortForms.units.${key}` : `userAdmin.units.${key}`, values),
+    );
   const id = useId();
   const unitTone = useUnitTone();
   const canEdit = useCan({
@@ -111,7 +118,7 @@ export function UnitsTab({
     <div className='flex flex-col gap-4'>
       {lines.length ? (
         <ul
-          aria-label={t('userAdmin.units.listLabel')}
+          aria-label={u('listLabel')}
           className='flex flex-col divide-y rounded-lg border'
         >
           {lines.map((line) => (
@@ -124,12 +131,12 @@ export function UnitsTab({
                   <UnitChip id={line.id} title={line.title} tone={unitTone} />
                   {line.isPrimary ? (
                     <StatusBadge tone='info' size='sm'>
-                      {t('org.members.primaryUnit')}
+                      {short ? u('primaryBadge') : t('org.members.primaryUnit')}
                     </StatusBadge>
                   ) : null}
                   {line.effective ? null : (
                     <span className='text-xs text-muted-foreground'>
-                      {t('userAdmin.units.inactive')}
+                      {u('inactive')}
                     </span>
                   )}
                 </span>
@@ -160,7 +167,7 @@ export function UnitsTab({
                         to={membersOf(line.id)}
                         className='text-primary underline-offset-4 hover:underline'
                       >
-                        {t('userAdmin.units.editInOrg')}
+                        {u('editInOrg')}
                       </Link>
                     </span>
                   ) : null}
@@ -187,12 +194,8 @@ export function UnitsTab({
           icon={Building2}
           tone='teal'
           className='rounded-lg border py-8'
-          title={t('userAdmin.units.emptyTitle')}
-          description={t(
-            canEdit
-              ? 'userAdmin.units.emptyHint'
-              : 'userAdmin.units.emptyReadOnly',
-          )}
+          title={u('emptyTitle')}
+          description={u(canEdit ? 'emptyHint' : 'emptyReadOnly')}
         />
       )}
       {message ? (
@@ -206,11 +209,11 @@ export function UnitsTab({
         <div className='flex flex-col gap-3 rounded-lg border p-3'>
           <div className='grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end'>
             <div className='flex min-w-0 flex-col gap-1.5'>
-              <Label htmlFor={`${id}-add`}>{t('userAdmin.units.add')}</Label>
+              <Label htmlFor={`${id}-add`}>{u('add')}</Label>
               <OrgUnitPicker
                 id={`${id}-add`}
-                label={t('userAdmin.units.add')}
-                placeholder={t('userAdmin.units.pick')}
+                label={u('add')}
+                placeholder={u('pick')}
                 value={adding?.id ?? null}
                 valueLabel={adding?.title}
                 onChange={(next, option) =>
@@ -223,7 +226,7 @@ export function UnitsTab({
             </div>
             <div className='flex min-w-0 flex-col gap-1.5'>
               <Label htmlFor={`${id}-title`}>
-                {t('userAdmin.units.jobTitle')}
+                {u('jobTitle')}
               </Label>
               <Input
                 id={`${id}-title`}
@@ -255,7 +258,7 @@ export function UnitsTab({
               }}
             >
               <Plus />
-              {t('userAdmin.units.addButton')}
+              {u('addButton')}
             </PendingButton>
           </div>
           {current.units.length ? (
@@ -267,7 +270,7 @@ export function UnitsTab({
                 onCheckedChange={(checked) => setPrimary(checked === true)}
               />
               <Label htmlFor={`${id}-primary`} className='font-normal'>
-                {t('org.members.asPrimary')}
+                {short ? u('asPrimary') : t('org.members.asPrimary')}
               </Label>
             </div>
           ) : null}

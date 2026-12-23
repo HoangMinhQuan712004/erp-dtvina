@@ -21,7 +21,11 @@ import {
   shortTaxName,
   usePartyRecord,
 } from '#components/short-form';
-import { ViewFact, ViewProgress, type ViewStep } from '#components/short-form/view';
+import {
+  ViewFact,
+  ViewProgress,
+  type ViewStep,
+} from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
 
 import { today } from '../../accounting/invoices/draft.js';
@@ -39,7 +43,8 @@ type Line = Readonly<Record<string, unknown>> & { readonly id: string };
 
 const linesOf = (page: RecordPageContextValue): Line[] =>
   (
-    (page.bundle.record.lines as Record<string, Line[]> | undefined)?.items ?? []
+    (page.bundle.record.lines as Record<string, Line[]> | undefined)?.items ??
+    []
   ).map((line) => ({ ...line, id: textOf(line.id) }));
 
 const refName = (
@@ -68,8 +73,13 @@ export function InvoiceViewLeft({
       <ShortParty
         label={t('sales.screens.customer')}
         id={customerId}
-        name={party?.name ?? (refName(page, 'customer', customerId) || textOf(record.customerName))}
-        sub={partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
+        name={
+          party?.name ??
+          (refName(page, 'customer', customerId) || textOf(record.customerName))
+        }
+        sub={partyLine(party, (taxId) =>
+          t('shortForms.frame.taxLine', { taxId }),
+        )}
       >
         {credit && credit.limit > 0 ? (
           <ShortCredit
@@ -83,7 +93,10 @@ export function InvoiceViewLeft({
       <ShortFacts>
         {record.isReturn === true && textOf(record.returnAgainst) ? (
           <ViewFact label={t('shortForms.view.returnFromInvoice')}>
-            <ReturnSourceLink type='salesInvoice' id={textOf(record.returnAgainst)} />
+            <ReturnSourceLink
+              type='salesInvoice'
+              id={textOf(record.returnAgainst)}
+            />
           </ViewFact>
         ) : null}
         <ViewFact label={t('shortForms.view.invoiceDate')}>
@@ -94,8 +107,12 @@ export function InvoiceViewLeft({
           aside={
             due && owed
               ? due < today()
-                ? t('salesCollect.overdueDays', { count: daysSince(due, today()) })
-                : t('shortForms.view.daysLeft', { count: daysSince(today(), due) })
+                ? t('salesCollect.overdueDays', {
+                    count: daysSince(due, today()),
+                  })
+                : t('shortForms.view.daysLeft', {
+                    count: daysSince(today(), due),
+                  })
               : undefined
           }
         >
@@ -140,7 +157,9 @@ export function InvoiceViewMain({
   const money = useMoney(textOf(record.currency), defaults.companyCurrency);
   const uoms = useCatalogRows('uom');
   const lines = linesOf(page);
-  const related = relatedDocuments(page.bundle).filter((item) => !item.forbidden);
+  const related = relatedDocuments(page.bundle).filter(
+    (item) => !item.forbidden,
+  );
   const order = related.find((item) => item.type === 'salesOrder');
   const note = related.find((item) => item.type === 'deliveryNote');
   const prices = lines.some((line) => line.rate !== undefined);
@@ -149,6 +168,8 @@ export function InvoiceViewMain({
   const due = numberOf(record.outstandingAmount);
   const collected = Math.max(grand - due, 0);
   const returned = record.isReturn === true;
+  // A cancelled invoice owes nothing and nothing was collected on it: its total stands alone.
+  const cancelled = textOf(record.status) === 'cancelled';
   const number = (value: unknown): string =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
       returned ? Math.abs(numberOf(value)) : numberOf(value),
@@ -184,7 +205,6 @@ export function InvoiceViewMain({
       tone: 'done',
     });
   if (!returned && prices) {
-    const paid = grand > 0 ? Math.round((collected / grand) * 100) : 0;
     steps.push({
       key: 'invoice',
       icon: <Receipt aria-hidden />,
@@ -194,6 +214,9 @@ export function InvoiceViewMain({
       percent: 100,
       tone: 'done',
     });
+  }
+  if (!returned && prices && !cancelled) {
+    const paid = grand > 0 ? Math.round((collected / grand) * 100) : 0;
     steps.push({
       key: 'money',
       icon: <Banknote aria-hidden />,
@@ -205,7 +228,10 @@ export function InvoiceViewMain({
             ? undefined
             : { text: t('shortForms.view.notCollected'), tone: 'danger' },
       title: number(collected),
-      aside: due > 0 ? t('shortForms.view.rest', { amount: number(due) }) : undefined,
+      aside:
+        due > 0
+          ? t('shortForms.view.rest', { amount: number(due) })
+          : undefined,
       percent: paid,
       tone: paid >= 100 ? 'done' : paid > 0 ? 'part' : 'none',
     });
@@ -223,10 +249,30 @@ export function InvoiceViewMain({
     figure('uom', t('sales.screens.unitColumn'), 'text', 'var(--col-uom,60px)'),
     ...(prices
       ? [
-          figure('rate', t('sales.screens.rate'), 'amount', 'var(--col-rate,108px)'),
-          figure('discount', t('shortForms.view.discount'), 'percent', 'var(--col-discount,52px)'),
-          figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,58px)'),
-          figure('amount', t('sales.screens.amount'), 'amount', 'var(--col-amount,112px)'),
+          figure(
+            'rate',
+            t('sales.screens.rate'),
+            'amount',
+            'var(--col-rate,108px)',
+          ),
+          figure(
+            'discount',
+            t('shortForms.view.discount'),
+            'percent',
+            'var(--col-discount,52px)',
+          ),
+          figure(
+            'tax',
+            t('shortForms.view.tax'),
+            'text',
+            'var(--col-tax-view,58px)',
+          ),
+          figure(
+            'amount',
+            t('sales.screens.amount'),
+            'amount',
+            'var(--col-amount,112px)',
+          ),
         ]
       : []),
   ];
@@ -239,7 +285,9 @@ export function InvoiceViewMain({
           <ShortItem
             itemCode={code}
             title={label}
-            sub={textOf(line.description) === label ? '' : textOf(line.description)}
+            sub={
+              textOf(line.description) === label ? '' : textOf(line.description)
+            }
           >
             <span data-short-item-name>{label}</span>
           </ShortItem>
@@ -252,9 +300,13 @@ export function InvoiceViewMain({
       case 'rate':
         return number(numberOf(line.priceListRate) || numberOf(line.rate));
       case 'discount':
-        return numberOf(line.discountPercentage) > 0 ? number(line.discountPercentage) : '';
+        return numberOf(line.discountPercentage) > 0
+          ? number(line.discountPercentage)
+          : '';
       case 'tax':
-        return shortTaxName(refName(page, 'itemTaxTemplate', line.itemTaxTemplate));
+        return shortTaxName(
+          refName(page, 'itemTaxTemplate', line.itemTaxTemplate),
+        );
       case 'amount':
         return number(line.amount);
       default:
@@ -274,7 +326,9 @@ export function InvoiceViewMain({
           columns={columns}
           renderCell={(row, column) => cell(row, column)}
           rowLabel={(_row, index) => String(index + 1)}
-          rowTitle={(row) => refName(page, 'item', row.itemCode) || textOf(row.itemName)}
+          rowTitle={(row) =>
+            refName(page, 'item', row.itemCode) || textOf(row.itemName)
+          }
         />
       </ShortTable>
       {prices ? (
@@ -282,8 +336,18 @@ export function InvoiceViewMain({
           cells={[
             { key: 'net', label: t('shortForms.view.net'), value: number(net) },
             { key: 'tax', label: t('doc.vat'), value: number(grand - net) },
-            !returned && { key: 'grand', label: t('shortForms.view.total'), value: number(grand) },
-            !returned && { key: 'paid', label: t('shortForms.view.collected'), value: number(collected) },
+            !returned &&
+              !cancelled && {
+                key: 'grand',
+                label: t('shortForms.view.total'),
+                value: number(grand),
+              },
+            !returned &&
+              !cancelled && {
+                key: 'paid',
+                label: t('shortForms.view.collected'),
+                value: number(collected),
+              },
           ]}
           total={
             returned
@@ -292,7 +356,17 @@ export function InvoiceViewMain({
                   label: t('shortForms.view.returnTotal'),
                   value: money(Math.abs(grand)),
                 }
-              : { key: 'due', label: t('shortForms.view.due'), value: money(due) }
+              : cancelled
+                ? {
+                    key: 'grand',
+                    label: t('shortForms.view.total'),
+                    value: money(grand),
+                  }
+                : {
+                    key: 'due',
+                    label: t('shortForms.view.due'),
+                    value: money(due),
+                  }
           }
         />
       ) : null}

@@ -41,17 +41,33 @@ const Ids = z.array(Id).max(200);
 const UnitChange = z
   .object({
     unitId: Id,
+    parentId: Id.nullable().optional(),
     headId: Id.nullable().optional(),
     deputyIds: Ids.optional(),
     add: Ids.optional(),
     remove: Ids.optional(),
     roles: z.object({ add: Ids, remove: Ids }).strict().optional(),
+    titles: z
+      .array(
+        z
+          .object({
+            userId: Id,
+            title: z.string().trim().max(100).nullable(),
+          })
+          .strict(),
+      )
+      .max(200)
+      .optional(),
   })
   .strict();
 const SaveInput = z
   .object({
     version: z.number().int(),
     units: z.array(UnitChange).max(200),
+    userRoles: z
+      .array(z.object({ userId: Id, add: Ids, remove: Ids }).strict())
+      .max(200)
+      .optional(),
   })
   .strict();
 
@@ -137,6 +153,18 @@ export const orgGridRoutes: AppApiRouteContribution<Application> =
             may(context, ROLES, 'assign'),
           ]);
         const names = new Map(directory.map((user) => [user.id, user.name]));
+        const busy = await app.container
+          .resolve(databaseManagerToken)
+          .connection()
+          .query.selectFrom('workItems')
+          .select((eb) => ['assigneeId', eb.fn.countAll().as('n')])
+          .where('status', '=', 'assigned')
+          .where('assigneeId', 'is not', null)
+          .groupBy('assigneeId')
+          .execute<{ assigneeId: string; n: unknown }>();
+        const open = new Map(
+          busy.map((row) => [row.assigneeId, Number(row.n)]),
+        );
         const person = (id: string) => ({ id, name: names.get(id) ?? id });
         const units = [...snapshot.units.values()]
           .filter((unit) => snapshot.effective.has(unit.id))
@@ -151,6 +179,12 @@ export const orgGridRoutes: AppApiRouteContribution<Application> =
               deputies: (snapshot.deputies.get(unit.id) ?? []).map(person),
               members: (snapshot.members.get(unit.id) ?? []).map((row) =>
                 person(row.userId),
+              ),
+              /** Job titles by person, only where one is set. */
+              titles: Object.fromEntries(
+                (snapshot.members.get(unit.id) ?? []).flatMap((row) =>
+                  row.title ? [[row.userId, row.title]] : [],
+                ),
               ),
               roles: roleMap.byUnit.get(unit.id) ?? [],
             };
@@ -169,6 +203,17 @@ export const orgGridRoutes: AppApiRouteContribution<Application> =
             units,
             roles: roleMap.roles,
             everyoneRoles: roleMap.everyone,
+            /** Everyone who can sign in, and whoever a unit still holds. */
+            users: directory
+              .filter((user) => !user.disabled || inUnits.has(user.id))
+              .map((user) => ({
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                disabled: user.disabled,
+                open: open.get(user.id) ?? 0,
+                roles: roleMap.byUser.get(user.id) ?? [],
+              })),
             people: inUnits.size,
             noUnit: enabled.filter((user) => !inUnits.has(user.id)).length,
           },
@@ -194,7 +239,7 @@ export const orgGridRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         await access(context).require({ resource: ORG, action: 'update' });
         const input = context.req.valid('json');
-        if (input.units.some((unit) => unit.roles))
+        if (input.units.some((unit) => unit.roles) || input.userRoles?.length)
           await access(context).require({ resource: ROLES, action: 'assign' });
         const userId = access(context).identity.principal.id;
         await translate(async () => {
@@ -218,6 +263,15 @@ export const orgGridRoutes: AppApiRouteContribution<Application> =
                   unit.roles.remove,
                 ),
               );
+          for (const person of input.userRoles ?? [])
+            roleWrites.push(
+              await permissions().prepareUserRoles(
+                actor,
+                person.userId,
+                person.add,
+                person.remove,
+              ),
+            );
           await app.container
             .resolve(databaseManagerToken)
             .connection()
@@ -228,8 +282,10 @@ export const orgGridRoutes: AppApiRouteContribution<Application> =
                 (unit) =>
                   unit.add ||
                   unit.remove ||
+                  unit.parentId !== undefined ||
                   unit.headId !== undefined ||
-                  unit.deputyIds,
+                  unit.deputyIds ||
+                  unit.titles,
               );
               if (guarded && before.version !== input.version)
                 throw new ApiError({
@@ -238,23 +294,30 @@ export const orgGridRoutes: AppApiRouteContribution<Application> =
                   domain: 'organization',
                   message: 'Someone saved the organisation meanwhile.',
                 });
-              for (const change of input.units) {
-                const { unitId } = change;
-                if (change.add?.length)
+              // Everyone who joins first, then seats and titles, then whoever leaves: a move between two units and a
+              // new head both hold whatever order the units came in.
+              for (const { unitId, add } of input.units)
+                if (add?.length)
                   await organization().addMembers(
                     unitId,
-                    change.add,
+                    add,
                     false,
                     undefined,
                     tx,
                   );
+              for (const change of input.units) {
+                const { unitId } = change;
                 if (
+                  change.parentId !== undefined ||
                   change.headId !== undefined ||
                   change.deputyIds !== undefined
                 )
                   await organization().updateUnit(
                     unitId,
                     {
+                      ...(change.parentId !== undefined
+                        ? { parentId: change.parentId }
+                        : {}),
                       ...(change.headId !== undefined
                         ? { headId: change.headId }
                         : {}),
@@ -264,9 +327,17 @@ export const orgGridRoutes: AppApiRouteContribution<Application> =
                     },
                     tx,
                   );
-                if (change.remove?.length)
-                  await organization().removeMembers(unitId, change.remove, tx);
+                for (const row of change.titles ?? [])
+                  await organization().setMemberTitle(
+                    unitId,
+                    row.userId,
+                    row.title,
+                    tx,
+                  );
               }
+              for (const { unitId, remove } of input.units)
+                if (remove?.length)
+                  await organization().removeMembers(unitId, remove, tx);
               for (const write of roleWrites) await write.apply(tx);
             });
           for (const write of roleWrites) await write.notify();

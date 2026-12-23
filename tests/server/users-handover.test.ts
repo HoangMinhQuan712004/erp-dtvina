@@ -6,6 +6,7 @@ import {
   signIn,
   DEFAULT_ADMIN_CREDENTIALS,
 } from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 
 import { createStandaloneServer } from '../../server/standalone.js';
 import { registerFakeTypes } from './documents-fixture.js';
@@ -76,26 +77,39 @@ test('the named person takes the assigned work over; only who may lock accounts 
       )
     ).status,
   ).toBe(200);
+  // Who receives B is said on a role; both people hold it.
+  const authz = app.container.resolve(authorizationToken);
+  await authz.permissionSets.create({
+    key: 'receiving',
+    grants: [
+      {
+        resource: { type: 'composite', id: 'doc.B' },
+        actions: [
+          { action: 'create', policy: { type: 'composite', scopes: {} } },
+        ],
+      },
+    ] as never,
+  });
+  for (const name of ['leaving', 'staying'])
+    await authz.permissionSets.assign({
+      permissionSet: 'receiving',
+      subject: { type: 'user', id: ids[name]! },
+    });
   expect(
     (
       await admin.fetch(
-        '/work/units/ho1/intake',
-        send({ mode: 'direct', assigneeId: ids.leaving }, 'PUT'),
-      )
-    ).status,
-  ).toBe(200);
-  expect(
-    (
-      await admin.fetch(
-        '/work/steps/A.b',
+        '/work/receivers',
         send(
           {
-            enabled: true,
-            targetRule: 'fixed',
-            targetUnitId: 'ho1',
-            dispatchDueHours: 2,
-            workDueHours: 4,
-            expectedVersion: 0,
+            changes: [
+              {
+                type: 'B',
+                roleKey: 'receiving',
+                mode: 'direct',
+                assigneeId: ids.leaving,
+                version: 0,
+              },
+            ],
           },
           'PUT',
         ),
@@ -125,10 +139,31 @@ test('the named person takes the assigned work over; only who may lock accounts 
       .select(['status', 'assigneeId'])
       .where('sourceId', '=', record)
       .executeTakeFirst<{ status: string; assigneeId: string | null }>();
-  expect(await holder()).toMatchObject({
-    status: 'assigned',
-    assigneeId: ids.leaving,
-  });
+  // The work is made after the approval commits.
+  await expect
+    .poll(holder, { timeout: 30_000 })
+    .toMatchObject({ status: 'assigned', assigneeId: ids.leaving });
+
+  // The dialog's preview: what is held, by task, and who could be given it.
+  const preview = await admin.fetch(
+    `/erp/settingsFigures/lockPreview?userId=${ids.leaving}`,
+  );
+  const { work } = (
+    (await preview.json()) as {
+      data: {
+        work: {
+          assigned: number;
+          kinds: { count: number }[];
+          eligible: { id: string }[];
+        };
+      };
+    }
+  ).data;
+  expect(work.assigned).toBe(1);
+  expect(work.kinds).toEqual([expect.objectContaining({ count: 1 })]);
+  const eligible = work.eligible.map((person) => person.id);
+  expect(eligible).toContain(ids.staying);
+  expect(eligible).not.toContain(ids.leaving);
 
   const path = `/erp/users/${ids.leaving}/lock?workTo=${ids.staying}`;
   const unsigned = await testApp.fetch(
@@ -142,7 +177,40 @@ test('the named person takes the assigned work over; only who may lock accounts 
   expect((await stranger.fetch(path, send())).status).toBe(403);
   expect(await holder()).toMatchObject({ assigneeId: ids.leaving });
 
-  expect((await admin.fetch(path, send())).status).toBe(200);
+  // The person heads the unit: who follows them is saved with the lock, or nothing is.
+  expect(
+    (
+      await admin.fetch(
+        '/org/units/ho1',
+        send({ headId: ids.leaving }, 'PATCH'),
+      )
+    ).status,
+  ).toBe(204);
+  const head = async () =>
+    connection.query
+      .selectFrom('orgUnits')
+      .select(['headId'])
+      .where('id', '=', 'ho1')
+      .executeTakeFirst<{ headId: string | null }>();
+  const account = async () =>
+    connection.query
+      .selectFrom('user')
+      .select(['disabledAt'])
+      .where('id', '=', ids.leaving!)
+      .executeTakeFirst<{ disabledAt: unknown }>();
+
+  const refused = await admin.fetch(`${path}&heads=ho1:nobody`, send());
+  expect(refused.status).toBeGreaterThanOrEqual(400);
+  expect(refused.status).toBeLessThan(500);
+  expect((await head())?.headId).toBe(ids.leaving);
+  expect((await account())?.disabledAt ?? null).toBeNull();
+  expect(await holder()).toMatchObject({ assigneeId: ids.leaving });
+
+  expect(
+    (await admin.fetch(`${path}&heads=ho1:${ids.staying}`, send())).status,
+  ).toBe(200);
+  expect((await head())?.headId).toBe(ids.staying);
+  expect((await account())?.disabledAt).toBeTruthy();
   expect(await holder()).toMatchObject({
     status: 'assigned',
     assigneeId: ids.staying,

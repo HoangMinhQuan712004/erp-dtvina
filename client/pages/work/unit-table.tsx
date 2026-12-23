@@ -57,6 +57,7 @@ import {
 import {
   DueText,
   GoodsCell,
+  MakeButton,
   MoreMenu,
   ReturnedNote,
   SourceLink,
@@ -372,6 +373,9 @@ export function UnitTable({
           {t('workPage.actions.claim')}
         </Button>
       );
+    // What I just took I start from here, with the same button as in "Việc của tôi".
+    if (status === 'assigned' && !line && assignee?.id === me)
+      return <MakeButton item={item} className='w-full' />;
     return assignee ? (
       <span className='flex min-w-0 items-center gap-2.5 px-2'>
         <PersonAvatar
@@ -622,6 +626,12 @@ export function UnitTable({
             </span>
           </div>
           <GoodsCell item={item} withNote />
+          {/* The document's number: a phone has no column for it. */}
+          <SourceLink
+            type={item.source.type}
+            id={item.source.id}
+            number={item.source.number}
+          />
           <div onClick={(event) => event.stopPropagation()}>
             {assigneeCell(held)}
           </div>

@@ -26,6 +26,7 @@ import {
   type MouseEvent,
   type ReactElement,
   type ReactNode,
+  useContext,
 } from 'react';
 import { cn } from 'cn';
 
@@ -33,6 +34,7 @@ import { ColumnSettingsDialog } from '#components/data-table/column-settings-dia
 import { ToneChip } from '#components/tone-chip';
 import { useTableSettings } from '#hooks/use-table-settings';
 import { Button } from '#components/ui/button';
+import { LineMarksContext } from './line-marks.js';
 import {
   Popover,
   PopoverContent,
@@ -50,10 +52,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import {
-  ShortCardContext,
-  type CardSub,
-} from '../short-form/card-line.js';
+import { ShortCardContext, type CardSub } from '../short-form/card-line.js';
 import type { OpenRowControl } from './open-row-control.js';
 import { actionsTrack, trackOf } from './doc-lines-track.js';
 import {
@@ -504,7 +503,7 @@ export function DocLines<Row extends DocLineRow>({
   shortCardLabels,
   cardSub,
   cardLead,
-  renderCell,
+  renderCell: hostCell,
   renderDetails: declaredDetails,
   tableId,
   onDiscardRow,
@@ -554,6 +553,26 @@ export function DocLines<Row extends DocLineRow>({
   });
   const editing = mode === 'edit';
   const detailsAsColumns = asColumns || short;
+  const allMarks = useContext(LineMarksContext);
+  const marks = short ? allMarks : null;
+  // A cell changed since the document was returned says what it was, struck through, under what it is now.
+  const renderCell: typeof hostCell = (row, column, ...rest) => {
+    const content = hostCell(row, column, ...rest);
+    const before = marks?.changed.get(row.id)?.get(column.key)?.text;
+    return before ? (
+      <div className='flex w-full min-w-0 flex-col'>
+        {content}
+        <s
+          data-doc-before
+          className='text-xs font-normal text-muted-foreground'
+        >
+          {before}
+        </s>
+      </div>
+    ) : (
+      content
+    );
+  };
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const ownDetails = detailsAsColumns ? undefined : declaredDetails;
   const allColumns = useMemo(
@@ -1281,6 +1300,7 @@ export function DocLines<Row extends DocLineRow>({
           Object.keys(row).length,
           ...(Object.values(row) as unknown[]),
           rowDep?.(row, index),
+          marks,
           ...cellDeps,
         ]
       : null;
@@ -1400,6 +1420,11 @@ export function DocLines<Row extends DocLineRow>({
       <div
         data-doc-row={row.id}
         data-short-card
+        className={
+          marks?.returned.has(row.id)
+            ? 'ring-1 ring-destructive ring-inset'
+            : undefined
+        }
         data-open={isOpen || undefined}
         data-invalid={rowErrors?.[row.id] ? true : undefined}
       >
@@ -1434,7 +1459,10 @@ export function DocLines<Row extends DocLineRow>({
             <ChevronDown className={cn(isOpen && 'rotate-180')} />
           </Button>
         </div>
-        <div data-short-card-main data-card-labels={shortCardLabels || undefined}>
+        <div
+          data-short-card-main
+          data-card-labels={shortCardLabels || undefined}
+        >
           {!isOpen && cardLead ? (
             <span data-short-card-lead>{cardLead(row, index)}</span>
           ) : null}
@@ -1922,6 +1950,10 @@ export function DocLines<Row extends DocLineRow>({
                             column.role === 'name' ? true : undefined
                           }
                           className={cn(
+                            marks?.returned.has(row.id) &&
+                              'shadow-[inset_0_1px_0_var(--destructive),inset_0_-1px_0_var(--destructive)]',
+                            marks?.changed.get(row.id)?.get(column.key)
+                              ?.derived === false && 'bg-tone-amber-surface!',
                             ALIGN[column.role],
                             column.role === 'amount' &&
                               'justify-end leading-8 font-semibold whitespace-nowrap tabular-nums',

@@ -38,6 +38,7 @@ export function UserCell({
   children,
   nameSlot,
   stacked = false,
+  face,
 }: {
   readonly id: string;
   readonly name: string;
@@ -52,6 +53,8 @@ export function UserCell({
    * so the rows do not alternate between one and two lines depending on how long an address is.
    */
   readonly stacked?: boolean;
+  /** A 32px avatar with the letters of the last two words, as mock `mo-nguoi-dung` draws it ("VK"). */
+  readonly face?: boolean;
 }): ReactElement {
   const second = email ?? username;
   if (stacked)
@@ -60,7 +63,12 @@ export function UserCell({
         className='flex min-w-0 items-center gap-2'
         title={[name, username, email].filter(Boolean).join('\n')}
       >
-        <PersonAvatar id={id} name={name} size={24} decorative />
+        <PersonAvatar
+          id={id}
+          name={face ? name.trim().split(/\s+/u).slice(-2).join(' ') : name}
+          size={face ? 32 : 24}
+          decorative
+        />
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
             <span className='min-w-0 font-semibold break-words'>

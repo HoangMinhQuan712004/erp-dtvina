@@ -9,7 +9,13 @@ import {
 import type { AuditService } from '../audit/service.js';
 import { CODE_PATTERN, LEGACY_UNIT_CODE_PATTERN } from '../shared/codes.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
+import {
+  assertCanGiveRole,
+  grantorStore,
+  type RoleGrants,
+} from '../permissions/escalation.js';
 import { readRoleUnitLimits } from './role-units.js';
+import { ORG_SUBJECTS } from './subjects.js';
 import {
   ancestorsOf,
   AUTO_MODES,
@@ -18,7 +24,10 @@ import {
   type AutoMode,
   type IntakeMode,
   createsCycle,
+  deputyUnits,
   descendantsOf,
+  headedUnits,
+  memberUnitsWithAncestors,
   intakeOf,
   type OrgMembership,
   type OrgSnapshot,
@@ -142,8 +151,13 @@ interface PermissionNotifier {
       id: string;
     }): Promise<void>;
     listAssignments(): Promise<
-      readonly { subject: { type: string; id: string } }[]
+      readonly {
+        permissionSet: string;
+        subject: { type: string; id: string };
+      }[]
     >;
+    get(key: string): Promise<RoleGrants | undefined>;
+    protection(key: string): { unrestricted?: boolean } | undefined;
   };
 }
 
@@ -375,6 +389,65 @@ export class OrganizationService {
         .insertInto(ORG_TABLES.state)
         .values({ id: 1, version: current + 1 })
         .execute();
+    await this.assertNoGain(transaction);
+  }
+
+  /**
+   * Every write of the organisation passes here before it commits: a role someone now receives through a unit or a
+   * seat, and did not have when the request came in, is a role the caller gives them (permissions/escalation.ts).
+   */
+  private async assertNoGain(transaction: DatabaseConnection): Promise<void> {
+    const grantor = grantorStore.getStore();
+    const before = grantor?.orgBefore;
+    const sets = this.permissions()?.withTransaction(transaction);
+    if (!grantor || grantor.unrestricted || !before || !sets) return;
+    const after = await this.snapshotIn(transaction);
+    const subjectsOf = (snapshot: OrgSnapshot, userId: string) => [
+      ...memberUnitsWithAncestors(snapshot, userId).map((id) => `${ORG_SUBJECTS.unit}:${id}`),
+      ...(headedUnits(snapshot, userId).length
+        ? [`${ORG_SUBJECTS.head}:*`]
+        : []),
+      ...(deputyUnits(snapshot, userId).length
+        ? [`${ORG_SUBJECTS.deputy}:*`]
+        : []),
+    ];
+    const gains: { userId: string; gained: Set<string>; had: Set<string> }[] =
+      [];
+    for (const userId of new Set([
+      ...after.membershipsOf.keys(),
+      ...after.headOf.keys(),
+      ...after.deputyOf.keys(),
+    ])) {
+      const had = new Set(subjectsOf(before, userId));
+      const gained = new Set(
+        subjectsOf(after, userId).filter((subject) => !had.has(subject)),
+      );
+      if (gained.size) gains.push({ userId, gained, had });
+    }
+    if (!gains.length) return;
+    const rows = await sets.listAssignments();
+    const given = new Set<string>();
+    for (const { userId, gained, had } of gains) {
+      had.add(`user:${userId}`);
+      had.add('authenticated:*');
+      const held = new Set(
+        rows
+          .filter((row) => had.has(`${row.subject.type}:${row.subject.id}`))
+          .map((row) => row.permissionSet),
+      );
+      for (const row of rows)
+        if (
+          gained.has(`${row.subject.type}:${row.subject.id}`) &&
+          !held.has(row.permissionSet)
+        )
+          given.add(row.permissionSet);
+    }
+    for (const key of given)
+      await assertCanGiveRole(
+        key,
+        await sets.get(key),
+        Boolean(sets.protection(key)?.unrestricted),
+      );
   }
 
   /** Users that exist and are enabled, checked through the transaction; otherwise `USER_NOT_FOUND`. */
@@ -1071,8 +1144,9 @@ export class OrganizationService {
     unitId: string,
     userId: string,
     title: string | null,
+    outer?: DatabaseConnection,
   ): Promise<OrgWriteResult> {
-    return this.database.connection().transaction(async (transaction) => {
+    return this.unitOfWork(outer, async (transaction) => {
       const snapshot = await this.snapshotIn(transaction);
       const unit = this.unitOf(snapshot, unitId);
       const membership = (snapshot.members.get(unitId) ?? []).find(

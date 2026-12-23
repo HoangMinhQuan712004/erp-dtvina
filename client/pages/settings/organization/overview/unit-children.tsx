@@ -138,9 +138,6 @@ export function UnitChildren({
       }).map((row) => ({ ...row, attention: attentionOf(row.unit, flags) })),
     [base, filter, flags, search, unit.effective],
   );
-  const withIntake = units.some(
-    (row) => (row as FlaggedUnit).intake !== undefined,
-  );
   const indent = all && sorting.length === 0;
   const filtered = filter !== null || search.trim().length > 0;
 
@@ -294,21 +291,6 @@ export function UnitChildren({
           );
         },
       },
-      ...(withIntake
-        ? [
-            {
-              id: 'intake',
-              accessorFn: (row: ChildRow) =>
-                (row.unit as FlaggedUnit).intake?.mode ?? 'dispatch',
-              header: t('orgChart.children.columns.intake'),
-              meta: { label: t('orgChart.children.columns.intake') },
-              cell: ({ row }: { row: { original: ChildRow } }) =>
-                t(
-                  `assignment.intake.modes.${(row.original.unit as FlaggedUnit).intake?.mode ?? 'dispatch'}.title`,
-                ),
-            } satisfies ColumnDef<ChildRow>,
-          ]
-        : []),
       {
         id: 'attention',
         accessorFn: (row: ChildRow) => row.attention?.length ?? 0,
@@ -358,7 +340,6 @@ export function UnitChildren({
       stateBadge,
       t,
       tree,
-      withIntake,
     ],
   );
 

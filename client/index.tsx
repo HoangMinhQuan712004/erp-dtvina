@@ -11,6 +11,7 @@ import { startBrand } from './lib/brand-theme';
 import { shareDictionaries } from './lib/shared-dictionaries';
 import { revealScrollbarsWhileScrolling } from './lib/scrollbar';
 import { installDomMarkers } from './lib/dom-markers';
+import { installServerClock } from './lib/server-clock';
 import { focusPanelsOpenedByTouch } from './lib/touch-dialog-focus';
 import appRuntime from './runtime';
 import { AppStartupError } from './startup';
@@ -24,6 +25,8 @@ if (!container) {
   throw new Error('Missing application root element.');
 }
 
+// Before the first API call: operation keys follow the server's clock (client/lib/server-clock.ts).
+installServerClock();
 // Scrollbars show only while their element scrolls (client/styles.css).
 revealScrollbarsWhileScrolling();
 // A dialog or sheet opened by a finger focuses its panel, not its first control (client/lib/touch-dialog-focus.ts).

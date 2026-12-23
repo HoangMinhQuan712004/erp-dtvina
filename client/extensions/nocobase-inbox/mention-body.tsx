@@ -102,11 +102,17 @@ function CommentView({
         >
           <ReplyIcon className='size-3.5 shrink-0' aria-hidden='true' />
           {comment.replyTo.deleted ? (
-            <span className='italic'>{t('recordPage.comments.reply.gone')}</span>
+            <span className='italic'>
+              {t('recordPage.comments.reply.gone')}
+            </span>
           ) : (
             <>
-              <span className='shrink-0 font-medium'>{comment.replyTo.author}</span>
-              <span className='min-w-0 truncate'>{comment.replyTo.excerpt}</span>
+              <span className='shrink-0 font-medium'>
+                {comment.replyTo.author}
+              </span>
+              <span className='min-w-0 truncate'>
+                {comment.replyTo.excerpt}
+              </span>
             </>
           )}
         </p>
@@ -125,14 +131,22 @@ function CommentView({
       {media.length ? (
         <div className='grid grid-cols-2 gap-2 sm:flex sm:flex-wrap'>
           {media.map((file, index) => (
-            <MediaTile key={file.id} file={file} onOpen={() => setViewing(index)} />
+            <MediaTile
+              key={file.id}
+              file={file}
+              onOpen={() => setViewing(index)}
+            />
           ))}
         </div>
       ) : null}
       {documents.length ? (
         <div className='flex max-w-full flex-wrap gap-2'>
           {documents.map((file) => (
-            <FileCard key={file.id} file={file} onOpen={() => setPreview(file)} />
+            <FileCard
+              key={file.id}
+              file={file}
+              onOpen={() => setPreview(file)}
+            />
           ))}
         </div>
       ) : null}

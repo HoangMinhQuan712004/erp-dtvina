@@ -324,9 +324,12 @@ export function ShortagePanel({
   );
   const options = (
     <>
-      {option('later', words('later'), words('laterDetail'), () =>
-        onLater(row),
-      )}
+      {/* With nothing on hand there is nothing to deliver now and the rest later. */}
+      {row.onHand > 0
+        ? option('later', words('later'), words('laterDetail'), () =>
+            onLater(row),
+          )
+        : null}
       {covers
         ? option('split', words('split'), words('splitDetail'), () =>
             onSplit(row),

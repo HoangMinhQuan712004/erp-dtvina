@@ -14,6 +14,8 @@ import {
 import { useNavigate, type To } from 'react-router';
 import { cn } from 'cn';
 
+import { useFeatureOff } from '#lib/features';
+import { PersonCell } from '#components/data-table';
 import { EmptyLine } from '#components/list-detail';
 import { PendingButton } from '#components/pending-button';
 import { RecordLink } from '#components/record-link';
@@ -45,6 +47,8 @@ import {
   type LogRow,
   type TrailItem,
 } from './trail-groups.js';
+import { useLogLines, type LogLine } from './role-page/log-lines.js';
+import { useWord } from './role-page/look.js';
 
 export interface TrailQuery {
   readonly role?: string;
@@ -71,8 +75,8 @@ interface LogPage {
 
 interface TypeChange {
   readonly type: string;
-  readonly before: { actions: string[] };
-  readonly after: { actions: string[] };
+  readonly before: { actions: string[]; scope?: string | null };
+  readonly after: { actions: string[]; scope?: string | null };
 }
 
 /**
@@ -85,9 +89,12 @@ export function PermissionHistory({
   emptyMessage,
   showRole = false,
   eventTo,
+  changes = false,
 }: {
   readonly query: TrailQuery;
   readonly emptyMessage?: ReactNode;
+  /** Lúc, Ai đổi, Đổi gì, Thành: the short edition's Nhật ký of one role. */
+  readonly changes?: boolean;
   /** The Vai trò column of the shared history (mục 5, "Lịch sử chung"). */
   readonly showRole?: boolean;
   /** Where a line opens its "Chi tiết thao tác"; absent for a reader who may not read the audit. */
@@ -113,6 +120,7 @@ export function PermissionHistory({
       emptyMessage={emptyMessage}
       showRole={showRole}
       eventTo={eventTo}
+      changes={changes}
     />
   );
 }
@@ -136,8 +144,10 @@ export function TrailList({
   emptyMessage,
   showRole = false,
   eventTo,
+  changes = false,
 }: {
   readonly query: TrailQuery;
+  readonly changes?: boolean;
   readonly typeTitle?: (type: string) => string;
   /** The title of an administration item, or of one of its actions when `action` is given. */
   readonly adminLabel?: AdminLabel;
@@ -246,6 +256,13 @@ export function TrailList({
     scope,
     query.role,
   );
+  const linesOf = useLogLines({
+    typeTitle,
+    adminLabel,
+    roleName,
+    scopeRole: query.role,
+  });
+  const word = useWord();
   const kindChip = (action: string) => {
     const kind = historyKindOf(action);
     return (
@@ -389,8 +406,104 @@ export function TrailList({
     return (
       <EmptyLine>{emptyMessage ?? t('permissionAdmin.trail.empty')}</EmptyLine>
     );
-  return (
-    <div className='flex flex-col gap-3'>
+  /** One line per thing changed, under the time and the person of the save it came in. */
+  const changeRows = items.flatMap((item) => {
+    const row = item.kind === 'row' ? item.row : item.rows[0];
+    const lines: (LogLine | { what: string; to: ReactNode })[] =
+      item.kind === 'group'
+        ? [{ what: word('history.people'), to: groupButton(item) }]
+        : linesOf(item.row);
+    return (
+      lines.length
+        ? lines
+        : [{ what: actionLabel(t, row.action), to: describe(row) }]
+    ).map((line, index) => ({
+      key: `${item.kind === 'row' ? item.row.id : item.id}:${index}`,
+      item,
+      row,
+      ...line,
+      last: index === Math.max(lines.length, 1) - 1,
+    }));
+  });
+  const day = new Intl.DateTimeFormat(i18n.language, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const clock = new Intl.DateTimeFormat(i18n.language, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  /** The day first, then the time, in every language ("23/12/2026 11:20"). */
+  const stamp = (at: string) =>
+    `${day.format(new Date(at))} ${clock.format(new Date(at))}`;
+  const changesView = (
+    <>
+      <ul className='flex flex-col divide-y rounded-lg border md:hidden'>
+        {changeRows.map((line) => (
+          <li
+            key={line.key}
+            className='flex flex-col gap-1 px-3 py-2.5 text-14'
+          >
+            <span className='font-semibold'>{line.what}</span>
+            <span>{line.to}</span>
+            {line.item.kind === 'group' && open.has(line.item.id)
+              ? names(line.item)
+              : null}
+            <span className='flex flex-wrap gap-x-3 text-13 text-muted-foreground'>
+              <span className='tabular-nums'>{stamp(line.row.occurredAt)}</span>
+              <span>{actorOf(line.row)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className='hidden rounded-lg border md:block'>
+        <table className='w-full caption-bottom text-14 [&_td]:border-r [&_td:last-child]:border-r-0 [&_th]:border-r [&_th:last-child]:border-r-0'>
+          <TableHeader>
+            <TableRow>
+              {(['time', 'actor', 'what', 'to'] as const).map((column) => (
+                <TableHead key={column}>{word(`history.${column}`)}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {changeRows.map((line) => (
+              <Fragment key={line.key}>
+                <TableRow>
+                  <TableCell className='whitespace-nowrap font-medium tabular-nums'>
+                    {stamp(line.row.occurredAt)}
+                  </TableCell>
+                  <TableCell>
+                    <PersonCell
+                      id={line.row.actorId ?? ''}
+                      name={actorOf(line.row)}
+                      size={24}
+                    />
+                  </TableCell>
+                  <TableCell className='whitespace-normal font-semibold'>
+                    {line.what}
+                  </TableCell>
+                  <TableCell className='whitespace-normal'>{line.to}</TableCell>
+                </TableRow>
+                {line.item.kind === 'group' && open.has(line.item.id) ? (
+                  <TableRow className='hover:bg-transparent'>
+                    <TableCell
+                      colSpan={4}
+                      className='bg-muted/30 whitespace-normal'
+                    >
+                      {names(line.item)}
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+              </Fragment>
+            ))}
+          </TableBody>
+        </table>
+      </div>
+    </>
+  );
+  const listView = (
+    <>
       <ul className='flex flex-col divide-y rounded-lg border md:hidden'>
         {items.map((item) => {
           const row = item.kind === 'row' ? item.row : item.rows[0];
@@ -481,6 +594,11 @@ export function TrailList({
           })}
         </TableBody>
       </table>
+    </>
+  );
+  return (
+    <div className='flex flex-col gap-3'>
+      {changes ? changesView : listView}
       {state.error ? <SettingsError error={state.error} /> : null}
       {state.next ? (
         <div ref={footRef}>
@@ -571,6 +689,18 @@ function useDescribe(
       ? str(row.objectLabel ?? (row.objectId ? roleName(row.objectId) : ''))
       : '';
   };
+  const scopeChange = (change: TypeChange) => {
+    const { scope: from } = change.before;
+    const { scope: to } = change.after;
+    if (!from || !to || from === to) return '';
+    const name = (scope: string) =>
+      t(`shortForms.rolePage.scope.${scope.replace('erp.', '')}`);
+    return t('shortForms.rolePage.history.became', {
+      from: name(from),
+      to: name(to),
+    });
+  };
+  const short = useFeatureOff('fullEntry');
   const describe = (row: LogRow): ReactNode => {
     const details = row.changes?.details ?? {};
     // A role named by its key only (older rows) reads as the role's title while the role exists (UX review F17).
@@ -606,14 +736,33 @@ function useDescribe(
         if (details.description)
           parts.push(t('permissionAdmin.trail.description'));
         for (const change of (details.documents as TypeChange[] | undefined) ??
-          [])
+          []) {
+          const item = typeTitle?.(change.type) ?? change.type;
+          const from = list(change.before.actions);
+          const to = list(change.after.actions);
+          const whose = scopeChange(change);
+          if (from !== to)
+            parts.push(
+              t('permissionAdmin.trail.admin', { item, from, to }) +
+                (whose ? `, ${whose}` : ''),
+            );
+          else parts.push(whose ? `${item}: ${whose}` : item);
+        }
+        for (const receiver of (details.receivers as
+          | { type: string; from: string | null; to: string | null }[]
+          | undefined) ?? []) {
+          const mode = (value: string | null) =>
+            t(`shortForms.rolePage.incoming.${value ?? 'none'}`);
           parts.push(
             t('permissionAdmin.trail.admin', {
-              item: typeTitle?.(change.type) ?? change.type,
-              from: list(change.before.actions),
-              to: list(change.after.actions),
+              item: t('shortForms.rolePage.history.incoming', {
+                type: typeTitle?.(receiver.type) ?? receiver.type,
+              }),
+              from: mode(receiver.from),
+              to: mode(receiver.to),
             }),
           );
+        }
         for (const change of (details.admin as
           | {
               resource: { type: string; id: string };
@@ -651,13 +800,24 @@ function useDescribe(
           subject?.type === 'user'
             ? (row.objectLabel ?? t('permissionAdmin.trail.subject.user'))
             : subject?.type === 'org.unit'
-              ? t('permissionAdmin.trail.subject.unit', {
-                  unit: str(details.unitTitle ?? subject.id ?? ''),
-                })
+              ? short
+                ? // A short project's units are its "phòng", whose titles say so themselves.
+                  str(details.unitTitle ?? subject.id ?? '')
+                : t('permissionAdmin.trail.subject.unit', {
+                    unit: str(details.unitTitle ?? subject.id ?? ''),
+                  })
               : subject?.type === 'org.head'
-                ? t('permissionAdmin.trail.subject.head')
+                ? t(
+                    short
+                      ? 'shortForms.units.everyHead'
+                      : 'permissionAdmin.trail.subject.head',
+                  )
                 : subject?.type === 'org.deputy'
-                  ? t('permissionAdmin.trail.subject.deputy')
+                  ? t(
+                      short
+                        ? 'shortForms.units.everyDeputy'
+                        : 'permissionAdmin.trail.subject.deputy',
+                    )
                   : (subject?.id ?? '');
         if (scope === 'role')
           return (

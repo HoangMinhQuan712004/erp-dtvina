@@ -23,7 +23,7 @@ import { stockError } from '../stock/errors.js';
 import { CREATE_NOW_MAX, variantJobs } from '../stock/variant-queue.js';
 import { freshCombinations, makeVariants } from '../stock/variant-make.js';
 import { numberingServiceToken } from '../numbering/service.js';
-import { scanCode } from '../stock/scan.js';
+import { scanCode, suggestBatches } from '../stock/scan.js';
 import {
   attributeUsage,
   variantGrid,
@@ -53,6 +53,7 @@ const IdParams = z.object({ id: Id }).strict();
 const ScanQuery = z
   .object({ code: z.string().min(1).max(140) })
   .strict();
+const SuggestQuery = z.object({ text: z.string().min(1).max(140) }).strict();
 const List = (max: number) =>
   z
     .string()
@@ -105,6 +106,7 @@ export const stockVariantRoutes: AppApiRouteContribution<Application> =
     };
 
     router.use('/stock/scan', auth.required(), authz.middleware());
+    router.use('/stock/scan/*', auth.required(), authz.middleware());
     router.use('/stock/variants/*', auth.required(), authz.middleware());
 
     router.get(
@@ -123,6 +125,26 @@ export const stockVariantRoutes: AppApiRouteContribution<Application> =
         const { code } = context.req.valid('query');
         return context.json({
           data: { matches: await scanCode(database(), code) },
+        });
+      },
+    );
+
+    router.get(
+      '/stock/scan/batches',
+      describeRoute({
+        tags,
+        summary: 'Batch numbers that hold a text',
+        description:
+          'Up to eight batches whose number holds `text` (two characters or more), newest first, for the suggestions of the scan box. Needs view on the item.',
+        operationId: 'stockScanBatches',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      apiValidator('query', SuggestQuery),
+      async (context) => {
+        await may(context, 'view');
+        const { text } = context.req.valid('query');
+        return context.json({
+          data: await suggestBatches(database(), text),
         });
       },
     );

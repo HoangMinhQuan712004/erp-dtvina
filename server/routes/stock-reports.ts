@@ -107,7 +107,7 @@ const BalanceQuery = z
     warehouse: Id.optional(),
     group: Id.optional(),
     view: z.enum(['item', 'warehouse']).default('item'),
-    tile: z.enum(['all', 'provisional']).optional(),
+    tile: z.enum(['all', 'provisional', 'low']).optional(),
     search: z.string().max(100).optional(),
     zero: z
       .enum(['0', '1'])

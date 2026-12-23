@@ -24,6 +24,7 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import { assignmentServiceToken } from '../assignment/service.js';
 import { AuditCursorError, auditServiceToken } from '../audit/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { ORG_SETTINGS } from '../providers/organization.js';
@@ -142,6 +143,15 @@ const LockSchema = z
           count: z.number().int(),
         }),
       ),
+      /** How many items of each task, and who could be given at least one of them. */
+      kinds: z.array(
+        z.object({
+          stepId: z.string(),
+          title: z.string().nullable(),
+          count: z.number().int(),
+        }),
+      ),
+      eligible: z.array(z.object({ id: z.string(), name: z.string() })),
     }),
   })
   .meta({ ref: 'SettingsLockPreview' });
@@ -344,16 +354,25 @@ export const settingsFiguresRoutes: AppApiRouteContribution<Application> =
             domain: 'settings',
             message: `No account ${userId}.`,
           });
+        const preview = await lockPreview({
+          connection: database().connection(),
+          snapshot: await app.container
+            .resolve(organizationServiceToken)
+            .snapshot(),
+          person,
+          people: everyone,
+          now: new Date(),
+        });
         return context.json({
-          data: await lockPreview({
-            connection: database().connection(),
-            snapshot: await app.container
-              .resolve(organizationServiceToken)
-              .snapshot(),
-            person,
-            people: everyone,
-            now: new Date(),
-          }),
+          data: {
+            ...preview,
+            work: {
+              ...preview.work,
+              ...(await app.container
+                .resolve(assignmentServiceToken)
+                .takeover(userId)),
+            },
+          },
         });
       },
     );

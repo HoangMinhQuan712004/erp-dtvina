@@ -111,15 +111,23 @@ in `client/pages/settings/audit/model.ts` and a name in the three client locales
   Nhận, Chia cho…, Tự làm, Tách dòng, Chia lại), `DispatchDialog`, `SplitDialog`, `model.ts` (shapes, query keys,
   `useRefreshWork`, `workRefusal`). A work item's status is a grey `StatusBadge tone='neutral'`, never the document
   palette.
-- Tổ chức: tab "Nhận việc" of a unit (`client/pages/settings/organization/unit-intake.tsx`, tab id `work`). Its
-  "Đổi cách nhận việc" dialog is the reference for a mode dialog (components.md, owner's review rule 9): modes as a
-  two-by-two grid of small cards, the dependent "Kiểu chia" only for Chia tự động, the "Người nhận" list on screen at
-  1024×768 (details in [org-chart.md](org-chart.md), "Intake tab"). A new intake mode needs an icon in `MODE_ICONS`
-  and a short line in `orgChart.intake.short.*` as well as its `assignment.intake.modes.*` strings.
 - Quy trình: section "Phân việc" on a type's page (`client/pages/settings/process/work-steps.tsx`, shown only when the
   type has a work step).
 - `storage/ui-workflow/assignment/check-mocked.mjs` checks every screen with real-shaped data on phone, both tablets
   and 1440, since the dev database has no document type.
+
+## Work is received by module, on a role (2026-12-23)
+
+- Table `workReceivers` (migration `202612301300_work_receivers`): one row per document type, its role, the way
+  (`dispatch` "Trưởng phòng chia", `pool` "Ai rảnh thì nhận", `direct` "Luôn giao một người") and the person. Nobody
+  receives a type: no work is made for it. A unit's intake settings no longer route work.
+- A role's queue is a unit of the snapshot, `@<role key>` (`server/assignment/receivers.ts`). Members are whoever
+  holds the role in effect, dispatchers `headsOver`: the heads and deputies of each holder's unit, else of the nearest
+  unit above with one who can still sign in, else the administrators (the screen warns). Read it with
+  `AssignmentService.snapshot(tx?)`, never the organisation's own, wherever a queue is involved.
+- The API is `GET`/`PUT /api/work/receivers`; the role screen sends `receivers` with `PUT
+  /api/erp/permissions/roles/:key/levels` in the same transaction. Test: `tests/server/work-receivers.test.ts`.
+- A step's "target unit" under Quy trình › Phân việc is stored but no longer decides anything.
 
 ## Submission keys
 
@@ -135,3 +143,16 @@ comes before the version check). A retried Trả lại notifies once. The receip
 ## The "Công việc" page (2026-12-23)
 
 `/work` (`client/pages/work/`) is the one place for work: mine, approvals, and my unit's queue. `/todos` redirects there. In a short edition (`fullEntry` off) hand ToDos are neither listed nor counted. A claimed pool item has `assignedById` = the claimer ("Tự nhận").
+
+- A work link is the create page of the target with `?source=<type>:<id>&workItem=<id>`
+  (`client/components/assignment/use-work-links.ts`). A create page work can lead to must read `source`: the
+  purchase receipt page once read only `order` and opened empty from work.
+- In a queue's tab, the person who holds an item sees the same make button as in "Việc của tôi"
+  (`MakeButton`), so what was just claimed is started from the same row. In a `pool` queue the other holders of the
+  role still see the item there with its assignee's name (mockup dv-q13); it is no longer claimable.
+- Overdue in a role's queue: the first deadline reminds those who share it out; the second tells the heads above
+  their departments (`headsAbove`), else the administrators. `escalatedAt` under the item's lock keeps it to once.
+- The queues are cached by a stamp (performance.md); a new input of `withRoleQueues` must enter `queuesStamp`.
+- The organisation's own snapshot knows no role queue. Whoever lists queues or decides who may read a source adds
+  them: the list route reads `AssignmentService.snapshot()`, and document scope adds `WorkGate.roleQueuesOf` (heads
+  and deputies only, so nobody else costs a query).

@@ -130,6 +130,10 @@ export const messages = {
       word: 'lệnh còn dư',
       title: 'Nguyên liệu thừa ở xưởng, chưa trả kho',
     },
+    group: {
+      running: 'Đang làm, {{count}} lệnh',
+      waiting: 'Chờ xuất nguyên liệu, {{count}} lệnh',
+    },
     note: {
       issued: 'đã xuất đủ',
       enough: 'kho đủ hàng',
@@ -187,6 +191,7 @@ export const messages = {
       title: 'Hàng lỗi giữ lại, chờ trả người bán',
     },
     create: 'Phiếu kho',
+    openLots: 'Lô sắp hết hạn',
     expiring: 'lô sắp hết hạn',
     note: {
       low: 'Tối thiểu {{level}}, {{coming}}',

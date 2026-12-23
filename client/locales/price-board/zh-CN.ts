@@ -16,6 +16,7 @@ export const messages = {
     buying: '采购价',
     selling: '销售价',
   },
+  exportFailed: '导出失败，请重试。',
   columnsHint: '列的顺序、宽度和显示设置仅为您保存。',
   none: '暂无',
   boxLabel: '{{name}}（单位 {{uom}}）的{{side}}',

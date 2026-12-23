@@ -1,8 +1,9 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { DocDialog, DocField } from '#components/document-form';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Input } from '#components/ui/input';
@@ -90,7 +91,7 @@ function LetterDialogBody({
         path: `${ROOT}/${encodeURIComponent(id)}/sendLetter`,
         method: 'POST',
         json: { recipients, subject, message },
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+        headers: { 'Idempotency-Key': operationKey() },
       });
       toaster.show({
         type: 'success',
@@ -127,7 +128,10 @@ function LetterDialogBody({
         label: t('accounting.letterDialog.send'),
         onSelect: () => void send(),
         disabled:
-          state.phase !== 'ready' || refused !== null || busy || !recipients.trim(),
+          state.phase !== 'ready' ||
+          refused !== null ||
+          busy ||
+          !recipients.trim(),
       }}
     >
       <div className='grid gap-4' data-slot='letter-dialog'>

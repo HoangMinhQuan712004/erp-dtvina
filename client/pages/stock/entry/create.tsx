@@ -186,10 +186,44 @@ function CreateForm({
             })
       : undefined;
   // A new short voucher opens with one line to type in; a line left blank is not saved.
-  if (short && initial && !amend.draft && !receiveId && !initial.lines.items?.length)
+  if (
+    short &&
+    initial &&
+    !amend.draft &&
+    !receiveId &&
+    !initial.lines.items?.length
+  )
     initial = {
       ...initial,
       lines: { ...initial.lines, items: [{ key: 'first-items', values: {} }] },
+    };
+  // "Chuyển kho" from a low level on the overview: a transfer into that store, with the line filled.
+  const lowItem = params.get('item');
+  const transferType = entryTypeFor(types.rows, 'materialTransfer', {
+    transit: false,
+    disposal: false,
+  });
+  if (lowItem && initial && transferType && !amend.draft && !receiveId)
+    initial = {
+      ...initial,
+      values: {
+        ...initial.values,
+        stockEntryType: transferType,
+        toWarehouse: params.get('warehouse') ?? '',
+      },
+      lines: {
+        ...initial.lines,
+        items: [
+          {
+            key: 'first-items',
+            values: {
+              itemCode: lowItem,
+              qty: params.get('qty') ?? '',
+              tWarehouse: params.get('warehouse') ?? '',
+            },
+          },
+        ],
+      },
     };
   const draft = typed ?? initial;
   const tracked = useBatchTracked(
@@ -235,7 +269,12 @@ function CreateForm({
     setFailure(undefined);
     savedRef.current = false;
     const found = problemsText.local(
-      problemsOf(description, written(draft), (field) => t(field.title), HEAD_RULES),
+      problemsOf(
+        description,
+        written(draft),
+        (field) => t(field.title),
+        HEAD_RULES,
+      ),
     );
     setProblems(found);
     if (Object.keys(found).length) {
@@ -305,7 +344,9 @@ function CreateForm({
     if (!sendOn || !(await send(created.id)))
       toaster.show({
         type: 'success',
-        title: t('stockScreens.entry.created', { number: created.number ?? '' }),
+        title: t('stockScreens.entry.created', {
+          number: created.number ?? '',
+        }),
       });
     await navigate(
       { pathname: `${ENTRY_PATH}/${encodeURIComponent(created.id)}`, search },

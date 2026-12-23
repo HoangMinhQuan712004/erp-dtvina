@@ -137,6 +137,10 @@ export const messages = {
       word: 'orders with leftovers',
       title: 'Material left in the workshop',
     },
+    group: {
+      running: 'In progress, {{count}}',
+      waiting: 'Waiting for material, {{count}}',
+    },
     note: {
       issued: 'all issued',
       enough: 'in stock',
@@ -194,6 +198,7 @@ export const messages = {
       title: 'Defective goods to give back',
     },
     create: 'Stock entry',
+    openLots: 'Expiring lots',
     expiring: 'lots expiring',
     note: {
       low: 'Minimum {{level}}, {{coming}}',

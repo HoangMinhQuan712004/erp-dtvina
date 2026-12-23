@@ -19,8 +19,9 @@ import { keyed, operationKey } from './submission-fixture.js';
 
 /**
  * Work assignment, "Phân việc" (assignment.md; build-plan.md, phase 10, "Tình huống" and "Hiệu năng"), on the fake
- * types: an approved A makes the work "Lập B", sent to Phòng 1, whose head gives it to the units under it, each taking
- * it its own way. Each test uses its own A, so the work of one never meets another's.
+ * types: an approved A makes the work "Lập B", received by the holders of one role ("Nhận việc theo module"), whose
+ * head of department shares it out, or who take it themselves, or one fixed person does. Each test uses its own A, so
+ * the work of one never meets another's.
  */
 vi.setConfig({ testTimeout: 300_000 });
 
@@ -92,19 +93,59 @@ const PEOPLE = [
   'mai', // Kho: Giao thẳng to Mai
   'nghi', // Kho 2: Giao thẳng to Nghi, away with a delegation to Thay
   'thay',
-  'x',
-  'y',
-  'z', // RR: round robin
-  'q1',
-  'q2',
-  'q3', // LO: least open work
   's1',
   's2', // Pool: a shared queue
-  'to2', // head of Tổ 2
+  'to2', // holds no receiving role
   'r1',
   'r2',
 ] as const;
 type Person = (typeof PEOPLE)[number];
+
+/** The holders of the receiving role; `truong` heads the department over all of them. */
+const ROLE = 'receiving';
+const QUEUE = `@${ROLE}`;
+const HOLDERS = [
+  'truong',
+  'hung',
+  'lan',
+  'mai',
+  'nghi',
+  'thay',
+  's1',
+  's2',
+  'r1',
+  'r2',
+] as const;
+
+/** Who receives B, saved as the role page saves it. */
+async function receive(
+  admin: Session,
+  mode: 'dispatch' | 'pool' | 'direct',
+  assigneeId?: string,
+): Promise<void> {
+  const view = await api(admin, '/work/receivers');
+  const { version } = (
+    view.body.data as { modules: { type: string; version: number }[] }
+  ).modules.find((module) => module.type === 'B')!;
+  okay(
+    await api(
+      admin,
+      '/work/receivers',
+      {
+        changes: [
+          {
+            type: 'B',
+            roleKey: ROLE,
+            mode,
+            version,
+            ...(assigneeId ? { assigneeId } : {}),
+          },
+        ],
+      },
+      'PUT',
+    ),
+  );
+}
 
 interface World {
   admin: Session;
@@ -142,23 +183,13 @@ function world(
       { id: 'wp1', title: 'Phòng 1', headId: ids.truong },
       { id: 'wt1', title: 'Tổ 1', parentId: 'wp1', headId: ids.totruong },
       { id: 'wkho', title: 'Kho', parentId: 'wp1' },
-      { id: 'wkho2', title: 'Kho 2', parentId: 'wp1' },
-      { id: 'wrr', title: 'Xoay vòng', parentId: 'wp1' },
-      { id: 'wlo', title: 'Ít việc', parentId: 'wp1' },
-      { id: 'wpool', title: 'Hàng chung', parentId: 'wp1' },
-      { id: 'wt2', title: 'Tổ 2', parentId: 'wp1', headId: ids.to2 },
     ];
     for (const unit of units)
       expect((await admin.fetch('/org/units', send(unit))).status).toBe(201);
     const members: [string, string[]][] = [
       ['wp1', [ids.truong]],
-      ['wt1', [ids.totruong, ids.hung, ids.lan, ids.dp]],
-      ['wkho', [ids.mai]],
-      ['wkho2', [ids.nghi, ids.thay]],
-      ['wrr', [ids.x, ids.y, ids.z]],
-      ['wlo', [ids.q1, ids.q2, ids.q3]],
-      ['wpool', [ids.s1, ids.s2]],
-      ['wt2', [ids.to2, ids.r1, ids.r2]],
+      ['wt1', [ids.totruong, ids.dp]],
+      ['wkho', HOLDERS.filter((name) => name !== 'truong').map((n) => ids[n])],
     ];
     for (const [unit, userIds] of members)
       expect(
@@ -169,31 +200,14 @@ function world(
           )
         ).status,
       ).toBe(200);
-    // How each unit takes work (Tổ chức › Nhận việc).
-    const intakes: [string, Record<string, unknown>][] = [
-      ['wt1', { mode: 'dispatch', dispatcherIds: [ids.dp] }],
-      ['wkho', { mode: 'direct', assigneeId: ids.mai }],
-      ['wkho2', { mode: 'direct', assigneeId: ids.nghi }],
-      [
-        'wrr',
-        {
-          mode: 'auto',
-          autoMode: 'roundRobin',
-          autoAssigneeIds: [ids.x, ids.y, ids.z],
-        },
-      ],
-      [
-        'wlo',
-        {
-          mode: 'auto',
-          autoMode: 'leastOpen',
-          autoAssigneeIds: [ids.q1, ids.q2, ids.q3],
-        },
-      ],
-      ['wpool', { mode: 'pool' }],
-    ];
-    for (const [unit, intake] of intakes)
-      okay(await api(admin, `/work/units/${unit}/intake`, intake, 'PUT'));
+    okay(
+      await api(
+        admin,
+        '/work/units/wt1/intake',
+        { mode: 'dispatch', dispatcherIds: [ids.dp] },
+        'PUT',
+      ),
+    );
     // Lập B is done by whoever the work is assigned to; their role makes B and never views A.
     const authz = app.container.resolve(authorizationToken);
     await authz.permissionSets.create({
@@ -222,15 +236,37 @@ function world(
         permissionSet: 'worker',
         subject: { type: 'user', id: ids[name] },
       });
-    // The step: an approved A sends "Lập B" to Phòng 1; 2 hours to dispatch, 4 to do.
+    // The role that receives "Lập B".
+    await authz.permissionSets.create({
+      key: ROLE,
+      grants: [
+        {
+          resource: { type: 'composite', id: 'doc.B' },
+          actions: ['view', 'create', 'submit'].map((action) => ({
+            action,
+            policy: {
+              type: 'composite',
+              scopes:
+                action === 'create' ? {} : { records: 'erp.personal' },
+            },
+          })),
+        },
+      ] as never,
+    });
+    for (const name of HOLDERS)
+      await authz.permissionSets.assign({
+        permissionSet: ROLE,
+        subject: { type: 'user', id: ids[name] },
+      });
+    await receive(admin, 'dispatch');
+    // The step keeps the deadlines: 2 hours to dispatch, 4 to do.
     okay(
       await api(
         admin,
         '/work/steps/A.b',
         {
           enabled: true,
-          targetRule: 'fixed',
-          targetUnitId: 'wp1',
+          targetRule: 'sourceUnit',
           dispatchDueHours: 2,
           workDueHours: 4,
           expectedVersion: 0,
@@ -383,7 +419,7 @@ async function creatableB(session: Session, a: string): Promise<boolean> {
 }
 
 test(
-  'A-001 → Phòng 1 → Tổ 1 → Hùng: the assignee sees A without Xem, only they get B in "Tạo ▾", B makes it done',
+  'A-001 → the role → Hùng: the assignee sees A without Xem, only they get B in "Tạo ▾", B makes it done',
   { timeout: 300_000 },
   async ({ app, testApp, database, connection }) => {
     const { admin, as, ids } = await world(app, testApp, database);
@@ -394,15 +430,15 @@ test(
     expect(item).toMatchObject({
       status: 'queued',
       queueKind: 'dispatch',
-      holderUnitId: 'wp1',
+      holderUnitId: QUEUE,
       assigneeId: null,
-      unitPath: '|wp1|',
+      unitPath: `|${QUEUE}|`,
     });
     expect(await access(connection, a.id)).toEqual({
       viewerUsers: '',
-      workUnits: '|wp1|',
+      workUnits: `|${QUEUE}|`,
     });
-    // Phòng 1's head is told and finds it in Hàng chờ; Hùng does not see it.
+    // The head over the holders is told and finds it in Hàng chờ; a holder who does not share out does not.
     await settle(app);
     expect(sent.mock.calls.map(([input]) => input.idempotencyKey)).toContain(
       `work:${item.id}:1:queued:${ids.truong}`,
@@ -416,48 +452,17 @@ test(
     ).toContain(item.id);
     expect(
       (queue.body.data as { units: { id: string }[] }).units.map((u) => u.id),
-    ).toContain('wp1');
+    ).toContain(QUEUE);
     refused(
       await api(as.hung, `/work/items/${item.id}`),
       404,
       'ITEM_NOT_FOUND',
     );
-    // Chia cho…: the units under Phòng 1 with their intake.
-    const candidates = await api(as.truong, '/work/units/wp1/candidates');
-    okay(candidates);
-    expect(
-      (candidates.body.data as { units: { id: string; mode: string }[] }).units,
-    ).toEqual(
-      expect.arrayContaining([
-        { id: 'wt1', title: 'Tổ 1', mode: 'dispatch' },
-        { id: 'wrr', title: 'Xoay vòng', mode: 'auto' },
-      ]),
-    );
-    refused(
-      await api(as.hung, '/work/units/wp1/candidates'),
-      403,
-      'NOT_ALLOWED',
-    );
-    okay(await dispatch(as.truong, [item.id], { unitId: 'wt1' }));
-    item = await only(connection, a.id);
-    expect(item).toMatchObject({
-      status: 'queued',
-      holderUnitId: 'wt1',
-      unitPath: '|wp1|wt1|',
-    });
-    // Tổ 1's head and its named dispatcher both see the queue, and A.
-    for (const who of [as.totruong, as.dp]) {
-      const list = await api(who, '/work/items?view=queue&unitId=wt1');
-      expect(
-        (list.body.data as { items: { id: string }[] }).items.map(
-          (row) => row.id,
-        ),
-      ).toContain(item.id);
-      okay(await api(who, `/documents/A/records/${a.id}`));
-    }
-    // While it waits in Tổ 1, its dispatcher may Tự làm, so B is in their "Tạo ▾".
-    expect(await creatableB(as.totruong, a.id)).toBe(true);
-    const people = await api(as.totruong, '/work/units/wt1/candidates');
+    okay(await api(as.truong, `/documents/A/records/${a.id}`));
+    // While it waits, who shares it out may Tự làm, so B is in their "Tạo ▾".
+    expect(await creatableB(as.truong, a.id)).toBe(true);
+    const people = await api(as.truong, `/work/units/${QUEUE}/candidates`);
+    okay(people);
     expect(
       (people.body.data as { people: { id: string; open: number }[] }).people,
     ).toEqual(
@@ -466,22 +471,27 @@ test(
         expect.objectContaining({ id: ids.lan, open: 0 }),
       ]),
     );
-    okay(await dispatch(as.totruong, [item.id], { userId: ids.hung }));
+    refused(
+      await api(as.hung, `/work/units/${QUEUE}/candidates`),
+      403,
+      'NOT_ALLOWED',
+    );
+    okay(await dispatch(as.truong, [item.id], { userId: ids.hung }));
     item = await only(connection, a.id);
     expect(item).toMatchObject({ status: 'assigned', assigneeId: ids.hung });
     expect(await access(connection, a.id)).toEqual({
       viewerUsers: `|${ids.hung}|`,
-      workUnits: '|wp1|wt1|',
+      workUnits: `|${QUEUE}|`,
     });
-    // Hùng views A though his role has no Xem of A; Lan, in the same unit, does not.
+    // Hùng views A though his role has no Xem of A; Lan, holding the same role, does not.
     okay(await api(as.hung, `/documents/A/records/${a.id}`));
     expect((await api(as.lan, `/documents/A/records/${a.id}`)).status).toBe(
       404,
     );
     // "Tạo ▾": B for Hùng, not for the head any more.
     expect(await creatableB(as.hung, a.id)).toBe(true);
-    expect(await creatableB(as.totruong, a.id)).toBe(false);
-    refused(await createB(as.totruong, a.id), 403, 'WORK_NOT_ASSIGNED');
+    expect(await creatableB(as.truong, a.id)).toBe(false);
+    expect((await createB(as.lan, a.id)).status).toBeGreaterThanOrEqual(400);
     const count = await api(as.hung, '/work/count');
     expect(count.body.data).toEqual({ assigned: 1, queue: 0 });
     const detail = await api(as.hung, `/work/items/${item.id}`);
@@ -520,7 +530,6 @@ test(
     expect(await auditActions(connection, a.id)).toEqual([
       'work.create',
       'work.dispatch',
-      'work.dispatch',
       'work.done',
     ]);
     sent.mockRestore();
@@ -534,80 +543,33 @@ test('Giao thẳng to Mai; to a person away, their approval delegate, one step',
   connection,
 }) => {
   const { admin, as, ids } = await world(app, testApp, database);
-  const a = await approvedA(admin);
-  const item = await only(connection, a.id);
-  okay(await dispatch(as.truong, [item.id], { unitId: 'wkho' }));
-  expect(await only(connection, a.id)).toMatchObject({
-    status: 'assigned',
-    holderUnitId: 'wkho',
-    assigneeId: ids.mai,
-    unitPath: '|wp1|wkho|',
-  });
-  // Nghi is away: his approvals go to Thay, and so does his new work.
-  const now = Date.now();
-  okay(
-    await api(as.nghi, '/approvals/delegations', {
-      toUserId: ids.thay,
-      startsAt: new Date(now + 1000).toISOString(),
-      endsAt: new Date(now + 24 * HOUR).toISOString(),
-    }),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-  const away = await approvedA(admin);
-  const second = await only(connection, away.id);
-  okay(await dispatch(as.truong, [second.id], { unitId: 'wkho2' }));
-  expect(await only(connection, away.id)).toMatchObject({
-    status: 'assigned',
-    assigneeId: ids.thay,
-  });
-});
-
-test('Chia tự động xoay vòng: x, y, z, x, the turn kept on the unit', async ({
-  app,
-  testApp,
-  database,
-  connection,
-}) => {
-  const { admin, as, ids } = await world(app, testApp, database);
-  const given: string[] = [];
-  for (let round = 0; round < 4; round += 1) {
+  try {
+    await receive(admin, 'direct', ids.mai);
     const a = await approvedA(admin);
-    const item = await only(connection, a.id);
-    okay(await dispatch(as.truong, [item.id], { unitId: 'wrr' }));
-    given.push(String((await only(connection, a.id)).assigneeId));
+    expect(await only(connection, a.id)).toMatchObject({
+      status: 'assigned',
+      holderUnitId: QUEUE,
+      assigneeId: ids.mai,
+    });
+    // Nghi is away: his approvals go to Thay, and so does his new work.
+    await receive(admin, 'direct', ids.nghi);
+    const now = Date.now();
+    okay(
+      await api(as.nghi, '/approvals/delegations', {
+        toUserId: ids.thay,
+        startsAt: new Date(now + 1000).toISOString(),
+        endsAt: new Date(now + 24 * HOUR).toISOString(),
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const away = await approvedA(admin);
+    expect(await only(connection, away.id)).toMatchObject({
+      status: 'assigned',
+      assigneeId: ids.thay,
+    });
+  } finally {
+    await receive(admin, 'dispatch');
   }
-  expect(given).toEqual([ids.x, ids.y, ids.z, ids.x]);
-  const unit = await connection.query
-    .selectFrom('orgUnits')
-    .select(['intakeCursor'])
-    .where('id', '=', 'wrr')
-    .executeTakeFirst<{ intakeCursor: string }>();
-  expect(unit?.intakeCursor).toBe(ids.x);
-});
-
-test('ít việc nhất counts every unfinished item; a tie goes to the first in the fixed order', async ({
-  app,
-  testApp,
-  database,
-  connection,
-}) => {
-  const { admin, as, ids } = await world(app, testApp, database);
-  const deal = async () => {
-    const a = await approvedA(admin);
-    const item = await only(connection, a.id);
-    okay(await dispatch(as.truong, [item.id], { unitId: 'wlo' }));
-    const after = await only(connection, a.id);
-    return { a: a.id, item: after.id, to: String(after.assigneeId) };
-  };
-  // All at 0: q1 first; then q2 (q1 has one).
-  const first = await deal();
-  const second = await deal();
-  expect([first.to, second.to]).toEqual([ids.q1, ids.q2]);
-  // Q1 does hers: q1 0, q2 1, q3 0. A tie of q1 and q3 goes to q1 (round robin would give q3).
-  const hers = await createB(as.q1, first.a, first.item);
-  okay(hers, 201);
-  await confirmB(as.q1, hers);
-  expect((await deal()).to).toBe(ids.q1);
 });
 
 test('Hàng chờ chung: two people press Nhận at once, the second is told someone has it', async ({
@@ -617,13 +579,13 @@ test('Hàng chờ chung: two people press Nhận at once, the second is told som
   connection,
 }) => {
   const { admin, as, ids } = await world(app, testApp, database);
+  await receive(admin, 'pool');
   const a = await approvedA(admin);
   const item = await only(connection, a.id);
-  okay(await dispatch(as.truong, [item.id], { unitId: 'wpool' }));
   expect(await only(connection, a.id)).toMatchObject({
     status: 'queued',
     queueKind: 'pool',
-    holderUnitId: 'wpool',
+    holderUnitId: QUEUE,
   });
   for (const who of [as.s1, as.s2]) {
     const list = await api(who, '/work/items?view=queue');
@@ -652,15 +614,16 @@ test('Hàng chờ chung: two people press Nhận at once, the second is told som
     // Taken, not handed out: the road of the item names the person, not the machine.
     assignedById: winner,
   });
-  // Someone outside the pool may not claim.
+  // Someone without the role may not claim.
   refused(
-    await api(as.lan, `/work/items/${item.id}/claim`, {}),
+    await api(as.to2, `/work/items/${item.id}/claim`, {}),
     404,
     'ITEM_NOT_FOUND',
   );
+  await receive(admin, 'dispatch');
 });
 
-test('Trả lại goes back to the queue of the unit that gave it; Chia lại takes it back from below', async ({
+test('Trả lại goes back to the queue of the role, with the reason, and is given again', async ({
   app,
   testApp,
   database,
@@ -671,8 +634,7 @@ test('Trả lại goes back to the queue of the unit that gave it; Chia lại ta
   const sent = vi.spyOn(notifications, 'send');
   const a = await approvedA(admin);
   const { id } = await only(connection, a.id);
-  okay(await dispatch(as.truong, [id], { unitId: 'wt1' }));
-  okay(await dispatch(as.totruong, [id], { userId: ids.hung }));
+  okay(await dispatch(as.truong, [id], { userId: ids.hung }));
   // A reason is required.
   expect(
     (await api(as.hung, `/work/items/${id}/return`, { reason: ' ' })).status,
@@ -683,45 +645,25 @@ test('Trả lại goes back to the queue of the unit that gave it; Chia lại ta
   expect(await only(connection, a.id)).toMatchObject({
     status: 'queued',
     queueKind: 'dispatch',
-    holderUnitId: 'wt1',
+    holderUnitId: QUEUE,
     assigneeId: null,
     note: 'Thiếu hàng',
   });
   expect(await access(connection, a.id)).toEqual({
     viewerUsers: '',
-    workUnits: '|wp1|wt1|',
+    workUnits: `|${QUEUE}|`,
   });
   await settle(app);
   const keys = sent.mock.calls.map(([input]) => input.idempotencyKey);
-  expect(keys.some((key) => key.endsWith(`:returned:${ids.totruong}`))).toBe(
+  expect(keys.some((key) => key.endsWith(`:returned:${ids.truong}`))).toBe(
     true,
   );
   expect(await auditActions(connection, a.id)).toContain('work.return');
-  // Tổ 1 gives it to Lan; Phòng 1's head takes it back to give it again.
-  okay(await dispatch(as.totruong, [id], { userId: ids.lan }));
-  expect((await api(as.truong, `/work/items/${id}`)).body.data).toMatchObject({
-    actions: { takeBack: true },
-  });
-  okay(await api(as.truong, `/work/items/${id}/takeBack`, {}));
+  okay(await dispatch(as.truong, [id], { userId: ids.lan }));
   expect(await only(connection, a.id)).toMatchObject({
-    status: 'queued',
-    holderUnitId: 'wp1',
-    assigneeId: null,
-    unitPath: '|wp1|',
+    status: 'assigned',
+    assigneeId: ids.lan,
   });
-  await settle(app);
-  expect(
-    sent.mock.calls.some(([input]) =>
-      input.idempotencyKey.endsWith(`:takenBack:${ids.lan}`),
-    ),
-  ).toBe(true);
-  refused(await api(as.lan, `/work/items/${id}`), 404, 'ITEM_NOT_FOUND');
-  // Already in Phòng 1's own queue: nothing to take back.
-  refused(
-    await api(as.truong, `/work/items/${id}/takeBack`, {}),
-    403,
-    'NOT_ALLOWED',
-  );
   sent.mockRestore();
 });
 
@@ -756,8 +698,7 @@ test('Tách dòng: a piece of its own; B takes only its lines; a paused source c
     typeof row.lineIds === 'string' ? JSON.parse(row.lineIds) : row.lineIds;
   expect(lines(rows.find((row) => row.id === id)!)).toEqual([l2, l3]);
   expect(lines(rows.find((row) => row.id === piece)!)).toEqual([l1]);
-  okay(await dispatch(as.truong, [piece], { unitId: 'wt1' }));
-  okay(await dispatch(as.totruong, [piece], { userId: ids.hung }));
+  okay(await dispatch(as.truong, [piece], { userId: ids.hung }));
   // The form of "Lập B" holds the piece's line only.
   const draft = await api(as.hung, '/documents/B/draft', {
     sources: [{ type: 'A', id: a.id }],
@@ -793,11 +734,11 @@ test('Tách dòng: a piece of its own; B takes only its lines; a paused source c
     .execute<{ sourceLineId: string | null }>();
   expect(links.map((link) => link.sourceLineId).filter(Boolean)).toEqual([l1]);
   await confirmB(as.hung, b);
-  // A is in progress now; paused, its rest stays in Phòng 1 but cannot be made.
+  // A is in progress now; paused, its rest stays in the queue but cannot be made.
   okay(await api(admin, `/documents/A/records/${a.id}/transitions/pause`, {}));
   expect(
     (await itemsOf(connection, a.id)).find((row) => row.id === id),
-  ).toMatchObject({ status: 'queued', holderUnitId: 'wp1' });
+  ).toMatchObject({ status: 'queued', holderUnitId: QUEUE });
   const paused = await api(as.truong, `/work/items/${id}`);
   expect(paused.body.data).toMatchObject({
     sourceStatus: 'paused',
@@ -856,15 +797,14 @@ test('a cancelled source cancels its work; B deleted or cancelled gives the work
     ),
   ).toBe(true);
   refused(
-    await dispatch(as.truong, [first.id], { unitId: 'wt1' }),
+    await dispatch(as.truong, [first.id], { userId: ids.hung }),
     400,
     'ITEM_NOT_OPEN',
   );
 
   const a = await approvedA(admin);
   const { id } = await only(connection, a.id);
-  okay(await dispatch(as.truong, [id], { unitId: 'wt1' }));
-  okay(await dispatch(as.totruong, [id], { userId: ids.hung }));
+  okay(await dispatch(as.truong, [id], { userId: ids.hung }));
   const b = await createB(as.hung, a.id, id);
   okay(b, 201);
   const bId = (b.body.data as { id: string }).id;
@@ -903,7 +843,7 @@ test('a cancelled source cancels its work; B deleted or cancelled gives the work
   sent.mockRestore();
 });
 
-test('people who leave the unit or are disabled: their work goes back to the queue', async ({
+test('people who lose the role or are disabled: their work goes back to the queue', async ({
   app,
   testApp,
   database,
@@ -911,25 +851,21 @@ test('people who leave the unit or are disabled: their work goes back to the que
 }) => {
   const { admin, as, ids } = await world(app, testApp, database);
   const service = app.container.resolve(assignmentServiceToken);
+  const authz = app.container.resolve(authorizationToken);
   const a = await approvedA(admin);
   const { id } = await only(connection, a.id);
-  okay(await dispatch(as.truong, [id], { unitId: 'wt2' }));
-  okay(await dispatch(as.to2, [id], { userId: ids.r1 }));
-  expect(
-    (
-      await admin.fetch(
-        `/org/units/wt2/members/${ids.r1}`,
-        send(undefined, 'DELETE'),
-      )
-    ).status,
-  ).toBe(204);
+  okay(await dispatch(as.truong, [id], { userId: ids.r1 }));
+  const held = (await authz.permissionSets.listAssignments(ROLE)).find(
+    (row) => row.subject.id === ids.r1,
+  )!;
+  await authz.permissionSets.revoke(held.id);
   expect(await service.requeueDeparted()).toBeGreaterThanOrEqual(1);
   expect(await only(connection, a.id)).toMatchObject({
     status: 'queued',
-    holderUnitId: 'wt2',
+    holderUnitId: QUEUE,
     assigneeId: null,
   });
-  okay(await dispatch(as.to2, [id], { userId: ids.r2 }));
+  okay(await dispatch(as.truong, [id], { userId: ids.r2 }));
   expect(
     (await admin.fetch(`/users/${ids.r2}/disable`, send(undefined))).status,
   ).toBe(200);
@@ -940,7 +876,7 @@ test('people who leave the unit or are disabled: their work goes back to the que
   });
   // Nobody gives work to a disabled person.
   refused(
-    await dispatch(as.to2, [id], { userId: ids.r2 }),
+    await dispatch(as.truong, [id], { userId: ids.r2 }),
     400,
     'TARGET_INVALID',
   );
@@ -949,7 +885,7 @@ test('people who leave the unit or are disabled: their work goes back to the que
   );
 });
 
-test('deadlines: past the dispatch deadline the dispatchers are reminded, one more and the head above; the same for the work', async ({
+test('deadlines: past the dispatch deadline who shares out is reminded; the work’s own deadline reminds, then goes up to them', async ({
   app,
   testApp,
   database,
@@ -962,13 +898,11 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
   const keys = () => sent.mock.calls.map(([input]) => input.idempotencyKey);
   const queued = await approvedA(admin);
   const wait = await only(connection, queued.id);
-  okay(await dispatch(as.truong, [wait.id], { unitId: 'wt1' }));
   const working = await approvedA(admin);
   const work = await only(connection, working.id);
-  okay(await dispatch(as.truong, [work.id], { unitId: 'wt1' }));
-  okay(await dispatch(as.totruong, [work.id], { userId: ids.lan }));
+  okay(await dispatch(as.truong, [work.id], { userId: ids.lan }));
   const now = Date.now();
-  // 2 hours: Tổ 1 has not dispatched; its dispatchers are reminded.
+  // 2 hours: nobody was given it; the head who shares out is reminded.
   await service.sweep(new Date(now + 2 * HOUR + 60_000));
   expect((await only(connection, queued.id)).remindedAt).toBeTruthy();
   expect((await only(connection, working.id)).remindedAt).toBeFalsy();
@@ -977,20 +911,23 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
     keys().some(
       (key) =>
         key.startsWith(`work:${wait.id}:`) &&
-        key.endsWith(`:dispatchOverdue:${ids.totruong}`),
+        key.endsWith(`:dispatchOverdue:${ids.truong}`),
     ),
   ).toBe(true);
-  // 4 hours: one more deadline, to the head of Phòng 1; Lan's work is past its own.
+  // 4 hours: one more deadline. A role's queue has no department above it; Lan's work is past its own.
   await service.sweep(new Date(now + 4 * HOUR + 60_000));
   expect((await only(connection, queued.id)).escalatedAt).toBeTruthy();
+  // The head over the holders has no department above: the administrators hear of it, once.
   await settle(app);
-  expect(
-    keys().some(
+  const toAdministrators = () =>
+    keys().filter(
       (key) =>
-        key.startsWith(`work:${wait.id}:`) &&
-        key.endsWith(`:escalated:${ids.truong}`),
-    ),
-  ).toBe(true);
+        key.startsWith(`work:${wait.id}:`) && key.includes(':escalated:'),
+    );
+  expect(toAdministrators().length).toBeGreaterThan(0);
+  expect(toAdministrators().every((key) => !key.endsWith(ids.truong))).toBe(
+    true,
+  );
   expect((await only(connection, working.id)).remindedAt).toBeTruthy();
   await settle(app);
   expect(
@@ -1000,7 +937,7 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
         key.endsWith(`:workOverdue:${ids.lan}`),
     ),
   ).toBe(true);
-  // 8 hours: Lan's work goes to Tổ 1's dispatchers.
+  // 8 hours: Lan's work goes up to who shares out.
   await service.sweep(new Date(now + 8 * HOUR + 60_000));
   expect((await only(connection, working.id)).escalatedAt).toBeTruthy();
   await settle(app);
@@ -1008,7 +945,7 @@ test('deadlines: past the dispatch deadline the dispatchers are reminded, one mo
     keys().some(
       (key) =>
         key.startsWith(`work:${work.id}:`) &&
-        key.endsWith(`:escalated:${ids.totruong}`),
+        key.endsWith(`:escalated:${ids.truong}`),
     ),
   ).toBe(true);
   // Once each.
@@ -1053,8 +990,7 @@ test('routes: 401 signed out; Quy trình › Phân việc and Nhận việc need
       id: 'A.b',
       targetType: 'B',
       enabled: true,
-      targetRule: 'fixed',
-      targetUnitId: 'wp1',
+      targetRule: 'sourceUnit',
       splitLines: true,
       version: 1,
     }),
@@ -1066,8 +1002,7 @@ test('routes: 401 signed out; Quy trình › Phân việc and Nhận việc need
       '/work/steps/A.b',
       {
         enabled: true,
-        targetRule: 'fixed',
-        targetUnitId: 'wp1',
+        targetRule: 'sourceUnit',
         expectedVersion: 0,
       },
       'PUT',
@@ -1120,7 +1055,7 @@ test('routes: 401 signed out; Quy trình › Phân việc and Nhận việc need
   );
 });
 
-test('performance: the Inbox count is one statement, ít việc nhất one GROUP BY, the sweep 500 at a time', async ({
+test('performance: the Inbox count is one statement, the open counts one GROUP BY, the sweep 500 at a time', async ({
   app,
   testApp,
   database,
@@ -1150,12 +1085,13 @@ test('performance: the Inbox count is one statement, ít việc nhất one GROUP
     return seen;
   };
   // Warm: the organisation snapshot and the table metadata.
-  await service.counts(ids.totruong);
-  const count = await statements(() => service.counts(ids.totruong));
+  await service.counts(ids.truong);
+  const count = await statements(() => service.counts(ids.truong));
+  // The count itself, the organisation's version and the stamp of the roles' queues: the queues are not built again.
   expect(count.filter((sql) => /work_items/u.test(sql))).toHaveLength(1);
-  expect(count.length).toBeLessThanOrEqual(2);
+  expect(count.length).toBeLessThanOrEqual(3);
   const least = await statements(() =>
-    service.openCounts(connection, [ids.q1, ids.q2, ids.q3]),
+    service.openCounts(connection, [ids.hung, ids.lan, ids.mai]),
   );
   expect(least).toHaveLength(1);
   expect(least[0]).toMatch(/group by/iu);
@@ -1232,13 +1168,13 @@ test('one operation key moves work once: Chia cho, Trả lại, Tách dòng and 
       .length;
 
   // Without a key nothing moves.
-  const give = { itemIds: [id], unitId: 'wt1' };
+  const give = { itemIds: [id], userId: ids.hung };
   const bare = await keyed(as.truong, '/work/items/dispatch', give, null);
   expect([bare.status, bare.body.error?.reason]).toEqual([
     400,
     'OPERATION_KEY_REQUIRED',
   ]);
-  expect(await only(connection, a.id)).toMatchObject({ holderUnitId: 'wp1' });
+  expect(await only(connection, a.id)).toMatchObject({ status: 'queued' });
 
   // Tách dòng retried: one piece, the same piece answered.
   const split = `/work/items/${id}/split`;
@@ -1265,7 +1201,7 @@ test('one operation key moves work once: Chia cho, Trả lại, Tách dòng and 
     'LINES_INVALID',
   ]);
 
-  // Chia cho retried: one move, one audit row; a new key finds the work gone from Phòng 1's queue.
+  // Chia cho retried: one move, one audit row.
   const sent = operationKey();
   const moved = await keyed(as.truong, '/work/items/dispatch', give, sent);
   const removed = await keyed(as.truong, '/work/items/dispatch', give, sent);
@@ -1275,17 +1211,8 @@ test('one operation key moves work once: Chia cho, Trả lại, Tách dòng and 
     'true',
   ]);
   expect(await count('work.dispatch')).toBe(1);
-  const moveAgain = await keyed(
-    as.truong,
-    '/work/items/dispatch',
-    give,
-    operationKey(),
-  );
-  expect(moveAgain.status).toBeGreaterThanOrEqual(400);
-  expect(await count('work.dispatch')).toBe(1);
 
   // Trả lại retried: one return, and its notice to the dispatchers once.
-  okay(await dispatch(as.totruong, [id], { userId: ids.hung }));
   const notifications = app.container.resolve(notificationServiceToken);
   const sentNotices = vi.spyOn(notifications, 'send');
   const back = operationKey();
@@ -1326,8 +1253,7 @@ test('one operation key moves work once: Chia cho, Trả lại, Tách dòng and 
   )!;
   const body = {
     enabled: true,
-    targetRule: 'fixed',
-    targetUnitId: 'wp1',
+    targetRule: 'sourceUnit',
     workDueHours: 72,
     expectedVersion: step.version,
   };

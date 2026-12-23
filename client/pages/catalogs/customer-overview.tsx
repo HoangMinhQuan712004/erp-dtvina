@@ -5,15 +5,14 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
+import { cn } from 'cn';
 import { Link } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import {
-  ShortAmount,
   ShortFacts,
   ShortParty,
   ShortTable,
-  usePartyRecord,
 } from '#components/short-form';
 import { ViewFact } from '#components/short-form/view';
 import { Button } from '#components/ui/button';
@@ -21,6 +20,8 @@ import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
+
+import { PartyDebtCard } from './party-debt-card.js';
 
 interface OpenRow {
   readonly id: string;
@@ -36,7 +37,11 @@ interface OpenRow {
 
 interface OwingLine {
   readonly currency: string;
-  readonly own: { readonly total: number; readonly overdue: number; readonly advances: number };
+  readonly own: {
+    readonly total: number;
+    readonly overdue: number;
+    readonly advances: number;
+  };
   readonly creditLimit: number;
   readonly creditLeft: number | null;
 }
@@ -55,24 +60,52 @@ interface WaitingRow {
 }
 
 /** "Hàng đang chờ giao": the lines of confirmed orders not delivered yet. */
-function WaitingGoods({ customerId }: { readonly customerId: string }): ReactElement | null {
+function WaitingGoods({
+  customerId,
+}: {
+  readonly customerId: string;
+}): ReactElement | null {
   const { t, i18n } = useTranslation();
   const [limit, setLimit] = useState(PAGE);
-  const read = useListData<{ data: { rows: readonly WaitingRow[]; total: number; orders: number } }>(
+  const read = useListData<{
+    data: { rows: readonly WaitingRow[]; total: number; orders: number };
+  }>(
     `sales/customers/${encodeURIComponent(customerId)}/waitingGoods?limit=${limit}`,
-    { keepPreviousData: true, scopes: ['documents/salesOrder', 'documents/deliveryNote'] },
+    {
+      keepPreviousData: true,
+      scopes: ['documents/salesOrder', 'documents/deliveryNote'],
+    },
   );
   const data = read.data?.data;
   if (!data?.total) return null;
   const number = (value: number): string =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(value);
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 6 }).format(
+      value,
+    );
   const priced = data.rows.some((row) => row.value !== undefined);
   const columns: DocLineColumn[] = [
     { key: 'order', header: t('sales.screens.delivery.order'), role: 'name' },
-    { key: 'date', header: t('sales.screens.order.deliveryDate'), role: 'text', width: '9rem' },
-    { key: 'goods', header: t('shortForms.view.goodsWaiting'), role: 'text', width: '22rem' },
+    {
+      key: 'date',
+      header: t('sales.screens.order.deliveryDate'),
+      role: 'text',
+      width: '9rem',
+    },
+    {
+      key: 'goods',
+      header: t('shortForms.view.goodsWaiting'),
+      role: 'text',
+      width: '22rem',
+    },
     ...(priced
-      ? [{ key: 'value', header: t('shortForms.view.valueLeft'), role: 'amount' as const, width: '9rem' }]
+      ? [
+          {
+            key: 'value',
+            header: t('shortForms.view.valueLeft'),
+            role: 'amount' as const,
+            width: '9rem',
+          },
+        ]
       : []),
   ];
   return (
@@ -80,7 +113,10 @@ function WaitingGoods({ customerId }: { readonly customerId: string }): ReactEle
       <h3 className='mt-3 flex items-baseline gap-3 text-16 font-bold'>
         {t('shortForms.view.waitingGoods')}
         <small className='text-13 font-normal text-muted-foreground'>
-          {t('shortForms.view.waitingCount', { orders: data.orders, items: data.total })}
+          {t('shortForms.view.waitingCount', {
+            orders: data.orders,
+            items: data.total,
+          })}
         </small>
       </h3>
       <ShortTable>
@@ -89,18 +125,23 @@ function WaitingGoods({ customerId }: { readonly customerId: string }): ReactEle
           short
           shortCardLabels
           tableId='customer.waitingGoods'
+          shortCardColumns={['date', 'value']}
           rows={data.rows}
           columns={columns}
           renderCell={(row, column) =>
             column.key === 'order' ? (
               <Link
                 to={`/sales/orders/${encodeURIComponent(row.order)}`}
-                className='font-bold text-primary hover:underline'
+                className='font-bold text-primary hover:underline pointer-coarse:py-3'
               >
                 {row.number ?? row.order}
               </Link>
             ) : column.key === 'date' ? (
-              row.deliveryDate ? dayText(row.deliveryDate) : ''
+              row.deliveryDate ? (
+                dayText(row.deliveryDate)
+              ) : (
+                ''
+              )
             ) : column.key === 'goods' ? (
               t('shortForms.view.notDelivered', {
                 item: row.itemName,
@@ -116,7 +157,11 @@ function WaitingGoods({ customerId }: { readonly customerId: string }): ReactEle
         />
       </ShortTable>
       {data.total > data.rows.length && limit < 200 ? (
-        <Button variant='outline' className='justify-self-center' onClick={() => setLimit(limit + PAGE)}>
+        <Button
+          variant='outline'
+          className='justify-self-center'
+          onClick={() => setLimit(limit + PAGE)}
+        >
           {t('shortForms.view.showMore')}
         </Button>
       ) : null}
@@ -124,22 +169,42 @@ function WaitingGoods({ customerId }: { readonly customerId: string }): ReactEle
   );
 }
 
-export function CustomerOverview({ customerId }: { readonly customerId: string }): ReactElement {
+export function CustomerOverview({
+  customerId,
+}: {
+  readonly customerId: string;
+}): ReactElement {
   const { t, i18n } = useTranslation();
   const stockOff = useFeatureOff('stock');
   const [limit, setLimit] = useState(PAGE);
-  const read = useListData<{ data: { invoices: readonly Omit<OpenRow, 'id'>[]; total: number } }>(
+  const read = useListData<{
+    data: { invoices: readonly Omit<OpenRow, 'id'>[]; total: number };
+  }>(
     `sales/receivables?view=invoice&customer=${encodeURIComponent(customerId)}&limit=${limit}`,
-    { keepPreviousData: true, scopes: ['documents/salesInvoice', 'documents/paymentEntry'] },
+    {
+      keepPreviousData: true,
+      scopes: ['documents/salesInvoice', 'documents/paymentEntry'],
+    },
   );
   if (read.error && !read.data)
-    return <p className='py-6 text-center text-13 text-muted-foreground'>{t('shortForms.view.noDebtView')}</p>;
+    return (
+      <p className='py-6 text-center text-13 text-muted-foreground'>
+        {t('shortForms.view.noDebtView')}
+      </p>
+    );
   if (!read.data) return <Skeleton className='m-4 h-40' />;
   const { invoices, total } = read.data.data;
   const rows: OpenRow[] = invoices.map((row) => ({ ...row, id: row.invoice }));
   const number = (value: number): string =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
-  const figure = (key: string, header: string, role: DocLineColumn['role'], width: string): DocLineColumn => ({
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
+      value,
+    );
+  const figure = (
+    key: string,
+    header: string,
+    role: DocLineColumn['role'],
+    width: string,
+  ): DocLineColumn => ({
     key,
     header,
     role,
@@ -172,7 +237,9 @@ export function CustomerOverview({ customerId }: { readonly customerId: string }
             {dayText(row.dueDate)}
             <small
               className={
-                row.daysOverdue > 0 ? 'text-13 font-semibold text-destructive' : 'text-13 text-muted-foreground'
+                row.daysOverdue > 0
+                  ? 'text-13 font-semibold text-destructive'
+                  : 'text-13 text-muted-foreground'
               }
             >
               {row.daysOverdue > 0
@@ -196,7 +263,10 @@ export function CustomerOverview({ customerId }: { readonly customerId: string }
     }
   };
   return (
-    <div data-slot='customer-overview' className='@container/doc grid content-start gap-3 py-4'>
+    <div
+      data-slot='customer-overview'
+      className='@container/doc grid content-start gap-3 py-4'
+    >
       <h3 className='flex items-baseline gap-3 text-16 font-bold'>
         {t('shortForms.view.openInvoices')}
         <small className='text-13 font-normal text-muted-foreground'>
@@ -210,6 +280,7 @@ export function CustomerOverview({ customerId }: { readonly customerId: string }
             short
             shortCardLabels
             tableId='customer.openInvoices'
+            shortCardColumns={['due', 'left']}
             rows={rows}
             columns={columns}
             renderCell={(row, column) => cell(row, column)}
@@ -218,10 +289,16 @@ export function CustomerOverview({ customerId }: { readonly customerId: string }
           />
         </ShortTable>
       ) : (
-        <p className='py-6 text-center text-13 text-muted-foreground'>{t('shortForms.view.noOpenInvoices')}</p>
+        <p className='py-6 text-center text-13 text-muted-foreground'>
+          {t('shortForms.view.noOpenInvoices')}
+        </p>
       )}
       {total > rows.length && limit < 200 ? (
-        <Button variant='outline' className='justify-self-center' onClick={() => setLimit(limit + PAGE)}>
+        <Button
+          variant='outline'
+          className='justify-self-center'
+          onClick={() => setLimit(limit + PAGE)}
+        >
           {t('shortForms.view.showMore')}
         </Button>
       ) : null}
@@ -230,52 +307,135 @@ export function CustomerOverview({ customerId }: { readonly customerId: string }
   );
 }
 
-/** The column beside the tabs: whom to call, and what is still to collect against the limit. */
+/** The column beside the tabs: whom to call, what is still to collect against the limit, then what the record declares. */
 export function CustomerViewLeft({
   customerId,
   name,
+  record,
+  group,
+  owner,
 }: {
   readonly customerId: string;
   readonly name: string;
+  readonly record: Readonly<Record<string, unknown>>;
+  readonly group: string;
+  readonly owner: string;
 }): ReactElement {
   const { t, i18n } = useTranslation();
-  const party = usePartyRecord('customer', customerId);
-  const read = useListData<{ data: { currency: string; customers: readonly OwingLine[] } }>(
+  const read = useListData<{
+    data: { currency: string; customers: readonly OwingLine[] };
+  }>(
     `sales/receivables?view=customer&customer=${encodeURIComponent(customerId)}`,
     { scopes: ['documents/salesInvoice', 'documents/paymentEntry'] },
   );
   // The line in the company's currency carries the limit; a customer who owes nothing has no line.
   const data = read.data?.data;
-  const line = data?.customers.find((one) => one.currency === data.currency) ?? data?.customers[0];
+  const line =
+    data?.customers.find((one) => one.currency === data.currency) ??
+    data?.customers[0];
   const number = (value: number): string =>
-    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
+      value,
+    );
+  const text = (value: unknown): string =>
+    typeof value === 'string' ? value : '';
+  const contact = text(record.contactName);
+  const phone = text(record.phone);
+  const email = text(record.email);
+  const kind = text(record.customerType);
+  // A customer who owes nothing has no line: the limit is then asked of the credit status (refused without sales orders).
+  const status = useListData<{ data: { limit?: number | null } }>(
+    `sales/creditStatus?customer=${encodeURIComponent(customerId)}`,
+    { active: Boolean(data) && !line, scopes: ['documents/salesOrder'] },
+  );
+  const limit = line?.creditLimit ?? status.data?.data.limit ?? 0;
+  const total = line?.own.total ?? 0;
   return (
     <>
       <ShortParty
-        label={t('sales.screens.customer')}
+        label={t(
+          contact ? 'shortForms.view.contact' : 'sales.screens.customer',
+        )}
         id={customerId}
-        name={name}
-        sub={[party?.phone, party?.address].filter(Boolean).join(', ')}
-      />
+        name={contact || name}
+      >
+        {phone || email ? (
+          <div className='mr-2 grid gap-1'>
+            {phone ? (
+              <div data-short-link>
+                <span>{t('shortForms.view.phone')}</span>
+                <a
+                  href={`tel:${phone.replace(/\s+/gu, '')}`}
+                  className='font-bold text-primary pointer-coarse:py-3'
+                >
+                  {phone}
+                </a>
+              </div>
+            ) : null}
+            {email ? (
+              <div data-short-link>
+                <span>{t('shortForms.view.mail')}</span>
+                <a
+                  href={`mailto:${email}`}
+                  className='min-w-0 truncate font-bold text-primary pointer-coarse:py-3'
+                >
+                  {email}
+                </a>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </ShortParty>
       {data ? (
-        <ShortAmount label={t('shortForms.view.toCollect')}>
-          <b className='text-28 font-bold tabular-nums'>{number(line?.own.total ?? 0)}</b>
-        </ShortAmount>
+        <PartyDebtCard
+          label={t('shortForms.view.toCollect')}
+          value={number(total)}
+          unit={!data.currency || data.currency === 'VND' ? 'đ' : data.currency}
+        >
+          {limit > 0 ? (
+            <>
+              <div
+                data-short-meter
+                role='progressbar'
+                aria-label={t('shortForms.view.creditLimit')}
+                aria-valuenow={Math.round(Math.min(100, Math.max(0, (total / limit) * 100)))}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <i style={{ width: `${Math.min(100, Math.max(0, (total / limit) * 100))}%` }} />
+              </div>
+              <div data-short-link className='flex-wrap gap-x-2'>
+                <span>{`${t('shortForms.view.creditLimit')} ${number(limit)}`}</span>
+                <b>{`${t('shortForms.frame.creditLeft')} ${number(line?.creditLeft ?? Math.max(0, limit - total))}`}</b>
+              </div>
+            </>
+          ) : null}
+          <div data-short-link className='border-t pt-2'>
+            <span>{t('shortForms.view.overdue')}</span>
+            <b className={cn((line?.own.overdue ?? 0) > 0 && 'text-destructive')}>
+              {number(line?.own.overdue ?? 0)}
+            </b>
+          </div>
+          {line && line.own.advances ? (
+            <div data-short-link>
+              <span>{t('shortForms.view.advances')}</span>
+              <b>{number(Math.abs(line.own.advances))}</b>
+            </div>
+          ) : null}
+        </PartyDebtCard>
       ) : null}
       <ShortFacts>
-        {line && line.creditLimit > 0 ? (
-          <ViewFact label={t('shortForms.view.creditLimit')}>{number(line.creditLimit)}</ViewFact>
-        ) : null}
-        {line?.creditLeft !== null && line !== undefined && line.creditLimit > 0 ? (
-          <ViewFact label={t('shortForms.view.creditLeft')}>{number(line.creditLeft ?? 0)}</ViewFact>
-        ) : null}
-        {line ? (
-          <ViewFact label={t('shortForms.view.overdue')}>{number(line.own.overdue)}</ViewFact>
-        ) : null}
-        {line && line.own.advances ? (
-          <ViewFact label={t('shortForms.view.advances')}>{number(Math.abs(line.own.advances))}</ViewFact>
-        ) : null}
-        <ViewFact label={t('shortForms.view.taxId')}>{party?.taxId}</ViewFact>
+        <ViewFact label={t('shortForms.view.partyKind')}>
+          {kind ? t(`catalogs.options.customerType.${kind}`) : ''}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.partyGroup')}>{group}</ViewFact>
+        <ViewFact label={t('shortForms.view.taxId')}>
+          {text(record.taxId)}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.partyAddress')}>
+          {text(record.address)}
+        </ViewFact>
+        <ViewFact label={t('shortForms.view.assignee')}>{owner}</ViewFact>
       </ShortFacts>
     </>
   );

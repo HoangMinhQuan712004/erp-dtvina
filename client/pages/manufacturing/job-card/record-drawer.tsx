@@ -29,6 +29,7 @@ import {
 import { JobCardRunPanel } from './run-panel.js';
 import { WorkChip } from './status.js';
 import { JobCardViewLeft } from './view.js';
+import { useDurationWords } from '../flow/words.js';
 
 type Row = Record<string, unknown>;
 
@@ -51,6 +52,7 @@ function LogsTab({
   readonly wide?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const long = useDurationWords();
   const uoms = useCatalogRows('uom');
   const record = page.bundle.record;
   // The name comes from the record's own references first: the catalog read by `useCatalogRows` holds only its first 200 units.
@@ -121,6 +123,7 @@ function LogsTab({
   const duration = (minutes: number): string =>
     durationText(minutes, (key, options) =>
       t(`manufacturingScreens.workOrder.duration.${key}`, options),
+      long,
     );
   const total = logs.reduce((sum, log) => sum + minutesOf(log), 0);
   const made = logs.reduce((sum, log) => sum + numberOf(log.completedQty), 0);

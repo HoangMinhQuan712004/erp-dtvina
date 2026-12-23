@@ -133,6 +133,8 @@ export interface PaidInvoice {
   readonly invoiceDate: string | null;
   readonly dueDate: string | null;
   readonly outstanding: number;
+  /** What the invoice owed before this receipt. */
+  readonly before?: number | null;
   readonly amount: number;
   readonly bucket: ReceivableBucket | null;
   readonly daysOverdue: number;
@@ -180,10 +182,10 @@ export interface PaymentDetail {
   readonly remarks: string | null;
   readonly invoices: readonly PaidInvoice[];
   /** The returns taken off this receipt, or paid back by this refund. */
-  readonly returns: readonly Pick<
+  readonly returns: readonly (Pick<
     Credit,
     'invoiceId' | 'number' | 'einvoiceNumber' | 'amount' | 'date'
-  >[];
+  > & { readonly before?: number | null })[];
   readonly orders: readonly PaidOrder[];
   /** A draft also lists the returns still owed, ticked or not. */
   readonly credits: readonly Credit[];

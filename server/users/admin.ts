@@ -517,13 +517,19 @@ export class UserAdminService {
     actor: UserActor,
     trailAction: string,
     after: (person: { id: string; name: string }) => Promise<R>,
+    /** What must not happen without the disable: written in its transaction, and undoes it when it fails. */
+    inside?: (tx: DatabaseConnection) => Promise<void>,
   ): Promise<R> {
     const connection = this.database.connection();
     const person = (await this.enabledPeople(connection, [userId])).get(userId);
     if (!person)
       throw new UserAdminError('USER_NOT_FOUND', `No account ${userId}.`);
     await this.assertAllowed('disable', userId, actor, connection);
-    if (!person.disabled) await this.management().disable(userId, actor.id);
+    await connection.transaction(async (tx) => {
+      if (!person.disabled)
+        await this.management().withConnection(tx).disable(userId, actor.id);
+      await inside?.(tx);
+    });
     const result = await after({ id: userId, name: person.name });
     await this.audit()?.recordStandalone({
       category: 'admin',

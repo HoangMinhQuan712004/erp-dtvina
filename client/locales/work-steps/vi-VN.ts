@@ -118,6 +118,7 @@ export const workPage = {
     qty: '{{name}}, {{qty}} {{uom}}',
     progress: 'Đã giao {{done}}, còn {{left}}',
     progressOther: 'Đã làm {{done}}, còn {{left}}',
+    progressReceived: 'Đã nhận {{done}}, còn {{left}}',
     left: '{{name}}, còn {{qty}} {{uom}}',
   },
   party: {
@@ -135,7 +136,7 @@ export const workPage = {
   empty: {
     mineDone: 'Chưa có việc nào xong.',
     mine: 'Bạn đã làm hết việc.',
-    unit: 'Phòng đã hết việc.',
+    unit: 'Không còn việc nào.',
     unitDone: 'Chưa có việc nào xong.',
     approvals: 'Không còn chứng từ nào chờ bạn duyệt.',
     sent: 'Bạn chưa gửi chứng từ nào.',
@@ -198,7 +199,6 @@ export const workPage = {
   modes: {
     dispatch: 'trưởng phòng chia',
     direct: 'luôn giao một người',
-    auto: 'máy chia đều',
     pool: 'ai rảnh thì nhận',
   },
   toast: {
@@ -216,6 +216,12 @@ export const workPage = {
 
 /** The road of a document on its own page (client/components/approval/road-view.tsx). */
 export const docRoad = {
+  notTaken: 'Không đi: {{branch}}',
+  backChosen: 'Trả về đâu do người duyệt chọn',
+  dueHours: 'Hạn duyệt {{hours}} giờ',
+  backToYou: 'Trả lại thì về bạn',
+  backEnds: 'Từ chối thì kết thúc',
+  backStep: 'Trả lại thì về bước trước',
   changedBy: '{{name}} đã sửa và gửi lại',
   lineChanged: 'Dòng {{line}}',
   lineAdded: 'Thêm dòng {{line}}',

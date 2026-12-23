@@ -106,6 +106,21 @@ const INHERITED = [
   ['warehouse', 'setWarehouse'],
 ] as const;
 
+/**
+ * An order made from a request or a work may carry the warehouse on its lines only. When they all say the same one, the head's box
+ * shows it. The lines keep their own value, so nothing is lost on save, and the box counts as no change.
+ */
+function withCommonWarehouse(draft: CatalogDraft): CatalogDraft {
+  if (draft.values.setWarehouse) return draft;
+  const held = new Set(
+    (draft.lines.items ?? []).map((row) => row.values.warehouse ?? ''),
+  );
+  const [only] = [...held];
+  return held.size === 1 && only
+    ? { ...draft, values: { ...draft.values, setWarehouse: only } }
+    : draft;
+}
+
 /** "Lê Văn Khoa đang ghi phiếu nhận …": a receipt still in draft, so the buyer neither chases nor writes a second one. */
 const NUMBER_HERE = '\u0000';
 
@@ -207,7 +222,9 @@ function InfoTab({
   const stamp = textOf(record.updatedAt);
   const stored =
     shortEntry && ['draft', 'returned'].includes(textOf(record.status))
-      ? inheritingDraft(draftOf(description, record), INHERITED)
+      ? withCommonWarehouse(
+          inheritingDraft(draftOf(description, record), INHERITED),
+        )
       : draftOf(description, record);
   const kept =
     edits &&

@@ -217,7 +217,10 @@ export function DocumentCheckForm({
   userId,
   rolesOf,
   typeTitle,
+  compact = false,
 }: {
+  /** "Thử một phiếu" (mock `mo-ho-so`): one box, Enter answers. */
+  readonly compact?: boolean;
   readonly userId: string;
   readonly rolesOf: (keys: readonly string[]) => string;
   readonly typeTitle: (key: string) => string;
@@ -308,22 +311,36 @@ export function DocumentCheckForm({
         : '';
 
   return (
-    <Section title={t('permissionAdmin.users.sheet.check')}>
-      <p className='text-sm text-muted-foreground'>
-        {t('permissionAdmin.users.sheet.checkHint')}
-      </p>
+    <Section
+      title={t(
+        compact
+          ? 'shortForms.roleLevels.tryOne'
+          : 'permissionAdmin.users.sheet.check',
+      )}
+    >
+      {compact ? null : (
+        <p className='text-sm text-muted-foreground'>
+          {t('permissionAdmin.users.sheet.checkHint')}
+        </p>
+      )}
       {/* A lookup, not a form: typing a number here is no unsaved change for the drawer to ask about. */}
       <div
         role='search'
         className='flex flex-col gap-2 sm:flex-row sm:items-end'
       >
         <div className='flex flex-1 flex-col gap-1'>
-          <Label htmlFor={`check-${userId}`}>
+          <Label
+            htmlFor={`check-${userId}`}
+            className={compact ? 'sr-only' : undefined}
+          >
             {t('permissionAdmin.users.sheet.number')}
           </Label>
           <Input
             id={`check-${userId}`}
             value={number}
+            placeholder={
+              compact ? t('shortForms.roleLevels.tryHint') : undefined
+            }
             aria-invalid={notFound || undefined}
             aria-describedby={notFound ? `check-${userId}-error` : undefined}
             onChange={(event) => setNumber(event.target.value)}
@@ -343,14 +360,16 @@ export function DocumentCheckForm({
             </p>
           ) : null}
         </div>
-        <PendingButton
-          variant='outline'
-          busy={busy}
-          disabled={!number.trim()}
-          onClick={() => void run()}
-        >
-          {t('permissionAdmin.users.sheet.checkRun')}
-        </PendingButton>
+        {compact ? null : (
+          <PendingButton
+            variant='outline'
+            busy={busy}
+            disabled={!number.trim()}
+            onClick={() => void run()}
+          >
+            {t('permissionAdmin.users.sheet.checkRun')}
+          </PendingButton>
+        )}
       </div>
       {error && !notFound ? <SettingsError error={error} /> : null}
       {result ? (

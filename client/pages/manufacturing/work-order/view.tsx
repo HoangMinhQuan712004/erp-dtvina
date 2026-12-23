@@ -3,7 +3,7 @@
  * the diagram they are and the materials at the right.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { Factory, Play } from 'lucide-react';
+import { Factory, Play, ShoppingCart } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
@@ -20,13 +20,16 @@ import {
 } from '#components/short-form';
 import { ViewDone, ViewFact } from '#components/short-form/view';
 import { useListData } from '#hooks/use-list-data';
+import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
+import { useIsMobile } from '#hooks/use-mobile';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { numberOf } from '../../purchasing/model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { WorkerView } from './worker.js';
 import { FlowCanvas, RUN_SIZES } from '../flow/canvas.js';
 import {
   durationText,
@@ -35,11 +38,14 @@ import {
   type FlowStep,
 } from '../flow/model.js';
 import { JOB_CARD_KEY, JOB_CARD_PATH } from '../job-card/model.js';
+import { useStartRun } from '../job-card/use-start-run.js';
 import { useNoMoney } from '../price-group.js';
 import { ItemPicture } from '../short/parts.js';
 // The left column is drawn outside `.mfg-short`: the sheet is imported by `parts.tsx`.
-import { daysLate, isLate, WORK_ORDER_KEY } from './model.js';
+import { daysLate, isLate, WORK_ORDER_KEY, worksOnPhone } from './model.js';
 import type { DocumentTypeDescription } from '#components/document-list';
+import { useDurationWords } from '../flow/words.js';
+import { useBuyForOrder, useMayBuy } from './buy.js';
 
 type Row = Readonly<Record<string, unknown>>;
 type Line = Row & { readonly id: string };
@@ -73,18 +79,16 @@ const stateOf = (row: Row | undefined): 'completed' | 'inProgress' | 'pending' =
 
 function useWords() {
   const { t, i18n } = useTranslation();
+  const durationWords = useDurationWords();
   return {
     t,
     language: i18n.language,
     text: (key: string, options?: Record<string, unknown>): string =>
       t(`manufacturingShort.view.${key}`, options),
     figure: (value: unknown): string =>
-      formatAmount(String(Math.round(numberOf(value as string) * 1000) / 1000), i18n.language),
+      formatAmount(String(Math.round(numberOf(value) * 1000) / 1000), i18n.language),
     time: (minutes: number): string =>
-      durationText(minutes, {
-        hours: t('manufacturingShort.flow.hourUnit'),
-        minutes: t('manufacturingShort.flow.minuteUnit'),
-      }),
+      durationText(minutes, durationWords),
   };
 }
 
@@ -125,7 +129,29 @@ export function WorkOrderViewLeft({
   ).data?.data;
   const end = textOf(record.expectedEndDate).slice(0, 10);
   const money = (value: unknown): string =>
-    formatAmount(String(Math.round(numberOf(value as string))), language);
+    formatAmount(String(Math.round(numberOf(value))), language);
+  const phone = useIsMobile();
+  if (phone && worksOnPhone(record, operations.length))
+    return (
+      <>
+        <p className='text-13 text-muted-foreground'>
+          {items.name(itemId) || textOf(record.itemName)}
+        </p>
+        <div data-mfg-order>
+          <b>{text('doneOf', { done, count: operations.length })}</b>
+          <span data-mfg-segments aria-hidden>
+            {operations.map((row) => (
+              <i key={row.id} data-state={stateOf(row)} />
+            ))}
+          </span>
+          {remaining > 0 ? (
+            <span className='text-13 text-muted-foreground'>
+              {text('fastestLeft', { time: time(remaining) })}
+            </span>
+          ) : null}
+        </div>
+      </>
+    );
   return (
     <>
       <ItemPicture itemId={itemId} />
@@ -232,12 +258,27 @@ export function WorkOrderViewMain({
   const stations = useCatalogRows('workstation');
   const noStock = useFeatureOff('stock');
   const canCards = useDocumentCan(JOB_CARD_KEY, 'create').can;
+  const starter = useStartRun();
+  const phone = useIsMobile();
+  // A confirmed order short of material: what is left to buy, with what was already asked taken off.
+  const buys = useMayBuy() && ['approved', 'active'].includes(status);
+  const buy = useBuyForOrder();
+  const toBuy = useListData<{
+    data: readonly { itemId: string; qty: number }[];
+  }>(`manufacturing/workOrders/${encodeURIComponent(id)}/toBuy`, {
+    active: buys,
+    scopes: ['documents/materialRequest', `documents/${WORK_ORDER_KEY}`],
+  }).data?.data;
+  const buyOf = (itemId: unknown): number =>
+    (toBuy ?? [])
+      .filter((row) => row.itemId === itemId)
+      .reduce((sum, row) => sum + row.qty, 0);
   const operations = linesOf(page, 'operations');
   const materials = linesOf(page, 'items');
   const filter = JSON.stringify([{ field: 'workOrderId', op: 'eq', value: id }]);
   const cards = useListData<{ data: { items: readonly Row[] } }>(
     `documents/${JOB_CARD_KEY}/records?limit=100&count=false&filter=${encodeURIComponent(filter)}`,
-    { active: operations.length > 0 },
+    { active: operations.length > 0, scopes: [`documents/${JOB_CARD_KEY}`] },
   ).data?.data.items;
   const overview = useListData<{
     data: { shortages: readonly { id: string; itemId: string; short: number }[] };
@@ -254,15 +295,20 @@ export function WorkOrderViewMain({
 
   const card = (step: FlowStep): ReactNode => {
     const row = byId.get(step.key);
-    const state = stateOf(row);
-    const waiting = step.previous.filter(
-      (key) => stateOf(byId.get(key)) !== 'completed',
-    );
-    const ready = state === 'pending' && waiting.length === 0 && running;
     const mine = (cards ?? []).filter(
       (one) => one.workOrderOperationId === step.key && one.status !== 'cancelled',
     );
     const open = mine.find((one) => one.status !== 'approved') ?? mine[0];
+    // The row says "in progress" only once a run has ended; the card with a run open or paused says it at once.
+    const stored = stateOf(row);
+    const state =
+      stored === 'pending' && ['inProgress', 'onHold'].includes(textOf(open?.workStatus))
+        ? 'inProgress'
+        : stored;
+    const waiting = step.previous.filter(
+      (key) => stateOf(byId.get(key)) !== 'completed',
+    );
+    const ready = state === 'pending' && waiting.length === 0 && running;
     const to = open
       ? `${JOB_CARD_PATH}/${encodeURIComponent(textOf(open.id))}`
       : canCards
@@ -328,6 +374,21 @@ export function WorkOrderViewMain({
     const className = cn(
       'flex h-full flex-col rounded-[10px] border bg-background shadow-xs',
     );
+    // "Bắt đầu" begins the run there and then; the card is opened once it runs.
+    if (ready && open)
+      return (
+        <button
+          type='button'
+          data-mfg-state={state2}
+          className={cn(className, 'w-full text-left')}
+          disabled={starter.busy !== ''}
+          onClick={() =>
+            void starter.start(textOf(open.id)).then((done) => done && page.reload())
+          }
+        >
+          {body}
+        </button>
+      );
     return to && (ready || state !== 'pending') ? (
       <Link to={to} data-mfg-state={state2} className={className}>
         {body}
@@ -344,6 +405,7 @@ export function WorkOrderViewMain({
   ).length;
   const has = (name: string): boolean =>
     materials.some((row) => numberOf(row[name]) > 0);
+  const buyable = materials.filter((row) => buyOf(row.itemId) > 0).length;
   const columns: DocLineColumn[] = [
     { key: 'item', header: text('material'), role: 'name', width: 'minmax(12rem,1fr)', keepFloor: true },
     { key: 'need', header: text('needed'), role: 'quantity', width: SHORT_WIDTH.qty },
@@ -360,6 +422,9 @@ export function WorkOrderViewMain({
     ...(noStock
       ? []
       : [{ key: 'warehouse', header: text('from'), role: 'text' as const, width: SHORT_WIDTH.own }]),
+    ...(buys && buyable
+      ? [{ key: 'buy', header: '', role: 'text' as const, width: '9rem' }]
+      : []),
   ];
   const cell = (row: Line, column: DocLineColumn): ReactElement | string => {
     switch (column.key) {
@@ -394,6 +459,23 @@ export function WorkOrderViewMain({
         return figure(row.consumedQty);
       case 'returned':
         return numberOf(row.returnedQty) > 0 ? figure(row.returnedQty) : '';
+      case 'buy': {
+        const qty = buyOf(row.itemId);
+        return qty > 0 ? (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='border-destructive/40 text-destructive pointer-coarse:h-11'
+            onClick={() => void buy(id, [textOf(row.itemId)])}
+          >
+            <ShoppingCart data-icon='inline-start' />
+            {t('manufacturingShort.buy.one', { qty: figure(qty) })}
+          </Button>
+        ) : (
+          ''
+        );
+      }
       case 'warehouse':
         return refName(page, 'warehouse', row.sourceWarehouseId ?? record.sourceWarehouseId);
       default:
@@ -401,7 +483,7 @@ export function WorkOrderViewMain({
     }
   };
 
-  return (
+  const whole = (
     <div data-slot='view-main' className='mfg-short mfg-wo grid min-w-0 content-start gap-4'>
       {overview?.shortages.length ? (
         <div role='status' className='rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm'>
@@ -446,12 +528,24 @@ export function WorkOrderViewMain({
               ? text('kindsLeft', { count: materials.length, left: issued })
               : text('kinds', { count: materials.length })
           }
-        />
+        >
+          {buys && buyable > 1 ? (
+            <Button
+              type='button'
+              variant='outline'
+              className='border-destructive/40 px-3 text-destructive pointer-coarse:h-11'
+              onClick={() => void buy(id)}
+            >
+              <ShoppingCart data-icon='inline-start' />
+              {t('manufacturingShort.buy.all', { count: buyable })}
+            </Button>
+          ) : null}
+        </ShortToolbar>
         <ShortTable>
           <DocLines<Line>
             mode='view'
             short
-            shortCardColumns={['need', 'issued']}
+            shortCardColumns={['need', 'issued', 'buy']}
             tableId={`${WORK_ORDER_KEY}.view`}
             rows={materials}
             columns={columns}
@@ -462,5 +556,23 @@ export function WorkOrderViewMain({
         </ShortTable>
       </section>
     </div>
+  );
+  if (!phone || !worksOnPhone(record, operations.length)) return whole;
+  return (
+    <WorkerView
+      orderNumber={textOf(record.number)}
+      orderUom={uoms.name(textOf(record.uomId))}
+      steps={steps}
+      rows={byId}
+      cards={cards}
+      names={{
+        operation: (value) => operationsRead.name(textOf(value)),
+        station: (value) => stations.name(textOf(value)),
+        uom: (value) => uoms.name(textOf(value)),
+      }}
+      running={running}
+      whole={whole}
+      onChanged={page.reload}
+    />
   );
 }

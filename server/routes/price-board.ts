@@ -1,5 +1,8 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import {
+  authorizationToken,
+  type AuthorizationContext,
+} from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import {
   ApiError,
@@ -24,6 +27,10 @@ import {
   savePrices,
   type PriceBoardDeps,
 } from '../catalogs/price-board.js';
+import {
+  EXPORT_COLUMNS,
+  priceBoardWorkbook,
+} from '../catalogs/price-board-excel.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import {
@@ -33,6 +40,7 @@ import {
   replayReceipt,
   RECEIPT_NOTE,
 } from '../shared/operation-receipt.js';
+import { attachmentDisposition } from '../shared/file-transfer.js';
 import { callerOf, translate } from './documents.js';
 
 const id = z.string().min(1).max(64);
@@ -62,6 +70,25 @@ const Save = z
       .max(MAX_CHANGES),
   })
   .strict();
+
+const ExportQuery = z
+  .object({
+    q: z.string().max(200).optional(),
+    itemGroup: id.optional(),
+    missing: z.enum(PRICE_SIDES).optional(),
+    /** `[{ key, title }]` as JSON: the columns the table shows, in its order. */
+    columns: z.string().max(2000),
+    codeTitle: z.string().max(100),
+  })
+  .strict();
+const ExportColumns = z
+  .array(
+    z
+      .object({ key: z.enum(EXPORT_COLUMNS), title: z.string().max(100) })
+      .strict(),
+  )
+  .min(1)
+  .max(EXPORT_COLUMNS.length);
 
 const errors = {
   '401': apiErrorResponse(401),
@@ -108,6 +135,86 @@ export const priceBoardRoutes: AppApiRouteContribution<Application> =
           }),
         );
         return context.json({ data });
+      },
+    );
+
+    router.use('/priceBoard/*', auth.required(), authz.middleware());
+
+    router.get(
+      '/priceBoard/export',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'The price board as an Excel file',
+        description:
+          'The rows the filter finds with the columns asked for. A money side the person may not see has no column in the file. Needs view and export of the price list.',
+        operationId: 'exportPriceBoard',
+        responses: {
+          '200': { description: 'The xlsx file.' },
+          '400': apiErrorResponse(400),
+          ...errors,
+        },
+      }),
+      apiValidator('query', ExportQuery),
+      async (context) => {
+        const query = context.req.valid('query');
+        const type = app.container
+          .resolve(documentRegistryToken)
+          .get('priceList');
+        const decision = await (
+          context.var as unknown as { authz: AuthorizationContext }
+        ).authz.authorize({
+          resource: { type: 'composite', id: type?.compositeId ?? 'priceList' },
+          action: 'export',
+        });
+        if (decision.effect === 'deny')
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'documents',
+            message: 'You may not export price lists.',
+          });
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(query.columns);
+        } catch {
+          parsed = null;
+        }
+        const columns = ExportColumns.safeParse(parsed);
+        if (!columns.success)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_INPUT',
+            domain: 'documents',
+            message: 'The columns are not readable.',
+          });
+        const caller = callerOf(context);
+        const file = await translate(() =>
+          priceBoardWorkbook(
+            database(),
+            deps(),
+            caller,
+            {
+              q: query.q,
+              itemGroup: query.itemGroup,
+              missing: query.missing,
+            },
+            columns.data,
+            query.codeTitle,
+          ),
+        );
+        await app.container.resolve(auditServiceToken).recordStandalone({
+          category: 'export',
+          action: 'excel.export',
+          objectType: 'priceList',
+          objectId: 'priceBoard',
+          changes: { details: { rows: file.rows } },
+        });
+        return context.body(new Uint8Array(file.bytes), 200, {
+          'Content-Type':
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': attachmentDisposition('bang-gia.xlsx'),
+          'Cache-Control': 'private, no-store',
+        });
       },
     );
 

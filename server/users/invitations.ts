@@ -182,3 +182,16 @@ export async function listInvitationHistory(
   }));
   return [...openRows, ...closedRows];
 }
+
+/** The roles one invitation gives the account made on acceptance; empty when there is no such invitation. */
+export async function invitationRoleScopes(
+  connection: DatabaseConnection,
+  id: string,
+): Promise<Readonly<Record<string, UserRoleValue>>> {
+  const row = await connection.query
+    .selectFrom(TABLE)
+    .select(['roleScopes'])
+    .where('id', '=', id)
+    .executeTakeFirst<{ roleScopes: unknown }>();
+  return json<Record<string, UserRoleValue>>(row?.roleScopes, {});
+}

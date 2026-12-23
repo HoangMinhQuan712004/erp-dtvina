@@ -6,7 +6,6 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowRight, Factory } from 'lucide-react';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { Link } from 'react-router';
 
 import type { DocLineColumn } from '#components/document-form';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -19,6 +18,7 @@ import { draftOf, textOf, type LineDraft } from '../../catalogs/form-model.js';
 import { ViewLines } from '../../stock/view-parts.js';
 import { askedOf, moveOf } from './movement-model.js';
 import { MOVEMENT_LINES } from './model.js';
+import { ReceiptLink } from './receipt-link.js';
 import { AssetStationFact } from '../../manufacturing/short/machine.js';
 
 const PEOPLE_SOURCE = 'documents/assetMovement/options/assets.toEmployee';
@@ -72,14 +72,7 @@ export function AssetViewLeft({
         </ViewFact>
         {receipt ? (
           <ViewFact label={t('stockShort.view.fromReceipt')}>
-            <Link
-              to={`/purchasing/purchase-receipts/${encodeURIComponent(receipt)}`}
-              className='font-semibold text-primary'
-            >
-              {textOf(
-                page.bundle.refs?.catalogs?.purchaseReceipt?.[receipt]?.code,
-              ) || t('stockShort.view.openReceipt')}
-            </Link>
+            <ReceiptLink id={receipt} />
           </ViewFact>
         ) : null}
       </ShortFacts>
@@ -195,6 +188,37 @@ export function MovementViewLeft({
   );
 }
 
+/** The serial numbers of the machines the lines name: two machines of one name are told apart by them. */
+function useSerials(rows: readonly LineDraft[]): Readonly<Record<string, string>> {
+  const api = useApiClient();
+  const [found, setFound] = useState<Readonly<Record<string, string>>>({});
+  const ids = [
+    ...new Set(rows.map((row) => row.values.asset ?? '').filter(Boolean)),
+  ].join(',');
+  useEffect(() => {
+    if (!ids) return;
+    let live = true;
+    // One read a card: the list of cards does not filter on ids, and a movement names a handful.
+    void Promise.all(
+      ids.split(',').map((id) =>
+        api
+          .request<{ data: { serialNumber?: string | null } }>({
+            path: `documents/asset/records/${encodeURIComponent(id)}`,
+          })
+          .then(({ data }) => [id, data.serialNumber ?? ''] as const)
+          // A person who may not read the card sees the name alone.
+          .catch(() => [id, ''] as const),
+      ),
+    ).then((pairs) => {
+      if (live) setFound(Object.fromEntries(pairs));
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, ids]);
+  return found;
+}
+
 export function MovementViewMain({
   page,
   description,
@@ -205,6 +229,7 @@ export function MovementViewMain({
   const { t } = useTranslation();
   const rows = rowsOfMovement(page, description);
   const people = usePeople(page, rows);
+  const serials = useSerials(rows);
   const nameOf = (row: LineDraft): string =>
     row.values.assetName || nameIn(page, 'asset', row.values.asset ?? '');
   const columns: DocLineColumn[] = [
@@ -243,6 +268,11 @@ export function MovementViewMain({
       return (
         <span className='flex min-w-0 flex-col gap-1'>
           <b className='break-words'>{nameOf(row)}</b>
+          {serials[row.values.asset ?? ''] ? (
+            <span className='text-13 text-muted-foreground break-words'>
+              {serials[row.values.asset ?? '']}
+            </span>
+          ) : null}
           {/* A phone's card shows the name only: what changed is said under it. */}
           <span className='text-13 sm:hidden'>
             {change(

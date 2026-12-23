@@ -313,8 +313,9 @@ async function levelStep(
 
   // 2. Lots that hold stock and expire within the days set, the expired ones too.
   let lots: Row[] = [];
+  let to = '';
   if (!closed.has('batchExpiry')) {
-    const to = new Date(
+    to = new Date(
       Date.parse(`${today}T00:00:00Z`) +
         (await expiryAlertDays(connection)) * DAY,
     )
@@ -386,9 +387,18 @@ async function levelStep(
         warehouse: text(places.get(String(line.warehouse))?.name) ?? '',
         total: numberOf(line.qty),
         note: `low:${numberOf(line.reorderLevel)}:${have}:${Math.max(coming, 0)}`,
-        to: `/stock/balance`,
+        to: `/stock/balance?${new URLSearchParams({
+          search: text(items.get(itemId)?.name) ?? '',
+        }).toString()}`,
         action: transfer
-          ? { key: 'move', to: '/stock/entries/new' }
+          ? {
+              key: 'move',
+              to: `/stock/entries/new?${new URLSearchParams({
+                item: itemId,
+                qty: String(numberOf(line.qty)),
+                warehouse: String(line.warehouse),
+              }).toString()}`,
+            }
           : {
               key: 'request',
               to: `/purchasing/material-requests/new?${new URLSearchParams({
@@ -430,7 +440,15 @@ async function levelStep(
     count: low.length,
     extra: lots.length,
     late: lots.filter((lot) => numberOf(lot.daysLeft) < 0).length,
-    list: lots.length && !low.length ? '/stock/batch-expiry' : '/stock/balance',
+    // The lists open already narrowed: to what runs short, and to the lots inside the days set.
+    ...(low.length
+      ? {
+          list: '/stock/balance?tile=low',
+          ...(lots.length ? { extraList: `/stock/batch-expiry?to=${to}` } : {}),
+        }
+      : {
+          list: lots.length ? `/stock/batch-expiry?to=${to}` : '/stock/balance',
+        }),
     rows,
   };
 }

@@ -6,7 +6,6 @@ import { TabBody } from '../../client/components/list-detail/index';
 import { OrgChart } from '../../client/pages/settings/organization/chart/index';
 import {
   UnitChildren,
-  UnitIntake,
   UnitOverview,
 } from '../../client/pages/settings/organization/overview/index';
 import type { OrgUnitRow } from '../../client/pages/settings/organization/model';
@@ -58,12 +57,6 @@ export default function OrgChartHost(): ReactElement {
               onMove={(ids) => setOpened(`move ${ids.join(' ')}`)}
               onArchive={(ids) => setOpened(`archive ${ids.join(' ')}`)}
               onCreate={(id) => setOpened(`create ${id}`)}
-            />
-          ) : tab === 'work' ? (
-            <UnitIntake
-              unitId={unit.id}
-              unitTitle={unit.title}
-              canEdit={canEdit && unit.active}
             />
           ) : (
             <UnitOverview
