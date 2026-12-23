@@ -4,7 +4,13 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight, Plus } from 'lucide-react';
-import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
@@ -39,6 +45,7 @@ interface Row {
   readonly received?: { readonly done: number; readonly of: number };
   readonly note?: string;
   readonly warehouse?: string;
+  readonly group?: string;
   readonly to: string;
   readonly action: { readonly key: string; readonly to: string } | null;
 }
@@ -50,6 +57,7 @@ interface Step {
   readonly filter: readonly object[];
   readonly list?: string;
   readonly extra?: number;
+  readonly extraList?: string;
 }
 
 interface Board {
@@ -173,12 +181,12 @@ function ItemCell({ row }: { readonly row: Row }): ReactElement {
       ) : null}
       <span className='min-w-0'>
         <span
-          className='line-clamp-2 font-semibold sm:line-clamp-1'
+          className='line-clamp-2 font-semibold sm:line-clamp-1 sm:@max-[1150px]/board:line-clamp-2'
           title={row.item?.name}
         >
           {row.item?.name ?? row.number}
         </span>
-        <span className='block truncate text-[13px] text-muted-foreground'>
+        <span className='block truncate text-[13px] text-muted-foreground @max-[1150px]/board:line-clamp-2 @max-[1150px]/board:whitespace-normal'>
           {row.number}
           {row.item?.more
             ? `, ${t('homeBoard.more', { count: row.item.more })}`
@@ -301,6 +309,15 @@ export function ModuleBoard({
           )
         : t(`homeBoard.columns.${view?.titles?.[column] ?? column}`);
 
+  /** The line over the first row of a part: "Đang làm, 3 lệnh". */
+  const groupOf = (row: Row, index: number): string => {
+    const rows = board?.rows ?? [];
+    if (!row.group || rows[index - 1]?.group === row.group) return '';
+    return t(`homeBoard.${module}.group.${row.group}`, {
+      count: rows.filter((one) => one.group === row.group).length,
+    });
+  };
+
   const cell = (row: Row, column: Column): ReactNode => {
     switch (column) {
       case 'date':
@@ -320,7 +337,7 @@ export function ModuleBoard({
           <span className='block min-w-0'>
             <span
               className={cn(
-                'block truncate',
+                'line-clamp-2 break-words',
                 !row.party && 'text-tone-amber-foreground',
               )}
             >
@@ -447,49 +464,51 @@ export function ModuleBoard({
             ) : (
               <Skeleton className='mb-card' />
             )
-          ) : board
-            ? board.steps.flatMap((step) => {
-                const at = STEPS[step.key];
-                const card = (
-                  <button
-                    key={step.key}
-                    type='button'
-                    aria-pressed={open === step.key}
-                    className={cn(
-                      'mb-card',
-                      at.side ? 'mb-side-step' : 'mb-main-step',
-                      at.wide && 'mb-wide',
-                      open === 'late' && step.late > 0 && 'border-destructive',
-                    )}
-                    style={{ gridColumn: at.column, gridRow: at.side ? 3 : 1 }}
-                    onClick={() => pick(step.key)}
-                  >
-                    <span className='mb-art'>{art[step.key]}</span>
-                    <span className='mb-words'>
-                      <span className='mb-name'>{words(step.key, 'name')}</span>
-                      <span className='mb-count'>
-                        <b>{step.count}</b>
-                        {words(step.key, 'word')}
-                      </span>
+          ) : board ? (
+            board.steps.flatMap((step) => {
+              const at = STEPS[step.key];
+              const card = (
+                <button
+                  key={step.key}
+                  type='button'
+                  aria-pressed={open === step.key}
+                  className={cn(
+                    'mb-card',
+                    at.side ? 'mb-side-step' : 'mb-main-step',
+                    at.wide && 'mb-wide',
+                    open === 'late' && step.late > 0 && 'border-destructive',
+                  )}
+                  style={{ gridColumn: at.column, gridRow: at.side ? 3 : 1 }}
+                  onClick={() => pick(step.key)}
+                >
+                  <span className='mb-art'>{art[step.key]}</span>
+                  <span className='mb-words'>
+                    <span className='mb-name'>{words(step.key, 'name')}</span>
+                    <span className='mb-count'>
+                      <b>{step.count}</b>
+                      {words(step.key, 'word')}
                     </span>
-                    {step.late ? (
-                      <span className='mb-late-tag bg-destructive/10 text-destructive'>
-                        {t('homeBoard.lateTag', { count: step.late })}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-                return card;
-              })
-            : Object.keys(STEPS).map((key) =>
-                STEPS[key].side ? null : (
-                  <Skeleton
-                    key={key}
-                    className='mb-card'
-                    style={{ gridColumn: STEPS[key].column, gridRow: 1 }}
-                  />
-                ),
-              )}
+                  </span>
+                  {step.late ? (
+                    <span className='mb-late-tag bg-destructive/10 text-destructive'>
+                      {t('homeBoard.lateTag', { count: step.late })}
+                    </span>
+                  ) : null}
+                </button>
+              );
+              return card;
+            })
+          ) : (
+            Object.keys(STEPS).map((key) =>
+              STEPS[key].side ? null : (
+                <Skeleton
+                  key={key}
+                  className='mb-card'
+                  style={{ gridColumn: STEPS[key].column, gridRow: 1 }}
+                />
+              ),
+            )
+          )}
           {(map ? [] : [2, 4, 6, 8]).map((column) => (
             <span
               key={column}
@@ -534,13 +553,23 @@ export function ModuleBoard({
                   {t('homeBoard.clear')}
                 </Button>
               ) : opened ? (
-                <Link
-                  to={listOf(opened)}
-                  className='inline-flex items-center gap-1 text-sm font-semibold text-primary pointer-coarse:min-h-11'
-                >
-                  {t('homeBoard.open')}
-                  <ChevronRight className='size-4' />
-                </Link>
+                <>
+                  {opened.extraList ? (
+                    <Link
+                      to={opened.extraList}
+                      className='mr-3 inline-flex items-center text-sm font-semibold text-primary pointer-coarse:min-h-11'
+                    >
+                      {t('homeBoard.stock.openLots')}
+                    </Link>
+                  ) : null}
+                  <Link
+                    to={listOf(opened)}
+                    className='inline-flex items-center gap-1 text-sm font-semibold text-primary pointer-coarse:min-h-11'
+                  >
+                    {t('homeBoard.open')}
+                    <ChevronRight className='size-4' />
+                  </Link>
+                </>
               ) : null}
             </header>
             {board.rows.length === 0 ? (
@@ -564,45 +593,61 @@ export function ModuleBoard({
                           {title(column)}
                         </th>
                       ))}
-                      <th className='w-37' />
+                      <th className='w-40' />
                     </tr>
                   </thead>
                   <tbody>
                     {board.rows.map((row, index) => (
-                      <tr
-                        key={`${row.step}:${row.id}`}
-                        className='h-16 cursor-pointer border-t hover:bg-(--hover)'
-                        onClick={() => void navigate(row.to)}
-                      >
-                        {columns.map((column) => (
-                          <td
-                            key={column}
-                            className={cn(
-                              'overflow-hidden border-r border-(--table-column-line) px-3.5',
-                              NUMERIC.has(column) && 'text-right',
-                            )}
-                          >
-                            {column === 'item' || column === 'record' ? (
-                              <Link
-                                to={row.to}
-                                className='block min-w-0'
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                {cell(row, column)}
-                              </Link>
-                            ) : (
-                              cell(row, column)
-                            )}
-                          </td>
-                        ))}
-                        <td className='px-2.5'>{action(row, index === 0)}</td>
-                      </tr>
+                      <Fragment key={`${row.step}:${row.id}`}>
+                        {groupOf(row, index) ? (
+                          <tr className='border-t bg-muted/40'>
+                            <th
+                              colSpan={columns.length + 1}
+                              className='h-9 px-3.5 text-left text-xs font-semibold text-muted-foreground'
+                            >
+                              {groupOf(row, index)}
+                            </th>
+                          </tr>
+                        ) : null}
+                        <tr
+                          className='h-16 cursor-pointer border-t hover:bg-(--hover)'
+                          onClick={() => void navigate(row.to)}
+                        >
+                          {columns.map((column) => (
+                            <td
+                              key={column}
+                              className={cn(
+                                'overflow-hidden border-r border-(--table-column-line) px-3.5',
+                                NUMERIC.has(column) && 'text-right',
+                              )}
+                            >
+                              {column === 'item' || column === 'record' ? (
+                                <Link
+                                  to={row.to}
+                                  className='block min-w-0'
+                                  onClick={(event) => event.stopPropagation()}
+                                >
+                                  {cell(row, column)}
+                                </Link>
+                              ) : (
+                                cell(row, column)
+                              )}
+                            </td>
+                          ))}
+                          <td className='px-2.5'>{action(row, index === 0)}</td>
+                        </tr>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
                 <ul className='space-y-2.75 p-3 @min-[700px]/board:hidden'>
                   {board.rows.map((row, index) => (
                     <li key={`${row.step}:${row.id}`}>
+                      {groupOf(row, index) ? (
+                        <p className='pb-2 text-xs font-semibold text-muted-foreground'>
+                          {groupOf(row, index)}
+                        </p>
+                      ) : null}
                       <div className='space-y-2 rounded-[14px] border p-3'>
                         <Link to={row.to} className='block space-y-2'>
                           <span className='flex items-center justify-between gap-2'>

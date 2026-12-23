@@ -35,11 +35,7 @@ import {
 } from './model';
 
 export interface RowActions {
-  readonly onType: (
-    row: BoardRow,
-    side: Side,
-    value: number | string,
-  ) => void;
+  readonly onType: (row: BoardRow, side: Side, value: number | string) => void;
   readonly onAddUnit: (row: BoardRow, unit: MoreUnit) => void;
   readonly onClear: (row: BoardRow) => void;
 }
@@ -84,7 +80,8 @@ export function PriceBox({
   const value = draft ? draft.value : (storedPrice(row, side) ?? '');
   const derived = derivedPrice(row, side, stockDraft);
   const changed = draft !== undefined && isChanged(draft);
-  const invalid = draft !== undefined && priceOfDraft(draft.value) === undefined;
+  const invalid =
+    draft !== undefined && priceOfDraft(draft.value) === undefined;
   return (
     <AmountInput
       value={value}

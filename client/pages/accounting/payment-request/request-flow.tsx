@@ -1,8 +1,9 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useState, type ReactElement } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { operationKey } from '#lib/server-clock';
 import { DocDialog } from '#components/document-form';
 import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
@@ -89,7 +90,7 @@ export function usePaymentRequestFlow(
           referenceName: id,
           ...(schedules.length ? { schedules } : {}),
         },
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+        headers: { 'Idempotency-Key': operationKey() },
       });
       await navigate(
         `/${module}${REQUEST_PATH}/${encodeURIComponent(data.id)}`,

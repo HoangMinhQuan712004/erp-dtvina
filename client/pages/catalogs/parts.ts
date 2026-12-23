@@ -53,7 +53,8 @@ import {
 } from '../purchasing/supplier/parts.js';
 import { SupplierActions } from '../purchasing/supplier/actions.js';
 import { RoutingLines } from '../manufacturing/routing-lines.js';
-import { useWorkstationHead } from '../manufacturing/workstation-parts.js';
+import { useOperationHead, useWorkstationHead } from '../manufacturing/workstation-parts.js';
+import { StationWork } from '../manufacturing/short/station-work.js';
 import { StationMachine } from '../manufacturing/short/machine.js';
 import { useWarehouseSummary } from '../stock/warehouse-summary.js';
 import { UomConversions } from './uom-conversions.js';
@@ -224,10 +225,28 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   uom: { Extra: UomConversions, liveEdit: true },
   // The operations of a routing: the table of a BOM's operations (`manufacturing/operation-lines.tsx`).
   routing: { Lines: RoutingLines, liveEdit: true },
+  operation: {
+    wide: true,
+    useHead: useOperationHead,
+    tabs: (t) => [
+      {
+        value: 'work',
+        label: t('manufacturingShort.stationWork.operationTab'),
+        content: (page) => createElement(StationWork, { page, by: 'operationId' }),
+      },
+    ],
+  },
   workstation: {
     wide: true,
     liveEdit: true,
     useHead: useWorkstationHead,
+    tabs: (t) => [
+      {
+        value: 'work',
+        label: t('manufacturingShort.stationWork.tab'),
+        content: (page) => createElement(StationWork, { page }),
+      },
+    ],
     // The machine of the station and the work on it (a project of short forms with assets).
     Extra: StationMachine,
   },

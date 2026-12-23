@@ -9,7 +9,6 @@ import { Link } from 'react-router';
 
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import {
-  ShortAmount,
   ShortFacts,
   ShortParty,
   ShortTable,
@@ -25,6 +24,7 @@ import { textOf } from '../../catalogs/form-model.js';
 import { ORDER_PATH } from '../config.js';
 import { INVOICE_PATH } from '../invoice/goods-model.js';
 import { useSupplierOverview } from './model.js';
+import { PartyDebtCard } from '../../catalogs/party-debt-card.js';
 
 const PAGE = 20;
 const SCOPES = ['documents/purchaseInvoice', 'documents/paymentEntry'] as const;
@@ -167,6 +167,7 @@ function ArrivingGoods({
           mode='view'
           short
           shortCardLabels
+          shortCardColumns={['date', 'value']}
           tableId='supplier.arrivingGoods'
           rows={data.rows}
           columns={columns}
@@ -327,6 +328,7 @@ export function SupplierShortOverview({
                 short
                 shortCardLabels
                 tableId='supplier.openInvoices'
+                shortCardColumns={['due', 'left']}
                 rows={rows}
                 columns={columns}
                 renderCell={(row, column) => cell(row, column)}
@@ -408,30 +410,30 @@ export function SupplierViewLeft({
         </ShortFacts>
       ) : null}
       {data ? (
-        <>
-          <ShortAmount label={t('shortForms.purchaseView.toPay')}>
-            <b className='text-28 font-bold tabular-nums'>
-              {number(owed?.debt ?? 0)}
-            </b>
-          </ShortAmount>
+        <PartyDebtCard
+          label={t('shortForms.purchaseView.toPay')}
+          value={number(owed?.debt ?? 0)}
+          unit={t('purchasingScreens.currency')}
+        >
           {owed ? (
-            <ShortFacts>
-              <ViewFact label={t('shortForms.view.overdue')}>
-                <span className={owed.overdue > 0 ? 'text-destructive' : ''}>
-                  {number(owed.overdue)}
-                </span>
-              </ViewFact>
-              <ViewFact label={t('shortForms.purchaseView.thisWeek')}>
-                {number(owed.thisWeek)}
-              </ViewFact>
+            <>
+              <div data-short-link className='border-t pt-2'>
+                <span>{t('shortForms.view.overdue')}</span>
+                <b className={owed.overdue > 0 ? 'text-destructive' : ''}>{number(owed.overdue)}</b>
+              </div>
+              <div data-short-link>
+                <span>{t('shortForms.purchaseView.thisWeek')}</span>
+                <b>{number(owed.thisWeek)}</b>
+              </div>
               {owed.prepaid ? (
-                <ViewFact label={t('shortForms.purchaseView.prepaid')}>
-                  {number(owed.prepaid)}
-                </ViewFact>
+                <div data-short-link>
+                  <span>{t('shortForms.purchaseView.prepaid')}</span>
+                  <b>{number(owed.prepaid)}</b>
+                </div>
               ) : null}
-            </ShortFacts>
+            </>
           ) : null}
-        </>
+        </PartyDebtCard>
       ) : null}
       <ShortFacts>
         <ViewFact label={t('shortForms.view.taxId')}>

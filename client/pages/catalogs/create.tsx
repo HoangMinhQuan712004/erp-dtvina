@@ -64,8 +64,8 @@ import {
   type CatalogDraft,
 } from './form-model.js';
 import { GroupDialog } from './group-dialog/index.js';
-import { isBoxCatalog } from './group-dialog/model.js';
-import { isSmallCatalog, SmallDialog } from './small-dialog.js';
+import { isBoxCatalog, isSmallCatalog } from './group-dialog/model.js';
+import { SmallDialog } from './small-dialog.js';
 import { useCatalogLinks } from './links.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { readSettingDefaults, SETTING_DEFAULTS } from './setting-defaults.js';

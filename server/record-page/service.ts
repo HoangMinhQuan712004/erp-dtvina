@@ -364,7 +364,8 @@ export class RecordPageService {
         )
       : [];
     if (!open.length) return parts.map((part) => ({ ...part, work: [] }));
-    const snapshot = await this.deps.organization?.()?.snapshot();
+    // The receiving roles stand in the assignment's snapshot as units of their own.
+    const snapshot = await service?.snapshot();
     const assignees = [
       ...new Set(
         open.flatMap((item) => (item.assigneeId ? [item.assigneeId] : [])),

@@ -3,6 +3,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
+import { reorderGroups } from '../purchasing/reorder.js';
 import { readStockContext } from './context.js';
 import {
   BINS,
@@ -341,7 +342,7 @@ export interface BalanceQuery {
   readonly group?: string | undefined;
   readonly view: 'item' | 'warehouse';
   /** One of the four tiles of the strip, used as a filter. */
-  readonly tile?: 'all' | 'provisional' | undefined;
+  readonly tile?: 'all' | 'provisional' | 'low' | undefined;
   readonly search?: string | undefined;
   /** ERPNext's "Include Zero Stock Items" (`include_zero_stock_items`): keeps the items that hold nothing. */
   readonly includeZero?: boolean | undefined;
@@ -451,8 +452,35 @@ export async function balanceReport(
       warehouses,
     });
   }
-  // A pair that holds nothing and owes nothing is not stock.
-  if (!query.includeZero)
+  // "Dưới mức": the item and warehouse pairs the reorder levels would ask for today, also those that hold nothing.
+  if (query.tile === 'low') {
+    const held = new Map(
+      pairs.map((pair) => [`${pair.itemCode}\u0000${pair.warehouse}`, pair]),
+    );
+    pairs = (await reorderGroups(connection, today))
+      .flatMap((group) => group.lines)
+      .map((line) => ({
+        itemCode: String(line.itemCode),
+        warehouse: String(line.warehouse),
+      }))
+      .filter(
+        (line) =>
+          (!query.reach.items || query.reach.items.has(line.itemCode)) &&
+          (!query.reach.warehouses ||
+            query.reach.warehouses.has(line.warehouse)) &&
+          (!warehouses || warehouses.includes(line.warehouse)) &&
+          (!items || items.includes(line.itemCode)),
+      )
+      .map(
+        (line) =>
+          held.get(`${line.itemCode}\u0000${line.warehouse}`) ?? {
+            ...line,
+            qty: 0,
+            value: 0,
+          },
+      );
+  } else if (!query.includeZero)
+    // A pair that holds nothing and owes nothing is not stock.
     pairs = pairs.filter((pair) => pair.qty !== 0 || pair.value !== 0);
   const provisionalRows: Row[] = await restrict(knex<Row>(LEDGER), query.reach)
     .where({ is_provisional_rate: true, is_cancelled: false })

@@ -39,7 +39,7 @@ export interface PickRow {
 const PAGE_SIZE = 20;
 
 const LINK_CLASS =
-  'font-semibold text-primary underline-offset-4 hover:underline';
+  'font-semibold text-primary underline-offset-4 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center';
 
 /** Where a row leads: the new return of that document, the rest of the address kept. */
 function useTarget(): (row: PickRow) => { pathname: string; search: string } {

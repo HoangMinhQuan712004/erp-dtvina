@@ -11,6 +11,7 @@ import {
 } from '../../catalogs/fields.js';
 import { durationText, figuresOfSteps, stepsOfRows } from '../flow/model.js';
 import { RoutingLines } from '../routing-lines.js';
+import { useDurationWords } from '../flow/words.js';
 
 export function RoutingShortForm(props: CatalogFieldsProps): ReactElement {
   const { t } = useTranslation();
@@ -18,10 +19,7 @@ export function RoutingShortForm(props: CatalogFieldsProps): ReactElement {
   const rows = draft.lines.operations ?? [];
   const line = description.lines.find((item) => item.key === 'operations');
   const figures = figuresOfSteps(stepsOfRows(rows));
-  const words = {
-    hours: t('manufacturingShort.flow.hourUnit'),
-    minutes: t('manufacturingShort.flow.minuteUnit'),
-  };
+  const words = useDurationWords();
   return (
     <div className='grid min-w-0 gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]'>
       <div className='grid min-w-0 content-start gap-4'>

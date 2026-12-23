@@ -25,6 +25,7 @@ import {
   approvalServiceToken,
   type ApprovalErrorReason,
 } from '../approval/service.js';
+import { orderTaskFacts } from '../approval/facts.js';
 import { conditionFields } from '../approval/flow.js';
 import { flowChanges, versionUse } from '../approval/log.js';
 import { documentRegistryToken } from '../documents/registry.js';
@@ -350,6 +351,49 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
               document,
               fields: businessFields(String(task.type)),
             };
+          }),
+        });
+      },
+    );
+
+    router.get(
+      '/approvals/tasks/:taskId/facts',
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'The figures beside an order waiting for my approval',
+        description:
+          'For a sales order or a purchase order: stock per line, what it is bought for, and, only with the price group of the document, unit prices, the price change against last time and the debt. Other types answer empty lines. Someone else’s task is 404.',
+        operationId: 'getApprovalTaskFacts',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', TaskParams),
+      async (context) => {
+        const { taskId } = context.req.valid('param');
+        const caller = callerOf(context);
+        return context.json({
+          data: await translate(async () => {
+            const task = await service().task(caller.userId, taskId);
+            const key = String(task.type);
+            if (key !== 'salesOrder' && key !== 'purchaseOrder')
+              return { lines: {} };
+            const record = await documents().get(
+              caller,
+              key,
+              String(task.recordId),
+            );
+            const type = app.container.resolve(documentRegistryToken).get(key);
+            const levels = type
+              ? await documents().groupLevels(caller, type)
+              : null;
+            const group = key === 'salesOrder' ? 'price' : 'cost';
+            return orderTaskFacts(
+              app.container.resolve(databaseManagerToken).connection(),
+              documents(),
+              caller,
+              key,
+              record,
+              { priced: !!levels && levels.get(group) !== 'hidden' },
+            );
           }),
         });
       },

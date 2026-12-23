@@ -47,6 +47,7 @@ import { ScanInput } from '#components/scan-input';
 import { Input } from '#components/ui/input';
 import { Switch } from '#components/ui/switch';
 import { SerialBanner, SerialDialog, ShortagePanel } from './delivery-draft.js';
+import { useRecipient } from './use-recipient.js';
 import {
   missingSerials,
   serialsNeeded,
@@ -375,7 +376,16 @@ export function SellingFields({
   // The quotation, the order and the note being written are drawn in the shared frame of the short forms
   // (`#components/short-form`, mb-moi-*).
   const framed = asColumns || shortNote;
-  const party = usePartyRecord('customer', framed ? (values.customer ?? '') : '');
+  const own = usePartyRecord(
+    'customer',
+    framed ? (values.customer ?? '') : '',
+  );
+  // A storekeeper delivers without reading the customer catalog: the name and address come from the document.
+  const recipient = useRecipient(
+    orderId ? 'orders' : 'deliveryNotes',
+    kind === 'delivery' && framed ? orderId || textOf(record?.id) : '',
+  );
+  const party = own ?? recipient;
   const lineStock = useLineStock(
     items,
     values.setWarehouse ?? '',
@@ -1515,7 +1525,11 @@ export function SellingFields({
           name === 'contactEmail' ||
           (name === 'shippingAddress' && kind !== 'delivery')
         }
-        placeholder={options.placeholder}
+        placeholder={
+          shortEntry && name === 'taxesAndCharges'
+            ? t('muaForm.noTax')
+            : options.placeholder
+        }
         {...(shortEntry && name === 'taxesAndCharges'
           ? { nameAs: wholeTax }
           : {})}
@@ -2196,7 +2210,9 @@ export function SellingFields({
                 className={cn(
                   CARD_NAME,
                   row.values.itemCode && '[&_svg]:hidden',
-                  !live && prices && 'flex items-baseline justify-between gap-3',
+                  !live &&
+                    prices &&
+                    'flex items-baseline justify-between gap-3',
                 )}
               >
                 {itemCell(row, index, idOf(index, 'item'))}
@@ -2497,7 +2513,8 @@ export function SellingFields({
                       secondary: true,
                     })}
                     {fact('shippingAddress', {
-                      placeholder: t('salesShort.addressHint'),
+                      placeholder:
+                        party?.address || t('salesShort.addressHint'),
                       secondary: true,
                     })}
                     {fact('remarks', {
@@ -2526,7 +2543,8 @@ export function SellingFields({
                       secondary: true,
                     })}
                     {fact('shippingAddress', {
-                      placeholder: t('salesShort.addressHint'),
+                      placeholder:
+                        party?.address || t('salesShort.addressHint'),
                       secondary: true,
                     })}
                     {fact('remarks', {
@@ -2786,7 +2804,13 @@ export function SellingFields({
               ]}
               total={{
                 key: 'total',
-                label: t('sales.screens.total'),
+                // A phone shows no tax line beside it, so the words say the figure holds the tax.
+                label: (
+                  <>
+                    {t('sales.screens.total')}
+                    {taxTotal ? <span className='@min-[40rem]/doc:hidden'>{t('shortForms.frame.inclTax')}</span> : null}
+                  </>
+                ),
                 value: money(grand),
               }}
             />

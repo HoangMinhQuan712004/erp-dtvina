@@ -111,6 +111,8 @@ export interface PayPreview {
 }
 
 export interface PaidInvoice {
+  /** A validated payment: what the line owed before it. */
+  readonly before?: number | null;
   readonly type?: DebtType;
   readonly id: string;
   readonly number: string | null;
@@ -327,6 +329,11 @@ export function sourceLabel(
   // An account named with its number says it once.
   const number = source.accountNo ?? '';
   const name = source.name ?? '';
+  // A long account number keeps its last four digits, so the line is not cut before them.
+  if (number.length > 6) {
+    const bank = name.replace(number, '').replace(/[\s,()–-]+$/u, '');
+    return [bank.trim(), `…${number.slice(-4)}`].filter(Boolean).join(' ');
+  }
   return number && name.includes(number)
     ? name
     : [name, number].filter(Boolean).join(' ');

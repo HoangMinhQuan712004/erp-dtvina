@@ -1,6 +1,7 @@
-import { createUuid, useApiClient } from '@nocobase/app-client';
+import { useApiClient } from '@nocobase/app-client';
 import { useCallback } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 
@@ -105,7 +106,7 @@ export function useAssetSchedules(
 }
 
 /** A key that makes a write one operation: the same key, the same answer (Idempotency-Key). */
-export const newOperationKey = (): string => `${Date.now()}.${createUuid()}`;
+export const newOperationKey = (): string => operationKey();
 
 /** The reason code an API refusal carries (`ACCOUNTING_ASSET_*`), if any. */
 export const reasonOf = (error: unknown): string | undefined =>
@@ -196,7 +197,11 @@ export function useAssetWrites(): {
       changed();
     },
     declareCost: async (assetId, body) => {
-      await send(`assets/${encodeURIComponent(assetId)}/declareCost`, 'POST', body);
+      await send(
+        `assets/${encodeURIComponent(assetId)}/declareCost`,
+        'POST',
+        body,
+      );
       changed();
     },
     restore: async (assetId) => {

@@ -16,7 +16,10 @@ import {
   type WorkDetail,
 } from '#components/assignment/model';
 import { useWorkLinks } from '#components/assignment/use-work-links';
-import { StepTimeline, type TimelineStep } from '#components/approval/step-timeline';
+import {
+  StepTimeline,
+  type TimelineStep,
+} from '#components/approval/step-timeline';
 import type { ProgressRound } from '#components/approval/model';
 import { IconTile } from '#components/icon-tile';
 import { PersonAvatar } from '#components/person-avatar';
@@ -212,7 +215,9 @@ function Body({
     const ok = await action.send(
       `give:${item.id}`,
       `${picked.userId}:${item.updatedAt}`,
-      picked.self && !reassign ? 'work/items/selfAssign' : 'work/items/dispatch',
+      picked.self && !reassign
+        ? 'work/items/selfAssign'
+        : 'work/items/dispatch',
       picked.self && !reassign
         ? { itemIds: [item.id] }
         : { itemIds: [item.id], userId: picked.userId, reassign },
@@ -435,7 +440,8 @@ function Body({
         {t('workPage.actions.giveBack')}
       </Button>,
     );
-  if (item.actions.create)
+  // The person who hands work out gives it, they do not make it here (dv-q16); taking it on brings the button back.
+  if (item.actions.create && !(canDispatch && !me))
     buttons.push(
       <MakeButton
         key='make'
@@ -469,7 +475,8 @@ function Body({
       <SheetFooter className='mt-0 flex-row flex-wrap items-center gap-2.5 border-t px-5.5 py-3.5'>
         <Button
           variant='outline'
-          className={primary}
+          // On a phone the three do not fit one row: the source takes its own.
+          className={`${primary} max-sm:w-full`}
           nativeButton={false}
           render={
             <Link
@@ -483,7 +490,7 @@ function Body({
         >
           {t('workPage.drawer.openSource', { type: lower(sourceType) })}
         </Button>
-        <div className='ml-auto flex flex-wrap justify-end gap-2.5'>
+        <div className='ml-auto flex flex-wrap justify-end gap-2.5 max-sm:w-full'>
           {buttons}
         </div>
       </SheetFooter>

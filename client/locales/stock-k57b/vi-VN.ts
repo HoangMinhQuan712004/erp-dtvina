@@ -1,23 +1,34 @@
 /** K57b: serial numbers, batches with expiry and tracing (docs/design/kho-ui-k57.md, mục 3 đến 5). */
 
 export const errors = {
-  ACCOUNTING_STOCK_SERIAL_COUNT: 'Số sê-ri phải đủ {{qty}} cái cho dòng này, hiện có {{count}}.',
-  ACCOUNTING_STOCK_SERIAL_REQUIRED: 'Mặt hàng {{item}} quản lý theo sê-ri: dòng cần nhập đủ số sê-ri.',
+  ACCOUNTING_STOCK_SERIAL_COUNT:
+    'Số sê-ri phải đủ {{qty}} cái cho dòng này, hiện có {{count}}.',
+  ACCOUNTING_STOCK_SERIAL_REQUIRED:
+    'Mặt hàng {{item}} quản lý theo sê-ri: dòng cần nhập đủ số sê-ri.',
   ACCOUNTING_STOCK_SERIAL_DUPLICATE: 'Số sê-ri {{serial}} bị nhập hai lần.',
-  ACCOUNTING_STOCK_SERIAL_IN_STOCK: 'Số sê-ri {{serial}} đang có trong kho, không nhập lại được.',
+  ACCOUNTING_STOCK_SERIAL_IN_STOCK:
+    'Số sê-ri {{serial}} đang có trong kho, không nhập lại được.',
   ACCOUNTING_STOCK_SERIAL_UNKNOWN: 'Số sê-ri {{serial}} chưa từng nhập kho.',
-  ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE: 'Số sê-ri {{serial}} không còn trong kho nên không xuất được.',
+  ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE:
+    'Số sê-ri {{serial}} không còn trong kho nên không xuất được.',
   ACCOUNTING_STOCK_SERIAL_WAREHOUSE: 'Số sê-ri {{serial}} đang ở kho khác.',
-  ACCOUNTING_STOCK_SERIAL_LATER: 'Số sê-ri {{serial}} đã có phiếu sau đó, huỷ phiếu sau trước.',
-  ACCOUNTING_STOCK_SERIAL_SERIES: 'Mẫu đánh số của số sê-ri (trang Đánh số chứng từ) không cấp được số; hãy nhập số sê-ri.',
+  ACCOUNTING_STOCK_SERIAL_LATER:
+    'Số sê-ri {{serial}} đã có phiếu sau đó, huỷ phiếu sau trước.',
+  ACCOUNTING_STOCK_SERIAL_SERIES:
+    'Mẫu đánh số của số sê-ri (trang Đánh số chứng từ) không cấp được số; hãy nhập số sê-ri.',
   ACCOUNTING_STOCK_SERIAL_BATCH: 'Số sê-ri {{serial}} thuộc lô khác.',
-  ACCOUNTING_STOCK_SERIAL_MANAGED: 'Số sê-ri do phiếu kho tạo ra, không sửa tay được.',
-  ACCOUNTING_STOCK_BATCH_EXPIRED: 'Lô {{batch}} đã hết hạn từ {{date}}, loại phiếu này không dùng được.',
+  ACCOUNTING_STOCK_SERIAL_MANAGED:
+    'Số sê-ri do phiếu kho tạo ra, không sửa tay được.',
+  ACCOUNTING_STOCK_BATCH_EXPIRED:
+    'Lô {{batch}} đã hết hạn từ {{date}}, loại phiếu này không dùng được.',
   ACCOUNTING_STOCK_BATCH_DISABLED: 'Lô {{batch}} đã ngưng dùng.',
-  ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED: 'Mặt hàng {{item}} quản lý hạn dùng: lô mới cần ngày hết hạn.',
+  ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED:
+    'Mặt hàng {{item}} quản lý hạn dùng: lô mới cần ngày hết hạn.',
   ACCOUNTING_STOCK_BATCH_DATES: 'Ngày hết hạn phải sau ngày sản xuất.',
-  ACCOUNTING_STOCK_SHELF_LIFE: 'Mặt hàng quản lý hạn dùng cần số ngày bảo quản lớn hơn 0.',
-  ACCOUNTING_STOCK_BATCH_NOT_TRACKED: 'Hạn dùng chỉ dùng cho mặt hàng quản lý theo lô.',
+  ACCOUNTING_STOCK_SHELF_LIFE:
+    'Mặt hàng quản lý hạn dùng cần số ngày bảo quản lớn hơn 0.',
+  ACCOUNTING_STOCK_BATCH_NOT_TRACKED:
+    'Hạn dùng chỉ dùng cho mặt hàng quản lý theo lô.',
 };
 
 export const types = {
@@ -31,11 +42,13 @@ export const common = {
 export const catalogs = {
   serialNo: {
     title: 'Số sê-ri',
-    description: 'Từng cái hàng có số riêng, do phiếu kho tạo và chuyển; chỉ xem ở đây.',
+    description:
+      'Từng cái hàng có số riêng, do phiếu kho tạo và chuyển; chỉ xem ở đây.',
     new: 'Thêm',
     newTitle: 'Số sê-ri',
     emptyTitle: 'Chưa có số sê-ri nào',
-    emptyText: 'Số sê-ri được tạo khi nhập kho một mặt hàng quản lý theo sê-ri.',
+    emptyText:
+      'Số sê-ri được tạo khi nhập kho một mặt hàng quản lý theo sê-ri.',
   },
 };
 
@@ -70,15 +83,16 @@ export const formGroups = {
 
 export const k57b = {
   suggest: {
-    head: "Đề xuất lô cho dòng {{line}}, {{by}}:",
-    byExpiry: "hạn dùng sớm trước",
-    byReceived: "nhập trước xuất trước",
-    take: "{{batch}} lấy {{qty}}",
-    pickDays: "hạn {{date}}, còn {{count}} ngày",
-    joiner: " và ",
-    split: "Dòng {{line}} tách thành {{count}} dòng, mỗi dòng một lô, theo hạn dùng đã định; bạn vẫn sửa được.",
-    one: "Dòng {{line}} nhận lô này; bạn vẫn sửa được.",
-    note: "Cách đề xuất theo Thiết lập kho: {{by}}.",
+    head: 'Đề xuất lô cho dòng {{line}}, {{by}}:',
+    byExpiry: 'hạn dùng sớm trước',
+    byReceived: 'nhập trước xuất trước',
+    take: '{{batch}} lấy {{qty}}',
+    pickDays: 'hạn {{date}}, còn {{count}} ngày',
+    joiner: ' và ',
+    split:
+      'Dòng {{line}} tách thành {{count}} dòng, mỗi dòng một lô, theo hạn dùng đã định; bạn vẫn sửa được.',
+    one: 'Dòng {{line}} nhận lô này; bạn vẫn sửa được.',
+    note: 'Cách đề xuất theo Thiết lập kho: {{by}}.',
     title: 'Lô nên dùng trước',
     expires: 'hạn {{date}}',
     short: 'Dòng {{line}} còn thiếu {{qty}} so với tồn của các lô',
@@ -96,12 +110,18 @@ export const k57b = {
     from: 'Từ kho',
     to: 'Đến kho',
     note: 'Ghi chú',
-    types: { stockEntry: 'Phiếu kho', purchaseReceipt: 'Nhập hàng mua', purchaseInvoice: 'Hoá đơn mua', salesInvoice: 'Hoá đơn bán', stockReconciliation: 'Kiểm kê' },
+    types: {
+      stockEntry: 'Phiếu kho',
+      purchaseReceipt: 'Nhập hàng mua',
+      purchaseInvoice: 'Hoá đơn mua',
+      salesInvoice: 'Hoá đơn bán',
+      stockReconciliation: 'Kiểm kê',
+    },
     tab: 'Lịch sử',
     empty: 'Số sê-ri này chưa có lần nhập hay xuất nào.',
   },
   unitColumn: 'ĐVT',
-    serialCell: {
+  serialCell: {
     header: 'Số sê-ri',
     auto: 'Tự đặt số',
     count: '{{have}} trên {{whole}}',
@@ -109,7 +129,8 @@ export const k57b = {
     save: 'Xong',
     chosen: 'Đã chọn {{have}} trên {{whole}}',
     placeholder: 'Mỗi dòng một số sê-ri; dán hoặc quét vào đây',
-    autoNote: 'Để trống thì hệ thống tự đặt số theo dãy của mặt hàng khi ghi sổ.',
+    autoNote:
+      'Để trống thì hệ thống tự đặt số theo dãy của mặt hàng khi ghi sổ.',
     pickWarehouse: 'Chọn kho xuất trước để thấy các số sê-ri còn trong kho.',
     search: 'Tìm số sê-ri',
     failed: 'Không đọc được danh sách số sê-ri.',
@@ -132,10 +153,13 @@ export const k57b = {
     state: 'Tình trạng',
     disabled: 'Ngưng dùng',
     empty: 'Mặt hàng này chưa có lô nào.',
-    expiredBox: 'Lô {{batch}} hết hạn từ {{date}}, còn {{qty}} ở {{warehouse}}. Lô hết hạn không xuất bán hay dùng được; chỉ xuất bằng phiếu xuất huỷ hàng hỏng.',
+    expiredBox:
+      'Lô {{batch}} hết hạn từ {{date}}, còn {{qty}} ở {{warehouse}}. Lô hết hạn không xuất bán hay dùng được; chỉ xuất bằng phiếu xuất huỷ hàng hỏng.',
     makeDisposal: 'Lập phiếu xuất huỷ',
-    soonBox: 'Lô {{batch}} còn {{count}} ngày, {{qty}} ở {{warehouse}}. 30 ngày qua xuất bình quân {{perDay}} mỗi ngày, nên cần khoảng {{cover}} ngày để hết: nên chuyển bớt ra nơi bán hoặc xuất lô này trước.',
-    soonBoxIdle: 'Lô {{batch}} còn {{count}} ngày, {{qty}} ở {{warehouse}}. 30 ngày qua chưa có lần xuất nào: nên chuyển bớt ra nơi bán hoặc xuất lô này trước.',
+    soonBox:
+      'Lô {{batch}} còn {{count}} ngày, {{qty}} ở {{warehouse}}. 30 ngày qua xuất bình quân {{perDay}} mỗi ngày, nên cần khoảng {{cover}} ngày để hết: nên chuyển bớt ra nơi bán hoặc xuất lô này trước.',
+    soonBoxIdle:
+      'Lô {{batch}} còn {{count}} ngày, {{qty}} ở {{warehouse}}. 30 ngày qua chưa có lần xuất nào: nên chuyển bớt ra nơi bán hoặc xuất lô này trước.',
   },
   serialsTab: {
     tab: 'Số sê-ri',
@@ -150,9 +174,11 @@ export const k57b = {
     changePattern: 'Đổi mẫu số ở Đánh số chứng từ',
     hasExpiryDate: 'Có hạn dùng',
     shelfLifeInDays: 'Hạn dùng tính từ ngày sản xuất (ngày)',
-    expiryHint: 'Lô nhập sau phải có ngày hết hạn; lô hết hạn không dùng được cho phiếu xuất dùng, giao hàng và trả hàng mua.',
+    expiryHint:
+      'Lô nhập sau phải có ngày hết hạn; lô hết hạn không dùng được cho phiếu xuất dùng, giao hàng và trả hàng mua.',
     hasSerialNo: 'Quản lý theo số sê-ri',
-    serialHint: 'Mỗi cái một số; nhập kho để trống thì hệ thống tự đặt theo dãy. Đã có phiếu thì không đổi được.',
+    serialHint:
+      'Mỗi cái một số; nhập kho để trống thì hệ thống tự đặt theo dãy. Đã có phiếu thì không đổi được.',
   },
   expiry: {
     title: 'Lô sắp hết hạn',
@@ -169,6 +195,7 @@ export const k57b = {
     days: '{{count}} ngày',
     noMovement: 'Chưa có xuất',
     empty: 'Không có lô nào còn hàng trong khoảng này.',
+    upTo: 'Hết hạn đến {{date}}',
     footnote: 'Tốc độ tính trên lượng xuất 30 ngày gần nhất.',
     bands: {
       all: 'Tất cả',
@@ -192,7 +219,8 @@ export const k57b = {
     batch: 'Lô',
     expiry: 'Hạn dùng',
     left: 'Còn',
-    footnote: "Cột Hạn dùng và Còn chỉ hiện khi có lô có hạn dùng. Số lượng theo đơn vị tính của mặt hàng.",
+    footnote:
+      'Cột Hạn dùng và Còn chỉ hiện khi có lô có hạn dùng. Số lượng theo đơn vị tính của mặt hàng.',
     expired: 'Hết hạn',
     opening: 'Đầu kỳ',
     in: 'Nhập',
@@ -239,7 +267,8 @@ export const k57b = {
     supplier: 'Nhà cung cấp',
     qty: 'Số lượng',
     remaining: 'Còn lại',
-    summary: 'Đã nhập {{received}} {{unit}}, đã xuất {{issued}} {{unit}}, còn {{remaining}} {{unit}}.',
+    summary:
+      'Đã nhập {{received}} {{unit}}, đã xuất {{issued}} {{unit}}, còn {{remaining}} {{unit}}.',
     tooMany: 'Lô này có hơn 500 lần nhập xuất. Chọn một lô còn hàng:',
     salesHook: 'Bước bán cho khách sẽ nối vào khi Bán hàng có phiếu giao hàng.',
     directions: {

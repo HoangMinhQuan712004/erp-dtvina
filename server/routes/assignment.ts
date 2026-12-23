@@ -29,6 +29,7 @@ import {
   type WorkErrorReason,
   type WorkItem,
 } from '../assignment/service.js';
+import { RECEIVE_MODES } from '../assignment/receivers.js';
 import { approvalServiceToken } from '../approval/service.js';
 import { AUDIT_TABLE } from '../audit/service.js';
 import { describeSources } from '../assignment/describe.js';
@@ -56,6 +57,10 @@ import {
 } from '../shared/operation-receipt.js';
 
 const PROCESS = { type: 'settings', id: PROCESS_SETTINGS.id } as const;
+const ROLES = {
+  type: 'settings',
+  id: 'authorization.permission-sets',
+} as const;
 const ORG = { type: 'settings', id: 'org.units' } as const;
 const authzOf = (context: Context) =>
   (context.var as unknown as { authz: AuthorizationContext }).authz;
@@ -74,7 +79,7 @@ const STATUS: Record<WorkErrorReason, ApiErrorStatus> = {
 };
 
 /** Work errors in the `assignment` domain, organisation errors in `org`, document errors as the documents API. */
-async function translate<T>(work: () => Promise<T>): Promise<T> {
+export async function translate<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await translateDocuments(work);
   } catch (error) {
@@ -125,8 +130,29 @@ const ItemsQuery = z
   .object({
     view: z.enum(['mine', 'queue', 'done', 'unit', 'unitDone']).optional(),
     unitId: id.optional(),
+    /** With `view=mine`: what this person holds, for whoever may lock their account. */
+    userId: id.optional(),
     limit: z.coerce.number().int().min(1).max(200).optional(),
     cursor: z.string().max(200).optional(),
+  })
+  .strict();
+const ReceiversQuery = z.object({ role: id.optional() }).strict();
+const ReceiversInput = z
+  .object({
+    changes: z
+      .array(
+        z
+          .object({
+            type: typeKey,
+            roleKey: id.nullable(),
+            mode: z.enum(RECEIVE_MODES),
+            assigneeId: id.nullish(),
+            version: z.number().int().min(0),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(100),
   })
   .strict();
 const ItemIds = z.array(id).min(1).max(100);
@@ -201,7 +227,10 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
     const service = (): AssignmentService =>
       app.container.resolve(assignmentServiceToken);
     const organization = () => app.container.resolve(organizationServiceToken);
-    const require = (resource: typeof PROCESS | typeof ORG, action: string) =>
+    const require = (
+      resource: typeof PROCESS | typeof ORG | typeof ROLES,
+      action: string,
+    ) =>
       createMiddleware(async (context, next) => {
         await authzOf(context).require({ resource, action });
         await next();
@@ -560,7 +589,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         tags: ['Work'],
         summary: 'My work',
         description:
-          '`view=mine` (default) open items assigned to me; `done` items I finished or that were cancelled; `queue` items waiting in the queues I work (`unitId` keeps one unit). Newest first; pass `nextCursor` back as `cursor`.',
+          '`view=mine` (default) open items assigned to me; `done` items I finished or that were cancelled; `queue` items waiting in the queues I work (`unitId` keeps one unit). Newest first; pass `nextCursor` back as `cursor`. `userId` with `view=mine` reads what another person holds (the "Đang giữ" tab of their profile) and requires `user` disable.',
         operationId: 'listWork',
         responses: {
           '200': dataResponse(
@@ -577,13 +606,24 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const query = context.req.valid('query');
         const { userId } = callerOf(context);
-        const snapshot = await organization().snapshot();
-        const page = await service().list(userId, {
-          view: query.view ?? 'mine',
-          ...(query.unitId ? { unitId: query.unitId } : {}),
-          ...(query.limit ? { limit: query.limit } : {}),
-          ...(query.cursor ? { cursor: query.cursor } : {}),
-        });
+        const other =
+          query.userId && query.userId !== userId ? query.userId : undefined;
+        if (other)
+          await authzOf(context).require({
+            resource: { type: 'user', id: '*' },
+            action: 'disable',
+          });
+        // With the roles' queues, which the organisation alone does not know.
+        const snapshot = await service().snapshot();
+        const page = await translate(() =>
+          service().list(other ?? userId, {
+            // Another person's work is only ever what they hold now.
+            view: other ? 'mine' : (query.view ?? 'mine'),
+            ...(query.unitId ? { unitId: query.unitId } : {}),
+            ...(query.limit ? { limit: query.limit } : {}),
+            ...(query.cursor ? { cursor: query.cursor } : {}),
+          }),
+        );
         const queues = service().queueUnits(snapshot, userId);
         return context.json({
           data: {
@@ -625,7 +665,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         return context.json({
           data: await translate(async () => {
             const detail = await service().detail(userId, itemId);
-            const snapshot = await organization().snapshot();
+            const snapshot = await service().snapshot();
             const [item] = await present([detail.item], snapshot, caller);
             return {
               ...item,
@@ -789,7 +829,7 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
             const order = { queued: 0, assigned: 0, done: 1, cancelled: 2 };
             return present(
               [...items].sort((a, b) => order[a.status] - order[b.status]),
-              await organization().snapshot(),
+              await service().snapshot(),
               caller,
             );
           }),
@@ -860,6 +900,48 @@ export const assignmentRoutes: AppApiRouteContribution<Application> =
         );
         markReplayed(context, receipt);
         return context.json({ data: saved });
+      },
+    );
+
+    // ---- Vai trò › "Nhận việc": which role receives each module ----------------------------------------------------
+
+    router.get(
+      '/work/receivers',
+      describeRoute({
+        tags: ['Work'],
+        summary: 'Which role receives the work of each module',
+        description:
+          'Needs read on roles. `modules`: every document type a work step makes, its receiving role, way (`dispatch`, `pool`, `direct`), person and `warnings` (`noHolder`, `noHead`, `assigneeGone`, `cannotCreate`). With `role`, also who holds it, who would share its work out, and `mayCreate` per module.',
+        operationId: 'listWorkReceivers',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      require(ROLES, 'read'),
+      apiValidator('query', ReceiversQuery),
+      async (context) => {
+        const { role } = context.req.valid('query');
+        return context.json({
+          data: await translate(() => service().receiversView(role)),
+        });
+      },
+    );
+
+    router.put(
+      '/work/receivers',
+      describeRoute({
+        tags: ['Work'],
+        summary: 'Set who receives modules',
+        description:
+          'Needs update on roles. All changes are saved in one transaction. `roleKey` null: nobody. `version` as read (0 when nobody received it); 409 `STEP_CONFLICT` when it moved on. The role page saves these together with the levels instead (`PUT /erp/permissions/roles/:key/levels`, `receivers`).',
+        operationId: 'saveWorkReceivers',
+        responses: { '200': dataResponse(Anything), ...errors, ...conflict },
+      }),
+      require(ROLES, 'update'),
+      apiValidator('json', ReceiversInput),
+      async (context) => {
+        const { changes } = context.req.valid('json');
+        const { userId } = callerOf(context);
+        await translate(() => service().saveReceivers(userId, changes));
+        return ok(context);
       },
     );
 

@@ -151,7 +151,8 @@ export const errors = {
   PURCHASING_PO_ITEM_NOT_PURCHASE: '{{item}} 不是可采购物料。',
   PURCHASING_PO_SCHEDULE_DATE: '{{item}}:请填写要求到货日期,且不早于订单日期。',
   PURCHASING_PO_WAREHOUSE: '请选择 {{item}} 的收货仓库。',
-  PURCHASING_PO_DUPLICATE_ITEM: '{{item}} 在订单中重复。',
+  PURCHASING_PO_DUPLICATE_ITEM:
+    '{{item}} 在订单中重复。如需多行，请在采购设置中开启“允许同一物料多行”。',
   PURCHASING_PO_SUPPLIER_HOLD: '供应商 {{supplier}} 已被暂停。',
   PURCHASING_PO_RATE: '{{item}}:单价无效。',
   PURCHASING_PO_EXCHANGE_RATE: '该日期没有 {{currency}} 汇率。',

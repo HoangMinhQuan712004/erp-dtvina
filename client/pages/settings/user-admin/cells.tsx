@@ -7,14 +7,21 @@ import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
-import { CellSaveBar, CheckList, ChoiceList, EditCell, useCellEdits } from '#components/cell-edit/index';
+import {
+  CellSaveBar,
+  CheckList,
+  ChoiceList,
+  EditCell,
+  useCellEdits,
+} from '#components/cell-edit/index';
 
 import { useRolePermission, useSettingsData } from '../hooks.js';
 import type { OrgUnitRow } from '../organization/model.js';
 import { rolePath } from '../permissions/data.js';
-import { useRoleCatalog } from './hooks.js';
+import { useRoleCatalog, useUnitTone } from './hooks.js';
+import { UnitTile } from './unit-tile.js';
 import { rolesIn, type ErpUser, type OrgUserUnits } from './model.js';
 
 type Position = 'head' | 'deputy' | 'staff';
@@ -23,21 +30,35 @@ const DEFAULT_ROLE = 'member';
 export function useUserCells(reload: () => void): {
   readonly columns: (column: ColumnDef<ErpUser>) => ColumnDef<ErpUser>[];
   readonly bar: ReactElement;
+  /** Phòng, Vị trí and Vai trò of one person as label and cell, for the profile on a phone. */
+  readonly fields: (
+    user: ErpUser,
+  ) => readonly { readonly label: string; readonly cell: ReactNode }[];
 } {
   const { t } = useTranslation();
   const api = useApiClient();
   const roles = useRoleCatalog();
   const edits = useCellEdits();
-  const canOrg = useCan({ resource: { type: 'settings', id: 'org.units' }, action: 'update' }).can;
-  const canReadOrg = useCan({ resource: { type: 'settings', id: 'org.units' }, action: 'read' }).can;
+  const unitTone = useUnitTone();
+  const canOrg = useCan({
+    resource: { type: 'settings', id: 'org.units' },
+    action: 'update',
+  }).can;
+  const canReadOrg = useCan({
+    resource: { type: 'settings', id: 'org.units' },
+    action: 'read',
+  }).can;
   const canAssign = useRolePermission('assign');
-  const units = useSettingsData<{ data: readonly OrgUnitRow[] }>('org/units', { active: canReadOrg });
+  const units = useSettingsData<{ data: readonly OrgUnitRow[] }>('org/units', {
+    active: canReadOrg,
+  });
   const open = (units.data?.data ?? []).filter((unit) => unit.effective);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const word = (key: string, values?: Record<string, unknown>): string =>
     String(t(`shortForms.userCells.${key}`, values));
-  const unitTitle = (id: string): string => open.find((unit) => unit.id === id)?.title ?? id;
+  const unitTitle = (id: string): string =>
+    open.find((unit) => unit.id === id)?.title ?? id;
   const rolesOf = (user: ErpUser): string[] =>
     rolesIn(user)
       .filter((key) => key !== DEFAULT_ROLE)
@@ -67,7 +88,10 @@ export function useUserCells(reload: () => void): {
         json: {
           units: [
             { unitId: unit, primary: true, title: user.jobTitle ?? null },
-            ...kept.map((row) => ({ unitId: row.id, title: row.jobTitle ?? null })),
+            ...kept.map((row) => ({
+              unitId: row.id,
+              title: row.jobTitle ?? null,
+            })),
           ],
         },
       });
@@ -75,17 +99,26 @@ export function useUserCells(reload: () => void): {
     if (at('position') && unit) {
       const position = edits.value<Position>(`${user.id}:position`, 'staff');
       // Read again: the move above, or someone else, may have changed the seats.
-      const fresh = await api.request<{ data: readonly OrgUnitRow[] }>({ path: 'org/units' });
+      const fresh = await api.request<{ data: readonly OrgUnitRow[] }>({
+        path: 'org/units',
+      });
       const seat = fresh.data.find((row) => row.id === unit);
       if (seat) {
-        const deputies = seat.deputies.map((person) => person.id).filter((id) => id !== user.id);
+        const deputies = seat.deputies
+          .map((person) => person.id)
+          .filter((id) => id !== user.id);
         await api.request({
           path: `org/units/${encodeURIComponent(unit)}`,
           method: 'PATCH',
           json: {
             headId:
-              position === 'head' ? user.id : seat.head?.id === user.id ? null : (seat.head?.id ?? null),
-            deputyIds: position === 'deputy' ? [...deputies, user.id] : deputies,
+              position === 'head'
+                ? user.id
+                : seat.head?.id === user.id
+                  ? null
+                  : (seat.head?.id ?? null),
+            deputyIds:
+              position === 'deputy' ? [...deputies, user.id] : deputies,
           },
         });
       }
@@ -110,7 +143,9 @@ export function useUserCells(reload: () => void): {
   async function save(): Promise<void> {
     setSaving(true);
     setError(undefined);
-    const ids = new Set(edits.entries.map(([key]) => key.slice(0, key.lastIndexOf(':'))));
+    const ids = new Set(
+      edits.entries.map(([key]) => key.slice(0, key.lastIndexOf(':'))),
+    );
     try {
       for (const id of ids) {
         const user = held.get(id);
@@ -128,7 +163,8 @@ export function useUserCells(reload: () => void): {
 
   const unitColumn = (base: ColumnDef<ErpUser>): ColumnDef<ErpUser> => ({
     ...base,
-    meta: { label: word('unit'), minWidth: 190, fitWidth: 210 },
+    header: word('unit'),
+    meta: { label: word('unit'), minWidth: 170, fitWidth: 180 },
     cell: ({ row: { original: user } }) => {
       const saved = user.primaryUnit?.id ?? null;
       const value = edits.value<string | null>(`${user.id}:unit`, saved);
@@ -139,19 +175,34 @@ export function useUserCells(reload: () => void): {
           readOnly={!canOrg || Boolean(user.disabledAt)}
           content={
             value ? (
-              <span className='truncate'>
-                {value === saved ? user.primaryUnit!.title : unitTitle(value)}
-                {(user.unitCount ?? 1) > 1 ? ` +${user.unitCount! - 1}` : ''}
+              <span className='flex min-w-0 items-center gap-2'>
+                <UnitTile
+                  title={
+                    value === saved
+                      ? user.primaryUnit!.title
+                      : unitTitle(value)
+                  }
+                  tone={unitTone(value)}
+                />
+                <span className='truncate'>
+                  {value === saved ? user.primaryUnit!.title : unitTitle(value)}
+                  {(user.unitCount ?? 1) > 1 ? ` +${user.unitCount! - 1}` : ''}
+                </span>
               </span>
             ) : (
-              <span className='font-semibold text-warning'>{word('pickUnit')}</span>
+              <span className='font-semibold text-warning'>
+                {word('pickUnit')}
+              </span>
             )
           }
         >
           {(close) => (
             <ChoiceList
               value={value}
-              options={open.map((unit) => ({ value: unit.id, title: unit.title }))}
+              options={open.map((unit) => ({
+                value: unit.id,
+                title: unit.title,
+              }))}
               onPick={(next) => {
                 set<string | null>(user, 'unit', next, saved);
                 close();
@@ -166,30 +217,37 @@ export function useUserCells(reload: () => void): {
   const positionColumn: ColumnDef<ErpUser> = {
     id: 'position',
     header: word('position'),
-    meta: { label: word('position'), minWidth: 170, fitWidth: 180 },
+    meta: { label: word('position'), minWidth: 140, fitWidth: 150 },
     cell: ({ row: { original: user } }) => {
       const saved: Position = user.position ?? 'staff';
       const value = edits.value<Position>(`${user.id}:position`, saved);
-      const unit = edits.value<string | null>(`${user.id}:unit`, user.primaryUnit?.id ?? null);
+      const unit = edits.value<string | null>(
+        `${user.id}:unit`,
+        user.primaryUnit?.id ?? null,
+      );
       if (!unit) return <span className='text-muted-foreground'>–</span>;
       return (
         <EditCell
           label={word('positionOf', { name: user.name })}
           changed={edits.changed(`${user.id}:position`)}
           readOnly={!canOrg || Boolean(user.disabledAt)}
-          content={<span className='truncate'>{word(`positions.${value}`)}</span>}
+          content={
+            <span className='truncate'>{word(`positions.${value}`)}</span>
+          }
         >
           {(close) => (
             <ChoiceList
               value={value}
-              options={(['head', 'deputy', 'staff'] as const).map((position) => {
-                const seat = open.find((row) => row.id === unit);
-                return {
-                  value: position,
-                  title: word(`positions.${position}`),
-                  note: position === 'head' ? seat?.head?.name : undefined,
-                };
-              })}
+              options={(['head', 'deputy', 'staff'] as const).map(
+                (position) => {
+                  const seat = open.find((row) => row.id === unit);
+                  return {
+                    value: position,
+                    title: word(`positions.${position}`),
+                    note: position === 'head' ? seat?.head?.name : undefined,
+                  };
+                },
+              )}
               onPick={(next) => {
                 set<Position>(user, 'position', next as Position, saved);
                 close();
@@ -203,7 +261,7 @@ export function useUserCells(reload: () => void): {
 
   const rolesColumn = (base: ColumnDef<ErpUser>): ColumnDef<ErpUser> => ({
     ...base,
-    meta: { label: word('roles'), minWidth: 200, fitWidth: 230, wrap: true },
+    meta: { label: word('roles'), minWidth: 170, fitWidth: 180, wrap: true },
     cell: ({ row: { original: user } }) => {
       const saved = rolesOf(user);
       const value = edits.value<string[]>(`${user.id}:roles`, saved);
@@ -216,7 +274,7 @@ export function useUserCells(reload: () => void): {
           changed={edits.changed(`${user.id}:roles`)}
           readOnly={!canAssign || Boolean(user.disabledAt)}
           content={
-            <span className='truncate'>
+            <span className='min-w-0'>
               {value.length ? (
                 value.map((key) => roles.title(key)).join(', ')
               ) : (
@@ -228,14 +286,20 @@ export function useUserCells(reload: () => void): {
           {() => (
             <CheckList
               groups={[
-                options.map((option) => ({ value: option.value, title: roles.title(option.value) })),
+                options.map((option) => ({
+                  value: option.value,
+                  title: roles.title(option.value),
+                })),
               ]}
               values={new Set(value)}
               onToggle={(key, on) =>
                 set<string[]>(
                   user,
                   'roles',
-                  (on ? [...value, key] : value.filter((item) => item !== key)).sort(),
+                  (on
+                    ? [...value, key]
+                    : value.filter((item) => item !== key)
+                  ).sort(),
                   saved,
                 )
               }
@@ -249,13 +313,15 @@ export function useUserCells(reload: () => void): {
   const workColumn: ColumnDef<ErpUser> = {
     id: 'openWork',
     header: word('holding'),
-    meta: { label: word('holding'), minWidth: 130, fitWidth: 140 },
+    meta: { label: word('holding'), minWidth: 100, fitWidth: 110 },
     cell: ({ row: { original: user } }) =>
       user.openWork ? (
         <span className='whitespace-nowrap'>
           {word('work', { count: user.openWork })}
           {user.lateWork ? (
-            <b className='font-semibold text-destructive'>, {word('late', { count: user.lateWork })}</b>
+            <b className='font-semibold text-destructive'>
+              , {word('late', { count: user.lateWork })}
+            </b>
           ) : null}
         </span>
       ) : (
@@ -263,15 +329,55 @@ export function useUserCells(reload: () => void): {
       ),
   };
 
+  const draw = (column: ColumnDef<ErpUser>, user: ErpUser): ReactNode =>
+    (column.cell as (context: { row: { original: ErpUser } }) => ReactNode)({
+      row: { original: user },
+    });
+
   return {
+    fields: (user) => [
+      {
+        label: word('unit'),
+        cell: draw(unitColumn({} as ColumnDef<ErpUser>), user),
+      },
+      { label: word('position'), cell: draw(positionColumn, user) },
+      {
+        label: word('roles'),
+        cell: draw(rolesColumn({} as ColumnDef<ErpUser>), user),
+      },
+    ],
     columns: (column) =>
       column.id === 'primaryUnit'
         ? [unitColumn(column), positionColumn]
         : column.id === 'roles'
           ? [rolesColumn(column), workColumn]
-          : column.id === 'email'
-            ? [{ ...column, meta: { ...column.meta, defaultHidden: true } }]
-            : [column],
+          : column.id === 'name'
+            ? [
+                {
+                  ...column,
+                  meta: { ...column.meta, minWidth: 200, fitWidth: 220 },
+                },
+              ]
+            : column.id === 'lastSignInAt'
+              ? [
+                  {
+                    ...column,
+                    meta: { ...column.meta, minWidth: 150, fitWidth: 160 },
+                    cell: (context) =>
+                      context.row.original.lastSignInAt ? (
+                        (column.cell as (value: typeof context) => ReactNode)(
+                          context,
+                        )
+                      ) : (
+                        <span className='text-muted-foreground'>
+                          {word('neverIn')}
+                        </span>
+                      ),
+                  },
+                ]
+              : column.id === 'email'
+                ? [{ ...column, meta: { ...column.meta, defaultHidden: true } }]
+                : [column],
     bar: (
       <CellSaveBar
         count={edits.count}

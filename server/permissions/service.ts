@@ -77,10 +77,29 @@ import {
   deriveLevels,
   homeOf,
   LevelError,
+  SIDE_ACTION,
   type LevelChange,
   type LevelSubsystem,
   type RoleLevels,
 } from './levels.js';
+import {
+  applyItems,
+  deriveItems,
+  type ClosedRights,
+  type ItemKey,
+  type ItemLevel,
+  type ItemState,
+} from './role-items.js';
+import {
+  addedRights,
+  assertCanGiveRole,
+  assertCanGrant,
+} from './escalation.js';
+
+
+/** What the subsystem levels give a type: a settings row at "Không" leaves it (role-items.ts). */
+const floorOf = (levels: RoleLevels) => (type: { readonly key: string }) =>
+  levels.types[type.key]?.expected ?? [];
 
 /** Role descriptions live beside the plugin's Permission Sets (migration 202611211400). */
 export const ROLE_PROFILES = 'erpRoleProfiles';
@@ -243,7 +262,10 @@ export interface RoleLastEdit {
 
 export interface RoleDetail extends RoleSummary {
   /** The level of each subsystem and the prices seen, read from the stored grants (levels.ts). */
-  readonly levels: RoleLevels;
+  readonly levels: RoleLevels & {
+    /** The rows of "Cài đặt hệ thống" (role-items.ts). */
+    readonly items: Partial<Record<ItemKey, ItemState>>;
+  };
   /** Null when the trail holds no row for the role (older than the trail, or no audit service). */
   readonly lastEdit: RoleLastEdit | null;
   readonly matrix: RoleMatrix;
@@ -479,6 +501,50 @@ export interface DocumentCheck {
   };
 }
 
+/** The levels, prices and rows of its own a save of the level screen changed, for the trail row. */
+function levelsChange(
+  before: RoleLevels,
+  after: RoleLevels,
+  input: LevelChange & { items?: Partial<Record<ItemKey, ItemLevel>> },
+): Record<string, unknown> {
+  const columns = (levels: RoleLevels) =>
+    Object.fromEntries(
+      Object.entries(levels.subsystems).flatMap(([key, state]) =>
+        key === 'money'
+          ? (['collect', 'pay'] as const).map((side) => [
+              side,
+              {
+                level: state.sides?.includes(side)
+                  ? (state.sideLevels?.[side] ?? state.level)
+                  : 'none',
+                scope: state.sides?.includes(side) ? state.scope : null,
+              },
+            ])
+          : [[key, { level: state.level, scope: state.scope }]],
+      ),
+    ) as Record<string, { level: string; scope: string | null }>;
+  const from = columns(before);
+  const to = columns(after);
+  return {
+    levels: Object.keys(to)
+      .filter(
+        (key) =>
+          from[key]?.level !== to[key].level ||
+          from[key]?.scope !== to[key].scope,
+      )
+      .map((column) => ({ column, from: from[column], to: to[column] })),
+    prices: (['sell', 'buy'] as const)
+      .filter((side) => before.prices[side] !== after.prices[side])
+      .map((side) => ({
+        side,
+        from: before.prices[side],
+        to: after.prices[side],
+      })),
+    ownTypes: Object.keys(input.types ?? {}).map((key) => key.split(':')[0]),
+    ownRows: Object.keys(input.items ?? {}).length > 0,
+  };
+}
+
 /** "Loại" of a permission trail row, as the Roles page filters it (roles-page-ui.md mục 5). */
 export type PermissionLogKind = 'recipients' | 'roleUpdate' | 'roleLifecycle';
 
@@ -576,17 +642,20 @@ export class PermissionAdminService {
         kind: type.kind,
         subsystem: type.subsystem,
         ...(homeOf(type.key) ? { levelSubsystem: homeOf(type.key) } : {}),
-        actions: plainActionsOf(type).map((name) => {
-          const custom = type.actions.find((action) => action.name === name);
-          return {
-            name,
-            ...(custom ? { title: custom.title } : {}),
-            standard: !custom,
-            highRisk: custom
-              ? Boolean(custom.highRisk)
-              : HIGH_RISK_ACTIONS.includes(name),
-          };
-        }),
+        // A payment's side actions are written by the role page's levels, never shown as rows.
+        actions: plainActionsOf(type)
+          .filter((name) => !SIDE_ACTION.test(name))
+          .map((name) => {
+            const custom = type.actions.find((action) => action.name === name);
+            return {
+              name,
+              ...(custom ? { title: custom.title } : {}),
+              standard: !custom,
+              highRisk: custom
+                ? Boolean(custom.highRisk)
+                : HIGH_RISK_ACTIONS.includes(name),
+            };
+          }),
         groups: type.fieldGroups.map((group) => ({
           key: group.key,
           title: group.title,
@@ -834,6 +903,8 @@ export class PermissionAdminService {
     key: string,
     /** Types of switched-off parts: no level reads them. */
     closed: ReadonlySet<string> = new Set(),
+    /** Permission items of switched-off parts. */
+    closedPermissions: ReadonlySet<string> = new Set(),
   ): Promise<RoleDetail> {
     const set = await this.setOf(key);
     const assignments = await this.sets.listAssignments(key);
@@ -852,10 +923,25 @@ export class PermissionAdminService {
       ),
       lastEdit: await this.lastEdit(key),
       matrix: matrixFromGrants(this.registry.list(), set.grants),
-      levels: deriveLevels(
-        this.registry.list().filter((type) => !closed.has(type.key)),
-        set.grants,
-      ),
+      levels: this.levelsOf(set.grants, {
+        types: closed,
+        permissions: closedPermissions,
+      }),
+    };
+  }
+
+  private levelsOf(
+    grants: readonly StoredGrant[],
+    closed: ClosedRights,
+  ): RoleDetail['levels'] {
+    const all = this.registry.list();
+    const levels = deriveLevels(
+      all.filter((type) => !closed.types.has(type.key)),
+      grants,
+    );
+    return {
+      ...levels,
+      items: deriveItems(all, grants, floorOf(levels), closed),
     };
   }
 
@@ -943,6 +1029,7 @@ export class PermissionAdminService {
       );
     // A copy's "Cùng đơn vị" names the copy, so the source's "tại đơn vị" limits never apply to it.
     const grants = bindUnitScopes(source?.grants ?? [], input.key).grants;
+    await assertCanGrant(addedRights([], grants as readonly StoredGrant[]));
     try {
       await this.database.connection().transaction(async (tx) => {
         await this.sets.withTransaction(tx).create({
@@ -995,27 +1082,60 @@ export class PermissionAdminService {
     );
   }
 
-  /** "Áp mức": writes the levels of some subsystems, or the prices seen, over what the role has (levels.ts). */
+  /**
+   * "Áp mức": writes the levels of some subsystems, the prices seen, the types set by themselves and the settings rows,
+   * over what the role has (levels.ts, role-items.ts).
+   */
   async applyRoleLevels(
     actor: PermissionActor,
     key: string,
-    input: { expectedRevision: string } & LevelChange,
-    closed: ReadonlySet<string> = new Set(),
+    input: { expectedRevision: string } & LevelChange & {
+        items?: Partial<Record<ItemKey, ItemLevel>>;
+      },
+    closed: ClosedRights = { types: new Set(), permissions: new Set() },
+    options: {
+      /** Saved in the same transaction, after the grants ("Nhận việc"); what it answers goes in the trail row. */
+      readonly also?: (tx: DatabaseConnection) => Promise<unknown>;
+    } = {},
   ): Promise<RoleDetail> {
     if (key === MEMBER_ROLE)
       throw new PermissionAdminError(
         'ROLE_PROTECTED',
         'The member role takes no level.',
       );
-    await this.writeRole(actor, key, input, (types, current) =>
-      applyLevels(
-        types.filter((type) => !closed.has(type.key)),
-        current,
-        input,
-        key,
-      ),
+    await this.writeRole(
+      actor,
+      key,
+      input,
+      (types, current) => {
+        const open = types.filter((type) => !closed.types.has(type.key));
+        const next = applyLevels(open, current, input, key);
+        if (!input.items) return next;
+        return applyItems(
+          types,
+          next,
+          input.items,
+          floorOf(deriveLevels(open, next)),
+          key,
+          closed,
+        );
+      },
+      {
+        also: options.also,
+        // What the screen showed, so the role's Nhật ký can say "Sản xuất: Không thành Xem".
+        described: (current, next) => {
+          const open = this.registry
+            .list()
+            .filter((type) => !closed.types.has(type.key));
+          return levelsChange(
+            deriveLevels(open, current),
+            deriveLevels(open, next),
+            input,
+          );
+        },
+      },
     );
-    return this.getRole(key, closed);
+    return this.getRole(key, closed.types, closed.permissions);
   }
 
   private async writeRole(
@@ -1031,6 +1151,13 @@ export class PermissionAdminService {
       types: ReturnType<DocumentRegistry['list']>,
       current: readonly StoredGrant[],
     ) => StoredGrant[],
+    options: {
+      readonly also?: (tx: DatabaseConnection) => Promise<unknown>;
+      readonly described?: (
+        current: readonly StoredGrant[],
+        next: readonly StoredGrant[],
+      ) => Record<string, unknown>;
+    } = {},
   ): Promise<RoleDetail> {
     const set = await this.setOf(key);
     const protection = this.sets.protection(key);
@@ -1050,6 +1177,7 @@ export class PermissionAdminService {
       );
       const profile = (await this.profiles([key])).get(key);
       const before = profile?.description ?? null;
+      await assertCanGrant(addedRights(current, grants));
       const toneBefore = profile?.tone ?? null;
       await this.database.connection().transaction(async (tx) => {
         await this.sets.withTransaction(tx).update(
@@ -1073,12 +1201,15 @@ export class PermissionAdminService {
           input.description !== undefined && input.description !== before;
         const toneChanged =
           input.tone !== undefined && input.tone !== toneBefore;
+        const extra = await options.also?.(tx);
+        const receivers = Array.isArray(extra) ? extra : [];
         if (
           diff.documents.length ||
           diff.admin.length ||
           titleChanged ||
           descriptionChanged ||
-          toneChanged
+          toneChanged ||
+          receivers.length
         )
           await this.audit()?.record(tx, {
             category: 'admin',
@@ -1091,6 +1222,8 @@ export class PermissionAdminService {
               details: {
                 ...(diff.documents.length ? { documents: diff.documents } : {}),
                 ...(diff.admin.length ? { admin: diff.admin } : {}),
+                ...options.described?.(current, grants),
+                ...(receivers.length ? { receivers } : {}),
                 ...(titleChanged
                   ? {
                       title: {
@@ -1425,7 +1558,13 @@ export class PermissionAdminService {
     /** Whether the caller may read accounts (`user:*` read): only then are addresses shown and searched. */
     withEmail = false,
   ): Promise<{
-    items: (RoleRecipient & { email?: string | null })[];
+    items: (RoleRecipient & {
+      email?: string | null;
+      unit: string | null;
+      position: 'head' | 'deputy' | 'staff' | null;
+      otherRoles: { key: string; title: Title }[];
+      since: string | null;
+    })[];
     total: number;
     page: number;
     pageSize: number;
@@ -1479,19 +1618,91 @@ export class PermissionAdminService {
     const ordered = wanted
       ? searched.filter((userId) => groupsOf.get(userId)!.has(wanted))
       : searched;
+    const shown = ordered.slice((page - 1) * pageSize, page * pageSize);
+    const detail = await this.holderDetail(key, shown, snapshot, people);
     return {
       counts,
-      items: ordered
-        .slice((page - 1) * pageSize, page * pageSize)
-        .map((userId) => ({
-          userId,
-          name: names.get(userId) ?? userId,
-          ...(withEmail ? { email: emails.get(userId) ?? null } : {}),
-          via: via.get(userId)!,
-        })),
+      items: shown.map((userId) => ({
+        userId,
+        name: names.get(userId) ?? userId,
+        ...(withEmail ? { email: emails.get(userId) ?? null } : {}),
+        via: via.get(userId)!,
+        ...detail(userId),
+      })),
       total: ordered.length,
       page,
       pageSize,
+    };
+  }
+
+  /**
+   * What the Người tab shows beside each holder (mo-vt-9-nguoi): the department, the position, the other roles the
+   * person holds by name (one that everyone has says nothing) and the day this role first reached them.
+   */
+  private async holderDetail(
+    key: string,
+    userIds: readonly string[],
+    snapshot: OrgSnapshot,
+    people: ReadonlyMap<string, string> | undefined,
+  ) {
+    const wanted = new Set(userIds);
+    const sets = new Map(
+      (await this.sets.list())
+        .filter((set) => !this.sets.protection(set.key)?.hidden)
+        .map((set) => [set.key, set]),
+    );
+    const bySet = new Map<
+      string,
+      { subject: { type: string; id: string } }[]
+    >();
+    for (const row of await this.sets.listAssignments())
+      bySet.set(row.permissionSet, [
+        ...(bySet.get(row.permissionSet) ?? []),
+        row,
+      ]);
+    const others = new Map<string, { key: string; title: Title }[]>();
+    for (const [other, rows] of bySet) {
+      const set = sets.get(other);
+      // The base role every account has says nothing about a person.
+      if (other === key || other === MEMBER_ROLE || !set) continue;
+      for (const [userId, ways] of this.receivers(rows, snapshot, people))
+        if (wanted.has(userId) && ways.some((way) => way.kind !== 'everyone'))
+          others.set(userId, [
+            ...(others.get(userId) ?? []),
+            { key: other, title: set.title },
+          ]);
+    }
+    const since = new Map<string, number>();
+    const stored = await this.database
+      .connection()
+      .query.selectFrom('authorizationPermissionSetAssignments')
+      .select(['subjectType', 'subjectId', 'createdAt'])
+      .where('permissionSetKey', '=', key)
+      .execute<{
+        subjectType: string;
+        subjectId: string;
+        createdAt: Date | string | number;
+      }>();
+    for (const row of stored) {
+      const at = new Date(row.createdAt).getTime();
+      const subject = { type: row.subjectType, id: row.subjectId };
+      for (const userId of this.receivers(
+        [{ subject }],
+        snapshot,
+        people,
+      ).keys())
+        if (wanted.has(userId) && at < (since.get(userId) ?? Infinity))
+          since.set(userId, at);
+    }
+    return (userId: string) => {
+      const unit = primaryUnitOf(snapshot, userId);
+      const at = since.get(userId);
+      return {
+        unit: unit ? (snapshot.units.get(unit)?.title ?? unit) : null,
+        position: positionOf(snapshot, userId) ?? null,
+        otherRoles: others.get(userId) ?? [],
+        since: at === undefined ? null : new Date(at).toISOString(),
+      };
     };
   }
 
@@ -1591,6 +1802,68 @@ export class PermissionAdminService {
    * a person (their "Lịch sử quyền"), on the role otherwise. A person removed loses their "tại đơn vị" too; a person
    * kept keeps it. `everyone` assignments are changed only through `setEveryone`.
    */
+  /**
+   * A role and everyone who holds it in effect: given directly, through a unit (and the units under it), or as every
+   * head or deputy. What all signed-in people hold is nobody in particular. Undefined for a role that is gone.
+   * Reads through `tx` when given (SQLite has one connection).
+   */
+  async roleHolders(
+    key: string,
+    snapshot: OrgSnapshot,
+    tx?: DatabaseConnection,
+  ): Promise<{ title: string; holders: string[] } | undefined> {
+    const sets = tx ? this.sets.withTransaction(tx) : this.sets;
+    const set = await sets.get(key);
+    if (!set) return undefined;
+    const holders = new Set<string>();
+    for (const { subject } of await sets.listAssignments(key))
+      if (subject.type === 'user') holders.add(subject.id);
+      else if (subject.type === ORG_SUBJECTS.unit)
+        for (const id of [subject.id, ...descendantsOf(snapshot, subject.id)])
+          for (const member of snapshot.effective.has(id)
+            ? (snapshot.members.get(id) ?? [])
+            : [])
+            holders.add(member.userId);
+      else if (subject.type === ORG_SUBJECTS.head)
+        for (const [id, units] of snapshot.headOf)
+          if (units.some((unit) => snapshot.effective.has(unit)))
+            holders.add(id);
+          else continue;
+      else if (subject.type === ORG_SUBJECTS.deputy)
+        for (const [id, units] of snapshot.deputyOf)
+          if (units.some((unit) => snapshot.effective.has(unit)))
+            holders.add(id);
+    return { title: titleText(set.title, key), holders: [...holders] };
+  }
+
+  /** The people whose role skips every check: they share out work no head can. */
+  async administrators(
+    snapshot: OrgSnapshot,
+    tx?: DatabaseConnection,
+  ): Promise<string[]> {
+    const sets = tx ? this.sets.withTransaction(tx) : this.sets;
+    const people = new Set<string>();
+    for (const set of await sets.list())
+      if (this.sets.protection(set.key)?.unrestricted)
+        for (const id of (await this.roleHolders(set.key, snapshot, tx))
+          ?.holders ?? [])
+          people.add(id);
+    return [...people];
+  }
+
+  /** Whether a role may create records of a document type: the level "Làm" or above in its module. */
+  async roleMayCreate(
+    key: string,
+    type: string,
+    tx?: DatabaseConnection,
+  ): Promise<boolean> {
+    if (this.sets.protection(key)?.unrestricted) return true;
+    const set = await (tx ? this.sets.withTransaction(tx) : this.sets).get(key);
+    if (!set) return false;
+    const matrix = matrixFromGrants(this.registry.list(), set.grants);
+    return (matrix.documents[type]?.actions ?? []).includes('create');
+  }
+
   /** Every role and which units hold it, in one read (the Tổ chức grid); `everyone` are those all people hold. */
   async unitRoleMap(): Promise<{
     roles: {
@@ -1600,6 +1873,7 @@ export class PermissionAdminService {
       assignable: boolean;
     }[];
     byUnit: ReadonlyMap<string, readonly string[]>;
+    byUser: ReadonlyMap<string, readonly string[]>;
     everyone: readonly string[];
   }> {
     const [roles, rows] = await Promise.all([
@@ -1608,9 +1882,15 @@ export class PermissionAdminService {
     ]);
     const known = new Set(roles.map((role) => role.key));
     const byUnit = new Map<string, string[]>();
+    const byUser = new Map<string, string[]>();
     const everyone: string[] = [];
     for (const row of rows) {
       if (!known.has(row.permissionSet)) continue;
+      if (row.subject.type === 'user')
+        byUser.set(row.subject.id, [
+          ...(byUser.get(row.subject.id) ?? []),
+          row.permissionSet,
+        ]);
       if (row.subject.type === 'authenticated')
         everyone.push(row.permissionSet);
       if (row.subject.type !== ORG_SUBJECTS.unit) continue;
@@ -1626,6 +1906,7 @@ export class PermissionAdminService {
         assignable: !role.unrestricted,
       })),
       byUnit,
+      byUser,
       everyone,
     };
   }
@@ -1640,18 +1921,46 @@ export class PermissionAdminService {
     unitId: string,
     add: readonly string[],
     remove: readonly string[],
+  ) {
+    return this.prepareSubjectRoles(
+      actor,
+      { type: ORG_SUBJECTS.unit, id: unitId },
+      add,
+      remove,
+    );
+  }
+
+  /** The same for one person's own roles (the panel of a person on Tổ chức). */
+  async prepareUserRoles(
+    actor: PermissionActor,
+    userId: string,
+    add: readonly string[],
+    remove: readonly string[],
+  ) {
+    return this.prepareSubjectRoles(
+      actor,
+      { type: 'user', id: userId },
+      add,
+      remove,
+    );
+  }
+
+  private async prepareSubjectRoles(
+    actor: PermissionActor,
+    subject: { type: string; id: string },
+    add: readonly string[],
+    remove: readonly string[],
   ): Promise<{
     apply(tx: DatabaseConnection): Promise<void>;
     notify(): Promise<void>;
   }> {
     const snapshot = await this.organization().snapshot();
-    if (!snapshot.units.has(unitId))
+    if (subject.type === ORG_SUBJECTS.unit && !snapshot.units.has(subject.id))
       throw new PermissionAdminError(
         'UNIT_NOT_FOUND',
-        `No unit ${unitId}.`,
+        `No unit ${subject.id}.`,
         'units',
       );
-    const subject = { type: ORG_SUBJECTS.unit, id: unitId };
     const changes: {
       key: string;
       on: boolean;
@@ -1670,6 +1979,15 @@ export class PermissionAdminService {
             'ROLE_PROTECTED',
             `Role ${key} cannot be ${on ? 'assigned' : 'revoked'} here.`,
           );
+        if (
+          on &&
+          !(await this.sets.listAssignments(key)).some(
+            (row) =>
+              row.subject.type === subject.type &&
+              row.subject.id === subject.id,
+          )
+        )
+          await assertCanGiveRole(key, set, Boolean(protection?.unrestricted));
         changes.push({ key, on, label: titleText(set.title, key) });
       }
     let changed = false;
@@ -1680,16 +1998,19 @@ export class PermissionAdminService {
           const bound = this.sets.withTransaction(tx);
           const held = (await bound.listAssignments(key)).find(
             (row) =>
-              row.subject.type === subject.type && row.subject.id === unitId,
+              row.subject.type === subject.type &&
+              row.subject.id === subject.id,
           );
           if (Boolean(held) === on) continue;
           if (held) await bound.revoke(held.id);
           else await bound.assign({ permissionSet: key, subject });
-          await this.trailOf(actor, key, label, snapshot, new Map())(
-            tx,
-            on ? 'permission.assign' : 'permission.unassign',
-            subject,
-          );
+          await this.trailOf(
+            actor,
+            key,
+            label,
+            snapshot,
+            new Map(),
+          )(tx, on ? 'permission.assign' : 'permission.unassign', subject);
           changed = true;
         }
       },
@@ -1748,6 +2069,19 @@ export class PermissionAdminService {
       ]),
     ]);
     const changed: { type: string; id: string }[] = [];
+    // Asked before the transaction (SQLite has one connection) of a save that adds a holder.
+    const heldNow = new Set(
+      (await this.sets.listAssignments(key)).map((row) => idOf(row.subject)),
+    );
+    if (
+      [
+        ...(wantedUsers ?? []).map((id) => ({ type: 'user', id })),
+        ...(input.units ?? []).map((id) => ({ type: ORG_SUBJECTS.unit, id })),
+        ...(input.heads ? [{ type: ORG_SUBJECTS.head, id: '*' }] : []),
+        ...(input.deputies ? [{ type: ORG_SUBJECTS.deputy, id: '*' }] : []),
+      ].some((subject) => !heldNow.has(idOf(subject)))
+    )
+      await assertCanGiveRole(key, set, Boolean(protection?.unrestricted));
     try {
       await this.database.connection().transaction(async (tx) => {
         // Read what is replaced after any other change of this role committed (server/organization/role-units.ts).
@@ -1917,6 +2251,21 @@ export class PermissionAdminService {
     ]);
     const touched = new Set<string>();
     let alreadyHeld: string[] = [];
+    if (wanted.size) {
+      const holders = new Set(
+        (await this.sets.listAssignments(key))
+          .filter((row) => row.subject.type === 'user')
+          .map((row) => row.subject.id),
+      );
+      // A newcomer, or other units for a holder: both hand the role's rights out.
+      if (
+        [...wanted].some(
+          ([id, units]) =>
+            !holders.has(id) || (options.setHolderUnits && units !== undefined),
+        )
+      )
+        await assertCanGiveRole(key, set, unrestricted);
+    }
     try {
       await this.database.connection().transaction(async (tx) => {
         // What is changed is read after any other change of this role committed: two saves of one person's units
@@ -3157,6 +3506,7 @@ export class PermissionAdminService {
             throw error;
           }
           const grants = bindUnitScopes(next, change.role).grants;
+          await assertCanGrant(addedRights(current, grants));
           const diff = diffMatrix(
             matrixFromGrants(types, current),
             matrixFromGrants(types, grants),

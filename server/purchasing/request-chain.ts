@@ -13,8 +13,14 @@ import { refuse, type Row } from './shared.js';
 /** The states in which a document still takes lines from a request. */
 const EDITABLE = new Set(['draft', 'returned']);
 
+/** What takes lines from a request and keeps its links in step: the document, its head table and its line table. */
+const TAKERS = {
+  purchaseOrder: { head: 'purchaseOrders', lines: 'purchaseOrderItems' },
+  stockEntry: { head: 'stockEntries', lines: 'stockEntryItems' },
+} as const;
+
 /**
- * "Lấy từ yêu cầu vật tư" on a saved draft order: the chain follows the lines. A request a line now names is linked above
+ * "Lấy từ yêu cầu vật tư" on a saved draft order or stock entry: the chain follows the lines. A request a line now names is linked above
  * the order, one no line names any more is taken off. A new order gets the same links from its `sources`; without them
  * here the submit would clear the lines' request (`dropUnlinked`).
  *
@@ -27,16 +33,17 @@ export async function syncRequestChain(
     readonly documents: DocumentService;
   },
   id: string,
+  type: keyof typeof TAKERS = 'purchaseOrder',
 ): Promise<void> {
   const header = await tx.query
-    .selectFrom('purchaseOrders')
+    .selectFrom(TAKERS[type].head)
     .select(['status'])
     .where('id', '=', id)
     .executeTakeFirst<Row>();
   if (!EDITABLE.has(String(header?.status))) return;
-  const key = docKey('purchaseOrder', id);
+  const key = docKey(type, id);
   const lines = await tx.query
-    .selectFrom('purchaseOrderItems')
+    .selectFrom(TAKERS[type].lines)
     .select(['materialRequest'])
     .where('documentId', '=', id)
     .where('materialRequest', 'is not', null)

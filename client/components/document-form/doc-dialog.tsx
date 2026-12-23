@@ -38,6 +38,7 @@ export function DocDialog({
   dirty,
   busy,
   children,
+  cancelLabel,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -55,6 +56,8 @@ export function DocDialog({
   };
   readonly dirty?: boolean;
   readonly busy?: boolean;
+  /** Instead of "Huỷ", where "Huỷ" would read as the step itself. */
+  readonly cancelLabel?: ReactNode;
   readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -101,7 +104,7 @@ export function DocDialog({
             disabled={busy}
             onClick={onClose}
           >
-            {t('doc.dialog.cancel')}
+            {cancelLabel ?? t('doc.dialog.cancel')}
             <Kbd className='pointer-coarse:hidden'>Esc</Kbd>
           </Button>
           <Button

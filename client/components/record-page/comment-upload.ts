@@ -1,6 +1,13 @@
 import { createUuid, resolveAppUrl } from '@nocobase/app-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import {
+  clockOffset,
+  mayResend,
+  onServerTime,
+  operationKey,
+  sampleClock,
+} from '#lib/server-clock';
 import { recordPath, type CommentFile } from './model.js';
 
 /** Items of one comment (server: `MAX_COMMENT_FILES`). */
@@ -179,8 +186,30 @@ function prepareVideo(file: File): Promise<Prepared> {
   });
 }
 
+/** `post`, on the server's clock: the key moved there, and sent once more when it was refused for its time. */
+async function post(
+  url: string,
+  body: FormData,
+  key: string | null,
+  onProgress: ((percent: number) => void) | null,
+  signal: AbortSignal,
+): Promise<{ status: number; body: unknown }> {
+  const used = clockOffset();
+  const answer = await postOnce(
+    url,
+    body,
+    key && onServerTime(key),
+    onProgress,
+    signal,
+  );
+  const reason = (answer.body as { error?: { reason?: string } } | null)?.error
+    ?.reason;
+  if (!key || !mayResend(reason ?? '', used)) return answer;
+  return postOnce(url, body, operationKey(), onProgress, signal);
+}
+
 /** One multipart POST with its progress, which `fetch` cannot tell. */
-function post(
+function postOnce(
   url: string,
   body: FormData,
   key: string | null,
@@ -200,7 +229,9 @@ function post(
             Math.min(99, Math.round((event.loaded / event.total) * 100)),
           );
       };
+    const sentAt = Date.now();
     request.onload = () => {
+      sampleClock(request.getResponseHeader('date'), sentAt);
       let parsed: unknown = null;
       try {
         parsed = JSON.parse(request.responseText) as unknown;
@@ -350,7 +381,7 @@ export function useCommentUploads(
         const key = createUuid();
         sources.current.set(key, {
           file,
-          key: `${Date.now()}.${createUuid()}`,
+          key: operationKey(),
           controller: new AbortController(),
         });
         const kind = kindOfName(file.name);

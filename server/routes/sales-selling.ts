@@ -46,12 +46,17 @@ import {
   markLost,
   type CommandDeps,
 } from '../sales/commands.js';
-import { endOrderWithWork, orderImpact, updateOrderWithWork } from '../sales/order-work.js';
+import {
+  endOrderWithWork,
+  orderImpact,
+  updateOrderWithWork,
+} from '../sales/order-work.js';
 import { salesDeps } from '../sales/deps.js';
 import { DELIVERY_NOTE, QUOTATION, SALES_ORDER } from '../sales/documents.js';
 import { sellableQuantities } from '../sales/availability.js';
 import { linePrices } from '../sales/list-price.js';
 import { orderViewMoney } from '../sales/view-figures.js';
+import { customerPapers, soldItems } from '../sales/customer-history.js';
 import { waitingGoods } from '../sales/waiting-goods.js';
 import { controllerNames, creditDetail } from '../sales/credit-detail.js';
 import { settingsFigures } from '../sales/figures.js';
@@ -92,7 +97,10 @@ const WorkChoices = z
     lines: z
       .array(
         z
-          .object({ lineId: id, action: z.enum(['reduce', 'keep', 'stop', 'add', 'later']) })
+          .object({
+            lineId: id,
+            action: z.enum(['reduce', 'keep', 'stop', 'add', 'later']),
+          })
           .strict(),
       )
       .max(500)
@@ -128,7 +136,9 @@ const UpdateItems = z
   })
   .strict();
 
-const WorkImpact = z.object({ lines: UpdateItems.shape.lines.optional() }).strict();
+const WorkImpact = z
+  .object({ lines: UpdateItems.shape.lines.optional() })
+  .strict();
 
 const EndWithWork = z
   .object({
@@ -854,6 +864,79 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    for (const [path, key, operationId] of [
+      ['/sales/orders/:id/recipient', SALES_ORDER, 'getSalesOrderRecipient'],
+      [
+        '/sales/deliveryNotes/:id/recipient',
+        'deliveryNote',
+        'getDeliveryNoteRecipient',
+      ],
+    ] as const)
+      router.get(
+        path,
+        describeRoute({
+          tags,
+          summary: 'Who and where the goods of a document go to',
+          description:
+            'The customer name and the delivery address of an order or a delivery note: the address written on it, else the address of the customer. Needs view on the document only, not on the customer catalog.',
+          operationId,
+          responses: {
+            '200': dataResponse(
+              z.object({
+                name: z.string(),
+                address: z.string(),
+                ordered: z.array(
+                  z.object({ qty: z.number(), delivered: z.number() }),
+                ),
+              }),
+            ),
+            ...errors,
+          },
+        }),
+        apiValidator('param', Params),
+        async (context) => {
+          const { id } = context.req.valid('param');
+          const caller = callerOf(context);
+          const data = await translate(async () => {
+            const record = await deps.documents().get(caller, key, id);
+            const said = (value: unknown): string =>
+              typeof value === 'string' ? value : '';
+            const customer = said(record.customer)
+              ? await database()
+                  .query.selectFrom('customers')
+                  .select(['name', 'address'])
+                  .where('id', '=', said(record.customer))
+                  .executeTakeFirst<{ name: unknown; address: unknown }>()
+              : undefined;
+            // How far the order lines this note takes from have gone: a part delivery must not read as the whole.
+            const lines =
+              (
+                record.lines as
+                  Record<string, Record<string, unknown>[]> | undefined
+              )?.items ?? [];
+            const sources = [
+              ...new Set(lines.flatMap((line) => said(line.soDetail) || [])),
+            ];
+            const ordered = sources.length
+              ? await database()
+                  .query.selectFrom('salesOrderItems')
+                  .select(['qty', 'deliveredQty'])
+                  .where('id', 'in', sources)
+                  .execute<{ qty: unknown; deliveredQty: unknown }>()
+              : [];
+            return {
+              name: said(record.customerName) || said(customer?.name),
+              address: said(record.shippingAddress) || said(customer?.address),
+              ordered: ordered.map((row) => ({
+                qty: Number(row.qty) || 0,
+                delivered: Number(row.deliveredQty) || 0,
+              })),
+            };
+          });
+          return context.json({ data });
+        },
+      );
+
     router.get(
       '/sales/orders/:id/viewFigures',
       describeRoute({
@@ -887,10 +970,104 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/sales/customers/:id/soldItems',
+      describeRoute({
+        tags,
+        summary: 'What was sold to a customer, by item',
+        description:
+          'Approved invoices net of returns, the latest sale first. Needs view on the customer; only invoices the caller may open, and prices only with view of the invoice price group.',
+        operationId: 'getSalesCustomerSoldItems',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator(
+        'query',
+        z.object({ limit: z.coerce.number().int().min(1).max(200).optional() }),
+      ),
+      async (context) => {
+        const { id: customer } = context.req.valid('param');
+        const { limit } = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const documents = deps.documents();
+          await documents.get(caller, 'customer', customer);
+          const pricedOf = async (
+            key: string,
+          ): Promise<boolean | undefined> => {
+            const type = deps.registry.get(key);
+            return type
+              ? (await documents.groupLevels(caller, type)).get('price') !==
+                  'hidden'
+              : undefined;
+          };
+          return soldItems(
+            database(),
+            documents,
+            caller,
+            customer,
+            (await pricedOf('salesInvoice')) === true,
+            limit ?? 20,
+          );
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/sales/customers/:id/papers',
+      describeRoute({
+        tags,
+        summary: 'The documents made for a customer',
+        description:
+          'Quotations, orders, deliveries, invoices and payments, newest first, cancelled ones left out. Needs view on the customer; only documents the caller may open, and `amount` only with view of that type price group.',
+        operationId: 'getSalesCustomerPapers',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', Params),
+      apiValidator(
+        'query',
+        z.object({ limit: z.coerce.number().int().min(1).max(200).optional() }),
+      ),
+      async (context) => {
+        const { id: customer } = context.req.valid('param');
+        const { limit } = context.req.valid('query');
+        const caller = callerOf(context);
+        const data = await translate(async () => {
+          const documents = deps.documents();
+          await documents.get(caller, 'customer', customer);
+          const pricedOf = async (
+            key: string,
+          ): Promise<boolean | undefined> => {
+            const type = deps.registry.get(key);
+            return type
+              ? (await documents.groupLevels(caller, type)).get('price') !==
+                  'hidden'
+              : undefined;
+          };
+          return customerPapers(
+            database(),
+            documents,
+            caller,
+            customer,
+            pricedOf,
+            limit ?? 20,
+          );
+        });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
       '/sales/customers/:id/waitingGoods',
       describeRoute({
         tags,
-        summary: "The goods a customer is still waiting for",
+        summary: 'The goods a customer is still waiting for',
         description:
           'Lines of their confirmed orders not delivered yet, earliest delivery day first. Needs view on the customer; only orders the caller may open, and `value` only with view of the order\'s "price" group.',
         operationId: 'getSalesCustomerWaitingGoods',
@@ -900,7 +1077,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         },
       }),
       apiValidator('param', Params),
-      apiValidator('query', z.object({ limit: z.coerce.number().int().min(1).max(200).optional() })),
+      apiValidator(
+        'query',
+        z.object({ limit: z.coerce.number().int().min(1).max(200).optional() }),
+      ),
       async (context) => {
         const { id: customer } = context.req.valid('param');
         const { limit } = context.req.valid('query');
@@ -911,8 +1091,16 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           const type = deps.registry.get(SALES_ORDER);
           const priced =
             type !== undefined &&
-            (await documents.groupLevels(caller, type)).get('price') !== 'hidden';
-          return waitingGoods(database(), documents, caller, customer, priced, limit ?? 20);
+            (await documents.groupLevels(caller, type)).get('price') !==
+              'hidden';
+          return waitingGoods(
+            database(),
+            documents,
+            caller,
+            customer,
+            priced,
+            limit ?? 20,
+          );
         });
         return context.json({ data });
       },
@@ -949,7 +1137,15 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
             `sales.order.updateItems:${orderId}`,
             body,
             (tx) =>
-              updateOrderWithWork(tx, deps, caller, orderId, body.lines, rights, body.work ?? {}),
+              updateOrderWithWork(
+                tx,
+                deps,
+                caller,
+                orderId,
+                body.lines,
+                rights,
+                body.work ?? {},
+              ),
             () => assertMayCorrect(deps, caller, SALES_ORDER, orderId),
           );
           return deps.documents().get(caller, SALES_ORDER, orderId);
@@ -963,11 +1159,15 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       '/sales/orders/:id/workImpact',
       describeRoute({
         tags,
-        summary: 'What a change of an approved sales order does to its work orders',
+        summary:
+          'What a change of an approved sales order does to its work orders',
         description:
           'With `lines` (as for updateItems): the work orders and draft material requests the new quantities concern. Without: what cancelling or closing the order concerns. Writes nothing. Needs view and submit on the order.',
         operationId: 'salesOrderWorkImpact',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator('param', Params),
       apiValidator('json', WorkImpact),
@@ -992,7 +1192,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         summary: 'Cancel or close a sales order that has work orders',
         description: `\`work\`: "stop" deletes, cancels or closes its work orders, "keep" lets them run without the order; \`requests\` are its draft material requests to delete. One transaction with the step. Needs the rights of each step taken.${RECEIPT_NOTE}`,
         operationId: 'salesOrderEndWithWork',
-        responses: { '200': dataResponse(z.record(z.string(), z.unknown())), ...errors },
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.unknown())),
+          ...errors,
+        },
       }),
       apiValidator('param', Params),
       apiValidator('json', EndWithWork),
@@ -1000,7 +1203,11 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         const { id: orderId } = context.req.valid('param');
         const body = context.req.valid('json');
         const caller = callerOf(context);
-        const receipt = operationReceipt(context, app.appName, principalOf(context));
+        const receipt = operationReceipt(
+          context,
+          app.appName,
+          principalOf(context),
+        );
         const data = await translate(async () => {
           await receipted(
             database(),

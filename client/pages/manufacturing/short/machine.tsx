@@ -4,15 +4,17 @@
  */
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CirclePause, Play } from 'lucide-react';
+import { CirclePause, Factory, Play } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { operationKey } from '#lib/server-clock';
 import { DatePicker } from '#components/date-picker';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { ShortItem, ShortTable } from '#components/short-form';
 import { ViewFact } from '#components/short-form/view';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -37,6 +39,8 @@ import { useFeatureOff } from '#lib/features';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
+import { useDurationWords } from '../flow/words.js';
+import { HOURS_A_DAY, LONG_HOURS } from '../flow/model.js';
 
 interface Work {
   readonly jobCardId: string;
@@ -81,6 +85,7 @@ const SCOPE = ['documents/workstation', 'documents/jobCard'];
 const WAIT = 'wait';
 
 /** Machines show in a project of short forms that keeps its assets. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the screens of this one feature
 export function useMachinesOn(): boolean {
   const short = useFeatureOff('fullEntry');
   const off = useFeatureOff('fixedAssets');
@@ -112,7 +117,7 @@ function useCommand(): (
         path,
         method,
         json: json ?? {},
-        headers: { 'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}` },
+        headers: { 'Idempotency-Key': operationKey() },
       });
       announceDataChange({ scopes: SCOPE });
       return true;
@@ -135,13 +140,20 @@ function useWords(): {
   readonly hours: (minutes: number) => string;
 } {
   const { t, i18n } = useTranslation();
+  const words = useDurationWords();
   const figure = (value: number): string =>
     formatAmount(String(Math.round(value * 10) / 10), i18n.language);
   return {
     text: (key, options) => t(`manufacturingShort.machine.${key}`, options),
     figure,
-    hours: (minutes) =>
-      t('manufacturingShort.machine.hours', { hours: figure(minutes / 60) }),
+    hours: (minutes) => {
+      const text = t('manufacturingShort.machine.hours', {
+        hours: figure(minutes / 60),
+      });
+      return minutes >= LONG_HOURS * 60
+        ? `${text} (${words.days(Math.ceil(minutes / 60 / HOURS_A_DAY))})`
+        : text;
+    },
   };
 }
 
@@ -178,34 +190,75 @@ export function MachineWork({
     0,
   );
   const down = machine.station.down;
+  const orders = (rows: readonly Work[]): number =>
+    new Set(rows.map((row) => row.workOrderId)).size;
   const columns: DocLineColumn[] = [
     {
       key: 'order',
       header: text('order'),
       role: 'name',
-      width: 'minmax(16rem,1fr)',
+      width: 'minmax(14rem,1fr)',
       keepFloor: true,
     },
-    { key: 'operation', header: text('operation'), role: 'text', width: '9rem', card: 'pair' },
-    { key: 'left', header: text('left'), role: 'quantity', width: '6.5rem', card: 'pair' },
-    { key: 'uom', header: text('uom'), role: 'text', width: '4.5rem', card: 'pair' },
-    { key: 'time', header: text('time'), role: 'text', width: '9rem', card: 'pair' },
-    { key: 'due', header: text('due'), role: 'text', width: '6rem', card: 'pair' },
+    {
+      key: 'operation',
+      header: text('operation'),
+      role: 'text',
+      width: '8rem',
+      card: 'pair',
+    },
+    {
+      key: 'left',
+      header: text('left'),
+      role: 'quantity',
+      width: '5.5rem',
+      card: 'pair',
+    },
+    {
+      key: 'uom',
+      header: text('uom'),
+      role: 'text',
+      width: '4rem',
+      card: 'pair',
+    },
+    {
+      key: 'time',
+      header: text('time'),
+      role: 'text',
+      width: '9rem',
+      card: 'pair',
+    },
+    {
+      key: 'due',
+      header: text('due'),
+      role: 'text',
+      width: '5.5rem',
+      card: 'pair',
+    },
     { key: 'state', header: text('state'), role: 'text', width: '7.5rem' },
   ];
   const figures = (
-    label: string,
-    value: ReactNode,
+    label: ReactNode,
     aside: ReactNode,
-    main: ReactNode,
+    value: ReactNode,
+    note: ReactNode,
+    below?: ReactNode,
+    tinted = false,
   ): ReactElement => (
-    <div className='grid min-w-0 content-start gap-1 px-4 py-3'>
+    <div
+      className={`grid min-w-0 content-start gap-1 px-4 py-3 ${tinted ? 'bg-primary/[0.03]' : ''}`}
+    >
       <span className='flex justify-between gap-3 text-13 text-muted-foreground'>
-        <span>{label}</span>
+        <span className='flex items-center gap-2'>{label}</span>
         <span>{aside}</span>
       </span>
-      <b className='truncate'>{value}</b>
-      {main}
+      <span className='flex min-w-0 items-baseline justify-between gap-3'>
+        <b className='truncate'>{value}</b>
+        <span className='text-13 whitespace-nowrap text-muted-foreground tabular-nums'>
+          {note}
+        </span>
+      </span>
+      {below}
     </div>
   );
   return (
@@ -218,39 +271,41 @@ export function MachineWork({
       ) : null}
       <div className='grid min-w-0 divide-y overflow-hidden rounded-[10px] border bg-card md:grid-cols-3 md:divide-x md:divide-y-0'>
         {figures(
-          running ? text('running') : text('idle'),
-          running ? running.itemName : text('nothing'),
+          <>
+            <Factory className='size-4' />
+            {running ? text('running') : text('idle')}
+          </>,
           running ? orderLink(running) : null,
-          running ? (
-            <span className='grid gap-1'>
-              <span className='text-13 text-muted-foreground tabular-nums'>
-                {text('of', {
-                  done: figure(running.done),
-                  total: figure(running.qty),
-                })}
-              </span>
-              <span className='block h-2 overflow-hidden rounded-full bg-muted'>
-                <span
-                  className='block h-full bg-(--status-warning)'
-                  style={{
-                    width: `${running.qty > 0 ? Math.min((running.done / running.qty) * 100, 100) : 0}%`,
-                  }}
-                />
-              </span>
-            </span>
-          ) : null,
+          running ? running.itemName : text('nothing'),
+          running
+            ? text('of', {
+                done: figure(running.done),
+                total: figure(running.qty),
+              })
+            : null,
+          <span className='mt-1 block h-2 overflow-hidden rounded-full bg-muted'>
+            <span
+              className='block h-full bg-(--status-warning)'
+              style={{
+                width: `${running && running.qty > 0 ? Math.min((running.done / running.qty) * 100, 100) : 0}%`,
+              }}
+            />
+          </span>,
+          true,
         )}
         {figures(
           text('waiting'),
+          text('orders', { count: orders(waiting) }),
           hours(waitMins),
-          text('cards', { count: waiting.length }),
-          null,
+          waiting.length
+            ? text(waiting.length > 1 ? 'runAll' : 'runOne')
+            : null,
         )}
         {figures(
           text('month'),
+          null,
           hours(machine.monthMins),
           text('lastMonth', { hours: figure(machine.lastMonthMins / 60) }),
-          null,
         )}
       </div>
       {machine.work.length ? (
@@ -295,18 +350,22 @@ export function MachineWork({
                     </span>
                   );
                 case 'due':
-                  return <span>{row.due ? dayText(row.due).slice(0, 5) : ''}</span>;
+                  return (
+                    <span>{row.due ? dayText(row.due).slice(0, 5) : ''}</span>
+                  );
                 case 'state':
                   return (
-                    <span
+                    <StatusBadge
+                      size='sm'
+                      dot={false}
                       className={
                         row.running
-                          ? 'font-semibold text-(--status-warning)'
-                          : 'text-muted-foreground'
+                          ? 'border-tone-amber-border bg-tone-amber-surface text-tone-amber-foreground'
+                          : 'border-tone-slate-border bg-tone-slate-surface text-tone-slate-foreground'
                       }
                     >
                       {text(row.running ? 'stateRunning' : 'stateWaiting')}
-                    </span>
+                    </StatusBadge>
                   );
                 default:
                   return null;
@@ -325,6 +384,8 @@ export function MachineWork({
   );
 }
 
+const STOP_ROW = 'grid items-center gap-2 px-3 sm:grid-cols-[1fr_7rem_16rem]';
+
 function StopDialog({
   machine,
   onClose,
@@ -339,6 +400,10 @@ function StopDialog({
   const [busy, setBusy] = useState(false);
   const [to, setTo] = useState<Readonly<Record<string, string>>>({});
   const station = machine.station!;
+  const orderCount = new Set(machine.work.map((row) => row.workOrderId)).size;
+  const moving = machine.work.some(
+    (row) => (to[row.jobCardId] ?? WAIT) !== WAIT,
+  );
   const others = machine.stations.filter((row) => !row.down);
   const choices = [
     { value: WAIT, label: text('wait') },
@@ -394,51 +459,68 @@ function StopDialog({
           </label>
         </div>
         {machine.work.length ? (
-          <ul className='divide-y rounded-lg border'>
-            {machine.work.map((row) => (
-              <li
-                key={row.jobCardId}
-                className='grid items-center gap-2 px-3 py-2 sm:grid-cols-[1fr_8rem_16rem]'
-              >
-                <span className='flex min-w-0 flex-col text-13'>
-                  <b className='truncate'>{row.itemName}</b>
-                  {orderLink(row)}
-                </span>
-                <span className='text-13'>
-                  {row.due ? dayText(row.due).slice(0, 5) : ''}
-                  <span className='block text-muted-foreground'>
-                    {row.done > 0
-                      ? text('stillLeft', { qty: figure(row.left) })
-                      : text('notStarted')}
+          <div className='overflow-hidden rounded-lg border'>
+            <div
+              className={`${STOP_ROW} border-b bg-muted/40 py-2 text-13 font-medium text-muted-foreground max-sm:hidden`}
+            >
+              <span>{text('need', { count: orderCount })}</span>
+              <span>{text('due')}</span>
+              <span>{text('runsAt')}</span>
+            </div>
+            <ul className='divide-y'>
+              {machine.work.map((row) => (
+                <li key={row.jobCardId} className={`${STOP_ROW} py-2`}>
+                  <ShortItem itemCode={row.itemId ?? ''} title={row.itemName}>
+                    <span className='flex min-w-0 flex-col text-13'>
+                      <b className='truncate'>{row.itemName}</b>
+                      {orderLink(row)}
+                    </span>
+                  </ShortItem>
+                  <span className='text-13'>
+                    {row.due ? dayText(row.due).slice(0, 5) : ''}
+                    <span className='block text-muted-foreground'>
+                      {row.done > 0
+                        ? text('stillLeft', { qty: figure(row.left) })
+                        : text('notStarted')}
+                    </span>
                   </span>
-                </span>
-                <Select
-                  items={choices}
-                  value={to[row.jobCardId] ?? WAIT}
-                  onValueChange={(next) =>
-                    next && setTo({ ...to, [row.jobCardId]: String(next) })
-                  }
-                >
-                  <SelectTrigger
-                    aria-label={text('where', { order: row.workOrderNumber })}
-                    className='w-full min-w-0 pointer-coarse:h-11'
+                  <Select
+                    items={choices}
+                    value={to[row.jobCardId] ?? WAIT}
+                    onValueChange={(next) =>
+                      next && setTo({ ...to, [row.jobCardId]: String(next) })
+                    }
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {choices.map((choice) => (
-                      <SelectItem key={choice.value} value={choice.value}>
-                        {choice.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </li>
-            ))}
-          </ul>
+                    <SelectTrigger
+                      aria-label={text('where', { order: row.workOrderNumber })}
+                      className='w-full min-w-0 pointer-coarse:h-11'
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {choices.map((choice) => (
+                        <SelectItem key={choice.value} value={choice.value}>
+                          {choice.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
-        <DialogFooter className='max-sm:mt-auto'>
-          <Button variant='outline' className='pointer-coarse:h-11' onClick={onClose}>
+        <DialogFooter className='items-center max-sm:mt-auto'>
+          {orderCount > 0 ? (
+            <p className='text-13 text-muted-foreground sm:mr-auto'>
+              {text('told', { count: orderCount })}
+            </p>
+          ) : null}
+          <Button
+            variant='outline'
+            className='pointer-coarse:h-11'
+            onClick={onClose}
+          >
             {text('cancel')}
           </Button>
           <Button
@@ -446,7 +528,7 @@ function StopDialog({
             disabled={busy || !reason.trim()}
             onClick={() => void submit()}
           >
-            {text('stopAndMove')}
+            {text(moving ? 'stopAndMove' : 'stopOnly')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -641,7 +723,6 @@ export function StationMachine({
           <b>{station.assetName ?? text('none')}</b>
         )}
       </div>
-      <MachineWork by='station' id={recordId} />
     </div>
   );
 }

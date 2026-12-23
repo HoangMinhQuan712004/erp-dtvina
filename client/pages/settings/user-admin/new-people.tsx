@@ -8,9 +8,11 @@ import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { UsersClient } from '@nocobase/app-plugin-users/client/user-client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { Plus, X } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
+import { usePhone } from '#components/list-toolbar/use-phone';
 import { Button } from '#components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import {
   Select,
@@ -85,6 +87,25 @@ function Pick({
   );
 }
 
+/** A phone screen has the field's name above it; the row on a wider screen says it in the box. */
+function Field({
+  label,
+  children,
+}: {
+  readonly label: string | undefined;
+  readonly children: ReactNode;
+}): ReactElement {
+  if (!label) return <>{children}</>;
+  return (
+    <div className='flex min-w-0 flex-col gap-1'>
+      <span aria-hidden className='text-13 text-muted-foreground'>
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 export function NewPeople({
   canInvite,
   canCreate,
@@ -102,6 +123,7 @@ export function NewPeople({
   const api = useApiClient();
   const submission = useSubmission();
   const { locale } = useLocale();
+  const phone = usePhone();
   const roles = useRoleCatalog();
   const units = useSettingsData<{ data: readonly OrgUnitRow[] }>('org/units');
   const client = useMemo(() => new UsersClient(api), [api]);
@@ -111,6 +133,8 @@ export function NewPeople({
   const [error, setError] = useState<unknown>();
   const [tried, setTried] = useState(false);
   const [made, setMade] = useState<readonly Made[]>();
+  // "Thêm và nhập tiếp": the form stays, under what was just added (its passwords are shown once).
+  const [going, setGoing] = useState(false);
   const word = (key: string, values?: Record<string, unknown>): string =>
     String(t(`shortForms.newPeople.${key}`, values));
 
@@ -186,7 +210,7 @@ export function NewPeople({
     return { email, password };
   };
 
-  const add = async (): Promise<void> => {
+  const add = async (more = false): Promise<void> => {
     setTried(true);
     if (!filled.length || filled.some(wrong)) return;
     setBusy(true);
@@ -224,7 +248,19 @@ export function NewPeople({
                 : { problem: word('notInvited') }),
             });
         }
-      setMade(done);
+      setMade((old) => [...(old ?? []), ...done]);
+      setGoing(more);
+      if (more) {
+        const last = filled.at(-1)!;
+        setRows([
+          {
+            ...blank((rows.at(-1)?.key ?? 0) + 1),
+            unit: last.unit,
+            role: last.role,
+          },
+        ]);
+        setTried(false);
+      }
       onAdded();
     } catch (next) {
       setError(next);
@@ -233,27 +269,50 @@ export function NewPeople({
     }
   };
 
-  if (made)
-    return (
+  const results = made ? (
+    <>
+      <p className='text-sm font-semibold'>{word(`done.${way}`)}</p>
+      <ul className='flex flex-col gap-1 text-sm'>
+        {made.map((row) => (
+          <li key={row.email} className='flex flex-wrap gap-x-4'>
+            <span>{row.email}</span>
+            {row.password ? (
+              <span className='font-mono select-all'>{row.password}</span>
+            ) : null}
+            {row.problem ? (
+              <span className='text-destructive'>{row.problem}</span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : null;
+
+  /** On a phone adding people is a screen of its own, not a box over the list (mock `mo-dt-mot-nguoi`). */
+  const screen = (content: ReactElement): ReactElement =>
+    phone ? (
+      <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+        <DialogContent className='flex h-dvh max-h-none w-screen max-w-none flex-col gap-3 rounded-none p-3 ring-0'>
+          <DialogTitle className='pr-10 text-16 font-semibold'>
+            {word('title')}
+          </DialogTitle>
+          {content}
+        </DialogContent>
+      </Dialog>
+    ) : (
+      content
+    );
+  const label = (key: string): string | undefined =>
+    phone ? word(key) : undefined;
+
+  if (made && !going)
+    return screen(
       <section className='flex flex-col gap-2 rounded-lg border p-3'>
-        <p className='text-sm font-semibold'>{word(`done.${way}`)}</p>
-        <ul className='flex flex-col gap-1 text-sm'>
-          {made.map((row) => (
-            <li key={row.email} className='flex flex-wrap gap-x-4'>
-              <span>{row.email}</span>
-              {row.password ? (
-                <span className='font-mono select-all'>{row.password}</span>
-              ) : null}
-              {row.problem ? (
-                <span className='text-destructive'>{row.problem}</span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        {results}
         <Button variant='outline' className='self-start' onClick={onClose}>
           {word('close')}
         </Button>
-      </section>
+      </section>,
     );
 
   const unitOptions = (units.data?.data ?? [])
@@ -270,10 +329,14 @@ export function NewPeople({
       label: roles.title(option.value),
     }));
 
-  return (
+  return screen(
     <section
       aria-label={word('title')}
-      className='flex flex-col gap-3 rounded-lg border bg-muted/40 p-3'
+      className={
+        phone
+          ? 'flex min-h-0 flex-1 flex-col gap-3'
+          : 'flex flex-col gap-3 rounded-lg border bg-muted/40 p-3'
+      }
       onKeyDown={(event) => {
         if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
           event.preventDefault();
@@ -281,22 +344,48 @@ export function NewPeople({
         }
       }}
     >
+      {results ? (
+        <div className='flex flex-col gap-2 rounded-lg border bg-background p-3'>
+          {results}
+        </div>
+      ) : null}
+      <div className={phone ? 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto' : 'contents'}>
       {rows.map((row) => (
         <div
           key={row.key}
-          className='grid gap-2 border-b pb-3 last:border-b-0 last:pb-0 md:grid-cols-[1fr_1fr_1fr_9rem_1fr_auto] md:border-b-0 md:pb-0'
+          className='grid gap-2 border-b pb-3 last:border-b-0 last:pb-0 md:grid-cols-[1fr_1fr_1fr_9rem_1fr] md:border-b-0 md:pb-0'
         >
-          <Input
-            autoFocus
-            aria-label={word('name')}
-            placeholder={word('name')}
-            disabled={busy || way === 'invite'}
-            aria-invalid={
-              tried && way === 'password' && !row.name.trim() && !!row.email
-            }
-            value={way === 'invite' ? '' : row.name}
-            onChange={(event) => change(row.key, { name: event.target.value })}
-          />
+          <Field label={label('name')}>
+            <div className='flex min-w-0 items-center gap-1'>
+              <Input
+                autoFocus
+                aria-label={word('name')}
+                placeholder={word('name')}
+                disabled={busy || way === 'invite'}
+                aria-invalid={
+                  tried && way === 'password' && !row.name.trim() && !!row.email
+                }
+                value={way === 'invite' ? '' : row.name}
+                onChange={(event) => change(row.key, { name: event.target.value })}
+              />
+              {rows.length > 1 ? (
+                <Button
+                  variant='ghost'
+                  size='icon'
+                  aria-label={word('remove')}
+                  disabled={busy}
+                  onClick={() =>
+                    setRows((old) =>
+                      old.filter((item) => item.key !== row.key),
+                    )
+                  }
+                >
+                  <X aria-hidden />
+                </Button>
+              ) : null}
+            </div>
+          </Field>
+          <Field label={label('email')}>
           <Input
             type='email'
             aria-label={word('email')}
@@ -310,46 +399,39 @@ export function NewPeople({
             value={row.email}
             onChange={(event) => change(row.key, { email: event.target.value })}
           />
+          </Field>
           {way === 'password' ? (
             <>
+<Field label={label('unit')}>
               <Pick
                 label={word('unit')}
                 value={row.unit}
                 options={unitOptions}
                 onChange={(unit) => change(row.key, { unit })}
               />
+</Field>
+<Field label={label('position')}>
               <Pick
                 label={word('position')}
                 value={row.position}
                 options={positions}
                 onChange={(position) => change(row.key, { position })}
               />
+</Field>
             </>
           ) : (
             <p className='self-center text-xs text-muted-foreground md:col-span-2'>
               {word('inviteOnly')}
             </p>
           )}
+<Field label={label('role')}>
           <Pick
             label={word('role')}
             value={row.role}
             options={roleOptions}
             onChange={(role) => change(row.key, { role })}
           />
-          <Button
-            variant='ghost'
-            size='icon'
-            className='justify-self-end'
-            aria-label={word('remove')}
-            disabled={busy}
-            onClick={() =>
-              rows.length === 1
-                ? onClose()
-                : setRows((old) => old.filter((item) => item.key !== row.key))
-            }
-          >
-            <X aria-hidden />
-          </Button>
+</Field>
         </div>
       ))}
       <div className='flex flex-wrap items-center gap-2'>
@@ -367,10 +449,13 @@ export function NewPeople({
           {word('fill')}
         </p>
       ) : null}
+      </div>
       <div className='flex flex-wrap items-center gap-3 border-t pt-3'>
-        <p className='text-sm font-semibold'>
-          {word('count', { count: filled.length })}
-        </p>
+        {phone ? null : (
+          <p className='text-sm font-semibold'>
+            {word('count', { count: filled.length })}
+          </p>
+        )}
         {canInvite && canCreate ? (
           <div
             role='group'
@@ -392,11 +477,22 @@ export function NewPeople({
           </div>
         ) : null}
         <span className='flex-1' />
-        <Button variant='outline' disabled={busy} onClick={onClose}>
-          {word('discard')}
+        {phone ? null : (
+          <Button variant='outline' disabled={busy} onClick={onClose}>
+            {word('discard')}
+          </Button>
+        )}
+        <Button
+          variant='outline'
+          disabled={busy || !filled.length}
+          onClick={() => void add(true)}
+        >
+          {word('addMore')}
         </Button>
         <Button disabled={busy || !filled.length} onClick={() => void add()}>
-          {word('add', { count: filled.length })}
+          {filled.length
+            ? word('add', { count: filled.length })
+            : word('title')}
         </Button>
       </div>
     </section>

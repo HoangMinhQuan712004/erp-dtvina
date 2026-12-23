@@ -3,6 +3,7 @@ import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { CATALOG_TYPES } from '../../server/catalogs/types.js';
+import { DATA_SCOPES, RECORDS_SCOPE } from '../../server/documents/access.js';
 import {
   progressColumnOf,
   type FollowUpContext,
@@ -444,6 +445,24 @@ export async function registerFakeTypes(
     types.push(type);
   }
   return types;
+}
+
+/**
+ * Every right over these types, for the grants of a role administrator who hands them out in a test: nobody gives a
+ * right they do not hold (server/permissions/escalation.ts).
+ */
+export function everyTypeGrant(types: readonly DocumentType[]) {
+  return types.map((type) => ({
+    resource: { type: 'composite', id: type.compositeId },
+    actions: type.actionNames.map((action) => ({
+      action,
+      policy: {
+        type: 'composite',
+        scopes:
+          action === 'create' ? {} : { [RECORDS_SCOPE]: DATA_SCOPES.all },
+      },
+    })),
+  }));
 }
 
 /** Moves a document to a status by hand, in its table and in the registry, without its process (setup only). */

@@ -7,6 +7,8 @@ import { useListData } from '#hooks/use-list-data';
 import type { LevelStatus, RunStatus, TaskStatus } from './model.js';
 import type { StepState } from './step-state.js';
 
+import type { RouteGraph, TakenRoute } from './conditions.js';
+
 export interface RoadPerson {
   readonly id: string;
   readonly name: string | null;
@@ -43,6 +45,7 @@ export interface RoadChanges {
   readonly fields: readonly RoadFieldChange[];
   readonly lines: readonly {
     readonly table: string;
+    readonly lineId: string;
     readonly position: number;
     readonly kind: 'added' | 'removed' | 'changed';
     readonly fields: readonly RoadFieldChange[];
@@ -67,6 +70,9 @@ export interface RoadRound {
   } | null;
   readonly changes?: RoadChanges | null;
   readonly levels: readonly RoadLevel[];
+  /** The diagram and the path this round took through it, for the choices it made. */
+  readonly graph?: RouteGraph | null;
+  readonly route?: TakenRoute | null;
 }
 
 export interface RoadWork {
@@ -90,6 +96,11 @@ export interface DocumentRoad {
   readonly rounds: readonly RoadRound[];
   readonly work: readonly RoadWork[];
   readonly pending: readonly RoadNext[];
+  /** The steps that follow each kind of document the work makes ("bước sau"). */
+  readonly next?: readonly {
+    readonly type: string;
+    readonly steps: readonly RoadNext[];
+  }[];
 }
 
 export function useDocumentRoad(type: string, id: string, active: boolean) {

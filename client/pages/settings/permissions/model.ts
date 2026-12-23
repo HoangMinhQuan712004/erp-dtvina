@@ -132,6 +132,14 @@ export interface RoleRecipient {
   readonly name: string;
   readonly email?: string | null;
   readonly via: readonly AssignmentVia[];
+  /** The department, position, other roles and first day, as `…/recipients` answers them. */
+  readonly unit?: string | null;
+  readonly position?: 'head' | 'deputy' | 'staff' | null;
+  readonly otherRoles?: readonly {
+    readonly key: string;
+    readonly title: string | { readonly key: string };
+  }[];
+  readonly since?: string | null;
 }
 
 export interface RoleAssignments {

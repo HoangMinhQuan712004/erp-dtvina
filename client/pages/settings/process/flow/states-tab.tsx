@@ -1,9 +1,4 @@
-import {
-  ApiClientError,
-  createUuid,
-  useApiClient,
-  useToaster,
-} from '@nocobase/app-client';
+import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useCallback,
@@ -15,6 +10,7 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
+import { operationKey } from '#lib/server-clock';
 import { DiscardScope } from '#components/discard-guard';
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
 import { SaveBar } from '#components/list-detail';
@@ -103,7 +99,7 @@ export function StatesTab({
   );
 }
 
-const key = (): string => `${Date.now()}.${createUuid()}`;
+const key = (): string => operationKey();
 
 function Loaded({
   detail,

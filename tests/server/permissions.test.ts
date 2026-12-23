@@ -13,6 +13,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   FAKE_TYPES,
+  everyTypeGrant,
   registerFakeTypes,
   setStatus,
 } from './documents-fixture.js';
@@ -54,7 +55,7 @@ function world(
   database: DatabaseManager,
 ) {
   built ??= (async () => {
-    await registerFakeTypes(app, database);
+    const types = await registerFakeTypes(app, database);
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     const ids: Record<string, string> = {};
     const usernames: Record<string, string> = {};
@@ -91,6 +92,7 @@ function world(
     await authz.permissionSets.create({
       key: 'roleAdmin',
       grants: [
+        ...everyTypeGrant(types),
         {
           resource: { type: 'settings', id: 'authorization.permission-sets' },
           actions: ['read', 'create', 'update', 'delete', 'assign'].map(

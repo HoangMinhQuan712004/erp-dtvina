@@ -14,6 +14,7 @@ export function CellSaveBar({
   count,
   saving,
   error,
+  detail,
   onDiscard,
   onSave,
 }: {
@@ -21,6 +22,8 @@ export function CellSaveBar({
   readonly saving: boolean;
   /** Why the last save was refused, in words. */
   readonly error?: ReactNode;
+  /** What the changes are, in words. */
+  readonly detail?: ReactNode;
   readonly onDiscard: () => void;
   readonly onSave: () => void;
 }): ReactElement {
@@ -37,7 +40,9 @@ export function CellSaveBar({
                 <span role='alert' className='text-destructive'>
                   {error}
                 </span>
-              ) : undefined
+              ) : (
+                detail
+              )
             }
             end={
               <>

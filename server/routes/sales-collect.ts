@@ -1278,7 +1278,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
           record.status !== 'approved' && record.status !== 'cancelled';
         const refs = await connection()
           .query.selectFrom('paymentEntryReferences')
-          .select(['referenceDoctype', 'referenceName', 'allocatedAmount'])
+          .select(['referenceDoctype', 'referenceName', 'allocatedAmount', 'outstandingAmount'])
           .where('documentId', '=', paymentId)
           .orderBy('sort')
           .execute<Record<string, unknown>>();
@@ -1291,6 +1291,12 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
                 numberOf(row.allocatedAmount),
               ]),
           );
+        // What each invoice still owed when this paper was written (ERPNext keeps it on the reference).
+        const owedBefore = new Map(
+          refs
+            .filter((row) => row.referenceDoctype === 'salesInvoice')
+            .map((row) => [String(row.referenceName), numberOf(row.outstandingAmount)]),
+        );
         // A row below zero on an invoice is a return: taken off a receipt, or paid back by a refund.
         const onInvoiceRows = paid('salesInvoice');
         const onInvoices = new Map(
@@ -1334,6 +1340,8 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
             invoiceDate: dateText(row.postingDate),
             dueDate: due,
             outstanding: numberOf(row.outstandingAmount),
+            // A draft has changed nothing yet: what the invoice owes now is what it owes before this receipt.
+            before: draft ? numberOf(row.outstandingAmount) : (owedBefore.get(String(row.id)) ?? null),
             amount: onInvoices.get(String(row.id)) ?? 0,
             bucket: due ? receivableBucket(due, found.today) : null,
             daysOverdue: left !== null && left < 0 ? -left : 0,
@@ -1343,7 +1351,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
         if (draft && !refund)
           for (const invoice of found.invoices)
             if (invoice.currency === currency && !onInvoices.has(invoice.id))
-              rows.push({ ...invoice, amount: 0 });
+              rows.push({ ...invoice, before: invoice.outstanding, amount: 0 });
         rows.sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
         const returnRows = onReturns.size
           ? (
@@ -1358,6 +1366,8 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
               einvoiceNumber: text(row.einvoiceNumber),
               date: dateText(row.postingDate),
               amount: -(onReturns.get(String(row.id)) ?? 0),
+              // What the customer was still owed back on this return when the paper was written.
+              before: draft || !owedBefore.has(String(row.id)) ? null : -owedBefore.get(String(row.id))!,
             }))
           : [];
         const orders = onOrders.size

@@ -1,3 +1,5 @@
+import { DocumentChain } from '../documents/chain.js';
+import { syncRequestChain } from '../purchasing/request-chain.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
@@ -23,7 +25,11 @@ import {
   STOCK_RECONCILIATION,
 } from '../stock/documents.js';
 import { stockEntryTypeRules } from '../stock/entry-types.js';
-import { INSPECTED_KEYS, QUALITY_INSPECTION, qualityInspectionType } from '../stock/quality-documents.js';
+import {
+  INSPECTED_KEYS,
+  QUALITY_INSPECTION,
+  qualityInspectionType,
+} from '../stock/quality-documents.js';
 import { assertInspected } from '../stock/quality-gate.js';
 import { qualityInspectionRules, qualityStep } from '../stock/quality-rules.js';
 import { serialNoRules } from '../stock/serial-rules.js';
@@ -217,19 +223,28 @@ export default class StockProvider extends ServiceProvider<Application> {
     const documents = container.resolve(documentServiceToken);
     const posting = container.resolve(postingServiceToken);
     const stock = container.resolve(stockLedgerServiceToken);
+    const chain = new DocumentChain(registry);
     for (const type of stockVoucherTypes())
       this.releases.push(registry.add(type));
     this.releases.push(registry.add(stockPeriodClosingType()));
     // K57c: the quality inspection (closed with the `qualityInspection` switch) and the gate that holds a purchase receipt, a purchase
     // invoice that moves stock and a stock entry until their rows are inspected (quality-gate.ts). The gate is open while the switch is off.
     this.releases.push(registry.add(qualityInspectionType(qualityStep)));
-    const gate = (type: string) => async (_caller: unknown, step: { readonly id: string }) => {
-      const db = this.database();
-      if ((await purchasingDeps(container).closed(db)).has('qualityInspection')) return;
-      await assertInspected(db, type, step.id);
-    };
+    const gate =
+      (type: string) =>
+      async (_caller: unknown, step: { readonly id: string }) => {
+        const db = this.database();
+        if (
+          (await purchasingDeps(container).closed(db)).has('qualityInspection')
+        )
+          return;
+        await assertInspected(db, type, step.id);
+      };
     for (const type of INSPECTED_KEYS)
-      this.releases.push(documents.useBeforeApproval(type, gate(type)), documents.useBeforeFlowApproval(type, gate(type)));
+      this.releases.push(
+        documents.useBeforeApproval(type, gate(type)),
+        documents.useBeforeFlowApproval(type, gate(type)),
+      );
     this.releases.push(
       documents.useRules(QUALITY_INSPECTION, qualityInspectionRules()),
       documents.useRules(STOCK_ENTRY_TYPE, stockEntryTypeRules()),
@@ -239,7 +254,11 @@ export default class StockProvider extends ServiceProvider<Application> {
       documents.useRules('serialNo', serialNoRules()),
       documents.useRules(
         STOCK_ENTRY,
-        stockEntryRules(() => this.database()),
+        stockEntryRules(
+          () => this.database(),
+          (context, id) =>
+            syncRequestChain(context, { chain, documents }, id, 'stockEntry'),
+        ),
       ),
       documents.useRules(STOCK_RECONCILIATION, stockReconciliationRules()),
       documents.useRules(STOCK_PERIOD_CLOSING, stockPeriodClosingRules()),

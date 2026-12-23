@@ -214,6 +214,8 @@ function ScreenRecord({
     status !== 'draft'
       ? config.view
       : undefined;
+  // A short asset draft is filled and confirmed on its facts tab: it opens there, and its own bar holds the send step.
+  const assetDraft = short && config.key === 'asset' && status === 'draft';
   const tabContext: ScreenTabContext = {
     t,
     booksOff,
@@ -295,7 +297,9 @@ function ScreenRecord({
       }}
       tabs={[
         // A tab that says `first` stands before the record's own.
-        ...(config.extraTabs?.(tabContext) ?? []).filter((tab) => 'first' in tab),
+        ...(config.extraTabs?.(tabContext) ?? []).filter(
+          (tab) => 'first' in tab && !assetDraft,
+        ),
         view && description
           ? {
               value: 'info',
@@ -327,7 +331,9 @@ function ScreenRecord({
           ),
         },
         ...(config.extraTabs?.(tabContext) ?? []).filter(
-          (tab) => !view?.tab.hides?.includes(tab.value) && !('first' in tab),
+          (tab) =>
+            !view?.tab.hides?.includes(tab.value) &&
+            (assetDraft || !('first' in tab)),
         ),
         ...(config.ledger && !booksOff
           ? [
@@ -348,6 +354,7 @@ function ScreenRecord({
           : []),
       ]}
       stateActions={config.stateActions}
+      {...(assetDraft ? { submitInBar: true } : {})}
       frame='document'
       dirtyCount={
         description && edits ? countEdited(edits.base, edits.draft) : 0

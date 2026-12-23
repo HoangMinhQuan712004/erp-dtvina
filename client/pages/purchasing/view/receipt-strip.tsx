@@ -1,0 +1,261 @@
+/**
+ * The four steps over a confirmed receipt and its "Thiết bị" tab (mocks xem-phieu-nhan, noi-4): Đơn mua, Nhận hàng, Hoá đơn,
+ * Trả tiền, each leading to its document. Money paid is what the payments put against this receipt's invoices and orders.
+ */
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { Banknote, ClipboardList, PackageCheck, Receipt } from 'lucide-react';
+import { useEffect, useState, type ReactElement } from 'react';
+
+import type { RecordPageContextValue } from '#components/record-page/context';
+import { ViewProgress, type ViewStep } from '#components/short-form/view';
+import { dayText } from '#lib/day-text';
+
+import { textOf } from '../../catalogs/form-model.js';
+import { ORDER_PATH } from '../config.js';
+import { INVOICE_PATH } from '../invoice/goods-model.js';
+import { numberOf, relatedDocuments } from '../model.js';
+import { useOrderLines } from '../receipt/use-order-lines.js';
+
+type Row = Record<string, unknown>;
+
+interface Chain {
+  readonly orderDate: string;
+  /** The payments that put money on this chain, and how much of it. */
+  readonly payments: readonly string[];
+  readonly paid: number;
+  /** What the invoices still ask for, once payments and returns are taken off. */
+  readonly owed: number;
+}
+
+const EMPTY: Chain = { orderDate: '', payments: [], paid: 0, owed: 0 };
+
+function useChain(
+  orderIds: readonly string[],
+  invoiceIds: readonly string[],
+  version: unknown,
+): Chain {
+  const api = useApiClient();
+  const [held, setHeld] = useState<Chain>(EMPTY);
+  const orders = orderIds.join(',');
+  const invoices = invoiceIds.join(',');
+  useEffect(() => {
+    let live = true;
+    // A reader without the right to a document reads nothing of it: the step then says nothing of its money.
+    const read = <T,>(path: string): Promise<T | undefined> =>
+      api
+        .request<{ data: T }>({ path })
+        .then((answer) => answer.data)
+        .catch(() => undefined);
+    const run = async (): Promise<void> => {
+      const ours = new Set([
+        ...(orders ? orders.split(',') : []),
+        ...(invoices ? invoices.split(',') : []),
+      ]);
+      const found = new Set<string>();
+      let orderDate = '';
+      for (const id of orders ? orders.split(',') : []) {
+        const order = await read<Row>(`documents/purchaseOrder/records/${id}`);
+        orderDate ||= textOf(order?.transactionDate);
+      }
+      for (const [type, id] of [
+        ...(orders ? orders.split(',') : []).map((one) => [
+          'purchaseOrder',
+          one,
+        ]),
+        ...(invoices ? invoices.split(',') : []).map((one) => [
+          'purchaseInvoice',
+          one,
+        ]),
+      ]) {
+        const bundle = await read<{
+          related?: { ancestors: Row[]; descendants: Row[] };
+        }>(`documents/${type}/records/${id}/page`);
+        for (const item of [
+          ...(bundle?.related?.ancestors ?? []),
+          ...(bundle?.related?.descendants ?? []),
+        ])
+          if (item.type === 'paymentEntry' && item.status !== 'cancelled')
+            found.add(textOf(item.id));
+      }
+      const payments: string[] = [];
+      let paid = 0;
+      for (const id of found) {
+        const payment = await read<Row>(`documents/paymentEntry/records/${id}`);
+        if (payment?.status !== 'approved') continue;
+        const references =
+          (payment.lines as Record<string, Row[]> | undefined)?.references ??
+          [];
+        const here = references
+          .filter((row) => ours.has(textOf(row.referenceName)))
+          .reduce((sum, row) => sum + numberOf(row.allocatedAmount), 0);
+        if (here <= 0) continue;
+        payments.push(id);
+        paid += here;
+      }
+      let owed = 0;
+      for (const id of invoices ? invoices.split(',') : []) {
+        const invoice = await read<Row>(
+          `documents/purchaseInvoice/records/${id}`,
+        );
+        if (invoice?.status === 'approved')
+          owed += numberOf(invoice.outstandingAmount);
+      }
+      if (live) setHeld({ orderDate, payments, paid, owed });
+    };
+    void run();
+    return () => {
+      live = false;
+    };
+  }, [api, orders, invoices, version]);
+  return held;
+}
+
+export function ReceiptStrip({
+  page,
+}: {
+  readonly page: RecordPageContextValue;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const record = page.bundle.record;
+  const lines =
+    (record.lines as Record<string, Row[]> | undefined)?.items ?? [];
+  const related = relatedDocuments(page.bundle).filter(
+    (item) => !item.forbidden && item.status !== 'cancelled',
+  );
+  const ids = (type: string) =>
+    related.flatMap((item) => (item.type === type && item.id ? [item.id] : []));
+  const orders = ids('purchaseOrder');
+  const invoices = ids('purchaseInvoice');
+  const chain = useChain(orders, invoices, page.refreshKey);
+  const orderLines = useOrderLines(
+    lines.map((line) => textOf(line.purchaseOrder)),
+    true,
+  );
+  if (record.isReturn === true) return null;
+
+  const number = (value: number): string =>
+    new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
+      value,
+    );
+  const share = (done: number, whole: number): number =>
+    whole > 0 ? Math.min(100, Math.round((done / whole) * 100)) : 0;
+  const tone = (percent: number): ViewStep['tone'] =>
+    percent >= 100 ? 'done' : percent > 0 ? 'part' : 'none';
+  const named = (
+    list: readonly string[],
+    path: string,
+    text: string | undefined,
+  ): ViewStep['link'] =>
+    !list.length
+      ? { text: t('shortForms.view.none'), tone: 'plain' }
+      : list.length === 1
+        ? {
+            text:
+              related.find((item) => item.id === list[0])?.number ?? text ?? '',
+            to: `${path}/${encodeURIComponent(list[0] ?? '')}`,
+          }
+        : {
+            text: t('shortForms.purchaseView.documents', {
+              count: list.length,
+            }),
+            to: '?detailTab=links',
+          };
+
+  const full = lines.filter((line) => {
+    const order = orderLines.get(textOf(line.purchaseOrderItem));
+    return order ? order.received >= order.qty : true;
+  }).length;
+  const receivedShare = share(full, lines.length);
+  const grand = numberOf(record.roundedTotal || record.grandTotal);
+  const billedShare = Math.round(numberOf(record.progressInvoiced));
+  const billed = Math.round((grand * billedShare) / 100);
+  // Money still to pay: what the invoices ask for and what has no invoice yet.
+  const unpaid = chain.owed + (invoices.length ? grand - billed : 0);
+  const paidShare = invoices.length
+    ? share(chain.paid, chain.paid + unpaid)
+    : share(chain.paid, grand);
+
+  const steps: ViewStep[] = [];
+  if (orders.length)
+    steps.push({
+      key: 'order',
+      icon: <ClipboardList aria-hidden />,
+      label: t('shortForms.purchaseView.order'),
+      link: named(orders, ORDER_PATH, ''),
+      title: t('shortForms.purchaseView.ordered'),
+      aside: chain.orderDate ? dayText(chain.orderDate) : undefined,
+      percent: 100,
+      tone: 'done',
+    });
+  steps.push({
+    key: 'receive',
+    icon: <PackageCheck aria-hidden />,
+    label: t('shortForms.purchaseView.receive'),
+    link: { text: t('shortForms.view.thisNote'), tone: 'plain' },
+    title:
+      full === lines.length
+        ? t('shortForms.view.wholeItems', { count: lines.length })
+        : t('shortForms.view.wholeLines', {
+            done: full,
+            total: lines.length,
+          }),
+    aside:
+      full < lines.length
+        ? t('shortForms.view.rest', { amount: number(lines.length - full) })
+        : undefined,
+    percent: receivedShare,
+    tone: tone(receivedShare),
+  });
+  // Without the money fields nothing is said of the amounts.
+  const prices = grand > 0;
+  steps.push({
+    key: 'invoice',
+    icon: <Receipt aria-hidden />,
+    label: t('shortForms.view.invoice'),
+    link: named(invoices, INVOICE_PATH, ''),
+    title: prices
+      ? number(billed)
+      : t('shortForms.view.billedPercent', { percent: billedShare }),
+    aside:
+      prices && grand > billed
+        ? t('shortForms.view.rest', { amount: number(grand - billed) })
+        : undefined,
+    percent: billedShare,
+    tone: tone(billedShare),
+  });
+  if (prices)
+    steps.push({
+      key: 'money',
+      icon: <Banknote aria-hidden />,
+      label: t('shortForms.purchaseView.pay'),
+      link: !chain.payments.length
+        ? { text: t('shortForms.view.none'), tone: 'plain' }
+        : chain.payments.length === 1
+          ? {
+              text: t('shortForms.purchaseView.paymentNotes', { count: 1 }),
+              to: `/purchasing/payments/${encodeURIComponent(chain.payments[0] ?? '')}`,
+            }
+          : {
+              text: t('shortForms.purchaseView.paymentNotes', {
+                count: chain.payments.length,
+              }),
+              to: invoices[0]
+                ? `${INVOICE_PATH}/${encodeURIComponent(invoices[0])}?detailTab=payments`
+                : `${ORDER_PATH}/${encodeURIComponent(orders[0] ?? '')}`,
+            },
+      title: number(chain.paid),
+      aside: !invoices.length
+        ? chain.paid > 0
+          ? t('shortForms.purchaseView.paidAhead')
+          : undefined
+        : chain.owed > 0
+          ? t('shortForms.view.rest', { amount: number(chain.owed) })
+          : undefined,
+      percent: paidShare,
+      tone: tone(paidShare),
+    });
+  return (
+    <ViewProgress steps={steps} label={t('sales.screens.groups.progress')} />
+  );
+}

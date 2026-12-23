@@ -103,7 +103,7 @@ export function KindTabs({
         label: t(`manufacturingShort.paper.kind.${name}`),
       }))}
       value={kind}
-      onValueChange={(next) => next && next !== kind && onPick(next as PaperKind)}
+      onValueChange={(next) => next && next !== kind && onPick(next)}
     >
       <SelectTrigger
         aria-label={t('manufacturingShort.paper.kinds')}

@@ -1,23 +1,39 @@
 /** K57b: serial numbers, batches with expiry and tracing (docs/design/kho-ui-k57.md, mục 3 đến 5). */
 
 export const errors = {
-  ACCOUNTING_STOCK_SERIAL_COUNT: 'This line needs {{qty}} serial numbers, it has {{count}}.',
-  ACCOUNTING_STOCK_SERIAL_REQUIRED: 'Item {{item}} is tracked by serial number: enter every serial on the line.',
-  ACCOUNTING_STOCK_SERIAL_DUPLICATE: 'Serial number {{serial}} is entered twice.',
-  ACCOUNTING_STOCK_SERIAL_IN_STOCK: 'Serial number {{serial}} is already in stock.',
-  ACCOUNTING_STOCK_SERIAL_UNKNOWN: 'Serial number {{serial}} was never received.',
-  ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE: 'Serial number {{serial}} is not in stock, so it cannot be issued.',
-  ACCOUNTING_STOCK_SERIAL_WAREHOUSE: 'Serial number {{serial}} is in another warehouse.',
-  ACCOUNTING_STOCK_SERIAL_LATER: 'Serial number {{serial}} has a later voucher; cancel that one first.',
-  ACCOUNTING_STOCK_SERIAL_SERIES: 'The numbering page gives no serial number; enter the numbers.',
-  ACCOUNTING_STOCK_SERIAL_BATCH: 'Serial number {{serial}} belongs to another batch.',
-  ACCOUNTING_STOCK_SERIAL_MANAGED: 'Serial numbers are made by stock vouchers and cannot be edited by hand.',
-  ACCOUNTING_STOCK_BATCH_EXPIRED: 'Batch {{batch}} expired on {{date}}; this voucher type cannot use it.',
+  ACCOUNTING_STOCK_SERIAL_COUNT:
+    'This line needs {{qty}} serial numbers, it has {{count}}.',
+  ACCOUNTING_STOCK_SERIAL_REQUIRED:
+    'Item {{item}} is tracked by serial number: enter every serial on the line.',
+  ACCOUNTING_STOCK_SERIAL_DUPLICATE:
+    'Serial number {{serial}} is entered twice.',
+  ACCOUNTING_STOCK_SERIAL_IN_STOCK:
+    'Serial number {{serial}} is already in stock.',
+  ACCOUNTING_STOCK_SERIAL_UNKNOWN:
+    'Serial number {{serial}} was never received.',
+  ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE:
+    'Serial number {{serial}} is not in stock, so it cannot be issued.',
+  ACCOUNTING_STOCK_SERIAL_WAREHOUSE:
+    'Serial number {{serial}} is in another warehouse.',
+  ACCOUNTING_STOCK_SERIAL_LATER:
+    'Serial number {{serial}} has a later voucher; cancel that one first.',
+  ACCOUNTING_STOCK_SERIAL_SERIES:
+    'The numbering page gives no serial number; enter the numbers.',
+  ACCOUNTING_STOCK_SERIAL_BATCH:
+    'Serial number {{serial}} belongs to another batch.',
+  ACCOUNTING_STOCK_SERIAL_MANAGED:
+    'Serial numbers are made by stock vouchers and cannot be edited by hand.',
+  ACCOUNTING_STOCK_BATCH_EXPIRED:
+    'Batch {{batch}} expired on {{date}}; this voucher type cannot use it.',
   ACCOUNTING_STOCK_BATCH_DISABLED: 'Batch {{batch}} is disabled.',
-  ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED: 'Item {{item}} has an expiry date: a new batch needs one.',
-  ACCOUNTING_STOCK_BATCH_DATES: 'The expiry date must come after the manufacturing date.',
-  ACCOUNTING_STOCK_SHELF_LIFE: 'An item with an expiry date needs a shelf life above 0 days.',
-  ACCOUNTING_STOCK_BATCH_NOT_TRACKED: 'Expiry applies only to items tracked by batch.',
+  ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED:
+    'Item {{item}} has an expiry date: a new batch needs one.',
+  ACCOUNTING_STOCK_BATCH_DATES:
+    'The expiry date must come after the manufacturing date.',
+  ACCOUNTING_STOCK_SHELF_LIFE:
+    'An item with an expiry date needs a shelf life above 0 days.',
+  ACCOUNTING_STOCK_BATCH_NOT_TRACKED:
+    'Expiry applies only to items tracked by batch.',
 };
 
 export const types = {
@@ -31,11 +47,13 @@ export const common = {
 export const catalogs = {
   serialNo: {
     title: 'Serial numbers',
-    description: 'Each piece with its own number, made and moved by stock vouchers; read only here.',
+    description:
+      'Each piece with its own number, made and moved by stock vouchers; read only here.',
     new: 'Add',
     newTitle: 'Serial number',
     emptyTitle: 'No serial numbers yet',
-    emptyText: 'Serial numbers are made when an item tracked by serial is received.',
+    emptyText:
+      'Serial numbers are made when an item tracked by serial is received.',
   },
 };
 
@@ -70,15 +88,16 @@ export const formGroups = {
 
 export const k57b = {
   suggest: {
-    head: "Suggested lots for line {{line}}, {{by}}:",
-    byExpiry: "the one that expires first",
-    byReceived: "first in, first out",
-    take: "{{batch}} takes {{qty}}",
-    pickDays: "expires {{date}}, {{count}} days left",
-    joiner: " and ",
-    split: "Line {{line}} is split into {{count}} lines, one lot each; you can still edit them.",
-    one: "Line {{line}} takes this lot; you can still edit it.",
-    note: "How lots are suggested follows Stock settings: {{by}}.",
+    head: 'Suggested lots for line {{line}}, {{by}}:',
+    byExpiry: 'the one that expires first',
+    byReceived: 'first in, first out',
+    take: '{{batch}} takes {{qty}}',
+    pickDays: 'expires {{date}}, {{count}} days left',
+    joiner: ' and ',
+    split:
+      'Line {{line}} is split into {{count}} lines, one lot each; you can still edit them.',
+    one: 'Line {{line}} takes this lot; you can still edit it.',
+    note: 'How lots are suggested follows Stock settings: {{by}}.',
     title: 'Batches to use first',
     expires: 'expires {{date}}',
     short: 'Line {{line}} is {{qty}} short of the lots in stock',
@@ -96,12 +115,18 @@ export const k57b = {
     from: 'From warehouse',
     to: 'To warehouse',
     note: 'Note',
-    types: { stockEntry: 'Stock entry', purchaseReceipt: 'Purchase receipt', purchaseInvoice: 'Purchase invoice', salesInvoice: 'Sales invoice', stockReconciliation: 'Stock count' },
+    types: {
+      stockEntry: 'Stock entry',
+      purchaseReceipt: 'Purchase receipt',
+      purchaseInvoice: 'Purchase invoice',
+      salesInvoice: 'Sales invoice',
+      stockReconciliation: 'Stock count',
+    },
     tab: 'History',
     empty: 'This serial number has no receipt or issue yet.',
   },
   unitColumn: 'UoM',
-    serialCell: {
+  serialCell: {
     header: 'Serial numbers',
     auto: 'Number automatically',
     count: '{{have}} of {{whole}}',
@@ -109,8 +134,10 @@ export const k57b = {
     save: 'Done',
     chosen: 'Picked {{have}} of {{whole}}',
     placeholder: 'One serial number per line; paste or scan here',
-    autoNote: "Leave it empty and the system numbers the pieces by the item's series when the voucher is posted.",
-    pickWarehouse: 'Pick the issuing warehouse first to see the serial numbers in it.',
+    autoNote:
+      "Leave it empty and the system numbers the pieces by the item's series when the voucher is posted.",
+    pickWarehouse:
+      'Pick the issuing warehouse first to see the serial numbers in it.',
     search: 'Find a serial number',
     failed: 'The serial numbers could not be read.',
     none: 'This warehouse holds no serial number of the item.',
@@ -132,10 +159,13 @@ export const k57b = {
     state: 'State',
     disabled: 'Disabled',
     empty: 'This item has no batches yet.',
-    expiredBox: 'Lot {{batch}} expired on {{date}}, {{qty}} left at {{warehouse}}. An expired lot cannot be sold or used; take it out only with a disposal entry.',
+    expiredBox:
+      'Lot {{batch}} expired on {{date}}, {{qty}} left at {{warehouse}}. An expired lot cannot be sold or used; take it out only with a disposal entry.',
     makeDisposal: 'Make a disposal voucher',
-    soonBox: 'Lot {{batch}} has {{count}} days left, {{qty}} at {{warehouse}}. About {{perDay}} a day went out in the last 30 days, so it needs about {{cover}} days to run out: move some to a place that sells or issue this lot first.',
-    soonBoxIdle: 'Lot {{batch}} has {{count}} days left, {{qty}} at {{warehouse}}. Nothing went out in the last 30 days: move some to a place that sells or issue this lot first.',
+    soonBox:
+      'Lot {{batch}} has {{count}} days left, {{qty}} at {{warehouse}}. About {{perDay}} a day went out in the last 30 days, so it needs about {{cover}} days to run out: move some to a place that sells or issue this lot first.',
+    soonBoxIdle:
+      'Lot {{batch}} has {{count}} days left, {{qty}} at {{warehouse}}. Nothing went out in the last 30 days: move some to a place that sells or issue this lot first.',
   },
   serialsTab: {
     tab: 'Serial numbers',
@@ -150,9 +180,11 @@ export const k57b = {
     changePattern: 'Change the pattern in Document numbering',
     hasExpiryDate: 'Has expiry date',
     shelfLifeInDays: 'Shelf life from manufacturing (days)',
-    expiryHint: 'A new batch needs an expiry date; an expired batch cannot be used for internal-use issues, deliveries or purchase returns.',
+    expiryHint:
+      'A new batch needs an expiry date; an expired batch cannot be used for internal-use issues, deliveries or purchase returns.',
     hasSerialNo: 'Track by serial number',
-    serialHint: 'One number per piece; leave it empty on a receipt and the system numbers it by the series. Locked once the item has vouchers.',
+    serialHint:
+      'One number per piece; leave it empty on a receipt and the system numbers it by the series. Locked once the item has vouchers.',
   },
   expiry: {
     title: 'Batches near expiry',
@@ -169,6 +201,7 @@ export const k57b = {
     days: '{{count}} days',
     noMovement: 'No issues yet',
     empty: 'No batch with stock in this range.',
+    upTo: 'Expiring by {{date}}',
     footnote: 'The speed is the quantity issued in the last 30 days.',
     bands: {
       all: 'All',
@@ -192,7 +225,8 @@ export const k57b = {
     batch: 'Batch',
     expiry: 'Expires',
     left: 'Left',
-    footnote: "The expiry and days-left columns show only when a lot has an expiry date. Quantities are in the item's unit.",
+    footnote:
+      "The expiry and days-left columns show only when a lot has an expiry date. Quantities are in the item's unit.",
     expired: 'Expired',
     opening: 'Opening',
     in: 'In',
@@ -220,7 +254,8 @@ export const k57b = {
     rate: 'Rate',
     choose: 'Pick an item to see its serial ledger.',
     empty: 'This item has no serial numbers yet.',
-    summary: '{{total}} serial numbers: {{active}} in stock, {{delivered}} issued.',
+    summary:
+      '{{total}} serial numbers: {{active}} in stock, {{delivered}} issued.',
     capped: 'Only the latest 2000 rows are shown.',
   },
   trace: {
@@ -239,8 +274,10 @@ export const k57b = {
     supplier: 'Supplier',
     qty: 'Quantity',
     remaining: 'Left',
-    summary: 'Received {{received}} {{unit}}, issued {{issued}} {{unit}}, {{remaining}} {{unit}} left.',
-    tooMany: 'This batch has over 500 moves. Pick a batch that still holds stock:',
+    summary:
+      'Received {{received}} {{unit}}, issued {{issued}} {{unit}}, {{remaining}} {{unit}} left.',
+    tooMany:
+      'This batch has over 500 moves. Pick a batch that still holds stock:',
     salesHook: 'The sale to a customer joins when Sales has its delivery note.',
     directions: {
       both: 'Both ways',

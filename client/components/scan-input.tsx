@@ -10,11 +10,12 @@ import {
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
-import { AttachCode, useItemSearch } from '#components/scan-attach';
+import { AttachCode } from '#components/scan-attach';
 import { scanBeep } from '#components/scan-beep';
 import { ScanCamera } from '#components/scan-camera';
 import { useShortScan } from '#components/short-form/scan-context';
 import { ScanScreen } from '#components/scan-screen';
+import { useSuggestions, type Suggestion } from '#components/scan-suggestions';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { useErpSettings } from '#hooks/use-erp-settings';
@@ -68,7 +69,10 @@ export interface ScanInputProps {
   readonly onRows: (rows: readonly LineDraft[]) => void;
   readonly fields: ScanFields;
   /** What else a scan says about the line it reached (a receipt: what the order still waits for), added after the sentence. */
-  readonly after?: (rows: readonly LineDraft[], line: number) => string | undefined;
+  readonly after?: (
+    rows: readonly LineDraft[],
+    line: number,
+  ) => string | undefined;
   /** The warehouse the lines are scanned into; a warehouse code changes it. */
   readonly warehouse?: { readonly id: string; readonly name: string };
   /** The form already shows that warehouse ("Kho nhận chung"): no second line under the box. */
@@ -107,8 +111,7 @@ const rowNode = (key: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-doc-row="${CSS.escape(key)}"]`);
 
 type Message =
-  | { readonly kind: 'ok' | 'error'; readonly text: string }
-  | undefined;
+  { readonly kind: 'ok' | 'error'; readonly text: string } | undefined;
 
 export function ScanInput({
   rows,
@@ -168,10 +171,17 @@ export function ScanInput({
     return () => window.clearTimeout(timer);
   }, [code, short]);
   const mayAttach = useDocumentCan('item', 'update').can;
-  const suggestions = useItemSearch(
+  const suggestions = useSuggestions(
     searchSource,
     short && typedName === code ? typedName : '',
   );
+  // The suggestion the arrow keys stand on; none until one is pressed, so a scanner's Enter reads the code as it is.
+  const [active, setActive] = useState(-1);
+  const [heldFor, setHeldFor] = useState(typedName);
+  if (heldFor !== typedName) {
+    setHeldFor(typedName);
+    setActive(-1);
+  }
   useEffect(() => {
     if (!short || !last) return;
     const node = rowNode(last);
@@ -188,7 +198,8 @@ export function ScanInput({
   const take = (match: ScanMatch): void => {
     setChoices([]);
     if (match.kind === 'warehouse') {
-      if (match.warehouse) onWarehouse?.(match.warehouse, match.warehouseName ?? '');
+      if (match.warehouse)
+        onWarehouse?.(match.warehouse, match.warehouseName ?? '');
       setMessage({
         kind: 'ok',
         text: t('k57.scan.warehouse', { name: match.warehouseName ?? '' }),
@@ -221,19 +232,23 @@ export function ScanInput({
     const more = after?.(done.rows, done.line);
     setMessage({
       kind: 'ok',
-      text: (done as { text?: string }).text || `${done.added
-        ? t('k57.scan.added', {
-            line: done.line,
-            name: match.itemName ?? match.itemNumber ?? '',
-            qty: done.qty,
-            unit,
-          })
-        : t('k57.scan.counted', {
-            line: done.line,
-            step: inStockUnit ? step * (match.conversionFactor || 1) : step,
-            qty: done.qty,
-            unit: inStockUnit ? '' : unit,
-          })}${more ? ` ${more}` : ''}`,
+      text:
+        (done as { text?: string }).text ||
+        `${
+          done.added
+            ? t('k57.scan.added', {
+                line: done.line,
+                name: match.itemName ?? match.itemNumber ?? '',
+                qty: done.qty,
+                unit,
+              })
+            : t('k57.scan.counted', {
+                line: done.line,
+                step: inStockUnit ? step * (match.conversionFactor || 1) : step,
+                qty: done.qty,
+                unit: inStockUnit ? '' : unit,
+              })
+        }${more ? ` ${more}` : ''}`,
     });
     setFlash((value) => value + 1);
     scanBeep('ok');
@@ -291,6 +306,12 @@ export function ScanInput({
     while (queue.current.length) await one(queue.current.shift()!);
     running.current = false;
     setBusy(false);
+  };
+  const choose = (one: Suggestion): void => {
+    setActive(-1);
+    // A lot number is a code of its own: it is read as if scanned.
+    if (one.batchNo) void scan(one.batchNo);
+    else void pick(one.itemCode, one.code ?? one.name);
   };
   /** A name picked from the suggestions is added as a scan of that item would. */
   const pick = async (id: string, itemCode: string): Promise<void> => {
@@ -373,9 +394,24 @@ export function ScanInput({
                 event.preventDefault();
                 return;
               }
+              if (
+                suggestions.length &&
+                (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+              ) {
+                event.preventDefault();
+                const move = event.key === 'ArrowDown' ? 1 : -1;
+                setActive((at) =>
+                  at < 0 && move < 0
+                    ? suggestions.length - 1
+                    : (at + move + suggestions.length) % suggestions.length,
+                );
+                return;
+              }
               if (event.key !== 'Enter') return;
               event.preventDefault();
-              void scan();
+              const chosen = suggestions[active];
+              if (chosen && typedName === code) choose(chosen);
+              else void scan();
             }}
           />
           <kbd className='pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground pointer-fine:inline'>
@@ -410,7 +446,9 @@ export function ScanInput({
           <span className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
             <Warehouse aria-hidden className='size-4' />
             {t('k57.scan.into')}
-            <span className='font-medium text-foreground'>{warehouse.name}</span>
+            <span className='font-medium text-foreground'>
+              {warehouse.name}
+            </span>
           </span>
         ) : null}
       </div>
@@ -420,15 +458,20 @@ export function ScanInput({
           data-slot='scan-suggestions'
           className='absolute inset-x-0 top-full z-30 max-h-64 divide-y overflow-y-auto rounded-lg border bg-popover shadow-lg'
         >
-          {suggestions.map((item) => (
-            <li key={item.id}>
+          {suggestions.map((item, at) => (
+            <li key={item.key}>
               <button
                 type='button'
-                className='flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-sm hover:bg-muted pointer-coarse:min-h-11'
-                onClick={() => void pick(item.id, item.code ?? item.name)}
+                aria-current={at === active || undefined}
+                className='flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-sm hover:bg-muted aria-current:bg-muted pointer-coarse:min-h-11'
+                onClick={() => choose(item)}
               >
                 <span className='font-medium'>{item.name}</span>
-                <span className='text-muted-foreground'>{item.code}</span>
+                <span className='text-muted-foreground'>
+                  {item.batchNo
+                    ? t('k57.scan.source.batch', { batch: item.batchNo })
+                    : item.code}
+                </span>
               </button>
             </li>
           ))}
@@ -486,6 +529,32 @@ export function ScanInput({
           rows={rows}
           fields={fields}
           last={last}
+          warehouse={warehouse?.id}
+          onUnit={
+            inStockUnit
+              ? undefined
+              : (key, uom, factor) => {
+                  const next = rowsRef.current.map((row) =>
+                    row.key === key
+                      ? {
+                          ...row,
+                          values: {
+                            ...row.values,
+                            [fields.uom]: uom,
+                            ...(fields.conversionFactor
+                              ? { [fields.conversionFactor]: String(factor) }
+                              : {}),
+                          },
+                        }
+                      : row,
+                  );
+                  rowsRef.current = next;
+                  onRows(next);
+                }
+          }
+          missing={Boolean(missing && failed)}
+          searchSource={searchSource}
+          onPick={choose}
           aim={message ? (failed ? 'error' : 'ok') : undefined}
           onCode={(read) => void scan(read)}
           onQty={(key, value) => {
@@ -548,7 +617,9 @@ export function ScanInput({
       {choices.length > 0 ? (
         <ul className='divide-y rounded-lg border bg-card'>
           {choices.map((match, at) => (
-            <li key={`${match.source}-${match.itemCode}-${match.batchNo}-${match.warehouse}-${at}`}>
+            <li
+              key={`${match.source}-${match.itemCode}-${match.batchNo}-${match.warehouse}-${at}`}
+            >
               <button
                 type='button'
                 className='flex min-h-10 w-full flex-wrap items-baseline gap-x-3 px-3 py-2 text-left text-sm hover:bg-muted pointer-coarse:min-h-11'

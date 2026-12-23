@@ -8,6 +8,7 @@ import { expect } from 'vitest';
 import paymentSides from '../../database/main/migrations/202612300700_payment_sides.js';
 import priceGroups from '../../database/main/migrations/202612300600_split_price_groups.js';
 import { documentRegistryToken } from '../../server/documents/registry.js';
+import { applyLevels } from '../../server/permissions/levels.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
   anonymous,
@@ -176,6 +177,77 @@ test('a payment of a customer needs collect, one of a supplier needs pay, a tran
   const step = `${PATH}/${paid}/transitions/submit`;
   expect((await call(collector, step, send({}))).status).toBe(404);
   expect((await call(payer, step, send({}))).status).toBe(200);
+});
+
+test('"thu Làm, trả Xem": each side does what its own level says, not what the other side does', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const customer = await customerOf(w);
+  const cash = String(
+    (
+      await connectionOf(app)
+        .query.selectFrom('accounts')
+        .select(['id'])
+        .where('accountNumber', '=', '111')
+        .executeTakeFirst<{ id: string }>()
+    )!.id,
+  );
+  const entry = (paymentType: 'receive' | 'pay') => ({
+    values: {
+      paymentType,
+      postingDate: today,
+      paidAmount: 1000,
+      ...(paymentType === 'receive'
+        ? { partyType: 'customer', party: customer, paidTo: cash }
+        : { partyType: 'supplier', party: w.supplier, paidFrom: cash }),
+    },
+    lines: { references: [], deductions: [] },
+  });
+  const paid = String(
+    (await call(w.admin, PATH, send(entry('pay')))).body.data!.id,
+  );
+
+  const registry = app.container.resolve(documentRegistryToken);
+  const authz = app.container.resolve(authorizationToken);
+  const who = await strangerOf(testApp, w);
+  const key = `sid${randomUUID().slice(0, 8)}`;
+  await authz.permissionSets.create({
+    key,
+    grants: applyLevels(
+      registry.list(),
+      [],
+      {
+        subsystems: {
+          money: {
+            level: 'work',
+            scope: 'erp.all',
+            sides: ['collect', 'pay'],
+            sideLevels: { collect: 'work', pay: 'view' },
+          },
+        },
+      },
+      key,
+    ),
+  } as never);
+  await authz.permissionSets.assign({
+    permissionSet: key,
+    subject: { type: 'user', id: who.userId },
+  });
+
+  const receipt = await call(who, PATH, send(entry('receive')));
+  expect({ status: receipt.status, error: receipt.body.error }).toEqual({
+    status: 201,
+    error: undefined,
+  });
+  expect((await call(who, `${PATH}/${paid}`)).status).toBe(200);
+  expect((await call(who, PATH, send(entry('pay')))).status).toBe(403);
+  // They read the supplier's payment, so the refusal is "not yours to confirm", not "no such record".
+  const step = `${PATH}/${paid}/transitions/submit`;
+  expect((await call(who, step, send({}))).status).toBe(403);
+  const own = `${PATH}/${String(receipt.body.data!.id)}/transitions/submit`;
+  expect((await call(who, own, send({}))).status).toBe(200);
 });
 
 test('the home of a subsystem answers who enters it, and nobody else', async ({

@@ -1,8 +1,9 @@
 /** What a change of a sales order does to its work orders, as the server says it, and who is told after. */
-import { createUuid, useApiClient } from '@nocobase/app-client';
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { useFeatureOff } from '#lib/features';
 
 export type LineAction = 'reduce' | 'keep' | 'stop' | 'add' | 'later';
@@ -39,7 +40,10 @@ export interface OrderImpact {
 }
 
 export interface WorkAnswer {
-  readonly lines: readonly { readonly lineId: string; readonly action: LineAction }[];
+  readonly lines: readonly {
+    readonly lineId: string;
+    readonly action: LineAction;
+  }[];
   /** Cancel and close: what happens to every work order. */
   readonly work: 'stop' | 'keep';
   readonly requests: readonly string[];
@@ -47,7 +51,10 @@ export interface WorkAnswer {
 }
 
 /** Tells the owners of the work orders by a comment that names them; a refusal to comment changes nothing. */
-export function useTellOwners(): (impact: OrderImpact, number: string) => Promise<void> {
+export function useTellOwners(): (
+  impact: OrderImpact,
+  number: string,
+) => Promise<void> {
   const api = useApiClient();
   const { t } = useTranslation();
   return async (impact, number) => {
@@ -55,14 +62,18 @@ export function useTellOwners(): (impact: OrderImpact, number: string) => Promis
       for (const order of line.workOrders) {
         if (!order.owner) continue;
         const body = String(
-          t('shortForms.orderWork.told', { number, item: line.itemName, name: order.owner.name }),
+          t('shortForms.orderWork.told', {
+            number,
+            item: line.itemName,
+            name: order.owner.name,
+          }),
         );
         await api
           .request({
             path: `documents/workOrder/records/${encodeURIComponent(order.id)}/comments`,
             method: 'POST',
             json: { body, mentions: [order.owner.id] },
-            headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+            headers: { 'Idempotency-Key': operationKey() },
           })
           .catch(() => undefined);
       }
@@ -73,12 +84,17 @@ export function useTellOwners(): (impact: OrderImpact, number: string) => Promis
  * The work orders cancelling or closing the order would leave behind; undefined while there are none, or with the person
  * not allowed to take the step, so the ordinary step runs.
  */
-export function useEndImpact(orderId: string | undefined, status: string): OrderImpact | undefined {
+export function useEndImpact(
+  orderId: string | undefined,
+  status: string,
+): OrderImpact | undefined {
   const api = useApiClient();
   const off = useFeatureOff('manufacturing');
   const [held, setHeld] = useState<{ key: string; impact: OrderImpact }>();
   const key =
-    !off && orderId && ['approved', 'active', 'paused', 'completed'].includes(status)
+    !off &&
+    orderId &&
+    ['approved', 'active', 'paused', 'completed'].includes(status)
       ? `${orderId}:${status}`
       : undefined;
   useEffect(() => {
@@ -95,6 +111,7 @@ export function useEndImpact(orderId: string | undefined, status: string): Order
       .catch(() => undefined);
     return () => controller.abort();
   }, [api, key, orderId]);
-  return held && held.key === key && held.impact.lines.length ? held.impact : undefined;
+  return held && held.key === key && held.impact.lines.length
+    ? held.impact
+    : undefined;
 }
-

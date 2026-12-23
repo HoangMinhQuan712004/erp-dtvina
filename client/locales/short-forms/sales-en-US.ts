@@ -9,6 +9,8 @@ export const messages = {
   refundOriginalPaid: 'Nothing is owed on this invoice',
   refundOriginalShort: 'Only {{owed}} is owed, less than what is returned',
   invoiceColumn: 'Invoice',
+  chosenInvoices: '{{count}} invoices chosen',
+  quickPick: 'Quick pick',
   payFor: 'Receiving for',
   stockAfter: 'Stock after delivery',
   orderItems: 'Items sold',

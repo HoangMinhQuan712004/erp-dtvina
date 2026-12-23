@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import type { DocLineColumn } from '#components/document-form';
+import { ItemThumb } from '#components/item-photo';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { ShortFacts } from '#components/short-form';
 import { ViewFact } from '#components/short-form/view';
@@ -11,6 +12,7 @@ import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 
 import { textOf, type LineDraft } from '../catalogs/form-model.js';
+import { useCatalogRows } from './catalog-rows.js';
 import { voucherPath } from './reports/model.js';
 import { useViewText, ViewLines } from './view-parts.js';
 
@@ -68,6 +70,7 @@ export function LotViewLeft({
   const text = useViewText();
   const record = page.bundle.record;
   const itemCode = textOf(record.itemCode);
+  const picture = useCatalogRows('item').byId.get(itemCode)?.imageFileId;
   const trace = useTrace(itemCode, textOf(record.name));
   const subject = trace?.subject;
   const summary = trace?.summary;
@@ -76,16 +79,23 @@ export function LotViewLeft({
   const amount = (value: number): string => `${text.qty(value)} ${unit}`;
   return (
     <>
-      <div>
-        <Link
-          to={`/stock/items/${encodeURIComponent(itemCode)}`}
-          className='block font-semibold hover:underline'
-        >
-          {subject.itemName}
-        </Link>
-        <span className='text-13 text-muted-foreground'>
-          {subject.itemNumber}
-        </span>
+      <div className='flex items-center gap-3'>
+        <ItemThumb
+          fileId={typeof picture === 'string' ? picture : undefined}
+          itemId={itemCode}
+          size={64}
+        />
+        <div className='min-w-0'>
+          <Link
+            to={`/stock/items/${encodeURIComponent(itemCode)}`}
+            className='block font-semibold break-words hover:underline'
+          >
+            {subject.itemName}
+          </Link>
+          <span className='text-13 text-muted-foreground'>
+            {subject.itemNumber}
+          </span>
+        </div>
       </div>
       <section data-short-party>
         <span className='text-13 font-semibold text-muted-foreground'>
@@ -113,13 +123,8 @@ export function LotViewLeft({
         </div>
       </section>
       <ShortFacts>
-        <ViewFact
-          label={t('stockShort.mfg')}
-          empty={t('stockShort.view.none')}
-        >
-          {subject.manufacturingDate
-            ? dayText(subject.manufacturingDate)
-            : ''}
+        <ViewFact label={t('stockShort.mfg')} empty={t('stockShort.view.none')}>
+          {subject.manufacturingDate ? dayText(subject.manufacturingDate) : ''}
         </ViewFact>
         <ViewFact label={t('stockShort.exp')} empty={t('stockShort.view.none')}>
           {subject.expiryDate ? dayText(subject.expiryDate) : ''}
@@ -185,6 +190,7 @@ export function LotViewMain({
         <h3 className='font-bold'>{t('stockShort.view.lotWhere')}</h3>
         <ViewLines
           tableId='view.lot.stock'
+          shortCardColumns={priced ? ['left', 'value'] : ['left']}
           rows={stockRows}
           columns={[
             column('warehouse', t('stockShort.view.warehouse'), 'name'),
@@ -197,7 +203,9 @@ export function LotViewMain({
           nameOf={(row) => row.values.warehouse ?? ''}
           cell={(row, key) => {
             if (key === 'left')
-              return <b className='tabular-nums'>{text.qty(row.values.left)}</b>;
+              return (
+                <b className='tabular-nums'>{text.qty(row.values.left)}</b>
+              );
             if (key === 'value')
               return (
                 <span className='tabular-nums'>
@@ -212,6 +220,7 @@ export function LotViewMain({
         <h3 className='font-bold'>{t('stockShort.view.lotMoves')}</h3>
         <ViewLines
           tableId='view.lot.moves'
+          shortCardColumns={['in', 'out', 'left']}
           rows={moveRows}
           columns={[
             column('number', t('stockShort.view.voucherColumn'), 'name'),

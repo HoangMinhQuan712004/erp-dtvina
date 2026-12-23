@@ -1,8 +1,15 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Play } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { StatusBadge } from '#components/status-badge';
 import { TaskProgress } from '#components/task-progress';
@@ -22,7 +29,9 @@ import {
   type DayRow,
 } from './progress-model.js';
 
-const DAY_TONE: Readonly<Record<string, 'neutral' | 'info' | 'warning' | 'success' | 'danger'>> = {
+const DAY_TONE: Readonly<
+  Record<string, 'neutral' | 'info' | 'warning' | 'success' | 'danger'>
+> = {
   queued: 'neutral',
   running: 'info',
   paused: 'danger',
@@ -72,7 +81,9 @@ export function ClosingProgressPanel({
   const api = useApiClient();
   const toaster = useToaster();
   const [progress, setProgress] = useState<ClosingProgress | undefined>();
-  const [state, setState] = useState<'loading' | 'ready' | 'none' | 'failed'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'none' | 'failed'>(
+    'loading',
+  );
   const [resuming, setResuming] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const lastRef = useRef(voucherStatus);
@@ -87,7 +98,9 @@ export function ClosingProgressPanel({
       return data;
     } catch (error) {
       const reason = (error as { reason?: string } | null)?.reason;
-      setState(reason === 'ACCOUNTING_PCV_PROCESS_NOT_FOUND' ? 'none' : 'failed');
+      setState(
+        reason === 'ACCOUNTING_PCV_PROCESS_NOT_FOUND' ? 'none' : 'failed',
+      );
       return undefined;
     }
   }, [api, id]);
@@ -146,7 +159,7 @@ export function ClosingProgressPanel({
         method: 'POST',
         json: {},
         headers: {
-          'Idempotency-Key': `${Date.now()}.${createUuid()}`,
+          'Idempotency-Key': operationKey(),
         },
       });
       toaster.show({
@@ -172,7 +185,10 @@ export function ClosingProgressPanel({
 
   if (state === 'loading')
     return (
-      <div data-slot='closing-progress' className='flex items-center gap-2 text-sm text-muted-foreground'>
+      <div
+        data-slot='closing-progress'
+        className='flex items-center gap-2 text-sm text-muted-foreground'
+      >
         <Spinner />
         {t('accountingClosing.progress.title')}
       </div>
@@ -185,9 +201,17 @@ export function ClosingProgressPanel({
     );
   if (state === 'failed')
     return (
-      <div data-slot='closing-progress' className='flex flex-wrap items-center gap-3 text-sm'>
+      <div
+        data-slot='closing-progress'
+        className='flex flex-wrap items-center gap-3 text-sm'
+      >
         <span>{t('accountingClosing.progress.loadFailed')}</span>
-        <Button variant='outline' size='sm' className='pointer-coarse:min-h-11' onClick={() => void read()}>
+        <Button
+          variant='outline'
+          size='sm'
+          className='pointer-coarse:min-h-11'
+          onClick={() => void read()}
+        >
           {t('accountingClosing.progress.retry')}
         </Button>
       </div>
@@ -207,7 +231,11 @@ export function ClosingProgressPanel({
     }[jobState],
   );
   return (
-    <div data-slot='closing-progress' data-status={status} className='grid min-w-0 gap-3'>
+    <div
+      data-slot='closing-progress'
+      data-status={status}
+      className='grid min-w-0 gap-3'
+    >
       <TaskProgress
         status={status}
         label={t('accountingClosing.progress.title')}
@@ -221,7 +249,11 @@ export function ClosingProgressPanel({
               onClick={() => void resume()}
               data-action='resume-closing'
             >
-              {resuming ? <Spinner data-icon='inline-start' /> : <Play aria-hidden data-icon='inline-start' />}
+              {resuming ? (
+                <Spinner data-icon='inline-start' />
+              ) : (
+                <Play aria-hidden data-icon='inline-start' />
+              )}
               {t('accountingClosing.progress.resume')}
             </Button>
           ) : undefined
@@ -235,8 +267,12 @@ export function ClosingProgressPanel({
             <span>{t('accountingClosing.progress.pausedHelp')}</span>
           ) : status === 'failed' ? (
             <span className='grid gap-1'>
-              <b className='font-semibold'>{t('accountingClosing.progress.errorTitle')}</b>
-              {errorMessage ? <span className='break-words'>{errorMessage}</span> : null}
+              <b className='font-semibold'>
+                {t('accountingClosing.progress.errorTitle')}
+              </b>
+              {errorMessage ? (
+                <span className='break-words'>{errorMessage}</span>
+              ) : null}
               <span>{t('accountingClosing.progress.errorHelp')}</span>
             </span>
           ) : undefined
@@ -254,23 +290,36 @@ export function ClosingProgressPanel({
                 data-slot='closing-day'
                 className='flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm'
               >
-                <span className='w-24 shrink-0 tabular-nums'>{dayText(row.date)}</span>
+                <span className='w-24 shrink-0 tabular-nums'>
+                  {dayText(row.date)}
+                </span>
                 <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'>
                   {partsOf(row).map((part) => (
-                    <span key={part.status} className='flex items-center gap-1.5'>
+                    <span
+                      key={part.status}
+                      className='flex items-center gap-1.5'
+                    >
                       <span className='text-muted-foreground'>
                         {part.names.map((name) => t(name)).join(' / ')}
                       </span>
-                      <StatusBadge size='sm' tone={DAY_TONE[part.status] ?? 'neutral'}>
-                        {t(`accountingClosing.progress.dayStatus.${part.status}`, {
-                          defaultValue: part.status,
-                        })}
+                      <StatusBadge
+                        size='sm'
+                        tone={DAY_TONE[part.status] ?? 'neutral'}
+                      >
+                        {t(
+                          `accountingClosing.progress.dayStatus.${part.status}`,
+                          {
+                            defaultValue: part.status,
+                          },
+                        )}
                       </StatusBadge>
                     </span>
                   ))}
                   {row.attempts > 1 ? (
                     <span className='text-[13px] text-muted-foreground'>
-                      {t('accountingClosing.progress.attempts', { count: row.attempts })}
+                      {t('accountingClosing.progress.attempts', {
+                        count: row.attempts,
+                      })}
                     </span>
                   ) : null}
                 </span>
@@ -286,7 +335,9 @@ export function ClosingProgressPanel({
             >
               {showAll
                 ? t('accountingClosing.progress.hideDays')
-                : t('accountingClosing.progress.showDays', { count: open.length })}
+                : t('accountingClosing.progress.showDays', {
+                    count: open.length,
+                  })}
             </Button>
           ) : null}
         </div>

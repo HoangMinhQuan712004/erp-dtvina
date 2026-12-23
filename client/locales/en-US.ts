@@ -282,6 +282,10 @@ const enUS = {
     unreadMessages: 'unread messages waiting',
   },
   // The region that holds the toasts: Base UI labels it "Notifications" itself, so the primitive passes this instead.
+  operationClock: {
+    skewed:
+      "This device's clock differs from the server's. Turn on automatic date and time in its settings, then save again.",
+  },
   toast: { region: 'Notifications' },
   // Application change (2026-11-22): the header's notification bell (docs/design/sidebar.md, "Chuông thông báo").
   notificationBell: {
@@ -2301,6 +2305,10 @@ const enUS = {
       edit: 'View and edit',
     },
     errors: {
+      OPERATION_CLOCK_SKEW:
+        "This device's clock differs from the server's. Turn on automatic date and time in its settings, then save again.",
+      WORK_NOT_ASSIGNED: 'This work is assigned to someone else.',
+      WORK_NOT_ASSIGNED_held: 'This work is assigned to {{holder}}.',
       REF_NOT_FOUND: 'The chosen record no longer exists.',
       REF_INACTIVE: 'The chosen record is no longer in use.',
       DUPLICATE_LINE: 'This value is already on a line above.',
@@ -3413,6 +3421,8 @@ const enUS = {
       HEAD_IS_DEPUTY: 'The head of a unit cannot also be one of its deputies.',
       MOVE_TARGET_INVALID: 'A unit cannot be moved next to or into itself.',
       PRIMARY_NOT_UNIQUE: 'Mark only one unit as primary.',
+      ROLE_PROTECTED:
+        'Not saved: this change would give someone a role with rights you do not hold yourself.',
       UNIT_IN_USE:
         'This unit was used, so it can only be archived, not deleted.',
       TRANSFER_TARGET_INVALID:
@@ -5878,7 +5888,7 @@ const enUS = {
     },
     steps: {
       title: 'Work assignment',
-      hint: 'Steps that make work for the document below. Off means anyone who may create it does so from "Create".',
+      hint: 'Steps that make work to create the documents below. Who receives it is set on a role, under Permissions. While a step is off, whoever may create does so from the Create button.',
       when: 'Work is made when the source is {{status}}',
       deadlines: 'Dispatch deadline {{dispatch}}, work deadline {{work}}',
       hours_one: '{{count}} hour',
@@ -5888,8 +5898,7 @@ const enUS = {
       off: 'Off',
       edit: 'Edit',
       eyebrow: 'Work step',
-      editDescription:
-        'Whether this step makes work, where it goes, and the two deadlines.',
+      editDescription: 'Whether this step makes work, and its two deadlines.',
       enabled: 'Make work at this step',
       target: 'Send the work to',
       rules: {
@@ -5922,10 +5931,6 @@ const enUS = {
         'Changes apply to work made after saving; work already made keeps its settings.',
       save: 'Save',
       saved: 'Step saved.',
-      intakePerDocument:
-        'How the work is taken depends on the unit of each document.',
-      intakeOf: '{{unit}} takes work by {{mode}}.',
-      openIntake: 'Open Work intake',
     },
     intake: {
       mode: 'How the unit takes work',

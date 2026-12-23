@@ -37,7 +37,7 @@ import {
   type UserActor,
 } from '../users/admin.js';
 import { guardError } from '../users/account-guard.js';
-import { organizationServiceToken } from '../organization/service.js';
+import { OrgError, organizationServiceToken } from '../organization/service.js';
 import { inNoUnit, neverSignedIn } from '../users/list-columns.js';
 import { companyWeekStart } from '../accounting/company-today.js';
 import { loginLockServiceToken } from '../users/login-lock.js';
@@ -89,7 +89,12 @@ const UserIds = z.object({ userIds: z.array(userId).min(1).max(100) }).strict();
 const UserParams = z.object({ userId }).strict();
 /** Who takes over in "Cho nghỉ"; without them the delegate, the head and the unit's queue do. */
 const HandoverQuery = z
-  .object({ approvalsTo: userId.optional(), workTo: userId.optional() })
+  .object({
+    approvalsTo: userId.optional(),
+    workTo: userId.optional(),
+    /** `unitId:userId` pairs, comma separated: who heads each unit the person headed. */
+    heads: z.string().max(2000).optional(),
+  })
   .strict();
 const nonEmpty = z.string().trim().min(1);
 const RoleValue = z.union([
@@ -282,6 +287,16 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
       try {
         return await work();
       } catch (error) {
+        if (error instanceof OrgError)
+          throw new ApiError({
+            status:
+              error.reason === 'UNIT_NOT_FOUND'
+                ? 'NOT_FOUND'
+                : 'INVALID_ARGUMENT',
+            reason: error.reason,
+            domain: 'org',
+            message: error.message,
+          });
         if (error instanceof UserAdminError) {
           if (error.reason === 'USER_NOT_FOUND')
             throw new ApiError({
@@ -776,7 +791,7 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
         tags: ['Users'],
         summary: 'Lock one account and move the approvals waiting for it',
         description:
-          "The guards (self, last administrator, administrator accounts), the Users plugin's disable, then the pending approval tasks of the account move at once: to the delegate in force, else the head of its main unit, by the same function `GET /erp/settingsFigures/lockPreview` reads. Each move is a trail row (`approval.lockTransfer`) on the document; a task nobody takes (`kept`) stays. `approvalsTo` and `workTo` name who takes the waiting approvals and the assigned work instead; work goes to them only where they belong to the unit holding it. Pressed again on a locked account it only finishes the move. Requires `user` disable.",
+          "The guards (self, last administrator, administrator accounts), the Users plugin's disable, then the pending approval tasks of the account move at once: to the delegate in force, else the head of its main unit, by the same function `GET /erp/settingsFigures/lockPreview` reads. Each move is a trail row (`approval.lockTransfer`) on the document; a task nobody takes (`kept`) stays. `heads` names the new head of each unit the person headed (needs `org.units` update); those, the disable and the handover of work are one transaction. `approvalsTo` and `workTo` name who takes the waiting approvals and the assigned work instead; work goes to them only where they belong to the unit holding it. Pressed again on a locked account it only finishes the move. Requires `user` disable.",
         operationId: 'lockErpUser',
         responses: {
           '200': dataResponse(LockAnswer),
@@ -788,7 +803,19 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', HandoverQuery),
       async (context) => {
         const { userId: target } = context.req.valid('param');
-        const { approvalsTo, workTo } = context.req.valid('query');
+        const { approvalsTo, workTo, heads } = context.req.valid('query');
+        const successors = (heads ?? '')
+          .split(',')
+          .filter(Boolean)
+          .map((pair) => {
+            const [unitId, headId] = pair.split(':');
+            return { unitId, headId };
+          });
+        if (successors.length)
+          await authzOf(context).require({
+            resource: { type: 'settings', id: 'org.units' },
+            action: 'update',
+          });
         const actor = await actorOf(context);
         const data = await translate(() =>
           admin().lock(
@@ -802,11 +829,30 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
                 actor.id,
                 approvalsTo,
               );
+              return moved;
+            },
+            async (tx) => {
+              const organization = app.container.resolve(
+                organizationServiceToken,
+              );
+              const snapshot = successors.length
+                ? await organization.snapshotIn(tx)
+                : undefined;
+              for (const { unitId, headId } of successors)
+                await organization.updateUnit(
+                  unitId,
+                  {
+                    headId,
+                    deputyIds: (snapshot?.deputies.get(unitId) ?? []).filter(
+                      (id) => id !== headId && id !== target,
+                    ),
+                  },
+                  tx,
+                );
               if (workTo)
                 await app.container
                   .resolve(assignmentServiceToken)
-                  .handOver(actor.id, person.id, workTo);
-              return moved;
+                  .handOver(actor.id, target, workTo, tx);
             },
           ),
         );

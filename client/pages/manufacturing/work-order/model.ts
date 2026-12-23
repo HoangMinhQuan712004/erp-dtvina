@@ -62,3 +62,7 @@ export function dayText(value: unknown, language: string): string {
     year: 'numeric',
   });
 }
+
+/** An order still taking work and made in operations: on a phone it opens for who works it (`worker.tsx`). */
+export const worksOnPhone = (record: Readonly<Record<string, unknown>>, operations: number): boolean =>
+  operations > 0 && !['completed', 'closed', 'cancelled'].includes(textOf(record.status));

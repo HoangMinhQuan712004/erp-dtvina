@@ -55,6 +55,10 @@ export const messages = {
     boms: { name: '物料清单', word: '未审核', title: '未审核的物料清单' },
     short: { name: '缺料', word: '项需采购', title: '库存不足的材料' },
     leftover: { name: '退料', word: '工单有余料', title: '车间余料' },
+    group: {
+      running: '生产中，{{count}} 个',
+      waiting: '待领料，{{count}} 个',
+    },
     note: {
       issued: '已全部领料',
       enough: '库存充足',
@@ -93,6 +97,7 @@ export const messages = {
       title: '待退给供应商的不良品',
     },
     create: '库存单',
+    openLots: '临期批次',
     expiring: '个批次即将到期',
     note: {
       low: '最低 {{level}}，{{coming}}',

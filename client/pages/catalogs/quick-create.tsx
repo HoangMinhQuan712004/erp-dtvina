@@ -36,8 +36,8 @@ import {
 import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from './config.js';
 import { focusFirstInvalid, useFormProblems } from './errors.js';
 import { GroupDialog } from './group-dialog/index.js';
-import { isBoxCatalog } from './group-dialog/model.js';
-import { isSmallCatalog, SmallDialog } from './small-dialog.js';
+import { isBoxCatalog, isSmallCatalog } from './group-dialog/model.js';
+import { SmallDialog } from './small-dialog.js';
 import { CatalogFields } from './fields.js';
 import { Footer, ShortHead } from './item-short-dialog.js';
 import { CustomerShortForm } from './customer-short.js';

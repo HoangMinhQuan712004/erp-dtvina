@@ -34,6 +34,7 @@ interface PaidRow {
   readonly due: string | null;
   readonly amount: number;
   readonly left: number;
+  readonly before: number | null;
 }
 
 const rowsOf = (detail: PaymentDetail): PaidRow[] => [
@@ -48,6 +49,7 @@ const rowsOf = (detail: PaymentDetail): PaidRow[] => [
       due: one.dueDate,
       amount: one.amount,
       left: one.outstanding,
+      before: one.before ?? null,
     })),
   ...detail.orders.map((one) => ({
     id: one.id,
@@ -58,6 +60,7 @@ const rowsOf = (detail: PaymentDetail): PaidRow[] => [
     due: one.scheduleDate,
     amount: one.amount,
     left: Number.NaN,
+    before: null,
   })),
 ];
 
@@ -145,6 +148,16 @@ export function PayViewMain({
     { key: 'invoice', header: t('shortForms.view.invoice'), role: 'name' },
     figure('date', t('shortForms.view.invoiceDate'), 'text', '8rem'),
     figure('due', t('homeBoard.columns.payBy'), 'text', '9rem'),
+    ...(rows.some((row) => row.before !== null)
+      ? [
+          figure(
+            'before',
+            t('shortForms.purchaseView.owedBefore'),
+            'amount' as const,
+            '9rem',
+          ),
+        ]
+      : []),
     figure('amount', t('shortForms.purchaseView.thisTime'), 'amount', '9rem'),
     figure('left', t('shortForms.view.leftToPay'), 'amount', '9rem'),
   ];
@@ -196,6 +209,8 @@ export function PayViewMain({
           </span>
         );
       }
+      case 'before':
+        return row.before === null ? '' : number(row.before);
       case 'amount':
         return <b>{number(row.amount)}</b>;
       case 'left':

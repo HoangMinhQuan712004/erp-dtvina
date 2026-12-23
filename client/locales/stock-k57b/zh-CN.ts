@@ -1,20 +1,25 @@
 /** K57b: serial numbers, batches with expiry and tracing (docs/design/kho-ui-k57.md, mục 3 đến 5). */
 
 export const errors = {
-  ACCOUNTING_STOCK_SERIAL_COUNT: '此行需要 {{qty}} 个序列号，现有 {{count}} 个。',
-  ACCOUNTING_STOCK_SERIAL_REQUIRED: '物料 {{item}} 按序列号管理：请填满序列号。',
+  ACCOUNTING_STOCK_SERIAL_COUNT:
+    '此行需要 {{qty}} 个序列号，现有 {{count}} 个。',
+  ACCOUNTING_STOCK_SERIAL_REQUIRED:
+    '物料 {{item}} 按序列号管理：请填满序列号。',
   ACCOUNTING_STOCK_SERIAL_DUPLICATE: '序列号 {{serial}} 重复输入。',
   ACCOUNTING_STOCK_SERIAL_IN_STOCK: '序列号 {{serial}} 已在库。',
   ACCOUNTING_STOCK_SERIAL_UNKNOWN: '序列号 {{serial}} 从未入库。',
   ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE: '序列号 {{serial}} 不在库，不能出库。',
   ACCOUNTING_STOCK_SERIAL_WAREHOUSE: '序列号 {{serial}} 在其他仓库。',
-  ACCOUNTING_STOCK_SERIAL_LATER: '序列号 {{serial}} 之后还有单据，请先取消后面的单据。',
+  ACCOUNTING_STOCK_SERIAL_LATER:
+    '序列号 {{serial}} 之后还有单据，请先取消后面的单据。',
   ACCOUNTING_STOCK_SERIAL_SERIES: '单据编号页未能生成序列号，请手工输入。',
   ACCOUNTING_STOCK_SERIAL_BATCH: '序列号 {{serial}} 属于其他批次。',
   ACCOUNTING_STOCK_SERIAL_MANAGED: '序列号由库存单据生成，不能手工修改。',
-  ACCOUNTING_STOCK_BATCH_EXPIRED: '批次 {{batch}} 已于 {{date}} 过期，此类单据不能使用。',
+  ACCOUNTING_STOCK_BATCH_EXPIRED:
+    '批次 {{batch}} 已于 {{date}} 过期，此类单据不能使用。',
   ACCOUNTING_STOCK_BATCH_DISABLED: '批次 {{batch}} 已停用。',
-  ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED: '物料 {{item}} 有有效期：新批次需要填写。',
+  ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED:
+    '物料 {{item}} 有有效期：新批次需要填写。',
   ACCOUNTING_STOCK_BATCH_DATES: '有效期必须晚于生产日期。',
   ACCOUNTING_STOCK_SHELF_LIFE: '按有效期管理的物料需要大于 0 的保质天数。',
   ACCOUNTING_STOCK_BATCH_NOT_TRACKED: '有效期只适用于按批次管理的物料。',
@@ -70,15 +75,15 @@ export const formGroups = {
 
 export const k57b = {
   suggest: {
-    head: "第 {{line}} 行的批次建议，{{by}}：",
-    byExpiry: "先到期先出",
-    byReceived: "先进先出",
-    take: "{{batch}} 取 {{qty}}",
-    pickDays: "{{date}} 到期，还剩 {{count}} 天",
-    joiner: " 和 ",
-    split: "第 {{line}} 行拆成 {{count}} 行，每行一个批次；仍可修改。",
-    one: "第 {{line}} 行使用此批次；仍可修改。",
-    note: "建议方式按库存设置：{{by}}。",
+    head: '第 {{line}} 行的批次建议，{{by}}：',
+    byExpiry: '先到期先出',
+    byReceived: '先进先出',
+    take: '{{batch}} 取 {{qty}}',
+    pickDays: '{{date}} 到期，还剩 {{count}} 天',
+    joiner: ' 和 ',
+    split: '第 {{line}} 行拆成 {{count}} 行，每行一个批次；仍可修改。',
+    one: '第 {{line}} 行使用此批次；仍可修改。',
+    note: '建议方式按库存设置：{{by}}。',
     title: '建议优先使用的批次',
     expires: '有效期至 {{date}}',
     short: '第 {{line}} 行比批次库存缺 {{qty}}',
@@ -96,12 +101,18 @@ export const k57b = {
     from: '出库仓',
     to: '入库仓',
     note: '备注',
-    types: { stockEntry: '库存单', purchaseReceipt: '采购收货', purchaseInvoice: '采购发票', salesInvoice: '销售发票', stockReconciliation: '盘点' },
+    types: {
+      stockEntry: '库存单',
+      purchaseReceipt: '采购收货',
+      purchaseInvoice: '采购发票',
+      salesInvoice: '销售发票',
+      stockReconciliation: '盘点',
+    },
     tab: '历史',
     empty: '此序列号尚无入库或出库记录。',
   },
   unitColumn: '单位',
-    serialCell: {
+  serialCell: {
     header: '序列号',
     auto: '自动编号',
     count: '{{have}} / {{whole}}',
@@ -132,10 +143,13 @@ export const k57b = {
     state: '状态',
     disabled: '已停用',
     empty: '该物料还没有批次。',
-    expiredBox: '批次 {{batch}} 已于 {{date}} 过期，{{warehouse}} 还有 {{qty}}。过期批次不能销售或使用，只能用报废出库单出库。',
+    expiredBox:
+      '批次 {{batch}} 已于 {{date}} 过期，{{warehouse}} 还有 {{qty}}。过期批次不能销售或使用，只能用报废出库单出库。',
     makeDisposal: '开报废单',
-    soonBox: '批次 {{batch}} 还剩 {{count}} 天，{{warehouse}} 有 {{qty}}。近 30 天日均出库 {{perDay}}，约 {{cover}} 天才能用完：建议调拨一部分到销售处，或优先出这个批次。',
-    soonBoxIdle: '批次 {{batch}} 还剩 {{count}} 天，{{warehouse}} 有 {{qty}}。近 30 天没有出库：建议调拨一部分到销售处，或优先出这个批次。',
+    soonBox:
+      '批次 {{batch}} 还剩 {{count}} 天，{{warehouse}} 有 {{qty}}。近 30 天日均出库 {{perDay}}，约 {{cover}} 天才能用完：建议调拨一部分到销售处，或优先出这个批次。',
+    soonBoxIdle:
+      '批次 {{batch}} 还剩 {{count}} 天，{{warehouse}} 有 {{qty}}。近 30 天没有出库：建议调拨一部分到销售处，或优先出这个批次。',
   },
   serialsTab: {
     tab: '序列号',
@@ -152,7 +166,8 @@ export const k57b = {
     shelfLifeInDays: '自生产日起的保质期（天）',
     expiryHint: '新批次需要有效期；过期批次不能用于领用、发货和采购退货。',
     hasSerialNo: '按序列号管理',
-    serialHint: '每件一个编号；入库时留空则按规则自动编号。已有单据后不能更改。',
+    serialHint:
+      '每件一个编号；入库时留空则按规则自动编号。已有单据后不能更改。',
   },
   expiry: {
     title: '临期批次',
@@ -169,6 +184,7 @@ export const k57b = {
     days: '{{count}} 天',
     noMovement: '尚无出库',
     empty: '此范围内没有有库存的批次。',
+    upTo: '{{date}} 前到期',
     footnote: '速度按最近 30 天出库量计算。',
     bands: {
       all: '全部',
@@ -192,7 +208,8 @@ export const k57b = {
     batch: '批次',
     expiry: '有效期至',
     left: '剩余',
-    footnote: "仅当批次有有效期时才显示有效期和剩余天数。数量按物料的计量单位。",
+    footnote:
+      '仅当批次有有效期时才显示有效期和剩余天数。数量按物料的计量单位。',
     expired: '已过期',
     opening: '期初',
     in: '入库',
@@ -239,7 +256,8 @@ export const k57b = {
     supplier: '供应商',
     qty: '数量',
     remaining: '余量',
-    summary: '入库 {{received}} {{unit}}，出库 {{issued}} {{unit}}，余 {{remaining}} {{unit}}。',
+    summary:
+      '入库 {{received}} {{unit}}，出库 {{issued}} {{unit}}，余 {{remaining}} {{unit}}。',
     tooMany: '此批次超过 500 条出入库。请选择仍有库存的批次：',
     salesHook: '销售发货单上线后，将接入卖给客户这一环节。',
     directions: {

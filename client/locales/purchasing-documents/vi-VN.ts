@@ -159,7 +159,8 @@ export const errors = {
   PURCHASING_PO_SCHEDULE_DATE:
     '{{item}}: nhập ngày cần hàng, không trước ngày đặt.',
   PURCHASING_PO_WAREHOUSE: 'Chọn kho nhận {{item}}.',
-  PURCHASING_PO_DUPLICATE_ITEM: '{{item}} đã có trên đơn.',
+  PURCHASING_PO_DUPLICATE_ITEM:
+    '{{item}} đã có trên đơn. Muốn đặt nhiều dòng thì bật "Cho một mặt hàng nằm ở nhiều dòng" ở Thiết lập mua hàng.',
   PURCHASING_PO_SUPPLIER_HOLD: 'Nhà cung cấp {{supplier}} đang tạm giữ.',
   PURCHASING_PO_RATE: '{{item}}: đơn giá không hợp lệ.',
   PURCHASING_PO_EXCHANGE_RATE: 'Chưa có tỷ giá {{currency}} cho ngày này.',

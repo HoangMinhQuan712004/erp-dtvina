@@ -94,6 +94,7 @@ export const stockReports = {
     itemsCount: '{{count}} mặt hàng',
     totalItems: 'Cộng {{count}} mặt hàng',
     totalWarehouses: 'Cộng {{count}} kho',
+    onlyLow: 'Chỉ hàng dưới mức',
     onlyProvisional: 'Chỉ hàng giá tạm',
     includeZero: 'Hàng hết tồn',
     title: 'Tồn kho',

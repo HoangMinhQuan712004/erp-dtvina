@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 
+import { Conditions } from './conditions.js';
 import type { SendPreview } from './send-preview.js';
 import { StepStrip, type StripCell } from './step-strip.js';
 
@@ -61,6 +62,29 @@ export function SendStrip({
           ? t('docRoad.notAsked')
           : (member?.name ?? t('docRoad.nobody')),
         state: step.index === steps[0]?.index ? 'current' : 'later',
+        // dv-q2: how long this step has, and where a send-back goes.
+        note: skipped ? undefined : (
+          <>
+            {step.dueAfterHours ? (
+              <span className='block truncate'>
+                {t('docRoad.dueHours', { hours: step.dueAfterHours })}
+              </span>
+            ) : null}
+            {step.returnTo ? (
+              <span className='block truncate'>
+                {t(
+                  step.returnTo === 'submitter'
+                    ? 'docRoad.backToYou'
+                    : step.returnTo === 'end'
+                      ? 'docRoad.backEnds'
+                      : step.returnTo === 'choose'
+                        ? 'docRoad.backChosen'
+                        : 'docRoad.backStep',
+                )}
+              </span>
+            ) : null}
+          </>
+        ),
       };
     }),
     ...(units.length
@@ -149,6 +173,11 @@ export function SendStrip({
             <DialogTitle>{t('docRoad.roadTitle')}</DialogTitle>
           </DialogHeader>
           <StepStrip cells={roadCells} />
+          <Conditions
+            type={preview.type}
+            graph={preview.approval?.graph}
+            route={preview.approval?.route}
+          />
         </DialogContent>
       </Dialog>
       {preview.blocked ? (

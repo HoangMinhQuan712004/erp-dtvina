@@ -561,11 +561,23 @@ function InboxContent({
     row.task?.kind !== 'consult';
 
   const defer = deferred.defer;
+  /** What the undo toast calls a document: "đơn mua DMH-…", not the row's "Đơn mua chờ bạn duyệt". */
+  const spoken = (row: InboxRow): string =>
+    row.task
+      ? [
+          t(row.task.typeTitle, {
+            defaultValue: row.task.typeTitle,
+          }).toLocaleLowerCase(language),
+          row.task.number,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : row.title;
   const approveRows = useStable((list: readonly InboxRow[]): void => {
     defer(
       list.map((row) => ({
         taskId: row.task!.taskId,
-        title: row.title,
+        title: spoken(row),
         comment: '',
       })),
     );
@@ -588,7 +600,11 @@ function InboxContent({
     void queryClient.invalidateQueries({ queryKey: WORK_QUERY });
   }, [queryClient]);
 
-  const approveFromDrawer = (comment: string, andNext: boolean): void => {
+  const approveFromDrawer = (
+    comment: string,
+    andNext: boolean,
+    after?: string,
+  ): void => {
     if (!selectedRow?.task) return;
     const current = selectedRow;
     // The next task to decide below this one (the one above when this is the last), found before it drops out of the list.
@@ -602,7 +618,12 @@ function InboxContent({
         null)
       : null;
     deferred.defer([
-      { taskId: current.task!.taskId, title: current.title, comment },
+      {
+        taskId: current.task!.taskId,
+        title: spoken(current),
+        comment,
+        ...(after ? { after } : {}),
+      },
     ]);
     if (andNext) {
       if (next) open(next, true);
@@ -1443,8 +1464,8 @@ function InboxContent({
                           const content = (
                             <>
                               {sliceIndex === 0 && wide ? (
-                                // The laptop's day label is plain small capitals (mockup v3): no icon, no rule, no count.
-                                <h2 className='px-4 pt-3 pb-1 text-12 font-semibold tracking-wide text-muted-foreground uppercase'>
+                                // The laptop's day label is plain words (dv-q8): no icon, no rule, no count.
+                                <h2 className='px-4 pt-3 pb-1 text-12 font-semibold text-muted-foreground'>
                                   {group.kind === 'earlier'
                                     ? new Date(group.day).toLocaleDateString(
                                         language,
@@ -1459,7 +1480,7 @@ function InboxContent({
                               ) : null}
                               {sliceIndex === 0 && !wide ? (
                                 <div className='flex items-center gap-2 px-4 pt-3.5 pb-1.5 text-xs md:px-6'>
-                                  <h2 className='flex items-center gap-2 font-semibold tracking-wider text-muted-foreground uppercase'>
+                                  <h2 className='flex items-center gap-2 font-semibold text-muted-foreground'>
                                     <CalendarIcon
                                       className='size-3.5'
                                       aria-hidden='true'

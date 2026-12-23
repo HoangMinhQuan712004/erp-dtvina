@@ -146,9 +146,14 @@ export function ShortEntryFields({
   const transit = isTransit(type);
   const disposal = type?.isDisposal === true || type?.isDisposal === 'true';
   const outgoing = values.outgoingStockEntry ?? '';
-  const receiving = Boolean(outgoing) || items.some((row) => row.values.steDetail);
-  const batchItems = useBatchTracked(items.map((row) => row.values.itemCode ?? ''));
-  const serialItems = useSerialTracked(items.map((row) => row.values.itemCode ?? ''));
+  const receiving =
+    Boolean(outgoing) || items.some((row) => row.values.steDetail);
+  const batchItems = useBatchTracked(
+    items.map((row) => row.values.itemCode ?? ''),
+  );
+  const serialItems = useSerialTracked(
+    items.map((row) => row.values.itemCode ?? ''),
+  );
   const showBatch =
     batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo));
   const showSerial =
@@ -174,17 +179,24 @@ export function ShortEntryFields({
   const context = useEntryContext({
     rows: items,
     warehouse:
-      (purpose === 'materialReceipt' ? values.toWarehouse : values.fromWarehouse) ?? '',
+      (purpose === 'materialReceipt'
+        ? values.toWarehouse
+        : values.fromWarehouse) ?? '',
     excludeId: recordId,
     active: true,
   });
 
   // A line that names a lot is worth the lot's own price and is short against the lot's stock.
   const [lots, setLots] = useState<
-    Readonly<Record<string, { readonly qty: number; readonly unitCost: number } | null>>
+    Readonly<
+      Record<string, { readonly qty: number; readonly unitCost: number } | null>
+    >
   >({});
   const settleLot = useCallback(
-    (key: string, lot: { readonly qty: number; readonly unitCost: number } | null): void => {
+    (
+      key: string,
+      lot: { readonly qty: number; readonly unitCost: number } | null,
+    ): void => {
       setLots((held) => {
         const was = held[key] ?? null;
         return was?.qty === lot?.qty && was?.unitCost === lot?.unitCost
@@ -224,7 +236,10 @@ export function ShortEntryFields({
   const commit = (next: CatalogDraft): void => onChange?.(next);
   const set = (name: string, value: string): void =>
     commit({ ...draftNow(), values: { ...draftNow().values, [name]: value } });
-  const setLines = (key: 'items' | 'additionalCosts', next: readonly LineDraft[]): void => {
+  const setLines = (
+    key: 'items' | 'additionalCosts',
+    next: readonly LineDraft[],
+  ): void => {
     const now = draftNow();
     commit({ ...now, lines: { ...now.lines, [key]: next } });
   };
@@ -241,7 +256,10 @@ export function ShortEntryFields({
   const newKey = (): string =>
     `new-line-${Date.now()}-${draftNow().lines.items?.length ?? 0}`;
   const addRow = (): void =>
-    setLines('items', [...(draftNow().lines.items ?? []), { key: newKey(), values: {} }]);
+    setLines('items', [
+      ...(draftNow().lines.items ?? []),
+      { key: newKey(), values: {} },
+    ]);
 
   const pickItem = (key: string, id: string): void => {
     patchRow(key, (held) => ({
@@ -258,7 +276,9 @@ export function ShortEntryFields({
         path: `documents/item/records/${encodeURIComponent(id)}`,
       })
       .then(({ data }) => {
-        const found = (draftNow().lines.items ?? []).find((row) => row.key === key);
+        const found = (draftNow().lines.items ?? []).find(
+          (row) => row.key === key,
+        );
         if (found?.values.itemCode !== id) return;
         patchRow(key, (held) => ({
           ...held,
@@ -298,15 +318,23 @@ export function ShortEntryFields({
     active: Boolean(outgoing),
   });
   const waiting = new Map(
-    (sent.data?.data.items ?? []).map((line) => [textOf(line.steDetail), Number(line.qty)]),
+    (sent.data?.data.items ?? []).map((line) => [
+      textOf(line.steDetail),
+      Number(line.qty),
+    ]),
   );
 
   // ---- Words ------------------------------------------------------------------------------------------------------
   const unitName = (row: LineDraft): string =>
     uoms.name(row.values.uom || row.values.stockUom);
-  const factor = (row: LineDraft): number => numberOf(row.values.conversionFactor) || 1;
+  const factor = (row: LineDraft): number =>
+    numberOf(row.values.conversionFactor) || 1;
   const converted = (row: LineDraft): boolean =>
-    Boolean(row.values.uom && row.values.stockUom && row.values.uom !== row.values.stockUom);
+    Boolean(
+      row.values.uom &&
+      row.values.stockUom &&
+      row.values.uom !== row.values.stockUom,
+    );
   const catalog = useCatalogRows('item');
   const itemName = (row: LineDraft): string =>
     textOf(refs?.item?.[row.values.itemCode ?? '']?.name) ||
@@ -322,7 +350,8 @@ export function ShortEntryFields({
   const rateOf = (row: LineDraft): number =>
     purpose === 'materialReceipt'
       ? numberOf(row.values.basicRate)
-      : (byRow.get(row.key)?.estimatedRate ?? numberOf(row.values.valuationRate));
+      : (byRow.get(row.key)?.estimatedRate ??
+        numberOf(row.values.valuationRate));
   const errorOf = (index: number, name: string): string | undefined =>
     problems[`lines.items.${index}.${name}`];
 
@@ -342,7 +371,8 @@ export function ShortEntryFields({
             .sort((a, b) => b.qty - a.qty);
           const rich = others.find((one) => one.qty >= lacking - 1e-9);
           const whole = others.find((one) => one.qty >= need - 1e-9);
-          const amount = (value: number): string => `${qtyText(value, language)} ${unit}`;
+          const amount = (value: number): string =>
+            `${qtyText(value, language)} ${unit}`;
           return [
             {
               key: row.key,
@@ -379,7 +409,10 @@ export function ShortEntryFields({
                         const at = rows.findIndex((one) => one.key === row.key);
                         const kept = {
                           ...row,
-                          values: { ...row.values, qty: String(round(here / factor(row))) },
+                          values: {
+                            ...row.values,
+                            qty: String(round(here / factor(row))),
+                          },
                         };
                         const more = {
                           key: newKey(),
@@ -441,8 +474,12 @@ export function ShortEntryFields({
         line='items'
         id={id}
         label={label}
-        value={row.values[name] === values[head] ? '' : (row.values[name] ?? '')}
-        onChange={(next) => patchRow(row.key, (held) => ({ ...held, [name]: next }))}
+        value={
+          row.values[name] === values[head] ? '' : (row.values[name] ?? '')
+        }
+        onChange={(next) =>
+          patchRow(row.key, (held) => ({ ...held, [name]: next }))
+        }
         head={row.values}
         refs={refs}
         clearable
@@ -453,7 +490,11 @@ export function ShortEntryFields({
     );
   };
 
-  const renderCell = (row: LineDraft, column: DocLineColumn, index: number): ReactNode => {
+  const renderCell = (
+    row: LineDraft,
+    column: DocLineColumn,
+    index: number,
+  ): ReactNode => {
     const id = fieldId(idPrefix, `items-${index}-${column.key}`);
     const code = row.values.itemCode ?? '';
     switch (column.key) {
@@ -462,10 +503,15 @@ export function ShortEntryFields({
         if (!field) return null;
         const sub =
           converted(row) && numberOf(row.values.qty)
-            ? t(priced && purpose === 'materialReceipt' ? 'stockShort.converted' : 'stockShort.convertedPlain', {
-                qty: qtyText(stockQtyOf(row), language),
-                unit: uoms.name(row.values.stockUom),
-              })
+            ? t(
+                priced && purpose === 'materialReceipt'
+                  ? 'stockShort.converted'
+                  : 'stockShort.convertedPlain',
+                {
+                  qty: qtyText(stockQtyOf(row), language),
+                  unit: uoms.name(row.values.stockUom),
+                },
+              )
             : undefined;
         return (
           <ShortItem
@@ -477,7 +523,11 @@ export function ShortEntryFields({
             onDescription={
               receiving
                 ? undefined
-                : (value) => patchRow(row.key, (held) => ({ ...held, description: value }))
+                : (value) =>
+                    patchRow(row.key, (held) => ({
+                      ...held,
+                      description: value,
+                    }))
             }
           >
             {receiving ? (
@@ -505,7 +555,9 @@ export function ShortEntryFields({
       }
       case 'inTransit': {
         const left = waiting.get(row.values.steDetail ?? '');
-        return left === undefined ? null : <span className='tabular-nums'>{qtyText(left, language)}</span>;
+        return left === undefined ? null : (
+          <span className='tabular-nums'>{qtyText(left, language)}</span>
+        );
       }
       case 'after': {
         const left = waiting.get(row.values.steDetail ?? '');
@@ -530,12 +582,15 @@ export function ShortEntryFields({
           <NumberCell
             id={id}
             value={row.values.qty ?? ''}
-            onChange={(next) => patchRow(row.key, (held) => ({ ...held, qty: next }))}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, qty: next }))
+            }
             unit='number'
             label={column.header}
             invalid={
               Boolean(errorOf(index, 'qty')) ||
-              (purpose !== 'materialReceipt' && (byRow.get(row.key)?.shortBy ?? 0) > 0)
+              (purpose !== 'materialReceipt' &&
+                (byRow.get(row.key)?.shortBy ?? 0) > 0)
             }
             className='w-full min-w-0 pointer-coarse:h-11'
           />
@@ -551,7 +606,11 @@ export function ShortEntryFields({
             value={row.values.uom ?? ''}
             label={t('catalogs.fields.uom')}
             onChange={(next, rate) =>
-              patchRow(row.key, (held) => ({ ...held, uom: next, conversionFactor: String(rate ?? 1) }))
+              patchRow(row.key, (held) => ({
+                ...held,
+                uom: next,
+                conversionFactor: String(rate ?? 1),
+              }))
             }
             className='w-full gap-1 px-2 pointer-coarse:h-11'
           />
@@ -573,7 +632,9 @@ export function ShortEntryFields({
           <NumberCell
             id={id}
             value={row.values.basicRate ?? ''}
-            onChange={(next) => patchRow(row.key, (held) => ({ ...held, basicRate: next }))}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, basicRate: next }))
+            }
             unit='money'
             label={column.header}
             invalid={Boolean(errorOf(index, 'basicRate'))}
@@ -597,16 +658,24 @@ export function ShortEntryFields({
       }
       case 'batch': {
         if (!code || !batchItems.has(code))
-          return <span className='text-muted-foreground'>{row.values.batchNo}</span>;
+          return (
+            <span className='text-muted-foreground'>{row.values.batchNo}</span>
+          );
         if (receiving) return <span>{row.values.batchNo}</span>;
         const receives = purpose === 'materialReceipt';
         return (
           <BatchCell
             id={id}
             itemCode={code}
-            warehouse={row.values[own] || values[receives ? 'toWarehouse' : 'fromWarehouse'] || ''}
+            warehouse={
+              row.values[own] ||
+              values[receives ? 'toWarehouse' : 'fromWarehouse'] ||
+              ''
+            }
             value={row.values.batchNo ?? ''}
-            onChange={(next) => patchRow(row.key, (held) => ({ ...held, batchNo: next }))}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, batchNo: next }))
+            }
             canCreate={receives}
             invalid={Boolean(errorOf(index, 'batchNo'))}
             label={t('stockScreens.entry.batch.label')}
@@ -620,13 +689,16 @@ export function ShortEntryFields({
       case 'mfgDate':
       case 'expDate': {
         if (!code || !batchItems.has(code)) return null;
-        const name = column.key === 'mfgDate' ? 'manufacturingDate' : 'expiryDate';
+        const name =
+          column.key === 'mfgDate' ? 'manufacturingDate' : 'expiryDate';
         return (
           <DatePicker
             id={id}
             label={column.header}
             value={row.values[name] ?? ''}
-            onChange={(next) => patchRow(row.key, (held) => ({ ...held, [name]: next }))}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, [name]: next }))
+            }
             typable
             className='w-full min-w-0'
           />
@@ -638,10 +710,16 @@ export function ShortEntryFields({
         return (
           <SerialCell
             itemCode={code}
-            warehouse={row.values[own] || values[receives ? 'toWarehouse' : 'fromWarehouse'] || ''}
+            warehouse={
+              row.values[own] ||
+              values[receives ? 'toWarehouse' : 'fromWarehouse'] ||
+              ''
+            }
             qty={numberOf(row.values.qty)}
             value={row.values.serialNo ?? ''}
-            onChange={(next) => patchRow(row.key, (held) => ({ ...held, serialNo: next }))}
+            onChange={(next) =>
+              patchRow(row.key, (held) => ({ ...held, serialNo: next }))
+            }
             receives={receives}
             invalid={Boolean(errorOf(index, 'serialNo'))}
             editable
@@ -649,9 +727,21 @@ export function ShortEntryFields({
         );
       }
       case 'sWarehouse':
-        return warehouseCell(row, 'sWarehouse', 'fromWarehouse', id, column.header);
+        return warehouseCell(
+          row,
+          'sWarehouse',
+          'fromWarehouse',
+          id,
+          column.header,
+        );
       case 'tWarehouse':
-        return warehouseCell(row, 'tWarehouse', 'toWarehouse', id, column.header);
+        return warehouseCell(
+          row,
+          'tWarehouse',
+          'toWarehouse',
+          id,
+          column.header,
+        );
       default:
         return null;
     }
@@ -664,7 +754,18 @@ export function ShortEntryFields({
     width?: string,
   ): DocLineColumn => ({ key, header, role, width });
   const lotColumns = showBatch
-    ? [column('batch', t(purpose === 'materialReceipt' ? 'stockShort.lotNo' : 'stockShort.lot'), 'text', 'var(--col-lot,208px)')]
+    ? [
+        column(
+          'batch',
+          t(
+            purpose === 'materialReceipt'
+              ? 'stockShort.lotNo'
+              : 'stockShort.lot',
+          ),
+          'text',
+          'var(--col-lot,208px)',
+        ),
+      ]
     : [];
   const serialColumns = showSerial
     ? [column('serial', t('k57b.serialCell.header'), 'text', SHORT_WIDTH.own)]
@@ -672,9 +773,25 @@ export function ShortEntryFields({
   const columns: DocLineColumn[] = [
     column('item', t('stockScreens.entry.lines.item'), 'name'),
     ...(receiving
-      ? [column('inTransit', t('stockShort.inTransit'), 'quantity', SHORT_WIDTH.noteQty)]
+      ? [
+          column(
+            'inTransit',
+            t('stockShort.inTransit'),
+            'quantity',
+            SHORT_WIDTH.noteQty,
+          ),
+        ]
       : []),
-    column('qty', t(receiving ? 'stockShort.receiveNow' : 'stockVouchers.stockEntryItem.fields.qty'), 'quantity', receiving ? SHORT_WIDTH.noteQty : SHORT_WIDTH.qty),
+    column(
+      'qty',
+      t(
+        receiving
+          ? 'stockShort.receiveNow'
+          : 'stockVouchers.stockEntryItem.fields.qty',
+      ),
+      'quantity',
+      receiving ? SHORT_WIDTH.noteQty : SHORT_WIDTH.qty,
+    ),
     column('uom', t('k57b.unitColumn'), 'text', SHORT_WIDTH.uom),
     ...(receiving
       ? [column('after', t('stockShort.after'), 'text', SHORT_WIDTH.after)]
@@ -682,12 +799,33 @@ export function ShortEntryFields({
         ? [
             ...(priced
               ? [
-                  column('basicRate', t('stockShort.rate'), 'rate', SHORT_WIDTH.rate),
-                  column('amount', t('stockScreens.entry.lines.amount'), 'amount', SHORT_WIDTH.amount),
+                  column(
+                    'basicRate',
+                    t('stockShort.rate'),
+                    'rate',
+                    SHORT_WIDTH.rate,
+                  ),
+                  column(
+                    'amount',
+                    t('stockScreens.entry.lines.amount'),
+                    'amount',
+                    SHORT_WIDTH.amount,
+                  ),
                 ]
               : []),
           ]
-        : [column('stock', t(purpose === 'materialIssue' ? 'stockShort.afterIssue' : 'stockShort.sourceStock'), 'text', SHORT_WIDTH.stockAfter)]),
+        : [
+            column(
+              'stock',
+              t(
+                purpose === 'materialIssue'
+                  ? 'stockShort.afterIssue'
+                  : 'stockShort.sourceStock',
+              ),
+              'text',
+              SHORT_WIDTH.stockAfter,
+            ),
+          ]),
     ...lotColumns,
     ...(purpose === 'materialReceipt' && showBatch
       ? [
@@ -697,19 +835,59 @@ export function ShortEntryFields({
       : []),
     ...serialColumns,
     ...(receiving
-      ? [column('tWarehouse', t('stockShort.ownWarehouse'), 'text', SHORT_WIDTH.own)]
+      ? [
+          column(
+            'tWarehouse',
+            t('stockShort.ownWarehouse'),
+            'text',
+            SHORT_WIDTH.own,
+          ),
+        ]
       : purpose === 'materialReceipt'
-        ? [column('tWarehouse', t('stockShort.ownWarehouse'), 'text', SHORT_WIDTH.own)]
+        ? [
+            column(
+              'tWarehouse',
+              t('stockShort.ownWarehouse'),
+              'text',
+              SHORT_WIDTH.own,
+            ),
+          ]
         : purpose === 'materialIssue'
-          ? [column('sWarehouse', t('stockShort.ownWarehouse'), 'text', SHORT_WIDTH.own)]
+          ? [
+              column(
+                'sWarehouse',
+                t('stockShort.ownWarehouse'),
+                'text',
+                SHORT_WIDTH.own,
+              ),
+            ]
           : [
-              column('sWarehouse', t('stockShort.ownSource'), 'text', SHORT_WIDTH.own),
+              column(
+                'sWarehouse',
+                t('stockShort.ownSource'),
+                'text',
+                SHORT_WIDTH.own,
+              ),
               ...(transit
                 ? []
-                : [column('tWarehouse', t('stockShort.ownTarget'), 'text', SHORT_WIDTH.own)]),
+                : [
+                    column(
+                      'tWarehouse',
+                      t('stockShort.ownTarget'),
+                      'text',
+                      SHORT_WIDTH.own,
+                    ),
+                  ]),
             ]),
     ...(priced && (receiving || purpose !== 'materialReceipt')
-      ? [column('amount', t('stockScreens.entry.lines.amount'), 'amount', SHORT_WIDTH.amount)]
+      ? [
+          column(
+            'amount',
+            t('stockScreens.entry.lines.amount'),
+            'amount',
+            SHORT_WIDTH.amount,
+          ),
+        ]
       : []),
   ];
 
@@ -728,12 +906,17 @@ export function ShortEntryFields({
       };
     }
     const found = byName.get(path);
-    return { field: path, label: found ? `${t(found.title)}: ${message}` : message };
+    return {
+      field: path,
+      label: found ? `${t(found.title)}: ${message}` : message,
+    };
   });
 
   const picked = items.filter((row) => row.values.itemCode);
-  const setHead = (name: 'fromWarehouse' | 'toWarehouse', value: string): void =>
-    commit(carryHeadWarehouse(draftNow(), name, value));
+  const setHead = (
+    name: 'fromWarehouse' | 'toWarehouse',
+    value: string,
+  ): void => commit(carryHeadWarehouse(draftNow(), name, value));
   const headPicker = (
     name: 'fromWarehouse' | 'toWarehouse',
     label: string,
@@ -759,7 +942,10 @@ export function ShortEntryFields({
       />
     );
   };
-  const changeType = (more: { readonly transit?: boolean; readonly disposal?: boolean }): void => {
+  const changeType = (more: {
+    readonly transit?: boolean;
+    readonly disposal?: boolean;
+  }): void => {
     const next = entryTypeFor(types.rows, purpose, {
       transit: more.transit ?? transit,
       disposal: more.disposal ?? disposal,
@@ -775,7 +961,11 @@ export function ShortEntryFields({
     <section data-short-party>
       <div className='grid gap-3'>
         {purpose === 'materialReceipt' ? (
-          <WarehouseRow tone={quiet} icon={<Truck />} label={t('stockShort.from')}>
+          <WarehouseRow
+            tone={quiet}
+            icon={<Truck />}
+            label={t('stockShort.from')}
+          >
             <span data-short-party-plain>{t('stockShort.outside')}</span>
           </WarehouseRow>
         ) : (
@@ -788,7 +978,9 @@ export function ShortEntryFields({
           >
             {receiving ? (
               <span data-short-party-plain>
-                {warehouses.name(source.data?.data.fromWarehouse ?? values.fromWarehouse)}
+                {warehouses.name(
+                  source.data?.data.fromWarehouse ?? values.fromWarehouse,
+                )}
               </span>
             ) : (
               headPicker('fromWarehouse', t('stockShort.takeFrom'))
@@ -799,7 +991,13 @@ export function ShortEntryFields({
           <WarehouseRow
             tone={green}
             icon={house}
-            label={t(receiving ? 'stockShort.receiveInto' : purpose === 'materialReceipt' ? 'stockShort.into' : 'stockShort.to')}
+            label={t(
+              receiving
+                ? 'stockShort.receiveInto'
+                : purpose === 'materialReceipt'
+                  ? 'stockShort.into'
+                  : 'stockShort.to',
+            )}
             field='toWarehouse'
             error={problems.toWarehouse}
           >
@@ -818,7 +1016,10 @@ export function ShortEntryFields({
                 {
                   value: 'disposal',
                   label: t('stockShort.disposal'),
-                  disabled: !entryTypeFor(types.rows, purpose, { disposal: true, transit: false }),
+                  disabled: !entryTypeFor(types.rows, purpose, {
+                    disposal: true,
+                    transit: false,
+                  }),
                 },
               ]}
               onChange={(next) => changeType({ disposal: next === 'disposal' })}
@@ -832,7 +1033,10 @@ export function ShortEntryFields({
                 {
                   value: 'transit',
                   label: t('stockShort.onRoad'),
-                  disabled: !entryTypeFor(types.rows, purpose, { transit: true, disposal: false }),
+                  disabled: !entryTypeFor(types.rows, purpose, {
+                    transit: true,
+                    disposal: false,
+                  }),
                 },
               ]}
               onChange={(next) => changeType({ transit: next === 'transit' })}
@@ -847,15 +1051,17 @@ export function ShortEntryFields({
   const left = (
     <>
       {card}
-      {!recordId &&
-      !receiving &&
+      {!receiving &&
       onChange &&
       (purpose === 'materialIssue' || purpose === 'materialTransfer') ? (
         <TakeRequests purpose={purpose} draft={draft} onChange={commit} />
       ) : null}
       <ShortFacts>
         {outgoing && source.data ? (
-          <ShortFact name='outgoingStockEntry' label={t('stockShort.receivedFrom')}>
+          <ShortFact
+            name='outgoingStockEntry'
+            label={t('stockShort.receivedFrom')}
+          >
             <Link
               to={`${ENTRY_PATH}/${encodeURIComponent(outgoing)}`}
               className='font-medium text-primary tabular-nums hover:underline'
@@ -890,7 +1096,11 @@ export function ShortEntryFields({
           />
         </ShortFact>
         {remarks ? (
-          <ShortFact name='remarks' label={t(remarks.title)} htmlFor={fieldId(idPrefix, 'remarks')}>
+          <ShortFact
+            name='remarks'
+            label={t(remarks.title)}
+            htmlFor={fieldId(idPrefix, 'remarks')}
+          >
             <input
               id={fieldId(idPrefix, 'remarks')}
               value={values.remarks ?? ''}
@@ -906,9 +1116,15 @@ export function ShortEntryFields({
             <span data-short-info-label>{t('stockShort.costs')}</span>
           </div>
           {costs.map((row) => (
-            <div key={row.key} data-short-fact className='!grid-cols-[minmax(0,1fr)_7rem_2.75rem] !gap-1.5'>
+            <div
+              key={row.key}
+              data-short-fact
+              className='!grid-cols-[minmax(0,1fr)_7rem_2.75rem] !gap-1.5'
+            >
               <input
-                aria-label={t('stockVouchers.stockEntryCost.fields.description')}
+                aria-label={t(
+                  'stockVouchers.stockEntryCost.fields.description',
+                )}
                 value={row.values.description ?? ''}
                 placeholder={t('stockShort.costHint')}
                 className='min-w-0 bg-transparent'
@@ -917,7 +1133,13 @@ export function ShortEntryFields({
                     'additionalCosts',
                     costs.map((one) =>
                       one.key === row.key
-                        ? { ...one, values: { ...one.values, description: event.target.value } }
+                        ? {
+                            ...one,
+                            values: {
+                              ...one.values,
+                              description: event.target.value,
+                            },
+                          }
                         : one,
                     ),
                   )
@@ -943,7 +1165,12 @@ export function ShortEntryFields({
                 type='button'
                 aria-label={t('stockShort.removeCost')}
                 className='grid size-11 place-content-center text-muted-foreground'
-                onClick={() => setLines('additionalCosts', costs.filter((one) => one.key !== row.key))}
+                onClick={() =>
+                  setLines(
+                    'additionalCosts',
+                    costs.filter((one) => one.key !== row.key),
+                  )
+                }
               >
                 <Trash2 className='size-4' />
               </button>
@@ -984,18 +1211,29 @@ export function ShortEntryFields({
           scanned: 'hasItemScanned',
         }}
         warehouse={
-          (purpose === 'materialReceipt' ? values.toWarehouse : values.fromWarehouse)
+          (
+            purpose === 'materialReceipt'
+              ? values.toWarehouse
+              : values.fromWarehouse
+          )
             ? {
-                id: (purpose === 'materialReceipt' ? values.toWarehouse : values.fromWarehouse)!,
+                id: (purpose === 'materialReceipt'
+                  ? values.toWarehouse
+                  : values.fromWarehouse)!,
                 name: warehouses.name(
-                  purpose === 'materialReceipt' ? values.toWarehouse : values.fromWarehouse,
+                  purpose === 'materialReceipt'
+                    ? values.toWarehouse
+                    : values.fromWarehouse,
                 ),
               }
             : undefined
         }
         hideWarehouse
         onWarehouse={(id) =>
-          setHead(purpose === 'materialReceipt' ? 'toWarehouse' : 'fromWarehouse', id)
+          setHead(
+            purpose === 'materialReceipt' ? 'toWarehouse' : 'fromWarehouse',
+            id,
+          )
         }
       />
     </div>
@@ -1008,7 +1246,8 @@ export function ShortEntryFields({
     addRow,
   );
 
-  const total = (value: number): string => `${money(value)} ${t('stockScreens.currency')}`;
+  const total = (value: number): string =>
+    `${money(value)} ${t('stockScreens.currency')}`;
   return (
     <ShortForm
       className='short-stock-entry'
@@ -1077,17 +1316,46 @@ export function ShortEntryFields({
               !receiving
                 ? {
                     item: 'item',
-                    stops: purpose === 'materialReceipt' ? ['qty', 'basicRate'] : ['qty'],
+                    stops:
+                      purpose === 'materialReceipt'
+                        ? ['qty', 'basicRate']
+                        : ['qty'],
                     picked: (row) => row.values.itemCode ?? '',
                   }
                 : undefined
             }
-            cellDeps={[t, language, refs, purpose, transit, byRow, lots, problems, warehouses.rows, uoms.rows, batchItems, serialItems, waiting.size, values.fromWarehouse, values.toWarehouse, catalog.rows]}
-            addLabel={!receiving ? t('stockScreens.entry.lines.add') : undefined}
+            cellDeps={[
+              t,
+              language,
+              refs,
+              purpose,
+              transit,
+              byRow,
+              lots,
+              problems,
+              warehouses.rows,
+              uoms.rows,
+              batchItems,
+              serialItems,
+              waiting.size,
+              values.fromWarehouse,
+              values.toWarehouse,
+              catalog.rows,
+            ]}
+            addLabel={
+              !receiving ? t('stockScreens.entry.lines.add') : undefined
+            }
             onAdd={!receiving ? addRow : undefined}
-            onRemove={(row) => setLines('items', items.filter((one) => one.key !== row.id))}
+            onRemove={(row) =>
+              setLines(
+                'items',
+                items.filter((one) => one.key !== row.id),
+              )
+            }
             openControl={openRow}
-            rowLabel={(_row, index) => t('stockScreens.entry.lines.rowLabel', { number: index + 1 })}
+            rowLabel={(_row, index) =>
+              t('stockScreens.entry.lines.rowLabel', { number: index + 1 })
+            }
             rowTitle={(row) => itemName(row)}
           />
         </ShortTable>
@@ -1096,15 +1364,27 @@ export function ShortEntryFields({
         <ShortTotals
           cells={[
             purpose === 'materialReceipt' && figures.costs > 0
-              ? { key: 'lines', label: t('stockShort.goods'), value: money(figures.lines) }
+              ? {
+                  key: 'lines',
+                  label: t('stockShort.goods'),
+                  value: money(figures.lines),
+                }
               : null,
             purpose === 'materialReceipt' && figures.costs > 0
-              ? { key: 'costs', label: t('stockShort.costs'), value: money(figures.costs) }
+              ? {
+                  key: 'costs',
+                  label: t('stockShort.costs'),
+                  value: money(figures.costs),
+                }
               : null,
           ]}
           total={{
             key: 'total',
-            label: t(receiving ? 'stockShort.total.receive' : `stockShort.total.${purpose}`),
+            label: t(
+              receiving
+                ? 'stockShort.total.receive'
+                : `stockShort.total.${purpose}`,
+            ),
             value: total(figures.total),
           }}
         />

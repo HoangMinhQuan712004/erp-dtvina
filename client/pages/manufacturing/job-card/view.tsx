@@ -17,6 +17,7 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { ItemPicture } from '../short/parts.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
 import { durationText } from './model.js';
+import { useDurationWords } from '../flow/words.js';
 
 export function JobCardViewLeft({
   page,
@@ -24,6 +25,7 @@ export function JobCardViewLeft({
   readonly page: RecordPageContextValue;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const long = useDurationWords();
   const record = page.bundle.record;
   const uoms = useCatalogRows('uom');
   const operations = useCatalogRows('operation');
@@ -36,7 +38,7 @@ export function JobCardViewLeft({
   const text = (key: string): string => t(`manufacturingShort.view.${key}`);
   const figure = (value: unknown): string =>
     formatAmount(
-      String(Math.round(numberOf(value as string) * 1000) / 1000),
+      String(Math.round(numberOf(value) * 1000) / 1000),
       i18n.language,
     );
   const refs = page.bundle.refs?.catalogs;
@@ -105,6 +107,7 @@ export function JobCardViewLeft({
           <ViewFact label={text('expected')}>
             {durationText(planned, (key, options) =>
               t(`manufacturingScreens.workOrder.duration.${key}`, options),
+              long,
             )}
           </ViewFact>
         ) : null}

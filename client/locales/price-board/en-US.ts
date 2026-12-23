@@ -20,6 +20,7 @@ export const messages = {
     buying: 'Buying price',
     selling: 'Selling price',
   },
+  exportFailed: 'The file was not exported. Try again.',
   columnsHint: 'Column order, width and visibility are remembered for you.',
   none: 'None',
   boxLabel: '{{side}} of {{name}}, unit {{uom}}',

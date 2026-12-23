@@ -530,7 +530,7 @@ function anyScope(scopes: readonly (Scope | false)[]): Scope | false {
   };
 }
 
-function readScopeOf(policy: unknown): Scope | false {
+export function readScopeOf(policy: unknown): Scope | false {
   if (!policy || typeof policy !== 'object') return false;
   const read: unknown = Reflect.get(policy, 'read');
   if (read === true) return true;
@@ -596,7 +596,7 @@ const NAMED_CATALOGS: ReadonlySet<string> = new Set(['uom', 'warehouse', 'item']
 
 const PAYMENT_ENTRY = 'paymentEntry';
 /** The two rights a payment's side is told by ({@link DocumentService.roleScope}). */
-const MONEY_SIDES: readonly string[] = ['collect', 'pay'];
+const MONEY_SIDE_RIGHT = /^(collect|pay)(_|$)/u;
 
 export class DocumentService {
   constructor(
@@ -916,8 +916,23 @@ export class DocumentService {
     const type = this.registry.get(PAYMENT_ENTRY);
     if (!type) return false;
     return (
-      (await this.roleScope(caller, type, side)) !== false &&
+      (await this.holdsSide(caller, type, side, 'view')) &&
       (await this.grantedScope(caller, type, 'view')) === true
+    );
+  }
+
+  /** A side does an action with the side's right, or with that one action of it ("thu Làm, trả Xem"). */
+  private async holdsSide(
+    caller: DocumentCaller,
+    payment: DocumentType,
+    side: 'collect' | 'pay',
+    action: string,
+  ): Promise<boolean> {
+    if ((await this.roleScope(caller, payment, side)) !== false) return true;
+    const own = `${side}_${action}`;
+    return (
+      payment.actionNames.includes(own) &&
+      (await this.roleScope(caller, payment, own)) !== false
     );
   }
 
@@ -930,7 +945,7 @@ export class DocumentService {
     // A write the server makes itself after its route's own check (documents/system-write.ts); never memoised.
     if (isSystemWrite(type.key)) return true;
     const granted = this.grantedScope(caller, type, action);
-    if (type.key !== PAYMENT_ENTRY || MONEY_SIDES.includes(action))
+    if (type.key !== PAYMENT_ENTRY || MONEY_SIDE_RIGHT.test(action))
       return granted;
     return this.sided(caller, type, action, await granted);
   }
@@ -967,8 +982,8 @@ export class DocumentService {
     scope: Scope | false,
   ): Promise<Scope | false> {
     if (scope === false) return false;
-    const collect = (await this.roleScope(caller, type, 'collect')) !== false;
-    const pay = (await this.roleScope(caller, type, 'pay')) !== false;
+    const collect = await this.holdsSide(caller, type, 'collect', action);
+    const pay = await this.holdsSide(caller, type, 'pay', action);
     if (collect && pay) return scope;
     if (!collect && !pay) return false;
     // Create reads no record: the side is checked on the values written ({@link assertMoneySide}).
@@ -1015,6 +1030,7 @@ export class DocumentService {
     type: DocumentType,
     caller: DocumentCaller,
     record: Readonly<Record<string, unknown>>,
+    action: 'create' | 'update' | 'submit',
   ): Promise<void> {
     const sides: ('collect' | 'pay')[] = [];
     if (type.key === PAYMENT_ENTRY) {
@@ -1030,7 +1046,7 @@ export class DocumentService {
     const payment = this.registry.get(PAYMENT_ENTRY);
     if (!sides.length || !payment || isSystemWrite(type.key)) return;
     for (const side of sides)
-      if ((await this.roleScope(caller, payment, side)) === false)
+      if (!(await this.holdsSide(caller, payment, side, action)))
         throw new DocumentError(
           'ACTION_DENIED',
           side === 'collect'
@@ -1191,10 +1207,14 @@ export class DocumentService {
     type: DocumentType,
   ): Promise<Scope | false> {
     if (type.kind !== 'document') return false;
-    const units = this.coordinatedUnits(
-      await this.organization().snapshot(),
-      caller.userId,
-    );
+    const units = [
+      ...this.coordinatedUnits(
+        await this.organization().snapshot(),
+        caller.userId,
+      ),
+      // A role's queue is no unit of the organisation; whoever shares it out reads its sources the same way.
+      ...((await this.engine()?.workGate()?.roleQueuesOf?.(caller.userId)) ?? []),
+    ];
     const me = caller.userId;
     return buildFilter((f) =>
       f.or([
@@ -3640,7 +3660,7 @@ export class DocumentService {
       },
       true,
     );
-    await this.assertMoneySide(type, caller, values);
+    await this.assertMoneySide(type, caller, values, 'create');
     const snapshot = await this.organization().snapshot();
     const id = randomUUID();
     const now = new Date();
@@ -4205,7 +4225,12 @@ export class DocumentService {
     return this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'update');
-        await this.assertMoneySide(type, caller, { ...before, ...values });
+        await this.assertMoneySide(
+          type,
+          caller,
+          { ...before, ...values },
+          'update',
+        );
         hooks?.check?.(before);
         this.assertGroupsWritable(type, levels, Object.keys(values));
         if (
@@ -5107,7 +5132,7 @@ export class DocumentService {
       action,
     );
     if (transition === 'submit') {
-      await this.assertMoneySide(type, caller, acted);
+      await this.assertMoneySide(type, caller, acted, 'submit');
       await this.assertPriced(type, caller, id);
     }
     // Where Gửi duyệt goes, and the approval run it opens, is the approval flow's to say (phase 9), planned before

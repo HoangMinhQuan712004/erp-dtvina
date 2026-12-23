@@ -984,7 +984,11 @@ export function ReturnForm({
                 id={source.supplier}
                 name={source.supplierName ?? ''}
                 control={
-                  <Link to={sourcePath} data-short-party-plain>
+                  <Link
+                    to={sourcePath}
+                    data-short-party-plain
+                    className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+                  >
                     {named}
                   </Link>
                 }
@@ -994,7 +998,12 @@ export function ReturnForm({
               >
                 {invoiced && source.number ? (
                   <ShortLink label={t('shortForms.returns.invoice')}>
-                    <Link to={sourcePath}>{source.number}</Link>
+                    <Link
+                      to={sourcePath}
+                      className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+                    >
+                      {source.number}
+                    </Link>
                   </ShortLink>
                 ) : null}
                 {source.orders.length ? (

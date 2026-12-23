@@ -16,9 +16,12 @@ import {
   useSendPreview,
 } from '#components/approval/send-preview';
 import { SendStrip } from '#components/approval/send-strip';
-import { AboveBarContext } from '#components/short-form/above-bar';
+import {
+  AboveBarContext,
+  FootStartContext,
+} from '#components/short-form/above-bar';
 
-import { WorkFormBar } from '../work/work-form-bar.js';
+import { WorkFormBar, WorkReturnButton } from '../work/work-form-bar.js';
 
 import { AmendNote } from '#components/amend-note';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -210,8 +213,7 @@ export function PurchaseCreateDrawer({
   const framed =
     shortEntry && (Boolean(shortTitle) || SHORT_FRAME_TYPES.has(typeKey));
   const heading = framed
-    ? (shortTitle ??
-      t(`shortForms.titles.${typeKey}`, { defaultValue: title }))
+    ? (shortTitle ?? t(`shortForms.titles.${typeKey}`, { defaultValue: title }))
     : title;
   const sendAction =
     confirm ??
@@ -273,10 +275,10 @@ export function PurchaseCreateDrawer({
   // "Gửi đi sẽ qua ai": asked again only when a header value changes.
   const header = useMemo(() => {
     if (description?.submitLabel !== 'submit' || !draft) return undefined;
-    const { lines: _lines, ...values } = createBody(description, draft) as Record<
-      string,
-      unknown
-    >;
+    const { lines: _lines, ...values } = createBody(
+      description,
+      draft,
+    ) as Record<string, unknown>;
     return values;
   }, [description, draft]);
   const preview = useSendPreview(typeKey, header);
@@ -323,7 +325,7 @@ export function PurchaseCreateDrawer({
       settleSubmission(submission, error);
       const found = error as {
         reason?: string;
-        metadata?: Record<string, unknown>;
+        payload?: { error?: { metadata?: Record<string, unknown> } };
       } | null;
       const shown = problemsText.server(error, draft);
       const fields = onScreen ? onScreen(shown, draft) : shown;
@@ -333,7 +335,7 @@ export function PurchaseCreateDrawer({
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
             : t(`docs.errors.${found?.reason ?? ''}`, {
-                ...found?.metadata,
+                ...found?.payload?.error?.metadata,
                 defaultValue: t('purchasingScreens.createFailed'),
               }),
         );
@@ -392,12 +394,12 @@ export function PurchaseCreateDrawer({
       settleSubmission(step, error);
       const found = error as {
         reason?: string;
-        metadata?: Record<string, unknown>;
+        payload?: { error?: { metadata?: Record<string, unknown> } };
       } | null;
       toaster.show({
         type: 'error',
         title: t(`docs.errors.${found?.reason ?? ''}`, {
-          ...found?.metadata,
+          ...found?.payload?.error?.metadata,
           defaultValue: t('approval.submit.failed'),
         }),
       });
@@ -481,44 +483,52 @@ export function PurchaseCreateDrawer({
           className='contents'
         >
           {description && draft ? (
-            <AboveBarContext.Provider
+            <FootStartContext.Provider
               value={
                 params.get('workItem') ? (
-                  <WorkFormBar itemId={params.get('workItem')!} />
-                ) : preview ? (
-                  <SendStrip preview={preview} />
+                  <WorkReturnButton itemId={params.get('workItem')!} />
                 ) : null
               }
             >
-            <CreateBody
-              render={children}
-              draft={draft}
-              onChange={(next) => {
-                setTyped(next);
-                setProblems({});
-              }}
-              problems={problems}
-              bar={{
-                send:
-                  sendInBar && sendAction
-                    ? {
-                        label: sendName ?? sendAction.label,
-                        disabled: sendAction.disabled || preview?.blocked,
-                        onSelect: () => void submit(true),
-                      }
-                    : undefined,
-                onSave: () => void submit(),
-                busy,
-                // A new document has nothing saved to differ from: the short foot says no "Đã sửa".
-                edited: shortEntry ? 0 : edited,
-                onDiscard: () => {
-                  setTyped(undefined);
-                  setProblems({});
-                  setFailure(undefined);
-                },
-              }}
-            />
-            </AboveBarContext.Provider>
+              <AboveBarContext.Provider
+                value={
+                  params.get('workItem') ? (
+                    <WorkFormBar itemId={params.get('workItem')!} />
+                  ) : preview ? (
+                    <SendStrip preview={preview} />
+                  ) : null
+                }
+              >
+                <CreateBody
+                  render={children}
+                  draft={draft}
+                  onChange={(next) => {
+                    setTyped(next);
+                    setProblems({});
+                  }}
+                  problems={problems}
+                  bar={{
+                    send:
+                      sendInBar && sendAction
+                        ? {
+                            label: sendName ?? sendAction.label,
+                            disabled: sendAction.disabled || preview?.blocked,
+                            onSelect: () => void submit(true),
+                          }
+                        : undefined,
+                    onSave: () => void submit(),
+                    busy,
+                    // A new document has nothing saved to differ from: the short foot says no "Đã sửa".
+                    edited: shortEntry ? 0 : edited,
+                    onDiscard: () => {
+                      setTyped(undefined);
+                      setProblems({});
+                      setFailure(undefined);
+                    },
+                  }}
+                />
+              </AboveBarContext.Provider>
+            </FootStartContext.Provider>
           ) : (
             <div className='px-3 py-4 @min-[40rem]/overlay:px-6'>
               <Skeleton className='h-24 w-full' />

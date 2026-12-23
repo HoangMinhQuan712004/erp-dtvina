@@ -75,3 +75,11 @@ Cột "Giờ tháng này" của trạm, "Định mức đang dùng" của công 
 ## Trang tổng quan (22/12/2026)
 
 - `client/pages/manufacturing/home.tsx` (gọi từ `client/pages/catalogs/home.tsx`): sơ đồ hai luồng `orderToGoods` và `workshopSetup`, "Cần chú ý" từ `GET /manufacturing/home` (`server/manufacturing/home.ts`: lệnh trễ hạn, lệnh chưa bắt đầu, phiếu công đoạn tạm dừng, phiếu còn nháp; loại người xem không được đọc thì bỏ khỏi câu trả lời) và "Mới cập nhật" từ sáu loại chứng từ. Không có số tiền nào vì công nhân mở trang này. Test `tests/server/manufacturing-home-api.test.ts`.
+
+## Bản ngắn (`fullEntry` tắt), 23/12/2026
+
+- Công đoạn nối nhánh: dòng công đoạn có bước trước (migration `202612300900`); hình và giờ tính bằng `client/pages/manufacturing/flow/model.ts`. `durationText` thêm số ngày làm (8 giờ) từ 100 giờ; lấy chữ bằng `flow/words.ts`.
+- Công nhân: mức Quản lý nhận ra bằng quyền tạo `bom`. Người không có mức đó, mở lệnh đang chạy trên điện thoại, thấy `work-order/worker.tsx` (không hàng tab, không nút nhập thành phẩm); "Bắt đầu" là một chạm (`job-card/use-start-run.ts`). "Đang làm" tính cả `workStatus` của phiếu, vì dòng công đoạn chỉ đổi sau khi một lượt kết thúc.
+- Mua thiếu: `server/manufacturing/work-order-buy.ts` (`toBuy` trừ phần đã yêu cầu cho lệnh, theo `materialRequestItems.workOrder`).
+- Máy: trạm mang `assetId` và trạng thái ngừng (`machines.ts`). Báo ngừng ghi `noticeOutbox` nguồn `machineStopped` trong cùng giao dịch (`machine-notify.ts`): người đang giữ việc của lệnh, không có thì trưởng bộ phận, không có nữa thì người phụ trách lệnh; người báo không nhận.
+- `down` của `202612300910` và `202612300920` không chạy được trên SQLite (xoá cột dựng lại bảng rồi mới xoá chỉ mục); đã phát hành nên giữ nguyên.

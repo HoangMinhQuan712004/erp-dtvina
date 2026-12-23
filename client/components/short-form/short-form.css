@@ -19,11 +19,15 @@
 }
 /* The invoice's own create drawer (accounting/invoices/create.tsx): bounded too, so a phone keeps the total over the
    buttons. */
-[data-slot='invoice-create-drawer']:has(.short-sale-invoice, .short-buy-invoice) {
+[data-slot='invoice-create-drawer']:has(
+  .short-sale-invoice,
+  .short-buy-invoice
+) {
   height: 100%;
   min-height: 0;
 }
-[data-slot='invoice-create-drawer']:has(.short-sale-invoice, .short-buy-invoice) > div:last-child {
+[data-slot='invoice-create-drawer']:has(.short-sale-invoice, .short-buy-invoice)
+  > div:last-child {
   min-height: 0;
 }
 [data-short-body] {
@@ -237,11 +241,17 @@
   width: 38px;
   height: 22px;
 }
-:root[data-theme] [data-short-switch] [data-slot='switch'][data-size] [data-slot='switch-thumb'] {
+:root[data-theme]
+  [data-short-switch]
+  [data-slot='switch'][data-size]
+  [data-slot='switch-thumb'] {
   width: 18px;
   height: 18px;
 }
-:root[data-theme] [data-short-switch] [data-slot='switch'][data-size] [data-slot='switch-thumb'][data-checked] {
+:root[data-theme]
+  [data-short-switch]
+  [data-slot='switch'][data-size]
+  [data-slot='switch-thumb'][data-checked] {
   translate: 18px 0;
   transform: none;
 }
@@ -251,13 +261,22 @@
   translate: 0 -50%;
 }
 @media (pointer: fine) {
-  [data-short-form] :not(:hover):not(:focus-within) > [data-slot='picker-clear'] {
+  [data-short-form]
+    :not(:hover):not(:focus-within)
+    > [data-slot='picker-clear'] {
     opacity: 0;
   }
 }
 
 /* A control standing in a row or in the party card has no box of its own. */
-[data-short-fact-value] :is(input:not([type='checkbox']), textarea, [data-slot='input-group'], [role='combobox'], button[aria-haspopup]),
+[data-short-fact-value]
+  :is(
+    input:not([type='checkbox']),
+    textarea,
+    [data-slot='input-group'],
+    [role='combobox'],
+    button[aria-haspopup]
+  ),
 [data-short-party-name] :is(input, [role='combobox'], button[aria-haspopup]) {
   width: 100%;
   padding-inline: 0;
@@ -560,7 +579,13 @@
 }
 
 @container doc (min-width: 900px) {
-  [data-short-form]:is(.short-sale-invoice, .short-buy-invoice, .short-sale-order, .short-sale-quotation) [data-short-total] {
+  [data-short-form]:is(
+      .short-sale-invoice,
+      .short-buy-invoice,
+      .short-sale-order,
+      .short-sale-quotation
+    )
+    [data-short-total] {
     min-width: 0;
     padding-inline: 18px;
   }
@@ -621,12 +646,24 @@
   flex: 1 1 auto;
   min-width: 0;
 }
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']):has(input, [role='combobox'], button[aria-haspopup]) {
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name']):has(
+    input,
+    [role='combobox'],
+    button[aria-haspopup]
+  ) {
   align-items: stretch;
   padding: 0;
 }
 /* A box in the table has no frame of its own: the cell is the box. */
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']) :is(input:not([type='checkbox']), [data-slot='input-group'], [role='combobox'], button[aria-haspopup]) {
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name'])
+  :is(
+    input:not([type='checkbox']),
+    [data-slot='input-group'],
+    [role='combobox'],
+    button[aria-haspopup]
+  ) {
   width: 100%;
   height: 60px !important;
   padding-inline: 14px;
@@ -637,11 +674,18 @@
   outline: none;
 }
 /* A date in a line: the calendar at the right edge here too, never over the day typed. */
-[data-short-table] [data-doc-cell] [data-slot='date-picker'] > button[aria-haspopup]:has(> span) > svg {
+[data-short-table]
+  [data-doc-cell]
+  [data-slot='date-picker']
+  > button[aria-haspopup]:has(> span)
+  > svg {
   order: 2;
   margin-left: auto;
 }
-[data-short-table] [data-doc-cell] [data-slot='date-picker']:has(> input) > button[aria-haspopup] {
+[data-short-table]
+  [data-doc-cell]
+  [data-slot='date-picker']:has(> input)
+  > button[aria-haspopup] {
   left: auto;
   right: 8px;
   width: 24px;
@@ -650,17 +694,26 @@
   top: calc(50% - 12px);
   translate: none;
 }
-[data-short-table] [data-doc-cell] [data-slot='date-picker']:has(> input) > input {
+[data-short-table]
+  [data-doc-cell]
+  [data-slot='date-picker']:has(> input)
+  > input {
   padding-right: 36px !important;
 }
 @media (pointer: coarse) {
-  [data-short-table] [data-doc-cell] [data-slot='date-picker']:has(> input) > button[aria-haspopup] {
+  [data-short-table]
+    [data-doc-cell]
+    [data-slot='date-picker']:has(> input)
+    > button[aria-haspopup] {
     right: 0;
     width: 44px;
     height: 44px !important;
     top: calc(50% - 22px);
   }
-  [data-short-table] [data-doc-cell] [data-slot='date-picker']:has(> input) > input {
+  [data-short-table]
+    [data-doc-cell]
+    [data-slot='date-picker']:has(> input)
+    > input {
     padding-right: 44px !important;
   }
 }
@@ -672,27 +725,52 @@
 [data-short-table] [data-doc-cell]:not([data-doc-role='name']) div {
   min-width: 0;
 }
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']):has(input, [role='combobox'], button[aria-haspopup]) div {
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name']):has(
+    input,
+    [role='combobox'],
+    button[aria-haspopup]
+  )
+  div {
   height: 100%;
 }
 [data-short-table] [data-doc-cell]:not([data-doc-role='name']) input {
   font-weight: 650;
 }
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']) input::placeholder {
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name'])
+  input::placeholder {
   font-weight: 400;
 }
 /* Read, worked out or not applying: a quiet ground. */
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']):not(:has(input:not(:disabled), textarea, [role='combobox']:not(:disabled), button:not(:disabled))),
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name']):not(
+    :has(
+      input:not(:disabled),
+      textarea,
+      [role='combobox']:not(:disabled),
+      button:not(:disabled)
+    )
+  ),
 [data-short-table] [role='cell']:not([data-doc-cell]):first-child {
   background: var(--short-quiet);
 }
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']):has(input:not(:disabled), [role='combobox']:not(:disabled), button[aria-haspopup]:not(:disabled)):hover {
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name']):has(
+    input:not(:disabled),
+    [role='combobox']:not(:disabled),
+    button[aria-haspopup]:not(:disabled)
+  ):hover {
   background: color-mix(in oklab, var(--primary) 5%, var(--card));
 }
 [data-short-table] [data-doc-cell]:focus-within {
   box-shadow: inset 0 0 0 2px var(--primary) !important;
 }
-[data-short-table] [data-doc-cell]:has([aria-invalid='true'], [data-slot='choice-field'][data-invalid]) {
+[data-short-table]
+  [data-doc-cell]:has(
+    [aria-invalid='true'],
+    [data-slot='choice-field'][data-invalid]
+  ) {
   box-shadow: inset 0 0 0 2px var(--destructive) !important;
 }
 [data-short-table] [data-doc-role='amount'] {
@@ -802,7 +880,12 @@
     align-self: start;
   }
   /* A block of more than three rows takes two columns and lays its rows in two. */
-  [data-short-facts]:has(> [data-short-fact] ~ [data-short-fact] ~ [data-short-fact] ~ [data-short-fact]) {
+  [data-short-facts]:has(
+    > [data-short-fact]
+      ~ [data-short-fact]
+      ~ [data-short-fact]
+      ~ [data-short-fact]
+  ) {
     display: grid;
     grid-column: span 2;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -911,10 +994,22 @@
   [data-short-table] [role='columnheader'] {
     padding-inline: 10px;
   }
-  [data-short-table] [data-doc-cell]:not([data-doc-role='name']):has(input, [role='combobox'], button[aria-haspopup]) {
+  [data-short-table]
+    [data-doc-cell]:not([data-doc-role='name']):has(
+      input,
+      [role='combobox'],
+      button[aria-haspopup]
+    ) {
     padding: 0;
   }
-  [data-short-table] [data-doc-cell]:not([data-doc-role='name']) :is(input:not([type='checkbox']), [data-slot='input-group'], [role='combobox'], button[aria-haspopup]) {
+  [data-short-table]
+    [data-doc-cell]:not([data-doc-role='name'])
+    :is(
+      input:not([type='checkbox']),
+      [data-slot='input-group'],
+      [role='combobox'],
+      button[aria-haspopup]
+    ) {
     padding-inline: 10px;
   }
   [data-short-table] [data-short-item] > :first-child {
@@ -923,7 +1018,12 @@
   }
 }
 @container doc (min-width: 1180px) and (max-width: 1499px) {
-  [data-short-form]:is(.short-sale-invoice, .short-sale-order, .short-sale-quotation) [data-short-table] {
+  [data-short-form]:is(
+      .short-sale-invoice,
+      .short-sale-order,
+      .short-sale-quotation
+    )
+    [data-short-table] {
     --short-name: 222px;
   }
 }
@@ -987,14 +1087,24 @@
 }
 
 /* The second buttons: white, grey border, black words, so only the main one is blue. Over the theme's blue outline. */
-:root[data-theme] [data-short-form] :is([data-short-actions], [data-short-notice-actions], [data-slot='doc-bar'])
-  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not([aria-invalid='true'], [role='combobox']) {
+:root[data-theme]
+  [data-short-form]
+  :is([data-short-actions], [data-short-notice-actions], [data-slot='doc-bar'])
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
+    [aria-invalid='true'],
+    [role='combobox']
+  ) {
   border-color: var(--border);
   background-color: var(--card);
   color: var(--foreground);
 }
-:root[data-theme] [data-short-form] :is([data-short-actions], [data-short-notice-actions], [data-slot='doc-bar'])
-  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not([aria-invalid='true'], [role='combobox']):hover {
+:root[data-theme]
+  [data-short-form]
+  :is([data-short-actions], [data-short-notice-actions], [data-slot='doc-bar'])
+  .group\/button.border-border.bg-background:is(.px-2, .px-2\.5):not(
+    [aria-invalid='true'],
+    [role='combobox']
+  ):hover {
   background-color: var(--muted);
 }
 
@@ -1003,10 +1113,14 @@
   order: 2;
   margin-left: auto;
 }
-[data-short-fact-value] [data-slot='date-picker']:has(button + button, div + button) > button[aria-haspopup] {
+[data-short-fact-value]
+  [data-slot='date-picker']:has(button + button, div + button)
+  > button[aria-haspopup] {
   padding-right: 0 !important;
 }
-[data-short-fact-value] [data-slot='date-picker'] > button:not([aria-haspopup]) {
+[data-short-fact-value]
+  [data-slot='date-picker']
+  > button:not([aria-haspopup]) {
   right: 22px;
 }
 [data-short-fact-value] [data-slot='date-picker']:has(> input) > button {
@@ -1055,11 +1169,14 @@
     padding: 0 14px;
     text-align: left;
   }
+  /* The boxes it holds are named whole: up to two lines. */
   [data-short-more-value] {
+    display: -webkit-box;
     overflow: hidden;
+    padding-block: 6px;
     color: var(--muted-foreground);
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   [data-short-chevron] {
     width: 8px;
@@ -1070,7 +1187,8 @@
   }
   [data-short-actions] :is(button, input),
   [data-short-clear],
-  [data-short-total-value] :is(input, [role='combobox'], button[aria-haspopup]) {
+  [data-short-total-value]
+    :is(input, [role='combobox'], button[aria-haspopup]) {
     min-height: 44px;
   }
   [data-short-clear] {
@@ -1101,7 +1219,8 @@
     border-color: var(--border);
     background: var(--card);
   }
-  [data-short-choices='stacked'] :is([data-short-dot], small, [data-short-choice] > svg) {
+  [data-short-choices='stacked']
+    :is([data-short-dot], small, [data-short-choice] > svg) {
     display: none;
   }
   [data-short-totals] {
@@ -1157,7 +1276,9 @@
     flex: 1;
     min-width: 0;
   }
-  [data-short-table] [data-short-card-head] :is([role='combobox'], button[aria-haspopup]) {
+  [data-short-table]
+    [data-short-card-head]
+    :is([role='combobox'], button[aria-haspopup]) {
     height: 44px !important;
   }
   [data-short-table] [data-short-card-main] {
@@ -1187,7 +1308,9 @@
     color: var(--muted-foreground);
     font-size: var(--text-13);
   }
-  [data-short-table] [data-short-card-unit] :is([role='combobox'], button[aria-haspopup]) {
+  [data-short-table]
+    [data-short-card-unit]
+    :is([role='combobox'], button[aria-haspopup]) {
     height: auto !important;
     padding: 0 !important;
     border: 0 !important;
@@ -1209,7 +1332,9 @@
     flex: 1;
     min-width: 0;
   }
-  [data-short-table] [data-short-card-value] :is(input, [role='combobox'], button[aria-haspopup]) {
+  [data-short-table]
+    [data-short-card-value]
+    :is(input, [role='combobox'], button[aria-haspopup]) {
     width: 100%;
     height: 44px !important;
   }
@@ -1295,7 +1420,14 @@
 
 /* A card's boxes have their own frame (the table's cells do not). */
 @container doc (max-width: 639px) {
-  [data-short-table] [data-short-card] [data-short-card-value][data-doc-cell]:has(input, [role='combobox'], button[aria-haspopup]) :is(input, [role='combobox'], button[aria-haspopup]) {
+  [data-short-table]
+    [data-short-card]
+    [data-short-card-value][data-doc-cell]:has(
+      input,
+      [role='combobox'],
+      button[aria-haspopup]
+    )
+    :is(input, [role='combobox'], button[aria-haspopup]) {
     height: 44px !important;
     padding-inline: 12px;
     border: 1px solid var(--border) !important;
@@ -1319,7 +1451,9 @@
   flex-wrap: wrap;
   row-gap: 0;
 }
-[data-short-fact-value] > div:has([data-short-time]) > [data-slot='date-picker'] {
+[data-short-fact-value]
+  > div:has([data-short-time])
+  > [data-slot='date-picker'] {
   flex: 1 0 108px;
   width: auto;
 }
@@ -1332,7 +1466,8 @@
 }
 
 /* Never three lines in a cell: a name that took two says "Thêm mô tả" only while the cell is being used. */
-[data-short-item][data-two-lines] [data-short-description]:not(:focus):placeholder-shown {
+[data-short-item][data-two-lines]
+  [data-short-description]:not(:focus):placeholder-shown {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1363,7 +1498,10 @@
 [data-short-form] [data-short-item-text] [data-slot='catalog-picker'] > svg {
   right: 2px;
 }
-[class*='short-sale-'] [data-short-item] [data-slot='catalog-picker'] .text-muted-foreground {
+[class*='short-sale-']
+  [data-short-item]
+  [data-slot='catalog-picker']
+  .text-muted-foreground {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1371,7 +1509,11 @@
 }
 
 /* "Lấy từ …" beside the scan box (mock hoa-don-ban). */
-:root[data-theme] [data-short-actions] > div:has(> [data-slot='scan-input']) ~ * button,
+:root[data-theme]
+  [data-short-actions]
+  > div:has(> [data-slot='scan-input'])
+  ~ *
+  button,
 :root[data-theme] [data-short-actions]:has([data-slot='scan-input']) > button {
   gap: 10px;
   height: 40px;
@@ -1479,15 +1621,13 @@
   :is([data-slot='pay-totals'], [data-short-totals]) {
     display: contents;
   }
-  :is([data-slot='pay-totals'], [data-short-totals])
-    > [data-short-total] {
+  :is([data-slot='pay-totals'], [data-short-totals]) > [data-short-total] {
     flex: none;
     border: 1px solid var(--tone-blue-border);
     border-radius: 13px;
     background: color-mix(in oklab, var(--primary) 5%, var(--card));
   }
-  :is([data-slot='pay-totals'], [data-short-totals])
-    > [data-short-grand] {
+  :is([data-slot='pay-totals'], [data-short-totals]) > [data-short-grand] {
     position: sticky;
     z-index: 9;
     bottom: -12px;
@@ -1538,7 +1678,9 @@
   color: var(--muted-foreground);
   font-weight: 600;
 }
-[data-short-form] [data-slot='segmented-buttons'].short-tabs > label:has(input:checked) {
+[data-short-form]
+  [data-slot='segmented-buttons'].short-tabs
+  > label:has(input:checked) {
   background: var(--card);
   color: var(--foreground);
   box-shadow: 0 1px 3px color-mix(in oklab, var(--foreground) 14%, transparent);
@@ -1591,7 +1733,10 @@
   box-shadow: none !important;
   font-weight: 700;
 }
-[data-short-form] [data-slot^='pay-lines'] tbody td:focus-within:has(input[inputmode]) {
+[data-short-form]
+  [data-slot^='pay-lines']
+  tbody
+  td:focus-within:has(input[inputmode]) {
   box-shadow: inset 0 0 0 2px var(--primary);
 }
 
@@ -1623,7 +1768,9 @@
 [data-short-owed] [data-slot='data-table'] tbody td {
   height: 62px;
 }
-:root[data-theme] [data-short-owed] .group\/button.border-border.bg-background[data-owed-pay]:is(.px-4) {
+:root[data-theme]
+  [data-short-owed]
+  .group\/button.border-border.bg-background[data-owed-pay]:is(.px-4) {
   border-color: var(--tone-blue-border);
   background: var(--card);
   color: var(--primary);
@@ -1636,7 +1783,10 @@
 
 /* A finger takes the name's 44px; the description keeps the 18px left of the 62px row. */
 @media (pointer: coarse) {
-  [data-short-table] [role='cell'] [data-short-item] [data-slot='catalog-picker'] {
+  [data-short-table]
+    [role='cell']
+    [data-short-item]
+    [data-slot='catalog-picker'] {
     min-height: 44px !important;
   }
   [data-short-table] [role='cell'] [data-short-item-text] {
@@ -1646,7 +1796,9 @@
 
 /* A draft opened on its record fills the room under the head and tabs (`min-height: 0` above would undo the class). */
 [data-slot='record-page'] [data-short-form] {
-  min-height: calc(var(--record-viewport-height, 100dvh) - var(--record-sticky-height, 0px));
+  min-height: calc(
+    var(--record-viewport-height, 100dvh) - var(--record-sticky-height, 0px)
+  );
 }
 /* There the record page scrolls, not the columns: without this the last figure of a phone has nothing to stick to. */
 @container doc (max-width: 639px) {
@@ -1654,7 +1806,9 @@
     overflow: visible;
   }
   /* The bar of a record stands in the same scroll: the figure stops above it (65px, one row of 44px buttons). */
-  [data-slot='record-page'] :is([data-slot='pay-totals'], [data-short-totals]) > [data-short-grand] {
+  [data-slot='record-page']
+    :is([data-slot='pay-totals'], [data-short-totals])
+    > [data-short-grand] {
     bottom: 65px;
   }
 }
@@ -1687,7 +1841,8 @@
   [data-short-actions]:has([data-short-scan]) {
     display: contents;
   }
-  [data-short-actions]:has([data-short-scan]) > :not(:has(> [data-short-scan])) {
+  [data-short-actions]:has([data-short-scan])
+    > :not(:has(> [data-short-scan])) {
     margin-left: auto;
   }
   [data-short-actions] > div:has(> [data-short-scan]) {
@@ -1757,7 +1912,10 @@
   height: 40px;
   font-size: var(--text-13);
 }
-.short-pay-sales [data-slot='data-table'] tbody td[data-column]:not([data-column='payNow']) {
+.short-pay-sales
+  [data-slot='data-table']
+  tbody
+  td[data-column]:not([data-column='payNow']) {
   background: var(--short-quiet);
 }
 .short-pay-sales [data-slot='data-table'] tbody td {
@@ -1780,10 +1938,17 @@
     flex-wrap: nowrap;
     align-items: center;
   }
-  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-field] {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-field] {
     flex: 1 1 0;
   }
-  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-field] > span:first-child {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-field]
+    > span:first-child {
     position: absolute;
     overflow: hidden;
     width: 1px;
@@ -1791,27 +1956,43 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-field][data-doc-col='amount'],
-  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-field][data-doc-col='back'] {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-field][data-doc-col='amount'],
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-field][data-doc-col='back'] {
     justify-items: end;
     text-align: right;
   }
-  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-unit] {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-unit] {
     justify-content: flex-end;
     width: 40px;
     margin-left: -50px;
     pointer-events: none;
   }
-  [data-short-table] [data-short-card-field]:has(+ [data-short-card-unit]) input {
+  [data-short-table]
+    [data-short-card-field]:has(+ [data-short-card-unit])
+    input {
     padding-right: 46px !important;
   }
 }
 
 /* A picker in a cell keeps room for its arrow. */
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']) button[data-slot='catalog-picker'] {
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name'])
+  button[data-slot='catalog-picker'] {
   padding-inline: 8px 20px !important;
 }
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']) button[data-slot='catalog-picker'] > svg {
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name'])
+  button[data-slot='catalog-picker']
+  > svg {
   right: 4px;
 }
 /* Narrow: the name has the room of the arrow. */
@@ -1824,12 +2005,21 @@
   }
 }
 /* The empty last line is blank: no grey cells, no buttons. */
-[data-short-table] [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row])) > *,
-[data-short-table] [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row])) :is([data-doc-cell], [role='cell']) {
+[data-short-table]
+  [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row]))
+  > *,
+[data-short-table]
+  [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row]))
+  :is([data-doc-cell], [role='cell']) {
   background: var(--card) !important;
 }
-[data-short-table] [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row])) [data-short-actions-cell] > *,
-[data-short-table] [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row])) [data-slot='cell-off'] {
+[data-short-table]
+  [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row]))
+  [data-short-actions-cell]
+  > *,
+[data-short-table]
+  [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row]))
+  [data-slot='cell-off'] {
   visibility: hidden;
 }
 [data-short-table] [data-slot='doc-line-add'] button > svg {
@@ -1849,8 +2039,12 @@
 [data-short-form] > [data-slot='doc-bar'] button kbd {
   padding-inline: 7px;
 }
-:is(.short-sale-invoice, .short-buy-invoice) [data-slot='short-tax'] button[data-slot='catalog-picker'],
-[data-short-form]:is(.short-sale-order, .short-sale-quotation) [data-short-total-value] button[aria-haspopup] {
+:is(.short-sale-invoice, .short-buy-invoice)
+  [data-slot='short-tax']
+  button[data-slot='catalog-picker'],
+[data-short-form]:is(.short-sale-order, .short-sale-quotation)
+  [data-short-total-value]
+  button[aria-haspopup] {
   padding-left: 11px;
   font-weight: 600;
 }
@@ -1862,8 +2056,11 @@
 [data-short-table] [data-doc-col='uom'] > div > span {
   padding-inline: 0;
 }
-[data-short-form]:is(.short-sale-order, .short-sale-quotation) [data-short-total-value] > div:has([aria-haspopup]) {
-  width: 127px;
+[data-short-form]:is(.short-sale-order, .short-sale-quotation)
+  [data-short-total-value]
+  > div:has([aria-haspopup]) {
+  /* "Chưa chọn thuế" whole, as wide as the box of Đơn mua. */
+  width: 147px;
 }
 /* The strip under 1180px: the party card is as tall as its words, a toolbar with no button as its title (mock bao-gia). */
 @container doc (min-width: 640px) and (max-width: 1179px) {
@@ -1875,7 +2072,9 @@
     min-height: 24px;
   }
 }
-[data-short-form]:is(.short-sale-order, .short-sale-quotation) [data-short-total-value] button[aria-haspopup] {
+[data-short-form]:is(.short-sale-order, .short-sale-quotation)
+  [data-short-total-value]
+  button[aria-haspopup] {
   padding-right: 22px;
 }
 @container doc (min-width: 900px) and (max-width: 1179px) {
@@ -1883,16 +2082,25 @@
     min-height: 35px;
   }
 }
+/* A toolbar with nothing to press leaves the line to the count. */
+[data-short-actions]:empty {
+  display: none;
+}
 /* The toolbar's boxes stand at the right edge of the line (mock phieu-giao). */
 [data-short-actions] {
   justify-content: flex-end;
 }
 /* "Tự lấy lô hết hạn trước" is one quiet line. */
-[data-short-table] [data-doc-col='batchNo'] :is([role='combobox'], button[aria-haspopup]) {
+[data-short-table]
+  [data-doc-col='batchNo']
+  :is([role='combobox'], button[aria-haspopup]) {
   font-size: var(--text-13);
   white-space: nowrap;
 }
-[data-short-table] [data-doc-col='batchNo'] :is([role='combobox'], button[aria-haspopup]) span {
+[data-short-table]
+  [data-doc-col='batchNo']
+  :is([role='combobox'], button[aria-haspopup])
+  span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1929,12 +2137,17 @@
 }
 
 /* A return's row is read but for its quantity: the cell of the row's buttons stands on the same quiet ground. */
-[data-slot='sales-return-short'] [data-short-table] [data-layout='table'] [data-short-actions-cell] {
+[data-slot='sales-return-short']
+  [data-short-table]
+  [data-layout='table']
+  [data-short-actions-cell] {
   background: var(--short-quiet);
 }
 
 /* Thuế GTGT of the short purchase invoice (mau-that/hoa-don-mua): a box as wide as "10%", then the money. */
-.short-buy-invoice [data-slot='short-tax'] > [data-doc-field='taxesAndCharges'] {
+.short-buy-invoice
+  [data-slot='short-tax']
+  > [data-doc-field='taxesAndCharges'] {
   width: auto;
   min-width: 76px;
   max-width: 176px;
@@ -1953,11 +2166,16 @@
 }
 /* A day's ✕ shows like a picker's: only while the box is pointed at or worked in. */
 @media (pointer: fine) {
-  .short-buy-invoice [data-short-fact-value] [data-slot='date-picker']:not(:hover):not(:focus-within) > button:not([aria-haspopup]) {
+  .short-buy-invoice
+    [data-short-fact-value]
+    [data-slot='date-picker']:not(:hover):not(:focus-within)
+    > button:not([aria-haspopup]) {
     visibility: hidden;
   }
 }
-.short-buy-invoice [data-slot='short-tax'] > [data-doc-field='taxesAndCharges'] {
+.short-buy-invoice
+  [data-slot='short-tax']
+  > [data-doc-field='taxesAndCharges'] {
   flex: none;
 }
 /* Under 900 "Được khấu trừ" takes a line of its own under the tax boxes and the strip grows (khung-man-that.md). */
@@ -1985,6 +2203,10 @@
 
 /* The customer's debt stands as far from the card's right edge as its words from the left. */
 [data-short-party] [data-short-credit] {
+  margin-right: 8px;
+}
+/* The card's right side is narrow for the buttons of a name; a choice inside it keeps the same margin both sides. */
+[data-short-party] > [data-short-choices] {
   margin-right: 8px;
 }
 
@@ -2028,7 +2250,9 @@
     font-weight: 600;
     padding-left: 16px;
   }
-  [data-doc-field='purpose'] [data-short-choices='stacked'] [data-short-choice] {
+  [data-doc-field='purpose']
+    [data-short-choices='stacked']
+    [data-short-choice] {
     min-height: 56px;
   }
   [data-doc-field='purpose'] [data-short-dot] {
@@ -2036,13 +2260,18 @@
   }
 }
 /* "Theo ngày chung" whole in its column. */
-[data-short-table] [data-doc-col='scheduleDate'] :is(input::placeholder, button .text-muted-foreground) {
+[data-short-table]
+  [data-doc-col='scheduleDate']
+  :is(input::placeholder, button .text-muted-foreground) {
   font-size: var(--text-13);
   font-weight: 400;
 }
 
 /* "Lấy từ …" is one button on every form: 16px sides, the icon 9px from its words (mocks). */
-:root[data-theme] [data-short-form] [data-short-actions] button.group\/button:has(> svg) {
+:root[data-theme]
+  [data-short-form]
+  [data-short-actions]
+  button.group\/button:has(> svg) {
   padding-inline: 16px !important;
   column-gap: 9px !important;
 }
@@ -2055,7 +2284,9 @@
   [data-short-table] [data-short-item-text] {
     gap: 0;
   }
-  [data-short-table] [data-short-item-text] :is([role='combobox'], button[aria-haspopup]) {
+  [data-short-table]
+    [data-short-item-text]
+    :is([role='combobox'], button[aria-haspopup]) {
     position: static;
     height: auto !important;
     min-height: 20px;
@@ -2067,7 +2298,10 @@
   }
 }
 /* "Theo đơn", "Theo hoá đơn", "Theo kho chung": the faded words of a box that follows the header read at 13px. */
-[data-short-table] [data-doc-cell]:not([data-doc-role='name']) :is(button, [role='combobox']) .text-muted-foreground:not(svg) {
+[data-short-table]
+  [data-doc-cell]:not([data-doc-role='name'])
+  :is(button, [role='combobox'])
+  .text-muted-foreground:not(svg) {
   font-size: var(--text-13);
 }
 
@@ -2086,7 +2320,9 @@
 }
 /* The blank line's "Chọn mặt hàng" and its chevron fit on one line beside the picture. */
 .short-buy-order [data-short-item] [data-slot='catalog-picker'],
-[data-slot='purchase-receipt-lines'] [data-short-item] [data-slot='catalog-picker'] {
+[data-slot='purchase-receipt-lines']
+  [data-short-item]
+  [data-slot='catalog-picker'] {
   gap: 2px;
   padding-inline-end: 0;
 }
@@ -2098,23 +2334,45 @@
   [data-short-credit] > [data-short-meter] {
     display: none;
   }
-  [data-slot='sales-return-short']:not(:has([data-short-more].is-open)) [data-short-party-extra],
-  [data-slot='sales-return-short']:not(:has([data-short-more].is-open)) [data-short-party-rows],
-  [data-short-left]:not(:has([data-short-more].is-open)) [data-slot='delivery-print'] > *,
-  [data-short-left]:not(:has([data-short-more].is-open)) [data-short-switch] [data-secondary] {
+  [data-slot='sales-return-short']:not(:has([data-short-more].is-open))
+    [data-short-party-extra],
+  [data-slot='sales-return-short']:not(:has([data-short-more].is-open))
+    [data-short-party-rows],
+  [data-short-left]:not(:has([data-short-more].is-open))
+    [data-slot='delivery-print']
+    > *,
+  [data-short-left]:not(:has([data-short-more].is-open))
+    [data-short-switch]
+    [data-secondary] {
     display: none !important;
   }
-  [data-short-left]:has([data-short-more].is-open) [data-short-switch] [data-secondary] {
+  [data-short-left]:has([data-short-more].is-open)
+    [data-short-switch]
+    [data-secondary] {
     display: grid;
   }
 
   /* The title row: the count at the right, the actions as blue words beside it. */
   /* The count stands at the right, or beside the title when the row also holds "Lấy từ …". */
-  [data-short-toolbar]:not(:has([data-short-actions] button:not([data-slot='scan-camera']))) [data-short-count] {
+  [data-short-toolbar]:not(
+      :has([data-short-actions] button:not([data-slot='scan-camera']))
+    )
+    [data-short-count] {
     margin-left: auto;
   }
-  :root[data-theme] [data-short-form] [data-short-actions] > :not(:has(> [data-short-scan])) button.group\/button,
-  :root[data-theme] [data-short-form] [data-short-actions] > button.group\/button {
+  /* A work order's materials keep their count beside the title (mock lenh-moi). */
+  .mfg-wo [data-short-toolbar] [data-short-count] {
+    margin-left: 0 !important;
+  }
+  :root[data-theme]
+    [data-short-form]
+    [data-short-actions]
+    > :not(:has(> [data-short-scan]))
+    button.group\/button,
+  :root[data-theme]
+    [data-short-form]
+    [data-short-actions]
+    > button.group\/button {
     min-height: 44px;
     padding-inline: 0 !important;
     border-color: transparent !important;
@@ -2123,7 +2381,11 @@
     color: var(--primary) !important;
     font-weight: 700;
   }
-  :root[data-theme] [data-short-form] [data-short-actions] button.group\/button:not([data-slot='scan-camera']):has(> svg) > svg {
+  :root[data-theme]
+    [data-short-form]
+    [data-short-actions]
+    button.group\/button:not([data-slot='scan-camera']):has(> svg)
+    > svg {
     display: none;
   }
   /* "Quét mã": one pale blue button across, under the title. */
@@ -2131,7 +2393,10 @@
     order: 1;
     width: 100%;
   }
-  :root[data-theme] [data-short-form] [data-short-scan] button[data-slot='scan-camera'] {
+  :root[data-theme]
+    [data-short-form]
+    [data-short-scan]
+    button[data-slot='scan-camera'] {
     width: 100%;
     min-height: 48px;
     border-color: transparent !important;
@@ -2140,7 +2405,11 @@
     font-weight: 700;
     font-size: var(--text-15);
   }
-  :root[data-theme] [data-short-form] [data-short-scan] button[data-slot='scan-camera'] > svg {
+  :root[data-theme]
+    [data-short-form]
+    [data-short-scan]
+    button[data-slot='scan-camera']
+    > svg {
     display: inline;
   }
 
@@ -2151,7 +2420,10 @@
   [data-short-table] [data-short-card] [data-short-item-text] {
     gap: 0;
   }
-  [data-short-table] [data-short-card] [data-short-item-text] :is([role='combobox'], button[aria-haspopup]) {
+  [data-short-table]
+    [data-short-card]
+    [data-short-item-text]
+    :is([role='combobox'], button[aria-haspopup]) {
     height: 44px !important;
     min-height: 44px !important;
     margin-block: -11px;
@@ -2160,30 +2432,51 @@
   [data-short-table] [data-short-card] [data-short-item-text] small {
     line-height: 18px;
   }
-  [data-short-table] [data-short-card] [data-short-item-text] [data-short-description] {
+  [data-short-table]
+    [data-short-card]
+    [data-short-item-text]
+    [data-short-description] {
     height: 44px;
   }
   /* The unit stands inside the quantity box. */
-  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-unit] {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-unit] {
     padding-inline: 4px 10px;
     box-sizing: border-box;
     width: 50px;
     margin-left: -60px;
   }
-  [data-short-table] [data-short-card-field]:has(+ [data-short-card-unit]) input {
+  [data-short-table]
+    [data-short-card-field]:has(+ [data-short-card-unit])
+    input {
     padding-right: 40px !important;
   }
-  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-unit] > * {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-unit]
+    > * {
     width: auto !important;
     margin-left: auto;
   }
-  [data-short-table] [data-short-card-head] + [data-short-card-main] > [data-short-card-unit][data-pick] {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-unit][data-pick] {
     pointer-events: auto;
   }
-  [data-short-table] [data-short-card-head] + [data-short-card-main][data-card-labels] {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main][data-card-labels] {
     align-items: flex-end;
   }
-  [data-short-table] [data-short-card-head] + [data-short-card-main][data-card-labels] > [data-short-card-field] > span:first-child {
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main][data-card-labels]
+    > [data-short-card-field]
+    > span:first-child {
     position: static;
     width: auto;
     height: auto;
@@ -2227,17 +2520,26 @@
     color: var(--primary);
     font-weight: 700;
   }
-  [data-short-form] > [data-slot='doc-bar'] div:has(> [data-slot='doc-bar-primary']):not(:last-child) {
+  [data-short-form]
+    > [data-slot='doc-bar']
+    div:has(> [data-slot='doc-bar-primary']):not(:last-child) {
     flex: 0 0 105px;
   }
 }
 
 /* A day that follows the head stands whole in its cell (mau-yeu-cau: "Theo ngày chung", 13px, not bold). */
-[data-short-table] [data-doc-col='scheduleDate'] [data-slot='date-picker'] > button[aria-haspopup] {
+[data-short-table]
+  [data-doc-col='scheduleDate']
+  [data-slot='date-picker']
+  > button[aria-haspopup] {
   padding-inline-end: 0;
   font-size: 13px;
 }
-[data-short-table] [data-doc-col='scheduleDate'] [data-slot='date-picker'] > button[aria-haspopup] > span.text-muted-foreground {
+[data-short-table]
+  [data-doc-col='scheduleDate']
+  [data-slot='date-picker']
+  > button[aria-haspopup]
+  > span.text-muted-foreground {
   font-weight: 400;
 }
 
@@ -2253,20 +2555,33 @@
 /* A phone has a back arrow at the left of the title, no icon tile and no ✕ (mocks). The head stands outside the form's
  * container, so this asks the screen's width. */
 @media (max-width: 639px) {
-  [data-slot='route-overlay-body'] div:has(> * [data-short-form], > [data-short-form]) > header:first-child > [data-slot='icon-tile'] {
+  [data-slot='route-overlay-body']
+    div:has(> * [data-short-form], > [data-short-form])
+    > header:first-child
+    > [data-slot='icon-tile'] {
     display: none;
   }
-  [data-slot='route-overlay-body'] div:has(> * [data-short-form], > [data-short-form]) > header:first-child > [data-slot='dialog-close'] {
+  [data-slot='route-overlay-body']
+    div:has(> * [data-short-form], > [data-short-form])
+    > header:first-child
+    > [data-slot='dialog-close'] {
     order: -1;
     position: static;
     width: 44px;
     height: 44px;
     margin-inline: -10px -6px;
   }
-  [data-slot='route-overlay-body'] div:has(> * [data-short-form], > [data-short-form]) > header:first-child > [data-slot='dialog-close'] > svg {
+  [data-slot='route-overlay-body']
+    div:has(> * [data-short-form], > [data-short-form])
+    > header:first-child
+    > [data-slot='dialog-close']
+    > svg {
     display: none;
   }
-  [data-slot='route-overlay-body'] div:has(> * [data-short-form], > [data-short-form]) > header:first-child > [data-slot='dialog-close']::before {
+  [data-slot='route-overlay-body']
+    div:has(> * [data-short-form], > [data-short-form])
+    > header:first-child
+    > [data-slot='dialog-close']::before {
     width: 10px;
     height: 10px;
     margin-left: 4px;
@@ -2279,37 +2594,57 @@
 
 /* "đang về 12.500" under Tồn hiện có stays whole (the purchase forms' stock column is wider than the table's 92px). */
 @container doc (min-width: 640px) and (max-width: 1499px) {
-  [data-short-form]:is(.short-buy-order, .short-buy-request) [data-short-table] {
+  [data-short-form]:is(.short-buy-order, .short-buy-request)
+    [data-short-table] {
     --col-stock: 100px;
   }
   [data-short-form].short-buy-order [data-short-table] {
     --col-qty: 74px;
     --col-amount: 102px;
   }
-  [data-short-form]:is(.short-buy-order, .short-buy-request) [data-short-table] [data-doc-cell][data-doc-col='stock'] {
+  [data-short-form]:is(.short-buy-order, .short-buy-request)
+    [data-short-table]
+    [data-doc-cell][data-doc-col='stock'] {
     padding-inline: 5px;
   }
 }
 
 /* The blank line's words are lighter than a picked name, so they stay on one line (mau-that: "Chọn mặt hàng"). */
-[data-short-form] [data-short-item]:not([data-described]) [data-slot='catalog-picker'] .text-muted-foreground {
+[data-short-form]
+  [data-short-item]:not([data-described])
+  [data-slot='catalog-picker']
+  .text-muted-foreground {
   font-weight: 500;
   font-size: 13px;
 }
 
 /* Ngày và giờ trên một dòng, cao bằng các dòng khác (mau-that/phieu-nhan, tra-hang-ncc). */
-[data-short-form]:is(.short-buy-receipt, .short-buy-return) [data-short-fact-value] > div:has([data-short-time]) {
+[data-short-form]:is(.short-buy-receipt, .short-buy-return)
+  [data-short-fact-value]
+  > div:has([data-short-time]) {
   flex-wrap: nowrap;
 }
-:is(.short-buy-receipt, .short-buy-return) [data-short-fact-value] > div:has([data-short-time]) > [data-slot='date-picker'] {
+:is(.short-buy-receipt, .short-buy-return)
+  [data-short-fact-value]
+  > div:has([data-short-time])
+  > [data-slot='date-picker'] {
   flex: 1 1 0;
   min-width: 0;
 }
-:is(.short-buy-receipt, .short-buy-return) [data-short-fact-value] > div:has([data-short-time]) > [data-slot='date-picker'] button[aria-haspopup] > svg {
+:is(.short-buy-receipt, .short-buy-return)
+  [data-short-fact-value]
+  > div:has([data-short-time])
+  > [data-slot='date-picker']
+  button[aria-haspopup]
+  > svg {
   display: none;
 }
 /* A reason not yet asked for is a blank cell, not a grey one; the name keeps the mock's room. */
-[data-short-form].short-buy-receipt [data-short-table] [data-layout='table'] [data-doc-row] [data-doc-cell][data-doc-col='reason'][data-doc-role='text'] {
+[data-short-form].short-buy-receipt
+  [data-short-table]
+  [data-layout='table']
+  [data-doc-row]
+  [data-doc-cell][data-doc-col='reason'][data-doc-role='text'] {
   background: transparent;
 }
 @container doc (min-width: 1180px) and (max-width: 1499px) {
@@ -2318,7 +2653,9 @@
   }
 }
 /* The blank line's "Chọn mặt hàng" reaches further into the cell, to stay on one line. */
-[data-short-form]:is(.short-buy-order, .short-buy-receipt) [data-short-item]:not([data-described]) [data-slot='catalog-picker']:has(.text-muted-foreground) {
+[data-short-form]:is(.short-buy-order, .short-buy-receipt)
+  [data-short-item]:not([data-described])
+  [data-slot='catalog-picker']:has(.text-muted-foreground) {
   margin-inline-end: -6px;
   letter-spacing: -0.2px;
 }
@@ -2327,4 +2664,21 @@
 [data-doc-row][data-scan-hit],
 [data-doc-row][data-scan-hit] > * {
   background-color: var(--tone-green-surface);
+}
+
+/* The arrow of an empty line's item picker keeps off the words. */
+[data-short-table] [data-doc-role='name'] [role='combobox'] > svg:last-child {
+  margin-left: 6px;
+}
+
+/* A phone's "Thêm dòng hàng" is a plain white row with blue words, as the mock draws the add row, not a grey bar. */
+:root[data-theme] [data-short-form] [data-slot='doc-line-add'] button[data-slot='button'] {
+  color: var(--primary);
+}
+
+@container doc (max-width: 639px) {
+  :root[data-theme] [data-short-form] [data-slot='doc-line-add'] button[data-slot='button'] {
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
 }

@@ -7,10 +7,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRegistry } from '../documents/registry.js';
-import type {
-  DocumentCaller,
-  DocumentService,
-} from '../documents/service.js';
+import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 
 export interface Condition {
@@ -76,6 +73,8 @@ export interface StepRow {
   readonly received?: { readonly done: number; readonly of: number };
   readonly note?: string;
   readonly warehouse?: string;
+  /** The rows of a step that say which part of it they are in, under a line each. */
+  readonly group?: string;
   readonly to: string;
   readonly action: { readonly key: string; readonly to: string } | null;
 }
@@ -90,6 +89,8 @@ export interface ExtraStep {
   /** A second figure of the step, such as the lots that expire. */
   readonly extra?: number;
   readonly list: string;
+  /** The list of the second figure, when the first has its own. */
+  readonly extraList?: string;
   readonly rows: readonly StepRow[];
 }
 
@@ -105,6 +106,7 @@ export interface Board {
     readonly filter: readonly Condition[];
     readonly list?: string;
     readonly extra?: number;
+    readonly extraList?: string;
   }[];
   readonly open: string;
   readonly rows: readonly StepRow[];
@@ -156,8 +158,7 @@ async function readStep(
       limit: 1,
       count: true,
     });
-    if (!def.due)
-      return { def, count: all.total ?? 0, late: 0, oldest: null };
+    if (!def.due) return { def, count: all.total ?? 0, late: 0, oldest: null };
     const late = await deps.documents.list(caller, def.type, {
       filter: lateFilter(def, today),
       sort: [def.due],
@@ -189,9 +190,7 @@ async function names(
   if (!ids.length) return new Map();
   const rows = await connection.query
     .selectFrom(table)
-    .select(
-      table === 'items' ? ['id', 'name', 'imageFileId'] : ['id', 'name'],
-    )
+    .select(table === 'items' ? ['id', 'name', 'imageFileId'] : ['id', 'name'])
     .where('id', 'in', [...ids])
     .execute<Row>();
   return new Map(rows.map((row) => [String(row.id), row]));
@@ -222,7 +221,9 @@ async function rowsOf(
     page.items.map(
       (item) =>
         deps.documents.get(caller, def.type, String(item.id)) as Promise<
-          Row & { lines?: Record<string, { items?: Row[] }> | { items?: Row[] } }
+          Row & {
+            lines?: Record<string, { items?: Row[] }> | { items?: Row[] };
+          }
         >,
     ),
   );
@@ -238,18 +239,23 @@ async function rowsOf(
     const line = open[0] ?? lines[0];
     return { record, line, more: Math.max((open.length || 1) - 1, 0) };
   });
-  const ids = (values: unknown[]) =>
-    [...new Set(values.filter(Boolean).map(String))];
+  const ids = (values: unknown[]) => [
+    ...new Set(values.filter(Boolean).map(String)),
+  ];
   const places = await names(
     deps.connection,
     'warehouses',
-    ids(found.map(({ record, line }) => line?.warehouse ?? record.setWarehouse)),
+    ids(
+      found.map(({ record, line }) => line?.warehouse ?? record.setWarehouse),
+    ),
   );
   const [parties, items, uoms] = await Promise.all([
     names(
       deps.connection,
       def.party === 'supplier' ? 'suppliers' : 'customers',
-      ids(found.map(({ record, line }) => record[def.party] ?? line?.[def.party])),
+      ids(
+        found.map(({ record, line }) => record[def.party] ?? line?.[def.party]),
+      ),
     ),
     names(
       deps.connection,
@@ -273,9 +279,7 @@ async function rowsOf(
       late: def.due && date && date < today ? daysBetween(date, today) : 0,
       party:
         (parties.get(String(record[def.party] ?? line?.[def.party]))?.name as
-          | string
-          | undefined) ??
-        null,
+          string | undefined) ?? null,
       item: item
         ? {
             id: String(item.id),
@@ -297,9 +301,7 @@ async function rowsOf(
       ...(place ? { warehouse: String(place.name) } : {}),
       ...def.more?.(record, line),
       to: fill(def.record),
-      action: mayAct
-        ? { key: def.action.key, to: fill(def.action.to) }
-        : null,
+      action: mayAct ? { key: def.action.key, to: fill(def.action.to) } : null,
     };
   });
 }
@@ -344,6 +346,7 @@ export async function buildBoard(
       counted: one.counted,
       filter: [],
       list: one.list,
+      ...(one.extraList ? { extraList: one.extraList } : {}),
       ...(one.extra === undefined ? {} : { extra: one.extra }),
     })),
   ];

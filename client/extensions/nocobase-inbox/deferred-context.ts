@@ -8,6 +8,8 @@ export interface DeferredApproval {
   readonly taskId: string;
   readonly title: string;
   readonly comment: string;
+  /** What this approval sends on, said in the undo toast (dv-r6). */
+  readonly after?: string;
 }
 
 export interface DeferredApi {

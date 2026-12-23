@@ -9,6 +9,8 @@ export const messages = {
   refundOriginalPaid: '此发票已无欠款',
   refundOriginalShort: '仅欠 {{owed}}，少于退货金额',
   invoiceColumn: '发票',
+  chosenInvoices: '已选 {{count}} 张发票',
+  quickPick: '快速选择',
   payFor: '收款用途',
   stockAfter: '发货后库存',
   orderItems: '销售物料',

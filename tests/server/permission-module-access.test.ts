@@ -68,7 +68,7 @@ function world(
   database: DatabaseManager,
 ) {
   built ??= (async () => {
-    await registerFakeTypes(app, database);
+    const types = await registerFakeTypes(app, database);
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     const ids: Record<string, string> = {};
     const usernames: Record<string, string> = {};
@@ -94,9 +94,17 @@ function world(
     await authz.permissionSets.create({
       key: 'roleAdmin',
       grants: [
+        ...everyTypeGrant(types),
         {
           resource: { type: 'settings', id: 'authorization.permission-sets' },
           actions: ['read', 'update'].map((action) => ({ action })),
+        },
+        // The administration rights the saves below give.
+        {
+          resource: LOG,
+          actions: ['read', 'export', 'pluginOnly'].map((action) => ({
+            action,
+          })),
         },
       ] as never,
     });

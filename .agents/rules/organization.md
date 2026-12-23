@@ -199,6 +199,12 @@ ids)` (tree.ts) turns the stored units into the effective units and everything e
 
 ## Client pages (organization-ui.md, session T-C1, 2026-11-24)
 
+**2026-12-23:** the screen people land on is the cards screen, `client/pages/settings/organization/grid/`
+(`home.tsx` shows it unless the address names `u`, `v`, `q`, `f`, `unit`, `tab` or `view`). Every change but a new
+unit and the ⋯ actions waits in the bar and is saved by `PUT /api/org/grid` in one transaction, "Trực thuộc"
+included. A unit under the company's one top unit (or the board among several) has its own card; deeper ones sit
+inside. What follows describes the tree screen, still reached from ⋯ › Mở.
+
 - `client/pages/settings/organization/index.tsx` is a `ListDetail` (resizable tree, `storageKey: 'org.tree'`, kept per
   browser). The address holds `u` (unit), `t` (tab, kept across units), `v` (`chart` | `nounit`), `q` (tree search,
   shared with the chart), `hl` (chart highlight) and the tabs' keys `mpos`, `msub` (Thành viên), `all`, `f` (Đơn vị

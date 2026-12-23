@@ -196,7 +196,11 @@ export async function buildSalesDocument(
     tx,
     sent.map((row) => text(row.itemCode) ?? ''),
   );
-  const stockOn = !(await deps.closed(tx)).has('stock');
+  const closed = await deps.closed(tx);
+  const stockOn = !closed.has('stock');
+  // The short edition has no box for it: an item may always stand on several lines there (owner 2026-12-23).
+  const manyLines =
+    settings.allowMultipleItems === true || closed.has('fullEntry');
   const seen = new Set<string>();
   const rows: Row[] = [];
   const quoted = new Map<string, QuotedLine | undefined>();
@@ -278,7 +282,7 @@ export async function buildSalesDocument(
       quotationItem ?? text(row.soDetail) ?? '',
       text(row.batchNo) ?? '',
     ].join('|');
-    if (settings.allowMultipleItems !== true && seen.has(key))
+    if (!manyLines && seen.has(key))
       refuse(
         'SALES_DUPLICATE_ITEM',
         `${item.name} is on the document twice.`,

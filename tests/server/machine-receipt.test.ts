@@ -107,6 +107,58 @@ test('Kế toán off: the flag alone makes a machine, its receipt makes a card a
       error: undefined,
     });
     expect(await cards()).toHaveLength(0);
+
+    // The same machine bought straight on an invoice, with no receipt before it.
+    const billed = await call(
+      k.w.admin,
+      '/documents/purchaseInvoice/records',
+      send({
+        values: { supplier: k.w.supplier, postingDate: today },
+        lines: {
+          items: [
+            {
+              values: {
+                itemCode: machine,
+                qty: 1,
+                rate: 480_000_000,
+                assetLocation: k.hall,
+              },
+            },
+          ],
+        },
+      }),
+    );
+    expect({ status: billed.status, error: billed.body.error }).toEqual({
+      status: 201,
+      error: undefined,
+    });
+    const invoice = String(billed.body.data!.id);
+    const bill = (name: string) =>
+      call(
+        k.w.admin,
+        `/documents/purchaseInvoice/records/${invoice}/transitions/${name}`,
+        send({}),
+      );
+    const billedCards = () =>
+      db.query
+        .selectFrom('assets')
+        .select(['status', 'location', 'itemCode'])
+        .where('purchaseInvoice', '=', invoice)
+        .execute<Row>();
+    const posted = await bill('submit');
+    expect({ status: posted.status, error: posted.body.error }).toEqual({
+      status: 200,
+      error: undefined,
+    });
+    expect(await billedCards()).toEqual([
+      { status: 'draft', location: k.hall, itemCode: machine },
+    ]);
+    const voided = await bill('cancel');
+    expect({ status: voided.status, error: voided.body.error }).toEqual({
+      status: 200,
+      error: undefined,
+    });
+    expect(await billedCards()).toHaveLength(0);
   } finally {
     await books(app, false, k.w.admin);
   }

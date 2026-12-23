@@ -259,16 +259,30 @@ export function placeSteps(before: readonly (readonly number[])[]): Place[] {
   }));
 }
 
-/** "54 giờ", "24 giờ 40", "45 phút": `words` gives the two units. */
-export function durationText(
-  minutes: number,
-  words: { readonly hours: string; readonly minutes: string },
-): string {
+export interface DurationWords {
+  readonly hours: string;
+  readonly minutes: string;
+  /** A number with its thousands separated, in the reader's language. */
+  readonly figure?: (value: number) => string;
+  /** "33.750 ngày làm". */
+  readonly days?: (value: number) => string;
+}
+
+/** A time this long also says its working days, of 8 hours each. */
+export const LONG_HOURS = 100;
+export const HOURS_A_DAY = 8;
+
+/** "54 giờ", "24 giờ 40", "45 phút"; from 100 hours "1.200 giờ (150 ngày làm)". */
+export function durationText(minutes: number, words: DurationWords): string {
   const total = Math.round(minutes);
   const hours = Math.floor(total / 60);
   const rest = total - hours * 60;
   if (!hours) return `${rest} ${words.minutes}`;
-  return rest
-    ? `${hours} ${words.hours} ${rest}`
-    : `${hours} ${words.hours}`;
+  const figure = words.figure ?? String;
+  const text = rest
+    ? `${figure(hours)} ${words.hours} ${rest}`
+    : `${figure(hours)} ${words.hours}`;
+  return hours >= LONG_HOURS && words.days
+    ? `${text} (${words.days(Math.ceil(total / 60 / HOURS_A_DAY))})`
+    : text;
 }

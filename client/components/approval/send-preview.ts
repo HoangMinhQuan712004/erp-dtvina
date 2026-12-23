@@ -2,6 +2,8 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
+import type { RouteGraph, TakenRoute } from './conditions.js';
+
 interface Member {
   readonly id: string;
   readonly name: string | null;
@@ -9,6 +11,8 @@ interface Member {
 }
 
 export interface SendPreview {
+  /** The type asked about (added here; the answer does not repeat it). */
+  readonly type: string;
   readonly submitter: { readonly id: string; readonly name: string | null };
   readonly approval: {
     readonly steps: readonly {
@@ -16,8 +20,12 @@ export interface SendPreview {
       readonly title: string;
       readonly status: string;
       readonly error: { readonly message: string } | null;
+      readonly dueAfterHours?: number | null;
+      readonly returnTo?: string | null;
       readonly groups: readonly { readonly members: readonly Member[] }[];
     }[];
+    readonly graph?: RouteGraph | null;
+    readonly route?: TakenRoute | null;
   } | null;
   readonly blocked: boolean;
   readonly problems: readonly { readonly message: string }[];
@@ -45,7 +53,7 @@ export function useSendPreview(
           json: { type, values: JSON.parse(asked) as unknown },
           signal: request.signal,
         })
-        .then((answer) => setFound(answer.data))
+        .then((answer) => setFound({ ...answer.data, type }))
         // Without the right to send, or with a value not yet valid, the strip simply does not show.
         .catch(() => undefined);
     }, 400);

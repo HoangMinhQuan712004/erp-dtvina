@@ -1,6 +1,7 @@
 /**
  * The view of a customer payment in a project of short forms (`de-bai-man-xem.md`, mock `mau-that/xem-thu-tien`): which
- * invoices it paid and what each still owes. A draft opens the entry form; a refund keeps its own screen.
+ * invoices it paid and what each still owes. A draft opens the entry form.
+ * A refund has the same frame: the returns paid back take the place of the invoices.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
@@ -30,11 +31,23 @@ interface PaidRow {
   readonly number: string;
   readonly date: string | null;
   readonly due: string | null;
+  readonly before: number;
   readonly amount: number;
   readonly left: number;
 }
 
 const rowsOf = (detail: PaymentDetail): PaidRow[] => [
+  // A refund: each row is a return paid back.
+  ...(detail.kind === 'refund' ? detail.returns : []).map((one) => ({
+    id: one.invoiceId,
+    to: `${INVOICE_PATH}/${encodeURIComponent(one.invoiceId)}`,
+    number: one.number ?? '',
+    date: one.date,
+    due: null,
+    before: one.before ?? Number.NaN,
+    amount: one.amount,
+    left: one.before ? one.before - one.amount : Number.NaN,
+  })),
   ...detail.invoices
     .filter((one) => one.amount > 0)
     .map((one) => ({
@@ -43,8 +56,10 @@ const rowsOf = (detail: PaymentDetail): PaidRow[] => [
       number: one.number ?? '',
       date: one.invoiceDate,
       due: one.dueDate,
+      before: one.before ?? Number.NaN,
       amount: one.amount,
-      left: one.outstanding,
+      // What this receipt left owing, so the row adds up; later money shows in the customer's total.
+      left: one.before ? one.before - one.amount : one.outstanding,
     })),
   ...detail.orders.map((one) => ({
     id: one.id,
@@ -52,6 +67,7 @@ const rowsOf = (detail: PaymentDetail): PaidRow[] => [
     number: one.number ?? '',
     date: one.orderDate,
     due: one.deliveryDate,
+    before: Number.NaN,
     amount: one.amount,
     left: Number.NaN,
   })),
@@ -67,6 +83,7 @@ export function ReceiptViewLeft({
   const { t } = useTranslation();
   const money = useMoney(detail.currency, companyCurrency);
   const debt = useMoney(detail.debtCurrency, companyCurrency);
+  const refund = detail.kind === 'refund';
   const source = [detail.source.name, detail.source.accountNo ? `…${detail.source.accountNo.slice(-4)}` : '']
     .filter(Boolean)
     .join(' ');
@@ -76,13 +93,18 @@ export function ReceiptViewLeft({
         label={t('sales.screens.customer')}
         id={detail.customer.id}
         name={detail.customer.name}
-        sub={t('shortForms.view.stillOwes', { amount: debt(detail.owed) })}
+        // A cancelled paper moved no money: nothing is said about what is owed after it.
+        sub={
+          detail.status === 'cancelled'
+            ? undefined
+            : t('shortForms.view.stillOwes', { amount: debt(detail.owed) })
+        }
       />
-      <ShortAmount label={t('shortForms.view.receivedAmount')}>
+      <ShortAmount label={t(refund ? 'shortForms.view.refundedAmount' : 'shortForms.view.receivedAmount')}>
         <b className='text-28 font-bold tabular-nums'>{money(detail.amount)}</b>
       </ShortAmount>
       <ShortFacts>
-        <ViewFact label={t('shortForms.view.receivedOn')}>
+        <ViewFact label={t(refund ? 'shortForms.view.refundedOn' : 'shortForms.view.receivedOn')}>
           {detail.date ? dayText(detail.date) : ''}
         </ViewFact>
         <ViewFact label={t('shortForms.view.moneySource')}>
@@ -111,6 +133,9 @@ export function ReceiptViewMain({
   const debt = useMoney(detail.debtCurrency, companyCurrency);
   const number = (value: number): string =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value);
+  const refund = detail.kind === 'refund';
+  // A cancelled paper moved no money: what was entered stands, with nothing taken off any debt.
+  const cancelled = detail.status === 'cancelled';
   const rows = rowsOf(detail);
   const paid = rows.reduce((sum, row) => sum + row.amount, 0);
   const taken = detail.returns.reduce((sum, one) => sum + one.amount, 0);
@@ -121,17 +146,18 @@ export function ReceiptViewMain({
     width: string,
   ): DocLineColumn => ({ key, header, role, width });
   const columns: DocLineColumn[] = [
-    { key: 'invoice', header: t('shortForms.view.invoice'), role: 'name' },
-    figure('date', t('shortForms.view.invoiceDate'), 'text', '8rem'),
-    figure('due', t('shortForms.view.dueDate'), 'text', '9rem'),
-    figure('amount', t('shortForms.view.thisTime'), 'amount', '9rem'),
-    figure('left', t('shortForms.view.leftToPay'), 'amount', '9rem'),
+    { key: 'invoice', header: t(refund ? 'shortForms.view.creditInvoice' : 'shortForms.view.invoice'), role: 'name' },
+    figure('date', t(refund ? 'shortForms.view.returnedOn' : 'shortForms.view.invoiceDate'), 'text', '8rem'),
+    ...(refund ? [] : [figure('due', t('shortForms.view.dueDate'), 'text', '9rem')]),
+    figure('before', t(refund ? 'shortForms.view.refundBefore' : 'shortForms.view.owedBefore'), 'amount', '10rem'),
+    figure('amount', t(refund ? 'shortForms.view.refundNow' : 'shortForms.view.thisTime'), 'amount', '9rem'),
+    ...(cancelled ? [] : [figure('left', t('shortForms.view.leftToPay'), 'amount', '9rem')]),
   ];
   const cell = (row: PaidRow, column: DocLineColumn): ReactNode => {
     switch (column.key) {
       case 'invoice':
         return (
-          <Link to={row.to} className='font-bold text-primary hover:underline'>
+          <Link to={row.to} className='font-bold text-primary hover:underline pointer-coarse:py-3'>
             {row.number || row.id}
           </Link>
         );
@@ -153,13 +179,15 @@ export function ReceiptViewMain({
           </span>
         );
       }
+      case 'before':
+        return Number.isNaN(row.before) ? '' : number(row.before);
       case 'amount':
         return <b>{number(row.amount)}</b>;
       case 'left':
         return Number.isNaN(row.left)
           ? ''
           : row.left <= 0
-            ? t('shortForms.view.collectedAll')
+            ? t(refund ? 'shortForms.view.refundedAll' : 'shortForms.view.collectedAll')
             : number(row.left);
       default:
         return '';
@@ -184,7 +212,7 @@ export function ReceiptViewMain({
       ) : (
         <p data-view-empty className='flex-1'>{t('shortForms.view.noInvoiceYet')}</p>
       )}
-      {detail.returns.length ? (
+      {!refund && !cancelled && detail.returns.length ? (
         <section className='grid max-w-[30rem] gap-2'>
           <h3 className='text-14 font-bold'>{t('shortForms.view.deducted')}</h3>
           {detail.returns.map((one) => (
@@ -207,16 +235,20 @@ export function ReceiptViewMain({
         </section>
       ) : null}
       <ShortTotals
-        cells={[
-          { key: 'paid', label: t('shortForms.view.paidInvoices'), value: number(paid) },
-          taken > 0 && {
+        cells={cancelled ? [] : [
+          { key: 'paid', label: t(refund ? 'shortForms.view.refundedReturns' : 'shortForms.view.paidInvoices'), value: number(paid) },
+          !refund && taken > 0 && {
             key: 'returns',
             label: t('shortForms.view.lessReturns'),
             value: `−${number(taken)}`,
           },
           { key: 'owed', label: t('shortForms.view.customerOwes'), value: debt(detail.owed) },
         ]}
-        total={{ key: 'amount', label: t('shortForms.view.receivedAmount'), value: money(detail.amount) }}
+        total={{
+          key: 'amount',
+          label: t(refund ? 'shortForms.view.refundedAmount' : 'shortForms.view.receivedAmount'),
+          value: money(detail.amount),
+        }}
       />
     </div>
   );

@@ -21,16 +21,25 @@ import { isStatus, statusSteps, type RecordProcess } from './model.js';
 export function StatusPath({
   status,
   process,
+  plain = false,
 }: {
+  /**
+   * The label as the short screens of Kho and Tài sản draw it (mau-xem-kho, mau-tai-san): no dot, no arrow, and a
+   * record nobody approves is "Đã xác nhận". It still opens the road.
+   */
+  readonly plain?: boolean;
   readonly status: unknown;
   readonly process: RecordProcess | null;
 }): ReactElement | null {
   const { t } = useTranslation();
   if (!isStatus(status)) return null;
-  const label = t(`docs.statuses.${status}`);
+  const label =
+    plain && status === 'approved' && process?.submitLabel === 'confirm'
+      ? t('stockShort.view.confirmed')
+      : t(`docs.statuses.${status}`);
   if (!process)
     return (
-      <StatusBadge status={status} data-slot='record-status'>
+      <StatusBadge status={status} dot={!plain} data-slot='record-status'>
         {label}
       </StatusBadge>
     );
@@ -45,9 +54,13 @@ export function StatusPath({
         aria-label={t('recordPage.status.open', { status: label })}
         className='inline-flex shrink-0 items-center rounded-(--radius-control) outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:-my-2 pointer-coarse:py-2'
       >
-        <StatusBadge status={status} className='cursor-pointer gap-1'>
+        <StatusBadge
+          status={status}
+          dot={!plain}
+          className='cursor-pointer gap-1'
+        >
           {label}
-          <ChevronDown className='size-3' aria-hidden />
+          {plain ? null : <ChevronDown className='size-3' aria-hidden />}
         </StatusBadge>
       </PopoverTrigger>
       <PopoverContent align='start' className='w-64'>

@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- helpers the tests and the screen config share with the components */
 import { useTranslation } from '@nocobase/i18n/client';
-import { ArrowLeftRight, Plus } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Plus } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -15,13 +15,17 @@ import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { ReadTable, type ReadColumn } from '../recurring/read-table.js';
 import { MOVEMENT_KEY, MOVEMENT_PATH } from './model.js';
 
-/** One movement of a card as the document list answers. */
+/** One movement of a card, with what it did to this card. */
 export interface MovementRow {
   readonly id: string;
   readonly number?: string | null;
   readonly status: string;
   readonly purpose?: string | null;
   readonly transactionDate?: string | null;
+  readonly fromPlace: string | null;
+  readonly toPlace: string | null;
+  readonly fromHolder: string | null;
+  readonly toHolder: string | null;
 }
 
 const MOVEMENTS_PATH = `/fixed-assets${MOVEMENT_PATH}`;
@@ -31,14 +35,11 @@ export function useAssetMovements(assetId: string): {
   readonly rows: readonly MovementRow[] | undefined;
   readonly loading: boolean;
 } {
-  const filter = JSON.stringify([
-    { field: 'assets.asset', op: 'eq', value: assetId },
-  ]);
-  const read = useListData<{ data: { items: MovementRow[] } }>(
-    `documents/${MOVEMENT_KEY}/records?filter=${encodeURIComponent(filter)}&includeCancelled=true&limit=100&sort=-transactionDate`,
+  const read = useListData<{ data: MovementRow[] }>(
+    `assets/${encodeURIComponent(assetId)}/movements`,
     { scopes: [`documents/${MOVEMENT_KEY}`, 'documents/asset'] },
   );
-  return { rows: read.data?.data.items, loading: read.data === undefined };
+  return { rows: read.data?.data, loading: read.data === undefined };
 }
 
 /** "dd/mm/yyyy hh:mm" of a stored time in the language of the person, never the ISO text. */
@@ -86,6 +87,24 @@ export function MovementsTab({
     row.purpose
       ? t(`accounting.assetMovement.options.purpose.${row.purpose}`)
       : '';
+  // What the movement did to this card: before and after when it changed, one value when it was kept.
+  const change = (before: string, after: string): ReactElement =>
+    before === after ? (
+      <span className='text-muted-foreground'>{before}</span>
+    ) : (
+      <span className='flex min-w-0 flex-wrap items-center gap-1.5'>
+        <span className='text-muted-foreground'>{before}</span>
+        <ArrowRight aria-hidden className='size-4 text-muted-foreground' />
+        <b>{after}</b>
+      </span>
+    );
+  const place = (row: MovementRow): ReactElement =>
+    change(row.fromPlace ?? '', row.toPlace ?? '');
+  const holder = (row: MovementRow): ReactElement =>
+    change(
+      row.fromHolder ?? t('stockShort.view.nobody'),
+      row.toHolder ?? t('stockShort.view.nobody'),
+    );
   const columns: readonly ReadColumn<MovementRow>[] = [
     {
       id: 'number',
@@ -109,6 +128,8 @@ export function MovementsTab({
         </span>
       ),
     },
+    { id: 'place', header: t('stockShort.move.place'), fit: 240, cell: place },
+    { id: 'holder', header: t('stockShort.move.holder'), fit: 220, cell: holder },
     {
       id: 'status',
       header: t('accounting.assetMovementScreen.col.status'),
@@ -153,6 +174,14 @@ export function MovementsTab({
           <div className='grid gap-1 text-sm'>
             {open(row)}
             <span>{purpose(row)}</span>
+            <span className='flex flex-wrap gap-x-2'>
+              <span>{t('stockShort.move.place')}:</span>
+              {place(row)}
+            </span>
+            <span className='flex flex-wrap gap-x-2'>
+              <span>{t('stockShort.move.holder')}:</span>
+              {holder(row)}
+            </span>
             <span className='text-muted-foreground tabular-nums'>
               {timeText(row.transactionDate)}
             </span>

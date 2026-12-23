@@ -350,6 +350,19 @@ export default class AssetsProvider extends ServiceProvider<Application> {
         assetPurchaseHooks({
           database: () => container.resolve(databaseManagerToken).connection(),
           documents: () => container.resolve(documentServiceToken),
+          booksOff: (tx) => booksSwitch(container).booksOff(tx),
+          shortForms: async (tx) =>
+            container.has(featuresServiceToken) &&
+            (await container.resolve(featuresServiceToken).closed(tx)).has(
+              'fullEntry',
+            ),
+          noCards: async (tx) => {
+            if (!container.has(featuresServiceToken)) return false;
+            const closed = await container
+              .resolve(featuresServiceToken)
+              .closed(tx);
+            return closed.has('accounting') && closed.has('assetStock');
+          },
           callerFor: (userId) => this.callerFor(userId),
           log,
         }),

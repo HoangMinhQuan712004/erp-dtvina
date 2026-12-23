@@ -92,6 +92,7 @@ export const stockReports = {
     itemsCount: '{{count}} 个物料',
     totalItems: '合计 {{count}} 个物料',
     totalWarehouses: '合计 {{count}} 个仓库',
+    onlyLow: '仅低于库存下限',
     onlyProvisional: '仅暂定单价',
     includeZero: '无库存物料',
     title: '库存余额',

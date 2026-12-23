@@ -28,6 +28,19 @@ import {
   type IntakeMode,
   type OrgSnapshot,
 } from '../organization/tree.js';
+import {
+  headsOver,
+  isRoleQueue,
+  headsAbove,
+  leadersOf,
+  readReceivers,
+  RECEIVERS_TABLE,
+  ROLE_QUEUE,
+  roleQueue,
+  withRoleQueues,
+  type ReceiveMode,
+  type RoleDirectory,
+} from './receivers.js';
 import type { ProcessPartDefinition } from '../process/declaration.js';
 import type { ProcessEngine } from '../process/engine.js';
 import { belowOf } from '../process/progress.js';
@@ -123,6 +136,8 @@ export interface WorkDependencies {
   readonly database: DatabaseManager;
   readonly registry: DocumentRegistry;
   readonly organization: () => OrganizationService;
+  /** Who holds a role, for work received by module (receivers.ts); without it only units take work. */
+  readonly roles?: () => RoleDirectory;
   readonly users: () => UserAdministrationService | undefined;
   readonly audit: () => AuditService | undefined;
   readonly engine: () => ProcessEngine;
@@ -342,6 +357,100 @@ export class AssignmentService implements WorkGate {
   // ---------------------------------------------------------------------------------------------------------------
 
   /** The steps whose two types are registered, by step id `<sourceType>.<partKey>`. */
+  /**
+   * The organisation with one queue per role that receives work or still holds some (receivers.ts). Read through `tx`
+   * inside a transaction.
+   */
+  async snapshot(tx?: DatabaseConnection): Promise<OrgSnapshot> {
+    const base = tx
+      ? await this.deps.organization().snapshotFor(tx)
+      : await this.deps.organization().snapshot();
+    const directory = this.deps.roles?.();
+    if (!directory) return base;
+    const connection = tx ?? this.database.connection();
+    // Asked on every count of the menu: built once per state of what it is made of, which one statement reads, so
+    // every process sees another's change (performance.md, "Nhớ đệm theo dấu trạng thái").
+    const stamp = `${base.version}|${await this.queuesStamp(connection)}`;
+    if (this.queues?.stamp === stamp) return this.queues.snapshot;
+    const roles = new Map<string, { pool: boolean }>();
+    for (const item of await readReceivers(connection))
+      roles.set(item.roleKey, {
+        pool: item.mode === 'pool' || Boolean(roles.get(item.roleKey)?.pool),
+      });
+    // Queues nobody receives into any more, still holding work. New work only enters a received role, and taking the
+    // declaration away changes the stamp, so this is read only here.
+    const held = await connection.query
+      .selectFrom(WORK_TABLES.items)
+      .select(['holderUnitId'])
+      .where('holderUnitId', 'like', `${ROLE_QUEUE}%`)
+      .where('status', 'in', [...OPEN])
+      .groupBy('holderUnitId')
+      .execute<{ holderUnitId: string }>();
+    for (const row of held) {
+      const key = String(row.holderUnitId).slice(ROLE_QUEUE.length);
+      if (!roles.has(key)) roles.set(key, { pool: false });
+    }
+    const gone = roles.size
+      ? await this.disabledOf(leadersOf(base), tx)
+      : new Set<string>();
+    const built = await withRoleQueues(base, roles, directory, gone, tx);
+    // A transaction may not commit: what it sees is not kept.
+    if (!tx) this.queues = { stamp, snapshot: built };
+    return built;
+  }
+
+  private queues?: { readonly stamp: string; readonly snapshot: OrgSnapshot };
+
+  /** What the roles' queues are built from, besides the organisation: who receives, the roles, the locked accounts. */
+  private async queuesStamp(connection: DatabaseConnection): Promise<string> {
+    const knex = await connection.client<Knex>();
+    const one = (table: string, column: string, how: 'count' | 'max' | 'sum') =>
+      knex(table)
+        .select(knex.raw(`${how}(??)`, [column]))
+        .as(`${how}_${table}_${column}`);
+    const row = await knex.select(
+      one('work_receivers', 'doc_type', 'count'),
+      one('work_receivers', 'version', 'sum'),
+      one('work_receivers', 'updated_at', 'max'),
+      one('authorization_permission_sets', 'key', 'count'),
+      one('authorization_permission_sets', 'revision', 'sum'),
+      one('authorization_permission_sets', 'updated_at', 'max'),
+      one('authorization_permission_set_assignments', 'id', 'count'),
+      one('authorization_permission_set_assignments', 'updated_at', 'max'),
+      one('user', 'disabled_at', 'count'),
+      one('user', 'disabled_at', 'max'),
+      one('user', 'deleted_at', 'count'),
+    );
+    return Object.values(row[0] as Record<string, unknown>).join('|');
+  }
+
+  /** Which of these accounts may no longer sign in. */
+  private async disabledOf(
+    ids: readonly string[],
+    tx?: DatabaseConnection,
+  ): Promise<Set<string>> {
+    const gone = new Set<string>();
+    const service = this.deps.users?.();
+    const users = service && tx ? service.withConnection(tx) : service;
+    for (let at = 0; users && at < ids.length; at += 100) {
+      const page = await users.list({
+        userIds: ids.slice(at, at + 100),
+        pageSize: 100,
+        kind: 'all',
+      });
+      for (const user of page.items) if (user.disabledAt) gone.add(user.id);
+    }
+    return gone;
+  }
+
+  /** Who may be given work of a queue: a role's queue only its holders, a unit its people and dispatchers. */
+  private assignable(snapshot: OrgSnapshot, unitId: string): Set<string> {
+    return new Set([
+      ...directMembers(snapshot, unitId),
+      ...(isRoleQueue(unitId) ? [] : dispatchersOf(snapshot, unitId)),
+    ]);
+  }
+
   declaredSteps(sourceType?: string): DeclaredStep[] {
     const { registry } = this.deps;
     const result = new Map<string, DeclaredStep>();
@@ -500,7 +609,13 @@ export class AssignmentService implements WorkGate {
       )
       .execute<Record<string, unknown>>();
     const byId = new Map(rows.map((row) => [String(row.id), row]));
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
+    // A step nobody saved makes work as soon as a role receives its module (`make`), so it reads as on.
+    const received = new Set(
+      (await readReceivers(this.database.connection())).map(
+        (item) => item.docType,
+      ),
+    );
     return declared.map((step) => {
       const { id, type } = step;
       const row = byId.get(id);
@@ -520,7 +635,9 @@ export class AssignmentService implements WorkGate {
         title: step.title,
         on: step.on,
         splitLines: step.splitLines,
-        ...(row ? settingsOf(row) : DEFAULT_SETTINGS),
+        ...(row
+          ? settingsOf(row)
+          : { ...DEFAULT_SETTINGS, enabled: received.has(step.targetType) }),
         version: Number(row?.version ?? 0),
         updatedAt: row ? (date(row.updatedAt)?.toISOString() ?? null) : null,
         updatedById: scalar(row?.updatedById),
@@ -563,11 +680,7 @@ export class AssignmentService implements WorkGate {
     });
     if (await replayReceipt(this.database.connection(), call))
       return (await this.steps(type.key)).find((step) => step.id === stepId)!;
-    const settings = this.checkedSettings(
-      type,
-      input,
-      await this.deps.organization().snapshot(),
-    );
+    const settings = this.checkedSettings(type, input, await this.snapshot());
     await transactionUnder(this.database.connection(), call, (tx) =>
       this.writeStep(tx, userId, stepId, settings, expectedVersion),
     );
@@ -745,8 +858,7 @@ export class AssignmentService implements WorkGate {
     } = {},
   ): Promise<T> {
     // The organisation is read before the transaction: on SQLite the transaction holds the only connection.
-    const snapshot =
-      options.snapshot ?? (await this.deps.organization().snapshot());
+    const snapshot = options.snapshot ?? (await this.snapshot());
     return transactionUnder(
       this.database.connection(),
       options.call,
@@ -1154,23 +1266,34 @@ export class AssignmentService implements WorkGate {
   }
 
   /**
-   * Sends an item to a unit, which takes it its own way (assignment.md, "Bốn cách nhận việc"): Điều phối and Hàng chờ
-   * chung queue it, Giao thẳng gives it to the person set (or their delegate), Chia tự động deals it to a member. A
-   * unit that cannot give it to anyone queues it for its dispatchers.
+   * Sends an item to a queue, which takes it its own way (assignment.md, "Ba cách nhận việc"): Trưởng phòng chia and Ai
+   * rảnh thì nhận queue it, Luôn giao một người gives it to that person (or their delegate). A queue that cannot give it
+   * to anyone leaves it to its dispatchers. A role's queue takes the way declared for the module.
    */
   private async route(
     change: Change,
     item: WorkItem,
     unitId: string,
   ): Promise<{ how: string; to: string | null }> {
-    const intake = intakeOf(change.snapshot, unitId);
-    if (intake.mode === 'pool') {
+    const intake = isRoleQueue(unitId)
+      ? (await readReceivers(change.tx)).find(
+          (receiver) =>
+            receiver.docType === item.targetType &&
+            roleQueue(receiver.roleKey) === unitId,
+        )
+      : intakeOf(change.snapshot, unitId);
+    if (intake?.mode === 'pool') {
       await this.enqueue(change, item, unitId, 'pool');
       return { how: 'pool', to: null };
     }
-    if (intake.mode === 'direct' && intake.assigneeId) {
+    if (intake?.mode === 'direct' && intake.assigneeId) {
       const person = await this.delegateOf(change, intake.assigneeId, item);
-      if ((await this.activeUsers(change, [person])).has(person)) {
+      // Who lost the role, or whose stand-in does not hold it, gets nothing: the heads share it out.
+      if (
+        (!isRoleQueue(unitId) ||
+          this.assignable(change.snapshot, unitId).has(person)) &&
+        (await this.activeUsers(change, [person])).has(person)
+      ) {
         await this.give(change, item, unitId, person);
         return {
           how: person === intake.assigneeId ? 'direct' : 'delegate',
@@ -1178,44 +1301,8 @@ export class AssignmentService implements WorkGate {
         };
       }
     }
-    if (intake.mode === 'auto') {
-      const listed = change.snapshot.autoAssignees.get(unitId) ?? [];
-      const members = new Set(directMembers(change.snapshot, unitId));
-      const named = (
-        listed.length ? listed : directMembers(change.snapshot, unitId)
-      ).filter((id) => members.has(id));
-      const active = await this.activeUsers(change, named);
-      const candidates = named.filter((id) => active.has(id));
-      const person =
-        intake.autoMode === 'leastOpen'
-          ? await this.leastOpen(change.tx, candidates)
-          : await this.deps
-              .organization()
-              .nextInTurn(change.tx, unitId, candidates);
-      if (person) {
-        await this.give(change, item, unitId, person);
-        return { how: intake.autoMode ?? 'roundRobin', to: person };
-      }
-    }
     await this.enqueue(change, item, unitId, 'dispatch');
     return { how: 'dispatch', to: null };
-  }
-
-  /**
-   * The candidate with the fewest unfinished items of any kind, the first in their fixed order on a tie (assignment.md,
-   * "ít việc nhất"). One grouped statement.
-   */
-  private async leastOpen(
-    tx: DatabaseConnection,
-    candidates: readonly string[],
-  ): Promise<string | undefined> {
-    if (!candidates.length) return undefined;
-    const counts = await this.openCounts(tx, candidates);
-    let best: string | undefined;
-    for (const id of candidates)
-      if (best === undefined || (counts.get(id) ?? 0) < (counts.get(best) ?? 0))
-        best = id;
-    return best;
   }
 
   /** Unfinished items assigned to each person, of any kind. One grouped statement on (assigneeId, status). */
@@ -1237,26 +1324,18 @@ export class AssignmentService implements WorkGate {
     return result;
   }
 
-  /** The unit a step sends a source's work to, or null when the source names none. */
-  private targetUnit(
-    settings: StepSettings,
-    record: Readonly<Record<string, unknown>>,
-    snapshot: OrgSnapshot,
-  ): string | null {
-    const id =
-      settings.targetRule === 'fixed'
-        ? settings.targetUnitId
-        : settings.targetRule === 'field'
-          ? settings.targetField
-            ? record[settings.targetField]
-            : null
-          : record.unitId;
-    return typeof id === 'string' && id && snapshot.units.has(id) ? id : null;
-  }
-
   // ---------------------------------------------------------------------------------------------------------------
   // The process's side (WorkGate)
   // ---------------------------------------------------------------------------------------------------------------
+
+  async roleQueuesOf(userId: string): Promise<readonly string[]> {
+    // Asked on every read of documents: only a head or a deputy shares a role's work out (an administrator reads
+    // everything anyway), and for anybody else nothing is queried.
+    if (!leadersOf(await this.deps.organization().snapshot()).includes(userId))
+      return [];
+    const snapshot = await this.snapshot();
+    return (snapshot.dispatcherOf.get(userId) ?? []).filter(isRoleQueue);
+  }
 
   async afterStep(
     tx: DatabaseConnection,
@@ -1267,7 +1346,7 @@ export class AssignmentService implements WorkGate {
     if (step.to !== 'cancelled' && step.to !== 'closed') return;
     // Inside the step's transaction: the version is read through it, never through the root connection; the tree
     // comes from memory while that version is current (perf-database.md, 3a).
-    const snapshot = await this.deps.organization().snapshotFor(tx);
+    const snapshot = await this.snapshot(tx);
     const change = this.newChange(tx, snapshot, null);
     await this.cancelOf(change, step.type, step.id, step.to);
     await this.finish(change);
@@ -1304,7 +1383,7 @@ export class AssignmentService implements WorkGate {
         );
     if (own.length) refs.push({ type: type.key, id: step.id });
     if (!makes.length && !refs.length) return;
-    const snapshot = await this.deps.organization().snapshotFor(tx);
+    const snapshot = await this.snapshot(tx);
     const change = this.newChange(tx, snapshot, null);
     for (const item of makes) await this.make(change, item, step);
     if (reopened) await this.revive(change, type.key, step.id);
@@ -1327,8 +1406,18 @@ export class AssignmentService implements WorkGate {
     step: Parameters<WorkGate['afterStep']>[1],
   ): Promise<void> {
     const { type, id: stepId } = declared;
-    const settings = await this.currentStep(change.tx, stepId);
-    if (!settings?.enabled) return;
+    const receiver = (await readReceivers(change.tx)).find(
+      (item) => item.docType === declared.targetType,
+    );
+    // No role receives this module: whoever may create from the source does, as without assignment.
+    if (!receiver) return;
+    // The step's own settings keep its deadlines and may turn it off; one never saved runs without deadlines.
+    const settings = (await this.currentStep(change.tx, stepId)) ?? {
+      ...DEFAULT_SETTINGS,
+      enabled: true,
+      versionId: 'default',
+    };
+    if (!settings.enabled) return;
     const existing = await change.tx.query
       .selectFrom(WORK_TABLES.items)
       .select(['id'])
@@ -1378,10 +1467,7 @@ export class AssignmentService implements WorkGate {
       createdAt: change.now,
       updatedAt: change.now,
     };
-    const unitId = this.targetUnit(settings, step.record, change.snapshot);
-    // A source naming no unit (no unit, or one gone) makes no work: whoever may create from it does, as without
-    // assignment (build-decisions.md, phase 10).
-    if (!unitId) return;
+    const unitId = roleQueue(receiver.roleKey);
     const routed = await this.route(change, item, unitId);
     await this.insert(change, item);
     await this.record(change, item, 'work.create', {
@@ -1421,7 +1507,7 @@ export class AssignmentService implements WorkGate {
     item.doneAt = null;
     item.doneById = null;
     if (person && unit) await this.give(change, item, unit, person);
-    else if (unit) await this.enqueue(change, item, unit, 'dispatch');
+    else if (unit) await this.route(change, item, unit);
   }
 
   /**
@@ -1563,11 +1649,7 @@ export class AssignmentService implements WorkGate {
       .where('downstreamId', '=', document.id)
       .execute<Record<string, unknown>>();
     if (!rows.length) return;
-    const change = this.newChange(
-      tx,
-      await this.deps.organization().snapshotFor(tx),
-      null,
-    );
+    const change = this.newChange(tx, await this.snapshot(tx), null);
     for (const item of rows.map(itemOf)) {
       await this.lockItem(tx, item.id);
       item.downstreamType = null;
@@ -1606,6 +1688,22 @@ export class AssignmentService implements WorkGate {
     return false;
   }
 
+  /** Who has the work, for a refusal to name: the person it is assigned to. */
+  private async heldBy(
+    connection: DatabaseConnection,
+    items: readonly WorkItem[],
+  ): Promise<Readonly<Record<string, string>> | undefined> {
+    const holder = items.find((item) => item.assigneeId)?.assigneeId;
+    if (!holder) return undefined;
+    const user = await connection.query
+      .selectFrom('user')
+      .select(['name'])
+      .where('id', '=', holder)
+      .executeTakeFirst<{ name: string | null }>();
+    // `context` picks the sentence that names the holder.
+    return user?.name ? { context: 'held', holder: user.name } : undefined;
+  }
+
   private async itemsOf(
     connection: DatabaseConnection,
     source: { readonly type: string; readonly id: string },
@@ -1627,7 +1725,7 @@ export class AssignmentService implements WorkGate {
     readonly sources: readonly { readonly type: string; readonly id: string }[];
     readonly workItemId?: string;
   }): Promise<WorkCreatePlan | undefined> {
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     const connection = this.database.connection();
     const itemIds: string[] = [];
     const chosenLines: (string[] | null)[] = [];
@@ -1647,6 +1745,9 @@ export class AssignmentService implements WorkGate {
           throw new DocumentError(
             'WORK_NOT_ASSIGNED',
             'This work is not yours to do.',
+            undefined,
+            undefined,
+            await this.heldBy(connection, items),
           );
         itemIds.push(chosen.id);
         chosenLines.push(chosen.lineIds);
@@ -1661,6 +1762,9 @@ export class AssignmentService implements WorkGate {
         throw new DocumentError(
           'WORK_NOT_ASSIGNED',
           `Only the person assigned may create ${input.type} from this document.`,
+          undefined,
+          undefined,
+          await this.heldBy(connection, items),
         );
     }
     if (!itemIds.length) return undefined;
@@ -1684,7 +1788,7 @@ export class AssignmentService implements WorkGate {
       readonly number: string | null;
     },
   ): Promise<void> {
-    const snapshot = await this.deps.organization().snapshotFor(tx);
+    const snapshot = await this.snapshot(tx);
     const change = this.newChange(tx, snapshot, plan.userId);
     for (const id of plan.itemIds) {
       await this.lockItem(tx, id);
@@ -1732,7 +1836,7 @@ export class AssignmentService implements WorkGate {
       target,
     );
     if (!items.length) return true;
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     return items.some(
       (item) =>
         item.status !== 'cancelled' && this.holds(snapshot, userId, item),
@@ -1755,7 +1859,7 @@ export class AssignmentService implements WorkGate {
       !item ||
       item.sourceType !== source.type ||
       item.sourceId !== source.id ||
-      !this.holds(await this.deps.organization().snapshot(), userId, item)
+      !this.holds(await this.snapshot(), userId, item)
     )
       return undefined;
     return item.lineIds ?? undefined;
@@ -1789,10 +1893,7 @@ export class AssignmentService implements WorkGate {
       .where('id', '=', id)
       .executeTakeFirst<Record<string, unknown>>();
     const item = row ? itemOf(row) : undefined;
-    if (
-      !item ||
-      !this.canSee(await this.deps.organization().snapshot(), userId, item)
-    )
+    if (!item || !this.canSee(await this.snapshot(), userId, item))
       throw new WorkError('ITEM_NOT_FOUND', 'This work is not yours.');
     return item;
   }
@@ -1862,10 +1963,7 @@ export class AssignmentService implements WorkGate {
         const unit = item.holderUnitId!;
         if (target.userId) {
           if (held === target.userId) continue;
-          const allowed = new Set([
-            ...directMembers(change.snapshot, unit),
-            ...dispatchersOf(change.snapshot, unit),
-          ]);
+          const allowed = this.assignable(change.snapshot, unit);
           if (
             !allowed.has(target.userId) ||
             !(await this.activeUsers(change, [target.userId])).has(
@@ -2157,7 +2255,7 @@ export class AssignmentService implements WorkGate {
 
   /** The Inbox icon's work counts: assigned to me, and waiting in the queues I work. Indexed counts, no transaction. */
   async counts(userId: string): Promise<{ assigned: number; queue: number }> {
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     const { dispatch, pool } = this.queueUnits(snapshot, userId);
     const closed = [...((await this.deps.closedTypes?.()) ?? [])];
     // One grouped statement: mine on (assigneeId, status), the queues on (holderUnitId, status).
@@ -2210,7 +2308,7 @@ export class AssignmentService implements WorkGate {
     unclaimed: number;
     total: number;
   }> {
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     const { dispatch, pool } = this.queueUnits(snapshot, userId);
     const closed = [...((await this.deps.closedTypes?.()) ?? [])];
     const knex = await this.database.connection().client<Knex>();
@@ -2284,7 +2382,7 @@ export class AssignmentService implements WorkGate {
     },
   ): Promise<{ items: WorkItem[]; nextCursor: string | null }> {
     const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     let query = this.database
       .connection()
       .query.selectFrom(WORK_TABLES.items)
@@ -2378,12 +2476,10 @@ export class AssignmentService implements WorkGate {
     }[];
     units: { id: string; title: string; mode: string }[];
   }> {
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     this.assertDispatcher(snapshot, userId, unitId);
     const dispatchers = dispatchersOf(snapshot, unitId);
-    const ids = [
-      ...new Set([...directMembers(snapshot, unitId), ...dispatchers]),
-    ];
+    const ids = [...this.assignable(snapshot, unitId)];
     const connection = this.database.connection();
     const service = this.deps.users();
     const people: { id: string; name: string; disabled: boolean }[] = [];
@@ -2461,7 +2557,7 @@ export class AssignmentService implements WorkGate {
       open: number;
     }[]
   > {
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     const { dispatch, pool } = this.queueUnits(snapshot, userId);
     const shared = pool.filter((id) => intakeOf(snapshot, id).mode === 'pool');
     const ids = [...new Set([...dispatch, ...shared])];
@@ -2478,11 +2574,6 @@ export class AssignmentService implements WorkGate {
       .where('status', 'in', [...OPEN])
       .groupBy(['holderUnitId', 'status'])
       .execute<{ holderUnitId: string; status: string; count: unknown }>();
-    const fed = new Set(
-      (await this.steps())
-        .filter((step) => step.enabled && step.targetUnitId)
-        .map((step) => step.targetUnitId),
-    );
     const count = (unit: string, status?: string) =>
       rows
         .filter(
@@ -2491,7 +2582,7 @@ export class AssignmentService implements WorkGate {
         )
         .reduce((sum, row) => sum + Number(row.count), 0);
     return ids
-      .filter((id) => fed.has(id) || count(id) > 0)
+      .filter((id) => isRoleQueue(id) || count(id) > 0)
       .map((id) => ({
         id,
         title: snapshot.units.get(id)!.title,
@@ -2537,7 +2628,7 @@ export class AssignmentService implements WorkGate {
   /** One item for the Inbox: what the person may do with it now, its lines and the source's state. */
   async detail(userId: string, id: string) {
     const item = await this.visibleItem(userId, id);
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     const connection = this.database.connection();
     const source = this.deps.registry.get(item.sourceType);
     const sourceRow = source
@@ -2620,7 +2711,7 @@ export class AssignmentService implements WorkGate {
     return (
       item.status === 'cancelled' ||
       (OPEN.includes(item.status) &&
-        this.canSee(await this.deps.organization().snapshot(), userId, item))
+        this.canSee(await this.snapshot(), userId, item))
     );
   }
 
@@ -2702,8 +2793,10 @@ export class AssignmentService implements WorkGate {
           ? change.snapshot.units.get(unit)?.parentId
           : undefined;
         const recipients =
-          item.status === 'queued'
-            ? parent
+          item.status === 'queued' && unit && isRoleQueue(unit)
+            ? await this.aboveQueue(change, unit)
+            : item.status === 'queued'
+              ? parent
               ? [change.snapshot.units.get(parent)?.headId ?? '']
               : []
             : unit
@@ -2726,54 +2819,429 @@ export class AssignmentService implements WorkGate {
   }
 
   /**
-   * "Cho nghỉ" with somebody named to take over: every item assigned to `fromUserId` goes to `toUserId` where that
-   * person works in the unit holding it; the rest stays for {@link requeueDeparted} to send back to the queue. The
-   * caller has checked the right to lock the account, which is what allows this without being a dispatcher.
+   * A role's queue still not shared out a second deadline later: the heads above those who share it out, else the
+   * administrators (assignment.md, "Nhận việc theo module").
+   */
+  private async aboveQueue(change: Change, queue: string): Promise<string[]> {
+    const holders = directMembers(change.snapshot, queue);
+    const above = headsAbove(
+      change.snapshot,
+      holders,
+      await this.disabledOf(leadersOf(change.snapshot), change.tx),
+    );
+    if (above.length) return above;
+    return (
+      (await this.deps.roles?.()?.administrators(change.snapshot, change.tx)) ??
+      []
+    );
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Which role receives each module (set on the role page)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** The document types a work step makes: the modules a role can receive. */
+  async receivableTypes(): Promise<
+    { type: string; source: string; title: DocumentType['title'] }[]
+  > {
+    const closed = (await this.deps.closedTypes?.()) ?? new Set<string>();
+    const seen = new Set<string>();
+    return this.declaredSteps().flatMap((step) => {
+      const target = this.deps.registry.get(step.targetType);
+      if (!target || seen.has(target.key) || closed.has(target.key)) return [];
+      seen.add(target.key);
+      return [{ type: target.key, source: step.type.key, title: target.title }];
+    });
+  }
+
+  /**
+   * One change of who receives a module, as a part of the caller's transaction (the role page saves it with the levels,
+   * which `roleMayCreate` then reads). `roleKey` null: nobody receives it. `version` is the one read, 0 when nobody did.
+   */
+  async saveReceiverIn(
+    tx: DatabaseConnection,
+    userId: string,
+    change: {
+      readonly type: string;
+      readonly roleKey: string | null;
+      readonly mode: ReceiveMode;
+      readonly assigneeId?: string | null;
+      readonly version: number;
+    },
+  ): Promise<void> {
+    const directory = this.deps.roles?.();
+    if (
+      !directory ||
+      !this.declaredSteps().some((step) => step.targetType === change.type)
+    )
+      throw new WorkError(
+        'STEP_INVALID',
+        `No work step makes ${change.type}.`,
+        'type',
+      );
+    const current = (await readReceivers(tx)).find(
+      (item) => item.docType === change.type,
+    );
+    if ((current?.version ?? 0) !== change.version)
+      throw new WorkError(
+        'STEP_CONFLICT',
+        'Someone saved who receives this meanwhile; reload it.',
+      );
+    let assigneeId: string | null = null;
+    if (change.roleKey !== null) {
+      if (!(await directory.roleMayCreate(change.roleKey, change.type, tx)))
+        throw new WorkError(
+          'STEP_INVALID',
+          'The role must at least be able to make these records.',
+          'roleKey',
+          { refusal: 'receiverNeeds', type: change.type },
+        );
+      if (change.mode === 'direct') {
+        const held = await directory.roleHolders(
+          change.roleKey,
+          await this.deps.organization().snapshotFor(tx),
+          tx,
+        );
+        assigneeId = change.assigneeId ?? null;
+        if (!assigneeId || !held?.holders.includes(assigneeId))
+          throw new WorkError(
+            'TARGET_INVALID',
+            'Pick a person who holds the role.',
+            'assigneeId',
+            { refusal: 'receiverPerson', type: change.type },
+          );
+      }
+    }
+    await tx.query
+      .deleteFrom(RECEIVERS_TABLE)
+      .where('docType', '=', change.type)
+      .execute();
+    if (change.roleKey !== null)
+      await tx.query
+        .insertInto(RECEIVERS_TABLE)
+        .values({
+          docType: change.type,
+          roleKey: change.roleKey,
+          mode: change.mode,
+          assigneeId,
+          version: change.version + 1,
+          updatedById: userId,
+          updatedAt: new Date(),
+        })
+        .execute();
+    await this.deps.audit()?.record(tx, {
+      category: 'admin',
+      action: 'work.stepUpdate',
+      objectType: 'work.receiver',
+      objectId: change.type,
+      objectLabel: change.type,
+      changes: {
+        fields: {
+          roleKey: { from: current?.roleKey ?? null, to: change.roleKey },
+          mode: {
+            from: current?.mode ?? null,
+            to: change.roleKey === null ? null : change.mode,
+          },
+          assigneeId: { from: current?.assigneeId ?? null, to: assigneeId },
+        },
+      },
+    });
+  }
+
+  /**
+   * The role page's "Nhận việc", in the transaction that saves the levels: `on` gives the module to this role (taking
+   * it from another), off leaves it to nobody. A role that receives a module must still be able to make its records.
+   */
+  async saveRoleReceiversIn(
+    tx: DatabaseConnection,
+    userId: string,
+    roleKey: string,
+    changes: readonly {
+      readonly type: string;
+      readonly on: boolean;
+      readonly mode?: ReceiveMode;
+      readonly assigneeId?: string | null;
+      readonly version: number;
+    }[],
+  ): Promise<{ type: string; from: string | null; to: string | null }[]> {
+    const saved: { type: string; from: string | null; to: string | null }[] =
+      [];
+    for (const change of changes) {
+      const current = (await readReceivers(tx)).find(
+        (item) => item.docType === change.type,
+      );
+      if (!change.on && current?.roleKey !== roleKey) continue;
+      const mode = change.mode ?? current?.mode ?? 'dispatch';
+      await this.saveReceiverIn(tx, userId, {
+        type: change.type,
+        roleKey: change.on ? roleKey : null,
+        mode,
+        assigneeId: change.assigneeId ?? null,
+        version: change.version,
+      });
+      const from = current?.roleKey === roleKey ? current.mode : null;
+      const to = change.on ? mode : null;
+      if (
+        from !== to ||
+        (to === 'direct' && current?.assigneeId !== (change.assigneeId ?? null))
+      )
+        saved.push({ type: change.type, from, to });
+    }
+    const directory = this.deps.roles?.();
+    if (!directory) return saved;
+    for (const receiver of await readReceivers(tx))
+      if (
+        receiver.roleKey === roleKey &&
+        !(await directory.roleMayCreate(roleKey, receiver.docType, tx))
+      )
+        throw new WorkError(
+          'STEP_INVALID',
+          `The role receives ${receiver.docType}: keep it able to make those records, or stop receiving them.`,
+          'receivers',
+          { refusal: 'receiverKeeps', type: receiver.docType },
+        );
+    return saved;
+  }
+
+  /**
+   * Who receives each module, and what is wrong with it. With `roleKey`, also who holds that role and who would share
+   * its work out (their heads and deputies, the administrators when there is none).
+   */
+  async receiversView(roleKey?: string): Promise<Record<string, unknown>> {
+    const directory = this.deps.roles?.();
+    const types = await this.receivableTypes();
+    if (!directory) return { role: null, modules: [] };
+    const [snapshot, receivers] = await Promise.all([
+      this.deps.organization().snapshot(),
+      readReceivers(this.database.connection()),
+    ]);
+    const held = new Map<
+      string,
+      { title: string; holders: string[] } | undefined
+    >();
+    const keys = new Set(receivers.map((item) => item.roleKey));
+    if (roleKey) keys.add(roleKey);
+    for (const key of keys)
+      held.set(key, await directory.roleHolders(key, snapshot));
+    const administrators = await directory.administrators(snapshot);
+    const everyone = [
+      ...administrators,
+      ...receivers.flatMap((item) => item.assigneeId ?? []),
+      ...[...held.values()].flatMap((item) => [...(item?.holders ?? [])]),
+      ...leadersOf(snapshot),
+    ];
+    const ids = [...new Set(everyone)];
+    const names = new Map<string, string>();
+    const gone = new Set<string>();
+    const users = this.deps.users?.();
+    for (let at = 0; users && at < ids.length; at += 100) {
+      const page = await users.list({
+        userIds: ids.slice(at, at + 100),
+        pageSize: 100,
+        kind: 'all',
+      });
+      for (const user of page.items) {
+        names.set(user.id, user.name);
+        if (user.disabledAt) gone.add(user.id);
+      }
+    }
+    const active = (list: readonly string[]) =>
+      list.filter((id) => !gone.has(id));
+    const person = (id: string) => ({ id, name: names.get(id) ?? id });
+    const modules = [];
+    for (const { type, source, title } of types) {
+      const receiver = receivers.find((item) => item.docType === type);
+      const holders = active(
+        receiver ? (held.get(receiver.roleKey)?.holders ?? []) : [],
+      );
+      const warnings: string[] = [];
+      if (receiver) {
+        if (!holders.length) warnings.push('noHolder');
+        else if (
+          receiver.mode === 'dispatch' &&
+          !headsOver(snapshot, holders, gone).length
+        )
+          warnings.push('noHead');
+        if (
+          receiver.mode === 'direct' &&
+          !holders.includes(receiver.assigneeId ?? '')
+        )
+          warnings.push('assigneeGone');
+        if (!(await directory.roleMayCreate(receiver.roleKey, type)))
+          warnings.push('cannotCreate');
+      }
+      modules.push({
+        type,
+        /** The record whose arrival makes the work. */
+        source,
+        title,
+        /** 0 when nobody receives it; sent back on save. */
+        version: receiver?.version ?? 0,
+        ...(roleKey
+          ? { mayCreate: await directory.roleMayCreate(roleKey, type) }
+          : {}),
+        receiver: receiver
+          ? {
+              roleKey: receiver.roleKey,
+              roleTitle: held.get(receiver.roleKey)?.title ?? receiver.roleKey,
+              mode: receiver.mode,
+              assignee: receiver.assigneeId
+                ? person(receiver.assigneeId)
+                : null,
+            }
+          : null,
+        warnings,
+      });
+    }
+    const own = roleKey ? held.get(roleKey) : undefined;
+    const holders = active(own?.holders ?? []);
+    const heads = headsOver(snapshot, holders, gone);
+    /** The two are one unit's head and its deputy: the second stands in for the first. */
+    const headsCover =
+      heads.length === 2 &&
+      [...snapshot.units.values()].some(
+        (unit) =>
+          unit.headId === heads[0] &&
+          (snapshot.deputies.get(unit.id) ?? []).includes(heads[1]),
+      );
+    return {
+      role:
+        roleKey && own
+          ? {
+              key: roleKey,
+              title: own.title,
+              holders: holders.map(person),
+              /** Who shares "Trưởng phòng chia" work out. */
+              heads: (heads.length ? heads : active(administrators)).map(
+                person,
+              ),
+              headsCover,
+              /** True: no head anywhere, so it goes to the administrators (orange warning). */
+              noHead: !heads.length,
+            }
+          : null,
+      modules,
+    };
+  }
+
+  /** Every change at once, or none. */
+  async saveReceivers(
+    userId: string,
+    changes: readonly Parameters<AssignmentService['saveReceiverIn']>[2][],
+  ): Promise<void> {
+    await this.database.connection().transaction(async (tx) => {
+      for (const change of changes)
+        await this.saveReceiverIn(tx, userId, change);
+    });
+  }
+
+  /**
+   * What "Cho nghỉ" asks about before it locks: how many items of each task the person holds, and who could be given
+   * at least one of them ({@link handOver} moves only what its new person may hold; the rest goes back to its queue).
+   */
+  async takeover(userId: string): Promise<{
+    kinds: { stepId: string; title: string | null; count: number }[];
+    eligible: { id: string; name: string }[];
+  }> {
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(WORK_TABLES.items)
+      .select(['stepId', 'holderUnitId'])
+      .where('assigneeId', '=', userId)
+      .where('status', '=', 'assigned')
+      .orderBy('id')
+      .limit(SWEEP_BATCH)
+      .execute<{ stepId: string; holderUnitId: string | null }>();
+    if (!rows.length) return { kinds: [], eligible: [] };
+    const snapshot = await this.snapshot();
+    const steps = new Map(
+      this.declaredSteps().map((step) => [step.id, step.title]),
+    );
+    const counts = new Map<string, number>();
+    const ids = new Set<string>();
+    for (const row of rows) {
+      counts.set(row.stepId, (counts.get(row.stepId) ?? 0) + 1);
+      if (row.holderUnitId)
+        for (const id of this.assignable(snapshot, row.holderUnitId))
+          ids.add(id);
+    }
+    ids.delete(userId);
+    const eligible: { id: string; name: string }[] = [];
+    const users = this.deps.users();
+    const all = [...ids];
+    for (let at = 0; users && at < all.length; at += 100) {
+      const page = await users.list({
+        userIds: all.slice(at, at + 100),
+        pageSize: 100,
+        kind: 'all',
+      });
+      for (const user of page.items)
+        if (!user.disabledAt) eligible.push({ id: user.id, name: user.name });
+    }
+    return {
+      kinds: [...counts]
+        .map(([stepId, count]) => ({
+          stepId,
+          title: steps.get(stepId) ?? null,
+          count,
+        }))
+        .sort((a, b) => b.count - a.count),
+      eligible: eligible.sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+    };
+  }
+
+  /**
+   * The open items assigned to one person go to another, where that one belongs to the unit holding each. With `outer`
+   * every move is part of that transaction (Cho nghỉ: the disable and the handover are saved together or not at all);
+   * without it each item is its own.
    */
   async handOver(
     actorId: string,
     fromUserId: string,
     toUserId: string,
+    outer?: DatabaseConnection,
   ): Promise<number> {
     if (fromUserId === toUserId) return 0;
-    const snapshot = await this.deps.organization().snapshot();
-    const rows = await this.database
-      .connection()
-      .query.selectFrom(WORK_TABLES.items)
+    const snapshot = await this.snapshot(outer);
+    const rows = await (outer ?? this.database.connection()).query
+      .selectFrom(WORK_TABLES.items)
       .select(['id'])
       .where('assigneeId', '=', fromUserId)
       .where('status', '=', 'assigned')
       .orderBy('id')
       .limit(SWEEP_BATCH)
       .execute<{ id: string }>();
+    const move = async (change: Change, id: string): Promise<number> => {
+      // Read without the visibility of a person on work: the right to lock the account is what allows this.
+      const item = await this.lockedItem({ ...change, actorId: null }, id);
+      const unit = item.holderUnitId;
+      if (
+        !unit ||
+        item.status !== 'assigned' ||
+        item.assigneeId !== fromUserId ||
+        !this.assignable(snapshot, unit).has(toUserId) ||
+        !(await this.activeUsers(change, [toUserId])).has(toUserId)
+      )
+        return 0;
+      await this.give(change, item, unit, toUserId);
+      await this.save(change, item);
+      await this.record(change, item, 'work.dispatch', {
+        from: { userId: fromUserId },
+        to: { userId: toUserId },
+      });
+      return 1;
+    };
     let moved = 0;
+    if (outer) {
+      const change = this.newChange(outer, snapshot, actorId);
+      for (const { id } of rows) moved += await move(change, id);
+      await this.finish(change);
+      return moved;
+    }
     for (const { id } of rows)
-      moved += await this.change(
-        actorId,
-        async (change) => {
-          const item = await this.lockedItem(change, id);
-          const unit = item.holderUnitId;
-          if (
-            !unit ||
-            item.status !== 'assigned' ||
-            item.assigneeId !== fromUserId ||
-            !(
-              directMembers(snapshot, unit).includes(toUserId) ||
-              dispatchersOf(snapshot, unit).includes(toUserId)
-            ) ||
-            !(await this.activeUsers(change, [toUserId])).has(toUserId)
-          )
-            return 0;
-          await this.give(change, item, unit, toUserId);
-          await this.save(change, item);
-          await this.record(change, item, 'work.dispatch', {
-            from: { userId: fromUserId },
-            to: { userId: toUserId },
-          });
-          return 1;
-        },
-        { snapshot },
-      );
+      moved += await this.change(actorId, (change) => move(change, id), {
+        snapshot,
+      });
     return moved;
   }
 
@@ -2782,7 +3250,7 @@ export class AssignmentService implements WorkGate {
    * to that unit's queue (assignment.md). One grouped read of who holds what, then one transaction per item moved.
    */
   async requeueDeparted(): Promise<number> {
-    const snapshot = await this.deps.organization().snapshot();
+    const snapshot = await this.snapshot();
     const connection = this.database.connection();
     const pairs = await connection.query
       .selectFrom(WORK_TABLES.items)
@@ -2809,10 +3277,7 @@ export class AssignmentService implements WorkGate {
       const unit = pair.holderUnitId;
       if (!unit) return false;
       if (disabled.has(String(pair.assigneeId))) return true;
-      return !(
-        directMembers(snapshot, unit).includes(String(pair.assigneeId)) ||
-        dispatchersOf(snapshot, unit).includes(String(pair.assigneeId))
-      );
+      return !this.assignable(snapshot, unit).has(String(pair.assigneeId));
     });
     let moved = 0;
     for (const pair of gone) {

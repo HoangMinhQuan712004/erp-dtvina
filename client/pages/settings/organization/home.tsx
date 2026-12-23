@@ -1,5 +1,5 @@
 /**
- * `/settings/organization`: the table (grid/page.tsx); an address that names a unit, a view or a search of the unit
+ * `/settings/organization`: the cards (grid/page.tsx); an address that names a unit, a view or a search of the unit
  * screen (`u`, `v`, `q`, `f` and the older keys) opens that screen as before.
  */
 import { useTranslation } from '@nocobase/i18n/client';
@@ -30,7 +30,7 @@ export default function OrganizationHome(): ReactElement {
           nativeButton={false}
         >
           <ArrowLeftIcon aria-hidden />
-          {t('orgGrid.table')}
+          {t('orgGrid.back')}
         </Button>
       </div>
       <div className='min-h-0 flex-1'>

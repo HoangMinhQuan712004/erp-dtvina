@@ -1,5 +1,5 @@
 /* The short forms of Sản xuất (sx-moi-*): what the shared frame does not draw, the picture, the thing made and its number. */
-.mfg-short [data-mfg-picture] {
+[data-mfg-picture] {
   display: grid;
   place-items: center;
   min-height: 168px;
@@ -80,7 +80,7 @@
   }
 }
 @media (max-width: 639px) {
-  .mfg-short [data-mfg-picture] {
+  [data-mfg-picture] {
     display: none;
   }
 }
@@ -380,4 +380,47 @@
   display: block;
   height: 100%;
   background: var(--status-warning);
+}
+
+/* On a phone card the buy button is wider than a third of the card: it takes its own line under the two figures. */
+.mfg-short [data-short-table] [data-short-card-main]:has([data-doc-col='buy']) {
+  flex-wrap: wrap;
+}
+.mfg-short [data-short-table] [data-short-card-main]:has([data-doc-col='buy']) > [data-short-card-field] {
+  flex: 1 1 96px;
+}
+.mfg-short [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='buy'] {
+  flex-basis: 100%;
+}
+
+/* The figures of a phone card are text: the popover button is not a field. */
+.mfg-short.mfg-wo [data-short-table] [data-short-card] [data-short-card-value][data-doc-cell] [data-mfg-figures] button[data-mfg-plain][data-slot='popover-trigger'][aria-haspopup] {
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+.mfg-short [data-short-table] [data-short-card-main] > [data-short-card-field]:has([data-mfg-figures]) {
+  flex-basis: 100%;
+}
+/* A paper's card: the unit stands in one place on every card, and the stock takes its own line. */
+.mfg-short.mfg-paper [data-short-table] [data-short-card-main] {
+  flex-wrap: wrap;
+}
+.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field] {
+  flex: 1 1 0;
+}
+.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='uom'] {
+  flex: 0 0 112px;
+}
+.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='uom'] [data-short-card-value] > span {
+  display: flex;
+  align-items: center;
+  padding-left: 13px;
+}
+.mfg-short.mfg-paper [data-short-table] [data-short-card-main] > [data-short-card-field][data-doc-col='after'] {
+  flex-basis: 100%;
 }

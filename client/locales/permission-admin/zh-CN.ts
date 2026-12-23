@@ -413,7 +413,8 @@ const permissionAdmin = {
     ROLE_EXISTS: '已有使用此代码的角色。',
     ROLE_CONFLICT: '其他人刚刚保存了此角色。请重新加载后再试。',
     ROLE_IN_USE: '角色仍被分配，无法删除。',
-    ROLE_PROTECTED: '此角色由系统管理，只有系统管理员可以授予或移除。',
+    ROLE_PROTECTED:
+      '未保存：此角色由系统保留，或您正在授予本人没有的权限。',
     MATRIX_INVALID: '部分权限无效。请重新加载角色后再修改。',
     USER_NOT_FOUND: '没有此用户。',
     UNIT_NOT_FOUND: '没有此部门。',

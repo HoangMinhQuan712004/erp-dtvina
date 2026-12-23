@@ -57,6 +57,8 @@ import { CustomerShortForm } from './customer-short.js';
 import { SupplierShortForm } from './supplier-short.js';
 import { useFeatureOff } from '#lib/features';
 import { useDocumentCan } from '../../routing/document-view-access.js';
+import { useCustomerTabCounts } from './customer-history-counts.js';
+import { CustomerGoodsTab, CustomerPapersTab } from './customer-history.js';
 import { CustomerOverview, CustomerViewLeft } from './customer-overview.js';
 import {
   SupplierShortOverview,
@@ -74,7 +76,10 @@ import {
 } from './form-model.js';
 import { RecordPeopleGroup } from '#components/record-page/record-people';
 import { isGroupCatalog } from './group-dialog/model.js';
-import { LocationAssets, LocationViewLeft } from '../accounting/assets/location-view.js';
+import {
+  LocationAssets,
+  LocationViewLeft,
+} from '../accounting/assets/location-view.js';
 import { LotViewLeft, LotViewMain } from '../stock/lot-view.js';
 import {
   WarehouseViewLeft,
@@ -83,9 +88,11 @@ import {
 import { GroupRecord } from './group-dialog/route.js';
 import { useCatalogLinks } from './links.js';
 import { STATE_TONES, stateOf } from './list-model.js';
-import type { CatalogPlace } from './modules.js';
+import { catalogModule, type CatalogPlace } from './modules.js';
+import { SmallDialog } from './small-dialog.js';
 import { CATALOG_PARTS, type CatalogHead } from './parts.js';
 import { useVisibleDescription } from '#lib/visible-type';
+import { GroupDialog } from './group-dialog/index.js';
 import { useCatalogConfig, visibleCatalogConfig } from './visible-config.js';
 
 const noSummary = () => [];
@@ -343,7 +350,8 @@ function InfoTab({
           data-slot='catalog-edit-bar'
           className={cn(
             'sticky bottom-0 z-10 mt-auto -mx-4 -mb-4 flex min-h-16 items-center justify-end border-t bg-card px-4 py-2',
-            '@xl/record:hidden',
+            // The head draws "Sửa" from 42rem (`narrowHead`): under that the foot does.
+            '@min-[42rem]/record:hidden',
           )}
         >
           <Button type='button' className='h-11 w-full' onClick={onStartEdit}>
@@ -498,12 +506,19 @@ function CatalogRecord({
   const shortEdition = useFeatureOff('fullEntry');
   const supplierHome = shortEdition && type === 'supplier';
   const partyHome = shortEdition && (type === 'customer' || supplierHome);
+  const customerCounts = useCustomerTabCounts(id, partyHome && type === 'customer');
   // A warehouse of one opens on what it holds (mau xem-kho).
   const warehouseHome = shortEdition && type === 'warehouse';
   // A lot opens on where it is and what moved it (xem-lo), a place on what stands there (xem-vi-tri).
   const lotHome = shortEdition && type === 'batch';
   const placeHome = shortEdition && type === 'location';
   const stockHome = warehouseHome || lotHome || placeHome;
+  // A station (`xem-tram`): what it is at the left, edited where it stands; the work at it beside.
+  const stationHome = shortEdition && type === 'workstation';
+  // "Sửa" of a warehouse, a unit or a lot of a short project is the box it was added in, filled in (mau-kho-dvt-lo).
+  const boxEdit =
+    shortEdition &&
+    (type === 'warehouse' || type === 'uom' || type === 'batch');
   const canBuy = useDocumentCan('purchaseOrder', 'create').can;
   const quotingOff = useFeatureOff('salesQuotes');
   const sellingOff = useFeatureOff('salesOrdering');
@@ -530,7 +545,7 @@ function CatalogRecord({
   // The record's own answer to "may this person change it", read from the bundle the page holds.
   const mayEdit = bundle ? isEditable(bundle) : false;
   // A live-edit catalog (item, warehouse) has no "Sửa": the form is open for whoever may edit a record still in use.
-  const live = Boolean(CATALOG_PARTS[type]?.liveEdit);
+  const live = !boxEdit && Boolean(CATALOG_PARTS[type]?.liveEdit);
   const formOpen =
     editing || (live && mayEdit && bundle?.record.active !== false);
   // `E` opens the form while the record is read, unless the cursor is in a box or a dialog is open.
@@ -576,8 +591,28 @@ function CatalogRecord({
     );
   };
 
+  const closeBox = (): void => setEditing(false);
   return (
     <>
+      {boxEdit && editing && mayEdit && bundle && description ? (
+        type === 'warehouse' ? (
+          <GroupDialog
+            config={config}
+            tone={catalogModule(place.module).tone}
+            description={description}
+            record={bundle.record as { readonly id: string }}
+            onClose={closeBox}
+          />
+        ) : (
+          <SmallDialog
+            config={config}
+            tone={catalogModule(place.module).tone}
+            description={description}
+            record={bundle.record as { readonly id: string }}
+            onClose={closeBox}
+          />
+        )
+      ) : null}
       <DocumentRecordDrawer
         type={type}
         recordId={id}
@@ -636,7 +671,7 @@ function CatalogRecord({
         blocks={[
           // Assign To: Frappe's sidebar has it on every form; a catalog's assignee must already be able to view the record.
           ...(config.drawer === 'simple' ? [] : (['assignments'] as const)),
-          ...(config.noOwner ? [] : (['owner'] as const)),
+          ...(config.noOwner || stationHome ? [] : (['owner'] as const)),
           // Files and comments are tabs of every record screen (rule 25), the simple catalogs included.
         ]}
         comments
@@ -656,18 +691,58 @@ function CatalogRecord({
         {...(warehouseHome
           ? {
               shortView: true,
-              leftColumn: () => <WarehouseViewLeft id={id} />,
+              leftColumn: (page: RecordPageContextValue) => (
+                <WarehouseViewLeft page={page} />
+              ),
               stateSteps: () => [
+                // A head with steps of its own draws no other button: "Sửa" is one of them.
+                ...(mayEdit && bundle?.record.active !== false
+                  ? [
+                      {
+                        key: 'edit',
+                        label: t('catalogForm.view.edit'),
+                        icon: Pencil,
+                        onSelect: () => setEditing(true),
+                      },
+                    ]
+                  : []),
                 {
                   key: 'ledger',
+                  quiet: true,
                   label: t('stockShort.view.ledger'),
                   icon: FileText,
                   onSelect: () =>
                     void navigate(
-                      `/stock/reports/ledger?warehouse=${encodeURIComponent(id)}`,
+                      `/stock/ledger?warehouse=${encodeURIComponent(id)}`,
                     ),
                 },
               ],
+            }
+          : {})}
+        {...(stationHome
+          ? {
+              shortView: true,
+              leftColumn: (page: RecordPageContextValue) => (
+                // The form is a size container: it needs a width of its own in a column that shrinks to its content.
+                <div className='w-full justify-self-stretch self-stretch'>
+                  <InfoTab
+                    page={page}
+                    place={place}
+                    config={formConfig}
+                    description={description}
+                    edits={edits}
+                    onEdit={setEdits}
+                    editing={boxEdit ? false : formOpen}
+                    live={live}
+                    sideHolds
+                    onStartEdit={() => setEditing(true)}
+                    onLeaveEdit={(discard) => {
+                      if (discard) setEdits(undefined);
+                      setEditing(false);
+                    }}
+                  />
+                </div>
+              ),
             }
           : {})}
         {...(lotHome
@@ -765,6 +840,17 @@ function CatalogRecord({
                   <CustomerViewLeft
                     customerId={id}
                     name={textOf(page.bundle.record.name)}
+                    record={page.bundle.record}
+                    group={textOf(
+                      page.bundle.refs?.catalogs?.customerGroup?.[
+                        textOf(page.bundle.record.customerGroup)
+                      ]?.name,
+                    )}
+                    owner={textOf(
+                      page.bundle.refs?.users?.[
+                        textOf(page.bundle.record.ownerId)
+                      ],
+                    )}
                   />
                 ),
             }
@@ -806,12 +892,15 @@ function CatalogRecord({
                 ]
               : []),
             {
+              // A station's fields stand in its left column.
+              hidden: stationHome,
               value: 'info',
-              label: partyHome || lotHome || placeHome
-                ? t('shortForms.view.declared')
-                : config.mainLines
-                  ? t(config.mainLines.tab)
-                  : t('catalogs.common.infoTab'),
+              label:
+                partyHome || lotHome || placeHome
+                  ? t('shortForms.view.declared')
+                  : config.mainLines
+                    ? t(config.mainLines.tab)
+                    : t('catalogs.common.infoTab'),
               count: config.mainLines
                 ? (edits?.draft.lines[config.mainLines.line]?.length ??
                   (description
@@ -838,7 +927,7 @@ function CatalogRecord({
                   description={description}
                   edits={edits}
                   onEdit={setEdits}
-                  editing={formOpen}
+                  editing={boxEdit ? false : formOpen}
                   live={live}
                   sideHolds={summary.length > 0}
                   onStartEdit={() => setEditing(true)}
@@ -849,6 +938,22 @@ function CatalogRecord({
                 />
               ),
             },
+            ...(partyHome && type === 'customer'
+              ? [
+                  {
+                    value: 'goods',
+                    label: t('shortForms.view.goods'),
+                    count: customerCounts.goods,
+                    content: () => <CustomerGoodsTab customerId={id} />,
+                  },
+                  {
+                    value: 'papers',
+                    label: t('shortForms.view.papers'),
+                    count: customerCounts.papers,
+                    content: () => <CustomerPapersTab customerId={id} />,
+                  },
+                ]
+              : []),
             ...Object.entries(config.lineTabs ?? {}).flatMap(([line, tab]) =>
               description?.lines.some((item) => item.key === line)
                 ? [
@@ -869,7 +974,7 @@ function CatalogRecord({
                           description={description}
                           edits={edits}
                           onEdit={setEdits}
-                          editing={formOpen}
+                          editing={boxEdit ? false : formOpen}
                           live={live}
                           sideHolds={summary.length > 0}
                           onStartEdit={() => setEditing(true)}

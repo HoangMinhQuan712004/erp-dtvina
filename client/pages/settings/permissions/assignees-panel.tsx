@@ -32,6 +32,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 import { useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
 
 import { useSettingsData } from '../hooks.js';
 import {
@@ -55,6 +56,8 @@ import { UnitPicker, UnitsDialog } from './role-units.js';
 import { useUndoableChange } from './undo-change.js';
 
 const PAGE_SIZE = 50;
+/** The short edition shows the search and filters once the holders are more than this. */
+const SEARCH_FROM = 10;
 
 /**
  * One change of `PUT …/assignments`: only the kind of holder the screen changed. A field left out keeps what the role
@@ -251,6 +254,28 @@ export function AssigneesPanel({
     [busy, editable, onEditUnits, onRemove],
   );
 
+  // The short edition's tab is the list itself (mo-vt-9-nguoi): "Thêm người" stands in the role's header, the search
+  // and filters come only with a list long enough to need them, and the groups sit under the table.
+  const short = useFeatureOff('fullEntry');
+  const bare = short && !search && !via && (counts?.all ?? 0) <= SEARCH_FROM;
+  const groups =
+    loaded && !loaded.unrestricted ? (
+      <GroupGrants
+        roleKey={roleKey}
+        roleName={roleName}
+        loaded={loaded}
+        everyone={everyone.data?.data}
+        everyoneError={everyone.error}
+        onRetryEveryone={everyone.reload}
+        editable={editable}
+        busy={busy}
+        run={run}
+        latest={() => latestRef.current ?? loaded}
+        keep={keep}
+        onEveryone={(data) => everyone.replaceData({ data })}
+      />
+    ) : null;
+
   const why =
     locked ?? (canAssign ? undefined : t('permissionAdmin.assignees.readOnly'));
   // Below 1280px the filters leave no room for the button's words beside them (1024px with the role list, 768px
@@ -275,38 +300,40 @@ export function AssigneesPanel({
 
   return (
     <>
-      <TabToolbar
-        search={{
-          value: search,
-          onSearch: (next) => safeGo({ rq: next || undefined }),
-          label: t('permissionAdmin.assignees.searchRecipients'),
-          debounceMs: 300,
-        }}
-        end={
-          <>
-            <AddButton
-              iconOnly={!roomy}
-              label={t('permissionAdmin.recipients.add')}
-              disabled={!editable || busy || !loaded}
-              onClick={() => setAdding(true)}
-            />
-            {why ? (
-              <InfoTip label={t('permissionAdmin.recipients.whyLocked')}>
-                {why}
-              </InfoTip>
-            ) : null}
-          </>
-        }
-      >
-        <SegmentedFilter<'all' | RecipientVia>
-          label={t('permissionAdmin.recipients.filterLabel')}
-          value={via ?? 'all'}
-          options={filterOptions}
-          onChange={(next) =>
-            safeGo({ via: next === 'all' ? undefined : next })
+      {bare ? null : (
+        <TabToolbar
+          search={{
+            value: search,
+            onSearch: (next) => safeGo({ rq: next || undefined }),
+            label: t('permissionAdmin.assignees.searchRecipients'),
+            debounceMs: 300,
+          }}
+          end={
+            <>
+              <AddButton
+                iconOnly={!roomy}
+                label={t('permissionAdmin.recipients.add')}
+                disabled={!editable || busy || !loaded}
+                onClick={() => setAdding(true)}
+              />
+              {why ? (
+                <InfoTip label={t('permissionAdmin.recipients.whyLocked')}>
+                  {why}
+                </InfoTip>
+              ) : null}
+            </>
           }
-        />
-      </TabToolbar>
+        >
+          <SegmentedFilter<'all' | RecipientVia>
+            label={t('permissionAdmin.recipients.filterLabel')}
+            value={via ?? 'all'}
+            options={filterOptions}
+            onChange={(next) =>
+              safeGo({ via: next === 'all' ? undefined : next })
+            }
+          />
+        </TabToolbar>
+      )}
       <TabBody className='flex flex-col gap-4'>
         {error ? (
           <Alert variant='destructive'>
@@ -315,22 +342,7 @@ export function AssigneesPanel({
             </AlertDescription>
           </Alert>
         ) : null}
-        {loaded && !loaded.unrestricted ? (
-          <GroupGrants
-            roleKey={roleKey}
-            roleName={roleName}
-            loaded={loaded}
-            everyone={everyone.data?.data}
-            everyoneError={everyone.error}
-            onRetryEveryone={everyone.reload}
-            editable={editable}
-            busy={busy}
-            run={run}
-            latest={() => latestRef.current ?? loaded}
-            keep={keep}
-            onEveryone={(data) => everyone.replaceData({ data })}
-          />
-        ) : null}
+        {short ? null : groups}
         <RecipientsTable
           rows={page?.items ?? []}
           total={page?.total ?? 0}
@@ -344,13 +356,18 @@ export function AssigneesPanel({
           onClearFilters={() => safeGo({ rq: undefined, via: undefined })}
           actions={actions}
         />
+        {short ? groups : null}
       </TabBody>
-      {adding && loaded ? (
+      {/* `add=1`: the role page's "Thêm người" opens the dialog from its header. */}
+      {(adding || (editable && params.get('add') === '1')) && loaded ? (
         <AddRecipientsDialog
           roleName={roleName}
           exclude={loaded.users.map((user) => user.id)}
           unitScoped={Boolean(loaded.unitScoped)}
-          onClose={() => setAdding(false)}
+          onClose={() => {
+            setAdding(false);
+            if (params.get('add')) safeGo({ add: undefined });
+          }}
           onAdd={async (picked, units) => {
             setError(undefined);
             // The server gives the role only to those who lack it now, whatever the list read earlier said, and names

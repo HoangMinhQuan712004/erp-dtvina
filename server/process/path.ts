@@ -12,9 +12,9 @@ import { describeSources } from '../assignment/describe.js';
 import type {
   AssignmentService,
   WorkItem,
-  WorkStepView,
 } from '../assignment/service.js';
 import { documentsBelow } from '../assignment/steps.js';
+import { readReceivers, roleQueue } from '../assignment/receivers.js';
 import { AUDIT_TABLE } from '../audit/service.js';
 import type { DocumentRegistry, DocumentType } from '../documents/registry.js';
 import {
@@ -147,26 +147,7 @@ async function people(
   };
 }
 
-/** The unit a source's work goes to under a step's settings, as `AssignmentService` picks it. */
-function unitOfStep(
-  step: WorkStepView,
-  record: Values | null,
-  snapshot: OrgSnapshot,
-): string | null {
-  const id =
-    step.targetRule === 'fixed'
-      ? step.targetUnitId
-      : !record
-        ? null
-        : step.targetRule === 'field'
-          ? step.targetField
-            ? record[step.targetField]
-            : null
-          : record.unitId;
-  return typeof id === 'string' && snapshot.units.has(id) ? id : null;
-}
-
-/** The enabled steps of a type as the screen shows them, each with where the work goes and how it is taken. */
+/** The steps that make work, each with the role that receives it (assignment.md, "Nhận việc theo module"). */
 async function downstream(
   deps: PathDependencies,
   snapshot: OrgSnapshot,
@@ -175,8 +156,14 @@ async function downstream(
   sourceId: string | null,
   deeper: boolean,
 ): Promise<Record<string, unknown>[]> {
-  const steps = (await deps.work.steps(typeKey)).filter((step) => step.enabled);
+  // A step nobody has set is on; only one switched off in Quy trình is not.
+  const steps = (await deps.work.steps(typeKey)).filter(
+    (step) => step.enabled || !step.version,
+  );
   if (!steps.length) return [];
+  const receivers = await readReceivers(deps.database.connection());
+  // The receiving roles stand in this one as units of their own.
+  const queues = await deps.work.snapshot();
   const declared = new Map(
     deps.work.declaredSteps(typeKey).map((step) => [step.id, step]),
   );
@@ -191,11 +178,16 @@ async function downstream(
       );
       if (!measure || measure.left <= 0) continue;
     }
-    const unitId = unitOfStep(step, record, snapshot);
-    const intake = unitId ? intakeOf(snapshot, unitId) : null;
+    const receiver = receivers.find(
+      (item) => item.docType === step.targetType,
+    );
+    // With no receiving role the step makes no work, so there is nothing to show.
+    if (!receiver) continue;
+    const unitId = roleQueue(receiver.roleKey);
+    const dispatchers = dispatchersOf(queues, unitId);
     const person = await people(deps, snapshot, [
-      intake?.assigneeId,
-      ...(unitId ? dispatchersOf(snapshot, unitId) : []),
+      receiver.assigneeId,
+      ...dispatchers,
     ]);
     result.push({
       stepId: step.id,
@@ -204,17 +196,15 @@ async function downstream(
         type: step.targetType,
         typeTitle: deps.registry.get(step.targetType)?.title ?? step.targetType,
       },
-      unit: unitId
-        ? { id: unitId, title: snapshot.units.get(unitId)!.title }
-        : null,
-      /** `field` and `sourceUnit` depend on the document; with no unit the step makes no work. */
-      targetRule: step.targetRule,
-      mode: intake?.mode ?? null,
+      unit: {
+        id: unitId,
+        title: queues.units.get(unitId)?.title ?? receiver.roleKey,
+      },
+      targetRule: 'fixed',
+      mode: receiver.mode,
       assignee:
-        intake?.mode === 'direct' ? person(intake.assigneeId ?? null) : null,
-      dispatchers: unitId
-        ? dispatchersOf(snapshot, unitId).map((id) => person(id))
-        : [],
+        receiver.mode === 'direct' ? person(receiver.assigneeId) : null,
+      dispatchers: dispatchers.map((id) => person(id)),
       dispatchDueHours: step.dispatchDueHours,
       workDueHours: step.workDueHours,
       next: deeper
@@ -349,9 +339,6 @@ export async function previewPath(
     true,
   );
   const fields = new Set(await deps.approval.flowFields(type.key));
-  for (const step of await deps.work.steps(type.key))
-    if (step.enabled && step.targetRule !== 'fixed')
-      fields.add(step.targetField ?? 'unitId');
   return {
     submitter: person(caller.userId),
     /** Null when the type has no flow: Gửi duyệt approves at once. */
@@ -390,7 +377,7 @@ export async function documentPath(
   if (type.kind !== 'document')
     throw new DocumentError('DOC_TYPE_NOT_FOUND', `${typeKey} is no document.`);
   const connection = deps.database.connection();
-  const snapshot = await deps.organization.snapshot();
+  const snapshot = await deps.work.snapshot();
   const record = await connection.query
     .selectFrom(type.collection)
     .selectAll()

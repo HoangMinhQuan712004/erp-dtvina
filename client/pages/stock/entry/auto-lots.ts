@@ -1,5 +1,6 @@
-import { createUuid, type useApiClient } from '@nocobase/app-client';
+import { type useApiClient } from '@nocobase/app-client';
 
+import { operationKey } from '#lib/server-clock';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { numberOf, round } from './model.js';
 
@@ -44,7 +45,7 @@ export async function withAutoLots(
       const { data } = await api.request<{ data: Suggestion[] }>({
         path: 'stock/batch-expiry/suggest',
         method: 'POST',
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+        headers: { 'Idempotency-Key': operationKey() },
         json: {
           warehouse,
           lines: [...wanted].map(([itemCode, qty]) => ({ itemCode, qty })),

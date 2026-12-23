@@ -361,11 +361,20 @@ export async function itemPanel(
       item.has_batch_no === true ||
       item.has_batch_no === 1 ||
       item.has_batch_no === '1',
-    hasSerialNo: item.has_serial_no === true || item.has_serial_no === 1 || item.has_serial_no === '1',
+    hasSerialNo:
+      item.has_serial_no === true ||
+      item.has_serial_no === 1 ||
+      item.has_serial_no === '1',
     nextBatch: await peekLotNumber('batch'),
     nextSerial: await peekLotNumber('serialNo'),
-    hasExpiryDate: item.has_expiry_date === true || item.has_expiry_date === 1 || item.has_expiry_date === '1',
-    shelfLifeInDays: item.shelf_life_in_days === null || item.shelf_life_in_days === undefined ? null : Number(item.shelf_life_in_days),
+    hasExpiryDate:
+      item.has_expiry_date === true ||
+      item.has_expiry_date === 1 ||
+      item.has_expiry_date === '1',
+    shelfLifeInDays:
+      item.shelf_life_in_days === null || item.shelf_life_in_days === undefined
+        ? null
+        : Number(item.shelf_life_in_days),
     valuationMethod: (item.valuation_method as string | null) ?? null,
     effectiveMethod: methodOfItem(
       {
@@ -532,15 +541,8 @@ export interface WarehousePanel {
   readonly emptyItems: number;
 }
 
-export async function warehousePanel(
-  connection: DatabaseConnection,
-  id: string,
-  limit = 200,
-): Promise<WarehousePanel | undefined> {
-  const knex = await connection.client<Knex>();
-  const warehouse = await knex('warehouses').where({ id }).first();
-  if (!warehouse) return undefined;
-  const context = await readStockContext(connection);
+/** The bins of a warehouse and of every warehouse under it; `live` are those that hold a quantity or a value. */
+async function subtreeBins(knex: Knex, id: string) {
   // A group warehouse shows what its children hold (the tree is read through `parent_warehouse`).
   const ids = [id];
   const rootOf = new Map<string, string>();
@@ -563,13 +565,27 @@ export async function warehousePanel(
   const live = bins.filter(
     (row) => numberOf(row.actual_qty) !== 0 || numberOf(row.stock_value) !== 0,
   );
+  return { ids, rootOf, bins, live };
+}
+
+const byValue = (
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): number =>
+  Math.abs(numberOf(b.stock_value)) - Math.abs(numberOf(a.stock_value));
+
+export async function warehousePanel(
+  connection: DatabaseConnection,
+  id: string,
+  limit = 200,
+): Promise<WarehousePanel | undefined> {
+  const knex = await connection.client<Knex>();
+  const warehouse = await knex('warehouses').where({ id }).first();
+  if (!warehouse) return undefined;
+  const context = await readStockContext(connection);
+  const { ids, rootOf, bins, live } = await subtreeBins(knex, id);
   const withStock = live.filter((row) => numberOf(row.actual_qty) > 0);
-  const shown = [...live]
-    .sort(
-      (a, b) =>
-        Math.abs(numberOf(b.stock_value)) - Math.abs(numberOf(a.stock_value)),
-    )
-    .slice(0, limit);
+  const shown = [...live].sort(byValue).slice(0, limit);
   const moves = await lastMovements(
     knex,
     shown.map((row) => ({
@@ -650,8 +666,11 @@ export async function warehousePanel(
   };
 }
 
-
-const unpricedBalance = (row: BalanceRow): BalanceRow => ({ ...row, value: 0, rate: 0 });
+const unpricedBalance = (row: BalanceRow): BalanceRow => ({
+  ...row,
+  value: 0,
+  rate: 0,
+});
 
 /** The panel of an item for a caller who may not see money (the group `price` of the item): rates, values and factors are left out. */
 export const unpricedItemPanel = (panel: ItemPanel): ItemPanel => ({
@@ -663,7 +682,9 @@ export const unpricedItemPanel = (panel: ItemPanel): ItemPanel => ({
   factors: [],
 });
 
-export const unpricedWarehousePanel = (panel: WarehousePanel): WarehousePanel => ({
+export const unpricedWarehousePanel = (
+  panel: WarehousePanel,
+): WarehousePanel => ({
   ...panel,
   priced: false,
   totalValue: 0,
@@ -694,7 +715,9 @@ export async function warehouseSupply(
   const promised = new Map<string, number>();
   for (const part of await usableParts(connection, items)) {
     if (!part.warehouse) continue;
-    const map = ['purchase', 'billed', 'transit', 'requested'].includes(part.kind)
+    const map = ['purchase', 'billed', 'transit', 'requested'].includes(
+      part.kind,
+    )
       ? incoming
       : part.kind === 'promised' || part.kind === 'reserved'
         ? promised
@@ -723,3 +746,86 @@ export async function warehouseSupply(
     };
   });
 }
+
+export interface WarehouseHeld {
+  readonly rows: readonly (BalanceRow & WarehouseSupply)[];
+  readonly total: number;
+  readonly below: number;
+  readonly itemsWithStock: number;
+  readonly totalValue: number;
+  readonly isGroup: boolean;
+  readonly priced?: boolean;
+}
+
+/** One page of what a warehouse holds, with the figures of the whole beside it (mau xem-kho). Only the page is read in full. */
+export async function warehouseHeld(
+  connection: DatabaseConnection,
+  id: string,
+  page: number,
+  pageSize: number,
+): Promise<WarehouseHeld | undefined> {
+  const knex = await connection.client<Knex>();
+  const warehouse = await knex('warehouses').where({ id }).first();
+  if (!warehouse) return undefined;
+  const { live } = await subtreeBins(knex, id);
+  const shown = [...live]
+    .sort(
+      (a, b) =>
+        byValue(a, b) ||
+        `${String(a.item_code)}|${String(a.warehouse)}`.localeCompare(
+          `${String(b.item_code)}|${String(b.warehouse)}`,
+        ),
+    )
+    .slice((page - 1) * pageSize, page * pageSize);
+  const names = await namesOf(
+    knex,
+    shown.map((row) => String(row.item_code)),
+    [...new Set(shown.map((row) => String(row.warehouse)))],
+  );
+  const balances = shown.map((row) => balanceOf(row, new Map(), names));
+  const supply = await warehouseSupply(connection, balances);
+  // "Below the minimum" counts every pair, not only those of the page.
+  const reorders = await knex('item_reorders')
+    .whereIn('document_id', [
+      ...new Set(live.map((row) => String(row.item_code))),
+    ])
+    .orderBy('sort')
+    .select('document_id', 'warehouse', 'reorder_level');
+  const levels = new Map<string, number>();
+  for (const row of reorders) {
+    const key = `${String(row.document_id)}|${String(row.warehouse)}`;
+    if (!levels.has(key) && numberOf(row.reorder_level) > 0)
+      levels.set(key, numberOf(row.reorder_level));
+  }
+  return {
+    rows: balances.map((row, index) => ({ ...row, ...supply[index] })),
+    total: live.length,
+    below: live.filter((row) => {
+      const level = levels.get(
+        `${String(row.item_code)}|${String(row.warehouse)}`,
+      );
+      return level !== undefined && numberOf(row.actual_qty) < level;
+    }).length,
+    itemsWithStock: new Set(
+      live
+        .filter((row) => numberOf(row.actual_qty) > 0)
+        .map((row) => String(row.item_code)),
+    ).size,
+    totalValue: live.reduce((sum, row) => sum + numberOf(row.stock_value), 0),
+    isGroup:
+      warehouse.is_group === true ||
+      warehouse.is_group === 1 ||
+      warehouse.is_group === '1',
+  };
+}
+
+/** For a caller without the money groups the answer carries no money key at all. */
+export const unpricedWarehouseHeld = ({
+  totalValue: _total,
+  rows,
+  ...held
+}: WarehouseHeld) => ({
+  ...held,
+  priced: false,
+  rows: rows.map(({ value: _value, rate: _rate, ...row }) => row),
+});

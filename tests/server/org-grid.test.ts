@@ -36,9 +36,12 @@ interface Grid {
   can: { edit: boolean; roles: boolean };
   units: {
     id: string;
+    parentId: string | null;
     head: { id: string } | null;
     members: { id: string }[];
+    titles: Record<string, string>;
   }[];
+  users: { id: string; open: number }[];
 }
 
 test('reads the table and saves changed cells together or not at all', async ({
@@ -80,6 +83,21 @@ test('reads the table and saves changed cells together or not at all', async ({
   expect(kho.head?.id).toBe(lan);
   expect(kho.members.map((member) => member.id)).toEqual([lan]);
 
+  // A job title goes with the membership, saved in the same way.
+  expect(
+    await save({
+      version: second.version,
+      units: [
+        { unitId: 'kho', titles: [{ userId: lan, title: 'Thủ kho chính' }] },
+      ],
+    }),
+  ).toBe(200);
+  const titled = await read();
+  expect(
+    titled.units.find((unit) => unit.id === 'kho')!.titles,
+  ).toEqual({ [lan]: 'Thủ kho chính' });
+  expect(titled.users.find((user) => user.id === lan)?.open).toBe(0);
+
   // A stale organisation version is refused and nothing moves.
   expect(
     await save({
@@ -87,12 +105,30 @@ test('reads the table and saves changed cells together or not at all', async ({
       units: [{ unitId: 'kho', remove: [lan] }],
     }),
   ).toBe(409);
-  expect((await read()).version).toBe(second.version);
+  expect((await read()).version).toBe(titled.version);
 
-  const stranger = await testApp.request('/main/api/org/grid');
+  // "Trực thuộc" is saved the same way; a circle is refused and nothing is written.
+  expect(
+    (await admin.fetch('/org/units', send({ id: 'to', title: 'Tổ' }))).status,
+  ).toBe(201);
+  const parentOf = async (id: string) =>
+    (await read()).units.find((unit) => unit.id === id)!.parentId;
+  const under = async (unitId: string, parentId: string | null) =>
+    save({
+      version: (await read()).version,
+      units: [{ unitId, parentId }],
+    });
+  expect(await under('to', 'kho')).toBe(200);
+  expect(await parentOf('to')).toBe('kho');
+  expect(await under('kho', 'to')).toBe(400);
+  expect(await parentOf('kho')).toBeNull();
+  expect(await under('to', null)).toBe(200);
+  expect(await parentOf('to')).toBeNull();
+
+  const stranger = await testApp.request('/org/grid');
   expect(stranger.status).toBe(401);
   const member = await signIn(testApp, {
-    identifier: 'gridlan',
+    username: 'gridlan',
     password,
   });
   expect((await member.fetch('/org/grid')).status).toBe(403);
@@ -100,7 +136,7 @@ test('reads the table and saves changed cells together or not at all', async ({
     (
       await member.fetch(
         '/org/grid',
-        send({ version: second.version, units: [] }, 'PUT'),
+        send({ version: titled.version, units: [] }, 'PUT'),
       )
     ).status,
   ).toBe(403);

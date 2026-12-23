@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
+import { useIsMobile } from '#hooks/use-mobile';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
@@ -37,8 +38,6 @@ import { ItemPicture, Made } from '../short/parts.js';
 import { useMayBuy, UsableNumber } from './buy.js';
 import type { WorkOrderFieldsProps } from './fields.js';
 import { WORK_ORDER_KEY } from './model.js';
-
-type Row = Record<string, unknown>;
 
 interface Material {
   readonly itemId: string;
@@ -69,6 +68,7 @@ interface Preview {
 }
 
 /** How many can be made with what is there: the scarcest material, rounded down (to whole ones when a whole number was asked). */
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the screens of this one feature
 export function canMake(
   materials: readonly Material[],
   qty: number,
@@ -103,6 +103,7 @@ export function WorkOrderShortForm({
     t(`manufacturingScreens.workOrder.${key}`, options);
   const noStock = useFeatureOff('stock');
   const mayBuy = useMayBuy() && onBuy !== undefined;
+  const phone = useIsMobile();
   const uoms = useCatalogRows('uom');
   const items = useCatalogRows('item');
   const warehouses = useCatalogRows('warehouse');
@@ -261,6 +262,47 @@ export function WorkOrderShortForm({
           </ShortItem>
         );
       case 'need':
+        if (phone) {
+          // A phone card names each figure and says its unit, the three in one row.
+          const unit = uoms.name(row.uomId);
+          const named = (label: string, value: ReactNode, tone = ''): ReactNode => (
+            <span className='grid min-w-0 content-start gap-0.5'>
+              <span className='text-13 text-muted-foreground'>{label}</span>
+              <span className={`text-sm font-semibold tabular-nums ${tone}`}>
+                {value} <span className='font-normal text-muted-foreground'>{unit}</span>
+              </span>
+            </span>
+          );
+          return (
+            <span data-mfg-figures className='grid w-full grid-cols-3 gap-2'>
+              {named(text('needShort'), figure(row.requiredQty))}
+              {named(
+                text('stockShort'),
+                <UsableNumber
+                  plain
+                  label={figure(row.usable)}
+                  title={!row.sourceWarehouseId ? row.itemName : text('usableAt', {
+                    item: row.itemName,
+                    warehouse: warehouses.name(row.sourceWarehouseId ?? ''),
+                  })}
+                  query={{
+                    item: row.itemId,
+                    warehouse: row.sourceWarehouseId ?? '',
+                    needBy: preview?.needBy ?? '',
+                    orderId: orderId ?? '',
+                  }}
+                  need={row.requiredStockQty}
+                  figure={figure}
+                />,
+              )}
+              {named(
+                text('lackShort'),
+                figure(row.short),
+                row.short > 0 ? 'text-destructive' : '',
+              )}
+            </span>
+          );
+        }
         return (
           <span className='font-semibold tabular-nums'>
             {figure(row.requiredQty)}
@@ -530,7 +572,7 @@ export function WorkOrderShortForm({
         <DocLines<Material & { readonly id: string }>
           mode='view'
           short
-          shortCardColumns={['need', 'after', 'buy']}
+          shortCardColumns={phone ? ['need', 'buy'] : ['need', 'after', 'buy']}
           tableId={`documents.${WORK_ORDER_KEY}.items`}
           rows={rows}
           columns={columns}

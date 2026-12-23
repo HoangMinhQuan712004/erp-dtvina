@@ -228,6 +228,10 @@ const viVN: AppResource = {
     unreadMessages: 'có thư chưa đọc',
   },
   // Vùng chứa các thông báo nổi: Base UI tự gắn nhãn tiếng Anh nên primitive truyền nhãn này.
+  operationClock: {
+    skewed:
+      'Giờ trên máy này lệch với máy chủ. Mở cài đặt ngày giờ của máy, bật tự động rồi lưu lại.',
+  },
   toast: { region: 'Thông báo' },
   notificationBell: {
     label: 'Thông báo',
@@ -2232,6 +2236,10 @@ const viVN: AppResource = {
       edit: 'Xem và sửa',
     },
     errors: {
+      OPERATION_CLOCK_SKEW:
+        'Giờ trên máy này lệch với máy chủ. Mở cài đặt ngày giờ của máy, bật tự động rồi lưu lại.',
+      WORK_NOT_ASSIGNED: 'Việc này đã giao cho người khác.',
+      WORK_NOT_ASSIGNED_held: 'Việc này đang giao cho {{holder}}.',
       REF_NOT_FOUND: 'Bản ghi đã chọn không còn nữa.',
       REF_INACTIVE: 'Bản ghi đã chọn đã ngừng dùng.',
       DUPLICATE_LINE: 'Giá trị này đã có ở một dòng phía trên.',
@@ -3336,6 +3344,8 @@ const viVN: AppResource = {
       MOVE_TARGET_INVALID:
         'Không thể chuyển đơn vị vào chính nó hoặc đặt cạnh chính nó.',
       PRIMARY_NOT_UNIQUE: 'Chỉ đánh dấu một đơn vị chính.',
+      ROLE_PROTECTED:
+        'Không lưu được: thay đổi này đưa cho người khác hoặc cho bạn một vai trò có quyền mà chính bạn không có.',
       UNIT_IN_USE:
         'Đơn vị này đã được dùng nên chỉ lưu trữ được, không xoá được.',
       TRANSFER_TARGET_INVALID:
@@ -5778,7 +5788,7 @@ const viVN: AppResource = {
     },
     steps: {
       title: 'Phân việc',
-      hint: 'Các bước sinh việc lập chứng từ phía dưới. Bước đang tắt thì ai có quyền Tạo tự lập từ nút "Tạo".',
+      hint: 'Các bước sinh việc lập chứng từ phía dưới. Ai nhận việc khai ở Vai trò, tab Quyền. Bước đang tắt thì ai có quyền Tạo tự lập từ nút "Tạo".',
       when: 'Sinh việc khi nguồn ở trạng thái {{status}}',
       deadlines: 'Hạn chia {{dispatch}}, hạn làm {{work}}',
       hours_one: '{{count}} giờ',
@@ -5788,8 +5798,7 @@ const viVN: AppResource = {
       off: 'Đang tắt',
       edit: 'Sửa',
       eyebrow: 'Bước giao việc',
-      editDescription:
-        'Bước này có sinh việc không, việc gửi về đâu, và hai hạn.',
+      editDescription: 'Bước này có sinh việc không, và hai hạn.',
       enabled: 'Sinh việc ở bước này',
       target: 'Việc gửi về',
       rules: {
@@ -5822,9 +5831,6 @@ const viVN: AppResource = {
         'Thay đổi áp cho việc sinh ra sau khi lưu; việc đã có giữ cài đặt cũ.',
       save: 'Lưu',
       saved: 'Đã lưu bước phân việc.',
-      intakePerDocument: 'Cách nhận việc tuỳ đơn vị của từng chứng từ.',
-      intakeOf: '{{unit}} nhận theo {{mode}}.',
-      openIntake: 'Xem Nhận việc',
     },
     intake: {
       mode: 'Cách nhận việc',

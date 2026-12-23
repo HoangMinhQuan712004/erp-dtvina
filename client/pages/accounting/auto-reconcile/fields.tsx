@@ -1,8 +1,9 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Pause, Play, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import {
   DocField,
@@ -186,7 +187,7 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
         path: `${AUTO_ROOT}/${encodeURIComponent(recordId)}/${action}`,
         method: 'POST',
         json: {},
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+        headers: { 'Idempotency-Key': operationKey() },
       });
       toaster.show({
         type: 'success',

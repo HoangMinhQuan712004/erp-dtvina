@@ -213,7 +213,12 @@ describe('role levels', () => {
         actions.filter((item) => item.action !== 'submit'),
       ),
     ).subsystems.sales;
-    expect([less.level, less.base]).toEqual(['custom', 'view']);
+    // One action short is still "Làm", with that one type of its own (the role page's "Làm, 1 riêng").
+    expect([less.level, less.base, less.differing]).toEqual([
+      'custom',
+      'work',
+      ['quotation'],
+    ]);
 
     // Changing only the prices leaves the actions of a custom subsystem as they are.
     const custom = edit('quotation', (actions) =>

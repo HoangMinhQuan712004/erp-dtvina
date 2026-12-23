@@ -22,6 +22,8 @@ import { z } from 'zod';
 
 import { isResourceClosed, visibleAdminOptions } from '../features/authz.js';
 import { featuresServiceToken } from '../features/service.js';
+import { approvalServiceToken } from '../approval/service.js';
+import { documentRegistryToken } from '../documents/registry.js';
 import { hiddenFromRoleTable } from '../features/subsystem.js';
 import { DOCUMENT_IDENTITY_TONES } from '../documents/tone.js';
 import {
@@ -29,6 +31,10 @@ import {
   LEVELS,
   MONEY_SIDES,
 } from '../permissions/levels.js';
+import { ITEM_KEYS, ITEM_LEVELS } from '../permissions/role-items.js';
+import { RECEIVE_MODES } from '../assignment/receivers.js';
+import { assignmentServiceToken } from '../assignment/service.js';
+import { translate as translateWork } from './assignment.js';
 import { ORG_SETTINGS } from '../providers/organization.js';
 import { PERMISSION_LOG_SETTINGS } from '../providers/permissions.js';
 import { CODE_RULE } from '../shared/codes.js';
@@ -211,6 +217,8 @@ const SubsystemLevelInput = z
     level: z.enum(LEVELS),
     scope: scope.nullable(),
     sides: z.array(z.enum(MONEY_SIDES)).max(2).optional(),
+    /** Money: each side's level when they differ; `level` is then the higher of the two. */
+    sideLevels: z.partialRecord(z.enum(MONEY_SIDES), z.enum(LEVELS)).optional(),
   })
   .strict();
 const SaveRoleLevels = z
@@ -219,6 +227,35 @@ const SaveRoleLevels = z
     prices: z.object({ sell: z.boolean(), buy: z.boolean() }).strict().optional(),
     subsystems: z
       .partialRecord(z.enum(LEVEL_SUBSYSTEMS), SubsystemLevelInput)
+      .optional(),
+    /** "Từng loại": types set by themselves, after the levels; `paymentEntry:collect` and `:pay` are a payment. */
+    types: z
+      .record(
+        z.string().min(1).max(80),
+        z
+          .object({
+            actions: z.array(z.string().min(1).max(64)).max(32),
+            scope: scope.optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+    /** "Cài đặt hệ thống": each row named is set to its level (role-items.ts). */
+    items: z.partialRecord(z.enum(ITEM_KEYS), z.enum(ITEM_LEVELS)).optional(),
+    /** "Nhận việc": the modules switched on or off for this role, saved with the levels. */
+    receivers: z
+      .array(
+        z
+          .object({
+            type: z.string().min(1).max(64),
+            on: z.boolean(),
+            mode: z.enum(RECEIVE_MODES).optional(),
+            assigneeId: z.string().min(1).max(64).nullish(),
+            version: z.number().int().min(0),
+          })
+          .strict(),
+      )
+      .max(100)
       .optional(),
   })
   .strict();
@@ -388,8 +425,10 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
     const service = () => app.container.resolve(permissionAdminServiceToken);
     const features = () => app.container.resolve(featuresServiceToken);
     /** A role as answered: no level reads the types of a switched-off part. */
-    const roleDetail = async (key: string) =>
-      service().getRole(key, (await features().closed()).types);
+    const roleDetail = async (key: string) => {
+      const off = await features().closed();
+      return service().getRole(key, off.types, off.permissions);
+    };
 
     router.use('/erp/permissions/*', auth.required(), authz.middleware());
 
@@ -593,7 +632,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         tags: ['Permissions'],
         summary: 'Apply the levels of some subsystems, or the prices seen',
         description:
-          'Each subsystem named is rewritten to its level (`none`, `view`, `work`, `manage`); the others keep what they have. `prices` alone changes only which prices are seen. The role detail answers `levels`, where grants that match no level read as `custom`. 409 ROLE_CONFLICT when `expectedRevision` is not the stored revision.',
+          'Each subsystem named is rewritten to its level (`none`, `view`, `work`, `manage`); the others keep what they have. `prices` alone changes only which prices are seen. The role detail answers `levels`, where grants that match no level read as `custom`. `receivers` (see `GET /work/receivers`) saves which modules this role receives in the same transaction. 409 ROLE_CONFLICT when `expectedRevision` is not the stored revision.',
         operationId: 'saveErpRoleLevels',
         responses: {
           '200': dataResponse(Any),
@@ -608,15 +647,76 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         const input = context.req.valid('json');
         const actor = await actorOf(context);
         return context.json({
-          data: await translate(async () =>
-            service().applyRoleLevels(
-              actor,
-              key,
-              input,
-              (await features().closed()).types,
+          data: await translateWork(() =>
+            translate(async () =>
+              service().applyRoleLevels(
+                actor,
+                key,
+                input,
+                await features().closed(),
+                {
+                  also: (tx) =>
+                    app.container
+                      .resolve(assignmentServiceToken)
+                      .saveRoleReceiversIn(
+                        tx,
+                        actor.userId,
+                        key,
+                        input.receivers ?? [],
+                      ),
+                },
+              ),
             ),
           ),
         });
+      },
+    );
+
+    router.get(
+      '/erp/permissions/roles/:key/approvals',
+      requires({ resource: ROLES, action: 'read' }),
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'The approval steps that name a role',
+        description:
+          'From the flows in use: each step (`step` of `steps`) of a document type whose approvers include this role. A switched-off type is left out.',
+        operationId: 'listErpRoleApprovals',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      apiValidator('param', KeyParams),
+      async (context) => {
+        const { key } = context.req.valid('param');
+        const off = await features().closed();
+        const types = app.container
+          .resolve(documentRegistryToken)
+          .list()
+          .filter((type) => !off.types.has(type.key));
+        const flows = await app.container
+          .resolve(approvalServiceToken)
+          .activeDefinitions(types.map((type) => type.key));
+        const found = new Map<
+          string,
+          { type: string; title: string; step: number; steps: number }
+        >();
+        for (const flow of flows) {
+          const levels = flow.definition.levels ?? [];
+          levels.forEach((level, index) => {
+            const named = level.groups.some((group) =>
+              group.sources.some(
+                (source) => source.kind === 'role' && source.role === key,
+              ),
+            );
+            if (!named) return;
+            const type = types.find((entry) => entry.key === flow.type)!;
+            found.set(`${flow.type}:${index}`, {
+              type: flow.type,
+              title: type.title,
+              step: index + 1,
+              steps: levels.length,
+            });
+          });
+        }
+        return context.json({ data: [...found.values()] });
       },
     );
 

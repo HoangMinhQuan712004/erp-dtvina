@@ -1,6 +1,5 @@
 // The work assignment screens (docs/design/assignment.md, "Giao diện"): an item's action bar in the Inbox ("Lập B",
-// "Trả lại" with its required reason, "Nhận" told someone was first) and a unit's "Nhận việc" tab (Giao thẳng needs its
-// person, Chia tự động keeps the order set with the buttons).
+// "Trả lại" with its required reason, "Nhận" told someone was first).
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
 import {
   AuthorizationClient,
@@ -16,14 +15,9 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import type {
-  UnitIntake,
-  WorkDetail,
-} from '../../client/components/assignment/model.js';
+import type { WorkDetail } from '../../client/components/assignment/model.js';
 import { WorkPanel } from '../../client/components/assignment/work-panel.js';
 import enUS from '../../client/locales/en-US.js';
-import type { OrgUnitRow } from '../../client/pages/settings/organization/model.js';
-import { UnitIntakeTab } from '../../client/pages/settings/organization/unit-intake.js';
 
 const namespace = '@nocobase/assignment-ui-test';
 const namespaces = {
@@ -280,173 +274,5 @@ describe('operation keys of the work actions', () => {
         expect.objectContaining({ type: 'success' }),
       ),
     );
-  });
-});
-
-const unit = { id: 'T1', title: 'Team 1', active: true } as OrgUnitRow;
-const intake = (overrides: Partial<UnitIntake> = {}): UnitIntake => ({
-  unitId: 'T1',
-  mode: 'dispatch',
-  assignee: null,
-  autoMode: null,
-  dispatchers: [{ id: 'h', name: 'Head', default: true }],
-  autoAssignees: [],
-  members: [
-    { id: 'x', name: 'Xuan', open: 2 },
-    { id: 'y', name: 'Yen', open: 0 },
-    { id: 'z', name: 'Zung', open: 5 },
-  ],
-  ...overrides,
-});
-
-describe('unit intake tab', () => {
-  it('Direct needs the person who receives the work', async () => {
-    const calls: ApiCall[] = [];
-    await render(<UnitIntakeTab unit={unit} canUpdate />, (call) => {
-      calls.push(call);
-      return call.method === 'GET'
-        ? { data: intake() }
-        : { data: { ok: true } };
-    });
-    // The way in use is a chip and a sentence; "Change intake" opens the four ways.
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Change intake' }),
-    );
-    await userEvent.click(await screen.findByRole('radio', { name: /Direct/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(
-      await screen.findByText(enUS.assignment.intake.assigneeRequired),
-    ).toBeTruthy();
-    expect(calls.some((call) => call.method === 'PUT')).toBe(false);
-  });
-
-  it('Automatic saves the people picked in the order the buttons set', async () => {
-    const calls: ApiCall[] = [];
-    await render(<UnitIntakeTab unit={unit} canUpdate />, (call) => {
-      calls.push(call);
-      return call.method === 'GET'
-        ? { data: intake() }
-        : { data: { ok: true } };
-    });
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Change intake' }),
-    );
-    await userEvent.click(
-      await screen.findByRole('radio', { name: /Automatic/ }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: /Least open/ }));
-    for (const name of ['Xuan', 'Zung'])
-      await userEvent.click(
-        within(screen.getByText(name).closest('li') as HTMLElement).getByRole(
-          'checkbox',
-        ),
-      );
-    await userEvent.click(screen.getByRole('button', { name: 'Move Zung up' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(calls).toContainEqual(
-        expect.objectContaining({
-          method: 'PUT',
-          path: 'work/units/T1/intake',
-          json: {
-            mode: 'auto',
-            assigneeId: null,
-            autoMode: 'leastOpen',
-            dispatcherIds: [],
-            autoAssigneeIds: ['z', 'x'],
-          },
-        }),
-      ),
-    );
-  });
-
-  it('marks a picked person who left the unit, offers to drop them and never sends them', async () => {
-    const calls: ApiCall[] = [];
-    const user = userEvent.setup();
-    await render(<UnitIntakeTab unit={unit} canUpdate />, (call) => {
-      calls.push(call);
-      return call.method === 'GET'
-        ? {
-            data: intake({
-              mode: 'auto',
-              autoMode: 'roundRobin',
-              autoAssignees: [
-                { id: 'gone', name: 'Gia' },
-                { id: 'gone2', name: 'Giang' },
-                { id: 'y', name: 'Yen' },
-              ],
-            }),
-          }
-        : { data: { ok: true } };
-    });
-    // The tab says so beside the name.
-    const gia = await screen.findByText('Gia');
-    expect(gia.closest('li')).toHaveTextContent('Left the unit');
-    await user.click(screen.getByRole('button', { name: 'Change intake' }));
-    const dialog = await screen.findByRole('dialog');
-    const row = within(dialog).getByText('Gia').closest('li') as HTMLElement;
-    expect(row).toHaveTextContent('Left the unit');
-    expect(within(row).queryByRole('checkbox')).toBeNull();
-    await user.click(
-      within(row).getByRole('button', {
-        name: 'Remove Gia, who left the unit',
-      }),
-    );
-    expect(within(dialog).queryByText('Gia')).toBeNull();
-    // Giang is left in the list but not sent: the server refuses a non-member.
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(calls).toContainEqual(
-        expect.objectContaining({
-          method: 'PUT',
-          json: expect.objectContaining({ autoAssigneeIds: ['y'] }),
-        }),
-      ),
-    );
-  });
-
-  it('a reader sees the intake without a way to change it', async () => {
-    await render(<UnitIntakeTab unit={unit} canUpdate={false} />, () => ({
-      data: intake({ mode: 'pool' }),
-    }));
-    expect(
-      await screen.findByText(enUS.assignment.intake.modes.pool.title),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Change intake' }),
-    ).toHaveProperty('disabled', true);
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-  });
-
-  it('asks before closing the dialog on a change, and closes at once without one', async () => {
-    const user = userEvent.setup();
-    await render(<UnitIntakeTab unit={unit} canUpdate />, () => ({
-      data: intake(),
-    }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Change intake' }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    await user.click(screen.getByRole('button', { name: 'Change intake' }));
-    await user.click(
-      await screen.findByRole('radio', { name: /Shared queue/ }),
-    );
-    await user.keyboard('{Escape}');
-    const ask = await screen.findByRole('alertdialog');
-    await user.click(within(ask).getByRole('button', { name: 'Keep editing' }));
-    expect(
-      screen
-        .getByRole('radio', { name: /Shared queue/ })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Discard',
-      }),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

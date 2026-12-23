@@ -16,6 +16,10 @@ import { MATERIAL_REQUEST } from '../purchasing/request-types.js';
 import { figuresOf, partsFor, usableParts } from '../stock/usable.js';
 import { shortOf } from './work-order-needs.js';
 
+/** A stored value as words; the database hands back strings and numbers. */
+const words = (value: unknown): string =>
+  typeof value === 'string' ? value : typeof value === 'number' ? value.toString() : '';
+
 type Row = Record<string, unknown>;
 
 export interface ToBuy {
@@ -31,7 +35,7 @@ export interface ToBuy {
 
 const number = (value: unknown): number => Number(value ?? 0) || 0;
 const text = (value: unknown): string | null =>
-  value === null || value === undefined || value === '' ? null : String(value);
+  value === null || value === undefined || value === '' ? null : words(value);
 
 const OVER = new Set(['completed', 'closed', 'cancelled']);
 
@@ -79,15 +83,15 @@ export async function toBuyOf(
     const held = need.get(key);
     need.set(key, {
       itemId,
-      itemName: String(line.itemName ?? ''),
-      uomId: String(line.stockUomId ?? line.uomId ?? ''),
+      itemName: words(line.itemName),
+      uomId: words(line.stockUomId ?? line.uomId),
       warehouseId,
       need: (held?.need ?? 0) + left,
     });
   }
   if (!need.size) return [];
   const knex = await tx.client<Knex>();
-  const askedRows = (await knex('material_request_items as i')
+  const askedRows: Row[] = await knex('material_request_items as i')
     .join('material_requests as r', 'r.id', 'i.document_id')
     .where('i.work_order', orderId)
     .whereNotIn('r.status', ['cancelled', 'closed', 'rejected'])
@@ -96,7 +100,7 @@ export async function toBuyOf(
       'i.stock_qty as qty',
       'i.ordered_qty as ordered',
       'i.received_qty as received',
-    )) as Row[];
+    );
   const asked = new Map<string, number>();
   for (const row of askedRows) {
     const open = number(row.qty) - Math.max(number(row.ordered), number(row.received));
@@ -199,7 +203,7 @@ export async function makeWorkOrderRequest(
     }),
   );
   return {
-    made: { id: String(created.id), number: String(created.number ?? '') },
+    made: { id: words(created.id), number: words(created.number) },
     rows: rows.length,
   };
 }

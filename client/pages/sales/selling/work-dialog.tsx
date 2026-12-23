@@ -16,7 +16,12 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { refusalText } from './refusal-text.js';
-import { useTellOwners, type LineAction, type OrderImpact, type WorkAnswer } from './work-impact.js';
+import {
+  useTellOwners,
+  type LineAction,
+  type OrderImpact,
+  type WorkAnswer,
+} from './work-impact.js';
 
 interface Option {
   readonly value: LineAction;
@@ -37,7 +42,11 @@ function Cards({
   readonly onChange: (next: LineAction) => void;
 }): ReactElement {
   return (
-    <div role='radiogroup' aria-label={label} className='grid gap-2 sm:grid-flow-col sm:auto-cols-fr'>
+    <div
+      role='radiogroup'
+      aria-label={label}
+      className='grid gap-2 sm:grid-flow-col sm:auto-cols-fr'
+    >
       {options.map((option) => (
         <button
           key={option.value}
@@ -51,7 +60,12 @@ function Cards({
             value === option.value && 'border-2 border-primary bg-primary/5',
           )}
         >
-          <span className={cn('text-14 font-semibold', value === option.value && 'text-primary')}>
+          <span
+            className={cn(
+              'text-14 font-semibold',
+              value === option.value && 'text-primary',
+            )}
+          >
             {option.title}
           </span>
           <span className='text-12 text-muted-foreground'>{option.hint}</span>
@@ -80,7 +94,9 @@ export function WorkDialog({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const ending = mode !== 'change';
-  const allAllowed = impact.lines.every((line) => line.workOrders.every((order) => order.allowed));
+  const allAllowed = impact.lines.every((line) =>
+    line.workOrders.every((order) => order.allowed),
+  );
   const [actions, setActions] = useState<Record<string, LineAction>>(() =>
     Object.fromEntries(
       impact.lines.map((line) => [
@@ -95,10 +111,13 @@ export function WorkDialog({
   );
   const [work, setWork] = useState<'stop' | 'keep'>('stop');
   const [requests, setRequests] = useState<readonly string[]>(() =>
-    impact.requests.filter((request) => request.draft).map((request) => request.id),
+    impact.requests
+      .filter((request) => request.draft)
+      .map((request) => request.id),
   );
   const [reason, setReason] = useState('');
-  const n = (value: number): string => formatAmount(String(value), i18n.language);
+  const n = (value: number): string =>
+    formatAmount(String(value), i18n.language);
   const t_ = (key: string, values?: Record<string, unknown>): string =>
     String(t(`shortForms.orderWork.${key}`, values));
 
@@ -126,6 +145,7 @@ export function WorkDialog({
       onClose={onBack}
       size='lg'
       title={title}
+      cancelLabel={String(t('shortForms.dismiss'))}
       busy={busy}
       primary={{
         label: primary,
@@ -139,30 +159,51 @@ export function WorkDialog({
             requests,
             reason: reason.trim(),
           }),
-        disabled: ending && (!reason.trim() || (work === 'stop' && !allAllowed)),
+        disabled:
+          ending && (!reason.trim() || (work === 'stop' && !allAllowed)),
       }}
     >
-      <div className='grid gap-3 px-4 py-3 sm:px-(--overlay-pad)' data-slot='order-work'>
+      <div
+        className='grid gap-3 px-4 py-3 sm:px-(--overlay-pad)'
+        data-slot='order-work'
+      >
         {failure ? (
           <p role='alert' className='text-13 text-destructive'>
             {failure}
           </p>
         ) : null}
         {impact.lines.map((line) => {
-          const brought = line.workOrders.reduce((sum, order) => sum + order.qty, 0);
-          const made = line.workOrders.reduce((sum, order) => sum + order.made, 0);
-          const floor = line.workOrders.reduce((sum, order) => sum + order.floor, 0);
+          const brought = line.workOrders.reduce(
+            (sum, order) => sum + order.qty,
+            0,
+          );
+          const made = line.workOrders.reduce(
+            (sum, order) => sum + order.made,
+            0,
+          );
+          const floor = line.workOrders.reduce(
+            (sum, order) => sum + order.floor,
+            0,
+          );
           const more = line.to > line.from;
           const scale = Math.max(brought, line.to, 1);
-          const still = ending || more ? brought - made : Math.max(line.to - made, 0);
-          const rest = ending ? 0 : more ? line.to - brought : brought - made - still;
+          const still =
+            ending || more ? brought - made : Math.max(line.to - made, 0);
+          const rest = ending
+            ? 0
+            : more
+              ? line.to - brought
+              : brought - made - still;
           const allowed = line.workOrders.every((order) => order.allowed);
           const action = actions[line.lineId];
           return (
             <section key={line.lineId} className='grid gap-3'>
               <div className='grid gap-2 rounded-lg border px-4 py-3'>
                 {line.workOrders.map((order) => (
-                  <div key={order.id} className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
+                  <div
+                    key={order.id}
+                    className='flex flex-wrap items-baseline gap-x-3 gap-y-1'
+                  >
                     <Link
                       to={`/manufacturing/work-orders/${order.id}`}
                       className='text-14 font-semibold text-primary'
@@ -175,20 +216,37 @@ export function WorkDialog({
                       </span>
                     ) : null}
                     <span className='ml-auto text-13 font-semibold'>
-                      {t_('progress', { made: n(order.made), qty: n(order.qty) })}
+                      {t_('progress', {
+                        made: n(order.made),
+                        qty: n(order.qty),
+                      })}
                     </span>
                   </div>
                 ))}
                 {impact.lines.length > 1 ? (
-                  <p className='text-12 text-muted-foreground'>{line.itemName}</p>
+                  <p className='text-12 text-muted-foreground'>
+                    {line.itemName}
+                  </p>
                 ) : null}
-                <div className='flex h-2.5 overflow-hidden rounded-full bg-muted' aria-hidden>
-                  <span className='bg-success' style={{ width: `${(made / scale) * 100}%` }} />
+                <div
+                  className='flex h-2.5 overflow-hidden rounded-full bg-muted'
+                  aria-hidden
+                >
+                  <span
+                    className='bg-success'
+                    style={{ width: `${(made / scale) * 100}%` }}
+                  />
                   {!ending ? (
-                    <span className='bg-info/50' style={{ width: `${(still / scale) * 100}%` }} />
+                    <span
+                      className='bg-info/50'
+                      style={{ width: `${(still / scale) * 100}%` }}
+                    />
                   ) : null}
                   {more ? (
-                    <span className='bg-warning' style={{ width: `${(rest / scale) * 100}%` }} />
+                    <span
+                      className='bg-warning'
+                      style={{ width: `${(rest / scale) * 100}%` }}
+                    />
                   ) : null}
                 </div>
                 <div className='flex flex-wrap gap-x-5 text-12 text-muted-foreground'>
@@ -201,7 +259,8 @@ export function WorkDialog({
                   </span>
                   {rest > 0 ? (
                     <span>
-                      {t_(more ? 'noOrder' : 'notWanted')} <b className='text-foreground'>{n(rest)}</b>
+                      {t_(more ? 'noOrder' : 'notWanted')}{' '}
+                      <b className='text-foreground'>{n(rest)}</b>
                     </span>
                   ) : null}
                 </div>
@@ -224,17 +283,23 @@ export function WorkDialog({
                           {
                             value: 'later',
                             title: t_('later'),
-                            hint: t_('laterHint', { qty: n(line.to - brought) }),
+                            hint: t_('laterHint', {
+                              qty: n(line.to - brought),
+                            }),
                           },
                         ]
                       : [
                           {
                             value: 'reduce',
-                            title: t_('reduce', { qty: n(Math.max(line.to, floor)) }),
+                            title: t_('reduce', {
+                              qty: n(Math.max(line.to, floor)),
+                            }),
                             hint:
                               line.to < floor
                                 ? t_('reduceFloor', { qty: n(floor) })
-                                : t_('reduceHint', { qty: n(Math.max(line.to - made, 0)) }),
+                                : t_('reduceHint', {
+                                    qty: n(Math.max(line.to - made, 0)),
+                                  }),
                             disabled: !allowed,
                           },
                           {
@@ -256,7 +321,9 @@ export function WorkDialog({
                 />
               ) : null}
               {!allowed ? (
-                <p className='text-12 text-muted-foreground'>{t_('notAllowed')}</p>
+                <p className='text-12 text-muted-foreground'>
+                  {t_('notAllowed')}
+                </p>
               ) : null}
             </section>
           );
@@ -267,8 +334,18 @@ export function WorkDialog({
             value={work}
             onChange={(next) => setWork(next === 'keep' ? 'keep' : 'stop')}
             options={[
-              { value: 'stop', title: t_('stop'), hint: t_('endStopHint'), disabled: !allAllowed },
-              { value: 'keep', title: t_('runOn'), hint: t_('runOnHint'), disabled: !allAllowed },
+              {
+                value: 'stop',
+                title: t_('stop'),
+                hint: t_('endStopHint'),
+                disabled: !allAllowed,
+              },
+              {
+                value: 'keep',
+                title: t_('runOn'),
+                hint: t_('runOnHint'),
+                disabled: !allAllowed,
+              },
             ]}
           />
         ) : null}
@@ -293,7 +370,11 @@ export function WorkDialog({
               {request.rows.map((row) => (
                 <span key={row.itemName} className='block'>
                   {ending
-                    ? t_('requestDrop', { qty: n(row.from), uom: row.uom, item: row.itemName })
+                    ? t_('requestDrop', {
+                        qty: n(row.from),
+                        uom: row.uom,
+                        item: row.itemName,
+                      })
                     : t_('requestLower', {
                         item: row.itemName,
                         from: n(row.from),
@@ -303,10 +384,15 @@ export function WorkDialog({
                 </span>
               ))}
               {!request.draft ? (
-                <span className='block text-muted-foreground'>{t_('requestConfirmed')}</span>
+                <span className='block text-muted-foreground'>
+                  {t_('requestConfirmed')}
+                </span>
               ) : null}
             </span>
-            <Link to={`/purchasing/material-requests/${request.id}`} className='font-semibold text-primary'>
+            <Link
+              to={`/purchasing/material-requests/${request.id}`}
+              className='font-semibold text-primary'
+            >
               {request.number}
             </Link>
           </label>
@@ -350,13 +436,24 @@ export function EndOrderWorkDialog({
 
   async function save(answer: WorkAnswer): Promise<void> {
     const path = `sales/orders/${encodeURIComponent(orderId)}/endWithWork`;
-    const json = { step, reason: answer.reason, work: answer.work, requests: answer.requests };
+    const json = {
+      step,
+      reason: answer.reason,
+      work: answer.work,
+      requests: answer.requests,
+    };
     setBusy(true);
     setFailure(undefined);
     try {
       const sent = await submission.run({ path, json }, (key, signal) =>
         api
-          .request({ path, method: 'POST', json, headers: { 'Idempotency-Key': key }, signal })
+          .request({
+            path,
+            method: 'POST',
+            json,
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
           .then(() => true),
       );
       if (!sent) {
@@ -370,7 +467,9 @@ export function EndOrderWorkDialog({
       return;
     }
     await tellOwners(impact, number);
-    announceDataChange({ scopes: ['documents/salesOrder', 'documents/workOrder'] });
+    announceDataChange({
+      scopes: ['documents/salesOrder', 'documents/workOrder'],
+    });
     toaster.show({
       type: 'success',
       title: String(t(`shortForms.orderWork.${step}Done`, { number })),

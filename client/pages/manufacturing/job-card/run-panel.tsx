@@ -23,6 +23,7 @@ import {
   openLog,
   takesRuns,
 } from './model.js';
+import { useDurationWords } from '../flow/words.js';
 
 /** The clock moment as `hh:mm` in the reader's language. */
 const clock = (moment: string, language: string): string =>
@@ -30,6 +31,56 @@ const clock = (moment: string, language: string): string =>
     hour: '2-digit',
     minute: '2-digit',
   });
+
+/** Writes the runs of a card and reads it again; a refusal is told where the person is. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the screens of this one feature
+export function useSaveRun(
+  record: Readonly<Record<string, unknown>>,
+  reload: () => void,
+) {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const submission = useSubmission();
+  const toaster = useToaster();
+  const [busy, setBusy] = useState(false);
+  const save = async (
+    values: Record<string, unknown>,
+    logs: ReturnType<typeof logsBody>,
+  ): Promise<boolean> => {
+    setBusy(true);
+    try {
+      const path = `documents/${JOB_CARD_KEY}/records/${encodeURIComponent(textOf(record.id))}`;
+      const json = { values, lines: { timeLogs: logs } };
+      // One operation key per click, reused by a retry (submission.md): the server refuses a write without it.
+      const sent = await submission.run({ path, json }, (key, signal) =>
+        api
+          .request({ path, method: 'PATCH', json, headers: { 'Idempotency-Key': key }, signal })
+          .then(() => true),
+      );
+      if (!sent) return false;
+      announceDataChange({ scopes: [`documents/${JOB_CARD_KEY}`] });
+      reload();
+      return true;
+    } catch (error) {
+      settleSubmission(submission, error);
+      const found = error as {
+        reason?: string;
+        payload?: { error?: { metadata?: Record<string, unknown> } };
+      } | null;
+      toaster.show({
+        type: 'error',
+        title: t(`docs.errors.${found?.reason ?? ''}`, {
+          ...found?.payload?.error?.metadata,
+          defaultValue: t('manufacturingScreens.jobCard.run.failed'),
+        }),
+      });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { save, busy };
+}
 
 /**
  * The start, pause and end of a run (mock cong-doan-chua-bat-dau, cong-doan-dang-chay, cong-doan-ket-thuc): a run is a time log; "Bắt
@@ -46,14 +97,11 @@ export function JobCardRunPanel({
   readonly wide?: boolean;
 }): ReactElement | null {
   const { t, i18n } = useTranslation();
-  const api = useApiClient();
-  const submission = useSubmission();
-  const toaster = useToaster();
+  const long = useDurationWords();
   const uoms = useCatalogRows('uom');
   const record = page.bundle.record;
   const open = openLog(record);
   const paused = record.isPaused === true;
-  const [busy, setBusy] = useState(false);
   const [ending, setEnding] = useState(false);
   const [good, setGood] = useState('');
   const [loss, setLoss] = useState('');
@@ -64,6 +112,7 @@ export function JobCardRunPanel({
     const timer = setInterval(() => setNow(Date.now()), wide ? 1000 : 20000);
     return () => clearInterval(timer);
   }, [open, wide]);
+  const { save, busy } = useSaveRun(page.bundle.record, page.reload);
   if (!takesRuns(record)) return null;
 
   const text = (key: string, options?: Record<string, unknown>): string =>
@@ -93,46 +142,15 @@ export function JobCardRunPanel({
     setLoss(plain(Math.max(0, rest(good) - numberOf(next))));
   };
   const left = leftOf(record);
-  const save = async (
-    values: Record<string, unknown>,
-    logs: ReturnType<typeof logsBody>,
-  ): Promise<void> => {
-    setBusy(true);
-    try {
-      const path = `documents/${JOB_CARD_KEY}/records/${encodeURIComponent(textOf(record.id))}`;
-      const json = { values, lines: { timeLogs: logs } };
-      // One operation key per click, reused by a retry (submission.md): the server refuses a write without it.
-      const sent = await submission.run({ path, json }, (key, signal) =>
-        api
-          .request({ path, method: 'PATCH', json, headers: { 'Idempotency-Key': key }, signal })
-          .then(() => true),
-      );
-      if (!sent) return;
-      announceDataChange({ scopes: [`documents/${JOB_CARD_KEY}`] });
-      page.reload();
-    } catch (error) {
-      settleSubmission(submission, error);
-      const found = error as { reason?: string; metadata?: Record<string, unknown> } | null;
-      toaster.show({
-        type: 'error',
-        title: t(`docs.errors.${found?.reason ?? ''}`, {
-          ...found?.metadata,
-          defaultValue: text('failed'),
-        }),
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
   const stamp = (): string => new Date().toISOString();
-  const start = (): Promise<void> =>
+  const start = (): Promise<boolean> =>
     save(
       { isPaused: false },
       logsBody(record, undefined, [
         { employeeName: null, fromTime: stamp(), toTime: null, completedQty: 0 },
       ]),
     );
-  const pause = (): Promise<void> =>
+  const pause = (): Promise<boolean> =>
     save(
       { isPaused: true },
       logsBody(record, (log) => ({ ...log, toTime: stamp() })),
@@ -174,6 +192,7 @@ export function JobCardRunPanel({
                 to: clock(new Date(now).toISOString(), i18n.language),
                 time: durationText(minutes, (key, options) =>
                   t(`manufacturingScreens.workOrder.duration.${key}`, options),
+                  long,
                 ),
               })
             : undefined
@@ -261,6 +280,7 @@ export function JobCardRunPanel({
     const time = (value: number): string =>
       durationText(value, (key, options) =>
         t(`manufacturingScreens.workOrder.duration.${key}`, options),
+        long,
       );
     const short = (key: string, options?: Record<string, unknown>): string =>
       t(`manufacturingShort.view.${key}`, options);
@@ -365,6 +385,7 @@ export function JobCardRunPanel({
             <p className='text-xl font-semibold tabular-nums'>
               {durationText(minutes, (key, options) =>
                 t(`manufacturingScreens.workOrder.duration.${key}`, options),
+                long,
               )}
             </p>
             <p className='text-13 text-muted-foreground'>

@@ -37,7 +37,6 @@ import {
 } from './model.js';
 import {
   UnitChildren,
-  UnitIntake,
   UnitLog,
   UnitOverview,
   type OverviewGo,
@@ -52,9 +51,10 @@ import { UnitMenu } from './unit-menu.js';
  */
 function unitTabs(tree: OrgTree, unit: OrgUnitRow): DetailTab[] {
   const hasChildren = (tree.children.get(unit.id) ?? []).length > 0;
+  // No "Nhận việc": who receives work is set on a role now (assignment.md, "Nhận việc theo module").
   return hasChildren
-    ? ['overview', 'members', 'children', 'work', 'log']
-    : ['overview', 'members', 'work', 'log'];
+    ? ['overview', 'members', 'children', 'log']
+    : ['overview', 'members', 'log'];
 }
 
 /**
@@ -203,17 +203,6 @@ export function UnitDetail({
         go={go}
         onSelect={onSelect}
       />
-    );
-  else if (shown === 'work')
-    body = (
-      <TabBody>
-        <UnitIntake
-          key={unit.id}
-          unitId={unit.id}
-          unitTitle={unit.title}
-          canEdit={canEdit && unit.active}
-        />
-      </TabBody>
     );
   else
     body = (

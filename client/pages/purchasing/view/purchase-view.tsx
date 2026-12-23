@@ -40,6 +40,8 @@ import { today } from '../../accounting/invoices/draft.js';
 import { textOf } from '../../catalogs/form-model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { RECEIPT_PATH, ORDER_PATH } from '../config.js';
+import { useOrderLines } from '../receipt/use-order-lines.js';
+import { ReceiptStrip } from './receipt-strip.js';
 import { INVOICE_PATH } from '../invoice/goods-model.js';
 import { numberOf, relatedDocuments } from '../model.js';
 import { REQUEST_PATH } from '../request/model.js';
@@ -172,7 +174,7 @@ export function PurchaseViewLeft({
               {refName(page, 'warehouse', record.setWarehouse)}
             </ViewFact>
             <ViewFact label={t('shortForms.purchaseView.deliveryNote')}>
-              {textOf(record.supplierDeliveryNote)}
+              {textOf(record.supplierDeliveryNote) || t('shortForms.view.none')}
             </ViewFact>
           </>
         ) : (
@@ -228,6 +230,24 @@ export function PurchaseViewMain({
   const money = useMoney(textOf(record.currency), defaults.companyCurrency);
   const uoms = useCatalogRows('uom');
   const lines = linesOf(page);
+  // What a receipt's order still waits for (mock xem-phieu-nhan).
+  const orderLines = useOrderLines(
+    lines.map((line) => textOf(line.purchaseOrder)),
+    kind === 'receipt',
+  );
+  const fromOrder = lines.some((line) => textOf(line.purchaseOrderItem));
+  const rejected = lines.filter((line) => numberOf(line.rejectedQty) > 0);
+  const distinct = (values: readonly string[]): string =>
+    [...new Set(values.filter(Boolean))].join(', ');
+  const rejectedAt = distinct(
+    rejected.map((line) =>
+      refName(
+        page,
+        'warehouse',
+        line.rejectedWarehouse ?? record.rejectedWarehouse,
+      ),
+    ),
+  );
   const related = relatedDocuments(page.bundle).filter(
     (item) => !item.forbidden && item.status !== 'cancelled',
   );
@@ -241,6 +261,8 @@ export function PurchaseViewMain({
   const net = numberOf(record.netTotal);
   const due = numberOf(record.outstandingAmount);
   const paid = Math.max(grand - due, 0);
+  // A cancelled invoice owes nothing and nothing was paid on it: its total stands alone.
+  const cancelled = textOf(record.status) === 'cancelled';
   const advance = numberOf(record.advancePaid);
   const running = !['draft', 'returned', 'review', 'cancelled'].includes(
     textOf(record.status),
@@ -323,16 +345,6 @@ export function PurchaseViewMain({
         linked('purchaseOrder', ORDER_PATH, documents),
       ),
     );
-  if (kind === 'receipt')
-    steps.push({
-      key: 'receive',
-      icon: <PackageCheck aria-hidden />,
-      label: t('shortForms.purchaseView.receive'),
-      link: { text: t('shortForms.view.thisNote'), tone: 'plain' },
-      title: t('shortForms.view.wholeItems', { count: lines.length }),
-      percent: 100,
-      tone: 'done',
-    });
   if (kind === 'invoice' && of('purchaseReceipt').length)
     steps.push(
       step(
@@ -454,13 +466,13 @@ export function PurchaseViewMain({
           ),
         ]
       : []),
-    ...(kind === 'receipt' && running
+    ...(kind === 'receipt' && running && fromOrder
       ? [
           figure(
-            'invoiced',
-            t('shortForms.purchaseView.invoiced'),
-            'text',
-            done,
+            'missing',
+            t('shortForms.purchaseView.stillOnOrder'),
+            'quantity',
+            'var(--col-done,112px)',
           ),
         ]
       : []),
@@ -524,7 +536,10 @@ export function PurchaseViewMain({
           <ShortItem
             itemCode={code}
             title={label}
-            sub={reason || (description === label ? '' : description)}
+            sub={
+              (kind === 'receipt' ? '' : reason) ||
+              (description === label ? '' : description)
+            }
           >
             <span data-short-item-name>{label}</span>
             <WorkOrderTag item={textOf(line.materialRequestItem)} />
@@ -543,6 +558,16 @@ export function PurchaseViewMain({
         return doneCell(line, line.receivedQty);
       case 'invoiced':
         return doneCell(line, line.invoicedQty);
+      case 'missing': {
+        const order = orderLines.get(textOf(line.purchaseOrderItem));
+        if (!order) return '';
+        const left = Math.max(order.qty - order.received, 0);
+        return left > 0 ? (
+          <b className='text-(--status-warning)'>{number(left)}</b>
+        ) : (
+          number(0)
+        );
+      }
       case 'rate':
         return number(numberOf(line.priceListRate) || numberOf(line.rate));
       case 'discount':
@@ -562,7 +587,14 @@ export function PurchaseViewMain({
 
   return (
     <div data-slot='view-main'>
-      <ViewProgress steps={steps} label={t('sales.screens.groups.progress')} />
+      {kind === 'receipt' ? (
+        <ReceiptStrip page={page} />
+      ) : (
+        <ViewProgress
+          steps={steps}
+          label={t('sales.screens.groups.progress')}
+        />
+      )}
       <RequestWorkOrders
         items={
           kind === 'order'
@@ -585,7 +617,48 @@ export function PurchaseViewMain({
           />
         </ShortTable>
       </RequestWorkOrders>
-      {prices ? (
+      {kind === 'receipt' && (prices || rejected.length) ? (
+        <ShortTotals
+          cells={
+            rejected.length
+              ? [
+                  // The short forms keep no store for rejected goods: the cell stands only when the server names one.
+                  rejectedAt !== '' && {
+                    key: 'rejectedAt',
+                    label: t('shortForms.purchaseView.rejectedAt'),
+                    value: rejectedAt,
+                  },
+                  {
+                    key: 'reason',
+                    label: t('shortForms.purchaseView.reason'),
+                    value: distinct(
+                      rejected.map((line) => textOf(line.rejectedReason)),
+                    ),
+                  },
+                ]
+              : []
+          }
+          total={
+            prices
+              ? {
+                  key: 'net',
+                  label: t('shortForms.purchaseView.goodsBeforeTax'),
+                  value: money(net),
+                }
+              : {
+                  key: 'count',
+                  label: t('shortForms.purchaseView.rejected'),
+                  value: number(
+                    rejected.reduce(
+                      (sum, line) => sum + numberOf(line.rejectedQty),
+                      0,
+                    ),
+                  ),
+                }
+          }
+        />
+      ) : null}
+      {prices && kind !== 'receipt' ? (
         <ShortTotals
           cells={[
             { key: 'net', label: t('shortForms.view.net'), value: number(net) },
@@ -600,19 +673,21 @@ export function PurchaseViewMain({
                 label: t('shortForms.order.advance'),
                 value: number(advance),
               },
-            kind === 'invoice' && {
-              key: 'grand',
-              label: t('shortForms.view.total'),
-              value: number(grand),
-            },
-            kind === 'invoice' && {
-              key: 'paid',
-              label: t('homeBoard.columns.paid'),
-              value: number(paid),
-            },
+            kind === 'invoice' &&
+              !cancelled && {
+                key: 'grand',
+                label: t('shortForms.view.total'),
+                value: number(grand),
+              },
+            kind === 'invoice' &&
+              !cancelled && {
+                key: 'paid',
+                label: t('homeBoard.columns.paid'),
+                value: number(paid),
+              },
           ]}
           total={
-            kind === 'invoice'
+            kind === 'invoice' && !cancelled
               ? {
                   key: 'due',
                   label: t('homeBoard.columns.outstanding'),

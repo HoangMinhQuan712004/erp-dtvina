@@ -103,7 +103,11 @@ export async function buildOrder(
     tx,
     sent.map((row) => text(row.itemCode) ?? ''),
   );
-  const stockOn = !(await deps.closed(tx)).has('stock');
+  const closed = await deps.closed(tx);
+  const stockOn = !closed.has('stock');
+  // The short edition has no box for it: an item may always stand on several lines there (owner 2026-12-23).
+  const manyLines =
+    settings.allowMultipleItems === true || closed.has('fullEntry');
   const seen = new Set<string>();
   const rows: Row[] = [];
   for (const [index, raw] of sent.entries()) {
@@ -122,7 +126,7 @@ export async function buildOrder(
         lineField(index, 'itemCode'),
         { item: item.name },
       );
-    if (settings.allowMultipleItems !== true && seen.has(item.id))
+    if (!manyLines && seen.has(item.id))
       refuse(
         'PURCHASING_PO_DUPLICATE_ITEM',
         `${item.name} is on the order twice.`,

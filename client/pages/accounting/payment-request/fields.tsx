@@ -1,10 +1,11 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Mail, ReceiptText } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 
+import { operationKey } from '#lib/server-clock';
 import {
   DocLines,
   type DocError,
@@ -89,7 +90,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
         path: `accounting/paymentRequests/${encodeURIComponent(recordId)}/sendEmail`,
         method: 'POST',
         json: {},
-        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+        headers: { 'Idempotency-Key': operationKey() },
       });
       toaster.show({
         type: 'success',

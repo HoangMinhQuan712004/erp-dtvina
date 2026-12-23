@@ -51,7 +51,9 @@ export function StepStrip({
           </span>
           <span className='flex min-w-0 items-center gap-2'>
             {cell.lead}
-            <span className='truncate text-15 font-semibold'>{cell.name}</span>
+            <span className='truncate text-15 font-semibold max-sm:whitespace-normal'>
+              {cell.name}
+            </span>
           </span>
           {cell.note ? (
             <span className='truncate text-[0.8125rem] leading-4 text-muted-foreground'>

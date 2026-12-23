@@ -9,6 +9,8 @@ export const messages = {
   refundOriginalPaid: 'Hoá đơn này không còn nợ',
   refundOriginalShort: 'Khách chỉ còn nợ {{owed}}, ít hơn số trả lại',
   invoiceColumn: 'Hoá đơn',
+  chosenInvoices: 'Đã chọn {{count}} hoá đơn',
+  quickPick: 'Chọn nhanh',
   payFor: 'Thu cho',
   stockAfter: 'Tồn sau khi giao',
   orderItems: 'Hàng bán',

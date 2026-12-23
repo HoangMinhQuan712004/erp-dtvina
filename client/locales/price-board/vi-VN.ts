@@ -20,6 +20,7 @@ export const messages = {
     buying: 'Giá mua',
     selling: 'Giá bán',
   },
+  exportFailed: 'Chưa xuất được tệp. Thử lại.',
   columnsHint: 'Thứ tự, độ rộng và ẩn hiện cột được nhớ riêng cho bạn.',
   none: 'Chưa có',
   boxLabel: '{{side}} của {{name}}, đơn vị {{uom}}',

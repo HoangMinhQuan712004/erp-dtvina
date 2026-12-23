@@ -31,6 +31,7 @@ import {
   unjoin,
   type FlowStep,
 } from './model.js';
+import { useDurationWords } from './words.js';
 
 /** A box not yet chosen: it stands in the drawing and is written once its operation is picked. */
 interface Pending {
@@ -216,6 +217,7 @@ export function OperationEditor({
   const pick = (step: FlowStep, id: string): void => {
     if (step.key === PENDING) {
       if (!id) return;
+      // eslint-disable-next-line react/purity -- runs when a box is added, not while drawing
       const made = { ...step, key: `op-${Date.now()}`, values: { operationId: id } };
       commit(
         shown.map((item) => ({
@@ -263,7 +265,7 @@ export function OperationEditor({
   });
 
   const figures = figuresOfSteps(steps);
-  const words = { hours: text('hourUnit'), minutes: text('minuteUnit') };
+  const words = useDurationWords();
 
   const picker = (
     step: FlowStep,
@@ -381,9 +383,9 @@ export function OperationEditor({
           )}
           {notes?.[step.key] ? (
             <span
-              className={`shrink-0 text-12 font-medium ${notes[step.key]!.busy ? 'text-(--status-warning)' : 'text-(--status-success)'}`}
+              className={`shrink-0 text-12 font-medium ${notes[step.key].busy ? 'text-(--status-warning)' : 'text-(--status-success)'}`}
             >
-              {notes[step.key]!.text}
+              {notes[step.key].text}
             </span>
           ) : null}
           {live && !(step.key === PENDING && !rows.length) ? (

@@ -1,9 +1,10 @@
-import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookOpenText, ChevronDown, Zap } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 
+import { operationKey } from '#lib/server-clock';
 import { CatalogPicker } from '#components/catalog-picker';
 import {
   FormDialog,
@@ -74,7 +75,7 @@ export function AccountActions({
       path,
       method,
       json,
-      headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+      headers: { 'Idempotency-Key': operationKey() },
     });
   }
 

@@ -11,7 +11,7 @@ import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import { createStandaloneServer } from '../../server/standalone.js';
-import { registerFakeTypes } from './documents-fixture.js';
+import { everyTypeGrant, registerFakeTypes } from './documents-fixture.js';
 
 /**
  * Roles held "tại đơn vị" (docs/design/access-redesign.md, "Gán vai trò tại đơn vị") and the role pages' new reads:
@@ -67,7 +67,7 @@ function world(
   database: DatabaseManager,
 ) {
   built ??= (async () => {
-    await registerFakeTypes(app, database);
+    const types = await registerFakeTypes(app, database);
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     const ids: Record<string, string> = {};
     const usernames: Record<string, string> = {};
@@ -107,6 +107,7 @@ function world(
     await authz.permissionSets.create({
       key: 'roleAdmin',
       grants: [
+        ...everyTypeGrant(types),
         {
           resource: { type: 'settings', id: 'authorization.permission-sets' },
           actions: ['read', 'create', 'update', 'delete', 'assign'].map(

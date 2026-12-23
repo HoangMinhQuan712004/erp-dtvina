@@ -267,6 +267,10 @@ const zhCN: AppResource = {
     unreadMessages: '有未读消息',
   },
   // 承载轻提示的区域：Base UI 自带英文标签，因此由组件传入此文案。
+  operationClock: {
+    skewed:
+      '本机时间与服务器不一致。请在系统设置中开启自动日期和时间，然后重新保存。',
+  },
   toast: { region: '通知' },
   notificationBell: {
     label: '通知',
@@ -2229,6 +2233,10 @@ const zhCN: AppResource = {
       edit: '查看和编辑',
     },
     errors: {
+      OPERATION_CLOCK_SKEW:
+        '本机时间与服务器不一致。请在系统设置中开启自动日期和时间，然后重新保存。',
+      WORK_NOT_ASSIGNED: '这项工作已分派给他人。',
+      WORK_NOT_ASSIGNED_held: '这项工作已分派给 {{holder}}。',
       REF_NOT_FOUND: '所选记录已不存在。',
       REF_INACTIVE: '所选记录已停用。',
       DUPLICATE_LINE: '该值已出现在上面的行中。',
@@ -3115,6 +3123,8 @@ const zhCN: AppResource = {
       HEAD_IS_DEPUTY: '部门负责人不能同时是本部门的副职。',
       MOVE_TARGET_INVALID: '不能把部门移到自身之内或自身旁边。',
       PRIMARY_NOT_UNIQUE: '只能标记一个主部门。',
+      ROLE_PROTECTED:
+        '未保存：此更改会把包含您本人没有的权限的角色授予他人或您自己。',
       UNIT_IN_USE: '此部门已被使用，只能归档，不能删除。',
       TRANSFER_TARGET_INVALID:
         '无法转到所选单位：该单位不存在、已归档或就是本单位。',
@@ -5485,7 +5495,7 @@ const zhCN: AppResource = {
     },
     steps: {
       title: '工作分派',
-      hint: '为下游单据生成工作的步骤。关闭时，有创建权限的人从“创建”按钮自行创建。',
+      hint: '为下游单据生成待办的步骤。由谁接收在角色的权限页设置。步骤关闭时，有新建权限的人用“新建”按钮自行填写。',
       when: '来源为 {{status}} 时生成工作',
       deadlines: '分派期限 {{dispatch}}，办理期限 {{work}}',
       hours_one: '{{count}} 小时',
@@ -5496,7 +5506,7 @@ const zhCN: AppResource = {
       off: '已关闭',
       edit: '编辑',
       eyebrow: '工作步骤',
-      editDescription: '此步骤是否生成工作、发往何处以及两个期限。',
+      editDescription: '此步骤是否生成待办，以及两个时限。',
       enabled: '在此步骤生成工作',
       target: '工作发往',
       rules: {
@@ -5528,9 +5538,6 @@ const zhCN: AppResource = {
       laterOnly: '更改适用于保存后生成的工作；已生成的工作保留原设置。',
       save: '保存',
       saved: '已保存分派步骤。',
-      intakePerDocument: '接收方式取决于每张单据的部门。',
-      intakeOf: '{{unit}} 按 {{mode}} 接收工作。',
-      openIntake: '查看工作接收',
     },
     intake: {
       mode: '接收方式',

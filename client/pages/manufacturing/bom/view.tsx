@@ -34,6 +34,7 @@ import {
 import { useNoMoney } from '../price-group.js';
 import { ItemPicture } from '../short/parts.js';
 import { BOM_KEY } from './model.js';
+import { useDurationWords } from '../flow/words.js';
 
 type Row = Readonly<Record<string, unknown>>;
 type Line = Row & { readonly id: string };
@@ -63,6 +64,7 @@ const stepsOf = (rows: readonly Line[]) =>
 
 function useWords() {
   const { t, i18n } = useTranslation();
+  const durationWords = useDurationWords();
   return {
     t,
     language: i18n.language,
@@ -70,19 +72,16 @@ function useWords() {
       t(`manufacturingShort.view.${key}`, options),
     figure: (value: unknown): string =>
       formatAmount(
-        String(Math.round(numberOf(value as string) * 1000) / 1000),
+        String(Math.round(numberOf(value) * 1000) / 1000),
         i18n.language,
       ),
     money: (value: unknown): string =>
       formatAmount(
-        String(Math.round(numberOf(value as string))),
+        String(Math.round(numberOf(value))),
         i18n.language,
       ),
     time: (minutes: number): string =>
-      durationText(minutes, {
-        hours: t('manufacturingShort.flow.hourUnit'),
-        minutes: t('manufacturingShort.flow.minuteUnit'),
-      }),
+      durationText(minutes, durationWords),
   };
 }
 

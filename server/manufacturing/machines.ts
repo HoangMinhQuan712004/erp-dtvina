@@ -8,11 +8,15 @@ import type { Knex } from 'knex';
 import { dateText } from '../accounting/records.js';
 import { DocumentError } from '../documents/values.js';
 
+/** A stored value as words; the database hands back strings and numbers. */
+const words = (value: unknown): string =>
+  typeof value === 'string' ? value : typeof value === 'number' ? value.toString() : '';
+
 type Row = Record<string, unknown>;
 
 const number = (value: unknown): number => Number(value ?? 0) || 0;
 const text = (value: unknown): string | null =>
-  value === null || value === undefined || value === '' ? null : String(value);
+  value === null || value === undefined || value === '' ? null : words(value);
 
 export interface MachineWork {
   readonly jobCardId: string;
@@ -73,7 +77,7 @@ async function openCards(
   stationId: string,
 ): Promise<MachineWork[]> {
   const knex = await tx.client<Knex>();
-  const rows = (await knex('job_cards as c')
+  const rows: Row[] = await knex('job_cards as c')
     .join('work_orders as w', 'w.id', 'c.work_order_id')
     .leftJoin('operations as o', 'o.id', 'c.operation_id')
     .leftJoin('uoms as u', 'u.id', 'c.uom_id')
@@ -96,17 +100,17 @@ async function openCards(
       'c.time_required as planned',
       'c.work_status as state',
       'w.expected_end_date as due',
-    )) as Row[];
+    );
   return rows
     .map((row) => ({
       jobCardId: String(row.id),
-      jobCardNumber: String(row.number ?? ''),
+      jobCardNumber: words(row.number),
       workOrderId: String(row.order_id),
-      workOrderNumber: String(row.order_number ?? ''),
+      workOrderNumber: words(row.order_number),
       itemId: text(row.item_id),
-      itemName: String(row.item_name ?? ''),
-      operationName: String(row.operation ?? ''),
-      uomName: String(row.uom ?? ''),
+      itemName: words(row.item_name),
+      operationName: words(row.operation),
+      uomName: words(row.uom),
       qty: number(row.qty),
       done: number(row.done),
       left: Math.max(number(row.qty) - number(row.done), 0),
@@ -132,13 +136,13 @@ async function monthsOf(
   const [year, month] = day.split('-').map(Number) as [number, number];
   const start = (offset: number): Date =>
     new Date(Date.UTC(year, month - 1 + offset, 1));
-  const rows = (await knex('job_card_time_logs as l')
+  const rows: Row[] = await knex('job_card_time_logs as l')
     .join('job_cards as c', 'c.id', 'l.document_id')
     .where('c.workstation_id', stationId)
     .whereNot('c.status', 'cancelled')
     .where('l.from_time', '>=', start(-1))
     .where('l.from_time', '<', start(1))
-    .select('l.from_time as from', 'l.time_in_mins as mins')) as Row[];
+    .select('l.from_time as from', 'l.time_in_mins as mins');
   let now = 0;
   let last = 0;
   for (const row of rows) {
@@ -181,7 +185,7 @@ export async function machineOf(
       assetName: text(asset?.assetName),
       down: station.downSince
         ? {
-            reason: String(station.downReason ?? ''),
+            reason: words(station.downReason),
             until: dateText(station.downUntil),
           }
         : null,
@@ -198,16 +202,16 @@ async function otherStations(
   except: string,
 ): Promise<Machine['stations']> {
   const knex = await tx.client<Knex>();
-  const stations = (await knex('workstations')
+  const stations: Row[] = await knex('workstations')
     .where('active', true)
     .whereNot('id', except)
     .orderBy('name')
     .limit(100)
-    .select('id', 'name', 'down_since')) as Row[];
-  const busy = (await knex('job_cards')
+    .select('id', 'name', 'down_since');
+  const busy: Row[] = await knex('job_cards')
     .whereNot('status', 'cancelled')
     .whereRaw("coalesce(work_status, 'open') <> 'completed'")
-    .distinct('workstation_id')) as Row[];
+    .distinct('workstation_id');
   const held = new Set(busy.map((row) => String(row.workstation_id)));
   return stations.map((row) => ({
     id: String(row.id),
@@ -275,8 +279,12 @@ export async function stopMachine(
     readonly until?: string;
     readonly moves: readonly Move[];
   },
-): Promise<{ readonly moved: number }> {
-  await stationById(tx, stationId);
+): Promise<{
+  readonly moved: number;
+  readonly machine: string;
+  readonly orders: readonly { id: string; number: string }[];
+}> {
+  const station = await stationById(tx, stationId);
   const open = new Map(
     (await openCards(tx, stationId)).map((card) => [card.jobCardId, card]),
   );
@@ -317,7 +325,14 @@ export async function stopMachine(
     })
     .where('id', '=', stationId)
     .execute();
-  return { moved };
+  const orders = new Map(
+    [...open.values()].map((card) => [card.workOrderId, card.workOrderNumber]),
+  );
+  return {
+    moved,
+    machine: String(station.name),
+    orders: [...orders].map(([id, number]) => ({ id, number })),
+  };
 }
 
 export async function restartMachine(

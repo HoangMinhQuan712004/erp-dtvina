@@ -10,6 +10,7 @@ import {
   installErrorReporter,
   type ErrorReporter,
 } from './lib/error-reporter.js';
+import { clockMessage } from './lib/server-clock.js';
 import { createToaster } from './lib/toaster.js';
 
 type ApiRequest = (options: never) => Promise<unknown>;
@@ -56,7 +57,16 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
 
   public override register(): void {
     // What plugins and pages report through useToaster() reaches the Toaster in client/react-providers.ts from here.
-    this.app.container.instance(toasterToken, createToaster());
+    const toaster = createToaster();
+    this.app.container.instance(toasterToken, toaster);
+    // A save refused twice for the device's clock says what to do, whatever the screen itself shows (lib/server-clock.ts).
+    clockMessage.show = () => {
+      const message = String(
+        this.app.runtime.i18n.i18n.t('operationClock.skewed'),
+      );
+      toaster.show({ id: 'operation-clock', type: 'error', title: message });
+      return message;
+    };
   }
 
   public override boot(): Promise<void> {

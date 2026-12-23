@@ -15,6 +15,8 @@ import {
 } from 'react';
 
 import { DatePicker } from '#components/date-picker';
+import { useFeatureOff } from '#lib/features';
+import { useSubmitStep } from '#components/approval/submit-actions';
 import { DocBar, DocField } from '#components/document-form';
 import type { CatalogRefs, DocumentTypeDescription } from '#components/document-list';
 import { Alert, AlertTitle } from '#components/ui/alert';
@@ -26,6 +28,7 @@ import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { DocControl } from '../payments/doc-control.js';
 import { ASSET_KEY } from './model.js';
 import { PersonCell, UnitCell } from './people.js';
+import { ReceiptLink } from './receipt-link.js';
 
 export function ShortAssetForm({
   description,
@@ -261,10 +264,20 @@ export function ShortAssetDraft({
   refs,
   people,
   units,
+  recordId,
+  onReload,
 }: ScreenFieldsProps & {
   readonly onChange: NonNullable<ScreenFieldsProps['onChange']>;
 }): ReactElement {
   const { t } = useTranslation();
+  // "Xác nhận" stands in the bar at the foot, beside "Lưu nháp" (the head of the drawer has no main button here).
+  const step = useSubmitStep({
+    type: 'asset',
+    recordId: recordId ?? '',
+    onChanged: onReload,
+  });
+  const stockOff = useFeatureOff('assetStock');
+  const receipt = draft.values.purchaseReceipt ?? '';
   const set = (name: string, value: string): void => {
     const values = { ...draft.values, [name]: value };
     // The day it is ready is its purchase date too, as when it was added (de-bai-tai-san.md 1).
@@ -273,7 +286,14 @@ export function ShortAssetDraft({
     onChange({ ...draft, values });
   };
   return (
-    <div className='flex flex-col gap-4'>
+    // As tall as the pane, so the bar stands at its foot under a short form too.
+    <div className='flex min-h-[calc(100dvh-12rem)] flex-col sm:min-h-[calc(100dvh-8.5rem)] gap-4'>
+      {receipt && !stockOff ? (
+        <p className='text-14'>
+          {t('stockShort.view.fromReceipt')}{' '}
+          <ReceiptLink id={receipt} />
+        </p>
+      ) : null}
       <ShortAssetForm
         description={description}
         values={draft.values}
@@ -285,17 +305,28 @@ export function ShortAssetDraft({
         units={units}
       />
       {bar ? (
-        <DocBar
-          shortcuts={!bar.pageSaves}
-          onDiscard={bar.onDiscard}
-          discardOnPhone
-          busy={bar.busy}
-          primary={{
-            label: t('purchasingScreens.saveDraft'),
-            shortcut: 'Ctrl S',
-            onSelect: bar.onSave,
-          }}
-        />
+        <div className='sticky bottom-0 z-10 mt-auto bg-card'>
+          <DocBar
+            shortcuts={!bar.pageSaves}
+            onDiscard={bar.onDiscard}
+            discardOnPhone
+            busy={bar.busy}
+            primary={{
+              label: t('purchasingScreens.saveDraft'),
+              shortcut: 'Ctrl S',
+              onSelect: bar.onSave,
+            }}
+            send={
+              step?.canSubmit
+                ? {
+                    label: step.label,
+                    disabled: step.busy || bar.busy,
+                    onSelect: step.send,
+                  }
+                : undefined
+            }
+          />
+        </div>
       ) : null}
     </div>
   );

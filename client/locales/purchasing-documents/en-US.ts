@@ -162,7 +162,8 @@ export const errors = {
   PURCHASING_PO_SCHEDULE_DATE:
     '{{item}}: enter the needed-by day, not before the order date.',
   PURCHASING_PO_WAREHOUSE: 'Choose the warehouse that receives {{item}}.',
-  PURCHASING_PO_DUPLICATE_ITEM: '{{item}} is on the order twice.',
+  PURCHASING_PO_DUPLICATE_ITEM:
+    '{{item}} is on the order twice. To allow it, switch on "Allow an item on several lines" in the buying settings.',
   PURCHASING_PO_SUPPLIER_HOLD: 'Supplier {{supplier}} is on hold.',
   PURCHASING_PO_RATE: '{{item}}: the rate is not valid.',
   PURCHASING_PO_EXCHANGE_RATE:

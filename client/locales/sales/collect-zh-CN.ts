@@ -134,6 +134,7 @@ export const salesCollect = {
     exchangeRate: '请输入汇率。',
   },
   status: {
+    refunded: '已退款',
     draft: '草稿',
     paid: '已收款',
     review: '待审批',

@@ -430,7 +430,7 @@ const permissionAdmin = {
     ROLE_CONFLICT: 'Vai trò vừa được người khác lưu. Tải lại rồi làm lại.',
     ROLE_IN_USE: 'Vai trò còn người nhận nên chưa xoá được.',
     ROLE_PROTECTED:
-      'Vai trò này do hệ thống quản lý; chỉ quản trị hệ thống gán hoặc gỡ được.',
+      'Không lưu được: vai trò này được hệ thống giữ, hoặc bạn đang cấp một quyền mà chính bạn không có.',
     MATRIX_INVALID: 'Có ô quyền không hợp lệ. Tải lại vai trò rồi sửa lại.',
     USER_NOT_FOUND: 'Không có người dùng này.',
     UNIT_NOT_FOUND: 'Không có đơn vị này.',

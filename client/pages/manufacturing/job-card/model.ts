@@ -72,12 +72,19 @@ export function leftOf(record: Row): number {
 export function durationText(
   minutes: number,
   text: (key: string, options?: Record<string, unknown>) => string,
+  long?: {
+    readonly figure: (value: number) => string;
+    readonly days: (value: number) => string;
+  },
 ): string {
   const whole = Math.round(minutes);
   const hours = Math.floor(whole / 60);
   const rest = whole % 60;
+  const hoursText = hours > 0 ? text('hours', { count: hours }) : '';
   return [
-    hours > 0 ? text('hours', { count: hours }) : '',
+    long && hours >= 100
+      ? `${hoursText.replace(String(hours), long.figure(hours))} (${long.days(Math.ceil(whole / 480))})`
+      : hoursText,
     rest > 0 || hours === 0 ? text('minutes', { count: rest }) : '',
   ]
     .filter(Boolean)

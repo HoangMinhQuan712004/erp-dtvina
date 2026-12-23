@@ -5,6 +5,7 @@
  */
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { Cog } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -14,6 +15,7 @@ import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { settleSubmission } from '#hooks/use-submissions';
 import { useListData } from '#hooks/use-list-data';
+import { useIsMobile } from '#hooks/use-mobile';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { dayText } from '#lib/day-text';
 
@@ -44,6 +46,7 @@ export function MachineCards({
   const api = useApiClient();
   const submission = useSubmission();
   const toaster = useToaster();
+  const phone = useIsMobile();
   const [busy, setBusy] = useState(false);
   // What the person typed and the list has not read back yet.
   const [typed, setTyped] = useState<Record<string, Partial<Card>>>({});
@@ -139,122 +142,196 @@ export function MachineCards({
     (card) => !card.serialNumber && !card.custodian,
   ).length;
 
+  const content = (
+    card: Card,
+    column: (typeof columns)[number],
+  ): ReactElement => {
+    const draft = card.status === 'draft';
+    switch (column) {
+      case 'machine':
+        return (
+          <>
+            <span className='flex items-center gap-3'>
+              <span className='grid size-10 shrink-0 place-content-center rounded-lg bg-muted text-primary'>
+                <Cog aria-hidden className='size-5' />
+              </span>
+              <span className='min-w-0'>
+                <span className='block font-medium break-words'>
+                  {card.assetName}
+                </span>
+                <Link
+                  to={`/accounting/assets/${encodeURIComponent(card.id)}`}
+                  className='text-13 text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+                >
+                  {card.number}
+                </Link>
+              </span>
+            </span>
+          </>
+        );
+      case 'serial':
+        return (
+          <>
+            {draft ? (
+              <Input
+                aria-label={t('receiptShort.cards.serial')}
+                defaultValue={text(card.serialNumber)}
+                maxLength={64}
+                className='pointer-coarse:h-11'
+                onBlur={(event) => {
+                  const next = event.target.value.trim();
+                  if (next !== text(card.serialNumber))
+                    void save(card, 'serialNumber', next);
+                }}
+              />
+            ) : (
+              card.serialNumber
+            )}
+          </>
+        );
+      case 'location':
+        return (
+          <>
+            {location ? (
+              <DocControl
+                docType='asset'
+                field={location}
+                id={`card-${card.id}-location`}
+                label={t('receiptShort.cards.location')}
+                value={text(card.location)}
+                onChange={(next) => void save(card, 'location', next)}
+                head={{}}
+                disabled={!draft}
+                className='w-full min-w-0'
+                clamp={2}
+              />
+            ) : null}
+          </>
+        );
+      case 'custodian':
+        return (
+          <>
+            <PersonCell
+              source='documents/asset/options/custodian'
+              id={`card-${card.id}-custodian`}
+              label={t('receiptShort.cards.custodian')}
+              value={text(card.custodian)}
+              placeholder={t('receiptShort.cards.pickPerson')}
+              onChange={
+                draft ? (next) => void save(card, 'custodian', next) : undefined
+              }
+            />
+          </>
+        );
+      case 'start':
+        return (
+          <>
+            {draft ? (
+              <DatePicker
+                id={`card-${card.id}-start`}
+                label={t('receiptShort.cards.start')}
+                value={text(card.availableForUseDate) || today()}
+                onChange={(next) =>
+                  void save(card, 'availableForUseDate', next)
+                }
+                clearable={false}
+                className='w-full min-w-0'
+              />
+            ) : card.availableForUseDate ? (
+              dayText(card.availableForUseDate)
+            ) : null}
+          </>
+        );
+      case 'state':
+        return (
+          <>
+            <span
+              className={
+                draft
+                  ? 'rounded-md bg-tone-amber-surface px-2 py-1 text-13 text-tone-amber-foreground'
+                  : 'rounded-md bg-muted px-2 py-1 text-13'
+              }
+            >
+              {t(
+                draft
+                  ? 'receiptShort.cards.waiting'
+                  : 'receiptShort.cards.used',
+              )}
+            </span>
+          </>
+        );
+    }
+  };
+
   return (
     <div data-slot='receipt-machine-cards' className='grid min-w-0 gap-3 pt-2'>
-      <div className='overflow-x-auto rounded-xl border'>
-        <table className='w-full min-w-[52rem] text-sm'>
-          <thead className='bg-muted/60 text-xs text-muted-foreground'>
-            <tr className='h-9'>
-              {columns.map((column) => (
-                <th
-                  key={column}
-                  className='border-r border-(--table-column-line) px-3 text-left font-semibold last:border-r-0'
-                >
-                  {t(`receiptShort.cards.${column}`)}
+      {phone ? null : (
+        <div className='overflow-x-auto rounded-xl border'>
+          <table className='w-full min-w-[52rem] text-sm'>
+            <thead className='bg-muted/60 text-xs text-muted-foreground'>
+              <tr className='h-9'>
+                <th className='w-11 border-r border-(--table-column-line) px-3 text-left font-semibold'>
+                  #
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {cards.map((card) => {
-              const draft = card.status === 'draft';
-              const cell =
-                'border-r border-(--table-column-line) px-3 py-2 align-middle last:border-r-0';
-              return (
+                {columns.map((column) => (
+                  <th
+                    key={column}
+                    className='border-r border-(--table-column-line) px-3 text-left font-semibold last:border-r-0'
+                  >
+                    {t(`receiptShort.cards.${column}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {cards.map((card, index) => (
                 <tr key={card.id} className='border-t'>
-                  <td className={cell}>
-                    <span className='block font-medium'>{card.assetName}</span>
-                    <Link
-                      to={`/accounting/assets/${encodeURIComponent(card.id)}`}
-                      className='text-13 text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+                  <td className='border-r border-(--table-column-line) px-3 text-muted-foreground'>
+                    {index + 1}
+                  </td>
+                  {columns.map((column) => (
+                    <td
+                      key={column}
+                      className='border-r border-(--table-column-line) px-3 py-2 align-middle last:border-r-0'
                     >
-                      {card.number}
-                    </Link>
-                  </td>
-                  <td className={cell}>
-                    {draft ? (
-                      <Input
-                        aria-label={t('receiptShort.cards.serial')}
-                        defaultValue={text(card.serialNumber)}
-                        maxLength={64}
-                        className='pointer-coarse:h-11'
-                        onBlur={(event) => {
-                          const next = event.target.value.trim();
-                          if (next !== text(card.serialNumber))
-                            void save(card, 'serialNumber', next);
-                        }}
-                      />
-                    ) : (
-                      card.serialNumber
-                    )}
-                  </td>
-                  <td className={cell}>
-                    {location ? (
-                      <DocControl
-                        docType='asset'
-                        field={location}
-                        id={`card-${card.id}-location`}
-                        label={t('receiptShort.cards.location')}
-                        value={text(card.location)}
-                        onChange={(next) => void save(card, 'location', next)}
-                        head={{}}
-                        disabled={!draft}
-                        className='w-full min-w-0'
-                        clamp={2}
-                      />
-                    ) : null}
-                  </td>
-                  <td className={cell}>
-                    <PersonCell
-                      source='documents/asset/options/custodian'
-                      id={`card-${card.id}-custodian`}
-                      label={t('receiptShort.cards.custodian')}
-                      value={text(card.custodian)}
-                      placeholder={t('receiptShort.cards.pickPerson')}
-                      onChange={
-                        draft
-                          ? (next) => void save(card, 'custodian', next)
-                          : undefined
-                      }
-                    />
-                  </td>
-                  <td className={cell}>
-                    {draft ? (
-                      <DatePicker
-                        id={`card-${card.id}-start`}
-                        label={t('receiptShort.cards.start')}
-                        value={text(card.availableForUseDate) || today()}
-                        onChange={(next) =>
-                          void save(card, 'availableForUseDate', next)
-                        }
-                        clearable={false}
-                        className='w-full min-w-0'
-                      />
-                    ) : card.availableForUseDate ? (
-                      dayText(card.availableForUseDate)
-                    ) : null}
-                  </td>
-                  <td className={cell}>
-                    <span
-                      className={
-                        draft
-                          ? 'rounded-md bg-tone-amber-surface px-2 py-1 text-13 text-tone-amber-foreground'
-                          : 'rounded-md bg-muted px-2 py-1 text-13'
-                      }
-                    >
-                      {t(
-                        draft
-                          ? 'receiptShort.cards.waiting'
-                          : 'receiptShort.cards.used',
-                      )}
-                    </span>
-                  </td>
+                      {content(card, column)}
+                    </td>
+                  ))}
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {/* A phone takes one card per machine. */}
+      {phone ? (
+        <ul className='grid gap-3'>
+          {cards.map((card) => (
+            <li
+              key={card.id}
+              className='grid gap-2 rounded-xl border p-3 text-sm'
+            >
+              <div className='flex items-start justify-between gap-2'>
+                <div className='min-w-0'>{content(card, 'machine')}</div>
+                {content(card, 'state')}
+              </div>
+              {(['serial', 'location', 'custodian', 'start'] as const).map(
+                (column) => (
+                  <div
+                    key={column}
+                    className='grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2'
+                  >
+                    <span className='text-13 text-muted-foreground'>
+                      {t(`receiptShort.cards.${column}`)}
+                    </span>
+                    <div className='min-w-0'>{content(card, column)}</div>
+                  </div>
+                ),
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {waiting.length ? (
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <span className='text-13 text-muted-foreground'>

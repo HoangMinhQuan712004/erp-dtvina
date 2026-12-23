@@ -106,6 +106,7 @@ import {
   userListParams,
 } from './user-admin/list-query.js';
 import { LockAccountDialog } from './user-admin/lock-dialog.js';
+import { HandoverDialog } from './user-admin/handover-dialog.js';
 import { NoUnitHint } from './user-admin/no-unit-hint.js';
 import { ResetPasswordDialog } from './user-admin/password.js';
 import {
@@ -114,6 +115,7 @@ import {
 } from './user-admin/add-person-dialog.js';
 import type { InvitationRow } from './user-admin/invitations-model.js';
 import { UsersTabs } from './user-admin/users-tabs.js';
+import { InvitationsPopover } from './user-admin/invitations-popover.js';
 import { StatusBadge } from '#components/status-badge';
 import { useFeatureOff } from '#lib/features';
 import { useUserCells } from './user-admin/cells.js';
@@ -466,9 +468,10 @@ export default function UsersPage(): ReactElement {
   );
   // The tab's number is the one of the chip "Còn mở" inside it: links still to be used, waiting and expired (kc4, so
   // the tab and the chip never disagree).
-  const waitingInvitations = (invitations.data?.data ?? []).filter(
+  const openInvitations = (invitations.data?.data ?? []).filter(
     (row) => row.status === 'pending' || row.status === 'expired',
-  ).length;
+  );
+  const waitingInvitations = openInvitations.length;
   const pendingEmails = useMemo(
     () =>
       new Set(
@@ -557,6 +560,14 @@ export default function UsersPage(): ReactElement {
       reload();
     }
   };
+  const short = useFeatureOff('fullEntry');
+  // Several leaving at once with `fullEntry` off: the one-person dialog, a block each.
+  const [leavingMany, setLeavingMany] = useState<readonly BulkPerson[]>();
+  const canReadOrg = useCan({
+    resource: { type: 'settings', id: 'org.units' },
+    action: 'read',
+  }).can;
+  const askHandover = short && canReadOrg;
   const selfIn = (list: readonly Row<ErpUser>[]) =>
     list.some((row) => row.original.id === selfId);
   const bulkActions = (
@@ -570,7 +581,9 @@ export default function UsersPage(): ReactElement {
         ? [
             {
               key: 'unit',
-              label: t('userAdmin.bulk.unit'),
+              label: short
+                ? t('shortForms.handover.bulkUnit')
+                : t('userAdmin.bulk.unit'),
               icon: Building2,
               onSelect: (selected: readonly Row<ErpUser>[]) =>
                 open({ kind: 'unit', people: people(selected) }),
@@ -648,23 +661,33 @@ export default function UsersPage(): ReactElement {
         ? [
             {
               key: 'disable',
-              label: t('userAdmin.bulk.disable'),
+              label: short
+                ? t('shortForms.handover.bulkLeave')
+                : t('userAdmin.bulk.disable'),
               icon: UserX,
-              onSelect: (selected: readonly Row<ErpUser>[]) =>
-                bulk(
-                  'disable',
-                  selected.filter((row) => !row.original.disabledAt),
-                ),
-              destructive: {
-                title: t('userAdmin.bulk.disableTitle', { count }),
-                // The lock moves the approvals waiting for each of them (the same rule as the one-account dialog).
-                description: `${t(
-                  selfIn(list)
-                    ? 'userAdmin.bulk.disableSelfHint'
-                    : 'userAdmin.bulk.disableHint',
-                )} ${t('usersRedo.lock.bulkNote')}`,
-                confirmLabel: t('userAdmin.bulk.disable'),
+              onSelect: (selected: readonly Row<ErpUser>[]) => {
+                const staying = selected.filter(
+                  (row) => !row.original.disabledAt,
+                );
+                if (!askHandover) return void bulk('disable', staying);
+                // Nobody locks their own account: they are left out of the dialog.
+                const others = people(staying).filter(
+                  (person) => person.id !== selfId,
+                );
+                if (others.length) setLeavingMany(others);
               },
+              destructive: askHandover
+                ? undefined
+                : {
+                    title: t('userAdmin.bulk.disableTitle', { count }),
+                    // The lock moves the approvals waiting for each of them (the same rule as the one-account dialog).
+                    description: `${t(
+                      selfIn(list)
+                        ? 'userAdmin.bulk.disableSelfHint'
+                        : 'userAdmin.bulk.disableHint',
+                    )} ${t('usersRedo.lock.bulkNote')}`,
+                    confirmLabel: t('userAdmin.bulk.disable'),
+                  },
             },
           ]
         : []),
@@ -737,7 +760,6 @@ export default function UsersPage(): ReactElement {
     });
   };
 
-  const short = useFeatureOff('fullEntry');
   const cells = useUserCells(reload);
   const baseColumns = useMemo<ColumnDef<ErpUser>[]>(
     () => [
@@ -766,7 +788,9 @@ export default function UsersPage(): ReactElement {
             id={row.original.id}
             name={row.original.name}
             username={null}
-            email={null}
+            // Short edition (mock `mo-nguoi-dung`): the email sits under the name and has no column of its own.
+            email={short ? row.original.email : null}
+            face={short}
             nameSlot={<ProfileName user={row.original} />}
             stacked
           >
@@ -931,7 +955,7 @@ export default function UsersPage(): ReactElement {
       },
     ],
     // `open` is stable in behaviour (it only sets state and keeps the resolver in a ref).
-    [t, i18n.language, reload, roles.title, unitTone, roleTone, selfId],
+    [t, i18n.language, reload, roles.title, unitTone, roleTone, selfId, short],
   );
   // Changed cell by cell with `fullEntry` off; the cells are drawn from the current edits, so never memoised.
   const columns = short ? baseColumns.flatMap(cells.columns) : baseColumns;
@@ -1023,20 +1047,52 @@ export default function UsersPage(): ReactElement {
         {returnTo && (
           <BackButton to={returnTo}>{t('settings.backToSource')}</BackButton>
         )}
-        <PageHeader title={t('settings.users')} primaryAction={create} />
-        <UsersTabs
-          active='users'
-          canInvite={canInvite}
-          usersPath={{ pathname: listPath, search: location.search }}
-          invitationsPath={{
-            pathname: `${listPath}/invitations`,
-            search: location.search,
-          }}
-          usersCount={summary.data?.data.total}
-          invitationsCount={waitingInvitations}
+        <PageHeader
+          title={
+            short && summary.data ? (
+              <>
+                {t('settings.users')}
+                <span className='ml-2 text-15 font-normal text-muted-foreground'>
+                  {t('shortForms.invites.people', {
+                    count: summary.data.data.total,
+                  })}
+                </span>
+              </>
+            ) : (
+              t('settings.users')
+            )
+          }
+          primaryAction={create}
+          actions={
+            short && canInvite ? (
+              <InvitationsPopover
+                rows={openInvitations}
+                allPath={{
+                  pathname: `${listPath}/invitations`,
+                  search: location.search,
+                }}
+                onChanged={invitations.reload}
+              />
+            ) : undefined
+          }
         />
+        {/* With `fullEntry` off invitations open under their button: no tabs. */}
+        {short ? null : (
+          <UsersTabs
+            active='users'
+            canInvite={canInvite}
+            usersPath={{ pathname: listPath, search: location.search }}
+            invitationsPath={{
+              pathname: `${listPath}/invitations`,
+              search: location.search,
+            }}
+            usersCount={summary.data?.data.total}
+            invitationsCount={waitingInvitations}
+          />
+        )}
         <SettingsError error={options.error} retry={options.reload} />
         <NoUnitHint
+          compact={short}
           summary={summary.data?.data}
           onChanged={() => {
             summary.reload();
@@ -1068,9 +1124,15 @@ export default function UsersPage(): ReactElement {
           // A new id for the redesigned columns (2026-11-21): widths saved for the old name/email columns would squeeze
           // the person column, which now carries two lines.
           tableId={
-            short ? 'settings.users.people.v3' : 'settings.users.people.v2'
+            short ? 'settings.users.people.v4' : 'settings.users.people.v2'
           }
           // Seven columns do not fit a tablet beside the sidebar: cards up to `xl`.
+          // The row chosen is washed with the primary colour, not grey (mock `mo-chon-nhieu`).
+          className={
+            short
+              ? '[&_tr[data-state=selected]]:bg-card! [&_tr[data-state=selected]>td]:bg-[color-mix(in_oklab,var(--primary)_7%,var(--card))]!'
+              : undefined
+          }
           cardsBelow='xl'
           // A card carries a checkbox only after "Chọn nhiều" (as the list of people in no unit does); the table keeps its column.
           selectOnDemand
@@ -1136,46 +1198,75 @@ export default function UsersPage(): ReactElement {
             />
           }
           // A phone shows each person as a card, the row menu at its corner (mobile.md M3.1).
-          renderCard={(row, parts) => (
-            <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
-              <div className='flex items-start gap-2'>
+          renderCard={(row, parts) =>
+            short ? (
+              // One line per person (mock mo-dt-nguoi-vai-tro): name, unit and roles, last sign-in.
+              <div className='flex items-center gap-3 rounded-lg border bg-card p-3 text-sm'>
+                {parts.select}
                 <div className='min-w-0 flex-1'>
                   <UserCell
                     id={row.original.id}
                     name={row.original.name}
                     nameSlot={<ProfileName user={row.original} />}
                   />
-                  {/* The email is its own line under the avatar-and-name row, never beside the name. */}
-                  <p className='text-13 text-muted-foreground mt-0.5 min-w-0 break-words'>
-                    {row.original.email}
+                  <p className='text-12 text-muted-foreground'>
+                    {[
+                      row.original.primaryUnit?.title ?? t('userAdmin.noUnit'),
+                      ...withoutDefaultRole(rolesIn(row.original)).map(
+                        roles.title,
+                      ),
+                    ].join(', ')}
                   </p>
+                  {row.original.disabledAt ? (
+                    <UserStateBadge user={row.original} size='sm' />
+                  ) : null}
                 </div>
+                <span className='shrink-0 text-12 text-muted-foreground'>
+                  <LastActive iso={row.original.lastSignInAt} />
+                </span>
                 {parts.actions}
               </div>
-              <div className='flex flex-wrap items-center gap-1.5'>
-                {row.original.disabledAt ? (
-                  <UserStateBadge user={row.original} size='sm' />
-                ) : null}
-                {row.original.primaryUnit ? (
-                  <UnitChip
-                    id={row.original.primaryUnit.id}
-                    title={row.original.primaryUnit.title}
-                    tone={unitTone}
+            ) : (
+              <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
+                <div className='flex items-start gap-2'>
+                  <div className='min-w-0 flex-1'>
+                    <UserCell
+                      id={row.original.id}
+                      name={row.original.name}
+                      nameSlot={<ProfileName user={row.original} />}
+                    />
+                    {/* The email is its own line under the avatar-and-name row, never beside the name. */}
+                    <p className='text-13 text-muted-foreground mt-0.5 min-w-0 break-words'>
+                      {row.original.email}
+                    </p>
+                  </div>
+                  {parts.actions}
+                </div>
+                <div className='flex flex-wrap items-center gap-1.5'>
+                  {row.original.disabledAt ? (
+                    <UserStateBadge user={row.original} size='sm' />
+                  ) : null}
+                  {row.original.primaryUnit ? (
+                    <UnitChip
+                      id={row.original.primaryUnit.id}
+                      title={row.original.primaryUnit.title}
+                      tone={unitTone}
+                    />
+                  ) : null}
+                  <RoleChips
+                    keys={rolesIn(row.original)}
+                    title={roles.title}
+                    tone={roleTone}
+                    max={1}
                   />
-                ) : null}
-                <RoleChips
-                  keys={rolesIn(row.original)}
-                  title={roles.title}
-                  tone={roleTone}
-                  max={1}
-                />
+                </div>
+                <span className='text-xs text-muted-foreground'>
+                  {t('userAdmin.columns.lastSignIn')}{' '}
+                  <LastActive iso={row.original.lastSignInAt} />
+                </span>
               </div>
-              <span className='text-xs text-muted-foreground'>
-                {t('userAdmin.columns.lastSignIn')}{' '}
-                <LastActive iso={row.original.lastSignInAt} />
-              </span>
-            </div>
-          )}
+            )
+          }
         />
         {short ? cells.bar : null}
       </PageContainer>
@@ -1190,6 +1281,19 @@ export default function UsersPage(): ReactElement {
           people={dialog.people}
           mode={dialog.mode}
           onClose={closeDialog}
+        />
+      ) : null}
+      {leavingMany ? (
+        <HandoverDialog
+          people={leavingMany}
+          onClose={() => {
+            setLeavingMany(undefined);
+            reload();
+          }}
+          onDone={() => {
+            setLeavingMany(undefined);
+            reload();
+          }}
         />
       ) : null}
       <DeleteUsersDialog

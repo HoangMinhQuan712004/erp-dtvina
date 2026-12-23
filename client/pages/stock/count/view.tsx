@@ -233,23 +233,7 @@ export function CountViewMain({
     const figures = figuresOf(row);
     switch (key) {
       case 'item':
-        return (
-          <span className='flex min-w-0 flex-col gap-1'>
-            {viewItem(row.values.itemCode ?? '', nameOf(row))}
-            {/* A phone's card shows the name and one figure: the count is said under the name. */}
-            {opening ? null : (
-              <span className='text-13 text-muted-foreground sm:hidden'>
-                {t('stockShort.view.counted', {
-                  book: text.qty(figures.book),
-                  counted:
-                    figures.counted === null
-                      ? t('stockScreens.count.lines.notCounted')
-                      : text.qty(figures.counted),
-                })}
-              </span>
-            )}
-          </span>
-        );
+        return viewItem(row.values.itemCode ?? '', nameOf(row));
       case 'batch':
         return row.values.batchNo ?? '';
       case 'book':
@@ -384,6 +368,9 @@ export function CountViewMain({
         columns={columns}
         cell={cell}
         nameOf={nameOf}
+        shortCardColumns={
+          opening ? ['counted', 'rate'] : ['book', 'counted', 'diff']
+        }
       />
       <ShortTotals
         total={

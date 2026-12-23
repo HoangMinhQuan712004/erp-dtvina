@@ -135,6 +135,7 @@ export const salesCollect = {
     exchangeRate: 'Enter the rate.',
   },
   status: {
+    refunded: 'Refunded',
     draft: 'Draft',
     paid: 'Collected',
     review: 'Awaiting approval',

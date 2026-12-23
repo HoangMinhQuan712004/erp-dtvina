@@ -28,12 +28,14 @@ const REQUEST = 'materialRequest';
 const REQUEST_PATH = '/purchasing/material-requests';
 
 /** Whether this person may ask for materials to be bought. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the screens of this one feature
 export function useMayBuy(): boolean {
   const off = useFeatureOff('materialRequests');
   return useDocumentCan(REQUEST, 'create').can && !off;
 }
 
 /** Makes the draft request of an order and opens it. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the screens of this one feature
 export function useBuyForOrder(): (
   orderId: string,
   items?: readonly string[],
@@ -229,7 +231,10 @@ export function UsableNumber({
   query,
   need,
   figure,
+  plain = false,
 }: {
+  /** A figure that does not read as a link (a phone card): dotted under, in the text's colour. */
+  readonly plain?: boolean;
   readonly label: ReactNode;
   readonly title: string;
   readonly query: UsableQuery;
@@ -240,7 +245,12 @@ export function UsableNumber({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        className='inline p-0 align-baseline font-medium text-primary underline underline-offset-4 pointer-coarse:-my-3 pointer-coarse:py-3'
+        data-mfg-plain={plain || undefined}
+        className={
+          plain
+            ? 'inline p-0 align-baseline font-semibold underline decoration-dotted underline-offset-4 pointer-coarse:-my-3 pointer-coarse:py-3'
+            : 'inline p-0 align-baseline font-medium text-primary underline underline-offset-4 pointer-coarse:-my-3 pointer-coarse:py-3'
+        }
         aria-label={title}
       >
         {label}

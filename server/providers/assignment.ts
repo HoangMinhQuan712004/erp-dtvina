@@ -1,3 +1,4 @@
+import { permissionAdminServiceToken } from '../permissions/service.js';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import {
   describeNotificationTemplateChannel,
@@ -135,6 +136,7 @@ export default class AssignmentProvider extends ServiceProvider<Application> {
         database: container.resolve(databaseManagerToken),
         registry: container.resolve(documentRegistryToken),
         organization: () => container.resolve(organizationServiceToken),
+        roles: () => container.resolve(permissionAdminServiceToken),
         users: () =>
           container.has(userAdministrationServiceToken)
             ? container.resolve(userAdministrationServiceToken)

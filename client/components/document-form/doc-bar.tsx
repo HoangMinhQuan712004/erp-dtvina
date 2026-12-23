@@ -1,6 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown, Loader2, Send } from 'lucide-react';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useContext,
+  useEffect,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
 
 import { Button } from '#components/ui/button';
@@ -11,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import { Kbd } from '#components/ui/kbd';
+import { FootStartContext } from '#components/short-form/above-bar';
 
 export interface DocBarMenuItem {
   readonly key: string;
@@ -142,6 +149,7 @@ export function DocBar({
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
+  const footStart = useContext(FootStartContext);
   const totalsInView = useTotalsInView(Boolean(total || figures));
   // Ctrl S runs the main action, Ctrl Shift S the first of the menu. The handler is set again after every render, so
   // it always holds the latest handlers; nothing else on the page listens to these two keys.
@@ -215,6 +223,7 @@ export function DocBar({
           </span>
         </button>
       ) : null}
+      {footStart}
       {send && !errors && !sendInline ? null : (
         <div
           className={cn(

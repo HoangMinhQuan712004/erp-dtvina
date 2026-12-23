@@ -152,9 +152,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
   const form =
     edits && (edits.stamp === stamp || !stamp) ? edits.form : undefined;
   const stored = detail ? formOfDetail(detail, companyCurrency) : undefined;
-  // A project of short forms opens a confirmed receipt on its view.
-  const viewing =
-    short && Boolean(detail) && detail?.kind === 'receipt' && Boolean(status) && status !== 'draft';
+  // A project of short forms opens a confirmed receipt or refund on its view.
+  const viewing = short && Boolean(detail) && Boolean(status) && status !== 'draft';
   const dirty = Boolean(
     form && stored && JSON.stringify(form) !== JSON.stringify(stored),
   );
@@ -269,9 +268,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         ? {
             shortView: true,
             sideColumn: false,
-            leftColumn: () => (
-              <ReceiptViewLeft detail={detail} companyCurrency={companyCurrency} />
-            ),
+            leftColumn: () =>
+              detail ? <ReceiptViewLeft detail={detail} companyCurrency={companyCurrency} /> : null,
           }
         : {})}
       saveInHeader={false}
@@ -282,12 +280,16 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         `${PAYMENT_PATH}/${encodeURIComponent(other)}${search}`
       }
       amendPath={`${PAYMENT_PATH}/new`}
-      typeLabel={() => (viewing ? 'shortForms.view.types.receipt' : 'salesCollect.eyebrow')}
+      typeLabel={() =>
+        viewing
+          ? `shortForms.view.types.${detail?.kind === 'refund' ? 'refundPayment' : 'receipt'}`
+          : 'salesCollect.eyebrow'
+      }
       title={(current) => textOf(current.record.number)}
       badges={(current) => (
         <>
           <BundleReport bundle={current} onBundle={setBundle} />
-          <PayChip status={textOf(current.record.status)} />
+          <PayChip status={textOf(current.record.status)} refund={detail?.kind === 'refund'} />
         </>
       )}
       singleStatus={() => true}
@@ -362,6 +364,8 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
           : undefined
       }
       fillActionsOnPhone
+      // Nothing else is left to do with money already taken: printing leads.
+      printPrimary
       frame={viewing ? 'record' : 'document'}
       {...(noAccounting ? {} : { ledgerType: PAYMENT_ENTRY })}
       dirtyCount={dirty ? 1 : 0}

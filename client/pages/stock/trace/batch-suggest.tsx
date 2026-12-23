@@ -1,8 +1,9 @@
-import { createUuid, useApiClient } from '@nocobase/app-client';
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
+import { operationKey } from '#lib/server-clock';
 import { Button } from '#components/ui/button';
 import { useFeatureOff } from '#lib/features';
 
@@ -56,7 +57,9 @@ export function BatchSuggestBox({
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const off = useFeatureOff('batchExpiry');
-  const tracked = useBatchTracked(rows.map((row) => row.values[itemField] ?? ''));
+  const tracked = useBatchTracked(
+    rows.map((row) => row.values[itemField] ?? ''),
+  );
   const [dismissed, setDismissed] = useState(false);
   const madeRef = useRef(0);
   const [list, setList] = useState<readonly Suggestion[]>([]);
@@ -86,7 +89,7 @@ export function BatchSuggestBox({
           path: 'stock/batch-expiry/suggest',
           method: 'POST',
           // A suggestion changes nothing, so a key made here for each ask is all the server wants.
-          headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
+          headers: { 'Idempotency-Key': operationKey() },
           json: {
             warehouse,
             lines: [...wanted].map(([itemCode, qty]) => ({ itemCode, qty })),
@@ -110,11 +113,18 @@ export function BatchSuggestBox({
   const apply = (): void => {
     const next: LineDraft[] = [];
     const left = new Map(
-      useful.map((one) => [one.itemCode, one.picks.map((pick) => ({ ...pick }))]),
+      useful.map((one) => [
+        one.itemCode,
+        one.picks.map((pick) => ({ ...pick })),
+      ]),
     );
     for (const row of rows) {
       const picks = left.get(row.values[itemField] ?? '');
-      if (!picks || row.values[batchField] || quantity(row.values[qtyField]) <= 0) {
+      if (
+        !picks ||
+        row.values[batchField] ||
+        quantity(row.values[qtyField]) <= 0
+      ) {
         next.push(row);
         continue;
       }
@@ -153,15 +163,23 @@ export function BatchSuggestBox({
       className='mb-3 flex flex-col gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-13'
     >
       {useful.map((one) => {
-        const line = rows.findIndex((row) => row.values[itemField] === one.itemCode) + 1;
+        const line =
+          rows.findIndex((row) => row.values[itemField] === one.itemCode) + 1;
         const unit = one.uomName ? ` ${one.uomName}` : '';
         return (
           <p key={one.itemCode} className='flex items-start gap-2'>
-            <Sparkles className='mt-0.5 size-4 shrink-0 text-primary' aria-hidden />
+            <Sparkles
+              className='mt-0.5 size-4 shrink-0 text-primary'
+              aria-hidden
+            />
             <span>
               {one.short > 0 ? (
                 <span className='text-destructive'>
-                  {t('k57b.suggest.short', { line, qty: `${figure(one.short, i18n.language, 3)}${unit}` })}.{' '}
+                  {t('k57b.suggest.short', {
+                    line,
+                    qty: `${figure(one.short, i18n.language, 3)}${unit}`,
+                  })}
+                  .{' '}
                 </span>
               ) : null}
               {one.picks.length > 1
@@ -172,7 +190,12 @@ export function BatchSuggestBox({
         );
       })}
       <div className='flex flex-wrap gap-2 pl-6'>
-        <Button type='button' size='sm' className='pointer-coarse:h-11' onClick={apply}>
+        <Button
+          type='button'
+          size='sm'
+          className='pointer-coarse:h-11'
+          onClick={apply}
+        >
           {t('k57b.suggest.use')}
         </Button>
         <Button

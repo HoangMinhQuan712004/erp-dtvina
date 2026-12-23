@@ -7,7 +7,7 @@ import {
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { UsersClient } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -24,6 +24,7 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { PropertyGroup } from '#components/record-frame/groups';
 import {
   DetailHeader,
   DetailPane,
@@ -47,6 +48,10 @@ import { ConfirmAction } from '../shared.js';
 import { AccountTab } from './account-tab.js';
 import { LockAccountDialog } from './lock-dialog.js';
 import { ModuleAccess } from './module-access.js';
+import { HeldTab } from './held-tab.js';
+import { PhoneSeat } from './phone-seat.js';
+import type { WorkItem } from '#components/assignment/model';
+import { usePhone } from '#components/list-toolbar/use-phone';
 import { useFeatureOff } from '#lib/features';
 import { DeleteUsersDialog } from './bulk.js';
 import { useSelfId, useUnitTone } from './hooks.js';
@@ -60,8 +65,19 @@ import { UnitsTab } from './units-tab.js';
 
 // The order of access-redesign.md, "Hồ sơ": Tài khoản, Quyền, Đơn vị, Phiên và đăng nhập, Nhật ký. The change log is
 // its own tab, key `log` (components.md, "A record's change log is its own Nhật ký tab"); the old `history` redirects.
-const TABS = ['account', 'access', 'units', 'sessions', 'log'] as const;
+const TABS = ['account', 'access', 'units', 'held', 'sessions', 'log'] as const;
+/**
+ * The short edition has four tabs (mock `mo-ho-so`). "Đăng nhập" also carries the account's fields and the person's
+ * departments, so `account` and `units` open it.
+ */
+const SHORT_TABS = ['access', 'held', 'sessions', 'log'] as const;
 type Tab = (typeof TABS)[number];
+
+/** "Trưởng phòng" of "Phòng Kho" reads "Trưởng phòng Kho"; another unit name stands after a comma. */
+const seatWords = (position: string, unit: string): string =>
+  unit.startsWith('Phòng ')
+    ? `${position.replace(/ phòng$/u, '')} phòng ${unit.slice('Phòng '.length)}`
+    : `${position}, ${unit}`;
 
 /** The profile's own address keys: closing the drawer drops them and keeps the page's. */
 const PROFILE_KEYS = ['userTab', ...HISTORY_PARAMS, LOG_EVENT_PARAM] as const;
@@ -176,15 +192,26 @@ function Profile({
   const canEnable = useUserPermission('enable', userId);
   const canDelete = useUserPermission('delete', userId);
 
-  const visible: Tab[] = TABS.filter(
+  const phone = usePhone();
+  // What the person holds is read by whoever may lock the account (the same right the server asks).
+  const held = useSettingsData<{ data: { items: readonly WorkItem[] } }>(
+    `work/items?view=mine&limit=200&userId=${encodeURIComponent(userId)}`,
+    { active: short && canDisable },
+  );
+  const visible: Tab[] = (short ? SHORT_TABS : TABS).filter(
     (tab) =>
+      (tab !== 'held' || (short && canDisable)) &&
       (tab !== 'units' || canOrg) &&
       (tab !== 'access' || canAccess || canAssign) &&
       (tab !== 'log' || canLog),
   );
+  // The short edition opens a person on what they may do.
+  const home: Tab = short && defaultTab === 'account' ? 'access' : defaultTab;
   // "Lịch sử" became "Nhật ký" on 2026-11-24: an old link opens the new tab, and the address follows.
   const rawTab = params.get('userTab');
-  const requested = (rawTab === 'history' ? 'log' : rawTab) as Tab | null;
+  const asked = (rawTab === 'history' ? 'log' : rawTab) as Tab | null;
+  const requested =
+    short && (asked === 'account' || asked === 'units') ? 'sessions' : asked;
   useEffect(() => {
     if (rawTab !== 'history') return;
     setParams(
@@ -199,16 +226,18 @@ function Profile({
   const tab: Tab =
     requested && visible.includes(requested)
       ? requested
-      : visible.includes(defaultTab)
-        ? defaultTab
-        : 'account';
+      : visible.includes(home)
+        ? home
+        : short
+          ? 'sessions'
+          : 'account';
   const setTab = (next: string) =>
     setParams(
       (old) => {
         const copy = new URLSearchParams(old);
         // Another tab closes the details a Nhật ký line opened.
         copy.delete(LOG_EVENT_PARAM);
-        if (next === defaultTab) copy.delete('userTab');
+        if (next === home) copy.delete('userTab');
         else copy.set('userTab', next);
         return copy;
       },
@@ -360,7 +389,7 @@ function Profile({
       </TabBody>
     );
   else if (!user) content = <DetailSkeleton header={false} />;
-  else if (tab === 'account')
+  else if (tab === 'account' || (short && tab === 'sessions'))
     // The tab draws its own body and, while editing, the SaveBar under it.
     content = (
       <AccountTab
@@ -374,8 +403,9 @@ function Profile({
         onDirtyChange={setAccountDirty}
         actions={{
           resetPassword: canReset ? () => setResetting(true) : undefined,
+          // The short edition has "Cho nghỉ" at the foot of the drawer.
           lock:
-            canDisable && !self && !user.disabledAt
+            !short && canDisable && !self && !user.disabledAt
               ? () => setAction('disable')
               : undefined,
           unlock:
@@ -383,6 +413,31 @@ function Profile({
               ? () => setAction('enable')
               : undefined,
         }}
+      >
+        {short ? (
+          <>
+            {canOrg ? (
+              <PropertyGroup title={t('shortForms.units.unit')}>
+                <UnitsTab
+                  userId={user.id}
+                  userName={user.name}
+                  onSaved={reload}
+                />
+              </PropertyGroup>
+            ) : null}
+            <SessionsTab user={user} onChanged={sessions.reload} />
+            {canAudit ? <SignIns userId={user.id} /> : null}
+          </>
+        ) : null}
+      </AccountTab>
+    );
+  else if (tab === 'held')
+    content = (
+      <HeldTab
+        items={held.data?.data.items}
+        loading={held.loading}
+        error={held.error}
+        onRetry={held.reload}
       />
     );
   else if (tab === 'units')
@@ -417,7 +472,7 @@ function Profile({
       resizeKey='userProfile'
       className={DRAWER_WIDTH.userProfile}
       closeTo={closeTo}
-      dirty={tab === 'account' && accountDirty}
+      dirty={accountDirty}
     >
       <DetailPane label={name} className='h-full'>
         {!user && !account.error ? (
@@ -428,6 +483,7 @@ function Profile({
               kind={t('recordKind.user')}
               facts={
                 user
+                  && !short
                   ? [
                       { label: t('settings.email'), value: user.email },
                       ...(user.username
@@ -467,7 +523,26 @@ function Profile({
                 ) : undefined
               }
               description={
-                enriched?.primaryUnit || enriched?.jobTitle ? (
+                short && phone && user ? (
+                  <PhoneSeat user={user} onSaved={reload} />
+                ) : short && user ? (
+                  // "Trưởng phòng Kho, kien@congty.vn" (mock `mo-ho-so`).
+                  <span className='break-words'>
+                    {[
+                      enriched?.primaryUnit
+                        ? seatWords(
+                            t(
+                              `shortForms.userCells.positions.${enriched.position ?? 'staff'}`,
+                            ),
+                            enriched.primaryUnit.title,
+                          )
+                        : undefined,
+                      user.email,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </span>
+                ) : enriched?.primaryUnit || enriched?.jobTitle ? (
                   <span className='flex flex-wrap items-center gap-1.5'>
                     {enriched.primaryUnit ? (
                       <>
@@ -547,20 +622,43 @@ function Profile({
                     onChange={setTab}
                     tabs={visible.map((value) => ({
                       value,
-                      label: t(`userAdmin.profile.tabs.${value}`),
+                      label: short
+                        ? t(`shortForms.profile.tabs.${value}`)
+                        : t(`userAdmin.profile.tabs.${value}`),
                       // A count only on a tab that is a list (mục 4, `DetailTabs`).
                       count:
                         value === 'units'
                           ? enriched?.unitCount
                           : value === 'sessions'
                             ? sessions.data?.data.length
-                            : undefined,
+                            : value === 'held'
+                              ? held.data?.data.items.length
+                              : undefined,
                     }))}
                   />
                 ) : undefined
               }
             />
             {content}
+            {/* The two things done most to a person, at the foot (mock `mo-ho-so`); the Account tab has its own. */}
+            {short && user && !user.disabledAt ? (
+              <div className='flex shrink-0 flex-wrap gap-2 border-t bg-background px-4 py-3'>
+                {canDisable && !self ? (
+                  <Button
+                    variant='outline'
+                    onClick={() => setAction('disable')}
+                  >
+                    <Lock aria-hidden />
+                    {t('shortForms.handover.leave')}
+                  </Button>
+                ) : null}
+                {canReset ? (
+                  <Button variant='outline' onClick={() => setResetting(true)}>
+                    {t('userAdmin.actions.resetPassword')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
           </>
         )}
       </DetailPane>

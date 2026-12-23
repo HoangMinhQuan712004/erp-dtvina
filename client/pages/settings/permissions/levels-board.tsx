@@ -7,13 +7,26 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Ellipsis, Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { Ellipsis, Lock, Plus, ShieldCheck } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { cn } from 'cn';
 
-import { CellSaveBar, CheckList, ChoiceList, EditCell, useCellEdits } from '#components/cell-edit/index';
+import {
+  CellSaveBar,
+  ChoiceList,
+  EditCell,
+  useCellEdits,
+} from '#components/cell-edit/index';
 import { DataTable } from '#components/data-table';
+import { IconTile } from '#components/icon-tile';
+import { toneOf, type Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -26,11 +39,21 @@ import { useFeatureOff } from '#lib/features';
 import { useRolePermission } from '../hooks.js';
 import { rolePath, useRoles, useTitle } from './data.js';
 import type { RoleSummary } from './model.js';
+import { RoleViewToggle } from './roles-cards.js';
 
 const LEVELS = ['none', 'view', 'work', 'manage'] as const;
 type Level = (typeof LEVELS)[number];
-const COLUMNS = ['sales', 'purchasing', 'stock', 'manufacturing', 'assets', 'money'] as const;
-type Subsystem = (typeof COLUMNS)[number];
+const COLUMNS = [
+  'sales',
+  'purchasing',
+  'stock',
+  'manufacturing',
+  'assets',
+  'collect',
+  'pay',
+] as const;
+type Column = (typeof COLUMNS)[number];
+type Subsystem = Exclude<Column, 'collect' | 'pay'> | 'money';
 const SIDES = ['collect', 'pay'] as const;
 type Side = (typeof SIDES)[number];
 const SCOPES = ['erp.personal', 'erp.unit', 'erp.all'] as const;
@@ -40,6 +63,8 @@ interface Held {
   readonly base: Level;
   readonly scope: string | null;
   readonly sides?: readonly Side[];
+  /** Money only, when the two sides differ. */
+  readonly sideLevels?: Partial<Record<Side, Level>>;
 }
 interface Levels {
   readonly prices: { readonly sell: boolean; readonly buy: boolean };
@@ -55,7 +80,21 @@ interface Row extends RoleSummary {
 /** A changed level cell. */
 interface Pick {
   readonly level: Level;
-  readonly sides?: readonly Side[];
+}
+
+const isSide = (column: Column): column is Side =>
+  column === 'collect' || column === 'pay';
+
+/** What a column of the board holds: a subsystem, or one side of the money. */
+function heldOf(levels: Levels | undefined, column: Column): Held | undefined {
+  if (!isSide(column)) return levels?.subsystems[column];
+  const money = levels?.subsystems.money;
+  if (!money) return undefined;
+  if (money.level === 'custom') return money;
+  const level = money.sides?.includes(column)
+    ? (money.sideLevels?.[column] ?? money.base)
+    : 'none';
+  return { ...money, level, base: level };
 }
 
 const TONE: Readonly<Record<Level | 'custom', string>> = {
@@ -67,7 +106,13 @@ const TONE: Readonly<Record<Level | 'custom', string>> = {
 };
 
 const priceKey = (prices: Levels['prices']): string =>
-  prices.sell && prices.buy ? 'all' : prices.sell ? 'sell' : prices.buy ? 'buy' : 'none';
+  prices.sell && prices.buy
+    ? 'all'
+    : prices.sell
+      ? 'sell'
+      : prices.buy
+        ? 'buy'
+        : 'none';
 const pricesOf = (key: string): Levels['prices'] => ({
   sell: key === 'sell' || key === 'all',
   buy: key === 'buy' || key === 'all',
@@ -94,16 +139,19 @@ export default function RoleLevelsBoard(): ReactElement {
   const roles = useRoles();
   const canCreate = useRolePermission('create');
   const canUpdate = useRolePermission('update');
-  const off: Record<Subsystem, boolean> = {
+  const off: Record<Column, boolean> = {
     sales: false,
     purchasing: false,
     stock: useFeatureOff('stock'),
     manufacturing: useFeatureOff('manufacturing'),
     assets: useFeatureOff('fixedAssets'),
-    money: false,
+    collect: false,
+    pay: false,
   };
   const edits = useCellEdits();
-  const [details, setDetails] = useState<ReadonlyMap<string, Detail>>(new Map());
+  const [details, setDetails] = useState<ReadonlyMap<string, Detail>>(
+    new Map(),
+  );
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -117,7 +165,10 @@ export default function RoleLevelsBoard(): ReactElement {
         .filter((role) => !role.unrestricted)
         .map((role) =>
           api
-            .request<{ data: Detail }>({ path: rolePath(role.key), signal: controller.signal })
+            .request<{ data: Detail }>({
+              path: rolePath(role.key),
+              signal: controller.signal,
+            })
             .then((answer) => [role.key, answer.data] as const)
             .catch(() => undefined),
         ),
@@ -140,119 +191,117 @@ export default function RoleLevelsBoard(): ReactElement {
   const locked = (row: Row): boolean =>
     !canUpdate || !row.editable || row.unrestricted || row.key === 'member';
   const full = (key: string, more = ''): string =>
-    `?full=1&role=${encodeURIComponent(key)}${more}`;
+    `?role=${encodeURIComponent(key)}${more}`;
 
   const columns: ColumnDef<Row>[] = [
     {
       id: 'role',
       header: word('role'),
-      size: 250,
+      size: 200,
       enableHiding: false,
+      // A role's name is what the row is read by: it is not squeezed with the level columns.
+      meta: { fitWidth: 172, minWidth: 156, wrap: true },
       cell: ({ row: { original: role } }) => (
-        <Link to={full(role.key)} className='grid gap-0.5 py-1'>
-          <span className='text-14 font-semibold'>{title(role.title, role.key)}</span>
-          <span className='text-12 text-muted-foreground'>
-            {role.unrestricted
-              ? word('everything')
-              : word('people', { count: role.recipientCount })}
+        <Link to={full(role.key)} className='flex items-center gap-2 py-1'>
+          <IconTile
+            icon={role.unrestricted ? Lock : ShieldCheck}
+            tone={
+              role.unrestricted
+                ? 'slate'
+                : ((role.tone as Tone | null) ?? toneOf(role.key))
+            }
+            size={32}
+          />
+          <span className='grid min-w-0 gap-0.5'>
+            <span
+              className='text-14 leading-tight font-semibold'
+              title={title(role.title, role.key)}
+            >
+              {title(role.title, role.key)}
+            </span>
+            <span className='text-12 text-muted-foreground'>
+              {role.unrestricted
+                ? word('everything')
+                : word('people', { count: role.recipientCount })}
+            </span>
           </span>
         </Link>
       ),
     },
-    ...COLUMNS.filter((key) => !off[key]).map(
-      (key): ColumnDef<Row> => ({
-        id: key,
-        header: word(`subsystem.${key}`),
-        size: 130,
-        cell: ({ row: { original: role } }) => {
-          const held = role.detail?.levels?.subsystems[key];
-          if (!held)
-            return role.unrestricted ? (
-              <span className='block text-center text-13 text-muted-foreground'>{word('all')}</span>
-            ) : (
-              <span className='text-muted-foreground'>–</span>
-            );
-          const id = `${role.key}:${key}`;
-          const saved: Pick = {
-            level: held.level === 'custom' ? held.base : held.level,
-            sides: held.sides,
-          };
-          const changed = edits.changed(id);
-          const pick = edits.value<Pick>(id, saved);
-          const shown: Level | 'custom' = changed ? pick.level : held.level;
-          return (
-            <EditCell
-              label={`${word(`subsystem.${key}`)}, ${title(role.title, role.key)}`}
-              changed={changed}
-              readOnly={locked(role)}
-              content={
-                <span
-                  className={cn(
-                    'mx-auto rounded-md px-2 py-0.5 text-13 font-semibold whitespace-nowrap',
-                    TONE[shown],
-                  )}
-                >
-                  {shown === 'none' ? '–' : word(`level.${shown}`)}
-                </span>
-              }
-            >
-              {(close) => (
-                <div className='grid gap-1'>
-                  <ChoiceList
-                    value={shown === 'custom' ? null : shown}
-                    options={LEVELS.map((level) => ({
-                      value: level,
-                      title: word(`level.${level}`),
-                      hint: word(`hint.${level}`),
-                    }))}
-                    onPick={(next) => {
-                      const level = next as Level;
-                      edits.set<Pick>(
-                        id,
-                        {
-                          level,
-                          sides:
-                            key === 'money' && level !== 'none'
-                              ? pick.sides?.length
-                                ? pick.sides
-                                : SIDES
-                              : saved.sides,
-                        },
-                        held.level === 'custom' ? { level: 'none' } : saved,
-                      );
-                      if (key !== 'money') close();
-                    }}
-                  />
-                  {key === 'money' && pick.level !== 'none' ? (
-                    <CheckList
-                      groups={[SIDES.map((side) => ({ value: side, title: word(`side.${side}`) }))]}
-                      values={new Set(pick.sides ?? [])}
-                      onToggle={(side, on) => {
-                        const sides = SIDES.filter((item) =>
-                          item === side ? on : (pick.sides ?? []).includes(item),
-                        );
-                        if (sides.length)
-                          edits.set<Pick>(id, { level: pick.level, sides }, saved);
-                      }}
-                    />
-                  ) : null}
-                  <Link
-                    to={full(role.key)}
-                    className='border-t px-2.5 py-2.5 text-14 font-semibold text-primary'
-                  >
-                    {word('byType')}
-                  </Link>
-                </div>
-              )}
-            </EditCell>
+    ...COLUMNS.filter((key) => !off[key]).map((key): ColumnDef<Row> => ({
+      id: key,
+      header: word(`subsystem.${key}`),
+      size: 92,
+      meta: { fitWidth: 90, minWidth: 88 },
+      cell: ({ row: { original: role } }) => {
+        const held = heldOf(role.detail?.levels, key);
+        if (!held)
+          return role.unrestricted ? (
+            <span className='block text-center text-13 text-muted-foreground'>
+              {word('all')}
+            </span>
+          ) : (
+            <span className='text-muted-foreground'>–</span>
           );
-        },
-      }),
-    ),
+        const id = `${role.key}:${key}`;
+        const saved: Pick = {
+          level: held.level === 'custom' ? held.base : held.level,
+        };
+        const changed = edits.changed(id);
+        const pick = edits.value<Pick>(id, saved);
+        const shown: Level | 'custom' = changed ? pick.level : held.level;
+        return (
+          <EditCell
+            label={`${word(`subsystem.${key}`)}, ${title(role.title, role.key)}`}
+            changed={changed}
+            readOnly={locked(role)}
+            className='gap-0.5 px-0.5 text-13'
+            content={
+              <span
+                className={cn(
+                  'mx-auto rounded-md px-1 py-0.5 text-12 font-semibold whitespace-nowrap',
+                  TONE[shown],
+                )}
+              >
+                {shown === 'none' ? '–' : word(`level.${shown}`)}
+              </span>
+            }
+          >
+            {(close) => (
+              <div className='grid gap-1'>
+                <ChoiceList
+                  value={shown === 'custom' ? null : shown}
+                  options={LEVELS.map((level) => ({
+                    value: level,
+                    title: word(`level.${level}`),
+                    hint: word(`hint.${level}`),
+                  }))}
+                  onPick={(next) => {
+                    edits.set<Pick>(
+                      id,
+                      { level: next as Level },
+                      held.level === 'custom' ? { level: 'none' } : saved,
+                    );
+                    close();
+                  }}
+                />
+                <Link
+                  to={full(role.key)}
+                  className='border-t px-2.5 py-2.5 text-14 font-semibold text-primary'
+                >
+                  {word('byType')}
+                </Link>
+              </div>
+            )}
+          </EditCell>
+        );
+      },
+    })),
     {
       id: 'scope',
       header: word('scope'),
-      size: 160,
+      meta: { fitWidth: 120, minWidth: 116 },
+      size: 130,
       cell: ({ row: { original: role } }) => {
         const levels = role.detail?.levels;
         if (!levels) return null;
@@ -264,7 +313,12 @@ export default function RoleLevelsBoard(): ReactElement {
             label={`${word('scope')}, ${title(role.title, role.key)}`}
             changed={edits.changed(id)}
             readOnly={locked(role) || saved === null}
-            content={<span>{value ? word(`scopes.${value.replace('erp.', '')}`) : '–'}</span>}
+            className='gap-0.5 px-0.5 text-13'
+            content={
+              <span>
+                {value ? word(`scopes.${value.replace('erp.', '')}`) : '–'}
+              </span>
+            }
           >
             {(close) => (
               <ChoiceList
@@ -286,7 +340,8 @@ export default function RoleLevelsBoard(): ReactElement {
     {
       id: 'prices',
       header: word('prices'),
-      size: 200,
+      meta: { fitWidth: 100, minWidth: 96 },
+      size: 120,
       cell: ({ row: { original: role } }) => {
         const levels = role.detail?.levels;
         if (!levels) return null;
@@ -298,6 +353,7 @@ export default function RoleLevelsBoard(): ReactElement {
             label={`${word('prices')}, ${title(role.title, role.key)}`}
             changed={edits.changed(id)}
             readOnly={locked(role)}
+            className='gap-0.5 px-0.5 text-13'
             content={
               <span className={cn(value === 'none' && 'text-muted-foreground')}>
                 {word(`price.${value}`)}
@@ -343,10 +399,14 @@ export default function RoleLevelsBoard(): ReactElement {
             <DropdownMenuItem render={<Link to={full(role.key)} />}>
               {word('open')}
             </DropdownMenuItem>
-            <DropdownMenuItem render={<Link to={full(role.key, '&sub=recipients')} />}>
+            <DropdownMenuItem
+              render={<Link to={full(role.key, '&tab=people')} />}
+            >
               {word('holders')}
             </DropdownMenuItem>
-            <DropdownMenuItem render={<Link to={full(role.key, '&sub=history')} />}>
+            <DropdownMenuItem
+              render={<Link to={full(role.key, '&tab=log')} />}
+            >
               {word('history')}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -358,31 +418,57 @@ export default function RoleLevelsBoard(): ReactElement {
   /** The body for one role's changes, or nothing when none of them is its. */
   function changesOf(role: Row): Record<string, unknown> | undefined {
     const levels = role.detail?.levels;
-    if (!levels || !edits.entries.some(([key]) => key.startsWith(`${role.key}:`)))
+    if (
+      !levels ||
+      !edits.entries.some(([key]) => key.startsWith(`${role.key}:`))
+    )
       return undefined;
     const common = commonScope(levels);
     const scopeId = `${role.key}:scope`;
-    const scope = edits.changed(scopeId) ? edits.value<string | null>(scopeId, common) : null;
+    const scope = edits.changed(scopeId)
+      ? edits.value<string | null>(scopeId, common)
+      : null;
     const subsystems: Record<string, unknown> = {};
-    for (const key of COLUMNS) {
-      const held = levels.subsystems[key];
-      if (!held) continue;
-      const id = `${role.key}:${key}`;
-      const changed = edits.changed(id);
-      // A subsystem picked by type is rewritten only when its own cell was changed.
-      if (!changed && (!scope || held.level === 'custom' || held.level === 'none')) continue;
-      const pick = edits.value<Pick>(id, {
+    const scopeFor = (held: Held) =>
+      scope ??
+      held.scope ??
+      (common === 'mixed' ? null : common) ??
+      'erp.personal';
+    const levelNow = (column: Column, held: Held): Level =>
+      edits.value<Pick>(`${role.key}:${column}`, {
         level: held.level === 'custom' ? held.base : held.level,
-        sides: held.sides,
-      });
+      }).level;
+    // A column picked by type is rewritten only when its own cell was changed.
+    const rewritten = (column: Column, held: Held) =>
+      edits.changed(`${role.key}:${column}`) ||
+      Boolean(scope && held.level !== 'custom' && held.level !== 'none');
+    for (const key of COLUMNS) {
+      if (isSide(key)) continue;
+      const held = levels.subsystems[key];
+      if (!held || !rewritten(key, held)) continue;
+      const level = levelNow(key, held);
       subsystems[key] = {
-        level: pick.level,
-        scope:
-          pick.level === 'none'
-            ? null
-            : (scope ?? held.scope ?? (common === 'mixed' ? null : common) ?? 'erp.personal'),
-        ...(key === 'money' && pick.level !== 'none' ? { sides: pick.sides ?? SIDES } : {}),
+        level,
+        scope: level === 'none' ? null : scopeFor(held),
       };
+    }
+    // The two sides of the money are one entry, each side with its own level.
+    const money = levels.subsystems.money;
+    if (money && SIDES.some((side) => rewritten(side, heldOf(levels, side)!))) {
+      const picked = SIDES.map(
+        (side) => [side, levelNow(side, heldOf(levels, side)!)] as const,
+      ).filter(([, level]) => level !== 'none');
+      const level = [...LEVELS]
+        .reverse()
+        .find((entry) => picked.some(([, held]) => held === entry));
+      subsystems.money = level
+        ? {
+            level,
+            scope: scopeFor(money),
+            sides: picked.map(([side]) => side),
+            sideLevels: Object.fromEntries(picked),
+          }
+        : { level: 'none', scope: null, sides: [] };
     }
     const priceId = `${role.key}:prices`;
     return {
@@ -401,7 +487,11 @@ export default function RoleLevelsBoard(): ReactElement {
       for (const role of rows) {
         const json = changesOf(role);
         if (json)
-          await api.request({ path: `${rolePath(role.key)}/levels`, method: 'PUT', json });
+          await api.request({
+            path: `${rolePath(role.key)}/levels`,
+            method: 'PUT',
+            json,
+          });
       }
       edits.reset();
     } catch (failure) {
@@ -417,11 +507,20 @@ export default function RoleLevelsBoard(): ReactElement {
     <div className='flex min-h-full min-w-0 flex-col gap-4 px-3 py-4 md:px-5'>
       <header className='flex flex-wrap items-center gap-3'>
         <h1 className='text-20 font-semibold'>{word('title')}</h1>
-        <span className='text-14 text-muted-foreground'>{word('count', { count: list.length })}</span>
+        <span className='text-14 text-muted-foreground'>
+          {word('count', { count: list.length })}
+        </span>
         <span className='ml-auto flex items-center gap-2'>
+          <RoleViewToggle />
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant='outline' size='icon' aria-label={word('moreAll')} />}
+              render={
+                <Button
+                  variant='outline'
+                  size='icon'
+                  aria-label={word('moreAll')}
+                />
+              }
             >
               <Ellipsis />
             </DropdownMenuTrigger>
@@ -435,7 +534,9 @@ export default function RoleLevelsBoard(): ReactElement {
             </DropdownMenuContent>
           </DropdownMenu>
           {canCreate ? (
-            <Button onClick={() => void navigate({ pathname: 'roles/new', search })}>
+            <Button
+              onClick={() => void navigate({ pathname: 'roles/new', search })}
+            >
               <Plus data-icon='inline-start' />
               {word('add')}
             </Button>
