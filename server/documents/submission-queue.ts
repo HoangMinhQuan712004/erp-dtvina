@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { titleKeyFor } from './title-key.js';
 import type {
   NotificationService,
   NotificationTemplateDefinition,
@@ -232,13 +233,19 @@ export class SubmissionNotifier {
     )
       return;
     const t = await this.translator();
+    // A payment is named by its side, which its number says.
+    const sideKey = notice.titleKey
+      ? titleKeyFor(notice.titleKey, notice.row.refLabel)
+      : undefined;
     const content = renderSubmissionNotice(
       kind,
       {
         action: t(`submissionQueue.actions.${notice.row.action}`),
         type:
-          (notice.titleKey && notice.typeTitle === notice.row.refType
-            ? await clientWord(this.deps.locale, notice.titleKey)
+          (sideKey &&
+          (sideKey !== notice.titleKey ||
+            notice.typeTitle === notice.row.refType)
+            ? await clientWord(this.deps.locale, sideKey)
             : undefined) ?? notice.typeTitle,
         number: notice.row.refLabel ?? notice.row.refId,
         reason: await failureText(notice.reason, this.deps.locale),

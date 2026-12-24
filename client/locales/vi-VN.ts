@@ -3977,6 +3977,9 @@ const viVN: AppResource = {
     },
     paymentEntry: {
       title: 'Chứng từ thanh toán',
+      payTitle: 'Phiếu chi',
+      listTitle: 'Phiếu thu, phiếu chi',
+      receiveTitle: 'Phiếu thu',
       actions: { collect: 'Thu tiền khách', pay: 'Chi tiền nhà cung cấp' },
       lines: {
         references: 'Phân bổ',

@@ -15,6 +15,7 @@ import {
   type ReportColumn,
 } from '#components/accounting-report/report-table';
 import { EmptyState } from '#components/empty-state';
+import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -201,33 +202,15 @@ export function ItemPurchasesDrawer(): ReactElement {
         min: 96,
       },
       {
-        key: 'number',
-        header: t('purchasingReports.itemHistory.detail.number'),
-        cell: (row) => {
-          const to = documentPath(String(row.type), String(row.documentId));
-          const label = String(row.number ?? '');
-          return to ? (
-            <Link
-              to={to}
-              className='inline-flex font-medium pointer-coarse:min-h-11 pointer-coarse:items-center underline-offset-2 hover:underline focus-visible:underline'
-              data-slot='purchasing-report-open'
-            >
-              {label}
-            </Link>
-          ) : (
-            label
-          );
-        },
-        fit: 150,
-        min: 120,
-      },
-      {
-        key: 'type',
-        header: t('purchasingReports.itemHistory.detail.type'),
+        key: 'rateByStockUnit',
+        header: t('purchasingReports.itemHistory.detail.rate'),
+        align: 'end',
         cell: (row) =>
-          t(`purchasingReports.itemHistory.detail.types.${String(row.type)}`, {
-            defaultValue: String(row.type ?? ''),
-          }),
+          row.rateByStockUnit === null || row.rateByStockUnit === undefined
+            ? ''
+            : figure(Number(row.rateByStockUnit), language, 2),
+        empty: (row) =>
+          row.rateByStockUnit === null || row.rateByStockUnit === undefined,
         fit: 130,
         min: 100,
       },
@@ -262,19 +245,6 @@ export function ItemPurchasesDrawer(): ReactElement {
         min: 100,
       },
       {
-        key: 'rateByStockUnit',
-        header: t('purchasingReports.itemHistory.detail.rate'),
-        align: 'end',
-        cell: (row) =>
-          row.rateByStockUnit === null || row.rateByStockUnit === undefined
-            ? ''
-            : figure(Number(row.rateByStockUnit), language, 2),
-        empty: (row) =>
-          row.rateByStockUnit === null || row.rateByStockUnit === undefined,
-        fit: 130,
-        min: 100,
-      },
-      {
         key: 'amount',
         header: t('purchasingReports.itemHistory.detail.amount'),
         align: 'end',
@@ -286,6 +256,37 @@ export function ItemPurchasesDrawer(): ReactElement {
         fit: 130,
         min: 100,
       },
+      {
+        key: 'number',
+        header: t('purchasingReports.itemHistory.detail.number'),
+        cell: (row) => {
+          const to = documentPath(String(row.type), String(row.documentId));
+          const label = String(row.number ?? '');
+          return to ? (
+            <Link
+              to={to}
+              className='inline-flex font-medium text-primary pointer-coarse:min-h-11 pointer-coarse:items-center underline-offset-2 hover:underline focus-visible:underline'
+              data-slot='purchasing-report-open'
+            >
+              {label}
+            </Link>
+          ) : (
+            label
+          );
+        },
+        fit: 150,
+        min: 120,
+      },
+      {
+        key: 'type',
+        header: t('purchasingReports.itemHistory.detail.type'),
+        cell: (row) =>
+          t(`purchasingReports.itemHistory.detail.types.${String(row.type)}`, {
+            defaultValue: String(row.type ?? ''),
+          }),
+        fit: 130,
+        min: 100,
+      },
     ],
     [t, language, cheaper],
   );
@@ -294,6 +295,8 @@ export function ItemPurchasesDrawer(): ReactElement {
       title={name || t('purchasingReports.itemHistory.title')}
       description={t('purchasingReports.itemHistory.detail.title')}
       resizeKey='purchasing.reports.itemPurchases'
+      // The price per purchase is what it is opened for: wide enough for every column without scrolling sideways.
+      className={DRAWER_WIDTH.record}
     >
       <div
         className='flex flex-col gap-3 p-4 sm:p-6'

@@ -286,6 +286,8 @@ export const messages = {
   converted: '{{qty}} {{unit}}，按 {{unit}} 计价',
   convertedPlain: '合 {{qty}} {{unit}}',
   short: {
+    onRoad: '在途还有 {{qty}}',
+    receive: '接收 {{qty}}',
     takeMove: '调拨现有 {{qty}}',
     allMove: '全部 {{qty}} 从 {{warehouse}} 调拨',
     title: '{{item}} 缺 {{qty}}。',

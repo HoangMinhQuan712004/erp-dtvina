@@ -310,15 +310,37 @@ export function ApprovalsTab({
     );
   };
 
-  const statusCell = (row: Row) => (
-    <span>
-      {t(
-        row.run
-          ? runStatusKey(row.run.status)
-          : taskStatusKey(row.task!.status),
-      )}
-    </span>
-  );
+  // The column says where the document stands; what this person did stands under it.
+  const statusCell = (row: Row) => {
+    if (row.run) return <span>{t(runStatusKey(row.run.status))}</span>;
+    const task = row.task!;
+    const current = (row.steps ?? []).find((step) => step.status === 'current');
+    const running = task.runStatus === 'running';
+    const mine =
+      task.status === 'approved'
+        ? 'approval.taskStatus.youApproved'
+        : task.status === 'rejected' && task.level?.returnTo !== 'end'
+          ? 'approval.taskStatus.youReturned'
+          : taskStatusKey(task.status);
+    return (
+      <span className='grid min-w-0 gap-0.5'>
+        <span>
+          {running && current?.who?.name
+            ? t('workPage.path.waitingFor', {
+                name: shortName(current.who.name),
+              })
+            : task.runStatus
+              ? t(runStatusKey(task.runStatus))
+              : t(mine)}
+        </span>
+        {task.runStatus ? (
+          <span className='text-[0.8125rem] text-muted-foreground'>
+            {t(mine)}
+          </span>
+        ) : null}
+      </span>
+    );
+  };
 
   const decisionCell = (row: Row, equal = false) => (
     <span
@@ -477,7 +499,7 @@ export function ApprovalsTab({
           'status',
           t('workPage.columns.status'),
           150,
-          (row) => row.run?.status ?? row.task!.status,
+          (row) => row.run?.status ?? row.task!.runStatus ?? row.task!.status,
           statusCell,
         ),
     {

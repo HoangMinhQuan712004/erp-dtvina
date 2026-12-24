@@ -2,32 +2,32 @@
 
 export const errors = {
   ACCOUNTING_STOCK_SERIAL_COUNT:
-    'This line needs {{qty}} serial numbers, it has {{count}}.',
+    'This line needs {{qty}} serial numbers, it has {{serials}}.',
   ACCOUNTING_STOCK_SERIAL_REQUIRED:
-    'Item {{item}} is tracked by serial number: enter every serial on the line.',
+    'This item is tracked by serial number: enter every serial on the line.',
   ACCOUNTING_STOCK_SERIAL_DUPLICATE:
-    'Serial number {{serial}} is entered twice.',
+    'Serial number {{serialNo}} is entered twice.',
   ACCOUNTING_STOCK_SERIAL_IN_STOCK:
-    'Serial number {{serial}} is already in stock.',
+    'Serial number {{serialNo}} is already in stock.',
   ACCOUNTING_STOCK_SERIAL_UNKNOWN:
-    'Serial number {{serial}} was never received.',
+    'Serial number {{serialNo}} was never received.',
   ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE:
-    'Serial number {{serial}} is not in stock, so it cannot be issued.',
+    'Serial number {{serialNo}} is not in stock, so it cannot be issued.',
   ACCOUNTING_STOCK_SERIAL_WAREHOUSE:
-    'Serial number {{serial}} is in another warehouse.',
+    'Serial number {{serialNo}} is in another warehouse.',
   ACCOUNTING_STOCK_SERIAL_LATER:
-    'Serial number {{serial}} has a later voucher; cancel that one first.',
+    'Serial number {{serialNo}} has a later voucher; cancel that one first.',
   ACCOUNTING_STOCK_SERIAL_SERIES:
     'The numbering page gives no serial number; enter the numbers.',
   ACCOUNTING_STOCK_SERIAL_BATCH:
-    'Serial number {{serial}} belongs to another batch.',
+    'Serial number {{serialNo}} belongs to another batch.',
   ACCOUNTING_STOCK_SERIAL_MANAGED:
     'Serial numbers are made by stock vouchers and cannot be edited by hand.',
   ACCOUNTING_STOCK_BATCH_EXPIRED:
-    'Batch {{batch}} expired on {{date}}; this voucher type cannot use it.',
-  ACCOUNTING_STOCK_BATCH_DISABLED: 'Batch {{batch}} is disabled.',
+    'Batch {{batchNo}} expired on {{date}}; this voucher type cannot use it.',
+  ACCOUNTING_STOCK_BATCH_DISABLED: 'Batch {{batchNo}} is disabled.',
   ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED:
-    'Item {{item}} has an expiry date: a new batch needs one.',
+    'This item has an expiry date: a new batch needs one.',
   ACCOUNTING_STOCK_BATCH_DATES:
     'The expiry date must come after the manufacturing date.',
   ACCOUNTING_STOCK_SHELF_LIFE:

@@ -823,6 +823,7 @@ export const messages = {
     total: '合计',
   },
   returns: {
+    countLines: '退 {{count}}/{{total}} 行',
     beforeShort: '此前欠 {{qty}}',
     beforeFull: '此前已齐',
     full: '已齐',

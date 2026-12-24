@@ -186,6 +186,10 @@ export interface InvoiceShortProps {
   readonly advance: ReactNode;
   /** Beside that box's label: what there is to take from. */
   readonly advanceNote?: ReactNode;
+  /** What the supplier holds paid ahead; '' where nothing can be taken. */
+  readonly advancePath: string;
+  /** A new invoice that takes by itself what was paid ahead: the rows are filled only on saving. */
+  readonly advanceAuto: boolean;
   readonly foreignCode?: string;
   readonly baseTotal: number;
   /** Under the exchange rate: what it converts, its day; and why it is missing. */
@@ -990,16 +994,31 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
         line.key,
       ) && !line.key.startsWith('tax-'),
   );
-  const owes = advanced || Boolean(paidLine);
+  // What is taken off the debt, as on a sales invoice: the big figure is what is still owed.
+  const available = useListData<{
+    data: readonly { unallocatedAmount: number }[];
+  }>(props.advancePath, { active: Boolean(props.advancePath) }).data?.data;
+  const paidAhead = (available ?? []).reduce(
+    (all, item) => all + item.unallocatedAmount,
+    0,
+  );
+  const advanceRows = draft.lines.advances ?? [];
+  const takenAhead = props.advanceAuto
+    ? Math.min(totals.total, paidAhead)
+    : advanceRows.reduce(
+        (all, row) => all + amountOf(row.values.allocatedAmount),
+        0,
+      );
+  const owes =
+    advanced || advanceRows.length > 0 || paidAhead > 0 || Boolean(paidLine);
   // A debt paid down to nothing has no `outstanding` of its own: it is the total less what the lines above took off.
+  const lessPaid = totals.lines
+    .filter((line) => ['writeOff', 'paid'].includes(line.key))
+    .reduce((sum, line) => sum + line.value, totals.total);
   const owed =
-    totals.outstanding ??
-    Math.max(
-      0,
-      totals.lines
-        .filter((line) => ['advance', 'writeOff', 'paid'].includes(line.key))
-        .reduce((sum, line) => sum + line.value, totals.total),
-    );
+    takenAhead > 0
+      ? Math.max(0, lessPaid - takenAhead)
+      : (totals.outstanding ?? Math.max(0, lessPaid));
   const cashDiscount = kit.field('isCashOrNonTradeDiscount');
   const footer = (
     <ShortTotals

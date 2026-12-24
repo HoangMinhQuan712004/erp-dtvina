@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { titleKeyFor } from '../documents/title-key.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 import {
@@ -32,6 +33,8 @@ import {
   type MentionNotice,
   type MentionNotifier,
 } from './notify.js';
+
+type TitleOf = (number: string | undefined) => string;
 
 /**
  * Comments on a record (record-page.md, "Bình luận"; build-plan.md, phase 11), in `recordComments`. Anyone who may
@@ -712,7 +715,7 @@ export class RecordCommentService {
     recordId: string,
     mentionIds: readonly string[],
   ): Promise<
-    { readonly userIds: string[]; readonly typeTitle: string } | undefined
+    { readonly userIds: string[]; readonly typeTitle: TitleOf } | undefined
   > {
     const notifier = this.deps.notifier;
     const targets = mentionIds.filter((id) => id !== caller.userId);
@@ -722,9 +725,14 @@ export class RecordCommentService {
     for (const id of targets)
       if (await this.mayView(id, type, recordId)) recipients.push(id);
     if (!recipients.length) return undefined;
+    // A payment is named by its side, which the number says; the number is known where the notice is written.
+    const title = documents.type(type).title;
+    const words = new Map<string, string>();
+    for (const key of [title, titleKeyFor(title, 'PC-'), titleKeyFor(title, 'PT-')])
+      if (!words.has(key)) words.set(key, await notifier.typeTitle(key, type));
     return {
       userIds: recipients,
-      typeTitle: await notifier.typeTitle(documents.type(type).title, type),
+      typeTitle: (number) => words.get(titleKeyFor(title, number))!,
     };
   }
 
@@ -903,7 +911,7 @@ export class RecordCommentService {
    * named. Never two for one person.
    */
   private mentionNotices(
-    told: { readonly userIds: readonly string[]; readonly typeTitle: string },
+    told: { readonly userIds: readonly string[]; readonly typeTitle: TitleOf },
     type: string,
     recordId: string,
     label: string | undefined,
@@ -919,7 +927,7 @@ export class RecordCommentService {
       userId,
       commentId: comment.id,
       variables: {
-        type: told.typeTitle,
+        type: told.typeTitle(label),
         number: label ?? '',
         author: comment.author,
         ...(userId === comment.replyToUserId &&

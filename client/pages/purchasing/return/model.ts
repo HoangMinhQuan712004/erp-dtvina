@@ -59,6 +59,10 @@ export interface SourceLine {
   readonly returnable: number;
   readonly onHand: number | null;
   readonly orderShort: number | null;
+  /** A line of an invoice: the receipt the goods came in with. */
+  readonly receiptId?: string | null;
+  readonly receiptNumber?: string | null;
+  readonly receiptDate?: string | null;
 }
 
 export interface ReturnSource {

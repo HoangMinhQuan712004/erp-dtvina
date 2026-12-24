@@ -71,6 +71,7 @@ export const stockScreens = {
       pickPlaceholder: 'Chọn lô',
       newPlaceholder: 'Số lô (mới hoặc đã có)',
       option: 'Nhập {{date}}, còn {{qty}} {{unit}}',
+      expired: 'Đã hết hạn từ {{date}}',
       optionAfter: 'Nhập {{date}}, còn {{qty}} {{unit}} sau dòng {{line}}',
       optionPlain: 'Tồn {{qty}}, giá {{cost}}',
       help: 'Chọn đúng lô đã nhập. Một dòng một lô; cần lấy nhiều lô thì thêm dòng. Không xuất quá số còn của lô.',

@@ -2,28 +2,28 @@
 
 export const errors = {
   ACCOUNTING_STOCK_SERIAL_COUNT:
-    'Số sê-ri phải đủ {{qty}} cái cho dòng này, hiện có {{count}}.',
+    'Số sê-ri phải đủ {{qty}} cái cho dòng này, hiện có {{serials}}.',
   ACCOUNTING_STOCK_SERIAL_REQUIRED:
-    'Mặt hàng {{item}} quản lý theo sê-ri: dòng cần nhập đủ số sê-ri.',
-  ACCOUNTING_STOCK_SERIAL_DUPLICATE: 'Số sê-ri {{serial}} bị nhập hai lần.',
+    'Mặt hàng quản lý theo sê-ri: dòng cần nhập đủ số sê-ri.',
+  ACCOUNTING_STOCK_SERIAL_DUPLICATE: 'Số sê-ri {{serialNo}} bị nhập hai lần.',
   ACCOUNTING_STOCK_SERIAL_IN_STOCK:
-    'Số sê-ri {{serial}} đang có trong kho, không nhập lại được.',
-  ACCOUNTING_STOCK_SERIAL_UNKNOWN: 'Số sê-ri {{serial}} chưa từng nhập kho.',
+    'Số sê-ri {{serialNo}} đang có trong kho, không nhập lại được.',
+  ACCOUNTING_STOCK_SERIAL_UNKNOWN: 'Số sê-ri {{serialNo}} chưa từng nhập kho.',
   ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE:
-    'Số sê-ri {{serial}} không còn trong kho nên không xuất được.',
-  ACCOUNTING_STOCK_SERIAL_WAREHOUSE: 'Số sê-ri {{serial}} đang ở kho khác.',
+    'Số sê-ri {{serialNo}} không còn trong kho nên không xuất được.',
+  ACCOUNTING_STOCK_SERIAL_WAREHOUSE: 'Số sê-ri {{serialNo}} đang ở kho khác.',
   ACCOUNTING_STOCK_SERIAL_LATER:
-    'Số sê-ri {{serial}} đã có phiếu sau đó, huỷ phiếu sau trước.',
+    'Số sê-ri {{serialNo}} đã có phiếu sau đó, huỷ phiếu sau trước.',
   ACCOUNTING_STOCK_SERIAL_SERIES:
     'Mẫu đánh số của số sê-ri (trang Đánh số chứng từ) không cấp được số; hãy nhập số sê-ri.',
-  ACCOUNTING_STOCK_SERIAL_BATCH: 'Số sê-ri {{serial}} thuộc lô khác.',
+  ACCOUNTING_STOCK_SERIAL_BATCH: 'Số sê-ri {{serialNo}} thuộc lô khác.',
   ACCOUNTING_STOCK_SERIAL_MANAGED:
     'Số sê-ri do phiếu kho tạo ra, không sửa tay được.',
   ACCOUNTING_STOCK_BATCH_EXPIRED:
-    'Lô {{batch}} đã hết hạn từ {{date}}, loại phiếu này không dùng được.',
-  ACCOUNTING_STOCK_BATCH_DISABLED: 'Lô {{batch}} đã ngưng dùng.',
+    'Lô {{batchNo}} đã hết hạn từ {{date}}, loại phiếu này không dùng được.',
+  ACCOUNTING_STOCK_BATCH_DISABLED: 'Lô {{batchNo}} đã ngưng dùng.',
   ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED:
-    'Mặt hàng {{item}} quản lý hạn dùng: lô mới cần ngày hết hạn.',
+    'Mặt hàng quản lý hạn dùng: lô mới cần ngày hết hạn.',
   ACCOUNTING_STOCK_BATCH_DATES: 'Ngày hết hạn phải sau ngày sản xuất.',
   ACCOUNTING_STOCK_SHELF_LIFE:
     'Mặt hàng quản lý hạn dùng cần số ngày bảo quản lớn hơn 0.',

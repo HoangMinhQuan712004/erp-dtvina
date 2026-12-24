@@ -134,6 +134,7 @@ export const workPage = {
   },
   returned: '{{name}} trả lại: {{reason}}',
   path: {
+    waitingFor: 'Chờ {{name}} duyệt',
     last: 'bạn là cuối',
     after: 'sau bạn còn {{name}}',
     waiting: 'đang chờ {{name}}',

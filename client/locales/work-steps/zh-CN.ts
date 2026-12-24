@@ -134,6 +134,7 @@ export const workPage = {
   },
   returned: '{{name}}退回：{{reason}}',
   path: {
+    waitingFor: '待{{name}}审批',
     last: '您是最后一步',
     after: '之后还有{{name}}',
     waiting: '等待{{name}}',

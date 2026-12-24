@@ -44,6 +44,9 @@ export interface SourceLine {
   /** A note: what it delivered. An invoice: what it sold. */
   readonly delivered?: number;
   readonly sold?: number;
+  /** An invoice row: the delivery note its goods left with. */
+  readonly noteNumber?: string | null;
+  readonly noteDate?: string | null;
   readonly returned: number;
   readonly remaining: number;
   readonly serials?: readonly string[];

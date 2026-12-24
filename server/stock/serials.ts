@@ -84,7 +84,7 @@ const wholeQty = (leg: SerialLeg, field: string): number => {
       'ACCOUNTING_STOCK_SERIAL_COUNT',
       `${leg.itemCode} has serial numbers: the quantity is a whole number, ${qty} is not.`,
       field,
-      { itemCode: leg.itemCode, qty },
+      { itemCode: leg.itemCode, qty, serials: leg.serialNos?.length ?? 0 },
     );
   return Math.round(qty);
 };

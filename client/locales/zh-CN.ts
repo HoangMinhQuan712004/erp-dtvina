@@ -3739,6 +3739,9 @@ const zhCN: AppResource = {
     },
     paymentEntry: {
       title: '付款单',
+      payTitle: '付款凭证',
+      listTitle: '收付款凭证',
+      receiveTitle: '收款凭证',
       actions: { collect: '收取客户款项', pay: '支付供应商款项' },
       lines: {
         references: '引用',

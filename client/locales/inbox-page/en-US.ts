@@ -138,6 +138,7 @@ export const inboxPage = {
     paymentAdvance: 'Advance for order',
     paymentReturned: 'Returns taken off',
     paymentAhead: 'Ahead, on no invoice',
+    makesBy: 'Due {{date}}',
     lineName: 'Item',
     lineQty: 'Quantity',
     lineRate: 'Unit price',

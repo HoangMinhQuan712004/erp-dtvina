@@ -2579,6 +2579,30 @@
   [data-short-grand] [data-short-total-label] {
     font-weight: 500;
   }
+  /* A long name in the last figure's words ("… nợ lại công ty") wraps; the figure is never pushed off the screen. */
+  :is([data-slot='pay-totals'], [data-short-totals])
+    > [data-short-grand]
+    > [data-short-total-label] {
+    min-width: 0;
+    white-space: normal;
+  }
+  [data-short-grand] > b {
+    flex: none;
+  }
+  /* A money card of the foot keeps its words and its box off the frame, however tall it grows. */
+  [data-short-form]
+    [data-short-totals]
+    > [data-short-total]:not([data-short-grand]) {
+    padding-block: 10px;
+    row-gap: 8px;
+  }
+  /* A return's reason keeps room for "Chọn lý do". */
+  [data-short-table]
+    [data-short-card-head]
+    + [data-short-card-main]
+    > [data-short-card-field][data-doc-col='returnReason'] {
+    flex: 0 0 132px;
+  }
   /* "Lưu nháp" narrow, the main action the rest. */
   :root[data-theme]
     :is([data-short-form], [data-slot='record-draft-foot'])

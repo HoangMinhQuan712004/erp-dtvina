@@ -289,6 +289,8 @@ export const messages = {
   converted: '{{qty}} {{unit}}, priced per {{unit}}',
   convertedPlain: 'that is {{qty}} {{unit}}',
   short: {
+    onRoad: '{{qty}} left on the road',
+    receive: 'Receive {{qty}}',
     takeMove: 'Move the {{qty}} on hand',
     allMove: 'Move all {{qty}} from {{warehouse}}',
     title: '{{item}} is {{qty}} short.',

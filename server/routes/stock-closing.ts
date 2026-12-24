@@ -89,14 +89,14 @@ export const stockClosingRoutes: AppApiRouteContribution<Application> = defineAp
       const held = new Map<string, number>();
       for (const row of await bins.select('batch_no', 'actual_qty'))
         held.set(String(row.batch_no), (held.get(String(row.batch_no)) ?? 0) + Number(row.actual_qty));
-      const batches = await knex('batches').where({ item_code: query.itemCode, active: true }).select('name', 'unit_cost', 'receipt_voucher_no', 'receipt_voucher_type', 'created_at').limit(500);
+      const batches = await knex('batches').where({ item_code: query.itemCode, active: true }).select('name', 'unit_cost', 'expiry_date', 'receipt_voucher_no', 'receipt_voucher_type', 'created_at').limit(500);
       // The receipt is shown by its number (PNK-...), not by the id the ledger carries.
       const entryIds = batches.filter((row) => row.receipt_voucher_type === 'stockEntry').map((row) => String(row.receipt_voucher_no));
       const numbers = new Map<string, string>();
       if (entryIds.length)
         for (const row of await knex('stock_entries').whereIn('id', entryIds).select('id', 'number')) numbers.set(String(row.id), String(row.number ?? ''));
       const rows = batches
-        .map((row) => ({ batchNo: String(row.name), unitCost: Number(row.unit_cost), qty: held.get(String(row.name)) ?? 0, receiptVoucherNo: numbers.get(String(row.receipt_voucher_no)) || (row.receipt_voucher_no ?? null), receiptDate: dateText(typeof row.created_at === 'number' || /^\d+(\.\d+)?$/u.test(String(row.created_at)) ? new Date(Number(row.created_at) < 1e11 ? Number(row.created_at) * 1000 : Number(row.created_at)) : row.created_at) }))
+        .map((row) => ({ batchNo: String(row.name), unitCost: Number(row.unit_cost), expiryDate: dateText(row.expiry_date), qty: held.get(String(row.name)) ?? 0, receiptVoucherNo: numbers.get(String(row.receipt_voucher_no)) || (row.receipt_voucher_no ?? null), receiptDate: dateText(typeof row.created_at === 'number' || /^\d+(\.\d+)?$/u.test(String(row.created_at)) ? new Date(Number(row.created_at) < 1e11 ? Number(row.created_at) * 1000 : Number(row.created_at)) : row.created_at) }))
         .filter((row) => query.withStock !== '1' || row.qty > 0)
         .sort((a, b) => Number(b.qty > 0) - Number(a.qty > 0) || a.batchNo.localeCompare(b.batchNo));
       return context.json({ data: rows });

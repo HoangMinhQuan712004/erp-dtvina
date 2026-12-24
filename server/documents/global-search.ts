@@ -8,6 +8,7 @@ import type { Knex } from 'knex';
 import type { DocumentRegistry, DocumentType } from './registry.js';
 import { searchWords } from './search.js';
 import type { DocumentTone } from './tone.js';
+import { PAYMENT_TITLE } from './title-key.js';
 import {
   DocumentError,
   type DocumentCaller,
@@ -149,7 +150,11 @@ export class GlobalSearch {
     const base = {
       type: type.key,
       kind: type.kind,
-      title: type.title,
+      // Both sides of a payment are listed together: the group says so instead of the type's one word.
+      title:
+        type.title === PAYMENT_TITLE
+          ? 'accounting.paymentEntry.listTitle'
+          : type.title,
       subsystem: type.subsystem,
       tone: this.registry.toneOf(type),
     };

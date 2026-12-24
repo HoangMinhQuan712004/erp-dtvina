@@ -74,6 +74,7 @@ export const stockScreens = {
       pickPlaceholder: 'Pick a batch with stock',
       newPlaceholder: 'Batch no. (new or existing)',
       option: 'Received {{date}}, {{qty}} {{unit}} left',
+      expired: 'Expired on {{date}}',
       optionAfter:
         'Received {{date}}, {{qty}} {{unit}} left after line {{line}}',
       optionPlain: 'On hand {{qty}}, cost {{cost}}',

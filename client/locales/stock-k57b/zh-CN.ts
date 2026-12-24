@@ -2,24 +2,24 @@
 
 export const errors = {
   ACCOUNTING_STOCK_SERIAL_COUNT:
-    '此行需要 {{qty}} 个序列号，现有 {{count}} 个。',
+    '此行需要 {{qty}} 个序列号，现有 {{serials}} 个。',
   ACCOUNTING_STOCK_SERIAL_REQUIRED:
-    '物料 {{item}} 按序列号管理：请填满序列号。',
-  ACCOUNTING_STOCK_SERIAL_DUPLICATE: '序列号 {{serial}} 重复输入。',
-  ACCOUNTING_STOCK_SERIAL_IN_STOCK: '序列号 {{serial}} 已在库。',
-  ACCOUNTING_STOCK_SERIAL_UNKNOWN: '序列号 {{serial}} 从未入库。',
-  ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE: '序列号 {{serial}} 不在库，不能出库。',
-  ACCOUNTING_STOCK_SERIAL_WAREHOUSE: '序列号 {{serial}} 在其他仓库。',
+    '该物料按序列号管理：请填满序列号。',
+  ACCOUNTING_STOCK_SERIAL_DUPLICATE: '序列号 {{serialNo}} 重复输入。',
+  ACCOUNTING_STOCK_SERIAL_IN_STOCK: '序列号 {{serialNo}} 已在库。',
+  ACCOUNTING_STOCK_SERIAL_UNKNOWN: '序列号 {{serialNo}} 从未入库。',
+  ACCOUNTING_STOCK_SERIAL_NOT_AVAILABLE: '序列号 {{serialNo}} 不在库，不能出库。',
+  ACCOUNTING_STOCK_SERIAL_WAREHOUSE: '序列号 {{serialNo}} 在其他仓库。',
   ACCOUNTING_STOCK_SERIAL_LATER:
-    '序列号 {{serial}} 之后还有单据，请先取消后面的单据。',
+    '序列号 {{serialNo}} 之后还有单据，请先取消后面的单据。',
   ACCOUNTING_STOCK_SERIAL_SERIES: '单据编号页未能生成序列号，请手工输入。',
-  ACCOUNTING_STOCK_SERIAL_BATCH: '序列号 {{serial}} 属于其他批次。',
+  ACCOUNTING_STOCK_SERIAL_BATCH: '序列号 {{serialNo}} 属于其他批次。',
   ACCOUNTING_STOCK_SERIAL_MANAGED: '序列号由库存单据生成，不能手工修改。',
   ACCOUNTING_STOCK_BATCH_EXPIRED:
-    '批次 {{batch}} 已于 {{date}} 过期，此类单据不能使用。',
-  ACCOUNTING_STOCK_BATCH_DISABLED: '批次 {{batch}} 已停用。',
+    '批次 {{batchNo}} 已于 {{date}} 过期，此类单据不能使用。',
+  ACCOUNTING_STOCK_BATCH_DISABLED: '批次 {{batchNo}} 已停用。',
   ACCOUNTING_STOCK_BATCH_EXPIRY_REQUIRED:
-    '物料 {{item}} 有有效期：新批次需要填写。',
+    '该物料有有效期：新批次需要填写。',
   ACCOUNTING_STOCK_BATCH_DATES: '有效期必须晚于生产日期。',
   ACCOUNTING_STOCK_SHELF_LIFE: '按有效期管理的物料需要大于 0 的保质天数。',
   ACCOUNTING_STOCK_BATCH_NOT_TRACKED: '有效期只适用于按批次管理的物料。',

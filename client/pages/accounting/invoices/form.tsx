@@ -2811,6 +2811,10 @@ export function InvoiceForm({
           }
           totals={totals}
           advanceNote={<AdvanceHeld path={supplierAdvancePath} />}
+          advancePath={supplierAdvancePath}
+          advanceAuto={
+            !recordId && values.allocateAdvancesAutomatically === 'true'
+          }
           advance={
             <AdvanceRow
               rows={advanceRows}

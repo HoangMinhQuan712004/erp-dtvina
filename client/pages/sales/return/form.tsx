@@ -128,6 +128,19 @@ export function SalesReturnForm({
   const sourceOf = (row: LineDraft): SourceLine =>
     source.lines.find((line) => line.sourceLineId === row.key)!;
   const unitName = (row: LineDraft): string => sourceOf(row)?.uomName ?? '';
+  // An invoice can carry one item delivered several times: each row says which note it left with.
+  const cameFrom = (row: LineDraft): string | undefined => {
+    const { noteNumber, noteDate } = sourceOf(row);
+    return noteNumber
+      ? [noteNumber, noteDate ? dayText(noteDate) : ''].filter(Boolean).join(', ')
+      : undefined;
+  };
+  const cameWith = (row: LineDraft): ReactNode =>
+    cameFrom(row) ? (
+      <span className='block text-12 font-normal text-muted-foreground tabular-nums'>
+        {cameFrom(row)}
+      </span>
+    ) : null;
 
   const figures = useReturnFigures(source, draft, prices && Boolean(onChange));
   const owed = source.outstanding ?? 0;
@@ -380,6 +393,7 @@ export function SalesReturnForm({
         return (
           <span className='font-medium break-words'>
             {sourceOf(row).itemName}
+            {cameWith(row)}
           </span>
         );
       case 'remaining':
@@ -642,6 +656,7 @@ export function SalesReturnForm({
           layout === 'card' && column.key === 'item' ? (
             <span className='text-14 font-semibold break-words'>
               {sourceOf(row).itemName}
+              {cameWith(row)}
             </span>
           ) : (
             renderCell(row, column)
@@ -1253,8 +1268,15 @@ export function SalesReturnForm({
           title={t(
             discount ? 'salesShort.discountLines' : 'salesShort.returnLines',
           )}
+          // Several rows of one item (one invoice, several notes) are counted as rows.
           count={t(
-            discount ? 'salesShort.discountCount' : 'salesShort.returnCount',
+            new Set(items.map((row) => row.values.itemCode)).size < items.length
+              ? discount
+                ? 'salesShort.discountLinesCount'
+                : 'salesShort.returnLinesCount'
+              : discount
+                ? 'salesShort.discountCount'
+                : 'salesShort.returnCount',
             { count: typed.length, total: items.length },
           )}
         >
@@ -1378,7 +1400,10 @@ export function SalesReturnForm({
             rowErrors={rowErrors}
             renderCell={(row, column) =>
               column.key === 'item' ? (
-                <ShortItem itemCode={row.values.itemCode ?? ''}>
+                <ShortItem
+                  itemCode={row.values.itemCode ?? ''}
+                  sub={cameFrom(row)}
+                >
                   <b data-short-item-name title={sourceOf(row).itemName ?? ''}>
                     {sourceOf(row).itemName}
                   </b>

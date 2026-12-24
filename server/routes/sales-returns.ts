@@ -451,6 +451,22 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                   if (found) sold.set(String(row.id), found);
                 }
               }
+              // Which delivery note each row left with: rows of one item are told apart by it.
+              const billed = [
+                ...new Set(
+                  rows.flatMap((row) => text(row.deliveryNote) ?? []),
+                ),
+              ];
+              const notes = new Map(
+                (billed.length
+                  ? await tx.query
+                      .selectFrom('deliveryNotes')
+                      .select(['id', 'number', 'postingDate'])
+                      .where('id', 'in', billed)
+                      .execute<Row>()
+                  : []
+                ).map((note) => [String(note.id), note]),
+              );
               return {
                 type: query.type,
                 id: query.id,
@@ -480,6 +496,10 @@ export const salesReturnRoutes: AppApiRouteContribution<Application> =
                   warehouse: text(row.warehouse),
                   sold: numberOf(row.qty),
                   delivery: Boolean(text(row.dnDetail)),
+                  noteNumber: text(notes.get(text(row.deliveryNote) ?? '')?.number),
+                  noteDate: dateText(
+                    notes.get(text(row.deliveryNote) ?? '')?.postingDate,
+                  ),
                   ...lotsOfLine(row, sold.get(String(row.id))),
                   returned: numberOf(row.returnedQty),
                   remaining: roundTo(

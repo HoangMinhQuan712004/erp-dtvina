@@ -137,6 +137,7 @@ export const inboxPage = {
     paymentAdvance: '订单预付款',
     paymentReturned: '抵扣退货',
     paymentAhead: '预付（未核销）',
+    makesBy: '预计完成 {{date}}',
     lineName: '物品',
     lineQty: '数量',
     lineRate: '单价',

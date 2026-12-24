@@ -58,6 +58,7 @@ import {
   type LineDraft,
 } from '../../catalogs/form-model.js';
 import { numberOf } from '../model.js';
+import { dayText } from '../reports/model.js';
 import { useMoney, usePurchaseDefaults } from '../shared-hooks.js';
 import {
   INVOICE_PATH,
@@ -337,6 +338,19 @@ export function ReturnForm({
   const sourceOf = (row: LineDraft): SourceLine =>
     source.lines.find((line) => line.sourceLineId === row.key)!;
   const unitName = (row: LineDraft): string => sourceOf(row)?.uomName ?? '';
+  // An invoice can carry one item received several times: each row says which receipt it came in with.
+  const cameFrom = (row: LineDraft): string | undefined => {
+    const { receiptNumber, receiptDate } = sourceOf(row);
+    return receiptNumber
+      ? [receiptNumber, dayText(receiptDate)].filter(Boolean).join(', ')
+      : undefined;
+  };
+  const cameWith = (row: LineDraft): ReactNode =>
+    cameFrom(row) ? (
+      <span className='block text-12 font-normal text-muted-foreground tabular-nums'>
+        {cameFrom(row)}
+      </span>
+    ) : null;
 
   const setValue = (name: string, value: string): void => {
     onChange?.({ ...draft, values: { ...draft.values, [name]: value } });
@@ -576,6 +590,7 @@ export function ReturnForm({
         return (
           <span className='font-medium break-words'>
             {sourceOf(row).itemName}
+            {cameWith(row)}
           </span>
         );
       case 'batch':
@@ -823,6 +838,7 @@ export function ReturnForm({
           layout === 'card' && column.key === 'item' ? (
             <span className='text-14 font-semibold break-words'>
               {sourceOf(row).itemName}
+              {cameWith(row)}
             </span>
           ) : (
             renderCell(row, column)
@@ -1080,10 +1096,14 @@ export function ReturnForm({
         >
           <ShortToolbar
             title={t('purchasingReturns.form.lines')}
-            count={t('shortForms.returns.count', {
-              count: typed.length,
-              total: items.length,
-            })}
+            // Several rows of one item (one invoice, several receipts) are counted as rows.
+            count={t(
+              new Set(items.map((row) => row.values.itemCode)).size <
+                items.length
+                ? 'shortForms.returns.countLines'
+                : 'shortForms.returns.count',
+              { count: typed.length, total: items.length },
+            )}
           >
             {onChange ? (
               <Button
@@ -1172,7 +1192,10 @@ export function ReturnForm({
               rowErrors={rowErrors}
               renderCell={(row, column) =>
                 column.key === 'item' ? (
-                  <ShortItem itemCode={row.values.itemCode ?? ''}>
+                  <ShortItem
+                    itemCode={row.values.itemCode ?? ''}
+                    sub={cameFrom(row)}
+                  >
                     <b
                       data-short-item-name
                       title={sourceOf(row).itemName ?? ''}

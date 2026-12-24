@@ -138,6 +138,7 @@ export const inboxPage = {
     paymentAdvance: 'Trả trước cho đơn',
     paymentReturned: 'Trừ tiền hàng trả',
     paymentAhead: 'Trả trước, chưa vào hoá đơn',
+    makesBy: 'Dự kiến xong {{date}}',
     lineName: 'Mặt hàng',
     lineQty: 'Số lượng',
     lineRate: 'Đơn giá',
