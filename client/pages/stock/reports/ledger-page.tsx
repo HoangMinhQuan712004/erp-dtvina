@@ -163,14 +163,19 @@ export function StockLedgerPage(): ReactElement {
       options: {
         readonly signed?: boolean;
         readonly digits?: number;
-        readonly unit?: boolean;
         readonly hide?: (row: Row) => boolean;
       } = {},
     ): ColumnDef<Row> => ({
       id,
       accessorFn: value,
       header: head(id),
-      meta: { label: head(id), align: 'end', fitWidth: 120, minWidth: 96 },
+      meta: {
+        label: head(id),
+        align: 'end',
+        fitWidth: 88,
+        minWidth: 60,
+        tight: true,
+      },
       cell: ({ row }) => {
         const number = value(row.original);
         if (options.hide?.(row.original)) return null;
@@ -185,9 +190,6 @@ export function StockLedgerPage(): ReactElement {
             {options.signed
               ? signed(number, language, options.digits ?? 0)
               : figure(number, language, options.digits ?? 0)}
-            {options.unit && unit ? (
-              <span className='text-muted-foreground'> {unit}</span>
-            ) : null}
           </span>
         );
       },
@@ -197,7 +199,12 @@ export function StockLedgerPage(): ReactElement {
         id: 'date',
         accessorFn: (row) => row.date,
         header: head('date'),
-        meta: { label: head('date'), fitWidth: 110, minWidth: 100 },
+        meta: {
+          label: head('date'),
+          fitWidth: 96,
+          minWidth: 88,
+          tight: true,
+        },
         cell: ({ row }) => (
           <span className='font-normal'>{dayText(row.original.date)}</span>
         ),
@@ -208,8 +215,8 @@ export function StockLedgerPage(): ReactElement {
         header: head('voucher'),
         meta: {
           label: head('voucher'),
-          fitWidth: 260,
-          minWidth: 200,
+          fitWidth: 128,
+          minWidth: 124,
           wrap: true,
         },
         cell: ({ row }) => {
@@ -250,8 +257,8 @@ export function StockLedgerPage(): ReactElement {
           header: head('item'),
           meta: {
             label: head('item'),
-            fitWidth: 220,
-            minWidth: 180,
+            fitWidth: 150,
+            minWidth: 124,
             wrap: true,
           },
           cell: ({ row }) => (
@@ -266,8 +273,8 @@ export function StockLedgerPage(): ReactElement {
           header: head('warehouse'),
           meta: {
             label: head('warehouse'),
-            fitWidth: 160,
-            minWidth: 130,
+            fitWidth: 110,
+            minWidth: 96,
             wrap: true,
           },
           cell: ({ row }) => (
@@ -282,21 +289,36 @@ export function StockLedgerPage(): ReactElement {
         id: 'batch',
         accessorFn: (row) => row.batchNo ?? '',
         header: head('batch'),
-        meta: { label: head('batch'), fitWidth: 110, minWidth: 90 },
+        meta: {
+          label: head('batch'),
+          fitWidth: 96,
+          minWidth: 80,
+          tight: true,
+        },
         cell: ({ row }) => row.original.batchNo ?? '',
       });
     list.push(
       money('inQty', (row) => row.inQty, {
         digits: 6,
-        unit: true,
         hide: (row) => row.inQty === 0,
       }),
       money('outQty', (row) => row.outQty, {
         digits: 6,
-        unit: true,
         hide: (row) => row.outQty === 0,
       }),
-      money('qtyAfter', (row) => row.qtyAfter, { digits: 6, unit: true }),
+      money('qtyAfter', (row) => row.qtyAfter, { digits: 6 }),
+      {
+        id: 'uom',
+        accessorFn: (row) => row.uomName ?? '',
+        header: head('uom'),
+        meta: {
+          label: head('uom'),
+          fitWidth: 48,
+          minWidth: 44,
+          tight: true,
+        },
+        cell: ({ row }) => row.original.uomName ?? '',
+      },
       {
         id: 'rate',
         accessorFn: (row) => row.rate,
@@ -304,8 +326,9 @@ export function StockLedgerPage(): ReactElement {
         meta: {
           label: head('rate'),
           align: 'end',
-          fitWidth: 130,
-          minWidth: 100,
+          fitWidth: 88,
+          minWidth: 72,
+          tight: true,
         },
         cell: ({ row }) => (
           <span className='flex items-center justify-end gap-1.5 tabular-nums'>
@@ -330,7 +353,7 @@ export function StockLedgerPage(): ReactElement {
           (column) =>
             !['rate', 'valueChange', 'valueAfter'].includes(column.id ?? ''),
         );
-  }, [t, language, card, data?.rows, unit, kindText, costed, pathOf]);
+  }, [t, language, card, data?.rows, kindText, costed, pathOf]);
 
   const renderCard = useCallback(
     (tableRow: TableRow<Row>) => {
@@ -388,11 +411,8 @@ export function StockLedgerPage(): ReactElement {
     [t, language, card, costed, pathOf],
   );
 
-  const quantity = (value: number, with_: string | null): ReactNode => (
-    <span className='tabular-nums'>
-      {figure(value, language, 6)}
-      {with_ ? <span className='text-muted-foreground'> {with_}</span> : null}
-    </span>
+  const quantity = (value: number): ReactNode => (
+    <span className='tabular-nums'>{figure(value, language, 6)}</span>
   );
   const facts = data?.card;
   const top = useMemo<DataTableLine[]>(() => {
@@ -408,7 +428,8 @@ export function StockLedgerPage(): ReactElement {
               {t('stockReports.common.opening')}
             </span>
           ),
-          qtyAfter: quantity(facts.openingQty, unit),
+          qtyAfter: quantity(facts.openingQty),
+          uom: unit,
           ...(costed
             ? {
                 rate: facts.openingQty
@@ -421,7 +442,7 @@ export function StockLedgerPage(): ReactElement {
         data: { line: 'opening' },
       },
     ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `quantity` is built from `unit` and `language`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `quantity` is built from `language`
   }, [facts, page, t, language, params.from, unit, costed]);
   const last = data
     ? (page - 1) * size + data.rows.length >= data.total
@@ -439,7 +460,8 @@ export function StockLedgerPage(): ReactElement {
               {t('stockReports.common.closing')}
             </span>
           ),
-          qtyAfter: quantity(facts.closingQty, unit),
+          qtyAfter: quantity(facts.closingQty),
+          uom: unit,
           ...(costed
             ? {
                 rate: facts.closingQty
@@ -452,7 +474,7 @@ export function StockLedgerPage(): ReactElement {
         data: { line: 'closing' },
       },
     ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `quantity` is built from `unit` and `language`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `quantity` is built from `language`
   }, [facts, last, t, language, params.to, unit, costed]);
 
   const paginationState: PaginationState = {

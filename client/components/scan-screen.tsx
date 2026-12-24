@@ -59,7 +59,7 @@ export function ScanScreen({
   readonly onQty: (key: string, value: string) => void;
   readonly onClose: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const items = useCatalogRows('item');
   const uoms = useCatalogRows('uom');
   const [typingQty, setTypingQty] = useState(false);
@@ -207,7 +207,9 @@ export function ScanScreen({
                 {onHand === undefined ? null : (
                   <span className='text-sm whitespace-nowrap text-muted-foreground tabular-nums'>
                     {t('stockShort.scan.onHand', {
-                      qty: Math.round(onHand * 1000) / 1000,
+                      qty: (Math.round(onHand * 1000) / 1000).toLocaleString(
+                        i18n.language,
+                      ),
                       unit: uoms.name(
                         current.values[fields.stockUom ?? fields.uom] ?? '',
                       ),

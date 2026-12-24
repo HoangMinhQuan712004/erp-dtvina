@@ -154,6 +154,13 @@ export function BomShortForm({
         <ShortItem
           itemCode={row.values.itemId ?? ''}
           title={textOf(row.values.itemName) || undefined}
+          // ERPNext allows the product as its own material; said at the row, for it is more often a wrong pick.
+          sub={
+            Boolean(values.itemId) && row.values.itemId === values.itemId
+              ? t('manufacturingScreens.bom.sameAsProduct')
+              : undefined
+          }
+          subTone='warn'
         >
           {field ? (
             <DocControl
@@ -411,7 +418,7 @@ export function BomShortForm({
             picked: (row) => row.values.itemId ?? '',
           }}
           addHint={t('shortForms.enterHint')}
-          cellDeps={[t, refs, problems, uoms.rows]}
+          cellDeps={[t, refs, problems, uoms.rows, values.itemId]}
           addLabel={full('addMaterial')}
           onAdd={addRow}
           onRemove={(row) => removeRow(row.id)}
