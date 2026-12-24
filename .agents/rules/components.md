@@ -49,7 +49,7 @@ A list page behind a drawer reads its own address with `usePageSearchParams`, `u
 
 Cửa sổ rộng từ 1024px, cao tối đa 860px, dùng chuột: nội dung mọi `RouteDrawer` (đầu, thân, chân) vẽ ở 87,5% nhờ `[data-slot=drawer-zoom]` (`route-overlay.tsx`, `styles.css`, biến `--drawer-zoom`). Hộp thoại tạo mới (`route-overlay-content` dạng dialog) cũng thu 87,5%, chỉ một lần khi chồng trong ngăn. Tấm ngăn, tay kéo và danh sách ngoài giữ cỡ thường; hộp chọn, lịch mở qua portal cũng cỡ thường. Trong ngăn, `clientX` và `getBoundingClientRect()` là px màn hình còn `offsetWidth`, `clientWidth`, `scrollTop` và px ghi vào style là px của phần tử: trộn hai loại thì chia cho `cssZoom(element)` (`client/lib/css-zoom.ts`). Đừng đặt `zoom` lên tấm ngăn hay `html`; chữ 10, 11px trong ngăn được nâng lên 12px để không dưới 10,5px thật.
 
-Trang đầy đủ đọc quá to cạnh các danh sách cũng thu 87,5% khi cùng điều kiện: Công việc và trang đầu Cài đặt hệ thống (lớp `laptop-zoom`, `styles.css`), 5 trang Tổng quan phân hệ (`module-board/board.css`). Trang chủ và Hộp thư giữ cỡ thường (chủ dự án, 24/12).
+Trang đầy đủ đọc quá to cạnh các danh sách cũng thu 87,5% khi cùng điều kiện: Trang chủ, Hộp thư, Công việc và trang đầu Cài đặt hệ thống (lớp `laptop-zoom`, `styles.css`), 5 trang Tổng quan phân hệ (`module-board/board.css`). Chủ dự án chốt 24/12 buổi tối: Trang chủ và Hộp thư cũng thu.
 
 ## Styling and visual consistency
 
