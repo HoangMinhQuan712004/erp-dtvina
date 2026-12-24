@@ -1744,6 +1744,8 @@ export const ACCOUNTING_OPEN_PATHS: readonly string[] = [
   'accounting/inherited',
   'accounting/homeSummary',
   'accounting/homeWelcome',
+  'accounting/homeWork',
+  'accounting/homeQuickCreate',
   'accounting/controls',
 ];
 

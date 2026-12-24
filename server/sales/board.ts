@@ -78,6 +78,7 @@ export function salesSteps(today: string): StepDef[] {
       ...base,
       key: 'deliveries',
       type: 'deliveryNote',
+      uses: ['salesInvoice'],
       features: ['stock'],
       filter: [open, no('isReturn'), under('progressInvoiced')],
       date: 'postingDate',
@@ -108,6 +109,7 @@ export function salesSteps(today: string): StepDef[] {
       ...base,
       key: 'collect',
       type: 'salesInvoice',
+      uses: ['paymentEntry'],
       features: [],
       filter: [
         { field: 'status', op: 'in', value: ['approved'] },
@@ -138,6 +140,7 @@ export function salesSteps(today: string): StepDef[] {
       ...base,
       key: 'deposits',
       type: 'salesOrder',
+      uses: ['paymentEntry'],
       features: ['salesOrdering'],
       counted: false,
       filter: [open, under('progressInvoiced'), over('advancePaid')],
@@ -172,6 +175,7 @@ export function salesSteps(today: string): StepDef[] {
       ...base,
       key: 'refunds',
       type: 'salesInvoice',
+      uses: ['paymentEntry'],
       features: [],
       filter: [
         { field: 'status', op: 'in', value: ['approved'] },

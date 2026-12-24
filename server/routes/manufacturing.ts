@@ -16,6 +16,8 @@ import {
 import { databaseManagerToken } from '@nocobase/db';
 import { todayOf } from '../accounting/invoice-build.js';
 import { buildBoard } from '../home-board/board.js';
+import { registerBoardReader } from '../home-board/readers.js';
+import type { BoardOptions } from '../home-board/board.js';
 import { manufacturingExtras } from '../manufacturing/board.js';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -174,6 +176,45 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
 
     router.use('/manufacturing/*', auth.required(), authz.middleware());
 
+    /** The board, as the route answers it and as the home page reads it (`server/home-board/readers.ts`). */
+    const readBoard = async (
+      context: Context,
+      step: string | undefined,
+      options?: BoardOptions,
+    ) => {
+      const today = todayOf();
+      const closed = app.container.has(featuresServiceToken)
+        ? await app.container.resolve(featuresServiceToken).closed()
+        : { has: () => false };
+      const deps = {
+        documents: documents(),
+        registry: app.container.resolve(documentRegistryToken),
+        connection: database(),
+      };
+      const caller = callerOf(context);
+      return translate(async () => {
+        const board = await buildBoard(
+          deps,
+          caller,
+          [],
+          today,
+          // A workshop opens on its running orders; a late one is in there too.
+          step ?? 'orders',
+          await manufacturingExtras(deps, caller, today, closed),
+          options,
+        );
+        if (!board)
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: 'manufacturing',
+            message: 'You may not view any manufacturing document.',
+          });
+        return board;
+      });
+    };
+    registerBoardReader('manufacturing', readBoard);
+
     router.get(
       '/manufacturing/home/board',
       apiValidator(
@@ -205,38 +246,10 @@ export const manufacturingRoutes: AppApiRouteContribution<Application> =
           ...errors,
         },
       }),
-      async (context) => {
-        const today = todayOf();
-        const closed = app.container.has(featuresServiceToken)
-          ? await app.container.resolve(featuresServiceToken).closed()
-          : { has: () => false };
-        const deps = {
-          documents: documents(),
-          registry: app.container.resolve(documentRegistryToken),
-          connection: database(),
-        };
-        const caller = callerOf(context);
-        const data = await translate(async () => {
-          const board = await buildBoard(
-            deps,
-            caller,
-            [],
-            today,
-            // A workshop opens on its running orders; a late one is in there too.
-            context.req.valid('query').step ?? 'orders',
-            await manufacturingExtras(deps, caller, today, closed),
-          );
-          if (!board)
-            throw new ApiError({
-              status: 'PERMISSION_DENIED',
-              reason: 'ACTION_DENIED',
-              domain: 'manufacturing',
-              message: 'You may not view any manufacturing document.',
-            });
-          return board;
-        });
-        return context.json({ data });
-      },
+      async (context) =>
+        context.json({
+          data: await readBoard(context, context.req.valid('query').step),
+        }),
     );
 
     router.get(

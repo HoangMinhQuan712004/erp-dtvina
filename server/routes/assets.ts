@@ -13,6 +13,7 @@ import {
 } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
+import { registerBoardReader } from '../home-board/readers.js';
 import { z } from 'zod';
 
 import { ASSET } from '../accounting/asset-types.js';
@@ -286,6 +287,31 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    /** The board, as the route answers it and as the home page reads it (`server/home-board/readers.ts`). */
+    const readBoard = async (context: Context, step: string | undefined) => {
+      return translate(async () => {
+        const board = await assetsBoard(
+          {
+            documents: app.container.resolve(documentServiceToken),
+            connection: app.container
+              .resolve(databaseManagerToken)
+              .connection(),
+          },
+          callerOf(context),
+          step as Parameters<typeof assetsBoard>[2],
+        );
+        if (!board)
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACTION_DENIED',
+            domain: DOMAIN,
+            message: 'You may not view any equipment.',
+          });
+        return board;
+      });
+    };
+    registerBoardReader('assets', readBoard);
+
     router.get(
       '/assets/home/board',
       auth.required(),
@@ -307,29 +333,10 @@ export const assetsRoutes: AppApiRouteContribution<Application> =
         operationId: 'getAssetsHomeBoard',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
-      async (context) => {
-        const data = await translate(async () => {
-          const board = await assetsBoard(
-            {
-              documents: app.container.resolve(documentServiceToken),
-              connection: app.container
-                .resolve(databaseManagerToken)
-                .connection(),
-            },
-            callerOf(context),
-            context.req.valid('query').step,
-          );
-          if (!board)
-            throw new ApiError({
-              status: 'PERMISSION_DENIED',
-              reason: 'ACTION_DENIED',
-              domain: DOMAIN,
-              message: 'You may not view any equipment.',
-            });
-          return board;
-        });
-        return context.json({ data });
-      },
+      async (context) =>
+        context.json({
+          data: await readBoard(context, context.req.valid('query').step),
+        }),
     );
 
     router.get(

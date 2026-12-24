@@ -318,14 +318,17 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
           'The number on the Inbox: one indexed count of my pending tasks.',
         operationId: 'countApprovalTasks',
         responses: {
-          '200': dataResponse(z.object({ pending: z.number() })),
+          '200': dataResponse(z.object({ pending: z.number(), ever: z.boolean() })),
           ...errors,
         },
       }),
       async (context) => {
         const { userId } = callerOf(context);
         return context.json({
-          data: { pending: await service().pendingCount(userId) },
+          data: {
+            pending: await service().pendingCount(userId),
+            ever: await service().everAssigned(userId),
+          },
         });
       },
     );

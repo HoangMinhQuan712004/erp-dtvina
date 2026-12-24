@@ -37,6 +37,8 @@ import { featuresServiceToken } from '../features/service.js';
 import { todayOf } from '../accounting/invoice-build.js';
 import { receivableEntries } from '../sales/receivables.js';
 import { buildBoard } from '../home-board/board.js';
+import { registerBoardReader } from '../home-board/readers.js';
+import type { BoardOptions } from '../home-board/board.js';
 import { salesSteps } from '../sales/board.js';
 import { withStoreHas } from '../stock/board.js';
 import { reachFor } from '../stock/reports-reach.js';
@@ -323,6 +325,70 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    /** The board, as the route answers it and as the home page reads it (`server/home-board/readers.ts`). */
+    const readBoard = async (
+      context: Context,
+      step: string | undefined,
+      options?: BoardOptions,
+    ) => {
+      const today = todayOf();
+      const closed = await app.container
+        .resolve(featuresServiceToken)
+        .closed();
+      const board = await buildBoard(
+        {
+          documents: app.container.resolve(documentServiceToken),
+          registry: app.container.resolve(documentRegistryToken),
+          connection: app.container
+            .resolve(databaseManagerToken)
+            .connection(),
+        },
+        callerOf(context),
+        salesSteps(today).filter(
+          (def) => !def.features.some((key) => closed.has(key as never)),
+        ),
+        today,
+        step,
+        [],
+        options,
+      );
+      if (!board)
+        throw new ApiError({
+          status: 'PERMISSION_DENIED',
+          reason: 'ACTION_DENIED',
+          domain: 'sales',
+          message: 'You may not view any sales document.',
+        });
+      // A company that has sold nothing yet is shown its first steps under the board.
+      const knex = await app.container
+        .resolve(databaseManagerToken)
+        .connection()
+        .client<Knex>();
+      let sold = board.total > 0;
+      for (const table of [
+        'quotations',
+        'sales_orders',
+        'delivery_notes',
+        'sales_invoices',
+      ])
+        sold ||= (await knex(table).select('id').limit(1)).length > 0;
+      // Whether the store has what each order waits for, for whoever may see the stores.
+      const reach = await reachFor(
+        app.container.resolve(documentServiceToken),
+        callerOf(context),
+      );
+      const shown = reach
+        ? await withStoreHas(
+            app.container.resolve(databaseManagerToken).connection(),
+            reach,
+            board.rows,
+            'orders',
+          )
+        : board.rows;
+      return { ...board, rows: shown, start: sold ? null : [] };
+    };
+    registerBoardReader('sales', readBoard);
+
     router.get(
       '/sales/home/board',
       apiValidator('query', z.object({ step: z.enum(BOARD_STEPS).optional() })),
@@ -337,63 +403,10 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
           ...errors,
         },
       }),
-      async (context) => {
-        const today = todayOf();
-        const closed = await app.container
-          .resolve(featuresServiceToken)
-          .closed();
-        const board = await buildBoard(
-          {
-            documents: app.container.resolve(documentServiceToken),
-            registry: app.container.resolve(documentRegistryToken),
-            connection: app.container
-              .resolve(databaseManagerToken)
-              .connection(),
-          },
-          callerOf(context),
-          salesSteps(today).filter(
-            (def) => !def.features.some((key) => closed.has(key as never)),
-          ),
-          today,
-          context.req.valid('query').step,
-        );
-        if (!board)
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            reason: 'ACTION_DENIED',
-            domain: 'sales',
-            message: 'You may not view any sales document.',
-          });
-        // A company that has sold nothing yet is shown its first steps under the board.
-        const knex = await app.container
-          .resolve(databaseManagerToken)
-          .connection()
-          .client<Knex>();
-        let sold = board.total > 0;
-        for (const table of [
-          'quotations',
-          'sales_orders',
-          'delivery_notes',
-          'sales_invoices',
-        ])
-          sold ||= (await knex(table).select('id').limit(1)).length > 0;
-        // Whether the store has what each order waits for, for whoever may see the stores.
-        const reach = await reachFor(
-          app.container.resolve(documentServiceToken),
-          callerOf(context),
-        );
-        const rows = reach
-          ? await withStoreHas(
-              app.container.resolve(databaseManagerToken).connection(),
-              reach,
-              board.rows,
-              'orders',
-            )
-          : board.rows;
-        return context.json({
-          data: { ...board, rows, start: sold ? null : [] },
-        });
-      },
+      async (context) =>
+        context.json({
+          data: await readBoard(context, context.req.valid('query').step),
+        }),
     );
 
     router.get(

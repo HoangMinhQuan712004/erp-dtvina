@@ -8,6 +8,7 @@ import orgChart from './org-chart/vi-VN.js';
 import homeSetupWords from './home-setup/vi-VN.js';
 import { companySetup } from './company-type/vi-VN.js';
 import homeDashboardWords from './home-daily/vi-VN.js';
+import homeFactoryWords from './home-factory/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as stockCore from './stock-core/vi-VN.js';
@@ -6101,6 +6102,7 @@ const viVN: AppResource = {
   homeSetup: homeSetupWords,
   companySetup,
   homeDashboard: homeDashboardWords,
+  homeFactory: homeFactoryWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): bảng lệnh và trang kết quả tìm kiếm.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {

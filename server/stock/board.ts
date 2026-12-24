@@ -12,6 +12,7 @@ import type { DocumentCaller } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import {
   viewable,
+  canUse,
   type BoardDeps,
   type ExtraStep,
   type StepDef,
@@ -45,13 +46,17 @@ export function stockSteps(today: string): StepDef[] {
     (def) => def.key === 'returns' && def.type === 'deliveryNote',
   )!;
   return [
-    { ...bought('orders'), key: 'receive' },
+    { ...bought('orders'), key: 'receive', uses: ['purchaseReceipt'] },
     {
       ...returns,
       key: 'customerReturn',
       action: { ...returns.action, key: 'restock' },
     },
-    { ...sold.find((def) => def.key === 'orders')!, key: 'deliver' },
+    {
+      ...sold.find((def) => def.key === 'orders')!,
+      key: 'deliver',
+      uses: ['deliveryNote'],
+    },
     { ...bought('rejects'), key: 'supplierReturn' },
   ];
 }
@@ -497,12 +502,19 @@ export async function stockExtras(
   books = true,
 ): Promise<ExtraStep[]> {
   const extras: ExtraStep[] = [];
-  if (reach) extras.push(await levelStep(deps, reach, today, closed, books));
+  // What runs short and what expires is read by whoever moves stock or asks for material, not by anyone who only sees an item.
+  if (
+    reach &&
+    ((await viewable(deps, caller, 'stockEntry')) ||
+      (await viewable(deps, caller, 'materialRequest')))
+  )
+    extras.push(await levelStep(deps, reach, today, closed, books));
   if (!closed.has('manufacturing')) {
     const made = await manufacturingExtras(deps, caller, today, closed, true);
     const issue = made.find((step) => step.key === 'issue');
     const receive = made.find((step) => step.key === 'receive');
-    if (issue)
+    // Goods out to the workshop is the paper of the workshop's transfer: a person who may not view it does not do this step.
+    if (issue && (await canUse(deps, caller, ['manufactureTransfer'])))
       extras.push({
         ...issue,
         rows: issue.rows.map((row) => ({ ...row, step: 'issue' })),

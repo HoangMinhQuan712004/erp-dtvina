@@ -388,6 +388,16 @@ The avatar opens its menu on hover (`openOnHover`, no delay). A drawer's × sits
 
 `useRouteNavigation` (`client/routing/route-navigation.ts`) gộp tên route báo cáo của chế độ kế toán KHÔNG dùng vào tập `denied` (xem `client/lib/accounting-framework-routes.ts`, `useAccountingFramework`), nên menu và bảng lệnh chỉ hiện bộ Thông tư 99 hoặc Thông tư 133 của công ty. Đây là thay đổi vỏ ứng dụng chứ không phải quyền: server vẫn kiểm riêng. Khi nâng template, giữ đoạn này.
 
+## Trang chủ "Nhà máy hôm nay" (2026-12-24, mẫu `storage/ui-workflow/qt-bo-o/mau-trang-chu/tr5-*` và `tr5b-*`, số đo `ve-5b.mjs`)
+
+Khi Kế toán ẩn (bản của qt) `pages/home/index.tsx` (`ShellHome`) trả `factory/index.tsx` (`FactoryHome`); khi Kế toán hiện, và khi khối "Thiết lập ban đầu" đang mở, vẫn là trang p2 dưới đây (hero, lời chào, "Mở gần đây" chỉ còn ở trang đó).
+
+- **Bản đồ** (`factory/map.tsx`): ảnh `nha-may.webp`/`nha-may-dem.webp` (chỉ nạp ảnh của chế độ đang dùng), nhãn năm khu là nút thật, bấm sàn khu trên ảnh cũng được; toạ độ ở `model.ts` (`PLACES`, lấy từ `nm-sang.png.json`). Khu có nhãn khi người đó có ít nhất một mục trong menu phân hệ (`doors` trong `index.tsx`); khu không có việc nào để đếm thì nhãn không số và bảng liệt kê các mục họ mở được (`bare`).
+- **Bảng bên phải** rộng 326px từ 1024 trở lên, cao theo nội dung, tối đa tới sát thanh Tạo nhanh, dài hơn thì cuộn trong bảng; mọi dòng việc 50px (60px dưới 1024px), cỡ chữ theo thang dự án (`text-13`/`text-12`). Ba tab Trễ hẹn, Chờ duyệt, Còn dở; tab nào người đó không bao giờ có thì ẩn (Chờ duyệt: `approvals/tasks/count` có `ever`). Tên đối tác rút "Công ty TNHH…" bằng `shortParty` của Công việc.
+- **Bấm khu** đổi bảng sang khu (`zone.tsx`), đọc `<phân hệ>/home/board?step=`; trạng thái ở `?zone=&step=`; Esc, X hoặc bấm lại đóng. Người chỉ có một khu: mở sẵn, không có nút đóng; khu chỉ có một mục thì chân bảng là "Vào <mục>" đi thẳng.
+- **Máy chủ**: `GET accounting/homeWork?modules=` (`server/home-board/home-work.ts`) gộp việc trễ của các phân hệ qua `readers.ts`, mỗi việc một lần, chỉ phân hệ có trong menu người đó. Quyền từng bước nằm trong chính board phân hệ: `StepDef.uses` (loại chứng từ phân hệ LÀM việc bằng nó, `canUse` trong `home-board/board.ts`) và các điều kiện thêm ở `stock/board.ts`, `manufacturing/board.ts`; trang chủ và Tổng quan luôn cùng số.
+- **Màu**: nền quầng sáng là token `--home-glow-center/mid/edge` (sáng và tối) trong `client/theme/themes/*.css`.
+
 ## Trang chủ (dựng lại theo p2, 2026-12-13)
 
 Bản chuẩn: `storage/ui-workflow/vong-3/trang-chu/p2/*.png` và `ghi-chu.md`. Mã ở `client/pages/home/`. Thứ tự từ trên xuống: dải chào (`hero.tsx`: ngày, lời chào theo giờ và tên gọi, thẻ "làm trước" `focus.tsx`, "Tạo nhanh", hình `art.tsx`), khối tiền (`finance.tsx`), "Cần xử lý" (`todo.tsx`, tối đa ba thẻ), "Mở gần đây" (`recent.tsx`, một dải bốn dòng). Đầu trang và khối thiết lập ở `index.tsx`, truyền vào `dashboard.tsx` qua `lead`; `leadOnly` (thiết lập đang mở) thì dải chào mỏng, khối thiết lập, rồi "Mở gần đây". Số học không vẽ gì nằm ở `model.ts` (có test `tests/client/home-model.test.ts`).

@@ -11,6 +11,8 @@ import { railTarget } from '../../layouts/module-navigation.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { buildRouteNavigation } from '../../routing/route-navigation.js';
 import { HomeDashboard } from './dashboard.js';
+import { FactoryHome } from './factory/index.js';
+import { useFeatureOff } from '#lib/features';
 import { CompanySetup } from '../company-type/setup/index.js';
 import { SetupGuide, SetupStrip } from './setup-guide.js';
 import { needsSetup, useSetup } from './use-setup.js';
@@ -95,6 +97,7 @@ function ShellHome({
   readonly palette: NonNullable<ReturnType<typeof useCommandPalette>>;
 }): ReactElement {
   const { t } = useTranslation();
+  const noAccounting = useFeatureOff('accounting');
   const setup = useSetup();
   const { status } = setup;
   if (status && needsSetup(status))
@@ -106,6 +109,14 @@ function ShellHome({
     status && guide && steps
       ? { status, guide, steps, onChange: setup.take }
       : null;
+  // Application change (.agents/rules/shell.md, "Trang chủ"): with the books switched off the everyday part is the factory.
+  // The open first setup keeps its own page; a folded one is the strip over the factory.
+  if (noAccounting && !open && !setup.waiting)
+    return (
+      <FactoryHome
+        lead={setupProps ? <SetupStrip {...setupProps} /> : undefined}
+      />
+    );
   return (
     <HomeFrame plain>
       {setup.waiting ? (

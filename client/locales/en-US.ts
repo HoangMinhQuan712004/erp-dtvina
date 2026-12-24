@@ -8,6 +8,7 @@ import orgChart from './org-chart/en-US.js';
 import homeSetupWords from './home-setup/en-US.js';
 import { companySetup } from './company-type/en-US.js';
 import homeDashboardWords from './home-daily/en-US.js';
+import homeFactoryWords from './home-factory/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as stockCore from './stock-core/en-US.js';
@@ -6203,6 +6204,7 @@ const enUS = {
   homeSetup: homeSetupWords,
   companySetup,
   homeDashboard: homeDashboardWords,
+  homeFactory: homeFactoryWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {

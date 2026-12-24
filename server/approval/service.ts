@@ -5227,6 +5227,18 @@ export class ApprovalService implements ApprovalGate {
     return Number(row?.count ?? 0);
   }
 
+  /** Whether the person has ever been given an approval task: the home page shows the tab of approvals to those who have. */
+  async everAssigned(userId: string): Promise<boolean> {
+    const row = await this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.tasks)
+      .select('id')
+      .where('assigneeId', '=', userId)
+      .limit(1)
+      .executeTakeFirst();
+    return !!row;
+  }
+
   /** How many tasks wait for the person and since when the oldest one has (the home page's first row). */
   async pendingSince(
     userId: string,
