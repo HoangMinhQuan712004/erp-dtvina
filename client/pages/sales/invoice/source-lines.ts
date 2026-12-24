@@ -1,12 +1,18 @@
 import { useListData } from '#hooks/use-list-data';
 
+import {
+  headDiscount,
+  lineDiscount,
+  type SourceHeadDiscount,
+  type SourceLineDiscount,
+} from '#lib/source-discount';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 
 /**
  * The delivery notes and the orders of a customer that still have something to bill, and the rows a new sales invoice takes from them
  * (docs/design/ban-hang-fields/dot-3-hoa-don.md 2): the answer of `GET /api/sales/invoiceSources`.
  */
-export interface SourceLine {
+export interface SourceLine extends SourceLineDiscount {
   readonly id: string;
   readonly itemCode: string;
   readonly itemName?: string;
@@ -21,7 +27,7 @@ export interface SourceLine {
   readonly orderLineId?: string | null;
 }
 
-export interface SourceDocument {
+export interface SourceDocument extends SourceHeadDiscount {
   readonly kind: 'deliveryNote' | 'salesOrder';
   readonly id: string;
   readonly customer?: string;
@@ -52,6 +58,7 @@ export function linesFrom(picked: readonly SourceDocument[]): LineDraft[] {
         conversionFactor: textOf(line.conversionFactor || 1),
         qty: textOf(line.qty),
         rate: textOf(line.rate),
+        ...lineDiscount(line),
         itemTaxTemplate: textOf(line.itemTaxTemplate),
         ...(document.kind === 'deliveryNote'
           ? {
@@ -133,6 +140,7 @@ export function withSources(
     values: {
       ...draft.values,
       ...customer,
+      ...headDiscount(draft.values, first),
       ...(first?.currency ? { currency: first.currency } : {}),
       ...(delivered ? { updateStock: 'false', setWarehouse: '' } : {}),
     },

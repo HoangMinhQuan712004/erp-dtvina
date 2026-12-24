@@ -49,12 +49,16 @@ export default {
     work: 'Work order {{what}}',
     collect: 'Collect from {{who}}',
     pay: 'Pay {{who}}',
+    expired: 'Clear expired lot of {{what}}',
+    expiring: 'Lot of {{what}} expiring',
+    short: '{{what}} running low',
   },
   qty: {
     for: '{{qty}} {{uom}} for {{party}}',
     from: '{{qty}} {{uom}} from {{party}}',
     plain: '{{qty}} {{uom}}',
     more: 'and {{count}} more items',
+    lot: '{{qty}}, lot {{lot}}',
   },
   approval: {
     title: '{{type}} for {{party}}',

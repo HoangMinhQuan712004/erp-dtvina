@@ -16,6 +16,7 @@ import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { dayText } from '#lib/day-text';
+import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { useFeatureOff } from '#lib/features';
 
@@ -26,6 +27,32 @@ import { COUNT_KEY, COUNT_PATH } from '../voucher-config.js';
 import { useCatalogRows } from '../catalog-rows.js';
 
 const tone = catalogModule('stock').tone;
+
+/** A count's warehouse: the one on its head, else those of its lines, read once for the page. */
+function CountWarehouses({
+  record,
+  name,
+  ids,
+}: {
+  readonly record: DocumentRecord;
+  readonly name: (id: unknown) => string;
+  readonly ids: readonly string[];
+}): ReactElement {
+  const read = useListData<{ data: Record<string, readonly string[]> }>(
+    buildListPath('stock/reconciliations/listWarehouses', {
+      ids: ids.slice(0, 100).join(','),
+    }),
+    { active: ids.length > 0, scopes: [`documents/${COUNT_KEY}`] },
+  );
+  const head = textOf(record.setWarehouse);
+  const found = head ? [head] : (read.data?.data[record.id] ?? []);
+  const names = found.map((id) => name(id)).filter(Boolean);
+  return (
+    <span title={names.join(', ')} className='whitespace-normal'>
+      {names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0]}
+    </span>
+  );
+}
 
 /** The list of the stock counts (docs/design/kho-ui.md, mục 2): number, status, count date, purpose, warehouse and the difference. */
 export function CountListPage(): ReactElement {
@@ -159,9 +186,11 @@ export function CountListPage(): ReactElement {
             wrap: true,
           },
           cell: ({ row }) => (
-            <span className='whitespace-normal'>
-              {warehouseName(row.original.setWarehouse)}
-            </span>
+            <CountWarehouses
+              record={row.original}
+              name={warehouseName}
+              ids={context.pageIds}
+            />
           ),
         },
         {
@@ -226,15 +255,24 @@ export function CountListPage(): ReactElement {
               <span className='tabular-nums'>
                 {dayText(textOf(record.postingDate))}
               </span>
-              <span>{warehouseName(record.setWarehouse)}</span>
+              <CountWarehouses
+                record={record}
+                name={warehouseName}
+                ids={context.pageIds}
+              />
+              {/* The same signed figure as the table, said by its column's name. */}
               <span className='ml-auto tabular-nums'>
+                <span className='text-muted-foreground'>
+                  {t('stockScreens.count.list.difference')}{' '}
+                </span>
+                {Number(textOf(record.differenceAmount) || 0) > 0 ? '+' : ''}
                 {formatAmount(textOf(record.differenceAmount), i18n.language)}
               </span>
             </span>
           </div>
         );
       },
-    [i18n.language, recordHref, statusWord, warehouseName, badgeOf],
+    [t, i18n.language, recordHref, statusWord, warehouseName, badgeOf],
   );
 
   const empty = (): ReactNode => (

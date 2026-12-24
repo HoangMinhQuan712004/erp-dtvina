@@ -171,7 +171,21 @@ export const purchasingInvoiceRoutes: AppApiRouteContribution<Application> =
         ? one
         : {
             ...one,
-            lines: one.lines.map(({ rate: _rate, ...line }) => line),
+            discountAmount: 0,
+            additionalDiscountPercentage: 0,
+            lines: one.lines.map(
+              ({
+                rate: _rate,
+                priceListRate: _list,
+                discountPercentage: _percent,
+                discountAmount: _amount,
+                ...line
+              }: (typeof one.lines)[number] & {
+                priceListRate?: number;
+                discountPercentage?: number;
+                discountAmount?: number;
+              }) => line,
+            ),
           };
 
     /** What the draft's "Trả tiền luôn" in cash loses (the rule from 5 million); null when nothing. */

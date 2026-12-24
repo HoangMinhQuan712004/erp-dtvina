@@ -281,7 +281,7 @@ export function PayTable({
     if (kind === 'orders')
       return [
         select,
-        column('order', { fitWidth: 140, minWidth: 136 }, (row) => (
+        column('order', { fitWidth: 140, minWidth: 136, wrap: true }, (row) => (
           <Voucher kind={kind} row={row}>
             {row.number}
           </Voucher>
@@ -300,7 +300,7 @@ export function PayTable({
     if (framed)
       return [
         select,
-        column('voucher', { fitWidth: 172, minWidth: 140 }, (row) => (
+        column('voucher', { fitWidth: 172, minWidth: 140, wrap: true }, (row) => (
           <span className='grid min-w-0'>
             <span className='font-semibold'>
               <Voucher kind={kind} row={row}>

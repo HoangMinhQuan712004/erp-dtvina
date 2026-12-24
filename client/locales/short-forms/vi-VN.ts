@@ -890,7 +890,7 @@ export const messages = {
     addDescription: 'Thêm mô tả',
     withTax: ', gồm thuế',
     qty: 'Số lượng',
-    discount: 'Chiết khấu',
+    discount: 'CK %',
     removeLine: 'Xoá dòng',
     lineDone: 'Xong',
     more: 'Thông tin khác',

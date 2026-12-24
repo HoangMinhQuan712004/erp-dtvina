@@ -236,11 +236,12 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   // Who may write a bill of materials runs the workshop ("Quản lý"); anyone else opens the order on a phone to work it.
   const manages = useDocumentCan('bom', 'create').can;
   const navigate = useNavigate();
-  // A draft stays the input form; anything past it opens on the view (`view.tsx`).
+  // A draft or a returned order stays the input form; anything past it, one waiting for approval included, opens on the
+  // view (`view.tsx`): the approver reads what is made, how many and by when.
   const viewing =
     short &&
     bundle !== undefined &&
-    !['draft', 'review', 'returned'].includes(textOf(bundle.record.status));
+    !['draft', 'returned'].includes(textOf(bundle.record.status));
   const atWork =
     viewing &&
     phone &&

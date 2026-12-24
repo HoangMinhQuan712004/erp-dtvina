@@ -77,4 +77,6 @@ export const worksOnPhone = (
   operations: number,
 ): boolean =>
   operations > 0 &&
-  !['completed', 'closed', 'cancelled'].includes(textOf(record.status));
+  !['review', 'completed', 'closed', 'cancelled'].includes(
+    textOf(record.status),
+  );

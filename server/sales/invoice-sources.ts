@@ -18,6 +18,10 @@ export interface InvoiceSourceLine {
   readonly conversionFactor: number;
   readonly qty: number;
   readonly rate: number;
+  /** The price before the line's discount, and that discount: the invoice keeps what was agreed. */
+  readonly priceListRate: number;
+  readonly discountPercentage: number;
+  readonly discountAmount: number;
   readonly warehouse: string | null;
   readonly itemTaxTemplate: string | null;
   /** On a note's line: the order and the order line it was made from. */
@@ -33,6 +37,10 @@ export interface InvoiceSourceDocument {
   readonly currency: string | null;
   readonly taxesAndCharges: string | null;
   readonly customer: string;
+  /** The discount on the whole document. */
+  readonly applyDiscountOn: string | null;
+  readonly additionalDiscountPercentage: number;
+  readonly discountAmount: number;
   readonly lines: readonly InvoiceSourceLine[];
 }
 
@@ -71,6 +79,9 @@ async function linesOf(
         conversionFactor: numberOf(row.conversionFactor) || 1,
         qty: remaining,
         rate: numberOf(row.rate),
+        priceListRate: numberOf(row.priceListRate),
+        discountPercentage: numberOf(row.discountPercentage),
+        discountAmount: numberOf(row.discountAmount),
         warehouse: text(row.warehouse),
         itemTaxTemplate: text(row.itemTaxTemplate),
         orderId: kind === 'deliveryNote' ? text(row.againstSalesOrder) : null,
@@ -127,6 +138,9 @@ export async function invoiceSources(
     currency: text(head.currency),
     taxesAndCharges: text(head.taxesAndCharges),
     customer,
+    applyDiscountOn: text(head.applyDiscountOn),
+    additionalDiscountPercentage: numberOf(head.additionalDiscountPercentage),
+    discountAmount: numberOf(head.discountAmount),
     lines: await linesOf(tx, kind, head),
   });
   const out = {

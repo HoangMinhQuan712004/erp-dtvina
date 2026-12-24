@@ -407,7 +407,9 @@ function ChangedBanner({
     );
   const rows = [
     ...said(written(changes?.fields ?? [])),
-    ...(changes?.lines ?? []).map((line) => {
+    ...(changes?.lines ?? []).flatMap((line) => {
+      // The tax split per item follows from the lines and the tax rows.
+      if (line.table === 'itemWiseTaxDetails') return [];
       const head =
         line.kind === 'added'
           ? t('docRoad.lineAdded', { line: line.position })
@@ -418,7 +420,9 @@ function ChangedBanner({
         line.kind === 'changed'
           ? said(written(line.fields), line.table).join(', ')
           : '';
-      return detail ? `${head}: ${detail}` : head;
+      // A changed line with nothing to say (only figures that follow changed, a tax row among them) is not named.
+      if (line.kind === 'changed') return detail ? [`${head}: ${detail}`] : [];
+      return [head];
     }),
   ];
   return (

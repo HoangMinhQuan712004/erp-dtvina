@@ -20,7 +20,10 @@
   height: auto !important;
   min-height: 34px !important;
   justify-content: space-between;
-  padding: 0 24px 0 0 !important;
+  /* The text stays on the column's edge; the focus ring stands off it. */
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 0 24px 0 8px !important;
   border: 0 !important;
   background: transparent !important;
   box-shadow: none !important;

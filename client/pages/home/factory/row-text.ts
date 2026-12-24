@@ -96,7 +96,10 @@ export function useRowText(currency: string): (row: WorkRow) => {
       return {
         kind,
         title: t(`homeFactory.what.${kind}`, { what: name }),
-        sub: [goods || row.number, more].filter(Boolean).join(', '),
+        sub:
+          (kind === 'expired' || kind === 'expiring') && goods
+            ? t('homeFactory.qty.lot', { qty: goods, lot: row.number })
+            : [goods || row.number, more].filter(Boolean).join(', '),
         figure: goods || row.number,
       };
     },

@@ -502,8 +502,11 @@ export function AssetsBoard(): ReactElement {
                           {t('stockShort.board.unit', { count: place.count })}
                         </span>
                       </span>
-                      <span className='relative z-10 w-fit border-t pt-3'>
-                        {thumbs(place)}
+                      <span className='border-t pt-3'>
+                        {/* The pictures keep their own width, so the rest of the card still opens the place. */}
+                        <span className='relative z-10 block w-fit'>
+                          {thumbs(place)}
+                        </span>
                       </span>
                     </li>
                   ))}

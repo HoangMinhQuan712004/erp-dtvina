@@ -2,7 +2,7 @@
 export const messages = {
   modeHint: 'Chọn hình thức',
   mode: 'Hình thức',
-  discount: 'Chiết khấu',
+  discount: 'Giảm giá',
   headWarehouse: 'Kho nhận chung',
   lineWarehouse: 'Kho riêng',
   followHead: 'Theo kho chung',

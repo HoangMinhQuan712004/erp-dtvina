@@ -1,8 +1,14 @@
 import { useListData } from '#hooks/use-list-data';
 
+import {
+  headDiscount,
+  lineDiscount,
+  type SourceHeadDiscount,
+  type SourceLineDiscount,
+} from '#lib/source-discount';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 
-export interface SourceLine {
+export interface SourceLine extends SourceLineDiscount {
   readonly id: string;
   readonly itemCode: string;
   readonly itemName?: string;
@@ -15,7 +21,7 @@ export interface SourceLine {
   readonly itemTaxTemplate?: string | null;
 }
 
-export interface SourceDocument {
+export interface SourceDocument extends SourceHeadDiscount {
   readonly id: string;
   readonly number: string;
   readonly postingDate?: string;
@@ -50,6 +56,7 @@ export function linesFrom(picked: readonly Picked[]): LineDraft[] {
         conversionFactor: textOf(line.conversionFactor || 1),
         qty: textOf(line.qty),
         rate: textOf(line.rate),
+        ...lineDiscount(line),
         itemTaxTemplate: textOf(line.itemTaxTemplate),
         ...(kind === 'receipt'
           ? {
@@ -82,6 +89,7 @@ export function withSources(
     values: {
       ...draft.values,
       ...supplier,
+      ...headDiscount(draft.values, first),
       ...(first?.currency ? { currency: first.currency } : {}),
       updateStock: 'false',
       setWarehouse: '',

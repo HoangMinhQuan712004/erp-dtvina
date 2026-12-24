@@ -101,6 +101,8 @@ export interface WorkRow {
   /** The store a count or a move is in, and how far a count has gone (items counted of all). */
   readonly warehouse?: string;
   readonly received?: { readonly done: number; readonly of: number };
+  /** What a stock level row says of itself: `lot:<expiry>:<days left>` or `low:<level>:…` (`server/stock/board.ts`). */
+  readonly note?: string;
   readonly to: string;
   readonly action: { readonly key: string; readonly to: string } | null;
 }
@@ -156,6 +158,9 @@ export type Kind =
   | 'work'
   | 'collect'
   | 'pay'
+  | 'expired'
+  | 'expiring'
+  | 'short'
   | 'other';
 
 /**
@@ -168,6 +173,11 @@ export function kindOf(row: WorkRow): Kind {
   if (step === 'collect') return 'collect';
   if (step === 'pay') return 'pay';
   if (step === 'requests') return 'request';
+  if (step === 'stockLevel') {
+    if (row.note?.startsWith('lot:'))
+      return row.late > 0 ? 'expired' : 'expiring';
+    return 'short';
+  }
   if (module === 'sales' && step === 'orders') return 'deliver';
   if (module === 'stock' && step === 'deliver') return 'deliver';
   if (module === 'purchasing' && step === 'orders') return 'receive';

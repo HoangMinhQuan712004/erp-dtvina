@@ -62,6 +62,7 @@ export async function deliveryContext(
         .filter((id): id is string => !!id),
     ),
   ];
+  const on = (value: unknown): boolean => value === true || value === 1;
   const owed = new Map<
     string,
     { remaining: number; deliverable: number; uom: string | null }
@@ -78,15 +79,32 @@ export async function deliveryContext(
     const allowance = numberOf(
       (await readSettingsGroup(connection, 'selling')).overDeliveryAllowance,
     );
-    for (const row of rows)
+    // A unit counted in whole numbers takes no part of one: its limit is rounded down.
+    const units = rows.flatMap((row) => (row.uom ? [row.uom] : []));
+    const whole = new Set(
+      units.length
+        ? (
+            await connection.query
+              .selectFrom('uoms')
+              .select(['id', 'wholeNumber'])
+              .where('id', 'in', units)
+              .execute<{ id: string; wholeNumber: unknown }>()
+          )
+            .filter((unit) => on(unit.wholeNumber))
+            .map((unit) => String(unit.id))
+        : [],
+    );
+    for (const row of rows) {
+      const most = Math.max(
+        numberOf(row.qty) * (1 + allowance / 100) - numberOf(row.delivered_qty),
+        0,
+      );
       owed.set(String(row.id), {
         remaining: Math.max(numberOf(row.qty) - numberOf(row.delivered_qty), 0),
-        deliverable: Math.max(
-          numberOf(row.qty) * (1 + allowance / 100) - numberOf(row.delivered_qty),
-          0,
-        ),
+        deliverable: whole.has(row.uom ?? '') ? Math.floor(most + 1e-6) : most,
         uom: row.uom ?? null,
       });
+    }
   }
   const codes = [...new Set(input.lines.map((line) => line.itemCode))];
   const flagRows: {
@@ -117,7 +135,6 @@ export async function deliveryContext(
     (await readSettingsGroup(connection, 'selling')).overDeliveryRole ?? '',
   );
   const exempt = role && holdsRole ? await holdsRole(role) : false;
-  const on = (value: unknown): boolean => value === true || value === 1;
   return {
     lines: stock.lines.map((view, index) => {
       const detail = input.lines[index]?.soDetail;

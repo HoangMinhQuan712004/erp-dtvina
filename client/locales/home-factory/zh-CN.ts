@@ -49,12 +49,16 @@ export default {
     work: '生产单 {{what}}',
     collect: '向 {{who}} 收款',
     pay: '付款给 {{who}}',
+    expired: '处理过期批次 {{what}}',
+    expiring: '批次即将过期 {{what}}',
+    short: '{{what}} 库存不足',
   },
   qty: {
     for: '{{qty}} {{uom}}，给 {{party}}',
     from: '{{qty}} {{uom}}，来自 {{party}}',
     plain: '{{qty}} {{uom}}',
     more: '另有 {{count}} 种物品',
+    lot: '{{qty}}，批次 {{lot}}',
   },
   approval: {
     title: '{{type}}，给 {{party}}',

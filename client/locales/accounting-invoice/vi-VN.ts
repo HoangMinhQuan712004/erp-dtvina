@@ -138,7 +138,7 @@ export const messages = {
   },
   viewTotal: 'Tổng',
   itemsTitle: 'Dòng hàng',
-  discountTitle: 'Chiết khấu cả hoá đơn',
+  discountTitle: 'Giảm giá cả hoá đơn',
   discountHint:
     'Giảm thêm trên toàn hoá đơn, sau khi đã cộng các dòng. Để trống nếu không có.',
   taxesTitle: 'Thuế và phí',

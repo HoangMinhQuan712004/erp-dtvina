@@ -197,7 +197,7 @@ export function InvoiceListPage({
           t(`${kind.copy}.partyColumn`),
           ({ row }) => (
             // The name wraps whole (rule 22: a name in a table's name column is never cut, even with a tooltip).
-            <span className='block max-w-72 min-w-0'>
+            <span className='block max-w-md min-w-0'>
               <span className='block min-w-0 break-words whitespace-normal [overflow-wrap:anywhere]'>
                 {partyName(row.original)}
               </span>

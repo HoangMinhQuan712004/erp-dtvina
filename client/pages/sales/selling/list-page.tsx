@@ -147,9 +147,10 @@ function deliveryColumns(
       id: 'customer',
       accessorFn: (record) => record.customer,
       header: label('customer'),
-      meta: { label: label('customer'), fitWidth: 280, minWidth: 260 },
+      meta: { label: label('customer'), fitWidth: 260, minWidth: 200, wrap: true },
+      // The name wraps whole when the other columns leave it less than one line (rule 22).
       cell: ({ row }) => (
-        <span className='whitespace-nowrap'>
+        <span className='break-words whitespace-normal'>
           {customerName(context, row.original)}
         </span>
       ),
@@ -158,7 +159,7 @@ function deliveryColumns(
       id: 'status',
       accessorFn: (record) => record.status,
       header: label('status'),
-      meta: { label: label('status'), fitWidth: 220, minWidth: 190 },
+      meta: { label: label('status'), fitWidth: 190, minWidth: 160 },
       cell: ({ row }) => {
         const days =
           deliveryShown(row.original) === 'toBill'
@@ -191,7 +192,7 @@ function deliveryColumns(
       id: 'setWarehouse',
       accessorFn: (record) => record.setWarehouse,
       header: label('warehouse'),
-      meta: { label: label('warehouse'), fitWidth: 180, minWidth: 150 },
+      meta: { label: label('warehouse'), fitWidth: 130, minWidth: 110 },
       cell: ({ row }) => (
         <span className='whitespace-nowrap'>
           {textOf(
@@ -205,7 +206,7 @@ function deliveryColumns(
       id: 'salesOrderNumber',
       accessorFn: (record) => record.salesOrderNumber,
       header: label('order'),
-      meta: { label: label('order'), fitWidth: 160, minWidth: 140 },
+      meta: { label: label('order'), fitWidth: 140, minWidth: 130 },
       cell: ({ row }) =>
         textOf(row.original.salesOrder) ? (
           <RecordLink

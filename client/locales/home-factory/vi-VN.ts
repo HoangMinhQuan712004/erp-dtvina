@@ -49,12 +49,16 @@ export default {
     work: 'Lệnh sản xuất {{what}}',
     collect: 'Thu tiền {{who}}',
     pay: 'Trả tiền {{who}}',
+    expired: 'Xử lý lô hết hạn {{what}}',
+    expiring: 'Lô sắp hết hạn {{what}}',
+    short: 'Sắp hết {{what}}',
   },
   qty: {
     for: '{{qty}} {{uom}} cho {{party}}',
     from: '{{qty}} {{uom}} từ {{party}}',
     plain: '{{qty}} {{uom}}',
     more: 'và {{count}} mặt hàng nữa',
+    lot: '{{qty}}, lô {{lot}}',
   },
   approval: {
     title: '{{type}} cho {{party}}',

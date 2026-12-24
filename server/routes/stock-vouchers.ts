@@ -22,7 +22,8 @@ import { z } from 'zod';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
-import { STOCK_ENTRY, STOCK_RECONCILIATION } from '../stock/documents.js';
+import { STOCK_ENTRY, STOCK_RECONCILIATION,
+  STOCK_RECONCILIATION_ITEMS_COLLECTION } from '../stock/documents.js';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
 import {
   withoutCost,
@@ -267,6 +268,46 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
           }
         })),
       });
+    },
+  );
+
+  router.get(
+    '/stock/reconciliations/listWarehouses',
+    describeRoute({
+      tags,
+      summary: 'The warehouses the counts of a list page touch',
+      description:
+        'For the counts named in `ids` (the page on screen, at most 100): the warehouses their lines name. A count of several warehouses names none on its head.',
+      operationId: 'stockReconciliationListWarehouses',
+      responses: { '200': dataResponse(Any), ...errors },
+    }),
+    apiValidator('query', ListFiguresQuery),
+    async (context) => {
+      await may(context, STOCK_RECONCILIATION, ['view']);
+      const { ids } = context.req.valid('query');
+      const data = await translate(async () => {
+        // Only the counts the caller's view scope reaches, as the list route.
+        const visible = (
+          await app.container
+            .resolve(documentServiceToken)
+            .list(callerOf(context), STOCK_RECONCILIATION, { ids, limit: 100 }, { idsOnly: true })
+        ).items.map((item) => item.id);
+        const found: Record<string, string[]> = {};
+        if (!visible.length) return found;
+        const rows = await database()
+          .query.selectFrom(STOCK_RECONCILIATION_ITEMS_COLLECTION)
+          .select(['documentId', 'warehouse'])
+          .where('documentId', 'in', visible)
+          .orderBy('sort')
+          .execute<{ documentId: string; warehouse: string | null }>();
+        for (const row of rows) {
+          if (!row.warehouse) continue;
+          const named = (found[String(row.documentId)] ??= []);
+          if (!named.includes(row.warehouse)) named.push(row.warehouse);
+        }
+        return found;
+      });
+      return context.json({ data });
     },
   );
 
