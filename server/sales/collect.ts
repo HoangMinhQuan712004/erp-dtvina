@@ -28,6 +28,8 @@ export const paymentSources = paySources;
 
 /** An invoice that still owes and may be collected. */
 export interface OpenInvoice {
+  /** What receipts still being approved will already take off it. */
+  readonly pending?: number;
   readonly type: 'salesInvoice';
   readonly id: string;
   readonly number: string | null;

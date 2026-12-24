@@ -1,3 +1,4 @@
+import { PendingNote } from '#components/pending-note';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -18,6 +19,8 @@ import { LINK, linePath, useAmountText, type DebtType } from './model.js';
 
 /** A line of either table: an invoice owed, or an order paid ahead. */
 export interface PayLine {
+  /** What vouchers still being approved already hold of the invoice. */
+  readonly pending?: number | undefined;
   readonly id: string;
   /** What kind of debt a line of the invoices table is. */
   readonly type?: DebtType | undefined;
@@ -118,7 +121,7 @@ export function PayLines({
   const { t } = useTranslation();
   const amount = useAmountText();
   const orders = kind === 'orders';
-  const linked = (row: PayLine, words: ReactNode): ReactNode => {
+  const link = (row: PayLine, words: ReactNode): ReactNode => {
     const to = linePath(kind, row);
     return to ? (
       <Link to={to} className={LINK}>
@@ -128,6 +131,12 @@ export function PayLines({
       words
     );
   };
+  const linked = (row: PayLine, words: ReactNode): ReactNode => (
+    <>
+      {link(row, words)}
+      <PendingNote amount={row.pending} />
+    </>
+  );
   const document = (row: PayLine): ReactNode => linked(row, row.number);
   const payNow = (row: PayLine): ReactNode => (
     <span className='font-medium whitespace-nowrap tabular-nums'>

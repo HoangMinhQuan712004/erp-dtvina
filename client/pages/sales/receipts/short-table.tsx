@@ -2,6 +2,7 @@
  * What a payment being filled can pay, in a project of short forms (mb-moi-thu-tien, mb-moi-tien-khac): a table whose columns
  * the person sets up, a line clicked is ticked, an amount typed on it ticks it. On a phone each line is a card.
  */
+import { freeOf, PendingNote } from '#components/pending-note';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, Row } from '@tanstack/react-table';
 import {
@@ -48,7 +49,9 @@ const LINK =
   'font-semibold text-primary underline-offset-4 hover:underline pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5';
 
 const fullOf = (kind: ShortPayKind, row: PayLine): string =>
-  plainNumber(kind === 'orders' ? (row.left ?? row.figure) : row.figure);
+  plainNumber(
+    kind === 'orders' ? (row.left ?? row.figure) : freeOf(row.figure, row),
+  );
 
 /** A click on a control of a row is not a click on the row. */
 const own = (event: MouseEvent): void => event.stopPropagation();
@@ -62,13 +65,16 @@ function Voucher({
 }): ReactElement {
   const base = kind === 'orders' ? ORDER_PATH : INVOICE_PATH;
   return (
-    <Link
-      to={`${base}/${encodeURIComponent(row.id)}`}
-      className={LINK}
-      onClick={own}
-    >
-      {row.number}
-    </Link>
+    <>
+      <Link
+        to={`${base}/${encodeURIComponent(row.id)}`}
+        className={LINK}
+        onClick={own}
+      >
+        {row.number}
+      </Link>
+      <PendingNote amount={row.pending} />
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+import { freeOf } from '#components/pending-note';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -161,6 +162,7 @@ export function PayEditForm({
       overdueDays: one.overdueDays,
       daysLeft: one.daysLeft,
       figure: one.outstanding,
+      pending: one.pending,
     }));
   const openOrders = (open?.orders ?? []).filter(
     (one) => one.currency === currency,
@@ -174,6 +176,7 @@ export function PayEditForm({
     left: one.left,
   }));
   // Which table is on screen is the screen's own, not an edit of the payment.
+  // eslint-disable-next-line react/hook-use-state -- `side` is read off `picked` for the supplier on screen
   const [picked, setSide] = useState<{
     supplier: string;
     side: PayForm['mode'];
@@ -526,7 +529,7 @@ export function PayEditForm({
           className='pointer-coarse:min-h-11'
           onClick={() => {
             for (const one of dueNow)
-              data.tick('invoices', one.id, String(one.outstanding));
+              data.tick('invoices', one.id, String(freeOf(one.outstanding, one)));
           }}
         >
           {first.overdueDays > 0
@@ -770,6 +773,7 @@ export function PayEditForm({
       >
         {detail.ledger.map((row, index) => (
           <FootRow
+            // eslint-disable-next-line react/no-array-index-key, @eslint-react/no-array-index-key -- ledger rows have no identity and never reorder
             key={index}
             label={t(row.debit > 0 ? 'purchasingPay.dr' : 'purchasingPay.cr', {
               account: row.account,

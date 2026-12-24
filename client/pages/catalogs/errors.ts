@@ -27,6 +27,30 @@ function fieldAt(
     ?.fields.find((item) => item.name === line[2]);
 }
 
+/** The header fields the form on screen marks with "*" (short frame and document frame). */
+function markedRequired(): readonly string[] {
+  return Array.from(
+    document.querySelectorAll(
+      '[data-doc-field]:has([data-short-star], [data-slot="doc-required"])',
+    ),
+    (element) => element.getAttribute('data-doc-field') ?? '',
+  );
+}
+
+function valueAt(draft: CatalogDraft, path: string): string {
+  const line = /^lines\.([^.]+)\.(\d+)\.(.+)$/u.exec(path);
+  const value = line
+    ? draft.lines[line[1]]?.[Number(line[2])]?.values[line[3]]
+    : draft.values[path];
+  return String(value ?? '').trim();
+}
+
+/** What an empty box asks for: "Chọn …" where a person picks, "Nhập …" where they type. */
+const askKey = (field: DescribedField | undefined): string =>
+  field?.catalog || field?.type === 'choice'
+    ? 'catalogs.errors.choose'
+    : 'catalogs.errors.required';
+
 /**
  * Problems as sentences: those found before asking the server, and the server's field violations, whose own words are
  * for developers and are replaced by the form's.
@@ -55,7 +79,7 @@ export function useFormProblems(
           payload?: { error?: { metadata?: Record<string, unknown> } };
         } | null
       )?.payload?.error?.metadata;
-      return Object.fromEntries(
+      const refused = Object.fromEntries(
         Object.entries(fieldErrorsOf(error)).map(([sent, words]) => {
           const path = onScreenPath(sent, draft);
           const field = description ? fieldAt(description, path) : undefined;
@@ -74,11 +98,12 @@ export function useFormProblems(
                       reason?.startsWith('PURCHASING_') ||
                       reason?.startsWith('ITEM_')
                     ? `docs.errors.${reason}`
-                    : /required/u.test(words)
-                      ? field?.catalog
-                        ? 'catalogs.errors.choose'
-                        : 'catalogs.errors.required'
-                      : 'catalogs.errors.invalid';
+                    : // An empty box is not a wrong value: it asks for one.
+                      !valueAt(draft, path) && field
+                      ? askKey(field)
+                      : /required/u.test(words)
+                        ? askKey(field)
+                        : 'catalogs.errors.invalid';
           return [
             path,
             t(key, {
@@ -90,6 +115,16 @@ export function useFormProblems(
           ];
         }),
       );
+      // The server stops at what it reads first: every other box marked "*" and still empty is said in the same pass.
+      if (!description || !Object.keys(refused).length) return refused;
+      for (const name of markedRequired()) {
+        const field = fieldAt(description, name);
+        if (!field || refused[name] || valueAt(draft, name)) continue;
+        refused[name] = t(askKey(field), {
+          field: t(field.title).toLocaleLowerCase(),
+        });
+      }
+      return refused;
     },
     [description, t, noun],
   );

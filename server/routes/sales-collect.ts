@@ -1410,14 +1410,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
           record,
           refund ? record.paidFromAccountType : record.paidToAccountType,
         );
-        if (!through)
-          throw new ApiError({
-            status: 'FAILED_PRECONDITION',
-            reason: 'SALES_COLLECT_SOURCE',
-            domain: DOMAIN,
-            message: 'This receipt does not say whether cash or a bank took it.',
-          });
-        const source = sources.find((one) => one.id === through.id);
+        const source = sources.find((one) => one.id === through?.id);
         const owed = roundTo(
           found.invoices
             .filter((one) => one.currency === currency)
@@ -1443,8 +1436,8 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
               name: text(record.partyName) ?? customer,
             },
             source: {
-              kind: through.kind,
-              id: through.id,
+              kind: through?.kind ?? null,
+              id: through?.id ?? null,
               name: source?.name ?? null,
               accountNo: source?.accountNo ?? null,
             },

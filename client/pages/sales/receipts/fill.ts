@@ -1,3 +1,4 @@
+import { freeOf } from '#components/pending-note';
 import {
   amountOfRows,
   plainNumber,
@@ -55,7 +56,9 @@ export function filled(
       source,
       mode: 'invoices',
       currency: invoice.currency,
-      invoices: { [invoice.id]: plainNumber(invoice.outstanding) },
+      invoices: {
+        [invoice.id]: plainNumber(freeOf(invoice.outstanding, invoice)),
+      },
       orders: {},
     };
   else if (preset.invoice)

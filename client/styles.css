@@ -439,6 +439,14 @@ label[data-focus-visible],
   outline-offset: 2px;
 }
 
+/* Vietnamese capitals carry two marks ("Ố", "Ắ", "Ỗ"). A one-line box of fixed height paints its text only up to the
+   font's own ascent, which cut the upper mark off, unless the line is at least as tall as the box. 3.5rem covers every
+   box height here; the text stays centred and the box keeps its size. */
+input[data-slot='input'],
+input[data-slot='input-group-control'] {
+  line-height: 3.5rem;
+}
+
 /* Overlays (docs/design/dialogs.md "Token"; owner choice of direction A, 2026-11-24): the backdrop only darkens, it
    never blurs, and the dialog stands in one soft shadow and the general border. Dialogs and alert dialogs take
    `--overlay-scrim`; every panel beside the page (a right-hand drawer, a sheet) takes the lighter

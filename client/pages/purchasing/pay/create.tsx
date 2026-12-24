@@ -1,3 +1,4 @@
+import { freeOf } from '#components/pending-note';
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Banknote, CircleAlert } from 'lucide-react';
@@ -76,7 +77,9 @@ function filled(
       source,
       mode: 'invoices',
       currency: invoice.currency,
-      invoices: { [invoice.id]: plainNumber(invoice.outstanding) },
+      invoices: {
+        [invoice.id]: plainNumber(freeOf(invoice.outstanding, invoice)),
+      },
       orders: {},
     };
   else {

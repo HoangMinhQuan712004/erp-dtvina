@@ -1,3 +1,4 @@
+import { freeOf, PendingNote } from '#components/pending-note';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, Row } from '@tanstack/react-table';
 import {
@@ -38,7 +39,9 @@ const useTicks = (): Ticks => {
 type Kind = 'invoices' | 'orders';
 
 const fullOf = (kind: Kind, row: PayLine): string =>
-  plainNumber(kind === 'orders' ? (row.left ?? row.figure) : row.figure);
+  plainNumber(
+    kind === 'orders' ? (row.left ?? row.figure) : freeOf(row.figure, row),
+  );
 
 const nameOf = (row: PayLine): string => row.billNo || row.number || row.id;
 
@@ -119,12 +122,17 @@ function Voucher({
   readonly children: ReactNode;
 }): ReactNode {
   const to = linePath(kind, row);
-  return to ? (
-    <Link to={to} className={LINK} onClick={own}>
-      {children}
-    </Link>
-  ) : (
-    children
+  return (
+    <>
+      {to ? (
+        <Link to={to} className={LINK} onClick={own}>
+          {children}
+        </Link>
+      ) : (
+        children
+      )}
+      <PendingNote amount={row.pending} />
+    </>
   );
 }
 
