@@ -27,8 +27,8 @@ const organizationRoutes: AppClientRouteContribution = defineSystemSettingsRoute
       tone: 'teal',
     }),
     breadcrumb: { title: 'org.title' },
-    // The cards (grid/page.tsx); an address that names a unit still opens the unit screen.
-    componentLoader: () => import('./home.js'),
+    // The tree and the unit beside it (grid/page.tsx); the older address keys (`unit`, `tab`, `view`, `p`, `d`) are read there.
+    componentLoader: () => import('./grid/page.js'),
     // Adding and editing a unit are route dialogs over the page (redo 2026-11-21): a link or a reload reopens them,
     // and closing returns to the page with its query. They change units, so they need the update permission.
     children: [

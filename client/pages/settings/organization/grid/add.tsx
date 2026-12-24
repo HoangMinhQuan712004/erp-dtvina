@@ -181,7 +181,7 @@ export function AddPeople({
 
 /**
  * A new unit, written at once: it has its own button, so nothing waits in the bar. The code is suggested from the
- * name; the head joins and the role is given in a second write.
+ * name; the head joins in a second write. No role is given here (roles are edited only in the Vai trò module).
  */
 export function NewUnitCard({
   parentId,
@@ -190,12 +190,12 @@ export function NewUnitCard({
 }: {
   readonly parentId: string | null;
   readonly onClose: () => void;
-  readonly onMade: () => void;
+  readonly onMade: (id?: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const { grid, users, roleTitle } = useOrgScreen();
+  const { grid, users } = useOrgScreen();
   const unitOptions = useUnitOptions();
   const [name, setName] = useState('');
   // Under the company's one top unit unless a card asked for a team of its own.
@@ -207,7 +207,6 @@ export function NewUnitCard({
   const team = Boolean(parent) && parent !== companyTop(grid.units)?.id;
   const headLabel = t(`orgGrid.seat.${team ? 'sub' : 'top'}.head`);
   const [head, setHead] = useState('');
-  const [role, setRole] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -226,7 +225,7 @@ export function NewUnitCard({
         method: 'POST',
         json: { id, title: name.trim(), parentId: parent || null },
       });
-      if (head || role) {
+      if (head) {
         const { data: now } = await api.request<{ data: Grid }>({
           path: 'org/grid',
         });
@@ -238,15 +237,15 @@ export function NewUnitCard({
             units: [
               {
                 unitId: id,
-                ...(head ? { add: [head], headId: head } : {}),
-                ...(role ? { roles: { add: [role], remove: [] } } : {}),
+                add: [head],
+                headId: head,
               },
             ],
           },
         });
       }
       toaster.show({ type: 'success', title: t('orgGrid.saved') });
-      onMade();
+      onMade(id);
       onClose();
     } catch {
       setFailed(true);
@@ -267,7 +266,7 @@ export function NewUnitCard({
 
   return (
     <form
-      className='grid gap-3 rounded-2xl border border-primary bg-card p-3.5 ring-4 ring-primary/15'
+      className='grid gap-3'
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim()) void make();
@@ -309,25 +308,6 @@ export function NewUnitCard({
           onPick={setHead}
         />,
       )}
-      {grid.can.roles
-        ? field(
-            t(team ? 'orgGrid.teamRole' : 'orgGrid.unitRole'),
-            <Pick
-              label={t(team ? 'orgGrid.teamRole' : 'orgGrid.unitRole')}
-              value={role}
-              options={[
-                { value: '', label: t('orgGrid.noRole') },
-                ...grid.roles
-                  .filter((entry) => entry.assignable)
-                  .map((entry) => ({
-                    value: entry.key,
-                    label: roleTitle(entry.key),
-                  })),
-              ]}
-              onPick={setRole}
-            />,
-          )
-        : null}
       {failed ? (
         <p role='alert' className='text-sm text-destructive'>
           {t('cellEdit.failed')}
