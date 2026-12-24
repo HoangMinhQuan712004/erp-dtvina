@@ -407,6 +407,7 @@ export async function checkVariantItem(
         'ACCOUNTING_STOCK_VARIANT_VALUE',
         'Pick a value for every attribute of the variant.',
         `${at}.attributeValue`,
+        { attribute: info?.name ?? attribute, value: value ?? '—' },
       );
     const problem = valueProblem(info, value);
     if (problem)

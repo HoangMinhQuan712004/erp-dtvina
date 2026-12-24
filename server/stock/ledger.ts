@@ -1002,7 +1002,7 @@ export class StockLedgerService {
         'ACCOUNTING_STOCK_BATCH_EXPIRED',
         `Batch ${name} of ${item.id} expired on ${expiry}.`,
         field,
-        { itemCode: item.id, batchNo: name, expiryDate: expiry },
+        { itemCode: item.id, batchNo: name, expiryDate: expiry, date: expiry.split('-').reverse().join('/') },
       );
   }
 
@@ -1079,7 +1079,7 @@ export class StockLedgerService {
             'ACCOUNTING_STOCK_BATCH_EXPIRED',
             `Batch ${name} of ${item.id} expired on ${expiry}.`,
             `entries.${index}.expiryDate`,
-            { itemCode: item.id, batchNo: name, expiryDate: expiry },
+            { itemCode: item.id, batchNo: name, expiryDate: expiry, date: expiry.split('-').reverse().join('/') },
           );
         await knex(BATCH_TABLE).insert({
           id: randomUUID(),

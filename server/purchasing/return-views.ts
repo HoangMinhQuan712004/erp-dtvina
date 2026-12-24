@@ -206,7 +206,25 @@ export async function returnability(
         onHand: picked?.onHand ?? null,
         remaining,
         orderShort: one.orderShort,
+        receiptId: text(one.row.purchaseReceipt),
       });
+    }
+    // Which receipt each line of the invoice came in with: lines of one item are told apart by it.
+    const receiptIds = [
+      ...new Set(lines.flatMap((line) => text(line.receiptId) ?? [])),
+    ];
+    const receipts = receiptIds.length
+      ? await tx.query
+          .selectFrom('purchaseReceipts')
+          .select(['id', 'number', 'postingDate'])
+          .where('id', 'in', receiptIds)
+          .execute<Row>()
+      : [];
+    for (const line of lines) {
+      const found = receipts.find((row) => String(row.id) === line.receiptId);
+      if (!found) continue;
+      line.receiptNumber = text(found.number);
+      line.receiptDate = dateText(found.postingDate);
     }
     if (!goods) reason ??= 'PURCHASING_RETURN_SOURCE';
   }

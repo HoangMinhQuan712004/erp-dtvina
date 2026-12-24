@@ -205,9 +205,13 @@ export function EntryViewMain({
     width?: string,
   ): DocLineColumn => ({ key, header, role, width });
   const own = purpose === 'materialReceipt' ? 'tWarehouse' : 'sWarehouse';
-  // Each line says its warehouse; on a transfer the head names both ends, so only a line that differs does.
+  // The head already says the warehouse (its own, or the one every line shares), so only a line that differs says its own.
   const moved = purpose === 'materialTransfer';
-  const headPlace = textOf(record.fromWarehouse);
+  const places = new Set(rows.map((row) => row.values[own]).filter(Boolean));
+  const headPlace =
+    textOf(
+      purpose === 'materialReceipt' ? record.toWarehouse : record.fromWarehouse,
+    ) || (places.size === 1 ? [...places][0] : '');
   const transit = record.addToTransit === true;
   const onRoad = transit && textOf(record.status) === 'approved';
   const sentOf = (row: LineDraft): number =>
@@ -229,9 +233,7 @@ export function EntryViewMain({
     ...(onRoad
       ? [column('received', t('stockShort.view.received'), 'text', '180px')]
       : []),
-    ...(rows.some(
-      (row) => row.values[own] && (!moved || row.values[own] !== headPlace),
-    )
+    ...(rows.some((row) => row.values[own] && row.values[own] !== headPlace)
       ? [
           column(
             'own',
@@ -319,7 +321,9 @@ export function EntryViewMain({
         );
       }
       case 'own':
-        return warehouses.name(row.values[own]);
+        return row.values[own] === headPlace
+          ? null
+          : warehouses.name(row.values[own]);
       case 'rate':
         return <span className='tabular-nums'>{text.money(rateOf(row))}</span>;
       case 'amount':

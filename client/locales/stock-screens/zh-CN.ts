@@ -71,6 +71,7 @@ export const stockScreens = {
       pickPlaceholder: '选择有库存的批次',
       newPlaceholder: '批号（新建或已有）',
       option: '入库 {{date}}，剩余 {{qty}} {{unit}}',
+      expired: '已于 {{date}} 过期',
       optionAfter: '入库 {{date}}，第 {{line}} 行之后剩余 {{qty}} {{unit}}',
       optionPlain: '库存 {{qty}}，成本 {{cost}}',
       help: '请选择已入库的批次。一行一个批次；需要多个批次请添加行。不能超过批次库存。',

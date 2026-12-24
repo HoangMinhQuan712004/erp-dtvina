@@ -237,6 +237,7 @@ export async function deriveEntry(
   const purpose = type.purpose;
   const outgoing = text(header.outgoingStockEntry);
   header.purpose = purpose;
+  const wasTwoStep = flag(header.addToTransit);
   header.addToTransit =
     purpose === 'materialTransfer' && !outgoing && type.addToTransit;
   if (flag(header.setPostingTime)) {
@@ -285,9 +286,29 @@ export async function deriveEntry(
         (header.addToTransit === true
           ? transitDefault(text(row.sWarehouse))
           : toWarehouse);
+      // The type of a saved draft was switched: its rows still name the warehouse of the other way of transferring.
+      const target = text(row.tWarehouse) ?? '';
+      if (header.addToTransit === true) {
+        const road = transitDefault(text(row.sWarehouse));
+        if (road && target && !isTransit(warehouses.get(target))) {
+          const bound = text(header.toWarehouse);
+          if (!bound || isTransit(warehouses.get(bound)))
+            header.toWarehouse = target;
+          row.tWarehouse = road;
+        }
+      } else if (
+        wasTwoStep &&
+        !outgoing &&
+        toWarehouse &&
+        isTransit(warehouses.get(target))
+      )
+        row.tWarehouse = toWarehouse;
     }
     const item = code ? itemInfo.get(code) : undefined;
     const source = units.sources.get(String(text(row.steDetail) ?? ''));
+    // A receipt of goods on the road always takes them from where they are on the road.
+    if (outgoing && source)
+      row.sWarehouse = text(source.tWarehouse) ?? row.sWarehouse;
     let factor = 1;
     if (code && item) {
       row.itemName = item.name;
@@ -649,7 +670,13 @@ export function stockEntryRules(
       const merged: Row = { ...(change.before ?? {}), ...change.values };
       const items = change.lines?.[STOCK_ENTRY_ITEMS];
       const costs = change.lines?.[STOCK_ENTRY_COSTS];
-      const refresh = !!(items || costs) || !change.id;
+      // Switching the type alone moves goods between the two ways of transferring, so the stored rows are worked out again.
+      const switched =
+        !!change.id &&
+        !items &&
+        change.values.stockEntryType !== undefined &&
+        change.values.stockEntryType !== change.before?.stockEntryType;
+      const refresh = !!(items || costs) || !change.id || switched;
       const itemRows =
         items ??
         (refresh && change.id
@@ -680,6 +707,17 @@ export function stockEntryRules(
         refreshLines: refresh,
         kept,
       });
+      if (switched)
+        change.replaceLines(
+          STOCK_ENTRY_ITEMS,
+          itemRows.map((row) => {
+            const values = { ...row };
+            delete values.id;
+            delete values.documentId;
+            delete values.sort;
+            return values;
+          }),
+        );
       // A receipt never serves a request, so a line naming one there is refused.
       if (refresh)
         await assertLinkedLines(
@@ -694,6 +732,7 @@ export function stockEntryRules(
       for (const name of [
         'purpose',
         'addToTransit',
+        'toWarehouse',
         'postingDate',
         'postingTime',
         'totalIncomingValue',

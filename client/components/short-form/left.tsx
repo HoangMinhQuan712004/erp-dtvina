@@ -1,7 +1,7 @@
 /** The blocks of the left column of a short form, always in this order: party, big amount, facts, switches. */
 import { useTranslation } from '@nocobase/i18n/client';
 import { Box, Building2, ChevronRight, UserRound, X } from 'lucide-react';
-import { useId, type ReactElement, type ReactNode } from 'react';
+import { Children, useId, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 import { Link } from 'react-router';
 
@@ -103,7 +103,10 @@ export function ShortParty({
         ) : null}
       </div>
       {error ? <p data-short-error>{error}</p> : null}
-      {children ? <div data-short-party-extra>{children}</div> : null}
+      {/* Several links that all turned out absent draw no rule. */}
+      {Children.toArray(children).length ? (
+        <div data-short-party-extra>{children}</div>
+      ) : null}
     </section>
   );
 }

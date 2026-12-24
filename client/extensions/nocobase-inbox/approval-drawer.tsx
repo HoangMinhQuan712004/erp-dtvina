@@ -32,6 +32,7 @@ import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
+import { dayText } from '#lib/day-text';
 import { cn } from 'cn';
 
 import { useCatalogRows } from '../../pages/stock/catalog-rows.js';
@@ -259,8 +260,12 @@ function Loaded({
   const round = roundOf(progress.data?.data, task.runId);
   const levels = round?.levels ?? [];
   const counted = levels.filter((level) => level.skipReason === null);
-  const lines = readLines(record.data?.data);
-  const uoms = useCatalogRows('uom', pane && lines.length > 0);
+  // A work order is approved on what it makes; its materials carry no money on this screen.
+  const making = task.type === 'workOrder' || task.type === 'bom';
+  const lines = readLines(record.data?.data).map((line) =>
+    making ? { ...line, rate: undefined, amount: null } : line,
+  );
+  const uoms = useCatalogRows('uom', making || (pane && lines.length > 0));
   // The pane draws the document as the mockup does (dv-q8-hop-thu): the road across, the lines, the buttons below.
   const { road } = useDocumentRoad(task.type, task.recordId, pane);
   const withRoad = pane && asksApproval(road?.rounds[0]);
@@ -474,6 +479,15 @@ function Loaded({
               ) : null}
             </dl>
 
+            {making ? (
+              <MakesFacts
+                record={
+                  record.data?.data as Record<string, unknown> | undefined
+                }
+                uomName={uoms.name}
+              />
+            ) : null}
+
             {task.type === 'paymentEntry' ? (
               <PaymentFacts
                 recordId={task.recordId}
@@ -576,6 +590,42 @@ function Loaded({
   );
 }
 
+/** What a work order (or a bill of materials) makes, how much and by when. */
+function MakesFacts({
+  record,
+  uomName,
+}: {
+  readonly record: Readonly<Record<string, unknown>> | undefined;
+  readonly uomName: (id: string | null) => string;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const name = record?.itemName;
+  const qty = Number(record?.qty ?? record?.quantity);
+  if (typeof name !== 'string' || !name || !Number.isFinite(qty)) return null;
+  const due = record?.expectedEndDate;
+  const unit = uomName(
+    typeof record?.uomId === 'string' ? record.uomId : null,
+  );
+  return (
+    <div
+      data-testid='inbox-drawer-makes'
+      className='rounded-[10px] border bg-card px-3.5 py-3'
+    >
+      <b className='block text-base break-words'>
+        {name}
+        {`, ${new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 }).format(qty)} ${unit}`}
+      </b>
+      {typeof due === 'string' && due ? (
+        <span className='text-sm text-muted-foreground'>
+          {t('inboxPage.drawer.makesBy', {
+            date: dayText(due),
+          })}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /** The lines of the document: quantity and amount, and for a sales order what is in stock and, with the price group, the unit price. */
 function FactLines({
   lines,
@@ -600,6 +650,7 @@ function FactLines({
   const rateOf = (line: (typeof lines)[number]) =>
     line.rate ?? of(line.key)?.rate;
   const priced = lines.some((line) => rateOf(line) !== undefined);
+  const amounted = lines.some((line) => line.amount !== null);
   const discounted = lines.some((line) => line.discount !== undefined);
   const stocked = lines.some((line) => of(line.key)?.stock !== undefined);
   const short = (value: number | undefined) =>
@@ -617,7 +668,9 @@ function FactLines({
         <span className='min-w-0 flex-1'>{t('inboxPage.drawer.lineName')}</span>
         <span className='w-18 text-right'>{t('inboxPage.drawer.lineQty')}</span>
         {uomName ? (
-          <span className='w-12'>{t('inboxPage.drawer.lineUom')}</span>
+          <span className='-my-2 w-14 border-l py-2 pl-2'>
+            {t('inboxPage.drawer.lineUom')}
+          </span>
         ) : null}
         {priced ? (
           <span className='w-24 text-right @max-2xl:hidden'>
@@ -634,9 +687,11 @@ function FactLines({
             {t('inboxPage.drawer.lineStock')}
           </span>
         ) : null}
-        <span className='w-30 text-right'>
-          {t('inboxPage.drawer.lineAmount')}
-        </span>
+        {amounted ? (
+          <span className='w-30 text-right'>
+            {t('inboxPage.drawer.lineAmount')}
+          </span>
+        ) : null}
       </div>
       <ul className='divide-y'>
         {lines.slice(0, 8).map((line) => {
@@ -689,7 +744,9 @@ function FactLines({
                 {line.qty === null ? '' : number(Number(line.qty))}
               </span>
               {uomName ? (
-                <span className='w-12 max-sm:hidden'>{uomName(line.uom)}</span>
+                <span className='-my-2.5 flex w-14 items-center self-stretch border-l py-2.5 pl-2 max-sm:hidden'>
+                  {uomName(line.uom)}
+                </span>
               ) : null}
               {priced ? (
                 <span className='w-24 text-right tabular-nums @max-2xl:hidden'>
@@ -707,11 +764,13 @@ function FactLines({
                   {short(fact?.short)}
                 </span>
               ) : null}
-              <span className='w-30 text-right font-semibold tabular-nums'>
-                {line.amount !== null
-                  ? formatAmount(line.amount, language)
-                  : ''}
-              </span>
+              {amounted ? (
+                <span className='w-30 text-right font-semibold tabular-nums'>
+                  {line.amount !== null
+                    ? formatAmount(line.amount, language)
+                    : ''}
+                </span>
+              ) : null}
             </li>
           );
         })}

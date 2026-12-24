@@ -834,6 +834,7 @@ export const messages = {
     total: 'Tổng cộng',
   },
   returns: {
+    countLines: 'trả {{count}} trên {{total}} dòng',
     beforeShort: 'trước đó {{qty}}',
     beforeFull: 'trước đó đủ',
     full: 'đủ',

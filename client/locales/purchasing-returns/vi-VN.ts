@@ -71,7 +71,7 @@ export const purchasingReturns = {
     usedInDocument: 'Đã trừ ở chứng từ {{list}}.',
     taxLater: 'Có hoá đơn điều chỉnh thì bớt tiếp {{amount}} thuế.',
     owedBackNote:
-      'Hoá đơn đã trả đủ. Lần trả tiền sau cho người bán này, máy đề nghị trừ khoản này.',
+      'Hoá đơn này đã trả đủ tiền. Lần trả tiền sau cho người bán này, máy đề nghị trừ khoản này.',
     count_one: 'Trả {{count}} mặt hàng',
     count_other: 'Trả {{count}} mặt hàng',
   },

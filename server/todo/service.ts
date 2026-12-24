@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { PAYMENT_TITLE, titleKeyFor } from '../documents/title-key.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
 import {
   executeIdempotentMutation,
@@ -262,7 +263,7 @@ export class TodoService {
       ? new Set<string>()
       : await this.notifiable(assignees, caller.userId);
     const spec = this.specOf(input);
-    const typeTitle = await this.typeTitle(type);
+    const typeTitle = await this.typeTitle(type, recordId);
     const names = await this.deps
       .comments()
       .names([...assignees, caller.userId]);
@@ -333,7 +334,7 @@ export class TodoService {
     await this.checkAccess(input.type, input.recordId, assignees);
     const spec = this.specOf(input, label);
     const notified = await this.notifiable(assignees, input.assignedBy);
-    const typeTitle = await this.typeTitle(input.type);
+    const typeTitle = await this.typeTitle(input.type, input.recordId);
     const names = await this.deps
       .comments()
       .names([...assignees, input.assignedBy]);
@@ -473,7 +474,7 @@ export class TodoService {
       .where('status', '=', 'open')
       .execute<{ allocatedTo: string }>();
     return {
-      typeTitle: await this.typeTitle(type),
+      typeTitle: await this.typeTitle(type, recordId),
       author: (await this.deps.comments().names([actorId])).get(actorId) ?? '',
       people: await this.deps
         .comments()
@@ -625,17 +626,21 @@ export class TodoService {
         );
     }
     for (const row of page) {
-      const typeTitle = await this.typeTitle(row.referenceType);
+      const number =
+        numbers.get(`${row.referenceType}:${row.referenceName}`) ?? null;
+      const typeTitle = await this.typeTitle(
+        row.referenceType,
+        row.referenceName,
+      );
       items.push({
         ...this.view(row, names, caller.userId),
         status: row.status as TodoStatus,
         record: {
           type: row.referenceType,
           typeTitle,
-          titleKey: this.titleKeyOf(row.referenceType),
+          titleKey: titleKeyFor(this.titleKeyOf(row.referenceType), number),
           id: row.referenceName,
-          number:
-            numbers.get(`${row.referenceType}:${row.referenceName}`) ?? null,
+          number,
         },
       });
     }
@@ -864,7 +869,7 @@ export class TodoService {
     if (!input.ids.length || input.to === caller.userId) return;
     if (!(await this.notifiable([input.to], caller.userId)).has(input.to))
       return;
-    const title = await this.typeTitle(input.type);
+    const title = await this.typeTitle(input.type, input.ids[0]);
     const author =
       (await this.deps.comments().names([caller.userId])).get(caller.userId) ??
       '';
@@ -990,12 +995,24 @@ export class TodoService {
     }
   }
 
-  private async typeTitle(type: string): Promise<string> {
+  private async typeTitle(type: string, recordId?: string): Promise<string> {
     try {
-      return await this.deps.notifier.typeTitle(
-        this.deps.documents().type(type).title,
-        type,
-      );
+      let title = this.deps.documents().type(type).title;
+      // A payment is named by its side, read from its number.
+      if (title === PAYMENT_TITLE && recordId) {
+        const registered = this.safeCollection(type)!;
+        const row = await this.connection.query
+          .selectFrom(registered.collection)
+          .select(['id', registered.labelColumn])
+          .where('id', '=', recordId)
+          .executeTakeFirst<Record<string, unknown>>();
+        const number = row?.[registered.labelColumn];
+        title = titleKeyFor(
+          title,
+          typeof number === 'string' ? number : null,
+        );
+      }
+      return await this.deps.notifier.typeTitle(title, type);
     } catch {
       return type;
     }

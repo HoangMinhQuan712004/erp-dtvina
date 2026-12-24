@@ -4050,6 +4050,9 @@ const enUS = {
     },
     paymentEntry: {
       title: 'Payment entry',
+      payTitle: 'Payment voucher',
+      listTitle: 'Receipts and payments',
+      receiveTitle: 'Receipt voucher',
       actions: { collect: 'Collect from customers', pay: 'Pay suppliers' },
       lines: {
         references: 'References',

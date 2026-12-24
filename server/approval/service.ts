@@ -26,6 +26,7 @@ import type { Knex } from 'knex';
 
 import type { AuditEventInput, AuditService } from '../audit/service.js';
 import type { NoticeOutbox, QueuedNotice } from './outbox.js';
+import { titleKeyFor } from '../documents/title-key.js';
 import {
   docKey,
   fromTokens,
@@ -5143,12 +5144,17 @@ export class ApprovalService implements ApprovalGate {
       ]),
     );
     const titles = new Map<string, string>();
+    const keyOf = (spec: NoticeSpec): string =>
+      titleKeyFor(
+        this.deps.registry.get(spec.type)?.title ?? spec.type,
+        spec.number,
+      );
     for (const spec of specs)
-      if (spec.type && !titles.has(spec.type)) {
+      if (spec.type && !titles.has(keyOf(spec))) {
         const type = this.deps.registry.get(spec.type);
         titles.set(
-          spec.type,
-          type ? await notifier.typeTitle(type.title, type.key) : spec.type,
+          keyOf(spec),
+          type ? await notifier.typeTitle(keyOf(spec), type.key) : spec.type,
         );
       }
     const notices: Notice[] = specs.map((spec) => ({
@@ -5158,7 +5164,7 @@ export class ApprovalService implements ApprovalGate {
       path: spec.path,
       ...(spec.taskId ? { taskId: spec.taskId } : {}),
       variables: {
-        type: titles.get(spec.type) ?? spec.type,
+        type: titles.get(keyOf(spec)) ?? spec.type,
         number: spec.number ?? '',
         submitter: names.get(spec.submitterId) ?? '',
         ...(spec.actorId ? { actor: names.get(spec.actorId) ?? '' } : {}),
@@ -5309,7 +5315,10 @@ export class ApprovalService implements ApprovalGate {
           ...shown(run),
           runId: run.id,
           type: run.type,
-          typeTitle: this.deps.registry.get(run.type)?.title ?? run.type,
+          typeTitle: titleKeyFor(
+            this.deps.registry.get(run.type)?.title ?? run.type,
+            run.number,
+          ),
           recordId: run.recordId,
           number: run.number,
           round: run.round,
@@ -5395,7 +5404,10 @@ export class ApprovalService implements ApprovalGate {
           kind: task.kind,
           status: task.status,
           type: task.type,
-          typeTitle: this.deps.registry.get(task.type)?.title ?? task.type,
+          typeTitle: titleKeyFor(
+            this.deps.registry.get(task.type)?.title ?? task.type,
+            run?.number,
+          ),
           recordId: task.recordId,
           number: run?.number ?? null,
           round: run?.round ?? null,
@@ -5569,7 +5581,7 @@ export class ApprovalService implements ApprovalGate {
       taskId: task.id,
       runId: run.id,
       type: task.type,
-      typeTitle: this.documentType(task.type).title,
+      typeTitle: titleKeyFor(this.documentType(task.type).title, run.number),
       round: run.round,
       submitter: person(run.submitterId),
       submittedAt: run.submittedAt,

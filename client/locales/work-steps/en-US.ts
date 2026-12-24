@@ -134,6 +134,7 @@ export const workPage = {
   },
   returned: '{{name}} returned it: {{reason}}',
   path: {
+    waitingFor: 'Waiting for {{name}}',
     last: 'you are last',
     after: 'then {{name}}',
     waiting: 'waiting for {{name}}',

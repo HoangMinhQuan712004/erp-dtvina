@@ -832,6 +832,7 @@ export const messages = {
     total: 'Grand total',
   },
   returns: {
+    countLines: 'returning {{count}} of {{total}} lines',
     beforeShort: 'was short {{qty}}',
     beforeFull: 'was complete',
     full: 'complete',

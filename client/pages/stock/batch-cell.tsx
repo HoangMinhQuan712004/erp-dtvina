@@ -12,6 +12,7 @@ interface BatchOption {
   readonly qty: number;
   readonly receiptVoucherNo: string | null;
   readonly receiptDate?: string | null;
+  readonly expiryDate?: string | null;
 }
 
 interface BatchCellProps {
@@ -39,6 +40,9 @@ interface BatchCellProps {
   /** What the empty box of a picking voucher says (the short form: the lots take themselves). */
   readonly placeholder?: string;
 }
+
+const isPast = (day: string): boolean =>
+  day < new Date().toLocaleDateString('en-CA');
 
 /** The Lô cell of a voucher line: a text box that suggests the item's lots (with stock and price) and, on a receipt, accepts a new number. */
 export function BatchCell({
@@ -100,6 +104,17 @@ export function BatchCell({
         : { qty: lotQty, unitCost: lotCost },
     );
   }, [lotQty, lotCost]);
+  // A lot past its date is said on the line as soon as it is picked or scanned, before the confirm refuses it.
+  const expiry = chosenLot?.expiryDate;
+  const expired =
+    expiry && isPast(expiry) ? (
+      <span
+        className='pr-3 pl-3.5 text-xs font-semibold text-destructive'
+        data-slot='batch-expired'
+      >
+        {t('stockScreens.entry.batch.expired', { date: dayText(expiry) })}
+      </span>
+    ) : null;
   if (!canCreate) {
     // An issue, a transfer or a count picks one of the lots that exist; the list says what each holds and costs.
     return (
@@ -146,6 +161,7 @@ export function BatchCell({
             </p>
           }
         />
+        {expired}
       </span>
     );
   }
@@ -175,6 +191,7 @@ export function BatchCell({
           </option>
         ))}
       </datalist>
+      {expired}
     </span>
   );
 }

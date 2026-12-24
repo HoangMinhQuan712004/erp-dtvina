@@ -358,7 +358,8 @@ export function ShortEntryFields({
 
   // ---- Shortages ----------------------------------------------------------------------------------------------------
   const shortages: ShortNotice[] =
-    purpose === 'materialReceipt'
+    // A receipt of goods on the road takes no more than what is on the road; no other warehouse can make up for it.
+    purpose === 'materialReceipt' || receiving
       ? []
       : items.flatMap((row): ShortNotice[] => {
           const found = byRow.get(row.key);
@@ -475,6 +476,32 @@ export function ShortEntryFields({
             },
           ];
         });
+
+  const overRoad: ShortNotice[] = receiving
+    ? items.flatMap((row): ShortNotice[] => {
+        const left = waiting.get(row.values.steDetail ?? '');
+        if (left === undefined || round(numberOf(row.values.qty) - left) <= 0)
+          return [];
+        const amount = `${qtyText(left, language)} ${uoms.name(row.values.uom || row.values.stockUom)}`;
+        return [
+          {
+            key: `road-${row.key}`,
+            tone: 'danger',
+            slot: 'stock-over-road',
+            title: `${itemName(row)}: ${t('stockShort.short.onRoad', { qty: amount })}`,
+            actions: (
+              <NoticeButton
+                onClick={() =>
+                  patchRow(row.key, (held) => ({ ...held, qty: String(left) }))
+                }
+              >
+                {t('stockShort.short.receive', { qty: amount })}
+              </NoticeButton>
+            ),
+          },
+        ];
+      })
+    : [];
 
   // ---- Cells ------------------------------------------------------------------------------------------------------
   const warehouseCell = (
@@ -1327,7 +1354,7 @@ export function ShortEntryFields({
           />
         ) : null}
       </ShortToolbar>
-      <ShortNotices items={shortages} />
+      <ShortNotices items={[...shortages, ...overRoad]} />
       <div data-slot='stock-entry-lines' className='contents'>
         <ShortTable>
           <DocLines<LineDraft & { readonly id: string }>

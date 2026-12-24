@@ -107,7 +107,7 @@ export interface LineRow {
 }
 
 const NAME_FIELDS = ['itemName', 'description', 'name', 'title'] as const;
-const QTY_FIELDS = ['qty', 'quantity'] as const;
+const QTY_FIELDS = ['qty', 'quantity', 'requiredQty', 'stockQty'] as const;
 const AMOUNT_FIELDS = ['amount', 'netAmount', 'total', 'baseAmount'] as const;
 
 function firstOf(
@@ -150,11 +150,17 @@ export function readLines(record: unknown): readonly LineRow[] {
         ...(Number.isFinite(rate) ? { rate } : {}),
         ...(discount > 0 ? { discount } : {}),
         key: typeof raw.id === 'string' ? raw.id : `line-${index}`,
-        uom: String(firstOf(raw, ['uom', 'stockUom']) ?? '') || null,
+        uom:
+          String(
+            firstOf(raw, ['uom', 'uomId', 'stockUom', 'stockUomId']) ?? '',
+          ) || null,
         name: String(name),
         ...(typeof raw.itemCode === 'string' ? { item: raw.itemCode } : {}),
         qty: qty === undefined ? null : String(Number(qty)),
-        amount: Number.isFinite(amount) ? amount : null,
+        amount:
+          firstOf(raw, AMOUNT_FIELDS) !== undefined && Number.isFinite(amount)
+            ? amount
+            : null,
       });
     }
     if (mapped.length > 0) return mapped;

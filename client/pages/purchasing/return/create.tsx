@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Undo2 } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -89,7 +89,7 @@ function Blocked({ source }: { readonly source: ReturnSource }): ReactElement {
           {source.invoices.map((invoice) => (
             <li key={invoice.id}>
               <Link
-                to={newReturnPath('purchaseInvoice', invoice.id)}
+                to={`${newReturnPath('purchaseInvoice', invoice.id)}&fromReceipt=${encodeURIComponent(source.id)}`}
                 className='font-medium text-primary underline-offset-4 hover:underline'
               >
                 {t('purchasingReturns.pick.fromInvoice', {
@@ -126,14 +126,43 @@ function NewReturn({
   const read = useListData<{ data: ReturnSource }>(
     `purchasing/returns/source?${new URLSearchParams({ type, id }).toString()}`,
   );
-  const source = read.data?.data;
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  // Come from a receipt that was invoiced: its lines lead, filled with what can still go back.
+  const fromReceipt = params.get('fromReceipt');
+  const answered = read.data?.data;
+  const source = useMemo(
+    () =>
+      answered && fromReceipt
+        ? {
+            ...answered,
+            lines: [...answered.lines].sort(
+              (a, b) =>
+                Number(b.receiptId === fromReceipt) -
+                Number(a.receiptId === fromReceipt),
+            ),
+          }
+        : answered,
+    [answered, fromReceipt],
+  );
+  const initialDraft = useMemo(() => {
+    if (!source) return undefined;
+    const draft = draftOfSource(source);
+    if (!fromReceipt) return draft;
+    const items = draft.lines.items.map((row, index) => {
+      const line = source.lines[index];
+      return line.receiptId === fromReceipt && line.returnable > 0
+        ? { ...row, values: { ...row.values, qty: String(line.returnable) } }
+        : row;
+    });
+    return { ...draft, lines: { items } };
+  }, [source, fromReceipt]);
   // Back to the picking table; typed work is asked about by the drawer's own leave question.
   const reselect = (): void => {
     const kept = new URLSearchParams(params);
     kept.delete('returnType');
     kept.delete('returnOf');
+    kept.delete('fromReceipt');
     void navigate({ search: kept.size ? `?${kept}` : '' });
   };
   const oneDate = useFeatureOff('fullEntry');
@@ -158,7 +187,7 @@ function NewReturn({
       shortTitle={oneDate ? t('purchasingReturns.newTitle') : undefined}
       description={description}
       initial={undefined}
-      initialDraft={source ? draftOfSource(source) : undefined}
+      initialDraft={initialDraft}
       body={(_made, draft) => returnBody(source!, draft, oneDate)}
       onScreen={onScreen}
       confirm={{

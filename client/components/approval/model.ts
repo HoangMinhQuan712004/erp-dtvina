@@ -40,6 +40,8 @@ export interface TaskItem {
   readonly recordId: string;
   readonly number: string | null;
   readonly round: number;
+  /** Where the whole round stands, whatever this person's own step did. */
+  readonly runStatus?: string | null;
   readonly level: {
     readonly index: number;
     readonly title: string;

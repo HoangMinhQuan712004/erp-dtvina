@@ -295,6 +295,8 @@ export const messages = {
   converted: '{{qty}} {{unit}}, giá theo {{unit}}',
   convertedPlain: 'bằng {{qty}} {{unit}}',
   short: {
+    onRoad: 'Đang đi đường còn {{qty}}',
+    receive: 'Nhận {{qty}}',
     takeMove: 'Chuyển {{qty}} đang có',
     allMove: 'Chuyển cả {{qty}} từ {{warehouse}}',
     title: '{{item}} thiếu {{qty}}.',
