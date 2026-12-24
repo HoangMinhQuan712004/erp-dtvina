@@ -104,7 +104,7 @@ export function ReceiptViewLeft({
           {detail.date ? dayText(detail.date) : ''}
         </ViewFact>
         <ViewFact label={t('shortForms.view.moneySource')}>
-          {source || t(`shortForms.view.${detail.source.kind}`)}
+          {source || t(`shortForms.view.${detail.source.kind ?? 'notChosen'}`)}
         </ViewFact>
         <ViewFact label={t('shortForms.view.referenceNo')}>{detail.referenceNo}</ViewFact>
         <ViewFact label={t('shortForms.view.referenceDate')}>

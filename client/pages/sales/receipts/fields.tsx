@@ -1,3 +1,4 @@
+import { freeOf } from '#components/pending-note';
 import { FRAME_FILL_FLUSH } from '#components/document-form/frame-fill';
 import {
   ShortAmount,
@@ -408,6 +409,7 @@ export function PayFields({
       daysOverdue: one.daysOverdue,
       daysLeft: one.daysLeft,
       figure: one.outstanding,
+      pending: 'pending' in one ? one.pending : undefined,
     }));
   const spreadTotal = Object.values(form.invoices).reduce(
     (sum, value) => sum + toNumber(value),
@@ -1041,7 +1043,7 @@ export function PayFields({
             className='h-auto justify-self-start p-0 text-13 pointer-coarse:min-h-11'
             onClick={() => {
               for (const one of dueNow)
-                data?.tick('invoices', one.id, String(one.outstanding));
+                data?.tick('invoices', one.id, String(freeOf(one.outstanding, one)));
             }}
           >
             {first && first.daysOverdue > 0
@@ -1556,7 +1558,7 @@ export function PayFields({
                           data.tick(
                             'invoices',
                             one.id,
-                            String(one.outstanding),
+                            String(freeOf(one.outstanding, one)),
                           );
                       }}
                     >

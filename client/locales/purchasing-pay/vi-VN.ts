@@ -111,7 +111,7 @@ export const purchasingPay = {
   tabInvoices: 'Hoá đơn được trả',
   tabOrders: 'Đơn được trả trước',
   required: {
-    referenceNo: 'Còn thiếu số giao dịch ngân hàng.',
+    referenceNo: 'Nhập số giao dịch ngân hàng.',
     supplier: 'Chọn nhà cung cấp.',
     source: 'Chọn nguồn tiền.',
     amount: 'Nhập số tiền.',

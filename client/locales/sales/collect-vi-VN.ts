@@ -129,7 +129,7 @@ export const salesCollect = {
   tabOrders: 'Đơn được thu trước',
   tabReturns: 'Hoá đơn trả được hoàn',
   required: {
-    referenceNo: 'Còn thiếu số giao dịch ngân hàng.',
+    referenceNo: 'Nhập số giao dịch ngân hàng.',
     customer: 'Chọn khách hàng.',
     source: 'Chọn nơi nhận tiền.',
     amount: 'Nhập số tiền.',

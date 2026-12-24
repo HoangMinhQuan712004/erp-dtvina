@@ -29,6 +29,8 @@ export type ReceivableBucket =
 export type DebtType = 'salesInvoice';
 
 export interface OpenInvoice {
+  /** What vouchers still being approved already hold of it. */
+  readonly pending?: number;
   readonly type?: DebtType;
   readonly id: string;
   readonly number: string | null;
@@ -165,7 +167,8 @@ export interface PaymentDetail {
   readonly status: string;
   readonly customer: { readonly id: string; readonly name: string };
   readonly source: {
-    readonly kind: 'cash' | 'bank';
+    /** `null` on a draft where neither was chosen yet. */
+    readonly kind: 'cash' | 'bank' | null;
     readonly id: string | null;
     readonly name: string | null;
     readonly accountNo: string | null;

@@ -21,6 +21,8 @@ export type Bucket = 'overdue' | 'thisWeek' | 'nextWeek' | 'later';
 export type DebtType = 'purchaseInvoice' | 'buyingCharge' | 'landedCostVoucher';
 
 export interface OpenInvoice {
+  /** What vouchers still being approved already hold of it. */
+  readonly pending?: number;
   /** Left out: an invoice. */
   readonly type?: DebtType;
   readonly id: string;
@@ -148,7 +150,8 @@ export interface PaymentDetail {
   readonly status: string;
   readonly supplier: { readonly id: string; readonly name: string };
   readonly source: {
-    readonly kind: 'cash' | 'bank';
+    /** `null` on a draft where neither was chosen yet. */
+    readonly kind: 'cash' | 'bank' | null;
     readonly id: string | null;
     readonly name: string | null;
     readonly accountNo: string | null;

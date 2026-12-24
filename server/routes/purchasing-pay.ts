@@ -1082,14 +1082,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
           : [];
         const sources = await paySources(connection(), found.company);
         const through = paidThrough(record, record.paidFromAccountType);
-        if (!through)
-          throw new ApiError({
-            status: 'FAILED_PRECONDITION',
-            reason: 'PURCHASING_PAY_SOURCE',
-            domain: DOMAIN,
-            message: 'This payment does not say whether cash or a bank paid it.',
-          });
-        const source = sources.find((one) => one.id === through.id);
+        const source = sources.find((one) => one.id === through?.id);
         const owed = roundTo(
           found.invoices
             .filter((one) => one.currency === currency)
@@ -1121,8 +1114,8 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
                 supplier,
             },
             source: {
-              kind: through.kind,
-              id: through.id,
+              kind: through?.kind ?? null,
+              id: through?.id ?? null,
               name: source?.name ?? null,
               accountNo: source?.accountNo ?? null,
             },
@@ -1154,7 +1147,7 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
             of: rows.length,
             advances: found.advances.filter((entry) => entry.paymentId !== id),
             cashWarning:
-              through.kind === 'cash' && draft
+              through?.kind === 'cash' && draft
                 ? await warningOf(
                     supplier,
                     refs.flatMap((row) => {

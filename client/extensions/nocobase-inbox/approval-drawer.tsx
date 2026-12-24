@@ -35,6 +35,7 @@ import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
 import { useCatalogRows } from '../../pages/stock/catalog-rows.js';
+import { PaymentFacts } from './payment-facts.js';
 import { dueWords, readLines } from './row-format.js';
 import type { InboxRow } from './rows.js';
 import { useDocumentHref } from './use-document-href.js';
@@ -293,6 +294,7 @@ function Loaded({
   const partyName = task.document?.supplierName ?? task.document?.customerName;
   const party = typeof partyName === 'string' ? partyName : '';
   const docHref = useDocumentHref();
+  // eslint-disable-next-line react/hook-use-state -- the moment the drawer opened, never set again
   const [now] = useState(Date.now);
   const due = dueWords(
     task.dueAt,
@@ -471,6 +473,15 @@ function Loaded({
                 </>
               ) : null}
             </dl>
+
+            {task.type === 'paymentEntry' ? (
+              <PaymentFacts
+                recordId={task.recordId}
+                record={
+                  record.data?.data as Record<string, unknown> | undefined
+                }
+              />
+            ) : null}
 
             {lines.length > 0 ? (
               <FactLines
