@@ -5,6 +5,8 @@ import {
 } from '@nocobase/app-client';
 import { useState } from 'react';
 
+import { setModified } from '#lib/content-mark';
+
 /**
  * Operation keys for the application's own write routes (submission.md; `.agents/rules/architecture.md`, section 5),
  * on top of `useSubmission` and `SubmissionController` from `@nocobase/app-client`.
@@ -31,8 +33,18 @@ interface Acknowledging {
  * key did not commit: one that did is answered from its receipt. The outcome is then known, and the next click takes a
  * new key. The library clears the key itself after a refused first attempt, never after a refused retry.
  */
+/** The refusal's facts, in the standard error body (`#lib/refusal-metadata` reads them the same way). */
+const modifiedFacts = (error: ApiClientError): { by?: string; at?: string } =>
+  (error.payload as { error?: { metadata?: { by?: string; at?: string } } })
+    ?.error?.metadata ?? {};
+
 export function settleSubmission(target: Acknowledging, error: unknown): void {
   if (!(error instanceof ApiClientError)) return;
+  // Every save that can be refused settles here: one place says who saved first.
+  if (error.reason === 'RECORD_MODIFIED') {
+    const facts = modifiedFacts(error);
+    setModified({ by: facts.by ?? '', at: facts.at ?? '' });
+  }
   if (error.status < 400 || error.status >= 500) return;
   if (UNKNOWN.has(error.reason ?? '')) return;
   try {

@@ -32,6 +32,7 @@ import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { WORK_ORDER_PATH } from '../work-order/model.js';
@@ -122,7 +123,7 @@ function useCommand(): (
       const found = error as { reason?: string } | null;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${found?.reason ?? ''}`, {
+        title: t(`docs.errors.${found?.reason ?? ''}`, { ...refusalData(error),
           defaultValue: t('manufacturingShort.machine.failed'),
         }),
       });

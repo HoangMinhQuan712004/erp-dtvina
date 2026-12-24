@@ -22,6 +22,7 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
+import { markOf, type ContentMark } from '#lib/content-mark';
 import { useFeatureOff } from '#lib/features';
 
 import { textOf } from '../../catalogs/form-model.js';
@@ -47,6 +48,8 @@ import { usePayData } from './use-pay.js';
 interface Edits {
   readonly stamp: string;
   readonly form: PayForm;
+  /** Of the record as read when the typing began (`#lib/content-mark`). */
+  readonly mark?: ContentMark;
 }
 
 function DraftTab({
@@ -202,16 +205,17 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         companyCurrency,
         foreign: facts.foreign,
       });
+      const mark = edits?.mark ?? markOf(bundle?.record);
       const path = 'purchasing/pay';
       try {
         const saved = await submission.run(
-          { path, body: json },
+          { path, body: { ...json, mark } },
           (key, signal) =>
             api
               .request({
                 path,
                 method: 'POST',
-                json,
+                json: { ...json, ...(mark ? { mark } : {}) },
                 headers: { 'Idempotency-Key': key },
                 signal,
               })
@@ -235,7 +239,7 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
       }
       announceDataChange({ scopes: [`documents/${PAYMENT_ENTRY}`] });
     },
-    [api, companyCurrency, facts, id, submission, t, toaster],
+    [api, bundle, companyCurrency, edits, facts, id, submission, t, toaster],
   );
   const save = useCallback(async (): Promise<void> => {
     if (!form) return;
@@ -352,7 +356,15 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
                 companyCurrency={companyCurrency}
                 kept={form}
                 onEdit={(next) => {
-                  setEdits(next ? { stamp, form: next } : undefined);
+                  setEdits(
+                    next
+                      ? {
+                          stamp,
+                          form: next,
+                          mark: form ? edits?.mark : markOf(page.bundle.record),
+                        }
+                      : undefined,
+                  );
                   setProblems({});
                 }}
                 onData={setFacts}

@@ -2,6 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { refusalData } from '#lib/refusal-metadata';
 
 /** The address parameter of a create form that opens as Frappe's Amend: `?amend=<id of the cancelled document>`. */
 export const AMEND_PARAM = 'amend';
@@ -79,7 +80,7 @@ export function useAmendDraft(type: string): {
         toaster.show({
           type: 'error',
           title: reason
-            ? t(`docs.errors.${reason}`, {
+            ? t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t('recordPage.amendFailed'),
               })
             : t('recordPage.amendFailed'),

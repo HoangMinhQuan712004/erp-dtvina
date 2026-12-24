@@ -154,7 +154,7 @@ export const inboxPage = {
     levelYou: 'Level {{level}}: you, {{title}}',
     levelApproved: 'approved {{time}}',
     levelApprovedPlain: 'approved',
-    levelRejected: 'rejected',
+    levelRejected: 'sent it back',
     levelSkipped: 'skipped',
     levelWaitingFor: 'waiting for {{who}}',
     levelAfter: 'after level {{level}}',

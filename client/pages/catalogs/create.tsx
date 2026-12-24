@@ -14,6 +14,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { DocBar } from '#components/document-form';
+import { refusalData } from '#lib/refusal-metadata';
 import { DocCurrencyProvider } from '../../hooks/doc-currency.js';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
@@ -313,7 +314,7 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, {
+            : t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t('catalogs.common.createFailed'),
               }),
         );

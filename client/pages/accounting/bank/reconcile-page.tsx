@@ -39,6 +39,7 @@ import { Label } from '#components/ui/label';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { useRouteCan } from '../../../routing/document-view-access.js';
 import { formatAmount, parseAmount } from '../../catalogs/form-model.js';
 import {
@@ -214,7 +215,7 @@ export function BankReconciliationPage(): ReactElement {
     } catch (error) {
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${refusalReason(error)}`, {
+        title: t(`docs.errors.${refusalReason(error)}`, { ...refusalData(error),
           defaultValue: t('accountingBank.recon.statementFailed'),
         }),
       });
@@ -246,7 +247,7 @@ export function BankReconciliationPage(): ReactElement {
     } catch (error) {
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${refusalReason(error)}`, {
+        title: t(`docs.errors.${refusalReason(error)}`, { ...refusalData(error),
           defaultValue: t('accountingBank.recon.autoFailed'),
         }),
       });
@@ -271,7 +272,7 @@ export function BankReconciliationPage(): ReactElement {
     } catch (error) {
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${refusalReason(error)}`, {
+        title: t(`docs.errors.${refusalReason(error)}`, { ...refusalData(error),
           defaultValue: t('accountingBank.recon.rulesFailed'),
         }),
       });

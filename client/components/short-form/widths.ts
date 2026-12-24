@@ -14,7 +14,7 @@ export const SHORT_ONE_BUTTON_BELOW_PX = 1180;
 
 export const SHORT_WIDTH = {
   qty: 'var(--col-qty,96px)',
-  uom: 'var(--col-uom,76px)',
+  uom: 'var(--col-uom,86px)',
   rate: 'var(--col-rate,124px)',
   discount: 'var(--col-discount,62px)',
   tax: 'var(--col-tax,138px)',

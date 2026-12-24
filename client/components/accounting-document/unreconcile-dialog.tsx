@@ -4,6 +4,7 @@ import { Unlink } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import { Checkbox } from '#components/ui/checkbox';
+import { refusalData } from '#lib/refusal-metadata';
 import { documentKindKey } from './kind-label.js';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
@@ -222,7 +223,7 @@ function UnreconcileBody({
       settleSubmission(submission, error);
       const reason = (error as { reason?: string } | null)?.reason;
       setFailure(
-        t(`docs.errors.${reason}`, {
+        t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accountingPayment.unreconcile.failed'),
         }),
       );

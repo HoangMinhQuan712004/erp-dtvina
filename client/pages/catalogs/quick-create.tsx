@@ -13,6 +13,7 @@ import {
 import type { CatalogOption } from '#components/catalog-picker';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { useFeatureOff } from '#lib/features';
+import { refusalData } from '#lib/refusal-metadata';
 import {
   isShopCatalog,
   shopShortConfig,
@@ -217,7 +218,7 @@ export default function QuickCreateDialog({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, {
+            : t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t('catalogs.common.createFailed'),
               }),
         );

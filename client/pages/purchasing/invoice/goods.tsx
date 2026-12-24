@@ -12,6 +12,7 @@ import { settleSubmission } from '#hooks/use-submissions';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { formatAmount, type CatalogDraft } from '../../catalogs/form-model.js';
 import { RECEIPT_KEY, RECEIPT_PATH } from '../config.js';
@@ -132,7 +133,7 @@ export function GoodsNotices({
       const reason = (error as { reason?: string } | null)?.reason ?? '';
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: words('commandFailed'),
         }),
       });

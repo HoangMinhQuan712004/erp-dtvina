@@ -42,6 +42,7 @@ import {
 } from '#hooks/use-submissions';
 import { cn } from '#lib/utils';
 
+import { refusalData } from '#lib/refusal-metadata';
 import type { CatalogConfig } from '../config.js';
 import { useFormProblems } from '../errors.js';
 import { changesOf, createBody, draftOf } from '../form-model.js';
@@ -94,10 +95,9 @@ export function GroupDialog({
   const word = (key: string): string => t(`groupForm.${block}${key}`);
   const Node = place || warehouse ? config.icon : Folder;
   const parentField = config.tree?.parent ?? '';
-  const base = useMemo(
-    () => draftOf(description, record),
-    [description, record],
-  );
+  // Drawn once: what is typed here was typed over this version, however often the record is read again.
+  // eslint-disable-next-line react/hook-use-state -- never set again
+  const [base] = useState(() => draftOf(description, record));
   const [revision, setRevision] = useState(0);
   const groups = useGroups(type, revision);
   const [name, setName] = useState(initialName ?? base.values.name ?? '');
@@ -247,7 +247,7 @@ export function GroupDialog({
             ? t(PENDING_SUBMISSION_MESSAGE)
             : t(
                 `docs.errors.${(error as { reason?: string } | null)?.reason}`,
-                { defaultValue: t('catalogs.common.createFailed') },
+                { ...refusalData(error), defaultValue: t('catalogs.common.createFailed') },
               ),
         );
       setBusy(false);

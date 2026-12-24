@@ -308,7 +308,7 @@ function BomRecord({ id }: { readonly id: string }): ReactElement {
             .request({
               path,
               method: 'PATCH',
-              json: { values },
+              json: { values, mark: 'keep' },
               headers: { 'Idempotency-Key': key },
               signal,
             })

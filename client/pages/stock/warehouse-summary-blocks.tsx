@@ -86,7 +86,10 @@ export function Place({
       await write(
         'PATCH',
         `documents/warehouse/records/${encodeURIComponent(panel.id)}`,
-        { values: { defaultInTransitWarehouse: value || null } },
+        {
+          values: { defaultInTransitWarehouse: value || null },
+          mark: 'keep',
+        },
         ['documents/warehouse', 'stock/panel'],
       );
       setPicked(undefined);

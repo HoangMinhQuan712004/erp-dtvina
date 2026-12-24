@@ -37,6 +37,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { useFormProblems } from '../../catalogs/errors.js';
 import { draftOf, type CatalogDraft } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
@@ -151,7 +152,7 @@ export function ShortAssetDialog({
         isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
           : (Object.values(found)[0] ??
-              t(`docs.errors.${reason}`, {
+              t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t(ASSET_SCREEN.text.createFailed),
               })),
       );

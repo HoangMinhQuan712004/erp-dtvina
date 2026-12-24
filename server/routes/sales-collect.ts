@@ -23,6 +23,7 @@ import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { reconciliationServiceToken } from '../accounting/reconciliation.js';
 import { dateText, flag, text } from '../accounting/records.js';
+import { SentMarkInput, type SentMark } from '../documents/content-mark.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { asSystemWrite } from '../documents/system-write.js';
@@ -146,6 +147,7 @@ const CollectBody = z
     /** A draft of the screen to write again (with `draft: true` it stays one, else it is approved). */
     id: id.optional(),
     /** Sửa đổi: the cancelled receipt this new one amends. */
+    mark: SentMarkInput.optional(),
     amendedFrom: id.optional(),
   })
   .strict();
@@ -165,6 +167,7 @@ const RefundBody = z
     remarks: z.string().max(500).optional(),
     draft: z.boolean().optional(),
     id: id.optional(),
+    mark: SentMarkInput.optional(),
     amendedFrom: id.optional(),
   })
   .strict();
@@ -750,6 +753,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
         readonly id?: string | undefined;
         readonly draft?: boolean | undefined;
         readonly amendedFrom?: string | undefined;
+        readonly mark?: SentMark;
         readonly values: Record<string, unknown>;
         readonly rows: readonly Record<string, unknown>[];
       },
@@ -784,6 +788,9 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
               paymentId,
               input.values,
               lines,
+              undefined,
+              undefined,
+              input.mark,
             );
           } else {
             const created = await documents().create(caller, PAYMENT, {
@@ -946,6 +953,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
             id: body.id,
             draft: body.draft,
             amendedFrom: body.amendedFrom,
+            mark: body.mark,
             values,
             rows,
           });
@@ -1067,6 +1075,7 @@ export const salesCollectRoutes: AppApiRouteContribution<Application> =
             id: body.id,
             draft: body.draft,
             amendedFrom: body.amendedFrom,
+            mark: body.mark,
             values,
             rows,
           });

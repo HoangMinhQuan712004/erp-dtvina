@@ -354,6 +354,7 @@ export function ReceiverCard({
                     ))}
                     <ChoiceCombobox
                       label={`${title}: ${word('incoming.direct')}`}
+                      searchLabel={t('orgGrid.overview.findPerson')}
                       value={value === 'direct' ? (pick.assigneeId ?? '') : ''}
                       disabled={readOnly || !holders.length}
                       options={holders.map((person) => ({

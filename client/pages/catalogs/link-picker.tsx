@@ -16,8 +16,10 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { useDocumentCan } from '../../routing/document-view-access.js';
 import type { CatalogKey } from './config.js';
+import { useCatalogConfig } from './visible-config.js';
 import { useFeatureOff, useHiddenFields } from '#lib/features';
 import { visibleDescription } from '#lib/visible-type';
 import { useFormProblems } from './errors.js';
@@ -42,8 +44,9 @@ export interface LinkPickerProps extends Omit<CatalogPickerProps, 'creator'> {
 /**
  * `CatalogPicker` for a field that links to a catalog (docs/design/catalogs.md, "Tạo ngay từ ô chọn"): where the viewer
  * may add records of that catalog, the list ends with "Tạo <tên> “<chữ đang gõ>”". A catalog that needs only a name is
- * made at once and chosen; one with other required fields (the item, the customer) opens its Add dialog over the form
- * with the name filled in, and the record saved there is chosen.
+ * made at once and chosen; one with other required fields (the item, the customer), and every tree catalog (a warehouse,
+ * a group: where it hangs is part of it), opens its Add dialog over the form with the name filled in, and the record saved
+ * there is chosen.
  */
 export function LinkPicker({
   target,
@@ -59,6 +62,7 @@ export function LinkPicker({
   const { can } = useDocumentCan(target, 'create');
   const { server: serverProblems } = useFormProblems(undefined);
   const hidden = useHiddenFields(target);
+  const tree = Boolean(useCatalogConfig(target).tree);
   const shortEntry = useFeatureOff('fullEntry');
   // The short supplier form asks who to ring too: its dialog opens even with the name already typed.
   const shortSupplier = shortEntry && target === 'supplier';
@@ -88,7 +92,7 @@ export function LinkPicker({
         } catch (cause) {
           throw new Error(t('catalogs.common.createFailed'), { cause });
         }
-        if (!name || shortSupplier || needsMoreThanName(description)) {
+        if (!name || tree || shortSupplier || needsMoreThanName(description)) {
           setDialog({ name, description });
           return undefined;
         }
@@ -129,7 +133,7 @@ export function LinkPicker({
             fields[0] ??
               (isPendingSubmission(error)
                 ? t(PENDING_SUBMISSION_MESSAGE)
-                : t(`docs.errors.${reason}`, {
+                : t(`docs.errors.${reason}`, { ...refusalData(error),
                     defaultValue: t('catalogs.common.createFailed'),
                   })),
             { cause: error },
@@ -144,6 +148,7 @@ export function LinkPicker({
     api,
     target,
     hidden,
+    tree,
     shortSupplier,
     submission,
     toaster,

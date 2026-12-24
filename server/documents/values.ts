@@ -83,6 +83,8 @@ export type DocumentErrorReason =
   | `ACCOUNTING_${string}`
   // Units of measure of an item (server/catalogs/uom-errors.ts).
   | UomErrorReason
+  // Somebody else saved the record since the form read it (`content-mark.ts`).
+  | 'RECORD_MODIFIED'
   // Work assignment (phase 10): the source has work of this type and the person is not its assignee or dispatcher.
   | 'WORK_NOT_ASSIGNED';
 

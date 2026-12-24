@@ -159,7 +159,7 @@ export function ItemStockFields({
       await write(
         'PATCH',
         `documents/item/records/${encodeURIComponent(id)}`,
-        { values },
+        { values, mark: 'keep' },
         ['documents/item', 'stock/panel'],
       );
       setEdit(undefined);

@@ -23,6 +23,7 @@ import {
 } from '#hooks/use-submissions';
 import { cn } from '#lib/utils';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { failureOf } from '../../pages/accounting/reports/use-report.js';
 import { setSendRefused } from './send-refused.js';
 
@@ -286,6 +287,7 @@ export function useSubmitStep({
           ? t(PENDING_SUBMISSION_MESSAGE)
           : reason
             ? t(`docs.errors.${reason}`, {
+                ...refusalData(error),
                 defaultValue: t('approval.submit.failed'),
               })
             : t('approval.submit.failed'),

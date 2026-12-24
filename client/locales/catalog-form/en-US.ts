@@ -67,6 +67,9 @@ export const messages = {
     free: 'Deleting is permanent and cannot be undone.',
     instead: 'Turn off instead of deleting',
     remove: 'Delete',
+    fromWarehouse: 'source warehouse',
+    toWarehouse: 'target warehouse',
+    elsewhere: 'another place',
     close: 'Close',
   },
   create: {

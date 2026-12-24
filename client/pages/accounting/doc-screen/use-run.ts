@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { operationKey } from '#lib/server-clock';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { refusalData } from '#lib/refusal-metadata';
 
 /**
  * The "Chạy" / "Thử lại" button of a job document (`start_repost`, `start_merge`): POSTs the route that runs it, says what the
@@ -41,7 +42,7 @@ export function useRunJob(options: {
       const reason = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t(options.failedKey),
         }),
       });

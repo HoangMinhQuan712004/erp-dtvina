@@ -3664,6 +3664,10 @@ export class ApprovalService implements ApprovalGate {
       {
         ...(auto ? { auto } : {}),
         ...(returnTo !== undefined ? { returnTo } : {}),
+        // The log words it "từ chối" only when the flow ends here; otherwise the paper is sent back.
+        ...(status === 'rejected' && level.returnTo === 'end'
+          ? { ends: true }
+          : {}),
       },
       status === 'rejected' ? comment : null,
     );

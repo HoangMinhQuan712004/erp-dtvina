@@ -13,6 +13,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { useDocumentCan } from '../../routing/document-view-access.js';
 import { canDisableCatalog, type CatalogKey } from './config.js';
 import { DeleteDialog } from './delete-dialog.js';
@@ -107,7 +108,10 @@ export function useCatalogActions(
         title: isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
           : reason
-            ? t(`docs.errors.${reason}`, { defaultValue: t(fallback) })
+            ? t(`docs.errors.${reason}`, {
+                ...refusalData(error),
+                defaultValue: t(fallback),
+              })
             : t(fallback),
       });
     },

@@ -23,6 +23,7 @@ import { Button } from '#components/ui/button';
 import { StatusBadge } from '#components/status-badge';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
+import { refusalData } from '#lib/refusal-metadata';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { settleSubmission } from '#hooks/use-submissions';
 
@@ -212,7 +213,7 @@ export function RestButtons({
       const reason = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason ?? ''}`, {
+        title: t(`docs.errors.${reason ?? ''}`, { ...refusalData(error),
           defaultValue: t('manufacturingScreens.jobCard.run.failed'),
         }),
       });
@@ -379,7 +380,7 @@ export function useConfirmCard(
       if (!reason) return waits();
       toaster.show({
         type: 'info',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('manufacturingShort.worker.waitsConfirm'),
         }),
       });

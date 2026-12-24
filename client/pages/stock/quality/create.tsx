@@ -21,6 +21,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import { focusFirstInvalid, useFormProblems } from '../../catalogs/errors.js';
 import {
@@ -167,7 +168,7 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, {
+            : t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t('stockQuality.createFailed'),
               }),
         );

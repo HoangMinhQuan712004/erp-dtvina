@@ -16,6 +16,7 @@ import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearchParams } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { monthStartText, todayText } from './model.js';
 import { useLedgerAccount } from './use-ledger-account.js';
@@ -107,7 +108,7 @@ export function BankClearancePage(): ReactElement {
     } catch (error) {
       const reason = refusalReason(error);
       setProblem(
-        t(`docs.errors.${reason}`, {
+        t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t(`accountingBank.clearance.errors.${reason}`, {
             defaultValue: t('accountingBank.clearance.errors.generic'),
           }),

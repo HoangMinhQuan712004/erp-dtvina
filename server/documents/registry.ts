@@ -15,6 +15,7 @@ import {
   type NormalizedProcess,
   type ProcessSourceDefinition,
 } from '../process/declaration.js';
+import { withCopyMarks } from './copy-marks.js';
 
 /**
  * Document types and catalogs (docs/design/permissions.md, data-scope.md). A developer declares each one once with
@@ -204,8 +205,10 @@ export interface DocumentFieldDefinition {
    * record happens once the types are all registered.
    */
   readonly late?: boolean;
-  /** Frappe's `no_copy`: "Nhân bản" leaves the field empty. Sửa đổi (amend) still carries it, as Frappe does. Header fields only. */
+  /** Frappe's `no_copy`: "Nhân bản" leaves the field empty. Sửa đổi (amend) still carries it, as Frappe does. */
   readonly noCopy?: boolean;
+  /** What the documents made from the record have done of it (`copy-marks.ts`): no copy carries it, amend included. */
+  readonly figure?: boolean;
 }
 
 /** What a picker's condition on a column holds: a value it equals, or a list of which it is one. */
@@ -982,7 +985,8 @@ export class DocumentRegistry {
     );
   }
 
-  add(type: DocumentType): () => void {
+  add(declared: DocumentType): () => void {
+    const type = withCopyMarks(declared);
     if (this.types.has(type.key))
       throw new DocumentTypeError(`Document type ${type.key} already exists`);
     // A collection, document or line table, belongs to one type only.

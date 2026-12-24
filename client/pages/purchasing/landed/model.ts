@@ -1,4 +1,5 @@
 /** "Chi phí mua hàng": what `purchasing/landedCosts/*` answers, and the draft the form types (server: server/purchasing/landed*.ts). */
+import { markOf } from '#lib/content-mark';
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
@@ -197,6 +198,7 @@ export function draftOfLanded(
       }))
     : sources.map((one) => receiptRow(one));
   return {
+    mark: markOf(record),
     values: {
       postingDate: textOf(record?.postingDate).slice(0, 10) || today(),
       distributeBy: textOf(record?.distributeBy) || 'amount',

@@ -21,6 +21,7 @@ import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { AccountingError } from '../accounting/errors.js';
 import { postingServiceToken } from '../accounting/posting.js';
 import { dateText, flag, text } from '../accounting/records.js';
+import { SentMarkInput } from '../documents/content-mark.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { featuresServiceToken } from '../features/service.js';
@@ -136,6 +137,7 @@ const PayBody = z
     /** A draft of the screen to write again (with `draft: true` it stays one, else it is approved). */
     id: id.optional(),
     /** Sửa đổi: the cancelled payment this new one amends. */
+    mark: SentMarkInput.optional(),
     amendedFrom: id.optional(),
   })
   .strict();
@@ -788,6 +790,9 @@ export const purchasingPayRoutes: AppApiRouteContribution<Application> =
                   paymentId,
                   values,
                   lines,
+                  undefined,
+                  undefined,
+                  body.mark,
                 );
               } else {
                 const created = await documents().create(caller, PAYMENT, {

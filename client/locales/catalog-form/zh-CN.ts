@@ -66,6 +66,9 @@ export const messages = {
     free: '删除后无法恢复。',
     instead: '改为停用',
     remove: '删除',
+    fromWarehouse: '调出仓库',
+    toWarehouse: '调入仓库',
+    elsewhere: '其他位置',
     close: '关闭',
   },
   create: {

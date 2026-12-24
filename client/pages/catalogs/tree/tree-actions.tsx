@@ -13,6 +13,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import type { CatalogConfig } from '../config.js';
 import { subjectOf, useCatalogActions, useCatalogPermissions } from '../actions.js';
 import { useCatalogLinks } from '../links.js';
@@ -56,7 +57,8 @@ export function useTreeActions(
             .request({
               path,
               method: 'PATCH',
-              json: body,
+              // A move in the tree beside an open form of the same record.
+              json: { ...body, mark: 'keep' },
               headers: { 'Idempotency-Key': key },
               signal,
             })
@@ -70,7 +72,7 @@ export function useTreeActions(
           type: 'error',
           title: isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, {
+            : t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t('catalogs.tree.actionFailed'),
               }),
         });

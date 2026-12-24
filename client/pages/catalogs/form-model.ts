@@ -1,4 +1,5 @@
 // Straight from the file, not the barrel (perf-load, 2026-12-14): the barrel would put the whole data table in the first download.
+import { markOf, type ContentMark } from '#lib/content-mark';
 import { parseConditions } from '#components/data-table/filter-model';
 import type {
   DescribedField,
@@ -18,6 +19,8 @@ export interface LineDraft {
 
 /** A record's form: every value as text, an amount in the form the server takes ("50000000", "1234.5"). */
 export interface CatalogDraft {
+  /** Of a draft drawn from a stored record: sent with its save (`#lib/content-mark`). */
+  readonly mark?: ContentMark;
   readonly values: Readonly<Record<string, string>>;
   readonly lines: Readonly<Record<string, readonly LineDraft[]>>;
 }
@@ -86,7 +89,7 @@ export function draftOf(
         ]),
       ),
     }));
-  return { values, lines };
+  return { values, lines, mark: markOf(record) };
 }
 
 // A formatter is built once per language: making one costs about 15 ms at CPU x4, and a line's panel formats a dozen figures
@@ -407,6 +410,7 @@ export function changesOf(
   | {
       values?: Record<string, string | number | boolean | null>;
       lines?: ReturnType<typeof linesOf>;
+      mark?: ContentMark;
     }
   | undefined {
   const values: Record<string, string | number | boolean | null> = {};
@@ -431,7 +435,9 @@ export function changesOf(
     ...(Object.keys(values).length ? { values } : {}),
     ...(Object.keys(changed).length ? { lines: changed } : {}),
   };
-  return Object.keys(body).length ? body : undefined;
+  return Object.keys(body).length
+    ? { ...body, ...(base.mark ? { mark: base.mark } : {}) }
+    : undefined;
 }
 
 /** The one record a list's condition names for a link field fills that field of a new record. */

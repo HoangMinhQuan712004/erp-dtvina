@@ -27,6 +27,8 @@ export interface QuickFilter {
     readonly label: string;
   }[];
   readonly onPick: (value: string) => void;
+  /** What the empty choice is called when it is not everyone ("Đang dùng"). */
+  readonly allLabel?: string;
   /** A short fixed list (status): a plain menu. Lists of records have a search box. */
   readonly fixed?: boolean;
 }
@@ -90,7 +92,7 @@ export function QuickFilters({
                 onValueChange={(value) => filter.onPick(String(value))}
               >
                 <DropdownMenuRadioItem value=''>
-                  {t('shortForms.userCells.all')}
+                  {filter.allLabel ?? t('shortForms.userCells.all')}
                 </DropdownMenuRadioItem>
                 {filter.options.map((option) => (
                   <DropdownMenuRadioItem
