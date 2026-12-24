@@ -111,6 +111,10 @@ export const messages: DocMessages = {
   errors: {
     title_one: 'Chưa lưu được, {{count}} chỗ cần sửa',
     title_other: 'Chưa lưu được, {{count}} chỗ cần sửa',
+    refused: {
+      submit: 'Đã lưu nháp, chưa gửi được',
+      confirm: 'Đã lưu nháp, chưa xác nhận được',
+    },
   },
   fold: {
     open: 'Mở {{title}}',

@@ -799,6 +799,7 @@ export const messages = {
     invoices: '{{count}} 张发票',
     noRemarks: '无',
     wholeLines: '{{total}} 项中已完成 {{done}} 项',
+    receivedOf: '已收 {{done}}，共 {{total}}',
     partWay: '部分完成',
     billedAll: '已全部开票',
     nothing: {

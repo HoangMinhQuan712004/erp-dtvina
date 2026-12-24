@@ -66,6 +66,7 @@ import {
   useSubmitStep,
   type SubmitGate,
 } from '#components/approval/submit-actions';
+import { setSendRefused } from '#components/approval/send-refused';
 import { documentTypeTone } from '#components/command-palette-model';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { HeadTile } from '#components/head-tile';
@@ -1098,13 +1099,23 @@ function LoadedRecordPage({
     [leave, openedFrom, setSearchParams, tabs],
   );
 
-  const save = useCallback(async (): Promise<boolean> => {
+  // Once the refused cells are being typed in again, or the record is left, the strip is an ordinary one.
+  const replaceErrors = useCallback<typeof setErrors>((next) => {
+    if (typeof next !== 'function' && !Object.keys(next).length)
+      setSendRefused(undefined);
+    setErrors(next);
+  }, []);
+  useEffect(() => () => setSendRefused(undefined), [recordId]);
+  // `quiet`: the save that comes before "Gửi" or "Xác nhận" says nothing of its own — the step's answer is what is read.
+  const save = useCallback(async (quiet?: boolean): Promise<boolean> => {
     if (!onSave || saving) return false;
     setSaving(true);
+    setSendRefused(undefined);
     try {
       await onSave();
       setErrors({});
-      toaster.show({ type: 'success', title: t('recordPage.saved') });
+      if (quiet !== true)
+        toaster.show({ type: 'success', title: t('recordPage.saved') });
       reload();
       return true;
     } catch (error) {
@@ -1213,7 +1224,7 @@ function LoadedRecordPage({
     quickActions: quickActionsOf?.(data) ?? [],
     editable,
     errors,
-    replaceErrors: setErrors,
+    replaceErrors: replaceErrors,
     save: async () => {
       await save();
     },
@@ -1465,7 +1476,7 @@ function LoadedRecordPage({
         label: draftStep.label,
         onSelect: dirty
           ? () =>
-              void save().then(async (saved) => {
+              void save(true).then(async (saved) => {
                 if (saved) await draftStep.sendSaved();
               })
           : draftStep.send,

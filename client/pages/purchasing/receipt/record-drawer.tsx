@@ -36,6 +36,7 @@ import { settleSubmission } from '#hooks/use-submissions';
 import { MachineCards } from './machine-cards.js';
 import { ReceiptStrip } from '../view/receipt-strip.js';
 import { ViewSlotsContext } from '#components/short-form/view-slots';
+import { typedLines } from '#components/short-form/use-trailing-blank';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 import { PurchaseViewLeft, PurchaseViewMain } from '../view/purchase-view.js';
@@ -542,7 +543,7 @@ function ReceiptRecord({ id }: { readonly id: string }): ReactElement {
               ? t('shortForms.purchaseView.goodsIn')
               : t('purchasingScreens.lines'),
             count:
-              edits?.draft.lines.items?.length ??
+              typedLines(viewing ? undefined : edits?.draft.lines.items) ??
               (bundle ? lines.length : undefined),
             fields: [
               ...(description

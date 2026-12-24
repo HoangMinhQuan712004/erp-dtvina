@@ -71,6 +71,18 @@ export function dayText(value: unknown, language: string): string {
   });
 }
 
+/** Every operation is finished (a later one may have fewer pieces to work, after losses): the goods wait to be received. */
+export const operationsDone = (
+  record: Readonly<Record<string, unknown>>,
+): boolean => {
+  const rows =
+    (
+      record.lines as
+        Record<string, readonly Record<string, unknown>[]> | undefined
+    )?.operations ?? [];
+  return rows.length > 0 && rows.every((row) => row.status === 'completed');
+};
+
 /** An order still taking work and made in operations: on a phone it opens for who works it (`worker.tsx`). */
 export const worksOnPhone = (
   record: Readonly<Record<string, unknown>>,

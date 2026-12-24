@@ -808,6 +808,7 @@ export const messages = {
     invoices: '{{count}} invoices',
     noRemarks: 'None',
     wholeLines: '{{done}} of {{total}} items',
+    receivedOf: '{{done}} of {{total}} received',
     partWay: 'Partly',
     billedAll: 'Fully billed',
     nothing: {

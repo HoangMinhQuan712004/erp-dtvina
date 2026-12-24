@@ -44,7 +44,8 @@ import { useStartRun } from '../job-card/use-start-run.js';
 import { useNoMoney } from '../price-group.js';
 import { MadeHead } from '../short/parts.js';
 // The left column is drawn outside `.mfg-short`: the sheet is imported by `parts.tsx`.
-import { daysLate, isLate, WORK_ORDER_KEY, worksOnPhone } from './model.js';
+import { daysLate, isLate, WORK_ORDER_KEY, operationsDone,
+  worksOnPhone } from './model.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDurationWords } from '../flow/words.js';
 import { useBuyForOrder, useMayBuy } from './buy.js';
@@ -273,12 +274,18 @@ export function WorkOrderViewMain({
   const uoms = useCatalogRows('uom');
   const seesSteps = useDocumentCan('operation', 'view').can;
   const seesStations = useDocumentCan('workstation', 'view').can;
-  const operationsRead = useCatalogRows('operation', seesSteps);
-  const stations = useCatalogRows('workstation', seesStations);
+  const operationRows = useCatalogRows('operation', seesSteps);
+  const stationRows = useCatalogRows('workstation', seesStations);
+  // The record carries the names it shows: whoever may not view the two catalogs (a storekeeper) still reads them.
+  const operationName = (of: unknown): string =>
+    operationRows.name(of) || refName(page, 'operation', of);
+  const stationName = (of: unknown): string =>
+    stationRows.name(of) || refName(page, 'workstation', of);
   const noStock = useFeatureOff('stock');
   const canCards = useDocumentCan(JOB_CARD_KEY, 'create').can;
   const starter = useStartRun();
   const phone = useIsMobile();
+  const works = useDocumentCan(JOB_CARD_KEY, 'update').can;
   // A confirmed order short of material: what is left to buy, with what was already asked taken off.
   const buys = useMayBuy() && ['approved', 'active'].includes(status);
   const buy = useBuyForOrder();
@@ -304,7 +311,7 @@ export function WorkOrderViewMain({
   const steps = stepsOfRows(flowRows(operations));
   const byId = new Map(operations.map((row) => [row.id, row]));
   const nameOf = (step: FlowStep): string =>
-    operationsRead.name(step.values.operationId);
+    operationName(step.values.operationId);
   const figures = figuresOfSteps(steps);
   // Not confirmed yet: nothing runs and nothing has been issued.
   const confirmed = !['draft', 'review', 'returned'].includes(status);
@@ -365,7 +372,7 @@ export function WorkOrderViewMain({
           <span className='flex items-center gap-1.5 text-13 text-muted-foreground'>
             <Factory className='size-3.5 shrink-0 max-md:hidden' aria-hidden />
             <span className='min-w-0 flex-1 truncate max-md:whitespace-normal'>
-              {stations.name(step.values.workstationId)}
+              {stationName(step.values.workstationId)}
             </span>
             {state === 'completed' ? (
               <span data-mfg-chip='completed' className='max-md:hidden'>
@@ -398,7 +405,7 @@ export function WorkOrderViewMain({
                     uom: uoms.name(textOf(record.uomId)),
                     operation: waiting
                       .map((key) =>
-                        operationsRead.name(byId.get(key)?.operationId),
+                        operationName(byId.get(key)?.operationId),
                       )
                       .join(', '),
                   })}
@@ -432,7 +439,7 @@ export function WorkOrderViewMain({
                 ? text('waitMany', { count: waiting.length })
                 : waiting.length === 1
                   ? text('waitOne', {
-                      operation: operationsRead.name(
+                      operation: operationName(
                         byId.get(waiting[0])?.operationId,
                       ),
                     })
@@ -670,7 +677,14 @@ export function WorkOrderViewMain({
       </section>
     </div>
   );
-  if (!phone || !worksOnPhone(record, operations.length)) return whole;
+  // Nothing of the person's on the work screen (no right on a job card, or every operation done): the order itself.
+  if (
+    !phone ||
+    !works ||
+    operationsDone(record) ||
+    !worksOnPhone(record, operations.length)
+  )
+    return whole;
   return (
     <WorkerView
       orderId={id}
@@ -681,8 +695,8 @@ export function WorkOrderViewMain({
       rows={byId}
       cards={cards}
       names={{
-        operation: (value) => operationsRead.name(textOf(value)),
-        station: (value) => stations.name(textOf(value)),
+        operation: (value) => operationName(textOf(value)),
+        station: (value) => stationName(textOf(value)),
         uom: (value) => uoms.name(textOf(value)),
       }}
       running={running}

@@ -51,11 +51,9 @@ interface Created {
 }
 
 function CreateHead({
-  eyebrow,
   title,
   config,
 }: {
-  readonly eyebrow: string;
   readonly title: string;
   readonly config: ScreenConfig;
 }): ReactElement {
@@ -66,7 +64,6 @@ function CreateHead({
       {controls?.start}
       <HeadTile icon={config.icon} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
-        <p className='text-xs text-muted-foreground'>{eyebrow}</p>
         <h2 className='font-heading text-20 font-semibold break-words'>
           {title}
         </h2>
@@ -300,7 +297,6 @@ function CreateForm({
       >
         {leave.dialog}
         <CreateHead
-          eyebrow={t(config.text.new)}
           title={title}
           config={config}
         />
