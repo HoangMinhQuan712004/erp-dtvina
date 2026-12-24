@@ -267,6 +267,7 @@ export const selling = {
     lineCount: '{{count}} dòng',
     lines: 'Dòng hàng',
     late: 'trễ {{count}} ngày',
+    goodsBeforeDiscount: 'Cộng tiền hàng',
     net: 'Tiền hàng',
     none: 'Chưa có',
     pickItem: 'Chọn mặt hàng',

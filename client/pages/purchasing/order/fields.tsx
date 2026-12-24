@@ -2,6 +2,7 @@ import { RequestWorkOrders, WorkOrderTag } from './work-order-tag.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 
+import { documentDiscount } from '#components/short-form/document-discount';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { useSendEstimate } from '#components/approval/send-preview';
 import { Link } from 'react-router';
@@ -1311,6 +1312,16 @@ export function OrderFields({
   // ---- Right column ------------------------------------------------------------------------------------------------
   const net = figures ? figures.netTotal : numberOf(values.netTotal);
   const grand = figures ? figures.grandTotal : numberOf(values.grandTotal);
+  const discount = documentDiscount({
+    total: figures ? figures.total : values.total,
+    netTotal: net,
+    discountAmount: figures ? figures.discountAmount : values.discountAmount,
+    percent: values.additionalDiscountPercentage,
+    taxes: (draft.lines.taxes ?? []).map((row) => row.values),
+  });
+  const discountLabel = discount?.percent
+    ? `${t('shortForms.frame.docDiscount')} ${discount.percent.toLocaleString('vi-VN')}%`
+    : t('shortForms.frame.docDiscount');
   const taxRows = (draft.lines.taxes ?? []).map((row, index) => ({
     key: row.key,
     name: row.values.description || t('purchasingScreens.tax'),
@@ -1369,6 +1380,20 @@ export function OrderFields({
       ) : null}
       {prices ? (
         <PropertyGroup title={t('purchasingScreens.order.groups.money')}>
+          {discount ? (
+            <>
+              <FigureRow
+                name='goods'
+                label={t('purchasingScreens.order.goodsBeforeDiscount')}
+                value={money(discount.goods)}
+              />
+              <FigureRow
+                name='discount'
+                label={discountLabel}
+                value={money(-discount.off)}
+              />
+            </>
+          ) : null}
           <FigureRow
             name='net'
             label={t('purchasingScreens.order.net')}
@@ -1881,7 +1906,12 @@ export function OrderFields({
               {
                 key: 'net',
                 label: t('purchasingScreens.order.net'),
-                value: figure(net),
+                value: figure(discount ? discount.goods : net),
+              },
+              discount && {
+                key: 'discount',
+                label: discountLabel,
+                value: figure(-discount.off),
               },
               {
                 key: 'tax',

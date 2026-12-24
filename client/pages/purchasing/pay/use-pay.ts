@@ -40,6 +40,8 @@ export function emptyForm(date: string): PayForm {
 
 export interface PayData {
   readonly open: PayOpen | undefined;
+  /** `open` was read for this view, not remembered from before. */
+  readonly fresh: boolean;
   readonly preview: PayPreview | undefined;
   readonly failed: unknown;
   /** Cash and the company's bank accounts; read before a supplier is chosen. */
@@ -205,6 +207,7 @@ export function usePayData(
 
   return {
     open,
+    fresh: Boolean(open) && !read.loading,
     preview: body === 'null' ? undefined : preview.data,
     failed: read.error ?? preview.error,
     sources,

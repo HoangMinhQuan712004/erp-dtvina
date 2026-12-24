@@ -40,6 +40,8 @@ export function emptyForm(date: string): PayForm {
 
 export interface PayData {
   readonly open: PayOpen | undefined;
+  /** `open` was read for this view: a remembered answer may still count what a voucher made since has paid. */
+  readonly fresh: boolean;
   /** Where the money can land: known before a customer is chosen. */
   readonly sources: readonly PaySource[];
   readonly preview: PayPreview | undefined;
@@ -215,6 +217,7 @@ export function usePayData(
 
   return {
     open,
+    fresh: Boolean(open) && !read.loading,
     sources,
     preview: body === 'null' ? undefined : preview.data,
     failed: read.error ?? preview.error,

@@ -15,6 +15,7 @@ import {
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { documentDiscount } from '#components/short-form/document-discount';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { RecordPeopleGroup } from '#components/record-page/record-people';
@@ -806,6 +807,14 @@ export function SellingViewMain({
   };
 
   const net = numberOf(record.netTotal);
+  const discount = documentDiscount({
+    total: record.total,
+    netTotal: net,
+    discountAmount: record.discountAmount,
+    percent: record.additionalDiscountPercentage,
+    taxes: (record.lines as { taxes?: { includedInPrintRate?: unknown }[] })
+      ?.taxes,
+  });
   const advance = numberOf(record.advancePaid);
   return (
     <div data-slot='view-main'>
@@ -836,7 +845,18 @@ export function SellingViewMain({
         ) : (
           <ShortTotals
             cells={[
-              { key: 'net', label: t('shortForms.view.net'), value: number(net) },
+              {
+                key: 'net',
+                label: t('shortForms.view.net'),
+                value: number(discount ? discount.goods : net),
+              },
+              discount && {
+                key: 'discount',
+                label: discount.percent
+                  ? `${t('shortForms.frame.docDiscount')} ${discount.percent.toLocaleString('vi-VN')}%`
+                  : t('shortForms.frame.docDiscount'),
+                value: number(-discount.off),
+              },
               { key: 'tax', label: t('doc.vat'), value: number(grand - net) },
               kind === 'order' && {
                 key: 'advance',

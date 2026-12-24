@@ -269,6 +269,7 @@ export const selling = {
     lineCount: '{{count}} lines',
     lines: 'Lines',
     late: '{{count}} days late',
+    goodsBeforeDiscount: 'Goods before discount',
     net: 'Goods total',
     none: 'None yet',
     pickItem: 'Choose an item',

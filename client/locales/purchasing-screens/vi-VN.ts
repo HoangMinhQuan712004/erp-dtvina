@@ -348,6 +348,7 @@ export const purchasingScreens = {
     full: 'Đủ',
     late: 'trễ {{count}} ngày',
     notAwaited: 'Không chờ nữa',
+    goodsBeforeDiscount: 'Cộng tiền hàng',
     net: 'Tiền hàng',
     total: 'Tổng cộng',
     receive: 'Nhận hàng',

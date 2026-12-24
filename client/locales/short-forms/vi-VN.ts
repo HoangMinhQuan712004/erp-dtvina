@@ -869,6 +869,7 @@ export const messages = {
     taxLine: 'Mã số thuế {{taxId}}',
     priceUp: 'tăng {{amount}}',
     priceDown: 'giảm {{amount}}',
+    docDiscount: 'Giảm giá',
     taxWhole: '{{rate}} cả đơn',
     scanShort: 'Quét hoặc gõ mã',
     scanHint: 'Quét hoặc gõ mã vạch, mã hàng, số lô',

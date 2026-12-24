@@ -253,6 +253,7 @@ export const selling = {
     lineCount: '{{count}} 行',
     lines: '物料明细',
     late: '逾期 {{count}} 天',
+    goodsBeforeDiscount: '折扣前金额',
     net: '货款',
     none: '暂无',
     pickItem: '选择物料',
