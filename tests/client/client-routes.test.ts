@@ -16,6 +16,8 @@ const byName = (a: { name: string }, b: { name: string }): number =>
 const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'home', authorizedAs: null },
   { name: 'inbox', authorizedAs: null },
+  // "Công việc": each list answers only what the caller may see.
+  { name: 'work', authorizedAs: null },
   { name: 'manufacturing', authorizedAs: null },
   { name: 'manufacturingBoms', authorizedAs: 'composite:doc.bom' },
   { name: 'manufacturingBomsNew', authorizedAs: 'composite:doc.bom' },

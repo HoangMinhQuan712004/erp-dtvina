@@ -288,7 +288,11 @@ export function GroupDialog({
       open
       onClose={onClose}
       size='lg'
-      className='sm:max-w-[min(53.75rem,calc(100vw-3.75rem))]'
+      // Opened from a picker's form, which is drawn at 87.5% on a low window (styles.css, `laptop-zoom`).
+      className={cn(
+        'sm:max-w-[min(53.75rem,calc(100vw-3.75rem))]',
+        once && 'laptop-zoom',
+      )}
       bodyClassName='p-0!'
       dirty={changed > 0}
       busy={busy}

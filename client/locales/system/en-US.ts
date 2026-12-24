@@ -1,7 +1,8 @@
 import databaseExplorer from '../../pages/settings/database-explorer/en-US.js';
 import settings from './settings-en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
-import deviceApprovalEnUS from '#extensions/nocobase-device-approval/locales/en-US';
+// Relative, not `#extensions`: the server loads these words for notices, and a built app has no such imports.
+import deviceApprovalEnUS from '../../extensions/nocobase-device-approval/locales/en-US.js';
 
 /**
  * The copy of what the template ships: the shell, the sign-in pages, shared components and the homepage. A template

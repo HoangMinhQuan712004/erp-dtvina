@@ -209,8 +209,8 @@ export async function salesHome(
       earliest: earliest ?? null,
     };
   }
-  if (await may('salesInvoice')) {
-    const showMoney = await priced('salesInvoice');
+  // What is owed is money: without the right to see it the filter itself is refused, so there is nothing to tell.
+  if ((await may('salesInvoice')) && (await priced('salesInvoice'))) {
     const overdue = await list('salesInvoice', [
       { field: 'status', op: 'eq', value: 'approved' },
       { field: 'outstandingAmount', op: 'gt', value: 0 },
@@ -219,22 +219,19 @@ export async function salesHome(
     // A zero is told too: the home shows the figure at zero beside the others.
     result.receivable = {
       count: overdue.length,
-      amount: showMoney
-        ? overdue.reduce(
-            (sum, row) =>
-              // What is owed is in the invoice's own currency: its share of the total gives it in the company's money.
-              sum +
-              (numberOf(row.grandTotal) > 0
-                ? (numberOf(row.outstandingAmount) *
-                    numberOf(row.baseGrandTotal)) /
-                  numberOf(row.grandTotal)
-                : numberOf(row.outstandingAmount)),
-            0,
-          )
-        : null,
+      amount: overdue.reduce(
+        (sum, row) =>
+          // What is owed is in the invoice's own currency: its share of the total gives it in the company's money.
+          sum +
+          (numberOf(row.grandTotal) > 0
+            ? (numberOf(row.outstandingAmount) * numberOf(row.baseGrandTotal)) /
+              numberOf(row.grandTotal)
+            : numberOf(row.outstandingAmount)),
+        0,
+      ),
       customers: new Set(overdue.map((row) => text(row.customer))).size,
     };
-    if (showMoney) {
+    {
       const first = `${day.slice(0, 7)}-01`;
       const before = addMonths(first, -1);
       const sumOf = async (from: string, to: string): Promise<number> =>

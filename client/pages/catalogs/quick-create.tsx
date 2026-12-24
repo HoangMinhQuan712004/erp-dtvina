@@ -288,7 +288,8 @@ export default function QuickCreateDialog({
         open
         onClose={onClose}
         size='lg'
-        className='sm:max-w-[min(62.5rem,calc(100vw-3rem))]'
+        // 87.5% on a low laptop window, as the form it opens from (.agents/rules/components.md).
+        className='laptop-zoom sm:max-w-[min(62.5rem,calc(100vw-3rem))]'
         dirty={changed.length > 0}
         busy={busy}
         header={
@@ -361,6 +362,7 @@ export default function QuickCreateDialog({
       onClose={onClose}
       // Wide enough for the four-part grid (36rem of its own): name and code on one row, group, kind and unit on the next.
       size='lg'
+      className='laptop-zoom'
       dirty={changed.length > 0 || !!photo.file}
       busy={busy}
       header={
@@ -373,7 +375,9 @@ export default function QuickCreateDialog({
           <OverlayHeader
             lead={<TileLead icon={CATALOG_ICONS[target]} tone={tone} />}
             eyebrow={t(`catalogs.${target}.new`)}
-            title={draft.values.name?.trim() || t(`catalogs.${target}.newTitle`)}
+            title={
+              draft.values.name?.trim() || t(`catalogs.${target}.newTitle`)
+            }
           />
         )
       }

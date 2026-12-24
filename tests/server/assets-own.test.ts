@@ -39,9 +39,7 @@ for (const regime of ['TT133', 'TT99'] as const) {
   }) => {
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
 
-    const category = await create(admin, 'assetCategory', {
-      name: `Máy ${mark}`,
-    });
+    // No category on the item: it carries the accounts, so it goes with the books (features/manifest.ts).
     const uom = await create(admin, 'uom', { name: `Chiếc ${mark}` });
     const group = await create(admin, 'itemGroup', { name: `TB ${mark}` });
     const item = await create(admin, 'item', {
@@ -50,10 +48,15 @@ for (const regime of ['TT133', 'TT99'] as const) {
       itemGroup: group,
       itemType: 'service',
       isFixedAsset: true,
-      assetCategory: category,
     });
     const hall = await create(admin, 'location', { name: `Xưởng ${mark}` });
     const yard = await create(admin, 'location', { name: `Sân ${mark}` });
+
+    // Someone keeps the card: its overview and its history read the names of people.
+    const session = await admin.fetch('/auth/get-session');
+    const { id: adminId, name: adminName } = (
+      (await session.json()) as { user: { id: string; name: string } }
+    ).user;
 
     const made = await call(
       admin,
@@ -66,6 +69,7 @@ for (const regime of ['TT133', 'TT99'] as const) {
           purchaseDate: '2026-01-05',
           availableForUseDate: '2026-01-10',
           serialNumber: `SN-${mark}`,
+          custodian: adminId,
           manufacturer: 'Hãng A',
           image: PICTURE,
         },
@@ -125,6 +129,12 @@ for (const regime of ['TT133', 'TT99'] as const) {
     expect(
       (await step(admin, 'assetMovement', move.body.data!.id, 'submit')).status,
     ).toBe(200);
+
+    const home = await call(admin, '/assets/home/board');
+    expect([home.status, home.body.error]).toEqual([200, undefined]);
+    expect(JSON.stringify(home.body.data)).toContain(adminName);
+    const history = await call(admin, `/assets/${id}/movements`);
+    expect([history.status, history.body.error]).toEqual([200, undefined]);
 
     // The report by place of use: the card is in the yard now, and no answer names an account.
     const byLocation = await call(

@@ -308,6 +308,14 @@ test('warehouses apart, units of the line, paused sales orders, goods coming lat
   });
   await approve(w, 'purchaseOrder', order);
 
+  // The overview of Bán hàng says what the store has in the order's own unit: 37 pieces are 3.083 boxes.
+  const home = await call(w.admin, '/sales/home/board?step=orders');
+  expect(
+    (home.body.data as unknown as { rows: Row[] }).rows.find(
+      (row) => row.id === sold,
+    ),
+  ).toMatchObject({ qty: 2, have: 3.083 });
+
   const here = await usable(w, item, `&warehouse=${s.source}`);
   expect(here.figures).toMatchObject({
     onHand: 30,

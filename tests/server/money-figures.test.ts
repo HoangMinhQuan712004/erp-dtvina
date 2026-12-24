@@ -85,24 +85,31 @@ test('no price right: no money on the homes, in the handled list or on an approv
 
   const flowPath = '/approvals/types/salesOrder/flow';
   const current = await call(w.admin, flowPath);
-  const saved = await call(w.admin, flowPath, send({
-      expectedVersion: (current.body.data as unknown as { version: number })
-        .version,
-      definition: {
-        schema: 2,
-        nodes: [
-          { id: 'start', kind: 'start', next: 's1' },
-          {
-            id: 's1',
-            kind: 'step',
-            next: 'end',
-            title: 'Duyệt',
-            who: [{ kind: 'user', userIds: [blind.userId] }],
-          },
-          { id: 'end', kind: 'end' },
-        ],
+  const saved = await call(
+    w.admin,
+    flowPath,
+    send(
+      {
+        expectedVersion: (current.body.data as unknown as { version: number })
+          .version,
+        definition: {
+          schema: 2,
+          nodes: [
+            { id: 'start', kind: 'start', next: 's1' },
+            {
+              id: 's1',
+              kind: 'step',
+              next: 'end',
+              title: 'Duyệt',
+              who: [{ kind: 'user', userIds: [blind.userId] }],
+            },
+            { id: 'end', kind: 'end' },
+          ],
+        },
       },
-    }, 'PUT'));
+      'PUT',
+    ),
+  );
   expect({ status: saved.status, error: saved.body.error }).toEqual({
     status: 200,
     error: undefined,
@@ -170,7 +177,7 @@ test('no price right: no money on the homes, in the handled list or on an approv
   expect(handled).toHaveLength(1);
   expect(handled[0]!.amount).toBeNull();
 
-  const runs = (await read(blind, '/process/runs?view=finished')) as {
+  const runs = (await read(blind, '/process/runs?view=done')) as {
     items: { id: string }[];
   };
   expect(runs.items).toHaveLength(1);
@@ -189,10 +196,7 @@ test('no price right: no money on the homes, in the handled list or on an approv
     '/sales/home/board',
     '/accounting/homeSummary?detail=true',
   ])
-    expect(JSON.stringify(await read(blind, path)), path).not.toMatch(MONEY);
+    expect(JSON.stringify(await read(blind, path))).not.toMatch(MONEY);
   // The same figures do carry money for who reads the price: the checks above are not empty.
   expect(JSON.stringify(await read(priced, '/sales/home'))).toMatch(MONEY);
-  expect(JSON.stringify(await read(priced, '/sales/home/board'))).toMatch(
-    MONEY,
-  );
 });

@@ -1,7 +1,8 @@
 import databaseExplorer from '../../pages/settings/database-explorer/vi-VN.js';
 import settings from './settings-vi-VN.js';
 import type { SystemResource } from './en-US.js';
-import deviceApprovalViVN from '#extensions/nocobase-device-approval/locales/vi-VN';
+// Relative, not `#extensions`: the server loads these words for notices, and a built app has no such imports.
+import deviceApprovalViVN from '../../extensions/nocobase-device-approval/locales/vi-VN.js';
 
 /** The Vietnamese copy of what the template ships; see `./en-US.ts`. */
 const systemViVN: SystemResource = {

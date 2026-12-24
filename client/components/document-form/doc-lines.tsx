@@ -1545,13 +1545,19 @@ export function DocLines<Row extends DocLineRow>({
             </Button>
           ) : null}
         </div>
-        <div className='mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 [&_[data-doc-cell]]:p-0!'>
+        <div
+          data-view-rest
+          className='mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 [&_[data-doc-cell]]:p-0!'
+        >
           {shown
             .filter((column) => column !== figure)
             .map((column) => value(column, true))}
         </div>
         {isOpen ? (
-          <div className='mt-2 grid gap-1 border-t pt-2 text-13 [&_[data-doc-cell]]:p-0! [&>[data-view-field]]:justify-between'>
+          <div
+            data-view-rest
+            className='mt-2 grid gap-1 border-t pt-2 text-13 [&_[data-doc-cell]]:p-0! [&>[data-view-field]]:justify-between'
+          >
             {rest.map((column) => value(column, true))}
           </div>
         ) : null}

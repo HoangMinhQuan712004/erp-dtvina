@@ -30,7 +30,7 @@ import { cn } from 'cn';
  * the viewport minus `DRAWER_GUTTER`, so a strip of the page behind always shows. Below `PHONE_WIDTH` the drawer takes
  * the whole width as before and nothing is resizable. Every drawer can also be expanded with the icon button in its top
  * left corner (owner, 2026-11-22; drawer.md "Co giãn" item 9): it stays a drawer over the dimmed page, full height
- * over the header too, and only its left edge moves to the right edge of the visible sidebar (owner, 2026-11-24).
+ * over the header too, and only its left edge moves to the right edge of the subsystem rail (coordinator, 2026-12-24).
  * Both are kept per person and kind of drawer.
  *
  * shadcn's Resizable is made for panes laid side by side inside a page, not for a modal panel on the viewport's edge,
@@ -86,15 +86,21 @@ function naturalWidth(popup: HTMLElement): number {
   return width;
 }
 
-/**
- * Where the application's content area is: everything but the navigation. Its left is the right edge of the sidebar as
- * it shows now (open, collapsed to its icons, or closed), where an expanded drawer begins.
- */
-function contentArea(): DOMRect | undefined {
-  const main =
+/** The element an expanded drawer begins after: the subsystem rail, else the content area (a shell without a rail). */
+function anchorElement(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>('[data-slot="app-rail"]') ??
     document.querySelector<HTMLElement>('[data-slot="app-content"]') ??
-    document.querySelector<HTMLElement>('main');
-  return main?.getBoundingClientRect();
+    document.querySelector<HTMLElement>('main')
+  );
+}
+
+/** The left edge of an expanded drawer: everything to the right of the subsystem rail, over the module's own column. */
+function expandedLeft(): number {
+  const anchor = anchorElement();
+  if (!anchor) return 0;
+  const rect = anchor.getBoundingClientRect();
+  return anchor.dataset.slot === 'app-rail' ? rect.right : rect.left;
 }
 
 export interface DrawerSize {
@@ -141,7 +147,7 @@ export function useDrawerSize({
   );
   const [defaultWidth, setDefaultWidth] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const [area, setArea] = useState<DOMRect | undefined>(undefined);
+  const [edge, setEdge] = useState<number | undefined>(undefined);
   const expanded =
     enabled && expandable && !phone && Boolean(settings?.expanded);
 
@@ -153,18 +159,16 @@ export function useDrawerSize({
     setDefaultWidth(naturalWidth(node));
   }, [enabled, node, viewport, className, phone]);
 
-  // The content area moves when the sidebar opens or closes, as well as with the window.
+  // The edge moves when the rail or the sidebar changes its width, as well as with the window.
   useLayoutEffect(() => {
     if (!expanded) return;
-    const measure = () => setArea(contentArea());
+    const measure = () => setEdge(expandedLeft());
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- a DOM measurement, as above
     measure();
-    const main =
-      document.querySelector('[data-slot="app-content"]') ??
-      document.querySelector('main');
-    if (!main || typeof ResizeObserver === 'undefined') return;
+    const anchor = anchorElement();
+    if (!anchor || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
-    observer.observe(main);
+    observer.observe(anchor);
     return () => observer.disconnect();
   }, [expanded, viewport]);
 
@@ -202,10 +206,14 @@ export function useDrawerSize({
   let style: CSSProperties | undefined;
   if (enabled && !phone) {
     // Expanded, the drawer keeps its place on the right and its full height over the header; only its left edge moves,
-    // to the right edge of the sidebar as it shows. The sidebar stays visible under the backdrop (owner, 2026-11-24:
-    // the earlier full size, a framed page under the header, was not what they wanted).
-    if (expanded && area)
-      style = { left: Math.max(0, area.left), width: 'auto', maxWidth: 'none' };
+    // to the right edge of the subsystem rail, and never to the right of where it stood (coordinator, 2026-12-24:
+    // a short document's 95% drawer must not shrink when expanded).
+    if (expanded && edge !== undefined)
+      style = {
+        left: Math.max(0, Math.min(edge, viewport - width)),
+        width: 'auto',
+        maxWidth: 'none',
+      };
     else if (defaultWidth > 0 && width !== defaultWidth)
       style = { maxWidth: width };
   }
