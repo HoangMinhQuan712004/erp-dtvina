@@ -26,9 +26,9 @@ export interface IconTileProps {
   /**
    * `strong` fills the tile with the tone's dark foreground under a card-coloured icon. Use it for at most one thing
    * on a screen, the most important one (the exact match in Ctrl+K). It takes the foreground rather than the base:
-   * a white icon on most bases is under 3:1.
+   * a white icon on most bases is under 3:1. `vivid` is the bright tile of the organisation chart, one per unit.
    */
-  readonly variant?: 'soft' | 'strong';
+  readonly variant?: 'soft' | 'strong' | 'vivid';
   /** A name for the tile when nothing beside it says what it is; otherwise it is decorative. */
   readonly label?: string;
   readonly className?: string;

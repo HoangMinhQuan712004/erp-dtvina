@@ -1,10 +1,10 @@
 /** The shared cell editing (components/cell-edit). */
 export const cellEdit = {
-  "changes_one": "{{count}} 项更改",
-  "changes_other": "{{count}} 项更改",
-  "discard": "放弃",
-  "save": "保存",
-  "failed": "未能保存,请重试。"
+  changes_one: '{{count}} 项更改',
+  changes_other: '{{count}} 项更改',
+  discard: '放弃',
+  save: '保存',
+  failed: '未能保存,请重试。',
 };
 
 /** System settings › Tổ chức as a table. */
@@ -13,6 +13,20 @@ export const orgGrid = {
   add: '添加部门',
   search: '查找人员或部门',
   list: '列表',
+  diagram: {
+    label: '组织架构图',
+    more: '更多操作',
+    gatherItem: '全部归到…',
+    zoomIn: '放大',
+    zoomOut: '缩小',
+    fit: '查看全部',
+    noUnit: '{{count}} 人未分配部门',
+    collapse: '收起 {{unit}}',
+    expand: '展开 {{unit}}',
+    people: '{{count}} 人',
+    company: '公司',
+    switchLabel: '视图',
+  },
   tree: {
     search: '查找部门或人员',
     openAll: '全部展开',
@@ -68,7 +82,7 @@ export const orgGrid = {
   conflict: '有人先保存了。请查看后再保存。',
   noUnitTitle: '尚无部门',
   trayHint: '拖到部门，或点击姓名',
-    trayMore: '还有 {{count}} 人',
+  trayMore: '还有 {{count}} 人',
   pickHead: '选择负责人',
   pickSubHead: '选择组长',
   noHead: '尚无负责人',

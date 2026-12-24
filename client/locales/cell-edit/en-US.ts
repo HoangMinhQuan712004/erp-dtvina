@@ -1,10 +1,10 @@
 /** The shared cell editing (components/cell-edit). */
 export const cellEdit = {
-  "changes_one": "{{count}} change",
-  "changes_other": "{{count}} changes",
-  "discard": "Discard",
-  "save": "Save",
-  "failed": "Not saved. Try again."
+  changes_one: '{{count}} change',
+  changes_other: '{{count}} changes',
+  discard: 'Discard',
+  save: 'Save',
+  failed: 'Not saved. Try again.',
 };
 
 /** System settings › Tổ chức as a table. */
@@ -13,6 +13,20 @@ export const orgGrid = {
   add: 'Add unit',
   search: 'Find a person or unit',
   list: 'List',
+  diagram: {
+    label: 'Organisation chart',
+    more: 'More actions',
+    gatherItem: 'Put them all under…',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fit: 'Fit to view',
+    noUnit: '{{count}} people in no unit',
+    collapse: 'Collapse {{unit}}',
+    expand: 'Expand {{unit}}',
+    people: '{{count}} people',
+    company: 'Company',
+    switchLabel: 'View',
+  },
   tree: {
     search: 'Find a unit or a person',
     openAll: 'Open all',
@@ -68,7 +82,7 @@ export const orgGrid = {
   conflict: 'Someone saved before you. Check, then press Save.',
   noUnitTitle: 'No unit yet',
   trayHint: 'Drag into a unit, or click a name',
-    trayMore: '{{count}} more',
+  trayMore: '{{count}} more',
   pickHead: 'Pick a head',
   pickSubHead: 'Pick a team lead',
   noHead: 'No head yet',

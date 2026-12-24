@@ -2031,3 +2031,16 @@ The owner saw a buying list (Bảng kê thu mua) show the seller's address, iden
 - Không dùng danh sách gốc của trình duyệt (`<select>`): dùng `#components/ui/select` (hoặc ô tìm chọn của app). Ngón tay chạm: mỗi mục cao 44px. Trang cần nhẹ (đăng nhập) thì nạp danh sách khi trỏ hay bấm (`client/pages/auth/language-list.tsx`).
 - Mục trong danh sách đọc được trọn chữ: danh sách rộng theo chữ (`w-max`, tối đa bằng màn hình), tên dài xuống dòng hoặc tách dòng phụ, không cắt, không đè lên ô chọn (`alignItemWithTrigger={false}`).
 - Ô không có tác dụng với thứ đang mở thì không hiện (một mẫu in duy nhất; ngôn ngữ in của mẫu chỉ có tiếng Việt).
+
+## Chủ dự án duyệt giao diện tối 24/12/2026
+
+Mỗi điều dưới đây từ một chỗ chủ dự án đã chê. Đọc trước khi vẽ hay dựng màn mới.
+
+1. **Nền sáng và nền tối ngang nhau.** Màn nào cũng vẽ mẫu và chụp nghiệm thu đủ hai nền, cả ảnh minh hoạ (Trang chủ có ảnh ban ngày và ban đêm).
+2. **Màn cùng loại dùng cùng khuôn.** Mọi màn danh sách theo màn Mặt hàng: `PageHeader`, hàng tab gạch chân, ô tìm có phím "/", nút Lọc, Xuất Excel, bảng cùng đầu bảng và chiều cao dòng. Không dựng cụm nút viền hay thanh công cụ riêng. Màn sửa thẳng trên bảng (Bảng giá): số nằm phẳng như bảng thường, rê chuột mới hiện khung, bấm là gõ; không đóng khung mọi ô. Trên điện thoại vẫn để khung vì phải chạm.
+3. **Bảng nổi, bảng tóm tắt cao theo nội dung,** không kéo hết màn, không có khối "nổi bật" số tiền to. Việc là các dòng đều nhau, khoảng 50px trên máy tính, 60px trên điện thoại. Số đo: `storage/ui-workflow/qt-bo-o/mau-trang-chu/ve-5b.mjs`.
+4. **Hiện theo quyền tới từng module, không chỉ tới phân hệ.** Số đếm, việc, nút tạo và nhãn của một phân hệ chỉ gồm thứ người đó làm được trong phân hệ đó. Người có một module thấy đúng một module; không có việc thì vẫn có lối vào, không kèm số. Thử bằng tài khoản chỉ có một module.
+5. **Sơ đồ cây:** có một gốc ở trên, mọi nhánh nối về gốc; thẻ trắng đều nhau, màu chỉ ở biểu tượng; tên không cắt; mở ra thấy trọn sơ đồ hoặc tự thu vừa khung; gập được nhánh, phóng được. Điện thoại là cây dọc, không kéo ngang.
+6. **Quyền chỉ đặt ở Vai trò.** Trang thiết lập không có ô chọn vai trò. Mỗi phân hệ một trang thiết lập, ít mục, có sẵn mặc định hợp lý; không có trang thiết lập chung.
+7. **Nghiệm thu từng chế độ xem.** Mỗi tab, mỗi kiểu xem (Danh sách, Sơ đồ, Nhật ký…) và mỗi trạng thái đặt cạnh mẫu, không chỉ màn chính. Sơ đồ Tổ chức lên bản thật xấu vì chỉ nhìn kỹ phần Danh sách.
+8. **Bị chê hai lần thì đổi ý tưởng,** không chỉnh tiếp trên khung cũ. Mỗi lần chỉ đưa một mẫu.
