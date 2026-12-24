@@ -172,7 +172,7 @@ export function SendStrip({
       : []),
   ];
   const blocked = preview.blocked ? (
-    <p className='mt-2 text-sm text-destructive'>
+    <p className='mt-2 w-full text-sm text-destructive'>
       {/* The server's own sentence is English; a flow's refusal is the company's own words and stays as written. */}
       {preview.problems
         .map((problem) => {
@@ -187,7 +187,12 @@ export function SendStrip({
   ) : null;
   // A phone has no room for the faces in a row: one sentence, and the road in a sheet from the bottom (dv-q12).
   if (phone) {
-    const asked = nodes.slice(1, 1 + steps.length).map((node) => node.name);
+    const askedNodes = nodes.slice(1, 1 + steps.length);
+    const asked = askedNodes.map((node) => node.name);
+    // Nobody to ask: "Gửi Chưa có người duyệt" is no sentence; the refusal below says why.
+    const nobody = askedNodes.some(
+      (node) => 'tone' in node && node.tone === 'missing',
+    );
     return (
       <div
         data-slot='send-strip'
@@ -198,7 +203,9 @@ export function SendStrip({
       >
         <div className='flex items-center justify-between gap-3'>
           <p className='min-w-0 text-sm font-semibold'>
-            {asked.length > 1
+            {nobody
+              ? t('docRoad.roadTitle')
+              : asked.length > 1
               ? t('docRoad.sendThen', {
                   first: asked[0],
                   rest: asked.slice(1).join(', '),
@@ -286,15 +293,16 @@ export function SendStrip({
     <div
       data-slot='send-strip'
       className={cn(
-        'flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-4 py-2.5',
+        'flex shrink-0 flex-wrap items-center gap-x-4 rounded-xl border bg-card px-4 py-2.5',
         preview.blocked && 'border-destructive/40 bg-destructive/5',
       )}
     >
-      <ol className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+      {/* One row: the words are cut before the road breaks, and "Xem quy trình" ends that same row. */}
+      <ol className='flex min-w-0 flex-1 items-center gap-x-3'>
         {nodes.map((node, index) => (
-          <li key={node.key} className='flex items-center gap-3'>
+          <li key={node.key} className='flex min-w-0 items-center gap-3'>
             {index > 0 ? (
-              <span aria-hidden className='h-0.5 w-8 bg-border' />
+              <span aria-hidden className='h-0.5 w-8 min-w-2 bg-border' />
             ) : null}
             {'via' in node && node.via ? (
               <span
@@ -318,10 +326,13 @@ export function SendStrip({
                 className='size-6 shrink-0 rounded-full border-2 border-dashed border-destructive'
               />
             ) : null}
-            <span className='grid leading-[1.125rem]'>
+            <span
+              className='grid min-w-0 leading-[1.125rem]'
+              title={`${node.name}, ${node.under}`}
+            >
               <b
                 className={cn(
-                  'text-sm',
+                  'truncate text-sm',
                   'tone' in node &&
                     node.tone === 'missing' &&
                     'text-destructive',
@@ -331,7 +342,7 @@ export function SendStrip({
               </b>
               <span
                 className={cn(
-                  'text-[0.8125rem] text-muted-foreground',
+                  'truncate text-[0.8125rem] text-muted-foreground',
                   'tone' in node &&
                     node.tone === 'stand' &&
                     'text-tone-amber-foreground',
@@ -346,7 +357,7 @@ export function SendStrip({
       <Button
         type='button'
         variant='link'
-        className='ml-auto h-auto p-0'
+        className='ml-auto h-auto shrink-0 p-0'
         onClick={() => setShown(true)}
       >
         {t('docRoad.seeRoad')}

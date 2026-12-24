@@ -169,8 +169,23 @@
     min-height: 48px;
     justify-content: center;
   }
+  /* "In" carries its own touch height (44px): every button of the foot stands as tall. */
+  [data-view-foot-buttons] > button {
+    height: 48px !important;
+  }
   /* The last button is the main one and takes the room. */
   [data-view-foot-buttons] > :last-child {
+    flex: 1;
+  }
+  /* "Gửi duyệt" / "Rút lại" come wrapped in one box: its buttons stand as tall as the others and the last fills it. */
+  [data-view-foot-buttons] > [data-slot='approval-submit'] {
+    gap: 10px;
+  }
+  [data-view-foot-buttons] > [data-slot='approval-submit'] > button {
+    min-height: 48px;
+    justify-content: center;
+  }
+  [data-view-foot-buttons] > [data-slot='approval-submit'] > :last-child {
     flex: 1;
   }
   [data-view-foot-buttons] > [data-action='asset-actions'] {
