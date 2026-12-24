@@ -5499,6 +5499,7 @@ const viVN: AppResource = {
     },
     taskStatus: {
       youReturned: 'Bạn đã trả lại',
+      returned: 'Đã trả lại',
       youApproved: 'Bạn đã duyệt',
       pending: 'Chờ duyệt',
       waiting: 'Chưa tới lượt',

@@ -229,12 +229,13 @@ export function groupOutcome(
   const approved = decisions.filter((item) => item === 'approved').length;
   const rejected = decisions.filter((item) => item === 'rejected').length;
   switch (group.mode) {
+    // One person returning it returns the document at once, whether one approval or everybody's is needed (owner's
+    // coordinator 2026-12-25, as ERPNext's Reject): the others have nothing left to decide.
     case 'one':
-      if (approved >= 1) return 'passed';
-      return rejected === total ? 'rejected' : 'open';
     case 'all':
     case 'sequential':
       if (rejected >= 1) return 'rejected';
+      if (group.mode === 'one') return approved >= 1 ? 'passed' : 'open';
       return approved === total ? 'passed' : 'open';
     case 'quorum': {
       const needed = Math.min(group.quorum ?? 1, total);

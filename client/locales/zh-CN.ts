@@ -5210,6 +5210,7 @@ const zhCN: AppResource = {
     },
     taskStatus: {
       youReturned: '您已退回',
+      returned: '已退回',
       youApproved: '您已同意',
       pending: '待审批',
       waiting: '未轮到',

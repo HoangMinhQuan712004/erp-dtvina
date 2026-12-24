@@ -9,6 +9,7 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { OrgUnitPicker } from '#components/org-unit-picker';
@@ -25,13 +26,6 @@ import { RouteDialog } from '#components/route-dialog';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import {
   IDENTITY_TONES,
   TONE_CLASSES,
@@ -566,37 +560,28 @@ function UnitFormBody({
               label={t('org.form.tone')}
               hint={t('org.form.toneHint')}
             >
-              <Select
-                items={[
-                  { value: 'auto', label: t('org.form.toneAuto') },
+              <ChoiceCombobox
+                id={`${formId}-tone`}
+                label={t('org.form.tone')}
+                value={values.tone ?? 'auto'}
+                options={[
+                  {
+                    value: 'auto',
+                    label: t('org.form.toneAuto'),
+                    icon: (
+                      <ToneSwatch
+                        tone={hashedTone(values.code || unit?.id || '')}
+                      />
+                    ),
+                  },
                   ...IDENTITY_TONES.map((tone) => ({
                     value: tone,
                     label: t(`org.form.tones.${tone}`),
+                    icon: <ToneSwatch tone={tone} />,
                   })),
                 ]}
-                value={values.tone ?? 'auto'}
-                onValueChange={(next) =>
-                  update({ tone: toneValue(next ? String(next) : null) })
-                }
-              >
-                <SelectTrigger id={`${formId}-tone`} className='w-full'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value='auto'>
-                    <ToneSwatch
-                      tone={hashedTone(values.code || unit?.id || '')}
-                    />
-                    {t('org.form.toneAuto')}
-                  </SelectItem>
-                  {IDENTITY_TONES.map((tone) => (
-                    <SelectItem key={tone} value={tone}>
-                      <ToneSwatch tone={tone} />
-                      {t(`org.form.tones.${tone}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={(next) => update({ tone: toneValue(next) })}
+              />
             </FormField>
           ) : null}
         </FormSection>

@@ -1959,7 +1959,8 @@
 .short-pay-sales
   [data-slot='data-table']
   tbody
-  td[data-column]:not([data-column='payNow']) {
+  td:not([data-column='payNow']) {
+  /* The filler cell too (it names no column): left white it read as a patch of the editable cell sticking out. */
   background: var(--short-quiet);
 }
 .short-pay-sales [data-slot='data-table'] tbody td {
@@ -3841,6 +3842,11 @@
       > [data-short-total-label] {
       flex: none;
       white-space: nowrap;
+    }
+    /* "Trả X trên Y" and its bar: two short rows, so the 56px strip holds both. */
+    [data-short-form]:not([data-short-form='view'])
+      [data-short-middle]:has(> [data-row='owed']) {
+      grid-template-rows: 18px 10px;
     }
     [data-short-form]:not([data-short-form='view']) [data-short-grand] {
       justify-content: flex-end;

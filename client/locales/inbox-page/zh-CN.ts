@@ -136,6 +136,7 @@ export const inboxPage = {
     lineShort: '缺 {{quantity}}',
     lineUom: '单位',
     waitsForYou: '{{type}}等待您审批',
+    lineDiscount: '折扣 %',
     lineAmount: '金额',
     moreLines_one: '还有 {{count}} 行',
     moreLines_other: '还有 {{count}} 行',

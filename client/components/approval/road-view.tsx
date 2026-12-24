@@ -18,6 +18,7 @@ import {
   levelDecidedAt,
   levelPerson,
   levelState,
+  levelWaiting,
   roadEvents,
   type DocumentRoad,
   type RoadPerson,
@@ -121,7 +122,9 @@ function useBoxes(road: DocumentRoad): Box[] {
                   ? t('docRoad.returned')
                   : '',
         person,
-        name: person?.name ?? level.title,
+        name:
+          (state === 'current' ? levelWaiting(level) : person?.name) ||
+          level.title,
         // "Duyệt 09:52" already says the time.
         note: at && state !== 'done' ? when(at) : '',
         state,

@@ -1925,6 +1925,16 @@ export class AssignmentService implements WorkGate {
     return rows.map(itemOf);
   }
 
+  /** A system administrator is never held back by who has the work, as ERPNext's assignments restrict nobody. */
+  private async administers(
+    snapshot: OrgSnapshot,
+    userId: string,
+  ): Promise<boolean> {
+    return Boolean(
+      (await this.deps.roles?.()?.administrators(snapshot))?.includes(userId),
+    );
+  }
+
   async prepareCreate(input: {
     readonly userId: string;
     readonly type: string;
@@ -1935,6 +1945,7 @@ export class AssignmentService implements WorkGate {
     const connection = this.database.connection();
     const itemIds: string[] = [];
     const chosenLines: (string[] | null)[] = [];
+    let admin: boolean | undefined;
     for (const source of input.sources) {
       const items = await this.itemsOf(connection, source, input.type);
       if (!items.length) continue;
@@ -1942,6 +1953,11 @@ export class AssignmentService implements WorkGate {
         this.takes(snapshot, input.userId, item),
       );
       const open = mine.filter((item) => OPEN.includes(item.status));
+      // An administrator writes the document beside work that is not theirs: it stays with who holds it.
+      if (!mine.length) {
+        admin ??= await this.administers(snapshot, input.userId);
+        if (admin) continue;
+      }
       if (
         input.workItemId &&
         items.some((item) => item.id === input.workItemId)
@@ -2046,9 +2062,11 @@ export class AssignmentService implements WorkGate {
     );
     if (!items.length) return true;
     const snapshot = await this.snapshot();
-    return items.some(
-      (item) =>
-        item.status !== 'cancelled' && this.takes(snapshot, userId, item),
+    return (
+      items.some(
+        (item) =>
+          item.status !== 'cancelled' && this.takes(snapshot, userId, item),
+      ) || this.administers(snapshot, userId)
     );
   }
 

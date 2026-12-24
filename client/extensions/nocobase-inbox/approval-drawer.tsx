@@ -586,7 +586,10 @@ function FactLines({
   const number = (value: number) =>
     new Intl.NumberFormat(language, { maximumFractionDigits: 3 }).format(value);
   const of = (key: string) => facts?.lines[key];
-  const priced = lines.some((line) => of(line.key)?.rate !== undefined);
+  const rateOf = (line: (typeof lines)[number]) =>
+    line.rate ?? of(line.key)?.rate;
+  const priced = lines.some((line) => rateOf(line) !== undefined);
+  const discounted = lines.some((line) => line.discount !== undefined);
   const stocked = lines.some((line) => of(line.key)?.stock !== undefined);
   const short = (value: number | undefined) =>
     value ? (
@@ -610,6 +613,11 @@ function FactLines({
             {t('inboxPage.drawer.lineRate')}
           </span>
         ) : null}
+        {discounted ? (
+          <span className='w-14 text-right @max-2xl:hidden'>
+            {t('inboxPage.drawer.lineDiscount')}
+          </span>
+        ) : null}
         {stocked ? (
           <span className='w-24 text-right @max-2xl:hidden'>
             {t('inboxPage.drawer.lineStock')}
@@ -623,7 +631,7 @@ function FactLines({
         {lines.slice(0, 8).map((line) => {
           const fact = of(line.key);
           return (
-            <li key={line.key} className='flex items-start gap-2 px-3.5 py-2.5'>
+            <li key={line.key} className='flex items-center gap-2 px-3.5 py-2.5'>
               {line.item ? (
                 <ItemThumb
                   itemId={line.item}
@@ -639,21 +647,29 @@ function FactLines({
                     {[
                       number(Number(line.qty)),
                       uomName ? uomName(line.uom) : '',
-                      fact?.rate === undefined ? '' : `x ${number(fact.rate)}`,
+                      rateOf(line) === undefined
+                        ? ''
+                        : `x ${number(rateOf(line)!)}`,
+                      line.discount === undefined
+                        ? ''
+                        : `${t('inboxPage.drawer.lineDiscount')} ${number(line.discount)}`,
                     ]
                       .filter(Boolean)
                       .join(' ')}
                   </span>
                 )}
-                {fact ? (
+                {fact || rateOf(line) !== undefined ? (
                   <span className='block text-xs text-muted-foreground tabular-nums max-sm:hidden @2xl:hidden'>
-                    {fact.rate !== undefined
-                      ? `${t('inboxPage.drawer.lineRate')} ${number(fact.rate)}  `
+                    {rateOf(line) !== undefined
+                      ? `${t('inboxPage.drawer.lineRate')} ${number(rateOf(line)!)}  `
                       : ''}
-                    {fact.stock !== undefined
+                    {line.discount !== undefined
+                      ? `${t('inboxPage.drawer.lineDiscount')} ${number(line.discount)}  `
+                      : ''}
+                    {fact?.stock !== undefined
                       ? `${t('inboxPage.drawer.lineStock')} ${number(fact.stock)}`
                       : ''}
-                    {short(fact.short)}
+                    {short(fact?.short)}
                   </span>
                 ) : null}
                 <span className='sm:hidden'>{short(fact?.short)}</span>
@@ -666,7 +682,12 @@ function FactLines({
               ) : null}
               {priced ? (
                 <span className='w-24 text-right tabular-nums @max-2xl:hidden'>
-                  {fact?.rate === undefined ? '' : number(fact.rate)}
+                  {rateOf(line) === undefined ? '' : number(rateOf(line)!)}
+                </span>
+              ) : null}
+              {discounted ? (
+                <span className='w-14 text-right tabular-nums @max-2xl:hidden'>
+                  {line.discount === undefined ? '' : number(line.discount)}
                 </span>
               ) : null}
               {stocked ? (

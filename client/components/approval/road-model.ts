@@ -129,17 +129,36 @@ export function levelState(round: RoadRound, level: RoadLevel): StepState {
     : 'later';
 }
 
-/** Who a level is about: the person who decided it, else the first it asks. */
+/** Who a level is about: the person who decided it last, else the first it asks. */
 export function levelPerson(level: RoadLevel): RoadPerson | null {
-  const decided = level.tasks.find(
-    (task) => task.status === 'approved' || task.status === 'rejected',
-  );
+  // The newest decision: the one who returned it comes after whoever had already agreed.
+  const decided = level.tasks
+    .filter(
+      (task) => task.status === 'approved' || task.status === 'rejected',
+    )
+    .sort((a, b) => (a.decidedAt ?? '').localeCompare(b.decidedAt ?? ''))
+    .at(-1);
   return (
     decided?.assignee ??
     level.tasks.find((task) => task.status === 'pending')?.assignee ??
     level.groups[0]?.members[0] ??
     null
   );
+}
+
+/** The names a level still waiting stands on: everyone who may decide it now, so nobody reads it as one person's. */
+export function levelWaiting(level: RoadLevel): string {
+  const names = [
+    ...new Set(
+      level.tasks
+        .filter((task) => task.status === 'pending')
+        .flatMap((task) => (task.assignee?.name ? [task.assignee.name] : [])),
+    ),
+  ];
+  if (!names.length) return levelPerson(level)?.name ?? '';
+  return names.length > 2
+    ? `${names.slice(0, 2).join(', ')} +${names.length - 2}`
+    : names.join(', ');
 }
 
 export const levelDecidedAt = (level: RoadLevel): string | null =>

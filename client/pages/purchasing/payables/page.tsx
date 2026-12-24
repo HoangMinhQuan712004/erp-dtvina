@@ -648,11 +648,14 @@ export default function PayablesPage(): ReactElement {
                     )
                   : null}
               </div>
-              <div className='text-13 text-muted-foreground'>
-                {t('purchasingPay.payables.debtOf', {
-                  amount: figure(line.debt, line.currency),
-                })}
-              </div>
+              {/* The same figure is not printed twice: only when more is owed than is due by this week. */}
+              {line.debt === line.thisWeek ? null : (
+                <div className='text-13 text-muted-foreground'>
+                  {t('purchasingPay.payables.debtOf', {
+                    amount: figure(line.debt, line.currency),
+                  })}
+                </div>
+              )}
             </>
           ) : null}
         </div>

@@ -14,6 +14,10 @@ import type { DocumentTypeDescription } from '#components/document-list';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { FormDialog, TileLead, useOverlayClose } from '#components/overlay';
 import { recordPath, type RecordActivity } from '#components/record-page/model';
+import {
+  RecordPageContext,
+  type RecordPageContextValue,
+} from '#components/record-page/context';
 import { RecordLogTab } from '#components/record-page/record-activity';
 import { useFeedFirstPage } from '#components/record-page/use-paged-feed';
 import { Alert, AlertTitle } from '#components/ui/alert';
@@ -330,7 +334,11 @@ export function GroupDialog({
     >
       {record && tab === 'log' ? (
         <div className='min-h-80 p-4'>
-          <GroupLog type={type} id={record.id} />
+          <GroupLog
+            description={description}
+            id={record.id}
+            nodes={nodes}
+          />
         </div>
       ) : null}
       <div
@@ -504,17 +512,43 @@ export function GroupDialog({
   );
 }
 
+/** The change log outside a record page: the rows read the field and group names from this context. */
 function GroupLog({
-  type,
+  description,
   id,
+  nodes,
 }: {
-  readonly type: string;
+  readonly description: DocumentTypeDescription;
   readonly id: string;
+  readonly nodes: readonly GroupNode[];
 }): ReactElement {
+  const { t } = useTranslation();
+  const type = description.key;
   const first = useFeedFirstPage<RecordActivity>(
     `${recordPath(type, id)}/activity`,
   );
-  return <RecordLogTab type={type} recordId={id} first={first} open />;
+  const page = {
+    bundle: {
+      type: { key: type, title: description.title },
+      refs: {
+        catalogs: {
+          [type]: Object.fromEntries(
+            nodes.map((node) => [node.id, { name: node.name }]),
+          ),
+        },
+      },
+    },
+    fieldLabel: (field: string) => {
+      const found = description.fields.find((item) => item.name === field);
+      return found ? t(found.title) : field;
+    },
+    linkTo: () => '',
+  } as unknown as RecordPageContextValue;
+  return (
+    <RecordPageContext.Provider value={page}>
+      <RecordLogTab type={type} recordId={id} first={first} open />
+    </RecordPageContext.Provider>
+  );
 }
 
 function GroupFooter({

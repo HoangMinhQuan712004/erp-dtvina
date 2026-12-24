@@ -51,7 +51,7 @@ import { ApprovalDecisionBar } from '#components/approval/decision-bar';
 import { lineMarks } from '#components/approval/line-marks';
 import {
   hasRoad,
-  levelPerson,
+  levelWaiting,
   useDocumentRoad,
 } from '#components/approval/road-model';
 import { LineMarksContext } from '#components/document-form/line-marks';
@@ -595,20 +595,31 @@ function LoadingPage(): ReactElement {
   const { pathname } = useLocation();
   // What the list row said, shown at once while the record is read.
   const preview = recordPreview(pathname);
+  // In its drawer the expand button and the × take their places in this row, as in the loaded head; left to the
+  // drawer they lay over the number.
+  const drawerHead = useDrawerHeadControls();
   return (
     <div className='grid gap-4 p-4 sm:p-6' aria-busy='true'>
-      {preview ? (
-        <div data-slot='record-preview' className='grid gap-1'>
-          <h2 className='text-20 font-bold tabular-nums'>{preview.title}</h2>
-          <p className='flex flex-wrap gap-x-4 gap-y-1 text-14 text-muted-foreground'>
-            {preview.parts.map((part) => (
-              <span key={part}>{part}</span>
-            ))}
-          </p>
+      <div className='flex items-start gap-3'>
+        {drawerHead?.start}
+        <div className='min-w-0 flex-1'>
+          {preview ? (
+            <div data-slot='record-preview' className='grid gap-1'>
+              <h2 className='text-20 font-bold tabular-nums'>
+                {preview.title}
+              </h2>
+              <p className='flex flex-wrap gap-x-4 gap-y-1 text-14 text-muted-foreground'>
+                {preview.parts.map((part) => (
+                  <span key={part}>{part}</span>
+                ))}
+              </p>
+            </div>
+          ) : (
+            <Skeleton className='h-10 w-72 max-w-full' />
+          )}
         </div>
-      ) : (
-        <Skeleton className='h-10 w-72 max-w-full' />
-      )}
+        {drawerHead?.end}
+      </div>
       <Skeleton className='h-9 w-full' />
       <Skeleton className='h-48 w-full' />
     </div>
@@ -1476,11 +1487,11 @@ function LoadedRecordPage({
     round?.status === 'running'
       ? round.levels.find((level) => round.active.includes(level.index))
       : undefined;
-  const holder = activeLevel ? levelPerson(activeLevel) : null;
+  const holder = activeLevel ? levelWaiting(activeLevel) : '';
   const waitingFor = taskDetail
     ? t('recordPage.waitingYou')
     : holder
-      ? t('recordPage.waitingFor', { name: holder.name })
+      ? t('recordPage.waitingFor', { name: holder })
       : '';
 
   // The main action (record-page.md): an approver decides; unsaved changes save; else the process's next step.

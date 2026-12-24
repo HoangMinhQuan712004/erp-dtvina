@@ -27,6 +27,22 @@ import { useTakenBranches } from './road-branches.js';
 import { RoadDiagram, type RoadCard } from './road-diagram.js';
 import type { SendPreview } from './send-preview.js';
 
+/** Everyone the step asks, a stand-in in place of the person away: two who may each decide are both named. */
+function asks(
+  step: NonNullable<SendPreview['approval']>['steps'][number],
+): string {
+  const names = [
+    ...new Set(
+      step.groups
+        .flatMap((group) => group.members)
+        .flatMap((member) => member.delegate?.name ?? member.name ?? []),
+    ),
+  ];
+  return names.length > 2
+    ? `${names.slice(0, 2).join(', ')} +${names.length - 2}`
+    : names.join(', ');
+}
+
 export function SendStrip({
   preview,
   send,
@@ -80,7 +96,7 @@ export function SendStrip({
       label: step.title,
       word: at === 0 ? t('docRoad.first') : undefined,
       lead: face(member),
-      name: member?.name ?? t('docRoad.nobody'),
+      name: asks(step) || t('docRoad.nobody'),
       state: at === 0 ? 'current' : 'later',
       note: (
         <>
@@ -132,7 +148,7 @@ export function SendStrip({
         key: `step:${step.index}`,
         via: step.node ? taken.get(step.node) : undefined,
         person: stand ? null : (member ?? null),
-        name: stand?.name ?? member?.name ?? t('docRoad.noOne'),
+        name: asks(step) || t('docRoad.noOne'),
         under: stand
           ? t('docRoad.standIn', { name: member?.name ?? '' })
           : member
@@ -157,7 +173,16 @@ export function SendStrip({
   ];
   const blocked = preview.blocked ? (
     <p className='mt-2 text-sm text-destructive'>
-      {preview.problems.map((problem) => problem.message).join(' ')}
+      {/* The server's own sentence is English; a flow's refusal is the company's own words and stays as written. */}
+      {preview.problems
+        .map((problem) => {
+          if (problem.code !== 'APPROVERS_NOT_FOUND') return problem.message;
+          const step = steps.find((item) => item.node === problem.node);
+          return step
+            ? t('docRoad.noApprover', { step: step.title })
+            : t('docs.errors.APPROVERS_NOT_FOUND');
+        })
+        .join(' ')}
     </p>
   ) : null;
   // A phone has no room for the faces in a row: one sentence, and the road in a sheet from the bottom (dv-q12).

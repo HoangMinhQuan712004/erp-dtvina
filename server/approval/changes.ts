@@ -114,6 +114,23 @@ const diff = (before: Values, after: Values): FieldChange[] =>
     }))
     .filter((change) => !same(change.from, change.to));
 
+/**
+ * A rate that only followed the discount is not something the sender typed: the price column shows the list price, which
+ * did not move, so the old discounted rate under it would read as a changed price. The discount's own change says it.
+ */
+const typed = (
+  changes: FieldChange[],
+  before: Values,
+  after: Values,
+): FieldChange[] =>
+  Number(after.priceListRate) > 0 &&
+  same(before.priceListRate ?? null, after.priceListRate ?? null) &&
+  changes.some((change) => change.field === 'discountPercentage')
+    ? changes.filter(
+        (change) => change.field !== 'rate' && change.field !== 'netRate',
+      )
+    : changes;
+
 /** What a line is, whatever id a save gave it: its item, else its description or account. */
 const identity = (row: Values): string =>
   JSON.stringify([
@@ -165,7 +182,7 @@ export function changesOf(
     now.forEach((row, index) => {
       const earlier = pairs.get(row);
       if (earlier) matched[String(earlier.id)] = String(row.id);
-      const fields = diff(earlier ?? {}, row);
+      const fields = typed(diff(earlier ?? {}, row), earlier ?? {}, row);
       if (!earlier || fields.length)
         lines.push({
           table,

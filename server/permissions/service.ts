@@ -1838,16 +1838,18 @@ export class PermissionAdminService {
 
   /** The people whose role skips every check: they share out work no head can. */
   async administrators(
-    snapshot: OrgSnapshot,
+    _snapshot: OrgSnapshot,
     tx?: DatabaseConnection,
   ): Promise<string[]> {
     const sets = tx ? this.sets.withTransaction(tx) : this.sets;
+    // From the assignments: the root role is declared in code, so `sets.list()` need not hold it.
     const people = new Set<string>();
-    for (const set of await sets.list())
-      if (this.sets.protection(set.key)?.unrestricted)
-        for (const id of (await this.roleHolders(set.key, snapshot, tx))
-          ?.holders ?? [])
-          people.add(id);
+    for (const { permissionSet, subject } of await sets.listAssignments())
+      if (
+        subject.type === 'user' &&
+        this.sets.protection(permissionSet)?.unrestricted
+      )
+        people.add(subject.id);
     return [...people];
   }
 
