@@ -31,6 +31,12 @@ import {
 import { asSystemWrite } from '../documents/system-write.js';
 import { DocumentError } from '../documents/values.js';
 import { readCompany } from '../accounting/company.js';
+import {
+  readPartyAccount,
+  readPartyGroup,
+} from '../accounting/invoice-store.js';
+import { specOfType } from '../accounting/invoice-types.js';
+import { advanceEntries } from '../accounting/payments.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import { numberOf, precisionOf, roundTo } from '../accounting/posting-math.js';
 import { PURCHASING_SETTINGS } from '../purchasing/access.js';
@@ -116,6 +122,11 @@ export const purchasingInvoiceRoutes: AppApiRouteContribution<Application> =
     const deps = purchasingDeps(app.container);
 
     router.use('/purchasing/invoices/*', auth.required(), authz.middleware());
+    router.use(
+      '/purchasing/supplierAdvances',
+      auth.required(),
+      authz.middleware(),
+    );
     router.use(
       '/purchasing/goodsInTransit',
       auth.required(),
@@ -221,6 +232,69 @@ export const purchasingInvoiceRoutes: AppApiRouteContribution<Application> =
         date: day ?? '',
       };
     };
+
+
+    router.get(
+      '/purchasing/supplierAdvances',
+      describeRoute({
+        tags,
+        summary: 'What was paid to a supplier ahead, before the invoice is saved',
+        description:
+          'The same rows as `GET /api/purchasing/invoices/{id}/advances`, for an invoice not saved yet: the approved payments to `supplier` with an unallocated amount, and those that name one of `orders`. Empty when the caller may not see prices. Needs view on the purchase invoice.',
+        operationId: 'listPurchasingSupplierAdvances',
+        responses: { '200': dataResponse(z.array(Data)), ...errors },
+      }),
+      apiValidator(
+        'query',
+        z.object({
+          supplier: z.string().min(1).max(64),
+          orders: z
+            .string()
+            .max(7_000)
+            .transform((value) =>
+              value.split(',').filter(Boolean).slice(0, 100),
+            )
+            .optional(),
+        }),
+      ),
+      async (context) => {
+        const caller = callerOf(context);
+        const query = context.req.valid('query');
+        const data = await translate(async () => {
+          await documents().assertCanView(caller, INVOICE);
+          const spec = specOfType(INVOICE);
+          const type = documents().type(INVOICE);
+          if (
+            !spec ||
+            (await documents().groupLevels(caller, type)).get('price') ===
+              'hidden'
+          )
+            return [];
+          // Reading the supplier is the check of the person's record scope.
+          await documents().get(caller, 'supplier', query.supplier);
+          const connection = database();
+          const company = await readCompany(connection);
+          const supplier = await connection.query
+            .selectFrom('suppliers')
+            .select(['supplierGroup'])
+            .where('id', '=', query.supplier)
+            .executeTakeFirst<Record<string, unknown>>();
+          const groupId = text(supplier?.supplierGroup);
+          const account =
+            (await readPartyAccount(connection, spec, query.supplier)) ??
+            (groupId
+              ? (await readPartyGroup(connection, spec, groupId))?.account
+              : null) ??
+            company.defaultPayableAccount;
+          if (!account) return [];
+          return advanceEntries(connection, spec, query.supplier, account, {
+            currency: company.defaultCurrency,
+            orders: query.orders,
+          });
+        });
+        return context.json({ data });
+      },
+    );
 
     router.get(
       '/purchasing/invoices/billCheck',

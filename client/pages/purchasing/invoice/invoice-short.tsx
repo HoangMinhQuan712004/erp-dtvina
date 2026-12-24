@@ -184,6 +184,8 @@ export interface InvoiceShortProps {
   readonly money: (value: number) => string;
   /** "Trừ tiền đã trả trước", nothing while the supplier has nothing paid ahead. */
   readonly advance: ReactNode;
+  /** Beside that box's label: what there is to take from. */
+  readonly advanceNote?: ReactNode;
   readonly foreignCode?: string;
   readonly baseTotal: number;
   /** Under the exchange rate: what it converts, its day; and why it is missing. */
@@ -1086,7 +1088,12 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
         // "Trừ tiền đã trả trước": the cell is gone while there is nothing paid ahead (short-form.css).
         {
           key: 'advance',
-          label: t('purchasingScreens.invoice.side.advance'),
+          label: (
+            <>
+              {t('purchasingScreens.invoice.side.advance')}
+              {props.advanceNote}
+            </>
+          ),
           control: (
             <div data-slot='foot-advance' className='w-36 empty:hidden'>
               {props.advance}

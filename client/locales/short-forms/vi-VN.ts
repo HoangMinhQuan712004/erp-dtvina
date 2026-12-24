@@ -699,6 +699,8 @@ export const messages = {
     lessReturns: 'Trừ hàng trả',
     customerOwes: 'Khách còn nợ',
     noInvoiceYet: 'Chưa gắn với hoá đơn nào, tiền đang để thu trước.',
+    noInvoiceYetPaid:
+      'Chưa gắn với hoá đơn nào, đây là tiền trả trước cho nhà cung cấp.',
     returnTotal: 'Tiền trả lại khách',
     returnFromInvoice: 'Trả từ hoá đơn',
     returnedAt: 'Lúc nhận lại',
@@ -811,7 +813,7 @@ export const messages = {
     wholeLines: 'Đủ {{done}} trên {{total}} mặt hàng',
     waitingApproval: 'Đang có phiếu chờ duyệt {{amount}}',
     notChosen: 'Chưa chọn',
-    advanceHeld: 'trên {{amount}}',
+    advanceHeld: 'còn {{amount}}',
     receivedOf: 'Đã nhận {{done}} trên {{total}}',
     partWay: 'Một phần',
     billedAll: 'Đã lập đủ',

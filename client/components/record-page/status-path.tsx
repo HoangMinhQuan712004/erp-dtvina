@@ -33,10 +33,13 @@ export function StatusPath({
 }): ReactElement | null {
   const { t } = useTranslation();
   if (!isStatus(status)) return null;
-  const label =
-    plain && status === 'approved' && process?.submitLabel === 'confirm'
+  // A record nobody approves was confirmed, never "approved": the badge and its road say the same word.
+  const confirms = process?.submitLabel === 'confirm';
+  const word = (name: string): string =>
+    name === 'approved' && confirms
       ? t('stockShort.view.confirmed')
-      : t(`docs.statuses.${status}`);
+      : t(`docs.statuses.${name}`);
+  const label = word(status);
   if (!process)
     return (
       <StatusBadge status={status} dot={!plain} data-slot='record-status'>
@@ -71,7 +74,14 @@ export function StatusPath({
           {t('recordPage.status.title')}
         </PopoverTitle>
         <ol className='grid gap-0.5' aria-label={t('recordPage.status.title')}>
-          {steps.map((step) => (
+          {steps.map((step) => {
+            // Confirming is the end of such a paper: the step it stands on is ticked, not waiting.
+            const ticked =
+              step.state === 'done' ||
+              (confirms &&
+                step.state === 'current' &&
+                step.status === 'approved');
+            return (
             <li
               key={step.status}
               aria-current={step.state === 'current' ? 'step' : undefined}
@@ -85,21 +95,24 @@ export function StatusPath({
                 aria-hidden
                 className={cn(
                   'grid size-5 shrink-0 place-items-center rounded-full border',
-                  step.state === 'done' &&
+                  ticked &&
                     'border-transparent bg-(--status-completed) text-(--status-completed-foreground)',
-                  step.state === 'current' && 'border-2 border-foreground',
+                  step.state === 'current' &&
+                    !ticked &&
+                    'border-2 border-foreground',
                 )}
               >
-                {step.state === 'done' ? <Check className='size-3' /> : null}
+                {ticked ? <Check className='size-3' /> : null}
               </span>
               <span className='min-w-0 flex-1'>
-                {t(`docs.statuses.${step.status}`)}
+                {word(step.status)}
               </span>
               <span className='sr-only'>
                 {t(`recordPage.status.${step.state}`)}
               </span>
             </li>
-          ))}
+            );
+          })}
         </ol>
       </PopoverContent>
     </Popover>

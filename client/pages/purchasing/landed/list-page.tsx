@@ -144,9 +144,11 @@ export function LandedListPage(): ReactElement {
               <span className='min-w-0 flex-1 break-words tabular-nums'>
                 {textOf(record.receiptNumbers)}
               </span>
-              <span className='shrink-0 font-semibold whitespace-nowrap tabular-nums'>
-                {amount(record)}
-              </span>
+              {context.description.fields.some((field) => field.name === 'totalCharges') ? (
+                <span className='shrink-0 font-semibold whitespace-nowrap tabular-nums'>
+                  {amount(record)}
+                </span>
+              ) : null}
             </div>
             <div className='pr-2 text-13 text-muted-foreground tabular-nums'>
               {dayText(textOf(record.postingDate))}

@@ -203,6 +203,8 @@ export const MOVEMENT_SCREEN: ScreenConfig = {
     typeLabel: () => 'stockShort.view.movement',
   },
   initial: () => ({ transactionDate: companyNow() }),
+  // The short form asks no purpose: it is worked out from the rows (`derived`), and with no row it is a transfer.
+  shortInitial: { purpose: 'transfer' },
   from: {
     param: 'fromAsset',
     load: async (api, id) => {

@@ -155,7 +155,10 @@ function CreateForm({
         ? draftOf(description, amend.draft.record)
         : seed?.record
           ? draftOf(description, seed.record)
-          : draftOf(description, undefined, config.initial?.() ?? {})
+          : draftOf(description, undefined, {
+              ...config.initial?.(),
+              ...(short ? config.shortInitial : {}),
+            })
       : undefined;
   const draft = typed ?? initial;
   const wording = useDraftWording(config.key, description, draft);

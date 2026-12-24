@@ -193,6 +193,15 @@ export type ListToolbarOptions = Pick<
   'quickTabs' | 'hideByDefault' | 'common' | 'suggestions' | 'savedViews'
 >;
 
+/** The money columns a screen draws itself; each one shows only where the description still names its field. */
+const MONEY_COLUMNS = new Set([
+  'totalAmount',
+  'differenceAmount',
+  'totalCharges',
+  'netTotal',
+  'grandTotal',
+]);
+
 /** What a list's own view reads of the page, to build its columns and bodies. */
 export interface DocumentListContext {
   readonly description: DocumentTypeDescription;
@@ -926,7 +935,18 @@ export function DocumentListPage({
     () => (viewColumns && context ? viewColumns(context) : undefined),
     [viewColumns, context],
   );
-  const columns = ownColumns ?? genericColumns;
+  // A screen's own money column goes with its field: whoever is not given the figure gets no empty column,
+  // neither in the table nor in Column settings.
+  const columns = useMemo(
+    () =>
+      ownColumns?.filter(
+        (column) =>
+          !column.id ||
+          !MONEY_COLUMNS.has(column.id) ||
+          description?.fields.some((field) => field.name === column.id),
+      ) ?? genericColumns,
+    [ownColumns, genericColumns, description],
+  );
   /** A field of a generic card in the words of the table: a choice by its title, a date and a number in the language's way. */
   const cardText = (field: DescribedField, value: unknown): string => {
     // A link shows the record's own name, never its id (an account reads "112 Tiền gửi").

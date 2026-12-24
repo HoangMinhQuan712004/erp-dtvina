@@ -328,9 +328,12 @@ export function ShortMovementFields(props: ScreenFieldsProps): ReactElement {
           placeholder={
             row.values._holder === NOBODY
               ? t('stockShort.move.nobody')
-              : t('stockShort.move.kept', {
-                  name: before || t('stockShort.move.nobody'),
-                })
+              : // A holder whose name is still on its way is not "nobody".
+                move.fromHolder && !before
+                ? ''
+                : t('stockShort.move.kept', {
+                    name: before || t('stockShort.move.nobody'),
+                  })
           }
           onChange={(next) =>
             patch(row.key, {
