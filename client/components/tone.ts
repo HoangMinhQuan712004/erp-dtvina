@@ -66,6 +66,8 @@ export const TONE_CLASSES: Record<
     readonly soft: string;
     /** The strong tile: the darker foreground as ground under a card-coloured icon. */
     readonly strong: string;
+    /** The bright tile, for a screen where the tiles tell units apart (the organisation chart). */
+    readonly vivid: string;
     /** A chip's frame on a tinted ground. */
     readonly border: string;
   }
@@ -73,56 +75,78 @@ export const TONE_CLASSES: Record<
   blue: {
     soft: 'bg-tone-blue-surface text-tone-blue-foreground',
     strong: 'bg-tone-blue-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-blue),var(--tone-blue-foreground)_35%)] text-card',
     border: 'border-tone-blue-border',
   },
   cyan: {
     soft: 'bg-tone-cyan-surface text-tone-cyan-foreground',
     strong: 'bg-tone-cyan-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-cyan),var(--tone-cyan-foreground)_35%)] text-card',
     border: 'border-tone-cyan-border',
   },
   teal: {
     soft: 'bg-tone-teal-surface text-tone-teal-foreground',
     strong: 'bg-tone-teal-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-teal),var(--tone-teal-foreground)_35%)] text-card',
     border: 'border-tone-teal-border',
   },
   green: {
     soft: 'bg-tone-green-surface text-tone-green-foreground',
     strong: 'bg-tone-green-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-green),var(--tone-green-foreground)_35%)] text-card',
     border: 'border-tone-green-border',
   },
   lime: {
     soft: 'bg-tone-lime-surface text-tone-lime-foreground',
     strong: 'bg-tone-lime-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-lime),var(--tone-lime-foreground)_35%)] text-card',
     border: 'border-tone-lime-border',
   },
   amber: {
     soft: 'bg-tone-amber-surface text-tone-amber-foreground',
     strong: 'bg-tone-amber-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-amber),var(--tone-amber-foreground)_35%)] text-card',
     border: 'border-tone-amber-border',
   },
   orange: {
     soft: 'bg-tone-orange-surface text-tone-orange-foreground',
     strong: 'bg-tone-orange-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-orange),var(--tone-orange-foreground)_35%)] text-card',
     border: 'border-tone-orange-border',
   },
   rose: {
     soft: 'bg-tone-rose-surface text-tone-rose-foreground',
     strong: 'bg-tone-rose-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-rose),var(--tone-rose-foreground)_35%)] text-card',
     border: 'border-tone-rose-border',
   },
   magenta: {
     soft: 'bg-tone-magenta-surface text-tone-magenta-foreground',
     strong: 'bg-tone-magenta-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-magenta),var(--tone-magenta-foreground)_35%)] text-card',
     border: 'border-tone-magenta-border',
   },
   violet: {
     soft: 'bg-tone-violet-surface text-tone-violet-foreground',
     strong: 'bg-tone-violet-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-violet),var(--tone-violet-foreground)_35%)] text-card',
     border: 'border-tone-violet-border',
   },
   slate: {
     soft: 'bg-tone-slate-surface text-tone-slate-foreground',
     strong: 'bg-tone-slate-foreground text-card',
+    vivid:
+      'bg-[color-mix(in_srgb,var(--tone-slate),var(--tone-slate-foreground)_35%)] text-card',
     border: 'border-tone-slate-border',
   },
 };

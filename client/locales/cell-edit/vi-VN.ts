@@ -1,10 +1,10 @@
 /** The shared cell editing (components/cell-edit). */
 export const cellEdit = {
-  "changes_one": "{{count}} thay đổi",
-  "changes_other": "{{count}} thay đổi",
-  "discard": "Bỏ",
-  "save": "Lưu",
-  "failed": "Chưa lưu được. Thử lại."
+  changes_one: '{{count}} thay đổi',
+  changes_other: '{{count}} thay đổi',
+  discard: 'Bỏ',
+  save: 'Lưu',
+  failed: 'Chưa lưu được. Thử lại.',
 };
 
 /** System settings › Tổ chức as a table. */
@@ -13,6 +13,20 @@ export const orgGrid = {
   add: 'Thêm phòng',
   search: 'Tìm người, tìm phòng',
   list: 'Danh sách',
+  diagram: {
+    label: 'Sơ đồ tổ chức',
+    more: 'Thêm thao tác',
+    gatherItem: 'Xếp tất cả dưới…',
+    zoomIn: 'Phóng to',
+    zoomOut: 'Thu nhỏ',
+    fit: 'Xem toàn bộ',
+    noUnit: '{{count}} người chưa có phòng',
+    collapse: 'Gập nhánh {{unit}}',
+    expand: 'Mở nhánh {{unit}}',
+    people: '{{count}} người',
+    company: 'Công ty',
+    switchLabel: 'Kiểu xem',
+  },
   tree: {
     search: 'Tìm phòng, tìm người',
     openAll: 'Mở tất cả',
@@ -68,7 +82,7 @@ export const orgGrid = {
   conflict: 'Có người vừa lưu trước bạn. Xem lại rồi bấm Lưu.',
   noUnitTitle: 'Chưa có phòng',
   trayHint: 'Kéo vào phòng, hoặc bấm vào tên',
-    trayMore: 'còn {{count}} người',
+  trayMore: 'còn {{count}} người',
   pickHead: 'Chọn trưởng phòng',
   pickSubHead: 'Chọn tổ trưởng',
   noHead: 'Chưa có trưởng phòng',

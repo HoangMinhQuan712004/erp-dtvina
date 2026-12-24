@@ -7,10 +7,10 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  EllipsisIcon,
   ListIcon,
   NetworkIcon,
   PlusIcon,
-  PrinterIcon,
   XIcon,
 } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
@@ -43,6 +43,7 @@ import {
 } from '../model.js';
 import { LOG_PARAMS } from '../overview/model.js';
 import { useUnitActions } from '../unit-actions.js';
+import { UnitMenu } from '../unit-menu.js';
 import type { OrganizationOutlet } from '../unit-form.js';
 import { PersonSheet } from '../user-units.js';
 import { NewUnitCard } from './add.js';
@@ -185,6 +186,7 @@ export default function OrganizationGridPage(): ReactElement {
   const [adding, setAdding] = useState<{ parentId: string | null }>();
   const [saving, setSaving] = useState(false);
   const [moving, setMoving] = useState<string>();
+  const [gathering, setGathering] = useState(false);
   const [error, setError] = useState<string>();
   const [person, setPerson] = useState<OrgPersonRef | null>(null);
   const phone = useMediaQuery('(max-width: 767px)');
@@ -194,8 +196,7 @@ export default function OrganizationGridPage(): ReactElement {
   // The address: an older link's keys land on the current ones when read.
   const search = params.get('q') ?? '';
   const view = params.get('v') ?? params.get('view');
-  const diagram =
-    (params.get('d') === '1' || view === 'chart') && !phone;
+  const diagram = params.get('d') === '1' || view === 'chart';
   const noUnitView = view === 'nounit';
   const requested = params.get('u') ?? params.get('unit') ?? params.get('p');
   const requestedTab = params.get('t') ?? params.get('tab');
@@ -328,7 +329,9 @@ export default function OrganizationGridPage(): ReactElement {
         ? {
             ...action,
             label: t(
-              companyTop(shown)?.id === unit.id ? 'orgGrid.add' : 'orgGrid.addSub',
+              companyTop(shown)?.id === unit.id
+                ? 'orgGrid.add'
+                : 'orgGrid.addSub',
             ),
             onClick: action.disabled
               ? undefined
@@ -358,12 +361,15 @@ export default function OrganizationGridPage(): ReactElement {
       ? inOrder.find((unit) => !draft.units.get(unit.id)?.head)
       : undefined) ?? inOrder[0];
   const selectedId =
-    requested ?? (narrow || noUnitView || diagram ? null : (firstUnit?.id ?? null));
+    requested ??
+    (narrow || noUnitView || diagram ? null : (firstUnit?.id ?? null));
   const selected = selectedId
     ? shown.find((unit) => unit.id === selectedId)
     : undefined;
   const selectedRow = selectedId ? tree.byId.get(selectedId) : undefined;
-  const missing = Boolean(selectedId && !selected && units.data && !selectedRow);
+  const missing = Boolean(
+    selectedId && !selected && units.data && !selectedRow,
+  );
 
   const outlet: OrganizationOutlet = {
     tree: units.data ? tree : undefined,
@@ -397,7 +403,9 @@ export default function OrganizationGridPage(): ReactElement {
       tree={tree}
       archived={archived}
       canMove={data.can.edit && !phone}
-      onMove={(unitId, target, position) => actionsOf.move(unitId, target, position)}
+      onMove={(unitId, target, position) =>
+        actionsOf.move(unitId, target, position)
+      }
       phone={narrow}
     />
   );
@@ -414,12 +422,23 @@ export default function OrganizationGridPage(): ReactElement {
         key={selectedId}
         unit={selected}
         row={selectedRow}
-        menu={selected ? menu(selected) : selectedRow ? actionsOf.menuFor(selectedRow) : []}
+        menu={
+          selected
+            ? menu(selected)
+            : selectedRow
+              ? actionsOf.menuFor(selectedRow)
+              : []
+        }
         canEdit={data.can.edit}
         tab={tab}
         onTab={(next) => go({ t: next === 'overview' ? null : next }, true)}
         logOpen={logOpen}
-        onLog={(open) => go({ t: open ? 'log' : null, ...(open ? {} : { ...UNIT_KEYS }) }, true)}
+        onLog={(open) =>
+          go(
+            { t: open ? 'log' : null, ...(open ? {} : { ...UNIT_KEYS }) },
+            true,
+          )
+        }
         params={params}
         go={(patch) => go(patch, true)}
         onSelect={(id) => select(id)}
@@ -441,45 +460,72 @@ export default function OrganizationGridPage(): ReactElement {
 
   // A narrow screen shows the list, or one unit, or the people in no unit: never two of them.
   const oneUnit = narrow && (selectedId !== null || noUnitView) && !diagram;
+  const switcher = (
+    <span
+      role='group'
+      aria-label={t('orgGrid.diagram.switchLabel')}
+      className='flex rounded-lg bg-border/60 p-0.5 max-md:w-full'
+    >
+      <button
+        type='button'
+        aria-pressed={!diagram}
+        className={cn(
+          view2(!diagram),
+          'max-md:min-h-11 max-md:flex-1 max-md:justify-center',
+        )}
+        onClick={() => go({ d: null, v: null })}
+      >
+        <ListIcon aria-hidden className='size-4' />
+        {t('orgGrid.list')}
+      </button>
+      <button
+        type='button'
+        aria-pressed={diagram}
+        className={cn(
+          view2(diagram),
+          'max-md:min-h-11 max-md:flex-1 max-md:justify-center',
+        )}
+        onClick={() => go({ d: '1', v: null })}
+      >
+        <NetworkIcon aria-hidden className='size-4' />
+        {t('orgGrid.chart')}
+      </button>
+    </span>
+  );
   const head = (
     <header className='flex shrink-0 flex-wrap items-center gap-2.5 print:hidden max-md:flex-nowrap'>
       <h1 className='text-[20px] font-semibold'>{t('org.title')}</h1>
-      <span className='min-w-0 flex-1 truncate text-sm text-muted-foreground md:flex-none'>
+      <span className='min-w-0 flex-1 truncate text-sm text-muted-foreground max-md:leading-tight max-md:whitespace-normal md:flex-none'>
         {t('orgGrid.figures', {
           units: data.units.length,
           people: data.users.filter((user) => !user.disabled).length,
         })}
       </span>
       <span className='ml-auto max-md:hidden' />
-      <span className='flex rounded-lg bg-border/60 p-0.5 max-md:hidden'>
-        <button
-          type='button'
-          aria-pressed={!diagram}
-          className={view2(!diagram)}
-          onClick={() => go({ d: null, v: null })}
-        >
-          <ListIcon aria-hidden className='size-4' />
-          {t('orgGrid.list')}
-        </button>
-        <button
-          type='button'
-          aria-pressed={diagram}
-          className={view2(diagram)}
-          onClick={() => go({ d: '1', v: null })}
-        >
-          <NetworkIcon aria-hidden className='size-4' />
-          {t('orgGrid.chart')}
-        </button>
-      </span>
+      <span className='max-md:hidden'>{switcher}</span>
       {diagram ? (
-        <Button
+        <UnitMenu
+          label={t('orgGrid.diagram.more')}
+          actions={[
+            {
+              key: 'print',
+              label: t('orgGrid.print'),
+              onClick: () => window.print(),
+            },
+            ...(data.can.edit && unitsUnder(data.units, null).length > 1
+              ? [
+                  {
+                    key: 'gather',
+                    label: t('orgGrid.diagram.gatherItem'),
+                    onClick: () => setGathering(true),
+                  },
+                ]
+              : []),
+          ]}
+          icon={<EllipsisIcon />}
           variant='outline'
-          className='!border-border !text-foreground'
-          onClick={() => window.print()}
-        >
-          <PrinterIcon aria-hidden />
-          {t('orgGrid.print')}
-        </Button>
+          className='size-9 !border-border !text-foreground pointer-coarse:size-11'
+        />
       ) : null}
       {addButton}
     </header>
@@ -498,13 +544,16 @@ export default function OrganizationGridPage(): ReactElement {
           )}
         >
           {oneUnit ? null : head}
+          {phone && !oneUnit ? switcher : null}
           {diagram ? (
-            <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-auto'>
-              {data.can.edit ? <Gather /> : null}
-              <Diagram
-                onPick={(unitId) => go({ d: null, v: null, u: unitId, ...UNIT_KEYS })}
-              />
-            </div>
+            <Diagram
+              onPick={(unitId) =>
+                go({ d: null, v: null, u: unitId, ...UNIT_KEYS })
+              }
+              onNoUnit={() =>
+                go({ v: 'nounit', u: null, d: null, ...UNIT_KEYS })
+              }
+            />
           ) : narrow ? (
             oneUnit ? (
               noUnitView ? (
@@ -588,6 +637,9 @@ export default function OrganizationGridPage(): ReactElement {
             </DialogContent>
           </Dialog>
         ) : null}
+        {gathering ? (
+          <GatherDialog onClose={() => setGathering(false)} />
+        ) : null}
         {moving ? (
           <WithinDialog unitId={moving} onClose={() => setMoving(undefined)} />
         ) : null}
@@ -608,34 +660,41 @@ export default function OrganizationGridPage(): ReactElement {
 }
 
 /** With several units at the top of the chart: put them all under one of them, waiting in the bar. */
-function Gather(): ReactElement | null {
+function GatherDialog({
+  onClose,
+}: {
+  readonly onClose: () => void;
+}): ReactElement {
   const { t } = useTranslation();
   const { grid, push } = useOrgScreen();
   const unitOptions = useUnitOptions();
   const roots = unitsUnder(grid.units, null);
-  if (roots.length < 2) return null;
   return (
-    <div className='flex flex-wrap items-center gap-2 self-center text-sm print:hidden'>
-      <span className='text-muted-foreground'>{t('orgGrid.gather')}</span>
-      <Pick
-        label={t('orgGrid.gather')}
-        value={null}
-        placeholder={t('orgGrid.pickUnit')}
-        className='w-56'
-        options={unitOptions(roots)}
-        onPick={(parentId) =>
-          push(
-            ...roots
-              .filter((unit) => unit.id !== parentId)
-              .map((unit) => ({
-                kind: 'parent' as const,
-                unitId: unit.id,
-                parentId,
-              })),
-          )
-        }
-      />
-    </div>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className='sm:max-w-md'>
+        <DialogHeader>
+          <DialogTitle>{t('orgGrid.gather')}</DialogTitle>
+        </DialogHeader>
+        <Pick
+          label={t('orgGrid.gather')}
+          value={null}
+          placeholder={t('orgGrid.pickUnit')}
+          options={unitOptions(roots)}
+          onPick={(parentId) => {
+            push(
+              ...roots
+                .filter((unit) => unit.id !== parentId)
+                .map((unit) => ({
+                  kind: 'parent' as const,
+                  unitId: unit.id,
+                  parentId,
+                })),
+            );
+            onClose();
+          }}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -651,9 +710,7 @@ function WithinDialog({
   const { grid, draft, push, unitTitle } = useOrgScreen();
   const now = draft.units.get(unitId)?.parent ?? null;
   const unitOptions = useUnitOptions();
-  const choices = grid.units.filter(
-    (unit) => !isUnder(draft, unit.id, unitId),
-  );
+  const choices = grid.units.filter((unit) => !isUnder(draft, unit.id, unitId));
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='sm:max-w-md'>
@@ -678,4 +735,3 @@ function WithinDialog({
     </Dialog>
   );
 }
-
