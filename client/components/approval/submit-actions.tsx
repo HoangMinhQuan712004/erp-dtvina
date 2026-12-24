@@ -24,6 +24,7 @@ import {
 import { cn } from '#lib/utils';
 
 import { failureOf } from '../../pages/accounting/reports/use-report.js';
+import { setSendRefused } from './send-refused.js';
 
 /** What a step says to the person who pressed it and does not keep (a budget set to `Warn`: ERPNext's msgprint). */
 interface StepNotice {
@@ -234,6 +235,10 @@ export function useSubmitStep({
       changed();
     } catch (error) {
       if (gate?.onError?.(error)) {
+        if (name === 'submit')
+          setSendRefused(
+            view.submitLabel === 'submit' ? 'submit' : 'confirm',
+          );
         process.reload();
         return;
       }

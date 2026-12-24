@@ -3974,3 +3974,8 @@
 [data-line-sheet-row] [data-slot='date-picker']:has(> input) > button > svg {
   margin-left: auto;
 }
+
+/* The words of a picker in the left column stop before its arrow (the arrow stands at the box's edge). */
+[data-short-fact-value] button[data-slot='catalog-picker'] {
+  padding-right: 24px !important;
+}

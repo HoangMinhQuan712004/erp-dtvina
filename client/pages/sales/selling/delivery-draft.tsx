@@ -10,6 +10,7 @@ import {
   OverlayHeader,
   TileLead,
 } from '#components/overlay';
+import { useSendRefused } from '#components/approval/send-refused';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { scanBeep } from '#components/scan-beep';
@@ -281,6 +282,7 @@ export function ShortagePanel({
   readonly onMove: (row: ShortRow) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const refused = useSendRefused();
   if (over) {
     const said = (key: string): string =>
       t(`sales.screens.delivery.draft.over.${key}`, {
@@ -290,8 +292,12 @@ export function ShortagePanel({
         left: figure(over.left),
         max: figure(over.max),
       });
-    const head =
+    const why =
       over.max > over.left ? `${said('head')} ${said('allow')}` : said('head');
+    // Refused at "Xác nhận" this one box says everything: that the draft is saved, why, and the way out (#58).
+    const head = refused
+      ? `${t(`doc.errors.refused.${refused}`)}. ${why}`
+      : why;
     const cap =
       over.left > 0 ? (
         <Button

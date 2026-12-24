@@ -809,6 +809,7 @@ export const messages = {
     invoices: '{{count}} hoá đơn',
     noRemarks: 'Không có',
     wholeLines: 'Đủ {{done}} trên {{total}} mặt hàng',
+    receivedOf: 'Đã nhận {{done}} trên {{total}}',
     partWay: 'Một phần',
     billedAll: 'Đã lập đủ',
     nothing: {

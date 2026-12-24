@@ -66,7 +66,7 @@ import {
 } from './overview.js';
 import { OPEN_STATUSES, WORK_ORDER_KEY, WORK_ORDER_PATH } from './model.js';
 import { WorkOrderChip } from './status.js';
-import { worksOnPhone } from './model.js';
+import { operationsDone, worksOnPhone } from './model.js';
 import { relatedDocuments } from '../../purchasing/model.js';
 import { PapersTab } from './papers-tab.js';
 import { WorkOrderViewLeft, WorkOrderViewMain } from './view.js';
@@ -235,6 +235,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
   const phone = useIsMobile();
   // Who may write a bill of materials runs the workshop ("Quản lý"); anyone else opens the order on a phone to work it.
   const manages = useDocumentCan('bom', 'create').can;
+  // The work screen is for whoever records on a job card; the storekeeper reads the order and issues from it.
+  const works = useDocumentCan(JOB_CARD_KEY, 'update').can;
   const navigate = useNavigate();
   // A draft or a returned order stays the input form; anything past it, one waiting for approval included, opens on the
   // view (`view.tsx`): the approver reads what is made, how many and by when.
@@ -246,6 +248,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     viewing &&
     phone &&
     !manages &&
+    works &&
+    !operationsDone(bundle.record) &&
     worksOnPhone(
       bundle.record,
       (bundle.record.lines as Record<string, readonly unknown[]> | undefined)

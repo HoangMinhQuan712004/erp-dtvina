@@ -39,3 +39,13 @@ export function useTrailingBlank(
     return () => clearTimeout(turn);
   }, [active, lastItem, count]);
 }
+
+/** What a tab counts: the lines with an item, never the empty one waiting to be typed in. */
+export function typedLines(
+  rows: readonly { readonly values: object }[] | undefined,
+): number | undefined {
+  return rows?.filter((row) => {
+    const values = row.values as Record<string, unknown>;
+    return Boolean(values.itemCode || values.itemId || values.itemName);
+  }).length;
+}

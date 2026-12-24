@@ -132,6 +132,7 @@ import {
 import { useLandedMenuItems } from '../../purchasing/landed/entry.js';
 import { newReturnPath as newSalesReturnPath } from '../../sales/return/model.js';
 import { StatusBadge } from '#components/status-badge';
+import { typedLines } from '#components/short-form/use-trailing-blank';
 import {
   LinkedDocuments,
   linkedRows,
@@ -961,7 +962,7 @@ function InvoiceRecord({
             ),
             count:
               (returned.active ? returned.count : undefined) ??
-              edits?.draft.lines.items?.length ??
+              typedLines(viewing ? undefined : edits?.draft.lines.items) ??
               (description && bundle
                 ? draftOf(description, bundle.record).lines.items?.length
                 : undefined),

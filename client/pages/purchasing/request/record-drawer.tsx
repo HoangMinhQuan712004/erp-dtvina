@@ -31,6 +31,7 @@ import {
   useSubmitStep,
   type SubmitGate,
 } from '#components/approval/submit-actions';
+import { typedLines } from '#components/short-form/use-trailing-blank';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useIsMobile } from '#hooks/use-mobile';
 import { useListData } from '#hooks/use-list-data';
@@ -494,7 +495,7 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
             ? t('shortForms.purchaseView.needed')
             : t('purchasingScreens.request.lines'),
           count:
-            edits?.draft.lines.items?.length ?? view?.lines.length ?? undefined,
+            typedLines(viewing ? undefined : edits?.draft.lines.items) ?? view?.lines.length ?? undefined,
           fields: [
             ...(description
               ? formFields(description).map((field) => field.name)

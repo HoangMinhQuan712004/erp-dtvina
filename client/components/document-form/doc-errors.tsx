@@ -3,6 +3,8 @@ import { CircleAlert } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { useSendRefused } from '#components/approval/send-refused';
+
 import { focusDocField } from './focus-field.js';
 
 export interface DocError {
@@ -27,6 +29,7 @@ export function DocErrorStrip({
   readonly className?: string;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const refused = useSendRefused();
   if (!errors.length) return null;
   return (
     <div
@@ -39,7 +42,9 @@ export function DocErrorStrip({
     >
       <p className='flex items-center gap-2 font-semibold text-destructive'>
         <CircleAlert aria-hidden className='size-4 shrink-0' />
-        {t('doc.errors.title', { count: errors.length })}
+        {refused
+          ? t(`doc.errors.refused.${refused}`)
+          : t('doc.errors.title', { count: errors.length })}
       </p>
       <ul className='mt-2 flex min-w-0 flex-wrap gap-x-4 gap-y-1'>
         {errors.map((error) => (

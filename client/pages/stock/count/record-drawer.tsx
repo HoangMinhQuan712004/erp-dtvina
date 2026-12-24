@@ -51,6 +51,7 @@ import {
 import { COUNT_KEY, COUNT_PATH } from '../voucher-config.js';
 import { StatusBadge } from '#components/status-badge';
 import { PrintButton } from '#components/print/print-button';
+import { typedLines } from '#components/short-form/use-trailing-blank';
 import { useStockLedgerRows } from '../ledger-rows.js';
 import { StockLedgerTab } from '../ledger-tab.js';
 import { useCatalogRows } from '../catalog-rows.js';
@@ -385,7 +386,7 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
             ? t('stockShort.view.counted')
             : t('stockScreens.count.lines.title'),
           count:
-            edits?.draft.lines.items?.length ??
+            typedLines(viewing ? undefined : edits?.draft.lines.items) ??
             (description && bundle
               ? draftOf(description, bundle.record).lines.items?.length
               : undefined),

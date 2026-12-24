@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { useInRouterContext, useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
+import { useSendRefused } from '#components/approval/send-refused';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -227,7 +228,9 @@ function Bar({
     return () => document.removeEventListener('keydown', onKey);
   }, [busy, firstOf, primary, shortcuts]);
 
-  const left = errors ? (
+  // Refused at "Xác nhận" the draft is saved already: "… trước khi lưu" would be wrong, and the strip says it all.
+  const refused = useSendRefused();
+  const left = errors && !refused ? (
     <button
       type='button'
       data-slot='doc-bar-errors'

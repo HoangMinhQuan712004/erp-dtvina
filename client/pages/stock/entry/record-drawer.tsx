@@ -59,6 +59,7 @@ import { useCatalogRows } from '../catalog-rows.js';
 import { noCostErrors, noCostOf, type NoCost } from '../no-cost.js';
 import { TransitChip } from './chips.js';
 import { PrintButton } from '#components/print/print-button';
+import { typedLines } from '#components/short-form/use-trailing-blank';
 import { iconOf, toneOf } from './purpose.js';
 import { EntryFields } from './fields.js';
 import { EntryViewLeft, EntryViewMain } from './view.js';
@@ -476,7 +477,7 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
           // Rule 33: the first tab is named for the main content with its count.
           label: t('stockScreens.entry.lines.title'),
           count:
-            edits?.draft.lines.items?.length ??
+            typedLines(viewing ? undefined : edits?.draft.lines.items) ??
             (description && bundle
               ? draftOf(description, bundle.record).lines.items?.length
               : undefined),

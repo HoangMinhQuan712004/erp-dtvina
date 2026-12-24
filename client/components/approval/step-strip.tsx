@@ -38,7 +38,8 @@ export function StepStrip({
           <span className='flex flex-wrap items-baseline justify-between gap-x-2 text-[0.8125rem] leading-4 max-sm:order-last max-sm:ml-auto max-sm:shrink-0'>
             <span
               className={cn(
-                'truncate text-muted-foreground',
+                // `truncate` clips at the line box: 16px cut the tails of "y" and "g" on a phone.
+                'truncate leading-5 text-muted-foreground',
                 // Where the work goes next has no word of its own: its label stands for it.
                 !cell.note && 'max-sm:hidden',
               )}
@@ -65,7 +66,7 @@ export function StepStrip({
             </span>
           </span>
           {cell.note ? (
-            <span className='truncate text-[0.8125rem] leading-4 text-muted-foreground max-sm:hidden'>
+            <span className='truncate text-[0.8125rem] leading-5 text-muted-foreground max-sm:hidden'>
               {cell.note}
             </span>
           ) : (

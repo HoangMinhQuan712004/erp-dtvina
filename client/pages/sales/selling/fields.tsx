@@ -87,6 +87,7 @@ import {
   ORDER_PATH,
   QUOTATION_KEY,
 } from './config.js';
+import { useSendRefused } from '#components/approval/send-refused';
 import { FRAME_FILL_FLUSH } from '#components/document-form/frame-fill';
 import { useRecordSlots } from '#components/record-frame/slots-context';
 import { useAvailability } from './availability.js';
@@ -265,6 +266,7 @@ export function SellingFields({
         ? DELIVERY_KEY
         : QUOTATION_KEY;
   const noStock = useFeatureOff('stock');
+  const refused = useSendRefused();
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
   const { defaultWarehouse: companyWarehouse } = useSalesDefaults();
@@ -2545,7 +2547,9 @@ export function SellingFields({
         ) : null}
         <ShortForm
           className={`short-sale-${kind}`}
-          strip={errors.length ? <DocErrorStrip errors={errors} /> : undefined}
+          strip={errors.length && !(refused && over) ? (
+              <DocErrorStrip errors={errors} />
+            ) : undefined}
           left={
             <>
               {delivery && orderId ? (
@@ -2970,7 +2974,9 @@ export function SellingFields({
           : '',
         prices && grand ? money(grand) : '',
       ].filter(Boolean)}
-      strip={live ? <DocErrorStrip errors={errors} /> : null}
+      strip={
+        live && !(refused && over) ? <DocErrorStrip errors={errors} /> : null
+      }
       top={top}
       lines={lines}
       // Rule 34 (owner 2026-12-19, again 12-19 after the picture review): the body comes first and the property column closes the
