@@ -3601,6 +3601,21 @@
     height: auto;
     min-height: 66px;
   }
+  /* Clear of the round corners when there is room: with six long figures these give way first, so no figure drops a row. */
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-totals]::before,
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-totals]::after {
+    flex: 1000 0 0;
+    max-width: 10px;
+    content: '';
+  }
   [data-short-form]:not([data-short-form='view']):is(
       .short-sale-invoice,
       .short-buy-invoice

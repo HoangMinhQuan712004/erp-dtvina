@@ -622,7 +622,11 @@ export function CatalogPicker({
               disabled={stale || Boolean(reason)}
               title={line}
               className={cn(
-                'items-start pointer-coarse:min-h-11',
+                // Beside a picture the name stands in the middle of it (chủ dự án, 24/12).
+                option.imageFileId !== undefined
+                  ? 'items-center'
+                  : 'items-start',
+                'pointer-coarse:min-h-11',
                 phone && 'min-h-11',
               )}
             >
