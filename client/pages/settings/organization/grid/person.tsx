@@ -1,14 +1,13 @@
 /**
- * The panel of one person (mock `mo-tc-2`, `mo-tc-9`): unit, place in it, job title, roles. Every choice is a change
+ * The panel of one person (mock `mo-tc-2`, `mo-tc-9`): unit, place in it, job title. Roles are not edited here, only
+ * in the Vai trò module. Every choice is a change
  * in the bar under the page; nothing is written until Lưu.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDownIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
-import { CheckList } from '#components/cell-edit/index';
 import { useMediaQuery } from '#components/list-detail';
 import { PersonAvatar } from '#components/person-avatar';
 import { Button } from '#components/ui/button';
@@ -26,14 +25,12 @@ import {
 } from '#components/ui/sheet';
 
 import type { Seat } from './data.js';
+import { personDrag } from './drag.js';
 import { isSubUnit, useOrgScreen, useSeatWords } from './model.js';
 import { Pick } from './pick.js';
 import { useUnitOptions } from './unit-options.js';
 
 const SEATS: readonly Seat[] = ['member', 'deputy', 'head'];
-
-const SELECT =
-  'h-11 w-full rounded-lg border bg-card px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
 
 function Label({ children }: { readonly children: ReactNode }): ReactElement {
   return (
@@ -58,13 +55,12 @@ function PersonPanel({
   readonly onSave?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const { grid, draft, users, push, roleTitle, unitTitle } = useOrgScreen();
+  const { grid, draft, users, push, unitTitle } = useOrgScreen();
   const seatWords = useSeatWords();
   const unitOptions = useUnitOptions();
   const user = users.get(userId);
   const unit = unitId ? draft.units.get(unitId) : undefined;
   const [also, setAlso] = useState(false);
-  const [roles, setRoles] = useState(false);
   const [title, setTitle] = useState(unit?.titles.get(userId) ?? '');
   const canEdit = grid.can.edit;
   const seat: Seat =
@@ -77,14 +73,6 @@ function PersonPanel({
     push({ kind: 'move', userId, from: unitId, to });
     close();
   };
-  // Roles that come with a unit they are in; the panel shows them and does not take them away.
-  const inherited = new Set(
-    [...draft.units.values()].flatMap((other) =>
-      other.members.has(userId) ? [...other.roles] : [],
-    ),
-  );
-  const own = draft.userRoles.get(userId) ?? new Set<string>();
-  const held = new Set([...inherited, ...own]);
   const others = grid.units.filter(
     (other) => !draft.units.get(other.id)?.members.has(userId),
   );
@@ -213,42 +201,6 @@ function PersonPanel({
         </>
       ) : null}
 
-      <div className='grid gap-1.5'>
-        <Label>{t('orgGrid.role')}</Label>
-        <button
-          type='button'
-          aria-expanded={roles}
-          disabled={!grid.can.roles}
-          className={cn(SELECT, 'flex items-center gap-2 text-left')}
-          onClick={() => setRoles((open) => !open)}
-        >
-          <span className='min-w-0 flex-1 truncate'>
-            {[...held].map(roleTitle).join(', ') || t('orgGrid.noRole')}
-          </span>
-          <ChevronDownIcon aria-hidden className='size-4 shrink-0 opacity-60' />
-        </button>
-        {roles ? (
-          <div className='max-h-52 overflow-y-auto rounded-lg border p-1'>
-            <CheckList
-              groups={[
-                grid.roles.map((role) => ({
-                  value: role.key,
-                  title: roleTitle(role.key),
-                  ...(inherited.has(role.key)
-                    ? { note: t('orgGrid.fromUnit') }
-                    : {}),
-                  disabled: inherited.has(role.key) || !role.assignable,
-                })),
-              ]}
-              values={held}
-              onToggle={(role, on) =>
-                push({ kind: 'userRole', userId, role, on })
-              }
-            />
-          </div>
-        ) : null}
-      </div>
-
       <footer className='flex flex-wrap items-center justify-between gap-2 border-t pt-2'>
         <Link
           to={`users/${encodeURIComponent(userId)}`}
@@ -309,18 +261,7 @@ export function PersonTrigger({
   const [open, setOpen] = useState(false);
   const name = users.get(userId)?.name ?? userId;
   const close = () => setOpen(false);
-  const drag = draggable
-    ? {
-        draggable: true,
-        onDragStart: (event: React.DragEvent) => {
-          event.dataTransfer.effectAllowed = 'move';
-          event.dataTransfer.setData(
-            DRAG_TYPE,
-            JSON.stringify({ userId, from: unitId }),
-          );
-        },
-      }
-    : {};
+  const drag = personDrag(userId, unitId, Boolean(draggable));
   const box = cn(
     'cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-ring data-popup-open:ring-2 data-popup-open:ring-primary',
     className,
@@ -375,4 +316,3 @@ export function PersonTrigger({
   );
 }
 
-export const DRAG_TYPE = 'application/x-erp-org-person';

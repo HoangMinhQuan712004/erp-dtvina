@@ -1,5 +1,5 @@
 import { EllipsisVerticalIcon } from 'lucide-react';
-import type { ReactElement, RefObject } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { cn } from 'cn';
 
 import type { RowAction } from '#components/row-actions';
@@ -28,6 +28,8 @@ export function UnitMenu({
   focusable = true,
   note,
   className,
+  icon,
+  variant = 'ghost',
 }: {
   readonly label: string;
   readonly actions: readonly RowAction[];
@@ -44,6 +46,9 @@ export function UnitMenu({
   /** A line at the top of the menu, such as why the edit items are off for a reader. */
   readonly note?: string;
   readonly className?: string;
+  /** The trigger's picture and look: a bare ⋮ by default; Tổ chức's unit header draws ⋯ in a frame. */
+  readonly icon?: ReactNode;
+  readonly variant?: 'ghost' | 'outline';
 }): ReactElement | null {
   if (!actions.length) return null;
   const regular = actions.filter((action) => !action.destructive);
@@ -53,7 +58,7 @@ export function UnitMenu({
       <DropdownMenuTrigger
         render={
           <Button
-            variant='ghost'
+            variant={variant}
             size='icon-sm'
             aria-label={label}
             title={label}
@@ -64,7 +69,7 @@ export function UnitMenu({
           />
         }
       >
-        <EllipsisVerticalIcon />
+        {icon ?? <EllipsisVerticalIcon />}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align='end'

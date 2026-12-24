@@ -52,7 +52,6 @@ import { PeopleChipsField, type ChipPerson } from '../people-chips-field.js';
 import { useUnitTone } from '../user-admin/hooks.js';
 import { ConfirmAction, SettingsError } from '../shared.js';
 import { AddPeopleDialog, updateDispatchers } from './add-people-dialog.js';
-import { RoleChips, useUnitRoles } from './detail-parts.js';
 import { useMembershipEditor, type Membership } from './membership.js';
 import {
   MEMBER_FILTERS,
@@ -180,7 +179,6 @@ export function UnitMembers({
   if (answered && (counts?.key !== countsKey || counts.value !== answered))
     setCounts({ key: countsKey, value: answered });
   const shownCounts = counts?.key === countsKey ? counts.value : undefined;
-  const roles = useUnitRoles(unit.id);
   const reload = useCallback(() => {
     request.reload();
     onChanged();
@@ -773,6 +771,8 @@ export function UnitMembers({
   }, [filter, phone, shownCounts, t]);
   const total = shownCounts ? shownCounts[filter] : undefined;
   const filtered = search.trim() !== '' || filter !== 'all';
+  const noOne =
+    !filtered && !subtree && request.data !== undefined && rows.length === 0;
   const message = orgErrorKey(error ?? editor.error);
   const refusal = error ?? editor.error;
   const errorBlock = message ? (
@@ -785,6 +785,8 @@ export function UnitMembers({
   const addButton = unit.active ? (
     canEdit ? (
       <Button
+        variant='outline'
+        className='!border-primary !text-primary'
         size={phone ? 'icon' : 'default'}
         aria-label={phone ? t('org.add.open') : undefined}
         title={phone ? t('org.add.open') : undefined}
@@ -846,39 +848,44 @@ export function UnitMembers({
 
   return (
     <>
-      <TabToolbar
-        search={{
-          value: search,
-          onSearch: setSearch,
-          label: shownCounts
-            ? t('org.membersTab.searchIn', { count: shownCounts.all })
-            : t('org.members.search'),
-          debounceMs: 250,
-        }}
-        end={addButton}
-      >
-        <SegmentedFilter
-          label={t('org.positions.column')}
-          value={filter}
-          options={options}
-          onChange={(next) => go({ mpos: next === 'all' ? null : next })}
-        />
-        {hasSubUnits ? (
-          <span className='flex items-center gap-2'>
-            <Switch
-              id={`org-members-subtree-${unit.id}`}
-              checked={subtree}
-              onCheckedChange={(checked) => go({ msub: checked ? '1' : null })}
-            />
-            <Label
-              htmlFor={`org-members-subtree-${unit.id}`}
-              className='font-normal whitespace-nowrap'
-            >
-              {t('org.members.includeSubUnits')}
-            </Label>
-          </span>
-        ) : null}
-      </TabToolbar>
+      {/* An empty unit has nothing to search or filter: the table's own line carries the one "Thêm người". */}
+      {noOne ? null : (
+        <TabToolbar
+          search={{
+            value: search,
+            onSearch: setSearch,
+            label: shownCounts
+              ? t('org.membersTab.searchIn', { count: shownCounts.all })
+              : t('org.members.search'),
+            debounceMs: 250,
+          }}
+          end={addButton}
+        >
+          <SegmentedFilter
+            label={t('org.positions.column')}
+            value={filter}
+            options={options}
+            onChange={(next) => go({ mpos: next === 'all' ? null : next })}
+          />
+          {hasSubUnits ? (
+            <span className='flex items-center gap-2'>
+              <Switch
+                id={`org-members-subtree-${unit.id}`}
+                checked={subtree}
+                onCheckedChange={(checked) =>
+                  go({ msub: checked ? '1' : null })
+                }
+              />
+              <Label
+                htmlFor={`org-members-subtree-${unit.id}`}
+                className='font-normal whitespace-nowrap'
+              >
+                {t('org.members.includeSubUnits')}
+              </Label>
+            </span>
+          ) : null}
+        </TabToolbar>
+      )}
       <div
         data-slot='tab-body'
         className={cn(
@@ -886,15 +893,6 @@ export function UnitMembers({
           TOUCH_BUTTONS,
         )}
       >
-        {roles?.length ? (
-          <p className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
-            <span>{t('org.membersTab.roles')}</span>
-            <RoleChips roles={roles} />
-            <InfoTip label={t('org.membersTab.rolesLabel')}>
-              {t('org.overview.rolesHint')}
-            </InfoTip>
-          </p>
-        ) : null}
         {refusal && !ask ? errorBlock : null}
         <DataTable<MemberRow>
           tableId='settings.org.members'
@@ -927,7 +925,12 @@ export function UnitMembers({
             <EmptyLine
               action={
                 editable ? (
-                  <Button size='sm' onClick={() => setAdding(true)}>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='!border-primary !text-primary'
+                    onClick={() => setAdding(true)}
+                  >
                     <PlusIcon />
                     {t('org.add.open')}
                   </Button>
@@ -1026,7 +1029,6 @@ export function UnitMembers({
       {adding ? (
         <AddPeopleDialog
           unit={unit}
-          roles={roles}
           onClose={() => setAdding(false)}
           onDone={reload}
         />

@@ -1,7 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  BadgeCheckIcon,
+  BriefcaseBusinessIcon,
   Building2Icon,
+  CalculatorIcon,
+  CompassIcon,
   FactoryIcon,
+  FlaskConicalIcon,
+  HeadsetIcon,
+  IdCardIcon,
+  MegaphoneIcon,
   ShoppingBasketIcon,
   ShoppingCartIcon,
   WarehouseIcon,
@@ -14,6 +22,7 @@ import { IDENTITY_TONES, type Tone } from '#components/tone';
 import {
   companyTop,
   fold,
+  unitsUnder,
   type Draft,
   type Grid,
   type GridUnit,
@@ -21,32 +30,39 @@ import {
   type Op,
 } from './data.js';
 
+/** What a department's name says it does: its picture and its colour (units store neither unless a colour is set). */
+const KINDS: ReadonlyArray<readonly [RegExp, LucideIcon, Tone]> = [
+  [/giam doc|director|board/u, BriefcaseBusinessIcon, 'violet'],
+  [/kinh doanh|ban hang|sales/u, ShoppingCartIcon, 'orange'],
+  [/mua|purchas/u, ShoppingBasketIcon, 'blue'],
+  [/kho|giao nhan|warehouse/u, WarehouseIcon, 'teal'],
+  [/san xuat|xuong|production/u, FactoryIcon, 'amber'],
+  [/ke toan|accounting/u, CalculatorIcon, 'green'],
+  [/marketing/u, MegaphoneIcon, 'magenta'],
+  [/dieu hanh|operations/u, CompassIcon, 'blue'],
+  [/khach hang|customer/u, HeadsetIcon, 'rose'],
+  [/nhan su|human|hr\b/u, IdCardIcon, 'magenta'],
+  [/chat luong|quality/u, BadgeCheckIcon, 'cyan'],
+  [/nghien cuu|phat trien|research/u, FlaskConicalIcon, 'lime'],
+];
+
+const kindOf = (title: string) => {
+  const name = fold(title);
+  return KINDS.find(([pattern]) => pattern.test(name));
+};
+
 /** A unit's picture, from the word in its name (units store no icon). */
 export function unitIcon(title: string): LucideIcon {
-  const name = fold(title);
-  if (/kinh doanh|ban hang|sales/u.test(name)) return ShoppingCartIcon;
-  if (/mua|purchas/u.test(name)) return ShoppingBasketIcon;
-  if (/kho|warehouse/u.test(name)) return WarehouseIcon;
-  if (/san xuat|xuong|production/u.test(name)) return FactoryIcon;
-  return Building2Icon;
+  return kindOf(title)?.[1] ?? Building2Icon;
 }
 
 /** The module a department works in, by the word in its name; `null` for one that names none. */
 function moduleTone(title: string): Tone | null {
-  const name = fold(title);
-  if (/giam doc|director|board/u.test(name)) return 'violet';
-  if (/kinh doanh|ban hang|sales/u.test(name)) return 'orange';
-  if (/mua|purchas/u.test(name)) return 'blue';
-  if (/kho|warehouse/u.test(name)) return 'teal';
-  if (/san xuat|xuong|production/u.test(name)) return 'amber';
-  return null;
+  return kindOf(title)?.[2] ?? null;
 }
 
-/** A team takes its department's colour; a department takes its own, else its module's, else the neutral one. */
-export function toneOfUnit(
-  units: readonly GridUnit[],
-  unitId: string,
-): Tone {
+/** The department a unit belongs to: itself, or the unit under the company's top that it hangs from. */
+function departmentOf(units: readonly GridUnit[], unitId: string): GridUnit | undefined {
   const byId = new Map(units.map((unit) => [unit.id, unit]));
   // The departments of a company keep colours of their own; only teams take their department's.
   const top = companyTop(units)?.id;
@@ -60,7 +76,20 @@ export function toneOfUnit(
     root = parent;
     seen.add(parent);
   }
-  const unit = byId.get(root);
+  return byId.get(root);
+}
+
+/** A team takes its department's picture, as it takes its colour. */
+export function iconOfUnit(units: readonly GridUnit[], unitId: string): LucideIcon {
+  return unitIcon(departmentOf(units, unitId)?.title ?? '');
+}
+
+/** A team takes its department's colour; a department takes its own, else its module's, else the neutral one. */
+export function toneOfUnit(
+  units: readonly GridUnit[],
+  unitId: string,
+): Tone {
+  const unit = departmentOf(units, unitId);
   return (
     (IDENTITY_TONES.find((tone) => tone === unit?.tone) as Tone | undefined) ??
     moduleTone(unit?.title ?? '') ??
@@ -103,4 +132,32 @@ export function useSeatWords() {
   const { t } = useTranslation();
   return (seat: 'head' | 'deputy' | 'member', sub: boolean) =>
     t(`orgGrid.seat.${sub ? 'sub' : 'top'}.${seat}`);
+}
+
+/** Everyone in a unit and under it, in the order a reader walks the branch: the unit's own people, then each team's. */
+export function branchPeople(
+  units: readonly GridUnit[],
+  rootId: string,
+  members: (unitId: string) => string[],
+): { readonly userId: string; readonly unitId: string }[] {
+  const seen = new Set<string>();
+  const out: { userId: string; unitId: string }[] = [];
+  const walk = (unitId: string) => {
+    for (const userId of members(unitId))
+      if (!seen.has(userId)) {
+        seen.add(userId);
+        out.push({ userId, unitId });
+      }
+    for (const child of unitsUnder(units, unitId)) walk(child.id);
+  };
+  walk(rootId);
+  return out;
+}
+
+/** The people of a branch, each once. */
+export function useBranchCount(unitId: string): number {
+  const { grid, draft } = useOrgScreen();
+  return branchPeople(grid.units, unitId, (id) => [
+    ...(draft.units.get(id)?.members ?? []),
+  ]).length;
 }
