@@ -31,6 +31,8 @@ import {
 } from '../shared/operation-receipt.js';
 import { recordCommentServiceToken } from '../record-page/comments.js';
 import { DOCUMENT_FIELD_TYPES } from '../documents/registry.js';
+import { MAX_LINKED_DOCUMENTS } from '../documents/owner-transfer.js';
+import { todoServiceToken } from '../todo/service.js';
 import { submissionQueueServiceToken } from '../documents/submission-queue.js';
 import { DOCUMENT_TONES } from '../documents/tone.js';
 import { fieldLocation } from '../documents/values.js';
@@ -400,8 +402,41 @@ const OwnersInput = z
   .object({
     ids: z.array(recordId).min(1).max(MAX_BULK_OWNER),
     ownerId: z.string().min(1).max(64),
+    /** Take the open documents that follow the records (a customer's quotations and sales orders) along. */
+    withDocuments: z.boolean().optional(),
   })
   .strict();
+const OwnerMoveInput = z
+  .object({
+    type: typeKey,
+    id: recordId,
+    from: z.string().min(1).max(64).nullable(),
+    to: z.string().min(1).max(64),
+  })
+  .strict();
+const OwnerRestoreInput = z
+  .object({
+    moves: z.array(OwnerMoveInput).min(1).max(MAX_BULK_OWNER + MAX_LINKED_DOCUMENTS),
+  })
+  .strict();
+const OwnerImpactInput = z
+  .object({ ids: z.array(recordId).min(1).max(MAX_BULK_OWNER) })
+  .strict();
+const OwnerTransferSchema = z.object({
+  changed: z.number(),
+  unchanged: z.number(),
+  rejected: z.array(z.object({ id: z.string(), reason: z.string() })),
+  linked: z.array(
+    z.object({
+      type: z.string(),
+      changed: z.number(),
+      unchanged: z.number(),
+      rejected: z.array(z.object({ id: z.string(), reason: z.string() })),
+      skipped: z.enum(['ACTION_DENIED', 'OWNER_CANNOT_VIEW']).optional(),
+    }),
+  ),
+  moves: z.array(OwnerMoveInput),
+});
 
 const DocumentRecordSchema = z.record(z.string(), z.unknown());
 const DescribedFieldSchema = z.object({
@@ -1020,19 +1055,11 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       '/documents/:type/owner',
       describeRoute({
         tags: ['Documents'],
-        summary: 'Change the owner of many records at once',
-        description: `At most ${MAX_BULK_OWNER} ids. Each record is judged on its own with the caller's \`changeOwner\` scope on it: \`data.changed\` is how many now have the new owner, \`data.unchanged\` how many already had it, \`data.rejected\` the records refused (\`id\`, \`reason\`: \`ACTION_DENIED\`, \`DOC_NOT_FOUND\`, \`OWNER_LOCKED\`…). Each change writes that record's own trail row. 400 \`OWNER_CANNOT_VIEW\` for everything when no role of the new owner views the type (\`GET /documents/:type/ownerOptions\` lists who may be named); 400 \`OWNER_NOT_FOUND\` for a person who is not active.${RECEIPT_NOTE}`,
+        summary: 'Hand many records over to another person',
+        description: `At most ${MAX_BULK_OWNER} ids. Each record is judged on its own with the caller's \`changeOwner\` scope on it: \`data.changed\` is how many now have the new owner, \`data.unchanged\` how many already had it, \`data.rejected\` the records refused (\`id\`, \`reason\`: \`ACTION_DENIED\`, \`DOC_NOT_FOUND\`, \`OWNER_LOCKED\`…). With \`withDocuments\` the open documents that follow the records (a customer's quotations and sales orders) change in the same transaction, only those the previous owner of the customer still holds and the caller may change: \`data.linked\` says how many per type, and which type was left out (\`skipped\`: the caller may not change it, or the new owner could not open it). \`data.moves\` is every record that changed with its previous owner: \`PUT …/ownerRestore\` takes it back. Each change writes that record's own trail row, and the new owner gets one notice for the whole transfer. 400 \`OWNER_CANNOT_VIEW\` for everything when no role of the new owner views the type (\`GET /documents/:type/ownerCandidates\` lists who may be named); 400 \`OWNER_NOT_FOUND\` for a person who is not active.${RECEIPT_NOTE}`,
         operationId: 'changeDocumentOwners',
         responses: {
-          '200': dataResponse(
-            z.object({
-              changed: z.number(),
-              unchanged: z.number(),
-              rejected: z.array(
-                z.object({ id: z.string(), reason: z.string() }),
-              ),
-            }),
-          ),
+          '200': dataResponse(OwnerTransferSchema),
           ...conflict,
           ...errors,
         },
@@ -1041,8 +1068,9 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', OwnersInput),
       async (context) => {
         const { type } = context.req.valid('param');
-        const { ids, ownerId } = context.req.valid('json');
+        const { ids, ownerId, withDocuments } = context.req.valid('json');
         const { caller, receipt } = keyed(context);
+        const comments = () => app.container.resolve(recordCommentServiceToken);
         const result = await translate(async () => {
           // The caller must hold the action on the type at all; the person named must be able to open what they get.
           const description = documents().type(type);
@@ -1057,20 +1085,244 @@ export const documentRoutes: AppApiRouteContribution<Application> =
               'ACTION_DENIED',
               `You may not change the owner in ${type}.`,
             );
-          if (
-            !(await app.container
-              .resolve(recordCommentServiceToken)
-              .mayOwnType(ownerId, type))
-          )
+          if (!(await comments().mayOwnType(ownerId, type)))
             throw new DocumentError(
               'OWNER_CANNOT_VIEW',
               'That person would not be able to open the records.',
               'ownerId',
             );
-          return documents().changeOwners(caller, type, ids, ownerId, receipt);
+          return documents().changeOwners(caller, type, ids, ownerId, receipt, {
+            linked: withDocuments === true,
+            mayOwn: (linkedType) => comments().mayOwnType(ownerId, linkedType),
+          });
+        });
+        // One notice for the whole transfer, once: a retried call answers from its receipt and tells nobody again.
+        if (!receipt.replayed) {
+          const handed = result.moves
+            .filter((move) => move.type === type)
+            .map((move) => move.id);
+          await app.container
+            .resolve(todoServiceToken)
+            .announceOwnerMoved(caller, {
+              type,
+              to: ownerId,
+              ids: handed,
+              operationKey: receipt.key,
+            })
+            .catch(() => undefined);
+        }
+        markReplayed(context, receipt);
+        return context.json({ data: result });
+      },
+    );
+
+    router.put(
+      '/documents/:type/ownerRestore',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'Take a transfer back: each record gets its previous owner',
+        description: `\`moves\` is \`data.moves\` of \`PUT /documents/:type/owner\`. One transaction, judged as a normal change is (the caller's \`changeOwner\` scope on each record, the previous owner active and able to open the type). A record someone changed again since (its owner is no longer \`to\`) is left alone and listed in \`data.rejected\` with \`CONFLICT\`. Needs \`changeOwner\` on the type.${RECEIPT_NOTE}`,
+        operationId: 'restoreDocumentOwners',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              restored: z.number(),
+              unchanged: z.number(),
+              rejected: z.array(
+                z.object({ type: z.string(), id: z.string(), reason: z.string() }),
+              ),
+            }),
+          ),
+          ...conflict,
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', OwnerRestoreInput),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { moves } = context.req.valid('json');
+        const { caller, receipt } = keyed(context);
+        const result = await translate(async () => {
+          if (
+            (await documents().roleScope(
+              caller,
+              documents().type(type),
+              'changeOwner',
+            )) === false
+          )
+            throw new DocumentError(
+              'ACTION_DENIED',
+              `You may not change the owner in ${type}.`,
+            );
+          return documents().restoreOwners(caller, moves, receipt, (userId, kind) =>
+            app.container.resolve(recordCommentServiceToken).mayOwnType(userId, kind),
+          );
         });
         markReplayed(context, receipt);
         return context.json({ data: result });
+      },
+    );
+
+    router.post(
+      '/documents/:type/ownerImpact',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'The open documents that would follow these records to a new owner',
+        description: `For the box "Chuyển cả N báo giá đang mở". \`data.perRecord\` gives, per record id, the number of open documents of each linked type (\`quotation\`, \`salesOrder\` for a customer) that the record's present owner still holds and the caller may change; \`data.totals\` the sum per type. A type the caller may not change is not counted. Reads only; POST because of the ${MAX_BULK_OWNER} ids. Needs \`changeOwner\` on the type (403 otherwise).`,
+        operationId: 'documentOwnerImpact',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              perRecord: z.record(z.string(), z.record(z.string(), z.number())),
+              totals: z.record(z.string(), z.number()),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', OwnerImpactInput),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { ids } = context.req.valid('json');
+        const found = await translate(() =>
+          documents().ownerImpact(callerOf(context), type, ids),
+        );
+        return context.json({ data: found });
+      },
+    );
+
+    router.get(
+      '/documents/:type/ownerCandidates',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'The people who may receive records of a type, with their department and how many they hold',
+        description:
+          "Every enabled person with a role that opens the type, in pages: the departments whose people hold the most records first, by name inside a department, people with no department last. `data` is the page (`id`, `name`, `unitId` and `unitTitle` (the department), `teamTitle` (the team under it, or null), `jobTitle`, `position`: `head` or `deputy`, `count`: records of the type the person holds within what the caller may open, active catalog records and documents that are not cancelled), `meta.nextCursor` the cursor of the next page or null. `search` ignores accents and looks through all of them. Counted in one grouped read. Needs `changeOwner` on the type (403 otherwise).",
+        operationId: 'listOwnerCandidates',
+        responses: {
+          '200': dataResponse(
+            z.array(
+              z.object({
+                id: z.string(),
+                name: z.string(),
+                unitId: z.string().nullable(),
+                unitTitle: z.string().nullable(),
+                teamTitle: z.string().nullable(),
+                jobTitle: z.string().nullable(),
+                position: z.enum(['head', 'deputy']).nullable(),
+                count: z.number(),
+              }),
+            ),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator(
+        'query',
+        z.object({
+          search: z.string().max(100).optional(),
+          cursor: z.coerce.number().int().min(0).max(100000).optional(),
+          limit: z.coerce.number().int().min(1).max(50).optional(),
+        }),
+      ),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { search, cursor, limit } = context.req.valid('query');
+        const comments = app.container.resolve(recordCommentServiceToken);
+        const found = await translate(() =>
+          documents().ownerCandidates(callerOf(context), type, {
+            search: search ?? '',
+            cursor: cursor ?? 0,
+            limit: limit ?? 30,
+            mayOwn: (userId) => comments.mayOwnType(userId, type),
+          }),
+        );
+        return context.json({
+          data: found.people,
+          meta: { nextCursor: found.nextCursor },
+        });
+      },
+    );
+
+    router.get(
+      '/documents/:type/ownerCounts',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'How many records of a type each person holds',
+        description:
+          'Within what the caller may open (active catalog records, documents that are not cancelled): `data` maps a person id to the number they hold, people holding none are left out. One grouped read. Needs `changeOwner` on the type (403 otherwise).',
+        operationId: 'documentOwnerCounts',
+        responses: {
+          '200': dataResponse(z.record(z.string(), z.number())),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const counts = await translate(async () => {
+          const caller = callerOf(context);
+          if (
+            (await documents().roleScope(
+              caller,
+              documents().type(type),
+              'changeOwner',
+            )) === false
+          )
+            throw new DocumentError(
+              'ACTION_DENIED',
+              `You may not change the owner in ${type}.`,
+            );
+          return documents().ownerCounts(caller, type);
+        });
+        return context.json({ data: Object.fromEntries(counts) });
+      },
+    );
+
+    router.get(
+      '/documents/:type/ownerRecords',
+      describeRoute({
+        tags: ['Documents'],
+        summary: 'The records one person holds, for "Lấy cả N khách"',
+        description: `Within what the caller may open: \`data.items\` are at most ${MAX_BULK_OWNER + 1} records (\`id\`, \`code\`, \`name\`), \`data.total\` how many there are, \`data.max\` the most one transfer takes (${MAX_BULK_OWNER}). Active catalog records and documents that are not cancelled. Needs \`changeOwner\` on the type (403 otherwise).`,
+        operationId: 'listOwnerRecords',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              items: z.array(
+                z.object({ id: z.string(), code: z.string(), name: z.string() }),
+              ),
+              total: z.number(),
+              max: z.number(),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('query', z.object({ ownerId: z.string().min(1).max(64) })),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { ownerId } = context.req.valid('query');
+        const found = await translate(async () => {
+          const caller = callerOf(context);
+          if (
+            (await documents().roleScope(
+              caller,
+              documents().type(type),
+              'changeOwner',
+            )) === false
+          )
+            throw new DocumentError(
+              'ACTION_DENIED',
+              `You may not change the owner in ${type}.`,
+            );
+          return documents().heldBy(caller, type, ownerId);
+        });
+        return context.json({ data: { ...found, max: MAX_BULK_OWNER } });
       },
     );
 

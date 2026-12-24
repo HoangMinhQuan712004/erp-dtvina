@@ -23,8 +23,12 @@ import type { MentionNotifier } from '../record-page/notify.js';
  * Frappe sends neither when the assigner is the assignee or the assignee is disabled. The assignment's note goes with the first
  * (`email_content`). One notice per ToDo and kind; its key `todo:<id>:<kind>` is the notification's idempotency key. They go
  * to the Inbox and by web push, like a mention (docs/design/assign-to.md).
+ *
+ * A third kind, `ownerMoved`, is the one notice a person gets when records are handed to them with "Chuyển người phụ trách"
+ * (owner, 2026-12-24): `author` is who handed them over, `type` the plural noun of the records ("khách hàng"), `number`
+ * how many; one notice for the whole transfer, its key `owner:<operation key>`.
  */
-export const TODO_KINDS = ['assigned', 'removed'] as const;
+export const TODO_KINDS = ['assigned', 'removed', 'ownerMoved'] as const;
 export type TodoNoticeKind = (typeof TODO_KINDS)[number];
 
 export const todoScenarioId = (kind: TodoNoticeKind): string =>
@@ -199,9 +203,17 @@ const NAME: Record<TodoNoticeKind, [string, string]> = {
     'Assignment removed or completed',
     'A ToDo of a record is closed or cancelled',
   ],
+  ownerMoved: [
+    'Records handed to you',
+    'Someone hands records over to a person with "Chuyển người phụ trách"',
+  ],
 };
 const RECIPIENTS =
   'The person the record was assigned to, unless they assigned it to themselves or are disabled';
+const RECIPIENTS_BY_KIND: Partial<Record<TodoNoticeKind, string>> = {
+  ownerMoved:
+    'The person who now holds the records, unless they handed them to themselves or are disabled',
+};
 
 /** The scenarios of the template directory (`.agents/rules/notification-templates.md`). */
 export function todoTemplateDefinitions(
@@ -217,7 +229,12 @@ export function todoTemplateDefinitions(
         category: text('todo.templates.category', 'Assign To'),
         name: text(`todo.templates.${kind}.name`, NAME[kind][0]),
         trigger: text(`todo.templates.${kind}.trigger`, NAME[kind][1]),
-        recipients: text('todo.templates.recipients', RECIPIENTS),
+        recipients: text(
+          kind === 'ownerMoved'
+            ? 'todo.templates.ownerMoved.recipients'
+            : 'todo.templates.recipients',
+          RECIPIENTS_BY_KIND[kind] ?? RECIPIENTS,
+        ),
         businessRule: text(
           'todo.templates.businessRule',
           'Who assigned, the record type and number, and the assignment note.',
@@ -254,7 +271,12 @@ export function todoScenarios(): ScenarioSpec[] {
     category: text('todo.templates.category', 'Assign To'),
     name: text(`todo.templates.${kind}.name`, NAME[kind][0]),
     trigger: text(`todo.templates.${kind}.trigger`, NAME[kind][1]),
-    recipients: text('todo.templates.recipients', RECIPIENTS),
+    recipients: text(
+      kind === 'ownerMoved'
+        ? 'todo.templates.ownerMoved.recipients'
+        : 'todo.templates.recipients',
+      RECIPIENTS_BY_KIND[kind] ?? RECIPIENTS,
+    ),
     channels: TODO_CHANNELS,
     content: {
       titleKey: `todo.notices.${kind}.title`,

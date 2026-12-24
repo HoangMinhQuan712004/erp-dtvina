@@ -12,6 +12,8 @@ import { Link } from 'react-router';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import { ItemThumb } from '#components/item-photo';
 import { ShortFacts, ShortParty, ShortTable } from '#components/short-form';
+import { useOwnerState } from '#components/record-page/use-owner-state';
+import { OwnerRow } from '#components/record-page/record-side';
 import { ViewFact } from '#components/short-form/view';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -335,6 +337,7 @@ export function CustomerViewLeft({
   readonly owner: string;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const mayChangeOwner = useOwnerState().canChange;
   const read = useListData<{
     data: { currency: string; customers: readonly OwingLine[] };
   }>(
@@ -503,7 +506,9 @@ export function CustomerViewLeft({
           <ViewFact label={t('shortForms.view.partyAddress')}>
             {text(record.address)}
           </ViewFact>
-          <ViewFact label={t('shortForms.view.assignee')}>{owner}</ViewFact>
+          <ViewFact label={t('shortForms.view.assignee')}>
+            {mayChangeOwner ? <OwnerRow box /> : owner}
+          </ViewFact>
         </ShortFacts>
       </div>
     </>

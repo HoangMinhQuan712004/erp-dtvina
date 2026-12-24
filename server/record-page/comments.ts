@@ -21,7 +21,6 @@ import type {
   DocumentRecord,
   DocumentService,
 } from '../documents/service.js';
-import { DocumentError } from '../documents/values.js';
 import {
   MAX_COMMENT_FILES,
   type CommentFileCounts,
@@ -871,70 +870,6 @@ export class RecordCommentService {
         'view',
       )) !== false
     );
-  }
-
-  /**
-   * The people the bulk new-owner picker offers: matches of `search` for whom {@link mayOwnType} holds. The caller must
-   * hold `changeOwner` on the type (403 otherwise).
-   */
-  async ownerSuggestionsForType(
-    caller: DocumentCaller,
-    type: string,
-    search: string,
-  ): Promise<PersonSuggestions> {
-    const documents = this.deps.documents();
-    if (
-      (await documents.roleScope(
-        caller,
-        documents.type(type),
-        'changeOwner',
-      )) === false
-    )
-      throw new DocumentError(
-        'ACTION_DENIED',
-        `You may not change the owner in ${type}.`,
-      );
-    return this.scan(search, (id) => this.mayOwnType(id, type));
-  }
-
-  /** The people the new-owner picker offers: {@link mentionSuggestions}'s scan with {@link mayOwn}. */
-  async ownerSuggestions(
-    caller: DocumentCaller,
-    type: string,
-    recordId: string,
-    search: string,
-  ): Promise<PersonSuggestions> {
-    const record = await this.deps.documents().get(caller, type, recordId);
-    const found = await this.scan(search, (id) =>
-      this.mayOwn(id, type, recordId),
-    );
-    // Before anything is typed the directory's first names are arbitrary: lead with the two people the box is most
-    // likely for, the current owner and the viewer, when each may own it (a name typed afterwards is a plain search).
-    if (search.trim()) return found;
-    const likely = [
-      ...new Set(
-        [
-          typeof record.ownerId === 'string' ? record.ownerId : null,
-          caller.userId,
-        ].filter((id): id is string => Boolean(id)),
-      ),
-    ];
-    const enabled = await this.people(likely);
-    const names = await this.names(likely);
-    const lead: { id: string; name: string }[] = [];
-    for (const id of likely) {
-      const name = names.get(id);
-      if (enabled.has(id) && name && (await this.mayOwn(id, type, recordId)))
-        lead.push({ id, name });
-    }
-    const first = new Set(lead.map((person) => person.id));
-    return {
-      people: [
-        ...lead,
-        ...found.people.filter((person) => !first.has(person.id)),
-      ].slice(0, MENTION_SUGGESTIONS),
-      hiddenMatches: found.hiddenMatches,
-    };
   }
 
   /** Matches of the typed name, checked in batches until enough pass; `hiddenMatches` when some did not. */

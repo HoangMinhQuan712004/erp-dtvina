@@ -53,6 +53,7 @@ import technicalScreens from './technical/en-US.js';
 import personalWords from './personal/en-US.js';
 import aiDesk from './ai-desk/en-US.js';
 import * as submissionQueue from './submission-queue/en-US.js';
+import ownerTransfer from './owner-transfer/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
 import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
 import * as accountingB15Ui from './accounting-b15-ui/en-US.js';
@@ -1708,33 +1709,6 @@ const enUS = {
       code: 'Code',
     },
     quick: { many: '{{label}}: {{count}}' },
-    owner: {
-      bulk: 'Change owner',
-      title: 'Change owner',
-      picker: 'New owner',
-      pickerHidden:
-        'Some people match the name but would not be able to open the {{noun}}.',
-      summary_one: 'Hand the {{count}} selected {{noun}} to this person.',
-      summary_other:
-        'Hand the {{count}} selected {{noun}} records to this person.',
-      confirm_one: 'Hand over {{count}} {{noun}}',
-      confirm_other: 'Hand over {{count}} {{noun}} records',
-      done_one: 'Handed {{count}} {{noun}} to {{name}}',
-      done_other: 'Handed {{count}} {{noun}} records to {{name}}',
-      refused_one: '{{count}} {{noun}} could not be handed over:',
-      refused_other: '{{count}} {{noun}} records could not be handed over:',
-      more_one: 'and {{count}} more',
-      more_other: 'and {{count}} more',
-      partialNote: 'The rest were handed over.',
-      finish: 'Done',
-      failed: 'Could not change the owner. Try again.',
-      reasons: {
-        ACTION_DENIED: 'you may not change the owner of this one',
-        DOC_NOT_FOUND: 'not found, or you may not view it',
-        OWNER_LOCKED: 'it is finished, so its owner stays',
-        other: 'could not be changed',
-      },
-    },
     picker: {
       placeholder: 'Choose {{noun}}',
       search: 'Type a code or name',
@@ -6875,6 +6849,7 @@ const enUS = {
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
   // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
   returnOrigin: { previous: 'Previous page' },
+  ownerTransfer,
   recordPage: {
     saveDraft: 'Save draft',
     drawerTitle: 'Record',
@@ -6989,18 +6964,7 @@ const enUS = {
       overdue: 'overdue since {{date}}',
     },
     owner: {
-      change: 'Change',
-      changeNamed: 'Change owner, currently {{name}}',
       none: 'None',
-      title: 'Change owner',
-      description:
-        'The new owner sees the record under "Personal" and is in charge of it from now on.',
-      picker: 'New owner',
-      pickerHidden:
-        'Some people match but would not be able to view this record.',
-      save: 'Change owner',
-      changed: '{{name}} is now the owner',
-      failed: 'The owner could not be changed.',
     },
     when: {
       today: 'today, {{time}}',

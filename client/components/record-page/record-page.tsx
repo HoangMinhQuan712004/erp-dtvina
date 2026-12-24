@@ -136,7 +136,8 @@ import {
 } from './model.js';
 import { RecordLogTab } from './record-activity.js';
 import { RecordPeopleGroup } from './record-people.js';
-import { OwnerDialog } from './record-side.js';
+import { OwnerPopover } from '#components/owner-transfer/owner-popover';
+import { recordCode, recordName } from './record-label.js';
 import { RecordComments } from './record-comments.js';
 import { RecordSideColumn, RecordSummaryFold } from './record-side.js';
 import { DocBar } from '#components/document-form/doc-bar';
@@ -1699,7 +1700,7 @@ function LoadedRecordPage({
             onClick={() => setChangingOwner(true)}
           >
             <UserRoundPen />
-            {t('recordPage.owner.title')}
+            {t('ownerTransfer.title')}
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem onClick={copyLink}>
@@ -2182,17 +2183,22 @@ function LoadedRecordPage({
         {menu}
         {print.dialog}
         {changingOwner ? (
-          <OwnerDialog
+          <OwnerPopover
             type={type}
-            id={recordId}
-            ownerId={
-              typeof data.record.ownerId === 'string' &&
-              data.record.ownerId !== 'system'
-                ? data.record.ownerId
-                : null
-            }
+            record={{
+              id: recordId,
+              code: recordCode(data.record),
+              name: recordName(data.record),
+              ownerId:
+                typeof data.record.ownerId === 'string' &&
+                data.record.ownerId !== 'system'
+                  ? data.record.ownerId
+                  : null,
+            }}
+            // The box opens under the "…" button the item was chosen from.
+            anchor={document.querySelector<HTMLElement>('[data-record-more]')}
             onClose={() => setChangingOwner(false)}
-            onChanged={reload}
+            onDone={reload}
           />
         ) : null}
         {headerPrint}

@@ -2048,3 +2048,11 @@ Mỗi điều dưới đây từ một chỗ chủ dự án đã chê. Đọc tr
 8. **Bị chê hai lần thì đổi ý tưởng,** không chỉnh tiếp trên khung cũ. Mỗi lần chỉ đưa một mẫu.
 9. **Không có việc thì hiện lối vào bằng ô có biểu tượng màu,** tối đa 6 ô; không liệt kê chữ trơn chép lại menu bên trái, không nhắc tới nút người đó không có. Trạng thái hiếm cũng phải xem ảnh như trạng thái chính.
 10. **Hộp gửi cho khách:** bên trái là đúng tệp khách nhận, bên phải là thư sửa được ngay; lời thư trang trọng, đủ số, ngày, tổng tiền, hạn, người ký. Thiếu điều kiện gửi thì nói lý do kèm chỗ sửa ngay tại hộp ("Đổi hạn"). Số đo: `mau-gui-bao-gia/ve.mjs`.
+
+**Chuyển người phụ trách (24/12/2026, mẫu `storage/ui-workflow/qt-bo-o/mau-chuyen-nguoi/`).** Một bộ dùng chung cho mọi danh mục, ở `client/components/owner-transfer/`; không dựng bộ thứ hai.
+- Khung nhỏ dưới tên (`OwnerPopover`, 330px; điện thoại là tấm dưới) và hộp chọn nhiều (`OwnerTransferDialog`, 900x584) dùng chung danh sách người `PeopleList`, cùng một phía máy chủ: `ownerCandidates`, `ownerCounts`, `ownerRecords`, `ownerImpact`, `PUT owner`, `PUT ownerRestore`.
+- Ô tên bấm được (`pages/catalogs/owner-cell.tsx`) chỉ có ở Khách hàng; danh mục khác đổi qua thanh chọn. Bấm ô không được mở bản ghi: bọc `stopPropagation`, vì cổng React vẫn nổi lên dòng.
+- Bấm một người là chuyển ngay, không hỏi. Xong có thông báo "Hoàn tác" 10 giây; Hoàn tác là một lệnh riêng, khoá thao tác riêng (`useSubmission`), không dùng UUID trơn.
+- Hộp "Chuyển cả … đang mở" chỉ hiện khi có báo giá hoặc đơn bán đang mở; chữ theo đúng số đếm. Việc nào là của danh mục nào nằm ở `server/documents/owner-transfer.ts` (`LINKED_TYPES`), không rải trong giao diện.
+- Nút chính đọc đúng "Chuyển 3 khách cho …": dùng từ ngắn `ownerTransfer.held.<loại>`, không dùng tên đầy đủ.
+- Chữ thêm vào cả vi, en, zh trong `client/locales/owner-transfer/`; mỗi lần chuyển chỉ một thông báo Hộp thư cho người nhận, chuyển cho chính mình thì không có.

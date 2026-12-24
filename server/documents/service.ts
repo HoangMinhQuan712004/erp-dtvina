@@ -116,6 +116,15 @@ import {
   type PickValue,
 } from './registry.js';
 import { lineChanges, lineKeyField } from './line-changes.js';
+import {
+  LINKED_TYPES,
+  MAX_LINKED_DOCUMENTS,
+  orderCandidates,
+  type LinkedOutcome,
+  type LinkedType,
+  type OwnerCandidate,
+  type OwnerMove,
+} from './owner-transfer.js';
 import type { DocumentTone } from './tone.js';
 import {
   coerce,
@@ -330,6 +339,12 @@ export interface OwnerChanges {
     readonly id: string;
     readonly reason: string;
   }[];
+}
+
+/** {@link OwnerChanges} with what went along (linked documents) and every record that moved, for the undo. */
+export interface OwnerTransfer extends OwnerChanges {
+  readonly linked: readonly LinkedOutcome[];
+  readonly moves: readonly OwnerMove[];
 }
 
 export interface DocumentPage {
@@ -608,6 +623,10 @@ const NAMED_CATALOGS: ReadonlySet<string> = new Set([
 const PAYMENT_ENTRY = 'paymentEntry';
 /** The two rights a payment's side is told by ({@link DocumentService.roleScope}). */
 const MONEY_SIDE_RIGHT = /^(collect|pay)(_|$)/u;
+
+/** A column value as text; nothing for what is not text. */
+const textOf = (value: unknown): string =>
+  typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
 
 export class DocumentService {
   constructor(
@@ -5168,7 +5187,7 @@ export class DocumentService {
   /**
    * One record's new owner inside the caller's transaction: the record must be in the caller's `changeOwner` scope, a
    * finished document keeps its owner, and the trail gets its `record.changeOwner` row. False when the record already
-   * had that owner (nothing written).
+   * had that owner (nothing written); `from` is the owner it had.
    */
   private async applyOwner(
     tx: DatabaseConnection,
@@ -5179,14 +5198,22 @@ export class DocumentService {
     caller: DocumentCaller,
     /** The new owner was already found to be an active person (a bulk call checks once). */
     ownerChecked = false,
-  ): Promise<boolean> {
+    /** An undo: the owner the record must still have, or someone changed it since and nothing is written. */
+    expect?: string,
+  ): Promise<{ readonly changed: boolean; readonly from: string | null }> {
     const before = await this.forAction(tx, scopes, type, id, 'changeOwner');
+    const from = typeof before.ownerId === 'string' ? before.ownerId : null;
     if (type.kind === 'document' && isStatus(before.status, FINISHED_STATUSES))
       throw new DocumentError(
         'OWNER_LOCKED',
         'A finished document keeps its owner.',
       );
-    if (before.ownerId === ownerId) return false;
+    if (before.ownerId === ownerId) return { changed: false, from };
+    if (expect !== undefined && from !== expect)
+      throw new DocumentError(
+        'CONFLICT',
+        'Someone else changed the owner since.',
+      );
     if (!ownerChecked) await this.assertUser(tx, ownerId);
     await tx.query
       .updateTable(type.collection)
@@ -5209,15 +5236,20 @@ export class DocumentService {
         fields: { ownerId: { from: before.ownerId ?? null, to: ownerId } },
       },
     });
-    return true;
+    return { changed: true, from };
   }
 
   /**
-   * "Đổi người phụ trách" of many records at once (at most {@link MAX_BULK_OWNER}). Each record is judged on its own,
+   * "Chuyển người phụ trách" of many records at once (at most {@link MAX_BULK_OWNER}). Each record is judged on its own,
    * with the caller's `changeOwner` scope on that record, in a savepoint of one transaction: a record the caller may
    * not change, cannot see, or that is finished is listed in `rejected` with the reason and the others are changed. A
    * record that already has the owner counts as `unchanged`. Every change writes the record's own trail row. The
    * whole call runs once under the caller's operation key.
+   *
+   * With `options.linked` the open documents that follow the record (a customer's quotations and sales orders,
+   * {@link LINKED_TYPES}) change in the same transaction: only those the caller may change, only those the previous
+   * owner of the customer still holds, and only for a type the new owner could open. `moves` is every record that
+   * changed, with its previous owner, for {@link restoreOwners}.
    */
   async changeOwners(
     caller: DocumentCaller,
@@ -5225,20 +5257,44 @@ export class DocumentService {
     ids: readonly string[],
     ownerId: string,
     receipt?: OperationReceipt,
-  ): Promise<OwnerChanges> {
+    options: {
+      readonly linked?: boolean;
+      /** Whether the new owner could open this type's records (a role of theirs views it). */
+      readonly mayOwn?: (type: string) => Promise<boolean>;
+    } = {},
+  ): Promise<OwnerTransfer> {
     const type = this.type(typeKey);
     const unique = [...new Set(ids)];
+    const links = options.linked ? await this.linkedTypesOf(type.key) : [];
     const call = receiptCall(receipt, {
       operation: `documents.changeOwners:${type.key}:${ownerId}`,
-      input: { ids: [...unique].sort() },
+      input: { ids: [...unique].sort(), linked: links.length > 0 },
       authorize: this.stillMay(caller, type, 'changeOwner'),
     });
-    const replayed = await replayReceipt<OwnerChanges>(
+    const replayed = await replayReceipt<OwnerTransfer>(
       this.database.connection(),
       call,
     );
     if (replayed) return replayed.data;
     const scopes = await this.scopesFor(caller, type, 'changeOwner');
+    // Resolved before the transaction opens: authorization reads through the root connection.
+    const plans: {
+      readonly link: LinkedType;
+      readonly linkedType: DocumentType;
+      readonly linkedScopes: { action: Scope | false; view: Scope | false };
+      readonly skipped: LinkedOutcome['skipped'];
+    }[] = [];
+    for (const link of links) {
+      const linkedType = this.type(link.type);
+      const linkedScopes = await this.scopesFor(caller, linkedType, 'changeOwner');
+      const skipped: LinkedOutcome['skipped'] =
+        linkedScopes.action === false
+          ? 'ACTION_DENIED'
+          : options.mayOwn && !(await options.mayOwn(link.type))
+            ? 'OWNER_CANNOT_VIEW'
+            : undefined;
+      plans.push({ link, linkedType, linkedScopes, skipped });
+    }
     return this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         // The new owner is judged once: a person who is not there fails the call, not each record.
@@ -5248,21 +5304,433 @@ export class DocumentService {
           unchanged: 0,
           rejected: [] as OwnerChanges['rejected'][number][],
         };
+        const moves: OwnerMove[] = [];
+        /** The customers that changed hands, with the owner they had: the linked documents follow only those. */
+        const handed = new Map<string, string | null>();
         for (const id of unique) {
           try {
             const did = await tx.transaction((inner) =>
               this.applyOwner(inner, scopes, type, id, ownerId, caller, true),
             );
-            if (did) result.changed += 1;
-            else result.unchanged += 1;
+            if (did.changed) {
+              result.changed += 1;
+              handed.set(id, did.from);
+              moves.push({ type: type.key, id, from: did.from, to: ownerId });
+            } else result.unchanged += 1;
           } catch (caught) {
             if (!(caught instanceof DocumentError)) throw caught;
             result.rejected.push({ id, reason: caught.reason });
           }
         }
+        const linked: LinkedOutcome[] = [];
+        for (const plan of plans) {
+          const outcome = {
+            type: plan.link.type,
+            changed: 0,
+            unchanged: 0,
+            rejected: [] as OwnerChanges['rejected'][number][],
+          };
+          if (plan.skipped) {
+            linked.push({ ...outcome, skipped: plan.skipped });
+            continue;
+          }
+          const found = await this.openLinked(
+            tx,
+            plan.linkedType,
+            plan.link,
+            plan.linkedScopes.action,
+            [...handed.keys()],
+          );
+          for (const row of found) {
+            const before = handed.get(String(row[plan.link.field]));
+            const held = typeof row.ownerId === 'string' ? row.ownerId : null;
+            // A document of someone else stays where it is.
+            if (before === undefined || held !== before) continue;
+            const id = String(row.id);
+            try {
+              const did = await tx.transaction((inner) =>
+                this.applyOwner(inner, plan.linkedScopes, plan.linkedType, id, ownerId, caller, true),
+              );
+              if (did.changed) {
+                outcome.changed += 1;
+                moves.push({ type: plan.link.type, id, from: did.from, to: ownerId });
+              } else outcome.unchanged += 1;
+            } catch (caught) {
+              if (!(caught instanceof DocumentError)) throw caught;
+              outcome.rejected.push({ id, reason: caught.reason });
+            }
+          }
+          linked.push(outcome);
+        }
+        return { ...result, linked, moves };
+      }),
+    );
+  }
+
+  /** The linked types that exist in this project and are not switched off. */
+  private async linkedTypesOf(typeKey: string): Promise<readonly LinkedType[]> {
+    const closed = (await this.features()).types;
+    return (LINKED_TYPES[typeKey] ?? []).filter(
+      (link) => this.registry.get(link.type) && !closed.has(link.type),
+    );
+  }
+
+  /**
+   * The documents of a linked type that are still open and name one of these records, read inside the caller's
+   * `changeOwner` scope on the linked type, with the columns the owner comparison needs. At most
+   * {@link MAX_LINKED_DOCUMENTS}: past that the call stops (`INVALID_VALUE`) rather than moving part of them.
+   */
+  private async openLinked(
+    connection: DatabaseConnection,
+    linkedType: DocumentType,
+    link: LinkedType,
+    scope: Scope | false,
+    recordIds: readonly string[],
+  ): Promise<DocumentRecord[]> {
+    if (scope === false || !recordIds.length) return [];
+    const found: DocumentRecord[] = [];
+    for (let at = 0; at < recordIds.length; at += MAX_IN_VALUES) {
+      const part = recordIds.slice(at, at + MAX_IN_VALUES);
+      const rows = (await connection
+        .repository(linkedType.collection)
+        .withPolicy(
+          this.policy(scope, [
+            'id',
+            'ownerId',
+            'status',
+            link.field,
+            ...(link.endedBy ?? []),
+          ]),
+        )
+        .findMany({
+          filter: buildFilter((f) =>
+            f.and([
+              f.or(part.map((id) => f.string(link.field).eq(id))),
+              ...FINISHED_STATUSES.map((status) =>
+                f.string('status').ne(status),
+              ),
+              ...(link.endedBy ?? []).map((flag) => f.boolean(flag).isFalse()),
+            ]),
+          ),
+          limit: MAX_LINKED_DOCUMENTS + 1,
+        })) as DocumentRecord[];
+      found.push(...rows);
+      if (found.length > MAX_LINKED_DOCUMENTS)
+        throw new DocumentError(
+          'INVALID_VALUE',
+          `More than ${MAX_LINKED_DOCUMENTS} open documents follow these records: move fewer at a time.`,
+          'ids',
+        );
+    }
+    return found;
+  }
+
+  /**
+   * What "Chuyển cả N báo giá đang mở" would take along for these records: per record, the open documents of each linked
+   * type that the owner of the record still holds and the caller may change. A type the caller may not change is not
+   * counted. Reads only; the caller must hold `changeOwner` on the type.
+   */
+  async ownerImpact(
+    caller: DocumentCaller,
+    typeKey: string,
+    ids: readonly string[],
+  ): Promise<{
+    readonly perRecord: Readonly<Record<string, Readonly<Record<string, number>>>>;
+    readonly totals: Readonly<Record<string, number>>;
+  }> {
+    const type = this.type(typeKey);
+    const scope = await this.roleScope(caller, type, 'changeOwner');
+    if (scope === false)
+      throw new DocumentError(
+        'ACTION_DENIED',
+        `You may not change the owner in ${type.key}.`,
+      );
+    const links = await this.linkedTypesOf(type.key);
+    const unique = [...new Set(ids)].slice(0, MAX_BULK_OWNER);
+    const connection = this.database.connection();
+    const perRecord: Record<string, Record<string, number>> = {};
+    const totals: Record<string, number> = {};
+    if (!links.length || !unique.length) return { perRecord, totals };
+    const owners = new Map<string, string | null>();
+    for (let at = 0; at < unique.length; at += MAX_IN_VALUES) {
+      const part = unique.slice(at, at + MAX_IN_VALUES);
+      const rows = (await connection
+        .repository(type.collection)
+        .withPolicy(this.policy(scope, ['id', 'ownerId']))
+        .findMany({
+          filter: buildFilter((f) =>
+            f.or(part.map((id) => f.string('id').eq(id))),
+          ),
+          limit: part.length,
+        })) as DocumentRecord[];
+      for (const row of rows)
+        owners.set(
+          String(row.id),
+          typeof row.ownerId === 'string' ? row.ownerId : null,
+        );
+    }
+    for (const link of links) {
+      const linkedType = this.type(link.type);
+      const linkedScope = await this.roleScope(caller, linkedType, 'changeOwner');
+      const rows = await this.openLinked(
+        connection,
+        linkedType,
+        link,
+        linkedScope,
+        [...owners.keys()],
+      );
+      for (const row of rows) {
+        const record = String(row[link.field]);
+        const held = typeof row.ownerId === 'string' ? row.ownerId : null;
+        if (!owners.has(record) || owners.get(record) !== held) continue;
+        perRecord[record] ??= {};
+        perRecord[record][link.type] = (perRecord[record][link.type] ?? 0) + 1;
+        totals[link.type] = (totals[link.type] ?? 0) + 1;
+      }
+    }
+    return { perRecord, totals };
+  }
+
+  /**
+   * "Hoàn tác": gives each record back the owner it had, in one transaction under the caller's operation key. Each record
+   * is judged as a normal change is (the caller's `changeOwner` scope on it, the person must be active and able to open
+   * the type) and is left alone when its owner is no longer the one the move gave it: someone changed it since.
+   */
+  async restoreOwners(
+    caller: DocumentCaller,
+    moves: readonly OwnerMove[],
+    receipt?: OperationReceipt,
+    mayOwn?: (userId: string, type: string) => Promise<boolean>,
+  ): Promise<{
+    readonly restored: number;
+    readonly unchanged: number;
+    readonly rejected: readonly {
+      readonly type: string;
+      readonly id: string;
+      readonly reason: string;
+    }[];
+  }> {
+    const call = receiptCall(receipt, {
+      operation: 'documents.restoreOwners',
+      input: {
+        moves: moves
+          .map((move) => `${move.type}:${move.id}:${move.from}:${move.to}`)
+          .sort(),
+      },
+    });
+    const replayed = await replayReceipt<{
+      restored: number;
+      unchanged: number;
+      rejected: { type: string; id: string; reason: string }[];
+    }>(this.database.connection(), call);
+    if (replayed) return replayed.data;
+    const scopes = new Map<
+      string,
+      { action: Scope | false; view: Scope | false }
+    >();
+    const may = new Map<string, boolean>();
+    for (const move of moves) {
+      if (!scopes.has(move.type))
+        scopes.set(move.type, await this.scopesFor(caller, this.type(move.type), 'changeOwner'));
+      const key = `${move.from}:${move.type}`;
+      if (move.from && !may.has(key))
+        may.set(key, mayOwn ? await mayOwn(move.from, move.type) : true);
+    }
+    return this.guarded(() =>
+      transactionUnder(this.database.connection(), call, async (tx) => {
+        const result = {
+          restored: 0,
+          unchanged: 0,
+          rejected: [] as { type: string; id: string; reason: string }[],
+        };
+        const checked = new Set<string>();
+        for (const move of moves) {
+          const refuse = (reason: string) =>
+            result.rejected.push({ type: move.type, id: move.id, reason });
+          if (!move.from) {
+            refuse('OWNER_NOT_RESTORABLE');
+            continue;
+          }
+          if (!may.get(`${move.from}:${move.type}`)) {
+            refuse('OWNER_CANNOT_VIEW');
+            continue;
+          }
+          try {
+            if (!checked.has(move.from)) {
+              await this.assertUser(tx, move.from);
+              checked.add(move.from);
+            }
+            const did = await tx.transaction((inner) =>
+              this.applyOwner(
+                inner,
+                scopes.get(move.type)!,
+                this.type(move.type),
+                move.id,
+                move.from!,
+                caller,
+                true,
+                move.to,
+              ),
+            );
+            if (did.changed) result.restored += 1;
+            else result.unchanged += 1;
+          } catch (caught) {
+            if (!(caught instanceof DocumentError)) throw caught;
+            refuse(caught.reason);
+          }
+        }
         return result;
       }),
     );
+  }
+
+  /**
+   * How many records of the type each person holds, within what the caller may open (active catalog records, documents
+   * that are not cancelled): one grouped read, never one per person.
+   */
+  async ownerCounts(
+    caller: DocumentCaller,
+    typeKey: string,
+  ): Promise<Map<string, number>> {
+    const type = this.type(typeKey);
+    const scope = await this.viewScope(caller, type);
+    if (scope === false)
+      throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
+    const rows = (await this.database
+      .connection()
+      .repository(type.collection)
+      .withPolicy(
+        this.policy(scope, [
+          'ownerId',
+          type.kind === 'document' ? 'status' : 'active',
+        ]),
+      )
+      .groupBy({
+        by: ['ownerId'],
+        filter: buildFilter((f) =>
+          type.kind === 'document'
+            ? f.string('status').ne('cancelled')
+            : f.boolean('active').isTrue(),
+        ),
+        aggregate: (aggregate) => ({ n: aggregate.count() }),
+      })) as unknown as { ownerId: unknown; n: unknown }[];
+    const counts = new Map<string, number>();
+    for (const row of rows)
+      if (typeof row.ownerId === 'string')
+        counts.set(row.ownerId, Number(row.n));
+    return counts;
+  }
+
+  /**
+   * The records one person holds, as many as the caller may open, for "Lấy cả N khách": at most
+   * {@link MAX_BULK_OWNER} + 1 with their code and name, and the number there are. Active catalog records only, as the
+   * list shows them.
+   */
+  async heldBy(
+    caller: DocumentCaller,
+    typeKey: string,
+    ownerId: string,
+  ): Promise<{
+    readonly items: readonly {
+      readonly id: string;
+      readonly code: string;
+      readonly name: string;
+    }[];
+    readonly total: number;
+  }> {
+    const type = this.type(typeKey);
+    const scope = await this.viewScope(caller, type);
+    if (scope === false)
+      throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
+    const codeColumn = type.kind === 'document' ? 'number' : 'code';
+    const nameColumn = type.titleField ?? 'name';
+    const columns = [
+      'id',
+      'ownerId',
+      codeColumn,
+      ...(nameColumn in type.fields || readColumnsOf(type).includes(nameColumn)
+        ? [nameColumn]
+        : []),
+      ...(type.kind === 'document' ? ['status'] : ['active']),
+    ];
+    const repository = this.database
+      .connection()
+      .repository(type.collection)
+      .withPolicy(this.policy(scope, columns));
+    const filter = buildFilter((f) =>
+      f.and([
+        f.string('ownerId').eq(ownerId),
+        type.kind === 'document'
+          ? f.string('status').ne('cancelled')
+          : f.boolean('active').isTrue(),
+      ]),
+    );
+    const total = await repository.count({ filter });
+    const rows = (await repository.findMany({
+      filter,
+      sort: (s) => [s.field(codeColumn).asc(), s.field('id').asc()],
+      limit: MAX_BULK_OWNER + 1,
+    })) as DocumentRecord[];
+    return {
+      total,
+      items: rows.map((row) => ({
+        id: String(row.id),
+        code: textOf(row[codeColumn]),
+        name: textOf(row[nameColumn]) || textOf(row[codeColumn]),
+      })),
+    };
+  }
+
+  /**
+   * The people who may receive records of this type, for the new-owner list: every enabled person whose roles open the
+   * type (`mayOwn`), units with the most records first, a page at a time; `search` looks through all of them. Needs
+   * `changeOwner` on the type.
+   */
+  async ownerCandidates(
+    caller: DocumentCaller,
+    typeKey: string,
+    input: {
+      readonly search: string;
+      readonly cursor: number;
+      readonly limit: number;
+      readonly mayOwn: (userId: string) => Promise<boolean>;
+    },
+  ): Promise<{
+    readonly people: readonly OwnerCandidate[];
+    readonly nextCursor: number | null;
+  }> {
+    const type = this.type(typeKey);
+    if ((await this.roleScope(caller, type, 'changeOwner')) === false)
+      throw new DocumentError(
+        'ACTION_DENIED',
+        `You may not change the owner in ${type.key}.`,
+      );
+    const directory = this.directory();
+    if (!directory) return { people: [], nextCursor: null };
+    const [counts, snapshot, everyone] = await Promise.all([
+      this.ownerCounts(caller, typeKey),
+      this.organization().snapshot(),
+      directory.people(),
+    ]);
+    const ordered = orderCandidates(
+      everyone.filter((person) => !person.disabled),
+      snapshot,
+      counts,
+      input.search,
+    );
+    // Walk the order a batch at a time, keeping those whose roles open the type, until the page is full.
+    const people: OwnerCandidate[] = [];
+    let at = input.cursor;
+    while (at < ordered.length && people.length < input.limit) {
+      const batch = ordered.slice(at, at + 20);
+      const may = await Promise.all(batch.map((person) => input.mayOwn(person.id)));
+      for (let index = 0; index < batch.length; index += 1) {
+        at += 1;
+        if (may[index]) people.push(batch[index]);
+        if (people.length >= input.limit) break;
+      }
+    }
+    return { people, nextCursor: at < ordered.length ? at : null };
   }
 
   /**

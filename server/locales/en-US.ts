@@ -135,6 +135,10 @@ const enUS = {
           'Your assignment on {{type}} {{number}} was removed by {{author}}',
         body: 'Your assignment on {{type}} {{number}} has been removed by {{author}}.',
       },
+      ownerMoved: {
+        title: '{{author}} handed you {{number}} {{type}}',
+        body: '{{author}} made you the owner of {{number}} {{type}}.',
+      },
     },
   },
   recordComments: {

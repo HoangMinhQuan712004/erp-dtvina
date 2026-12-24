@@ -53,6 +53,7 @@ import technicalScreens from './technical/vi-VN.js';
 import personalWords from './personal/vi-VN.js';
 import aiDesk from './ai-desk/vi-VN.js';
 import * as submissionQueue from './submission-queue/vi-VN.js';
+import ownerTransfer from './owner-transfer/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
 import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
@@ -1644,31 +1645,6 @@ const viVN: AppResource = {
       code: 'Mã',
     },
     quick: { many: '{{label}}: {{count}}' },
-    owner: {
-      bulk: 'Đổi người phụ trách',
-      title: 'Đổi người phụ trách',
-      picker: 'Người phụ trách mới',
-      pickerHidden: 'Một số người khớp tên nhưng sẽ không mở được {{noun}}.',
-      summary_one: 'Chuyển {{count}} {{noun}} đã chọn cho người này.',
-      summary_other: 'Chuyển {{count}} {{noun}} đã chọn cho người này.',
-      confirm_one: 'Chuyển {{count}} {{noun}}',
-      confirm_other: 'Chuyển {{count}} {{noun}}',
-      done_one: 'Đã chuyển {{count}} {{noun}} cho {{name}}',
-      done_other: 'Đã chuyển {{count}} {{noun}} cho {{name}}',
-      refused_one: 'Không chuyển được {{count}} {{noun}}:',
-      refused_other: 'Không chuyển được {{count}} {{noun}}:',
-      more_one: 'và {{count}} mục khác',
-      more_other: 'và {{count}} mục khác',
-      partialNote: 'Phần còn lại đã chuyển xong.',
-      finish: 'Xong',
-      failed: 'Không đổi được người phụ trách. Thử lại.',
-      reasons: {
-        ACTION_DENIED: 'bạn không được đổi người phụ trách của mục này',
-        DOC_NOT_FOUND: 'không tìm thấy hoặc bạn không xem được',
-        OWNER_LOCKED: 'đã kết thúc nên giữ người phụ trách',
-        other: 'không đổi được',
-      },
-    },
     picker: {
       placeholder: 'Chọn {{noun}}',
       search: 'Gõ mã hoặc tên',
@@ -6827,6 +6803,7 @@ const viVN: AppResource = {
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
   // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
   returnOrigin: { previous: 'Trang trước' },
+  ownerTransfer,
   recordPage: {
     saveDraft: 'Lưu nháp',
     drawerTitle: 'Bản ghi',
@@ -6933,18 +6910,7 @@ const viVN: AppResource = {
       overdue: 'quá hạn {{date}}',
     },
     owner: {
-      change: 'Đổi',
-      changeNamed: 'Đổi người phụ trách, hiện là {{name}}',
       none: 'Chưa có',
-      title: 'Đổi người phụ trách',
-      description:
-        'Người phụ trách mới thấy bản ghi trong phạm vi "Cá nhân" và chịu trách nhiệm về nó từ giờ.',
-      picker: 'Người phụ trách mới',
-      pickerHidden:
-        'Một số người khớp tên nhưng sẽ không xem được bản ghi này.',
-      save: 'Đổi người phụ trách',
-      changed: '{{name}} đã là người phụ trách',
-      failed: 'Không đổi được người phụ trách.',
     },
     when: {
       today: 'hôm nay, {{time}}',

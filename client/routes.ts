@@ -102,6 +102,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/records/:type/:id',
   },
   {
+    // The address of a notice about many records of one type (several customers handed over): the type's list.
+    authz: 'skip',
+    auth: 'required',
+    componentLoader: () => import('./pages/records/forward.js'),
+    name: 'recordListForward',
+    path: '/records/:type',
+  },
+  {
     auth: 'guest',
     authz: 'skip',
     componentLoader: () => import('./pages/auth/login.js'),

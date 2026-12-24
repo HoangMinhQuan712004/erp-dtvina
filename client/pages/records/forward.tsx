@@ -13,7 +13,7 @@ import { routeKey } from '../../routing/route-navigation.js';
  * viewer may open. It replaces itself in history, so Back returns to where the person came from.
  */
 export default function RecordForwardPage(): ReactElement {
-  const { type = '', id = '' } = useParams();
+  const { type = '', id } = useParams();
   const location = useLocation();
   const routes = useRouteTree();
   const { denied, loading } = useRouteAccess();
@@ -22,7 +22,9 @@ export default function RecordForwardPage(): ReactElement {
     [routes, denied],
   );
   if (loading) return <Loading />;
-  const target = links.recordPath(type, id);
+  // No id: a notice about many records leads to the type's list.
+  const target =
+    id === undefined ? links.listPath(type) : links.recordPath(type, id);
   return (
     <Navigate
       replace

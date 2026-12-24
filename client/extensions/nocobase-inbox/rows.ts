@@ -190,7 +190,7 @@ export function noticeKind(item: InboxItem): InboxKind {
   )
     return 'approval';
   if (params.has('workItem') || params.has('workEntry')) return 'work';
-  if (/^\/records\/[^/]+\/[^/]+\/?$/u.test(route)) return 'work';
+  if (/^\/records\/[^/]+(?:\/[^/]+)?\/?$/u.test(route)) return 'work';
   if (
     route.startsWith('/accounting/') ||
     route.startsWith('/settings/accounting')
