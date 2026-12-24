@@ -38,8 +38,8 @@ export function Overview({
           'grid min-w-0 grid-cols-1 gap-4 sm:gap-5 @[600px]:grid-cols-2',
           // A single block beside nothing takes the whole row.
           lanes.length
-            ? '@[600px]:@max-[920px]:[&:not(:has(>[data-slot=module-home-attention]))>[data-slot=catalog-home-recent]]:col-span-2 @[920px]:grid-cols-[minmax(0,1fr)_340px] @[920px]:grid-rows-[auto_1fr] @[920px]:items-start @[920px]:[&>[data-slot=catalog-home-recent]]:col-start-2 @[920px]:[&>[data-slot=module-home-attention]]:col-start-2'
-            : '@[600px]:[&:not(:has(>[data-slot=module-home-attention]))>[data-slot=catalog-home-recent]]:col-span-2',
+            ? '@[600px]:@max-[920px]:[&:not(:has(>[data-slot=module-home-attention]))>[data-home-recent]]:col-span-2 @[920px]:grid-cols-[minmax(0,1fr)_340px] @[920px]:grid-rows-[auto_1fr] @[920px]:items-start @[920px]:[&>[data-slot=catalog-home-recent]]:col-start-2 @[920px]:[&>[data-slot=module-home-attention]]:col-start-2'
+            : '@[600px]:[&:not(:has(>[data-slot=module-home-attention]))>[data-home-recent]]:col-span-2',
         )}
       >
         {attention}

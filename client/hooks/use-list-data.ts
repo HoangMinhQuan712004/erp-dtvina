@@ -69,6 +69,43 @@ interface SharedRead {
 }
 const shared = new WeakMap<object, Map<string, SharedRead>>();
 
+/**
+ * Reads asked before the view that shows them exists (`routing/create-warmup.ts`: the add drawer of the list on screen).
+ * A first read of the same path takes the answer while it is young and no write was announced since; a reload asks the
+ * server as usual.
+ */
+export const WARM_READ_MS = 30_000;
+interface WarmRead {
+  readonly promise: Promise<unknown>;
+  readonly epoch: number;
+  readonly at: number;
+}
+const warm = new WeakMap<object, Map<string, WarmRead>>();
+
+function warmed(api: object, path: string): Promise<unknown> | undefined {
+  const entry = warm.get(api)?.get(path);
+  if (
+    !entry ||
+    entry.epoch !== dataChangeEpoch() ||
+    Date.now() - entry.at > WARM_READ_MS
+  )
+    return undefined;
+  return entry.promise;
+}
+
+export function warmRead(
+  api: ReturnType<typeof useApiClient>,
+  path: string,
+): void {
+  if (warmed(api, path)) return;
+  let reads = warm.get(api);
+  if (!reads) warm.set(api, (reads = new Map<string, WarmRead>()));
+  const promise = api.request<unknown>({ path });
+  reads.set(path, { promise, epoch: dataChangeEpoch(), at: Date.now() });
+  // A failure is dropped: the view asks for itself.
+  promise.catch(() => reads.delete(path));
+}
+
 function startRead<T>(
   api: ReturnType<typeof useApiClient>,
   path: string,
@@ -76,6 +113,9 @@ function startRead<T>(
   signal: AbortSignal,
 ): Promise<T> {
   if (!join) return api.request<T>({ path, signal });
+  const early = warmed(api, path);
+  if (early)
+    return (early as Promise<T>).catch(() => api.request<T>({ path, signal }));
   let reads = shared.get(api);
   if (!reads) shared.set(api, (reads = new Map<string, SharedRead>()));
   let read = reads.get(path);

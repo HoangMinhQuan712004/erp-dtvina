@@ -290,6 +290,7 @@ export function StockHome({
     <section
       aria-label={t('stockReports.home.recent')}
       data-slot='catalog-home-recent'
+      data-home-recent
       className={cn(CARD, 'gap-1')}
     >
       <h2 className='px-2 text-sm font-semibold'>

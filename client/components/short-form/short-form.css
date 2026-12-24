@@ -65,7 +65,8 @@
   min-width: 0;
   padding: 16px;
 }
-:is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] {
+:is([data-short-form], [data-slot='record-draft-foot'])
+  > [data-slot='doc-bar'] {
   flex: none;
 }
 
@@ -575,7 +576,10 @@
   padding: 0 12px;
 }
 
-:root[data-theme] :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] div {
+:root[data-theme]
+  :is([data-short-form], [data-slot='record-draft-foot'])
+  > [data-slot='doc-bar']
+  div {
   column-gap: 12px;
 }
 .short-sale-invoice [data-slot='short-tax'] > [data-doc-field] {
@@ -735,9 +739,11 @@
     input,
     [role='combobox'],
     button[aria-haspopup]
-  )
-  div {
-  height: 100%;
+  ) {
+  --short-cell-height: 100%;
+}
+[data-short-table] [data-doc-cell]:not([data-doc-role='name']) div {
+  height: var(--short-cell-height, revert-layer);
 }
 [data-short-table] [data-doc-cell]:not([data-doc-role='name']) input {
   font-weight: 650;
@@ -1184,7 +1190,7 @@
   [data-short-fact][data-secondary] {
     display: none;
   }
-  [data-short-facts]:has([data-short-more].is-open) [data-secondary],
+  [data-short-facts][data-more-open] [data-secondary],
   [data-short-fact][data-secondary][data-invalid] {
     display: grid;
   }
@@ -1392,17 +1398,24 @@
 }
 
 /* The foot: 40px buttons, 44px under a finger. */
-:root[data-theme] :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] {
+:root[data-theme]
+  :is([data-short-form], [data-slot='record-draft-foot'])
+  > [data-slot='doc-bar'] {
   column-gap: 12px;
 }
-:root[data-theme] :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] button {
+:root[data-theme]
+  :is([data-short-form], [data-slot='record-draft-foot'])
+  > [data-slot='doc-bar']
+  button {
   gap: 10px;
   height: 40px;
   padding-inline: 18px;
   font-size: var(--text-14);
 }
 @media (pointer: coarse) {
-  :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] button {
+  :is([data-short-form], [data-slot='record-draft-foot'])
+    > [data-slot='doc-bar']
+    button {
     height: 44px;
   }
 }
@@ -1452,11 +1465,7 @@
 @container doc (max-width: 639px) {
   [data-short-table]
     [data-short-card]
-    [data-short-card-value][data-doc-cell]:has(
-      input,
-      [role='combobox'],
-      button[aria-haspopup]
-    )
+    [data-short-card-value][data-doc-cell][data-doc-cell]
     :is(input, [role='combobox'], button[aria-haspopup]) {
     height: 44px !important;
     padding-inline: 12px;
@@ -1477,13 +1486,11 @@
 }
 
 /* "22/12/2026, 17:40": the date takes the row, the time keeps the room of five figures. */
-[data-short-fact-value] > div:has([data-short-time]) {
+[data-short-fact-value] > div[data-with-time] {
   flex-wrap: wrap;
   row-gap: 0;
 }
-[data-short-fact-value]
-  > div:has([data-short-time])
-  > [data-slot='date-picker'] {
+[data-short-fact-value] > div[data-with-time] > [data-date-picker] {
   flex: 1 0 108px;
   width: auto;
 }
@@ -1495,7 +1502,9 @@
   width: 48px;
 }
 /* A saved draft with no hour says "Bây giờ" in the box, whole. */
-[data-short-fact-value] [data-short-time] input:not([placeholder='HH:MM']):placeholder-shown {
+[data-short-fact-value]
+  [data-short-time]
+  input:not([placeholder='HH:MM']):placeholder-shown {
   width: 56px;
   padding-inline: 2px;
   font-size: 12px !important;
@@ -1547,9 +1556,9 @@
 /* "Lấy từ …" beside the scan box (mock hoa-don-ban). */
 :root[data-theme]
   [data-short-actions]
-  > div:has(> [data-slot='scan-input'])
+  > [data-scan-box]
   ~ *
-  button,
+  button.group\/button,
 :root[data-theme] [data-short-actions]:has([data-slot='scan-input']) > button {
   gap: 10px;
   height: 40px;
@@ -1877,8 +1886,7 @@
   [data-short-actions]:has([data-short-scan]) {
     display: contents;
   }
-  [data-short-actions]:has([data-short-scan])
-    > :not(:has(> [data-short-scan])) {
+  [data-short-actions][data-with-scan] > :not([data-scan-box]) {
     margin-left: auto;
   }
   [data-short-actions] > div:has(> [data-short-scan]) {
@@ -2012,14 +2020,12 @@
     margin-left: -50px;
     pointer-events: none;
   }
-  [data-short-table]
-    [data-short-card-field]:has(+ [data-short-card-unit])
-    input {
+  [data-short-table] [data-short-card-field][data-with-unit] input {
     padding-right: 46px !important;
   }
   /* "Số lượng" stands whole before the unit in an empty box. */
   [data-short-table]
-    [data-short-card-field]:has(+ [data-short-card-unit])
+    [data-short-card-field][data-with-unit]
     input::placeholder {
     font-size: var(--text-13);
   }
@@ -2048,21 +2054,29 @@
 }
 /* The empty last line is blank: no grey cells, no buttons. */
 [data-short-table]
-  [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row]))
-  > *,
+  [data-doc-row][data-last-row]:has([data-blank])
+  [data-doc-cell],
 [data-short-table]
-  [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row]))
-  :is([data-doc-cell], [role='cell']) {
+  [data-doc-row][data-last-row]:has([data-blank])
+  [data-row-index],
+[data-short-table]
+  [data-doc-row][data-last-row]:has([data-blank])
+  [data-short-actions-cell],
+[data-short-table]
+  [data-doc-row][data-last-row]:has([data-blank])
+  [data-short-card-head],
+[data-short-table]
+  [data-doc-row][data-last-row]:has([data-blank])
+  [data-short-card-main] {
   background: var(--card) !important;
 }
-[data-short-table]
-  [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row]))
-  [data-short-actions-cell]
-  > *,
-[data-short-table]
-  [data-doc-row]:has([data-blank]):not(:has(~ [data-doc-row]))
-  [data-slot='cell-off'] {
-  visibility: hidden;
+[data-short-table] [data-doc-row][data-last-row]:has([data-blank]) {
+  --short-blank: hidden;
+}
+/* Said by the row and read by what is in it: the rows' own buttons and the cells that do not apply. */
+[data-short-table] [data-short-actions-cell] > *,
+[data-short-table] [data-slot='cell-off'] {
+  visibility: var(--short-blank, revert-layer);
 }
 [data-short-table] [data-slot='doc-line-add'] button > svg {
   width: 18px;
@@ -2078,7 +2092,10 @@
   font-weight: 650;
 }
 /* Keys on the foot's buttons (mock hoa-don-ban). */
-:is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] button kbd {
+:is([data-short-form], [data-slot='record-draft-foot'])
+  > [data-slot='doc-bar']
+  button
+  kbd {
   padding-inline: 7px;
 }
 :is(.short-sale-invoice, .short-buy-invoice)
@@ -2350,9 +2367,10 @@
   font-size: var(--text-13);
 }
 
-/* Đơn mua (mau-that/don-mua): the tax box is as wide as the sale order's, its words bold, "Chọn mặt hàng" on one line. */
-.short-buy-order [data-slot='short-tax'] > [data-doc-field='taxesAndCharges'] {
-  width: 127px;
+/* Đơn mua (mau-that/don-mua): the tax box holds its longest template name, its words bold, "Chọn mặt hàng" on one line. */
+.short-buy-order [data-short-totals] [data-doc-field='taxesAndCharges'] {
+  width: 214px;
+  max-width: none;
   min-width: 0;
 }
 .short-buy-order [data-slot='short-tax'] button[data-slot='catalog-picker'],
@@ -2379,21 +2397,17 @@
   [data-short-credit] > [data-short-meter] {
     display: none;
   }
-  [data-slot='sales-return-short']:not(:has([data-short-more].is-open))
+  [data-slot='sales-return-short']
+    [data-short-left]:not([data-more-open])
     [data-short-party-extra],
-  [data-slot='sales-return-short']:not(:has([data-short-more].is-open))
+  [data-slot='sales-return-short']
+    [data-short-left]:not([data-more-open])
     [data-short-party-rows],
-  [data-short-left]:not(:has([data-short-more].is-open))
-    [data-slot='delivery-print']
-    > *,
-  [data-short-left]:not(:has([data-short-more].is-open))
-    [data-short-switch]
-    [data-secondary] {
+  [data-short-left]:not([data-more-open]) [data-slot='delivery-print'] > *,
+  [data-short-left]:not([data-more-open]) [data-short-switch] [data-secondary] {
     display: none !important;
   }
-  [data-short-left]:has([data-short-more].is-open)
-    [data-short-switch]
-    [data-secondary] {
+  [data-short-left][data-more-open] [data-short-switch] [data-secondary] {
     display: grid;
   }
 
@@ -2493,9 +2507,7 @@
     width: 50px;
     margin-left: -60px;
   }
-  [data-short-table]
-    [data-short-card-field]:has(+ [data-short-card-unit])
-    input {
+  [data-short-table] [data-short-card-field][data-with-unit] input {
     padding-right: 48px !important;
   }
   [data-short-table]
@@ -2556,7 +2568,10 @@
     font-weight: 500;
   }
   /* "Lưu nháp" narrow, the main action the rest. */
-  :root[data-theme] :is([data-short-form], [data-slot='record-draft-foot']) > [data-slot='doc-bar'] button {
+  :root[data-theme]
+    :is([data-short-form], [data-slot='record-draft-foot'])
+    > [data-slot='doc-bar']
+    button {
     min-height: 48px;
     font-size: var(--text-15);
   }
@@ -2666,20 +2681,20 @@
 /* Ngày và giờ trên một dòng, cao bằng các dòng khác (mau-that/phieu-nhan, tra-hang-ncc). */
 [data-short-form]:is(.short-buy-receipt, .short-buy-return)
   [data-short-fact-value]
-  > div:has([data-short-time]) {
+  > div[data-with-time] {
   flex-wrap: nowrap;
 }
 :is(.short-buy-receipt, .short-buy-return)
   [data-short-fact-value]
-  > div:has([data-short-time])
-  > [data-slot='date-picker'] {
+  > div[data-with-time]
+  > [data-date-picker] {
   flex: 1 1 0;
   min-width: 0;
 }
 :is(.short-buy-receipt, .short-buy-return)
   [data-short-fact-value]
-  > div:has([data-short-time])
-  > [data-slot='date-picker']
+  > div[data-with-time]
+  > [data-date-picker]
   button[aria-haspopup]
   > svg {
   display: none;
@@ -2717,12 +2732,18 @@
 }
 
 /* A phone's "Thêm dòng hàng" is a plain white row with blue words, as the mock draws the add row, not a grey bar. */
-:root[data-theme] [data-short-form] [data-slot='doc-line-add'] button[data-slot='button'] {
+:root[data-theme]
+  [data-short-form]
+  [data-slot='doc-line-add']
+  button[data-slot='button'] {
   color: var(--primary);
 }
 
 @container doc (max-width: 639px) {
-  :root[data-theme] [data-short-form] [data-slot='doc-line-add'] button[data-slot='button'] {
+  :root[data-theme]
+    [data-short-form]
+    [data-slot='doc-line-add']
+    button[data-slot='button'] {
     background: var(--card);
     border: 1px solid var(--border);
   }
@@ -2750,7 +2771,9 @@
   [data-short-table]
     [data-edit-card]
     [data-short-card-head]
-    + [data-short-card-main]:not(:has(> [data-short-card-field] ~ [data-short-card-field]))
+    + [data-short-card-main]:not(
+      :has(> [data-short-card-field] ~ [data-short-card-field])
+    )
     > [data-short-card-field] {
     flex: 0 0 50%;
     margin-left: auto;
@@ -2891,7 +2914,8 @@
 [data-line-sheet-row][data-figure] > div {
   text-align: right;
 }
-[data-line-sheet-row] :is(input, textarea, [role='combobox'], button[aria-haspopup]) {
+[data-line-sheet-row]
+  :is(input, textarea, [role='combobox'], button[aria-haspopup]) {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -2984,7 +3008,11 @@
   font-weight: 400;
 }
 [data-line-sheet-foot] > button:not(:last-child) {
-  border-color: color-mix(in oklab, var(--destructive) 40%, var(--card)) !important;
+  border-color: color-mix(
+    in oklab,
+    var(--destructive) 40%,
+    var(--card)
+  ) !important;
   color: var(--destructive) !important;
 }
 /* "Chưa chọn thuế" keeps clear of its arrow. */
@@ -3091,8 +3119,8 @@
   }
   :is(.short-buy-receipt, .short-buy-return)
     [data-short-fact-value]
-    > div:has([data-short-time])
-    > [data-slot='date-picker']
+    > div[data-with-time]
+    > [data-date-picker]
     button[aria-haspopup]
     > svg {
     display: inline;
@@ -3105,12 +3133,10 @@
     var(--muted);
 }
 /* The money source is read whole, its last four digits too: two lines before it is cut. */
-[data-short-form] [data-short-fact]:has([id$='source']) button[aria-haspopup],
 [data-short-form] [data-doc-field='source'] button[aria-haspopup] {
   height: auto !important;
   min-height: 44px;
 }
-[data-short-form] [data-short-fact]:has([id$='source']) button[aria-haspopup] span,
 [data-short-form] [data-doc-field='source'] button[aria-haspopup] span {
   overflow: visible;
   text-align: left;
@@ -3165,13 +3191,13 @@
   [data-short-form]
     [data-doc-row]
     [data-doc-col='item']
-    button[data-slot='catalog-picker'] {
+    button[data-picker-button] {
     outline-offset: -2px !important;
   }
   [data-short-form]
     [data-doc-row]:has([data-short-item][data-blank])
     [data-doc-col='item']
-    button[data-slot='catalog-picker'] {
+    button[data-picker-button] {
     padding-inline: 8px !important;
   }
   /* "You confirm, then they receive" stays on one row: long names are cut, not wrapped. */
@@ -3280,13 +3306,13 @@
 /* A mistyped hour says so on its own line under the row: beside the box it squeezed the date to "24/1…". */
 [data-short-form][data-short-form]
   [data-short-fact-value]
-  > div:has(> [data-short-time] [role='alert']) {
+  > div[data-with-time]:has([role='alert']) {
   flex-wrap: wrap;
 }
 [data-short-form][data-short-form]
   [data-short-fact-value]
-  > div:has(> [data-short-time] [role='alert'])
-  > [data-slot='date-picker'] {
+  > div[data-with-time]:has([role='alert'])
+  > [data-date-picker] {
   flex: 1 0 100%;
 }
 /* With a wrong hour the time and its message take their own line, under the date. */
@@ -3305,8 +3331,14 @@
 
 /* The box around a phone's form fills the drawer's scroll area, so the foot stands at the screen's foot with few lines too. */
 @media (max-width: 639px) {
-  div:has(> [data-slot='document-frame'][data-short-form] > [data-slot='doc-bar']),
-  div:has(> fieldset > [data-slot='document-frame'][data-short-form] > [data-slot='doc-bar']) {
+  div:has(
+    > [data-slot='document-frame'][data-short-form] > [data-slot='doc-bar']
+  ),
+  div:has(
+    > fieldset
+      > [data-slot='document-frame'][data-short-form]
+      > [data-slot='doc-bar']
+  ) {
     min-height: 100% !important;
   }
 }
@@ -3319,14 +3351,22 @@
   display: inline;
 }
 /* A card with done bars is read from its top line: the figures without a bar do not sink to the middle. */
-[data-view-card]:has([data-view-done]) > div:has(> [data-view-field]) {
+[data-view-card]:has([data-view-done]) > [data-view-rest] {
   align-items: flex-start;
 }
 /* The row being typed in wears the one ring; its control adds none of its own inside it. */
 [data-short-fact]
   [data-short-fact-value]
-  :is(input, textarea, [role='combobox'], button[aria-haspopup], [data-slot='input-group']):focus-visible,
-[data-short-fact] [data-short-fact-value] [data-slot='input-group']:focus-within {
+  :is(
+    input,
+    textarea,
+    [role='combobox'],
+    button[aria-haspopup],
+    [data-slot='input-group']
+  ):focus-visible,
+[data-short-fact]
+  [data-short-fact-value]
+  [data-slot='input-group']:focus-within {
   outline: none !important;
 }
 
@@ -3367,8 +3407,12 @@
   ) !important;
 }
 [data-record-draft] [data-slot='record-main'],
-[data-record-draft] [data-slot='record-main'] > [data-slot='tabs-content']:not([hidden]),
-[data-record-draft] [data-slot='tabs-content']:not([hidden]) div:has([data-short-form]) {
+[data-record-draft]
+  [data-slot='record-main']
+  > [data-slot='tabs-content']:not([hidden]),
+[data-record-draft]
+  [data-slot='tabs-content']:not([hidden])
+  div:has([data-short-form]) {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
@@ -3379,11 +3423,16 @@
 [data-record-draft] [data-slot='record-header'] [data-slot='badge'] {
   border-radius: 6px;
 }
-[data-record-draft] [data-slot='record-header'] [data-slot='badge'][data-dot]::before {
+[data-record-draft]
+  [data-slot='record-header']
+  [data-slot='badge'][data-dot]::before {
   display: none;
 }
 /* A record whose two tabs each bring a bar (the bill of materials of a short form) keeps one in the foot. */
-[data-record-draft] [data-slot='record-draft-foot'] > [data-slot='doc-bar'] ~ [data-slot='doc-bar'] {
+[data-record-draft]
+  [data-slot='record-draft-foot']
+  > [data-slot='doc-bar']
+  ~ [data-slot='doc-bar'] {
   display: none;
 }
 @media (max-width: 899px) {
@@ -3395,7 +3444,9 @@
   [data-record-draft] [data-slot='record-header'] h1 {
     display: block;
   }
-  [data-record-draft] [data-slot='record-header'] [data-slot='record-type-word'] {
+  [data-record-draft]
+    [data-slot='record-header']
+    [data-slot='record-type-word'] {
     display: inline-block;
     margin-left: 0;
   }
@@ -3467,17 +3518,26 @@
     align-items: center;
     min-width: 0;
   }
-  [data-short-form] [data-slot='credit-box'][data-wide] [data-credit-actions] > p {
+  [data-short-form]
+    [data-slot='credit-box'][data-wide]
+    [data-credit-actions]
+    > p {
     flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  [data-short-form] [data-slot='credit-box'][data-wide] [data-credit-actions] > p[data-credit-overdue] {
+  [data-short-form]
+    [data-slot='credit-box'][data-wide]
+    [data-credit-actions]
+    > p[data-credit-overdue] {
     display: none;
   }
-  [data-short-form] [data-slot='credit-box'][data-wide] [data-credit-actions] > div {
+  [data-short-form]
+    [data-slot='credit-box'][data-wide]
+    [data-credit-actions]
+    > div {
     flex: none;
     margin-left: auto;
   }
@@ -3497,19 +3557,242 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  [data-short-form] [data-short-notice][data-slot='credit-box'] > p > [data-credit-short] {
+  [data-short-form]
+    [data-short-notice][data-slot='credit-box']
+    > p
+    > [data-credit-short] {
     color: var(--muted-foreground);
   }
-  [data-short-form] [data-short-notice][data-slot='credit-box'] > [data-short-notice-actions] {
+  [data-short-form]
+    [data-short-notice][data-slot='credit-box']
+    > [data-short-notice-actions] {
     flex: none;
   }
   /* A long customer name stops short of the picker's arrow. */
-  [data-short-form] [data-short-party-name] :is([role='combobox'], button[aria-haspopup]) {
+  [data-short-form]
+    [data-short-party-name]
+    :is([role='combobox'], button[aria-haspopup]) {
     padding-right: 36px !important;
   }
 }
 [data-credit-short] {
   display: none;
+}
+
+@container doc (min-width: 900px) and (max-width: 1299px) {
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-grand]
+    > b {
+    font-size: var(--text-20);
+  }
+}
+/* The invoices' strip, at every window height: tax boxes do not fit beside five figures on one line, so every cell keeps its word
+   over its figure, "Được khấu trừ" stands beside "Thuế GTGT", and the strip is two lines high. */
+@container doc (min-width: 900px) {
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-totals] {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 66px;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-total] {
+    flex: 1 0 auto;
+    grid-template-rows: 18px 36px;
+    gap: 2px;
+    min-width: 0;
+    padding: 4px 8px;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-middle] {
+    position: relative;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-grand] {
+    flex: 0 0 auto;
+    min-width: 0;
+    margin-left: auto;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-grand]
+    > b {
+    line-height: 36px;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-total-value] {
+    gap: 8px;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-total-value]
+    > div:not([data-slot='short-tax']) {
+    width: 8rem;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-slot='short-tax'] {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  /* The longest template name ("… 10% cả đơn") whole, beside its ✕ and arrow. */
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-slot='short-tax']
+    > [data-doc-field='taxesAndCharges'] {
+    flex: none;
+    width: 214px;
+    max-width: none;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-slot='short-tax']
+    > .w-32 {
+    flex: none;
+    width: 120px !important;
+  }
+  /* "Được khấu trừ" and "Lấy số máy" stand on the word's line, at its right. */
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-slot='short-tax']
+    > :is(label, [data-slot='tax-machine']) {
+    position: absolute;
+    top: 4px;
+    right: 10px;
+    flex-basis: auto;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    font-size: 13px;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-slot='short-tax']
+    > [data-slot='tax-machine']
+    > [data-slot='tax-machine-amount'] {
+    display: none;
+  }
+  /* A typed tax on a purchase: the way back to the machine's figure stands left of "Được khấu trừ". */
+  [data-short-form]:not([data-short-form='view']).short-buy-invoice
+    [data-slot='short-tax']
+    > [data-slot='tax-machine'] {
+    right: 136px;
+  }
+}
+
+/* Six figures in one row of cells: between 1300 and 1500px the last one is drawn smaller rather than dropping to a row of its own. */
+@container doc (min-width: 1300px) and (max-width: 1499px) {
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-grand]
+    > b {
+    font-size: 1.5rem;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-total] {
+    padding-inline: 6px;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-short-total][data-short-grand] {
+    min-width: 0 !important;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-slot='short-tax'] {
+    gap: 6px;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-slot='short-tax']
+    > .w-32 {
+    width: 112px !important;
+  }
+  [data-short-form]:not([data-short-form='view']):is(
+      .short-sale-invoice,
+      .short-buy-invoice
+    )
+    [data-doc-field='discountAmount'] {
+    width: 8.5rem;
+  }
+  [data-short-form]:not([data-short-form='view']).short-buy-invoice
+    [data-slot='short-tax']
+    > [data-doc-field='taxesAndCharges'] {
+    width: 214px;
+  }
+  /* A sale's template is only its rate. */
+  [data-short-form]:not([data-short-form='view']).short-sale-invoice
+    [data-slot='short-tax']
+    > [data-doc-field='taxesAndCharges'] {
+    width: 160px;
+  }
+}
+
+/* An invoice's discount box holds 9.999.999.999 whole (owner 24/12). */
+:is(.short-sale-invoice, .short-buy-invoice)
+  [data-short-totals]
+  [data-doc-field='discountAmount'] {
+  width: 8.75rem;
+}
+
+/* A phone: the template's name on a line of its own, whole; the tax amount under it. */
+@container doc (max-width: 639px) {
+  .short-buy-invoice
+    [data-slot='short-tax']
+    > [data-doc-field='taxesAndCharges'] {
+    flex: 1 0 100%;
+    max-width: none;
+  }
+}
+
+/* A phone and a tablet: the paid-ahead box holds 9.999.999.999 too. */
+@container doc (max-width: 899px) {
+  .short-sale-invoice [data-short-totals] [data-slot='foot-advance'] {
+    width: 9.5rem;
+  }
 }
 
 /* A low window: every block over and under the table closes up, the table takes the height they give back. */
@@ -3526,7 +3809,11 @@
     [data-short-form]:not([data-short-form='view']) [data-short-totals] {
       height: 56px;
     }
-    [data-short-form]:not([data-short-form='view'])
+    [data-short-form]:not(
+        [data-short-form='view'],
+        .short-sale-invoice,
+        .short-buy-invoice
+      )
       [data-short-total]:not([data-short-middle]) {
       display: flex;
       gap: 10px;
@@ -3534,25 +3821,9 @@
       min-width: 0;
       padding-inline: 16px;
     }
-    /* An invoice's tax boxes may take a second line: the strip grows with them, nothing is cut. */
-    [data-short-form]:not([data-short-form='view']) [data-short-totals]:has([data-slot='short-tax']) {
-      height: auto;
-      min-height: 56px;
-    }
-    [data-short-form]:not([data-short-form='view']) [data-short-middle]:has([data-slot='short-tax']) {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      padding-block: 6px;
-    }
-    [data-short-form]:not([data-short-form='view']) [data-short-middle] > [data-short-total-value]:has(> [data-slot='short-tax']) {
-      flex: 1;
-      min-width: 0;
-    }
-    .short-buy-invoice [data-short-middle] [data-slot='short-tax']:has(> .w-32) > :is(.w-44, .w-32) {
-      width: 108px;
-    }
-    [data-short-form]:not([data-short-form='view']) [data-short-middle] > [data-short-total-label] {
+    [data-short-form]:not([data-short-form='view'])
+      [data-short-middle]
+      > [data-short-total-label] {
       flex: none;
       white-space: nowrap;
     }
@@ -3563,7 +3834,9 @@
     [data-short-form]:not([data-short-form='view']) [data-short-total-value] {
       gap: 8px;
     }
-    [data-short-form]:not([data-short-form='view']) [data-short-total-value] > div:not([data-slot='short-tax']) {
+    [data-short-form]:not([data-short-form='view'])
+      [data-short-total-value]
+      > div:not([data-slot='short-tax']) {
       width: 10rem;
     }
     /* Who receives it: one line. */
@@ -3571,7 +3844,10 @@
       min-height: 40px;
       padding-block: 3px;
     }
-    [data-short-form]:not([data-short-form='view']) [data-slot='send-strip'] li > span.grid {
+    [data-short-form]:not([data-short-form='view'])
+      [data-slot='send-strip']
+      li
+      > span.grid {
       display: flex;
       gap: 8px;
       align-items: baseline;
@@ -3579,7 +3855,9 @@
     [data-short-form]:not([data-short-form='view']) [data-short-choices='row'] {
       gap: 4px;
     }
-    [data-short-form]:not([data-short-form='view']) [data-short-choices='row'] [data-short-choice] {
+    [data-short-form]:not([data-short-form='view'])
+      [data-short-choices='row']
+      [data-short-choice] {
       min-height: 44px;
       padding-block: 2px;
     }
@@ -3597,10 +3875,16 @@
       padding-block: 0;
       white-space: nowrap;
     }
-    [data-short-form] [data-slot='stock-count-tiles'] > button > span:nth-child(n + 3) {
+    [data-short-form]
+      [data-slot='stock-count-tiles']
+      > button
+      > span:nth-child(n + 3) {
       display: none;
     }
-    [data-short-form] [data-slot='stock-count-tiles'] > button > span:nth-child(2) {
+    [data-short-form]
+      [data-slot='stock-count-tiles']
+      > button
+      > span:nth-child(2) {
       flex-wrap: nowrap;
       align-items: baseline;
     }
@@ -3630,7 +3914,8 @@
     }
     /* Nhập thành phẩm, Xuất nguyên liệu: nothing stands under the materials, so they take the height that is left and
        scroll inside it, their column names staying (BOM and work order keep the whole column scrolling: operations follow). */
-    .mfg-short.mfg-paper[data-short-form]:not(.mfg-paper-read) [data-short-table] {
+    .mfg-short.mfg-paper[data-short-form]:not(.mfg-paper-read)
+      [data-short-table] {
       flex: 1 0 0;
       min-height: 274px;
     }

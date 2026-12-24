@@ -97,7 +97,12 @@ export function AllowRow({
       data-doc-field={name}
       data-allow-stacked={stacked || undefined}
     >
-      <CutText text={label} lines={1} as='div' className='text-[13px]' />
+      <CutText
+        text={label}
+        lines={1}
+        as='div'
+        className='doc-field-head text-[13px]'
+      />
       <div className='min-w-0'>
         {empty && !open ? (
           <button

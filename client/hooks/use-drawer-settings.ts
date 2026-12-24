@@ -1,4 +1,8 @@
-import { apiClientToken, ClientApplicationContext } from '@nocobase/app-client';
+import {
+  apiClientToken,
+  ClientApplicationContext,
+  type ApiClient,
+} from '@nocobase/app-client';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 /**
@@ -57,6 +61,30 @@ function writeLocal(id: string, settings: DrawerSettings | null): void {
 /** A burst of key presses writes once. */
 export const DRAWER_SAVE_DELAY_MS = 300;
 
+function readServer(
+  api: ApiClient,
+  id: string,
+): Promise<DrawerSettings | null | undefined> {
+  let read = cache.get(id);
+  if (!read) {
+    read = api
+      .request<{ data: { drawer?: DrawerSettings } | null }>({
+        path: `me/tableSettings/${encodeURIComponent(id)}`,
+      })
+      .then((response) => response.data?.drawer ?? null)
+      // Unreadable: the copy in this browser, else the default width.
+      .catch(() => undefined);
+    cache.set(id, read);
+  }
+  return read;
+}
+
+/** Reads a kind of drawer's settings before the drawer opens; the drawer then finds them asked. */
+export function prefetchDrawerSettings(api: ApiClient, key: string): void {
+  const id = drawerSettingsId(key);
+  if (!known.has(id)) void readServer(api, id);
+}
+
 /**
  * One kind of drawer's settings for the signed-in person. `null` as the key keeps them for this opening only. `loaded`
  * turns true once the stored settings are known, so the drawer does not save over them before reading them.
@@ -85,18 +113,7 @@ export function useDrawerSettings(key: string | null): {
   useEffect(() => {
     if (id === null || !api || known.has(id)) return;
     let current = true;
-    let read = cache.get(id);
-    if (!read) {
-      read = api
-        .request<{ data: { drawer?: DrawerSettings } | null }>({
-          path: `me/tableSettings/${encodeURIComponent(id)}`,
-        })
-        .then((response) => response.data?.drawer ?? null)
-        // Unreadable: the copy in this browser, else the default width.
-        .catch(() => undefined);
-      cache.set(id, read);
-    }
-    void read.then((answer) => {
+    void readServer(api, id).then((answer) => {
       const settings = answer === undefined ? (readLocal(id) ?? null) : answer;
       known.set(id, settings);
       if (answer !== undefined) writeLocal(id, settings);

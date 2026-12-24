@@ -1352,6 +1352,15 @@ export function DocLines<Row extends DocLineRow>({
         ]
       : null;
 
+  // Which row is last is put on the node here: a `:has(~ …)` rule was tried again on every change of the page, and a
+  // prop would draw the row before again each time one is added.
+  useLayoutEffect(() => {
+    const drawn = rootRef.current?.querySelectorAll('[data-doc-row]');
+    drawn?.forEach((node, at) =>
+      node.toggleAttribute('data-last-row', at === drawn.length - 1),
+    );
+  });
+
   const openIndex =
     open === null || open === undefined
       ? -1
@@ -1705,7 +1714,10 @@ export function DocLines<Row extends DocLineRow>({
           </div>
         )}
         {isOpen ? (
-          <div className='mt-2 grid gap-1 border-t pt-2 text-13 [&_[data-doc-cell]]:p-0!'>
+          <div
+            data-view-rest
+            className='mt-2 grid gap-1 border-t pt-2 text-13 [&_[data-doc-cell]]:p-0!'
+          >
             {rest.map((column) => (
               <div
                 key={column.key}
@@ -1753,6 +1765,9 @@ export function DocLines<Row extends DocLineRow>({
           key={column.key}
           ref={namedBox(column.header, column.role)}
           data-short-card-field
+          data-with-unit={
+            (column.key === 'qty' && unit && !main.includes('uom')) || undefined
+          }
           data-doc-col={column.key}
         >
           <span>{column.header}</span>
@@ -2356,6 +2371,7 @@ export function DocLines<Row extends DocLineRow>({
                       className='group/row contents'
                     >
                       <Cell
+                        data-row-index
                         className='justify-center leading-8 text-muted-foreground tabular-nums'
                         error={!!rowErrors?.[row.id]}
                         edge={edge(0)}

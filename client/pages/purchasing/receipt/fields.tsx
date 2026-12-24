@@ -1535,11 +1535,13 @@ export function ReceiptFields({
           // 3.5rem, not the usual 4rem: in a head of three columns at 768 the day beside it is no longer cut. The short
           // form has the room for every digit (the owner saw "16:5").
           className={
-            short ? 'w-[4.625rem] placeholder:text-12' : 'w-14 placeholder:text-12'
+            short
+              ? 'w-[4.625rem] placeholder:text-12'
+              : 'w-14 placeholder:text-12'
           }
           value={
-              (values.postingTime ?? '').slice(0, 5) || (recordId ? '' : nowTime)
-            }
+            (values.postingTime ?? '').slice(0, 5) || (recordId ? '' : nowTime)
+          }
           onChange={(next) => {
             setValue('postingTime', next);
             setValue('setPostingTime', 'true');
@@ -2138,7 +2140,7 @@ export function ReceiptFields({
                 htmlFor={fieldId(idPrefix, 'postingDate')}
                 error={problems.postingDate}
               >
-                <div className='flex min-w-0 items-center gap-1'>
+                <div data-with-time className='flex min-w-0 items-center gap-1'>
                   <DatePicker
                     id={fieldId(idPrefix, 'postingDate')}
                     label={label('postingDate')}

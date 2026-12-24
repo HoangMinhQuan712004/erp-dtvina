@@ -11,6 +11,7 @@ import { AppLayout } from '../layouts/app-layout.js';
 import { RouteTreeProvider } from './route-context.js';
 import { withSettingsShell } from './settings-shell.js';
 import { filterRouteTree, matchRouteTree } from './route-navigation.js';
+import { useCreateWarmup } from './create-warmup.js';
 import { prefetchRouteModules, useLinkPrefetch } from './route-modules.js';
 import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
@@ -96,6 +97,7 @@ function AppRoutes({ clientRoutes }: AppRouterProps): ReactElement {
     if (signedIn) prefetchRouteModules(routeGroups.required, pathname);
   }, [signedIn, pathname, routeGroups]);
   useLinkPrefetch(routeGroups.required, signedIn);
+  useCreateWarmup(routeGroups.required, pathname, signedIn);
   // What pages remembered belongs to the person who was signed in.
   const userId = session?.user.id;
   useEffect(() => forgetAnswers, [userId]);

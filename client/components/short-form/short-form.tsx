@@ -280,27 +280,27 @@ export function ShortTotals({
     );
   return (
     <PickerNoneContext value={t('shortForms.frame.noTax')}>
-    <div data-short-totals data-slot={slot}>
-      {figures(cells)}
-      {middle ? (
-        <div data-short-total data-short-middle>
-          {middle}
-        </div>
-      ) : null}
-      {figures(after)}
-      {atFoot(
-      <div data-short-total data-short-grand data-row={total.key}>
-        <span data-short-total-label>
-          {total.label}
-          {typeof total.label === 'string' &&
-          cells?.some((cell) => cell && cell.key === 'tax') ? (
-            <span data-phone-only>{t('shortForms.frame.withTax')}</span>
-          ) : null}
-        </span>
-        <b data-slot='foot-total'>{total.value}</b>
-      </div>,
-      )}
-    </div>
+      <div data-short-totals data-slot={slot}>
+        {figures(cells)}
+        {middle ? (
+          <div data-short-total data-short-middle>
+            {middle}
+          </div>
+        ) : null}
+        {figures(after)}
+        {atFoot(
+          <div data-short-total data-short-grand data-row={total.key}>
+            <span data-short-total-label>
+              {total.label}
+              {typeof total.label === 'string' &&
+              cells?.some((cell) => cell && cell.key === 'tax') ? (
+                <span data-phone-only>{t('shortForms.frame.withTax')}</span>
+              ) : null}
+            </span>
+            <b data-slot='foot-total'>{total.value}</b>
+          </div>,
+        )}
+      </div>
     </PickerNoneContext>
   );
 }
@@ -362,6 +362,9 @@ export function ShortMore({
     setHeld(labels.join(', '));
     // A row with nothing behind it is not drawn (a form whose other facts are all out, or hidden by the type).
     const left = self.current?.closest('[data-short-left]');
+    // What the "more" row opens is said on the column itself, so no rule has to search for it.
+    for (const box of [left, self.current?.closest('[data-short-facts]')])
+      box?.toggleAttribute('data-more-open', open);
     if (self.current)
       self.current.hidden =
         summary === undefined &&

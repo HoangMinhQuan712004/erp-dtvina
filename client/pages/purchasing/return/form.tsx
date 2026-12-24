@@ -972,9 +972,7 @@ export function ReturnForm({
       >
         <ShortForm
           className='short-buy-return'
-          strip={
-            errors.length ? <DocErrorStrip errors={errors} /> : undefined
-          }
+          strip={errors.length ? <DocErrorStrip errors={errors} /> : undefined}
           left={
             <>
               <ShortParty
@@ -1033,7 +1031,10 @@ export function ReturnForm({
                   htmlFor={`${idPrefix}-postingDate`}
                   error={problems.postingDate ?? problems.postingTime}
                 >
-                  <div className='flex min-w-0 items-center gap-1'>
+                  <div
+                    data-with-time
+                    className='flex min-w-0 items-center gap-1'
+                  >
                     {dateInput('postingDate')}
                     <span data-short-time>{timeInput}</span>
                   </div>
@@ -1172,7 +1173,10 @@ export function ReturnForm({
               renderCell={(row, column) =>
                 column.key === 'item' ? (
                   <ShortItem itemCode={row.values.itemCode ?? ''}>
-                    <b data-short-item-name title={sourceOf(row).itemName ?? ''}>
+                    <b
+                      data-short-item-name
+                      title={sourceOf(row).itemName ?? ''}
+                    >
                       {sourceOf(row).itemName}
                     </b>
                   </ShortItem>
