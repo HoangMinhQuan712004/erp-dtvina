@@ -280,7 +280,7 @@ export async function manufacturingExtras(
   const open = status(['approved', 'active', 'paused']);
 
   // 1. Sales orders with something to make and no work order for it yet.
-  const canMake = await may('workOrder');
+  const canMake = (await may('workOrder')) && (await viewable(deps, caller, 'workOrder'));
   if (
     !forStore &&
     !closed.has('sales') &&

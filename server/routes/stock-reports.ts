@@ -35,6 +35,8 @@ import {
 } from '../stock/reports-books.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { buildBoard } from '../home-board/board.js';
+import { registerBoardReader } from '../home-board/readers.js';
+import type { BoardOptions } from '../home-board/board.js';
 import {
   stockExtras,
   stockSteps,
@@ -392,6 +394,71 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
     );
 
     router.use('/stock/home/*', auth.required(), authz.middleware());
+    /** The board, as the route answers it and as the home page reads it (`server/home-board/readers.ts`). */
+    const readBoard = async (
+      context: Context,
+      step: string | undefined,
+      options?: BoardOptions,
+    ) => {
+      const today = companyToday();
+      const caller = callerOf(context);
+      const closed = await app.container
+        .resolve(featuresServiceToken)
+        .closed();
+      // What is in the store is for whoever may view the items and the stores; the books are a right of their own.
+      const books = await may(context, 'stock.ledger');
+      const reach = (await reachFor(documents(), caller)) ?? null;
+      const deps = {
+        documents: documents(),
+        registry: app.container.resolve(documentRegistryToken),
+        connection: database(),
+      };
+      const namesOf = async (ids: readonly string[]) => {
+        if (!ids.length || !app.container.has(userAdministrationServiceToken))
+          return new Map<string, string>();
+        const page = await app.container
+          .resolve(userAdministrationServiceToken)
+          .list({ userIds: [...ids], pageSize: ids.length, kind: 'all' });
+        return new Map(page.items.map((user) => [user.id, user.name]));
+      };
+      const board = await translate(async () =>
+        buildBoard(
+          deps,
+          caller,
+          stockSteps(today).filter(
+            (def) => !def.features.some((key) => closed.has(key as never)),
+          ),
+          today,
+          step,
+          await stockExtras(
+            deps,
+            caller,
+            reach,
+            closed,
+            today,
+            namesOf,
+            books,
+          ),
+          options,
+        ),
+      );
+      if (!board)
+        throw new ApiError({
+          status: 'PERMISSION_DENIED',
+          reason: 'ACTION_DENIED',
+          domain: 'documents',
+          message: 'You do not work in Kho.',
+        });
+      return {
+        ...board,
+        rows: reach
+          ? await withStoreHas(database(), reach, board.rows)
+          : board.rows,
+        start: board.total === 0 && (await storeStart(database())) ? [] : null,
+      };
+    };
+    registerBoardReader('stock', readBoard);
+
     router.get(
       '/stock/home/board',
       apiValidator(
@@ -421,66 +488,10 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         operationId: 'getStockHomeBoard',
         responses: { '200': dataResponse(Any), ...errors },
       }),
-      async (context) => {
-        const today = companyToday();
-        const caller = callerOf(context);
-        const closed = await app.container
-          .resolve(featuresServiceToken)
-          .closed();
-        // What is in the store is for whoever may view the items and the stores; the books are a right of their own.
-        const books = await may(context, 'stock.ledger');
-        const reach = (await reachFor(documents(), caller)) ?? null;
-        const deps = {
-          documents: documents(),
-          registry: app.container.resolve(documentRegistryToken),
-          connection: database(),
-        };
-        const namesOf = async (ids: readonly string[]) => {
-          if (!ids.length || !app.container.has(userAdministrationServiceToken))
-            return new Map<string, string>();
-          const page = await app.container
-            .resolve(userAdministrationServiceToken)
-            .list({ userIds: [...ids], pageSize: ids.length, kind: 'all' });
-          return new Map(page.items.map((user) => [user.id, user.name]));
-        };
-        const board = await translate(async () =>
-          buildBoard(
-            deps,
-            caller,
-            stockSteps(today).filter(
-              (def) => !def.features.some((key) => closed.has(key as never)),
-            ),
-            today,
-            context.req.valid('query').step,
-            await stockExtras(
-              deps,
-              caller,
-              reach,
-              closed,
-              today,
-              namesOf,
-              books,
-            ),
-          ),
-        );
-        if (!board)
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            reason: 'ACTION_DENIED',
-            domain: 'documents',
-            message: 'You do not work in Kho.',
-          });
-        return context.json({
-          data: {
-            ...board,
-            rows: reach
-              ? await withStoreHas(database(), reach, board.rows)
-              : board.rows,
-            start:
-              board.total === 0 && (await storeStart(database())) ? [] : null,
-          },
-        });
-      },
+      async (context) =>
+        context.json({
+          data: await readBoard(context, context.req.valid('query').step),
+        }),
     );
 
     router.get(

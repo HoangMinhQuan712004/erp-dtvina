@@ -51,6 +51,9 @@ import { documentRegistryToken } from '../documents/registry.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { userDirectoryToken } from '../users/directory.js';
 import { callerOf } from './documents.js';
+import { featuresServiceToken } from '../features/service.js';
+import { homeWork } from '../home-board/home-work.js';
+import { readCompany } from '../accounting/company.js';
 
 const tags = ['Accounting'];
 const errors = {
@@ -607,6 +610,70 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
     };
 
     router.get(
+      '/accounting/homeWork',
+      auth.required(),
+      authz.middleware(),
+      apiValidator(
+        'query',
+        z
+          .object({
+            // The modules the person has in their menu (`purchasing,sales,...`): the others are not read.
+            modules: z
+              .string()
+              .regex(/^[a-zA-Z]+(,[a-zA-Z]+)*$/)
+              .optional(),
+          })
+          .strict(),
+      ),
+      describeRoute({
+        tags,
+        summary: 'The work of the modules and what is late, for the home page',
+        description:
+          'For each module the caller works in (a module that is switched off or that they may not view is left out): `total`, the number its own overview says, and `late`. `late.rows` is the late work of all the modules in one list, the longest late first, each record once even when several modules show it (with the button of the module that can go on with it), at most 50 rows; `late.count` is how many records are late. Every figure, button and price is the one `<module>/home/board` gives the same person. 401 without a session.',
+        operationId: 'getAccountingHomeWork',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              today: z.string(),
+              currency: z.string(),
+              zones: z.array(
+                z.object({
+                  key: z.enum([
+                    'purchasing',
+                    'sales',
+                    'stock',
+                    'manufacturing',
+                    'assets',
+                  ]),
+                  total: z.number(),
+                  late: z.number(),
+                }),
+              ),
+              late: z.object({
+                count: z.number(),
+                rows: z.array(z.record(z.string(), z.unknown())),
+              }),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) =>
+        context.json({
+          data: await homeWork(
+            context,
+            await app.container.resolve(featuresServiceToken).closed(),
+            (
+              await readCompany(
+                app.container.resolve(databaseManagerToken).connection(),
+              )
+            ).defaultCurrency,
+            context.req.valid('query').modules?.split(','),
+          ),
+        }),
+    );
+
+    router.get(
       '/accounting/homeQuickCreate',
       auth.required(),
       authz.middleware(),
@@ -614,7 +681,7 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The kinds of document to offer under "Tạo nhanh"',
         description:
-          'Up to three kinds of document the caller wrote most in the last 30 days (`recent` is how many) among those they may create; someone who wrote none is offered the first three they may create (`recent` 0). `title` is a translation key. No right to create anything gives an empty list. 401 without a session.',
+          'Up to three kinds of document (four with `count=4`, for the factory home page) the caller wrote most in the last 30 days (`recent` is how many) among those they may create; someone who wrote none is offered the first ones they may create (`recent` 0). `title` is a translation key. No right to create anything gives an empty list. 401 without a session.',
         operationId: 'getAccountingHomeQuickCreate',
         responses: {
           '200': dataResponse(
@@ -630,6 +697,10 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           ...errors,
         },
       }),
+      apiValidator(
+        'query',
+        z.object({ count: z.enum(['3', '4']).optional() }).strict(),
+      ),
       async (context) => {
         const caller = callerOf(context);
         const documents = app.container.resolve(documentServiceToken);
@@ -643,6 +714,7 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
             caller,
             viewable: await documents.viewableTypes(caller),
             typeOf,
+            count: Number(context.req.valid('query').count ?? 3),
           }),
         });
       },

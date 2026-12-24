@@ -8,6 +8,7 @@ import orgChart from './org-chart/zh-CN.js';
 import homeSetupWords from './home-setup/zh-CN.js';
 import { companySetup } from './company-type/zh-CN.js';
 import homeDashboardWords from './home-daily/zh-CN.js';
+import homeFactoryWords from './home-factory/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as stockCore from './stock-core/zh-CN.js';
@@ -5796,6 +5797,7 @@ const zhCN: AppResource = {
   homeSetup: homeSetupWords,
   companySetup,
   homeDashboard: homeDashboardWords,
+  homeFactory: homeFactoryWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {

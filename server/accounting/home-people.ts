@@ -50,7 +50,10 @@ export async function quickCreate(input: {
   readonly viewable: readonly { key: string; actions: string[] }[];
   readonly typeOf: (key: string) => TypeInfo | undefined;
   readonly now?: Date;
+  /** How many kinds to offer; the home page of the factory asks for four. */
+  readonly count?: number;
 }): Promise<QuickCreateItem[]> {
+  const count = input.count ?? QUICK_CREATE_COUNT;
   const eligible = new Map<string, QuickCreateItem>();
   for (const entry of input.viewable) {
     if (!entry.actions.includes('create')) continue;
@@ -79,7 +82,7 @@ export async function quickCreate(input: {
     .groupBy('object_type')
     .orderBy('count', 'desc')
     .orderBy('object_type', 'asc')
-    .limit(QUICK_CREATE_COUNT)) as {
+    .limit(count)) as {
     object_type: string;
     count: string | number;
   }[];
@@ -88,7 +91,7 @@ export async function quickCreate(input: {
     return item ? [{ ...item, recent: Number(row.count) }] : [];
   });
   for (const item of eligible.values()) {
-    if (chosen.length >= QUICK_CREATE_COUNT) break;
+    if (chosen.length >= count) break;
     if (!chosen.some((other) => other.type === item.type)) chosen.push(item);
   }
   return chosen;

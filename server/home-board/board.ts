@@ -19,6 +19,11 @@ export interface Condition {
 export interface StepDef {
   readonly key: string;
   readonly type: string;
+  /**
+   * The other kinds of document the module does this step's work with (the one its button writes); the step is drawn only
+   * for a person who may view all of them, so a keeper who may count stock is not told of the deliveries they do not make.
+   */
+  readonly uses?: readonly string[];
   /** Features that close the step, checked by the caller of {@link buildBoard}. */
   readonly features: readonly string[];
   readonly filter: readonly Condition[];
@@ -140,6 +145,16 @@ const day = (value: unknown): string | null =>
 const daysBetween = (from: string, to: string): number =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
+export interface BoardOptions {
+  /**
+   * How many rows of the opened step come back (the boards of the modules show five; the home page's late list reads more
+   * of each module and puts them together, `server/home-board/home-work.ts`).
+   */
+  readonly rows?: number;
+  /** Nothing is late: no rows are read at all (the home page only wants the late ones and the counts). */
+  readonly lateOnly?: boolean;
+}
+
 export interface BoardDeps {
   readonly documents: DocumentService;
   readonly registry: DocumentRegistry;
@@ -171,6 +186,23 @@ export async function viewable(
   );
 }
 
+/**
+ * Whether the person may view every one of these kinds of document. A kind this installation does not have places no
+ * limit: its step is closed by its feature, not by the person's rights.
+ */
+export async function canUse(
+  deps: Pick<BoardDeps, 'documents' | 'registry'>,
+  caller: DocumentCaller,
+  types: readonly string[] | undefined,
+): Promise<boolean> {
+  for (const type of types ?? []) {
+    const target = deps.registry.get(type);
+    if (target && (await deps.documents.roleScope(caller, target, 'view')) === false)
+      return false;
+  }
+  return true;
+}
+
 async function readStep(
   deps: BoardDeps,
   caller: DocumentCaller,
@@ -178,6 +210,7 @@ async function readStep(
   today: string,
 ): Promise<Read | null> {
   if (!(await viewable(deps, caller, def.type))) return null;
+  if (!(await canUse(deps, caller, def.uses))) return null;
   try {
     const all = await deps.documents.list(caller, def.type, {
       filter: [...def.filter],
@@ -228,12 +261,13 @@ async function rowsOf(
   def: StepDef,
   filter: readonly Condition[],
   today: string,
+  limit: number,
 ): Promise<StepRow[]> {
   const sort = def.due ?? def.date;
   const page = await deps.documents.list(caller, def.type, {
     filter: [...filter],
     sort: [sort],
-    limit: ROWS,
+    limit,
   });
   // Each record as the person reads it: lines, and only the fields they may see. Read together, not one by one.
   const records = (await deps.documents.getMany(
@@ -363,7 +397,9 @@ export async function buildBoard(
   today: string,
   step: string | undefined,
   extras: readonly ExtraStep[] = [],
+  options: BoardOptions = {},
 ): Promise<Board | null> {
+  const limit = options.rows ?? ROWS;
   const reads: Read[] = [];
   // One after the other: SQLite takes one statement at a time.
   for (const def of defs) {
@@ -412,7 +448,8 @@ export async function buildBoard(
   }
   let rows: StepRow[] = [];
   const extra = extras.find((one) => one.key === open);
-  if (extra) rows = [...extra.rows];
+  if (options.lateOnly && !late) rows = [];
+  else if (extra) rows = [...extra.rows];
   else {
     const isLate = open === 'late';
     for (const read of reads.filter((one) =>
@@ -425,6 +462,7 @@ export async function buildBoard(
           read.def,
           isLate ? lateFilter(read.def, today) : read.def.filter,
           today,
+          limit,
         )),
       );
     if (isLate)
@@ -433,7 +471,7 @@ export async function buildBoard(
       );
     rows = rows
       .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-      .slice(0, ROWS);
+      .slice(0, limit);
   }
   return {
     today,

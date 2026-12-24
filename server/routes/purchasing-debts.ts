@@ -33,6 +33,8 @@ import { purchasingSteps } from '../purchasing/board.js';
 import { listReturns } from '../purchasing/return-list.js';
 import { workOrdersOfRequestLines } from '../purchasing/request-work-orders.js';
 import { buildBoard, type ExtraStep } from '../home-board/board.js';
+import { registerBoardReader } from '../home-board/readers.js';
+import type { BoardOptions } from '../home-board/board.js';
 import { requestAttention } from '../purchasing/request-view.js';
 import {
   addDays,
@@ -741,6 +743,83 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    /** The board, as the route answers it and as the home page reads it (`server/home-board/readers.ts`). */
+    const readBoard = async (
+      context: Context,
+      step: string | undefined,
+      options?: BoardOptions,
+    ) => {
+      await mayPurchases(context);
+      const caller = callerOf(context);
+      const closed = await app.container
+        .resolve(featuresServiceToken)
+        .closed();
+      const today = todayOf();
+      const currency = (await readCompany(connection())).defaultCurrency;
+      const extras: ExtraStep[] = [];
+      const invoiceScope = await visibleOf(context, 'purchaseInvoice');
+      const seesMoney = await seesPrice(context, 'purchaseInvoice');
+      if (
+        !closed.has('purchaseReturns') &&
+        invoiceScope !== false &&
+        seesMoney
+      ) {
+        const owed = await listReturns(connection(), {
+          visible: await visibility(context),
+          prices: true,
+          tab: 'owed',
+          page: 1,
+          pageSize: 5,
+        });
+        extras.push({
+          key: 'refunds',
+          counted: true,
+          count: owed.total,
+          list: '/purchasing/returns?tab=owed',
+          rows: owed.rows.map((row) => ({
+            step: 'refunds',
+            id: row.id,
+            number: row.number ?? '',
+            date: row.date,
+            late: 0,
+            party: row.supplierName,
+            item: null,
+            qty: null,
+            uom: null,
+            ...(row.amount === undefined ? {} : { amount: row.amount }),
+            to: `/purchasing/returns/${row.type}/${row.id}`,
+            action: {
+              key: 'takeBack',
+              to: `/purchasing/returns/${row.type}/${row.id}`,
+              needs: 'paymentEntry',
+            },
+          })),
+        });
+      }
+      const board = await buildBoard(
+        {
+          documents: documents(),
+          registry: app.container.resolve(documentRegistryToken),
+          connection: connection(),
+        },
+        caller,
+        purchasingSteps(today).filter(
+          (def) => !def.features.some((key) => closed.has(key as never)),
+        ),
+        today,
+        step,
+        extras,
+        options,
+      );
+      if (!board) throw forbidden('You may not view any purchase document.');
+      return {
+        ...board,
+        currency,
+        start: await startSteps(connection()),
+      };
+    };
+    registerBoardReader('purchasing', readBoard);
+
     router.get(
       '/purchasing/home/board',
       auth.required(),
@@ -754,77 +833,10 @@ export const purchasingDebtRoutes: AppApiRouteContribution<Application> =
         operationId: 'getPurchasingHomeBoard',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
-      async (context) => {
-        await mayPurchases(context);
-        const caller = callerOf(context);
-        const closed = await app.container
-          .resolve(featuresServiceToken)
-          .closed();
-        const today = todayOf();
-        const currency = (await readCompany(connection())).defaultCurrency;
-        const extras: ExtraStep[] = [];
-        const invoiceScope = await visibleOf(context, 'purchaseInvoice');
-        const seesMoney = await seesPrice(context, 'purchaseInvoice');
-        if (
-          !closed.has('purchaseReturns') &&
-          invoiceScope !== false &&
-          seesMoney
-        ) {
-          const owed = await listReturns(connection(), {
-            visible: await visibility(context),
-            prices: true,
-            tab: 'owed',
-            page: 1,
-            pageSize: 5,
-          });
-          extras.push({
-            key: 'refunds',
-            counted: true,
-            count: owed.total,
-            list: '/purchasing/returns?tab=owed',
-            rows: owed.rows.map((row) => ({
-              step: 'refunds',
-              id: row.id,
-              number: row.number ?? '',
-              date: row.date,
-              late: 0,
-              party: row.supplierName,
-              item: null,
-              qty: null,
-              uom: null,
-              ...(row.amount === undefined ? {} : { amount: row.amount }),
-              to: `/purchasing/returns/${row.type}/${row.id}`,
-              action: {
-                key: 'takeBack',
-                to: `/purchasing/returns/${row.type}/${row.id}`,
-                needs: 'paymentEntry',
-              },
-            })),
-          });
-        }
-        const board = await buildBoard(
-          {
-            documents: documents(),
-            registry: app.container.resolve(documentRegistryToken),
-            connection: connection(),
-          },
-          caller,
-          purchasingSteps(today).filter(
-            (def) => !def.features.some((key) => closed.has(key as never)),
-          ),
-          today,
-          context.req.valid('query').step,
-          extras,
-        );
-        if (!board) throw forbidden('You may not view any purchase document.');
-        return context.json({
-          data: {
-            ...board,
-            currency,
-            start: await startSteps(connection()),
-          },
-        });
-      },
+      async (context) =>
+        context.json({
+          data: await readBoard(context, context.req.valid('query').step),
+        }),
     );
 
     router.get(

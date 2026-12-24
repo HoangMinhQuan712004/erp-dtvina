@@ -264,6 +264,10 @@
   --permission-risk: var(--tone-orange);
   --permission-full: var(--tone-violet);
   --primary-foreground: #ffffff;
+  /* The glow behind the factory of the home page (client/pages/home/factory/): white in the middle, a blue haze at the edge. */
+  --home-glow-center: #ffffff;
+  --home-glow-mid: #e8f1ff;
+  --home-glow-edge: #d5e5fd;
   --primary-hover: color-mix(in oklab, var(--primary) 88%, black);
   --primary-soft: color-mix(in oklab, var(--primary) 10%, var(--background));
   /* The tile every customer logo sits on: white in both schemes, so a dark or many-coloured logo reads (owner, 12-13). */
@@ -494,6 +498,9 @@
   --permission-risk: var(--tone-orange);
   --permission-full: var(--tone-violet);
   --primary-foreground: #0b1120;
+  --home-glow-center: #1d3157;
+  --home-glow-mid: #111d36;
+  --home-glow-edge: #0b1120;
   --primary-hover: color-mix(in oklab, var(--primary) 88%, white);
   --primary-soft: color-mix(in oklab, var(--primary) 20%, var(--background));
   /* The tile every customer logo sits on: white in both schemes, so a dark or many-coloured logo reads (owner, 12-13). */

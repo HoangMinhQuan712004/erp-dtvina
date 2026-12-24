@@ -66,6 +66,7 @@ export function purchasingSteps(today: string): StepDef[] {
       ...base,
       key: 'receipts',
       type: 'purchaseReceipt',
+      uses: ['purchaseInvoice'],
       features: [],
       filter: [open, notReturn, under('progressInvoiced')],
       date: 'postingDate',
@@ -96,6 +97,7 @@ export function purchasingSteps(today: string): StepDef[] {
       ...base,
       key: 'pay',
       type: 'purchaseInvoice',
+      uses: ['paymentEntry'],
       features: [],
       filter: [
         { field: 'status', op: 'in', value: ['approved'] },
@@ -126,6 +128,7 @@ export function purchasingSteps(today: string): StepDef[] {
       ...base,
       key: 'prepaid',
       type: 'purchaseOrder',
+      uses: ['paymentEntry'],
       features: ['purchaseOrdering'],
       counted: false,
       filter: [open, under('progressInvoiced'), over('advancePaid')],
