@@ -285,7 +285,6 @@ export function ReturnListPage(): ReactElement {
           </div>
           <div className='flex justify-between gap-x-3'>
             <CutText
-              lines={1}
               text={record.supplierName ?? ''}
               className='min-w-0'
             />

@@ -104,8 +104,9 @@ Mỗi nhóm có cấu hình riêng:
 Luật của nhóm:
 
 - **Cấp qua** khi mọi nhóm còn lại sau khi bỏ qua đều qua.
-- **Cấp bị từ chối** ngay khi một nhóm không thể qua được nữa. Ví dụ nhóm "Tất cả" có một người từ chối; nhóm "Một người"
-  mà mọi người đều từ chối; nhóm "Đủ 2/3" đã có 2 người từ chối. Khi đó việc của những người còn chờ trong cấp sang "Không cần quyết",
+- **Cấp bị từ chối** ngay khi một nhóm không thể qua được nữa. Nhóm "Một người", "Tất cả" và "Lần lượt": một người trả lại là
+  đủ (đổi 2026-12-25). Nhóm "Đủ 2/3" đã có 2 người từ chối.
+  Khi đó việc của những người còn chờ trong cấp sang "Không cần quyết",
   chứng từ trả về theo cấu hình "khi từ chối thì trả về" của cấp.
 - **Nhóm qua sớm** thì việc của người còn chờ trong nhóm sang "Không cần quyết". Ví dụ nhóm "Một người" đã có
   người duyệt.

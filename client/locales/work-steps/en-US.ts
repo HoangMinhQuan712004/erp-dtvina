@@ -277,6 +277,7 @@ export const docRoad = {
   noOne: 'No approver yet',
   askAdmin: 'Ask an administrator to choose',
   standIn: 'Approves for {{name}}',
+  noApprover: 'Cannot send yet: nobody can approve step “{{step}}”.',
   cannotSend: 'Cannot send yet',
   sendOne: 'To {{first}}',
   sendThen: 'To {{first}}, then {{rest}}',

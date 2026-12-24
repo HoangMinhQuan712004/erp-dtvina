@@ -317,7 +317,12 @@ export function buildRows(sources: RowSources): InboxRow[] {
       link: null,
       href: null,
       doc: { type: task.type, id: task.recordId },
-      statusKey: handled ? taskStatusKey(task.status) : null,
+      // Refusing sends the document back unless its step ends it: the row says the word the button said.
+      statusKey: !handled
+        ? null
+        : task.status === 'rejected' && task.level?.returnTo !== 'end'
+          ? 'approval.taskStatus.returned'
+          : taskStatusKey(task.status),
       task,
     };
   };

@@ -709,7 +709,7 @@ export function ModuleBoard({
                   {art[open]}
                 </span>
               ) : null}
-              <h2 className='min-w-0 flex-1 text-lg font-bold'>
+              <h2 className='min-w-0 flex-1 text-16 font-bold'>
                 {view ? words(open, 'title') : t('homeBoard.lateAll')}
               </h2>
               {open === 'late' ? (
@@ -845,7 +845,7 @@ export function ModuleBoard({
                               {columns.includes('party') ? (
                                 <b
                                   className={cn(
-                                    'block truncate text-[15px]',
+                                    'line-clamp-2 text-[15px] break-words',
                                     !row.party && 'text-tone-amber-foreground',
                                   )}
                                 >

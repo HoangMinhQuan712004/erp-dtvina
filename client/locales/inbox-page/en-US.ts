@@ -137,6 +137,7 @@ export const inboxPage = {
     lineShort: 'short {{quantity}}',
     lineUom: 'Unit',
     waitsForYou: '{{type}} waits for your approval',
+    lineDiscount: 'Disc. %',
     lineAmount: 'Amount',
     moreLines_one: '{{count}} more line',
     moreLines_other: '{{count}} more lines',

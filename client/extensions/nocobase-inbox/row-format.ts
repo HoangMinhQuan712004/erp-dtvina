@@ -101,6 +101,9 @@ export interface LineRow {
   readonly amount: number | null;
   /** The catalog item the line is for, when it names one: its picture stands beside the name. */
   readonly item?: string;
+  /** As the document's own table prints it: the list price beside its discount, else the price. Absent without the price group. */
+  readonly rate?: number;
+  readonly discount?: number;
 }
 
 const NAME_FIELDS = ['itemName', 'description', 'name', 'title'] as const;
@@ -138,7 +141,14 @@ export function readLines(record: unknown): readonly LineRow[] {
       if (name === undefined) continue;
       const qty = firstOf(raw, QTY_FIELDS);
       const amount = Number(firstOf(raw, AMOUNT_FIELDS));
+      const discount = Number(firstOf(raw, ['discountPercentage']) ?? 0);
+      const rate = Number(
+        (discount > 0 ? firstOf(raw, ['priceListRate']) : undefined) ??
+          firstOf(raw, ['rate']),
+      );
       mapped.push({
+        ...(Number.isFinite(rate) ? { rate } : {}),
+        ...(discount > 0 ? { discount } : {}),
         key: typeof raw.id === 'string' ? raw.id : `line-${index}`,
         uom: String(firstOf(raw, ['uom', 'stockUom']) ?? '') || null,
         name: String(name),

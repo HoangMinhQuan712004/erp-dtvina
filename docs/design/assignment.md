@@ -98,7 +98,8 @@ Chứng từ liên quan.
 
 - **Sinh việc:** khi chứng từ nguồn tới bước đã khai báo, thường là Đã duyệt.
 - **Ai lập được:** chứng từ phía dưới của một việc chỉ do người được giao lập. Người điều phối của đơn vị đang giữ việc
-  cũng tự lập được, không cần chia cho ai. Người khác không thấy loại đó trong nút "Tạo ▾" của chứng từ nguồn.
+  cũng tự lập được, không cần chia cho ai. Người khác không thấy loại đó trong nút "Tạo ▾" của chứng từ nguồn. Quản trị hệ thống
+  luôn lập được (đổi 2026-12-24); việc vẫn ở người đang giữ và xong theo số đã xác nhận.
 - **Xong** (đổi 2026-12-23): khi số lượng còn lại bằng 0 theo chứng từ ĐÃ XÁC NHẬN, hoặc nguồn bị đóng. Chứng từ
   nháp không làm việc xong; màn cho mở tiếp nháp đó. Làm một phần thì việc vẫn mở, có số đã làm và còn lại.
 - **Huỷ phiếu, trả hàng, mở lại đơn:** còn thiếu thì việc mở lại cho người cũ. Xoá nháp không đổi ai đang giữ việc.

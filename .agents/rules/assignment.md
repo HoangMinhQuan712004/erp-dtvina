@@ -38,6 +38,8 @@ splitLines? } }]` (`on` defaults to `approved`). Nothing is made until an admini
   lock inside the item's transaction; it never raises the organisation version. "Ít việc nhất" counts the assigned items
   of every candidate in one GROUP BY; a tie goes to the first in the unit's order (`orgUnitAutoAssignees.sortOrder`,
   else members in the snapshot's order).
+- A system administrator passes the create gate (`prepareCreate`, `creatable`) without taking the item: it stays with its
+  holder and finishes by confirmed quantities.
 - Giao thẳng to a person with an active approval delegation (`approvalDelegations`, matching the source or target type
   when the delegation names types) goes to the delegate, one step only. A disabled person or delegate sends the item
   to the unit's dispatch queue.

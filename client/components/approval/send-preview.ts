@@ -29,7 +29,11 @@ export interface SendPreview {
     readonly route?: TakenRoute | null;
   } | null;
   readonly blocked: boolean;
-  readonly problems: readonly { readonly message: string }[];
+  readonly problems: readonly {
+    readonly code: string;
+    readonly message: string;
+    readonly node: string | null;
+  }[];
   readonly downstream: readonly {
     readonly title: string;
     readonly unit: { readonly id: string; readonly title: string } | null;
@@ -88,12 +92,18 @@ export function useSendPreview(
   return found;
 }
 
-/** The first person Gửi duyệt asks, or their stand-in. */
+/**
+ * The person Gửi duyệt asks first, or their stand-in; null when the first step asks several, so the button and the toast
+ * say "Gửi duyệt" rather than naming one of them.
+ */
 export function firstApproverOf(preview: SendPreview | undefined) {
-  const member = preview?.approval?.steps.find(
-    (step) => step.status !== 'skipped',
-  )?.groups[0]?.members[0];
-  return member?.delegate?.name ?? member?.name ?? null;
+  const members = preview?.approval?.steps
+    .find((step) => step.status !== 'skipped')
+    ?.groups.flatMap((group) => group.members);
+  const names = new Set(
+    (members ?? []).map((member) => member.delegate?.name ?? member.name),
+  );
+  return names.size === 1 ? ([...names][0] ?? null) : null;
 }
 
 type Words = (key: string, values?: Record<string, unknown>) => string;

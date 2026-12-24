@@ -94,3 +94,14 @@
 .catalog-rows-shop {
   padding-bottom: 10px;
 }
+
+/* A name chosen in one of these rows is read whole: the row grows, the words are not cut beside an empty column. */
+.catalog-rows [data-slot='catalog-picker'] [data-slot='cut-text'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.catalog-rows [data-slot='catalog-grid'] [data-slot='catalog-picker'] {
+  height: auto;
+  min-height: 32px;
+  padding-block: 4px;
+}

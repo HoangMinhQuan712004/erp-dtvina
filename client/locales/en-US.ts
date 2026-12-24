@@ -5596,6 +5596,7 @@ const enUS = {
     },
     taskStatus: {
       youReturned: 'You returned it',
+      returned: 'Returned',
       youApproved: 'You approved',
       pending: 'Waiting',
       waiting: 'Not yet',

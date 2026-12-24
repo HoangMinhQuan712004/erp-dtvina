@@ -137,6 +137,7 @@ export const inboxPage = {
     lineShort: 'thiếu {{quantity}}',
     lineUom: 'ĐVT',
     waitsForYou: '{{type}} chờ bạn duyệt',
+    lineDiscount: 'CK %',
     lineAmount: 'Thành tiền',
     moreLines_one: 'Còn {{count}} dòng nữa',
     moreLines_other: 'Còn {{count}} dòng nữa',

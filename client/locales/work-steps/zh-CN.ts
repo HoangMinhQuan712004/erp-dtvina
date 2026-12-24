@@ -277,6 +277,7 @@ export const docRoad = {
   noOne: '暂无审批人',
   askAdmin: '请管理员指定',
   standIn: '代 {{name}} 审批',
+  noApprover: '暂时无法提交：步骤“{{step}}”没有审批人。',
   cannotSend: '暂时无法提交',
   sendOne: '发给 {{first}}',
   sendThen: '发给 {{first}}，然后 {{rest}}',

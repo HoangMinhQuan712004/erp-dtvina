@@ -277,6 +277,7 @@ export const docRoad = {
   noOne: 'Chưa có người duyệt',
   askAdmin: 'Nhờ quản trị viên chọn',
   standIn: 'Duyệt thay {{name}}',
+  noApprover: 'Chưa gửi được: bước “{{step}}” chưa có người duyệt.',
   cannotSend: 'Chưa gửi được',
   sendOne: 'Gửi {{first}}',
   sendThen: 'Gửi {{first}}, rồi {{rest}}',

@@ -36,8 +36,13 @@ function useAgo(): (moment: string | null | undefined) => string {
         (Date.parse(companyToday()) - Date.parse(companyToday(at))) /
           86_400_000,
       );
-      if (days <= 1) return relative.format(-days, 'day');
-      return days < 7 ? weekday.format(at) : relative.format(-days, 'day');
+      // The words stand inside a sentence; ICU writes Vietnamese "Hôm nay" with a capital. A weekday keeps its own.
+      const words = (): string => {
+        const text = relative.format(-days, 'day');
+        return text.charAt(0).toLocaleLowerCase(i18n.language) + text.slice(1);
+      };
+      if (days <= 1) return words();
+      return days < 7 ? weekday.format(at) : words();
     };
   }, [i18n.language]);
 }

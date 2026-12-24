@@ -359,7 +359,7 @@ export function AssetsBoard(): ReactElement {
                 svg={ASSET_ART.factory}
                 className='size-11 shrink-0 @max-[700px]/board:hidden'
               />
-              <h2 className='min-w-0 flex-1 text-lg font-bold'>
+              <h2 className='min-w-0 flex-1 text-16 font-bold'>
                 {t(
                   open === 'drafts' && board.bought
                     ? 'stockShort.board.toUseTitle'
