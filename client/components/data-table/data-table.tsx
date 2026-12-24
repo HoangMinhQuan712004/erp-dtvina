@@ -1,3 +1,4 @@
+import { perFrame } from '#lib/per-frame';
 import { cssZoom } from '#lib/css-zoom';
 import type { ListState } from '@nocobase/app-client';
 import { ConfirmDialog } from '#components/overlay';
@@ -3323,14 +3324,16 @@ function HeaderCell<TData>({
     const startWidth = cellRef.current?.offsetWidth ?? width ?? 120;
     let latest = startWidth;
     let dragged = false;
+    const live = perFrame(onResize);
     const move = (moved: PointerEvent) => {
       dragged = true;
       latest = clampWidth(
         startWidth + (moved.clientX - startX) / cssZoom(cellRef.current),
       );
-      onResize(latest);
+      live.push(latest);
     };
     const up = () => {
+      live.stop();
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);

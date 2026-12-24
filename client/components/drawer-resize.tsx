@@ -21,6 +21,7 @@ import {
   TooltipTrigger,
 } from '#components/ui/tooltip';
 import { useDrawerSettings } from '#hooks/use-drawer-settings';
+import { holdWidths } from '#lib/hold-width';
 import { cn } from 'cn';
 
 /**
@@ -46,6 +47,8 @@ export const DRAWER_GUTTER = 128;
 export const DRAWER_MIN_WIDTH = 480;
 export const DRAWER_KEY_STEP = 32;
 export const PHONE_WIDTH = 640;
+/** How long a dragged edge stands still before the drawer lays its content out again. */
+const REST_MS = 150;
 
 function subscribeToResize(notify: () => void): () => void {
   window.addEventListener('resize', notify);
@@ -240,12 +243,18 @@ export function DrawerResizeHandle({
     latest: number;
     /** The panel's inline max-width when the drag began, put back when it ends without a change. */
     inline: string;
+    /** Gives what the drawer holds its width back, while it is held still. */
+    release?: () => void;
+    /** Waits for the pointer to rest. */
+    rest?: ReturnType<typeof setTimeout>;
   } | null>(null);
   if (!size.resizable) return null;
   const end = (event: PointerEvent<HTMLDivElement>, commit: boolean) => {
     const drag = startRef.current;
     if (!drag) return;
     startRef.current = null;
+    clearTimeout(drag.rest);
+    drag.release?.();
     if (event.currentTarget.hasPointerCapture?.(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
     document.documentElement.style.removeProperty('cursor');
@@ -321,6 +330,16 @@ export function DrawerResizeHandle({
           ),
         );
         drag.latest = next;
+        // What the drawer holds keeps its width while the pointer moves, so the edge costs no layout of the form; it is
+        // laid out again when the pointer rests or lets go (chủ dự án, 24/12: the drag stuttered).
+        const handle = event.currentTarget;
+        if (!drag.release && handle.parentElement)
+          drag.release = holdWidths(handle.parentElement, handle);
+        clearTimeout(drag.rest);
+        drag.rest = setTimeout(() => {
+          drag.release?.();
+          drag.release = undefined;
+        }, REST_MS);
         // Written straight onto the panel: the edge follows the pointer in the same frame, and neither the drawer nor
         // what it holds renders while it moves (2026-11-22: a render per step left the edge 19-93px behind).
         // The handle is the panel's own child.

@@ -16,6 +16,7 @@ import { foldSearchText } from '#lib/search-text';
 import { IconTile } from '#components/icon-tile';
 import { ItemThumb } from '#components/item-photo';
 import { useMediaQuery } from '#components/list-detail/layout';
+import { keepMade, keptList, loadList } from '#hooks/picker-lists';
 import { CutText } from '#components/cut-text';
 import { PickerNoneContext } from '#components/picker-none';
 import { StatusBadge } from '#components/status-badge';
@@ -204,25 +205,26 @@ export function CatalogPicker({
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    // The first list comes at once; typing waits for a pause.
+    const answer = (items: readonly CatalogOption[] | undefined) => {
+      if (!controller.signal.aborted)
+        setFound({ query: search, attempt, items });
+    };
+    // The first list comes at once, shared with the other boxes of the form; typing waits for a pause.
     const timer = setTimeout(
       () => {
-        void api
-          .request<{ data: CatalogOption[] }>({
-            path: source,
-            query: {
-              ...(JSON.parse(extraKey) as Record<string, string>),
-              ...(search.trim() ? { search: search.trim() } : {}),
-            },
-            signal: controller.signal,
-          })
-          .then(
-            ({ data }) => setFound({ query: search, attempt, items: data }),
-            () => {
-              if (!controller.signal.aborted)
-                setFound({ query: search, attempt });
-            },
-          );
+        const request = search.trim()
+          ? api
+              .request<{ data: CatalogOption[] }>({
+                path: source,
+                query: {
+                  ...(JSON.parse(extraKey) as Record<string, string>),
+                  search: search.trim(),
+                },
+                signal: controller.signal,
+              })
+              .then(({ data }) => data)
+          : loadList(api, source, extraKey);
+        void request.then(answer, () => answer(undefined));
       },
       search ? SEARCH_DELAY_MS : 0,
     );
@@ -231,6 +233,20 @@ export function CatalogPicker({
       controller.abort();
     };
   }, [api, open, search, attempt, source, extraKey]);
+
+  // The first list is asked for before the box is opened: when the form is idle, and as a pointer or the focus reaches it.
+  const prefetch = () => {
+    if (!disabled && !keptList(api, source, extraKey))
+      void loadList(api, source, extraKey).catch(() => undefined);
+  };
+  useEffect(() => {
+    if (disabled || typeof window.requestIdleCallback !== 'function') return;
+    const idle = window.requestIdleCallback(() => {
+      if (!keptList(api, source, extraKey))
+        void loadList(api, source, extraKey).catch(() => undefined);
+    });
+    return () => window.cancelIdleCallback(idle);
+  }, [api, disabled, source, extraKey]);
 
   const current =
     value === null
@@ -261,9 +277,22 @@ export function CatalogPicker({
     return () => controller.abort();
   }, [api, missing, value, source, extraKey]);
 
-  const loading = !found || found.query !== search || found.attempt !== attempt;
-  const failed = !loading && !found.items;
-  const items = loading || failed ? [] : (found.items ?? []);
+  const fresh =
+    found !== undefined &&
+    found.query === search &&
+    found.attempt === attempt;
+  const failed = fresh && !found.items;
+  // Until the answer comes, the box shows rows it already has: the kept first list, or the rows of the last text typed,
+  // faded and not to be taken.
+  const kept =
+    !fresh && open && !search ? keptList(api, source, extraKey) : undefined;
+  const before =
+    !fresh && open && search
+      ? (found?.items ?? keptList(api, source, extraKey))
+      : undefined;
+  const stale = Boolean(before?.length);
+  const items = fresh ? (found.items ?? []) : (kept ?? before ?? []);
+  const loading = !fresh && !kept && !stale;
   const options = new Map(items.map((item) => [item.id, item]));
   // One number column for the whole list, so the names line up.
   const numbered = items.some((item) => item.number);
@@ -281,10 +310,10 @@ export function CatalogPicker({
   const canCreate =
     Boolean(creator) &&
     !disabled &&
-    !loading &&
+    (fresh || kept !== undefined) &&
     !failed &&
     !sameName &&
-    (typedName !== '' || (found.items !== undefined && items.length === 0));
+    (typedName !== '' || items.length === 0);
 
   // A phone's list of choices is a bottom sheet; while it is open the line-details sheet under it is hidden (styles.css), so
   // two sheets are never stacked ("không hộp trên hộp").
@@ -314,6 +343,7 @@ export function CatalogPicker({
       keepOpenRef.current = false;
       setCreating(false);
       if (made) {
+        keepMade(api, source, extraKey, made);
         setKnown(made);
         onChange(made.id, made);
       }
@@ -426,6 +456,9 @@ export function CatalogPicker({
     'aria-describedby': describedBy,
     'data-slot': 'catalog-picker',
     disabled,
+    onPointerEnter: prefetch,
+    onPointerDown: prefetch,
+    onFocus: prefetch,
     onKeyDown: (event: KeyboardEvent) => {
       // Delete on the closed field takes the value away, as the × does.
       if (!open && hasClear && event.key === 'Delete') {
@@ -587,7 +620,7 @@ export function CatalogPicker({
             <ComboboxItem
               key={item}
               value={item}
-              disabled={Boolean(reason)}
+              disabled={stale || Boolean(reason)}
               title={line}
               className={cn(
                 'items-start pointer-coarse:min-h-11',
