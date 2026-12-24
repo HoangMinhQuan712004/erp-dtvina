@@ -10,13 +10,14 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import {
   billedWords,
-  lineWords,
   ViewProgress,
   type ViewStep,
 } from '#components/short-form/view';
 import { dayText } from '#lib/day-text';
 
 import { textOf } from '../../catalogs/form-model.js';
+import { useCatalogRows } from '../../stock/catalog-rows.js';
+import { receivedWords, type ReceivedRow } from './received-words.js';
 import { ORDER_PATH } from '../config.js';
 import { INVOICE_PATH } from '../invoice/goods-model.js';
 import { numberOf, relatedDocuments } from '../model.js';
@@ -137,6 +138,7 @@ export function ReceiptStrip({
     lines.map((line) => textOf(line.purchaseOrder)),
     true,
   );
+  const uoms = useCatalogRows('uom');
   if (record.isReturn === true) return null;
 
   const number = (value: number): string =>
@@ -167,11 +169,25 @@ export function ReceiptStrip({
             to: '?detailTab=links',
           };
 
-  const full = lines.filter((line) => {
-    const order = orderLines.get(textOf(line.purchaseOrderItem));
-    return order ? order.received >= order.qty : true;
-  }).length;
-  const receivedShare = share(full, lines.length);
+  // Each order line once, whatever number of rows of this receipt take from it.
+  const ordered = new Map<string, ReceivedRow>();
+  for (const line of lines) {
+    const key = textOf(line.purchaseOrderItem);
+    const order = orderLines.get(key);
+    if (order)
+      ordered.set(key, {
+        qty: order.qty,
+        received: order.received,
+        uom: textOf(line.uom),
+      });
+  }
+  const got = ordered.size
+    ? receivedWords(t, number, uoms.name, [...ordered.values()])
+    : {
+        title: t('shortForms.view.wholeItems', { count: lines.length }),
+        rest: undefined,
+        percent: 100,
+      };
   const grand = numberOf(record.roundedTotal || record.grandTotal);
   const billedShare = Math.round(numberOf(record.progressInvoiced));
   const billed = Math.round((grand * billedShare) / 100);
@@ -198,19 +214,10 @@ export function ReceiptStrip({
     icon: <PackageCheck aria-hidden />,
     label: t('shortForms.purchaseView.receive'),
     link: { text: t('shortForms.view.thisNote'), tone: 'plain' },
-    title:
-      lineWords(t, {
-      done: full,
-      total: lines.length,
-      percent: receivedShare,
-      nothing: 'received',
-    }),
-    aside:
-      full < lines.length
-        ? t('shortForms.view.rest', { amount: number(lines.length - full) })
-        : undefined,
-    percent: receivedShare,
-    tone: tone(receivedShare),
+    title: got.title,
+    aside: got.rest,
+    percent: got.percent,
+    tone: tone(got.percent),
   });
   // Without the money fields nothing is said of the amounts.
   const prices = grand > 0;

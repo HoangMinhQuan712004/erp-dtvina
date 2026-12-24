@@ -73,7 +73,6 @@ export function PayViewLeft({
   readonly companyCurrency: string;
 }): ReactElement {
   const { t, i18n } = useTranslation();
-  const debt = useMoney(detail.debtCurrency, companyCurrency);
   const source = [
     detail.source.name,
     detail.source.accountNo ? `…${detail.source.accountNo.slice(-4)}` : '',
@@ -86,9 +85,6 @@ export function PayViewLeft({
         label={t('homeBoard.columns.supplier')}
         id={detail.supplier.id}
         name={detail.supplier.name}
-        sub={t('shortForms.purchaseView.owesAfter', {
-          amount: debt(detail.owed),
-        })}
       />
       <PartyDebtCard
         label={t('shortForms.purchaseView.paidAmount')}

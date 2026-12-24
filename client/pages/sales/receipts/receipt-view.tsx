@@ -81,7 +81,6 @@ export function ReceiptViewLeft({
 }): ReactElement {
   const { t } = useTranslation();
   const money = useMoney(detail.currency, companyCurrency);
-  const debt = useMoney(detail.debtCurrency, companyCurrency);
   const refund = detail.kind === 'refund';
   const source = [detail.source.name, detail.source.accountNo ? `…${detail.source.accountNo.slice(-4)}` : '']
     .filter(Boolean)
@@ -92,12 +91,6 @@ export function ReceiptViewLeft({
         label={t('sales.screens.customer')}
         id={detail.customer.id}
         name={detail.customer.name}
-        // A cancelled paper moved no money: nothing is said about what is owed after it.
-        sub={
-          detail.status === 'cancelled'
-            ? undefined
-            : t('shortForms.view.stillOwes', { amount: debt(detail.owed) })
-        }
       />
       {/* The label sits inside the box with its figure. */}
       <div data-short-facts data-short-paid className='grid gap-1 px-3.5 py-3'>

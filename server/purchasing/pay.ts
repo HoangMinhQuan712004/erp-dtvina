@@ -27,6 +27,8 @@ export const isDebtType = (type: string): type is DebtType =>
   type === 'purchaseInvoice' || isChargeDebtType(type);
 
 export interface OpenInvoice {
+  /** What payments still being approved will already take off it. */
+  readonly pending?: number;
   readonly type: DebtType;
   readonly id: string;
   readonly number: string | null;
@@ -204,6 +206,72 @@ export interface PaySource {
   readonly short: string | null;
   readonly currency: string;
 }
+
+/**
+ * Where a payment's money came from or went to, from what was chosen (`paymentSource`: `cash` or a bank account). With
+ * Kế toán off the account fields are hidden from reads, so the account's type is only the fallback. `undefined` when the
+ * record says neither: the screen must not guess.
+ */
+export function paidThrough(
+  record: Readonly<Record<string, unknown>>,
+  accountType: unknown,
+): { kind: 'cash' | 'bank'; id: string | null } | undefined {
+  const chosen = text(record.paymentSource);
+  if (chosen === 'cash' || (!chosen && accountType === 'cash'))
+    return { kind: 'cash', id: 'cash' };
+  const bank = chosen ?? text(record.bankAccount) ?? null;
+  return bank || accountType === 'bank'
+    ? { kind: 'bank', id: bank }
+    : undefined;
+}
+
+/** What the payments still being approved hold on each invoice or cost of one party. */
+export async function pendingOn(
+  connection: DatabaseConnection,
+  partyType: 'supplier' | 'customer',
+  party: string,
+  paymentType: 'pay' | 'receive',
+): Promise<ReadonlyMap<string, number>> {
+  const waiting = await connection.query
+    .selectFrom('paymentEntries')
+    .select(['id'])
+    .where('partyType', '=', partyType)
+    .where('party', '=', party)
+    .where('paymentType', '=', paymentType)
+    .where('status', '=', 'review')
+    .execute<{ id: string }>();
+  const held = new Map<string, number>();
+  if (waiting.length === 0) return held;
+  const rows = await connection.query
+    .selectFrom('paymentEntryReferences')
+    .select(['referenceName', 'allocatedAmount'])
+    .where(
+      'documentId',
+      'in',
+      waiting.map((one) => one.id),
+    )
+    .execute<Record<string, unknown>>();
+  for (const row of rows) {
+    const amount = numberOf(row.allocatedAmount);
+    const name = String(row.referenceName);
+    if (amount > 0) held.set(name, (held.get(name) ?? 0) + amount);
+  }
+  return held;
+}
+
+/** The invoices as a new payment would fill them: what waits for approval is taken off, the fully held ones left out. */
+export const stillFree = <T extends { outstanding: number; pending?: number }>(
+  invoices: readonly T[],
+): T[] =>
+  invoices
+    .map((one) => ({
+      ...one,
+      outstanding: Math.max(
+        roundTo(one.outstanding - (one.pending ?? 0), 2),
+        0,
+      ),
+    }))
+    .filter((one) => one.outstanding > 0);
 
 export async function paySources(
   connection: DatabaseConnection,

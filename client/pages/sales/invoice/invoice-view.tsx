@@ -360,7 +360,11 @@ export function InvoiceViewMain({
       case 'rate':
         return (
           <span className='font-normal'>
-            {number(numberOf(line.priceListRate) || numberOf(line.rate))}
+            {number(
+              numberOf(line.discountPercentage) > 0
+                ? numberOf(line.priceListRate) || numberOf(line.rate)
+                : numberOf(line.rate),
+            )}
           </span>
         );
       case 'discount':

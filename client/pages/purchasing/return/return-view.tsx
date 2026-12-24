@@ -69,10 +69,9 @@ export function ReturnViewLeft({
   readonly view: ReturnView;
   readonly page: RecordPageContextValue;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const record = page.bundle.record;
   const party = usePartyRecord('supplier', view.supplier);
-  const owed = useSupplierDebt(view);
   const warehouses = [
     ...new Set(view.lines.map((line) => line.warehouseName).filter(Boolean)),
   ];
@@ -87,17 +86,10 @@ export function ReturnViewLeft({
         label={t('homeBoard.columns.supplier')}
         id={view.supplier}
         name={party?.name ?? view.supplierName ?? ''}
-        sub={
-          owed !== undefined
-            ? t('shortForms.purchaseView.owesAfter', {
-                amount: new Intl.NumberFormat(i18n.language, {
-                  maximumFractionDigits: 2,
-                }).format(owed),
-              })
-            : partyLine(party, (taxId) =>
-                t('shortForms.frame.taxLine', { taxId }),
-              )
-        }
+        // What is owed stands once, in the totals under the table.
+        sub={partyLine(party, (taxId) =>
+          t('shortForms.frame.taxLine', { taxId }),
+        )}
       />
       <ShortFacts>
         <ViewFact label={t('shortForms.view.returnFrom')}>
@@ -329,7 +321,7 @@ export function ReturnViewMain({
             settled && {
               key: 'left',
               label: t('purchasingReturns.money.left'),
-              // What is owed to the supplier in all, as the card beside says (mock xem-tra-hang); without the right to the
+              // What is owed to the supplier in all, said here once (mock xem-tra-hang); without the right to the
               // debt reports, what is left on the document returned.
               value: number(owed ?? money.sourceOwed),
             },

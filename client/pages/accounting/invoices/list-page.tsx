@@ -278,7 +278,11 @@ export function InvoiceListPage({
           t('purchasingScreens.invoice.side.billDate'),
           ({ row }) => (
             <span className='tabular-nums'>
-              {date(textOf(row.original.billDate))}
+              {/* A short form asks one date: without the supplier's own it is the day of the invoice. */}
+              {date(
+                textOf(row.original.billDate) ||
+                  textOf(row.original.postingDate),
+              )}
             </span>
           ),
           { fitWidth: 130, minWidth: 116, autoHide: 4 },
