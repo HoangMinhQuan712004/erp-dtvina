@@ -50,6 +50,7 @@ export function jobCardType(): DocumentType {
     title: 'manufacturing.docs.jobCard.title',
     subsystem: MANUFACTURING_SUBSYSTEM,
     sources: [WORK_ORDER],
+    searchRefs: { operationId: 'operations', itemId: 'items' },
     numbering: {
       pattern: 'CD-{YYYY}-{#####}',
       reset: 'year',

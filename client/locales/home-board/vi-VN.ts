@@ -36,6 +36,7 @@ export const messages = {
     counted: 'chưa đếm',
   },
   notChosen: 'Chưa chọn',
+  assignedTo: 'Giao cho {{name}}',
   purchasing: {
     requests: {
       openList: 'Mở danh sách yêu cầu vật tư',

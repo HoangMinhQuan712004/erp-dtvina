@@ -39,6 +39,7 @@ export const messages = {
     counted: 'not counted',
   },
   notChosen: 'Not chosen',
+  assignedTo: 'Assigned to {{name}}',
   purchasing: {
     requests: {
       openList: 'Open material requests',

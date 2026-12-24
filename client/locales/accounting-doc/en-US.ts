@@ -110,6 +110,7 @@ export const messages = {
   errors: {
     title_one: 'Not saved, {{count}} thing to fix',
     title_other: 'Not saved, {{count}} things to fix',
+    row: 'Row {{row}}: {{message}}',
     refused: {
       submit: 'Draft saved, not sent',
       confirm: 'Draft saved, not confirmed',

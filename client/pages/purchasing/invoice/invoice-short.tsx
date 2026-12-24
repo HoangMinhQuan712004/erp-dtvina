@@ -1027,6 +1027,7 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
         {
           key: 'goods',
           label: t('purchasingScreens.invoice.side.goods'),
+          phone: owes,
           value: inCurrency(money(amountOf(values.total))),
         },
         Boolean(kit.field('discountAmount')) && {
@@ -1103,10 +1104,12 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
           key: 'total',
           label: t('purchasingScreens.invoice.side.total'),
           value: inCurrency(money(totals.total)),
+          phone: true,
         },
         // "Trừ tiền đã trả trước": the cell is gone while there is nothing paid ahead (short-form.css).
         {
           key: 'advance',
+          phone: true,
           label: (
             <>
               {t('purchasingScreens.invoice.side.advance')}

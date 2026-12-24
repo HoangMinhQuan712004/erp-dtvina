@@ -87,6 +87,8 @@ export interface StepRow {
   readonly have?: number;
   /** The rows of a step that say which part of it they are in, under a line each. */
   readonly group?: string;
+  /** Who the row's work is assigned to, when it is not the reader. */
+  readonly holder?: string;
   readonly to: string;
   /** `needs` as in {@link StepDef}: {@link buildBoard} checks it and takes it off. */
   readonly action: {
@@ -338,9 +340,13 @@ async function rowsOf(
             more,
           }
         : null,
+      // A return stores its quantities below zero; the row's words already say it is goods coming back.
       qty: line
-        ? (def.pending?.(line) ??
-          Number(line.qty ?? 0) - (def.done ? Number(line[def.done] ?? 0) : 0))
+        ? Math.abs(
+            def.pending?.(line) ??
+              Number(line.qty ?? 0) -
+                (def.done ? Number(line[def.done] ?? 0) : 0),
+          )
         : null,
       uom: line
         ? ((uoms.get(String(line.uom))?.name as string | undefined) ?? null)

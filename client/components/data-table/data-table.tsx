@@ -3039,6 +3039,7 @@ function DataTableLineRow<TData>({
             <TableCell
               data-column={id}
               data-pinned={own.pinned}
+              data-gear-end={own.gearEnd}
               colSpan={first && span > 1 ? span : undefined}
               className={cn(
                 // A group's heading reads from the left; the label of a total sits against its figures.

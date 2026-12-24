@@ -22,6 +22,8 @@ export function useCatalogRows(
   readonly rows: readonly Named[];
   readonly byId: ReadonlyMap<string, Named>;
   readonly name: (id: unknown) => string;
+  /** The names are not here yet: a cell shows a waiting mark, not an empty box. */
+  readonly loading: boolean;
 } {
   const closed = useTypeClosed(type);
   const read = useListData<{ data: { items: readonly Named[] } }>(
@@ -33,10 +35,12 @@ export function useCatalogRows(
     () => new Map(rows.map((row) => [row.id, row] as const)),
     [rows],
   );
+  const loading = wanted && !closed && !read.data && !read.error;
   return useMemo(
     () => ({
       rows,
       byId,
+      loading,
       name: (id: unknown) => {
         const found = byId.get(typeof id === 'string' ? id : '');
         return found
@@ -48,6 +52,6 @@ export function useCatalogRows(
           : '';
       },
     }),
-    [rows, byId],
+    [rows, byId, loading],
   );
 }

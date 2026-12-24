@@ -26,6 +26,21 @@ function once(label: string): string {
     : label;
 }
 
+/** A refusal that still starts with its path in the record ("lines.items: …", "quantity: …"): no box is named so. */
+const PATH = /^([a-z]\w*(?:\.\w+)*): /u;
+
+/** The sentence without the path, and the line's number where the path had one ("Dòng 2: …"). */
+function worded(
+  label: string,
+  row: (values: { row: number; message: string }) => string,
+): string {
+  const path = PATH.exec(label);
+  if (!path) return once(label);
+  const message = label.slice(path[0].length);
+  const line = /^lines\.\w+\.(\d+)/u.exec(path[1] ?? '');
+  return line ? row({ row: Number(line[1]) + 1, message }) : message;
+}
+
 /**
  * The error strip at the head of the body after a save is refused: "Chưa lưu được, N chỗ cần sửa" and each error a text
  * link that scrolls to its field and puts the cursor there. A business error (`ACCOUNTING_*`) stays in a dialog: it needs
@@ -64,7 +79,7 @@ export function DocErrorStrip({
               className='block min-h-6 max-w-full rounded-sm break-words text-left text-destructive underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
               onClick={() => focusDocField(error.field, error.reveal)}
             >
-              {once(error.label)}
+              {worded(error.label, (values) => t('doc.errors.row', values))}
             </button>
           </li>
         ))}

@@ -92,8 +92,8 @@ export const messages: DocMessages = {
     commentsTab: 'Bình luận',
     logTab: 'Nhật ký',
     tabCount: '{{count}} mục',
-    previous: 'Bản trước',
-    next: 'Bản sau',
+    previous: 'Mục trước',
+    next: 'Mục sau',
     overdue: 'Quá hạn',
     saveDraft: 'Lưu nháp',
     unfoldedGroup: 'Đã mở vì có lỗi: {{title}}',
@@ -111,6 +111,7 @@ export const messages: DocMessages = {
   errors: {
     title_one: 'Chưa lưu được, {{count}} chỗ cần sửa',
     title_other: 'Chưa lưu được, {{count}} chỗ cần sửa',
+    row: 'Dòng {{row}}: {{message}}',
     refused: {
       submit: 'Đã lưu nháp, chưa gửi được',
       confirm: 'Đã lưu nháp, chưa xác nhận được',

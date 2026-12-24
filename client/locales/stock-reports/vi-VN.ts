@@ -70,6 +70,7 @@ export const stockReports = {
     warehouse: 'Kho',
     inQty: 'Nhập',
     outQty: 'Xuất',
+    uom: 'ĐVT',
     qtyAfter: 'Tồn',
     rate: 'Đơn giá vốn',
     valueChange: 'Giá trị thay đổi',

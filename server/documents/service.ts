@@ -2116,6 +2116,21 @@ export class DocumentService {
         : {}),
     };
     const words = searchWords(query.q);
+    // What each word finds among the names the type also searches (an operation's, an item's).
+    const named = new Map<string, readonly (readonly [string, string])[]>();
+    for (const word of words) {
+      const hits: (readonly [string, string])[] = [];
+      for (const [field, table] of Object.entries(type.searchRefs ?? {})) {
+        const rows = await connection.query
+          .selectFrom(table)
+          .select(['id'])
+          .where('searchText', 'like', `%${word}%`)
+          .limit(100)
+          .execute<{ id: string }>();
+        hits.push(...rows.map((row) => [field, String(row.id)] as const));
+      }
+      named.set(word, hits);
+    }
     const hidesCancelled =
       query.includeCancelled === false && type.kind === 'document';
     /** The filter, the search words and, for a ranking partition, its extra conditions; all joined with AND. */
@@ -2124,7 +2139,16 @@ export class DocumentService {
         ...conditions.map((item, index) =>
           this.condition(f, targets[index], item, context),
         ),
-        ...words.map((word) => f.string('searchText').includes(word)),
+        ...words.map((word) => {
+          const text = f.string('searchText').includes(word);
+          const hits = named.get(word);
+          return hits?.length
+            ? f.or([
+                text,
+                ...hits.map(([field, id]) => f.string(field).eq(id)),
+              ])
+            : text;
+        }),
         ...(wantsMine && type.kind === 'document'
           ? [
               f.or([
@@ -2162,6 +2186,8 @@ export class DocumentService {
     // The filter's and the search's columns must be readable for the repository to filter on them.
     const searchColumns = [
       ...(words.length ? ['searchText'] : []),
+      // The ids a searched name stands for (`searchRefs`).
+      ...[...named.values()].flat().map(([field]) => field),
       ...(mineColumns.length ? [...mineColumns, 'viewerUsers'] : []),
       ...(hidesCancelled ? ['status'] : []),
     ];

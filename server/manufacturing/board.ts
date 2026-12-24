@@ -8,6 +8,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { DocumentRegistry } from '../documents/registry.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
+import type { WorkGate } from '../process/work.js';
 import { viewable, type ExtraStep, type StepRow } from '../home-board/board.js';
 import { previousRows } from './job-card.js';
 import { numberOf } from './material-common.js';
@@ -19,6 +20,8 @@ export interface ManufacturingBoardDeps {
   readonly documents: DocumentService;
   readonly registry: DocumentRegistry;
   readonly connection: DatabaseConnection;
+  /** Who has each order's issue or receipt; left out, no card names anyone. */
+  readonly work?: WorkGate;
 }
 
 type Row = Record<string, unknown>;
@@ -57,6 +60,8 @@ async function names(
 
 /** What a row says before the names are looked up. */
 interface Draft {
+  /** Who the card's work is assigned to, when it is not the reader. */
+  holder?: string;
   /** The part of the step the row stands in; rows are kept together by it. */
   readonly group?: string;
   readonly id: string;
@@ -73,7 +78,7 @@ interface Draft {
   readonly place?: string;
   readonly received?: { readonly done: number; readonly of: number };
   readonly to: string;
-  readonly action: {
+  action: {
     readonly key: string;
     readonly to: string;
     readonly needs?: string;
@@ -127,6 +132,7 @@ async function rowsOf(
       uom: row.uomId ? text(uoms.get(row.uomId)?.name) || null : null,
       ...(row.note ? { note: row.note } : {}),
       ...(row.group ? { group: row.group } : {}),
+      ...(row.holder ? { holder: row.holder } : {}),
       ...(row.place ? { warehouse: row.place } : {}),
       ...(row.received ? { received: row.received } : {}),
       to: row.to,
@@ -409,6 +415,37 @@ export async function manufacturingExtras(
       orders.push(row);
       if (pending.length) waiting.push(row);
     }
+    // A card whose work is someone else's names them, and offers its paper only to who may still write it.
+    for (const [key, target] of [
+      ['issue', 'manufactureTransfer'],
+      ['receiveMade', 'manufactureEntry'],
+    ] as const) {
+      const rows = orders.filter((row) =>
+        target === 'manufactureTransfer'
+          ? row.group === 'waiting'
+          : row.group === 'running',
+      );
+      const held = await deps.work?.holders?.(
+        caller.userId,
+        'workOrder',
+        rows.map((row) => row.id),
+        target,
+      );
+      for (const row of rows) {
+        const one = held?.get(row.id);
+        if (!one) continue;
+        if (one.holder) row.holder = one.holder;
+        if (!one.may && row.action?.key === key)
+          row.action = { key: 'viewOrder', to: `/manufacturing/work-orders/${row.id}` };
+      }
+    }
+    // `waiting` also lists orders already made in part, whose issue is held the same way.
+    const issueHeld = await deps.work?.holders?.(
+      caller.userId,
+      'workOrder',
+      waiting.map((row) => row.id),
+      'manufactureTransfer',
+    );
     if (!forStore)
       await add('orders', orders, listTo('/manufacturing/work-orders', open), {
         count: running.total,
@@ -419,8 +456,11 @@ export async function manufacturingExtras(
       waiting.map((row) => ({
         ...row,
         due: forStore,
+        holder: issueHeld?.get(row.id)?.holder,
         action:
-          canIssue && !row.note?.startsWith('short')
+          canIssue &&
+          issueHeld?.get(row.id)?.may !== false &&
+          !row.note?.startsWith('short')
             ? {
                 key: 'issue',
                 to: `/manufacturing/transfers/new?source=workOrder:${row.id}`,
