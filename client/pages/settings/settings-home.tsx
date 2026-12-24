@@ -590,19 +590,22 @@ function Front({
   );
 
   const house = size === 'l' || size === 'm';
-  const inner = Math.min(width, 1320);
   return (
     <section
       ref={page}
       className={cn(
-        'settings-house min-h-full w-full text-[14px] bg-[linear-gradient(var(--h-bg),transparent_372px)]',
+        'laptop-zoom settings-house min-h-full w-full text-[14px] bg-[linear-gradient(var(--h-bg),transparent_372px)]',
         size === 'p' && 'px-[16px] pt-[14px] pb-[16px]',
         size === 's' && 'px-[20px] pt-[16px] pb-[24px]',
         size === 'm' && 'px-[24px] pt-[18px] pb-[24px]',
         size === 'l' && 'px-[29px] pt-[20px] pb-[16px]',
       )}
     >
-      <div ref={ref} className='mx-auto w-full max-w-[1320px]'>
+      {/* 1320px on the screen: on a laptop the page is drawn at 87.5%, so the box is wider before the zoom. */}
+      <div
+        ref={ref}
+        className='mx-auto w-full max-w-[calc(1320px/var(--drawer-zoom,1))]'
+      >
         <div
           className={cn(
             'mb-[15px] flex justify-between gap-[16px]',
@@ -646,7 +649,7 @@ function Front({
               style={{ height: SCENE_HEIGHT }}
             >
               <Scene
-                width={inner}
+                width={width}
                 modules={modules}
                 rooms={shownRooms}
                 company={sceneCompany}
