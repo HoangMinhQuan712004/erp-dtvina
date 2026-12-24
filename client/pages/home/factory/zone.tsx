@@ -29,6 +29,8 @@ import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 import type { openState } from '#lib/subsystem';
 
+import { EntryTiles } from './entries.js';
+import { pickEntries, type Entry } from './entry-pick.js';
 import { FOOT } from './panel.js';
 import { ROW } from './row-text.js';
 import { WorkLine } from './rows.js';
@@ -123,7 +125,7 @@ export function ZonePanel({
       }
     | undefined;
   /** What the person may open in the module (its menu entries), for a module with no work to count. */
-  readonly entries: readonly { readonly to: string; readonly title: string }[];
+  readonly entries: readonly Entry[];
   /** The module answers no board to this person (nothing it counts is theirs): the panel lists the entries. */
   readonly bare: boolean;
   readonly onStep: (step: string) => void;
@@ -215,10 +217,8 @@ export function ZonePanel({
         </span>
         <div className='min-w-0 flex-1'>
           <h2 className='truncate text-15 leading-5 font-bold'>{name}</h2>
-          <p className='text-12 leading-4 text-muted-foreground'>
-            {bare ? (
-              t('homeFactory.zone.entriesHint')
-            ) : total === undefined ? (
+          <p className={cn('text-12 leading-4 text-muted-foreground', bare && 'hidden')}>
+            {bare ? null : total === undefined ? (
               <Skeleton className='mt-1 h-3.5 w-24' />
             ) : lateTotal > 0 ? (
               t('homeFactory.zone.summary', { total, late: lateTotal })
@@ -241,25 +241,12 @@ export function ZonePanel({
         ) : null}
       </header>
       {bare ? (
-        <nav
-          aria-label={t('homeFactory.zone.entriesLabel', { name })}
-          className='flex min-h-0 flex-1 flex-col overflow-y-auto border-t'
-        >
-          {entries.map((entry) => (
-            <Link
-              key={entry.to}
-              to={entry.to}
-              className={cn(
-                ROW,
-                'h-10 border-t border-border/60 first:border-t-0 max-lg:h-12',
-              )}
-            >
-              <span className='min-w-0 flex-1 truncate text-13 font-semibold max-lg:text-15'>
-                {entry.title}
-              </span>
-            </Link>
-          ))}
-        </nav>
+        <div className='min-h-0 flex-1 overflow-y-auto'>
+          <EntryTiles
+            entries={pickEntries(zone, entries)}
+            label={t('homeFactory.zone.entriesLabel', { name })}
+          />
+        </div>
       ) : read.error && !board ? (
         <p className='px-6 py-8 text-center text-sm text-muted-foreground'>
           {t('homeFactory.zone.loadError')}
