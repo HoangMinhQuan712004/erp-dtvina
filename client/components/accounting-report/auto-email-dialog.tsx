@@ -18,6 +18,7 @@ import {
 import { Textarea } from '#components/ui/textarea';
 
 import { SELECT_UP_TO } from '#lib/choice-limit';
+import { refusalData } from '#lib/refusal-metadata';
 import {
   AUTO_EMAIL_DAYS,
   AUTO_EMAIL_FORMATS,
@@ -208,7 +209,7 @@ export function AutoEmailDialog({
         reason?: string;
         fieldViolations?: { field: string }[];
       } | null;
-      const message = t(`docs.errors.${failure?.reason}`, {
+      const message = t(`docs.errors.${failure?.reason}`, { ...refusalData(error),
         defaultValue: t('accounting.autoEmail.failed'),
       });
       const field = failure?.fieldViolations?.[0]?.field;

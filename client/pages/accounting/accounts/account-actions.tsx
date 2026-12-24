@@ -183,7 +183,11 @@ export function AccountActions({
         onClose={() => setAsking(undefined)}
         onDone={async (values) => {
           try {
-            await send(recordPath('account', id), { values }, 'PATCH');
+            await send(
+              recordPath('account', id),
+              { values, mark: 'keep' },
+              'PATCH',
+            );
             announceDataChange({ scopes: ['documents/account'] });
             page.reload();
             setAsking(undefined);

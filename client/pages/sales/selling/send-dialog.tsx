@@ -257,7 +257,7 @@ function Letter({
   const changeDate = async (validTill: string): Promise<void> => {
     if (!validTill) return;
     const path = recordPath(QUOTATION_KEY, recordId);
-    const json = { values: { validTill } };
+    const json = { values: { validTill }, mark: 'keep' };
     setBusy(true);
     setFailure(undefined);
     try {
@@ -282,7 +282,10 @@ function Letter({
       await api.request({
         path: recordPath('customer', view.customerId),
         method: 'PATCH',
-        json: { values: { email: [...profile, ...fresh].join(', ') } },
+        json: {
+          values: { email: [...profile, ...fresh].join(', ') },
+          mark: 'keep',
+        },
         headers: { 'Idempotency-Key': createUuid() },
       });
       announceDataChange({ scopes: ['documents/customer'] });

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useListData } from '#hooks/use-list-data';
 
 import { announceDataChange } from '#hooks/use-data-changes';
+import { refusalData } from '#lib/refusal-metadata';
 
 /** What `GET accounting/notes/:id` answers (server/accounting/notes/note-service.ts, `NoteView`). */
 export interface NoteRowView {
@@ -124,7 +125,7 @@ export function useNote(id: string) {
             title:
               reason === 'ACCOUNTING_NOTE_STALE'
                 ? t('accounting.financialNotes.stale')
-                : t(`docs.errors.${reason}`, {
+                : t(`docs.errors.${reason}`, { ...refusalData(error),
                     defaultValue: t('accounting.financialNotes.failed'),
                   }),
           });

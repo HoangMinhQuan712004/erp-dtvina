@@ -28,6 +28,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import { focusFirstInvalid, useFormProblems } from '../../catalogs/errors.js';
 import {
@@ -118,7 +119,7 @@ function CreateForm({
         const reason = (error as { reason?: string } | null)?.reason;
         toaster.show({
           type: 'error',
-          title: t(`docs.errors.${reason}`, {
+          title: t(`docs.errors.${reason}`, { ...refusalData(error),
             defaultValue: t(config.text.createFailed),
           }),
         });
@@ -233,7 +234,7 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, {
+            : t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t(config.text.createFailed),
               }),
         );

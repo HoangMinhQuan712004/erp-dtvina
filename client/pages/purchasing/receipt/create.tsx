@@ -9,6 +9,7 @@ import type { DocMetaItem } from '#components/document-form';
 import { useListData } from '#hooks/use-list-data';
 import { useVisibleDescription } from '#lib/visible-type';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { today } from '../../accounting/invoices/draft.js';
 import type { CatalogDraft } from '../../catalogs/form-model.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
@@ -80,7 +81,7 @@ export function ReceiptCreatePage(): ReactElement {
         if (live)
           setDraft({
             id: orderId,
-            refused: t(`docs.errors.${reason}`, {
+            refused: t(`docs.errors.${reason}`, { ...refusalData(error),
               defaultValue: t('purchasingScreens.receipt.fromOrderFailed'),
             }),
           });

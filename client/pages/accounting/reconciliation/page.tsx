@@ -25,6 +25,7 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { usePageSearchParams } from '#hooks/use-page-search';
 import { settleSubmission } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { useRouteCan } from '../../../routing/document-view-access.js';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { PairList, ReconDock } from './dock.js';
@@ -161,7 +162,7 @@ export function ReconciliationPage(): ReactElement {
         if (turn !== turnRef.current) return;
         const { reason } = reasonOf(error);
         setLoadFailure(
-          tRef.current(`docs.errors.${reason}`, {
+          tRef.current(`docs.errors.${reason}`, { ...refusalData(error),
             defaultValue: tRef.current('accountingReconciliation.loadFailed'),
           }),
         );
@@ -321,7 +322,7 @@ export function ReconciliationPage(): ReactElement {
       const { reason } = reasonOf(error);
       setNotice({
         tone: 'error',
-        text: t(`docs.errors.${reason}`, {
+        text: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accountingReconciliation.pairFailed'),
         }),
       });
@@ -437,7 +438,7 @@ export function ReconciliationPage(): ReactElement {
     } catch (error) {
       settleSubmission(submission, error);
       const { reason } = reasonOf(error);
-      const text = t(`docs.errors.${reason}`, {
+      const text = t(`docs.errors.${reason}`, { ...refusalData(error),
         defaultValue: t('accountingReconciliation.applyFailed'),
       });
       setNotice({ tone: 'error', text });

@@ -44,6 +44,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { Alert, AlertTitle } from '#components/ui/alert';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { cn } from 'cn';
 
@@ -109,9 +110,11 @@ import { useIsMobile } from '#hooks/use-mobile';
 import { resolveDocumentLinks } from '#lib/document-links';
 import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { usePageLeave } from '../../routing/route-leave-boundary.js';
 import { routeKey } from '../../routing/route-navigation.js';
+import { RefusalWords } from './refusal-words.js';
 import { useLinkTo } from './use-link-to.js';
 import {
   RecordPageContext,
@@ -534,6 +537,9 @@ function ReasonDialog({
     readonly name: string;
     readonly label: string;
     readonly required: boolean;
+    /** The box's title and first sentence when the step's name alone does not say what happens. */
+    readonly title?: string;
+    readonly text?: string;
   } | null;
   readonly busy: boolean;
   readonly onCancel: () => void;
@@ -550,7 +556,7 @@ function ReasonDialog({
       header={
         <OverlayHeader
           lead={<TileLead icon={CircleHelp} tone='slate' />}
-          title={step?.label ?? ''}
+          title={step?.title ?? step?.label ?? ''}
         />
       }
       footer={
@@ -569,7 +575,9 @@ function ReasonDialog({
         />
       }
     >
-      <FormSection description={t('recordPage.reason.description')}>
+      <FormSection
+        description={step?.text ?? t('recordPage.reason.description')}
+      >
         <FormField
           id='record-step-reason'
           label={t(
@@ -589,6 +597,14 @@ function ReasonDialog({
     </FormDialog>
   );
 }
+
+/** The types whose "Tiếp tục" says what it brings back: a closed one is reopened, a paused one goes on. */
+const AGAIN_TYPES: readonly string[] = [
+  'salesOrder',
+  'purchaseOrder',
+  'materialRequest',
+  'workOrder',
+];
 
 /** The steps of the execution part and Huỷ, offered in "…" when allowed (record-page.md, header). */
 const MENU_STEPS: Readonly<Record<string, { required: boolean }>> = {
@@ -920,8 +936,17 @@ function LoadedRecordPage({
     name: string;
     label: string;
     required: boolean;
+    title?: string;
+    text?: string;
   } | null>(null);
   const [stepBusy, setStepBusy] = useState(false);
+  // A refused cancel says why inside its own box, with the papers that hold it, and offers no second press.
+  const [cancelRefused, setCancelRefused] = useState<{
+    readonly words: string;
+    readonly numbers: readonly string[];
+    readonly title?: string;
+    readonly text?: string;
+  }>();
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Steps, Nhân bản and Xoá each run under one operation key that a retry of the same click reuses; the step's
@@ -1344,6 +1369,24 @@ function LoadedRecordPage({
       reload();
     } catch (error) {
       const why = (error as { reason?: string } | null)?.reason;
+      const named = refusalData(error);
+      if (
+        name === 'cancel' &&
+        why &&
+        // A locked document offers its unlock button on the toast.
+        why !== 'DOCUMENT_LOCKED' &&
+        !isPendingSubmission(error)
+      ) {
+        setCancelRefused({
+          words: t(`docs.errors.${why}`, {
+            ...named,
+            defaultValue: t('recordPage.stepFailed'),
+          }),
+          numbers:
+            typeof named.list === 'string' ? named.list.split(', ') : [],
+        });
+        return;
+      }
       toaster.show({
         type: 'error',
         id: `document-locked:${recordId}`,
@@ -1369,7 +1412,7 @@ function LoadedRecordPage({
         title: isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
           : why
-            ? t(`docs.errors.${why}`, {
+            ? t(`docs.errors.${why}`, { ...refusalData(error),
                 defaultValue: t('recordPage.stepFailed'),
               })
             : t('recordPage.stepFailed'),
@@ -1403,7 +1446,7 @@ function LoadedRecordPage({
       toaster.show({
         type: 'error',
         title: why
-          ? t(`docs.errors.${why}`, {
+          ? t(`docs.errors.${why}`, { ...refusalData(error),
               defaultValue: t('recordPage.duplicateFailed'),
             })
           : t('recordPage.duplicateFailed'),
@@ -1454,7 +1497,7 @@ function LoadedRecordPage({
       toaster.show({
         type: 'error',
         title: why
-          ? t(`docs.errors.${why}`, {
+          ? t(`docs.errors.${why}`, { ...refusalData(error),
               defaultValue: t('recordPage.deleteFailed'),
             })
           : t('recordPage.deleteFailed'),
@@ -1746,25 +1789,38 @@ function LoadedRecordPage({
           <Link2 />
           {t('recordPage.actions.copyLink')}
         </DropdownMenuItem>
-        {menuSteps.map((item) => (
-          <DropdownMenuItem
-            key={item.name}
-            onClick={() => {
-              if (takeStep?.(item.name, data)) return;
-              setStep({
-                name: item.name,
-                label: t(`docs.actions.${item.name}`, {
-                  defaultValue: item.title ?? item.name,
-                }),
-                required: MENU_STEPS[item.name].required,
+        {menuSteps.map((item) => {
+          const again =
+            item.name === 'resume' && AGAIN_TYPES.includes(type)
+              ? `recordPage.again.${type}.${record.status === 'closed' ? 'closed' : 'paused'}`
+              : undefined;
+          const label = again
+            ? t(`${again}.label`)
+            : t(`docs.actions.${item.name}`, {
+                defaultValue: item.title ?? item.name,
               });
-            }}
-          >
-            {t(`docs.actions.${item.name}`, {
-              defaultValue: item.title ?? item.name,
-            })}
-          </DropdownMenuItem>
-        ))}
+          return (
+            <DropdownMenuItem
+              key={item.name}
+              onClick={() => {
+                if (takeStep?.(item.name, data)) return;
+                setStep({
+                  name: item.name,
+                  label,
+                  required: MENU_STEPS[item.name].required,
+                  ...(again
+                    ? {
+                        title: `${label} ${defaultTitle(record)}`,
+                        text: t(`${again}.text`),
+                      }
+                    : {}),
+                });
+              }}
+            >
+              {label}
+            </DropdownMenuItem>
+          );
+        })}
         {canCancel ? (
           <DropdownMenuItem
             onClick={() => {
@@ -2724,14 +2780,31 @@ function LoadedRecordPage({
                 two buttons are told apart. */}
                 <ConfirmDialog
                   open={step?.name === 'cancel'}
-                  onClose={() => !stepBusy && setStep(null)}
+                  onClose={() => {
+                    if (stepBusy) return;
+                    setCancelRefused(undefined);
+                    setStep(null);
+                  }}
                   title={t('recordPage.cancelTitle', {
                     title: defaultTitle(record),
                   })}
-                  description={t('recordPage.cancelDescription')}
+                  // Once refused, "the paper turns into Đã huỷ" is no longer true.
+                  description={
+                    cancelRefused ? null : t('recordPage.cancelDescription')
+                  }
                   cancelLabel={t('recordPage.cancelKeep')}
                   confirmLabel={t('recordPage.cancelConfirm')}
                   busy={stepBusy}
+                  disabled={Boolean(cancelRefused)}
+                  error={
+                    cancelRefused ? (
+                      <Alert variant='destructive'>
+                        <AlertTitle>
+                          <RefusalWords {...cancelRefused} />
+                        </AlertTitle>
+                      </Alert>
+                    ) : null
+                  }
                   onConfirm={() => void runStep('cancel', '')}
                 />
                 <ReasonDialog

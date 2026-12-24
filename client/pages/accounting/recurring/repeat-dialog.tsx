@@ -19,6 +19,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 import { companyToday } from '#lib/company-day';
+import { refusalData } from '#lib/refusal-metadata';
 
 /** The frequencies of Frappe's prompt (`new_auto_repeat_prompt`, `frappe/public/js/frappe/utils/common.js`): "Fortnightly" is not among them. */
 const FREQUENCIES = [
@@ -104,7 +105,7 @@ export function RepeatDialog({
       setFailure(
         isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
-          : t(`docs.errors.${reason}`, {
+          : t(`docs.errors.${reason}`, { ...refusalData(error),
               defaultValue: t('accounting.recurring.repeatDialog.failed'),
             }),
       );

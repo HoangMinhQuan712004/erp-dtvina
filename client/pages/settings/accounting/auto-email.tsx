@@ -23,6 +23,7 @@ import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { SettingsModulePage } from '../settings-module-page.js';
 
 type State =
@@ -96,7 +97,7 @@ export default function AccountingAutoEmailPage(): ReactElement {
       const reason = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accounting.autoEmail.failed'),
         }),
       });

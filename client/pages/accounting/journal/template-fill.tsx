@@ -6,6 +6,7 @@ import { useState, type ReactElement } from 'react';
 import { CatalogPicker } from '#components/catalog-picker';
 import { useLatest } from '#hooks/use-latest';
 
+import { refusalData } from '#lib/refusal-metadata';
 import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { catalogModule } from '../../catalogs/modules.js';
@@ -69,6 +70,7 @@ async function toDraft(
     };
   });
   return {
+    ...base,
     values: {
       ...base.values,
       ...Object.fromEntries(
@@ -116,7 +118,7 @@ export function useTemplateFill({
       const reason = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accounting.recurring.template.failed'),
         }),
       });

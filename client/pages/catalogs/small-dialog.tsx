@@ -35,6 +35,7 @@ import { useListData } from '#hooks/use-list-data';
 import { settleSubmission } from '#hooks/use-submissions';
 import { dayText } from '#lib/day-text';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { DocControl } from '../accounting/payments/doc-control.js';
 import { useCatalogRows } from '../stock/catalog-rows.js';
 import type { CatalogConfig } from './config.js';
@@ -210,7 +211,7 @@ export function SmallDialog({
       setProblem(fields);
       if (!Object.keys(fields).length)
         setFailure(
-          t(`docs.errors.${(error as { reason?: string } | null)?.reason}`, {
+          t(`docs.errors.${(error as { reason?: string } | null)?.reason}`, { ...refusalData(error),
             defaultValue: t('catalogs.common.createFailed'),
           }),
         );

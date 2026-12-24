@@ -107,7 +107,7 @@ const luotChay = {
     skipped: '已跳过',
     carried: '{{name}} 此前已通过',
     approved: '{{name}} 于 {{when}} 通过',
-    rejected: '{{name}} 已拒绝',
+    rejected: '{{name}}退回',
     waiting: '等待 {{name}}，已 {{span}}',
     stuck: '卡住 {{span}}：{{why}}',
   },

@@ -19,6 +19,7 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { useLatest } from '#hooks/use-latest';
 import { useListData } from '#hooks/use-list-data';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
@@ -197,7 +198,7 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
       const reason = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accounting.autoReconcileScreen.job.failed'),
         }),
       });

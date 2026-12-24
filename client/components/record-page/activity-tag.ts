@@ -23,6 +23,8 @@ const TAG_TONES = {
   owner: 'magenta',
   assign: 'magenta',
   approval: 'green',
+  returned: 'rose',
+  rejected: 'rose',
   work: 'teal',
   other: 'slate',
 } as const satisfies Record<string, Tone>;
@@ -60,8 +62,12 @@ export function activityTag(activity: RecordActivity): {
                   ? 'owner'
                   : action.startsWith('record.assign')
                     ? 'assign'
-                    : action.startsWith('approval.')
-                      ? 'approval'
+                    : action === 'approval.reject'
+                      ? activity.changes?.details?.ends
+                        ? 'rejected'
+                        : 'returned'
+                      : action.startsWith('approval.')
+                        ? 'approval'
                       : action.startsWith('work.')
                         ? 'work'
                         : 'other';

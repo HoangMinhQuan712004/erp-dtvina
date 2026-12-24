@@ -16,6 +16,7 @@ import {
 import { Button } from '#components/ui/button';
 import { TouchSwitch } from '#components/touch-switch';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { SettingsError } from '../../settings/shared.js';
 import { useListData } from '#hooks/use-list-data';
@@ -127,7 +128,7 @@ export default function FixedOverheadsPage(): ReactElement {
       const found = error as { reason?: string } | null;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${found?.reason ?? ''}`, {
+        title: t(`docs.errors.${found?.reason ?? ''}`, { ...refusalData(error),
           defaultValue: text('failed'),
         }),
       });

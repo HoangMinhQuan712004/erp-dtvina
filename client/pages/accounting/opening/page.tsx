@@ -1,5 +1,6 @@
 import { useFeatureOff } from '#lib/features';
 import { companyToday } from '#lib/company-day';
+import { refusalData } from '#lib/refusal-metadata';
 import { DimensionsFold } from '../dimensions/dimensions-fold.js';
 import { ExtraCell } from '../dimensions/extra-cell.js';
 import {
@@ -501,7 +502,7 @@ export function OpeningInvoicesPage({
       settleSubmission(submission, error);
       const reason = reasonOf(error);
       setRefusal(
-        t(`docs.errors.${reason}`, {
+        t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accountingOpening.createFailed'),
         }),
       );
@@ -540,7 +541,7 @@ export function OpeningInvoicesPage({
     } catch (error) {
       settleSubmission(submission, error);
       setRefusal(
-        t(`docs.errors.${reasonOf(error)}`, {
+        t(`docs.errors.${reasonOf(error)}`, { ...refusalData(error),
           defaultValue: t('accountingOpening.createFailed'),
         }),
       );

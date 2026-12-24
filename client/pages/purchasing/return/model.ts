@@ -1,4 +1,5 @@
 /** "Trả lại hàng mua": what `purchasing/returns/*` answers, and the draft the form types (server: return-views.ts). */
+import { markOf } from '#lib/content-mark';
 import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
@@ -220,6 +221,7 @@ export function draftOfSource(
     );
   const day = textOf(stored?.postingDate).slice(0, 10) || today();
   return {
+    mark: markOf(stored),
     values: {
       postingDate: day,
       postingTime: textOf(stored?.postingTime).slice(0, 5) || clockNow(),

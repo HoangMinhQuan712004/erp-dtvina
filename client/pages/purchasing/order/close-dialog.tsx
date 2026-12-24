@@ -12,6 +12,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { formatAmount, textOf } from '../../catalogs/form-model.js';
 import { ORDER_KEY } from '../config.js';
 import { numberOf, remainingQty } from '../model.js';
@@ -106,7 +107,7 @@ export function CloseOrderDialog({
         type: 'error',
         title: isPendingSubmission(error)
           ? t(PENDING_SUBMISSION_MESSAGE)
-          : t(`docs.errors.${code}`, {
+          : t(`docs.errors.${code}`, { ...refusalData(error),
               defaultValue: t('purchasingScreens.order.close.failed'),
             }),
       });

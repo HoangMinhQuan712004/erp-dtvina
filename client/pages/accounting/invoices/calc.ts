@@ -388,6 +388,7 @@ export function applyComputed(
     : schedule.rows.map((row, index) => scheduleLine(row, draft, index));
 
   return {
+    ...draft,
     values,
     lines: {
       ...draft.lines,

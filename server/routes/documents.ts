@@ -45,6 +45,7 @@ import {
   type DocumentCaller,
   type DocumentErrorReason,
 } from '../documents/service.js';
+import { SentMarkInput } from '../documents/content-mark.js';
 
 const STATUS: Record<
   Exclude<DocumentErrorReason, `ACCOUNTING_${string}`>,
@@ -99,6 +100,7 @@ const STATUS: Record<
   APPROVAL_DECIDED: 'FAILED_PRECONDITION',
   NOT_SUBMITTER: 'PERMISSION_DENIED',
   WORK_NOT_ASSIGNED: 'PERMISSION_DENIED',
+  RECORD_MODIFIED: 'ABORTED',
   REF_NOT_FOUND: 'INVALID_ARGUMENT',
   REF_INACTIVE: 'INVALID_ARGUMENT',
   DUPLICATE_LINE: 'INVALID_ARGUMENT',
@@ -364,7 +366,12 @@ const CreateInput = z
   })
   .strict();
 const UpdateInput = z
-  .object({ values: values.optional(), lines: LinesInput.optional() })
+  .object({
+    values: values.optional(),
+    lines: LinesInput.optional(),
+    /** The form's mark of the content it was typed over (`documents/content-mark.ts`); left out, nothing is compared. */
+    mark: SentMarkInput.optional(),
+  })
   .strict();
 const DraftInput = z
   .object({
@@ -802,7 +809,10 @@ export const documentRoutes: AppApiRouteContribution<Application> =
           documents().get(callerOf(context), type, id),
         );
         return context.json({
-          data: record,
+          data: {
+            ...record,
+            contentMark: await documents().contentMark(type, id),
+          },
           meta: { refs: await documents().refsFor(type, [record]) },
         });
       },
@@ -859,7 +869,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', UpdateInput),
       async (context) => {
         const { type, id } = context.req.valid('param');
-        const { values: changes, lines } = context.req.valid('json');
+        const { values: changes, lines, mark } = context.req.valid('json');
         const { caller, receipt } = keyed(context);
         const record = await translate(() =>
           documents().update(
@@ -870,6 +880,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
             lines,
             undefined,
             receipt,
+            mark,
           ),
         );
         markReplayed(context, receipt);
@@ -973,6 +984,7 @@ export const documentRoutes: AppApiRouteContribution<Application> =
                   type: z.string(),
                   title: z.string(),
                   line: z.string().nullable(),
+                  lineTitle: z.string().nullable(),
                   field: z.string(),
                   count: z.number(),
                 }),

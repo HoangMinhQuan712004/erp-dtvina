@@ -154,7 +154,7 @@ export const inboxPage = {
     levelYou: 'Cấp {{level}}: bạn, {{title}}',
     levelApproved: 'đã duyệt {{time}}',
     levelApprovedPlain: 'đã duyệt',
-    levelRejected: 'đã từ chối',
+    levelRejected: 'đã trả lại',
     levelSkipped: 'bỏ qua',
     levelWaitingFor: 'đang chờ {{who}}',
     levelAfter: 'chờ cấp {{level}}',

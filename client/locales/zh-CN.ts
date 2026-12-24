@@ -131,6 +131,13 @@ import { rebrand, rebrandZhCN } from './rebrand.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  recordModified: {
+    title: '{{name}}于 {{time}} 修改了此单据',
+    somebody: '他人',
+    text: '您输入的内容尚未保存。查看新版本将丢弃这些内容；如需先复制，请点“取消”。',
+    stay: '取消',
+    load: '查看新版本',
+  },
   createDenied: {
     title: '您没有新建权限',
     text: '您的角色只能查看此类记录。需要新建时，请联系管理员添加权限。',
@@ -754,7 +761,7 @@ const zhCN: AppResource = {
         delegationCreate: '委托审批',
         delegationCancel: '结束审批委托',
         approve: '审批通过',
-        reject: '驳回',
+        reject: '退回',
         consult: '征求意见',
         answer: '回复意见',
         addAfter: '后加签',
@@ -766,6 +773,7 @@ const zhCN: AppResource = {
         overdue: '审批超时',
         delegate: '转给受托人',
         lockTransfer: '账号锁定时转交审批',
+        selfConfirm: '公司负责人自行确认',
       },
       work: {
         create: '生成工作',
@@ -1767,7 +1775,8 @@ const zhCN: AppResource = {
       },
     },
     lineNouns: {
-      items: '价格行',
+      items: '明细行',
+      prices: '价格行',
     },
     home: {
       stats: '使用中的记录数',
@@ -2723,6 +2732,8 @@ const zhCN: AppResource = {
       LINE_NOT_ALLOWED: '某行引用了不属于本单据来源的来源行。',
       QUANTITY_EXCEEDED: '数量超过来源行的剩余数量。',
       // Phase 9: the approval gate.
+      NOBODY_APPROVES: '该单据没有任何审批人。请管理员检查审批流程。',
+      RETURNED_TO_MAKER: '单据已退回给 {{name}}，只有本人可以修改并重新提交。',
       APPROVERS_NOT_FOUND:
         '单据的某个审批级别找不到审批人，请联系管理员检查审批流程。',
       APPROVAL_REFUSED:
@@ -2751,6 +2762,7 @@ const zhCN: AppResource = {
       UNIT_NOT_ALLOWED: '您不属于此部门。',
       OWNER_NOT_FOUND: '没有此用户，或已停用。',
       CONFLICT: '单据刚被他人修改，请刷新后重试。',
+      RECORD_MODIFIED: '此单据已被他人修改。请查看新版本后重试。',
       INVALID_FILTER: '筛选条件无效。',
       FIELD_NOT_FILTERABLE: '不能按此字段筛选列表。',
       NUMBER_TAKEN: '该编号已被同类型的其他记录使用。',
@@ -5218,7 +5230,7 @@ const zhCN: AppResource = {
       pending: '待审批',
       waiting: '未轮到',
       approved: '已同意',
-      rejected: '已拒绝',
+      rejected: '退回',
       agreed: '同意',
       disagreed: '不同意',
       transferred: '已转交',
@@ -5239,14 +5251,14 @@ const zhCN: AppResource = {
       waiting: '未开始',
       active: '审批中',
       passed: '已通过',
-      rejected: '已拒绝',
+      rejected: '退回',
       skipped: '已跳过',
       carried: '沿用上一轮',
     },
     groupStatus: {
       open: '决定中',
       passed: '已通过',
-      rejected: '已拒绝',
+      rejected: '退回',
       skipped: '已跳过',
     },
     modes: {
@@ -6128,6 +6140,9 @@ const zhCN: AppResource = {
       created: '创建时间',
     },
     filters: {
+      inUse: '使用中',
+      everyone: '全部',
+      turnedOffMatches: '有 {{count}} 个已停用账户匹配',
       search: '搜索“{{q}}”',
       // The role field of the Users list's Filter menu.
       role: '角色',
@@ -6453,6 +6468,24 @@ const zhCN: AppResource = {
       current: '（当前步骤）',
       next: '（未到达）',
     },
+    again: {
+      salesOrder: {
+        closed: { label: '重新打开订单', text: '重新打开后，未完成的部分可继续发货和开票，并重新计入已承诺库存。' },
+        paused: { label: '继续订单', text: '订单恢复进行，可继续发货和开票。' },
+      },
+      purchaseOrder: {
+        closed: { label: '重新打开订单', text: '重新打开后，未完成的部分可继续收货和开票，并重新计入在途库存。' },
+        paused: { label: '继续订单', text: '订单恢复进行，可继续收货和开票。' },
+      },
+      materialRequest: {
+        closed: { label: '重新打开申请', text: '重新打开后，可继续为未完成的部分开单据。' },
+        paused: { label: '继续申请', text: '申请恢复进行，可继续为未完成的部分开单据。' },
+      },
+      workOrder: {
+        closed: { label: '重新打开生产订单', text: '重新打开后，可继续为剩余部分领料和入库。' },
+        paused: { label: '继续生产订单', text: '订单恢复进行，可继续领料、加工和入库。' },
+      },
+    },
     reason: {
       description: '原因会随单据保存，并显示在动态中。',
       required: '原因',
@@ -6490,6 +6523,7 @@ const zhCN: AppResource = {
       part: '已生成{{title}}',
     },
     related: {
+      noneViewable: '没有您可以查看的单据。',
       source: '来源单据',
       next: '后续单据',
       sources: '来源单据',
@@ -6610,6 +6644,8 @@ const zhCN: AppResource = {
         content: '内容',
       },
       tags: {
+        returned: '退回',
+        rejected: '拒绝',
         invoice: '发票',
         delivery: '发货',
         receipt: '收货',
@@ -6693,6 +6729,7 @@ const zhCN: AppResource = {
       printed: '已打印',
       printedWith: '已按模板 {{template}} 打印',
       emailWhat: { quotation: '报价单', requestForQuotation: '询价单' },
+      rejectedEnded: '拒绝了',
       invoiceHold: '暂缓支付该发票',
       invoiceHoldUntil: '暂缓支付该发票至 {{date}}',
       invoiceHoldReason: '暂缓支付该发票，原因：{{reason}}',
@@ -6725,7 +6762,8 @@ const zhCN: AppResource = {
         },
         approval: {
           approve: '同意了',
-          reject: '拒绝了',
+          reject: '退回了',
+          selfConfirm: '以公司负责人身份确认',
           consult: '征求了意见',
           comment: '提供了意见',
           remind: '发送了催办',

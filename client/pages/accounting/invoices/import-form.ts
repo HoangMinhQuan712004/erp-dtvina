@@ -242,5 +242,5 @@ export function withoutImport(draft: CatalogDraft): CatalogDraft {
       next[name] = name === 'importVatDeductible' ? 'true' : '';
     return { ...row, values: next };
   });
-  return { values, lines: { ...draft.lines, items } };
+  return { ...draft, values, lines: { ...draft.lines, items } };
 }

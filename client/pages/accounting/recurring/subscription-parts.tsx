@@ -35,6 +35,7 @@ import { useListData } from '#hooks/use-list-data';
 import { usePageSearch } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { formatAmount } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { BillingHeatmap } from './billing-heatmap.js';
@@ -176,7 +177,7 @@ export function SubscriptionActions({
       const reason = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accounting.recurring.subscription.failed'),
         }),
       });

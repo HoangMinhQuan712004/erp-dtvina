@@ -622,7 +622,8 @@ export function copyOf(
   const skip = new Set(NO_COPY_HEADER[type.key] ?? []);
   const values: Row = {};
   for (const [name, value] of Object.entries(source.values)) {
-    if (skip.has(name) || !(name in type.fields)) continue;
+    if (skip.has(name) || !(name in type.fields) || type.fields[name].figure)
+      continue;
     values[name] = value;
   }
   for (const [name, definition] of Object.entries(type.fields))
@@ -642,7 +643,10 @@ export function copyOf(
     lines[line.key] = (source.lines[line.key] ?? []).map((row) => ({
       values: Object.fromEntries(
         Object.entries(row).filter(
-          ([name]) => name in line.fields && !drop.has(name),
+          ([name]) =>
+            name in line.fields &&
+            !drop.has(name) &&
+            !line.fields[name].figure,
         ),
       ),
     }));

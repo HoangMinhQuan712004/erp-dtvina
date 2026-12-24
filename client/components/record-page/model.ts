@@ -604,7 +604,10 @@ export function activityLines(
       users: { ...refs?.users, ...activity.people },
     };
   const known = ACTIVITY_SENTENCES.has(activity.action)
-    ? t(`recordPage.activity.actions.${activity.action}`)
+    ? // A reject sends the paper back; only a flow that ends there refuses it (`details.ends`).
+      activity.action === 'approval.reject' && activity.changes?.details?.ends
+      ? t('recordPage.activity.rejectedEnded')
+      : t(`recordPage.activity.actions.${activity.action}`)
     : '';
   if (activity.action === 'record.update' && fields.length)
     return fields.map(([field, change]) => ({

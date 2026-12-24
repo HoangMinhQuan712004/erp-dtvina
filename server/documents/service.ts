@@ -66,6 +66,12 @@ import {
   TRANSITION_ACTIONS,
 } from '../process/declaration.js';
 import { SYSTEM_TRANSITIONS } from '../process/lifecycle.js';
+import {
+  contentMarkOf,
+  lastSaveOf,
+  takeMark,
+  type SentMark,
+} from './content-mark.js';
 import { normalizeSearch, searchTextOf, searchWords } from './search.js';
 import { uniqueTargetOf } from './unique-target.js';
 import {
@@ -623,6 +629,36 @@ const NAMED_CATALOGS: ReadonlySet<string> = new Set([
 const PAYMENT_ENTRY = 'paymentEntry';
 /** The two rights a payment's side is told by ({@link DocumentService.roleScope}). */
 const MONEY_SIDE_RIGHT = /^(collect|pay)(_|$)/u;
+
+/** Sets what was done of a record (`figure` fields) back to nothing. */
+async function clearFigures(
+  tx: DatabaseConnection,
+  type: DocumentType,
+  id: string,
+): Promise<void> {
+  const emptied = (
+    fields: Readonly<Record<string, DocumentFieldDefinition>>,
+  ): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(fields)
+        .filter(([, field]) => field.figure)
+        .map(([name]) => [name, 0]),
+    );
+  for (const [collection, fields, key] of [
+    [type.collection, type.fields, 'id'],
+    ...type.lines.map(
+      (line) => [line.collection, line.fields, 'documentId'] as const,
+    ),
+  ] as const) {
+    const values = emptied(fields);
+    if (Object.keys(values).length)
+      await tx.query
+        .updateTable(collection)
+        .set(values)
+        .where(key, '=', id)
+        .execute();
+  }
+}
 
 /** A column value as text; nothing for what is not text. */
 const textOf = (value: unknown): string =>
@@ -3209,6 +3245,11 @@ export class DocumentService {
     return result;
   }
 
+  /** The mark a form keeps of a record it has read; reading the record is the caller's to check first. */
+  contentMark(typeKey: string, id: string): Promise<string> {
+    return contentMarkOf(this.database.connection(), typeKey, id);
+  }
+
   async get(
     caller: DocumentCaller,
     typeKey: string,
@@ -3588,6 +3629,8 @@ export class DocumentService {
       type: string;
       title: string;
       line: string | null;
+      /** The line table's own name (a translation key), for the words of the dialog. */
+      lineTitle: string | null;
       field: string;
       count: number;
     }[];
@@ -3596,6 +3639,8 @@ export class DocumentService {
       type: string;
       title: string;
       line: string | null;
+      /** The line table's own name (a translation key), for the words of the dialog. */
+      lineTitle: string | null;
       field: string;
       count: number;
     }[] = [];
@@ -3616,6 +3661,7 @@ export class DocumentService {
         type: reference.type.key,
         title: reference.type.title,
         line: reference.line?.key ?? null,
+        lineTitle: reference.line?.title ?? null,
         field: reference.field,
         count: Math.min(found, TOTAL_CAP),
       });
@@ -3636,6 +3682,7 @@ export class DocumentService {
         type: link.key,
         title: this.registry.get(link.key)?.title ?? link.title,
         line: null,
+        lineTitle: null,
         field: link.field,
         count: Math.min(found, TOTAL_CAP),
       });
@@ -4493,12 +4540,17 @@ export class DocumentService {
     lines?: DocumentLinesInput,
     hooks?: DocumentWriteHooks,
     receipt?: OperationReceipt,
+    mark?: SentMark,
   ): Promise<DocumentRecord> {
     const type = this.type(typeKey);
     await this.lockGuard?.(type.key, id);
     const call = receiptCall(receipt, {
       operation: `documents.update:${type.key}:${id}`,
-      input: { values: input, ...(lines ? { lines } : {}) },
+      input: {
+        values: input,
+        ...(lines ? { lines } : {}),
+        ...(mark ? { mark } : {}),
+      },
       authorize: this.stillMay(caller, type, 'update'),
     });
     const prior = await replayReceipt<DocumentRecord>(
@@ -4527,6 +4579,15 @@ export class DocumentService {
     return this.guarded(() =>
       transactionUnder(this.database.connection(), call, async (tx) => {
         const before = await this.forAction(tx, scopes, type, id, 'update');
+        // Before anything is written: somebody else's save since the form read the record refuses this one.
+        if (!(await takeMark(tx, type.key, id, caller.userId, mark)))
+          throw new DocumentError(
+            'RECORD_MODIFIED',
+            'The record was saved by somebody else meanwhile; reload it.',
+            undefined,
+            undefined,
+            await lastSaveOf(tx, type.key, id),
+          );
         await this.assertMoneySide(
           type,
           caller,
@@ -5925,6 +5986,8 @@ export class DocumentService {
             for (const hook of this.beforeApprovals.get(type.key) ?? [])
               await hook(caller, { id });
           });
+        // Nothing has been made from a record not yet approved: whatever figure it was given is not true.
+        if (transition === 'submit') await clearFigures(tx, type, id);
         const before = await this.forAction(tx, scopes, type, id, action);
         const record = await this.process.fire(tx, type, before, transition, {
           userId: caller.userId,
@@ -6422,6 +6485,8 @@ export class DocumentService {
     id: string,
     /** What the reader needs on the source: a copy of the record, or only to see it (the variants made from a template). */
     action: 'duplicate' | 'view' = 'duplicate',
+    /** Sửa đổi: `noCopy` stays, as Frappe's `copy_doc(from_amend)`; what was done of the record never does. */
+    amending = false,
   ): Promise<{
     readonly source: Record<string, unknown>;
     readonly values: Record<string, unknown>;
@@ -6438,8 +6503,10 @@ export class DocumentService {
       await this.hiddenOf(type),
       type.fieldGroups.filter((group) => levels.get(group.key) !== 'edit'),
     );
+    const left = (field: DocumentFieldDefinition): boolean =>
+      field.figure === true || (!amending && field.noCopy === true);
     for (const [name, field] of Object.entries(type.fields)) {
-      if (hiddenHeader(hidden, name)) continue;
+      if (hiddenHeader(hidden, name) || left(field)) continue;
       const group = type.groupOf.get(name);
       if (group && levels.get(group) !== 'edit') continue;
       const value = source[name];
@@ -6452,13 +6519,15 @@ export class DocumentService {
         id,
       );
       for (const line of type.lines.filter(
-        (item) => !item.noCopy && !hiddenTable(hidden, item.key),
+        (item) =>
+          (amending || !item.noCopy) && !hiddenTable(hidden, item.key),
       ))
         lines[line.key] = (own?.[line.key] ?? []).map((row) => ({
           values: Object.fromEntries(
             Object.entries(line.fields)
               .filter(([name]) => !hiddenColumn(hidden, line.key, name))
               .filter(([name]) => row[name] !== null && row[name] !== undefined)
+              .filter(([, field]) => !left(field))
               .map(([name, field]) => [name, copiedValue(field, row[name])]),
           ),
         }));
@@ -6501,7 +6570,7 @@ export class DocumentService {
     readonly copy: Awaited<ReturnType<DocumentService['copyOf']>>;
   }> {
     const connection = this.database.connection();
-    const copy = await this.copyOf(caller, type, id);
+    const copy = await this.copyOf(caller, type, id, 'duplicate', true);
     const { source } = copy;
     if (type.kind !== 'document' || source.status !== 'cancelled')
       throw new DocumentError(
@@ -6602,8 +6671,6 @@ export class DocumentService {
     );
     if (prior) return prior.data;
     const { values, lines } = await this.copyOf(caller, type, id);
-    for (const [name, field] of Object.entries(type.fields))
-      if (field.noCopy) delete values[name];
     return this.create(
       caller,
       typeKey,

@@ -111,7 +111,7 @@ const luotChay = {
     skipped: 'Skipped',
     carried: '{{name}} approved earlier',
     approved: '{{name}} approved {{when}}',
-    rejected: '{{name}} rejected',
+    rejected: '{{name}} sent it back',
     waiting: 'Waiting for {{name}}, {{span}}',
     stuck: 'Stuck {{span}}: {{why}}',
   },

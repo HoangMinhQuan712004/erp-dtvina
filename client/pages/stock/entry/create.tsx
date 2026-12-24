@@ -29,6 +29,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import { focusFirstInvalid, useFormProblems } from '../../catalogs/errors.js';
 import {
@@ -157,7 +158,7 @@ function CreateForm({
         if (!live) return;
         const reason = (error as { reason?: string } | null)?.reason;
         setReceiveFailure(
-          t(`docs.errors.${reason}`, {
+          t(`docs.errors.${reason}`, { ...refusalData(error),
             defaultValue: t('stockScreens.entry.receiveFailed'),
           }),
         );
@@ -331,7 +332,7 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, {
+            : t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t('stockScreens.entry.createFailed'),
               }),
         );

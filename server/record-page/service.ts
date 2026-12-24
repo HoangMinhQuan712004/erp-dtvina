@@ -320,7 +320,11 @@ export class RecordPageService {
       ? await approvalService.documentSummary(caller.userId, typeKey, id)
       : { taskId: null, hasRuns: false };
     return {
-      record,
+      // What a save is compared with (`documents/content-mark.ts`).
+      record: {
+        ...record,
+        contentMark: await documents.contentMark(typeKey, id),
+      },
       refs,
       type: {
         key: type.key,

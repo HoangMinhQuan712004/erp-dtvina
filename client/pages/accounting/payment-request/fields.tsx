@@ -1,4 +1,5 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { refusalData } from '#lib/refusal-metadata';
 import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Mail, ReceiptText } from 'lucide-react';
@@ -100,7 +101,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
       const reason = (error as { reason?: string } | null)?.reason;
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accounting.paymentRequestScreen.resendFailed'),
         }),
       });

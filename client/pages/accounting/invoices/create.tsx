@@ -13,6 +13,7 @@ import {
 import { useNavigate, useSearchParams } from 'react-router';
 import { Send } from 'lucide-react';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -332,7 +333,7 @@ function CreateForm({
         setFailure(
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
-            : t(`docs.errors.${reason}`, {
+            : t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t(`${kind.copy}.createFailed`),
               }),
         );
@@ -390,7 +391,7 @@ function CreateForm({
       toaster.show({
         type: 'error',
         title: reason
-          ? t(`docs.errors.${reason}`, {
+          ? t(`docs.errors.${reason}`, { ...refusalData(error),
               defaultValue: t('approval.submit.failed'),
             })
           : t('approval.submit.failed'),

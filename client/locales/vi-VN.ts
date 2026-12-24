@@ -135,6 +135,13 @@ import agentsViPlugin from './agents-vi-plugin.js';
 import * as pluginsVi from './plugins-vi.js';
 
 const viVN: AppResource = {
+  recordModified: {
+    title: 'Dữ liệu này đã được {{name}} sửa lúc {{time}}',
+    somebody: 'người khác',
+    text: 'Phần bạn đang gõ chưa được lưu. Xem bản mới sẽ bỏ phần đó; muốn chép ra trước thì bấm Thôi.',
+    stay: 'Thôi',
+    load: 'Xem bản mới',
+  },
   createDenied: {
     title: 'Bạn không có quyền lập',
     text: 'Vai trò của bạn chỉ được xem loại này. Cần lập thì nhờ người quản trị thêm quyền.',
@@ -721,7 +728,7 @@ const viVN: AppResource = {
         delegationCreate: 'Uỷ quyền duyệt',
         delegationCancel: 'Kết thúc uỷ quyền duyệt',
         approve: 'Duyệt',
-        reject: 'Từ chối',
+        reject: 'Trả lại',
         consult: 'Xin ý kiến',
         answer: 'Trả lời xin ý kiến',
         addAfter: 'Thêm người duyệt sau',
@@ -733,6 +740,7 @@ const viVN: AppResource = {
         overdue: 'Quá hạn duyệt',
         delegate: 'Chuyển việc cho người được uỷ quyền',
         lockTransfer: 'Chuyển việc duyệt khi khoá tài khoản',
+        selfConfirm: 'Người đứng đầu công ty tự xác nhận',
       },
       work: {
         create: 'Sinh việc',
@@ -1770,7 +1778,8 @@ const viVN: AppResource = {
       },
     },
     lineNouns: {
-      items: 'dòng giá',
+      items: 'dòng hàng',
+      prices: 'dòng giá',
     },
     home: {
       stats: 'Số bản ghi đang dùng',
@@ -2916,6 +2925,10 @@ const viVN: AppResource = {
         'Một dòng trỏ tới dòng nguồn không thuộc chứng từ nguồn của chứng từ này.',
       QUANTITY_EXCEEDED: 'Số lượng vượt quá phần còn lại của dòng nguồn.',
       // Phase 9: the approval gate.
+      NOBODY_APPROVES:
+        'Chưa có ai duyệt phiếu này. Nhờ quản trị xem lại quy trình duyệt.',
+      RETURNED_TO_MAKER:
+        'Phiếu đã trả lại cho {{name}}; chỉ người này sửa và gửi lại.',
       APPROVERS_NOT_FOUND:
         'Không tìm được người duyệt cho một cấp của chứng từ. Nhờ quản trị kiểm tra luồng duyệt.',
       APPROVAL_REFUSED:
@@ -2950,6 +2963,7 @@ const viVN: AppResource = {
       UNIT_NOT_ALLOWED: 'Bạn không thuộc đơn vị này.',
       OWNER_NOT_FOUND: 'Không có người dùng này, hoặc họ đã bị tắt.',
       CONFLICT: 'Chứng từ vừa được người khác thay đổi. Tải lại rồi làm lại.',
+      RECORD_MODIFIED: 'Dữ liệu này đã được người khác sửa. Xem bản mới rồi làm lại.',
       INVALID_FILTER: 'Bộ lọc không hợp lệ.',
       FIELD_NOT_FILTERABLE: 'Không lọc được danh sách theo trường này.',
       NUMBER_TAKEN: 'Số này đã được một bản ghi khác cùng loại dùng.',
@@ -5507,7 +5521,7 @@ const viVN: AppResource = {
       pending: 'Chờ duyệt',
       waiting: 'Chưa tới lượt',
       approved: 'Đã duyệt',
-      rejected: 'Từ chối',
+      rejected: 'Trả lại',
       agreed: 'Đồng ý',
       disagreed: 'Không đồng ý',
       transferred: 'Đã chuyển',
@@ -5528,14 +5542,14 @@ const viVN: AppResource = {
       waiting: 'Chưa tới',
       active: 'Đang duyệt',
       passed: 'Đã qua',
-      rejected: 'Từ chối',
+      rejected: 'Trả lại',
       skipped: 'Bỏ qua',
       carried: 'Giữ từ lần trước',
     },
     groupStatus: {
       open: 'Đang quyết',
       passed: 'Đã qua',
-      rejected: 'Từ chối',
+      rejected: 'Trả lại',
       skipped: 'Bỏ qua',
     },
     modes: {
@@ -6455,6 +6469,9 @@ const viVN: AppResource = {
       created: 'Ngày tạo',
     },
     filters: {
+      inUse: 'Đang dùng',
+      everyone: 'Tất cả',
+      turnedOffMatches: 'Có {{count}} người đã tắt khớp',
       search: 'tìm "{{q}}"',
       // The role field of the Users list's Filter menu.
       role: 'Vai trò',
@@ -6857,6 +6874,24 @@ const viVN: AppResource = {
       current: '(bước hiện tại)',
       next: '(chưa tới)',
     },
+    again: {
+      salesOrder: {
+        closed: { label: 'Mở lại đơn', text: 'Đơn mở lại thì giao hàng và lập hoá đơn phần còn lại được. Phần còn lại lại được tính vào số hàng đã hứa giao.' },
+        paused: { label: 'Tiếp tục đơn', text: 'Đơn hoạt động trở lại: giao hàng và lập hoá đơn tiếp được.' },
+      },
+      purchaseOrder: {
+        closed: { label: 'Mở lại đơn', text: 'Đơn mở lại thì nhận hàng và lập hoá đơn phần còn lại được. Phần còn lại lại được tính là hàng đang về.' },
+        paused: { label: 'Tiếp tục đơn', text: 'Đơn hoạt động trở lại: nhận hàng và lập hoá đơn tiếp được.' },
+      },
+      materialRequest: {
+        closed: { label: 'Mở lại yêu cầu', text: 'Yêu cầu mở lại thì lập chứng từ tiếp được cho phần còn thiếu.' },
+        paused: { label: 'Tiếp tục yêu cầu', text: 'Yêu cầu hoạt động trở lại: lập chứng từ tiếp được cho phần còn thiếu.' },
+      },
+      workOrder: {
+        closed: { label: 'Mở lại lệnh', text: 'Lệnh mở lại thì xuất nguyên liệu và nhập thành phẩm phần còn lại được.' },
+        paused: { label: 'Tiếp tục lệnh', text: 'Lệnh hoạt động trở lại: xuất nguyên liệu, làm công đoạn và nhập thành phẩm tiếp được.' },
+      },
+    },
     reason: {
       description: 'Lý do được lưu cùng chứng từ và hiện trong Hoạt động.',
       required: 'Lý do',
@@ -6894,6 +6929,7 @@ const viVN: AppResource = {
       part: 'Đã lập {{title}}',
     },
     related: {
+      noneViewable: 'Không có chứng từ nào anh/chị được xem.',
       source: 'Chứng từ nguồn',
       next: 'Chứng từ lập tiếp',
       sources: 'Các chứng từ nguồn',
@@ -7015,6 +7051,8 @@ const viVN: AppResource = {
         content: 'Nội dung',
       },
       tags: {
+        returned: 'Trả lại',
+        rejected: 'Từ chối',
         invoice: 'Hoá đơn',
         delivery: 'Giao hàng',
         receipt: 'Nhận hàng',
@@ -7101,6 +7139,7 @@ const viVN: AppResource = {
         quotation: 'báo giá',
         requestForQuotation: 'yêu cầu báo giá',
       },
+      rejectedEnded: 'đã từ chối',
       invoiceHold: 'đã giữ thanh toán hoá đơn',
       invoiceHoldUntil: 'đã giữ thanh toán hoá đơn tới ngày {{date}}',
       invoiceHoldReason: 'đã giữ thanh toán hoá đơn, lý do: {{reason}}',
@@ -7135,7 +7174,8 @@ const viVN: AppResource = {
         },
         approval: {
           approve: 'đã duyệt',
-          reject: 'đã từ chối',
+          reject: 'đã trả lại',
+          selfConfirm: 'đã tự xác nhận (người đứng đầu công ty)',
           consult: 'đã xin ý kiến',
           comment: 'đã cho ý kiến',
           remind: 'đã nhắc duyệt',

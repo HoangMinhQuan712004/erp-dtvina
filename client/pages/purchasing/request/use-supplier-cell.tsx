@@ -9,6 +9,7 @@ import type {
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { fieldId } from '../../catalogs/noun.js';
 import {
@@ -76,7 +77,7 @@ export function useSupplierCell(
       const reason = (error as { reason?: string }).reason ?? '';
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('purchasingScreens.request.saveFailed'),
         }),
       });

@@ -73,6 +73,7 @@ export function derived(draft: CatalogDraft): CatalogDraft {
   const rows = draft.lines[MOVEMENT_LINES] ?? [];
   const purpose = purposeOf(rows);
   return {
+    ...draft,
     values: { ...draft.values, purpose },
     lines: {
       ...draft.lines,

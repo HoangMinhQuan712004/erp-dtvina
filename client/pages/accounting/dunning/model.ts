@@ -59,6 +59,7 @@ export function recalculateDunning(draft: CatalogDraft): CatalogDraft {
   );
   const amount = totalInterest + fee;
   return {
+    ...draft,
     values: {
       ...draft.values,
       totalInterest: String(totalInterest),

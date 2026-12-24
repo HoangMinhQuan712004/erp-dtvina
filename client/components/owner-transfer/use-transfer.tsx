@@ -13,6 +13,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { showTransferDone } from './done-store.js';
 import { documentParts, type TransferResult } from './model.js';
 
@@ -245,7 +246,7 @@ export function useOwnerTransfer(type: string): {
           isPendingSubmission(error)
             ? t(PENDING_SUBMISSION_MESSAGE)
             : reason
-              ? t(`docs.errors.${reason}`, {
+              ? t(`docs.errors.${reason}`, { ...refusalData(error),
                   defaultValue: t('ownerTransfer.failed'),
                 })
               : t('ownerTransfer.failed'),

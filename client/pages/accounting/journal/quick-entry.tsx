@@ -14,6 +14,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { CATALOG_ICONS } from '../../catalogs/config.js';
 import { LinkPicker } from '../../catalogs/link-picker.js';
 import { MoneyInput } from '../../catalogs/money-input.js';
@@ -142,7 +143,7 @@ export function QuickEntryDialog({
           ? t(PENDING_SUBMISSION_MESSAGE)
           : needsParty
             ? t('accountingDocument.journal.quick.needsParty')
-            : t(`docs.errors.${reason}`, {
+            : t(`docs.errors.${reason}`, { ...refusalData(error),
                 defaultValue: t('accountingDocument.journal.quick.failed'),
               }),
       );

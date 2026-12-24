@@ -67,6 +67,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { useMediaQuery } from '#components/list-detail';
 import { EmptyState } from '#components/empty-state';
+import { Button } from '#components/ui/button';
 import { RowActions } from '#components/row-actions';
 import { SettingsError } from './shared.js';
 import { DangerDialog, PersonLead } from '#components/overlay';
@@ -443,6 +444,21 @@ export default function UsersPage(): ReactElement {
     meta: { total: number };
   }>(requestPath, { keepPreviousData: true, active });
   const hasCurrentResponse = request.path === requestPath;
+  // A search of the accounts in use that finds nobody still says who matches among those turned off.
+  const nobody =
+    hasCurrentResponse && !request.loading && request.data?.meta.total === 0;
+  const askTurnedOff =
+    nobody && Boolean(query) && !choicesOf(filter.conditions, 'status').length;
+  const turnedOffParams = new URLSearchParams(remote);
+  turnedOffParams.set('status', 'disabled');
+  turnedOffParams.set('page', '1');
+  const turnedOff = useSettingsData<{ meta: { total: number } }>(
+    `erp/users?${turnedOffParams}`,
+    { active: active && askTurnedOff },
+  );
+  const turnedOffMatches = askTurnedOff
+    ? (turnedOff.data?.meta.total ?? 0)
+    : 0;
   const tableState = useTableUrlState({
     active,
     revision: request.revision,
@@ -778,10 +794,14 @@ export default function UsersPage(): ReactElement {
       ...tableConditions.filter((item) => item.field !== field),
       ...(value ? [{ field, op: 'in' as const, value: [value] }] : []),
     ]);
+  // No state chosen is the accounts in use; "Tất cả" asks for both, so a person turned off is found too.
+  const statuses = choicesOf(filter.conditions, 'status');
   const stateChoice =
-    choicesOf(filter.conditions, 'status')[0] ??
-    choicesOf(filter.conditions, 'signIn')[0] ??
-    '';
+    statuses.length > 1
+      ? 'all'
+      : statuses[0] === 'disabled'
+        ? 'disabled'
+        : (choicesOf(filter.conditions, 'signIn')[0] ?? '');
   const quickFilters: readonly QuickFilter[] = [
     {
       key: 'unit',
@@ -808,8 +828,9 @@ export default function UsersPage(): ReactElement {
       fixed: true,
       label: t('shortForms.userCells.state'),
       value: stateChoice,
+      allLabel: t('userAdmin.filters.inUse'),
       options: [
-        { value: 'enabled', label: t('userAdmin.filters.enabled') },
+        { value: 'all', label: t('userAdmin.filters.everyone') },
         { value: 'disabled', label: t('userAdmin.filters.disabled') },
         { value: 'never', label: t('userAdmin.filters.neverSignedIn') },
       ],
@@ -823,7 +844,7 @@ export default function UsersPage(): ReactElement {
                 {
                   field: value === 'never' ? 'signIn' : 'status',
                   op: 'in' as const,
-                  value: [value],
+                  value: value === 'all' ? ['enabled', 'disabled'] : [value],
                 },
               ]
             : []),
@@ -1306,6 +1327,34 @@ export default function UsersPage(): ReactElement {
                     filters: filterNames.join(', '),
                   })}
                   onClearFilters={clearFilters}
+                  actions={
+                    turnedOffMatches ? (
+                      <>
+                        <Button
+                          variant='link'
+                          onClick={() =>
+                            setTableConditions([
+                              ...tableConditions.filter(
+                                (item) => item.field !== 'signIn',
+                              ),
+                              {
+                                field: 'status',
+                                op: 'in',
+                                value: ['enabled', 'disabled'],
+                              },
+                            ])
+                          }
+                        >
+                          {t('userAdmin.filters.turnedOffMatches', {
+                            count: turnedOffMatches,
+                          })}
+                        </Button>
+                        <Button variant='outline' onClick={clearFilters}>
+                          {t('identity.clearFilters')}
+                        </Button>
+                      </>
+                    ) : undefined
+                  }
                 />
               }
               // A phone shows each person as a card, the row menu at its corner (mobile.md M3.1).

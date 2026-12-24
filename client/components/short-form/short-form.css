@@ -1010,7 +1010,7 @@
     --short-name: 200px;
     --short-actions: 60px;
     --col-qty: 78px;
-    --col-uom: 66px;
+    --col-uom: 82px;
     --col-rate: 100px;
     --col-discount: 52px;
     --col-tax: 118px;
@@ -2292,6 +2292,21 @@
   }
 }
 
+/* A unit is one word ("Thùng", "Chuyến"): it is never broken in the middle. */
+[data-short-table] [data-doc-cell][data-doc-col='uom'] * {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+/* The sale order with the warehouse of a line holds one column more than a pane under 1500px has room for. */
+@container doc (min-width: 1180px) and (max-width: 1699px) {
+  [data-short-form].short-sale-order [data-short-table] {
+    --short-name: 240px;
+    --col-tax: 116px;
+    --col-own: 128px;
+    --col-stock-after: 130px;
+  }
+}
+
 /* Stock after the delivery: the two figures stay whole inside their column; when they cannot share a line the second
  * one drops under the first instead of being cut at the edge. */
 [data-short-table] [data-doc-cell][data-doc-col='onHand'] {
@@ -2920,6 +2935,13 @@
   box-shadow: none !important;
   color: inherit;
   font-size: inherit;
+}
+/* The unit and its arrow stand side by side (the arrow is laid over the picker's right edge). */
+[data-line-sheet-unit] button[data-slot='catalog-picker'] {
+  padding-right: 20px !important;
+}
+[data-line-sheet-unit] button[data-slot='catalog-picker'] > svg {
+  right: 0;
 }
 [data-line-sheet-rows] {
   border: 1px solid var(--border);

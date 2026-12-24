@@ -68,6 +68,9 @@ export const messages = {
     free: 'Xoá hẳn không khôi phục được.',
     instead: 'Ngừng dùng thay vì xoá',
     remove: 'Xoá',
+    fromWarehouse: 'kho đi',
+    toWarehouse: 'kho đến',
+    elsewhere: 'nơi khác',
     close: 'Đóng',
   },
   create: {

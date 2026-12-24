@@ -13,6 +13,7 @@ import { matchPath, Outlet, useLocation } from 'react-router';
 import { Breadcrumbs } from '#components/breadcrumbs';
 import { PageStripExtras } from '#components/page-strip-extras';
 import { PageTabs } from '#components/page-tabs';
+import { RecordModifiedDialog } from '#components/record-modified-dialog';
 import { SubmissionQueueNotices } from '#components/submission-queue/notices';
 import {
   CommandPaletteButton,
@@ -530,6 +531,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
             strip, so the page is never remounted. */}
                         <div className='flex h-full flex-col'>
                           <PageTabs />
+                          <RecordModifiedDialog />
                           <div className='min-h-0 flex-1 overflow-y-auto'>
                             {/* Application change (docs/design/lam-lai-ai.md): the AI strip's "Bắt đầu" band. */}
                             <PageStripExtras />

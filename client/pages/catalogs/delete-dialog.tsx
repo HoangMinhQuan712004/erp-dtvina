@@ -25,6 +25,7 @@ interface Usage {
   readonly type: string;
   readonly title: string;
   readonly line?: string | null;
+  readonly lineTitle?: string | null;
   readonly field: string;
   readonly count: number;
 }
@@ -134,17 +135,28 @@ export function DeleteDialog({
   // One row per place that names the record: "3 hoá đơn bán", a link to that list already filtered to this record, as ERPNext
   // lists the documents of its LinkExistsError (R4-4). A place whose list the viewer may not open stays as plain words.
   const places = (inUse?.usages ?? []).map((usage) => {
-    const type = t(usage.title, { defaultValue: usage.type }).toLocaleLowerCase(
-      i18n.language,
-    );
-    const name = usage.line
-      ? t('catalogs.delete.usageLine', {
-          type,
-          line: t(`catalogs.lineNouns.${usage.line}`, {
-            defaultValue: usage.line,
-          }),
-        })
-      : type;
+    // A table's key never reaches the screen: a type or a line table without words is "nơi khác", or is left unsaid.
+    const type = t(usage.title, {
+      defaultValue: t('catalogForm.delete.elsewhere'),
+    }).toLocaleLowerCase(i18n.language);
+    // "items" is the goods of a paper and the prices of a price list; the other tables are called by their own title.
+    const line = !usage.line
+      ? ''
+      : usage.lineTitle === 'catalogs.lines.items'
+        ? t('catalogs.lineNouns.prices')
+        : usage.line === 'items'
+          ? t('catalogs.lineNouns.items')
+          : t(usage.lineTitle ?? '', { defaultValue: '' }).toLocaleLowerCase(
+              i18n.language,
+            );
+    const named = line ? t('catalogs.delete.usageLine', { type, line }) : type;
+    // A stock paper names a warehouse twice: the row says which side, or two rows read the same.
+    const side = /^(s|from|source)Warehouse/u.test(usage.field)
+      ? 'fromWarehouse'
+      : /^(t|to|target)Warehouse/u.test(usage.field)
+        ? 'toWarehouse'
+        : undefined;
+    const name = side ? `${named}, ${t(`catalogForm.delete.${side}`)}` : named;
     const base = links.listPath(usage.type);
     const field = usage.line ? `${usage.line}.${usage.field}` : usage.field;
     return {
@@ -152,9 +164,7 @@ export function DeleteDialog({
       text: `${number(usage.count)} ${name}`,
       to: base
         ? `${base}?${new URLSearchParams({
-            filter: JSON.stringify([
-              { field, op: 'in', value: [subject.id] },
-            ]),
+            filter: JSON.stringify([{ field, op: 'in', value: [subject.id] }]),
           })}`
         : undefined,
     };

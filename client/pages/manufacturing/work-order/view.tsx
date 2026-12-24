@@ -138,17 +138,20 @@ export function WorkOrderViewLeft({
     ),
   ).minutes;
   const orderId = textOf(record.salesOrderId);
-  const salesOrder = useListData<{ data: { number?: string } }>(
+  // A paper the person may not read, or whose read failed, drops its line: a waiting bar stands only while it loads.
+  const salesOrderRead = useListData<{ data: { number?: string } }>(
     `documents/salesOrder/records/${encodeURIComponent(orderId)}`,
     { active: orderId !== '' },
-  ).data?.data;
+  );
+  const salesOrder = salesOrderRead.data?.data;
   const bomId = textOf(record.bomId);
   // A storekeeper reads a work order but not the bill of materials.
   const seesBom = useDocumentCan('bom', 'view').can;
-  const bom = useListData<{ data: { number?: string } }>(
+  const bomRead = useListData<{ data: { number?: string } }>(
     `documents/bom/records/${encodeURIComponent(bomId)}`,
     { active: seesBom && bomId !== '' },
-  ).data?.data;
+  );
+  const bom = bomRead.data?.data;
   const end = textOf(record.expectedEndDate).slice(0, 10);
   const money = (value: unknown): string =>
     formatAmount(String(Math.round(numberOf(value))), language);
@@ -221,7 +224,7 @@ export function WorkOrderViewLeft({
         >
           {dayText(end)}
         </ViewFact>
-        {orderId ? (
+        {orderId && !salesOrderRead.error ? (
           <ViewFact label={text('salesOrder')}>
             <Link
               className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
@@ -233,7 +236,7 @@ export function WorkOrderViewLeft({
             </Link>
           </ViewFact>
         ) : null}
-        {bomId ? (
+        {bomId && seesBom && !bomRead.error ? (
           <ViewFact label={text('bom')}>
             <Link
               className='text-primary pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'

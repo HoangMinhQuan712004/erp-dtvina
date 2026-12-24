@@ -200,6 +200,22 @@ function validScalar(category: FieldCategory, value: unknown): boolean {
 }
 
 /**
+ * "is" and "is not" on a choice field, as a list declares its quick tabs and a dashboard writes its links, mean "is one
+ * of" and "is none of" that one value. A choice field offers only those two, so without this the condition was dropped
+ * and the tab showed every row.
+ */
+function asChoice<C extends Partial<FilterCondition>>(
+  condition: C,
+  field: DataTableFilterField | undefined,
+): C {
+  const { op, value } = condition;
+  if (!field || categoryOf(field) !== 'choice' || typeof value !== 'string')
+    return condition;
+  if (op !== 'eq' && op !== 'ne') return condition;
+  return { ...condition, op: op === 'eq' ? 'in' : 'notIn', value: [value] };
+}
+
+/**
  * Whether a condition can be sent: its field and operator fit, and it has every value it needs. A row that is not
  * complete stays in the popover, marked as unfinished, and is never sent (table.md, "Lọc nâng cao", item 2).
  */
@@ -287,8 +303,9 @@ export function parseConditions(
       continue;
     }
     const field = fields.find((entry) => entry.name === candidate.field);
-    if (field && isComplete(candidate, field))
-      result.push(normalizeCondition(candidate, field));
+    const accepted = asChoice(candidate, field);
+    if (field && isComplete(accepted, field))
+      result.push(normalizeCondition(accepted, field));
   }
   return result;
 }
@@ -323,8 +340,9 @@ export function toServerConditions(
   now: Date = companyDate(),
 ): ServerCondition[] {
   const result: ServerCondition[] = [];
-  for (const condition of conditions) {
-    const field = fields.find((entry) => entry.name === condition.field);
+  for (const declared of conditions) {
+    const field = fields.find((entry) => entry.name === declared.field);
+    const condition = asChoice(declared, field);
     if (!field || !isComplete(condition, field)) continue;
     const category = categoryOf(field);
     const name = field.name;
@@ -412,8 +430,9 @@ export function matchesConditions(
   fields: readonly DataTableFilterField[],
   read: (field: string) => unknown,
 ): boolean {
-  return conditions.every((condition) => {
-    const field = fields.find((entry) => entry.name === condition.field);
+  return conditions.every((declared) => {
+    const field = fields.find((entry) => entry.name === declared.field);
+    const condition = asChoice(declared, field);
     if (!field || !isComplete(condition, field)) return true;
     const actual = read(condition.field);
     const wanted = condition.value;

@@ -284,7 +284,10 @@ function LandedRecord({ id }: { readonly id: string }): ReactElement {
           .request({
             path,
             method: 'PATCH',
-            json: body,
+            json: {
+              ...body,
+              ...(edits.base.mark ? { mark: edits.base.mark } : {}),
+            },
             headers: { 'Idempotency-Key': key },
             signal,
           })

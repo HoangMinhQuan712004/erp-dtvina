@@ -31,6 +31,7 @@ import { useSubmissions } from '#hooks/use-submissions';
 import { usePageSearchParams } from '#hooks/use-page-search';
 import { dayText } from '#lib/day-text';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { PreviewList, RunStep } from '../../excel/import.js';
 import { mappingReady } from './model.js';
 import { BANK_SCOPES } from './use-bank-command.js';
@@ -308,7 +309,7 @@ export function BankStatementPage(): ReactElement {
       const { reason } = refusalOf(error);
       toaster.show({
         type: 'error',
-        title: t(`docs.errors.${reason}`, {
+        title: t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accountingBank.statement.errors.generic'),
         }),
       });

@@ -1,4 +1,5 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { refusalData } from '#lib/refusal-metadata';
 import { useMoneySide } from '../../../hooks/use-money-side.js';
 import { invoiceWord } from '#components/accounting-document/invoice-words';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -787,7 +788,7 @@ function InvoiceRecord({
     } catch (error) {
       settleSubmission(submission, error);
       const reason = (error as { reason?: string } | null)?.reason;
-      return t(`docs.errors.${reason}`, {
+      return t(`docs.errors.${reason}`, { ...refusalData(error),
         defaultValue: t('accountingInvoice.hold.failed'),
       });
     }

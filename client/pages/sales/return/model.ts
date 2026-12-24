@@ -1,4 +1,5 @@
 /** "Trả lại hàng bán": what `sales/returns/*` answers, and the draft the form types (server: routes/sales-returns.ts, sales/return-*.ts). */
+import { markOf } from '#lib/content-mark';
 import { today } from '../../accounting/invoices/draft.js';
 import {
   textOf,
@@ -154,6 +155,7 @@ export function draftOfRecord(
     return found ? String(found) : '';
   };
   return {
+    mark: markOf(record),
     values: {
       ...base.values,
       postingDate: textOf(record.postingDate).slice(0, 10),

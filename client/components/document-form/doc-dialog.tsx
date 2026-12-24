@@ -1,6 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Loader2 } from 'lucide-react';
-import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
+import {
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
 
 import { FormDialog } from '#components/overlay';
@@ -24,7 +29,8 @@ const WIDTH: Record<DocDialogSize, string> = {
  * dialog; a bottom sheet under 640px. Its head is a small line naming the kind of document and the title, a verb
  * ("Ghi nhận thanh toán"); its foot is one row: on the left a note of what will happen ("Tạo phiếu nháp hai dòng, chưa ghi
  * sổ") or a link, on the right "Huỷ" (quiet, `Esc` written in it) and the main button last (`Enter` written in it, the key
- * that presses it unless the cursor is in a multi-line box, where it is `Ctrl Enter`).
+ * that presses it unless the cursor is in a multi-line box, where it is `Ctrl Enter`). The key is written only while
+ * the cursor stands where it works, and never on a button that destroys: Enter does not delete.
  *
  * A document dialog never opens another dialog; a pick list is a popover on its field. It sits on the shared
  * `FormDialog`, so closing asks first while `dirty`.
@@ -63,13 +69,21 @@ export function DocDialog({
   readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
+  // Where the cursor is, in the body: the key written on the main button is the one that works from there.
+  const [key, setKey] = useState<'Enter' | 'Ctrl Enter'>();
+  // A button or a link takes its own Enter; a list's option too.
+  const keyFrom = (target: HTMLElement): 'Enter' | 'Ctrl Enter' | undefined =>
+    primary.destructive ||
+    target.closest('button,a,[role="option"],[role="combobox"]')
+      ? undefined
+      : target.tagName === 'TEXTAREA'
+        ? 'Ctrl Enter'
+        : 'Enter';
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-    const target = event.target as HTMLElement;
-    const multiline = target.tagName === 'TEXTAREA';
-    // A button or a link takes its own Enter; a list's option too.
-    if (target.closest('button,a,[role="option"],[role="combobox"]')) return;
-    if (multiline && !(event.ctrlKey || event.metaKey)) return;
+    const wanted = keyFrom(event.target as HTMLElement);
+    if (!wanted) return;
+    if (wanted === 'Ctrl Enter' && !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
     if (!primary.disabled && !busy) primary.onSelect();
   };
@@ -126,22 +140,22 @@ export function DocDialog({
               <Loader2 data-icon='inline-start' className='animate-spin' />
             ) : null}
             {primary.label}
-            <Kbd
-              className={cn(
-                'pointer-coarse:hidden hidden sm:inline-flex',
-                // The destructive button is a pale red with red words: the default hint (white on the fill) vanishes on it.
-                primary.destructive
-                  ? 'bg-destructive/15 text-destructive'
-                  : 'bg-primary-foreground/20 text-primary-foreground',
-              )}
-            >
-              Enter
-            </Kbd>
+            {key && !primary.destructive ? (
+              <Kbd className='pointer-coarse:hidden hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex'>
+                {key}
+              </Kbd>
+            ) : null}
           </Button>
         </div>
       }
     >
-      <div onKeyDown={onKeyDown}>{children}</div>
+      <div
+        onKeyDown={onKeyDown}
+        onFocus={(event) => setKey(keyFrom(event.target))}
+        onBlur={() => setKey(undefined)}
+      >
+        {children}
+      </div>
     </FormDialog>
   );
 }

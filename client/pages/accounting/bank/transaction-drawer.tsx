@@ -33,6 +33,7 @@ import { Label } from '#components/ui/label';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { formatAmount } from '../../catalogs/form-model.js';
 import {
   flowOf,
@@ -199,7 +200,7 @@ function DrawerBody({
       onChanged();
     } catch (error) {
       setProblem(
-        t(`docs.errors.${refusalReason(error)}`, {
+        t(`docs.errors.${refusalReason(error)}`, { ...refusalData(error),
           defaultValue: t('accountingBank.drawer.failed'),
         }),
       );

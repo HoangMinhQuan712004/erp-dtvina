@@ -3,6 +3,7 @@ import { createElement, type ReactNode } from 'react';
 
 import { ErrorCodeDescription } from '#components/error-code';
 import { toast } from '#components/ui/toast';
+import { modifiedStore } from '#lib/content-mark';
 
 /**
  * The application's toaster, registered under `toasterToken` in `client/service-provider.ts`. Plugins and pages
@@ -17,6 +18,9 @@ import { toast } from '#components/ui/toast';
 export function createToaster(manager: typeof toast = toast): Toaster {
   return {
     show: (options: ToastOptions): string => {
+      // The box "somebody else saved first" is on screen (`#components/record-modified-dialog`): the refused save is
+      // not said a second time in a corner, whichever screen it came from.
+      if (options.type === 'error' && modifiedStore.read()) return '';
       // Application change (docs/design/logging.md): a failed request shows its code, with a copy button, so a user
       // can quote it and support finds the request in the log, the trace and the audit trail. The button is a control,
       // so such a toast keeps the default priority (see isUrgent).

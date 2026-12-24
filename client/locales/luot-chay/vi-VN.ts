@@ -110,7 +110,7 @@ const luotChay = {
     skipped: 'Bỏ qua',
     carried: '{{name}} đã duyệt ở lần trước',
     approved: '{{name}} duyệt {{when}}',
-    rejected: '{{name}} từ chối',
+    rejected: '{{name}} trả lại',
     waiting: 'Đang chờ {{name}}, {{span}}',
     stuck: 'Kẹt {{span}}: {{why}}',
   },

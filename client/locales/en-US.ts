@@ -132,6 +132,13 @@ import { rebrand, rebrandEnUS } from './rebrand.js';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  recordModified: {
+    title: '{{name}} changed this record at {{time}}',
+    somebody: 'Somebody else',
+    text: 'What you typed is not saved. Loading the new version drops it; to copy it out first, choose Not now.',
+    stay: 'Not now',
+    load: 'Load new version',
+  },
   createDenied: {
     title: 'You may not make this',
     text: 'Your role only views this kind of record. Ask an administrator for the right to make one.',
@@ -776,7 +783,7 @@ const enUS = {
         delegationCreate: 'Delegate approvals',
         delegationCancel: 'End approval delegation',
         approve: 'Approve',
-        reject: 'Reject',
+        reject: 'Send back',
         consult: 'Ask for an opinion',
         answer: 'Give an opinion',
         addAfter: 'Add approver after',
@@ -788,6 +795,7 @@ const enUS = {
         overdue: 'Approval overdue',
         delegate: 'Move task to delegate',
         lockTransfer: 'Move approval when an account is locked',
+        selfConfirm: 'Confirmed by the head of the company',
       },
       work: {
         create: 'Make work',
@@ -1835,7 +1843,8 @@ const enUS = {
       },
     },
     lineNouns: {
-      items: 'price lines',
+      items: 'item rows',
+      prices: 'price rows',
     },
     home: {
       stats: 'Records in use',
@@ -2989,6 +2998,10 @@ const enUS = {
       QUANTITY_EXCEEDED:
         'The quantity is more than what remains of the source line.',
       // Phase 9: the approval gate.
+      NOBODY_APPROVES:
+        'Nobody would approve this document. Ask an administrator to check the approval flow.',
+      RETURNED_TO_MAKER:
+        'This was returned to {{name}}, who edits it and sends it again.',
       APPROVERS_NOT_FOUND:
         'Nobody can approve a level of this document. Ask an administrator to check the approval flow.',
       APPROVAL_REFUSED:
@@ -3027,6 +3040,7 @@ const enUS = {
       UNIT_NOT_ALLOWED: 'You are not a member of this unit.',
       OWNER_NOT_FOUND: 'There is no such user, or they are turned off.',
       CONFLICT: 'Someone else just changed the document. Reload and try again.',
+      RECORD_MODIFIED: 'Somebody else changed this record. Load the new version and try again.',
       INVALID_FILTER: 'The filter is not valid.',
       FIELD_NOT_FILTERABLE: 'This field cannot be used to filter the list.',
       NUMBER_TAKEN:
@@ -5604,7 +5618,7 @@ const enUS = {
       pending: 'Waiting',
       waiting: 'Not yet',
       approved: 'Approved',
-      rejected: 'Rejected',
+      rejected: 'Sent back',
       agreed: 'Agreed',
       disagreed: 'Disagreed',
       transferred: 'Transferred',
@@ -5625,14 +5639,14 @@ const enUS = {
       waiting: 'Not yet',
       active: 'In approval',
       passed: 'Passed',
-      rejected: 'Rejected',
+      rejected: 'Sent back',
       skipped: 'Skipped',
       carried: 'Kept from the last round',
     },
     groupStatus: {
       open: 'Deciding',
       passed: 'Passed',
-      rejected: 'Rejected',
+      rejected: 'Sent back',
       skipped: 'Skipped',
     },
     modes: {
@@ -6553,6 +6567,9 @@ const enUS = {
       created: 'Created',
     },
     filters: {
+      inUse: 'In use',
+      everyone: 'Everyone',
+      turnedOffMatches: '{{count}} turned-off accounts match',
       search: 'search "{{q}}"',
       // The role field of the Users list's Filter menu.
       role: 'Role',
@@ -6905,6 +6922,24 @@ const enUS = {
       current: '(current step)',
       next: '(not reached)',
     },
+    again: {
+      salesOrder: {
+        closed: { label: 'Reopen order', text: 'The reopened order can be delivered and billed for what is left, which counts as promised stock again.' },
+        paused: { label: 'Resume order', text: 'The order goes on: it can be delivered and billed again.' },
+      },
+      purchaseOrder: {
+        closed: { label: 'Reopen order', text: 'The reopened order can be received and billed for what is left, which counts as incoming stock again.' },
+        paused: { label: 'Resume order', text: 'The order goes on: it can be received and billed again.' },
+      },
+      materialRequest: {
+        closed: { label: 'Reopen request', text: 'The reopened request can again be turned into papers for what is still missing.' },
+        paused: { label: 'Resume request', text: 'The request goes on: papers can be made for what is still missing.' },
+      },
+      workOrder: {
+        closed: { label: 'Reopen work order', text: 'The reopened order can again take materials and receive what is left to make.' },
+        paused: { label: 'Resume work order', text: 'The order goes on: materials, operations and receiving can continue.' },
+      },
+    },
     reason: {
       description:
         'The reason is kept with the document and shown in its activity.',
@@ -6945,6 +6980,7 @@ const enUS = {
       part: '{{title}} made',
     },
     related: {
+      noneViewable: 'There is no document you may view.',
       source: 'Source document',
       next: 'Next document',
       sources: 'Source documents',
@@ -7072,6 +7108,8 @@ const enUS = {
         content: 'Details',
       },
       tags: {
+        returned: 'Sent back',
+        rejected: 'Rejected',
         invoice: 'Invoice',
         delivery: 'Delivery',
         receipt: 'Receipt',
@@ -7158,6 +7196,7 @@ const enUS = {
         quotation: 'quotation',
         requestForQuotation: 'request for quotation',
       },
+      rejectedEnded: 'rejected it',
       invoiceHold: 'held the invoice from payment',
       invoiceHoldUntil: 'held the invoice from payment until {{date}}',
       invoiceHoldReason: 'held the invoice from payment, reason: {{reason}}',
@@ -7192,7 +7231,8 @@ const enUS = {
         },
         approval: {
           approve: 'approved',
-          reject: 'rejected',
+          reject: 'sent it back',
+          selfConfirm: 'confirmed it as head of the company',
           consult: 'asked for an opinion',
           comment: 'gave an opinion',
           remind: 'sent a reminder',

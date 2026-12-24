@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '#components/ui/alert';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
+import { refusalData } from '#lib/refusal-metadata';
 
 interface Preview {
   readonly recipients: readonly string[];
@@ -105,7 +106,7 @@ function LetterDialogBody({
     } catch (error) {
       const reason = (error as { reason?: string } | null)?.reason;
       setProblem(
-        t(`docs.errors.${reason}`, {
+        t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accounting.letterDialog.failed'),
         }),
       );

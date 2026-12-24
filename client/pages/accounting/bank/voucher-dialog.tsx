@@ -12,6 +12,7 @@ import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 
+import { refusalData } from '#lib/refusal-metadata';
 import { flowOf, sizeOf, type BankTransaction } from './model.js';
 import { refusalReason, useBankCommand } from './use-bank-command.js';
 
@@ -172,7 +173,7 @@ export function VoucherDialog({
     } catch (error) {
       const reason = refusalReason(error);
       setProblem(
-        t(`docs.errors.${reason}`, {
+        t(`docs.errors.${reason}`, { ...refusalData(error),
           defaultValue: t('accountingBank.voucher.failed'),
         }),
       );

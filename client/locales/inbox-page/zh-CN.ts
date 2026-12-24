@@ -153,7 +153,7 @@ export const inboxPage = {
     levelYou: '第 {{level}} 级：你，{{title}}',
     levelApproved: '{{time}} 已通过',
     levelApprovedPlain: '已通过',
-    levelRejected: '已拒绝',
+    levelRejected: '已退回',
     levelSkipped: '已跳过',
     levelWaitingFor: '等待 {{who}}',
     levelAfter: '等第 {{level}} 级',

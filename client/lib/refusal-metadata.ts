@@ -17,3 +17,21 @@ export function installRefusalMetadata(): void {
     },
   });
 }
+
+/**
+ * The values a refusal's sentence names (`Đã có hoá đơn {{list}}.`): the `metadata` of the server's standard error body.
+ * Every `t('docs.errors.<reason>')` of a caught error spreads this, or the person reads the raw `{{list}}`.
+ */
+export function refusalData(error: unknown): Record<string, unknown> {
+  const metadata = (
+    error as {
+      payload?: { error?: { metadata?: Record<string, unknown> } };
+    } | null
+  )?.payload?.error?.metadata;
+  return Object.fromEntries(
+    Object.entries(metadata ?? {}).map(([name, value]) => [
+      name,
+      Array.isArray(value) ? value.join(', ') : value,
+    ]),
+  );
+}
