@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { ChevronDown, Pencil, TriangleAlert } from 'lucide-react';
@@ -190,11 +191,13 @@ export const Grid = memo(function Grid({
     const box = table?.closest<HTMLElement>('[data-matrix-scroll]');
     if (!table || !box || !box.clientHeight) return;
     const firstRow = table.querySelector<HTMLElement>('tbody tr[data-row]');
-    const height = firstRow?.getBoundingClientRect().height;
+    const zoom = cssZoom(table);
+    const height = firstRow && firstRow.getBoundingClientRect().height / zoom;
     const size = height && height > 20 ? height : rowHeight;
     if (size !== rowHeight) setRowHeight(size);
     const head =
-      table.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+      (table.querySelector('thead')?.getBoundingClientRect().height ?? 0) /
+      zoom;
     const first = Math.max(0, Math.floor((box.scrollTop - 0) / size));
     const visible = Math.ceil((box.clientHeight - head) / size) + 1;
     setView((old) =>

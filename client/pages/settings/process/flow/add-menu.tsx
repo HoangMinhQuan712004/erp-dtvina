@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ClipboardPaste,
@@ -55,7 +56,8 @@ export function AddMenu({
       Math.max(8, rect.left + rect.width / 2 - width / 2),
       window.innerWidth - width - 8,
     );
-    setStyle({ left, top: Math.max(8, top) });
+    const zoom = cssZoom(box.current);
+    setStyle({ left: left / zoom, top: Math.max(8, top) / zoom });
     box.current?.querySelector<HTMLElement>('button')?.focus();
   }, [anchor]);
   useEffect(() => {

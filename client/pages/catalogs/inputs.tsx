@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useLayoutEffect,
@@ -220,7 +221,8 @@ function Segments({
       const group = root.firstElementChild as HTMLElement | null;
       // The buttons' own width is kept while a select stands in for them, so the buttons can come back when there is room.
       if (group?.getAttribute('data-slot') === 'toggle-group')
-        neededRef.current = group.getBoundingClientRect().width;
+        neededRef.current =
+          group.getBoundingClientRect().width / cssZoom(group);
       setCrowded(neededRef.current > root.clientWidth + 1);
     };
     measure();

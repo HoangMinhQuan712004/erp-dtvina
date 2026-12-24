@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- the hooks and the box of one feature live together, as in the other flow files */
+import { cssZoom } from '#lib/css-zoom';
 import type {
   FlowGraph,
   FlowIssue,
@@ -465,12 +466,14 @@ export function DescribePopover({
     const below = rect.bottom + 4;
     const top =
       below + height > window.innerHeight - 8 ? rect.top - height - 4 : below;
+    const zoom = cssZoom(box.current);
     setStyle({
-      left: Math.min(
-        Math.max(8, rect.left + rect.width / 2 - width / 2),
-        window.innerWidth - width - 8,
-      ),
-      top: Math.max(8, top),
+      left:
+        Math.min(
+          Math.max(8, rect.left + rect.width / 2 - width / 2),
+          window.innerWidth - width - 8,
+        ) / zoom,
+      top: Math.max(8, top) / zoom,
     });
   }, [anchor]);
   useEffect(() => {

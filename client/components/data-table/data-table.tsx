@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import type { ListState } from '@nocobase/app-client';
 import { ConfirmDialog } from '#components/overlay';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -1556,7 +1557,7 @@ export function DataTable<TData, TValue = unknown>({
           // Rounded up from the real box: `offsetWidth` rounds down, and a badge 78.4px wide in a 78px cell showed "…" (rule 22).
           natural[id] = Math.max(
             cell.offsetWidth,
-            Math.ceil(cell.getBoundingClientRect().width),
+            Math.ceil(cell.getBoundingClientRect().width / cssZoom(cell)),
           );
           // The heading alone (its text and sort mark, with the cell's padding): no column is squeezed below it.
           // A heading that cannot sort is measured too (`data-table-heading`): only the sortable ones used to be, so a plain
@@ -2243,7 +2244,8 @@ export function DataTable<TData, TValue = unknown>({
               ) : null}
             </div>
           ) : null}
-          {showRows && selectionHeader &&
+          {showRows &&
+          selectionHeader &&
           // Also a table whose host has no bulk bar: its ticked card brings the row too.
           (table.getIsSomeRowsSelected() ||
             table.getIsAllRowsSelected() ||
@@ -3323,7 +3325,9 @@ function HeaderCell<TData>({
     let dragged = false;
     const move = (moved: PointerEvent) => {
       dragged = true;
-      latest = clampWidth(startWidth + moved.clientX - startX);
+      latest = clampWidth(
+        startWidth + (moved.clientX - startX) / cssZoom(cellRef.current),
+      );
       onResize(latest);
     };
     const up = () => {

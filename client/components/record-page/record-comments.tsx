@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { UploadCloud } from 'lucide-react';
@@ -323,7 +324,7 @@ export function RecordComments({
     const node = document.getElementById(kept.id);
     if (!node) return;
     const delta = node.getBoundingClientRect().top - kept.top;
-    if (delta) scrollerOf(node).scrollTop += delta;
+    if (delta) scrollerOf(node).scrollTop += delta / cssZoom(node);
     anchor.current = null;
   }, [items?.length]);
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   useCallback,
@@ -61,13 +62,15 @@ export function RecordTabStrip({
     const FADE = 48;
     const box = scroller.getBoundingClientRect();
     const tab = active.getBoundingClientRect();
-    const start = tab.left - box.left + scroller.scrollLeft;
-    const end = start + tab.width;
+    const zoom = cssZoom(scroller);
+    const start = (tab.left - box.left) / zoom + scroller.scrollLeft;
+    const end = start + tab.width / zoom;
+    const width = box.width / zoom;
     if (start <= FADE) scroller.scrollLeft = 0;
     else if (start - scroller.scrollLeft < FADE)
       scroller.scrollLeft = start - FADE;
-    else if (end - scroller.scrollLeft > box.width - FADE)
-      scroller.scrollLeft = end - box.width + FADE;
+    else if (end - scroller.scrollLeft > width - FADE)
+      scroller.scrollLeft = end - width + FADE;
   }, []);
   useEffect(() => {
     const node = scrollerRef.current;

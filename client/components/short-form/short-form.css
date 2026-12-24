@@ -3426,3 +3426,213 @@
     bottom: 112px !important;
   }
 }
+
+/* ---- Desktop: the line table is the screen (owner 2026-12-24, laptop 1920x1080 at 125%) --------------------------- */
+@container doc (min-width: 1180px) {
+  /* The credit limit box is one line: the sentence, who can lift it, the way to take money in. */
+  [data-short-form] [data-slot='credit-box'][data-wide] {
+    display: flex;
+    flex: none;
+    gap: 16px;
+    align-items: center;
+    height: 44px;
+    margin-bottom: 0;
+    padding-block: 0;
+  }
+  [data-short-form] [data-slot='credit-box'][data-wide] > p {
+    flex: none;
+    align-items: center;
+  }
+  [data-short-form] [data-slot='credit-box'][data-wide] > p > svg {
+    margin-top: 0;
+  }
+  [data-short-form] [data-slot='credit-box'][data-wide] > div {
+    display: flex;
+    flex: 1;
+    gap: 16px;
+    align-items: center;
+    min-width: 0;
+  }
+  [data-short-form] [data-slot='credit-box'][data-wide] [data-credit-rows],
+  [data-short-form] [data-slot='credit-box'] [data-credit-full] {
+    display: none;
+  }
+  [data-short-form] [data-slot='credit-box'] [data-credit-short] {
+    display: inline;
+  }
+  [data-short-form] [data-slot='credit-box'][data-wide] [data-credit-actions] {
+    display: flex;
+    flex: 1;
+    gap: 16px;
+    align-items: center;
+    min-width: 0;
+  }
+  [data-short-form] [data-slot='credit-box'][data-wide] [data-credit-actions] > p {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  [data-short-form] [data-slot='credit-box'][data-wide] [data-credit-actions] > p[data-credit-overdue] {
+    display: none;
+  }
+  [data-short-form] [data-slot='credit-box'][data-wide] [data-credit-actions] > div {
+    flex: none;
+    margin-left: auto;
+  }
+  /* The same box of a sales invoice (a line of `ShortNotices`). */
+  [data-short-form] [data-short-notice][data-slot='credit-box'] {
+    flex-direction: row;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 42px;
+    padding-block: 2px;
+  }
+  [data-short-form] [data-short-notice][data-slot='credit-box'] > p {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  [data-short-form] [data-short-notice][data-slot='credit-box'] > p > [data-credit-short] {
+    color: var(--muted-foreground);
+  }
+  [data-short-form] [data-short-notice][data-slot='credit-box'] > [data-short-notice-actions] {
+    flex: none;
+  }
+  /* A long customer name stops short of the picker's arrow. */
+  [data-short-form] [data-short-party-name] :is([role='combobox'], button[aria-haspopup]) {
+    padding-right: 36px !important;
+  }
+}
+[data-credit-short] {
+  display: none;
+}
+
+/* A low window: every block over and under the table closes up, the table takes the height they give back. */
+@media (max-height: 860px) {
+  @container doc (min-width: 1180px) {
+    [data-short-form]:not([data-short-form='view']) [data-short-right] {
+      gap: 12px;
+      padding-block: 12px;
+    }
+    /* Three lines at the least; a lower window scrolls the whole right column. */
+    [data-short-form]:not([data-short-form='view']) [data-short-table] {
+      min-height: 274px;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-totals] {
+      height: 56px;
+    }
+    [data-short-form]:not([data-short-form='view'])
+      [data-short-total]:not([data-short-middle]) {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      min-width: 0;
+      padding-inline: 16px;
+    }
+    /* An invoice's tax boxes may take a second line: the strip grows with them, nothing is cut. */
+    [data-short-form]:not([data-short-form='view']) [data-short-totals]:has([data-slot='short-tax']) {
+      height: auto;
+      min-height: 56px;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-middle]:has([data-slot='short-tax']) {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding-block: 6px;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-middle] > [data-short-total-value]:has(> [data-slot='short-tax']) {
+      flex: 1;
+      min-width: 0;
+    }
+    .short-buy-invoice [data-short-middle] [data-slot='short-tax']:has(> .w-32) > :is(.w-44, .w-32) {
+      width: 108px;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-middle] > [data-short-total-label] {
+      flex: none;
+      white-space: nowrap;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-grand] {
+      justify-content: flex-end;
+      min-width: 250px !important;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-total-value] {
+      gap: 8px;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-total-value] > div:not([data-slot='short-tax']) {
+      width: 10rem;
+    }
+    /* Who receives it: one line. */
+    [data-short-form]:not([data-short-form='view']) [data-slot='send-strip'] {
+      min-height: 40px;
+      padding-block: 3px;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-slot='send-strip'] li > span.grid {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-choices='row'] {
+      gap: 4px;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-choices='row'] [data-short-choice] {
+      min-height: 44px;
+      padding-block: 2px;
+    }
+    [data-short-form]:not([data-short-form='view']) [data-short-plan] {
+      padding-block: 6px;
+    }
+    /* Kiểm kê: the four counts, each on one line. */
+    [data-short-form] [data-slot='stock-count-tiles'] > button {
+      flex-direction: row;
+      gap: 10px;
+      align-items: center;
+      height: 44px;
+      min-height: 0;
+      overflow: hidden;
+      padding-block: 0;
+      white-space: nowrap;
+    }
+    [data-short-form] [data-slot='stock-count-tiles'] > button > span:nth-child(n + 3) {
+      display: none;
+    }
+    [data-short-form] [data-slot='stock-count-tiles'] > button > span:nth-child(2) {
+      flex-wrap: nowrap;
+      align-items: baseline;
+    }
+    /* Nhập thành phẩm: the two figures on one line each, a thin bar. */
+    .mfg-short[data-short-form] [data-mfg-output] {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      padding-block: 0;
+    }
+    .mfg-short[data-short-form] [data-mfg-output] > span:last-child {
+      flex: 1;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+    .mfg-short[data-short-form] [data-mfg-output] input {
+      font-size: var(--text-28);
+      text-align: right;
+    }
+    .mfg-short[data-short-form] [data-mfg-yield] {
+      gap: 4px;
+    }
+    .mfg-short[data-short-form] [data-mfg-yield] > i {
+      height: 6px;
+    }
+    /* Nhập thành phẩm, Xuất nguyên liệu: nothing stands under the materials, so they take the height that is left and
+       scroll inside it, their column names staying (BOM and work order keep the whole column scrolling: operations follow). */
+    .mfg-short.mfg-paper[data-short-form]:not(.mfg-paper-read) [data-short-table] {
+      flex: 1 0 0;
+      min-height: 274px;
+    }
+  }
+}

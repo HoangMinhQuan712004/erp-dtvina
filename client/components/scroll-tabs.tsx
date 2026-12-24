@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -69,18 +70,19 @@ export function ScrollTabs({
     const room = scroller.getBoundingClientRect();
     const box = tab.getBoundingClientRect();
     const edge = 48; // the fade at a side that still hides tabs
+    const zoom = cssZoom(scroller);
     const inside =
-      box.left >= room.left + (scroller.scrollLeft > 1 ? edge : 0) &&
+      box.left >= room.left + (scroller.scrollLeft > 1 ? edge * zoom : 0) &&
       box.right <=
         room.right -
           (scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1
-            ? edge
+            ? edge * zoom
             : 0);
     if (inside) return;
     const target =
       scroller.scrollLeft +
-      (box.left - room.left) -
-      (scroller.clientWidth - box.width) / 2;
+      (box.left - room.left) / zoom -
+      (scroller.clientWidth - box.width / zoom) / 2;
     scroller.scrollLeft = Math.max(0, target);
   }, []);
   // The strip itself and the tabs inside it: the tabs widen after the first measure without the strip changing (a

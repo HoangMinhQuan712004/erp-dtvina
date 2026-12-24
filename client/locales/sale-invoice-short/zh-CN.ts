@@ -28,6 +28,8 @@ export const messages = {
   overBody:
     '客户现欠 {{owes}}，加上本发票 {{adds}} 为 {{sum}}，超过额度 {{limit}}。',
   collect: '向该客户收款',
+  collectShort: '收款',
+  askController: '请信用额度管理员确认。',
   scanOutside: '该编码不在正在开票的单据中。',
   scanFull: '第 {{line}} 行已达到剩余数量（{{qty}}）。',
 };

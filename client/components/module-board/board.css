@@ -852,3 +852,27 @@
     font-size: 17px;
   }
 }
+
+/* Laptop (chủ dự án, 24/12: the overviews are too big too): the same window as the drawers' 87.5% (styles.css), the cards
+   lower and their drawings smaller, so the work below starts higher. */
+@media screen and (min-width: 1024px) and (max-height: 860px) and (hover: hover) and (pointer: fine) {
+  .module-board {
+    zoom: var(--drawer-zoom, 0.875);
+  }
+  @container board (min-width: 948px) {
+    .module-board:not([data-module='stock']) .mb-flow {
+      grid-template-rows: 138px 26px 68px;
+    }
+    .mb-main-step {
+      padding-block: 10px;
+    }
+    .mb-main-step .mb-art {
+      width: 68px;
+      height: 68px;
+    }
+    .mb-side-step .mb-art {
+      width: 42px;
+      height: 42px;
+    }
+  }
+}

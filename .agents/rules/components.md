@@ -45,6 +45,10 @@ Application change in `client/components/route-overlay.tsx` and `drawer-resize.t
 
 A list page behind a drawer reads its own address with `usePageSearchParams`, `usePageSearch`, `usePageNavigate` (`client/hooks/use-page-search.tsx`, `use-page-navigate.ts`) or `useListLocation`, never `useSearchParams`, `useLocation` or `useNavigate` directly: those render the whole list again on every drawer open and close. `PageRouteScope` (`client/routing/page-route-scope.tsx`, mounted by `ClientRoute`) and `PageSearchProvider` (in `RouteTreeProvider`) supply them. An element passed to a drawer's outlet or a shell component is memoized. `tests/client/drawer-rerender.test.tsx`, `drawer-resize.test.tsx`, `document-drawer.test.tsx` and `settings-record-drawers.test.tsx` cover these; `storage/ui-workflow/drawer/` holds the site probes (`jank-pages.mjs`, `drag-frames.mjs`, `default-widths.mjs`).
 
+## Ngăn trên màn laptop (chủ dự án, 2026-12-24)
+
+Cửa sổ rộng từ 1024px, cao tối đa 860px, dùng chuột: nội dung mọi `RouteDrawer` (đầu, thân, chân) vẽ ở 87,5% nhờ `[data-slot=drawer-zoom]` (`route-overlay.tsx`, `styles.css`, biến `--drawer-zoom`). Hộp thoại tạo mới (`route-overlay-content` dạng dialog) cũng thu 87,5%, chỉ một lần khi chồng trong ngăn. Tấm ngăn, tay kéo và danh sách ngoài giữ cỡ thường; hộp chọn, lịch mở qua portal cũng cỡ thường. Trong ngăn, `clientX` và `getBoundingClientRect()` là px màn hình còn `offsetWidth`, `clientWidth`, `scrollTop` và px ghi vào style là px của phần tử: trộn hai loại thì chia cho `cssZoom(element)` (`client/lib/css-zoom.ts`). Đừng đặt `zoom` lên tấm ngăn hay `html`; chữ 10, 11px trong ngăn được nâng lên 12px để không dưới 10,5px thật.
+
 ## Styling and visual consistency
 
 `DESIGN.md` at the application root is this application's visual design source. Its "Application Theme Mapping" section records how each value reaches the theme presets and which departures are deliberate; change the presets and that section together.

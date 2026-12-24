@@ -1,3 +1,4 @@
+import { cssZoom } from '#lib/css-zoom';
 import { useEffect, useState, type RefObject } from 'react';
 
 /** Below this a list is no use; a very short window scrolls the page instead. */
@@ -40,8 +41,9 @@ export function useFillHeight(
       const read = (name: string) =>
         parseFloat(getComputedStyle(node).getPropertyValue(name)) || 0;
       const top =
-        node.getBoundingClientRect().top -
-        scroller.getBoundingClientRect().top +
+        (node.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top) /
+          cssZoom(node) +
         scroller.scrollTop;
       // What is left under all that stands above; with too little of it, the whole pane under the pinned head.
       const rest = scroller.clientHeight - below - read('--record-bar-height');

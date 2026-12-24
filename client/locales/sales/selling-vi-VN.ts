@@ -348,6 +348,7 @@ export const selling = {
       controllerNamed:
         'Người có vai trò Kiểm soát hạn mức nợ vẫn xác nhận được: {{names}}.',
       collect: 'Thu tiền {{customer}}',
+      collectShort: 'Thu tiền',
       limit: 'Hạn mức',
       owed: 'Đang nợ',
       adds: 'Đơn này thêm',
