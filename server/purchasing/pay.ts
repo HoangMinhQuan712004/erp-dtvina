@@ -630,3 +630,51 @@ export async function listPayments(
     }),
   };
 }
+
+/**
+ * What each debt still owed at the moment a payment took effect, read from the payment ledger: everything written against it
+ * before that payment's own lines. The figure kept on the reference is the one of the day the draft was written, and another
+ * payment may have been approved in between. A debt the payment wrote nothing against (a draft) is left out.
+ */
+export async function owedWhenPaid(
+  connection: DatabaseConnection,
+  paymentId: string,
+  debtIds: readonly string[],
+): Promise<Map<string, number>> {
+  const owed = new Map<string, number>();
+  if (!debtIds.length) return owed;
+  const rows = await connection.query
+    .selectFrom('paymentLedgerEntries')
+    .select([
+      'againstVoucherNo',
+      'voucherNo',
+      'amountInAccountCurrency',
+      'createdAt',
+    ])
+    .where('againstVoucherNo', 'in', [...debtIds])
+    .where('delinked', '=', false)
+    .execute<Row>();
+  // SQLite hands a moment back as its milliseconds written as text ("1798108373666.0"), Postgres as a date.
+  const at = (row: Row): number => {
+    const value = row.createdAt as string | number | Date;
+    return Number.isFinite(Number(value))
+      ? Number(value)
+      : new Date(value).getTime();
+  };
+  for (const id of debtIds) {
+    const own = rows.filter((row) => row.againstVoucherNo === id);
+    const mine = own.filter((row) => row.voucherNo === paymentId);
+    if (!mine.length) continue;
+    const then = Math.min(...mine.map(at));
+    owed.set(
+      id,
+      roundTo(
+        own
+          .filter((row) => row.voucherNo !== paymentId && at(row) <= then)
+          .reduce((sum, row) => sum + numberOf(row.amountInAccountCurrency), 0),
+        2,
+      ),
+    );
+  }
+  return owed;
+}

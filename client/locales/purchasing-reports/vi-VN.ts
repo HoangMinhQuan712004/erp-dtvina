@@ -164,6 +164,7 @@ export const purchasingReports = {
       noneCheaper: 'Không có',
     },
     detail: {
+      uom: 'ĐVT',
       title: 'Từng lần mua',
       date: 'Ngày',
       number: 'Số chứng từ',

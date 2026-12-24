@@ -1111,8 +1111,25 @@ async function analysis(knex: Knex, input: ReportInput): Promise<ReportResult> {
         String(a.label).localeCompare(String(b.label), 'vi') ||
         String(a.id).localeCompare(String(b.id)),
     );
+  // The total line adds each period as well as the whole, under the period's own key.
   const result = paged(rows, input, {
     total: hidden ? null : sumOf(rows, 'total'),
+    documents: sumOf(rows, 'documents'),
+    ...(hidden
+      ? {}
+      : Object.fromEntries(
+          [...periods].map((at) => [
+            at,
+            roundTo(
+              rows.reduce(
+                (sum, row) =>
+                  sum + num((row.amounts as Record<string, number>)[at]),
+                0,
+              ),
+              6,
+            ),
+          ]),
+        )),
   });
   return { ...result, columns: [...periods].sort() };
 }

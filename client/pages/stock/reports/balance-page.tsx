@@ -209,12 +209,10 @@ export function StockBalancePage(): ReactElement {
 
   const columns = useMemo<ColumnDef<Line>[]>(() => {
     const head = (key: string): string => t(`stockReports.balance.${key}`);
-    const unitCell = (line: Line, number: number): ReactElement => (
+    // The unit stands in its own column beside the figure.
+    const unitCell = (_line: Line, number: number): ReactElement => (
       <span className='block text-right tabular-nums'>
         {figure(number, language, 6)}
-        {line.uom ? (
-          <span className='text-muted-foreground'> {line.uom}</span>
-        ) : null}
       </span>
     );
     const all: ColumnDef<Line>[] = [
@@ -290,6 +288,16 @@ export function StockBalancePage(): ReactElement {
           view === 'warehouse' && row.original.depth === 0
             ? null
             : unitCell(row.original, row.original.qty),
+      },
+      {
+        id: 'uom',
+        accessorFn: (line) => line.uom,
+        header: head('uom'),
+        meta: { label: head('uom'), fitWidth: 80, minWidth: 64 },
+        cell: ({ row }) =>
+          view === 'warehouse' && row.original.depth === 0
+            ? null
+            : row.original.uom,
       },
       {
         id: 'value',

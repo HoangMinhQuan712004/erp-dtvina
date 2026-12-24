@@ -228,7 +228,8 @@ export function StockHome({
       text: t('stockReports.home.noMethod'),
     });
 
-  const attention = (
+  // A refused or failed read draws no block: a skeleton would turn for ever.
+  const attention = read.error && !data ? null : (
     <section
       aria-label={t('stockReports.home.attention')}
       aria-busy={!data}

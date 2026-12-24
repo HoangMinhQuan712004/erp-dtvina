@@ -165,6 +165,7 @@ export const purchasingReports = {
       noneCheaper: 'None',
     },
     detail: {
+      uom: 'UoM',
       title: 'Each purchase',
       date: 'Date',
       number: 'Document',

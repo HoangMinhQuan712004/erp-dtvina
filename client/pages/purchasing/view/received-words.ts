@@ -42,8 +42,18 @@ export function receivedWords(
   if (new Set(rows.map((row) => row.uom)).size > 1 || ordered <= 0)
     return {
       title: lineWords(t, { ...byLines, percent: received > 0 ? 1 : 0 }),
-      rest: t('shortForms.view.rest', { amount: number(rows.length - full) }),
-      percent: Math.round((full / rows.length) * 100),
+      rest: t('shortForms.view.restItems', {
+        amount: number(rows.length - full),
+      }),
+      // Units cannot be added together, so each line says its own share and the bar shows their average.
+      percent: Math.min(
+        99,
+        Math.round(
+          sum((row) =>
+            row.qty > 0 ? Math.min(row.received / row.qty, 1) * 100 : 100,
+          ) / rows.length,
+        ),
+      ),
     };
   return {
     title:

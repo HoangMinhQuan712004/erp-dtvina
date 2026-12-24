@@ -697,6 +697,8 @@ export const messages = {
     returnedGoods: 'Hàng khách trả',
     paidInvoices: 'Hoá đơn đã thu',
     lessReturns: 'Trừ hàng trả',
+    owesNow: 'Hiện còn nợ',
+    customerOwesNow: 'Khách hiện còn nợ',
     customerOwes: 'Khách còn nợ',
     noInvoiceYet: 'Chưa gắn với hoá đơn nào, tiền đang để thu trước.',
     noInvoiceYetPaid:
@@ -825,6 +827,9 @@ export const messages = {
       billed: 'Chưa có hoá đơn',
     },
     rest: 'còn {{amount}}',
+    restItems: 'còn {{amount}} mặt hàng',
+    settled: 'Đã trả',
+    stillOwed: 'Còn nợ {{amount}}',
     full: 'đủ',
     collectedAll: 'Đã thu đủ',
     notCollected: 'Chưa thu',

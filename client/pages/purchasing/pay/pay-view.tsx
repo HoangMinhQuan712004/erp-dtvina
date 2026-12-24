@@ -49,7 +49,11 @@ const rowsOf = (detail: PaymentDetail): PaidRow[] => [
       date: one.invoiceDate,
       due: one.dueDate,
       amount: one.amount,
-      left: one.outstanding,
+      // Once in force the three figures add up as of that day; before that they are about today's debt.
+      left:
+        one.before === null || one.before === undefined
+          ? one.outstanding
+          : one.before - one.amount,
       before: one.before ?? null,
     })),
   ...detail.orders.map((one) => ({
@@ -142,6 +146,10 @@ export function PayViewMain({
     );
   const rows = rowsOf(detail);
   const paid = rows.reduce((sum, row) => sum + row.amount, 0);
+  const leftShown = rows.reduce(
+    (sum, row) => sum + (Number.isFinite(row.left) ? row.left : 0),
+    0,
+  );
   const taken = detail.credits.reduce((sum, one) => sum + one.amount, 0);
   const figure = (
     key: string,
@@ -289,9 +297,10 @@ export function PayViewMain({
             label: t('shortForms.view.lessReturns'),
             value: `−${number(taken)}`,
           },
-          {
+          // Today's debt; said only when it is not what the table above already leaves.
+          Math.round((detail.owed - leftShown) * 100) !== 0 && {
             key: 'owed',
-            label: t('shortForms.purchaseView.owes'),
+            label: t('shortForms.view.owesNow'),
             value: debt(detail.owed),
           },
         ]}

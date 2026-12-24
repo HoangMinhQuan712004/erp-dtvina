@@ -695,6 +695,8 @@ export const messages = {
     returnedGoods: 'Returned goods',
     paidInvoices: 'Invoices paid',
     lessReturns: 'Less returns',
+    owesNow: 'Owed now',
+    customerOwesNow: 'Customer owes now',
     customerOwes: 'Customer owes',
     noInvoiceYet:
       'Not set against any invoice yet; the money is held in advance.',
@@ -823,6 +825,9 @@ export const messages = {
       billed: 'No invoice yet',
     },
     rest: '{{amount}} left',
+    restItems: '{{amount}} items left',
+    settled: 'Paid',
+    stillOwed: '{{amount}} owed',
     full: 'all',
     collectedAll: 'Collected',
     notCollected: 'Not collected',

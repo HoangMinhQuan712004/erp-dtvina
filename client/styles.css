@@ -1243,6 +1243,24 @@ input[data-slot='input-group-control'] {
    heading, "Còn nợ", while the columns scrolled sideways). The filler cell that ends every row of a table with no actions column is
    sticky at the right edge and, once the table scrolls, 40px wide (`col[data-filler]`), so columns pass under an opaque cell that holds
    only the gear. */
+/* The row rule is each cell's own, not the row's: a pinned cell is sticky and opaque and paints over a collapsed
+   rule, so only a rule drawn by the cell runs the same 1px along the whole row. */
+[data-slot='data-table'] [data-slot='table'] {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+[data-slot='data-table']
+  [data-slot='table-body']
+  [data-slot='table-row']:not(:last-child)
+  > :is(td, th) {
+  border-bottom: 1px solid var(--border);
+}
+[data-slot='data-table'] [data-slot='table-body'] [data-line='total'] > td {
+  border-top: 1px solid var(--border);
+}
+[data-slot='data-table'] [data-slot='table-body'] [data-line='grand'] > td {
+  border-top: 2px solid var(--border);
+}
 [data-slot='data-table'] [data-slot='data-table-filler'] {
   position: sticky;
   right: 0;

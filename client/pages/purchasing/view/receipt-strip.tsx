@@ -16,6 +16,7 @@ import {
 import { dayText } from '#lib/day-text';
 
 import { textOf } from '../../catalogs/form-model.js';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { receivedWords, type ReceivedRow } from './received-words.js';
 import { ORDER_PATH } from '../config.js';
@@ -32,17 +33,19 @@ interface Chain {
   readonly paid: number;
   /** What the invoices still ask for, once payments and returns are taken off. */
   readonly owed: number;
+  /** How many approved invoices the reader could read. */
+  readonly billedBy: number;
+  /** A payment of this chain the reader may not open. */
+  readonly unread: boolean;
 }
-
-const EMPTY: Chain = { orderDate: '', payments: [], paid: 0, owed: 0 };
 
 function useChain(
   orderIds: readonly string[],
   invoiceIds: readonly string[],
   version: unknown,
-): Chain {
+): Chain | undefined {
   const api = useApiClient();
-  const [held, setHeld] = useState<Chain>(EMPTY);
+  const [held, setHeld] = useState<Chain>();
   const orders = orderIds.join(',');
   const invoices = invoiceIds.join(',');
   useEffect(() => {
@@ -85,9 +88,15 @@ function useChain(
             found.add(textOf(item.id));
       }
       const payments: string[] = [];
+      const counted = new Set<string>();
       let paid = 0;
+      let unread = false;
       for (const id of found) {
-        const payment = await read<Row>(`documents/paymentEntry/records/${id}`);
+        // A payment the reader may not open comes without its id.
+        const payment = id
+          ? await read<Row>(`documents/paymentEntry/records/${id}`)
+          : undefined;
+        unread ||= !payment;
         if (payment?.status !== 'approved') continue;
         const references =
           (payment.lines as Record<string, Row[]> | undefined)?.references ??
@@ -97,17 +106,31 @@ function useChain(
           .reduce((sum, row) => sum + numberOf(row.allocatedAmount), 0);
         if (here <= 0) continue;
         payments.push(id);
+        counted.add(id);
         paid += here;
       }
       let owed = 0;
+      let billedBy = 0;
       for (const id of invoices ? invoices.split(',') : []) {
         const invoice = await read<Row>(
           `documents/purchaseInvoice/records/${id}`,
         );
-        if (invoice?.status === 'approved')
-          owed += numberOf(invoice.outstandingAmount);
+        if (invoice?.status !== 'approved') continue;
+        billedBy += 1;
+        owed += numberOf(invoice.outstandingAmount);
+        // Money paid ahead and taken off the invoice is paid too, though its payment names no document of this chain.
+        const advances =
+          (invoice.lines as Record<string, Row[]> | undefined)?.advances ?? [];
+        for (const row of advances) {
+          const from = textOf(row.referenceName);
+          const amount = numberOf(row.allocatedAmount);
+          if (amount <= 0 || counted.has(from)) continue;
+          paid += amount;
+          if (from && !payments.includes(from)) payments.push(from);
+        }
       }
-      if (live) setHeld({ orderDate, payments, paid, owed });
+      if (live)
+        setHeld({ orderDate, payments, paid, owed, billedBy, unread });
     };
     void run();
     return () => {
@@ -139,7 +162,9 @@ export function ReceiptStrip({
     true,
   );
   const uoms = useCatalogRows('uom');
+  const readsPayments = useDocumentCan('paymentEntry', 'view');
   if (record.isReturn === true) return null;
+  const hidden = relatedDocuments(page.bundle).filter((item) => item.forbidden);
 
   const number = (value: number): string =>
     new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(
@@ -191,11 +216,64 @@ export function ReceiptStrip({
   const grand = numberOf(record.roundedTotal || record.grandTotal);
   const billedShare = Math.round(numberOf(record.progressInvoiced));
   const billed = Math.round((grand * billedShare) / 100);
-  // Money still to pay: what the invoices ask for and what has no invoice yet.
-  const unpaid = chain.owed + (invoices.length ? grand - billed : 0);
-  const paidShare = invoices.length
-    ? share(chain.paid, chain.paid + unpaid)
-    : share(chain.paid, grand);
+
+  // Said from the payments where the reader may open them, else from what the invoices still ask; else nothing.
+  const moneyStep = (chain: Chain): ViewStep | undefined => {
+    const base = {
+      key: 'money',
+      icon: <Banknote aria-hidden />,
+      label: t('shortForms.purchaseView.pay'),
+    };
+    // Money still to pay: what the invoices ask for and what has no invoice yet.
+    const unpaid = chain.owed + (chain.billedBy ? grand - billed : 0);
+    if (chain.unread || !readsPayments.can) {
+      if (!chain.billedBy) return undefined;
+      const done = share(grand - unpaid, grand);
+      return {
+        ...base,
+        title:
+          unpaid > 0
+            ? t('shortForms.view.stillOwed', { amount: number(unpaid) })
+            : t('shortForms.view.settled'),
+        percent: done,
+        tone: tone(done),
+      };
+    }
+    const done = chain.billedBy
+      ? share(grand - unpaid, grand)
+      : share(chain.paid, grand);
+    return {
+      ...base,
+      link: chain.payments.length
+        ? {
+            text: t('shortForms.purchaseView.paymentNotes', {
+              count: chain.payments.length,
+            }),
+            to:
+              chain.payments.length === 1
+                ? `/purchasing/payments/${encodeURIComponent(chain.payments[0] ?? '')}`
+                : invoices[0]
+                  ? `${INVOICE_PATH}/${encodeURIComponent(invoices[0])}?detailTab=payments`
+                  : `${ORDER_PATH}/${encodeURIComponent(orders[0] ?? '')}`,
+          }
+        : unpaid <= 0 && chain.billedBy
+          ? undefined
+          : { text: t('shortForms.view.none'), tone: 'plain' },
+      title:
+        unpaid <= 0 && chain.billedBy && chain.paid <= 0
+          ? t('shortForms.view.settled')
+          : number(chain.paid),
+      aside: !invoices.length
+        ? chain.paid > 0
+          ? t('shortForms.purchaseView.paidAhead')
+          : undefined
+        : chain.owed > 0
+          ? t('shortForms.view.rest', { amount: number(chain.owed) })
+          : undefined,
+      percent: done,
+      tone: tone(done),
+    };
+  };
 
   const steps: ViewStep[] = [];
   if (orders.length)
@@ -205,7 +283,7 @@ export function ReceiptStrip({
       label: t('shortForms.purchaseView.order'),
       link: named(orders, ORDER_PATH, ''),
       title: t('shortForms.purchaseView.ordered'),
-      aside: chain.orderDate ? dayText(chain.orderDate) : undefined,
+      aside: chain?.orderDate ? dayText(chain.orderDate) : undefined,
       percent: 100,
       tone: 'done',
     });
@@ -225,7 +303,12 @@ export function ReceiptStrip({
     key: 'invoice',
     icon: <Receipt aria-hidden />,
     label: t('shortForms.view.invoice'),
-    link: named(invoices, INVOICE_PATH, ''),
+    // An invoice the reader may not open is never "none".
+    link:
+      !invoices.length &&
+      (billedShare > 0 || hidden.some((item) => item.type === 'purchaseInvoice'))
+        ? undefined
+        : named(invoices, INVOICE_PATH, ''),
     title: prices
       ? number(billed)
       : billedWords(t, billedShare),
@@ -236,37 +319,8 @@ export function ReceiptStrip({
     percent: billedShare,
     tone: tone(billedShare),
   });
-  if (prices)
-    steps.push({
-      key: 'money',
-      icon: <Banknote aria-hidden />,
-      label: t('shortForms.purchaseView.pay'),
-      link: !chain.payments.length
-        ? { text: t('shortForms.view.none'), tone: 'plain' }
-        : chain.payments.length === 1
-          ? {
-              text: t('shortForms.purchaseView.paymentNotes', { count: 1 }),
-              to: `/purchasing/payments/${encodeURIComponent(chain.payments[0] ?? '')}`,
-            }
-          : {
-              text: t('shortForms.purchaseView.paymentNotes', {
-                count: chain.payments.length,
-              }),
-              to: invoices[0]
-                ? `${INVOICE_PATH}/${encodeURIComponent(invoices[0])}?detailTab=payments`
-                : `${ORDER_PATH}/${encodeURIComponent(orders[0] ?? '')}`,
-            },
-      title: number(chain.paid),
-      aside: !invoices.length
-        ? chain.paid > 0
-          ? t('shortForms.purchaseView.paidAhead')
-          : undefined
-        : chain.owed > 0
-          ? t('shortForms.view.rest', { amount: number(chain.owed) })
-          : undefined,
-      percent: paidShare,
-      tone: tone(paidShare),
-    });
+  const money = prices && chain ? moneyStep(chain) : undefined;
+  if (money) steps.push(money);
   return (
     <ViewProgress steps={steps} label={t('sales.screens.groups.progress')} />
   );

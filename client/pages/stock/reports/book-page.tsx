@@ -22,7 +22,7 @@ import {
   today,
   useReportParams,
   useStockReport,
-  voucherPath,
+  useVoucherPath,
 } from './model.js';
 import { useFeatureOff } from '#lib/features';
 
@@ -83,6 +83,7 @@ export function StockBookPage(): ReactElement {
   // Kế toán off: no contra account, no account lines, no check against the ledger (tat-phan-he-kiem-ke 2.24, 2.25, 2.27).
   const noAccounting = useFeatureOff('accounting');
   const navigate = useNavigate();
+  const pathOf = useVoucherPath();
   const language = i18n.language;
   const defaults = useMemo(
     () => ({ from: monthStart(), to: today(), item: '', warehouse: '' }),
@@ -208,7 +209,7 @@ export function StockBookPage(): ReactElement {
           (column) =>
             !['rate', 'inValue', 'outValue', 'value'].includes(column.id ?? ''),
         );
-  }, [t, language, noAccounting, costed]);
+  }, [t, language, noAccounting, costed, pathOf]);
 
   const renderCard = useCallback(
     (tableRow: TableRow<Line>) => {
@@ -289,13 +290,13 @@ export function StockBookPage(): ReactElement {
           fields={fields}
           to={
             line.kind === 'voucher'
-              ? voucherPath(line.voucherType ?? '', line.voucherNo ?? '')
+              ? pathOf(line.voucherType ?? '', line.voucherNo ?? '')
               : undefined
           }
         />
       );
     },
-    [t, language, noAccounting, costed],
+    [t, language, noAccounting, costed, pathOf],
   );
 
   const top = useMemo<DataTableLine[]>(
@@ -443,13 +444,13 @@ export function StockBookPage(): ReactElement {
                 cardsBelow='xl'
                 rowClickable={(row) =>
                   row.original.kind === 'voucher' &&
-                  voucherPath(
+                  pathOf(
                     row.original.voucherType ?? '',
                     row.original.voucherNo ?? '',
                   ) !== undefined
                 }
                 onRowClick={(row) => {
-                  const path = voucherPath(
+                  const path = pathOf(
                     row.original.voucherType ?? '',
                     row.original.voucherNo ?? '',
                   );
