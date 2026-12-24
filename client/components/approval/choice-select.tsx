@@ -1,21 +1,6 @@
-import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
-import { Button } from '#components/ui/button';
-import {
-  Combobox,
-  ComboboxCollection,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxGroup,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxLabel,
-  ComboboxList,
-  ComboboxTrigger,
-} from '#components/ui/combobox';
-import { foldSearchText } from '#lib/search-text';
-
+import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   Select,
   SelectContent,
@@ -26,6 +11,8 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { cn } from '#lib/utils';
+
+import { SELECT_UP_TO } from '#lib/choice-limit';
 
 export interface Choice {
   readonly value: string;
@@ -76,7 +63,7 @@ export function ChoiceSelect({
   readonly className?: string;
   /** The flow editor's field path, so a server refusal can focus this control. */
   readonly path?: string;
-  /** A search box above the list (a hundred fields); groups stay in their order, "Hay dùng" first. */
+  /** A search box above the list: a list of records, however short. More than 8 values have it anyway; groups stay in their order. */
   readonly searchable?: boolean;
   /** What the search box says when the list is not of fields. */
   readonly searchLabel?: string;
@@ -85,22 +72,36 @@ export function ChoiceSelect({
 }): ReactElement {
   // An error never shows while the list is open: it comes after the person leaves the field or presses Save.
   const [open, setOpen] = useState(false);
-  if (searchable)
+  if (searchable || options.length > SELECT_UP_TO) {
+    const groups = [...new Set(options.map((o) => o.group ?? ''))].map(
+      (group) => ({
+        value: group,
+        label: group,
+        items: options.filter((o) => (o.group ?? '') === group),
+      }),
+    );
     return (
-      <SearchableChoice
-        value={value}
-        onChange={onChange}
-        options={options}
+      <ChoiceCombobox
         id={id}
-        ariaLabel={ariaLabel}
+        label={ariaLabel ?? placeholder ?? ''}
+        value={value}
+        groups={groups}
         placeholder={placeholder}
-        invalid={invalid}
-        disabled={disabled}
-        className={className}
-        path={path}
         searchLabel={searchLabel}
+        invalid={invalid && !open}
+        disabled={disabled}
+        className={cn('pointer-coarse:min-h-11', className)}
+        triggerProps={{ 'data-flow-path': path }}
+        onOpenChange={(next) => {
+          setOpen(next);
+          onOpenChange?.(next);
+        }}
+        onChange={(next) => {
+          if (next) onChange(next);
+        }}
       />
     );
+  }
   return (
     <Select
       items={options.map((option) => ({
@@ -149,94 +150,5 @@ export function ChoiceSelect({
             ))}
       </SelectContent>
     </Select>
-  );
-}
-
-function SearchableChoice({
-  value,
-  onChange,
-  options,
-  id,
-  ariaLabel,
-  placeholder,
-  invalid,
-  disabled,
-  className,
-  path,
-  searchLabel,
-}: Omit<Parameters<typeof ChoiceSelect>[0], 'searchable'>): ReactElement {
-  const { t } = useTranslation();
-  const groups = [...new Set(options.map((option) => option.group ?? ''))].map(
-    (group) => ({
-      value: group,
-      items: options.filter((option) => (option.group ?? '') === group),
-    }),
-  );
-  const current = options.find((option) => option.value === value) ?? null;
-  return (
-    <Combobox
-      items={groups}
-      value={current}
-      disabled={disabled}
-      isItemEqualToValue={(a: Choice, b: Choice) => a.value === b.value}
-      itemToStringLabel={(item: Choice) => item.label}
-      // The default filter ignores accents but not the "đ"; this one folds both sides the same way as the other lists.
-      filter={(item: Choice, query: string) =>
-        foldSearchText(item.label).includes(foldSearchText(query.trim()))
-      }
-      onValueChange={(next: Choice | null) => {
-        if (next) onChange(next.value);
-      }}
-    >
-      <ComboboxTrigger
-        id={id}
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        data-flow-path={path}
-        render={
-          <Button
-            type='button'
-            variant='outline'
-            className={cn(
-              'h-auto data-[size=default]:h-auto min-h-8 w-full min-w-0 justify-between py-1 font-normal whitespace-normal pointer-coarse:min-h-11',
-              className,
-            )}
-          />
-        }
-      >
-        <span className='min-w-0 flex-1 text-left break-words'>
-          {current?.label ?? placeholder ?? ''}
-        </span>
-      </ComboboxTrigger>
-      <ComboboxContent className='w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] min-w-[max(var(--anchor-width),min(18rem,calc(100vw-2rem)))]'>
-        <ComboboxInput
-          aria-label={searchLabel ?? t('chungTu.process.step.searchField')}
-          placeholder={searchLabel ?? t('chungTu.process.step.searchField')}
-          showTrigger={false}
-          className='pointer-coarse:h-11'
-        />
-        <ComboboxEmpty>{t('chungTu.process.step.noField')}</ComboboxEmpty>
-        <ComboboxList className='max-h-72'>
-          {(group: { value: string; items: Choice[] }) => (
-            <ComboboxGroup key={group.value} items={group.items}>
-              {group.value ? (
-                <ComboboxLabel>{group.value}</ComboboxLabel>
-              ) : null}
-              <ComboboxCollection>
-                {(item: Choice) => (
-                  <ComboboxItem
-                    key={item.value}
-                    value={item}
-                    className='pointer-coarse:min-h-11'
-                  >
-                    <span className='min-w-0 break-words'>{item.label}</span>
-                  </ComboboxItem>
-                )}
-              </ComboboxCollection>
-            </ComboboxGroup>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
   );
 }

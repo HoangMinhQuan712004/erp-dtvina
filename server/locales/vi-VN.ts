@@ -273,8 +273,9 @@ const viVN: AppServerResource = {
   meNotices,
   salesDocs: {
     quotationMail: {
-      subject: 'Báo giá {{number}}',
-      body: 'Kính gửi {{customer}},\nChúng tôi gửi kèm báo giá {{number}}. Vui lòng xem tệp đính kèm và liên hệ lại nếu cần thêm thông tin.\n{{company}}',
+      subject: 'Báo giá số {{number}}, {{company}}',
+      body: 'Kính gửi: {{customer}}\n\n{{company}} trân trọng gửi đến Quý khách báo giá số {{number}} ngày {{date}}.\n\nTổng giá trị: {{total}}{{taxNote}}\nHiệu lực báo giá: đến hết ngày {{validTill}}\n\nDanh mục hàng, số lượng và đơn giá được trình bày trong tệp đính kèm. Để xác nhận đặt hàng hoặc cần điều chỉnh, Quý khách vui lòng phản hồi thư này.\n\nTrân trọng,\n{{sender}}\n{{company}}',
+      taxIncluded: ', đã bao gồm thuế GTGT',
     },
     quotationMailTemplates: {
       category: 'Bán hàng',
@@ -285,6 +286,11 @@ const viVN: AppServerResource = {
         number: 'Số báo giá',
         company: 'Tên công ty',
         customer: 'Tên khách hàng',
+        date: 'Ngày báo giá',
+        total: 'Tổng giá trị',
+        taxNote: 'Ghi chú về thuế GTGT',
+        validTill: 'Hạn hiệu lực',
+        sender: 'Tên người gửi',
       },
     },
   },

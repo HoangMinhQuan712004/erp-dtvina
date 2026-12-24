@@ -11,10 +11,8 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
-import {
-  CatalogPicker,
-  type CatalogOption,
-} from '#components/catalog-picker';
+import { ChoiceCombobox } from '#components/choice-combobox';
+import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import { Input } from '#components/ui/input';
 import {
   Select,
@@ -24,6 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
+
+import { SELECT_UP_TO } from '#lib/choice-limit';
 import { TouchSwitch } from '#components/touch-switch';
 
 import { FilterChip } from './filter-bar.js';
@@ -65,7 +65,8 @@ export function useOptionNames(
           query: { ids: missingKey },
         })
         .then(({ data }) => {
-          for (const option of data) known.set(`${source}|${option.id}`, option);
+          for (const option of data)
+            known.set(`${source}|${option.id}`, option);
           return data;
         })
         .finally(() => lookups.delete(key));
@@ -299,7 +300,9 @@ export function PickChip({
 }): ReactElement {
   const names = useOptionNames(source, [id]);
   const option = names.get(id);
-  const text = option ? [option.number, option.name].filter(Boolean).join(' ') : '…';
+  const text = option
+    ? [option.number, option.name].filter(Boolean).join(' ')
+    : '…';
   return <FilterChip label={label} text={text} onRemove={onRemove} />;
 }
 
@@ -316,6 +319,7 @@ export function SelectField({
   onChange,
   className,
   named = false,
+  search = false,
 }: {
   readonly label: string;
   readonly value: string;
@@ -324,7 +328,28 @@ export function SelectField({
   readonly className?: string;
   /** The name stands in the box before the value ("Từ năm  2026"), for a row of selects whose values alone do not say which is which. */
   readonly named?: boolean;
+  /** The choices come from records (years, currencies, books): a search box, however few. */
+  readonly search?: boolean;
 }): ReactElement {
+  if (search || options.length > SELECT_UP_TO)
+    return (
+      <ChoiceCombobox
+        label={label}
+        value={value}
+        options={options}
+        onChange={onChange}
+        prefix={
+          named ? (
+            <span className='shrink-0 text-muted-foreground'>{label}</span>
+          ) : undefined
+        }
+        className={cn(
+          'data-[size=default]:pointer-coarse:h-11 sm:w-auto sm:min-w-40',
+          className,
+        )}
+        triggerProps={{ 'data-slot': 'report-select' }}
+      />
+    );
   return (
     <Select
       items={options}
@@ -335,10 +360,15 @@ export function SelectField({
     >
       <SelectTrigger
         aria-label={label}
-        className={cn('w-full data-[size=default]:pointer-coarse:h-11 sm:w-auto sm:min-w-40', className)}
+        className={cn(
+          'w-full data-[size=default]:pointer-coarse:h-11 sm:w-auto sm:min-w-40',
+          className,
+        )}
         data-slot='report-select'
       >
-        {named ? <span className='me-1.5 shrink-0 text-muted-foreground'>{label}</span> : null}
+        {named ? (
+          <span className='me-1.5 shrink-0 text-muted-foreground'>{label}</span>
+        ) : null}
         <SelectValue />
       </SelectTrigger>
       <SelectContent className='w-auto min-w-(--anchor-width)'>

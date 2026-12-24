@@ -5,8 +5,9 @@ export interface ChoiceFieldOption {
   readonly label: string;
 }
 
-/** Up to this many values a choice is a select; more, a search box over them (components.md, "Ô chọn cố định"). */
-export const SELECT_UP_TO = 8;
+import { SELECT_UP_TO } from '#lib/choice-limit';
+
+export { SELECT_UP_TO };
 /** Two or three labels this short may be joined buttons. */
 const SEGMENT_LABEL = 14;
 const SEGMENT_TOTAL = 28;

@@ -198,6 +198,7 @@ export function ProfitabilityPage(): ReactElement {
               {period.main}
               <SelectField
                 named
+                search
                 label={t('analysis.profitability.basedOn')}
                 value={basedOn}
                 options={choices.map((choice) => ({
@@ -220,11 +221,11 @@ export function ProfitabilityPage(): ReactElement {
       }
     >
       <ReportState
-  report={read}
-  showing={Boolean(result)}
-  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-  emptyTitle={t('analysis.profitability.emptyTitle')}
->
+        report={read}
+        showing={Boolean(result)}
+        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+        emptyTitle={t('analysis.profitability.emptyTitle')}
+      >
         {result ? (
           <ReportTable
             tableId='accounting.reports.profitability'

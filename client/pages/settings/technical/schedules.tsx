@@ -15,6 +15,7 @@ import {
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DataTable, DataTableSearch } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
@@ -963,37 +964,19 @@ function RunsTable({ list }: { readonly list: ScheduleList }): ReactElement {
       <div className='flex flex-wrap items-end gap-3'>
         <label className='flex flex-col gap-1 text-sm'>
           {t('technical.schedules.task')}
-          <Select
-            items={[
+          <ChoiceCombobox
+            label={t('technical.schedules.task')}
+            value={task || ALL}
+            options={[
               { value: ALL, label: t('technical.schedules.allTasks') },
               ...list.data.map((s) => ({
                 value: s.id,
                 label: scheduleName(s),
               })),
             ]}
-            value={task || ALL}
-            onValueChange={(value) =>
-              setTask(value === ALL ? '' : String(value))
-            }
-          >
-            <SelectTrigger className='min-w-44 data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className='w-max min-w-(--anchor-width)'>
-              <SelectItem value={ALL} className='pointer-coarse:min-h-11'>
-                {t('technical.schedules.allTasks')}
-              </SelectItem>
-              {list.data.map((s) => (
-                <SelectItem
-                  key={s.id}
-                  value={s.id}
-                  className='pointer-coarse:min-h-11'
-                >
-                  {scheduleName(s)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(value) => setTask(value === ALL ? '' : value)}
+            className='w-auto min-w-44 data-[size=default]:h-9 pointer-coarse:data-[size=default]:h-11'
+          />
         </label>
         <label className='flex flex-col gap-1 text-sm'>
           {t('technical.schedules.result')}

@@ -19,10 +19,7 @@ import { flag, text } from '../accounting/records.js';
 import type { AuditChanges, AuditService } from '../audit/service.js';
 import type { DocumentRegistry } from '../documents/registry.js';
 import { searchWords } from '../documents/search.js';
-import type {
-  DocumentCaller,
-  DocumentService,
-} from '../documents/service.js';
+import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import { lastBaseRates } from '../purchasing/shared.js';
 import {
@@ -82,7 +79,9 @@ async function listInUse(
     .select(['id', 'active'])
     .where(side, '=', true)
     .execute<Row>();
-  const active = rows.filter((row) => flag(row.active)).map((r) => String(r.id));
+  const active = rows
+    .filter((row) => flag(row.active))
+    .map((r) => String(r.id));
   if (active.includes(STANDARD[side])) return STANDARD[side];
   return active.length === 1 ? active[0] : null;
 }
@@ -152,6 +151,8 @@ export interface PriceBoardRow {
   readonly item: string;
   readonly code: string;
   readonly name: string;
+  /** The item's picture, drawn before its name as on the item list. */
+  readonly imageFileId: string | null;
   readonly groupName: string | null;
   readonly uom: string;
   readonly uomName: string;
@@ -193,7 +194,7 @@ async function groupAndBelow(
     .select(['id', 'parentItemGroup'])
     .execute<Row>();
   const found = new Set([root]);
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false;
     for (const group of groups) {
       const id = String(group.id);
@@ -222,7 +223,14 @@ export async function priceBoard(
 
   let statement = connection.query
     .selectFrom('items')
-    .select(['id', 'code', 'uom', 'isPurchaseItem', 'isSalesItem', 'hasVariants'])
+    .select([
+      'id',
+      'code',
+      'uom',
+      'isPurchaseItem',
+      'isSalesItem',
+      'hasVariants',
+    ])
     .where('active', '=', true);
   if (groups) statement = statement.where('itemGroup', 'in', groups);
   for (const word of searchWords(query.q))
@@ -302,7 +310,7 @@ export async function priceBoard(
   const named = ids.length
     ? await connection.query
         .selectFrom('items')
-        .select(['id', 'name', 'itemGroup'])
+        .select(['id', 'name', 'itemGroup', 'imageFileId'])
         .where('id', 'in', ids)
         .execute<Row>()
     : [];
@@ -358,8 +366,8 @@ export async function priceBoard(
       item: id,
       code: String(item.code),
       name: text(nameOf.get(id)?.name) ?? '',
-      groupName:
-        groupNames.get(text(nameOf.get(id)?.itemGroup) ?? '') ?? null,
+      imageFileId: text(nameOf.get(id)?.imageFileId) ?? null,
+      groupName: groupNames.get(text(nameOf.get(id)?.itemGroup) ?? '') ?? null,
       uom,
       uomName: unit?.name ?? lostNames.get(uom) ?? uom,
       stock: uom === stockUom,

@@ -1,20 +1,5 @@
+import { ChoiceCombobox } from '#components/choice-combobox';
 import type { ReactElement } from 'react';
-import { ChevronDown } from 'lucide-react';
-import { Button } from '#components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 export interface WorkflowVersionOption {
   readonly version: number;
@@ -47,56 +32,21 @@ export function WorkflowVersionSelect({
   ];
   const selected =
     value === undefined ? (allLabel ? 'all' : String(latest)) : String(value);
-  const changeVersion = (next: string | null) =>
+  const changeVersion = (next: string) =>
     onChange(!next || next === 'all' ? undefined : Number(next));
-  if (appearance === 'tag')
-    return (
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='sm'
-              className='inline-flex h-6 max-w-48 items-center rounded-md bg-muted px-2 text-xs font-normal tracking-normal text-foreground'
-              aria-label={label}
-            />
-          }
-        >
-          <span className='truncate'>
-            {items.find((item) => item.value === selected)?.label}
-          </span>
-          <ChevronDown className='size-3' />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuRadioGroup
-            value={selected}
-            onValueChange={changeVersion}
-          >
-            {items.map((item) => (
-              <DropdownMenuRadioItem key={item.value} value={item.value}>
-                {item.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    );
+  const tag = appearance === 'tag';
   return (
-    <Select items={items} value={selected} onValueChange={changeVersion}>
-      <SelectTrigger
-        size='sm'
-        className='w-44 font-normal tracking-normal'
-        aria-label={label}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <ChoiceCombobox
+      label={label}
+      value={selected}
+      options={items}
+      onChange={changeVersion}
+      size='sm'
+      className={
+        tag
+          ? 'inline-flex h-6 min-h-6 w-auto max-w-48 rounded-md border-transparent bg-muted px-2 text-xs font-normal tracking-normal text-foreground'
+          : 'w-44 font-normal tracking-normal'
+      }
+    />
   );
 }

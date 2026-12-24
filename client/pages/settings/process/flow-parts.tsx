@@ -187,6 +187,7 @@ export function SourceEditor({
               invalid={Boolean(problem(`${path}.role`))}
               path={`${path}.role`}
               onChange={(role) => onChange({ ...source, role })}
+              searchable
               options={roles}
             />
           ) : (

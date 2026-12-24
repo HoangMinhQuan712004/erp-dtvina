@@ -72,7 +72,11 @@ import {
 } from '../../../purchasing/invoice/pay-sources.js';
 import { AdvanceRow } from '../../../purchasing/invoice/side-groups.js';
 import { DELIVERY_PATH, ORDER_PATH } from '../../selling/config.js';
-import { boxPrice, withDiscount, withPrice } from '../../selling/quotation-price.js';
+import {
+  boxPrice,
+  withDiscount,
+  withPrice,
+} from '../../selling/quotation-price.js';
 import { useCreditStatus } from '../../selling/credit-status.js';
 import { useDeliveryContext } from '../../selling/use-delivery-context.js';
 import { LotSelect } from '../../../stock/lot-select.js';
@@ -238,9 +242,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
   });
   const setRow = (
     key: string,
-    change: (
-      held: Readonly<Record<string, string>>,
-    ) => Record<string, string>,
+    change: (held: Readonly<Record<string, string>>) => Record<string, string>,
   ): void => {
     const now = engine.latest();
     engine.change({
@@ -316,13 +318,24 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
     }),
     column('uom', t('invoiceShort.unit'), SHORT_WIDTH.uom),
     ...(converting && has('conversionFactor')
-      ? [figure('conversionFactor', title('conversionFactor'), SHORT_WIDTH.after)]
+      ? [
+          figure(
+            'conversionFactor',
+            title('conversionFactor'),
+            SHORT_WIDTH.after,
+          ),
+        ]
       : []),
     ...(priced
       ? [
-          column('rate', t('accountingInvoice.doc.columns.rate'), SHORT_WIDTH.rate, {
-            role: 'rate',
-          }),
+          column(
+            'rate',
+            t('accountingInvoice.doc.columns.rate'),
+            SHORT_WIDTH.rate,
+            {
+              role: 'rate',
+            },
+          ),
         ]
       : []),
     ...(has('discountPercentage')
@@ -577,9 +590,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
             itemCode={row.values.itemCode ?? ''}
             warehouse={row.values.warehouse || common}
             value={row.values.batchNo ?? ''}
-            onChange={(next) =>
-              kit.setCell('items', row.key, 'batchNo', next)
-            }
+            onChange={(next) => kit.setCell('items', row.key, 'batchNo', next)}
             invalid={invalid('batchNo')}
           />
         ) : (
@@ -610,9 +621,7 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
                 className='shrink-0 pointer-coarse:size-11'
                 aria-label={t('invoiceShort.followHead')}
                 title={t('invoiceShort.followHead')}
-                onClick={() =>
-                  kit.setCell('items', row.key, 'warehouse', '')
-                }
+                onClick={() => kit.setCell('items', row.key, 'warehouse', '')}
               >
                 <X aria-hidden />
               </Button>
@@ -682,7 +691,10 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
             {heads[0]?.number || '…'}
           </Link>
         ) : (
-          [t(`saleInvoiceShort.${words}`, { count: ids.length }), words === 'notes' ? delivered : '']
+          [
+            t(`saleInvoiceShort.${words}`, { count: ids.length }),
+            words === 'notes' ? delivered : '',
+          ]
             .filter(Boolean)
             .join(', ')
         )}
@@ -916,11 +928,19 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
           : null}
         {paying
           ? null
-          : fact('paymentTermsTemplate', fieldTitle('paymentTermsTemplate'), true)}
+          : fact(
+              'paymentTermsTemplate',
+              fieldTitle('paymentTermsTemplate'),
+              true,
+            )}
         {fact('currency', t('sales.screens.invoice.head.currency'), true)}
         <ShortMore />
       </ShortFacts>
-      {props.rate ? <div data-short-facts className='p-3'>{props.rate}</div> : null}
+      {props.rate ? (
+        <div data-short-facts className='p-3'>
+          {props.rate}
+        </div>
+      ) : null}
       {takesStock ? (
         <div data-doc-field='updateStock' className='contents'>
           <ShortSwitch
@@ -948,12 +968,16 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
               error={problems.paymentSource}
             >
               <ChoiceField
+                search
                 id={`${idPrefix}-paymentSource`}
                 label={t('sales.screens.invoice.pay.source')}
                 value={values.paymentSource ?? ''}
                 options={paySources.map((source) => ({
                   value: source.id,
-                  label: sourceName(source, t('sales.screens.invoice.pay.cash')),
+                  label: sourceName(
+                    source,
+                    t('sales.screens.invoice.pay.cash'),
+                  ),
                 }))}
                 onChange={(next) => kit.set('paymentSource', next)}
                 compact
@@ -1308,7 +1332,9 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
             values.updateStock,
             showLineTax,
             [...taxOfLine].join(';'),
-            [...held].map(([key, one]) => `${key}:${one.onHand}:${one.short}`).join(),
+            [...held]
+              .map(([key, one]) => `${key}:${one.onHand}:${one.short}`)
+              .join(),
             notes.join(),
             problems,
           ]}

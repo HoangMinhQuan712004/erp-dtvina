@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import { DatePicker } from '#components/date-picker';
 import { Input } from '#components/ui/input';
@@ -13,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
+import { SELECT_UP_TO } from '#lib/choice-limit';
 import { useRoleNames, useTitle } from '../permissions/data.js';
 import { MoneyInput } from '../../catalogs/money-input.js';
 import { filterQuery } from './use-has-choices.js';
@@ -213,33 +215,16 @@ export function RoleField({
     })),
   ];
   return (
-    <Select
-      value={value || null}
-      items={items}
+    <ChoiceCombobox
+      id={id}
+      label={label ?? ''}
+      value={value}
+      options={items}
       disabled={disabled === true}
-      onValueChange={(next) =>
-        onChange(!next || next === NONE ? '' : String(next))
-      }
-    >
-      <SelectTrigger
-        id={id}
-        aria-label={label}
-        className='h-auto data-[size=default]:h-auto min-h-8 w-full py-1.5 whitespace-normal *:data-[slot=select-value]:line-clamp-none pointer-coarse:min-h-11'
-      >
-        <SelectValue placeholder={t('accounting.common.choose')} />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} className={LIST_CLASS}>
-        {items.map((item) => (
-          <SelectItem
-            key={item.value}
-            value={item.value}
-            className='pointer-coarse:min-h-11'
-          >
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      placeholder={t('accounting.common.choose')}
+      onChange={(next) => onChange(next === NONE ? '' : next)}
+      className='py-1.5 pointer-coarse:min-h-11'
+    />
   );
 }
 
@@ -262,7 +247,18 @@ export function ChoiceField({
   readonly label?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  return (
+  return options.length > SELECT_UP_TO ? (
+    <ChoiceCombobox
+      id={id}
+      label={label ?? ''}
+      value={value}
+      options={options}
+      disabled={disabled === true}
+      placeholder={t('accounting.common.choose')}
+      onChange={onChange}
+      className='py-1.5 pointer-coarse:min-h-11'
+    />
+  ) : (
     <Select
       value={value || null}
       items={options}

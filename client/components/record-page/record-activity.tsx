@@ -4,19 +4,13 @@ import { ListFilter } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DataTable, usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
 import { PHONE_QUERY, useMediaQuery } from '#components/list-detail/layout';
 import { PersonAvatar } from '#components/person-avatar';
 import { ToneChip } from '#components/tone-chip';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from '#lib/utils';
 
@@ -312,27 +306,15 @@ export function RecordLogTab({
               {t('recordPage.log.kinds.status')}
             </Button>
           ) : null}
-          <Select
-            items={actorItems}
+          <ChoiceCombobox
+            label={t('recordPage.log.actor')}
             value={actor || 'all'}
-            onValueChange={(value) =>
-              set({ logActor: value && value !== 'all' ? String(value) : '' })
+            options={actorItems}
+            onChange={(value) =>
+              set({ logActor: value && value !== 'all' ? value : '' })
             }
-          >
-            <SelectTrigger
-              aria-label={t('recordPage.log.actor')}
-              className='min-w-0 flex-1 sm:w-48 sm:flex-none pointer-coarse:min-h-11'
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {actorItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            className='flex-1 sm:w-48 sm:flex-none pointer-coarse:min-h-11'
+          />
           <DateRangeField
             className='min-w-0 flex-1 sm:w-52 sm:flex-none'
             label={t('recordPage.log.range')}

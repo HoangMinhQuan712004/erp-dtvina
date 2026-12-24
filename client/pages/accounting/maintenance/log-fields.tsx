@@ -204,6 +204,7 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
             >
               {editing && !saved ? (
                 <ChoiceField
+                  search
                   id={`${idPrefix}-task`}
                   label={cells.label('task')}
                   value={values.task ?? ''}

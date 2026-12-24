@@ -2,16 +2,10 @@ import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DatePicker } from '#components/date-picker';
 import { DocDialog, DocField } from '#components/document-form';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
@@ -230,22 +224,13 @@ export function RefundDialog({
           required
           htmlFor='return-refund-source'
         >
-          <Select
+          <ChoiceCombobox
+            id='return-refund-source'
+            label={t('purchasingReturns.refund.into')}
             value={chosen}
-            onValueChange={(next) => setSource(String(next))}
-            items={options}
-          >
-            <SelectTrigger id='return-refund-source' className='w-full'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {options.map((one) => (
-                <SelectItem key={one.value} value={one.value}>
-                  {one.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            options={options}
+            onChange={setSource}
+          />
         </DocField>
         <DocField
           name='date'

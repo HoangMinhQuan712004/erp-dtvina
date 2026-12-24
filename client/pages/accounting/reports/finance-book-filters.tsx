@@ -138,6 +138,7 @@ export function useFinanceBookFilters(
       hint: error,
       control: (
         <SelectField
+          search
           label={label}
           // The id of a book is never drawn: the choice reads empty until the catalog has answered with its name.
           value={name === undefined ? '' : filters.financeBook}

@@ -143,6 +143,7 @@ export function FinancialToolbar({
     set: (id: string) => void,
   ): ReactElement => (
     <SelectField
+      search
       label={label}
       value={value}
       options={yearOptions}
@@ -328,6 +329,7 @@ export function FinancialToolbar({
       label: t('addE2.filters.template'),
       control: (
         <SelectField
+          search
           label={t('addE2.filters.template')}
           value={template ? filters.reportTemplate : ''}
           options={[
@@ -508,6 +510,7 @@ export function FinancialToolbar({
         label: t('financial.filters.presentationCurrency'),
         control: (
           <SelectField
+            search
             label={t('financial.filters.presentationCurrency')}
             value={filters.presentationCurrency}
             options={[
@@ -534,6 +537,7 @@ export function FinancialToolbar({
       label: t('financial.filters.groupByDimension'),
       control: (
         <SelectField
+          search
           label={t('financial.filters.groupByDimension')}
           value={filters.groupByDimension}
           options={groups}

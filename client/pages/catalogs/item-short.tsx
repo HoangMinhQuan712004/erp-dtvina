@@ -9,15 +9,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DocKindPicker } from '#components/document-form';
 import type { CatalogRefs, DescribedField } from '#components/document-list';
 import { FieldError, FormField } from '#components/overlay';
@@ -1603,26 +1597,15 @@ function SelectBox({
   readonly onChange: (value: string) => void;
 }): ReactElement {
   return (
-    <Select
-      value={value || null}
-      items={options}
-      onValueChange={(next) => onChange(String(next ?? ''))}
-    >
-      <SelectTrigger
-        id={id}
-        aria-label={label}
-        className='w-full min-w-0 pointer-coarse:h-11!'
-      >
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <ChoiceCombobox
+      id={id}
+      label={label}
+      value={value}
+      options={options}
+      placeholder={placeholder}
+      onChange={onChange}
+      className='pointer-coarse:h-11!'
+    />
   );
 }
 

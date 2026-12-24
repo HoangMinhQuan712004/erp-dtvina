@@ -21,18 +21,12 @@ import { cn } from 'cn';
 
 import type { ColumnDef } from '@tanstack/react-table';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DataTable } from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
 import { PersonAvatar } from '#components/person-avatar';
 import { TONE_CLASSES, type Tone } from '#components/tone';
 import { Button, buttonVariants } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
@@ -691,33 +685,20 @@ export default function OverviewPage(): ReactElement {
               {eligible.length > 0 || defaults.data ? (
                 <span className='flex items-center gap-2 text-sm text-muted-foreground'>
                   {t('aiDesk.agents.default')}
-                  <Select
-                    items={pickable.map((agent) => ({
+                  <ChoiceCombobox
+                    label={t('aiDesk.agents.default')}
+                    value={defaults.data}
+                    options={pickable.map((agent) => ({
                       value: agent.id,
                       label: agent.name,
                     }))}
-                    value={defaults.data ?? null}
                     disabled={!manage}
-                    onValueChange={(next) =>
-                      next && void setDefault(String(next))
-                    }
-                  >
-                    <SelectTrigger
-                      className='w-48'
-                      aria-label={t('aiDesk.agents.default')}
-                    >
-                      <SelectValue
-                        placeholder={t('aiDesk.agents.defaultNone')}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {pickable.map((agent) => (
-                        <SelectItem key={agent.id} value={agent.id}>
-                          {agent.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    placeholder={t('aiDesk.agents.defaultNone')}
+                    onChange={(next) => {
+                      if (next) void setDefault(next);
+                    }}
+                    className='w-48'
+                  />
                 </span>
               ) : null}
               {manage ? (

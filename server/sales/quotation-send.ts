@@ -9,12 +9,17 @@ import {
 } from '../accounting/accounting-mail.js';
 import { dateText, flag, text } from '../accounting/records.js';
 import type { AuditService } from '../audit/service.js';
+import type { DocumentService } from '../documents/service.js';
 import { DocumentError } from '../documents/values.js';
 import type { PrintLanguage } from '../print/language.js';
 import type { PrintActor, PrintService } from '../print/service.js';
 import { QUOTATION } from './documents.js';
-import { QUOTATION_SCENARIO } from './quotation-mail.js';
-import { refuse, type Row } from './shared.js';
+import {
+  QUOTATION_SCENARIO,
+  quotationLetterValues,
+  type QuotationLetterValues,
+} from './quotation-mail.js';
+import { refuse, today, type Row } from './shared.js';
 
 /**
  * A quotation to its customer by email (docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md, mục 10): one PDF from the
@@ -32,14 +37,14 @@ export interface QuotationSendDeps {
     getBytes(key: string): Promise<Uint8Array>;
   };
   readonly audit: () => AuditService | undefined;
+  /** What the person may see and do: the letter holds no figure they are not sent. */
+  readonly documents: () => DocumentService;
   /** The application's language, which the file for a customer is printed in. */
   readonly language: () => PrintLanguage;
   /** The words of the letter, in the application's language. */
-  readonly letter: (values: {
-    number: string;
-    company: string;
-    customer: string;
-  }) => Promise<{ subject: string; body: string }>;
+  readonly letter: (
+    values: QuotationLetterValues,
+  ) => Promise<{ subject: string; body: string }>;
 }
 
 /** What may be sent: an open quotation, one a customer has ordered from included. */
@@ -54,6 +59,13 @@ async function readHeader(tx: DatabaseConnection, id: string): Promise<Row> {
   if (!header)
     throw new DocumentError('DOC_NOT_FOUND', 'The document does not exist.');
   return header;
+}
+
+/** Whole days past the last day the quotation holds; 0 on that day and before, or when it has none. */
+function daysLate(header: Row): number {
+  const last = dateText(header.validTill);
+  if (!last) return 0;
+  return Math.max(0, Math.round((Date.parse(today()) - Date.parse(last)) / 86_400_000));
 }
 
 /** Why this quotation is not sent now, or null. */
@@ -74,7 +86,9 @@ export function notSendable(header: Row): {
       reason: 'SALES_QUOTATION_LOST',
       message: 'The quotation is marked lost.',
     };
-  if (flag(header.isExpired))
+  // By the day, not only by the flag: the nightly job that sets it may not have run yet. One the customer has already
+  // ordered from no longer lapses (its last day cannot be moved any more), so it is still sent.
+  if (String(header.status) === 'approved' && (flag(header.isExpired) || daysLate(header) > 0))
     return {
       reason: 'SALES_QUOTATION_EXPIRED',
       message: 'The quotation has expired.',
@@ -85,7 +99,7 @@ export function notSendable(header: Row): {
 async function customerOf(tx: DatabaseConnection, header: Row) {
   const customer = await tx.query
     .selectFrom('customers')
-    .select(['name', 'email', 'contactName'])
+    .select(['name', 'email', 'contactName', 'phone'])
     .where('id', '=', String(header.customer))
     .executeTakeFirst<Row>();
   return {
@@ -93,21 +107,28 @@ async function customerOf(tx: DatabaseConnection, header: Row) {
     email: text(customer?.email) ?? '',
     contact: text(header.contactPerson) ?? text(customer?.contactName) ?? '',
     contactEmail: text(header.contactEmail) ?? '',
+    phone: text(customer?.phone) ?? '',
   };
 }
 
-/** The email of the person who sends, for the Reply-To: the customer answers the seller, not the shared mailbox. */
-async function senderEmail(
+/**
+ * The person who sends: their name signs the letter, their email is the Reply-To, so the customer answers the seller and not
+ * the shared mailbox.
+ */
+async function senderOf(
   tx: DatabaseConnection,
   userId: string,
-): Promise<string | undefined> {
+): Promise<{ name: string; email: string | undefined }> {
   const row = await tx.query
     .selectFrom('user')
-    .select(['email'])
+    .select(['name', 'email'])
     .where('id', '=', userId)
     .executeTakeFirst<Row>();
   const email = text(row?.email);
-  return email && isAddress(email) ? email : undefined;
+  return {
+    name: text(row?.name) ?? '',
+    email: email && isAddress(email) ? email : undefined,
+  };
 }
 
 const companyName = async (tx: DatabaseConnection): Promise<string> =>
@@ -120,13 +141,46 @@ const companyName = async (tx: DatabaseConnection): Promise<string> =>
     )?.companyName,
   ) ?? '';
 
+/** The letter of one quotation as the person may write it, with the figures of the card that goes with it. */
+async function letterOf(
+  deps: QuotationSendDeps,
+  actor: PrintActor,
+  id: string,
+  header: Row,
+  customer: string,
+  sender: string,
+) {
+  // The record as this person is sent it: a hidden price group leaves no total to write.
+  const record = await deps.documents().get(actor, QUOTATION, id);
+  const values = quotationLetterValues({
+    number: text(header.number) ?? '',
+    company: await companyName(deps.connection()),
+    customer,
+    date: dateText(header.transactionDate),
+    validTill: dateText(header.validTill),
+    currency: text(header.currency) ?? 'VND',
+    total: record.grandTotal,
+    tax: record.totalTaxesAndCharges,
+    sender,
+    language: deps.language(),
+  });
+  const lines = record.lines as { items?: readonly unknown[] } | undefined;
+  return {
+    letter: await deps.letter(values),
+    total: values.total || null,
+    items: lines?.items?.length ?? 0,
+  };
+}
+
 export interface QuotationMailView {
   readonly number: string;
   readonly customer: string;
+  readonly customerId: string;
   readonly contact: string;
+  readonly contactPhone: string;
   /** The customer's address (more than one when written so); empty when the customer has none. */
   readonly customerEmail: string;
-  /** The email of the person to contact, written on the quotation (empty when none); the box ticks it beside the company's. */
+  /** The email of the person to contact, written on the quotation (empty when none). */
   readonly contactEmail: string;
   readonly subject: string;
   readonly message: string;
@@ -135,39 +189,69 @@ export interface QuotationMailView {
   /** The email Reply-To will carry. */
   readonly replyTo: string | null;
   readonly send: { enabled: boolean; reason: string | null };
+  readonly validTill: string | null;
+  /** Past its last day: since when and by how many days. */
+  readonly expired: { since: string; days: number } | null;
+  /** The last day of an approved quotation is still moved by who may edit it. */
+  readonly canChangeValidTill: boolean;
+  /** Who may edit the customer may keep a new address on it. */
+  readonly canSaveEmail: boolean;
+  /** The total as the letter writes it; null when the person is not sent prices. */
+  readonly total: string | null;
+  readonly items: number;
 }
 
 /** What the send box shows: whom, with which words, and whether the mailbox is ready. */
 export async function quotationMailView(
   deps: QuotationSendDeps,
-  userId: string,
+  actor: PrintActor,
   id: string,
 ): Promise<QuotationMailView> {
   const connection = deps.connection();
   const header = await readHeader(connection, id);
   const customer = await customerOf(connection, header);
-  const number = text(header.number) ?? '';
-  const letter = await deps.letter({
-    number,
-    company: await companyName(connection),
-    customer: customer.name,
-  });
+  const sender = await senderOf(connection, actor.userId);
+  const { letter, total, items } = await letterOf(
+    deps,
+    actor,
+    id,
+    header,
+    customer.name,
+    sender.name,
+  );
   const mailer = deps.mailer();
   const refusal = mailer
     ? await mailer.canSend(QUOTATION_SCENARIO)
     : ('notConfigured' as const);
   const state = notSendable(header);
+  const documents = deps.documents();
+  const customerId = text(header.customer) ?? '';
+  const last = dateText(header.validTill);
+  const days = daysLate(header);
   return {
-    number,
+    number: text(header.number) ?? '',
     customer: customer.name,
+    customerId,
     contact: customer.contact,
+    contactPhone: customer.phone,
     customerEmail: customer.email,
     contactEmail: customer.contactEmail,
     subject: letter.subject,
     message: letter.body,
     mail: refusal,
-    replyTo: (await senderEmail(connection, userId)) ?? null,
+    replyTo: sender.email ?? null,
     send: { enabled: !state, reason: state?.reason ?? null },
+    validTill: last,
+    expired: state?.reason === 'SALES_QUOTATION_EXPIRED' && last && days > 0 ? { since: last, days } : null,
+    canChangeValidTill:
+      String(header.status) === 'approved' &&
+      (await documents.canAct(actor, documents.type(QUOTATION), id, 'update')),
+    canSaveEmail:
+      customerId !== '' &&
+      (await documents.canView(actor, 'customer', customerId)) &&
+      (await documents.canAct(actor, documents.type('customer'), customerId, 'update')),
+    total,
+    items,
   };
 }
 
@@ -249,8 +333,9 @@ export async function quotationFile(
   id: string,
 ): Promise<{ bytes: Uint8Array; fileName: string }> {
   const header = await readHeader(deps.connection(), id);
+  // An expired quotation is still read and taken; only sending it is refused.
   const state = notSendable(header);
-  if (state)
+  if (state && state.reason !== 'SALES_QUOTATION_EXPIRED')
     refuse(state.reason, state.message, undefined, {
       number: text(header.number) ?? '',
     });
@@ -319,12 +404,9 @@ export async function sendQuotation(
     fileName = rendered.fileName;
     await deps.disk().put(file, bytes);
   }
-  const letter = await deps.letter({
-    number,
-    company: await companyName(connection),
-    customer: customer.name,
-  });
-  const replyTo = await senderEmail(connection, actor.userId);
+  const sender = await senderOf(connection, actor.userId);
+  const { letter } = await letterOf(deps, actor, id, header, customer.name, sender.name);
+  const replyTo = sender.email;
   const sent: string[] = [];
   const already: string[] = [];
   for (const address of addresses) {

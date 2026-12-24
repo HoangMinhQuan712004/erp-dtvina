@@ -1,16 +1,9 @@
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { voucherPath } from '../reports/model.js';
-
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 const ALL = '__all__';
 
@@ -32,29 +25,19 @@ export function FilterSelect({
   return (
     <label className='flex w-full min-w-0 flex-col gap-1.5 text-13 text-muted-foreground sm:w-auto'>
       {label}
-      <Select
+      <ChoiceCombobox
+        label={label}
         value={value || ALL}
-        onValueChange={(next) => onChange(!next || next === ALL ? '' : next)}
-        items={[
+        options={[
           { value: ALL, label: all },
-          ...options.map((option) => ({ value: option.id, label: option.name })),
+          ...options.map((option) => ({
+            value: option.id,
+            label: option.name,
+          })),
         ]}
-      >
-        <SelectTrigger
-          aria-label={label}
-          className={`w-full pointer-coarse:h-11 ${wide ? 'sm:w-72' : 'sm:w-52'}`}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{all}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onChange={(next) => onChange(!next || next === ALL ? '' : next)}
+        className={`pointer-coarse:h-11 ${wide ? 'sm:w-72' : 'sm:w-52'}`}
+      />
     </label>
   );
 }

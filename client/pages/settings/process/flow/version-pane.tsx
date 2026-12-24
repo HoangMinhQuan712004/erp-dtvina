@@ -10,15 +10,8 @@ import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Skeleton } from '#components/ui/skeleton';
 
 import type { FlowField, FlowNames } from '../flow-model.js';
@@ -195,34 +188,20 @@ export function VersionPane({
           {comparing && against && choices.length ? (
             <>
               {t('luongDuyet.log.pane.compareTitle', { n: version })}
-              <Select
-                items={choices.map((item) => ({
+              <ChoiceCombobox
+                label={t('luongDuyet.log.pane.compareWith')}
+                value={String(against)}
+                options={choices.map((item) => ({
                   value: String(item),
                   label: t('luongDuyet.log.version', { n: item }),
                 }))}
-                value={String(against)}
-                onValueChange={(next) => {
-                  if (next !== null) onCompare(Number(next));
+                onChange={(next) => {
+                  if (next) onCompare(Number(next));
                 }}
-              >
-                <SelectTrigger
-                  size='sm'
-                  className='w-auto min-w-28 font-medium'
-                  aria-label={t('luongDuyet.log.pane.compareWith')}
-                  data-compare-pick=''
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {choices.map((item) => (
-                      <SelectItem key={item} value={String(item)}>
-                        {t('luongDuyet.log.version', { n: item })}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                size='sm'
+                className='w-auto min-w-28 shrink-0 font-medium'
+                triggerProps={{ 'data-compare-pick': '' }}
+              />
             </>
           ) : (
             t('luongDuyet.log.pane.title', { n: version })

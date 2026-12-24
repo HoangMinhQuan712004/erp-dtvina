@@ -1,16 +1,11 @@
 import { useFeatureOff } from '#lib/features';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  Check,
-  ChevronDown,
-  CircleAlert,
-  Warehouse,
-  X,
-} from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, Warehouse, X } from 'lucide-react';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { CatalogPicker } from '#components/catalog-picker';
 import { DatePicker } from '#components/date-picker';
 import {
@@ -55,13 +50,6 @@ import {
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
@@ -247,7 +235,8 @@ export function SalesReturnForm({
           },
         ]
       : []),
-    ...(!discount && source.lines.some((line) => line.lots?.length || line.batchNo)
+    ...(!discount &&
+    source.lines.some((line) => line.lots?.length || line.batchNo)
       ? [
           {
             key: 'batchNo',
@@ -346,32 +335,22 @@ export function SalesReturnForm({
         </span>
       );
     const select = (
-      <Select
-        value={row.values.batchNo ?? ''}
-        onValueChange={(next) => setCell(row.key, 'batchNo', next ?? '')}
+      <ChoiceCombobox
+        label={`${t('sales.returns.form.lot')}: ${sourceOf(row).itemName ?? ''}`}
+        value={row.values.batchNo}
+        options={lots.map((lot) => ({
+          value: lot.batchNo,
+          label: lot.batchNo,
+          note: t('sales.returns.form.lotLeft', {
+            qty: `${figure(lot.delivered - lot.returned)} ${unitName(row)}`,
+          }),
+        }))}
+        placeholder={t('sales.returns.form.chooseLot')}
+        display={row.values.batchNo || undefined}
+        onChange={(next) => setCell(row.key, 'batchNo', next)}
         disabled={!onChange}
-      >
-        <SelectTrigger
-          aria-label={`${t('sales.returns.form.lot')}: ${sourceOf(row).itemName ?? ''}`}
-          className='w-full min-w-0 pointer-coarse:h-11'
-        >
-          <SelectValue placeholder={t('sales.returns.form.chooseLot')}>
-            {row.values.batchNo || undefined}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {lots.map((lot) => (
-            <SelectItem key={lot.batchNo} value={lot.batchNo}>
-              {lot.batchNo}
-              <span className='ml-2 text-muted-foreground tabular-nums'>
-                {t('sales.returns.form.lotLeft', {
-                  qty: `${figure(lot.delivered - lot.returned)} ${unitName(row)}`,
-                })}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        className='pointer-coarse:h-11'
+      />
     );
     return (
       <span className='block w-full min-w-0'>
@@ -406,7 +385,10 @@ export function SalesReturnForm({
       case 'remaining':
         return (
           <span
-            className={cn('tabular-nums', shortEntry && 'text-muted-foreground')}
+            className={cn(
+              'tabular-nums',
+              shortEntry && 'text-muted-foreground',
+            )}
             title={
               discount
                 ? undefined
@@ -427,7 +409,10 @@ export function SalesReturnForm({
       case 'sold':
         return (
           <span
-            className={cn('tabular-nums', shortEntry && 'text-muted-foreground')}
+            className={cn(
+              'tabular-nums',
+              shortEntry && 'text-muted-foreground',
+            )}
           >
             {figure(soldOf(sourceOf(row)))}
           </span>
@@ -453,7 +438,10 @@ export function SalesReturnForm({
       case 'rate':
         return (
           <span
-            className={cn('tabular-nums', shortEntry && 'text-muted-foreground')}
+            className={cn(
+              'tabular-nums',
+              shortEntry && 'text-muted-foreground',
+            )}
           >
             {sourceOf(row).rate === undefined
               ? ''
@@ -840,22 +828,23 @@ export function SalesReturnForm({
             ? field(
                 'returnReason',
                 <span className='relative block'>
-                <Input
-                  id={`${idPrefix}-returnReason`}
-                  list={listId}
-                  value={values.returnReason ?? ''}
-                  onChange={(event) =>
-                    setValue('returnReason', event.target.value)
-                  }
-                  disabled={!onChange}
-                  maxLength={255}
-                  placeholder={t('sales.returns.form.reasonHint')}
-                  aria-invalid={Boolean(problems.returnReason) || undefined}
-                  className={cn(
-                    'w-full min-w-0 pointer-coarse:h-11',
-                    shortEntry && 'pr-7 [&::-webkit-calendar-picker-indicator]:opacity-0',
-                  )}
-                />
+                  <Input
+                    id={`${idPrefix}-returnReason`}
+                    list={listId}
+                    value={values.returnReason ?? ''}
+                    onChange={(event) =>
+                      setValue('returnReason', event.target.value)
+                    }
+                    disabled={!onChange}
+                    maxLength={255}
+                    placeholder={t('sales.returns.form.reasonHint')}
+                    aria-invalid={Boolean(problems.returnReason) || undefined}
+                    className={cn(
+                      'w-full min-w-0 pointer-coarse:h-11',
+                      shortEntry &&
+                        'pr-7 [&::-webkit-calendar-picker-indicator]:opacity-0',
+                    )}
+                  />
                   {shortEntry ? (
                     <ChevronDown
                       aria-hidden
@@ -1102,8 +1091,7 @@ export function SalesReturnForm({
         {source.number}
       </Link>
     );
-    const moved =
-      figures !== undefined && !note ? figures.total : undefined;
+    const moved = figures !== undefined && !note ? figures.total : undefined;
     const sign = kept ? '' : '−';
     const totalsCells = [
       !note && prices
@@ -1418,7 +1406,10 @@ export function SalesReturnForm({
               label={t('salesShort.refundTitle')}
               value={kept ? 'self' : 'original'}
               onChange={(by) =>
-                setValue('updateOutstandingForSelf', by === 'self' ? 'true' : '')
+                setValue(
+                  'updateOutstandingForSelf',
+                  by === 'self' ? 'true' : '',
+                )
               }
               options={[
                 {

@@ -11,19 +11,13 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { X } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import type { DataTableLine } from '#components/data-table/report-lines';
 
 import { useBelowXl } from '#components/list-toolbar/use-phone';
 import { Button } from '#components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import { useSettingsData } from '../hooks.js';
 import type { OrgUnitRow } from '../organization/model.js';
@@ -74,22 +68,13 @@ function Pick({
   readonly onChange: (next: string) => void;
 }): ReactElement {
   return (
-    <Select
-      items={options}
-      value={value || null}
-      onValueChange={(next) => onChange(next ? String(next) : '')}
-    >
-      <SelectTrigger aria-label={label} className='w-full'>
-        <SelectValue placeholder={label} />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <ChoiceCombobox
+      label={label}
+      value={value}
+      options={options}
+      placeholder={label}
+      onChange={onChange}
+    />
   );
 }
 
@@ -106,7 +91,13 @@ function Field({
 }): ReactElement {
   if (!label) return <>{children}</>;
   return (
-    <div className={half ? 'half flex min-w-0 flex-col gap-1' : 'flex min-w-0 flex-col gap-1'}>
+    <div
+      className={
+        half
+          ? 'half flex min-w-0 flex-col gap-1'
+          : 'flex min-w-0 flex-col gap-1'
+      }
+    >
       <span aria-hidden className='text-13 text-muted-foreground'>
         {label}
       </span>
@@ -533,8 +524,14 @@ export function NewPeople({
           ),
           ...(way === 'password'
             ? {
-                primaryUnit: cell('w-full min-w-28', pick(row, 'unit', unitOptions)),
-                position: cell('w-full min-w-28', pick(row, 'position', positions)),
+                primaryUnit: cell(
+                  'w-full min-w-28',
+                  pick(row, 'unit', unitOptions),
+                ),
+                position: cell(
+                  'w-full min-w-28',
+                  pick(row, 'position', positions),
+                ),
               }
             : {}),
           roles: cell('w-full min-w-28', pick(row, 'role', roleOptions)),
@@ -637,7 +634,7 @@ export function NewPeople({
       <div className='flex flex-wrap items-center gap-3 border-t pt-3'>
         {addButtons}
       </div>
-    </section>
+    </section>,
   );
   return (
     <>

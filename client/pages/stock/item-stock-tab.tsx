@@ -5,18 +5,12 @@ import { Plus, Warehouse } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DatePicker } from '#components/date-picker';
 import { EmptyState } from '#components/empty-state';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import {
   Table,
   TableBody,
@@ -240,7 +234,10 @@ function Balances({ panel }: { readonly panel: ItemPanel }): ReactElement {
                 </span>
                 {row.lastVoucherNumber ? (
                   link ? (
-                    <Link to={link} className='text-primary pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'>
+                    <Link
+                      to={link}
+                      className='text-primary pointer-coarse:-my-3.5 pointer-coarse:inline-block pointer-coarse:py-3.5'
+                    >
                       {row.lastVoucherNumber}
                     </Link>
                   ) : (
@@ -298,25 +295,13 @@ export function Layers({
         note={items.find((item) => item.value === warehouse)?.label}
         action={
           houses.length > 1 ? (
-            <Select
+            <ChoiceCombobox
+              label={t('stockUi.item.columns.warehouse')}
               value={warehouse}
-              onValueChange={(next) => setPicked(String(next))}
-              items={items}
-            >
-              <SelectTrigger
-                aria-label={t('stockUi.item.columns.warehouse')}
-                className='w-56'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {items.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              options={items}
+              onChange={setPicked}
+              className='w-56'
+            />
           ) : undefined
         }
       />

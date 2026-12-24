@@ -207,6 +207,7 @@ function RoundHeader({
         </StatusBadge>
         {rounds.length > 1 ? (
           <ChoiceSelect
+            searchable
             value={round.runId}
             onChange={onRound}
             ariaLabel={t('approval.progress.round')}

@@ -4,6 +4,7 @@ import { ShoppingCart } from 'lucide-react';
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   DocBar,
   DocErrorStrip,
@@ -24,13 +25,6 @@ import {
 } from '#components/short-form';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
 import { useIsMobile } from '#hooks/use-mobile';
 import { dayText } from '#lib/day-text';
@@ -559,30 +553,21 @@ export function WorkOrderShortForm({
               error={problems.bomId}
               htmlFor={fieldId(idPrefix, 'bomId')}
             >
-              <Select
-                items={(boms ?? []).map((row) => ({
+              <ChoiceCombobox
+                id={fieldId(idPrefix, 'bomId')}
+                label={text('bom')}
+                value={bomId}
+                options={(boms ?? []).map((row) => ({
                   value: row.id,
                   label: textOf(row.number),
                 }))}
-                value={bomId || null}
-                onValueChange={(next) => next && set({ bomId: String(next) })}
+                placeholder={text('pickBom')}
+                onChange={(next) => {
+                  if (next) set({ bomId: next });
+                }}
                 disabled={!values.itemId}
-              >
-                <SelectTrigger
-                  id={fieldId(idPrefix, 'bomId')}
-                  aria-label={text('bom')}
-                  className='w-full min-w-0 border-0 bg-transparent px-0 font-semibold shadow-none pointer-coarse:h-11'
-                >
-                  <SelectValue placeholder={text('pickBom')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {(boms ?? []).map((row) => (
-                    <SelectItem key={row.id} value={row.id}>
-                      {textOf(row.number)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                className='border-0 bg-transparent px-0 font-semibold shadow-none dark:bg-transparent pointer-coarse:h-11'
+              />
             </ShortFact>
             {control('expectedEndDate', text('end'))}
             {noStock ? null : control('sourceWarehouseId', text('from'))}

@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DocDialog, DocField } from '#components/document-form';
 import { TouchSwitch } from '#components/touch-switch';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -16,6 +17,7 @@ import {
 } from '#components/ui/select';
 import { Textarea } from '#components/ui/textarea';
 
+import { SELECT_UP_TO } from '#lib/choice-limit';
 import {
   AUTO_EMAIL_DAYS,
   AUTO_EMAIL_FORMATS,
@@ -32,13 +34,28 @@ function Pick({
   value,
   onChange,
   items,
+  label = '',
+  search,
 }: {
+  readonly label?: string;
+  /** The choices come from records: a search box, however few. */
+  readonly search?: boolean;
   readonly id: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly items: readonly { readonly value: string; readonly label: string }[];
 }): ReactElement {
-  return (
+  return search || items.length > SELECT_UP_TO ? (
+    <ChoiceCombobox
+      id={id}
+      label={label}
+      value={value}
+      options={items}
+      onChange={onChange}
+      triggerProps={{ 'data-slot': id }}
+      className='pointer-coarse:min-h-11'
+    />
+  ) : (
     <Select
       items={[...items]}
       value={value}
@@ -238,6 +255,7 @@ export function AutoEmailDialog({
           >
             <Pick
               id='ae-report'
+              search
               value={chosen || NONE}
               onChange={(value) => setChosen(value === NONE ? '' : value)}
               items={[

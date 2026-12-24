@@ -1,13 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
 
@@ -64,55 +58,38 @@ export function LotSelect({
   const auto = t('saleInvoiceShort.lotAuto');
   const chosen = lots.find((lot) => lot.batchNo === value);
   return (
-    <Select
+    <ChoiceCombobox
+      id={id}
+      label={label}
       value={value || AUTO}
-      onValueChange={(next) =>
-        onChange(next === AUTO ? '' : String(next ?? ''))
-      }
-      items={[
+      options={[
         { value: AUTO, label: auto },
-        ...lots.map((lot) => ({ value: lot.batchNo, label: lot.batchNo })),
+        ...lots.map((lot) => ({
+          value: lot.batchNo,
+          label: lot.batchNo,
+          note: lot.expiryDate
+            ? t('saleInvoiceShort.lotUntil', { date: dayText(lot.expiryDate) })
+            : undefined,
+          side: `${quantity.format(lot.qty)} ${unit}`,
+        })),
         ...(value && !chosen ? [{ value, label: value }] : []),
       ]}
-    >
-      <SelectTrigger
-        id={id}
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        data-slot='lot-select'
-        className='w-full min-w-0 pointer-coarse:h-11'
-      >
-        <span className='flex min-w-0 flex-1 items-baseline gap-2'>
-          <span className='truncate'>
-            <SelectValue />
-          </span>
-          {chosen?.expiryDate ? (
-            <span className='truncate text-12 text-muted-foreground'>
+      onChange={(next) => onChange(next === AUTO ? '' : next)}
+      invalid={invalid}
+      triggerProps={{ 'data-slot': 'lot-select' }}
+      display={
+        chosen?.expiryDate ? (
+          <span className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
+            <span>{chosen.batchNo}</span>
+            <span className='text-12 text-muted-foreground'>
               {t('saleInvoiceShort.lotUntil', {
                 date: dayText(chosen.expiryDate),
               })}
             </span>
-          ) : null}
-        </span>
-      </SelectTrigger>
-      <SelectContent className='min-w-80'>
-        <SelectItem value={AUTO}>{auto}</SelectItem>
-        {lots.map((lot) => (
-          <SelectItem key={lot.batchNo} value={lot.batchNo}>
-            <span className='flex w-full min-w-0 items-baseline justify-between gap-4 tabular-nums'>
-              <span className='font-medium'>{lot.batchNo}</span>
-              <span className='text-muted-foreground'>
-                {lot.expiryDate
-                  ? t('saleInvoiceShort.lotUntil', {
-                      date: dayText(lot.expiryDate),
-                    })
-                  : ''}
-              </span>
-              <span>{`${quantity.format(lot.qty)} ${unit}`}</span>
-            </span>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+          </span>
+        ) : undefined
+      }
+      className='pointer-coarse:h-11'
+    />
   );
 }

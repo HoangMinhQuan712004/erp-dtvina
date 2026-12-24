@@ -856,14 +856,14 @@ function SellingRecord({ kind, id }: { readonly kind: Kind; readonly id: string 
                   search: `?${FROM_QUOTATION_PARAM}=${encodeURIComponent(id)}`,
                 }),
             });
-          // "Gửi khách": an approved quotation, not lost and not expired, goes to the customer by email with its PDF
+          // "Gửi khách": an approved quotation, not lost, goes to the customer by email with its PDF (an expired one opens the
+          // box too: it moves the last day there before sending).
           // (docs/design/ban-hang-fields/dot-1-bao-gia-va-don.md, mục 10). Who may submit it may send it, as on the request for quotation.
           if (
             kind === 'quotation' &&
             canSubmit &&
             ['approved', 'active', 'completed'].includes(status) &&
-            current.isLost !== true &&
-            current.isExpired !== true
+            current.isLost !== true
           )
             steps.push({
               key: 'send',

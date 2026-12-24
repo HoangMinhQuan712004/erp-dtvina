@@ -9,6 +9,7 @@ import type {
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { PendingButton } from '#components/pending-button';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
@@ -257,29 +258,18 @@ function ServiceBody({
         </div>
         <div className='flex flex-col gap-1.5'>
           <Label>{t('aiDesk.services.provider')}</Label>
-          <Select
-            items={providers.map((item) => ({
+          <ChoiceCombobox
+            label={t('aiDesk.services.provider')}
+            value={provider}
+            options={providers.map((item) => ({
               value: item.name,
               label: item.title,
             }))}
-            value={provider}
             disabled={saved !== null}
-            onValueChange={(next) => next && touch(setProvider)(String(next))}
-          >
-            <SelectTrigger
-              className='w-full'
-              aria-label={t('aiDesk.services.provider')}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {providers.map((item) => (
-                <SelectItem key={item.name} value={item.name}>
-                  {item.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(next) => {
+              if (next) touch(setProvider)(next);
+            }}
+          />
         </div>
         <div className='flex flex-col gap-1.5'>
           <Label htmlFor='ai-service-key'>{t('aiDesk.services.key')}</Label>

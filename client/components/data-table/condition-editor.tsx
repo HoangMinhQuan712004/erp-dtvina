@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronLeftIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DateRangePanel, DayPanel } from '#components/date-range-panel';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
@@ -23,6 +24,7 @@ import {
 } from '#components/ui/select';
 import { cn } from 'cn';
 
+import { SELECT_UP_TO } from '#lib/choice-limit';
 import { pickableOperators, usePeriodPresets } from './condition-summary.js';
 import {
   listOf,
@@ -74,7 +76,18 @@ function OperatorSelect({
     value === 'between' && !items.some((item) => item.value === 'between')
       ? 'period'
       : value;
-  return (
+  return items.length > SELECT_UP_TO ? (
+    <ChoiceCombobox
+      label={t('dataTable.filter.operatorOf', { label: field.label })}
+      value={shown}
+      options={items}
+      size='sm'
+      onChange={(next) => {
+        if (next && next !== shown) onChange(next as FilterOp);
+      }}
+      className='w-auto max-w-full pointer-coarse:h-11'
+    />
+  ) : (
     <Select
       items={items}
       value={shown ?? null}
@@ -204,7 +217,10 @@ function ChoiceList({
           onValueChange={setQuery}
         />
       ) : null}
-      <CommandList label={t('listToolbar.add.suggestions')} className='max-h-[min(18rem,40vh)] p-1'>
+      <CommandList
+        label={t('listToolbar.add.suggestions')}
+        className='max-h-[min(18rem,40vh)] p-1'
+      >
         <CommandEmpty>
           {failed
             ? t('dataTable.filter.failed')
@@ -532,7 +548,10 @@ export function FieldList({
         value={query}
         onValueChange={setQuery}
       />
-      <CommandList label={t('listToolbar.add.suggestions')} className='max-h-[min(22rem,50vh)]'>
+      <CommandList
+        label={t('listToolbar.add.suggestions')}
+        className='max-h-[min(22rem,50vh)]'
+      >
         <CommandEmpty>{t('dataTable.filter.noField')}</CommandEmpty>
         {groups.map(([group, items]) => (
           <CommandGroup key={group} heading={grouped ? group : undefined}>

@@ -3,7 +3,10 @@ import { BoxesIcon, LayersIcon, TagsIcon } from 'lucide-react';
 import { Outlet } from 'react-router';
 import { useMemo, type ReactElement } from 'react';
 
-import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
+import {
+  FilterChip,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
 import {
   ChipList,
   ChipPicker,
@@ -13,19 +16,36 @@ import {
   SwitchFilter,
 } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import {
+  ReportPage,
+  ReportState,
+} from '#components/accounting-report/report-frame';
 import { useReportExport } from '#components/accounting-report/report-hooks';
-import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
-import { ReportToolbar, type ReportOption } from '#components/accounting-report/report-toolbar';
+import {
+  ReportTable,
+  type ReportColumn,
+} from '#components/accounting-report/report-table';
+import {
+  ReportToolbar,
+  type ReportOption,
+} from '#components/accounting-report/report-toolbar';
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
 
 import { AssetStatusBadge } from '../assets/status.js';
-import { useFiscalYears, useFinancialRead } from '../financial/use-financial.js';
+import {
+  useFiscalYears,
+  useFinancialRead,
+} from '../financial/use-financial.js';
 import { useFinanceBookFilters } from '../reports/finance-book-filters.js';
 import { useReportPaging } from '../reports/use-report-paging.js';
 import { useUrlParams } from '../analysis/use-url-params.js';
-import { DAY, yearRange, type RegisterResult, type RegisterRow } from './model.js';
+import {
+  DAY,
+  yearRange,
+  type RegisterResult,
+  type RegisterRow,
+} from './model.js';
 import { RegisterChart } from './register-chart.js';
 import { AssetNumber } from './shared.js';
 import { useAssetHref } from './use-asset-href.js';
@@ -52,15 +72,30 @@ export function AssetRegisterPage(): ReactElement {
   const range = yearRange();
 
   const statusText = url.text('status');
-  const status = statusText === 'disposed' ? 'disposed' : statusText === 'all' ? '' : 'inLocation';
-  const group = (['assetCategory', 'location'] as const).find((name) => name === url.text('group')) ?? '';
+  const status =
+    statusText === 'disposed'
+      ? 'disposed'
+      : statusText === 'all'
+        ? ''
+        : 'inLocation';
+  const group =
+    (['assetCategory', 'location'] as const).find(
+      (name) => name === url.text('group'),
+    ) ?? '';
   const period: Period =
-    url.text('period') === 'fiscalYear' ? 'fiscalYear' : url.text('period') === 'dateRange' ? 'dateRange' : '';
+    url.text('period') === 'fiscalYear'
+      ? 'fiscalYear'
+      : url.text('period') === 'dateRange'
+        ? 'dateRange'
+        : '';
   const from = DAY.test(url.text('from')) ? url.text('from') : range.from;
   const to = DAY.test(url.text('to')) ? url.text('to') : range.to;
   const fromYear = url.text('fromYear') || current?.id || '';
   const toYear = url.text('toYear') || current?.id || '';
-  const basis = url.text('basis') === 'availableForUseDate' ? 'availableForUseDate' : 'purchaseDate';
+  const basis =
+    url.text('basis') === 'availableForUseDate'
+      ? 'availableForUseDate'
+      : 'purchaseDate';
   const category = url.text('category');
   const costCenters = url.list('costCenters');
   const centersKey = costCenters.join(',');
@@ -91,9 +126,29 @@ export function AssetRegisterPage(): ReactElement {
             page,
             limit: pageSize,
           },
-    [waiting, status, group, period, from, to, fromYear, toYear, basis, category, centersKey, existing, financeBook, includeDefault, page, pageSize],
+    [
+      waiting,
+      status,
+      group,
+      period,
+      from,
+      to,
+      fromYear,
+      toYear,
+      basis,
+      category,
+      centersKey,
+      existing,
+      financeBook,
+      includeDefault,
+      page,
+      pageSize,
+    ],
   );
-  const read = useFinancialRead<RegisterResult>('accounting/reports/assets/register', body);
+  const read = useFinancialRead<RegisterResult>(
+    'accounting/reports/assets/register',
+    body,
+  );
   const result = read.data;
   const grouped = result?.groupBy ?? group;
 
@@ -115,7 +170,9 @@ export function AssetRegisterPage(): ReactElement {
         align: 'end',
         sort: (row) => row.assetValue,
         total: total && sums ? money(sums.assetValue) : undefined,
-        cell: (row) => <span className='font-semibold'>{money(row.assetValue)}</span>,
+        cell: (row) => (
+          <span className='font-semibold'>{money(row.assetValue)}</span>
+        ),
       },
       {
         key: 'openingAccumulatedDepreciation',
@@ -123,7 +180,10 @@ export function AssetRegisterPage(): ReactElement {
         align: 'end',
         hideRank: 2,
         sort: (row) => row.openingAccumulatedDepreciation,
-        total: total && sums ? money(sums.openingAccumulatedDepreciation) : undefined,
+        total:
+          total && sums
+            ? money(sums.openingAccumulatedDepreciation)
+            : undefined,
         cell: (row) => money(row.openingAccumulatedDepreciation),
       },
       {
@@ -147,8 +207,14 @@ export function AssetRegisterPage(): ReactElement {
           title: true,
           fit: 280,
           total: t('assetReports.common.total'),
-          sort: (row) => (grouped === 'location' ? row.location?.name : row.assetCategory?.name) ?? '',
-          cell: (row) => (grouped === 'location' ? row.location?.name : row.assetCategory?.name) ?? '',
+          sort: (row) =>
+            (grouped === 'location'
+              ? row.location?.name
+              : row.assetCategory?.name) ?? '',
+          cell: (row) =>
+            (grouped === 'location'
+              ? row.location?.name
+              : row.assetCategory?.name) ?? '',
         },
         ...figures(true),
       ];
@@ -161,7 +227,9 @@ export function AssetRegisterPage(): ReactElement {
         total: t('assetReports.common.total'),
         sort: (row) => row.number ?? '',
         cell: (row) =>
-          row.asset ? <AssetNumber id={row.asset} number={row.number} href={href} /> : null,
+          row.asset ? (
+            <AssetNumber id={row.asset} number={row.number} href={href} />
+          ) : null,
       },
       {
         key: 'assetName',
@@ -181,7 +249,10 @@ export function AssetRegisterPage(): ReactElement {
         key: 'status',
         header: t('assetReports.register.col.status'),
         fit: 150,
-        cell: (row) => (row.status ? <AssetStatusBadge status={row.status} size='sm' /> : null),
+        cell: (row) =>
+          row.status ? (
+            <AssetStatusBadge status={row.status} size='sm' />
+          ) : null,
       },
       {
         key: 'purchaseDate',
@@ -197,7 +268,8 @@ export function AssetRegisterPage(): ReactElement {
         fit: 130,
         hideRank: 6,
         sort: (row) => row.availableForUseDate ?? '',
-        cell: (row) => (row.availableForUseDate ? format.date(row.availableForUseDate) : ''),
+        cell: (row) =>
+          row.availableForUseDate ? format.date(row.availableForUseDate) : '',
       },
       ...figures(true),
       {
@@ -237,14 +309,25 @@ export function AssetRegisterPage(): ReactElement {
   const bookFilters = useFinanceBookFilters(
     { financeBook, includeDefaultBookEntries: includeDefault },
     (patch) => {
-      if ('financeBook' in patch) url.set({ financeBook: patch.financeBook ?? '', includeDefaultBookEntries: '', ...back });
+      if ('financeBook' in patch)
+        url.set({
+          financeBook: patch.financeBook ?? '',
+          includeDefaultBookEntries: '',
+          ...back,
+        });
       if ('includeDefaultBookEntries' in patch)
-        url.set({ includeDefaultBookEntries: patch.includeDefaultBookEntries ? '' : '0', ...back });
+        url.set({
+          includeDefaultBookEntries: patch.includeDefaultBookEntries ? '' : '0',
+          ...back,
+        });
     },
   );
 
   const statusOptions = [
-    { value: 'inLocation', label: t('assetReports.register.filters.inLocation') },
+    {
+      value: 'inLocation',
+      label: t('assetReports.register.filters.inLocation'),
+    },
     { value: 'disposed', label: t('assetReports.register.filters.disposed') },
     { value: 'all', label: t('assetReports.register.filters.statusAll') },
   ];
@@ -257,9 +340,15 @@ export function AssetRegisterPage(): ReactElement {
       control: (
         <SelectField
           label={statusLabel}
-          value={statusText === 'disposed' || statusText === 'all' ? statusText : 'inLocation'}
+          value={
+            statusText === 'disposed' || statusText === 'all'
+              ? statusText
+              : 'inLocation'
+          }
           options={statusOptions}
-          onChange={(value) => url.set({ status: value === 'inLocation' ? '' : value, ...back })}
+          onChange={(value) =>
+            url.set({ status: value === 'inLocation' ? '' : value, ...back })
+          }
           className='w-full sm:w-full'
         />
       ),
@@ -267,7 +356,11 @@ export function AssetRegisterPage(): ReactElement {
       chips: (
         <FilterChip
           label={statusLabel}
-          text={statusOptions.find((option) => option.value === (status === '' ? 'all' : status))?.label ?? ''}
+          text={
+            statusOptions.find(
+              (option) => option.value === (status === '' ? 'all' : status),
+            )?.label ?? ''
+          }
           onRemove={() => url.set({ status: '', ...back })}
         />
       ),
@@ -334,10 +427,21 @@ export function AssetRegisterPage(): ReactElement {
                 label={t('assetReports.register.filters.basis')}
                 value={basis}
                 options={[
-                  { value: 'purchaseDate', label: t('assetReports.register.filters.basisPurchase') },
-                  { value: 'availableForUseDate', label: t('assetReports.register.filters.basisAvailable') },
+                  {
+                    value: 'purchaseDate',
+                    label: t('assetReports.register.filters.basisPurchase'),
+                  },
+                  {
+                    value: 'availableForUseDate',
+                    label: t('assetReports.register.filters.basisAvailable'),
+                  },
                 ]}
-                onChange={(value) => url.set({ basis: value === 'purchaseDate' ? '' : value, ...back })}
+                onChange={(value) =>
+                  url.set({
+                    basis: value === 'purchaseDate' ? '' : value,
+                    ...back,
+                  })
+                }
                 className='w-full sm:w-full'
               />
             ),
@@ -383,8 +487,14 @@ export function AssetRegisterPage(): ReactElement {
   const groupLabel = t('assetReports.register.filters.group');
   const groupOptions = [
     { value: '', label: t('assetReports.register.filters.groupNone') },
-    { value: 'assetCategory', label: t('assetReports.register.filters.groupCategory') },
-    { value: 'location', label: t('assetReports.register.filters.groupLocation') },
+    {
+      value: 'assetCategory',
+      label: t('assetReports.register.filters.groupCategory'),
+    },
+    {
+      value: 'location',
+      label: t('assetReports.register.filters.groupLocation'),
+    },
   ];
   const options: ReportOption[] = [
     {
@@ -404,7 +514,9 @@ export function AssetRegisterPage(): ReactElement {
       chips: (
         <FilterChip
           label={groupLabel}
-          text={groupOptions.find((option) => option.value === group)?.label ?? ''}
+          text={
+            groupOptions.find((option) => option.value === group)?.label ?? ''
+          }
           onRemove={() => url.set({ group: '', ...back })}
         />
       ),
@@ -412,7 +524,10 @@ export function AssetRegisterPage(): ReactElement {
   ];
 
   const periodLabel = t('assetReports.register.filters.period');
-  const yearOptions = years.map((year) => ({ value: year.id, label: year.name }));
+  const yearOptions = years.map((year) => ({
+    value: year.id,
+    label: year.name,
+  }));
   const filtered =
     status !== 'inLocation' ||
     Boolean(group) ||
@@ -427,7 +542,9 @@ export function AssetRegisterPage(): ReactElement {
   // The ⋯ menu ("In", "Xuất"): the screen's filters without its page; the file holds every row.
   const exporter = useReportExport(
     'assetRegister',
-    body && read.status === 'ready' ? { ...body, page: undefined, limit: undefined } : null,
+    body && read.status === 'ready'
+      ? { ...body, page: undefined, limit: undefined }
+      : null,
     t('assetReports.register.title'),
     { refresh: read.retry },
   );
@@ -447,9 +564,18 @@ export function AssetRegisterPage(): ReactElement {
                 label={periodLabel}
                 value={period}
                 options={[
-                  { value: '', label: t('assetReports.register.filters.periodNone') },
-                  { value: 'fiscalYear', label: t('assetReports.register.filters.periodYear') },
-                  { value: 'dateRange', label: t('assetReports.register.filters.periodRange') },
+                  {
+                    value: '',
+                    label: t('assetReports.register.filters.periodNone'),
+                  },
+                  {
+                    value: 'fiscalYear',
+                    label: t('assetReports.register.filters.periodYear'),
+                  },
+                  {
+                    value: 'dateRange',
+                    label: t('assetReports.register.filters.periodRange'),
+                  },
                 ]}
                 onChange={(value) => url.set({ period: value, ...back })}
                 className='sm:w-64'
@@ -462,7 +588,8 @@ export function AssetRegisterPage(): ReactElement {
                   to={to}
                   presets={presets}
                   onChange={(start, end) => {
-                    if (start && end) url.set({ from: start, to: end, ...back });
+                    if (start && end)
+                      url.set({ from: start, to: end, ...back });
                   }}
                 />
               ) : null}
@@ -470,18 +597,27 @@ export function AssetRegisterPage(): ReactElement {
                 <>
                   <SelectField
                     named
+                    search
                     label={t('assetReports.register.filters.fromYear')}
                     value={fromYear}
                     options={yearOptions}
-                    onChange={(id) => url.set({ fromYear: id === current?.id ? '' : id, ...back })}
+                    onChange={(id) =>
+                      url.set({
+                        fromYear: id === current?.id ? '' : id,
+                        ...back,
+                      })
+                    }
                     className='sm:w-52'
                   />
                   <SelectField
                     named
+                    search
                     label={t('assetReports.register.filters.toYear')}
                     value={toYear}
                     options={yearOptions}
-                    onChange={(id) => url.set({ toYear: id === current?.id ? '' : id, ...back })}
+                    onChange={(id) =>
+                      url.set({ toYear: id === current?.id ? '' : id, ...back })
+                    }
                     className='sm:w-52'
                   />
                 </>
@@ -496,21 +632,31 @@ export function AssetRegisterPage(): ReactElement {
       }
     >
       <ReportState
-  report={read}
-  showing={Boolean(result)}
-  waiting={waiting ? t('assetReports.common.waiting') : undefined}
-  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-  emptyTitle={t('assetReports.register.emptyTitle')}
->
+        report={read}
+        showing={Boolean(result)}
+        waiting={waiting ? t('assetReports.common.waiting') : undefined}
+        empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+        emptyTitle={t('assetReports.register.emptyTitle')}
+      >
         {result ? (
           <div className='flex min-w-0 flex-col gap-3'>
             <ReportTable
               tableId={`accounting.reports.assetRegister.${grouped || 'cards'}`}
               columns={columns}
               rows={result.rows}
-              rowKey={(row, index) => row.asset ?? row.assetCategory?.id ?? row.location?.id ?? String(index)}
+              rowKey={(row, index) =>
+                row.asset ??
+                row.assetCategory?.id ??
+                row.location?.id ??
+                String(index)
+              }
               hasTotal
-              paging={{ page: result.page, pageSize, count: result.count, onChange: paging.setPaging }}
+              paging={{
+                page: result.page,
+                pageSize,
+                count: result.count,
+                onChange: paging.setPaging,
+              }}
             />
             {/* Under the table: the body is the longest part of a report (wave 5b). */}
             {result.chart ? (

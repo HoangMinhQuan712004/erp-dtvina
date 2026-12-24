@@ -66,7 +66,7 @@ import { DocCurrencyProvider } from '../../hooks/doc-currency.js';
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
 import { CurrencyField } from './currency-field.js';
 import { ImageField } from './image-field.js';
-import { ChoiceCombobox, type ChoiceGroup } from './choice-combobox.js';
+import { ChoiceCombobox, type ChoiceGroup } from '#components/choice-combobox';
 import { DynamicLinkPicker, DynamicLinkText } from './dynamic-link.js';
 import { LinkPicker } from './link-picker.js';
 import { useCatalogLinks } from './links.js';
@@ -373,10 +373,7 @@ export function CatalogFields({
 
   // A switch in a titled group fills the row (label left, switch right, like a record's side column): a quarter-wide cell
   // left the rest of the row empty and wrapped its label (owner 2026-12-20, item form: Biến thể, Phân bổ, Tài sản cố định).
-  const spanFor = (
-    field: DescribedField,
-    titled: boolean,
-  ): FieldSpan =>
+  const spanFor = (field: DescribedField, titled: boolean): FieldSpan =>
     titled && isSwitch(field, config) && !config.span?.[field.name]
       ? 4
       : spanOf(field, config, codeShown);
@@ -450,10 +447,12 @@ export function CatalogFields({
           ? accountLine
           : lockedByRule && config.lockedHints?.[name]
             ? t(config.lockedHints[name])
-            : ((focused === name && !value ? inherited.texts[name] : undefined) ??
-            (config.fieldHints?.[name]
-              ? t(config.fieldHints[name])
-              : undefined));
+            : ((focused === name && !value
+                ? inherited.texts[name]
+                : undefined) ??
+              (config.fieldHints?.[name]
+                ? t(config.fieldHints[name])
+                : undefined));
     const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
     const shared = {
       id,
@@ -963,35 +962,35 @@ export function CatalogFields({
                   Boolean(draft.lines[line.key]?.length)),
             )
             .map((line) => (
-            <Lines
-              key={line.key}
-              place={place}
-              line={line}
-              rows={draft.lines[line.key] ?? []}
-              onChange={
-                onChange
-                  ? (rows) =>
-                      onChange({
-                        ...draft,
-                        lines: { ...draft.lines, [line.key]: rows },
-                      })
-                  : undefined
-              }
-              problems={Object.fromEntries(
-                Object.entries(problems).flatMap(([path, node]) =>
-                  path.startsWith(`lines.${line.key}.`) &&
-                  typeof node === 'string'
-                    ? [[path, node]]
-                    : [],
-                ),
-              )}
-              refs={refs}
-              rules={config.lineRules?.[line.key]}
-              parent={draft.values}
-              hints={inherited.forLines}
-              hideHeading={config.mainLines?.line === line.key}
-            />
-          ))
+              <Lines
+                key={line.key}
+                place={place}
+                line={line}
+                rows={draft.lines[line.key] ?? []}
+                onChange={
+                  onChange
+                    ? (rows) =>
+                        onChange({
+                          ...draft,
+                          lines: { ...draft.lines, [line.key]: rows },
+                        })
+                    : undefined
+                }
+                problems={Object.fromEntries(
+                  Object.entries(problems).flatMap(([path, node]) =>
+                    path.startsWith(`lines.${line.key}.`) &&
+                    typeof node === 'string'
+                      ? [[path, node]]
+                      : [],
+                  ),
+                )}
+                refs={refs}
+                rules={config.lineRules?.[line.key]}
+                parent={draft.values}
+                hints={inherited.forLines}
+                hideHeading={config.mainLines?.line === line.key}
+              />
+            ))
         : null}
     </div>
   );

@@ -8,6 +8,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown, CircleAlert, Folder, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import type { CatalogOption } from '#components/catalog-picker';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useMediaQuery } from '#components/list-detail/layout';
@@ -26,13 +27,6 @@ import {
 } from '#components/ui/dropdown-menu';
 import { Input } from '#components/ui/input';
 import { Kbd } from '#components/ui/kbd';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Skeleton } from '#components/ui/skeleton';
 import { Switch } from '#components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
@@ -159,11 +153,6 @@ export function GroupDialog({
     () => rowsOf(nodes.filter((node) => node.isGroup && !own.has(node.id))),
     [nodes, own],
   );
-  const items = choices.map((row) => ({
-    value: row.node.id,
-    label: row.node.name,
-  }));
-
   // The typed row is kept in sight as it moves.
   const mark = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -410,29 +399,19 @@ export function GroupDialog({
             <span className='mb-[7px] block text-[13px] font-semibold'>
               {word('parent')}
             </span>
-            <Select
-              items={items}
+            <ChoiceCombobox
+              label={word('parent')}
               value={parent}
-              onValueChange={(next) => setPicked(String(next))}
+              options={choices.map((row) => ({
+                value: row.node.id,
+                label: row.node.name,
+                depth: row.depth,
+              }))}
+              onChange={setPicked}
               // The root group stays where it is.
               disabled={record !== undefined && !startParent}
-            >
-              <SelectTrigger
-                aria-label={word('parent')}
-                className='w-full rounded-[9px] data-[size=default]:h-[38px] pointer-coarse:data-[size=default]:h-11'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {choices.map((row) => (
-                  <SelectItem key={row.node.id} value={row.node.id}>
-                    <span style={{ paddingLeft: row.depth * 16 }}>
-                      {row.node.name}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              className='w-full rounded-[9px] data-[size=default]:h-[38px] pointer-coarse:data-[size=default]:h-11'
+            />
           </div>
           {warehouse ? (
             <label className='block'>

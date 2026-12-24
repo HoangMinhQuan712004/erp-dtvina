@@ -3,6 +3,7 @@ import { Info } from 'lucide-react';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 
 import { cn } from 'cn';
+import { ChoiceCombobox } from '#components/choice-combobox';
 import type {
   CatalogRefs,
   DocumentTypeDescription,
@@ -21,13 +22,6 @@ import {
 } from '#components/document-form';
 import { PropertyGroup } from '#components/record-frame/groups';
 import { RecordRefLink } from '#components/record-ref-link';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 import { useFeatureOff } from '#lib/features';
@@ -401,30 +395,21 @@ function WorkOrderFullFields({
             error={problems.bomId}
             htmlFor={fieldId(idPrefix, 'bomId')}
           >
-            <Select
-              items={(usable ?? []).map((row) => ({
+            <ChoiceCombobox
+              id={fieldId(idPrefix, 'bomId')}
+              label={text('head.bom')}
+              value={bomId}
+              options={(usable ?? []).map((row) => ({
                 value: row.id,
                 label: textOf(row.number),
               }))}
-              value={bomId || null}
-              onValueChange={(next) => next && set({ bomId: String(next) })}
+              placeholder={text('head.pickBom')}
+              onChange={(next) => {
+                if (next) set({ bomId: next });
+              }}
               disabled={!values.itemId}
-            >
-              <SelectTrigger
-                id={fieldId(idPrefix, 'bomId')}
-                className='w-full min-w-0 pointer-coarse:h-11'
-                aria-label={text('head.bom')}
-              >
-                <SelectValue placeholder={text('head.pickBom')} />
-              </SelectTrigger>
-              <SelectContent>
-                {(usable ?? []).map((row) => (
-                  <SelectItem key={row.id} value={row.id}>
-                    {textOf(row.number)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              className='pointer-coarse:h-11'
+            />
           </DocField>
           <DocField
             name='qty'

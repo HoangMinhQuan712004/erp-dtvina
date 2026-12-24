@@ -229,6 +229,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
       mailer,
       disk: () => app.container.resolve(driveManagerToken).use(),
       audit: deps.audit,
+      documents: deps.documents,
       language: () => {
         const locale = mailer()?.locale;
         return locale === 'en-US' || locale === 'zh-CN' ? locale : 'vi-VN';
@@ -1338,7 +1339,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         const caller = callerOf(context);
         const data = await translate(async () => {
           await assertMayCorrect(deps, caller, QUOTATION, quotationId);
-          return quotationMailView(sendDeps, caller.userId, quotationId);
+          return quotationMailView(sendDeps, caller, quotationId);
         });
         return context.json({ data });
       },
@@ -1380,7 +1381,7 @@ export const salesSellingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The PDF of a quotation',
         description:
-          'The file that would be emailed, to print and send by hand; it works with the mail not set up. Needs view and submit on the quotation, which must be approved, not lost and not expired.',
+          'The file that would be emailed, to print and send by hand; it works with the mail not set up. Needs view and submit on the quotation, which must be approved and not lost; an expired one is still printed.',
         operationId: 'getSalesQuotationFile',
         responses: {
           '200': {

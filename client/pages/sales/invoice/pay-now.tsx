@@ -79,6 +79,7 @@ export function SalePayNow({
         <>
           <DocField name='paymentSource' label={label} htmlFor={id}>
             <ChoiceField
+              search
               id={id}
               label={label}
               value={values.paymentSource ?? ''}

@@ -5,6 +5,7 @@ import { CircleAlert, FileUp, Landmark } from 'lucide-react';
 import { useId, useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { CatalogPicker } from '#components/catalog-picker';
 import { refusalOf, useExcelTask } from '#components/excel/model';
 import type { DocumentTypeDescription } from '#components/document-list';
@@ -480,35 +481,22 @@ export function BankStatementPage(): ReactElement {
                 <Label htmlFor='bank-statement-date-format'>
                   {t('accountingBank.statement.dateFormat')}
                 </Label>
-                <Select
+                <ChoiceCombobox
+                  label={t('accountingBank.statement.dateFormat')}
                   value={dateFormat}
-                  onValueChange={(next) => setDateFormat(String(next ?? ''))}
-                >
-                  <SelectTrigger
-                    id='bank-statement-date-format'
-                    aria-label={t('accountingBank.statement.dateFormat')}
-                    className='w-full pointer-coarse:min-h-11'
-                  >
-                    <SelectValue>
-                      {(value: string | null) =>
-                        value ? dateFormatText(value) : ''
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[
-                      ...DATE_FORMATS,
-                      ...(dateFormat &&
-                      !(DATE_FORMATS as readonly string[]).includes(dateFormat)
-                        ? [dateFormat]
-                        : []),
-                    ].map((format) => (
-                      <SelectItem key={format} value={format}>
-                        {dateFormatText(format)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  options={[
+                    ...DATE_FORMATS,
+                    ...(dateFormat &&
+                    !(DATE_FORMATS as readonly string[]).includes(dateFormat)
+                      ? [dateFormat]
+                      : []),
+                  ].map((format) => ({
+                    value: format,
+                    label: dateFormatText(format),
+                  }))}
+                  onChange={(next) => setDateFormat(String(next ?? ''))}
+                  className='pointer-coarse:min-h-11'
+                />
               </div>
               <div className='flex flex-col gap-1.5'>
                 <Label>{t('accountingBank.statement.amountFormat')}</Label>
@@ -559,36 +547,22 @@ export function BankStatementPage(): ReactElement {
                         n: column.index + 1,
                       })}
                   </span>
-                  <Select
+                  <ChoiceCombobox
+                    label={column.headerText}
                     value={columns[column.index] ?? 'doNotImport'}
-                    onValueChange={(next) =>
+                    options={TARGETS.map((target) => ({
+                      value: target,
+                      label: t(`accountingBank.statement.targets.${target}`),
+                    }))}
+                    onChange={(next) =>
                       setColumns((current) => {
                         const copy = [...current];
-                        copy[column.index] = String(next ?? 'doNotImport');
+                        copy[column.index] = next || 'doNotImport';
                         return copy;
                       })
                     }
-                  >
-                    <SelectTrigger
-                      aria-label={column.headerText}
-                      className='w-full pointer-coarse:min-h-11'
-                    >
-                      <SelectValue>
-                        {(value: string | null) =>
-                          t(
-                            `accountingBank.statement.targets.${value || 'doNotImport'}`,
-                          )
-                        }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TARGETS.map((target) => (
-                        <SelectItem key={target} value={target}>
-                          {t(`accountingBank.statement.targets.${target}`)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    className='pointer-coarse:min-h-11'
+                  />
                 </li>
               ))}
             </ul>

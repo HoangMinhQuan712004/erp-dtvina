@@ -4,6 +4,7 @@ import { ClipboardList } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import type { DocumentTypeDescription } from '#components/document-list';
 import {
   DocBar,
@@ -17,13 +18,6 @@ import {
   bundlePath,
   type RecordPageBundle,
 } from '#components/record-page/model';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
 import { useFeatureOff } from '#lib/features';
 import { useVisibleDescription } from '#lib/visible-type';
@@ -268,34 +262,20 @@ function JobCardCreate(): ReactElement {
                       error={form.problems.workOrderOperationId}
                       htmlFor={fieldId('job-card-new', 'operation')}
                     >
-                      <Select
-                        items={operations.map((row) => ({
+                      <ChoiceCombobox
+                        id={fieldId('job-card-new', 'operation')}
+                        label={text('operation')}
+                        value={rowId}
+                        options={operations.map((row) => ({
                           value: textOf(row.id),
                           label: nameOf(row),
                         }))}
-                        value={rowId || null}
-                        onValueChange={(next) =>
-                          next && set({ workOrderOperationId: String(next) })
-                        }
-                      >
-                        <SelectTrigger
-                          id={fieldId('job-card-new', 'operation')}
-                          className='w-full min-w-0 pointer-coarse:h-11'
-                          aria-label={text('operation')}
-                        >
-                          <SelectValue placeholder={text('pickOperation')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {operations.map((row) => (
-                            <SelectItem
-                              key={textOf(row.id)}
-                              value={textOf(row.id)}
-                            >
-                              {nameOf(row)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        placeholder={text('pickOperation')}
+                        onChange={(next) => {
+                          if (next) set({ workOrderOperationId: next });
+                        }}
+                        className='pointer-coarse:h-11'
+                      />
                     </DocField>
                     <DocField
                       name='forQuantity'

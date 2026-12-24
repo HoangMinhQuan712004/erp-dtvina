@@ -1,9 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { CatalogPicker } from '#components/catalog-picker';
 import { PickedValue } from '#components/picked-value';
 import { SegmentedButtons } from '#components/segmented-buttons';
+import { SELECT_UP_TO } from '#lib/choice-limit';
 import { useFeatureOff } from '#lib/features';
 import { Input } from '#components/ui/input';
 import {
@@ -64,7 +66,9 @@ export function useGeneralRows(
     const percent = Number(value(row.name)) || 0;
     const limit = Math.round(20000 * (1 + percent / 100));
     return t(
-      key === 'manufacturing' && row.name === 'defaultWipWarehouseId' && !booksOff
+      key === 'manufacturing' &&
+        row.name === 'defaultWipWarehouseId' &&
+        !booksOff
         ? `${base}.hintBooks`
         : `${base}.hint`,
       { percent, limit: limit.toLocaleString(i18n.language) },
@@ -215,31 +219,15 @@ export function useGeneralRows(
           {...subClass(row)}
           control={
             canUpdate ? (
-              <Select
+              <ChoiceCombobox
+                id={id}
+                label={label(row)}
                 value={chosenRole || NONE}
-                items={items}
-                onValueChange={(next) => {
-                  if (next) set(name, next === NONE ? null : String(next));
+                options={items}
+                onChange={(next) => {
+                  if (next) set(name, next === NONE ? null : next);
                 }}
-              >
-                <SelectTrigger
-                  id={id}
-                  aria-label={label(row)}
-                  className='w-full pointer-coarse:min-h-11'
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent
-                  alignItemWithTrigger={false}
-                  className={LIST_CLASS}
-                >
-                  {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
             ) : (
               <ReadOnlyValue>{roleText(chosenRole)}</ReadOnlyValue>
             )
@@ -330,6 +318,25 @@ export function useGeneralRows(
               <ReadOnlyValue empty={t('generalSettings.unset')}>
                 {items.find((item) => item.value === shown)?.label}
               </ReadOnlyValue>
+            ) : items.length > SELECT_UP_TO ? (
+              <ChoiceCombobox
+                id={id}
+                label={label(row)}
+                value={shown}
+                options={items}
+                onChange={(next) => {
+                  if (!next) return;
+                  set(
+                    name,
+                    next === NONE
+                      ? null
+                      : row.kind === 'digits'
+                        ? Number(next)
+                        : String(next),
+                  );
+                }}
+                className='w-full pointer-coarse:min-h-11'
+              />
             ) : (
               <Select
                 value={shown || null}

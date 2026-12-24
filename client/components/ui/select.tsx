@@ -61,7 +61,8 @@ function SelectContent({
   sideOffset = 4,
   align = 'center',
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  // App-wide (owner, 2026-12-24): a list opens below its box, never over it; true put the chosen row on the trigger and, in a zoomed drawer, off to the side.
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<

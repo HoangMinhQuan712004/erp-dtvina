@@ -2,14 +2,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Lock } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import { useCatalogRows } from './catalog-rows.js';
 import { numberText, useStockWrite, type WarehousePanel } from './data.js';
@@ -118,28 +112,15 @@ export function Place({
         >
           {t('stockUi.warehouse.inTransit')}
         </span>
-        <Select
+        <ChoiceCombobox
+          label={t('stockUi.warehouse.inTransit')}
           value={value || NONE}
-          items={options}
+          options={options}
           disabled={!canEdit}
-          onValueChange={(next) =>
-            setPicked(next && next !== NONE ? String(next) : '')
-          }
-        >
-          <SelectTrigger
-            aria-labelledby='warehouse-in-transit-label'
-            className='w-full pointer-coarse:min-h-11'
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            {options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onChange={(next) => setPicked(next && next !== NONE ? next : '')}
+          triggerProps={{ 'aria-labelledby': 'warehouse-in-transit-label' }}
+          className='pointer-coarse:min-h-11'
+        />
         <Hint>{t('stockUi.warehouse.inTransitHint')}</Hint>
       </div>
       {!panel.isGroup && panel.ledgerRows > 0 ? (

@@ -159,9 +159,7 @@ export function DimensionBalancePage(): ReactElement {
     return out;
   }, [result, t, format, raw, chosen, ledger, dimension]);
 
-  const secondary: ReportFilter[] = [
-    ...book.filters,
-  ];
+  const secondary: ReportFilter[] = [...book.filters];
 
   // The ⋯ menu ("In", "Xuất"): an account tree with a column for each value of the dimension.
   const exporter = useReportExport(
@@ -183,6 +181,7 @@ export function DimensionBalancePage(): ReactElement {
               {period.main}
               <SelectField
                 named
+                search
                 label={t('analysis.filters.dimension')}
                 value={dimension}
                 options={choices.map((choice) => ({
@@ -204,11 +203,11 @@ export function DimensionBalancePage(): ReactElement {
     >
       <div data-slot='analysis-body' className='flex min-w-0 flex-col gap-3'>
         <ReportState
-  report={read}
-  showing={Boolean(result)}
-  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-  emptyTitle={t('analysis.dimensionBalance.emptyTitle')}
->
+          report={read}
+          showing={Boolean(result)}
+          empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+          emptyTitle={t('analysis.dimensionBalance.emptyTitle')}
+        >
           {result ? (
             <ReportTable
               tableId='accounting.reports.dimensionBalance'

@@ -270,8 +270,9 @@ const zhCN: AppServerResource = {
   meNotices,
   salesDocs: {
     quotationMail: {
-      subject: '报价单 {{number}}',
-      body: '尊敬的 {{customer}}：\n随信附上报价单 {{number}}。如需更多信息，请直接回复本邮件。\n{{company}}',
+      subject: '{{company}}报价单 {{number}}',
+      body: '尊敬的{{customer}}：\n\n{{company}}谨向贵方发送{{date}}的 {{number}} 号报价单。\n\n总金额：{{total}}{{taxNote}}\n报价有效期：至 {{validTill}}\n\n货物清单、数量及单价详见附件。如需确认订单或调整内容，请直接回复本邮件。\n\n此致\n敬礼\n{{sender}}\n{{company}}',
+      taxIncluded: '（含增值税）',
     },
     quotationMailTemplates: {
       category: '销售',
@@ -282,6 +283,11 @@ const zhCN: AppServerResource = {
         number: '报价单号',
         company: '公司名称',
         customer: '客户名称',
+        date: '报价日期',
+        total: '总金额',
+        taxNote: '增值税说明',
+        validTill: '有效期至',
+        sender: '发件人姓名',
       },
     },
   },

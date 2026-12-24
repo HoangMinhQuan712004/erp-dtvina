@@ -3,6 +3,7 @@ import { cn } from 'cn';
 import { Link } from 'react-router';
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DatePicker } from '#components/date-picker';
 import {
   DocBar,
@@ -273,37 +274,26 @@ export function QualityFields({
         error={problems.referenceName}
         htmlFor={id}
       >
-        <Select
-          items={items}
-          value={values.referenceName || null}
+        <ChoiceCombobox
+          id={id}
+          label={label('referenceName')}
+          value={values.referenceName}
+          options={items}
           disabled={!voucherType}
-          onValueChange={(next) => {
+          placeholder={t('stockQuality.fields.pickVoucher')}
+          onChange={(next) => {
             const now = draftNow();
             commit({
               ...now,
               values: {
                 ...now.values,
-                referenceName: next ? String(next) : '',
+                referenceName: next,
                 childRowReference: '',
               },
             });
           }}
-        >
-          <SelectTrigger
-            id={id}
-            className='w-full min-w-0 pointer-coarse:h-11'
-            aria-label={label('referenceName')}
-          >
-            <SelectValue placeholder={t('stockQuality.fields.pickVoucher')} />
-          </SelectTrigger>
-          <SelectContent>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          className='pointer-coarse:h-11'
+        />
       </DocField>
     );
   };
@@ -398,8 +388,9 @@ export function QualityFields({
           <span>{nameOf(row)}</span>
           {row.values.parameterGroup ? (
             <span className='text-12 text-muted-foreground'>
-              {refs?.qualityInspectionParameterGroup?.[row.values.parameterGroup]
-                ?.name ?? ''}
+              {refs?.qualityInspectionParameterGroup?.[
+                row.values.parameterGroup
+              ]?.name ?? ''}
             </span>
           ) : null}
         </span>
@@ -454,7 +445,10 @@ export function QualityFields({
     if (!live)
       return (
         <span
-          className={cn('tabular-nums', bad ? 'font-medium text-destructive' : undefined)}
+          className={cn(
+            'tabular-nums',
+            bad ? 'font-medium text-destructive' : undefined,
+          )}
         >
           {value}
         </span>
@@ -476,16 +470,15 @@ export function QualityFields({
   };
 
   const linesSection = (
-    <DocSection
-      title={t('stockQuality.lines.title')}
-      count={rows.length}
-    >
+    <DocSection title={t('stockQuality.lines.title')} count={rows.length}>
       <div className='grid min-w-0 gap-3'>
         <DocLines<LineDraft & { readonly id: string }>
           mode={live ? 'edit' : 'view'}
           rows={rows.map((row) => ({ ...row, id: row.key }))}
           columns={columns}
-          renderCell={(row, column) => cellBox(column.key, renderCell(row, column))}
+          renderCell={(row, column) =>
+            cellBox(column.key, renderCell(row, column))
+          }
           cellDeps={[t, live, problems, parameters.rows, columnsShown]}
           rowErrors={rowErrors}
           openControl={openRow}
@@ -531,7 +524,9 @@ export function QualityFields({
           label: t(`stockQuality.options.inspectionStatus.${value}`),
         }))}
         value={values.inspectionStatus || null}
-        onValueChange={(next) => set('inspectionStatus', next ? String(next) : '')}
+        onValueChange={(next) =>
+          set('inspectionStatus', next ? String(next) : '')
+        }
       >
         <SelectTrigger
           className='w-full pointer-coarse:h-11'
@@ -567,14 +562,18 @@ export function QualityFields({
         {live ? (
           cell('sampleSize')
         ) : (
-          <ReadRow label={label('sampleSize')}>{values.sampleSize ?? ''}</ReadRow>
+          <ReadRow label={label('sampleSize')}>
+            {values.sampleSize ?? ''}
+          </ReadRow>
         )}
         {live ? (
           <label className='flex items-center justify-between gap-2 py-1 text-13'>
             {label('manualInspection')}
             <Switch
               checked={values.manualInspection === 'true'}
-              onCheckedChange={(on) => set('manualInspection', on ? 'true' : 'false')}
+              onCheckedChange={(on) =>
+                set('manualInspection', on ? 'true' : 'false')
+              }
             />
           </label>
         ) : null}

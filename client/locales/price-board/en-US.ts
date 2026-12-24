@@ -1,11 +1,10 @@
 /** Words of the price table, the one table of buying and selling prices of a project with `fullEntry` off. */
 export const messages = {
-  views: { board: 'Price list', log: 'Log' },
-  viewLabel: 'Show prices or the log',
+  description:
+    'The buying and selling price of every item; click a price to change it.',
+  descriptionView: 'The buying and selling price of every item.',
+  log: 'Log',
   logLabel: 'Log of which price',
-  search: 'Search item code or name',
-  allGroups: 'All item groups',
-  filter: 'Filter',
   missingLabel: 'Filter by missing price',
   missing: {
     all: 'All',
@@ -13,7 +12,7 @@ export const messages = {
     buying: 'No buying price',
   },
   columns: {
-    item: 'Item',
+    item: 'Name',
     group: 'Item group',
     uom: 'Unit',
     lastRate: 'Last bought',
@@ -27,7 +26,6 @@ export const messages = {
   rowMenu: 'More for {{name}}',
   addUnit: 'Add a price for another unit',
   clearRow: 'Remove the prices of this row',
-  unit: 'unit {{uom}}',
   last: 'last bought {{price}}',
   changed_one: '{{count}} price changed, not saved',
   changed_other: '{{count}} prices changed, not saved',
@@ -53,7 +51,4 @@ export const messages = {
   loadFailed: 'The prices could not be loaded.',
   retry: 'Reload',
   denied: 'You may not see the price lists.',
-  pager: '{{from}} to {{to}} of {{total}}',
-  previous: 'Previous page',
-  next: 'Next page',
 };

@@ -14,6 +14,7 @@ import {
   type ReactElement,
 } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { Loading } from '#components/loading';
 import { TouchSwitch } from '#components/touch-switch';
 import { Button } from '#components/ui/button';
@@ -422,47 +423,23 @@ export function PrintDialog({
           className='flex flex-wrap items-center gap-x-4 gap-y-2'
         >
           {fixedTemplate || list.length < 2 || !(perRecord || chosen) ? null : (
-            <Select
-              items={items}
+            <ChoiceCombobox
+              label={t('print.dialog.template')}
               value={templateId ?? AUTO}
-              onValueChange={(value) => setPicked(String(value ?? AUTO))}
-            >
-              <SelectTrigger
-                aria-label={t('print.dialog.template')}
-                data-slot='print-template'
-                className='min-w-0 flex-1 basis-full pointer-coarse:data-[size=default]:h-11 sm:w-80 sm:flex-none sm:basis-auto'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent
-                align='start'
-                alignItemWithTrigger={false}
-                className='w-max min-w-(--anchor-width) max-w-[min(32rem,calc(100vw-1rem))]'
-              >
-                {items.map((item) => {
-                  const template = list.find((one) => one.id === item.value);
-                  const note = template
+              options={items.map((item) => {
+                const template = list.find((one) => one.id === item.value);
+                return {
+                  ...item,
+                  note: template
                     ? templateNameLines(template.name).note
-                    : undefined;
-                  return (
-                    <SelectItem
-                      key={item.value}
-                      value={item.value}
-                      className='pointer-coarse:min-h-11 [&>div]:min-w-0 [&>div]:shrink [&>div]:whitespace-normal'
-                    >
-                      <span className='flex flex-col'>
-                        <span>{item.label}</span>
-                        {note ? (
-                          <span className='text-muted-foreground text-xs'>
-                            {note}
-                          </span>
-                        ) : null}
-                      </span>
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
+                    : undefined,
+                };
+              })}
+              onChange={(value) => setPicked(value || AUTO)}
+              triggerProps={{ 'data-slot': 'print-template' }}
+              className='flex-1 basis-full pointer-coarse:data-[size=default]:h-11 sm:w-80 sm:flex-none sm:basis-auto'
+              contentClassName='w-[max(var(--anchor-width),min(32rem,calc(100vw-1rem)))]'
+            />
           )}
           {!follows ? null : (
             <Select
