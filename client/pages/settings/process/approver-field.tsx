@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { fieldLabel } from '#components/approval/field-label';
 import { useState, type ReactElement } from 'react';
 
 import { ChoiceSelect, type Choice } from '#components/approval/choice-select';
@@ -81,7 +82,7 @@ export function ApproverField({
             value={source.field || null}
             options={people.map((field) => ({
               value: field.name,
-              label: t(field.title, { defaultValue: field.name }),
+              label: fieldLabel(field, t),
             }))}
             placeholder={t('process.admin.flow.source.pickField')}
             ariaLabel={t('process.admin.flow.source.field')}

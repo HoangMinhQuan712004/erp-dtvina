@@ -169,16 +169,21 @@ export const errors = {
     '资产在此重估后已被拆分,无法取消。请分别重估各资产。',
   ACCOUNTING_ASSET_STOCK_ITEM: '领用材料必须是在用的库存物料，且不是固定资产。',
   ACCOUNTING_ASSET_STOCK_WAREHOUSE: '请选择领料仓库。',
-  ACCOUNTING_ASSET_STOCK_QTY: '数量必须大于零；有序列号的行，序列号数必须等于数量。',
+  ACCOUNTING_ASSET_STOCK_QTY:
+    '数量必须大于零；有序列号的行，序列号数必须等于数量。',
   ACCOUNTING_ASSET_STOCK_ACCOUNT: '请选择材料金额入账的科目（末级科目）。',
-  ACCOUNTING_ASSET_STOCK_PERIODIC_CAPITALIZE: '期末盘存的公司在领料时不做分录，其价值不能计入资产原值。',
+  ACCOUNTING_ASSET_STOCK_PERIODIC_CAPITALIZE:
+    '期末盘存的公司在领料时不做分录，其价值不能计入资产原值。',
   ACCOUNTING_ASSET_CAPITALIZATION_NO_SOURCE: '请填写被使用的资产、服务或材料。',
   ACCOUNTING_ASSET_RECEIPT_LOCATION: '自动建卡的资产物料，行上必须有位置。',
   ACCOUNTING_ASSET_RECEIPT_QTY: '资产物料每个单位建一张卡，数量必须是整数。',
   ACCOUNTING_ASSET_RECEIPT_NAMING_SERIES: '该物料自动建卡，但未设置命名序列。',
-  ACCOUNTING_ASSET_RECEIPT_RETURN_LINKED: '该收货单关联了已审批的资产卡，请先取消资产卡再退货。',
-  ACCOUNTING_ASSET_RECEIPT_CANCEL_LINKED: '该收货单关联了已审批的资产卡，请先取消资产卡。',
-  ACCOUNTING_ASSET_RECEIPT_PRICE_DEPRECIATING: '收货单生成的资产卡已开始折旧，发票价格差不能在此调整原值。',
+  ACCOUNTING_ASSET_RECEIPT_RETURN_LINKED:
+    '该收货单关联了已审批的资产卡，请先取消资产卡再退货。',
+  ACCOUNTING_ASSET_RECEIPT_CANCEL_LINKED:
+    '该收货单关联了已审批的资产卡，请先取消资产卡。',
+  ACCOUNTING_ASSET_RECEIPT_PRICE_DEPRECIATING:
+    '收货单生成的资产卡已开始折旧，发票价格差不能在此调整原值。',
   ACCOUNTING_ASSET_REPAIR_STATUS: '资产已出售、报废或资本化,不能维修。',
   ACCOUNTING_ASSET_REPAIR_COMPLETION_REQUIRED: '已完成的维修必须填写完成日期。',
   ACCOUNTING_ASSET_REPAIR_DATES: '完成日期不能早于故障日期。',
@@ -292,6 +297,8 @@ export const asset = {
     purchaseDate: '购入日期',
     purchaseInvoice: '采购发票',
     purchaseInvoiceItem: '采购发票行',
+    purchaseReceipt: '采购入库单',
+    purchaseReceiptItem: '入库单明细行',
     availableForUseDate: '可使用日期',
     disposalDate: '处置日期',
     journalEntryForScrap: '报废分录',

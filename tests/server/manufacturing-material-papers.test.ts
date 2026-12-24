@@ -313,6 +313,43 @@ test('finished goods: a part, then the rest with a loss; the order counts them, 
   expect(await binQty(app, s.item, s.fg)).toBe(8);
 });
 
+test('finished goods: a unit that takes whole numbers is filled rounded up', async ({
+  app,
+  testApp,
+}) => {
+  const w = await worldOf(app, testApp);
+  const s = await shop(app, w);
+  await approvePaper(
+    app,
+    'transfer',
+    await paper(
+      app,
+      'transfer',
+      { workOrderId: s.order },
+      transferRows(s, [4, 6]),
+    ),
+  );
+  const units = (await orderRows(app, s.order)).map((row) =>
+    String(row.stockUomId),
+  );
+  await connectionOf(app)
+    .query.updateTable('uoms')
+    .set({ wholeNumber: true })
+    .where('id', 'in', units)
+    .execute();
+  // 8 of 20 asks 1.6 and 2.4 of them.
+  const rows = await connectionOf(app).transaction((tx) =>
+    defaultEntryRows(tx, s.order, 8),
+  );
+  expect(rows.map((row) => Number(row.qty))).toEqual([2, 3]);
+  // The world is shared by the tests of this file.
+  await connectionOf(app)
+    .query.updateTable('uoms')
+    .set({ wholeNumber: false })
+    .where('id', 'in', units)
+    .execute();
+});
+
 test('finished goods: an order that is not open, an empty entry and a loss that is not below the quantity are refused; an order with operations waits for them', async ({
   app,
   testApp,

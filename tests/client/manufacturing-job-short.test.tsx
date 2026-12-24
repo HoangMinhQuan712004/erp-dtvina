@@ -208,7 +208,7 @@ describe('a job short of its quantity', () => {
     order = orderWith('100');
     await show(job(closed()));
     await press('Give up the other 20 L');
-    await press('End the operation');
+    await press('End');
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.body).toEqual({ giveUp: true });
   });

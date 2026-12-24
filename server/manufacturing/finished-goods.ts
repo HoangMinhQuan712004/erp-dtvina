@@ -5,7 +5,7 @@ import type { Knex } from 'knex';
 
 import { stepsOf, upstreamLoss } from './job-card.js';
 import { directPredecessors, graphLoss, isGraph } from './operation-graph.js';
-import { dateText } from '../accounting/records.js';
+import { dateText, flag } from '../accounting/records.js';
 import { COUNTED_STATUSES } from '../process/declaration.js';
 import { readStockContext } from '../stock/context.js';
 import { estimatedRate } from '../stock/entry.js';
@@ -149,6 +149,21 @@ export async function defaultEntryRows(
       numberOf(order.head.processLossQty),
     9,
   );
+  // A unit that takes whole numbers is filled rounded up, as ERPNext fills the entry (`must_be_whole_number`): 2,52
+  // tins of a can would refuse to be confirmed.
+  const units = [...new Set(order.items.map((item) => String(item.stockUomId)))];
+  const whole = new Set(
+    (units.length
+      ? await tx.query
+          .selectFrom('uoms')
+          .select(['id', 'wholeNumber'])
+          .where('id', 'in', units)
+          .execute<Row>()
+      : []
+    )
+      .filter((unit) => flag(unit.wholeNumber))
+      .map((unit) => String(unit.id)),
+  );
   for (const item of order.items) {
     if (item.includeItemInManufacturing === false) continue;
     let take: number;
@@ -190,6 +205,8 @@ export async function defaultEntryRows(
         );
     }
     if (take <= 0) continue;
+    if (whole.has(String(item.stockUomId)))
+      take = Math.ceil(roundTo(take, 3));
     rows.push({
       itemId: item.itemId,
       itemName: item.itemName,

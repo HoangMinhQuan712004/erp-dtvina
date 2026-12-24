@@ -183,7 +183,11 @@ const luongDuyet = {
     resume: 'Continue where it stopped',
   },
   card: {
-    more: ' and {{n}} more',
+    unit: {
+      head: 'Head of {{unit}}',
+      deputies: 'Deputies of {{unit}}',
+      both: 'Head and deputies of {{unit}}',
+    },
     nobody: 'No approver chosen',
     reject: 'Rejected → {{target}}{{resume}}',
     resume: ', resubmit: continue from this step',

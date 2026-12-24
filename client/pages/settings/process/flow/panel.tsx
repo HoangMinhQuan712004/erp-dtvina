@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { fieldLabel } from '#components/approval/field-label';
 import {
   addBound,
   addBranch,
@@ -45,7 +46,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useId, useMemo, type ReactElement } from 'react';
+import {
+  useId,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+} from 'react';
 
 import { ChoiceSelect, type Choice } from '#components/approval/choice-select';
 import { SegmentedButtons } from '#components/segmented-buttons';
@@ -65,6 +72,7 @@ import { Switch } from '#components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { cn } from '#lib/utils';
 
+import { AmountInput } from '#components/amount-input';
 import { ApproverField } from '../approver-field.js';
 import {
   ConditionsEditor,
@@ -72,7 +80,7 @@ import {
   OptionalNumber,
   type EditorContext,
 } from '../flow-parts.js';
-import { newSource } from '../flow-model.js';
+import { isDateField, isNumberField, newSource } from '../flow-model.js';
 import type { RoleHolders } from './data.js';
 import { issuesAt, stepNumbers } from './model.js';
 
@@ -130,7 +138,7 @@ export function NodePanel(props: PanelProps): ReactElement | null {
       ? node.title ||
         t('luongDuyet.step.untitled', { n: numbers.get(node.id) ?? '' })
       : node.kind === 'condition'
-        ? t('luongDuyet.fork.condition')
+        ? conditionTitle(node, props.env.context.fields, t)
         : t('luongDuyet.fork.parallel');
   return (
     <section
@@ -562,25 +570,84 @@ export function RejectEditor(
   );
 }
 
+/** A Điều kiện is called what its box on the diagram says. */
+function conditionTitle(
+  node: ConditionNode,
+  fields: readonly Parameters<typeof fieldLabel>[0][],
+  t: Parameters<typeof fieldLabel>[1],
+): string {
+  if (node.rule.kind !== 'ranges' || !node.rule.field)
+    return t('luongDuyet.fork.condition');
+  const name = node.rule.field;
+  const field = fields.find((item) => item.name === name);
+  return t('luongDuyet.fork.by', {
+    field: field ? fieldLabel(field, t) : name,
+  });
+}
+
+/** One bound of a range: grouped by thousands while typed, kept as the number it was. */
+function BoundInput({
+  bound,
+  onBound,
+  ...rest
+}: {
+  readonly bound: unknown;
+  readonly onBound: (value: number) => void;
+} & Omit<
+  ComponentProps<typeof AmountInput>,
+  'value' | 'onValue'
+>): ReactElement {
+  const [value, setValue] = useState(
+    typeof bound === 'number' ? bound : typeof bound === 'string' ? bound : '',
+  );
+  if (typeof bound !== 'number')
+    return (
+      <Input
+        {...rest}
+        inputMode='decimal'
+        defaultValue={typeof bound === 'string' ? bound : ''}
+        onBlur={(event) => {
+          const raw = event.target.value.trim();
+          const next = Number(raw.replace(/[^\d.-]/gu, ''));
+          if (raw && Number.isFinite(next)) onBound(next);
+        }}
+      />
+    );
+  return (
+    <AmountInput
+      {...rest}
+      value={value}
+      onValue={setValue}
+      onBlur={() => {
+        if (typeof value === 'number' && value !== bound) onBound(value);
+      }}
+    />
+  );
+}
+
 function ConditionPanel(
   props: PanelProps & { readonly node: ConditionNode },
 ): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { graph, node, edit, readOnly, env } = props;
   const base = useId();
   const fields = env.context.fields;
+  // What a range can be cut on: every number and date kind, as the check of the diagram allows.
   const numeric = fields.filter(
-    (field) =>
-      field.kind === 'number' ||
-      field.kind === 'currency' ||
-      field.kind === 'date' ||
-      field.kind === 'datetime',
+    (field) => isNumberField(field) || isDateField(field),
   );
   const context = useMemo(
     () => ({ ...env.context, readOnly, problem: () => undefined }),
     [env.context, readOnly],
   );
   const ranges = node.rule.kind === 'ranges' ? node.rule : undefined;
+  const number = new Intl.NumberFormat(i18n?.language ?? 'vi-VN');
+  const said = (value: unknown): string =>
+    typeof value === 'number'
+      ? number.format(value)
+      : typeof value === 'string'
+        ? value
+        : '';
   const asRanges = rulesAsRanges(node);
   const focused = props.branch?.split(':')[1];
   return (
@@ -609,7 +676,7 @@ function ConditionPanel(
                 ariaLabel={t('luongDuyet.range.field')}
                 options={numeric.map((field) => ({
                   value: field.name,
-                  label: t(field.title, { defaultValue: field.name }),
+                  label: fieldLabel(field, t),
                 }))}
                 onChange={(field) => edit(setRangeField(graph, node.id, field))}
               />
@@ -627,15 +694,15 @@ function ConditionPanel(
                     <span className='min-w-0 flex-1'>
                       {index === 0
                         ? t('luongDuyet.range.below', {
-                            value: String(ranges.bounds[0] ?? ''),
+                            value: said(ranges.bounds[0]),
                           })
                         : index === node.branches.length - 1
                           ? t('luongDuyet.range.from', {
-                              value: String(ranges.bounds[index - 1] ?? ''),
+                              value: said(ranges.bounds[index - 1]),
                             })
                           : t('luongDuyet.range.between', {
-                              low: String(ranges.bounds[index - 1] ?? ''),
-                              high: String(ranges.bounds[index] ?? ''),
+                              low: said(ranges.bounds[index - 1]),
+                              high: said(ranges.bounds[index]),
                             })}
                     </span>
                     <Switch
@@ -651,18 +718,14 @@ function ConditionPanel(
                   </div>
                   {index < ranges.bounds.length ? (
                     <div className='flex items-center gap-2'>
-                      <Input
+                      <BoundInput
                         aria-label={t('luongDuyet.range.bound')}
-                        inputMode='decimal'
-                        defaultValue={String(ranges.bounds[index] ?? '')}
                         key={`${branch.key}:${String(ranges.bounds[index])}`}
                         disabled={readOnly}
-                        onBlur={(event) => {
-                          const raw = event.target.value.trim();
-                          const value = Number(raw.replace(/[^\d.-]/gu, ''));
-                          if (raw && Number.isFinite(value))
-                            edit(setBound(graph, node.id, index, value));
-                        }}
+                        bound={ranges.bounds[index]}
+                        onBound={(value) =>
+                          edit(setBound(graph, node.id, index, value))
+                        }
                       />
                       {readOnly || ranges.bounds.length <= 1 ? null : (
                         <Button

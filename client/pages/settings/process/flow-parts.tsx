@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { fieldLabel } from '#components/approval/field-label';
 import { Trash2 } from 'lucide-react';
 import { useId, type ReactElement, type ReactNode } from 'react';
 
@@ -221,7 +222,7 @@ export function SourceEditor({
             onChange={(field) => onChange({ ...source, field })}
             options={people.map((field) => ({
               value: field.name,
-              label: t(field.title, { defaultValue: field.name }),
+              label: fieldLabel(field, t),
             }))}
           />
         </FieldRow>

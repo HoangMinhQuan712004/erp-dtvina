@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { fieldLabel } from '#components/approval/field-label';
 import { useMemo, type ReactElement } from 'react';
 
 import {
@@ -62,7 +63,7 @@ export function ConditionsEditor({
       const common = (COMMON_FIELDS as readonly string[]).includes(item.name);
       return {
         name: item.name,
-        title: t(item.title, { defaultValue: item.name }),
+        title: fieldLabel(item, t),
         family: isNumberField(item)
           ? 'num'
           : isDateField(item)

@@ -632,7 +632,9 @@ export const Canvas = memo(function Canvas(props: CanvasProps): ReactElement {
             // A Điều kiện branch with no step says so in its middle, so it does not read as a gap in the diagram.
             const fork = byId.get(slot.fork);
             if (fork?.kind !== 'condition') return null;
-            const branch = fork.branches.find((item) => item.key === slot.branch);
+            const branch = fork.branches.find(
+              (item) => item.key === slot.branch,
+            );
             const join = placed.get(fork.join);
             const empty = branch ? emptyBranch(graph, fork, branch) : null;
             // With every branch empty there is no room between the names and the bar.
@@ -811,7 +813,12 @@ const StepCard = memo(function StepCard(
             className='mt-0.5 size-3.5 shrink-0'
           />
         ) : null}
-        <span className='min-w-0 break-words'>{words.who}</span>
+        <span
+          className={cx('min-w-0 break-words', !props.error && 'line-clamp-2')}
+          title={words.who}
+        >
+          {words.who}
+        </span>
       </span>
       {words.reject ? (
         props.readOnly ? (

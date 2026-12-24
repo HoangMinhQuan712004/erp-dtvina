@@ -41,6 +41,7 @@ export const stockVouchers = {
     title: 'Stock reconciliation',
     lines: { items: 'Counted items' },
     fields: {
+      scanMode: 'Scan mode',
       purpose: 'Purpose',
       postingDate: 'Posting date',
       postingTime: 'Posting time',
