@@ -320,8 +320,6 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
       `${BASE}/comments`,
       `${BASE}/comments/*`,
       `${BASE}/mentionOptions`,
-      `${BASE}/ownerOptions`,
-      '/documents/:type/ownerOptions',
       `${BASE}/activity`,
       `${BASE}/activity/actors`,
     ])
@@ -451,75 +449,6 @@ export const recordPageRoutes: AppApiRouteContribution<Application> =
           ),
         );
         return context.json({ data: found });
-      },
-    );
-
-    router.get(
-      `${BASE}/ownerOptions`,
-      describeRoute({
-        tags: ['Documents'],
-        summary: 'People who may be named the owner of a record',
-        description: `Enabled people matching \`search\` who would see the record once they own it: they view it now, or one of their roles views the type. \`data\` is the people by name (at most ${MENTION_SUGGESTIONS}); \`meta.hiddenMatches\` is true when someone matched but was left out. \`PUT …/owner\` refuses the others (400 \`OWNER_CANNOT_VIEW\`). Needs the right to view the record (404 outside it).`,
-        operationId: 'listRecordOwnerOptions',
-        responses: {
-          '200': dataResponse(z.array(Person)),
-          ...errors,
-        },
-      }),
-      apiValidator('param', RecordParams),
-      apiValidator(
-        'query',
-        z.object({ search: z.string().max(100).optional() }),
-      ),
-      async (context) => {
-        const { type, id } = context.req.valid('param');
-        const { search } = context.req.valid('query');
-        const found = await translate(() =>
-          comments().ownerSuggestions(
-            callerOf(context),
-            type,
-            id,
-            search ?? '',
-          ),
-        );
-        return context.json({
-          data: found.people,
-          meta: { hiddenMatches: found.hiddenMatches },
-        });
-      },
-    );
-
-    router.get(
-      '/documents/:type/ownerOptions',
-      describeRoute({
-        tags: ['Documents'],
-        summary: 'People who may be named the owner of many records of a type',
-        description: `For "Đổi người phụ trách" on a list: enabled people matching \`search\` with a role that views the type, so that every record handed to them stays open to them. \`data\` is the people by name (at most ${MENTION_SUGGESTIONS}); \`meta.hiddenMatches\` is true when someone matched but was left out. \`PUT /documents/:type/owner\` refuses the others (400 \`OWNER_CANNOT_VIEW\`). Needs \`changeOwner\` on the type (403 otherwise).`,
-        operationId: 'listTypeOwnerOptions',
-        responses: {
-          '200': dataResponse(z.array(Person)),
-          ...errors,
-        },
-      }),
-      apiValidator('param', z.object({ type: z.string().min(1).max(48) })),
-      apiValidator(
-        'query',
-        z.object({ search: z.string().max(100).optional() }),
-      ),
-      async (context) => {
-        const { type } = context.req.valid('param');
-        const { search } = context.req.valid('query');
-        const found = await translate(() =>
-          comments().ownerSuggestionsForType(
-            callerOf(context),
-            type,
-            search ?? '',
-          ),
-        );
-        return context.json({
-          data: found.people,
-          meta: { hiddenMatches: found.hiddenMatches },
-        });
       },
     );
 

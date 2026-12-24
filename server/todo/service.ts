@@ -845,6 +845,56 @@ export class TodoService {
     };
   }
 
+  /**
+   * The one notice a person gets when records are handed to them with "Chuyển người phụ trách" (owner, 2026-12-24): who
+   * handed them over and how many, leading to the list (`/records/<type>`), or to the record when it is one. Nothing for a
+   * person who handed the records to themselves, a disabled one, or when no channel is configured. Written to the notice
+   * outbox after the transfer committed; the operation key makes it once for a retried call.
+   */
+  async announceOwnerMoved(
+    caller: DocumentCaller,
+    input: {
+      readonly type: string;
+      readonly to: string;
+      /** The records that changed hands (customers). */
+      readonly ids: readonly string[];
+      readonly operationKey: string;
+    },
+  ): Promise<void> {
+    if (!input.ids.length || input.to === caller.userId) return;
+    if (!(await this.notifiable([input.to], caller.userId)).has(input.to))
+      return;
+    const title = await this.typeTitle(input.type);
+    const author =
+      (await this.deps.comments().names([caller.userId])).get(caller.userId) ??
+      '';
+    const key = `owner:${input.operationKey}`;
+    const notice: TodoNotice = {
+      key,
+      kind: 'ownerMoved',
+      userId: input.to,
+      todoId: key,
+      variables: {
+        type: title.toLocaleLowerCase(),
+        number: String(input.ids.length),
+        author,
+        note: '',
+      },
+      path:
+        input.ids.length === 1
+          ? recordPath(input.type, input.ids[0])
+          : `/records/${encodeURIComponent(input.type)}`,
+    };
+    const outbox = this.deps.outbox?.();
+    if (!outbox) {
+      await this.deps.notifier.deliver([notice]);
+      return;
+    }
+    await this.connection.transaction((tx) =>
+      outbox.write(tx, 'todo', key, [notice]),
+    );
+  }
+
   /** Who is told of a new assignment: not the assigner themselves, only enabled people, and only when a channel is configured. */
   private async notifiable(
     assignees: readonly string[],

@@ -34,7 +34,6 @@ import { EmptyState } from '#components/empty-state';
 import { SegmentedFilter } from '#components/list-detail/tab-parts';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
-import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
 import { dayText } from '#lib/day-text';
 import { RowActions } from '#components/row-actions';
@@ -55,7 +54,10 @@ import { useCatalogNoun } from './noun.js';
 import { formatAmount, textOf } from './form-model.js';
 import { useCatalogLinks } from './links.js';
 import { PriceBoard } from './price-board/index.js';
-import { CommentCount, OwnerChangeDialog, StateChip } from './list-controls.js';
+import { CommentCount, StateChip } from './list-controls.js';
+import { OwnerCell } from './owner-cell.js';
+import { OwnerTransferDialog } from '#components/owner-transfer/transfer-dialog';
+import type { TransferRecord } from '#components/owner-transfer/model';
 import { ACTIVE, activeConditions, stateOf } from './list-model.js';
 import { commonFieldsOf, quickTabsOf } from './list-options.js';
 import { DynamicLinkText } from './dynamic-link.js';
@@ -71,29 +73,6 @@ interface FitMeta {
   readonly autoHide?: number;
   readonly fitWidth?: number;
   readonly minWidth?: number;
-}
-
-/** The owner of a record: avatar and name, or the avatar alone in a compact place, the name as tooltip and label. */
-function OwnerCell({
-  id,
-  name,
-}: {
-  readonly id: string;
-  readonly name?: string;
-}): ReactElement {
-  const compact = isCompactPlace(useTablePlace());
-  return compact ? (
-    <span className='flex' title={name}>
-      <PersonAvatar id={id} name={name} size={24} />
-    </span>
-  ) : (
-    <span className='flex max-w-56 min-w-0 items-center gap-2' title={name}>
-      <PersonAvatar id={id} name={name} size={24} decorative />
-      <span className='line-clamp-2 min-w-0 break-words whitespace-normal'>
-        {name}
-      </span>
-    </span>
-  );
 }
 
 /** The owner column's heading: short in a compact place, so it is never cut. */
@@ -295,8 +274,9 @@ function CatalogList({
     (record: DocumentRecord) => `${listPath}/${encodeURIComponent(record.id)}`,
     [listPath],
   );
-  const [ownerRows, setOwnerRows] =
-    useState<readonly { id: string; code: string }[]>();
+  const [ownerRows, setOwnerRows] = useState<readonly TransferRecord[]>();
+  // The names of the people the lists read so far hold: the box for many records names who holds each.
+  const [ownerNames, setOwnerNames] = useState<Readonly<Record<string, string>>>({});
   const { setActive, duplicate, askDelete } = actions;
   // A catalog the vouchers fill (Số sê-ri) is read here: no add, edit, copy or delete (`CatalogConfig.readOnly`).
   const closed = config.readOnly === true;
@@ -635,7 +615,22 @@ function CatalogList({
                   cell: ({ row }) => {
                     const owner = textOf(row.original.ownerId);
                     const name = owner ? users?.[owner] : undefined;
-                    return owner ? <OwnerCell id={owner} name={name} /> : null;
+                    const subject = subjectOf(row.original);
+                    return (
+                      <OwnerCell
+                        type={config.key}
+                        record={subject}
+                        id={owner || null}
+                        name={name}
+                        // The clickable name is the customers' own; every other catalog changes owners from the selection bar.
+                        canChange={
+                          config.key === 'customer' &&
+                          changeOwner &&
+                          !closed &&
+                          row.original.active !== false
+                        }
+                      />
+                    );
                   },
                 },
               ),
@@ -685,7 +680,17 @@ function CatalogList({
         },
       ];
     },
-    [t, i18n.language, config, recordHref, rowMenu, hideCode, thumbOf],
+    [
+      t,
+      i18n.language,
+      config,
+      recordHref,
+      rowMenu,
+      hideCode,
+      thumbOf,
+      changeOwner,
+      closed,
+    ],
   );
 
   const renderCard = useCallback(
@@ -879,6 +884,13 @@ function CatalogList({
   // The names a page came with keep a chosen record readable on its filter chip.
   const onRefs = useCallback<NonNullable<DocumentListView['onRefs']>>(
     (refs) => {
+      const users = refs.users;
+      if (users)
+        setOwnerNames((known) =>
+          Object.entries(users).every(([id, name]) => known[id] === name)
+            ? known
+            : { ...known, ...users },
+        );
       for (const [name, source] of linked.sources) {
         const target = name.includes('.') ? undefined : name;
         const found = target ? refs.catalogs?.[target] : undefined;
@@ -966,14 +978,19 @@ function CatalogList({
         ? [
             {
               key: 'owner',
-              label: t('catalogs.owner.bulk'),
+              label: t('ownerTransfer.title'),
               icon: UserRoundPen,
               onSelect: (picked) =>
                 setOwnerRows(
-                  picked.map((row) => ({
-                    id: row.original.id,
-                    code: textOf(row.original.code),
-                  })),
+                  picked.map((row) => {
+                    const subject = subjectOf(row.original);
+                    return {
+                      id: subject.id,
+                      code: subject.code,
+                      name: subject.name,
+                      ownerId: textOf(row.original.ownerId) || null,
+                    };
+                  }),
                 ),
             },
           ]
@@ -1034,9 +1051,10 @@ function CatalogList({
         view={view}
       />
       {actions.dialog}
-      <OwnerChangeDialog
+      <OwnerTransferDialog
         type={config.key}
         rows={ownerRows}
+        ownerNames={ownerNames}
         onClose={() => setOwnerRows(undefined)}
       />
     </>

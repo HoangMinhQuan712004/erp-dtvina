@@ -38,6 +38,7 @@ import { ReturnFocus } from '#lib/return-focus';
 import { isPersonalSettingsPath } from '../routing/settings-shell.js';
 import { routeTone } from '#lib/module-tone';
 
+import { TransferDoneBar } from '#components/owner-transfer/done-bar';
 import { RouteTreeProvider } from '../routing/route-context.js';
 import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 
@@ -474,6 +475,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
           <SubsystemToneContext value={subsystemTone}>
             {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
             <SubmissionQueueNotices />
+            {/* "Đã chuyển … Hoàn tác" outlives the box, the drawer and the page that started the transfer. */}
+            <TransferDoneBar />
             {/* Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): global search. The palette reads the
           route tree and page access above, so it lists the pages the menu does; the rail and the phone header open it,
           as does Ctrl+K anywhere below. See .agents/rules/shell.md#global-search. */}

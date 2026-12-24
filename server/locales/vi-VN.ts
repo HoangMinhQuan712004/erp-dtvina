@@ -129,6 +129,10 @@ const viVN: AppServerResource = {
         title: '{{author}} đã bỏ việc giao cho bạn: {{type}} {{number}}',
         body: 'Việc được giao của bạn trên {{type}} {{number}} đã được {{author}} bỏ giao hay đóng.',
       },
+      ownerMoved: {
+        title: '{{author}} chuyển {{number}} {{type}} cho bạn phụ trách',
+        body: '{{author}} đã chuyển {{number}} {{type}} sang cho bạn phụ trách.',
+      },
     },
   },
   recordComments: {

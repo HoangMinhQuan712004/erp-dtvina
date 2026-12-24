@@ -1,4 +1,4 @@
-import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
+import { copyText, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDown,
   ArrowDownRight,
@@ -9,17 +9,13 @@ import { ChevronDown,
   type LucideIcon,
 } from 'lucide-react';
 import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
+
+import { OwnerPopover } from '#components/owner-transfer/owner-popover';
+import { recordCode, recordName } from './record-label.js';
 import { cn } from 'cn';
 
 import { ApprovalProgress } from '#components/approval/approval-progress';
 import { documentTypeTone } from '#components/command-palette-model';
-import {
-  FormDialog,
-  FormSection,
-  OverlayFooter,
-  OverlayHeader,
-  TileLead,
-} from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
@@ -32,12 +28,9 @@ import {
   PropertyRow,
   SideSection,
 } from './side-section.js';
-import { UserPicker } from '../../pages/settings/organization/user-picker.js';
-import type { OrgPerson } from '../../pages/settings/organization/model.js';
 import {
   isStatus,
   pendingWorkSentence,
-  recordPath,
   relatedKeys,
   type PendingWork,
   type RelatedItem,
@@ -334,84 +327,6 @@ function RelatedBlock(): ReactElement | null {
   );
 }
 
-/** "Đổi người phụ trách": opened by the owner row, and from "…" where the screen draws no people block. */
-export function OwnerDialog({
-  type,
-  id,
-  ownerId,
-  onClose,
-  onChanged,
-}: {
-  readonly type: string;
-  readonly id: string;
-  readonly ownerId: string | null;
-  readonly onClose: () => void;
-  readonly onChanged: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const [picked, setPicked] = useState<OrgPerson[]>([]);
-  const [busy, setBusy] = useState(false);
-  async function save(): Promise<void> {
-    const next = picked[0];
-    if (!next) return;
-    setBusy(true);
-    try {
-      await api.request({
-        path: `${recordPath(type, id)}/owner`,
-        method: 'PUT',
-        json: { ownerId: next.id },
-      });
-      toaster.show({
-        type: 'success',
-        title: t('recordPage.owner.changed', { name: next.name }),
-      });
-      onClose();
-      onChanged();
-    } catch {
-      toaster.show({ type: 'error', title: t('recordPage.owner.failed') });
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-      <FormDialog
-        open
-        onClose={onClose}
-        busy={busy}
-        size='sm'
-        header={
-          <OverlayHeader
-            lead={<TileLead icon={UserRoundPen} tone='slate' />}
-            title={t('recordPage.owner.title')}
-          />
-        }
-        footer={
-          <OverlayFooter
-            cleanText={t('recordPage.owner.description')}
-            primary={{
-              label: t('recordPage.owner.save'),
-              busy,
-              disabled: !picked.length || picked[0]?.id === ownerId,
-              onClick: () => void save(),
-            }}
-          />
-        }
-      >
-        <FormSection>
-          <UserPicker
-            label={t('recordPage.owner.picker')}
-            value={picked}
-            onChange={(people) => setPicked(people.slice(-1))}
-            source={`${recordPath(type, id)}/ownerOptions`}
-            hiddenNote={t('recordPage.owner.pickerHidden')}
-          />
-        </FormSection>
-      </FormDialog>
-  );
-}
-
 /**
  * The "Người phụ trách" row of the properties: the person, and while the viewer may change it the whole value is a
  * button opening "Đổi người phụ trách" (record-side.md, "Thuộc tính").
@@ -426,6 +341,7 @@ export function OwnerRow({
   const { bundle, reload } = useRecordPage();
   const { ownerId, name, canChange, show } = useOwnerState();
   const [open, setOpen] = useState(false);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
   if (!show) return null;
   const person = ownerId ? (
     <>
@@ -447,12 +363,13 @@ export function OwnerRow({
     })}>
       {canChange ? (
         <button
+          ref={setButton}
           type='button'
           data-slot='record-owner-change'
           aria-label={
             name
-              ? t('recordPage.owner.changeNamed', { name })
-              : t('recordPage.owner.title')
+              ? t('ownerTransfer.change', { name })
+              : t('ownerTransfer.changeUnset')
           }
           className='group/item -mx-2 flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-(--radius-control) px-2 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
           onClick={() => setOpen(true)}
@@ -477,12 +394,18 @@ export function OwnerRow({
         <span className='flex min-w-0 items-center gap-2'>{person}</span>
       )}
       {open ? (
-        <OwnerDialog
+        <OwnerPopover
           type={bundle.type.key}
-          id={String(bundle.record.id)}
-          ownerId={ownerId}
+          record={{
+            id: String(bundle.record.id),
+            code: recordCode(bundle.record),
+            name: recordName(bundle.record),
+            ownerId,
+          }}
+          {...(name ? { ownerName: name } : {})}
+          anchor={button}
           onClose={() => setOpen(false)}
-          onChanged={reload}
+          onDone={reload}
         />
       ) : null}
     </Frame>

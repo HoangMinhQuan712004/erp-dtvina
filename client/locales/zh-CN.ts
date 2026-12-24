@@ -53,6 +53,7 @@ import technicalScreens from './technical/zh-CN.js';
 import personalWords from './personal/zh-CN.js';
 import aiDesk from './ai-desk/zh-CN.js';
 import * as submissionQueue from './submission-queue/zh-CN.js';
+import ownerTransfer from './owner-transfer/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
 import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
@@ -1647,31 +1648,6 @@ const zhCN: AppResource = {
       code: '编码',
     },
     quick: { many: '{{label}}:{{count}}' },
-    owner: {
-      bulk: '更换负责人',
-      title: '更换负责人',
-      picker: '新负责人',
-      pickerHidden: '部分人员姓名匹配,但将无法打开该{{noun}}。',
-      summary_one: '将所选的 {{count}} 个{{noun}}转交给此人。',
-      summary_other: '将所选的 {{count}} 个{{noun}}转交给此人。',
-      confirm_one: '转交 {{count}} 个{{noun}}',
-      confirm_other: '转交 {{count}} 个{{noun}}',
-      done_one: '已将 {{count}} 个{{noun}}转交给 {{name}}',
-      done_other: '已将 {{count}} 个{{noun}}转交给 {{name}}',
-      refused_one: '有 {{count}} 个{{noun}}无法转交:',
-      refused_other: '有 {{count}} 个{{noun}}无法转交:',
-      more_one: '以及另外 {{count}} 项',
-      more_other: '以及另外 {{count}} 项',
-      partialNote: '其余的已转交。',
-      finish: '完成',
-      failed: '无法更换负责人,请重试。',
-      reasons: {
-        ACTION_DENIED: '你无权更换此项的负责人',
-        DOC_NOT_FOUND: '找不到,或你无权查看',
-        OWNER_LOCKED: '已结束,负责人保持不变',
-        other: '无法更改',
-      },
-    },
     picker: {
       placeholder: '选择{{noun}}',
       search: '输入编码或名称',
@@ -6425,6 +6401,7 @@ const zhCN: AppResource = {
   // The shared record page `#components/record-page/record-page` (phase 11, docs/design/record-page.md).
   // Label of the place a record returns to when it was opened from the bell (`#lib/return-origin`).
   returnOrigin: { previous: '上一页' },
+  ownerTransfer,
   recordPage: {
     saveDraft: '保存草稿',
     drawerTitle: '记录',
@@ -6529,16 +6506,7 @@ const zhCN: AppResource = {
       overdue: '已逾期（{{date}}）',
     },
     owner: {
-      change: '更换',
-      changeNamed: '更换负责人，当前为 {{name}}',
       none: '暂无',
-      title: '更换负责人',
-      description: '新负责人将在“个人”范围内看到此记录，并从现在起负责它。',
-      picker: '新负责人',
-      pickerHidden: '部分人员姓名匹配,但将无法查看此记录。',
-      save: '更换负责人',
-      changed: '{{name}} 已成为负责人',
-      failed: '无法更换负责人。',
     },
     when: {
       today: '今天 {{time}}',
