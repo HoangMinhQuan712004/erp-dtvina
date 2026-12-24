@@ -18,6 +18,7 @@ export default {
     since: 'cũ nhất từ {{when}}',
     submittersMore: '{{name}} và {{count}} người đang chờ',
     submittersOne: '{{name}} đang chờ',
+    returnedShort: '{{type}} {{number}} bị trả lại',
     returnedOne: '{{type}} {{number}} bị trả lại, chờ bạn sửa',
     returned: '{{count}} chứng từ của bạn bị trả lại, chờ bạn sửa',
     reason: 'Lý do: {{reason}}',
@@ -31,6 +32,7 @@ export default {
     noneUnitOnly: 'Bạn thuộc {{unit}}.',
     noneMore: 'Việc được giao và chứng từ cần bạn duyệt sẽ hiện ở đây.',
   },
+  featuresFailed: 'Chưa mở được trang chủ',
   quick: { title: 'Tạo nhanh' },
   todo: {
     title: 'Cần xử lý',

@@ -29,6 +29,7 @@ import {
 } from '../../../routing/route-context.js';
 import { buildRouteNavigation } from '../../../routing/route-navigation.js';
 import { WORK_KEYS, type HomeSummary } from '../model.js';
+import { useHomeLinks } from '../links.js';
 import { WORK, useWorkTarget } from '../work.js';
 import { FactoryMap, type MapZone } from './map.js';
 import {
@@ -97,11 +98,16 @@ export function FactoryHome({
     'accounting/homeSummary?detail=true',
     {
       remember: true,
-      scopes: ['documents/salesInvoice', 'documents/purchaseInvoice'],
+      scopes: [
+        'approvals',
+        'documents/salesInvoice',
+        'documents/purchaseInvoice',
+      ],
     },
   );
   const quick = useQuickItems(wide ? 4 : 3);
   const target = useWorkTarget();
+  const links = useHomeLinks();
 
   // The areas this person may open: the modules with a place in their menu, in the order of the labels. The menu already
   // leaves out the pages their rights close, so an area they have no entry in has no label and no late work in the list.
@@ -230,8 +236,32 @@ export function FactoryHome({
           ]
         : [];
     });
+    // A document sent back is the person's own unfinished work: first, and one alone opens itself.
+    const returned = figures.returned;
+    if (returned && returned.count > 0) {
+      const one = returned.count === 1 ? returned.latest : undefined;
+      rows.unshift({
+        key: 'returned',
+        icon: WORK.returned.icon,
+        label: one
+          ? t('homeDashboard.focus.returnedShort', {
+              type: t(one.typeTitle),
+              number: one.number ?? '',
+            })
+          : t('homeDashboard.todo.items.returned'),
+        ...(one?.reason
+          ? {
+              sub: t('homeDashboard.focus.reason', { reason: one.reason }),
+            }
+          : {}),
+        count: returned.count,
+        to:
+          (one ? links.recordPath(one.type, one.recordId) : undefined) ??
+          target('returned'),
+      });
+    }
     return { count: rows.reduce((sum, row) => sum + row.count, 0), rows };
-  }, [summary.data, target, t]);
+  }, [summary.data, target, links, t]);
 
   // A read that failed counts nothing rather than leaving the page waiting for it.
   const approvals =

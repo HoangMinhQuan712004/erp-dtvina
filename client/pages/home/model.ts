@@ -61,6 +61,8 @@ export interface ReturnedBy {
 }
 
 export interface HomeSummary extends Partial<Record<WorkKey, Figure>> {
+  /** The person's own documents sent back, with the newest of them. */
+  readonly returned?: Figure & { readonly latest?: ReturnedBy };
   readonly currency?: string;
   readonly order?: readonly string[];
   readonly groups?: Readonly<Record<HomeGroup, readonly string[]>>;
