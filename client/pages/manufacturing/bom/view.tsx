@@ -278,7 +278,17 @@ export function BomViewMain({
       case 'item': {
         const name = items.name(textOf(row.itemId)) || textOf(row.itemName);
         return (
-          <ShortItem itemCode={textOf(row.itemId)} title={name}>
+          <ShortItem
+            itemCode={textOf(row.itemId)}
+            title={name}
+            // ERPNext allows the product as its own material; said at the row, for it is more often a wrong pick.
+            sub={
+              row.itemId === page.bundle.record.itemId
+                ? t('manufacturingScreens.bom.sameAsProduct')
+                : undefined
+            }
+            subTone='warn'
+          >
             <span data-short-item-name>{name}</span>
           </ShortItem>
         );

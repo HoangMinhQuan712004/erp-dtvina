@@ -366,6 +366,11 @@ export interface RecordPageProps {
   /** "In" as a button of the head with this label (and no longer an entry of "…"), for who may print. */
   readonly headerPrintLabel?: string;
   /**
+   * With `stateSteps`: while the record has no next step, a view's foot bar on a phone holds "In" alone and "Tạo ▾"
+   * moves into the ⋯ menu, so that nothing there reads as the thing to do now.
+   */
+  readonly quietWithoutStep?: boolean;
+  /**
    * On a phone the last button of the actions row takes the room left in it, and a "In" button (`headerPrintLabel`)
    * moves into "…" when the record has a next step to show there.
    */
@@ -787,6 +792,7 @@ function LoadedRecordPage({
   stateActionsLast = false,
   printPrimary = false,
   headerPrintLabel,
+  quietWithoutStep,
   fillActionsOnPhone = false,
   submitInBarOnPhone = false,
   ownsFoot,
@@ -1627,12 +1633,17 @@ function LoadedRecordPage({
         ))
       : null
     : stateActions?.(context, { narrowHead });
+  const waiting =
+    Boolean(quietWithoutStep) &&
+    viewPhone &&
+    Boolean(stateSteps) &&
+    !steps.length;
   // An approver's foot is Trả lại and Duyệt; In goes to the ⋯ menu.
   const footPrint =
     viewPhone &&
     isDocument &&
     print.can &&
-    creates.length === 0 &&
+    (creates.length === 0 || waiting) &&
     !approver &&
     !ownsFoot?.(context);
   const printInMenu =
@@ -1676,7 +1687,7 @@ function LoadedRecordPage({
             {label}
           </DropdownMenuItem>
         ))}
-        {phone && !viewPhone
+        {phone && (!viewPhone || waiting)
           ? creates.map((item) => (
               <DropdownMenuItem
                 key={`create-${item.key}`}
@@ -2650,7 +2661,7 @@ function LoadedRecordPage({
                         <div data-view-foot>
                           <div ref={setViewTotal} data-view-foot-total />
                           <div data-view-foot-buttons ref={setViewButtons}>
-                            {creates.length ? (
+                            {creates.length && !waiting ? (
                               <DropdownMenu>
                                 <DropdownMenuTrigger
                                   render={<Button variant='outline' />}
@@ -2679,7 +2690,9 @@ function LoadedRecordPage({
                               <Button
                                 type='button'
                                 variant={
-                                  stateNode || primary ? 'outline' : 'default'
+                                  stateNode || primary || waiting
+                                    ? 'outline'
+                                    : 'default'
                                 }
                                 data-slot='record-print-button'
                                 onClick={startPrint}

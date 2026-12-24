@@ -51,6 +51,7 @@ import { useCatalogRows } from '../../stock/catalog-rows.js';
 import { RecordRefLink } from '#components/record-ref-link';
 import { OperationLines } from '../operation-lines.js';
 import { BOM_KEY } from './model.js';
+import { SameItemNote } from './same-item-note.js';
 
 /** A line's name on a phone card: bold, and without the picker's own arrow beside the card's. */
 const CARD_NAME =
@@ -431,19 +432,25 @@ function BomFullFields({
   ): ReactNode => {
     switch (column.key) {
       case 'item':
-        return live ? (
-          picker(
-            'items',
-            row,
-            index,
-            'itemId',
-            (next) => pickMaterial(row.key, next),
-            text('pickMaterial'),
-          )
-        ) : (
-          <span className='break-words'>
-            {named('item', row.values.itemId, row.values.itemName)}
-          </span>
+        return (
+          <SameItemNote
+            same={Boolean(values.itemId) && row.values.itemId === values.itemId}
+          >
+            {live ? (
+              picker(
+                'items',
+                row,
+                index,
+                'itemId',
+                (next) => pickMaterial(row.key, next),
+                text('pickMaterial'),
+              )
+            ) : (
+              <span className='break-words'>
+                {named('item', row.values.itemId, row.values.itemName)}
+              </span>
+            )}
+          </SameItemNote>
         );
       case 'qty':
         return numberCell('items', row, index, 'qty', text('columns.qty'));
@@ -893,6 +900,7 @@ function BomFullFields({
           problems,
           uoms.rows,
           noAccounting,
+          values.itemId,
         ]}
         addLabel={live ? text('addMaterial') : undefined}
         onAdd={live ? addRow : undefined}

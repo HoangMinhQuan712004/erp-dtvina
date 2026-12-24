@@ -53,7 +53,8 @@ export function useStickyHead(
       const limit = Math.min(128, (scroller?.clientHeight ?? 900) * 0.2);
       const sticks = height > 0 && height <= limit;
       if (toolbar) toolbar.dataset.sticky = sticks ? 'true' : 'false';
-      const top = sticks ? height : 0;
+      // One pixel under the toolbar's edge: a head standing exactly at it leaves a hairline where the rows show through.
+      const top = sticks ? height - 1 : 0;
       wrapper.style.setProperty('--data-table-sticky-top', `${top}px`);
       if (!container || !head) return;
       if (container.dataset.scrollX !== 'true') {

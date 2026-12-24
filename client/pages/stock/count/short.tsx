@@ -310,7 +310,9 @@ export function ShortCountFields({
 
   // ---- Cells --------------------------------------------------------------------------------------------------------------------
   const quiet = (words: string): ReactElement => (
-    <span className='text-muted-foreground'>{words}</span>
+    <span className='block min-w-0 whitespace-normal text-muted-foreground'>
+      {words}
+    </span>
   );
   const renderCell = (
     row: LineDraft & { readonly id: string },

@@ -343,21 +343,34 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
       )
     );
   };
-  const waitsForMaterial = (record: Record<string, unknown>): boolean => {
-    const lines = record.lines as
-      Record<string, readonly Record<string, unknown>[]> | undefined;
-    const operations = lines?.operations ?? [];
-    const made =
-      operations.length > 0 &&
-      Math.min(...operations.map((row) => Number(row.completedQty ?? 0))) >
-        Number(record.producedQty ?? 0);
+  const rowsOf = (
+    record: Record<string, unknown>,
+    key: string,
+  ): readonly Record<string, unknown>[] =>
+    (record.lines as
+      Record<string, readonly Record<string, unknown>[]> | undefined)?.[key] ??
+    [];
+  const needsMaterial = (record: Record<string, unknown>): boolean =>
+    !record.skipTransfer &&
+    rowsOf(record, 'items').some(
+      (row) =>
+        Number(row.transferredQty ?? 0) < Number(row.requiredQty ?? 0) - 1e-9,
+    );
+  // Something to receive now: the last operation has recorded more than was received; without operations, the material
+  // has gone out or the order needs none issued.
+  const canReceive = (record: Record<string, unknown>): boolean => {
+    const operations = rowsOf(record, 'operations');
+    if (operations.length > 0)
+      return (
+        Math.min(
+          ...operations.map((row) => Number(row.completedQty ?? 0)),
+        ) > Number(record.producedQty ?? 0)
+      );
+    const items = rowsOf(record, 'items');
     return (
-      !made &&
-      !record.skipTransfer &&
-      (lines?.items ?? []).some(
-        (row) =>
-          Number(row.transferredQty ?? 0) < Number(row.requiredQty ?? 0) - 1e-9,
-      )
+      Boolean(record.skipTransfer) ||
+      !items.length ||
+      items.some((row) => Number(row.transferredQty ?? 0) > 0)
     );
   };
   const createItems = (
@@ -378,7 +391,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
           ]
         : [];
     if (!(OPEN_STATUSES as readonly string[]).includes(status)) return [];
-    // In the view, issuing and receiving are buttons of the head.
+    // In the view, issuing is a button of the head, and so is receiving once there is something to receive; before that,
+    // receiving early stays in this menu, as ERPNext allows it.
     const items = (
       [
         ['transfer', 'issue', TRANSFER_KEY],
@@ -388,7 +402,12 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
     )
       .filter(
         ([kind, , type]) =>
-          writes(type) && !(viewing && kind !== 'additional'),
+          writes(type) &&
+          !(
+            viewing &&
+            (kind === 'transfer' ||
+              (kind === 'entry' && canReceive(current.record)))
+          ),
       )
       .map(([kind, key]) => ({
         key,
@@ -438,6 +457,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
             ),
             // "In" stands in the head when the order has a print template (mock `xem-lenh`).
             headerPrintLabel: t('print.button'),
+            quietWithoutStep: true,
             stateSteps: (current: RecordPageContextValue) => {
               const order = textOf(current.bundle.record.id);
               if (
@@ -448,7 +468,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
               )
                 return [];
               const steps = [
-                ...(writes(TRANSFER_KEY)
+                ...(writes(TRANSFER_KEY) && needsMaterial(current.bundle.record)
                   ? [
                       {
                         key: 'issue',
@@ -461,7 +481,7 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                       },
                     ]
                   : []),
-                ...(writes(ENTRY_KEY)
+                ...(writes(ENTRY_KEY) && canReceive(current.bundle.record)
                   ? [
                       {
                         key: 'entry',
@@ -473,11 +493,8 @@ function WorkOrderRecord({ id }: { readonly id: string }): ReactElement {
                     ]
                   : []),
               ];
-              // The last button is the bold one: "Xuất nguyên liệu" while the order waits for material and has nothing made
-              // that is not yet received; "Nhập thành phẩm" from then on.
-              return waitsForMaterial(current.bundle.record)
-                ? [...steps].reverse()
-                : steps;
+              // The last button is the bold one: "Nhập thành phẩm" once there is something to receive, else "Xuất nguyên liệu".
+              return steps;
             },
           }
         : {})}
