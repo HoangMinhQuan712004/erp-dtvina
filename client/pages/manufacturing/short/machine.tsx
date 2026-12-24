@@ -11,6 +11,7 @@ import { Link } from 'react-router';
 
 import { operationKey } from '#lib/server-clock';
 import { useIsMobile } from '#hooks/use-mobile';
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DatePicker } from '#components/date-picker';
 import { DocLines, type DocLineColumn } from '#components/document-form';
 import type { RecordPageContextValue } from '#components/record-page/context';
@@ -26,13 +27,6 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
@@ -285,7 +279,12 @@ export function MachineWork({
       </span>
       {/* The figure stays on one line; its note moves under it when the two do not fit. */}
       <span className='flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
-        <b className={cn('min-w-0', nowrap ? 'whitespace-nowrap' : 'break-words')}>
+        <b
+          className={cn(
+            'min-w-0',
+            nowrap ? 'whitespace-nowrap' : 'break-words',
+          )}
+        >
           {value}
         </b>
         <span className='text-13 whitespace-nowrap text-muted-foreground tabular-nums'>
@@ -521,27 +520,15 @@ function StopDialog({
                       </span>
                     )}
                   </span>
-                  <Select
-                    items={choices}
+                  <ChoiceCombobox
+                    label={text('where', { order: row.workOrderNumber })}
                     value={to[row.jobCardId] ?? WAIT}
-                    onValueChange={(next) =>
-                      next && setTo({ ...to, [row.jobCardId]: String(next) })
-                    }
-                  >
-                    <SelectTrigger
-                      aria-label={text('where', { order: row.workOrderNumber })}
-                      className='w-full min-w-0 pointer-coarse:h-11'
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {choices.map((choice) => (
-                        <SelectItem key={choice.value} value={choice.value}>
-                          {choice.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    options={choices}
+                    onChange={(next) => {
+                      if (next) setTo({ ...to, [row.jobCardId]: next });
+                    }}
+                    className='pointer-coarse:h-11'
+                  />
                 </li>
               ))}
             </ul>
@@ -639,32 +626,29 @@ function Picker({
   value,
   items,
   onPick,
+  boxed,
 }: {
+  /** A box of its own; without it the value stands bare in a row of facts. */
+  readonly boxed?: boolean;
   readonly label: string;
   readonly value: string;
   readonly items: readonly { readonly value: string; readonly label: string }[];
   readonly onPick: (value: string) => void;
 }): ReactElement {
   return (
-    <Select
-      items={items}
+    <ChoiceCombobox
+      label={label}
       value={value}
-      onValueChange={(next) => next !== null && onPick(String(next))}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className='w-full min-w-0 border-0 bg-transparent px-0 font-semibold shadow-none pointer-coarse:h-11'
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      options={items}
+      onChange={(next) => {
+        if (next) onPick(next);
+      }}
+      className={
+        boxed
+          ? 'font-semibold pointer-coarse:h-11'
+          : 'border-0 bg-transparent px-0 font-semibold shadow-none dark:bg-transparent pointer-coarse:h-11'
+      }
+    />
   );
 }
 
@@ -748,8 +732,9 @@ export function StationMachine({
       <div className='flex min-h-11 flex-wrap items-center gap-3 text-sm'>
         <span className='w-32 text-muted-foreground'>{text('asset')}</span>
         {may && seeAssets ? (
-          <div className='w-full max-w-md rounded-lg border px-3'>
+          <div className='w-full max-w-md'>
             <Picker
+              boxed
               label={text('asset')}
               value={station.assetId ?? NONE}
               items={items}

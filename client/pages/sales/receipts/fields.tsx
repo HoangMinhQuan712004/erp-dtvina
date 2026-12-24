@@ -247,6 +247,7 @@ export function PayFields({
           htmlFor={idOf('source')}
         >
           <ChoiceField
+            search
             id={idOf('source')}
             label={t('salesCollect.source')}
             value={form.source}
@@ -299,6 +300,7 @@ export function PayFields({
             htmlFor={idOf('currency')}
           >
             <ChoiceField
+              search
               id={idOf('currency')}
               label={t('salesCollect.debtCurrency')}
               value={currency}
@@ -815,64 +817,65 @@ export function PayFields({
     />
   );
   // Nothing to pay into or from until someone is chosen.
-  const paymentBox = live && !form.customer ? null : cash ? (
-    <PropertyGroup
-      title={t('salesCollect.cashVoucher')}
-      empty={!live && !detail?.payeeName}
-    >
-      {live ? (
-        textRow('payerName', t('salesCollect.typeName'))
-      ) : (
-        <ReadRow
-          label={t(
-            detail?.kind === 'refund'
-              ? 'salesCollect.payeeName'
-              : 'salesCollect.payerName',
-          )}
-        >
-          {detail?.payeeName}
-        </ReadRow>
-      )}
-    </PropertyGroup>
-  ) : source || (!live && detail) ? (
-    <PropertyGroup
-      title={t('salesCollect.bankTransfer')}
-      empty={!live && !detail?.referenceNo && !detail?.referenceDate}
-    >
-      {live ? (
-        <>
-          {textRow('referenceNo', t('salesCollect.typeWhenSent'))}
-          <OptionalRow
-            name='referenceDate'
-            label={starred(t('salesCollect.referenceDate'))}
-            hint={t('salesCollect.chooseDay')}
-            value={bankRefDate(form) ? dayText(bankRefDate(form)) : ''}
-            control={
-              <DatePicker
-                label={t('salesCollect.referenceDate')}
-                clearable={false}
-                value={bankRefDate(form)}
-                onChange={(next) => set({ referenceDate: next })}
-              />
-            }
-          />
-        </>
-      ) : (
-        <>
-          {detail?.referenceNo ? (
-            <ReadRow label={t('salesCollect.referenceNo')}>
-              {detail.referenceNo}
-            </ReadRow>
-          ) : null}
-          {detail?.referenceDate ? (
-            <ReadRow label={t('salesCollect.referenceDate')}>
-              {dayText(detail.referenceDate)}
-            </ReadRow>
-          ) : null}
-        </>
-      )}
-    </PropertyGroup>
-  ) : null;
+  const paymentBox =
+    live && !form.customer ? null : cash ? (
+      <PropertyGroup
+        title={t('salesCollect.cashVoucher')}
+        empty={!live && !detail?.payeeName}
+      >
+        {live ? (
+          textRow('payerName', t('salesCollect.typeName'))
+        ) : (
+          <ReadRow
+            label={t(
+              detail?.kind === 'refund'
+                ? 'salesCollect.payeeName'
+                : 'salesCollect.payerName',
+            )}
+          >
+            {detail?.payeeName}
+          </ReadRow>
+        )}
+      </PropertyGroup>
+    ) : source || (!live && detail) ? (
+      <PropertyGroup
+        title={t('salesCollect.bankTransfer')}
+        empty={!live && !detail?.referenceNo && !detail?.referenceDate}
+      >
+        {live ? (
+          <>
+            {textRow('referenceNo', t('salesCollect.typeWhenSent'))}
+            <OptionalRow
+              name='referenceDate'
+              label={starred(t('salesCollect.referenceDate'))}
+              hint={t('salesCollect.chooseDay')}
+              value={bankRefDate(form) ? dayText(bankRefDate(form)) : ''}
+              control={
+                <DatePicker
+                  label={t('salesCollect.referenceDate')}
+                  clearable={false}
+                  value={bankRefDate(form)}
+                  onChange={(next) => set({ referenceDate: next })}
+                />
+              }
+            />
+          </>
+        ) : (
+          <>
+            {detail?.referenceNo ? (
+              <ReadRow label={t('salesCollect.referenceNo')}>
+                {detail.referenceNo}
+              </ReadRow>
+            ) : null}
+            {detail?.referenceDate ? (
+              <ReadRow label={t('salesCollect.referenceDate')}>
+                {dayText(detail.referenceDate)}
+              </ReadRow>
+            ) : null}
+          </>
+        )}
+      </PropertyGroup>
+    ) : null;
 
   const advances = live ? (open?.advances ?? []) : (detail?.advances ?? []);
   // What the customer owes for returns: ticked to come off this payment, or what a saved one took off.
@@ -1096,7 +1099,8 @@ export function PayFields({
             invoices: {},
             orders: {},
             credits: {},
-            mode: form.mode === 'refund' && !form.customer ? 'refund' : 'invoices',
+            mode:
+              form.mode === 'refund' && !form.customer ? 'refund' : 'invoices',
           })
         }
       />
@@ -1327,6 +1331,7 @@ export function PayFields({
                 error={problems.source}
               >
                 <ChoiceField
+                  search
                   id={idOf('source')}
                   label={t('salesCollect.source')}
                   value={form.source}
@@ -1347,6 +1352,7 @@ export function PayFields({
                   htmlFor={idOf('currency')}
                 >
                   <ChoiceField
+                    search
                     id={idOf('currency')}
                     label={t('salesCollect.debtCurrency')}
                     value={currency}
@@ -1405,7 +1411,7 @@ export function PayFields({
                   <ShortFact
                     name='referenceDate'
                     required
-                  secondary
+                    secondary
                     label={t('salesCollect.referenceDate')}
                     htmlFor={idOf('referenceDate')}
                   >
@@ -1469,7 +1475,11 @@ export function PayFields({
           {which ? (
             <div
               data-short-seg='quick'
-              className={form.mode === 'invoices' ? 'hidden @min-[40rem]/doc:block' : undefined}
+              className={
+                form.mode === 'invoices'
+                  ? 'hidden @min-[40rem]/doc:block'
+                  : undefined
+              }
             >
               {which}
             </div>
@@ -1481,18 +1491,31 @@ export function PayFields({
               className='flex w-full items-center justify-between gap-3 @min-[40rem]/doc:hidden'
             >
               <b className='text-15'>
-                {t('salesShort.chosenInvoices', { count: Object.keys(form.invoices).length })}
+                {t('salesShort.chosenInvoices', {
+                  count: Object.keys(form.invoices).length,
+                })}
               </b>
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<Button type='button' variant='link' className='pointer-coarse:min-h-11' />}
+                  render={
+                    <Button
+                      type='button'
+                      variant='link'
+                      className='pointer-coarse:min-h-11'
+                    />
+                  }
                 >
                   {t('salesShort.quickPick')}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end'>
                   {(['overdue', 'week', 'all'] as const).map((choice) => (
-                    <DropdownMenuItem key={choice} onClick={() => data.choose(choice)}>
-                      {t(`salesCollect.${choice === 'week' ? 'thisWeek' : choice}`)}
+                    <DropdownMenuItem
+                      key={choice}
+                      onClick={() => data.choose(choice)}
+                    >
+                      {t(
+                        `salesCollect.${choice === 'week' ? 'thisWeek' : choice}`,
+                      )}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -1542,7 +1565,9 @@ export function PayFields({
                   ),
                 }
               : null,
-            kind === 'invoices' && spreadTotal > 0 && data.preview?.frees?.length
+            kind === 'invoices' &&
+            spreadTotal > 0 &&
+            data.preview?.frees?.length
               ? {
                   key: 'frees',
                   tone: 'info',
@@ -1558,34 +1583,34 @@ export function PayFields({
         />
         <div data-slot='pay-body' className='contents'>
           <ShortTable className='short-pay-table short-pay-sales'>
-          {!open ? null : !rows.length ? (
-            <p className='rounded-lg border border-dashed px-3 py-6 text-center text-13 text-muted-foreground'>
-              {t(
-                kind === 'refund'
-                  ? 'salesCollect.nothingToRefund'
-                  : openOrders.length
-                    ? 'salesCollect.nothingOwedAhead'
-                    : 'salesCollect.nothingOwed',
-              )}
-            </p>
-          ) : (
-            <ShortPayTable
-              key={kind}
-              kind={kind}
-              {...(foreign ? { currency } : {})}
-              rows={rows}
-              paid={
-                kind === 'refund'
-                  ? form.credits
-                  : kind === 'orders'
-                    ? form.orders
-                    : form.invoices
-              }
-              onTick={(id, value) =>
-                data.tick(kind === 'refund' ? 'credits' : kind, id, value)
-              }
-            />
-          )}
+            {!open ? null : !rows.length ? (
+              <p className='rounded-lg border border-dashed px-3 py-6 text-center text-13 text-muted-foreground'>
+                {t(
+                  kind === 'refund'
+                    ? 'salesCollect.nothingToRefund'
+                    : openOrders.length
+                      ? 'salesCollect.nothingOwedAhead'
+                      : 'salesCollect.nothingOwed',
+                )}
+              </p>
+            ) : (
+              <ShortPayTable
+                key={kind}
+                kind={kind}
+                {...(foreign ? { currency } : {})}
+                rows={rows}
+                paid={
+                  kind === 'refund'
+                    ? form.credits
+                    : kind === 'orders'
+                      ? form.orders
+                      : form.invoices
+                }
+                onTick={(id, value) =>
+                  data.tick(kind === 'refund' ? 'credits' : kind, id, value)
+                }
+              />
+            )}
           </ShortTable>
         </div>
         {offsets ? (

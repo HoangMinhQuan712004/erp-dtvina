@@ -1,6 +1,13 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { useOptionNames } from '#components/accounting-report/filters';
 import {
@@ -80,7 +87,11 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
     idPrefix,
   });
   const values = draft.values;
-  const own = (name: string, node: ReactNode, text: string | undefined): FrameField => ({
+  const own = (
+    name: string,
+    node: ReactNode,
+    text: string | undefined,
+  ): FrameField => ({
     name,
     node,
     text: text ?? '',
@@ -292,6 +303,7 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
         <div className='grid min-w-0 gap-1'>
           {editing ? (
             <ChoiceField
+              search
               id={id}
               label={column.header}
               value={value}

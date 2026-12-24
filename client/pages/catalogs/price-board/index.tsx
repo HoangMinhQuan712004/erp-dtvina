@@ -5,12 +5,16 @@
  */
 import {
   ApiClientError,
+  resolveListState,
   useApiClient,
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Search, Tag } from 'lucide-react';
+import type {
+  PaginationState,
+  Table as TableInstance,
+} from '@tanstack/react-table';
 import {
   useCallback,
   useEffect,
@@ -21,34 +25,40 @@ import {
 } from 'react';
 import { Outlet } from 'react-router';
 
+import {
+  DataTableSearch,
+  rememberChoices,
+  type DataTableFilterField,
+  type FilterCondition,
+  type FilterOptionSource,
+} from '#components/data-table';
+import { matchesText } from '#components/data-table/condition-hooks';
+import {
+  parseConditions,
+  serializeConditions,
+} from '#components/data-table/filter-model';
 import { DiscardScope } from '#components/discard-guard';
-import { HeadTile } from '#components/head-tile';
+import { EmptyState } from '#components/empty-state';
 import { PHONE_QUERY, useMediaQuery } from '#components/list-detail/layout';
+import { SegmentedFilter } from '#components/list-detail/tab-parts';
+import { QuickTabs, type DataTableQuickTabs } from '#components/list-toolbar';
+import { Loading } from '#components/loading';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import {
+  RecordPageContext,
+  type RecordPageContextValue,
+} from '#components/record-page/context';
 import { RecordLogTab } from '#components/record-page/record-activity';
 import { recordPath } from '#components/record-page/model';
 import { useFeedFirstPage } from '#components/record-page/use-paged-feed';
 import type { Tone } from '#components/tone';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
-import { Input } from '#components/ui/input';
 import { Kbd } from '#components/ui/kbd';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
-import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { hidesCode } from '#hooks/use-erp-settings';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -56,12 +66,12 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 import { useFeatureOff } from '#lib/features';
-import { cn } from '#lib/utils';
 import type { RecordActivity } from '#components/record-page/model';
 import { useCatalogRows } from '../../stock/catalog-rows';
+import { useDocumentCan } from '../../../routing/document-view-access.js';
+import { useCatalogConfig } from '../visible-config.js';
 
-import { PriceCards } from './cards';
-import type { RowActions } from './cells';
+import { BoardContext, type RowActions } from './board';
 import {
   draftKey,
   isChanged,
@@ -83,8 +93,10 @@ import {
 import { PriceExportButton } from './export-button';
 import { PriceTable } from './table';
 
-const PAGE_SIZE = 50;
-const ALL = 'all';
+/** As the item list: 20 rows, or 50 or 100 by the person's choice. */
+const PAGE_SIZES = [20, 50, 100] as const;
+const GROUP_FIELD = 'itemGroup';
+type Tab = 'all' | Side | 'log';
 
 interface Conflict {
   readonly item: string;
@@ -110,44 +122,81 @@ export function PriceBoard({ tone }: { readonly tone: Tone }): ReactElement {
   const api = useApiClient();
   const toaster = useToaster();
   const submission = useSubmission();
-  const phone = useMediaQuery(PHONE_QUERY);
   const noGroups = useFeatureOff('itemGroup');
-  const [view, setView] = useState<'board' | 'log'>('board');
-  const [typedSearch, setTypedSearch] = useState('');
+  const config = useCatalogConfig('priceList');
+  // The code column follows the item list.
+  const hideCode = hidesCode(useCatalogConfig('item'));
+  const canExport = useDocumentCan('priceList', 'export').can;
+  const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
-  const [group, setGroup] = useState(ALL);
-  const [missing, setMissing] = useState<Missing>('all');
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<readonly FilterCondition[]>([]);
+  const [paginationState, setPaginationState] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZES[0],
+  });
   const [drafts, setDrafts] = useState<Drafts>(() => new Map());
   const [added, setAdded] = useState<ReadonlyMap<string, BoardRow>>(
     () => new Map(),
   );
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  // The columns the table shows; a phone draws cards, so there it is every column the person may see.
-  const [shownColumns, setShownColumns] = useState<readonly string[]>();
+  const phone = useMediaQuery(PHONE_QUERY);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(typedSearch.trim());
-      setPage(1);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [typedSearch]);
-
-  const read = useListData<{ data: BoardPage }>(
-    buildListPath('priceBoard', {
-      q: search,
-      itemGroup: group === ALL ? undefined : group,
-      missing: missing === 'all' ? undefined : missing,
-      page,
-      pageSize: PAGE_SIZE,
-    }),
-    { keepPreviousData: true, scopes: ['documents/priceList'] },
+  const chosen = filter.find((item) => item.field === GROUP_FIELD)?.value;
+  const group =
+    !noGroups && Array.isArray(chosen) ? String(chosen[0] ?? '') : '';
+  const missing: Missing = tab === 'buying' || tab === 'selling' ? tab : 'all';
+  const firstPage = useCallback(
+    () => setPaginationState((held) => ({ ...held, pageIndex: 0 })),
+    [],
   );
+
+  const path = buildListPath('priceBoard', {
+    q: search,
+    itemGroup: group || undefined,
+    missing: missing === 'all' ? undefined : missing,
+    page: paginationState.pageIndex + 1,
+    pageSize: paginationState.pageSize,
+  });
+  const read = useListData<{ data: BoardPage }>(path, {
+    keepPreviousData: true,
+    scopes: ['documents/priceList'],
+  });
+  const current = read.path === path;
   const data = read.data?.data;
   const levels: Levels = data?.sides ?? { buying: 'hidden', selling: 'hidden' };
-  const groups = useCatalogRows('itemGroup', !noGroups);
+
+  const groups = useCatalogRows(GROUP_FIELD, !noGroups);
+  const groupChoices = useMemo(
+    () =>
+      groups.rows.map((row) => ({ value: row.id, label: groups.name(row.id) })),
+    [groups],
+  );
+  const groupSource = useMemo<FilterOptionSource>(
+    () => ({
+      search: (text) =>
+        Promise.resolve(
+          groupChoices.filter((choice) => matchesText(choice.label, text)),
+        ),
+    }),
+    [groupChoices],
+  );
+  useEffect(() => {
+    rememberChoices(groupSource, groupChoices);
+  }, [groupSource, groupChoices]);
+  const filterFields = useMemo<DataTableFilterField[]>(
+    () => [
+      {
+        name: GROUP_FIELD,
+        label: t('priceBoard.columns.group'),
+        kind: 'string',
+        source: groupSource,
+        operators: ['in'],
+        maxChoices: 1,
+      },
+    ],
+    [t, groupSource],
+  );
 
   const changes = useMemo(
     () => [...drafts.values()].filter(isChanged),
@@ -316,7 +365,7 @@ export function PriceBoard({ tone }: { readonly tone: Tone }): ReactElement {
   const keys = useRef<(event: KeyboardEvent) => void>(() => undefined);
   useEffect(() => {
     keys.current = (event) => {
-      if (view !== 'board' || event.defaultPrevented) return;
+      if (tab === 'log' || event.defaultPrevented) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         void save();
@@ -343,123 +392,87 @@ export function PriceBoard({ tone }: { readonly tone: Tone }): ReactElement {
   const none = useRef<HTMLElement>(null);
   const denied =
     read.error instanceof ApiClientError && read.error.status === 403;
-  const groupOptions = [
-    { value: ALL, label: t('priceBoard.allGroups') },
-    ...groups.rows.map((row) => ({
-      value: row.id,
-      label: groups.name(row.id),
-    })),
-  ];
   const total = data?.total ?? 0;
-  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const showFoot = view === 'board' && (dirty || Boolean(problem));
-  const searching = Boolean(search) || group !== ALL || missing !== 'all';
+  const logged = data ? SIDES.some((side) => data.lists[side]) : false;
+  const editable = SIDES.some((side) => levels[side] === 'edit');
+  const showFoot = tab !== 'log' && (dirty || Boolean(problem));
+  const filtered = Boolean(search) || Boolean(group) || missing !== 'all';
 
-  const viewSwitch = (
-    <Segments
-      label={t('priceBoard.viewLabel')}
-      value={view}
-      onChange={setView}
-      options={[
-        { value: 'board', label: t('priceBoard.views.board') },
-        { value: 'log', label: t('priceBoard.views.log') },
-      ]}
-      className='ml-auto shrink-0'
-    />
-  );
-  const searchBox = (
-    <div
-      className={cn(
-        'relative min-w-0',
-        phone ? 'flex-1' : 'w-[222px] lg:w-[310px] xl:w-[330px]',
-      )}
-    >
-      {phone ? null : (
-        <Search className='pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-muted-foreground' />
-      )}
-      <Input
-        type='search'
-        value={typedSearch}
-        onChange={(event) => setTypedSearch(event.target.value)}
-        placeholder={t('priceBoard.search')}
-        aria-label={t('priceBoard.search')}
-        className={cn(
-          'rounded-[9px]',
-          phone
-            ? 'h-[44px] px-3'
-            : 'h-[38px] pl-[38px] max-lg:pr-0 max-lg:pl-[34px] max-lg:text-[13px]',
-        )}
-      />
-    </div>
-  );
-  const chooseGroup = (next: string): void => {
-    setGroup(next);
-    setPage(1);
+  const chooseTab = (next: string): void => {
+    setTab(next as Tab);
+    firstPage();
   };
-  const missingSwitch = (
-    <Segments
-      label={t('priceBoard.missingLabel')}
-      value={missing}
-      onChange={(next) => {
-        setMissing(next);
-        setPage(1);
-      }}
-      options={[
-        { value: 'all', label: t('priceBoard.missing.all') },
-        ...(['selling', 'buying'] as const)
-          .filter((side) => levels[side] === 'view' || levels[side] === 'edit')
-          .map((side) => ({
-            value: side,
-            label: t(`priceBoard.missing.${side}`),
-          })),
-      ]}
-      className={
-        phone ? 'w-full [&>*]:flex-[1.5] [&>*:first-child]:flex-1' : ''
-      }
-      itemClassName={
-        phone
-          ? 'h-[44px] group-data-[spacing=0]/toggle-group:px-1'
-          : 'group-data-[spacing=0]/toggle-group:px-[14px] max-lg:text-[13px] max-lg:group-data-[spacing=0]/toggle-group:px-[8px]'
-      }
-    />
-  );
+  const quickTabs: DataTableQuickTabs = {
+    label: t('priceBoard.missingLabel'),
+    value: tab,
+    onChange: chooseTab,
+    tabs: [
+      { value: 'all', label: t('priceBoard.missing.all') },
+      ...(['selling', 'buying'] as const)
+        .filter((side) => levels[side] === 'view' || levels[side] === 'edit')
+        .map((side) => ({
+          value: side,
+          label: t(`priceBoard.missing.${side}`),
+        })),
+      ...(logged ? [{ value: 'log', label: t('priceBoard.log') }] : []),
+    ],
+  };
+  // The tab and the group, as a saved filter keeps them.
+  const viewQuery = new URLSearchParams();
+  if (tab !== 'all' && tab !== 'log') viewQuery.set('tab', tab);
+  const conditions = serializeConditions(filter);
+  if (conditions) viewQuery.set('filter', conditions);
+  const applyView = (query: string): void => {
+    const saved = new URLSearchParams(query);
+    setTab((saved.get('tab') as Tab | null) ?? 'all');
+    setFilter(
+      noGroups ? [] : parseConditions(saved.get('filter'), filterFields),
+    );
+    firstPage();
+  };
+  const searchFor = (text: string): void => {
+    setSearch(text);
+    firstPage();
+  };
+  const clearAll = (): void => {
+    applyView('');
+    searchFor('');
+  };
 
-  // On a phone it stands beside "Lọc", on the row of the search box.
-  const exportButton = (
+  const exported = (
+    instance: TableInstance<BoardRow>,
+    asItem: boolean,
+  ): ReactElement => (
     <PriceExportButton
       levels={levels}
-      columns={phone ? undefined : shownColumns}
+      columns={instance.getVisibleLeafColumns().map((column) => column.id)}
       groups={!noGroups}
       search={search}
-      group={group === ALL ? undefined : group}
+      group={group || undefined}
       missing={missing}
-      phone={phone}
+      asItem={asItem}
     />
   );
 
   return (
     <DiscardScope containerRef={none} dirty={dirty}>
-      <div data-price-board className='flex h-full min-h-0 flex-col'>
-        <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 md:p-5 lg:p-[29px]'>
-          <div className='flex min-h-[36px] items-center gap-[14px]'>
-            {phone ? null : (
-              <HeadTile
-                icon={Tag}
-                tone={tone}
-                size={40}
-                className='size-[36px] rounded-[10px] [&_svg]:size-[19px]'
-              />
+      <div data-price-board className='flex min-h-full flex-col'>
+        <PageContainer className='flex-1'>
+          <PageHeader
+            title={t('catalogs.priceList.title')}
+            description={t(
+              data && !editable
+                ? 'priceBoard.descriptionView'
+                : 'priceBoard.description',
             )}
-            <h1 className='min-w-0 font-heading text-xl font-bold'>
-              {t('catalogs.priceList.title')}
-            </h1>
-            {data && SIDES.some((side) => data.lists[side]) ? viewSwitch : null}
-          </div>
+            icon={config.icon}
+            tone={tone}
+          />
           {denied ? (
             <Alert>
               <AlertDescription>{t('priceBoard.denied')}</AlertDescription>
             </Alert>
-          ) : read.error ? (
+          ) : !data && read.error ? (
             <Alert variant='destructive'>
               <AlertDescription className='flex flex-wrap items-center gap-3'>
                 {t('priceBoard.loadFailed')}
@@ -469,83 +482,14 @@ export function PriceBoard({ tone }: { readonly tone: Tone }): ReactElement {
               </AlertDescription>
             </Alert>
           ) : !data ? (
-            <div className='flex justify-center py-12'>
-              <Spinner />
+            <Loading label={t('listFeedback.loading')} className='min-h-24' />
+          ) : tab === 'log' ? (
+            <div className='flex flex-col gap-3'>
+              <QuickTabs tabs={quickTabs} />
+              <PriceLog lists={data.lists} />
             </div>
-          ) : view === 'log' ? (
-            <PriceLog lists={data.lists} />
           ) : (
-            <div className='flex flex-col gap-[18px] max-md:gap-3'>
-              <div className='flex flex-wrap items-center gap-2 lg:gap-3'>
-                {phone ? (
-                  <div className='flex w-full gap-2'>
-                    {searchBox}
-                    {noGroups ? null : (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button
-                              variant='outline'
-                              className={cn(
-                                'h-[44px] rounded-[9px] px-3',
-                                group !== ALL && 'border-primary text-primary',
-                              )}
-                            />
-                          }
-                        >
-                          {t('priceBoard.filter')}
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                          align='end'
-                          className='max-h-80 min-w-52'
-                        >
-                          <DropdownMenuRadioGroup
-                            value={group}
-                            onValueChange={(next) => chooseGroup(String(next))}
-                          >
-                            {groupOptions.map((option) => (
-                              <DropdownMenuRadioItem
-                                key={option.value}
-                                value={option.value}
-                              >
-                                {option.label}
-                              </DropdownMenuRadioItem>
-                            ))}
-                          </DropdownMenuRadioGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                    {exportButton}
-                  </div>
-                ) : (
-                  <>
-                    {searchBox}
-                    {noGroups ? null : (
-                      <Select
-                        items={groupOptions}
-                        value={group}
-                        onValueChange={(next) => chooseGroup(String(next))}
-                      >
-                        <SelectTrigger
-                          aria-label={t('priceBoard.columns.group')}
-                          className='w-[138px] rounded-[9px] bg-card data-[size=default]:h-[38px] max-lg:text-[13px] lg:w-[210px] xl:w-[220px]'
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {groupOptions.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </>
-                )}
-                {missingSwitch}
-                {phone ? null : exportButton}
-              </div>
+            <>
               {SIDES.filter((side) => levels[side] === 'unset').map((side) => (
                 <Alert key={side}>
                   <AlertDescription>
@@ -553,63 +497,90 @@ export function PriceBoard({ tone }: { readonly tone: Tone }): ReactElement {
                   </AlertDescription>
                 </Alert>
               ))}
-              {!rows.length ? (
-                <p className='rounded-[13px] border border-border px-4 py-10 text-center text-sm text-muted-foreground'>
-                  {t(searching ? 'priceBoard.noMatch' : 'priceBoard.empty')}
-                </p>
-              ) : phone ? (
-                <PriceCards
-                  rows={rows}
-                  levels={levels}
-                  drafts={drafts}
-                  noGroups={noGroups}
-                  actions={actions}
-                />
-              ) : (
+              <BoardContext.Provider
+                value={{ rows, levels, drafts, ...actions }}
+              >
                 <PriceTable
-                  onColumns={setShownColumns}
-                  rows={rows}
-                  first={(data.page - 1) * data.pageSize + 1}
                   levels={levels}
-                  drafts={drafts}
                   noGroups={noGroups}
-                  actions={actions}
+                  hideCode={hideCode}
+                  data={current || rows.length ? rows : []}
+                  manualPagination
+                  numberedPages
+                  rowCount={current ? total : undefined}
+                  paginationState={paginationState}
+                  onPaginationChange={setPaginationState}
+                  pageSizeOptions={PAGE_SIZES}
+                  loading={read.loading}
+                  loadingIdentity={path}
+                  listState={resolveListState(
+                    {
+                      data: current ? read.data : undefined,
+                      error: read.error,
+                      isPending: read.loading && !current,
+                    },
+                    current ? rows.length : 0,
+                    filtered,
+                  )}
+                  onRetry={read.reload}
+                  search={
+                    <DataTableSearch
+                      value={search}
+                      onSearch={searchFor}
+                      label={t('catalogs.common.searchPlaceholder')}
+                    />
+                  }
+                  conditions={
+                    noGroups
+                      ? undefined
+                      : {
+                          fields: filterFields,
+                          value: filter,
+                          onChange: (next) => {
+                            setFilter(next);
+                            firstPage();
+                          },
+                        }
+                  }
+                  quickTabs={quickTabs}
+                  savedViews={{
+                    query: viewQuery.toString(),
+                    apply: applyView,
+                    reset: () => applyView(''),
+                  }}
+                  toolbar={
+                    canExport
+                      ? (instance) => exported(instance, false)
+                      : undefined
+                  }
+                  moreMenu={
+                    canExport && phone
+                      ? (instance) => exported(instance, true)
+                      : undefined
+                  }
+                  emptyState={
+                    <EmptyState
+                      icon={config.icon}
+                      tone={tone}
+                      title={t('priceBoard.empty')}
+                    />
+                  }
+                  noResultsState={
+                    <EmptyState
+                      variant='filtered'
+                      icon={config.icon}
+                      tone={tone}
+                      description={t('priceBoard.noMatch')}
+                      onClearFilters={clearAll}
+                    />
+                  }
                 />
-              )}
-              {lastPage > 1 ? (
-                <div className='flex items-center justify-end gap-2 text-sm text-muted-foreground'>
-                  <span className='mr-1 tabular-nums'>
-                    {t('priceBoard.pager', {
-                      from: (data.page - 1) * data.pageSize + 1,
-                      to: Math.min(total, data.page * data.pageSize),
-                      total,
-                    })}
-                  </span>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    className='pointer-coarse:h-11'
-                    disabled={page <= 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    {t('priceBoard.previous')}
-                  </Button>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    className='pointer-coarse:h-11'
-                    disabled={page >= lastPage}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    {t('priceBoard.next')}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
+              </BoardContext.Provider>
+            </>
           )}
-        </div>
+        </PageContainer>
         {showFoot ? (
-          <footer className='flex-none border-t border-border bg-card px-4 pt-2.5 pb-[max(1.375rem,env(safe-area-inset-bottom))] md:flex md:h-[58px] md:items-center md:px-5 md:py-0 lg:px-[29px]'>
+          <footer className='sticky bottom-0 z-20 border-t border-border bg-card px-4 pt-2.5 pb-[max(1.375rem,env(safe-area-inset-bottom))] md:flex md:h-[58px] md:items-center md:px-5 md:py-0 md:px-8'>
             {problem ? (
               <p
                 role='alert'
@@ -662,48 +633,15 @@ export function PriceBoard({ tone }: { readonly tone: Tone }): ReactElement {
   );
 }
 
-function Segments<V extends string>({
-  label,
-  value,
-  options,
-  onChange,
-  className,
-  itemClassName,
-}: {
-  readonly label: string;
-  readonly value: V;
-  readonly options: readonly { readonly value: V; readonly label: string }[];
-  readonly onChange: (value: V) => void;
-  readonly className?: string;
-  readonly itemClassName?: string;
-}): ReactElement {
-  return (
-    <ToggleGroup
-      aria-label={label}
-      spacing={0}
-      variant='outline'
-      value={[value]}
-      onValueChange={(next) => {
-        const picked = next[0] as V | undefined;
-        if (picked !== undefined) onChange(picked);
-      }}
-      className={cn('max-w-full rounded-[9px]', className)}
-    >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option.value}
-          value={option.value}
-          className={cn(
-            'h-[38px] px-4 font-medium data-pressed:bg-primary/10 data-pressed:font-semibold data-pressed:text-primary',
-            itemClassName,
-          )}
-        >
-          {option.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
+/**
+ * A line of the log that names the changed fields reads them off the record page around it, and there is none here
+ * (without this the tab broke as soon as a price had been saved). The log names the fields from its own titles.
+ */
+const LOG_PAGE = {
+  bundle: { type: { key: 'priceList', title: 'documents.types.priceList' } },
+  fieldLabel: (field: string) => field,
+  linkTo: () => '',
+} as unknown as RecordPageContextValue;
 
 /** The change log of the list behind each price; one choice when both sides are the same list. */
 function PriceLog({
@@ -717,9 +655,9 @@ function PriceLog({
   const id = lists[picked] ?? '';
   const two = sides.length > 1 && lists.buying !== lists.selling;
   return (
-    <div className='flex min-h-0 flex-1 flex-col gap-3'>
+    <div className='flex flex-col items-start gap-3 [&>:last-child]:self-stretch'>
       {two ? (
-        <Segments
+        <SegmentedFilter
           label={t('priceBoard.logLabel')}
           value={picked}
           onChange={setPicked}
@@ -727,7 +665,6 @@ function PriceLog({
             value: side,
             label: t(`priceBoard.columns.${side}`),
           }))}
-          className='self-start'
         />
       ) : null}
       <ListLog key={id} id={id} />
@@ -739,5 +676,9 @@ function ListLog({ id }: { readonly id: string }): ReactElement {
   const first = useFeedFirstPage<RecordActivity>(
     `${recordPath('priceList', id)}/activity`,
   );
-  return <RecordLogTab type='priceList' recordId={id} first={first} open />;
+  return (
+    <RecordPageContext.Provider value={LOG_PAGE}>
+      <RecordLogTab type='priceList' recordId={id} first={first} open />
+    </RecordPageContext.Provider>
+  );
 }

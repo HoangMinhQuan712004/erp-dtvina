@@ -19,6 +19,7 @@ export interface BoardRow {
   readonly item: string;
   readonly code: string;
   readonly name: string;
+  readonly imageFileId?: string | null;
   readonly groupName: string | null;
   readonly uom: string;
   readonly uomName: string;

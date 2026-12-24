@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { CutText } from '#components/cut-text';
 import { TouchSwitch } from '#components/touch-switch';
 import {
@@ -25,7 +26,6 @@ import {
 } from '#components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 
-import { ChoiceCombobox } from './choice-combobox.js';
 import {
   fitsSegments,
   SELECT_UP_TO,
@@ -293,6 +293,7 @@ export function ChoiceField({
   clearable,
   placeholder,
   className,
+  search = false,
 }: {
   readonly id: string;
   readonly label: string;
@@ -306,6 +307,8 @@ export function ChoiceField({
   readonly clearable?: boolean;
   readonly placeholder?: string;
   readonly className?: string;
+  /** The choices come from records: a search box, however few. */
+  readonly search?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const binary = yesNoOf(options);
@@ -323,14 +326,14 @@ export function ChoiceField({
         )}
       />
     );
-  if (options.length > SELECT_UP_TO)
+  if (search || options.length > SELECT_UP_TO)
     return (
       <ChoiceCombobox
         id={id}
         label={label}
         value={value}
-        groups={[{ value: 'all', label: '', items: options }]}
-        flat
+        options={options}
+        className={cn('pointer-coarse:min-h-11', className)}
         placeholder={placeholder ?? t('catalogs.common.choosePlaceholder')}
         searchLabel={t('catalogs.common.chooseSearch', { field: label })}
         clearLabel={t('catalogs.tree.chooseClear', { field: label })}

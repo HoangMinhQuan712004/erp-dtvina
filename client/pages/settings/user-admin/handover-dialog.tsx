@@ -15,15 +15,9 @@ import {
   type ReactElement,
 } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { FormDialog, OverlayFooter } from '#components/overlay';
 import { OverlayHeader, PersonLead } from '#components/overlay/overlay-header';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { buildListPath } from '#hooks/use-list-data';
 
 import { useSettingsData } from '../hooks.js';
@@ -73,26 +67,19 @@ function PersonSelect({
   readonly onChange: (next: string) => void;
 }): ReactElement {
   const items = [
-    ...people.map((person) => ({ value: person.id, label: person.name })),
     { value: NONE, label: none },
+    ...people.map((person) => ({ value: person.id, label: person.name })),
   ];
   return (
-    <Select
-      items={items}
+    <ChoiceCombobox
+      label={label}
       value={value}
-      onValueChange={(next) => next && onChange(String(next))}
-    >
-      <SelectTrigger aria-label={label} className='w-full sm:w-52'>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      options={items}
+      onChange={(next) => {
+        if (next) onChange(next);
+      }}
+      className='sm:w-52'
+    />
   );
 }
 

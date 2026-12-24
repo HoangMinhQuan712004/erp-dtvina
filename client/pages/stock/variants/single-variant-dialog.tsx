@@ -3,17 +3,11 @@ import { Layers, TriangleAlert } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { FormDialog, OverlayFooter, OverlayHeader } from '#components/overlay';
 import { TileLead } from '#components/overlay/overlay-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { announceDataChange } from '#hooks/use-data-changes';
 
 import { isRefusal, numberText, useStockWrite } from '../data.js';
@@ -111,33 +105,21 @@ export function CreateOneVariantDialog({
             className='flex flex-col gap-1.5 text-sm font-medium'
           >
             {attribute.name}
-            <Select
+            <ChoiceCombobox
+              label={attribute.name}
               value={chosen[attribute.id] ?? ''}
-              onValueChange={(value) =>
-                setChosen((current) => ({
-                  ...current,
-                  [attribute.id]: value ?? '',
-                }))
+              options={attribute.values.map((value) => ({
+                value: value.value,
+                label: value.value,
+              }))}
+              placeholder={t('k57.variants.pickValue', {
+                name: attribute.name,
+              })}
+              onChange={(value) =>
+                setChosen((current) => ({ ...current, [attribute.id]: value }))
               }
-            >
-              <SelectTrigger
-                aria-label={attribute.name}
-                className='w-full pointer-coarse:h-11'
-              >
-                <SelectValue
-                  placeholder={t('k57.variants.pickValue', {
-                    name: attribute.name,
-                  })}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {attribute.values.map((value) => (
-                  <SelectItem key={value.value} value={value.value}>
-                    {value.value}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              className='pointer-coarse:h-11'
+            />
           </label>
         ))}
         {there ? (

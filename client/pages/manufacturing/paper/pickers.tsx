@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { cn } from 'cn';
+import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   Select,
   SelectContent,
@@ -39,26 +40,20 @@ export function OrderPicker({
     item: textOf(row.itemName),
   }));
   return (
-    <Select
-      items={options}
-      value={orderId || null}
-      onValueChange={(next) => next && onPick(String(next))}
-    >
-      <SelectTrigger
-        aria-label={t('manufacturingShort.paper.order')}
-        className='w-full min-w-0 text-16 font-bold pointer-coarse:h-11'
-      >
-        <SelectValue placeholder={t('manufacturingShort.paper.pickOrder')} />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-            <span className='ml-2 text-muted-foreground'>{option.item}</span>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <ChoiceCombobox
+      label={t('manufacturingShort.paper.order')}
+      value={orderId}
+      options={options.map((option) => ({
+        value: option.value,
+        label: option.label,
+        note: option.item,
+      }))}
+      placeholder={t('manufacturingShort.paper.pickOrder')}
+      onChange={(next) => {
+        if (next) onPick(next);
+      }}
+      className='text-16 font-bold pointer-coarse:h-11'
+    />
   );
 }
 

@@ -37,6 +37,7 @@ export function PaymentSourceControl({
     }).data?.data ?? [];
   return (
     <ChoiceField
+      search
       id={id}
       label={label}
       value={value}

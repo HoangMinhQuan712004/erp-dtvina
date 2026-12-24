@@ -4,22 +4,19 @@ import { Download, Layers } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
-
 
 import { useCatalogRows } from '../catalog-rows.js';
-import { useStockBreadcrumb, figure, useStockExport } from '../reports/model.js';
+import {
+  useStockBreadcrumb,
+  figure,
+  useStockExport,
+} from '../reports/model.js';
 import { useVariantReport, type VariantReportRow } from './use-variant-grid.js';
 
 /**
@@ -150,19 +147,17 @@ export function ItemVariantReportPage(): ReactElement {
           </Link>
         ),
       },
-      ...(separate ? attributes : []).map(
-        (attribute): ColumnDef<Line> => ({
-          id: `attribute-${attribute.id}`,
-          accessorFn: (line) => line.row.attributes[attribute.id] ?? '',
-          header: attribute.name,
-          meta: {
-            label: attribute.name,
-            fitWidth: 110,
-            minWidth: 80,
-          },
-          cell: ({ row }) => row.original.row.attributes[attribute.id] ?? '',
-        }),
-      ),
+      ...(separate ? attributes : []).map((attribute): ColumnDef<Line> => ({
+        id: `attribute-${attribute.id}`,
+        accessorFn: (line) => line.row.attributes[attribute.id] ?? '',
+        header: attribute.name,
+        meta: {
+          label: attribute.name,
+          fitWidth: 110,
+          minWidth: 80,
+        },
+        cell: ({ row }) => row.original.row.attributes[attribute.id] ?? '',
+      })),
       ...(separate
         ? []
         : [
@@ -183,7 +178,9 @@ export function ItemVariantReportPage(): ReactElement {
               cell: ({ row }: { row: { original: Line } }) => (
                 <span className='break-words whitespace-normal text-muted-foreground'>
                   {attributes
-                    .map((attribute) => row.original.row.attributes[attribute.id])
+                    .map(
+                      (attribute) => row.original.row.attributes[attribute.id],
+                    )
                     .filter(Boolean)
                     .join(', ')}
                 </span>
@@ -194,7 +191,12 @@ export function ItemVariantReportPage(): ReactElement {
         id: 'stock',
         accessorFn: (line) => line.row.stockQty,
         header: head('stock'),
-        meta: { label: head('stock'), align: 'end', fitWidth: 130, minWidth: 100 },
+        meta: {
+          label: head('stock'),
+          align: 'end',
+          fitWidth: 130,
+          minWidth: 100,
+        },
         cell: ({ row }) => (
           <span className='block text-right tabular-nums'>
             {figure(row.original.row.stockQty, language, 3)}{' '}
@@ -206,7 +208,12 @@ export function ItemVariantReportPage(): ReactElement {
         id: 'issued',
         accessorFn: (line) => line.row.issuedQty,
         header: head('issued'),
-        meta: { label: head('issued'), align: 'end', fitWidth: 130, minWidth: 100 },
+        meta: {
+          label: head('issued'),
+          align: 'end',
+          fitWidth: 130,
+          minWidth: 100,
+        },
         cell: ({ row }) => (
           <span className='block text-right tabular-nums'>
             {figure(row.original.row.issuedQty, language, 3)}
@@ -217,7 +224,12 @@ export function ItemVariantReportPage(): ReactElement {
         id: 'avgRate',
         accessorFn: (line) => line.row.avgRate ?? -1,
         header: head('avgRate'),
-        meta: { label: head('avgRate'), align: 'end', fitWidth: 140, minWidth: 110 },
+        meta: {
+          label: head('avgRate'),
+          align: 'end',
+          fitWidth: 140,
+          minWidth: 110,
+        },
         cell: ({ row }) => (
           <span className='block text-right tabular-nums'>
             {row.original.row.avgRate === null
@@ -230,7 +242,12 @@ export function ItemVariantReportPage(): ReactElement {
         id: 'cover',
         accessorFn: (line) => line.row.coverDays ?? -1,
         header: head('cover'),
-        meta: { label: head('cover'), align: 'end', fitWidth: 120, minWidth: 90 },
+        meta: {
+          label: head('cover'),
+          align: 'end',
+          fitWidth: 120,
+          minWidth: 90,
+        },
         cell: ({ row }) => (
           <span className='block text-right tabular-nums'>
             {row.original.row.coverDays === null
@@ -255,14 +272,14 @@ export function ItemVariantReportPage(): ReactElement {
         actions={
           exporter.can ? (
             <Button
-            type='button'
-            variant='outline'
-            className='pointer-coarse:min-h-11'
-            onClick={() => void exporter.start()}
-          >
-            <Download aria-hidden />
-            {t('k57.variants.report.export')}
-          </Button>
+              type='button'
+              variant='outline'
+              className='pointer-coarse:min-h-11'
+              onClick={() => void exporter.start()}
+            >
+              <Download aria-hidden />
+              {t('k57.variants.report.export')}
+            </Button>
           ) : null
         }
       />
@@ -341,7 +358,11 @@ export function ItemVariantReportPage(): ReactElement {
         />
       )}
       <p className='text-xs text-muted-foreground'>
-        {t(priced ? 'k57.variants.report.footnote' : 'k57.variants.report.footnoteNoPrice')}
+        {t(
+          priced
+            ? 'k57.variants.report.footnote'
+            : 'k57.variants.report.footnoteNoPrice',
+        )}
       </p>
       {exporter.dialog}
     </PageContainer>
@@ -371,29 +392,19 @@ function FilterSelect({
   return (
     <label className='flex min-w-0 flex-col gap-1.5 text-13 text-muted-foreground'>
       {label}
-      <Select
+      <ChoiceCombobox
+        label={label}
         value={value || ALL}
-        onValueChange={(next) => onChange(!next || next === ALL ? '' : next)}
-        items={[
+        options={[
           { value: ALL, label: all },
-          ...options.map((option) => ({ value: option.id, label: option.name })),
+          ...options.map((option) => ({
+            value: option.id,
+            label: option.name,
+          })),
         ]}
-      >
-        <SelectTrigger
-          aria-label={label}
-          className={`h-9 pointer-coarse:h-11 ${wide ? 'w-72' : 'w-52'} max-w-full`}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{all}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onChange={(next) => onChange(!next || next === ALL ? '' : next)}
+        className={`min-h-9 pointer-coarse:h-11 ${wide ? 'w-72' : 'w-52'} max-w-full`}
+      />
     </label>
   );
 }

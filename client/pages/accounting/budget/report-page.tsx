@@ -5,21 +5,46 @@ import { useMemo, type ReactElement } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 import { cn } from 'cn';
 
-import { FilterChip, type ReportFilter } from '#components/accounting-report/filter-bar';
-import { ChipList, ChipPicker, SelectField, SwitchFilter } from '#components/accounting-report/filters';
+import {
+  FilterChip,
+  type ReportFilter,
+} from '#components/accounting-report/filter-bar';
+import {
+  ChipList,
+  ChipPicker,
+  SelectField,
+  SwitchFilter,
+} from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import {
+  ReportPage,
+  ReportState,
+} from '#components/accounting-report/report-frame';
 import { useReportExport } from '#components/accounting-report/report-hooks';
-import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
-import { ReportToolbar, type ReportOption } from '#components/accounting-report/report-toolbar';
+import {
+  ReportTable,
+  type ReportColumn,
+} from '#components/accounting-report/report-table';
+import {
+  ReportToolbar,
+  type ReportOption,
+} from '#components/accounting-report/report-toolbar';
 
-import { ledgerFilterOf, useDimensionChoices, withFilters } from '../analysis/analysis-shared.js';
+import {
+  ledgerFilterOf,
+  useDimensionChoices,
+  withFilters,
+} from '../analysis/analysis-shared.js';
 import { useUrlParams } from '../analysis/use-url-params.js';
 import { ledgerQuery } from '../financial/model.js';
 import { useFiscalYears } from '../financial/use-financial.js';
 import { useReportPaging } from '../reports/use-report-paging.js';
 import { BudgetChart } from './chart.js';
-import { useBudgetVariance, type Amounts, type VarianceResult } from './use-variance.js';
+import {
+  useBudgetVariance,
+  type Amounts,
+  type VarianceResult,
+} from './use-variance.js';
 
 const PERIODS = ['monthly', 'quarterly', 'halfYearly', 'yearly'] as const;
 type Period = (typeof PERIODS)[number];
@@ -43,11 +68,17 @@ export function periodLabel(
   const b = monthOf(to);
   const ya = yearOf(from);
   const yb = yearOf(to);
-  if (period === 'monthly') return t('accounting.budgetReport.label.month', { month: a, year: ya });
+  if (period === 'monthly')
+    return t('accounting.budgetReport.label.month', { month: a, year: ya });
   if (period === 'yearly' && a === 1 && yb === ya)
     return t('accounting.budgetReport.label.year', { year: ya });
   if (ya !== yb)
-    return t('accounting.budgetReport.label.spanAcross', { from: a, fromYear: ya, to: b, toYear: yb });
+    return t('accounting.budgetReport.label.spanAcross', {
+      from: a,
+      fromYear: ya,
+      to: b,
+      toYear: yb,
+    });
   return t('accounting.budgetReport.label.span', { from: a, to: b, year: ya });
 }
 
@@ -74,14 +105,16 @@ export function BudgetVariancePage(): ReactElement {
     ? (periodText as Period)
     : 'yearly';
   const against = url.text('budgetAgainst') || 'costCenter';
-  const chosen = choices.find((choice) => choice.value === against) ?? choices[0];
+  const chosen =
+    choices.find((choice) => choice.value === against) ?? choices[0];
   const values = url.list('values');
   const valuesKey = values.join(',');
   const cumulative = url.flag('cumulative') && period !== 'yearly';
   const { page, pageSize, setPaging } = useReportPaging();
 
   /** Every change of a filter goes back to page 1. */
-  const setFilter = (patch: Parameters<typeof url.set>[0]): void => url.set({ ...patch, page: '' });
+  const setFilter = (patch: Parameters<typeof url.set>[0]): void =>
+    url.set({ ...patch, page: '' });
 
   const query = useMemo<Record<string, string> | null>(
     () =>
@@ -104,19 +137,29 @@ export function BudgetVariancePage(): ReactElement {
   const yearly = period === 'yearly';
 
   const labels = useMemo(
-    () => (result?.periods ?? []).map((item) => periodLabel(t, period, item.from, item.to)),
+    () =>
+      (result?.periods ?? []).map((item) =>
+        periodLabel(t, period, item.from, item.to),
+      ),
     [result, period, t],
   );
 
   const columns = useMemo<ReportColumn<Row>[]>(() => {
     if (!result) return [];
-    const ledgerLink = (row: Row, from: string, to: string, text: string): ReactElement => (
+    const ledgerLink = (
+      row: Row,
+      from: string,
+      to: string,
+      text: string,
+    ): ReactElement => (
       <Link
         to={`${ledger}?${withFilters(
           ledgerQuery({ accounts: [row.account], from, to }),
           ledgerFilterOf(result.against, row.value),
         )}`}
-        aria-label={t('accounting.budgetReport.openLedger', { account: row.accountLabel })}
+        aria-label={t('accounting.budgetReport.openLedger', {
+          account: row.accountLabel,
+        })}
         className='inline-flex items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11'
       >
         {text}
@@ -150,7 +193,8 @@ export function BudgetVariancePage(): ReactElement {
     const first = result.periods[0]?.from ?? '';
     result.periods.forEach((span, index) => {
       const label = labels[index] ?? '';
-      const sum = (pick: (item: Amounts) => number): number => result.chart[index] ? pick(result.chart[index]) : 0;
+      const sum = (pick: (item: Amounts) => number): number =>
+        result.chart[index] ? pick(result.chart[index]) : 0;
       // The figures of a period go away from the last when the place is narrow; the totals and the first period stay.
       const rank = result.periods.length - index;
       out.push(
@@ -199,7 +243,9 @@ export function BudgetVariancePage(): ReactElement {
           header: `${t('accounting.budgetReport.columns.budget')} ${t('accounting.budgetReport.columns.total').toLocaleLowerCase()}`,
           align: 'end',
           fit: 150,
-          total: cumulative ? undefined : format.money(whole((item) => item.budget)),
+          total: cumulative
+            ? undefined
+            : format.money(whole((item) => item.budget)),
           cell: (row) => (row.total ? format.money(row.total.budget) : ''),
         },
         {
@@ -207,16 +253,22 @@ export function BudgetVariancePage(): ReactElement {
           header: `${t('accounting.budgetReport.columns.actual')} ${t('accounting.budgetReport.columns.total').toLocaleLowerCase()}`,
           align: 'end',
           fit: 150,
-          total: cumulative ? undefined : format.money(whole((item) => item.actual)),
+          total: cumulative
+            ? undefined
+            : format.money(whole((item) => item.actual)),
           cell: (row) =>
-            row.total ? ledgerLink(row, first, last, format.money(row.total.actual)) : '',
+            row.total
+              ? ledgerLink(row, first, last, format.money(row.total.actual))
+              : '',
         },
         {
           key: 'v:total',
           header: `${t('accounting.budgetReport.columns.variance')} ${t('accounting.budgetReport.columns.total').toLocaleLowerCase()}`,
           align: 'end',
           fit: 150,
-          total: cumulative ? undefined : varianceCell(whole((item) => item.variance)),
+          total: cumulative
+            ? undefined
+            : varianceCell(whole((item) => item.variance)),
           cell: (row) => (row.total ? varianceCell(row.total.variance) : ''),
         },
       );
@@ -237,7 +289,9 @@ export function BudgetVariancePage(): ReactElement {
           onChange={(ids) => setFilter({ values: ids })}
           icon={Layers3Icon}
           fill
-          addText={t('accounting.budgetReport.filters.addValue', { name: chosen.label.toLocaleLowerCase() })}
+          addText={t('accounting.budgetReport.filters.addValue', {
+            name: chosen.label.toLocaleLowerCase(),
+          })}
         />
       ) : null,
       on: values.length > 0,
@@ -255,39 +309,44 @@ export function BudgetVariancePage(): ReactElement {
     ...(yearly
       ? []
       : [
-    {
-      key: 'cumulative',
-      kind: 'switch' as const,
-      toggle: {
-        label: t('accounting.budgetReport.filters.cumulativeChip'),
-        set: (value: boolean) => setFilter({ cumulative: value }),
-        value: cumulative,
-      },
-      label: t('accounting.budgetReport.filters.cumulative'),
-      hint: t('accounting.budgetReport.filters.cumulativeHint'),
-      control: (
-        <SwitchFilter
-          label={t('accounting.budgetReport.filters.cumulative')}
-          checked={cumulative}
-          onChange={(value: boolean) => setFilter({ cumulative: value })}
-        />
-      ),
-      on: cumulative,
-      chips: (
-        <FilterChip
-          label=''
-          text={t('accounting.budgetReport.filters.cumulativeChip')}
-          onRemove={() => setFilter({ cumulative: false })}
-        />
-      ),
-    },
-      ]),
+          {
+            key: 'cumulative',
+            kind: 'switch' as const,
+            toggle: {
+              label: t('accounting.budgetReport.filters.cumulativeChip'),
+              set: (value: boolean) => setFilter({ cumulative: value }),
+              value: cumulative,
+            },
+            label: t('accounting.budgetReport.filters.cumulative'),
+            hint: t('accounting.budgetReport.filters.cumulativeHint'),
+            control: (
+              <SwitchFilter
+                label={t('accounting.budgetReport.filters.cumulative')}
+                checked={cumulative}
+                onChange={(value: boolean) => setFilter({ cumulative: value })}
+              />
+            ),
+            on: cumulative,
+            chips: (
+              <FilterChip
+                label=''
+                text={t('accounting.budgetReport.filters.cumulativeChip')}
+                onRemove={() => setFilter({ cumulative: false })}
+              />
+            ),
+          },
+        ]),
   ];
 
-  const yearOptions = years.map((year) => ({ value: year.id, label: year.name }));
+  const yearOptions = years.map((year) => ({
+    value: year.id,
+    label: year.name,
+  }));
   const filtered =
-    (Boolean(url.text('fromFiscalYear')) && url.text('fromFiscalYear') !== current?.id) ||
-    (Boolean(url.text('toFiscalYear')) && url.text('toFiscalYear') !== current?.id) ||
+    (Boolean(url.text('fromFiscalYear')) &&
+      url.text('fromFiscalYear') !== current?.id) ||
+    (Boolean(url.text('toFiscalYear')) &&
+      url.text('toFiscalYear') !== current?.id) ||
     period !== 'yearly' ||
     against !== 'costCenter' ||
     values.length > 0 ||
@@ -302,14 +361,19 @@ export function BudgetVariancePage(): ReactElement {
       control: (
         <SelectField
           named
+          search
           label={t('accounting.budgetReport.filters.toYear')}
           value={toYear}
           options={yearOptions}
-          onChange={(id) => setFilter({ toFiscalYear: id === current?.id ? '' : id })}
+          onChange={(id) =>
+            setFilter({ toFiscalYear: id === current?.id ? '' : id })
+          }
           className='sm:w-52'
         />
       ),
-      on: Boolean(url.text('toFiscalYear')) && url.text('toFiscalYear') !== current?.id,
+      on:
+        Boolean(url.text('toFiscalYear')) &&
+        url.text('toFiscalYear') !== current?.id,
       chips: (
         <FilterChip
           label={t('accounting.budgetReport.filters.toYear')}
@@ -331,7 +395,10 @@ export function BudgetVariancePage(): ReactElement {
             label: t(`accounting.budgetReport.periods.${item}`),
           }))}
           onChange={(value) =>
-            setFilter({ period: value === 'yearly' ? '' : value, ...(value === 'yearly' ? { cumulative: false } : {}) })
+            setFilter({
+              period: value === 'yearly' ? '' : value,
+              ...(value === 'yearly' ? { cumulative: false } : {}),
+            })
           }
           className='sm:w-48'
         />
@@ -351,10 +418,19 @@ export function BudgetVariancePage(): ReactElement {
       control: (
         <SelectField
           named
+          search
           label={t('accounting.budgetReport.filters.against')}
           value={against}
-          options={choices.map((choice) => ({ value: choice.value, label: choice.label }))}
-          onChange={(value) => setFilter({ budgetAgainst: value === 'costCenter' ? '' : value, values: [] })}
+          options={choices.map((choice) => ({
+            value: choice.value,
+            label: choice.label,
+          }))}
+          onChange={(value) =>
+            setFilter({
+              budgetAgainst: value === 'costCenter' ? '' : value,
+              values: [],
+            })
+          }
           className='sm:w-64'
         />
       ),
@@ -383,7 +459,10 @@ export function BudgetVariancePage(): ReactElement {
         }
       : null,
     t('accounting.budgetReport.title'),
-    { refresh: read.retry, labels: { total: t('accounting.budgetReport.columns.total') } },
+    {
+      refresh: read.retry,
+      labels: { total: t('accounting.budgetReport.columns.total') },
+    },
   );
 
   return (
@@ -398,10 +477,13 @@ export function BudgetVariancePage(): ReactElement {
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center'>
               <SelectField
                 named
+                search
                 label={t('accounting.budgetReport.filters.fromYear')}
                 value={fromYear}
                 options={yearOptions}
-                onChange={(id) => setFilter({ fromFiscalYear: id === current?.id ? '' : id })}
+                onChange={(id) =>
+                  setFilter({ fromFiscalYear: id === current?.id ? '' : id })
+                }
                 className='sm:w-52'
               />
             </div>
@@ -413,16 +495,21 @@ export function BudgetVariancePage(): ReactElement {
         />
       }
     >
-      <div data-slot='budget-report-body' className='flex min-w-0 flex-col gap-3'>
+      <div
+        data-slot='budget-report-body'
+        className='flex min-w-0 flex-col gap-3'
+      >
         <ReportState
-  report={read}
-  showing={Boolean(result)}
-  waiting={
-            years.length === 0 && !current ? t('accounting.budgetReport.noYears') : undefined
+          report={read}
+          showing={Boolean(result)}
+          waiting={
+            years.length === 0 && !current
+              ? t('accounting.budgetReport.noYears')
+              : undefined
           }
-  empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
-  emptyTitle={t('accounting.budgetReport.emptyTitle')}
->
+          empty={read.status === 'ready' && (result?.rows.length ?? 0) === 0}
+          emptyTitle={t('accounting.budgetReport.emptyTitle')}
+        >
           {result ? (
             <>
               <BudgetChart periods={result.chart} labels={labels} />
@@ -432,7 +519,12 @@ export function BudgetVariancePage(): ReactElement {
                 rows={result.rows}
                 rowKey={(row) => `${row.value}|${row.account}`}
                 rowData={(row) => ({ account: row.account, value: row.value })}
-                paging={{ page, pageSize, count: result.total, onChange: setPaging }}
+                paging={{
+                  page,
+                  pageSize,
+                  count: result.total,
+                  onChange: setPaging,
+                }}
               />
             </>
           ) : null}

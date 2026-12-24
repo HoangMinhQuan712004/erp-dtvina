@@ -4,6 +4,7 @@ import { History } from 'lucide-react';
 import { useCallback, type ReactElement } from 'react';
 import { type To } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
 import { IconTile } from '#components/icon-tile';
@@ -14,13 +15,6 @@ import {
   SegmentedFilter,
   TabBody,
 } from '#components/list-detail';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import { dayBoundary } from '../audit/model.js';
 import { UserPicker } from '../organization/user-picker.js';
@@ -110,29 +104,15 @@ export function HistoryToolbar({
     />
   );
   const roleFilter = (className: string) => (
-    <Select
-      items={roleItems}
+    <ChoiceCombobox
+      label={t('permissionAdmin.trail.filterRole')}
       value={role || 'all'}
-      onValueChange={(next) =>
-        safeGo({
-          logRole: next && next !== 'all' ? String(next) : undefined,
-        })
+      options={roleItems}
+      onChange={(next) =>
+        safeGo({ logRole: next && next !== 'all' ? next : undefined })
       }
-    >
-      <SelectTrigger
-        aria-label={t('permissionAdmin.trail.filterRole')}
-        className={className}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {roleItems.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      className={className}
+    />
   );
   return (
     <FoldingFilterBar

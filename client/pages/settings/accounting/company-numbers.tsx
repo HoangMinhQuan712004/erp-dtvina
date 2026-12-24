@@ -2,6 +2,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { ReadOnlyValue, SettingRow } from '#components/settings-form';
 import { TouchSwitch } from '#components/touch-switch';
 import {
@@ -12,6 +13,7 @@ import {
   SelectValue,
 } from '#components/ui/select';
 
+import { SELECT_UP_TO } from '#lib/choice-limit';
 import { NUMBER_FORMAT_OPTIONS } from '../general/groups.js';
 import { asText, type useAccountingForm } from './use-form.js';
 
@@ -157,32 +159,52 @@ export function NumberRowField({
       error={form.error(name)}
       control={
         canUpdate ? (
-          <Select
-            value={shown || null}
-            items={items}
-            onValueChange={(next) => {
-              if (!next) return;
-              form.set(
-                name,
-                next === NONE ? null : digits ? Number(next) : String(next),
-              );
-            }}
-          >
-            <SelectTrigger
+          items.length > SELECT_UP_TO ? (
+            <ChoiceCombobox
               id={id}
-              aria-label={label}
+              label={label}
+              value={shown}
+              options={items}
+              onChange={(next) => {
+                if (!next) return;
+                form.set(
+                  name,
+                  next === NONE ? null : digits ? Number(next) : String(next),
+                );
+              }}
               className='w-full pointer-coarse:min-h-11'
+            />
+          ) : (
+            <Select
+              value={shown || null}
+              items={items}
+              onValueChange={(next) => {
+                if (!next) return;
+                form.set(
+                  name,
+                  next === NONE ? null : digits ? Number(next) : String(next),
+                );
+              }}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false} className={LIST_CLASS}>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                id={id}
+                aria-label={label}
+                className='w-full pointer-coarse:min-h-11'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent
+                alignItemWithTrigger={false}
+                className={LIST_CLASS}
+              >
+                {items.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )
         ) : (
           <ReadOnlyValue empty={t('generalSettings.unset')}>
             {textOf(shown === NONE ? '' : shown)}

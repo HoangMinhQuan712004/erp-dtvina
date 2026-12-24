@@ -68,6 +68,7 @@ export function ApproverField({
         {source.kind === 'role' && pick === 'role' ? (
           <ChoiceSelect
             value={source.role || null}
+            searchable
             options={roles}
             placeholder={t('process.admin.flow.source.pickRole')}
             ariaLabel={t('process.admin.flow.source.role')}

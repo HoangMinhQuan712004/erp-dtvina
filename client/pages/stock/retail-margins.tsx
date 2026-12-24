@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Info, Percent, Plus, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { DatePicker } from '#components/date-picker';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -15,13 +16,6 @@ import {
 } from '#components/overlay';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import {
   Table,
   TableBody,
@@ -241,22 +235,14 @@ export function RetailMarginsPage(): ReactElement {
     onChange: (next: string) => void,
     placeholder?: string,
   ): ReactElement => (
-    <Select
-      value={value || null}
-      onValueChange={(next) => onChange(String(next))}
-      items={options as { value: string; label: string }[]}
-    >
-      <SelectTrigger id={id} aria-label={label} className='w-full'>
-        <SelectValue placeholder={placeholder ?? label} />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <ChoiceCombobox
+      id={id}
+      label={label}
+      value={value}
+      options={options}
+      placeholder={placeholder ?? label}
+      onChange={onChange}
+    />
   );
   const warehouseOptions = warehouses.rows.map((row) => ({
     value: row.id,

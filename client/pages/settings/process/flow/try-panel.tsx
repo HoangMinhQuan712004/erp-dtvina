@@ -112,6 +112,7 @@ export function TryPanel({
       <h2 className='text-14 font-semibold'>{t('luongDuyet.try.title')}</h2>
       <FieldRow label={t('luongDuyet.try.sample')}>
         <ChoiceSelect
+          searchable
           value={state.documentId ?? ''}
           options={sampleChoices}
           ariaLabel={t('luongDuyet.try.sample')}

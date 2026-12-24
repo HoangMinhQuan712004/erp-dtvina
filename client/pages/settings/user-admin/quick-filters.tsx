@@ -7,6 +7,7 @@ import { ChevronDownIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -26,6 +27,8 @@ export interface QuickFilter {
     readonly label: string;
   }[];
   readonly onPick: (value: string) => void;
+  /** A short fixed list (status): a plain menu. Lists of records have a search box. */
+  readonly fixed?: boolean;
 }
 
 export function QuickFilters({
@@ -38,6 +41,28 @@ export function QuickFilters({
     <>
       {filters.map((filter) => {
         const picked = filter.options.find((one) => one.value === filter.value);
+        if (!filter.fixed)
+          return (
+            <ChoiceCombobox
+              key={filter.key}
+              label={filter.label}
+              value={filter.value}
+              options={[
+                { value: '', label: t('shortForms.userCells.all') },
+                ...filter.options,
+              ]}
+              display={
+                <span className='block max-w-40 truncate'>
+                  {picked?.label ?? filter.label}
+                </span>
+              }
+              onChange={filter.onPick}
+              className={cn(
+                'w-auto shrink-0 border-border text-foreground',
+                picked && 'bg-muted',
+              )}
+            />
+          );
         return (
           <DropdownMenu key={filter.key}>
             <DropdownMenuTrigger
@@ -68,7 +93,10 @@ export function QuickFilters({
                   {t('shortForms.userCells.all')}
                 </DropdownMenuRadioItem>
                 {filter.options.map((option) => (
-                  <DropdownMenuRadioItem key={option.value} value={option.value}>
+                  <DropdownMenuRadioItem
+                    key={option.value}
+                    value={option.value}
+                  >
                     {option.label}
                   </DropdownMenuRadioItem>
                 ))}

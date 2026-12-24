@@ -1,11 +1,9 @@
 /** Words of "Bảng giá", the one table of buying and selling prices of a project with `fullEntry` off. */
 export const messages = {
-  views: { board: 'Bảng giá', log: 'Nhật ký' },
-  viewLabel: 'Xem bảng giá hay nhật ký',
+  description: 'Giá mua và giá bán của từng mặt hàng; bấm vào giá để sửa.',
+  descriptionView: 'Giá mua và giá bán của từng mặt hàng.',
+  log: 'Nhật ký',
   logLabel: 'Nhật ký của giá nào',
-  search: 'Tìm mã hoặc tên mặt hàng',
-  allGroups: 'Mọi nhóm hàng',
-  filter: 'Lọc',
   missingLabel: 'Lọc theo giá còn thiếu',
   missing: {
     all: 'Tất cả',
@@ -13,9 +11,9 @@ export const messages = {
     buying: 'Chưa có giá mua',
   },
   columns: {
-    item: 'Mặt hàng',
+    item: 'Tên',
     group: 'Nhóm hàng',
-    uom: 'ĐVT',
+    uom: 'Đơn vị tính',
     lastRate: 'Mua gần nhất',
     buying: 'Giá mua',
     selling: 'Giá bán',
@@ -27,7 +25,6 @@ export const messages = {
   rowMenu: 'Việc khác với {{name}}',
   addUnit: 'Thêm giá theo ĐVT khác',
   clearRow: 'Xoá giá của dòng này',
-  unit: 'đơn vị {{uom}}',
   last: 'mua gần nhất {{price}}',
   changed_one: 'Đã sửa {{count}} giá, chưa lưu',
   changed_other: 'Đã sửa {{count}} giá, chưa lưu',
@@ -52,7 +49,4 @@ export const messages = {
   loadFailed: 'Chưa tải được bảng giá.',
   retry: 'Tải lại',
   denied: 'Bạn không được xem bảng giá.',
-  pager: '{{from}} đến {{to}} trên {{total}}',
-  previous: 'Trang trước',
-  next: 'Trang sau',
 };

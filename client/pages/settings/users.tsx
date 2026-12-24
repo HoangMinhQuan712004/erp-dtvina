@@ -805,6 +805,7 @@ export default function UsersPage(): ReactElement {
     },
     {
       key: 'state',
+      fixed: true,
       label: t('shortForms.userCells.state'),
       value: stateChoice,
       options: [
@@ -1203,180 +1204,182 @@ export default function UsersPage(): ReactElement {
           }}
         >
           {(drafts) => (
-        <DataTable<ErpUser>
-          // A new id for the redesigned columns (2026-11-21): widths saved for the old name/email columns would squeeze
-          // the person column, which now carries two lines.
-          tableId={
-            short ? 'settings.users.people.v4' : 'settings.users.people.v2'
-          }
-          // Seven columns do not fit a tablet beside the sidebar: cards up to `xl`.
-          // The row chosen is washed with the primary colour, not grey (mock `mo-chon-nhieu`).
-          className={
-            short
-              ? cn(
-                  '[&_tr[data-state=selected]]:bg-card! [&_tr[data-state=selected]>td]:bg-[color-mix(in_oklab,var(--primary)_7%,var(--card))]!',
-                  // Cards: the search and the three filters take their own width, so "Chọn nhiều" ends the line or
-                  // wraps under it instead of floating beside two lines.
-                  !phone &&
-                    'max-xl:[&_[data-slot=data-table-toolbar-main]>div:first-child]:max-w-none max-xl:[&_[data-slot=data-table-toolbar-main]>div:first-child]:basis-auto',
-                )
-              : undefined
-          }
-          cardsBelow='xl'
-          // A card carries a checkbox only after "Chọn nhiều" (as the list of people in no unit does); the table keeps its column.
-          selectOnDemand
-          // The short edition's bar stands at the bottom (mockup `mo-chon-nhieu`).
-          bulkDocked={short}
-          // While new people are typed the last sign-in steps aside, so the drafts fit without scrolling sideways.
-          columns={
-            drafts?.length
-              ? columns.filter((column) => column.id !== 'lastSignInAt')
-              : columns
-          }
-          topLines={drafts}
-          data={rows}
-          getRowId={(row) => row.id}
-          manualPagination
-          rowCount={request.data?.meta.total ?? 0}
-          {...tableState}
-          manualSorting
-          sortableColumns={USER_SORT_COLUMNS}
-          loading={active && request.loading}
-          loadingIdentity={requestPath}
-          listState={listState}
-          onRetry={request.reload}
-          // The short edition's quick filters each have "Tất cả"; a second "Bỏ lọc" would sit over them.
-          onClearFilters={short && !phone ? undefined : clearFilters}
-          // Selection only for a viewer who may run at least one bulk action; a reader gets no checkboxes.
-          bulkActions={
-            canOrg ||
-            canRoleAssign ||
-            canDisable ||
-            canEnable ||
-            canRevoke ||
-            canDelete
-              ? bulkActions
-              : undefined
-          }
-          search={
-            <div className='flex w-full flex-wrap items-center gap-2 xl:w-auto xl:flex-nowrap'>
-              <div
-                ref={searchRef}
-                className={short ? 'w-full sm:w-64' : 'w-full sm:w-96'}
-              >
-                <DataTableSearch
-                  value={query}
-                  onSearch={(value) =>
-                    setFilter({ q: value.trim() || undefined })
-                  }
-                  label={t('settings.userSearch')}
-                  placeholder={t('userAdmin.search')}
-                />
-              </div>
-              {short && !phone ? <QuickFilters filters={quickFilters} /> : null}
-            </div>
-          }
-          conditions={
-            short && !phone
-              ? undefined
-              : {
-                  fields: tableFields,
-                  value: tableConditions,
-                  onChange: setTableConditions,
-                }
-          }
-          filtered={filtered}
-          emptyState={
-            <EmptyState
-              icon={Users}
-              tone='blue'
-              title={t('userAdmin.empty.title')}
-              description={t('userAdmin.empty.description')}
-            />
-          }
-          noResultsState={
-            <EmptyState
-              variant='filtered'
-              icon={Users}
-              tone='blue'
-              description={t('userAdmin.empty.filtered', {
-                filters: filterNames.join(', '),
-              })}
-              onClearFilters={clearFilters}
-            />
-          }
-          // A phone shows each person as a card, the row menu at its corner (mobile.md M3.1).
-          renderCard={(row, parts) =>
-            short ? (
-              // One line per person (mock mo-dt-nguoi-vai-tro): name, unit and roles, last sign-in.
-              <div className='flex items-center gap-3 rounded-lg border bg-card p-3 text-sm'>
-                {parts.select}
-                <div className='min-w-0 flex-1'>
-                  <UserCell
-                    id={row.original.id}
-                    name={row.original.name}
-                    nameSlot={<ProfileName user={row.original} />}
-                    face
-                    stacked
-                    email={[
-                      row.original.primaryUnit?.title ??
-                        t('shortForms.userCells.noRoomShort'),
-                      ...withoutDefaultRole(rolesIn(row.original)).map(
-                        roles.title,
-                      ),
-                    ].join(', ')}
-                  />
-                  {row.original.disabledAt ? (
-                    <UserStateBadge user={row.original} size='sm' />
-                  ) : null}
-                </div>
-                <span className='shrink-0 text-12 text-muted-foreground'>
-                  <LastActive iso={row.original.lastSignInAt} />
-                </span>
-                {parts.actions}
-              </div>
-            ) : (
-              <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
-                <div className='flex items-start gap-2'>
-                  <div className='min-w-0 flex-1'>
-                    <UserCell
-                      id={row.original.id}
-                      name={row.original.name}
-                      nameSlot={<ProfileName user={row.original} />}
+            <DataTable<ErpUser>
+              // A new id for the redesigned columns (2026-11-21): widths saved for the old name/email columns would squeeze
+              // the person column, which now carries two lines.
+              tableId={
+                short ? 'settings.users.people.v4' : 'settings.users.people.v2'
+              }
+              // Seven columns do not fit a tablet beside the sidebar: cards up to `xl`.
+              // The row chosen is washed with the primary colour, not grey (mock `mo-chon-nhieu`).
+              className={
+                short
+                  ? cn(
+                      '[&_tr[data-state=selected]]:bg-card! [&_tr[data-state=selected]>td]:bg-[color-mix(in_oklab,var(--primary)_7%,var(--card))]!',
+                      // Cards: the search and the three filters take their own width, so "Chọn nhiều" ends the line or
+                      // wraps under it instead of floating beside two lines.
+                      !phone &&
+                        'max-xl:[&_[data-slot=data-table-toolbar-main]>div:first-child]:max-w-none max-xl:[&_[data-slot=data-table-toolbar-main]>div:first-child]:basis-auto',
+                    )
+                  : undefined
+              }
+              cardsBelow='xl'
+              // A card carries a checkbox only after "Chọn nhiều" (as the list of people in no unit does); the table keeps its column.
+              selectOnDemand
+              // The short edition's bar stands at the bottom (mockup `mo-chon-nhieu`).
+              bulkDocked={short}
+              // While new people are typed the last sign-in steps aside, so the drafts fit without scrolling sideways.
+              columns={
+                drafts?.length
+                  ? columns.filter((column) => column.id !== 'lastSignInAt')
+                  : columns
+              }
+              topLines={drafts}
+              data={rows}
+              getRowId={(row) => row.id}
+              manualPagination
+              rowCount={request.data?.meta.total ?? 0}
+              {...tableState}
+              manualSorting
+              sortableColumns={USER_SORT_COLUMNS}
+              loading={active && request.loading}
+              loadingIdentity={requestPath}
+              listState={listState}
+              onRetry={request.reload}
+              // The short edition's quick filters each have "Tất cả"; a second "Bỏ lọc" would sit over them.
+              onClearFilters={short && !phone ? undefined : clearFilters}
+              // Selection only for a viewer who may run at least one bulk action; a reader gets no checkboxes.
+              bulkActions={
+                canOrg ||
+                canRoleAssign ||
+                canDisable ||
+                canEnable ||
+                canRevoke ||
+                canDelete
+                  ? bulkActions
+                  : undefined
+              }
+              search={
+                <div className='flex w-full flex-wrap items-center gap-2 xl:w-auto xl:flex-nowrap'>
+                  <div
+                    ref={searchRef}
+                    className={short ? 'w-full sm:w-64' : 'w-full sm:w-96'}
+                  >
+                    <DataTableSearch
+                      value={query}
+                      onSearch={(value) =>
+                        setFilter({ q: value.trim() || undefined })
+                      }
+                      label={t('settings.userSearch')}
+                      placeholder={t('userAdmin.search')}
                     />
-                    {/* The email is its own line under the avatar-and-name row, never beside the name. */}
-                    <p className='text-13 text-muted-foreground mt-0.5 min-w-0 break-words'>
-                      {row.original.email}
-                    </p>
                   </div>
-                  {parts.actions}
-                </div>
-                <div className='flex flex-wrap items-center gap-1.5'>
-                  {row.original.disabledAt ? (
-                    <UserStateBadge user={row.original} size='sm' />
+                  {short && !phone ? (
+                    <QuickFilters filters={quickFilters} />
                   ) : null}
-                  {row.original.primaryUnit ? (
-                    <UnitChip
-                      id={row.original.primaryUnit.id}
-                      title={row.original.primaryUnit.title}
-                      tone={unitTone}
-                    />
-                  ) : null}
-                  <RoleChips
-                    keys={rolesIn(row.original)}
-                    title={roles.title}
-                    tone={roleTone}
-                    max={1}
-                  />
                 </div>
-                <span className='text-xs text-muted-foreground'>
-                  {t('userAdmin.columns.lastSignIn')}{' '}
-                  <LastActive iso={row.original.lastSignInAt} />
-                </span>
-              </div>
-            )
-          }
-        />
+              }
+              conditions={
+                short && !phone
+                  ? undefined
+                  : {
+                      fields: tableFields,
+                      value: tableConditions,
+                      onChange: setTableConditions,
+                    }
+              }
+              filtered={filtered}
+              emptyState={
+                <EmptyState
+                  icon={Users}
+                  tone='blue'
+                  title={t('userAdmin.empty.title')}
+                  description={t('userAdmin.empty.description')}
+                />
+              }
+              noResultsState={
+                <EmptyState
+                  variant='filtered'
+                  icon={Users}
+                  tone='blue'
+                  description={t('userAdmin.empty.filtered', {
+                    filters: filterNames.join(', '),
+                  })}
+                  onClearFilters={clearFilters}
+                />
+              }
+              // A phone shows each person as a card, the row menu at its corner (mobile.md M3.1).
+              renderCard={(row, parts) =>
+                short ? (
+                  // One line per person (mock mo-dt-nguoi-vai-tro): name, unit and roles, last sign-in.
+                  <div className='flex items-center gap-3 rounded-lg border bg-card p-3 text-sm'>
+                    {parts.select}
+                    <div className='min-w-0 flex-1'>
+                      <UserCell
+                        id={row.original.id}
+                        name={row.original.name}
+                        nameSlot={<ProfileName user={row.original} />}
+                        face
+                        stacked
+                        email={[
+                          row.original.primaryUnit?.title ??
+                            t('shortForms.userCells.noRoomShort'),
+                          ...withoutDefaultRole(rolesIn(row.original)).map(
+                            roles.title,
+                          ),
+                        ].join(', ')}
+                      />
+                      {row.original.disabledAt ? (
+                        <UserStateBadge user={row.original} size='sm' />
+                      ) : null}
+                    </div>
+                    <span className='shrink-0 text-12 text-muted-foreground'>
+                      <LastActive iso={row.original.lastSignInAt} />
+                    </span>
+                    {parts.actions}
+                  </div>
+                ) : (
+                  <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
+                    <div className='flex items-start gap-2'>
+                      <div className='min-w-0 flex-1'>
+                        <UserCell
+                          id={row.original.id}
+                          name={row.original.name}
+                          nameSlot={<ProfileName user={row.original} />}
+                        />
+                        {/* The email is its own line under the avatar-and-name row, never beside the name. */}
+                        <p className='text-13 text-muted-foreground mt-0.5 min-w-0 break-words'>
+                          {row.original.email}
+                        </p>
+                      </div>
+                      {parts.actions}
+                    </div>
+                    <div className='flex flex-wrap items-center gap-1.5'>
+                      {row.original.disabledAt ? (
+                        <UserStateBadge user={row.original} size='sm' />
+                      ) : null}
+                      {row.original.primaryUnit ? (
+                        <UnitChip
+                          id={row.original.primaryUnit.id}
+                          title={row.original.primaryUnit.title}
+                          tone={unitTone}
+                        />
+                      ) : null}
+                      <RoleChips
+                        keys={rolesIn(row.original)}
+                        title={roles.title}
+                        tone={roleTone}
+                        max={1}
+                      />
+                    </div>
+                    <span className='text-xs text-muted-foreground'>
+                      {t('userAdmin.columns.lastSignIn')}{' '}
+                      <LastActive iso={row.original.lastSignInAt} />
+                    </span>
+                  </div>
+                )
+              }
+            />
           )}
         </NewPeople>
         {short ? cells.bar : null}

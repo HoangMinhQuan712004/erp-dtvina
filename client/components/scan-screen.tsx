@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Minus, Plus, X } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { unitsOf } from '#components/scan-attach';
 import { ScanCamera } from '#components/scan-camera';
 import { useSuggestions, type Suggestion } from '#components/scan-suggestions';
@@ -14,13 +15,6 @@ import {
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import type { LineDraft } from '../pages/catalogs/form-model.js';
 import { useCatalogRows } from '../pages/stock/catalog-rows.js';
@@ -259,35 +253,18 @@ export function ScanScreen({
                   <Plus aria-hidden />
                 </Button>
                 {units.length > 1 && onUnit ? (
-                  <Select
-                    items={units.map((one) => ({
+                  <ChoiceCombobox
+                    label={t('catalogs.fields.uom')}
+                    value={current.values[fields.uom] || units[0]}
+                    options={units.map((one) => ({
                       value: one,
                       label: uoms.name(one),
                     }))}
-                    value={current.values[fields.uom] || units[0]}
-                    onValueChange={(value) => {
-                      const unit = String(value);
-                      onUnit(current.key, unit, factorOf(unit));
-                    }}
-                  >
-                    <SelectTrigger
-                      aria-label={t('catalogs.fields.uom')}
-                      className='min-w-0 text-base data-[size=default]:h-11'
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className='w-max min-w-(--anchor-width)'>
-                      {units.map((one) => (
-                        <SelectItem
-                          key={one}
-                          value={one}
-                          className='pointer-coarse:min-h-11'
-                        >
-                          {uoms.name(one)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    onChange={(unit) =>
+                      onUnit(current.key, unit, factorOf(unit))
+                    }
+                    className='w-auto min-w-0 text-base data-[size=default]:h-11'
+                  />
                 ) : (
                   <span className='text-muted-foreground'>
                     {unitOf(current)}

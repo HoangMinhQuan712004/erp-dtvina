@@ -264,6 +264,7 @@ export function PayEditForm({
   );
   const sourceChoice = (
     <ChoiceField
+      search
       id={idOf('source')}
       label={t('purchasingPay.source')}
       value={form.source}
@@ -299,6 +300,7 @@ export function PayEditForm({
   );
   const currencyChoice = (
     <ChoiceField
+      search
       id={idOf('currency')}
       label={t('purchasingPay.debtCurrency')}
       value={currency}
@@ -1195,7 +1197,10 @@ export function PayEditForm({
             },
           ]}
           middle={
-            !loose && owed !== undefined && owed > 0 && remaining !== undefined ? (
+            !loose &&
+            owed !== undefined &&
+            owed > 0 &&
+            remaining !== undefined ? (
               <>
                 <span data-short-total-label data-row='owed'>
                   {t('shortForms.pay.progress', {

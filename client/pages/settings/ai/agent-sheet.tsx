@@ -11,6 +11,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { PendingButton } from '#components/pending-button';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -442,27 +443,16 @@ function ActionsTab({ agent }: { readonly agent: AgentView }): ReactElement {
         {groups.length > 0 ? (
           <div className='flex flex-col gap-1.5'>
             <Label>{t('aiDesk.agents.reachPick')}</Label>
-            <Select
-              items={(people.data ?? []).map((person) => ({
+            <ChoiceCombobox
+              label={t('aiDesk.agents.reachPick')}
+              value={userId}
+              options={(people.data ?? []).map((person) => ({
                 value: person.id,
                 label: person.name,
               }))}
-              value={userId}
-              onValueChange={(next) => setUserId(next ? String(next) : null)}
-            >
-              <SelectTrigger className='w-full'>
-                <SelectValue
-                  placeholder={t('aiDesk.agents.reachPlaceholder')}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {(people.data ?? []).map((person) => (
-                  <SelectItem key={person.id} value={person.id}>
-                    {person.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              placeholder={t('aiDesk.agents.reachPlaceholder')}
+              onChange={(next) => setUserId(next || null)}
+            />
           </div>
         ) : null}
       </section>

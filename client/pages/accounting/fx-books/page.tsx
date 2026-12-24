@@ -173,6 +173,7 @@ function FxBooksPage({ kind }: { readonly kind: FxBookKind }): ReactElement {
       label: t('fxBooks.filters.currency'),
       control: (
         <SelectField
+          search
           label={t('fxBooks.filters.currency')}
           value={filters.currency || 'any'}
           className='sm:w-full'
@@ -263,6 +264,7 @@ function FxBooksPage({ kind }: { readonly kind: FxBookKind }): ReactElement {
           {answer?.book ? (
             <>
               <SelectField
+                search
                 label={t('fxBooks.filters.book')}
                 named
                 value={String(Math.min(filters.book, books.length))}

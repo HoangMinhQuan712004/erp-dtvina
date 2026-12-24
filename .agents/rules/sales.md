@@ -36,14 +36,15 @@ thông báo `erp2.sales.quotation` trong Thiết lập hệ thống › Thông b
 (bước trạng thái ở `record-drawer.tsx`).
 
 - Quyền: xem và `submit` trên báo giá (`assertMayCorrect`, như "Đánh dấu mất"); RFQ cũng dùng `submit`. Không có quyền gửi riêng.
-- Chỉ báo giá đã xác nhận (`approved`, `active`, `completed`), chưa mất, chưa hết hạn. Lỗi: `SALES_QUOTATION_NOT_OPEN/LOST/EXPIRED`.
+- Chỉ báo giá đã xác nhận (`approved`, `active`, `completed`), chưa mất, chưa hết hạn (hết hạn tính theo ngày: quá `validTill` là quá hạn, không đợi cờ `isExpired` của việc đêm; chỉ tính với báo giá chưa ai đặt (`approved`), đã đặt hàng thì vẫn gửi lại được; PDF vẫn xem và tải được). Lỗi: `SALES_QUOTATION_NOT_OPEN/LOST/EXPIRED`.
 - Thứ tự: kiểm hộp thư (`SALES_MAIL_NOT_CONFIGURED/SWITCHED_OFF`), kiểm trạng thái, kiểm mọi địa chỉ (`SALES_QUOTATION_NO_EMAIL`), in PDF bằng
   `PrintService.renderRecord` (mẫu mặc định), `AccountingMailer.sendFiles`, rồi một dòng Nhật ký hành động `record.emailSent` (chỉ khi thật sự có thư mới đi; chi tiết `what` và `to`, đọc ra "đã gửi báo giá cho a@x, b@y" ở `activityLines`, `client/components/record-page/model.ts`). Yêu cầu báo giá (`server/purchasing/rfq-send.ts`) ghi cùng hành động.
 - Không gửi trùng: khoá thư `báo giá:băm(Idempotency-Key):địa chỉ`; cùng khoá bấm lại thì `sendFiles` trả `false`, đi vào `already`, và PDF đã in được dùng lại từ ổ đĩa.
   Không có cột `emailKey` trên báo giá, nên không cần migration.
-- Email người liên hệ: cột `contactEmail` trên báo giá và đơn (migration `202612250500_sales_contact_email`, ERPNext `contact_email`), kiểm định dạng ở `build.ts` (`INVALID_VALUE` tại ô), lấy sẵn email đầu tiên của khách khi chọn khách (`use-draft.ts`; đổi khách thì xoá địa chỉ cũ), chép từ báo giá sang đơn. Hộp gửi tích sẵn địa chỉ này thành một dòng riêng; trùng email công ty khách thì chỉ một dòng.
+- Email người liên hệ: cột `contactEmail` trên báo giá và đơn (migration `202612250500_sales_contact_email`, ERPNext `contact_email`), kiểm định dạng ở `build.ts` (`INVALID_VALUE` tại ô), lấy sẵn email đầu tiên của khách khi chọn khách (`use-draft.ts`; đổi khách thì xoá địa chỉ cũ), chép từ báo giá sang đơn. Hộp gửi điền sẵn địa chỉ này và email công ty khách thành thẻ ở ô "Tới" (trùng thì một).
 - Reply-To là email của người bấm gửi (bảng `user`), nếu có; chưa có thì thư đi không Reply-To. Chưa làm tài khoản email riêng từng nhân viên.
-- Người nhận: email của khách (bảng `customers.email`) và ô "Email khác" (dành cho email người liên hệ: báo giá chỉ giữ tên người liên hệ, chưa có email của họ).
+- Hộp "Gửi báo giá" (24/12, mẫu `storage/ui-workflow/qt-bo-o/mau-gui-bao-gia/`): `send-dialog.tsx`, `send-preview.tsx` (tờ PDF bằng pdfjs, xem trọn màn), `send-to.tsx`, `send-helpers.ts`. Từ 900px hai cột, hẹp hơn thì tệp là một hàng. "Lưu cho khách" hiện khi ô Tới có địa chỉ chưa có ở hồ sơ khách và người đó sửa được khách; ghi nối thêm (không đè) qua `PATCH documents/customer/records/:id` sau khi gửi xong. "Đổi hạn" ghi `validTill` qua đường sửa sau duyệt (chỉ báo giá `approved`, cần quyền sửa).
+- Lời thư do máy chủ soạn (`quotation-mail.ts`, `salesDocs.quotationMail`): dòng nêu biến mà báo giá không có (ngày, tổng, hạn, người gửi) bị bỏ cả dòng; người không được xem giá thì không có dòng Tổng giá trị.
 - Hộp thư chưa cấu hình hoặc đã tắt: hộp thoại báo lý do và nút chính thành "Tải PDF".
 - Test: `tests/server/sales-quotation-send.test.ts` (máy thư giả `fake-smtp.ts`, đọc `To`, `Reply-To`, tệp đính kèm).
 

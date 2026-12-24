@@ -1,12 +1,6 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { useItemUnits } from '#hooks/use-item-units';
 import { cn } from '#lib/utils';
 
@@ -68,39 +62,23 @@ export function ItemUnitSelect({
       </span>
     );
   return (
-    <Select
+    <ChoiceCombobox
+      id={id}
+      label={label}
       value={chosen}
-      onValueChange={(next) =>
-        onChange(
-          String(next),
-          found?.units.find((unit) => unit.uom === next)?.factor,
-        )
-      }
-      items={items}
+      options={items}
+      invalid={invalid}
+      describedBy={describedBy}
       disabled={disabled}
-    >
-      <SelectTrigger
-        id={id}
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        className={cn(
-          'w-full',
-          bare &&
-            'border-transparent bg-transparent hover:border-input aria-invalid:border-destructive',
-          className,
-        )}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      onChange={(next) =>
+        onChange(next, found?.units.find((unit) => unit.uom === next)?.factor)
+      }
+      className={cn(
+        bare &&
+          'border-transparent bg-transparent hover:border-input aria-invalid:border-destructive',
+        className,
+      )}
+    />
   );
 }
 

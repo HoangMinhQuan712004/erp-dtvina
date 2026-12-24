@@ -2,15 +2,9 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Plus, X } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { AmountInput } from '#components/amount-input';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
 
 import { useCatalogRows } from '../stock/catalog-rows.js';
@@ -207,27 +201,14 @@ export function UomConversions({
                   value={factor}
                   onValue={setFactor}
                 />
-                <Select
+                <ChoiceCombobox
+                  label={t('catalogs.uomConversions.otherUnit')}
                   value={other}
-                  onValueChange={(next) => setOther(String(next))}
-                  items={choices}
-                >
-                  <SelectTrigger
-                    aria-label={t('catalogs.uomConversions.otherUnit')}
-                    className='w-40'
-                  >
-                    <SelectValue
-                      placeholder={t('catalogs.uomConversions.otherUnit')}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {choices.map((choice) => (
-                      <SelectItem key={choice.value} value={choice.value}>
-                        {choice.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  options={choices}
+                  placeholder={t('catalogs.uomConversions.otherUnit')}
+                  onChange={setOther}
+                  className='w-40'
+                />
                 <Button
                   type='submit'
                   variant='outline'

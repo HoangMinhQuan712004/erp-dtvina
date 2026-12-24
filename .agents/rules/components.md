@@ -1072,16 +1072,18 @@ followed by a reload (the width must not change); **every one of these on the da
 Each item is a defect the owner rejected; none may ship again. The code is `client/pages/catalogs/inputs.tsx`
 (`ChoiceField`), `choice-rules.ts`, `lines-editor.tsx`, `line-specs.tsx`, `conditions.ts`, `line-checks.ts`.
 
-1. **A select opens below its box, never over it.** The list that covers the box hides what was chosen. Every
-   `SelectContent` of a catalog form uses `alignItemWithTrigger={false}`, and is `w-auto min-w-(--anchor-width)` so a long
-   label is never cut by the width of the box ("Trên tổng đến dòng trước" was).
+1. **Danh sách mở ngay dưới ô, thẳng mép trái, không bao giờ đè lên ô** (chủ, 24/12/2026, cả app). `SelectContent`
+   đã mặc định `alignItemWithTrigger={false}`; đừng bật lại. Danh sách được phép rộng hơn ô, không được cắt tên.
 2. **Joined buttons only for two or three short labels (up to 14 characters each, 28 in all), and never cut.**
    `Segments` measures itself; if the buttons do not fit the room they hand over to a select. A table cell never gets
    joined buttons (`compact`). A label too long for the buttons is a select, whatever the number of values.
 3. **Yes/No is a switch, never a select or two buttons.** A field with the values `yes/no` or `true/false` is
    `TouchSwitch` with the answer written beside it ("Có/Không").
-4. **A long list has a search box.** More than 8 values is a combobox with the search opening below the box
-   (`ChoiceCombobox`, flat); up to 8 is a select. The account type (about 30 values) is the model.
+4. **Ô nào phải có ô tìm** (chủ, 24/12/2026): danh sách lấy từ bản ghi (thiết bị, trạm, kho, người, vai trò, định
+   mức, lô, đơn vị của mặt hàng, mẫu in…) thì LUÔN có, dù mới vài dòng; danh sách giá trị cố định thì trên 8
+   (`SELECT_UP_TO`, `#lib/choice-limit`). Cố định và ngắn giữ `Select`. Danh sách đã nạp sẵn dùng `ChoiceCombobox`
+   (`#components/choice-combobox`: tìm không dấu, dòng phụ `note`, số bên phải `side`); danh mục tìm trên máy chủ dùng
+   `CatalogPicker`. Không viết thêm ô chọn khác.
 5. **An empty select says what to do ("Chọn…"), it is never a blank box.**
 6. **A field that follows another field is data, not code in a form.** `depends`, `mandatory`, `readOnlyWhen` and
    `lineRules` in `config.ts` (`Rule` of `conditions.ts`) hold ERPNext's `depends_on`, `mandatory_depends_on` and
@@ -2044,3 +2046,5 @@ Mỗi điều dưới đây từ một chỗ chủ dự án đã chê. Đọc tr
 6. **Quyền chỉ đặt ở Vai trò.** Trang thiết lập không có ô chọn vai trò. Mỗi phân hệ một trang thiết lập, ít mục, có sẵn mặc định hợp lý; không có trang thiết lập chung.
 7. **Nghiệm thu từng chế độ xem.** Mỗi tab, mỗi kiểu xem (Danh sách, Sơ đồ, Nhật ký…) và mỗi trạng thái đặt cạnh mẫu, không chỉ màn chính. Sơ đồ Tổ chức lên bản thật xấu vì chỉ nhìn kỹ phần Danh sách.
 8. **Bị chê hai lần thì đổi ý tưởng,** không chỉnh tiếp trên khung cũ. Mỗi lần chỉ đưa một mẫu.
+9. **Không có việc thì hiện lối vào bằng ô có biểu tượng màu,** tối đa 6 ô; không liệt kê chữ trơn chép lại menu bên trái, không nhắc tới nút người đó không có. Trạng thái hiếm cũng phải xem ảnh như trạng thái chính.
+10. **Hộp gửi cho khách:** bên trái là đúng tệp khách nhận, bên phải là thư sửa được ngay; lời thư trang trọng, đủ số, ngày, tổng tiền, hạn, người ký. Thiếu điều kiện gửi thì nói lý do kèm chỗ sửa ngay tại hộp ("Đổi hạn"). Số đo: `mau-gui-bao-gia/ve.mjs`.

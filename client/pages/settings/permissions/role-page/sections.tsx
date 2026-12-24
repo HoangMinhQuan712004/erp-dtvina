@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { IconTile } from '#components/icon-tile';
 import { useMediaQuery } from '#components/list-detail/layout';
 import { PersonAvatar } from '#components/person-avatar';
@@ -351,31 +352,23 @@ export function ReceiverCard({
                         {word(`incoming.${mode}`)}
                       </button>
                     ))}
-                    <Select
+                    <ChoiceCombobox
+                      label={`${title}: ${word('incoming.direct')}`}
                       value={value === 'direct' ? (pick.assigneeId ?? '') : ''}
                       disabled={readOnly || !holders.length}
-                      items={holders.map((person) => ({
+                      options={holders.map((person) => ({
                         value: person.id,
                         label: person.name,
                       }))}
-                      onValueChange={(next) =>
+                      onChange={(next) =>
                         onPick(module.type, {
                           on: true,
                           mode: 'direct',
-                          assigneeId: String(next),
+                          assigneeId: next,
                         })
                       }
-                    >
-                      <SelectTrigger
-                        aria-label={`${title}: ${word('incoming.direct')}`}
-                        className={cn(
-                          'gap-1 border-0 bg-transparent px-3 text-13 font-semibold shadow-none',
-                          value === 'direct'
-                            ? SEGMENT_ON
-                            : 'text-muted-foreground',
-                        )}
-                      >
-                        {value === 'direct' && chosen ? (
+                      display={
+                        value === 'direct' && chosen ? (
                           <span className='flex items-center gap-1'>
                             <PersonAvatar
                               id={chosen.id}
@@ -387,26 +380,25 @@ export function ReceiverCard({
                           </span>
                         ) : (
                           <span>{word('incoming.direct')}</span>
-                        )}
-                      </SelectTrigger>
-                      <SelectContent>
-                        {holders.map((person) => (
-                          <SelectItem key={person.id} value={person.id}>
-                            {person.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                        )
+                      }
+                      className={cn(
+                        'w-auto gap-1 border-0 bg-transparent px-3 text-13 font-semibold shadow-none',
+                        value === 'direct'
+                          ? SEGMENT_ON
+                          : 'text-muted-foreground',
+                      )}
+                    />
                   </span>
                 ) : (
-                  <Select
+                  <ChoiceCombobox
+                    label={title}
                     value={
                       value === 'direct' ? `direct:${pick.assigneeId}` : value
                     }
+                    options={choices(holders, word)}
                     disabled={readOnly}
-                    items={choices(holders, word)}
-                    onValueChange={(next) => {
-                      const chosenValue = String(next);
+                    onChange={(chosenValue) => {
                       if (chosenValue.startsWith('direct:'))
                         onPick(module.type, {
                           on: true,
@@ -415,21 +407,8 @@ export function ReceiverCard({
                         });
                       else set(chosenValue as (typeof SHARED)[number]);
                     }}
-                  >
-                    <SelectTrigger
-                      aria-label={title}
-                      className='min-h-11 w-full'
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {choices(holders, word).map((choice) => (
-                        <SelectItem key={choice.value} value={choice.value}>
-                          {choice.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    className='min-h-11'
+                  />
                 )}
                 <span className='text-13 text-muted-foreground xl:text-right'>
                   {other && !pick.on

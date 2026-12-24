@@ -2,19 +2,13 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { AlertTriangleIcon, ScaleIcon } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { useReportFormat } from '#components/accounting-report/format';
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import {
   ReportPage,
   ReportState,
 } from '#components/accounting-report/report-frame';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import type { TrialResult } from '../reports/model.js';
 import { usePagedReport } from '../reports/use-report.js';
@@ -81,26 +75,16 @@ export function Tt133F01Page(): ReactElement {
           <span className='text-sm text-muted-foreground'>
             {t('financial.tt133.f01.year')}
           </span>
-          <Select
+          <ChoiceCombobox
+            label={t('financial.tt133.f01.year')}
             value={year ?? ''}
-            onValueChange={(value) => setChosen(value ?? undefined)}
-          >
-            <SelectTrigger
-              className='w-48'
-              aria-label={t('financial.tt133.f01.year')}
-            >
-              <SelectValue>
-                {years.find((item) => item.id === year)?.name ?? ''}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {years.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            options={years.map((item) => ({
+              value: item.id,
+              label: item.name,
+            }))}
+            onChange={(value) => setChosen(value || undefined)}
+            className='w-48'
+          />
         </div>
       }
     >

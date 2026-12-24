@@ -766,7 +766,10 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
             kit.headControl('supplier')
           )
         }
-        sub={props.partyHint || partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))}
+        sub={
+          props.partyHint ||
+          partyLine(party, (taxId) => t('shortForms.frame.taxLine', { taxId }))
+        }
         error={problems.supplier}
       >
         {props.fromSources ? (
@@ -904,6 +907,7 @@ export function InvoiceShort(props: InvoiceShortProps): ReactElement {
                 error={problems.paymentSource}
               >
                 <ChoiceField
+                  search
                   id={`${idPrefix}-paymentSource`}
                   label={t('purchasingScreens.invoice.pay.source')}
                   value={values.paymentSource ?? ''}

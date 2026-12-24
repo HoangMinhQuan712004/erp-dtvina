@@ -2,8 +2,8 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { Input } from '#components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#components/ui/select';
 import { dayText } from '#lib/day-text';
 
 interface BatchOption {
@@ -28,9 +28,14 @@ interface BatchCellProps {
   /** The unit the lot's quantity is counted in, written after it. */
   readonly unit?: string;
   /** What the lines above already take from each lot (quantity, and the number of the last such line), so the list says what is left after them. */
-  readonly taken?: ReadonlyMap<string, { readonly qty: number; readonly line: number }>;
+  readonly taken?: ReadonlyMap<
+    string,
+    { readonly qty: number; readonly line: number }
+  >;
   /** Tells the screen the lot now chosen (its stock and its one price), or null when none is: the row's stock and rate come from it. */
-  readonly onResolve?: (lot: { readonly qty: number; readonly unitCost: number } | null) => void;
+  readonly onResolve?: (
+    lot: { readonly qty: number; readonly unitCost: number } | null,
+  ) => void;
   /** What the empty box of a picking voucher says (the short form: the lots take themselves). */
   readonly placeholder?: string;
 }
@@ -53,7 +58,9 @@ export function BatchCell({
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   // Quantities and costs in the person's own number format ("0,56 kg"), never the raw dot of a JS number.
-  const quantity = new Intl.NumberFormat(language, { maximumFractionDigits: 3 });
+  const quantity = new Intl.NumberFormat(language, {
+    maximumFractionDigits: 3,
+  });
   const money = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
   const api = useApiClient();
   const listId = useId();
@@ -61,10 +68,15 @@ export function BatchCell({
   useEffect(() => {
     if (!itemCode) return;
     let live = true;
-    const query = new URLSearchParams({ itemCode, withStock: canCreate ? '0' : '1' });
+    const query = new URLSearchParams({
+      itemCode,
+      withStock: canCreate ? '0' : '1',
+    });
     if (warehouse) query.set('warehouse', warehouse);
     void api
-      .request<{ data: readonly BatchOption[] }>({ path: `stock/batches?${query.toString()}` })
+      .request<{ data: readonly BatchOption[] }>({
+        path: `stock/batches?${query.toString()}`,
+      })
       .then(({ data }) => {
         if (live) setOptions(data);
       })
@@ -82,48 +94,58 @@ export function BatchCell({
   const lotQty = chosenLot?.qty;
   const lotCost = chosenLot?.unitCost;
   useEffect(() => {
-    resolveRef.current?.(lotQty === undefined || lotCost === undefined ? null : { qty: lotQty, unitCost: lotCost });
+    resolveRef.current?.(
+      lotQty === undefined || lotCost === undefined
+        ? null
+        : { qty: lotQty, unitCost: lotCost },
+    );
   }, [lotQty, lotCost]);
   if (!canCreate) {
     // An issue, a transfer or a count picks one of the lots that exist; the list says what each holds and costs.
     return (
-      <span className='flex w-full flex-col items-stretch gap-0.5' data-slot='batch-cell'>
-        <Select
+      <span
+        className='flex w-full flex-col items-stretch gap-0.5'
+        data-slot='batch-cell'
+      >
+        <ChoiceCombobox
+          id={id}
+          label={label}
           value={value}
-          onValueChange={(next) => onChange(String(next ?? ''))}
-          items={shown.map((option) => ({ value: option.batchNo, label: option.batchNo }))}
-        >
-          <SelectTrigger id={id} aria-label={label} aria-invalid={invalid || undefined} className='w-full pointer-coarse:h-11'>
-            <SelectValue placeholder={placeholder ?? t('stockScreens.entry.batch.pickPlaceholder')} />
-          </SelectTrigger>
-          <SelectContent className='min-w-72'>
-            {shown.map((option) => {
-              const date = option.receiptDate ? dayText(option.receiptDate) : '';
-              const before = taken?.get(option.batchNo);
-              return (
-                <SelectItem key={option.batchNo} value={option.batchNo}>
-                  <span className='flex w-full min-w-0 items-baseline justify-between gap-4 whitespace-normal'>
-                    <span className='flex min-w-0 flex-col'>
-                      <span>{option.batchNo}</span>
-                      <span className='text-xs text-muted-foreground'>
-                        {before
-                          ? t('stockScreens.entry.batch.optionAfter', {
-                              date,
-                              qty: quantity.format(Math.round((option.qty - before.qty) * 1000) / 1000),
-                              unit,
-                              line: before.line,
-                            })
-                          : t('stockScreens.entry.batch.option', { date, qty: quantity.format(option.qty), unit })}
-                      </span>
-                    </span>
-                    <span className='tabular-nums'>{money.format(option.unitCost)}</span>
-                  </span>
-                </SelectItem>
-              );
-            })}
-            <p className='px-2 py-1.5 text-xs text-muted-foreground'>{t('stockScreens.entry.batch.help')}</p>
-          </SelectContent>
-        </Select>
+          options={shown.map((option) => {
+            const date = option.receiptDate ? dayText(option.receiptDate) : '';
+            const before = taken?.get(option.batchNo);
+            return {
+              value: option.batchNo,
+              label: option.batchNo,
+              note: before
+                ? t('stockScreens.entry.batch.optionAfter', {
+                    date,
+                    qty: quantity.format(
+                      Math.round((option.qty - before.qty) * 1000) / 1000,
+                    ),
+                    unit,
+                    line: before.line,
+                  })
+                : t('stockScreens.entry.batch.option', {
+                    date,
+                    qty: quantity.format(option.qty),
+                    unit,
+                  }),
+              side: money.format(option.unitCost),
+            };
+          })}
+          placeholder={
+            placeholder ?? t('stockScreens.entry.batch.pickPlaceholder')
+          }
+          onChange={onChange}
+          invalid={invalid}
+          className='pointer-coarse:h-11'
+          footer={
+            <p className='px-2 py-1.5 text-xs text-muted-foreground'>
+              {t('stockScreens.entry.batch.help')}
+            </p>
+          }
+        />
       </span>
     );
   }
@@ -135,14 +157,21 @@ export function BatchCell({
         value={value}
         aria-label={label}
         aria-invalid={invalid || undefined}
-        placeholder={canCreate ? t('stockScreens.entry.batch.newPlaceholder') : t('stockScreens.entry.batch.pickPlaceholder')}
+        placeholder={
+          canCreate
+            ? t('stockScreens.entry.batch.newPlaceholder')
+            : t('stockScreens.entry.batch.pickPlaceholder')
+        }
         onChange={(event) => onChange(event.target.value)}
         className='pointer-coarse:h-11'
       />
       <datalist id={listId}>
         {shown.map((option) => (
           <option key={option.batchNo} value={option.batchNo}>
-            {t('stockScreens.entry.batch.optionPlain', { qty: quantity.format(option.qty), cost: money.format(option.unitCost) })}
+            {t('stockScreens.entry.batch.optionPlain', {
+              qty: quantity.format(option.qty),
+              cost: money.format(option.unitCost),
+            })}
           </option>
         ))}
       </datalist>

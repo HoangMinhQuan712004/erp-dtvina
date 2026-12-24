@@ -1,6 +1,8 @@
 import { useId, useRef, useState, type ReactElement } from 'react';
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+import { SELECT_UP_TO } from '#lib/choice-limit';
 import {
   Select,
   SelectContent,
@@ -151,7 +153,17 @@ function Choice({
   value: string;
   onChange: (value: string) => void;
 }): ReactElement {
-  return (
+  return items.length > SELECT_UP_TO ? (
+    <ChoiceCombobox
+      label={label}
+      value={value}
+      options={items}
+      size='sm'
+      onChange={(next) => {
+        if (next) onChange(next);
+      }}
+    />
+  ) : (
     <Select
       items={items}
       value={value}

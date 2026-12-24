@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { CatalogPicker } from '#components/catalog-picker';
 import {
   DocDialog,
@@ -278,28 +279,16 @@ export function ChargesTable({
         </span>
       );
     return (
-      <Select
+      <ChoiceCombobox
+        label={t('purchasingLanded.charges.source')}
         value={row.values.paymentSource || OWED}
-        onValueChange={(next) =>
-          set(row.key, 'paymentSource', next === OWED ? '' : String(next))
+        options={sourceItems}
+        onChange={(next) =>
+          set(row.key, 'paymentSource', next === OWED ? '' : next)
         }
-        items={sourceItems}
-      >
-        <SelectTrigger
-          aria-label={t('purchasingLanded.charges.source')}
-          aria-invalid={Boolean(errorOf(index, 'paymentSource')) || undefined}
-          className='w-full min-w-0 pointer-coarse:h-11'
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {sourceItems.map((one) => (
-            <SelectItem key={one.value} value={one.value}>
-              {one.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        invalid={Boolean(errorOf(index, 'paymentSource'))}
+        className='pointer-coarse:h-11'
+      />
     );
   };
 

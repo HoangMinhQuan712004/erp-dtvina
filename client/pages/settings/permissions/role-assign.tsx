@@ -4,6 +4,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Link, type To } from 'react-router';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { IconTile } from '#components/icon-tile';
 import {
   FormDialog,
@@ -17,13 +18,6 @@ import { StatusBadge } from '#components/status-badge';
 import { toneOf, type IdentityTone } from '#components/tone';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import { UserPicker } from '../organization/user-picker.js';
 import { errorKey } from './model.js';
@@ -177,27 +171,16 @@ export function RolePicker({
   readonly onPick: (key: string | null) => void;
 }): ReactElement {
   return (
-    <Select
-      items={choices}
+    <ChoiceCombobox
+      id={id}
+      label={label}
       value={value}
+      options={choices}
+      placeholder={placeholder}
       disabled={disabled || !choices.length}
-      onValueChange={(next) => onPick(next ? String(next) : null)}
-    >
-      <SelectTrigger
-        id={id}
-        aria-label={label}
-        className={cn('w-full sm:w-72', className)}
-      >
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {choices.map((choice) => (
-          <SelectItem key={choice.value} value={choice.value}>
-            {choice.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      onChange={(next) => onPick(next || null)}
+      className={cn('sm:w-72', className)}
+    />
   );
 }
 

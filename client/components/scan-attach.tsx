@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ScanBarcode } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import type { DocumentTypeDescription } from '#components/document-list';
 import {
   FormDialog,
@@ -15,13 +16,6 @@ import { Input } from '#components/ui/input';
 import { useListData } from '#hooks/use-list-data';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 
 import { useFormProblems } from '../pages/catalogs/errors.js';
 import { changesOf, draftOf } from '../pages/catalogs/form-model.js';
@@ -185,32 +179,16 @@ export function AttachCode({
             </ul>
           ) : null}
           {units.length > 1 ? (
-            <Select
-              items={units.map((one) => ({
+            <ChoiceCombobox
+              label={t('catalogs.fields.uom')}
+              value={uom || units[0]}
+              options={units.map((one) => ({
                 value: one,
                 label: uoms.name(one),
               }))}
-              value={uom || units[0]}
-              onValueChange={(value) => setUom(String(value))}
-            >
-              <SelectTrigger
-                aria-label={t('catalogs.fields.uom')}
-                className='w-full text-base data-[size=default]:h-11'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className='w-max min-w-(--anchor-width)'>
-                {units.map((one) => (
-                  <SelectItem
-                    key={one}
-                    value={one}
-                    className='pointer-coarse:min-h-11'
-                  >
-                    {uoms.name(one)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={setUom}
+              className='w-full text-base data-[size=default]:h-11'
+            />
           ) : null}
           {failure ? (
             <p role='alert' className='text-destructive'>

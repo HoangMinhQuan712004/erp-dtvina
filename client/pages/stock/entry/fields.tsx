@@ -11,14 +11,7 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
-
+import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   DocBar,
   DocErrorStrip,
@@ -635,7 +628,9 @@ function FullEntryFields({
         if (!code || !serialItems.has(code))
           return (
             <span className='block w-full text-left text-muted-foreground'>
-              {row.values.serialNo ? serialList(row.values.serialNo).length : '-'}
+              {row.values.serialNo
+                ? serialList(row.values.serialNo).length
+                : '-'}
             </span>
           );
         const receives =
@@ -653,7 +648,10 @@ function FullEntryFields({
             qty={numberOf(row.values.qty)}
             value={row.values.serialNo ?? ''}
             onChange={(next) =>
-              patchRow('items', row.key, (held) => ({ ...held, serialNo: next }))
+              patchRow('items', row.key, (held) => ({
+                ...held,
+                serialNo: next,
+              }))
             }
             receives={receives}
             invalid={Boolean(cellError(index, 'serialNo'))}
@@ -673,13 +671,13 @@ function FullEntryFields({
             }
             unit='number'
             label={t('stockVouchers.stockEntryItem.fields.qty')}
-            invalid={
-              shortKeys.has(row.key) || Boolean(cellError(index, 'qty'))
-            }
+            invalid={shortKeys.has(row.key) || Boolean(cellError(index, 'qty'))}
             className='w-14 min-w-0 in-data-[layout=card]:w-auto in-data-[layout=card]:flex-1 pointer-coarse:h-11'
           />
         ) : (
-          <span className='tabular-nums'>{money(numberOf(row.values.qty))}</span>
+          <span className='tabular-nums'>
+            {money(numberOf(row.values.qty))}
+          </span>
         );
       // Owner 2026-12-19 (record-layout.md 22b): the unit is its own column, the conversion hint sits under it.
       case 'uom':
@@ -859,7 +857,8 @@ function FullEntryFields({
   const columns = showCost
     ? allColumns
     : allColumns.filter(
-        (column) => !['basicRate', 'cost', 'rate', 'amount'].includes(column.key),
+        (column) =>
+          !['basicRate', 'cost', 'rate', 'amount'].includes(column.key),
       );
 
   // ---- The detail of a line (docs/design/kho-ui.md, mục 1, bước 6; line-details.md) --------------------------------------
@@ -1047,32 +1046,19 @@ function FullEntryFields({
           {name === 'stockEntryType' ? (
             // The entry types are a short list the person picks from; they have no catalog page of their own in the app (yet),
             // so the shared catalog picker has no module to take its icon and tone from. A plain list does the job.
-            <Select
-              items={types.rows.map((row) => ({
+            <ChoiceCombobox
+              id={id}
+              label={label(name)}
+              value={values.stockEntryType}
+              options={types.rows.map((row) => ({
                 value: row.id,
                 label: typeof row.name === 'string' ? row.name : '',
               }))}
-              value={values.stockEntryType || null}
-              onValueChange={(next) =>
-                set('stockEntryType', next ? String(next) : '')
-              }
-            >
-              <SelectTrigger
-                id={id}
-                className='w-full min-w-0 pointer-coarse:h-11'
-                aria-label={label(name)}
-                aria-invalid={Boolean(error)}
-              >
-                <SelectValue placeholder={label(name)} />
-              </SelectTrigger>
-              <SelectContent>
-                {types.rows.map((row) => (
-                  <SelectItem key={row.id} value={row.id}>
-                    {typeof row.name === 'string' ? row.name : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              placeholder={label(name)}
+              onChange={(next) => set('stockEntryType', next)}
+              invalid={Boolean(error)}
+              className='pointer-coarse:h-11'
+            />
           ) : (
             <DocControl
               docType={ENTRY_KEY}
@@ -1381,15 +1367,18 @@ function FullEntryFields({
                   uom: 'uom',
                   stockUom: 'stockUom',
                   conversionFactor: 'conversionFactor',
-                  warehouse: purpose === 'materialReceipt' ? 'tWarehouse' : 'sWarehouse',
+                  warehouse:
+                    purpose === 'materialReceipt' ? 'tWarehouse' : 'sWarehouse',
                   batch: 'batchNo',
                   barcode: 'barcode',
                   scanned: 'hasItemScanned',
                 }}
                 warehouse={
-                  (purpose === 'materialReceipt'
-                    ? values.toWarehouse
-                    : values.fromWarehouse)
+                  (
+                    purpose === 'materialReceipt'
+                      ? values.toWarehouse
+                      : values.fromWarehouse
+                  )
                     ? {
                         id:
                           (purpose === 'materialReceipt'
@@ -1405,7 +1394,9 @@ function FullEntryFields({
                 }
                 onWarehouse={(id) =>
                   set(
-                    purpose === 'materialReceipt' ? 'toWarehouse' : 'fromWarehouse',
+                    purpose === 'materialReceipt'
+                      ? 'toWarehouse'
+                      : 'fromWarehouse',
                     id,
                   )
                 }
@@ -1418,7 +1409,11 @@ function FullEntryFields({
               names={(index) => items[index]?.values.itemName ?? ''}
               onDrop={
                 live
-                  ? (index) => setRows('items', items.filter((_, at) => at !== index))
+                  ? (index) =>
+                      setRows(
+                        'items',
+                        items.filter((_, at) => at !== index),
+                      )
                   : undefined
               }
             />

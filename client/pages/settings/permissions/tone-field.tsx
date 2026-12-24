@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   IDENTITY_TONES,
   TONE_CLASSES,
@@ -8,13 +9,6 @@ import {
   type IdentityTone,
 } from '#components/tone';
 import { Label } from '#components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { cn } from '#lib/utils';
 
 /**
@@ -40,55 +34,31 @@ export function RoleToneField({
   return (
     <div className='flex flex-col gap-1.5'>
       <Label htmlFor={id}>{t('permissionAdmin.role.dialog.tone')}</Label>
-      <Select
-        items={[
-          { value: 'auto', label: t('permissionAdmin.role.dialog.toneAuto') },
+      <ChoiceCombobox
+        id={id}
+        label={t('permissionAdmin.role.dialog.tone')}
+        value={value || 'auto'}
+        options={[
+          {
+            value: 'auto',
+            label: t('permissionAdmin.role.dialog.toneAuto'),
+            icon: <ToneSwatch tone={toneOf(roleKey || '-')} />,
+          },
           ...IDENTITY_TONES.map((tone) => ({
             value: tone,
             label: t(`org.form.tones.${tone}`),
+            icon: <ToneSwatch tone={tone} />,
           })),
         ]}
-        value={value ?? 'auto'}
         disabled={disabled}
-        onValueChange={(next) =>
+        onChange={(next) =>
           onChange(
             IDENTITY_TONES.includes(next as IdentityTone)
               ? (next as IdentityTone)
               : null,
           )
         }
-      >
-        <SelectTrigger id={id} className='w-full'>
-          {/* The chosen colour shows as its swatch beside its name, as in the list. */}
-          <SelectValue className='items-center gap-1.5'>
-            {(current: string | null) => {
-              const picked = IDENTITY_TONES.includes(current as IdentityTone)
-                ? (current as IdentityTone)
-                : null;
-              return (
-                <>
-                  <ToneSwatch tone={picked ?? toneOf(roleKey || '-')} />
-                  {picked
-                    ? t(`org.form.tones.${picked}`)
-                    : t('permissionAdmin.role.dialog.toneAuto')}
-                </>
-              );
-            }}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value='auto'>
-            <ToneSwatch tone={toneOf(roleKey || '-')} />
-            {t('permissionAdmin.role.dialog.toneAuto')}
-          </SelectItem>
-          {IDENTITY_TONES.map((tone) => (
-            <SelectItem key={tone} value={tone}>
-              <ToneSwatch tone={tone} />
-              {t(`org.form.tones.${tone}`)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
       <p className='text-xs text-muted-foreground'>
         {t('permissionAdmin.role.dialog.toneHint')}
       </p>

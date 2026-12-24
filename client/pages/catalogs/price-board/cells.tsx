@@ -1,6 +1,7 @@
 /**
- * The two things a row of "Bảng giá" is worked with, the same on the table and on a phone's card: the price box and
- * the ⋮ menu.
+ * The two things a row of "Bảng giá" is worked with, the same on the table and on a phone's card: the price and the ⋮
+ * menu. What has been typed reaches them through `BoardContext` (`board.ts`), not through the columns: the columns stay as they are
+ * while a person types, so no cell is built again and the caret stays where it is.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { MoreVertical } from 'lucide-react';
@@ -22,23 +23,17 @@ import { cn } from '#lib/utils';
 
 import {
   derivedPrice,
+  draftKey,
   isChanged,
   mayPrice,
   priceOfDraft,
   SIDES,
+  stockUomOf,
   storedPrice,
   type BoardRow,
-  type Draft,
-  type Levels,
-  type MoreUnit,
   type Side,
 } from './model';
-
-export interface RowActions {
-  readonly onType: (row: BoardRow, side: Side, value: number | string) => void;
-  readonly onAddUnit: (row: BoardRow, unit: MoreUnit) => void;
-  readonly onClear: (row: BoardRow) => void;
-}
+import { useBoard } from './board';
 
 /** Enter goes to the next box of the same column (Shift Enter to the one before). */
 function downColumn(event: KeyboardEvent<HTMLInputElement>): void {
@@ -49,7 +44,7 @@ function downColumn(event: KeyboardEvent<HTMLInputElement>): void {
   event.preventDefault();
   const column = [
     ...root.querySelectorAll<HTMLInputElement>(
-      `input[data-price-side="${box.dataset.priceSide}"]:not(:disabled):not([readonly])`,
+      `input[data-price-side="${box.dataset.priceSide}"]`,
     ),
   ];
   const next = column[column.indexOf(box) + (event.shiftKey ? -1 : 1)];
@@ -57,34 +52,45 @@ function downColumn(event: KeyboardEvent<HTMLInputElement>): void {
   next?.select();
 }
 
+/**
+ * One price. A person who may change it gets a box they type in at once: in the table it looks like any other figure
+ * until the pointer or the caret is on it (`boxed` keeps the frame, for a phone's card, which is touched). Anyone else
+ * reads plain text.
+ */
 export function PriceBox({
   row,
   side,
-  level,
-  draft,
-  stockDraft,
-  onType,
-  className,
+  boxed = false,
 }: {
   readonly row: BoardRow;
   readonly side: Side;
-  readonly level: Levels[Side];
-  readonly draft: Draft | undefined;
-  /** The draft of the stock unit's box, which a unit without a price of its own is converted from. */
-  readonly stockDraft: Draft | undefined;
-  readonly onType: RowActions['onType'];
-  readonly className?: string;
-}): ReactElement {
+  readonly boxed?: boolean;
+}): ReactElement | null {
   const { t, i18n } = useTranslation();
-  const usable = mayPrice(row, side);
-  const value = draft ? draft.value : (storedPrice(row, side) ?? '');
-  const derived = derivedPrice(row, side, stockDraft);
+  const { rows, levels, drafts, onType } = useBoard();
+  if (!mayPrice(row, side)) return null;
+  const draft = drafts.get(draftKey(row, side));
+  const stored = storedPrice(row, side);
+  const derived = derivedPrice(
+    row,
+    side,
+    drafts.get(draftKey({ item: row.item, uom: stockUomOf(rows, row) }, side)),
+  );
+  const marks = marksFor(i18n.language);
+  const placeholder =
+    derived === null ? t('priceBoard.none') : showNumber(derived, marks);
+  if (levels[side] !== 'edit')
+    return stored === null ? (
+      <span className='text-muted-foreground tabular-nums'>{placeholder}</span>
+    ) : (
+      <span className='tabular-nums'>{showNumber(stored, marks)}</span>
+    );
   const changed = draft !== undefined && isChanged(draft);
   const invalid =
     draft !== undefined && priceOfDraft(draft.value) === undefined;
   return (
     <AmountInput
-      value={value}
+      value={draft ? draft.value : (stored ?? '')}
       onValue={(next) => onType(row, side, next)}
       onKeyDown={downColumn}
       onFocus={(event) => event.currentTarget.select()}
@@ -97,22 +103,17 @@ export function PriceBox({
       })}
       aria-invalid={invalid || undefined}
       autoComplete='off'
-      disabled={!usable}
-      readOnly={level !== 'edit'}
-      tabIndex={level !== 'edit' ? -1 : undefined}
-      placeholder={
-        !usable
-          ? ''
-          : derived === null
-            ? t('priceBoard.none')
-            : showNumber(derived, marksFor(i18n.language))
-      }
+      // The column takes its width from the class below, not from a text box's own twenty characters.
+      size={1}
+      placeholder={placeholder}
       className={cn(
-        'h-[36px] rounded-[9px] px-2.5 text-right text-sm font-semibold tabular-nums placeholder:font-normal placeholder:text-muted-foreground',
-        level !== 'edit' && usable && 'bg-muted/50',
-        !usable && 'bg-muted',
-        changed && 'border-primary bg-primary/5',
-        className,
+        // The room under the box keeps Enter from walking under the save bar.
+        'scroll-mb-24 text-right text-[13px] tabular-nums md:text-[13px]',
+        boxed
+          ? 'h-[44px] px-3'
+          : 'h-9 min-w-22 rounded-md border-transparent px-[3px] hover:border-input pointer-coarse:h-11 dark:bg-transparent',
+        changed && 'bg-primary/10 dark:bg-primary/20',
+        invalid && 'border-destructive! bg-destructive/10 dark:bg-destructive/20',
       )}
     />
   );
@@ -120,60 +121,61 @@ export function PriceBox({
 
 export function RowMenu({
   row,
-  levels,
-  onAddUnit,
-  onClear,
   className,
 }: {
   readonly row: BoardRow;
-  readonly levels: Levels;
-  readonly onAddUnit: RowActions['onAddUnit'];
-  readonly onClear: RowActions['onClear'];
   readonly className?: string;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const { levels, onAddUnit, onClear } = useBoard();
   if (!SIDES.some((side) => levels[side] === 'edit' && mayPrice(row, side)))
     return null;
+  // Laid out as `RowActions` draws its ⋮, so the button adds nothing to the row's height under a finger.
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            className={cn('text-muted-foreground', className)}
-            aria-label={t('priceBoard.rowMenu', { name: row.name })}
-          />
-        }
-      >
-        <MoreVertical />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='min-w-56'>
-        {row.moreUnits.length ? (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
+    <div
+      data-slot='row-actions'
+      className='flex items-center justify-end whitespace-nowrap'
+    >
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              className={cn('text-muted-foreground', className)}
+              aria-label={t('priceBoard.rowMenu', { name: row.name })}
+            />
+          }
+        >
+          <MoreVertical />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end' className='min-w-56'>
+          {row.moreUnits.length ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                {t('priceBoard.addUnit')}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className='min-w-32'>
+                {row.moreUnits.map((unit) => (
+                  <DropdownMenuItem
+                    key={unit.uom}
+                    onClick={() => onAddUnit(row, unit)}
+                  >
+                    {unit.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
+            <DropdownMenuItem disabled>
               {t('priceBoard.addUnit')}
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className='min-w-32'>
-              {row.moreUnits.map((unit) => (
-                <DropdownMenuItem
-                  key={unit.uom}
-                  onClick={() => onAddUnit(row, unit)}
-                >
-                  {unit.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        ) : (
-          <DropdownMenuItem disabled>
-            {t('priceBoard.addUnit')}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onClick={() => onClear(row)}>
+            {t('priceBoard.clearRow')}
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onClick={() => onClear(row)}>
-          {t('priceBoard.clearRow')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }

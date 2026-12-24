@@ -43,6 +43,7 @@ export function CurrencyField({
     options.push({ value, label: value });
   return (
     <ChoiceField
+      search
       id={id}
       label={label}
       value={value}

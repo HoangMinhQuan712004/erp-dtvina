@@ -1,15 +1,13 @@
 /** “价格表”：`fullEntry` 关闭时的采购价与销售价合并表格。 */
 export const messages = {
-  views: { board: '价格表', log: '日志' },
-  viewLabel: '查看价格或日志',
+  description: '每个物料的采购价和销售价；点击价格即可修改。',
+  descriptionView: '每个物料的采购价和销售价。',
+  log: '日志',
   logLabel: '查看哪种价格的日志',
-  search: '搜索物料编码或名称',
-  allGroups: '所有物料组',
-  filter: '筛选',
   missingLabel: '按缺少的价格筛选',
   missing: { all: '全部', selling: '没有销售价', buying: '没有采购价' },
   columns: {
-    item: '物料',
+    item: '名称',
     group: '物料组',
     uom: '单位',
     lastRate: '最近采购价',
@@ -23,7 +21,6 @@ export const messages = {
   rowMenu: '{{name}}的更多操作',
   addUnit: '按其他单位添加价格',
   clearRow: '删除本行价格',
-  unit: '单位 {{uom}}',
   last: '最近采购价 {{price}}',
   changed_one: '已修改 {{count}} 个价格，尚未保存',
   changed_other: '已修改 {{count}} 个价格，尚未保存',
@@ -35,7 +32,8 @@ export const messages = {
   saved_one: '已保存 {{count}} 个价格',
   saved_other: '已保存 {{count}} 个价格',
   saveFailed: '保存失败，请重试。',
-  conflict: '{{names}}的价格刚被他人修改，未保存任何内容。请核对后再次保存以覆盖。',
+  conflict:
+    '{{names}}的价格刚被他人修改，未保存任何内容。请核对后再次保存以覆盖。',
   conflictSome: '价格刚被他人修改，未保存任何内容。请再保存一次。',
   invalid: '有输入框不是有效数字。',
   unset: {
@@ -47,7 +45,4 @@ export const messages = {
   loadFailed: '价格加载失败。',
   retry: '重新加载',
   denied: '您无权查看价格表。',
-  pager: '第 {{from}} 至 {{to}} 条，共 {{total}} 条',
-  previous: '上一页',
-  next: '下一页',
 };

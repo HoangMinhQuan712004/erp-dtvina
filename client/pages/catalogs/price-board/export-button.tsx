@@ -5,9 +5,9 @@ import { Download } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
+import { DropdownMenuItem } from '#components/ui/dropdown-menu';
 import { Spinner } from '#components/ui/spinner';
 import { saveBlob } from '#components/print/model';
-import { cn } from '#lib/utils';
 
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import type { Levels, Missing } from './model';
@@ -25,17 +25,18 @@ export function PriceExportButton({
   search,
   group,
   missing,
-  phone,
+  asItem = false,
 }: {
   readonly levels: Levels;
-  /** The table's columns as shown; absent where no table is drawn. */
-  readonly columns?: readonly string[];
+  /** The table's columns as shown, in their order. */
+  readonly columns: readonly string[];
   /** Whether items have groups at all. */
   readonly groups: boolean;
   readonly search: string;
   readonly group?: string;
   readonly missing: Missing;
-  readonly phone: boolean;
+  /** Drawn as an item of the toolbar's "⋯" menu (a phone), as the item list's export is. */
+  readonly asItem?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   const can = useDocumentCan('priceList', 'export').can;
@@ -43,9 +44,9 @@ export function PriceExportButton({
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);
   const run = async (): Promise<void> => {
-    const keys = (
-      columns ?? ['name', 'group', 'uom', 'lastRate', 'buying', 'selling']
-    ).filter((key) => {
+    const keys = columns.filter((key) => {
+      // The file starts with the code by itself, and the menu column holds nothing.
+      if (key === 'code' || key === 'actions') return false;
       if (key === 'group') return groups;
       const side = SIDE_OF[key];
       return !side || levels[side] === 'view' || levels[side] === 'edit';
@@ -75,18 +76,23 @@ export function PriceExportButton({
     }
   };
   if (!can) return null;
+  if (asItem)
+    return (
+      <DropdownMenuItem data-slot='price-export' onClick={() => void run()}>
+        <Download aria-hidden />
+        {t('excel.export.menu')}
+      </DropdownMenuItem>
+    );
   return (
     <Button
       type='button'
       variant='secondary'
       disabled={busy}
-      aria-label={t('excel.export.menu')}
       data-slot='price-export'
-      className={cn('rounded-[9px]', phone ? 'size-[44px] px-0' : 'h-[38px]')}
       onClick={() => void run()}
     >
       {busy ? <Spinner /> : <Download aria-hidden />}
-      {phone ? null : t('excel.export.menu')}
+      <span className='max-md:sr-only'>{t('excel.export.menu')}</span>
     </Button>
   );
 }

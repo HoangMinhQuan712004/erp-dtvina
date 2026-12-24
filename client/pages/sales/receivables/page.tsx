@@ -30,6 +30,7 @@ import {
 import { Link, Outlet } from 'react-router';
 import { cn } from 'cn';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   DataTable,
   DataTableColumnHeader,
@@ -43,13 +44,6 @@ import { PageHeader } from '#components/page-header';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import { useFeatureOff } from '#lib/features';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -971,37 +965,24 @@ export default function ReceivablesPage(): ReactElement {
           </DropdownMenuContent>
         </DropdownMenu>
         {groups.length ? (
-          <Select
-            items={[
+          <ChoiceCombobox
+            label={t('salesCollect.payables.groupFilter')}
+            value={group}
+            options={[
               { value: 'all', label: t('salesCollect.payables.groupAll') },
               ...groups.map((one) => ({ value: one.id, label: one.name })),
             ]}
-            value={group}
-            onValueChange={(next) => {
-              setGroup(String(next));
+            onChange={(next) => {
+              setGroup(next);
               first();
             }}
-          >
-            <SelectTrigger
-              aria-label={t('salesCollect.payables.groupFilter')}
-              className='w-auto min-w-40 gap-2 pointer-coarse:h-11'
-            >
-              <span className='text-muted-foreground'>
+            prefix={
+              <span className='shrink-0 text-muted-foreground'>
                 {t('salesCollect.payables.groupLabel')}
               </span>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>
-                {t('salesCollect.payables.groupAll')}
-              </SelectItem>
-              {groups.map((one) => (
-                <SelectItem key={one.id} value={one.id}>
-                  {one.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            }
+            className='w-auto min-w-40 gap-2 pointer-coarse:h-11'
+          />
         ) : null}
       </div>
     ),

@@ -99,6 +99,7 @@ export function useAnalysisPeriod(
     <div className='flex min-w-0 flex-col gap-3 sm:shrink-0 sm:flex-row sm:items-center'>
       <SelectField
         named
+        search
         label={t('analysis.filters.fiscalYear')}
         value={fiscalYear}
         options={years.map((item) => ({ value: item.id, label: item.name }))}

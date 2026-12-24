@@ -21,17 +21,11 @@ import {
 } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { IconTile } from '#components/icon-tile';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { LoadError, PlainEmpty, Section, TableSkeleton } from './bits.js';
@@ -194,29 +188,19 @@ export default function UsagePage(): ReactElement {
     width: string,
   ) =>
     items.length > 0 ? (
-      <Select
-        items={[
+      <ChoiceCombobox
+        label={aria}
+        value={current ?? ALL}
+        options={[
           { value: ALL, label: allLabel },
           ...items.map((item) => ({ value: item.id, label: item.name })),
         ]}
-        value={current ?? ALL}
-        onValueChange={(next) => next && set(key, String(next))}
-      >
-        <SelectTrigger className={width} aria-label={aria}>
-          <span className='flex min-w-0 items-center gap-2'>
-            <span className='text-muted-foreground'>{icon}</span>
-            <SelectValue />
-          </span>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{allLabel}</SelectItem>
-          {items.map((item) => (
-            <SelectItem key={item.id} value={item.id}>
-              {item.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        onChange={(next) => {
+          if (next) set(key, next);
+        }}
+        prefix={<span className='text-muted-foreground'>{icon}</span>}
+        className={width}
+      />
     ) : null;
 
   return (

@@ -4,11 +4,20 @@ import { useMemo, type ReactElement } from 'react';
 
 import { SelectField } from '#components/accounting-report/filters';
 import { useReportFormat } from '#components/accounting-report/format';
-import { ReportTable, type ReportColumn } from '#components/accounting-report/report-table';
-import { ReportPage, ReportState } from '#components/accounting-report/report-frame';
+import {
+  ReportTable,
+  type ReportColumn,
+} from '#components/accounting-report/report-table';
+import {
+  ReportPage,
+  ReportState,
+} from '#components/accounting-report/report-frame';
 import { useReportExport } from '#components/accounting-report/report-hooks';
 import { ReportToolbar } from '#components/accounting-report/report-toolbar';
-import { useFinancialRead, useFiscalYears } from '../financial/use-financial.js';
+import {
+  useFinancialRead,
+  useFiscalYears,
+} from '../financial/use-financial.js';
 
 import { useUrlParams } from './use-url-params.js';
 
@@ -37,7 +46,10 @@ export function RatiosPage(): ReactElement {
   const { years, current } = useFiscalYears();
   const to = url.text('toFiscalYear') || current?.id || '';
   const from = url.text('fromFiscalYear') || to;
-  const body = useMemo(() => (from && to ? { fromFiscalYear: from, toFiscalYear: to } : null), [from, to]);
+  const body = useMemo(
+    () => (from && to ? { fromFiscalYear: from, toFiscalYear: to } : null),
+    [from, to],
+  );
   const read = useFinancialRead<Result>('accounting/reports/ratios', body);
   const result = read.data;
   const options = years.map((year) => ({ value: year.id, label: year.name }));
@@ -59,7 +71,9 @@ export function RatiosPage(): ReactElement {
         cell: (row) => {
           const value = row.values[year.id];
           if (value === null || value === undefined) return t('analysis.none');
-          return row.unit === 'percent' ? `${format.money(value)}%` : format.money(value);
+          return row.unit === 'percent'
+            ? `${format.money(value)}%`
+            : format.money(value);
         },
       });
     return out;
@@ -73,8 +87,18 @@ export function RatiosPage(): ReactElement {
     {
       refresh: read.retry,
       labels: {
-        ...Object.fromEntries(GROUPS.map((group) => [`ratioGroup:${group}`, t(`analysis.ratios.group.${group}`)])),
-        ...Object.fromEntries((result?.ratios ?? []).map((row) => [`ratio:${row.key}`, t(`analysis.ratios.key.${row.key}`)])),
+        ...Object.fromEntries(
+          GROUPS.map((group) => [
+            `ratioGroup:${group}`,
+            t(`analysis.ratios.group.${group}`),
+          ]),
+        ),
+        ...Object.fromEntries(
+          (result?.ratios ?? []).map((row) => [
+            `ratio:${row.key}`,
+            t(`analysis.ratios.key.${row.key}`),
+          ]),
+        ),
       },
     },
   );
@@ -90,6 +114,7 @@ export function RatiosPage(): ReactElement {
             <div className='flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center'>
               <SelectField
                 named
+                search
                 label={t('analysis.ratios.fromYear')}
                 value={from}
                 options={options}
@@ -98,33 +123,46 @@ export function RatiosPage(): ReactElement {
               />
               <SelectField
                 named
+                search
                 label={t('analysis.ratios.toYear')}
                 value={to}
                 options={options}
-                onChange={(id) => url.set({ toFiscalYear: id === current?.id ? '' : id })}
+                onChange={(id) =>
+                  url.set({ toFiscalYear: id === current?.id ? '' : id })
+                }
                 className='sm:w-56'
               />
             </div>
           }
           filters={[]}
-          filtered={Boolean(url.text('fromFiscalYear')) || (Boolean(url.text('toFiscalYear')) && url.text('toFiscalYear') !== current?.id)}
+          filtered={
+            Boolean(url.text('fromFiscalYear')) ||
+            (Boolean(url.text('toFiscalYear')) &&
+              url.text('toFiscalYear') !== current?.id)
+          }
           onClear={url.clear}
         />
       }
     >
       <ReportState
-  report={read}
-  showing={Boolean(result)}
-  empty={read.status === 'ready' && (result?.ratios.length ?? 0) === 0}
-  emptyTitle={t('analysis.ratios.emptyTitle')}
->
+        report={read}
+        showing={Boolean(result)}
+        empty={read.status === 'ready' && (result?.ratios.length ?? 0) === 0}
+        emptyTitle={t('analysis.ratios.emptyTitle')}
+      >
         {result ? (
           <div className='flex min-w-0 flex-col gap-4'>
             {GROUPS.map((group) => {
               const rows = result.ratios.filter((row) => row.group === group);
               return rows.length ? (
-                <section key={group} data-slot={`ratios-${group}`} className='flex min-w-0 flex-col gap-2'>
-                  <h2 className='text-sm font-semibold'>{t(`analysis.ratios.group.${group}`)}</h2>
+                <section
+                  key={group}
+                  data-slot={`ratios-${group}`}
+                  className='flex min-w-0 flex-col gap-2'
+                >
+                  <h2 className='text-sm font-semibold'>
+                    {t(`analysis.ratios.group.${group}`)}
+                  </h2>
                   <ReportTable
                     tableId={`accounting.reports.ratios.${group}`}
                     columns={columns}

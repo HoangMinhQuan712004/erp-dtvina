@@ -4,6 +4,7 @@ import { Lock } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Outlet, useSearchParams } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import {
   QUEUE_ROOT,
   QUEUE_TONE,
@@ -157,35 +158,23 @@ export default function SubmissionQueuePage(): ReactElement {
             <span className='text-muted-foreground'>
               {t('accounting.submissionQueue.filterType')}
             </span>
-            <Select
+            <ChoiceCombobox
+              label={t('accounting.submissionQueue.filterType')}
               value={refType || ALL}
-              onValueChange={(value) =>
-                change('refType', value === ALL ? '' : String(value))
+              options={[
+                { value: ALL, label: t('accounting.submissionQueue.anyType') },
+                ...types.map((item) => ({
+                  value: item.type,
+                  label: t(item.title),
+                })),
+              ]}
+              display={refType ? typeTitle(refType) : undefined}
+              onChange={(value) =>
+                change('refType', value === ALL ? '' : value)
               }
-            >
-              <SelectTrigger
-                className='w-full pointer-coarse:min-h-11'
-                data-slot='submission-queue-type'
-              >
-                <SelectValue>
-                  {(value: string | null) =>
-                    value === ALL || value === null
-                      ? t('accounting.submissionQueue.anyType')
-                      : typeTitle(value)
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>
-                  {t('accounting.submissionQueue.anyType')}
-                </SelectItem>
-                {types.map((item) => (
-                  <SelectItem key={item.type} value={item.type}>
-                    {t(item.title)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              triggerProps={{ 'data-slot': 'submission-queue-type' }}
+              className='pointer-coarse:min-h-11'
+            />
           </label>
           <label className='flex min-w-44 flex-col gap-1 text-sm'>
             <span className='text-muted-foreground'>
@@ -264,10 +253,7 @@ export default function SubmissionQueuePage(): ReactElement {
               : t('accounting.submissionQueue.empty')}
           </p>
         ) : null}
-        <ul
-          className='flex flex-col gap-2'
-          data-slot='submission-queue-list'
-        >
+        <ul className='flex flex-col gap-2' data-slot='submission-queue-list'>
           {rows.map((row) => (
             <li key={row.id} data-slot='submission-queue-row'>
               <Link

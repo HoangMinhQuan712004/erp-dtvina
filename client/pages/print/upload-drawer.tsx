@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { ChoiceCombobox } from '#components/choice-combobox';
 import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { DrawerActions, FormField } from '#components/overlay';
@@ -17,13 +18,6 @@ import type { PrintTemplate } from '#components/print/model';
 import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { cn } from 'cn';
 import { saveStream } from '#components/excel/model';
 
@@ -235,27 +229,17 @@ function UploadForm({
             label={t('print.admin.upload.target')}
             error={submitted && !target ? t('printRedo.pickType') : undefined}
           >
-            <Select
-              items={items}
+            <ChoiceCombobox
+              id={`${formId}-target`}
+              label={t('print.admin.upload.target')}
               value={target}
-              onValueChange={(value) => {
-                setTarget(String(value ?? ''));
+              options={items}
+              placeholder={t('print.admin.upload.targetPlaceholder')}
+              onChange={(value) => {
+                setTarget(value);
                 setCondition(NONE);
               }}
-            >
-              <SelectTrigger id={`${formId}-target`} className='w-full'>
-                <SelectValue
-                  placeholder={t('print.admin.upload.targetPlaceholder')}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {items.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </FormField>
         )}
         <FormField
@@ -346,22 +330,13 @@ function UploadForm({
                 id={`${formId}-condition`}
                 label={t('print.admin.upload.condition')}
               >
-                <Select
-                  items={conditionItems}
+                <ChoiceCombobox
+                  id={`${formId}-condition`}
+                  label={t('print.admin.upload.condition')}
                   value={condition}
-                  onValueChange={(value) => setCondition(String(value ?? NONE))}
-                >
-                  <SelectTrigger id={`${formId}-condition`} className='w-full'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {conditionItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  options={conditionItems}
+                  onChange={(value) => setCondition(value || NONE)}
+                />
               </FormField>
             ) : null}
             <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-sm'>
