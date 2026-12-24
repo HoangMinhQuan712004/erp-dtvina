@@ -292,7 +292,7 @@ export function InvoiceViewMain({
   const taxWidth =
     tax === noTax && lines.every((line) => !textOf(line.itemTaxTemplate))
       ? 'var(--col-tax-view,136px)'
-      : 'var(--col-tax-view,58px)';
+      : 'var(--col-tax-view,66px)';
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('sales.screens.item'), role: 'name' },
     figure('qty', t('sales.screens.qty'), 'quantity', 'var(--col-qty,84px)'),

@@ -612,7 +612,7 @@ export function PurchaseViewMain({
                   'tax',
                   t('shortForms.view.tax'),
                   'percent',
-                  'var(--col-tax-view,58px)',
+                  'var(--col-tax-view,66px)',
                 ),
                 ...(kind === 'invoice'
                   ? [

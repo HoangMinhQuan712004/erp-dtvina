@@ -22,7 +22,7 @@ export const messages = {
   goods: 'Tiền hàng',
   advance: 'Trừ tiền khách trả trước',
   debt: 'Khách nợ, gồm hoá đơn này',
-  discount: 'Chiết khấu',
+  discount: 'Giảm giá',
   overTitle:
     'Vượt hạn mức nợ {{amount}} đ. Chưa xác nhận được, vẫn lưu nháp được.',
   overController_manager:

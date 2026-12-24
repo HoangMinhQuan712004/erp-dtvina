@@ -647,7 +647,7 @@ export function SellingViewMain({
                   ? [figure('discount', t('shortForms.view.discount'), 'percent', 'var(--col-discount,52px)')]
                   : []),
                 ...(taxed
-                  ? [figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,58px)')]
+                  ? [figure('tax', t('shortForms.view.tax'), 'text', 'var(--col-tax-view,66px)')]
                   : []),
               ]),
           figure('amount', t(back ? 'shortForms.view.refund' : 'sales.screens.amount'), 'amount', 'var(--col-amount,112px)'),

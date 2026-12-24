@@ -306,8 +306,10 @@ export function WorkOrderViewMain({
   const nameOf = (step: FlowStep): string =>
     operationsRead.name(step.values.operationId);
   const figures = figuresOfSteps(steps);
+  // Not confirmed yet: nothing runs and nothing has been issued.
+  const confirmed = !['draft', 'review', 'returned'].includes(status);
   const running =
-    status !== 'closed' && status !== 'cancelled' && status !== 'paused';
+    confirmed && !['closed', 'cancelled', 'paused'].includes(status);
 
   const card = (step: FlowStep): ReactNode => {
     const row = byId.get(step.key);
@@ -369,7 +371,7 @@ export function WorkOrderViewMain({
               <span data-mfg-chip='completed' className='max-md:hidden'>
                 {text('done')}
               </span>
-            ) : state2 === 'waiting' ? (
+            ) : state2 === 'waiting' && confirmed ? (
               <span data-mfg-chip='waiting' className='max-md:hidden'>
                 {text('waiting')}
               </span>
@@ -492,7 +494,7 @@ export function WorkOrderViewMain({
       width: SHORT_WIDTH.qty,
     },
     { key: 'uom', header: text('uom'), role: 'text', width: SHORT_WIDTH.uom },
-    ...(noStock
+    ...(noStock || !confirmed
       ? []
       : [
           {
@@ -633,7 +635,7 @@ export function WorkOrderViewMain({
         <ShortToolbar
           title={text('materials')}
           count={
-            issued && !noStock
+            issued && !noStock && confirmed
               ? text('kindsLeft', { count: materials.length, left: issued })
               : text('kinds', { count: materials.length })
           }

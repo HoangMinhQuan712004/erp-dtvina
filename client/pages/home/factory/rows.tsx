@@ -27,6 +27,9 @@ const KIND_ICON: Record<Kind, LucideIcon> = {
   work: ClipboardListIcon,
   collect: HandCoinsIcon,
   pay: WalletIcon,
+  expired: ClipboardListIcon,
+  expiring: ClipboardListIcon,
+  short: ShoppingBasketIcon,
   other: ClipboardListIcon,
 };
 

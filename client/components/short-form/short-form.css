@@ -3865,6 +3865,12 @@
       min-height: 40px;
       padding-block: 3px;
     }
+    /* With the refusal under the road the strip keeps room round both lines. */
+    [data-short-form]:not([data-short-form='view'])
+      [data-slot='send-strip']:has(> p) {
+      flex-shrink: 0;
+      padding-block: 8px;
+    }
     [data-short-form]:not([data-short-form='view'])
       [data-slot='send-strip']
       li
@@ -3941,4 +3947,17 @@
       min-height: 274px;
     }
   }
+}
+
+/* A date in the phone's line sheet: the calendar at the right edge, never stretched over the day or its placeholder. */
+[data-line-sheet-row] [data-slot='date-picker']:has(> input) > input {
+  padding-right: 44px !important;
+}
+[data-line-sheet-row] [data-slot='date-picker']:has(> input) > button {
+  right: 0;
+  left: auto;
+  width: 44px !important;
+}
+[data-line-sheet-row] [data-slot='date-picker']:has(> input) > button > svg {
+  margin-left: auto;
 }

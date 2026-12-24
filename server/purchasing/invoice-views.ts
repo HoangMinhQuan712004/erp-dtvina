@@ -248,6 +248,9 @@ export async function invoiceSources(tx: DatabaseConnection, supplier: string) {
   return receipts.map((receipt) => ({
     id: String(receipt.id),
     taxesAndCharges: text(receipt.taxesAndCharges),
+    applyDiscountOn: text(receipt.applyDiscountOn),
+    additionalDiscountPercentage: numberOf(receipt.additionalDiscountPercentage),
+    discountAmount: numberOf(receipt.discountAmount),
     number: text(receipt.number),
     postingDate: dateText(receipt.postingDate),
     currency: text(receipt.currency),
@@ -272,7 +275,11 @@ export async function invoiceSources(tx: DatabaseConnection, supplier: string) {
             numberOf(line.invoicedQty),
           9,
         ),
-        rate: numberOf(line.netRate),
+        // The agreed price and its discount; the discount on the whole document comes with the head.
+        rate: numberOf(line.rate),
+        priceListRate: numberOf(line.priceListRate),
+        discountPercentage: numberOf(line.discountPercentage),
+        discountAmount: numberOf(line.discountAmount),
         orderId: text(line.purchaseOrder),
         orderLineId: text(line.purchaseOrderItem),
         itemTaxTemplate: text(line.itemTaxTemplate),
@@ -414,6 +421,9 @@ export async function orderSources(tx: DatabaseConnection, supplier: string) {
     transactionDate: dateText(order.transactionDate),
     currency: text(order.currency),
     taxesAndCharges: text(order.taxesAndCharges),
+    applyDiscountOn: text(order.applyDiscountOn),
+    additionalDiscountPercentage: numberOf(order.additionalDiscountPercentage),
+    discountAmount: numberOf(order.discountAmount),
     lines: lines
       .filter((line) => String(line.documentId) === String(order.id))
       .map((line) => ({
@@ -428,7 +438,10 @@ export async function orderSources(tx: DatabaseConnection, supplier: string) {
             Math.max(numberOf(line.invoicedQty), numberOf(line.receivedQty)),
           9,
         ),
-        rate: numberOf(line.netRate),
+        rate: numberOf(line.rate),
+        priceListRate: numberOf(line.priceListRate),
+        discountPercentage: numberOf(line.discountPercentage),
+        discountAmount: numberOf(line.discountAmount),
         itemTaxTemplate: text(line.itemTaxTemplate),
       }))
       .filter((line) => line.qty > 0),

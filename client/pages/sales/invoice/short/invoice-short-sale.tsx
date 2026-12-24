@@ -1028,13 +1028,20 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
         },
         Boolean(kit.field('discountAmount')) && {
           key: 'discount',
-          label: t('saleInvoiceShort.discount'),
+          // A percentage taken from the order leaves the box empty: the label says it, the placeholder what it takes off.
+          label: amountOf(values.additionalDiscountPercentage)
+            ? `${t('saleInvoiceShort.discount')} ${amountOf(values.additionalDiscountPercentage).toLocaleString('vi-VN')}%`
+            : t('saleInvoiceShort.discount'),
           control: (
             <span className='block w-32' data-doc-field='discountAmount'>
               <NumberCell
                 id={`${idPrefix}-discountAmount`}
                 label={t('saleInvoiceShort.discount')}
-                placeholder='0'
+                placeholder={
+                  amountOf(values.additionalDiscountPercentage)
+                    ? money(amountOf(values.total) - amountOf(values.netTotal))
+                    : '0'
+                }
                 unit='money'
                 value={
                   amountOf(values.discountAmount)

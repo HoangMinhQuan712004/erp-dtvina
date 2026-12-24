@@ -902,6 +902,49 @@ export class DocumentService {
       });
   }
 
+  /**
+   * The sources of an edit: the ones the document was created from and the ones its lines name now (`lines.into`), so a
+   * line keeps its link to the order it takes from. A source not held before must be one a create would take.
+   */
+  private async sourcesNamed(
+    tx: DatabaseConnection,
+    caller: DocumentCaller,
+    type: DocumentType,
+    held: readonly { type: string; id: string }[],
+    lines: DocumentLinesInput,
+  ): Promise<{ type: string; id: string }[]> {
+    const out = [...held];
+    for (const [sourceType, from] of Object.entries(type.processModel.from)) {
+      const into = from.lines?.into;
+      if (!into || !type.sources.includes(sourceType)) continue;
+      for (const row of lines[from.lines!.line] ?? []) {
+        const id = row.values?.[into.document];
+        if (typeof id !== 'string' || !id) continue;
+        if (out.some((one) => one.type === sourceType && one.id === id))
+          continue;
+        const source = this.type(sourceType);
+        const scope = await this.viewScope(caller, source);
+        const found =
+          scope === false
+            ? undefined
+            : ((await tx
+                .repository(source.collection)
+                .withPolicy(this.policy(scope, ['id', 'status']))
+                .findOne({
+                  filter: buildFilter((f) => f.string('id').eq(id)),
+                })) as DocumentRecord | undefined);
+        if (
+          found &&
+          (isStatus(found.status, SOURCE_STATUSES) ||
+            (type.finishedSources.includes(sourceType) &&
+              isStatus(found.status, ['completed', 'closed'])))
+        )
+          out.push({ type: sourceType, id });
+      }
+    }
+    return out;
+  }
+
   /** What a type's rules read before the transaction (see `DocumentRules.prepare`). */
   private async prepareRules(
     type: DocumentType,
@@ -2552,9 +2595,15 @@ export class DocumentService {
       const isCode = (row: DocumentRecord) =>
         normalizeSearch(textOrNull(row.code) ?? '') === typed;
       const exact = (await find([`|${typed}|`], OPTIONS_PAGE)).filter(isCode);
+      // Then by how the typed words stand in a searched field: at its start, at the start of a word, together, and only
+      // then apart or inside a word ("ro nhua tron": "Rổ nhựa tròn" before "Hạt nhựa PC trong").
+      const tiers: DocumentRecord[] = [...exact];
+      for (const lead of [`|${typed}`, ` ${typed}`, typed])
+        tiers.push(...(await find([...words, lead], OPTIONS_PAGE)));
       rows = [
-        ...exact,
-        ...rows.filter((row) => !exact.some((match) => match.id === row.id)),
+        ...new Map(
+          [...tiers, ...rows].map((row) => [String(row.id), row] as const),
+        ).values(),
       ].slice(0, OPTIONS_PAGE);
     }
     const numberField = NUMBER_FIELD[target.key];
@@ -4500,7 +4549,13 @@ export class DocumentService {
           // What its sources still have room for, with this document's own lines left out, under their lock.
           const sources =
             type.kind === 'document'
-              ? await this.process.sourcesOf(tx, type, id)
+              ? await this.sourcesNamed(
+                  tx,
+                  caller,
+                  type,
+                  await this.process.sourcesOf(tx, type, id),
+                  lines,
+                )
               : [];
           await this.process.lockSources(
             tx,

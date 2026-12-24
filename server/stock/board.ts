@@ -517,7 +517,11 @@ export async function stockExtras(
     if (issue && (await canUse(deps, caller, ['manufactureTransfer'])))
       extras.push({
         ...issue,
-        rows: issue.rows.map((row) => ({ ...row, step: 'issue' })),
+        // The workshop's "running / waiting" parts say nothing to the store: every row here waits to be issued.
+        rows: issue.rows.map(({ group: _group, ...row }) => ({
+          ...row,
+          step: 'issue',
+        })),
       });
     if (receive)
       extras.push({

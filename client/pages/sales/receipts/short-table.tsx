@@ -313,7 +313,7 @@ export function ShortPayTable({
       cell: ({ row }) => <TickBox kind={kind} row={row.original} />,
     };
     const document = (words: string): ColumnDef<PayLine> =>
-      column('voucher', words, { fitWidth: 230, minWidth: 130 }, (row) => (
+      column('voucher', words, { fitWidth: 230, minWidth: 130, wrap: true }, (row) => (
         <Voucher kind={kind} row={row} />
       ));
     if (kind === 'orders')
