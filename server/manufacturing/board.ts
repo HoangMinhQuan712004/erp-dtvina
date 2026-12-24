@@ -474,19 +474,49 @@ export async function manufacturingExtras(
         'workstations',
         [...rest, ...cards.records].map((row) => row.workstationId),
       );
-      const orderOf = new Map(
+      const orderOf = new Map<string, Row>(
         (running?.records ?? []).map((order) => [String(order.id), order]),
       );
+      // Whoever may open the card but not the work order still reads which product it is for and by when: that is on the
+      // card's own paper (the name of the item and the day, no money, no way into the order). The link to the order may not
+      // come with the card they read, so it is looked up here.
+      const orderIdOf = new Map<string, string>(
+        cards.records.map((card) => [String(card.id), text(card.workOrderId)]),
+      );
+      const unknown = cards.records
+        .filter((card) => !orderIdOf.get(String(card.id)))
+        .map((card) => String(card.id));
+      if (unknown.length)
+        for (const link of await connection.query
+          .selectFrom('jobCards')
+          .select(['id', 'workOrderId'])
+          .where('id', 'in', unknown)
+          .execute<Row>())
+          orderIdOf.set(String(link.id), text(link.workOrderId));
+      const missing = [
+        ...new Set(
+          [...orderIdOf.values()].filter((id) => id && !orderOf.has(id)),
+        ),
+      ];
+      if (missing.length)
+        for (const order of await connection.query
+          .selectFrom('workOrders')
+          .select(['id', 'itemId', 'expectedEndDate'])
+          .where('id', 'in', missing)
+          .execute<Row>())
+          orderOf.set(String(order.id), order);
       await add(
         'jobCards',
         [...rest, ...cards.records].map((card) => {
           const id = String(card.id);
-          const order = orderOf.get(text(card.workOrderId));
+          const order = orderOf.get(
+            text(card.workOrderId) || orderIdOf.get(String(card.id)) || '',
+          );
           return {
             id,
             number: text(card.number),
             date: day(order?.expectedEndDate),
-            itemId: text(order?.itemId),
+            itemId: text(card.itemId) || text(order?.itemId),
             party: text(operations.get(text(card.operationId))?.name) || null,
             place: text(stations.get(text(card.workstationId))?.name),
             to: `/manufacturing/job-cards/${id}`,

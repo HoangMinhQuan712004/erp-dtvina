@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon, SparklesIcon } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -9,7 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
 import { useMediaQuery } from '#components/list-detail/layout';
 import { moduleByKey, type ModuleKey } from '#lib/module-map';
@@ -42,6 +42,8 @@ import {
   type ZoneKey,
 } from './model.js';
 import { PanelBox, WorkTabs, type OpenKind } from './panel.js';
+import { EntryTiles } from './entries.js';
+import { pickEntries, type Entry } from './entry-pick.js';
 import { QuickBar, QuickBottom } from './quick.js';
 import { useQuickItems } from './use-quick.js';
 import { ZonePanel } from './zone.js';
@@ -108,7 +110,7 @@ export function FactoryHome({
   const doors = useMemo(() => {
     const found = new Map<
       ModuleKey,
-      { to: string; entries: { to: string; title: string }[] }
+      { to: string; entries: Entry[] }
     >();
     const leaves = (item: RouteNavigationItem): RouteNavigationItem[] =>
       item.children.length ? item.children.flatMap(leaves) : [item];
@@ -123,7 +125,17 @@ export function FactoryHome({
             const target = railTarget(leaf);
             const title = leaf.route.navigation?.title;
             return target && typeof title === 'string'
-              ? [{ to: target.path, title: t(title) }]
+              ? [
+                  {
+                    to: target.path,
+                    // The name the menu gives it, in the language of the page's own package.
+                    title: t(title, {
+                      ns: leaf.route.packageName,
+                      defaultValue: title,
+                    }),
+                    icon: leaf.route.navigation?.icon,
+                  },
+                ]
               : [];
           })
           // The same page is one entry, however many menus list it.
@@ -262,6 +274,25 @@ export function FactoryHome({
     zones.every((one) => !one.total) &&
     !(late?.rows.length ?? 0);
   const noAccess = tabs.length === 0 && zones.length === 0;
+  // Six doors for a page with no work: the usual places of each of the person's areas, taken in turn.
+  const mergedEntries = useMemo(() => {
+    const picks = zones.map((one) =>
+      pickEntries(
+        one.key,
+        doors.get(ZONES.find((z) => z.key === one.key)!.module)?.entries ?? [],
+      ),
+    );
+    const out: Entry[] = [];
+    for (let at = 0; out.length < 6 && picks.some((p) => at < p.length); at += 1)
+      for (const p of picks)
+        if (
+          p[at] &&
+          out.length < 6 &&
+          !out.some((e) => e.to === p[at].to || e.title === p[at].title)
+        )
+          out.push(p[at]);
+    return out;
+  }, [zones, doors]);
 
   // The day the page was opened; a page left open overnight shows it until the next visit.
   const [opened] = useState(() => new Date());
@@ -317,7 +348,9 @@ export function FactoryHome({
       ) : noAccess ? (
         <NoAccess />
       ) : nothing ? (
-        <NoWork quick={wide ? quick.items : []} />
+        <NoWork
+          entries={mergedEntries}
+        />
       ) : (
         <WorkTabs
           tab={tab}
@@ -388,7 +421,7 @@ export function FactoryHome({
               {map}
             </div>
           </div>
-          {nothing || noAccess ? null : (
+          {noAccess ? null : (
             <QuickBar
               items={quick.items}
               loading={quick.loading}
@@ -423,42 +456,28 @@ export function FactoryHome({
 
 /** Nothing waits anywhere: one sentence, and the buttons that make something. */
 function NoWork({
-  quick,
+  entries,
 }: {
-  readonly quick: readonly { type: string; title: string; path: string }[];
+  readonly entries: readonly Entry[];
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <div className='flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center'>
-      <span
-        aria-hidden
-        className='grid size-12 place-items-center rounded-[14px] bg-accent text-accent-foreground'
-      >
-        <SparklesIcon className='size-6' />
-      </span>
-      <h2 className='text-20 leading-6 font-bold'>
-        {t('homeFactory.nothing')}
-      </h2>
-      {quick.length ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('homeFactory.nothingHint')}
-        </p>
+    <>
+      <header className='flex shrink-0 items-center gap-2.5 px-3 pt-3 pb-1.5 max-lg:px-4 max-lg:pt-4'>
+        <span
+          aria-hidden
+          className='grid size-[28px] shrink-0 place-items-center rounded-[8px] bg-tone-green text-white'
+        >
+          <CheckIcon className='size-4.5' />
+        </span>
+        <h2 className='text-15 leading-5 font-bold'>
+          {t('homeFactory.nothing')}
+        </h2>
+      </header>
+      {entries.length ? (
+        <EntryTiles entries={entries} label={t('homeFactory.entriesLabel')} />
       ) : null}
-      {quick.length ? (
-        <div className='mt-2 flex w-full flex-col gap-2'>
-          {quick.map((item) => (
-            <Link
-              key={item.type}
-              to={item.path}
-              className='inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-input text-sm font-semibold outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
-            >
-              <PlusIcon aria-hidden className='size-4 text-primary' />
-              {t(item.title)}
-            </Link>
-          ))}
-        </div>
-      ) : null}
-    </div>
+    </>
   );
 }
 

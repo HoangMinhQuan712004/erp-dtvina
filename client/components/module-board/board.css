@@ -927,3 +927,41 @@
     }
   }
 }
+
+/*
+ * Kho for a person who has neither goods in nor out nor the store itself (only the moves and the counts): the five rows of
+ * the drawing would stand empty above the cards. The cards take the first row, from the left edge.
+ */
+@container board (min-width: 700px) {
+  .module-board[data-module='stock']
+    .mb-flow:not(:has(.mb-hub, .mb-stock-step[data-row])) {
+    grid-template-rows: 80px;
+  }
+  .module-board[data-module='stock']
+    .mb-flow:not(:has(.mb-hub, .mb-stock-step[data-row]))
+    .mb-stock-step[data-step='transfer'] {
+    grid-area: 1 / 1;
+    justify-self: start;
+    width: 256px;
+  }
+  .module-board[data-module='stock']
+    .mb-flow:not(:has(.mb-hub, .mb-stock-step[data-row]))
+    .mb-stock-step[data-step='count'] {
+    grid-area: 1 / 1;
+    justify-self: start;
+    width: 256px;
+  }
+  .module-board[data-module='stock']
+    .mb-flow:not(:has(.mb-hub, .mb-stock-step[data-row]))
+    .mb-stock-step[data-step='transfer'] + .mb-stock-step[data-step='count'] {
+    grid-area: 1 / 3;
+  }
+}
+
+/* A person with only main steps and no side step or join: the two empty rows under the cards are not kept. */
+@container board (min-width: 700px) {
+  .module-board:not([data-module='stock'])
+    .mb-flow:not(:has(.mb-side-step, .mb-join, .mb-drop)) {
+    grid-template-rows: 168px;
+  }
+}
