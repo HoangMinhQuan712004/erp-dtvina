@@ -123,8 +123,6 @@ export function Scene({
   const has = (key: RoomKey) => rooms.some((room) => room.key === key);
   const board = W > 1000 ? 176 : 148;
   const x0 = has('company') ? board + 14 : 14;
-  const x1 = has('server') ? W - 146 * Math.min(1, W / 1050) - 14 : W - 14;
-  const cw = (x1 - x0) / Math.max(1, modules.length);
   const companyRoom = rooms.find((room) => room.key === 'company');
   const serverRoom = rooms.find((room) => room.key === 'server');
   const signW = board - 12;
@@ -135,6 +133,11 @@ export function Scene({
   const textRoom = signW + 5.5 - textX - 8;
   const serverIndex = rooms.findIndex((room) => room.key === 'server');
   const wireX = at(serverIndex) + 59 * k;
+  // The upper floor ends before the cloud (56px each side of its wire), also when the page is wider than 1320px.
+  const x1 = has('server')
+    ? Math.min(W - 146 * Math.min(1, W / 1050) - 14, wireX - 61)
+    : W - 14;
+  const cw = (x1 - x0) / Math.max(1, modules.length);
   return (
     <svg
       data-slot='settings-house'

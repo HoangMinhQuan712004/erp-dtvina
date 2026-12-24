@@ -1,3 +1,4 @@
+import { perFrame } from '#lib/per-frame';
 import { cssZoom } from '#lib/css-zoom';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -2581,15 +2582,17 @@ export function ColumnResizer({
     const zoom = cssZoom(header);
     let latest = width;
     let dragged = false;
+    const live = perFrame(onLive);
     const move = (moved: PointerEvent) => {
       dragged = true;
       latest = clamp(width + (moved.clientX - from) / zoom);
-      onLive(latest);
+      live.push(latest);
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
+      live.stop();
       onEnd(dragged ? latest : undefined);
     };
     window.addEventListener('pointermove', move);
