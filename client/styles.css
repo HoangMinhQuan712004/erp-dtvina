@@ -2079,7 +2079,8 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   [data-slot='route-overlay-content'][data-presentation='dialog'] {
     zoom: var(--drawer-zoom);
   }
-  /* Whole pages that read too big beside the lists (Công việc, Trang chủ): the content under the header only. */
+  /* A whole page that reads too big beside the lists (Công việc, the front page of Cài đặt hệ thống; the owner
+     kept Trang chủ and Hộp thư at full size, 24/12). */
   .laptop-zoom {
     zoom: var(--drawer-zoom);
   }
