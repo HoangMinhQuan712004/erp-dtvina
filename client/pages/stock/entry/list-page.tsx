@@ -268,9 +268,11 @@ export function EntryListPage(): ReactElement {
             <span className='flex flex-wrap items-center gap-x-3 gap-y-1 pr-2'>
               <span className='tabular-nums'>{dayText(textOf(record.postingDate))}</span>
               <Warehouses record={record} name={warehouseName} ids={context.pageIds} />
-              <span className='ml-auto tabular-nums'>
-                {formatAmount(textOf(record.totalAmount), i18n.language)}
-              </span>
+              {context.description.fields.some((field) => field.name === 'totalAmount') ? (
+                <span className='ml-auto tabular-nums'>
+                  {formatAmount(textOf(record.totalAmount), i18n.language)}
+                </span>
+              ) : null}
             </span>
           </div>
         );

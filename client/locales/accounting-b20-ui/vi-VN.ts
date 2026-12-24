@@ -44,7 +44,7 @@ export const assetUi = {
   more: 'Thông tin khác',
   insurance: 'Bảo hiểm',
   person: 'Người dùng',
-  pickPerson: 'Chọn người dùng',
+  pickPerson: 'Chọn người',
   clearPerson: 'Bỏ người đã chọn',
   cols: {
     count: 'Số lần',

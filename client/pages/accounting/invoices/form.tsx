@@ -97,6 +97,7 @@ import {
 } from '../../purchasing/invoice/sources.js';
 import {
   AdvanceRow,
+  AdvanceHeld,
   EntriesPreview,
   PurchaseMoney,
 } from '../../purchasing/invoice/side-groups.js';
@@ -2653,6 +2654,27 @@ export function InvoiceForm({
       </DocCurrencyProvider>
     );
 
+  // What was paid to the supplier ahead: read by the saved invoice, or by its supplier and orders before that.
+  const supplierAdvancePath =
+                values.isPaid === 'true'
+                  ? ''
+                  : recordId
+                    ? booksOff
+                      ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
+                      : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`
+                    : values.supplier
+                      ? `purchasing/supplierAdvances?${new URLSearchParams({
+                          supplier: values.supplier,
+                          orders: [
+                            ...new Set(
+                              (draft.lines.items ?? []).flatMap(
+                                (row) => row.values.purchaseOrder || [],
+                              ),
+                            ),
+                          ].join(','),
+                        }).toString()}`
+                      : '';
+
   // A project of short forms draws the purchase invoice its own way (`purchasing/invoice/invoice-short.tsx`); a return, a
   // debit note and a buying list keep this screen.
   if (purchase && shortEntry && usesShortInvoice(values))
@@ -2788,17 +2810,15 @@ export function InvoiceForm({
             )
           }
           totals={totals}
+          advanceNote={<AdvanceHeld path={supplierAdvancePath} />}
           advance={
             <AdvanceRow
               rows={advanceRows}
               draft={engine.latest}
               onCommit={engine.commit}
-              path={
-                recordId && values.isPaid !== 'true'
-                  ? booksOff
-                    ? `purchasing/invoices/${encodeURIComponent(recordId)}/advances`
-                    : `accounting/invoices/${kind.type}/${encodeURIComponent(recordId)}/advances`
-                  : ''
+              path={supplierAdvancePath}
+              auto={
+                !recordId && values.allocateAdvancesAutomatically === 'true'
               }
               total={totals.total}
               idPrefix={idPrefix}

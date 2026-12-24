@@ -86,26 +86,48 @@ export async function cardMoves(
       text(line.targetLocation),
     ]),
   );
-  const people = await names(
-    connection,
-    'user',
-    lines.flatMap((line) => [text(line.fromEmployee), text(line.toEmployee)]),
-  );
-  return moves.map((move) => {
+  // A line holds only what its movement changes (a transfer names no holder, an issue no new place). What it leaves
+  // alone is what the card had then: walked from the oldest, carrying the confirmed ones forward.
+  let place = '';
+  let holder = '';
+  const rows = [...moves].reverse().map((move) => {
     const line = lineOf.get(String(move.id)) ?? {};
     const at = move.transactionDate;
+    const purpose = text(move.purpose);
+    const fromPlace = text(line.sourceLocation) || place;
+    const toPlace = text(line.targetLocation) || fromPlace;
+    const fromHolder = text(line.fromEmployee) || holder;
+    const toHolder =
+      text(line.toEmployee) || (purpose === 'transfer' ? fromHolder : '');
+    if (text(move.status) === 'approved') {
+      place = toPlace;
+      holder = toHolder;
+    }
     return {
       id: String(move.id),
       number: text(move.number) || null,
-      purpose: text(move.purpose) || null,
+      purpose: purpose || null,
       transactionDate: at instanceof Date ? at.toISOString() : text(at) || null,
       status: text(move.status),
-      fromPlace: places.get(text(line.sourceLocation)) ?? null,
-      toPlace: places.get(text(line.targetLocation)) ?? null,
-      fromHolder: people.get(text(line.fromEmployee)) ?? null,
-      toHolder: people.get(text(line.toEmployee)) ?? null,
+      fromPlace,
+      toPlace,
+      fromHolder,
+      toHolder,
     };
   });
+  // A holder carried forward was not on any of these lines: named here with the others.
+  const carried = await names(
+    connection,
+    'user',
+    rows.flatMap((row) => [row.fromHolder, row.toHolder]),
+  );
+  return rows.reverse().map((row) => ({
+    ...row,
+    fromPlace: places.get(row.fromPlace) ?? null,
+    toPlace: places.get(row.toPlace) ?? null,
+    fromHolder: carried.get(row.fromHolder) ?? null,
+    toHolder: carried.get(row.toHolder) ?? null,
+  }));
 }
 
 /** What a movement's card of the list says: the machines it moves and where from and to. */

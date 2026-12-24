@@ -108,24 +108,41 @@ export function AdvanceRow({
       lines: { ...now.lines, advances: next },
     });
   };
+  const held = available.reduce((all, item) => all + item.unallocatedAmount, 0);
   return (
     <DocField name='totalAdvance' label={label} htmlFor={id}>
       <NumberCell
         id={id}
         label={label}
         unit='money'
-        value={plain(
-          auto
-            ? Math.min(
-                Math.max(total, 0),
-                available.reduce((all, item) => all + item.unallocatedAmount, 0),
-              )
-            : sum,
-        )}
+        value={plain(auto ? Math.min(Math.max(total, 0), held) : sum)}
         onChange={spread}
       />
     </DocField>
   );
+}
+
+/** What there is paid ahead to take from, said small beside the box's label. */
+export function AdvanceHeld({
+  path,
+}: {
+  readonly path: string;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const { data } = useListData<{ data: Advance[] }>(path, {
+    active: Boolean(path),
+  });
+  const held = (data?.data ?? []).reduce(
+    (all, item) => all + item.unallocatedAmount,
+    0,
+  );
+  return held > 0 ? (
+    <span className='ml-2 font-normal whitespace-nowrap'>
+      {t('shortForms.view.advanceHeld', {
+        amount: formatAmount(String(held), i18n.language),
+      })}
+    </span>
+  ) : null;
 }
 
 /**
@@ -276,6 +293,7 @@ export function EntriesPreview({
     <PropertyGroup title={t('purchasingScreens.invoice.side.entries')}>
       {lines.map((line, index) => (
         <FigureRow
+          // eslint-disable-next-line react/no-array-index-key, @eslint-react/no-array-index-key -- two lines may name one account; the list never reorders
           key={`${line.account}-${index}`}
           label={[
             t(

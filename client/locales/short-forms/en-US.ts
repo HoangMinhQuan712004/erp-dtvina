@@ -698,6 +698,7 @@ export const messages = {
     customerOwes: 'Customer owes',
     noInvoiceYet:
       'Not set against any invoice yet; the money is held in advance.',
+    noInvoiceYetPaid: 'Not tied to any invoice: paid ahead to the supplier.',
     returnTotal: 'Credited to customer',
     returnFromInvoice: 'Returned from invoice',
     returnedAt: 'Received back',
@@ -810,7 +811,7 @@ export const messages = {
     wholeLines: '{{done}} of {{total}} items',
     waitingApproval: '{{amount}} waiting for approval',
     notChosen: 'Not chosen',
-    advanceHeld: 'of {{amount}}',
+    advanceHeld: '{{amount}} available',
     receivedOf: '{{done}} of {{total}} received',
     partWay: 'Partly',
     billedAll: 'Fully billed',

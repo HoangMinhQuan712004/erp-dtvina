@@ -125,8 +125,8 @@ export function MovementsTab({
     change(row.fromPlace ?? '', row.toPlace ?? '');
   const holder = (row: MovementRow): ReactElement =>
     change(
-      row.fromHolder ?? t('stockShort.view.nobody'),
-      row.toHolder ?? t('stockShort.view.nobody'),
+      row.fromHolder ?? t('stockShort.move.nobody'),
+      row.toHolder ?? t('stockShort.move.nobody'),
     );
   const statusOf = (row: MovementRow): ReactElement | null => {
     const state = row.status;

@@ -1017,6 +1017,14 @@ function InvoiceRecord({
                 sale={kind.key === 'sales'}
                 setSlot={setPaymentsNode}
                 payments={paymentsOf(page.bundle.related.descendants)}
+                invoiceId={String(page.bundle.record.id ?? '')}
+                advances={
+                  (
+                    page.bundle.record.lines as
+                      | Record<string, Record<string, unknown>[]>
+                      | undefined
+                  )?.advances ?? []
+                }
                 linkTo={booksOff ? undefined : page.linkTo}
               />
             ),

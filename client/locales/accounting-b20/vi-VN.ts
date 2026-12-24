@@ -110,7 +110,7 @@ export const errors = {
     'Vị trí đi và vị trí đến không được giống nhau.',
   ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE:
     'Ngày điều chuyển không được trước ngày của lần điều chuyển trước.',
-  ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: 'Thêm tài sản cần điều chuyển.',
+  ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: 'Thêm ít nhất một tài sản.',
   ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY:
     'Tài sản đã có số kỳ khấu hao ghi sổ đầu kỳ; ngày bắt đầu khấu hao phải sau ngày sẵn sàng sử dụng ít nhất bấy nhiêu kỳ. Sửa lại các ngày.',
   ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE:
@@ -458,7 +458,7 @@ export const assetMovement = {
   },
   options: {
     purpose: {
-      issue: 'Giao cho người dùng',
+      issue: 'Giao người giữ',
       receipt: 'Nhận vào',
       transfer: 'Chuyển vị trí',
       transferAndIssue: 'Chuyển vị trí và giao người',

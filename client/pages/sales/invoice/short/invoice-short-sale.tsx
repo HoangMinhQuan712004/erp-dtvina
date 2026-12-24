@@ -1096,7 +1096,18 @@ export function InvoiceShortSale(props: InvoiceShortSaleProps): ReactElement {
         // Gone while the customer has nothing paid ahead (short-form.css).
         {
           key: 'advance',
-          label: t('saleInvoiceShort.advance'),
+          label: (
+            <>
+              {t('saleInvoiceShort.advance')}
+              {paidAhead > 0 ? (
+                <span className='ml-2 font-normal whitespace-nowrap'>
+                  {t('shortForms.view.advanceHeld', {
+                    amount: money(paidAhead),
+                  })}
+                </span>
+              ) : null}
+            </>
+          ),
           control: (
             <div
               data-slot='foot-advance'

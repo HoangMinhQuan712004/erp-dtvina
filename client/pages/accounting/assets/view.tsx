@@ -23,7 +23,7 @@ import { AssetStationFact } from '../../manufacturing/short/machine.js';
 import { AssetStatusBadge } from './status.js';
 import './view.css';
 
-const PEOPLE_SOURCE = 'documents/assetMovement/options/assets.toEmployee';
+const PEOPLE_SOURCE = 'documents/asset/options/custodian';
 
 const nameIn = (
   page: RecordPageContextValue,
@@ -323,7 +323,7 @@ export function MovementViewMain({
         move.placeChanged,
       );
     const holder = (id: string): string =>
-      id ? (people[id] ?? '') : t('stockShort.view.nobody');
+      id ? (people[id] ?? '') : t('stockShort.move.nobody');
     return change(
       holder(move.fromHolder),
       holder(move.toHolder),

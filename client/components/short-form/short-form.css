@@ -89,6 +89,17 @@
   min-height: 116px;
   padding: 14px 6px 14px 14px;
 }
+/* A card that holds choices and the box they open (the new holder of a movement): the box stands under them, in line. */
+[data-short-party]:has(> [data-short-choices]) {
+  gap: 8px;
+}
+[data-short-party] > [data-short-choices] + * {
+  align-self: stretch;
+  width: auto;
+  min-width: 0;
+  margin-right: 8px;
+  min-height: 46px;
+}
 [data-short-party][data-invalid],
 [data-short-amount][data-invalid] [data-short-amount-box] {
   border-color: var(--destructive);

@@ -16,6 +16,16 @@ export interface DocError {
   readonly reveal?: () => void;
 }
 
+/** "Khách hàng: Chọn khách hàng." says the box twice: a sentence that names its box stands alone. */
+function once(label: string): string {
+  const cut = label.indexOf(': ');
+  if (cut < 0) return label;
+  const rest = label.slice(cut + 2);
+  return rest.toLocaleLowerCase().includes(label.slice(0, cut).toLocaleLowerCase())
+    ? rest
+    : label;
+}
+
 /**
  * The error strip at the head of the body after a save is refused: "Chưa lưu được, N chỗ cần sửa" and each error a text
  * link that scrolls to its field and puts the cursor there. A business error (`ACCOUNTING_*`) stays in a dialog: it needs
@@ -54,7 +64,7 @@ export function DocErrorStrip({
               className='block min-h-6 max-w-full rounded-sm break-words text-left text-destructive underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
               onClick={() => focusDocField(error.field, error.reveal)}
             >
-              {error.label}
+              {once(error.label)}
             </button>
           </li>
         ))}

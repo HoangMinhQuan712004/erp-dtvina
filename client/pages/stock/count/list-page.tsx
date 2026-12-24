@@ -261,6 +261,7 @@ export function CountListPage(): ReactElement {
                 ids={context.pageIds}
               />
               {/* The same signed figure as the table, said by its column's name. */}
+              {context.description.fields.some((field) => field.name === 'differenceAmount') ? (
               <span className='ml-auto tabular-nums'>
                 <span className='text-muted-foreground'>
                   {t('stockScreens.count.list.difference')}{' '}
@@ -268,6 +269,7 @@ export function CountListPage(): ReactElement {
                 {Number(textOf(record.differenceAmount) || 0) > 0 ? '+' : ''}
                 {formatAmount(textOf(record.differenceAmount), i18n.language)}
               </span>
+              ) : null}
             </span>
           </div>
         );

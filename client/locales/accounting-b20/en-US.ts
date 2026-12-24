@@ -113,7 +113,7 @@ export const errors = {
     'The source and target locations cannot be the same.',
   ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE:
     'The movement date cannot be earlier than the previous movement.',
-  ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: 'Add the assets to move.',
+  ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: 'Add at least one asset.',
   ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY:
     'The asset already has opening booked depreciations; the depreciation start date must be at least that many periods after the available for use date. Correct the dates.',
   ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE:

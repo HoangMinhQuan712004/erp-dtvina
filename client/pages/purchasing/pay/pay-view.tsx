@@ -250,7 +250,7 @@ export function PayViewMain({
         </ShortTable>
       ) : (
         <p data-view-empty className='flex-1'>
-          {t('shortForms.view.noInvoiceYet')}
+          {t('shortForms.view.noInvoiceYetPaid')}
         </p>
       )}
       {detail.credits.length ? (

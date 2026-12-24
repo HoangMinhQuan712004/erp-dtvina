@@ -126,6 +126,8 @@ export interface ScreenConfig {
   readonly listCells?: DocumentCellRenderers;
   /** The values a new record starts with, beside the type's own defaults. */
   readonly initial?: () => Record<string, string>;
+  /** Values of a new record that only the short form starts with: what it has no box for. */
+  readonly shortInitial?: Readonly<Record<string, string>>;
   /** The body of the create request when the generic one (every field of the form) is not right. */
   readonly body?: (
     description: DocumentTypeDescription,
