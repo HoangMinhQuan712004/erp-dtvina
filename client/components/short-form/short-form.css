@@ -3879,6 +3879,19 @@
       gap: 8px;
       align-items: baseline;
     }
+    /* A narrow column beside the form: the small words go first, the names stay whole. */
+    [data-short-form]:not([data-short-form='view']) [data-slot='send-strip'] {
+      container: send-road / inline-size;
+    }
+    @container send-road (max-width: 960px) {
+      [data-short-form]:not([data-short-form='view'])
+        [data-slot='send-strip']
+        li
+        > span.grid
+        > span:not(.text-tone-amber-foreground) {
+        display: none;
+      }
+    }
     [data-short-form]:not([data-short-form='view']) [data-short-choices='row'] {
       gap: 4px;
     }

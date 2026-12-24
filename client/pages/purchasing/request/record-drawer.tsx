@@ -429,12 +429,13 @@ function RequestRecord({ id }: { readonly id: string }): ReactElement {
     }
   };
 
-  // A project of short forms opens a confirmed request on its view.
+  // A project of short forms opens a confirmed request, and one waiting for approval, on its view.
   const viewing =
     shortEntry &&
     view !== undefined &&
     description !== undefined &&
-    PROGRESS.has(textOf(bundle?.record.status));
+    (PROGRESS.has(textOf(bundle?.record.status)) ||
+      textOf(bundle?.record.status) === 'review');
 
   const locked = (reason: string | null): string | undefined =>
     reason ? t(`purchasingDocs.request.locks.${reason}`) : undefined;

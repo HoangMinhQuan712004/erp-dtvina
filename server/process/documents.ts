@@ -44,6 +44,38 @@ const MAX_LINES = 500;
 /** A source line quantity check allows for rounding of decimals. */
 const EPSILON = 1e-6;
 
+/** The source line a stored line names (`lines.into`), when the document may take from it and it holds the same item. */
+function namedSource(
+  type: DocumentType,
+  key: string,
+  values: Readonly<Record<string, unknown>>,
+  sources: readonly { readonly type: string; readonly id: string }[],
+  room: readonly {
+    readonly sourceKey: string;
+    readonly lineId: string;
+    readonly values: Readonly<Record<string, unknown>>;
+  }[],
+): DocumentLineInput['source'] {
+  for (const [sourceType, from] of Object.entries(type.processModel.from)) {
+    const into = from.lines?.line === key ? from.lines.into : undefined;
+    if (!into) continue;
+    const id = values[into.document];
+    const lineId = values[into.line];
+    if (typeof id !== 'string' || typeof lineId !== 'string' || !id || !lineId)
+      continue;
+    if (!sources.some((one) => one.type === sourceType && one.id === id))
+      continue;
+    const slot = room.find(
+      (item) =>
+        item.sourceKey === docKey(sourceType, id) && item.lineId === lineId,
+    );
+    const item = from.lines?.fields?.itemCode;
+    if (slot && item && values.itemCode !== slot.values[item]) continue;
+    return { type: sourceType, id, lineId };
+  }
+  return undefined;
+}
+
 /**
  * The parts of a document's write that the process owns (build-plan.md, phase 8): its lines and how much they take
  * from the source lines, the header fields copied from the sources, and the steps, with the lifecycle's refusals as
@@ -169,7 +201,13 @@ export class DocumentProcess {
           )
             values[name] = field.default;
         const id = randomUUID();
-        const source = row.source;
+        // An edit sends a line back as it was read: the source it names is its source again, checked like one a create
+        // names. A line whose item was changed is a new line, and takes from nothing.
+        const source =
+          row.source ??
+          (options.creating
+            ? undefined
+            : namedSource(type, key, values, sources, room));
         for (const from of Object.values(type.processModel.from)) {
           const into = from.lines?.line === key ? from.lines.into : undefined;
           if (!into) continue;

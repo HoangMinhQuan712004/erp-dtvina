@@ -917,7 +917,7 @@ export class DocumentService {
     for (const [sourceType, from] of Object.entries(type.processModel.from)) {
       const into = from.lines?.into;
       if (!into || !type.sources.includes(sourceType)) continue;
-      for (const row of lines[from.lines!.line] ?? []) {
+      for (const row of lines[from.lines.line] ?? []) {
         const id = row.values?.[into.document];
         if (typeof id !== 'string' || !id) continue;
         if (out.some((one) => one.type === sourceType && one.id === id))

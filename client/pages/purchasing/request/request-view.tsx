@@ -115,6 +115,8 @@ export function RequestViewMain({
       value,
     );
   const buying = view.purpose === 'purchase';
+  // Waiting for approval: nothing has been ordered or received yet, so there is no progress to draw.
+  const confirmed = view.status !== 'review';
   const issue = view.purpose === 'issue';
   const word = buying ? 'order' : issue ? 'issue' : 'move';
   const receives = buying || view.viaTransit;
@@ -219,13 +221,17 @@ export function RequestViewMain({
           ),
         ]
       : []),
-    figure(
-      'ordered',
-      t(`shortForms.purchaseView.purposeDone.${word}`),
-      'text',
-      done,
-    ),
-    ...(receives
+    ...(confirmed
+      ? [
+          figure(
+            'ordered',
+            t(`shortForms.purchaseView.purposeDone.${word}`),
+            'text',
+            done,
+          ),
+        ]
+      : []),
+    ...(confirmed && receives
       ? [
           figure(
             'received',
@@ -288,7 +294,12 @@ export function RequestViewMain({
 
   return (
     <div data-slot='view-main'>
-      <ViewProgress steps={steps} label={t('sales.screens.groups.progress')} />
+      {confirmed ? (
+        <ViewProgress
+          steps={steps}
+          label={t('sales.screens.groups.progress')}
+        />
+      ) : null}
       <ShortTable>
         <DocLines<ViewLine>
           mode='view'
