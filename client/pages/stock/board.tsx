@@ -123,6 +123,7 @@ function useStartSteps(): (done: ReadonlySet<string>) => readonly StartItem[] {
 export function StockBoard(): ReactElement {
   const { t, i18n } = useTranslation();
   const start = useStartSteps();
+  const canEntry = useDocumentCan('stockEntry', 'create').can;
   const amount = (value: string): string => formatAmount(value, i18n.language);
   // The server sends a row's level or expiry as a code with its figures.
   const note = (code: string): string => {
@@ -155,6 +156,7 @@ export function StockBoard(): ReactElement {
       art={{ ...STOCK_ART, stockLevel: STORE_ART }}
       createStep='transfer'
       createLabel={t('homeBoard.stock.create')}
+      canCreate={canEntry}
       createPath={`${ENTRY_PATH}/new`}
       scopes={SCOPES}
       fallback={<StockHome module={catalogModule('stock')} />}

@@ -333,6 +333,8 @@ export const selling = {
     credit: {
       title: 'Customer credit limit',
       over: 'Over the credit limit by {{amount}}. The order cannot be confirmed yet.',
+      overController_manager:
+        'Over the credit limit by {{amount}}. You have the Manage level in Sales and can still confirm it.',
       overController:
         'Over the credit limit by {{amount}}. You control credit limits and may still confirm.',
       using: 'In use',
@@ -349,6 +351,8 @@ export const selling = {
         '{{customer}} has {{count}} overdue invoices, {{amount}} in all.',
       overdueBack:
         '{{customer}} has {{count}} overdue invoices, {{amount}} in all. Collect that and the order fits the limit.',
+      controllerNamed_manager:
+        'People with the Manage level in Sales can still confirm: {{names}}.',
       controllerNamed:
         'Those who hold the Credit limit controller role can still confirm: {{names}}.',
       collect: 'Collect from {{customer}}',
@@ -356,7 +360,11 @@ export const selling = {
       limit: 'Limit',
       owed: 'Owes now',
       adds: 'This order adds',
+      controller_manager:
+        'You have the Manage level in Sales: you may confirm anyway.',
       controller: 'You control credit limits: you may confirm anyway.',
+      askController_manager:
+        'Someone with the Manage level in Sales has to confirm.',
       askController: 'Ask a credit controller to confirm this order.',
     },
     quotation: {

@@ -183,9 +183,12 @@ export async function receivableSummary(
   }
   for (const [customer, figures] of byCustomer)
     byCustomer.set(customer, roundFigures(figures, places));
-  const unbilled = await unbilledByCustomer(connection, [
-    ...byCustomer.keys(),
-  ]);
+  // A share of an order left to invoice has fractions; money is told in the currency's own decimals.
+  const unbilled = new Map(
+    [
+      ...(await unbilledByCustomer(connection, [...byCustomer.keys()])),
+    ].map(([customer, amount]) => [customer, roundTo(amount, places)]),
+  );
   const rounded = roundFigures(total, places);
   return {
     entries,

@@ -147,5 +147,6 @@ export function useDocumentCan(
     () => ({ resource: { type: 'composite', id: `doc.${key}` }, action }),
     [key, action],
   );
-  return useRouteCan(requirement);
+  // An empty key asks nothing, for a caller that only sometimes has a type to check.
+  return useRouteCan(key ? requirement : undefined);
 }

@@ -23,6 +23,7 @@ import {
 import { stockError } from './errors.js';
 import { issueLotNumber } from './lot-numbering.js';
 import { readLotSettings } from './lot-settings.js';
+import { isShortEntry } from '../features/short-entry.js';
 import { parseSerials } from './serials.js';
 import { InventoryAccounts, type StockGlComposer } from './gl.js';
 import type { SleRow, StockEntryDraft, StockVoucher } from './ledger.js';
@@ -738,7 +739,7 @@ export async function nameNewBatch(
   // Thiết lập kho, "Tự tạo lô mới khi nhập" (cong-tac.html): off, the line must name its batch. On, the number comes from the numbering
   // page (type `batch`, pattern LO by default), past a name the item already holds by hand.
   const settings = await readLotSettings(knex);
-  if (!settings.autoCreateBatch) return null;
+  if (!settings.autoCreateBatch && !(await isShortEntry(tx))) return null;
   return issueLotNumber(
     tx,
     'batch',

@@ -9,6 +9,8 @@ export const errors = {
     'The books are frozen up to this date. You may not cancel entries dated on or before it.',
   ACCOUNTING_FROZEN_UNRECONCILE:
     'The books are frozen up to the date of this voucher, so it cannot be unreconciled.',
+  ACCOUNTING_CREDIT_LIMIT_EXCEEDED_manager:
+    'This customer would owe more than the credit limit. Someone with the Manage level in Sales has to confirm, or raise the limit.',
   ACCOUNTING_CREDIT_LIMIT_EXCEEDED:
     'This customer would owe more than the credit limit. Ask a credit controller to approve it, or raise the limit.',
   ACCOUNTING_CREDIT_LIMIT_BELOW_OUTSTANDING:

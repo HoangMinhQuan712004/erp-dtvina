@@ -1,4 +1,5 @@
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { creditKey } from '../sales/credit-override.js';
 import type { JsonObject } from '@nocobase/lifecycle';
 import {
   createServiceToken,
@@ -316,7 +317,7 @@ export class PostingService implements PostingGate {
       company,
       settings,
       bypassFrozen: await holds(company.roleAllowedForFrozenEntries),
-      bypassCredit: await holds(settings.creditController),
+      bypassCredit: await holds(creditKey(settings.creditController)),
       bypassOverdue: await holds(settings.roleAllowedToBypassOverdueBilling),
       bypassBudget: await holds(company.exceptionBudgetApproverRole),
       exemptedRoles: await exemptedRolesHeld(this.connection, (role) =>

@@ -453,7 +453,7 @@ test('a generated tree of 401 units: bounded answer, queries that do not grow wi
     on(event: 'query', listener: () => void): void;
     off(event: 'query', listener: () => void): void;
   }>();
-  const counted = async (path: string) => {
+  const countedOnce = async (path: string) => {
     let queries = 0;
     const listener = () => {
       queries += 1;
@@ -466,6 +466,15 @@ test('a generated tree of 401 units: bounded answer, queries that do not grow wi
     } finally {
       knex.off('query', listener);
     }
+  };
+  // As above: the start-up writes still under way are heard too, so the fewest of three reads is the request's own.
+  const counted = async (path: string) => {
+    const reads = [
+      await countedOnce(path),
+      await countedOnce(path),
+      await countedOnce(path),
+    ];
+    return reads.reduce((least, one) => (one.queries < least.queries ? one : least));
   };
   const leaf = `${root}-c7-d5`;
   // Warm: the snapshot and the people index are loaded once.

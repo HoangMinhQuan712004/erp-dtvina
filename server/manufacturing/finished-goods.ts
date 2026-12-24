@@ -3,7 +3,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
-import { stepsOf } from './job-card.js';
+import { stepsOf, upstreamLoss } from './job-card.js';
 import { directPredecessors, graphLoss, isGraph } from './operation-graph.js';
 import { dateText } from '../accounting/records.js';
 import { COUNTED_STATUSES } from '../process/declaration.js';
@@ -374,9 +374,12 @@ export async function assertEntryPostable(
     );
   if (order.head.withOperations)
     for (const operation of order.operations) {
+      // What was lost before this operation never reached it, and still counts as handled (ERPNext
+      // `check_if_operations_completed`, services/manufacturing.py:554).
       const reach =
         numberOf(operation.completedQty) +
         numberOf(operation.processLossQty) +
+        upstreamLoss(order.operations, operation) +
         (settings.overproductionPercentageForWorkOrder / 100) *
           numberOf(operation.completedQty);
       if (roundTo(done + made, 9) > roundTo(reach, 9) + EPS)

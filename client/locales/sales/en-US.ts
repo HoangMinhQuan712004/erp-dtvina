@@ -51,6 +51,10 @@ export const sales = {
     ...selling.errors,
     ...invoice.errors,
     ...salesCollectErrors,
+    SALES_CREDIT_LIMIT_EXCEEDED_manager:
+      'Customer {{customerName}} is over the credit limit ({{outstanding}}/{{limit}}). Someone with the Manage level in Sales has to confirm.',
+    SALES_CREDIT_LIMIT_BLOCKED_manager:
+      'Customer {{customerName}} is over the credit limit. Someone with the Manage level in Sales has to confirm.',
     SALES_CREDIT_LIMIT_EXCEEDED:
       'Customer {{customerName}} is over the credit limit ({{outstanding}}/{{limit}}). A credit controller has to confirm.',
     SALES_CREDIT_LIMIT_BLOCKED:

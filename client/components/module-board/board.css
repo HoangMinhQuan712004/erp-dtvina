@@ -126,12 +126,11 @@
   --mb-paper: #e9eef6;
 }
 /* The sales order belongs to Bán hàng: a dashed card and a dashed line into the work orders. */
-.module-board[data-module='manufacturing']
-  .mb-main-step[style*='grid-column: 1'] {
+.module-board[data-module='manufacturing'] .mb-main-step[data-step='sales'] {
   border-style: dashed;
 }
 /* Định mức points up, into the work order. */
-.module-board[data-module='manufacturing'] .mb-drop[style*='grid-column: 3'] {
+.module-board[data-module='manufacturing'] .mb-drop[data-under='boms'] {
   transform: scaleY(-1);
 }
 .mb-inner {
@@ -355,6 +354,7 @@
     gap: 10px;
     overflow-x: auto;
     scroll-snap-type: x proximity;
+    scroll-padding-inline: 16px;
     margin: 0 -16px 16px;
     padding: 12px 16px 16px;
   }
@@ -465,23 +465,34 @@
   top: 40px;
   right: 14px;
 }
-.mb-stock-step[data-step='receive'] {
-  grid-area: 1 / 1;
+/* Where each card stands: in on the left, out on the right, a row each; one alone faces the middle of the store. */
+.mb-stock-step:is(
+  [data-step='receive'],
+  [data-step='finished'],
+  [data-step='customerReturn']
+) {
+  grid-column: 1;
 }
-.mb-stock-step[data-step='finished'] {
-  grid-area: 3 / 1;
+.mb-stock-step:is(
+  [data-step='deliver'],
+  [data-step='issue'],
+  [data-step='supplierReturn']
+) {
+  grid-column: 5;
 }
-.mb-stock-step[data-step='customerReturn'] {
-  grid-area: 5 / 1;
+.mb-stock-step[data-row='1'] {
+  grid-row: 1;
 }
-.mb-stock-step[data-step='deliver'] {
-  grid-area: 1 / 5;
+.mb-stock-step[data-row='3'] {
+  grid-row: 3;
 }
-.mb-stock-step[data-step='issue'] {
-  grid-area: 3 / 5;
+.mb-stock-step[data-row='5'] {
+  grid-row: 5;
 }
-.mb-stock-step[data-step='supplierReturn'] {
-  grid-area: 5 / 5;
+.mb-stock-step[data-row='only'] {
+  grid-row: 1 / 4;
+  align-self: center;
+  height: 80px;
 }
 .mb-hub[data-step='stockLevel'] {
   grid-area: 1 / 3 / 4 / 4;
@@ -501,6 +512,39 @@
   width: 48px;
   padding: 0;
   background: none;
+}
+/* One of the two under the store has its whole width; its wire stands in the middle. */
+.mb-stock-step[data-step][data-full] {
+  justify-self: stretch;
+  width: auto;
+}
+.mb-wires[data-side='move'][data-count='1'],
+.mb-wires[data-side='count'][data-count='1'] {
+  justify-self: stretch;
+  width: auto;
+}
+/* Fewer cards on a side, fewer wires: two keep the upper curves, one a straight line. */
+.mb-wires[data-side='in'][data-count='2'] i:nth-child(3),
+.mb-wires[data-side='out'][data-count='2'] i:nth-child(3),
+.mb-wires[data-side='in'][data-count='1'] i:nth-child(-n + 3),
+.mb-wires[data-side='out'][data-count='1'] i:nth-child(-n + 3) {
+  display: none;
+}
+.mb-wires[data-side='in'][data-count='1'] i:nth-child(4),
+.mb-wires[data-side='out'][data-count='1'] i:nth-child(4) {
+  left: 8px;
+  right: 9px;
+}
+.mb-wires[data-side='out'][data-count='1'] i:nth-child(4)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -5px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--mb-line);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
 }
 .mb-sides {
   display: none;
@@ -763,7 +807,7 @@
     grid-area: auto;
   }
   .mb-card.mb-stock-step {
-    grid-column: span 2;
+    grid-column: span var(--mb-span, 2);
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
@@ -787,6 +831,13 @@
     align-items: center;
     gap: 8px;
     height: 64px;
+  }
+  .mb-card.mb-stock-step[data-step][data-full] {
+    grid-column: 1 / -1;
+  }
+  .mb-card.mb-stock-step[data-row='only'] {
+    height: 118px;
+    align-self: stretch;
   }
   .mb-card.mb-hub {
     grid-column: 1 / -1;

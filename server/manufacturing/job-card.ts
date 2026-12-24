@@ -208,7 +208,10 @@ export async function approvedSums(
  * The operation rows of the order before this one (`get_previous_operations`, job_card.py:2037): the ones joined right
  * before it, or, of an order without joins, every row of a smaller sequence.
  */
-const previousRows = (order: Order, sequence: number | null): Row[] => {
+export const previousRows = (
+  order: Pick<Order, 'operations'>,
+  sequence: number | null,
+): Row[] => {
   if (sequence === null) return [];
   const steps = stepsOf(order.operations);
   if (isGraph(steps)) {
@@ -641,9 +644,7 @@ export function upstreamLoss(rows: readonly Row[], row: Row): number {
     const own = steps.findIndex(
       (step) => step.sequence === numberOf(row.sequence),
     );
-    return own < 0
-      ? 0
-      : roundTo(graphLossOf(rows, steps).before[own], 9);
+    return own < 0 ? 0 : roundTo(graphLossOf(rows, steps).before[own], 9);
   }
   const sequence = row.sequence === null ? 0 : numberOf(row.sequence);
   const groups = new Map<number, Row[]>();

@@ -1,4 +1,5 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import { isShortEntry } from '../features/short-entry.js';
 import type { Knex } from 'knex';
 
 import { AccountingError } from './errors.js';
@@ -275,7 +276,14 @@ export async function checkCreditLimit(
       `Credit limit has been crossed for customer ${name} (${outstanding}/${limit}).`,
       'customer',
       undefined,
-      { customer: customerId, customerName: name, outstanding, limit },
+      {
+        customer: customerId,
+        customerName: name,
+        outstanding,
+        limit,
+        // Picks the words `…_manager`: with the short forms the level "Quản lý" of Bán hàng confirms, not a role.
+        ...((await isShortEntry(tx)) ? { context: 'manager' } : {}),
+      },
     );
   }
 }
@@ -372,6 +380,7 @@ export async function creditCrossing(
 export function creditLimitError(
   name: string,
   crossing: CreditCrossing,
+  shortEntry = false,
 ): AccountingError {
   return new AccountingError(
     'ACCOUNTING_CREDIT_LIMIT_EXCEEDED',
@@ -382,6 +391,7 @@ export function creditLimitError(
       customerName: name,
       outstanding: crossing.outstanding,
       limit: crossing.limit,
+      ...(shortEntry ? { context: 'manager' } : {}),
     },
   );
 }

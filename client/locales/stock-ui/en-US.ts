@@ -108,20 +108,15 @@ export const stockUi = {
     },
     next: { batch: 'Next batch: {{number}}', serialNo: 'Next serial: {{number}}', change: 'Change the pattern in Document numbering' },
     offNote: {
-      before: 'The groups Batches and expiry, Serial numbers show only when the matching feature is on in',
-      beforeBatch: 'The group Batches and expiry shows only when the matching feature is on in',
+      before: 'Expiry of batches and serial numbers show only when the matching feature is on in',
+      beforeBatch: 'Expiry of batches shows only when the matching feature is on in',
       link: 'Modules and features',
       after: '.',
     },
     groups: {
       lots: {
         title: 'Batches',
-        description: 'How batch numbers are made when goods kept by batch come in.',
-      },
-      expiry: {
-        title: 'Batches and expiry',
-        tag: 'With the Expiry feature',
-        description: 'Which batch is suggested on an issue and when to warn of expiry.',
+        description: 'Batch numbers of goods coming in, and the warning before expiry.',
       },
       quality: {
         title: 'Quality inspection',
@@ -151,9 +146,9 @@ export const stockUi = {
       transfer: {
         title: 'Transfers',
         description:
-          'Warehouse checks on transfers and the in-transit warehouse.',
+          'Where goods on the way between two warehouses are kept.',
       },
-      items: { title: 'Items', description: 'Defaults for new items.' },
+      items: { title: 'Items', description: 'Barcode scanning and the default warehouse.' },
     },
     inventoryMethod: {
       label: 'Inventory accounting method',

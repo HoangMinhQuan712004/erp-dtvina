@@ -1,4 +1,5 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import { creditKey } from './credit-override.js';
 import type { Knex } from 'knex';
 
 import { companyToday } from '../accounting/company-today.js';
@@ -334,12 +335,10 @@ export function deliveryApproval(deps: SalesDeps): BeforeApprovalHook {
       );
       if (bypassed || free) {
         const settings = await readSettings(deps.connection());
-        const controller = text(settings.creditController)
-          ? await deps.holdsRole(
-              caller.userId,
-              String(settings.creditController),
-            )
-          : false;
+        const controller = await deps.holdsRole(
+          caller.userId,
+          creditKey(settings.creditController),
+        );
         await checkCreditLimit(
           tx,
           customerId,

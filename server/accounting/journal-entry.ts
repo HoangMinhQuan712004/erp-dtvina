@@ -1,4 +1,5 @@
 import { assertNotRevalued } from './debt-currency.js';
+import { isShortEntry } from '../features/short-entry.js';
 import { type DatabaseConnection, type DatabaseManager } from '@nocobase/db';
 
 import type {
@@ -344,6 +345,10 @@ async function checkJournalCreditLimit(
       .select(['name'])
       .where('id', '=', customer)
       .executeTakeFirst<Record<string, unknown>>();
-    throw creditLimitError(text(named?.name) ?? customer, crossing);
+    throw creditLimitError(
+      text(named?.name) ?? customer,
+      crossing,
+      await isShortEntry(tx),
+    );
   }
 }

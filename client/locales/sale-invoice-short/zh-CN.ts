@@ -24,11 +24,15 @@ export const messages = {
   debt: '客户欠款（含本发票）',
   discount: '折扣',
   overTitle: '超出信用额度 {{amount}}。暂不能确认，仍可保存草稿。',
+  overController_manager:
+    '超出信用额度 {{amount}}。您在销售模块有“管理”级别，仍可确认。',
   overController: '超出信用额度 {{amount}}。您有权限，仍可确认。',
   overBody:
     '客户现欠 {{owes}}，加上本发票 {{adds}} 为 {{sum}}，超过额度 {{limit}}。',
   collect: '向该客户收款',
   collectShort: '收款',
+  askController_manager:
+    '需要销售模块“管理”级别的人员确认。',
   askController: '请信用额度管理员确认。',
   scanOutside: '该编码不在正在开票的单据中。',
   scanFull: '第 {{line}} 行已达到剩余数量（{{qty}}）。',

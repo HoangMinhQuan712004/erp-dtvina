@@ -7,6 +7,95 @@ export const generalSettings = {
   off: 'Off',
   unset: 'Not set',
   digitsEmpty: 'Not set (the number format decides)',
+  short: {
+    reset: 'Restore defaults',
+    changed: '{{count}} changed',
+    saved: 'Applies to documents from now on.',
+    less: 'Less',
+    more: 'More',
+    days: 'days',
+    noRoom: 'nothing over',
+    selling: {
+      overDeliveryAllowance: {
+        title: 'Delivering more than the customer ordered',
+        line: 'Within this share a delivery note can be confirmed; beyond it, it is refused',
+        base: 'Ordered {{amount}}',
+        reach: 'deliver up to {{amount}}',
+      },
+      validateSellingPrice: {
+        title: 'Selling below cost',
+        first: {
+          word: 'Warn',
+          line: 'A line sold at a loss shows in red on quotations and orders and can still be confirmed',
+        },
+        second: {
+          word: 'Refuse',
+          line: 'A line sold at a loss stops the quotation, order or invoice from being saved',
+        },
+      },
+    },
+    buying: {
+      overReceiptAllowance: {
+        title: 'Receiving more than was ordered',
+        line: 'Within this share it goes straight into stock; beyond it you choose to return or buy it',
+        base: 'Ordered {{amount}}',
+        reach: 'receive up to {{amount}}',
+      },
+      autoFillLastRate: {
+        title: 'Fill in the last buying price',
+        line: 'For an item with no price list price, a purchase order takes the latest price paid',
+      },
+    },
+    stock: {
+      autoReorder: {
+        title: 'Request a purchase when stock runs low',
+        line: 'Every day at 6 am, items below their minimum are requested up to their maximum',
+      },
+      allowNegativeStock: {
+        title: 'Issuing more than the warehouse holds',
+        first: {
+          word: 'Refuse',
+          line: 'An issue of more than is in stock cannot be confirmed',
+        },
+        second: {
+          word: 'Allow',
+          line: 'It can be confirmed and the stock goes below zero',
+        },
+      },
+      batchExpiryAlertDays: {
+        title: 'Warn of expiring lots ahead by',
+        line: 'Today lots expiring up to {{date}} are reported',
+      },
+      stockFrozenUpto: {
+        title: 'Stock books locked up to',
+        line: 'Documents of this day and earlier can no longer be changed',
+        empty: 'Not locked',
+      },
+    },
+    manufacturing: {
+      warehouseNoun: 'warehouse',
+      overproductionPercentageForWorkOrder: {
+        title: 'Making more than the work order',
+        line: 'Extra made within this share can still be received into stock',
+        base: 'Order {{amount}}',
+        reach: 'receive up to {{amount}}',
+      },
+      transferExtraMaterialsPercentage: {
+        title: 'Extra material for waste',
+        line: 'What the workshop uses beyond the bill of materials can be issued within this share',
+        base: 'Needs {{amount}}',
+        reach: 'issue up to {{amount}}',
+      },
+      defaultWipWarehouseId: {
+        title: 'Workshop warehouse',
+        line: 'Material issued for a work order stays here until it is used',
+      },
+      defaultFgWarehouseId: {
+        title: 'Finished goods warehouse',
+        line: 'Filled in on a new work order; each order can change it',
+      },
+    },
+  },
   system: {
     tab: 'System',
     title: 'Number format',
@@ -84,7 +173,7 @@ export const generalSettings = {
       required: 'Documents needed first',
       price: 'Selling price',
       quote: 'Quotation',
-      over: 'Delivering and invoicing over the order',
+      over: 'Over the order',
       credit: 'Credit limit',
       customer: 'New customers',
       print: 'Printing',
@@ -179,7 +268,8 @@ export const generalSettings = {
     sections: {
       required: 'Documents needed first',
       price: 'Buying price',
-      over: 'Receiving and billing more than ordered',
+      invoice: 'Supplier invoices',
+      over: 'Over the order',
       supplier: 'New suppliers',
     },
     poRequired: {

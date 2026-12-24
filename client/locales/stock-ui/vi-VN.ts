@@ -106,20 +106,15 @@ export const stockUi = {
     },
     next: { batch: 'Lô tiếp theo: {{number}}', serialNo: 'Số sê-ri tiếp theo: {{number}}', change: 'Đổi mẫu số ở Đánh số chứng từ' },
     offNote: {
-      before: 'Các nhóm Lô và hạn dùng, Số sê-ri chỉ hiện khi bật tính năng tương ứng ở',
-      beforeBatch: 'Nhóm Lô và hạn dùng chỉ hiện khi bật tính năng tương ứng ở',
+      before: 'Hạn dùng của lô và số sê-ri chỉ hiện khi bật tính năng tương ứng ở',
+      beforeBatch: 'Hạn dùng của lô chỉ hiện khi bật tính năng tương ứng ở',
       link: 'Phân hệ và tính năng',
       after: '.',
     },
     groups: {
       lots: {
         title: 'Lô',
-        description: 'Cách máy đặt số lô khi nhập hàng theo lô.',
-      },
-      expiry: {
-        title: 'Lô và hạn dùng',
-        tag: 'Theo tính năng Hạn dùng',
-        description: 'Lô nào được gợi ý khi xuất và khi nào báo sắp hết hạn.',
+        description: 'Số lô khi nhập hàng và báo lô sắp hết hạn.',
       },
       quality: {
         title: 'Kiểm tra chất lượng',
@@ -147,11 +142,11 @@ export const stockUi = {
       },
       transfer: {
         title: 'Chuyển kho',
-        description: 'Kiểm tra kho khi điều chuyển và kho đang đi đường.',
+        description: 'Hàng đang trên đường giữa hai kho nằm ở đâu.',
       },
       items: {
         title: 'Mặt hàng',
-        description: 'Mặc định khi tạo mặt hàng mới.',
+        description: 'Quét mã vạch và kho mặc định.',
       },
     },
     inventoryMethod: {

@@ -1614,6 +1614,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
         'overBillingAllowance',
         'allowMultipleItems',
         'supplierGroup',
+        // Always checked.
+        'checkSupplierInvoiceUniqueness',
       ],
       selling: [
         'soRequired',
@@ -1633,6 +1635,8 @@ export const FEATURES: readonly FeatureDefinition[] = [
         'customerGroup',
         'territory',
         'hideTaxId',
+        // Who confirms past a credit limit is the level "Quản lý" of Bán hàng.
+        'creditController',
       ],
       stock: [
         'itemGroup',
@@ -1647,12 +1651,19 @@ export const FEATURES: readonly FeatureDefinition[] = [
         'doNotUpdateVariants',
         'allowRenameAttributeValue',
         'allowDifferentUom',
+        // Always on.
+        'showBarcodeField',
+        'autoCreateBatch',
+        // Kept as it is stored: the setup chose it.
+        'valuationMethod',
       ],
       manufacturing: [
         // With the short forms a BOM always has its diagram of operations.
         'enableOperationsAndJobCards',
         'backflushRawMaterialsBasedOn',
         'validateComponentsQuantitiesPerBom',
+        // Always on.
+        'materialConsumption',
       ],
     },
   },

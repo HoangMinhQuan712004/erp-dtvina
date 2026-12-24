@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { creditKey } from './credit-override.js';
 import {
   checkCreditLimit,
   bypassesOrderCheck,
@@ -57,7 +58,7 @@ export async function rightsOf(
   };
   return {
     overrideRate: await holds(selling.overrideRateRole),
-    creditController: await holds(accounting.creditController),
+    creditController: await holds(creditKey(accounting.creditController)),
   };
 }
 

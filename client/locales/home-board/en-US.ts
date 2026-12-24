@@ -347,6 +347,7 @@ export const messages = {
     receiveMade: 'Receive goods',
     request: 'Request purchase',
     start: 'Start',
+    carryOn: 'Carry on',
     returnLeft: 'Return material',
     order: 'Make order',
     deliver: 'Make delivery',

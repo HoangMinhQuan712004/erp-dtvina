@@ -595,6 +595,7 @@ export function Pick({
   clearable = false,
   placeholder,
   className,
+  clamp,
 }: {
   /** The type the field belongs to, whose options endpoint is asked. */
   readonly owner?: string;
@@ -610,6 +611,8 @@ export function Pick({
   readonly clearable?: boolean;
   readonly placeholder?: string;
   readonly className?: string;
+  /** Lines the chosen name may take before it is cut (`CatalogPicker`). */
+  readonly clamp?: 1 | 2 | 3;
 }): ReactElement {
   const noun = useCatalogNoun();
   const { t } = useTranslation();
@@ -630,6 +633,7 @@ export function Pick({
       placeholder={placeholder ?? t('catalogs.common.choosePlaceholder')}
       emptyText={placeholder}
       className={className}
+      clamp={clamp}
     />
   );
 }

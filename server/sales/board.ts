@@ -97,7 +97,11 @@ export function salesSteps(today: string): StepDef[] {
       filter: [unconfirmed, no('isReturn')],
       date: 'postingDate',
       amount: 'grandTotal',
-      action: { key: 'confirm', to: '/sales/sales-invoices/{id}' },
+      action: {
+        key: 'confirm',
+        to: '/sales/sales-invoices/{id}',
+        needs: 'salesInvoice:submit',
+      },
       record: '/sales/sales-invoices/{id}',
     },
     {
@@ -177,7 +181,11 @@ export function salesSteps(today: string): StepDef[] {
       date: 'postingDate',
       amount: 'outstandingAmount',
       list: '/sales/returns?tab=owed',
-      action: { key: 'refund', to: '/sales/sales-invoices/{id}' },
+      action: {
+        key: 'refund',
+        to: '/sales/sales-invoices/{id}',
+        needs: 'paymentEntry',
+      },
       record: '/sales/sales-invoices/{id}',
     },
   ];

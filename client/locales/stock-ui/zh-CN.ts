@@ -100,20 +100,15 @@ export const stockUi = {
     },
     next: { batch: '下一个批次：{{number}}', serialNo: '下一个序列号：{{number}}', change: '在单据编号中更改模板' },
     offNote: {
-      before: '“批次和有效期”“序列号”两组仅在开启相应功能后显示，请在',
-      beforeBatch: '“批次和有效期”组仅在开启相应功能后显示，请在',
+      before: '批次有效期和序列号仅在开启相应功能后显示，请在',
+      beforeBatch: '批次有效期仅在开启相应功能后显示，请在',
       link: '模块与功能',
       after: '中开启。',
     },
     groups: {
       lots: {
         title: '批次',
-        description: '按批次管理的物料入库时如何生成批次号。',
-      },
-      expiry: {
-        title: '批次和有效期',
-        tag: '随“有效期”功能',
-        description: '出库时建议哪个批次，以及何时提醒即将到期。',
+        description: '入库批次号与到期提醒。',
       },
       quality: {
         title: '质量检验',
@@ -135,8 +130,8 @@ export const stockUi = {
         descriptionPlain: '出库价格的计算方法。',
       },
       lock: { title: '库存冻结', description: '禁止修改过期期间的库存单据。' },
-      transfer: { title: '调拨', description: '调拨时的仓库校验和在途仓。' },
-      items: { title: '物料', description: '新建物料的默认值。' },
+      transfer: { title: '调拨', description: '两仓之间在途货物所在的仓库。' },
+      items: { title: '物料', description: '条码扫描与默认仓库。' },
     },
     inventoryMethod: {
       label: '存货核算方法',

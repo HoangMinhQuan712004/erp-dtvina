@@ -4,7 +4,6 @@ import {
   Calculator,
   Hash,
   ShieldCheck,
-  Hourglass,
   Info,
   Layers,
   Lock,
@@ -781,46 +780,39 @@ export function StockSettingsPage(): ReactElement {
             >
               {switchRow('autoCreateBatch')}
               {nextNumber('batch')}
+              {hiddenSettings.has('batchExpiryAlertDays') ? null : (
+                <>
+                  {hiddenSettings.has('pickBatchBy')
+                    ? null
+                    : pickRow('pickBatchBy', ['expiry', 'fifo'])}
+                  {fieldRow(
+                    'batchExpiryAlertDays',
+                    canUpdate ? (
+                      <div className='flex items-center gap-2'>
+                        <Input
+                          id='stock-batchExpiryAlertDays'
+                          inputMode='numeric'
+                          className='max-w-24 text-right pointer-coarse:min-h-11'
+                          aria-label={t('stockUi.settings.batchExpiryAlertDays.label')}
+                          value={asText(value('batchExpiryAlertDays'))}
+                          onChange={(event) => {
+                            const digits = event.target.value.replace(/\D/gu, '');
+                            set('batchExpiryAlertDays', digits === '' ? null : Number(digits));
+                          }}
+                        />
+                        <span className='text-sm text-muted-foreground'>
+                          {t('stockUi.settings.batchExpiryAlertDays.unit')}
+                        </span>
+                      </div>
+                    ) : (
+                      <ReadOnlyValue>
+                        {t('stockUi.settings.batchExpiryAlertDays.shown', { count: Number(current.batchExpiryAlertDays) })}
+                      </ReadOnlyValue>
+                    ),
+                  )}
+                </>
+              )}
             </SettingsGroup>
-
-            {hiddenSettings.has('batchExpiryAlertDays') ? null : (
-              <SettingsGroup
-                id='stock-expiry'
-                tone='orange'
-                icon={Hourglass}
-                title={t('stockUi.settings.groups.expiry.title')}
-                description={t('stockUi.settings.groups.expiry.description')}
-              >
-                {hiddenSettings.has('pickBatchBy')
-                  ? null
-                  : pickRow('pickBatchBy', ['expiry', 'fifo'])}
-                {fieldRow(
-                  'batchExpiryAlertDays',
-                  canUpdate ? (
-                    <div className='flex items-center gap-2'>
-                      <Input
-                        id='stock-batchExpiryAlertDays'
-                        inputMode='numeric'
-                        className='max-w-24 text-right pointer-coarse:min-h-11'
-                        aria-label={t('stockUi.settings.batchExpiryAlertDays.label')}
-                        value={asText(value('batchExpiryAlertDays'))}
-                        onChange={(event) => {
-                          const digits = event.target.value.replace(/\D/gu, '');
-                          set('batchExpiryAlertDays', digits === '' ? null : Number(digits));
-                        }}
-                      />
-                      <span className='text-sm text-muted-foreground'>
-                        {t('stockUi.settings.batchExpiryAlertDays.unit')}
-                      </span>
-                    </div>
-                  ) : (
-                    <ReadOnlyValue>
-                      {t('stockUi.settings.batchExpiryAlertDays.shown', { count: Number(current.batchExpiryAlertDays) })}
-                    </ReadOnlyValue>
-                  ),
-                )}
-              </SettingsGroup>
-            )}
 
             {hiddenSettings.has('pickSerialBy') ? null : (
               <SettingsGroup

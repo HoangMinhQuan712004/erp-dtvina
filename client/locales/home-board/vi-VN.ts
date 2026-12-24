@@ -344,6 +344,7 @@ export const messages = {
     receiveMade: 'Nhập thành phẩm',
     request: 'Yêu cầu mua',
     start: 'Bắt đầu',
+    carryOn: 'Làm tiếp',
     returnLeft: 'Trả nguyên liệu',
     order: 'Đặt đơn bán',
     deliver: 'Lập phiếu giao',

@@ -1,5 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { isShortEntry } from '../features/short-entry.js';
+
 /**
  * The one row of Thiết lập Sản xuất (manufacturing_settings.json), as the later dots read it. Saved through `PUT /api/settings/manufacturing`
  * (`server/settings/erp-settings.ts`, group `manufacturing`). Defaults are ERPNext's: no allowance, the BOM decides the quantities.
@@ -45,7 +47,8 @@ export async function readManufacturingSettings(
       row.backflushRawMaterialsBasedOn === 'transferred'
         ? 'transferred'
         : 'bom',
-    materialConsumption: flagOf(row.materialConsumption),
+    materialConsumption:
+      flagOf(row.materialConsumption) || (await isShortEntry(connection)),
     validateComponentsQuantitiesPerBom: flagOf(
       row.validateComponentsQuantitiesPerBom,
     ),

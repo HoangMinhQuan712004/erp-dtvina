@@ -732,16 +732,44 @@ export class SetupApply {
         ? { valuationPeriodKind: plan.valuationPeriodKind }
         : {}),
     });
-    const method = plan.valuationMethod;
-    if (!stockOn || !method) return;
     const used = await this.connection.query
       .selectFrom('stockLedgerEntries')
       .select(['id'])
       .limit(1)
       .executeTakeFirst();
+    if (!used && (await this.deps.features().closed()).has('fullEntry'))
+      await this.shortAllowances(actorId);
+    const method = plan.valuationMethod;
+    if (!stockOn || !method) return;
     // Once stock has moved the method is locked (owner decision 18/12/2026); what was chosen is kept as it is.
     if (used) return;
     await this.connection.transaction((tx) => writeDefaultMethod(tx, method));
     this.deps.forget();
+  }
+
+  /**
+   * A new installation of the short forms starts with a little room past the ordered quantity (owner, 24/12/2026). A share
+   * somebody has set stays.
+   */
+  private async shortAllowances(actorId: string): Promise<void> {
+    const accounting = this.deps.accounting();
+    for (const [group, wanted] of [
+      ['selling', { overDeliveryAllowance: 5 }],
+      ['buying', { overReceiptAllowance: 5 }],
+      [
+        'manufacturing',
+        {
+          overproductionPercentageForWorkOrder: 5,
+          transferExtraMaterialsPercentage: 10,
+        },
+      ],
+    ] as const) {
+      const now = await accounting.erpSettings(group);
+      const unset = Object.fromEntries(
+        Object.entries(wanted).filter(([name]) => !now[name]),
+      );
+      if (Object.keys(unset).length)
+        await accounting.updateErpSettings(group, actorId, unset);
+    }
   }
 }

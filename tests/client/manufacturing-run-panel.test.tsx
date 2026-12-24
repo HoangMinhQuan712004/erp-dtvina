@@ -19,7 +19,12 @@ import { JobCardRunPanel } from '../../client/pages/manufacturing/job-card/run-p
  * The start, pause and end of a run of a job card all write through one operation key (`useSubmission`, submission.md): the
  * server refuses a write without an `Idempotency-Key` (OPERATION_KEY_REQUIRED), which is how the finish sheet once failed.
  */
-const sent: { method: string; path: string; key: string | null; body: unknown }[] = [];
+const sent: {
+  method: string;
+  path: string;
+  key: string | null;
+  body: unknown;
+}[] = [];
 const api = vi.fn(({ method, path }: { method: string; path: string }) => {
   if (method === 'GET' && path.startsWith('documents/uom')) return { data: [] };
   return { data: [] };
@@ -96,7 +101,9 @@ beforeEach(() => {
 describe('the run buttons of a job card', () => {
   it('Start run writes with an operation key', async () => {
     await show(base);
-    await userEvent.click(await screen.findByRole('button', { name: 'Start run' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Start run' }),
+    );
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.path).toMatch(/documents\/jobCard\/records\/card-1$/u);
     expect(sent[0]!.key).toBeTruthy();
@@ -113,8 +120,12 @@ describe('the run buttons of a job card', () => {
 
   it('End run, then Write run, sends the good count and the pending quantity with an operation key', async () => {
     await show(running);
-    await userEvent.click(await screen.findByRole('button', { name: 'End run' }));
-    await userEvent.click(await screen.findByRole('button', { name: /Write run/u }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'End run' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Write run/u }),
+    );
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.key).toBeTruthy();
     expect(sent[0]!.body).toMatchObject({
@@ -123,11 +134,15 @@ describe('the run buttons of a job card', () => {
   });
   it('a good count below what is left puts the rest in "left for another card"; the loss stays 0 unless it is typed (job_card.js complete_job_card)', async () => {
     await show({ ...running, forQuantity: '100' });
-    await userEvent.click(await screen.findByRole('button', { name: 'End run' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'End run' }),
+    );
     const good = await screen.findByRole('textbox', { name: /^Good count/u });
     await userEvent.clear(good);
     await userEvent.type(good, '60');
-    await userEvent.click(await screen.findByRole('button', { name: /Write run/u }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Save, carry on later/u }),
+    );
     await waitFor(() => expect(sent).toHaveLength(1));
     // The server works the loss out as for - made - pending: 100 - 60 - 40 = 0.
     expect(sent[0]!.body).toMatchObject({ values: { pendingQty: 40 } });

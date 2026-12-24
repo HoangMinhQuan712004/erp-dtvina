@@ -3,7 +3,7 @@
  * and counts under it. The lines are bordered boxes; nothing is measured.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement } from 'react';
+import { useState, type CSSProperties, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { STOCK_ART, STORE_ART } from './art-stock.js';
@@ -56,6 +56,22 @@ export function StockMap({
   // The drawer of the step picked is open; pressing another one only changes the strip, not the rows under it.
   const [shown, setShown] = useState({ step: open, side: sideOf(open) });
   if (shown.step !== open) setShown({ step: open, side: sideOf(open) });
+  // The cards there are on each side, in the order of the process.
+  const present = (keys: readonly string[]): readonly string[] =>
+    keys.filter((key) => steps.some((step) => step.key === key));
+  const inward = present(SIDES.in);
+  const outward = present(SIDES.out);
+  const under = present(['transfer', 'count']);
+  const hubbed = present(['stockLevel']).length > 0;
+  /** Which of the rows a card takes: three cards fill them, one stands against the middle of the store. */
+  const rowOf = (key: string): string | undefined => {
+    const side = [inward, outward].find((keys) => keys.includes(key));
+    if (!side) return undefined;
+    return side.length === 1 ? 'only' : String(side.indexOf(key) * 2 + 1);
+  };
+  const sides = (Object.keys(SIDES) as Side[]).filter(
+    (side) => present(SIDES[side]).length > 0,
+  );
   const lateIn = (side: Side): number =>
     steps
       .filter((step) => sideOf(step.key) === side)
@@ -63,7 +79,7 @@ export function StockMap({
   return (
     <>
       <div className='mb-sides' role='tablist'>
-        {(Object.keys(SIDES) as Side[]).map((side) => (
+        {sides.map((side) => (
           <button
             key={side}
             type='button'
@@ -87,6 +103,16 @@ export function StockMap({
             key={step.key}
             type='button'
             data-step={step.key}
+            data-row={rowOf(step.key)}
+            data-full={
+              under.length === 1 && under[0] === step.key ? '' : undefined
+            }
+            // A phone shares its line among the cards there are.
+            style={
+              {
+                '--mb-span': 6 / present(SIDES[sideOf(step.key)]).length,
+              } as CSSProperties
+            }
             data-away={sideOf(step.key) === shown.side ? undefined : ''}
             aria-pressed={open === step.key}
             className={cn(
@@ -120,14 +146,30 @@ export function StockMap({
           </button>
         );
       })}
-      {(['in', 'out', 'move', 'count'] as const).map((side) => (
-        <span key={side} aria-hidden className='mb-wires' data-side={side}>
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-      ))}
+      {(hubbed
+        ? ([
+            ['in', inward.length],
+            ['out', outward.length],
+            ['move', under.includes('transfer') ? under.length : 0],
+            ['count', under.includes('count') ? under.length : 0],
+          ] as const)
+        : []
+      )
+        .filter(([, count]) => count > 0)
+        .map(([side, count]) => (
+          <span
+            key={side}
+            aria-hidden
+            className='mb-wires'
+            data-side={side}
+            data-count={count}
+          >
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+        ))}
     </>
   );
 }

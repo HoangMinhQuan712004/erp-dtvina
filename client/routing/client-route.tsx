@@ -31,7 +31,8 @@ import {
 import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
-import { useRouteCan } from './document-view-access.js';
+import type { CreateRoute } from './create-access.js';
+import { useDocumentCan, useRouteCan } from './document-view-access.js';
 import { isSwitchableRoute } from './feature-routes.js';
 import { PageRouteScope } from './page-route-scope.js';
 import { loadRouteModule } from './route-modules.js';
@@ -53,10 +54,19 @@ const REGION_CLASS_NAMES: Record<ClientRouteRegion, string> = {
 export function ClientRoute({ route }: ClientRouteProps): ReactElement {
   const { t } = useTranslation();
   const { authz, componentLoader, presentation } = route;
-  const checkAccess = authz !== 'skip';
-  const { can: allowed, isPending: accessLoading } = useRouteCan(
-    authz === 'skip' ? undefined : authz,
-  );
+  const routeCheck = useRouteCan(authz === 'skip' ? undefined : authz);
+  // Application change (.agents/rules/shell.md): an entry form opens only for who may make the record
+  // (`create-access.ts`).
+  const createOf = (route as CreateRoute).createOf;
+  const first = useDocumentCan(createOf?.[0] ?? '', 'create');
+  const second = useDocumentCan(createOf?.[1] ?? '', 'create');
+  const checkAccess = authz !== 'skip' || Boolean(createOf);
+  const allowed =
+    (authz === 'skip' || routeCheck.can) &&
+    (!createOf || first.can || second.can);
+  const accessLoading =
+    routeCheck.isPending ||
+    Boolean(createOf && (first.isPending || second.isPending));
   // Application change (.agents/rules/features.md): a page some switch could remove is not shown before the answer to
   // what is off; the read runs beside the permission check, so it adds no wait after it.
   const features = useFeatures();
@@ -254,6 +264,7 @@ function ClientPageDenied({
   region,
 }: ClientRouteStateProps): ReactElement {
   const { t } = useTranslation();
+  const making = Boolean((route as CreateRoute).createOf);
 
   return (
     <section
@@ -261,13 +272,17 @@ function ClientPageDenied({
     >
       <section className='w-full max-w-lg space-y-3 text-center'>
         <h1 className='text-xl font-semibold'>
-          {t('status.denied', { defaultValue: 'Access denied' })}
+          {making
+            ? t('createDenied.title')
+            : t('status.denied', { defaultValue: 'Access denied' })}
         </h1>
         <p className='text-sm text-muted-foreground'>
-          {t('status.deniedDescription', {
-            label: route.name,
-            defaultValue: `You do not have permission to access ${route.name}.`,
-          })}
+          {making
+            ? t('createDenied.text')
+            : t('status.deniedDescription', {
+                label: route.name,
+                defaultValue: `You do not have permission to access ${route.name}.`,
+              })}
         </p>
       </section>
     </section>

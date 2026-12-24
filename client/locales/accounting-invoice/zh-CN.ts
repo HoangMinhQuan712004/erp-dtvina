@@ -216,6 +216,8 @@ export const messages = {
   credit: {
     title: '信用额度',
     refusedTitle: '因信用额度未能审核',
+    ACCOUNTING_CREDIT_LIMIT_EXCEEDED_manager:
+      '客户将欠款 {{outstanding}}，超出额度 {{limit}} 共 {{excess}}。需要销售模块“管理”级别的人员确认，或提高额度。',
     ACCOUNTING_CREDIT_LIMIT_EXCEEDED:
       '客户将欠款 {{outstanding}}，超过额度 {{limit}} 共 {{excess}}。请信用控制人审批，或提高额度。',
     ACCOUNTING_OVERDUE_LIMIT_EXCEEDED:

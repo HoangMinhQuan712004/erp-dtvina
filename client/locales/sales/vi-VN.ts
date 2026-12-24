@@ -51,6 +51,10 @@ export const sales = {
     ...selling.errors,
     ...invoice.errors,
     ...salesCollectErrors,
+    SALES_CREDIT_LIMIT_EXCEEDED_manager:
+      'Khách hàng {{customerName}} vượt hạn mức nợ ({{outstanding}}/{{limit}}). Cần người có mức Quản lý ở Bán hàng xác nhận.',
+    SALES_CREDIT_LIMIT_BLOCKED_manager:
+      'Khách hàng {{customerName}} vượt hạn mức nợ. Cần người có mức Quản lý ở Bán hàng xác nhận.',
     SALES_CREDIT_LIMIT_EXCEEDED:
       'Khách hàng {{customerName}} vượt hạn mức nợ ({{outstanding}}/{{limit}}). Nhờ người kiểm soát hạn mức nợ xác nhận.',
     SALES_CREDIT_LIMIT_BLOCKED:

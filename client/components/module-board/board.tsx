@@ -22,6 +22,7 @@ import { dayText } from '#lib/day-text';
 
 import { formatAmount } from '../../pages/catalogs/form-model.js';
 import './board.css';
+import { flowOf } from './flow.js';
 import { BoardStart, type StartItem } from './start.js';
 
 interface Row {
@@ -122,7 +123,7 @@ const WIDTHS: Partial<Record<Column, string>> = {
   qty: 'w-28 @max-[800px]/board:w-24',
   uom: 'w-15 @max-[800px]/board:w-12',
   usedFor: 'w-48',
-  received: 'w-36 @max-[800px]/board:w-28',
+  received: 'w-40 @max-[800px]/board:w-32',
   have: 'w-36 @max-[800px]/board:w-28',
   value: 'w-36',
   total: 'w-36',
@@ -227,6 +228,7 @@ export function ModuleBoard({
   art,
   createStep,
   createPath,
+  canCreate,
   scopes,
   fallback,
   start,
@@ -252,6 +254,8 @@ export function ModuleBoard({
   /** The step whose name the "new" button says, and the form it opens. */
   readonly createStep: string;
   readonly createPath: string;
+  /** Whether this person may make one: the button is for them alone. */
+  readonly canCreate: boolean;
   readonly scopes: readonly string[];
   /** Shown when the board cannot be read. */
   readonly fallback: ReactElement;
@@ -314,6 +318,15 @@ export function ModuleBoard({
       { replace: true },
     );
   const open = board?.open ?? '';
+  // Only the cards there are: a step the person does not see takes its arrows with it.
+  const drawn = flowOf(
+    STEPS,
+    (board ? board.steps.map((step) => step.key) : Object.keys(STEPS)).filter(
+      (key) => STEPS[key],
+    ),
+    drops,
+    dotted,
+  );
   const view = STEPS[open];
   const listOf = (step: Step): string =>
     step.list ??
@@ -327,6 +340,8 @@ export function ModuleBoard({
   const columns: readonly Column[] = (
     view?.columns ?? (['date', 'party', 'item', 'qty', 'uom'] as const)
   ).map((column) => (column === 'have' && !stocked ? 'received' : column));
+  // With no button on any row there is no column for buttons.
+  const buttons = Boolean(board?.rows.some((row) => row.action));
   const title = (column: Column): string =>
     column === 'date'
       ? t(`homeBoard.columns.${view?.dateTitle ?? 'due'}`)
@@ -405,7 +420,8 @@ export function ModuleBoard({
         if (row.received && STEPS[open]?.leftWords)
           return row.received.done > 0 ? (
             <span className='block'>
-              <span className='flex justify-between gap-2 text-[13px] tabular-nums'>
+              {/* "còn 1.505" stays whole beside the figure done. */}
+              <span className='flex justify-between gap-1.5 text-[13px] whitespace-nowrap tabular-nums'>
                 <span className='text-muted-foreground'>
                   {number(row.received.done)}
                 </span>
@@ -579,20 +595,26 @@ export function ModuleBoard({
               <Skeleton className='h-7 w-56' />
             )}
           </h1>
-          <Button
-            type='button'
-            variant='outline'
-            className='h-10 rounded-[10px] bg-card px-4 text-primary @max-[700px]/board:size-11 @max-[700px]/board:px-0'
-            onClick={() => void navigate(createPath)}
-          >
-            <Plus data-icon='inline-start' />
-            <span className='@max-[700px]/board:sr-only'>
-              {createLabel ?? words(createStep, 'name')}
-            </span>
-          </Button>
+          {canCreate ? (
+            <Button
+              type='button'
+              variant='outline'
+              className='h-10 rounded-[10px] bg-card px-4 text-primary @max-[700px]/board:size-11 @max-[700px]/board:px-0'
+              onClick={() => void navigate(createPath)}
+            >
+              <Plus data-icon='inline-start' />
+              <span className='@max-[700px]/board:sr-only'>
+                {createLabel ?? words(createStep, 'name')}
+              </span>
+            </Button>
+          ) : null}
         </div>
 
-        <div ref={flow} className='mb-flow'>
+        <div
+          ref={flow}
+          className='mb-flow'
+          style={map ? undefined : { gridTemplateColumns: drawn.template }}
+        >
           {map ? (
             board ? (
               map(board, pick)
@@ -606,14 +628,20 @@ export function ModuleBoard({
                 <button
                   key={step.key}
                   type='button'
+                  data-step={step.key}
                   aria-pressed={open === step.key}
                   className={cn(
                     'mb-card',
                     at.side ? 'mb-side-step' : 'mb-main-step',
-                    at.wide && 'mb-wide',
+                    at.wide &&
+                      drawn.column(step.key).includes('/') &&
+                      'mb-wide',
                     open === 'late' && step.late > 0 && 'border-destructive',
                   )}
-                  style={{ gridColumn: at.column, gridRow: at.side ? 3 : 1 }}
+                  style={{
+                    gridColumn: drawn.column(step.key),
+                    gridRow: at.side ? 3 : 1,
+                  }}
                   onClick={() => pick(step.key)}
                 >
                   <span className='mb-art'>{art[step.key]}</span>
@@ -639,12 +667,12 @@ export function ModuleBoard({
                 <Skeleton
                   key={key}
                   className='mb-card'
-                  style={{ gridColumn: STEPS[key].column, gridRow: 1 }}
+                  style={{ gridColumn: drawn.column(key), gridRow: 1 }}
                 />
               ),
             )
           )}
-          {(map ? [] : [2, 4, 6, 8]).map((column) => (
+          {(map ? [] : drawn.joins).map((column) => (
             <span
               key={column}
               aria-hidden
@@ -652,20 +680,21 @@ export function ModuleBoard({
               style={{ gridColumn: column }}
             />
           ))}
-          {(map ? [] : drops).map((column) => (
+          {(map ? [] : drawn.drops).map(({ column, under }) => (
             <span
               key={column}
               aria-hidden
               className='mb-drop'
+              data-under={under}
               style={{ gridColumn: column }}
             />
           ))}
-          {dotted && !map ? (
+          {drawn.dotted && !map ? (
             <span
               aria-hidden
               className='mb-join'
               data-dotted
-              style={{ gridColumn: 8 }}
+              style={{ gridColumn: drawn.dotted }}
             />
           ) : null}
         </div>
@@ -739,14 +768,16 @@ export function ModuleBoard({
                           {title(column)}
                         </th>
                       ))}
-                      <th
-                        className={
-                          // "Nhập thành phẩm" needs more room than the other row buttons.
-                          module === 'manufacturing'
-                            ? 'w-48'
-                            : 'w-40 @max-[800px]/board:w-34'
-                        }
-                      />
+                      {buttons ? (
+                        <th
+                          className={
+                            // "Nhập thành phẩm" needs more room than the other row buttons.
+                            module === 'manufacturing'
+                              ? 'w-48'
+                              : 'w-40 @max-[800px]/board:w-34'
+                          }
+                        />
+                      ) : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -755,7 +786,7 @@ export function ModuleBoard({
                         {groupOf(row, index) ? (
                           <tr className='border-t bg-muted/40'>
                             <th
-                              colSpan={columns.length + 1}
+                              colSpan={columns.length + Number(buttons)}
                               className='h-9 px-3.5 text-left text-xs font-semibold text-muted-foreground'
                             >
                               {groupOf(row, index)}
@@ -788,7 +819,11 @@ export function ModuleBoard({
                               )}
                             </td>
                           ))}
-                          <td className='px-2.5'>{action(row, index === 0)}</td>
+                          {buttons ? (
+                            <td className='px-2.5'>
+                              {action(row, index === 0)}
+                            </td>
+                          ) : null}
                         </tr>
                       </Fragment>
                     ))}

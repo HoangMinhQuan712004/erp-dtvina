@@ -239,7 +239,7 @@ const core = {
       },
       transferExtraMaterialsPercentage: {
         label: 'Extra issue (%) beyond the need of the order',
-        hint: 'Beyond this, use Additional issue on the order. Not checked when consumption follows what was issued.',
+        hint: 'For when the workshop uses more than the BOM says. 0 locks Additional issue on the order.',
       },
       backflushRawMaterialsBasedOn: {
         label: 'On a finished goods entry, materials used are filled from',
@@ -259,7 +259,7 @@ const core = {
       },
       overproductionPercentageForWorkOrder: {
         label: 'Allow making more than the order',
-        hint: 'For example an order of 20,000 sheets, {{percent}} % allows entries up to {{limit}}.',
+        hint: 'For example an order of 20,000 pieces, {{percent}} % allows entries up to {{limit}}.',
       },
       defaultWipWarehouseId: {
         label: 'Workshop warehouse',

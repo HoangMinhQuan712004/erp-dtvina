@@ -224,7 +224,7 @@ describe('route overlay presentation', () => {
     expect(drawer).toHaveAttribute('data-presentation', 'drawer');
     expect(
       drawer.querySelector(
-        ':scope > [data-slot="route-overlay-footer"] > [data-slot="dialog-footer"]',
+        ':scope > [data-slot="drawer-zoom"] > [data-slot="route-overlay-footer"] > [data-slot="dialog-footer"]',
       ),
     ).toContainElement(within(drawer).getByRole('button', { name: 'Cancel' }));
   });
